@@ -92,10 +92,10 @@ public sealed class MixerTests
     public void ScalesABusByItsGainAndEverythingByTheMasters()
     {
         SoundClip clip = MixerTestsBuilder.Constant(10000, 0.5f);
-        _builder.Play(clip, AudioBus.Music);
-        _builder.Play(clip, AudioBus.Effects);
-        MixerCommand music = MixerCommand.SetBus(AudioBus.Music, 0.5f);
-        MixerCommand master = MixerCommand.SetBus(AudioBus.Master, 0.5f);
+        _builder.Play(clip, AudioBusType.Music);
+        _builder.Play(clip, AudioBusType.Effects);
+        MixerCommand music = MixerCommand.SetBus(AudioBusType.Music, 0.5f);
+        MixerCommand master = MixerCommand.SetBus(AudioBusType.Master, 0.5f);
         _builder.Mixer.Send(in music);
         _builder.Mixer.Send(in master);
 
@@ -132,11 +132,11 @@ public sealed class MixerTests
         SoundClip ramp = MixerTestsBuilder.Ramp(900);
         _builder.Play(ramp);
         _builder.Device.Render(256);
-        MixerCommand pause = MixerCommand.PauseBus(AudioBus.Effects, true);
+        MixerCommand pause = MixerCommand.PauseBus(AudioBusType.Effects, true);
         _builder.Mixer.Send(in pause);
 
         float[] paused = _builder.Device.Render(256);
-        MixerCommand resume = MixerCommand.PauseBus(AudioBus.Effects, false);
+        MixerCommand resume = MixerCommand.PauseBus(AudioBusType.Effects, false);
         _builder.Mixer.Send(in resume);
         float[] resumed = _builder.Device.Render(4);
 
@@ -159,8 +159,8 @@ public sealed class MixerTests
     public void DullsABusBelowItsCutoff()
     {
         SoundClip shrill = MixerTestsBuilder.Alternating(100000);
-        _builder.Play(shrill, AudioBus.Ambience);
-        MixerCommand dull = MixerCommand.SetBus(AudioBus.Ambience, 1, 500);
+        _builder.Play(shrill, AudioBusType.Ambience);
+        MixerCommand dull = MixerCommand.SetBus(AudioBusType.Ambience, 1, 500);
         _builder.Mixer.Send(in dull);
 
         float[] heard = _builder.Device.Render(48000);
@@ -329,7 +329,7 @@ public sealed class MixerTests
     {
         SoundClip clip = MixerTestsBuilder.Constant(5000);
         SoundClipSource source = new(clip);
-        MixerCommand play = MixerCommand.PlayOnGrid(1, source, AudioBus.Music, 1, 100, 200);
+        MixerCommand play = MixerCommand.PlayOnGrid(1, source, AudioBusType.Music, 1, 100, 200);
         _builder.Mixer.Send(in play);
 
         float[] heard = _builder.Device.Render(400);
@@ -345,7 +345,7 @@ public sealed class MixerTests
         SoundClip ramp = MixerTestsBuilder.Ramp(5000);
         _builder.Device.Render(1000);
         SoundClipSource source = new(ramp);
-        MixerCommand play = MixerCommand.PlayOnGrid(1, source, AudioBus.Music, 1, 400);
+        MixerCommand play = MixerCommand.PlayOnGrid(1, source, AudioBusType.Music, 1, 400);
         _builder.Mixer.Send(in play);
 
         float[] heard = _builder.Device.Render(4);

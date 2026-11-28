@@ -63,7 +63,7 @@ internal sealed class MixerTestsBuilder
     }
 
     /// <summary>Plays the clip once and returns its voice's id.</summary>
-    public int Play(SoundClip clip, AudioBus bus = AudioBus.Effects, float left = 1, float right = 1, long startFrame = 0, float cutoff = MixerCommand.NoCutoff)
+    public int Play(SoundClip clip, AudioBusType bus = AudioBusType.Effects, float left = 1, float right = 1, long startFrame = 0, float cutoff = MixerCommand.NoCutoff)
     {
         _lastVoice++;
         SoundClipSource source = new(clip);

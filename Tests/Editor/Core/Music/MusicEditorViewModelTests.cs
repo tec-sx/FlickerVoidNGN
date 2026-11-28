@@ -103,7 +103,7 @@ public sealed class MusicEditorViewModelTests
     [Fact]
     public void RoutesALayerToABusOrLeavesItOnTheArrangements()
     {
-        MusicCue cue = new() { Bus = AudioBus.Music, Tracks = [new MusicTrack { Name = "Rain" }] };
+        MusicCue cue = new() { Bus = AudioBusType.Music, Tracks = [new MusicTrack { Name = "Rain" }] };
         MusicEditorViewModel editor = Build(cue);
         MusicTrackViewModel layer = editor.Tracks[0];
 
@@ -113,7 +113,7 @@ public sealed class MusicEditorViewModelTests
 
         layer.BusChoice = "Ambience";
 
-        cue.Tracks[0].Bus.Should().Be(AudioBus.Ambience);
+        cue.Tracks[0].Bus.Should().Be(AudioBusType.Ambience);
         layer.BusText.Should().Be("to Ambience bus");
         _edits.Should().Be(1);
 
@@ -357,7 +357,7 @@ public sealed class MusicEditorViewModelTests
             MusicCue cue = new() { Tempo = 120, Tracks = [new MusicTrack { Name = "Bass", Loop = "Loop.wav", Gain = 2 }, new MusicTrack { Name = "Pad", Loop = "Loop.wav", Gain = 2 }] };
             using MusicPreview preview = new(content);
             MusicEditorViewModel editor = Build(cue, new MusicEditorServices { Preview = () => preview });
-            BusStripViewModel master = editor.Buses.First(strip => strip.Bus == AudioBus.Master);
+            BusStripViewModel master = editor.Buses.First(strip => strip.Bus == AudioBusType.Master);
 
             editor.PlayCommand.Execute(null);
             Pump(editor, 60);
@@ -427,16 +427,16 @@ public sealed class MusicEditorViewModelTests
             MusicCue cue = new() { Tempo = 120, Tracks = [new MusicTrack { Name = "Bass", Loop = "Loop.wav" }, new MusicTrack { Name = "Drums", Loop = "Loop.wav", ByRequest = true }] };
             using MusicPreview preview = new(content);
             MusicEditorViewModel editor = Build(cue, new MusicEditorServices { Preview = () => preview });
-            BusStripViewModel Strip(AudioBus bus) => editor.Buses.First(strip => strip.Bus == bus);
+            BusStripViewModel Strip(AudioBusType bus) => editor.Buses.First(strip => strip.Bus == bus);
 
             editor.PlayCommand.Execute(null);
             Pump(editor, 60);
 
             editor.Tracks[0].IsSounding.Should().BeTrue();
             editor.Tracks[1].IsSounding.Should().BeFalse("it waits for an area to ask for it");
-            Strip(AudioBus.Music).IsSounding.Should().BeTrue();
-            Strip(AudioBus.Master).IsSounding.Should().BeTrue();
-            Strip(AudioBus.Dialogue).IsSounding.Should().BeFalse("no layer goes to it");
+            Strip(AudioBusType.Music).IsSounding.Should().BeTrue();
+            Strip(AudioBusType.Master).IsSounding.Should().BeTrue();
+            Strip(AudioBusType.Dialogue).IsSounding.Should().BeFalse("no layer goes to it");
             editor.Tracks[0].Level = 0;
             editor.Tick(TimeSpan.FromMilliseconds(10));
             editor.Tracks[0].IsSounding.Should().BeTrue("a quiet moment between beats is not silence");
@@ -444,8 +444,8 @@ public sealed class MusicEditorViewModelTests
             editor.Tracks[0].Muted = true;
             editor.Tick(TimeSpan.FromMilliseconds(10));
             editor.Tracks[0].IsSounding.Should().BeFalse();
-            Strip(AudioBus.Music).IsSounding.Should().BeFalse();
-            Strip(AudioBus.Master).IsSounding.Should().BeFalse();
+            Strip(AudioBusType.Music).IsSounding.Should().BeFalse();
+            Strip(AudioBusType.Master).IsSounding.Should().BeFalse();
             editor.Tracks[0].Muted = false;
             editor.StopCommand.Execute(null);
             editor.Tick(TimeSpan.FromMilliseconds(10));

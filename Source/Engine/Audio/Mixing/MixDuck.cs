@@ -5,7 +5,7 @@ namespace FlickerVoid.Engine.Audio.Mixing;
 /// <summary>What a <see cref="MixState"/> does to one bus: scales its volume and, below the cutoff, dulls it.</summary>
 public sealed class MixDuck
 {
-    public AudioBus Bus { get; set; } = AudioBus.Music;
+    public AudioBusType Bus { get; set; } = AudioBusType.Music;
 
     [Range(0, 1)]
     public float Gain { get; set; } = 1;

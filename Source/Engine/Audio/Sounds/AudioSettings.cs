@@ -36,7 +36,7 @@ public sealed class AudioSettings
 
     public ConsoleVariable<float> Interface { get; } = ConsoleVariable.Create("audio.Interface", "The volume of the interface's sounds, from 0 to 1.", 1f);
 
-    /// <summary>The volumes, one for each bus in the order of <see cref="AudioBus"/>.</summary>
+    /// <summary>The volumes, one for each bus in the order of <see cref="AudioBusType"/>.</summary>
     public IReadOnlyList<ConsoleVariable<float>> Variables { get; }
 
     public ConsoleVariable<float> LimiterInput { get; } = ConsoleVariable.Create("audio.LimiterInput", "The decibels the whole mix is raised or lowered by before the limiter, from -24 to 24.", 0f);
@@ -58,7 +58,7 @@ public sealed class AudioSettings
     }
 
     /// <summary>The volume of a bus, held between 0 and 1.</summary>
-    public float GetVolume(AudioBus bus)
+    public float GetVolume(AudioBusType bus)
     {
         float volume = Variables[(int)bus].Value;
         return Math.Clamp(volume, 0, 1);

@@ -269,7 +269,7 @@ public sealed class MusicSystemTests : IDisposable
         _builder.Music.Push(hub);
         _builder.PlayFor(MusicSystemTestsBuilder.BarFrames * 3);
 
-        IReadOnlyList<MusicStackEntry> stack = _builder.Music.GetStack(AudioBus.Music);
+        IReadOnlyList<MusicStackEntry> stack = _builder.Music.GetStack(AudioBusType.Music);
 
         stack.Select(entry => entry.Cue).Should().Equal(hub, street);
         stack.Select(entry => entry.IsHeld).Should().Equal(false, true);
@@ -334,7 +334,7 @@ public sealed class MusicSystemTests : IDisposable
         long start = MusicSystem.LookaheadFrames;
         _builder.HeardAt(start + 12000).Should().BeApproximately(0.05f, 0.005f);
         _builder.HeardAt(start + 30000).Should().BeApproximately(0.1f, Close);
-        _builder.Music.GetCurrent(AudioBus.Ambience).Should().Be(cue);
+        _builder.Music.GetCurrent(AudioBusType.Ambience).Should().Be(cue);
     }
 
     [Fact]
@@ -411,7 +411,7 @@ public sealed class MusicSystemTests : IDisposable
         _builder.PlayFor(4800);
 
         _builder.Music.GetCurrent().Should().Be(cue);
-        _builder.Music.GetCurrent(AudioBus.Ambience).Should().Be(ambience);
+        _builder.Music.GetCurrent(AudioBusType.Ambience).Should().Be(ambience);
         _builder.HeardAt(4000).Should().BeApproximately(0.3f, Close);
     }
 
@@ -548,13 +548,13 @@ public sealed class MusicSystemTests : IDisposable
         string cue = _builder.WithCue("Street", """{ "name": "Bass", "loop": "Bass.wav", "bus": "Ambience" }""");
         Start(cue);
         _builder.PlayUntilBar(1.5);
-        _builder.Audio.Audio.Mixer.TakeBusPeak(AudioBus.Ambience);
-        _builder.Audio.Audio.Mixer.TakeBusPeak(AudioBus.Music);
+        _builder.Audio.Audio.Mixer.TakeBusPeak(AudioBusType.Ambience);
+        _builder.Audio.Audio.Mixer.TakeBusPeak(AudioBusType.Music);
 
         _builder.PlayUntilBar(2.5);
 
-        _builder.Audio.Audio.Mixer.TakeBusPeak(AudioBus.Ambience).Should().BeGreaterThan(0.05f);
-        _builder.Audio.Audio.Mixer.TakeBusPeak(AudioBus.Music).Should().Be(0);
+        _builder.Audio.Audio.Mixer.TakeBusPeak(AudioBusType.Ambience).Should().BeGreaterThan(0.05f);
+        _builder.Audio.Audio.Mixer.TakeBusPeak(AudioBusType.Music).Should().Be(0);
     }
 
     [Fact]

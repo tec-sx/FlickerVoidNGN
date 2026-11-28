@@ -196,7 +196,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         Rows = [];
         MixStates = [];
         Buses = [];
-        foreach (AudioBus bus in Enum.GetValues<AudioBus>().Where(bus => bus != AudioBus.Master).Append(AudioBus.Master))
+        foreach (AudioBusType bus in Enum.GetValues<AudioBusType>().Where(bus => bus != AudioBusType.Master).Append(AudioBusType.Master))
         {
             Buses.Add(new BusStripViewModel(bus, PushBuses));
         }
@@ -1443,7 +1443,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         BusStripViewModel? master = null;
         foreach (BusStripViewModel bus in Buses)
         {
-            if (bus.Bus == AudioBus.Master)
+            if (bus.Bus == AudioBusType.Master)
             {
                 master = bus;
                 continue;
@@ -1562,7 +1562,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         bool anySolo = Buses.Any(bus => bus.Soloed);
         foreach (BusStripViewModel bus in Buses)
         {
-            bool silent = bus.Muted || (anySolo && !bus.Soloed && bus.Bus != AudioBus.Master);
+            bool silent = bus.Muted || (anySolo && !bus.Soloed && bus.Bus != AudioBusType.Master);
             float volume = silent ? 0 : (float)bus.Volume;
             _preview.Audio.Settings.Variables[(int)bus.Bus].Value = volume;
         }

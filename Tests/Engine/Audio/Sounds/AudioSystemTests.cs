@@ -290,7 +290,7 @@ public sealed class AudioSystemTests : IDisposable
     {
         string hum = _builder.WithSound("Hum", "\"spatial\": false, \"loop\": true, \"bus\": \"Effects\"", 0.5f);
         _builder.Audio.Play(hum);
-        _builder.Audio.Mix = new MixSet { States = [new MixState { Name = "Muffled", Fade = 0, Ducks = [new MixDuck { Bus = AudioBus.Effects, Gain = 0.2f }] }] };
+        _builder.Audio.Mix = new MixSet { States = [new MixState { Name = "Muffled", Fade = 0, Ducks = [new MixDuck { Bus = AudioBusType.Effects, Gain = 0.2f }] }] };
 
         _builder.Audio.SetMixState("muffled", true);
         _builder.Run();

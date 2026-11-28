@@ -43,7 +43,7 @@ public sealed class MusicTrack
     public float Gain { get; set; } = 1;
 
     /// <summary>The bus it is mixed on; none for the cue's own.</summary>
-    public AudioBus? Bus { get; set; }
+    public AudioBusType? Bus { get; set; }
 
     /// <summary>Tags that bring the track in while a music area or a script asks for one of them, or for a tag below it; a track with triggers sounds only then.</summary>
     public List<Tag> Triggers { get; set; } = [];

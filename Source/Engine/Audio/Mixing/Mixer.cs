@@ -15,7 +15,7 @@ public sealed class Mixer
     private const float WetFollow = 0.02f;
     private const float CutoffSnap = 50;
 
-    private static readonly int BusCount = Enum.GetValues<AudioBus>().Length;
+    private static readonly int BusCount = Enum.GetValues<AudioBusType>().Length;
 
     private readonly ConcurrentQueue<MixerCommand> _commands = new();
     private readonly ConcurrentQueue<int> _finished = new();
@@ -64,7 +64,7 @@ public sealed class Mixer
     }
 
     /// <summary>The loudest sample a bus put out, after its gain, since this was last asked.</summary>
-    public float TakeBusPeak(AudioBus bus)
+    public float TakeBusPeak(AudioBusType bus)
     {
         Bus found = _buses[(int)bus];
         float peak = found.Peak;
@@ -118,7 +118,7 @@ public sealed class Mixer
             }
         }
 
-        Bus master = _buses[(int)AudioBus.Master];
+        Bus master = _buses[(int)AudioBusType.Master];
         Span<float> mix = master.Buffer.AsSpan(0, output.Length);
         Span<float> send = _send.AsSpan(0, output.Length);
         send.Clear();
@@ -126,7 +126,7 @@ public sealed class Mixer
         {
             Bus bus = _buses[index];
             Span<float> buffer = bus.Buffer.AsSpan(0, output.Length);
-            bool rings = (AudioBus)index is AudioBus.Ambience or AudioBus.Effects or AudioBus.Dialogue;
+            bool rings = (AudioBusType)index is AudioBusType.Ambience or AudioBusType.Effects or AudioBusType.Dialogue;
             MixBus(bus, buffer, mix, rings ? send : default);
         }
 
@@ -423,7 +423,7 @@ public sealed class Mixer
         public bool Active;
         public int Id;
         public ISoundSource? Source;
-        public AudioBus Bus;
+        public AudioBusType Bus;
         public float Left;
         public float Right;
         public float TargetLeft;

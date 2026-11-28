@@ -17,31 +17,30 @@ public sealed class SoundClipSource : ISoundSource
 
     public int Read(Span<float> stereo)
     {
-        int frames = stereo.Length / AudioFormat.Channels;
-        int length = _clip.Frames;
-
-        if (length == 0)
+        if (_clip.Frames == 0)
         {
             return 0;
         }
 
+        int frames = stereo.Length / AudioFormat.Channels;
+
         for (int frame = 0; frame < frames; frame++)
         {
-            if (_position >= length)
+            if (_position >= _clip.Frames)
             {
                 if (!_loop)
                 {
                     return frame;
                 }
 
-                _position %= length;
+                _position %= _clip.Frames;
             }
 
             int index = (int)_position;
             float blend = (float)(_position - index);
             int next = index + 1;
             
-            if (next >= length)
+            if (next >= _clip.Frames)
             {
                 next = _loop ? 0 : index;
             }

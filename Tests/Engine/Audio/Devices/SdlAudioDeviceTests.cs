@@ -14,7 +14,7 @@ public sealed class SdlAudioDeviceTests
         Mixer mixer = new();
         SoundClip clip = MixerTestsBuilder.Constant(480);
         SoundClipSource source = new(clip);
-        MixerCommand play = MixerCommand.Play(1, source, AudioBus.Effects, 1, 1);
+        MixerCommand play = MixerCommand.Play(1, source, AudioBusType.Effects, 1, 1);
         mixer.Send(in play);
 
         // SDL's dummy driver plays to nowhere at the real pace, so this runs where there are no speakers.

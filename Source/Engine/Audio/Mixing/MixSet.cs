@@ -26,10 +26,10 @@ public sealed class MixSet
         {
             States =
             [
-                new MixState { Name = Indoors, Fade = 0.3f, Ducks = [new MixDuck { Bus = AudioBus.Ambience, Gain = 0.6f, Cutoff = 1200 }] },
-                new MixState { Name = Talking, Fade = 0.4f, Ducks = [new MixDuck { Bus = AudioBus.Music, Gain = 0.5f }, new MixDuck { Bus = AudioBus.Ambience, Gain = 0.6f }] },
-                new MixState { Name = HubOpen, Fade = 0.5f, Ducks = [new MixDuck { Bus = AudioBus.Ambience, Gain = 0.4f, Cutoff = 3000 }, new MixDuck { Bus = AudioBus.Effects, Gain = 0.6f }] },
-                new MixState { Name = Paused, Fade = 0.2f, Ducks = [new MixDuck { Bus = AudioBus.Music, Gain = 0.7f }] },
+                new MixState { Name = Indoors, Fade = 0.3f, Ducks = [new MixDuck { Bus = AudioBusType.Ambience, Gain = 0.6f, Cutoff = 1200 }] },
+                new MixState { Name = Talking, Fade = 0.4f, Ducks = [new MixDuck { Bus = AudioBusType.Music, Gain = 0.5f }, new MixDuck { Bus = AudioBusType.Ambience, Gain = 0.6f }] },
+                new MixState { Name = HubOpen, Fade = 0.5f, Ducks = [new MixDuck { Bus = AudioBusType.Ambience, Gain = 0.4f, Cutoff = 3000 }, new MixDuck { Bus = AudioBusType.Effects, Gain = 0.6f }] },
+                new MixState { Name = Paused, Fade = 0.2f, Ducks = [new MixDuck { Bus = AudioBusType.Music, Gain = 0.7f }] },
             ],
         };
     }

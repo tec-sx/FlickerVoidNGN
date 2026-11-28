@@ -42,7 +42,7 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
     private readonly ILogger _logger;
     private readonly Dictionary<(SoundClip, double), SoundClip> _stretched = [];
     private readonly Random _random;
-    private readonly Dictionary<AudioBus, List<CueState>> _stacks = [];
+    private readonly Dictionary<AudioBusType, List<CueState>> _stacks = [];
     private readonly Dictionary<string, int> _requests = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _asked = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _warned = new(StringComparer.OrdinalIgnoreCase);
@@ -112,7 +112,7 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
         }
     }
 
-    public void Stop(AudioBus bus = AudioBus.Music)
+    public void Stop(AudioBusType bus = AudioBusType.Music)
     {
         List<CueState> stack = GetStackState(bus);
         if (stack.Count == 0)
@@ -162,7 +162,7 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
         stack.Add(state);
     }
 
-    public void Pop(AudioBus bus = AudioBus.Music)
+    public void Pop(AudioBusType bus = AudioBusType.Music)
     {
         List<CueState> stack = GetStackState(bus);
         if (stack.Count < 2)
@@ -221,7 +221,7 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
         }
 
         long at = Mixer.Position + Lookahead;
-        List<CueState> stack = GetStackState(AudioBus.Music);
+        List<CueState> stack = GetStackState(AudioBusType.Music);
         if (stack.Count > 0)
         {
             CueState top = stack[^1];
@@ -229,17 +229,17 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
             at = NextLine(top, earliest, quantize);
         }
 
-        PlayOnce(clip, AudioBus.Music, gain, at);
+        PlayOnce(clip, AudioBusType.Music, gain, at);
     }
 
-    public string? GetCurrent(AudioBus bus = AudioBus.Music)
+    public string? GetCurrent(AudioBusType bus = AudioBusType.Music)
     {
         List<CueState> stack = GetStackState(bus);
         return stack.Count == 0 ? null : stack[^1].Name;
     }
 
     /// <summary>The cues of a bus's stack, the one heard first.</summary>
-    public IReadOnlyList<MusicStackEntry> GetStack(AudioBus bus)
+    public IReadOnlyList<MusicStackEntry> GetStack(AudioBusType bus)
     {
         List<CueState> stack = GetStackState(bus);
         List<MusicStackEntry> entries = [];
@@ -256,7 +256,7 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
         return entries;
     }
 
-    public MusicPosition GetPosition(AudioBus bus = AudioBus.Music)
+    public MusicPosition GetPosition(AudioBusType bus = AudioBusType.Music)
     {
         List<CueState> stack = GetStackState(bus);
         if (stack.Count == 0)
@@ -280,7 +280,7 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
         return new MusicPosition((int)bar + 1, (int)inBar + 1, beats / perBar);
     }
 
-    public bool IsLayerOn(string layer, AudioBus bus = AudioBus.Music)
+    public bool IsLayerOn(string layer, AudioBusType bus = AudioBusType.Music)
     {
         List<CueState> stack = GetStackState(bus);
         if (stack.Count == 0)
@@ -300,7 +300,7 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
     }
 
     /// <summary>The mixer frame a bar of the cue heard on a bus begins on, the bars counted from 1 with fractions; -1 without a cue or a tempo.</summary>
-    public long GetFrameOfBar(double bar, AudioBus bus = AudioBus.Music)
+    public long GetFrameOfBar(double bar, AudioBusType bus = AudioBusType.Music)
     {
         List<CueState> stack = GetStackState(bus);
         if (stack.Count == 0)
@@ -334,7 +334,7 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
         GetStackState(cue.Bus).Add(state);
     }
 
-    public void Seek(double bar, AudioBus bus = AudioBus.Music)
+    public void Seek(double bar, AudioBusType bus = AudioBusType.Music)
     {
         List<CueState> stack = GetStackState(bus);
         if (stack.Count == 0)
@@ -361,7 +361,7 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
         top.ShotsUntil = 0;
     }
 
-    public void StopNow(AudioBus bus = AudioBus.Music)
+    public void StopNow(AudioBusType bus = AudioBusType.Music)
     {
         List<CueState> stack = GetStackState(bus);
         long now = Mixer.Position;
@@ -411,7 +411,7 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
         _scales[layer] = Math.Max(0, gain);
     }
 
-    public float TakeLayerLevel(string layer, AudioBus bus = AudioBus.Music)
+    public float TakeLayerLevel(string layer, AudioBusType bus = AudioBusType.Music)
     {
         List<CueState> stack = GetStackState(bus);
         if (stack.Count == 0)
@@ -447,7 +447,7 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
 
         FindAsked();
         ConditionContext context = MakeContext();
-        foreach ((AudioBus bus, List<CueState> stack) in _stacks)
+        foreach ((AudioBusType bus, List<CueState> stack) in _stacks)
         {
             if (stack.Count == 0)
             {
@@ -479,7 +479,7 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
             }
 
             top.Fresh = false;
-            if (bus == AudioBus.Music)
+            if (bus == AudioBusType.Music)
             {
                 SendBeat(top);
             }
@@ -489,7 +489,7 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
         }
     }
 
-    private static AudioBus BusOf(CueState cue, MusicTrack track) => track.Bus ?? cue.Cue.Bus;
+    private static AudioBusType BusOf(CueState cue, MusicTrack track) => track.Bus ?? cue.Cue.Bus;
 
     /// <summary>Starts the sounds of the notifies whose bars come within the next frames, each on its frame of the grid.</summary>
     private void PlayShots(CueState cue)
@@ -537,7 +537,7 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
         }
 
         float gain = cue.Cue.Gain * notify.Gain;
-        AudioBus bus = cue.Cue.Bus;
+        AudioBusType bus = cue.Cue.Bus;
         if (notify.Track.Length > 0)
         {
             TrackState? track = cue.Tracks.FirstOrDefault(track => string.Equals(track.Track.Name, notify.Track, StringComparison.OrdinalIgnoreCase));
@@ -624,7 +624,7 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
         return NextLine(cue, earliest, MusicQuantize.Bar);
     }
 
-    private List<CueState> GetStackState(AudioBus bus)
+    private List<CueState> GetStackState(AudioBusType bus)
     {
         if (!_stacks.TryGetValue(bus, out List<CueState>? stack))
         {
@@ -826,7 +826,7 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
         float fadeIn = settings.FadeIn * AudioFormat.SampleRate;
         track.LoopVoice = _audio.TakeVoiceId();
         track.LoopStart = start;
-        AudioBus bus = BusOf(cue, settings);
+        AudioBusType bus = BusOf(cue, settings);
         MixerCommand play = MixerCommand.PlayOnGrid(track.LoopVoice, source, bus, gain, start, (long)fadeIn);
         Mixer.Send(in play);
     }
@@ -856,7 +856,7 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
         if (track.FillOut is { } fill)
         {
             float gain = TrackGain(cue, track);
-            AudioBus bus = BusOf(cue, track.Track);
+            AudioBusType bus = BusOf(cue, track.Track);
             PlayOnce(fill, bus, gain, at);
         }
 
@@ -920,7 +920,7 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
         Mixer.Send(in set);
     }
 
-    private int PlayOnce(SoundClip clip, AudioBus bus, float gain, long at)
+    private int PlayOnce(SoundClip clip, AudioBusType bus, float gain, long at)
     {
         SoundClipSource source = new(clip);
         int voice = _audio.TakeVoiceId();
@@ -1059,8 +1059,8 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
         int scenes = World.CountEntities(in Scenes);
         if (scenes == 0)
         {
-            Stop(AudioBus.Music);
-            Stop(AudioBus.Ambience);
+            Stop(AudioBusType.Music);
+            Stop(AudioBusType.Ambience);
         }
     }
 
@@ -1069,7 +1069,7 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
         MusicSaveState state = new();
         state.Layers.AddRange(_requests.Keys);
         long position = Mixer.Position;
-        foreach ((AudioBus bus, List<CueState> stack) in _stacks)
+        foreach ((AudioBusType bus, List<CueState> stack) in _stacks)
         {
             foreach (CueState cue in stack)
             {

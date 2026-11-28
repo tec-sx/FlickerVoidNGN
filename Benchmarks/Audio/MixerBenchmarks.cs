@@ -33,7 +33,7 @@ public class MixerBenchmarks
         SoundClip clip = new(samples, AudioFormat.Channels, AudioFormat.SampleRate);
         for (int voice = 0; voice < Voices; voice++)
         {
-            AudioBus bus = voice % 2 == 0 ? AudioBus.Music : AudioBus.Ambience;
+            AudioBusType bus = voice % 2 == 0 ? AudioBusType.Music : AudioBusType.Ambience;
             GridLoopSource loop = new(clip, ClipFrames, voice * 100);
             MixerCommand play = MixerCommand.PlayOnGrid(voice + 1, loop, bus, 0.5f, 0, 0);
             _mixer.Send(in play);

@@ -5,9 +5,9 @@ using FlickerVoid.Engine.Audio.Mixing;
 namespace FlickerVoid.Editor.Core.Music;
 
 /// <summary>One bus of the mixer dock: its fader (the volume heard while editing), mute and solo, and its meter.</summary>
-public sealed partial class BusStripViewModel(AudioBus bus, Action changed) : ObservableObject
+public sealed partial class BusStripViewModel(AudioBusType bus, Action changed) : ObservableObject
 {
-    public AudioBus Bus { get; } = bus;
+    public AudioBusType Bus { get; } = bus;
 
     public string Name => Bus.ToString();
 

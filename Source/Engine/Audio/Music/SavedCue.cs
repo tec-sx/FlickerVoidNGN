@@ -7,7 +7,7 @@ public sealed class SavedCue
 {
     public string Cue { get; set; } = string.Empty;
 
-    public AudioBus Bus { get; set; }
+    public AudioBusType Bus { get; set; }
 
     public int Bars { get; set; }
 }
