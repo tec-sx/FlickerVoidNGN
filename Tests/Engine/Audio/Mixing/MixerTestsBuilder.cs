@@ -66,7 +66,7 @@ internal sealed class MixerTestsBuilder
     public int Play(SoundClip clip, AudioBus bus = AudioBus.Effects, float left = 1, float right = 1, long startFrame = 0, float cutoff = MixerCommand.NoCutoff)
     {
         _lastVoice++;
-        AudioClipSource source = new(clip);
+        SoundClipSource source = new(clip);
         MixerCommand play = MixerCommand.Play(_lastVoice, source, bus, left, right, cutoff, startFrame);
         Mixer.Send(in play);
         return _lastVoice;
