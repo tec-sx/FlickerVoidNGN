@@ -1,4 +1,4 @@
-namespace FlickerVoid.Engine.Audio.Mixing;
+namespace FlickerVoid.Engine.Audio.Mixing.Effects;
 
 /// <summary>
 /// Keeps the master output under its ceiling without clipping it: the mix is raised or lowered by the input gain, then a frame

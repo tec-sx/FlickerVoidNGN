@@ -1,4 +1,5 @@
 using FlickerVoid.Engine.Audio.Mixing;
+using FlickerVoid.Engine.Audio.Mixing.Effects;
 
 namespace FlickerVoid.Engine.Audio.Tests.Mixing;
 

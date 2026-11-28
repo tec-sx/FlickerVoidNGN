@@ -1,4 +1,4 @@
-namespace FlickerVoid.Engine.Audio.Mixing;
+namespace FlickerVoid.Engine.Audio.Mixing.Effects;
 
 /// <summary>A one-pole low-pass filter over interleaved stereo, keeping its state between blocks.</summary>
 public struct LowPass

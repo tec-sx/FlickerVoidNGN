@@ -1,7 +1,8 @@
 using System.Buffers.Binary;
+
 using FlickerVoid.Engine.Audio.Mixing;
 
-namespace FlickerVoid.Engine.Audio.Sounds;
+namespace FlickerVoid.Engine.Audio.Sounds.Readers;
 
 /// <summary>Decodes WAV files: PCM of 8, 16, 24 or 32 bits and 32-bit floats, mono or stereo (the first two channels of more).</summary>
 public static class WavReader

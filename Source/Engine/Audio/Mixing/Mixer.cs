@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 
+using FlickerVoid.Engine.Audio.Mixing.Effects;
+
 namespace FlickerVoid.Engine.Audio.Mixing;
 
 /// <summary>

@@ -1,4 +1,4 @@
-namespace FlickerVoid.Engine.Audio.Mixing;
+namespace FlickerVoid.Engine.Audio.Mixing.Effects;
 
 /// <summary>
 /// A room's reverberation in the Freeverb design (Jezar, public domain): eight low-passed feedback combs and four all-pass filters

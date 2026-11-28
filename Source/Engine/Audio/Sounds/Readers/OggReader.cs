@@ -1,7 +1,8 @@
 using FlickerVoid.Engine.Audio.Mixing;
+
 using NVorbis;
 
-namespace FlickerVoid.Engine.Audio.Sounds;
+namespace FlickerVoid.Engine.Audio.Sounds.Readers;
 
 /// <summary>Decodes Ogg Vorbis files whole, through NVorbis; files of more than two channels keep their first two.</summary>
 public static class OggReader
