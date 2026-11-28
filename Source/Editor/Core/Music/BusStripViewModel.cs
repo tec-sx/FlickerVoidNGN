@@ -23,6 +23,11 @@ public sealed partial class BusStripViewModel(AudioBus bus, Action changed) : Ob
     [ObservableProperty]
     private double _level;
 
+    /// <summary>The loudest sample since the holds were last cleared, drawn as a line over the meter.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsClipped))]
+    private double _peakHold;
+
     /// <summary>Whether a layer that is heard goes to it (any, for the master) and it is not muted or soloed out. Its strip is faint otherwise.</summary>
     [ObservableProperty]
     private bool _isSounding;
@@ -37,6 +42,9 @@ public sealed partial class BusStripViewModel(AudioBus bus, Action changed) : Ob
             Volume = volume;
         }
     }
+
+    /// <summary>Whether the held peak reached full scale, which turns the hold's line red.</summary>
+    public bool IsClipped => PeakHold >= 1;
 
     public string VolumeText => $"{MusicTrackViewModel.ToDecibels((float)Volume):0.0}";
 

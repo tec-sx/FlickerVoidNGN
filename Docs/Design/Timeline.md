@@ -47,6 +47,7 @@ The design of everything with time in the editor (rule R28 of `EditorUi.md`, own
 
 - A strip is 88 px: the name 22 px high under a 3 px bar in the layer's tint (a bus's name bold on the base colour), then the fader (18 px, a 18 by 9 px cap, -48 to +6 dB, 0 dB marked), two 8 px meters (green to 72%, yellow to 92%, red above) and the scale (+6, 0, -6, -12, -24 at 9 px), the route, the gain, and mute and solo (18 by 16 px). A silent strip shows at 55%: a layer that is not heard now (out, muted or soloed out) or a bus no heard layer reaches, never a quiet moment between beats (owner, 2026-11-28: strips must not flash in the rhythm). The fader and meters grow with the dock's height.
 - Meters rise to a peak at once and fall back evenly on their decibel scale, 48 dB a second (full scale to the floor in a second), so they fall smoothly between hits without dropping out (owner, 2026-11-28: a little weight, not slow).
+- Each meter holds its loudest peak as a 2 px line, green, red once it reached full scale; clicking a meter clears every strip's hold, and Play clears them too (owner, 2026-11-28).
 
 ## Tabs, lists and filters
 

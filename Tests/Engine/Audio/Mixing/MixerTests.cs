@@ -192,7 +192,7 @@ public sealed class MixerTests
 
         float[] heard = _builder.Device.Render(4800);
 
-        heard.Should().OnlyContain(sample => MathF.Abs(sample) <= Limiter.Ceiling);
+        heard.Should().OnlyContain(sample => MathF.Abs(sample) <= Limiter.FullScale);
         float[] lastCycle = heard[^960..];
         float loudest = lastCycle.Max(MathF.Abs);
         loudest.Should().BeGreaterThan(0.9f, "the limiter holds the mix just under full scale");
@@ -208,7 +208,7 @@ public sealed class MixerTests
 
         double spread = gains.Max() - gains.Min();
         spread.Should().BeLessThan(0.05, "the tone is turned down whole, where clipping would flatten its peaks");
-        _builder.Mixer.TakeLimit().Should().BeApproximately(Limiter.Ceiling / 1.6f, 0.01f);
+        _builder.Mixer.TakeLimit().Should().BeApproximately(Limiter.FullScale / 1.6f, 0.01f);
     }
 
     [Fact]
@@ -222,6 +222,46 @@ public sealed class MixerTests
 
         heard.Should().OnlyContain(sample => sample == 0.75f);
         _builder.Mixer.TakeLimit().Should().Be(1);
+    }
+
+    [Fact]
+    public void RaisesTheMixByTheLimitersInputAndHoldsItUnderTheCeilingItIsGiven()
+    {
+        SoundClip clip = MixerTestsBuilder.Constant(96000, 0.25f);
+        _builder.Play(clip);
+        MixerCommand set = MixerCommand.SetLimiter(2, 1);
+        _builder.Mixer.Send(in set);
+
+        _builder.Device.Render(512);
+        float[] raised = _builder.Device.Render(512);
+        MixerCommand lower = MixerCommand.SetLimiter(4, 0.5f);
+        _builder.Mixer.Send(in lower);
+        _builder.Device.Render(512);
+        float[] held = _builder.Device.Render(512);
+
+        raised[^2].Should().BeApproximately(0.5f, 0.0001f, "the input gain comes before the limiter");
+        held.Should().OnlyContain(sample => sample <= 0.5f + 0.0001f);
+        held[^2].Should().BeApproximately(0.5f, 0.0001f);
+    }
+
+    [Fact]
+    public void RampsTheLimitersInputAcrossABlockSoItNeverClicks()
+    {
+        SoundClip clip = MixerTestsBuilder.Constant(96000, 0.25f);
+        _builder.Play(clip);
+        _builder.Device.Render(512);
+        MixerCommand set = MixerCommand.SetLimiter(2, 1);
+        _builder.Mixer.Send(in set);
+
+        float[] heard = _builder.Device.Render(512);
+
+        heard[0].Should().BeLessThan(0.26f);
+        heard[^2].Should().BeApproximately(0.5f, 0.0001f);
+        for (int index = 2; index < heard.Length; index += 2)
+        {
+            float step = heard[index] - heard[index - 2];
+            step.Should().BeLessThan(0.01f);
+        }
     }
 
     [Fact]

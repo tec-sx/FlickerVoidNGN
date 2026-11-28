@@ -126,4 +126,27 @@ public sealed class MusicEditorViewTests
             strips[1].Opacity.Should().Be(0.55);
         });
     }
+
+    [Fact]
+    public async Task SetsTheMastersLimiterFromItsStripBesideTheMixer()
+    {
+        await _builder.Run(() =>
+        {
+            GainBar input = _builder.Find<GainBar>("LimiterInputBar");
+            GainBar output = _builder.Find<GainBar>("LimiterCeilingBar");
+            output.Decibels.Should().BeApproximately(-0.1, Precision, "the output starts a tenth of a decibel under full scale");
+            double middle = input.Bounds.Height / 2;
+
+            _builder.Drag(output, new Point(5, middle), new Point(output.Bounds.Width + 40, middle));
+            _builder.Drag(input, new Point(5, middle), new Point(input.Bounds.Width * 0.75, middle));
+
+            _builder.Editor.LimiterCeiling.Should().Be(0, "the output never goes over full scale");
+            _builder.Editor.LimiterInput.Should().Be(12);
+            _builder.Drag(output, new Point(5, middle), new Point(-40, middle));
+            _builder.Editor.LimiterCeiling.Should().Be(-24);
+            _builder.Editor.MixerSideTab = 1;
+            MusicEditorViewTestsBuilder.Settle();
+            output.IsEffectivelyVisible.Should().BeFalse("the mix states are the other tab");
+        });
+    }
 }

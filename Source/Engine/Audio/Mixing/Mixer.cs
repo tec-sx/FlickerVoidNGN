@@ -285,6 +285,10 @@ public sealed class Mixer
                     _reverb.Size = command.Size;
                     _reverb.Damping = command.Right;
                     break;
+                case MixerCommandKind.SetLimiter:
+                    _limiter.InputGain = command.Left;
+                    _limiter.Ceiling = command.Right;
+                    break;
                 case MixerCommandKind.PauseBus:
                     _buses[(int)command.Bus].Paused = command.Paused;
                     break;

@@ -63,5 +63,8 @@ public readonly record struct MixerCommand
         new() { Kind = MixerCommandKind.SetReverb, Left = wet, Right = damping, Size = size };
 
     /// <summary>Holds a bus's voices where they are, silent, or lets them go on.</summary>
+    /// <summary>Sets the master limiter's input gain and ceiling, both as linear gains.</summary>
+    public static MixerCommand SetLimiter(float inputGain, float ceiling) => new() { Kind = MixerCommandKind.SetLimiter, Left = inputGain, Right = ceiling };
+
     public static MixerCommand PauseBus(AudioBus bus, bool paused) => new() { Kind = MixerCommandKind.PauseBus, Bus = bus, Paused = paused };
 }

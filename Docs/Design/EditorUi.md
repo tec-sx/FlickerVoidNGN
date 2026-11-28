@@ -72,7 +72,7 @@ What every editor view builds from (rule R28); the measures are in `Design/Timel
 | `Transport` | `Controls/Timelines` | The 34 px bar over an `ITransport`: play or pause, stop, loop, the position (15 px semibold), the clock time, then the editor's fields (`transportField`: 22 px, its name faint) and tools. |
 | `TriggerButton` | `Controls/Timelines` | A 24 px trigger for a cue or a shot: a 16 px key box, the icon, the name and a note; washed while idle, filled while live, dashed and glowing while queued. |
 | `BeatPulse` | `Controls/Timelines` | The one clock queued things pulse on. |
-| `ChannelStrip` | `Controls/Mix` | An 88 px mixer strip: the name under a 3 px tint, fader, two meters and the dB scale, the route, gain, mute and solo; a bus strip in bold; at 55% while its mixer marks it `IsSilent`. `Fader`, `LevelMeter`, `FaderScale` and `GainBar` are its parts. |
+| `ChannelStrip` | `Controls/Mix` | An 88 px mixer strip: the name under a 3 px tint, fader, two meters and the dB scale, the route, gain, mute and solo; a bus strip in bold; at 55% while its mixer marks it `IsSilent`; its meters hold the peak as a line (`PeakHold`, red when `IsClipped`), and clicking one runs `ResetHoldsCommand`. `Fader`, `LevelMeter`, `FaderScale` and `GainBar` are its parts. |
 | `ButtonGroup` | `Controls/Timelines` | Joined tabs on a 26 px bar, the chosen one raised with an accent bar at its foot; with `chips`, rounded filters. |
 | `ItemList` | `Controls/Lists` | A list with Ctrl and Shift clicks, Ctrl+A and a right-click that keeps the selection (`ListSelection<T>`), with tick and dash marks in menus (`SelectionMarks`). |
 | `PillFilter` | `Controls/Lists` | A wrapping row of 20 px pills with counts, one or several chosen, and an add pill. |

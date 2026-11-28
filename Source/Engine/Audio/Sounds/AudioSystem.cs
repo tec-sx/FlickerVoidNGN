@@ -557,6 +557,11 @@ public sealed partial class AudioSystem : BaseSystem<World, GameTime>, IAudioEng
             MixerCommand set = MixerCommand.SetBus(bus, gain, cutoff);
             Mixer.Send(in set);
         }
+
+        float input = Settings.GetLimiterInput();
+        float ceiling = Settings.GetCeiling();
+        MixerCommand limit = MixerCommand.SetLimiter(input, ceiling);
+        Mixer.Send(in limit);
     }
 
     private void HandleSettingsChanged()

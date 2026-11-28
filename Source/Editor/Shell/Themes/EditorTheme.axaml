@@ -806,7 +806,8 @@
     </ControlTheme>
 
     <!-- A channel strip: 88 px, its name on a raised 22 px header under a 3 px bar of its colour, the fader, two meters and the
-         scale, the route, the gain and mute and solo; a bus's name bold on the base colour; a strip marked silent at 55%. -->
+         scale, the route, the gain and mute and solo; a bus's name bold on the base colour; a strip marked silent at 55%. The meters
+         hold the peak as a line; clicking one clears the holds. -->
     <ControlTheme x:Key="{x:Type mix:ChannelStrip}" TargetType="mix:ChannelStrip">
       <Setter Property="Width" Value="{x:Static mix:ChannelStrip.StripWidth}" />
       <Setter Property="Foreground" Value="{StaticResource EditorTextBrush}" />
@@ -831,8 +832,10 @@
               <Grid x:Name="PART_Fader" ColumnDefinitions="18,3,8,3,8,3,22" Width="68" HorizontalAlignment="Center" Margin="0,5,0,0">
                 <mix:Fader Grid.Column="0" Decibels="{Binding Decibels, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
                            Maximum="{TemplateBinding Maximum}" />
-                <mix:LevelMeter Grid.Column="2" Vertical="True" Level="{TemplateBinding Level}" Margin="0,8" />
-                <mix:LevelMeter Grid.Column="4" Vertical="True" Level="{TemplateBinding Level}" Margin="0,8" />
+                <mix:LevelMeter x:Name="PART_MeterLeft" Grid.Column="2" Vertical="True" Level="{TemplateBinding Level}" Hold="{TemplateBinding PeakHold}"
+                                IsClipped="{TemplateBinding IsClipped}" Margin="0,8" ToolTip.Tip="Click to clear the held peaks" />
+                <mix:LevelMeter x:Name="PART_MeterRight" Grid.Column="4" Vertical="True" Level="{TemplateBinding Level}" Hold="{TemplateBinding PeakHold}"
+                                IsClipped="{TemplateBinding IsClipped}" Margin="0,8" ToolTip.Tip="Click to clear the held peaks" />
                 <mix:FaderScale Grid.Column="6" />
               </Grid>
             </DockPanel>

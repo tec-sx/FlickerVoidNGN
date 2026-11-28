@@ -1,8 +1,11 @@
+using System.Windows.Input;
+
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Metadata;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
+using Avalonia.Input;
 using Avalonia.Media;
 
 namespace FlickerVoid.Editor.Controls.Mix;
@@ -11,6 +14,7 @@ namespace FlickerVoid.Editor.Controls.Mix;
 /// One channel of a mixer (rule R28): an 88 px strip with its name on a 22 px header under a 3 px bar of its colour, the fader,
 /// two meters and the scale, the route it goes to, its gain and mute and solo. A bus strip has its name bold on the base colour;
 /// one its mixer marks silent (a layer not heard now, a bus nothing reaches) fades to 55%, steadily, never with the meter's beat.
+/// Its meters hold the loudest peak as a line, red once it reached full scale; clicking a meter clears the holds.
 /// The music mixer's layers and buses are these; so will be any later mixer.
 /// </summary>
 [PseudoClasses(BusClass, SilentClass)]
@@ -28,6 +32,12 @@ public class ChannelStrip : TemplatedControl
     public static readonly StyledProperty<double> MaximumProperty = AvaloniaProperty.Register<ChannelStrip, double>(nameof(Maximum), 6);
 
     public static readonly StyledProperty<double> LevelProperty = AvaloniaProperty.Register<ChannelStrip, double>(nameof(Level));
+
+    public static readonly StyledProperty<double> PeakHoldProperty = AvaloniaProperty.Register<ChannelStrip, double>(nameof(PeakHold));
+
+    public static readonly StyledProperty<bool> IsClippedProperty = AvaloniaProperty.Register<ChannelStrip, bool>(nameof(IsClipped));
+
+    public static readonly StyledProperty<ICommand?> ResetHoldsCommandProperty = AvaloniaProperty.Register<ChannelStrip, ICommand?>(nameof(ResetHoldsCommand));
 
     public static readonly StyledProperty<string?> GainTextProperty = AvaloniaProperty.Register<ChannelStrip, string?>(nameof(GainText));
 
@@ -85,6 +95,25 @@ public class ChannelStrip : TemplatedControl
         set => SetValue(LevelProperty, value);
     }
 
+    public double PeakHold
+    {
+        get => GetValue(PeakHoldProperty);
+        set => SetValue(PeakHoldProperty, value);
+    }
+
+    public bool IsClipped
+    {
+        get => GetValue(IsClippedProperty);
+        set => SetValue(IsClippedProperty, value);
+    }
+
+    /// <summary>Run when a meter is clicked, to clear the held peaks.</summary>
+    public ICommand? ResetHoldsCommand
+    {
+        get => GetValue(ResetHoldsCommandProperty);
+        set => SetValue(ResetHoldsCommandProperty, value);
+    }
+
     public string? GainText
     {
         get => GetValue(GainTextProperty);
@@ -129,6 +158,15 @@ public class ChannelStrip : TemplatedControl
         set => SetValue(IsSilentProperty, value);
     }
 
+    protected override void OnApplyTemplate(TemplateAppliedEventArgs args)
+    {
+        base.OnApplyTemplate(args);
+        LevelMeter? left = args.NameScope.Find<LevelMeter>("PART_MeterLeft");
+        LevelMeter? right = args.NameScope.Find<LevelMeter>("PART_MeterRight");
+        left?.AddHandler(PointerPressedEvent, HandleMeterPressed);
+        right?.AddHandler(PointerPressedEvent, HandleMeterPressed);
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -142,5 +180,14 @@ public class ChannelStrip : TemplatedControl
     {
         PseudoClasses.Set(BusClass, IsBus);
         PseudoClasses.Set(SilentClass, IsSilent);
+    }
+
+    private void HandleMeterPressed(object? sender, PointerPressedEventArgs args)
+    {
+        if (ResetHoldsCommand is { } reset && reset.CanExecute(null))
+        {
+            reset.Execute(null);
+            args.Handled = true;
+        }
     }
 }

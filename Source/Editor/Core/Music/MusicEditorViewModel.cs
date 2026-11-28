@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Text.Json.Serialization.Metadata;
 
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -10,6 +11,7 @@ using FlickerVoid.Editor.Core.Timelines;
 using FlickerVoid.Engine.Audio.Devices;
 using FlickerVoid.Engine.Audio.Mixing;
 using FlickerVoid.Engine.Audio.Music;
+using FlickerVoid.Engine.Audio.Sounds;
 
 namespace FlickerVoid.Editor.Core.Music;
 
@@ -39,6 +41,9 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
     private readonly MusicCue _cue;
     private readonly string _path;
     private readonly Action _edited;
+
+    /// <summary>Marks the arrangement unsaved without starting the music again, for changes the playing music follows.</summary>
+    private readonly Action _markEdited;
     private readonly ClipCatalog _catalog;
     private readonly JsonTypeInfo _trackType;
     private readonly FindContentFiles? _files;
@@ -111,6 +116,10 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private int _dockTab;
 
+    /// <summary>The tab shown beside the mixer's strips: 0 the master's strip, 1 the mix states.</summary>
+    [ObservableProperty]
+    private int _mixerSideTab;
+
     [ObservableProperty]
     private bool _dockOpen = true;
 
@@ -121,12 +130,28 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private DayPace _dayPace;
 
+    /// <summary>The master strip's input: the decibels the whole mix is raised or lowered by before the limiter.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LimiterInputText))]
+    private double _limiterInput;
+
+    /// <summary>The master strip's output: the loudest the mix may get, in decibels under full scale.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LimiterCeilingText))]
+    private double _limiterCeiling = Math.Round(AudioSettings.DefaultCeilingDecibels, 2);
+
+    /// <summary>How far the limiter turns the mix down now, as a share of full scale, falling back as a meter does.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ReductionText))]
+    private double _reduction;
+
     public MusicEditorViewModel(string path, string title, MusicCue cue, JsonTypeInfo cueType, JsonTypeInfo trackType, Action edited, ClipCatalog catalog, MusicEditorServices? services = null, FindContentFiles? files = null)
     {
         _path = path;
         Title = title;
         _cue = cue;
         _services = services ?? new MusicEditorServices();
+        _markEdited = edited;
         _edited = () =>
         {
             edited();
@@ -299,6 +324,27 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         }
     }
 
+    public const double LimiterRange = 24;
+
+    public string LimiterInputText => FormatDecibels(LimiterInput);
+
+    public string LimiterCeilingText => FormatDecibels(LimiterCeiling);
+
+    /// <summary>The limiter's gain reduction in decibels, or a dash while it lets the mix through.</summary>
+    public string ReductionText
+    {
+        get
+        {
+            double gain = 1 - Reduction;
+            if (gain >= 0.9999)
+            {
+                return "0.0 dB";
+            }
+
+            return FormatDecibels(20 * Math.Log10(gain));
+        }
+    }
+
     /// <summary>How the sound keeps up, once a second: the mixer's share of the audio thread, late calls since Play, the limiter.</summary>
     public string AudioText => _readout?.Text ?? string.Empty;
 
@@ -416,7 +462,9 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
 
     public bool HasMixStates => MixStates.Count > 0;
 
-    public string StateHint => "Each layer goes to the bus under its fader. Layer faders belong to the arrangement, bus faders to the project. A mix state is a set of bus values the game blends to: turn one on to hear it.";
+    public string StateHint => "The game turns these on by itself: indoors, while talking, with the hub open, paused. Each changes some buses' volume or tone. Tick one to hear the arrangement as it will sound then.";
+
+    public string StripHint => "Everything heard goes through here last. The input raises or lowers the whole mix; the limiter then turns down any peak that would pass the output, so the mix never clips. The game starts at the same values (audio.LimiterInput and audio.LimiterCeiling in the project's settings).";
 
     partial void OnPlayheadChanged(double value)
     {
@@ -433,6 +481,58 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
     partial void OnLaneHeightChanged(double value) => OnPropertyChanged(nameof(ShowsLaneDetails));
 
     partial void OnDockHeightChanged(double value) => _services.SetDockHeight?.Invoke(value);
+
+    partial void OnLimiterInputChanged(double value)
+    {
+        double clamped = Math.Clamp(value, -LimiterRange, LimiterRange);
+        if (clamped != value)
+        {
+            LimiterInput = clamped;
+            return;
+        }
+
+        PushLimiter();
+    }
+
+    partial void OnLimiterCeilingChanged(double value)
+    {
+        double clamped = Math.Clamp(value, -LimiterRange, 0);
+        if (clamped != value)
+        {
+            LimiterCeiling = clamped;
+            return;
+        }
+
+        PushLimiter();
+    }
+
+    private static string FormatDecibels(double decibels) => string.Create(CultureInfo.InvariantCulture, $"{decibels:0.0} dB");
+
+    /// <summary>Clears every strip's held peak, as clicking a meter does.</summary>
+    [RelayCommand]
+    private void ResetHolds()
+    {
+        foreach (MusicTrackViewModel track in Tracks)
+        {
+            track.PeakHold = 0;
+        }
+
+        foreach (BusStripViewModel bus in Buses)
+        {
+            bus.PeakHold = 0;
+        }
+    }
+
+    private void PushLimiter()
+    {
+        if (_preview is null)
+        {
+            return;
+        }
+
+        _preview.Audio.Settings.LimiterInput.Value = (float)LimiterInput;
+        _preview.Audio.Settings.LimiterCeiling.Value = (float)LimiterCeiling;
+    }
 
     /// <summary>The transport's loop: <see cref="LoopPlayback"/>.</summary>
     public bool IsLooping
@@ -485,7 +585,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
 
     private MusicTrackViewModel MakeTrack(MusicTrack track)
     {
-        MusicTrackViewModel model = new(track, _trackType, _edited, _files, () => _cue.Tempo, () => _cue.Bus);
+        MusicTrackViewModel model = new(track, _trackType, _edited, _files, () => _cue.Tempo, () => _cue.Bus, _markEdited);
         model.MixChanged += PushTrackMix;
         return model;
     }
@@ -1146,6 +1246,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
 
         IsPlaying = true;
         _readout?.Reset();
+        ResetHolds();
         Restart();
     }
 
@@ -1184,6 +1285,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         {
             _preview = open();
             PushBuses();
+            PushLimiter();
             OnPropertyChanged(nameof(Problem));
             foreach (MixStateViewModel state in MixStates)
             {
@@ -1307,12 +1409,14 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         {
             double peak = _preview.Music.TakeLayerLevel(track.Track.Name, _cue.Bus);
             track.Level = MeterBallistics.Follow(track.Level, peak, elapsed);
+            track.PeakHold = Math.Max(track.PeakHold, peak);
         }
 
         foreach (BusStripViewModel bus in Buses)
         {
             double peak = _preview.Mixer.TakeBusPeak(bus.Bus);
             bus.Level = MeterBallistics.Follow(bus.Level, peak, elapsed);
+            bus.PeakHold = Math.Max(bus.PeakHold, peak);
         }
 
         RefreshSounding();
@@ -1360,7 +1464,9 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
     /// <summary>Gathers how the sound kept up into the readout, which changes once a second.</summary>
     private void ReadAudio(TimeSpan elapsed)
     {
-        int buffer = _preview!.DeviceBufferFrames;
+        float limit = _preview!.Mixer.TakeLimit();
+        Reduction = MeterBallistics.Follow(Reduction, 1 - limit, elapsed);
+        int buffer = _preview.DeviceBufferFrames;
         if (buffer == 0)
         {
             return;
@@ -1376,7 +1482,6 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         TimeSpan collections = paused - _paused;
         _paused = paused;
         AudioTimingReport timing = _preview.TakeTiming();
-        float limit = _preview.Mixer.TakeLimit();
         if (_readout.Add(timing, collections, limit, elapsed))
         {
             OnPropertyChanged(nameof(AudioText));

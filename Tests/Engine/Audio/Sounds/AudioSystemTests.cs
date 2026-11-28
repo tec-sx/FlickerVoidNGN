@@ -315,6 +315,35 @@ public sealed class AudioSystemTests : IDisposable
     }
 
     [Fact]
+    public void KeepsTheMixATenthOfADecibelUnderFullScale()
+    {
+        string sound = _builder.WithSound("Hum", "\"spatial\": false, \"loop\": true", 0.5f);
+        _builder.Audio.Play(sound);
+
+        _builder.Audio.Settings.LimiterInput.Value = 12;
+        _builder.Run();
+
+        (float left, _) = _builder.Hear();
+        left.Should().BeApproximately(0.98855f, 0.0001f);
+    }
+
+    [Fact]
+    public void LimitsTheMixAsTheSettingsSay()
+    {
+        string sound = _builder.WithSound("Hum", "\"spatial\": false, \"loop\": true", 0.5f);
+        _builder.Audio.Play(sound);
+
+        _builder.Audio.Settings.LimiterInput.Value = 6;
+        _builder.Audio.Settings.LimiterCeiling.Value = -12;
+        _builder.Run();
+
+        (float left, _) = _builder.Hear();
+        left.Should().BeApproximately(0.2512f, 0.001f, "raised 6 dB into a ceiling 12 dB under full scale");
+        _builder.Audio.Settings.LimiterCeiling.Value = 3;
+        _builder.Audio.Settings.GetCeiling().Should().Be(1, "the ceiling is never over full scale");
+    }
+
+    [Fact]
     public void PutsTheVolumesOnTheConsole()
     {
         string answer = _builder.Game.DebugConsole.Execute("audio.Music 0.25");

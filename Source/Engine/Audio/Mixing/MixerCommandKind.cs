@@ -10,4 +10,5 @@ public enum MixerCommandKind
     SetBus,
     PauseBus,
     SetReverb,
+    SetLimiter,
 }

@@ -312,6 +312,110 @@ public sealed class MusicEditorViewModelTests
     }
 
     [Fact]
+    public void ChangesALayersGainWhilePlayingWithoutStartingTheMusicAgain()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            File.WriteAllBytes(Path.Combine(folder, "Loop.wav"), Wav(48000 * 2));
+            ContentManager content = new(folder);
+            MusicCue cue = new() { Tempo = 120, Tracks = [new MusicTrack { Name = "Bass", Loop = "Loop.wav" }] };
+            using MusicPreview preview = new(content);
+            MusicEditorViewModel editor = Build(cue, new MusicEditorServices { Preview = () => preview });
+            editor.PlayCommand.Execute(null);
+            Pump(editor, 30);
+            long start = preview.Music.GetFrameOfBar(1, cue.Bus);
+            _edits = 0;
+
+            for (int step = 1; step <= 20; step++)
+            {
+                editor.Tracks[0].GainDb = -step * 0.5;
+            }
+
+            Pump(editor, 5);
+            preview.Music.GetFrameOfBar(1, cue.Bus).Should().Be(start, "a fader moves the level of what plays, it does not start it again");
+            cue.Tracks[0].Gain.Should().BeApproximately(0.3162f, 0.001f);
+            _edits.Should().Be(20, "each move is still an edit to save");
+            editor.StopCommand.Execute(null);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
+    public void HoldsEachStripsPeakAndMarksTheOnesThatWentOverFullScale()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            File.WriteAllBytes(Path.Combine(folder, "Loop.wav"), Wav(48000 * 2));
+            ContentManager content = new(folder);
+            MusicCue cue = new() { Tempo = 120, Tracks = [new MusicTrack { Name = "Bass", Loop = "Loop.wav", Gain = 2 }, new MusicTrack { Name = "Pad", Loop = "Loop.wav", Gain = 2 }] };
+            using MusicPreview preview = new(content);
+            MusicEditorViewModel editor = Build(cue, new MusicEditorServices { Preview = () => preview });
+            BusStripViewModel master = editor.Buses.First(strip => strip.Bus == AudioBus.Master);
+
+            editor.PlayCommand.Execute(null);
+            Pump(editor, 60);
+            double held = editor.Tracks[0].PeakHold;
+            editor.Tracks[0].Level = 0;
+            editor.Tick(TimeSpan.FromMilliseconds(10));
+
+            held.Should().BeInRange(0.5, 0.7, "a layer at +6 dB of a loop peaking near 0.3");
+            editor.Tracks[0].PeakHold.Should().BeGreaterThanOrEqualTo(held, "the hold stays at the loudest peak");
+            editor.Tracks[0].IsClipped.Should().BeFalse();
+            master.PeakHold.Should().BeGreaterThan(1);
+            master.IsClipped.Should().BeTrue("the two layers together went over full scale");
+            editor.ResetHoldsCommand.Execute(null);
+            master.PeakHold.Should().Be(0);
+            master.IsClipped.Should().BeFalse();
+            editor.StopCommand.Execute(null);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
+    public void LimitsThePreviewThroughTheMastersStrip()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            File.WriteAllBytes(Path.Combine(folder, "Loop.wav"), Wav(48000 * 2));
+            ContentManager content = new(folder);
+            MusicCue cue = new() { Tempo = 120, Tracks = [new MusicTrack { Name = "Bass", Loop = "Loop.wav" }] };
+            using MusicPreview preview = new(content);
+            MusicEditorViewModel editor = Build(cue, new MusicEditorServices { Preview = () => preview });
+
+            editor.LimiterCeiling.Should().Be(-0.1, "the mix stays a tenth of a decibel under full scale");
+            editor.LimiterInput.Should().Be(0);
+            editor.LimiterCeilingText.Should().Be("-0.1 dB");
+            editor.PlayCommand.Execute(null);
+            editor.LimiterInput = 30;
+            editor.LimiterCeiling = 2;
+            Pump(editor, 60);
+
+            editor.LimiterInput.Should().Be(24);
+            editor.LimiterCeiling.Should().Be(0, "the ceiling never goes over full scale");
+            preview.Audio.Settings.LimiterInput.Value.Should().Be(24);
+            preview.Audio.Settings.LimiterCeiling.Value.Should().Be(0);
+            editor.ReductionText.Should().StartWith("-").And.EndWith(" dB", "a loop raised 24 dB is turned down");
+            editor.StopCommand.Execute(null);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
     public void MarksTheStripsOfWhatIsHeardAndKeepsThemStillBetweenBeats()
     {
         string folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));

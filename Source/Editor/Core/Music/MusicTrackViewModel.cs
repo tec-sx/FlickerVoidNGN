@@ -33,6 +33,9 @@ public sealed partial class MusicTrackViewModel : ObservableObject
     private const string ScatterIcon = "Scatter";
 
     private readonly Action _edited;
+
+    /// <summary>Told of a gain change, which the playing music follows without starting again.</summary>
+    private readonly Action _gainEdited;
     private readonly Func<float> _cueTempo;
     private readonly Func<AudioBus> _cueBus;
 
@@ -45,6 +48,11 @@ public sealed partial class MusicTrackViewModel : ObservableObject
     /// <summary>The loudest sample the track put out lately, 0 to 1, falling away between ticks; drawn as its meter.</summary>
     [ObservableProperty]
     private double _level;
+
+    /// <summary>The loudest sample since the holds were last cleared, drawn as a line over the meter.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsClipped))]
+    private double _peakHold;
 
     [ObservableProperty]
     private IReadOnlyList<ArrangementClip> _clips = [];
@@ -64,10 +72,11 @@ public sealed partial class MusicTrackViewModel : ObservableObject
     [ObservableProperty]
     private bool _isSounding;
 
-    public MusicTrackViewModel(MusicTrack track, JsonTypeInfo typeInfo, Action edited, FindContentFiles? files, Func<float>? cueTempo = null, Func<AudioBus>? cueBus = null)
+    public MusicTrackViewModel(MusicTrack track, JsonTypeInfo typeInfo, Action edited, FindContentFiles? files, Func<float>? cueTempo = null, Func<AudioBus>? cueBus = null, Action? gainEdited = null)
     {
         Track = track;
         _edited = edited;
+        _gainEdited = gainEdited ?? edited;
         _cueTempo = cueTempo ?? (() => 0);
         _cueBus = cueBus ?? (() => AudioBus.Music);
         List<DataObjectViewModel> forms = [];
@@ -173,11 +182,15 @@ public sealed partial class MusicTrackViewModel : ObservableObject
             Track.Gain = FromDecibels(clamped);
             OnPropertyChanged();
             OnPropertyChanged(nameof(GainText));
-            _edited();
+            _gainEdited();
         }
     }
 
     public string GainText => $"{GainDb:0.0}";
+
+    /// <summary>Whether the held peak reached full scale, which turns the hold's line red.</summary>
+    public bool IsClipped => PeakHold >= 1;
+
 
     /// <summary>The name of the icon for when the layer plays: asked for, in some hours of the day, or always.</summary>
     public string PlaysIcon

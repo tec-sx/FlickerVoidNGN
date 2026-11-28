@@ -7,9 +7,10 @@
              xmlns:shell="using:FlickerVoid.Editor"
              xmlns:timelines="using:FlickerVoid.Editor.Controls.Timelines"
              x:Class="FlickerVoid.Editor.Music.MusicDockView"
-             x:DataType="coremusic:MusicEditorViewModel">
+             x:DataType="coremusic:MusicEditorViewModel"
+             x:Name="Root">
   <!-- The dock under the lanes: the Mixer (a strip for each layer of the arrangement, with the bus it goes to, a strip for each
-       bus, and the project's mix states), the Clip (the selected clip's file, found tempo, length and what stretches it to the
+       bus, and beside them the master's strip, a limiter with its input and output, and the project's mix states as a tab), the Clip (the selected clip's file, found tempo, length and what stretches it to the
        arrangement) and Live (what each layer is doing now). -->
   <DockPanel>
     <Border DockPanel.Dock="Top" Classes="dockTabs">
@@ -35,6 +36,8 @@
               <DataTemplate DataType="coremusic:MusicTrackViewModel">
                 <mix:ChannelStrip Title="{Binding Title}" Tint="{Binding Index, Converter={x:Static music:LayerTint.Brush}}"
                                   Decibels="{Binding GainDb, Mode=TwoWay}" Maximum="6" Level="{Binding Level}" GainText="{Binding GainText}"
+                                  PeakHold="{Binding PeakHold}" IsClipped="{Binding IsClipped}"
+                                  ResetHoldsCommand="{Binding #Root.((coremusic:MusicEditorViewModel)DataContext).ResetHoldsCommand}"
                                   IsMuted="{Binding Muted, Mode=TwoWay}" IsSoloed="{Binding Soloed, Mode=TwoWay}" IsSilent="{Binding !IsSounding}">
                   <mix:ChannelStrip.Route>
                     <ComboBox Classes="route" ItemsSource="{Binding BusChoices}" SelectedItem="{Binding BusChoice}" ToolTip.Tip="The bus this layer goes to" />
@@ -50,31 +53,53 @@
               <DataTemplate DataType="coremusic:BusStripViewModel">
                 <mix:ChannelStrip IsBus="True" Title="{Binding Name}" Tint="{DynamicResource EditorHintBrush}"
                                   Decibels="{Binding Decibels, Mode=TwoWay}" Maximum="0" Level="{Binding Level}" GainText="{Binding VolumeText}"
+                                  PeakHold="{Binding PeakHold}" IsClipped="{Binding IsClipped}"
+                                  ResetHoldsCommand="{Binding #Root.((coremusic:MusicEditorViewModel)DataContext).ResetHoldsCommand}"
                                   IsMuted="{Binding Muted, Mode=TwoWay}" IsSoloed="{Binding Soloed, Mode=TwoWay}" IsSilent="{Binding !IsSounding}" />
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
       </ScrollViewer>
-      <Border Grid.Column="1" Width="420" BorderBrush="{DynamicResource EditorLineBrush}" BorderThickness="1,0,0,0" Padding="12,8">
+      <Border Grid.Column="1" Width="420" BorderBrush="{DynamicResource EditorLineBrush}" BorderThickness="1,0,0,0" Padding="12,6,12,8">
         <DockPanel>
-          <TextBlock DockPanel.Dock="Bottom" Classes="hint small" TextWrapping="Wrap" Text="{Binding StateHint}" Margin="0,6,0,0" />
-          <DockPanel DockPanel.Dock="Top">
-            <Button DockPanel.Dock="Right" Classes="quiet" Command="{Binding EditMixCommand}"><TextBlock Text="Edit mix" /></Button>
-            <TextBlock Text="Mix states" Classes="muted small" FontWeight="SemiBold" VerticalAlignment="Center" />
+          <timelines:ButtonGroup DockPanel.Dock="Top" HorizontalAlignment="Left" SelectedIndex="{Binding MixerSideTab, Mode=TwoWay}" Margin="0,0,0,8">
+            <ListBoxItem><StackPanel Classes="tabHeader"><PathIcon Data="{x:Static shell:LucideIcons.Mixer}" /><TextBlock Text="Master strip" /></StackPanel></ListBoxItem>
+            <ListBoxItem><StackPanel Classes="tabHeader"><PathIcon Data="{x:Static shell:LucideIcons.Activity}" /><TextBlock Text="Mix states" /></StackPanel></ListBoxItem>
+          </timelines:ButtonGroup>
+          <DockPanel IsVisible="{Binding MixerSideTab, Converter={x:Static music:DockTabConverter.Instance}, ConverterParameter=0}">
+            <TextBlock DockPanel.Dock="Bottom" Classes="hint small" TextWrapping="Wrap" Text="{Binding StripHint}" Margin="0,6,0,0" />
+            <Grid x:Name="MasterStrip" ColumnDefinitions="80,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="8" VerticalAlignment="Top">
+              <TextBlock Grid.Row="0" Grid.ColumnSpan="2" Text="Limiter" Classes="muted small" FontWeight="SemiBold" />
+              <TextBlock Grid.Row="1" Text="Input" Classes="hint" VerticalAlignment="Center" />
+              <mix:GainBar x:Name="LimiterInputBar" Grid.Row="1" Grid.Column="1" Height="20" Minimum="-24" Maximum="24" ResetValue="0" Step="0.5" SilentAtMinimum="False"
+                           Decibels="{Binding LimiterInput, Mode=TwoWay}" ToolTip.Tip="Raises or lowers the whole mix before the limiter; double-click for 0 dB" />
+              <TextBlock Grid.Row="2" Text="Output" Classes="hint" VerticalAlignment="Center" />
+              <mix:GainBar x:Name="LimiterCeilingBar" Grid.Row="2" Grid.Column="1" Height="20" Minimum="-24" Maximum="0" ResetValue="-0.1" Step="0.1" SilentAtMinimum="False"
+                           Decibels="{Binding LimiterCeiling, Mode=TwoWay}" ToolTip.Tip="The loudest the mix may get; double-click for -0.1 dB" />
+              <TextBlock Grid.Row="3" Text="Reduction" Classes="hint" VerticalAlignment="Center" />
+              <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding ReductionText}" VerticalAlignment="Center" ToolTip.Tip="How far the limiter is turning the mix down now" />
+            </Grid>
           </DockPanel>
-          <ScrollViewer>
-            <ItemsControl ItemsSource="{Binding MixStates}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate DataType="coremusic:MixStateViewModel">
-                  <Grid ColumnDefinitions="150,*" Height="23">
-                    <CheckBox IsChecked="{Binding IsOn, Mode=TwoWay}" Content="{Binding Name}" />
-                    <TextBlock Grid.Column="1" Text="{Binding Summary}" Classes="hint" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                  </Grid>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </ScrollViewer>
+          <DockPanel IsVisible="{Binding MixerSideTab, Converter={x:Static music:DockTabConverter.Instance}, ConverterParameter=1}">
+            <TextBlock DockPanel.Dock="Bottom" Classes="hint small" TextWrapping="Wrap" Text="{Binding StateHint}" Margin="0,6,0,0" />
+            <DockPanel DockPanel.Dock="Top">
+              <Button DockPanel.Dock="Right" Classes="quiet" Command="{Binding EditMixCommand}"><TextBlock Text="Edit mix" /></Button>
+              <TextBlock Text="Situations of the game" Classes="muted small" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </DockPanel>
+            <ScrollViewer>
+              <ItemsControl ItemsSource="{Binding MixStates}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="coremusic:MixStateViewModel">
+                    <Grid ColumnDefinitions="150,*" Height="23">
+                      <CheckBox IsChecked="{Binding IsOn, Mode=TwoWay}" Content="{Binding Name}" />
+                      <TextBlock Grid.Column="1" Text="{Binding Summary}" Classes="hint" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </DockPanel>
         </DockPanel>
       </Border>
     </Grid>

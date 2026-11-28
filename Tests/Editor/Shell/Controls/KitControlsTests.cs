@@ -120,6 +120,27 @@ public sealed class KitControlsTests
     }
 
     [Fact]
+    public async Task HoldsTheStripsPeakOnItsMetersAndClearsItWhenAMeterIsClicked()
+    {
+        await _builder.Run(() => new ChannelStrip { Title = "Drums", Height = 230, Level = 0.2, PeakHold = 0.5, ResetHoldsCommand = _builder.AddCommand }, strip =>
+        {
+            LevelMeter left = KitControlsTestsBuilder.Part<LevelMeter>(strip, "PART_MeterLeft");
+            LevelMeter right = KitControlsTestsBuilder.Part<LevelMeter>(strip, "PART_MeterRight");
+
+            left.Hold.Should().Be(0.5);
+            right.Hold.Should().Be(0.5);
+            left.IsClipped.Should().BeFalse();
+            strip.IsClipped = true;
+            KitControlsTestsBuilder.Settle();
+            right.IsClipped.Should().BeTrue("the hold turns red once the peak reached full scale");
+
+            _builder.Click(left);
+
+            _builder.Adds.Should().Be(1, "clicking a meter clears the holds");
+        });
+    }
+
+    [Fact]
     public async Task FadesAStripMarkedSilentButNotOneBetweenBeats()
     {
         await _builder.Run(() => new ChannelStrip { Title = "Drums", Height = 230, Level = 0 }, strip =>

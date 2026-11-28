@@ -6,6 +6,9 @@ namespace FlickerVoid.Engine.Audio.Sounds;
 /// <summary>The volumes as console variables (<c>audio.</c>), which the settings file sets and the audio system follows.</summary>
 public sealed class AudioSettings
 {
+    /// <summary>The limiter's ceiling unless the settings say otherwise: a tenth of a decibel under full scale, so the mix never reaches it.</summary>
+    public const float DefaultCeilingDecibels = -0.1f;
+
     public AudioSettings()
     {
         Variables = [Master, Music, Ambience, Effects, Dialogue, Interface];
@@ -13,6 +16,9 @@ public sealed class AudioSettings
         {
             variable.Changed += HandleChanged;
         }
+
+        LimiterInput.Changed += HandleChanged;
+        LimiterCeiling.Changed += HandleChanged;
     }
 
     /// <summary>Raised when any of the variables is set.</summary>
@@ -30,7 +36,26 @@ public sealed class AudioSettings
 
     public ConsoleVariable<float> Interface { get; } = ConsoleVariable.Create("audio.Interface", "The volume of the interface's sounds, from 0 to 1.", 1f);
 
+    /// <summary>The volumes, one for each bus in the order of <see cref="AudioBus"/>.</summary>
     public IReadOnlyList<ConsoleVariable<float>> Variables { get; }
+
+    public ConsoleVariable<float> LimiterInput { get; } = ConsoleVariable.Create("audio.LimiterInput", "The decibels the whole mix is raised or lowered by before the limiter, from -24 to 24.", 0f);
+
+    public ConsoleVariable<float> LimiterCeiling { get; } = ConsoleVariable.Create("audio.LimiterCeiling", "The loudest the mix may get, in decibels from -24 to 0.", DefaultCeilingDecibels);
+
+    /// <summary>The limiter's input as a gain, held between -24 and +24 dB.</summary>
+    public float GetLimiterInput()
+    {
+        float decibels = Math.Clamp(LimiterInput.Value, -24, 24);
+        return MathF.Pow(10, decibels / 20);
+    }
+
+    /// <summary>The limiter's ceiling as a gain, held between -24 dB and full scale.</summary>
+    public float GetCeiling()
+    {
+        float decibels = Math.Clamp(LimiterCeiling.Value, -24, 0);
+        return MathF.Pow(10, decibels / 20);
+    }
 
     /// <summary>The volume of a bus, held between 0 and 1.</summary>
     public float GetVolume(AudioBus bus)
@@ -45,6 +70,9 @@ public sealed class AudioSettings
         {
             console.Add(variable);
         }
+
+        console.Add(LimiterInput);
+        console.Add(LimiterCeiling);
     }
 
     private void HandleChanged(float value)
