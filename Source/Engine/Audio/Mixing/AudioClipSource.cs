@@ -1,14 +1,14 @@
 namespace FlickerVoid.Engine.Audio.Mixing;
 
 /// <summary>Plays a clip at a pitch, once or looping, resampled to the mixer's rate by linear interpolation.</summary>
-public sealed class ClipSource : ISoundSource
+public sealed class AudioClipSource : ISoundSource
 {
     private readonly SoundClip _clip;
     private readonly bool _loop;
     private readonly double _step;
     private double _position;
 
-    public ClipSource(SoundClip clip, bool loop = false, float pitch = 1)
+    public AudioClipSource(SoundClip clip, bool loop = false, float pitch = 1)
     {
         _clip = clip;
         _loop = loop;

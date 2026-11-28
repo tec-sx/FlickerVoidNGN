@@ -25,7 +25,7 @@ public sealed class SpatialSourceTests : IDisposable
 
     private (double Left, double Right) Hear(Vector3 direction)
     {
-        using SpatialSource source = new(new ClipSource(Noise(48000)), _audio!) { Direction = direction };
+        using SpatialSource source = new(new AudioClipSource(Noise(48000)), _audio!) { Direction = direction };
         float[] block = new float[512 * 2];
         double left = 0;
         double right = 0;
@@ -66,7 +66,7 @@ public sealed class SpatialSourceTests : IDisposable
     public void ScalesTheSoundByItsGainAndEndsWithItsSource()
     {
         Assert.SkipUnless(_audio is not null, "Steam Audio's library is not built here.");
-        using SpatialSource source = new(new ClipSource(Noise(1000)), _audio!) { Direction = new Vector3(0, 0, -1), Gain = 0 };
+        using SpatialSource source = new(new AudioClipSource(Noise(1000)), _audio!) { Direction = new Vector3(0, 0, -1), Gain = 0 };
         float[] block = new float[2048 * 2];
 
         int frames = source.Read(block);

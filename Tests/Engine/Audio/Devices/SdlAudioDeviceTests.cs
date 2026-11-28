@@ -13,7 +13,7 @@ public sealed class SdlAudioDeviceTests
     {
         Mixer mixer = new();
         SoundClip clip = MixerTestsBuilder.Constant(480);
-        ClipSource source = new(clip);
+        AudioClipSource source = new(clip);
         MixerCommand play = MixerCommand.Play(1, source, AudioBus.Effects, 1, 1);
         mixer.Send(in play);
 

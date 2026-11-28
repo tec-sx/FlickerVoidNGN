@@ -328,7 +328,7 @@ public sealed class MixerTests
     public void FadesAVoiceInFromItsStart()
     {
         SoundClip clip = MixerTestsBuilder.Constant(5000);
-        ClipSource source = new(clip);
+        AudioClipSource source = new(clip);
         MixerCommand play = MixerCommand.PlayOnGrid(1, source, AudioBus.Music, 1, 100, 200);
         _builder.Mixer.Send(in play);
 
@@ -344,7 +344,7 @@ public sealed class MixerTests
     {
         SoundClip ramp = MixerTestsBuilder.Ramp(5000);
         _builder.Device.Render(1000);
-        ClipSource source = new(ramp);
+        AudioClipSource source = new(ramp);
         MixerCommand play = MixerCommand.PlayOnGrid(1, source, AudioBus.Music, 1, 400);
         _builder.Mixer.Send(in play);
 

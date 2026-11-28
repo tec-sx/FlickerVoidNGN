@@ -922,7 +922,7 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
 
     private int PlayOnce(SoundClip clip, AudioBus bus, float gain, long at)
     {
-        ClipSource source = new(clip);
+        AudioClipSource source = new(clip);
         int voice = _audio.TakeVoiceId();
         MixerCommand play = MixerCommand.PlayOnGrid(voice, source, bus, gain, at);
         Mixer.Send(in play);

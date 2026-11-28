@@ -261,7 +261,7 @@ public sealed partial class AudioSystem : BaseSystem<World, GameTime>, IAudioEng
         float quieter = _random.NextSingle() * definition.GainVariation;
         float detune = ((_random.NextSingle() * 2) - 1) * definition.PitchVariation;
         float pitch = definition.Pitch * (1 + detune);
-        ClipSource clipSource = new(clip, definition.Loop, pitch);
+        AudioClipSource clipSource = new(clip, definition.Loop, pitch);
         ISoundSource source = clipSource;
         bool placed = position is not null || entity != Entity.Null;
         Playing playing = new()
