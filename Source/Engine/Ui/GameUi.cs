@@ -8,6 +8,7 @@ using FlickerVoid.Engine.Hosting;
 using FlickerVoid.Engine.Platform.Input;
 using FlickerVoid.Engine.Platform.Windowing;
 using FlickerVoid.Engine.Ui.Drawing;
+using FlickerVoid.Engine.Ui.Stages;
 using FlickerVoid.Engine.Ui.Surfaces;
 
 using Silk.NET.Maths;
@@ -16,7 +17,8 @@ namespace FlickerVoid.Engine.Ui;
 
 /// <summary>
 /// The game's interface, Avalonia controls drawn over the scene each frame at the window's size, with the window's mouse and keys
-/// handed to them; while the pointer is over a control it keeps the mouse's buttons from the game. Start <see cref="UiPlatform"/> first.
+/// handed to them; while the pointer is over a control it keeps the mouse's buttons from the game. The shown stages of
+/// <see cref="Stages"/> are rendered in the same frame and drawn over the controls at their views. Start <see cref="UiPlatform"/> first.
 /// </summary>
 public sealed class GameUi : IFrameOverlay, IPointerCapture
 {
@@ -33,6 +35,9 @@ public sealed class GameUi : IFrameOverlay, IPointerCapture
     }
 
     public UiSurface Surface { get; }
+
+    /// <summary>The stages its controls show, drawn over them where their views are; null shows none.</summary>
+    public StageSystem? Stages { get; set; }
 
     /// <summary>Whether the interface is drawn and given input.</summary>
     public bool Visible { get; set; } = true;
@@ -63,6 +68,18 @@ public sealed class GameUi : IFrameOverlay, IPointerCapture
         }
 
         _renderer.Draw(commands, target, Surface);
+        if (Stages is null)
+        {
+            return;
+        }
+
+        foreach (Stage stage in Stages.Stages)
+        {
+            if (stage.Draw(commands))
+            {
+                _renderer.DrawLayer(commands, target, stage.Texture!, stage.Area.X, stage.Area.Y);
+            }
+        }
     }
 
     public void Dispose()

@@ -3,6 +3,7 @@ using Arch.Core;
 using System.Numerics;
 
 using Avalonia;
+using Avalonia.Controls;
 
 using FlickerVoid.Engine.Platform.Input;
 using FlickerVoid.Engine.Ui.Surfaces;
@@ -28,19 +29,19 @@ public sealed class StageTests : IDisposable
     }
 
     [Fact]
-    public void RendersTheCamerasViewIntoABitmapWhileShown()
+    public void DrawsTheCamerasViewIntoATextureOnlyWhileShown()
     {
         Stage stage = _builder.Build();
-        int rendered = 0;
-        stage.Rendered += () => rendered++;
 
-        stage.Update(1f / 60);
-        stage.Size = new PixelSize(64, 48);
+        bool hidden = _builder.Draw(stage);
+        stage.Area = new PixelRect(0, 0, 64, 48);
         stage.IsShown = true;
-        stage.Update(1f / 60);
+        bool shown = _builder.Draw(stage);
 
-        rendered.Should().Be(1, "a hidden stage draws nothing");
-        stage.Bitmap!.PixelSize.Should().Be(new PixelSize(64, 48));
+        hidden.Should().BeFalse("a hidden stage draws nothing");
+        shown.Should().BeTrue();
+        stage.Texture!.Description.Width.Should().Be(64);
+        stage.Texture.Description.Height.Should().Be(48);
         _builder.Errors.Should().BeEmpty();
     }
 
@@ -56,24 +57,58 @@ public sealed class StageTests : IDisposable
     }
 
     [Fact]
-    public void ItsViewShowsItAtItsSizeAndTurnsItWhenDragged()
+    public void ItsViewShowsItAtItsPlaceAndSizeAndTurnsItWhenDragged()
     {
         Stage stage = _builder.Build();
-        StageView view = new() { Stage = stage, Width = 80, Height = 60 };
-        using UiSurface surface = new(view, 80, 60);
+        StageView view = StageTestsBuilder.View(stage);
+        using UiSurface surface = new(StageTestsBuilder.Room(view), 120, 90);
         InputState input = new();
         surface.Update(input);
 
-        input.MoveMouse(new Vector2(20, 30));
+        input.MoveMouse(new Vector2(30, 35));
         surface.Update(input);
         input.PressButton(Silk.NET.Input.MouseButton.Left);
         surface.Update(input);
         input.EndFrame();
-        input.MoveMouse(new Vector2(40, 30));
+        input.MoveMouse(new Vector2(50, 35));
         surface.Update(input);
 
         stage.IsShown.Should().BeTrue();
-        stage.Size.Should().Be(new PixelSize(80, 60));
+        stage.Area.Should().Be(new PixelRect(10, 5, 80, 60));
         _builder.Yaw(stage).Should().BeApproximately(10, 0.01f);
+    }
+
+    [Fact]
+    public void ItsViewLeavesTheInterfacesDrawingUnchangedAsTheStageTurns()
+    {
+        Stage stage = _builder.Build();
+        StageView view = StageTestsBuilder.View(stage);
+        using UiSurface surface = new(StageTestsBuilder.Room(view), 120, 90);
+        InputState input = new();
+        surface.Update(input);
+        surface.Draw();
+
+        stage.Update(0.5f);
+        _builder.Draw(stage);
+        surface.Update(input);
+        bool changed = surface.Draw();
+
+        changed.Should().BeFalse("the interface draws the stage on the GPU, not into its controls");
+    }
+
+    [Fact]
+    public void HidesWhenItsViewLeavesTheInterface()
+    {
+        Stage stage = _builder.Build();
+        StageView view = StageTestsBuilder.View(stage);
+        Grid room = StageTestsBuilder.Room(view);
+        using UiSurface surface = new(room, 120, 90);
+        InputState input = new();
+        surface.Update(input);
+
+        room.Children.Clear();
+        surface.Update(input);
+
+        stage.IsShown.Should().BeFalse();
     }
 }
