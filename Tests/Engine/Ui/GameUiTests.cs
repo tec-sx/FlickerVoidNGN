@@ -80,4 +80,20 @@ public sealed class GameUiTests : IDisposable
 
         GameUiTestsBuilder.At(pixels, 10, 10).Should().Be(0xFF00FF00);
     }
+
+    [Fact]
+    public void DrawsItsShownStagesOverItsControlsInsideTheirViews()
+    {
+        _builder.WithStage();
+
+        uint[] pixels = _builder.RenderFrame();
+
+        GameUiTestsBuilder.At(pixels, 240, 130).Should().Be(0xFF000000, "the stage's black covers its view");
+        GameUiTestsBuilder.At(pixels, 200, 100).Should().Be(0xFF000000);
+        GameUiTestsBuilder.At(pixels, 279, 159).Should().Be(0xFF000000);
+        GameUiTestsBuilder.At(pixels, 199, 130).Should().Be(GameUiTestsBuilder.Scene, "the stage stays inside its view");
+        GameUiTestsBuilder.At(pixels, 280, 130).Should().Be(GameUiTestsBuilder.Scene);
+        GameUiTestsBuilder.At(pixels, 240, 160).Should().Be(GameUiTestsBuilder.Scene);
+        GameUiTestsBuilder.At(pixels, 10, 10).Should().Be(0xFF0000FF);
+    }
 }
