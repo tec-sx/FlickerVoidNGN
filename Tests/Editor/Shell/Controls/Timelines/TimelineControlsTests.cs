@@ -70,6 +70,25 @@ public sealed class TimelineControlsTests
     }
 
     [Fact]
+    public async Task SetsTheCursorOnlyWhenWhatIsUnderThePointerChanges()
+    {
+        await _builder.Run(() =>
+        {
+            Func<int> changes = TimelineControlsTestsBuilder.CountCursorChanges(_builder.Lanes);
+
+            _builder.Move(_builder.Lanes, new Point(150, 40));
+            _builder.Move(_builder.Lanes, new Point(160, 40));
+            _builder.Move(_builder.Lanes, new Point(170, 40));
+            Cursor? overClip = _builder.Lanes.Cursor;
+            _builder.Move(_builder.Lanes, new Point(400, 40));
+
+            overClip.Should().NotBeSameAs(Cursor.Default, "the clip can be moved");
+            _builder.Lanes.Cursor.Should().BeSameAs(Cursor.Default);
+            changes().Should().Be(2, "the window sets the system's cursor on each change, so moving over the same thing changes nothing");
+        });
+    }
+
+    [Fact]
     public async Task ZoomsWithTheWheelAboutThePointer()
     {
         await _builder.Run(() =>

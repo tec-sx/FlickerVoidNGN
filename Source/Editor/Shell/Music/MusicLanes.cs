@@ -30,6 +30,9 @@ public sealed class MusicLanes : Control
     private const double EdgeGrab = 6;
     private const double Handle = 12;
 
+    private readonly Cursor _hand = new(StandardCursorType.Hand);
+    private readonly Cursor _resize = new(StandardCursorType.SizeWestEast);
+
     private enum Drag { None, Seek, SpanMove, SpanOn, SpanOff, Notifier, LoopSize, FadeIn, FadeOut }
 
     private Drag _drag;
@@ -670,16 +673,18 @@ public sealed class MusicLanes : Control
         editor.SetSpan(_row, moved);
     }
 
+    /// <summary>
+    /// Shows the hand over the ruler and the resize arrow over a loop's end. The cursors are kept, so moving over the same thing
+    /// sets the same cursor, which changes nothing; each change sets the system's cursor.
+    /// </summary>
     private void UpdateCursor(MusicEditorViewModel editor, Point point)
     {
-        Cursor = Cursor.Default;
+        Cursor cursor = Cursor.Default;
         if (point.Y < RowsTop)
         {
-            Cursor = new Cursor(StandardCursorType.Hand);
-            return;
+            cursor = _hand;
         }
-
-        if (point.Y >= TracksTop)
+        else if (point.Y >= TracksTop)
         {
             int index = (int)((point.Y - TracksTop) / LaneHeight);
             if (index >= 0 && index < editor.Tracks.Count)
@@ -688,12 +693,14 @@ public sealed class MusicLanes : Control
                 {
                     if (Math.Abs(point.X - ((clip.Start + clip.Length) * editor.BarWidth)) <= EdgeGrab)
                     {
-                        Cursor = new Cursor(StandardCursorType.SizeWestEast);
-                        return;
+                        cursor = _resize;
+                        break;
                     }
                 }
             }
         }
+
+        Cursor = cursor;
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs args)

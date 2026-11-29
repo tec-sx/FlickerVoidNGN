@@ -16,6 +16,8 @@ namespace FlickerVoid.Editor.Controls.Timelines;
 public sealed class TimelineLanes : TimelineControl
 {
     private readonly List<TimeTick> _ticks = [];
+    private readonly Cursor _hand = new(StandardCursorType.Hand);
+    private readonly Cursor _resize = new(StandardCursorType.SizeWestEast);
     private TimelineDrag? _drag;
 
     static TimelineLanes()
@@ -173,7 +175,10 @@ public sealed class TimelineLanes : TimelineControl
         TimelineDrawing.HorizontalLine(context, colors.Line, area.Bottom - 1, area.Left, area.Right);
     }
 
-    /// <summary>Shows a resize arrow over the edges of what can be resized, and the hand over what can be moved.</summary>
+    /// <summary>
+    /// Shows a resize arrow over the edges of what can be resized, and the hand over what can be moved. The cursors are kept, so
+    /// moving over the same thing sets the same cursor, which changes nothing; each change sets the system's cursor.
+    /// </summary>
     private void UpdateCursor(Point position)
     {
         if (Timeline is not { } timeline)
@@ -182,12 +187,11 @@ public sealed class TimelineLanes : TimelineControl
         }
 
         TimelineHit hit = TimelineEdit.HitLanes(timeline, position.X, position.Y);
-        StandardCursorType type = hit.Kind switch
+        Cursor = hit.Kind switch
         {
-            TimelineHitKind.ItemStart or TimelineHitKind.ItemEnd => StandardCursorType.SizeWestEast,
-            TimelineHitKind.Item when hit.Item is { CanMove: true } => StandardCursorType.Hand,
-            _ => StandardCursorType.Arrow,
+            TimelineHitKind.ItemStart or TimelineHitKind.ItemEnd => _resize,
+            TimelineHitKind.Item when hit.Item is { CanMove: true } => _hand,
+            _ => Cursor.Default,
         };
-        Cursor = new Cursor(type);
     }
 }

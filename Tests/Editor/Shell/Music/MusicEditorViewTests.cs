@@ -62,6 +62,25 @@ public sealed class MusicEditorViewTests
     }
 
     [Fact]
+    public async Task SetsTheCursorOnlyWhenWhatIsUnderThePointerChanges()
+    {
+        await _builder.Run(() =>
+        {
+            Func<int> changes = MusicEditorViewTestsBuilder.CountCursorChanges(_builder.Lanes);
+
+            _builder.Move(_builder.Lanes, new Point(100, 5));
+            _builder.Move(_builder.Lanes, new Point(120, 5));
+            _builder.Move(_builder.Lanes, new Point(140, 5));
+            Cursor? overRuler = _builder.Lanes.Cursor;
+            _builder.Move(_builder.Lanes, new Point(60, _builder.Lanes.TracksTop + 10));
+
+            overRuler.Should().NotBeSameAs(Cursor.Default, "a press on the ruler moves the playhead");
+            _builder.Lanes.Cursor.Should().BeSameAs(Cursor.Default);
+            changes().Should().Be(2, "the window sets the system's cursor on each change, so moving over the same thing changes nothing");
+        });
+    }
+
+    [Fact]
     public async Task ScrollsOverTheHeadersInsteadOfZooming()
     {
         await _builder.Run(() =>

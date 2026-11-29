@@ -54,6 +54,28 @@ internal sealed class TimelineControlsTestsBuilder
         Settle();
     }
 
+    /// <summary>Moves the pointer over a point of the control with no button held.</summary>
+    public void Move(Control control, Point at)
+    {
+        Point point = control.TranslatePoint(at, _window!)!.Value;
+        _window!.MouseMove(point);
+        Settle();
+    }
+
+    /// <summary>Counts each time the control's cursor changes from now on; the window sets the system's cursor on each change.</summary>
+    public static Func<int> CountCursorChanges(Control control)
+    {
+        int changes = 0;
+        control.PropertyChanged += (_, args) =>
+        {
+            if (args.Property == InputElement.CursorProperty)
+            {
+                changes++;
+            }
+        };
+        return () => changes;
+    }
+
     public void Click(Control control, Point at, RawInputModifiers modifiers = RawInputModifiers.None)
     {
         Point point = control.TranslatePoint(at, _window!)!.Value;
