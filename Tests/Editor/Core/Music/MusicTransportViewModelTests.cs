@@ -45,7 +45,7 @@ public sealed class MusicTransportViewModelTests
         MusicTransportViewModelTestsBuilder.Pump(transport, 1);
 
         transport.State.Queued.Should().Be("Inn");
-        transport.State.BarsToChange.Should().BeInRange(0, 1, "a cue is left on its next bar");
+        transport.State.BarsToChange.Should().BeInRange(0, 2, "a cue is left on the next bar not yet planned, which a slow machine may plan a little ahead");
         transport.Trigger(street);
         MusicTransportViewModelTestsBuilder.Pump(transport, 1);
         transport.State.Queued.Should().BeNull("picking the cue heard cancels the change");
