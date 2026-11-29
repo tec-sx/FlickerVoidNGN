@@ -1,12 +1,14 @@
+using FlickerVoid.Engine.Gameplay.Tags;
+
 namespace FlickerVoid.Engine.Audio.Music;
 
-/// <summary>Asks for tracks by name while a trigger activator stands in the entity's trigger area, such as the drums of a room.</summary>
+/// <summary>Asks for music by tags while a trigger activator stands in the entity's trigger area, such as the inn's cue in its room.</summary>
 public struct MusicArea
 {
     public MusicArea()
     {
     }
 
-    /// <summary>The names of the tracks, in whichever cue is playing.</summary>
-    public List<string> Layers { get; set; } = [];
+    /// <summary>The tags asked for: they bring in the cues, layers and shots that carry them, in whichever arrangement plays.</summary>
+    public List<Tag> Asks { get; set; } = [];
 }

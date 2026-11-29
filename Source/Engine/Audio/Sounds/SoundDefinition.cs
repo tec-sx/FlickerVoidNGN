@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using FlickerVoid.Engine.Audio.Mixing;
+using FlickerVoid.Engine.Gameplay.Tags;
 using FlickerVoid.Engine.Runtime.Components;
 
 namespace FlickerVoid.Engine.Audio.Sounds;
@@ -30,6 +31,9 @@ public sealed class SoundDefinition
     public float PitchVariation { get; set; }
 
     public AudioBusType Bus { get; set; } = AudioBusType.Effects;
+
+    /// <summary>The group of sounds it belongs to (a tag under <c>Sound</c>), from which a music layer of that group picks its clips; empty for none.</summary>
+    public Tag Group { get; set; }
 
     /// <summary>Whether it is heard from where it is played, fading with distance and panned; otherwise it plays as it is.</summary>
     public bool Spatial { get; set; } = true;

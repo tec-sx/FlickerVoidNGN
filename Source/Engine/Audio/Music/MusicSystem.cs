@@ -17,39 +17,45 @@ using Microsoft.Extensions.Logging;
 namespace FlickerVoid.Engine.Audio.Music;
 
 /// <summary>
-/// Plays <c>music</c> data assets as layers (a frame system and the <see cref="IMusicPlayer"/> service). Each bus has a stack of
-/// cues, the top one heard; a cue's grid is counted in the mixer's frames from the frame its first bar began on, so every track
-/// starts and stops on an exact frame of it. Each frame the system finds which tracks of the cue heard are wanted (asked for by a
-/// <see cref="MusicArea"/> someone stands in or by a script, and passing their conditions) and brings the others in or out on
-/// the grid, with their fills; throws the scatter tracks' sounds around the listener; and sends <see cref="MusicBeatEvent"/>s.
-/// A cue pushed over another holds it at the bar it reached, and it continues from there. Saves keep the cues and their bars.
+/// Plays <c>music</c> data assets (a frame system and the <see cref="IMusicPlayer"/> service). Each bus has a stack of
+/// arrangements, the top one heard, each decided by its own <see cref="MusicSequencer"/>. Each frame the system gathers the tags
+/// asked for (by the <see cref="MusicArea"/>s someone stands in and by scripts), tells the top sequencers which cue is wanted (the
+/// most recently asked) and which layers (asked, passing their conditions), fires the shots of tags newly asked, sends what the
+/// sequencers decided to the mixer with each layer's gain, mute and solo on it, raises their events on <c>Game.Events</c>, and
+/// throws the scatter layers' sounds around the listener. An arrangement pushed over another holds it at the bar it reached, and
+/// it continues from there. Saves keep the arrangements, their bars and the tags scripts asked for.
 /// </summary>
 public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPlayer
 {
     /// <summary>How far ahead of the mixer a game schedules anything, so the command is there before its frame.</summary>
     public const int LookaheadFrames = 1024;
 
-    /// <summary>The frames a stopped loop fades over at least, so it ends without a click.</summary>
+    /// <summary>The frames a stopped clip fades over at least, so it ends without a click.</summary>
     public const int DeclickFrames = 240;
 
     private static readonly QueryDescription Areas = new QueryDescription().WithAll<MusicArea, TriggerArea>();
     private static readonly QueryDescription Activators = new QueryDescription().WithAll<TriggerActivator>();
     private static readonly QueryDescription Listeners = new QueryDescription().WithAll<AudioListener>();
     private static readonly QueryDescription Scenes = new QueryDescription().WithAll<SceneMusic>();
+    private static readonly AudioBusType[] ShotBuses = [AudioBusType.Music, AudioBusType.Ambience];
 
     private readonly Game _game;
     private readonly AudioSystem _audio;
     private readonly ILogger _logger;
     private readonly Dictionary<(SoundClip, double), SoundClip> _stretched = [];
     private readonly Random _random;
-    private readonly Dictionary<AudioBusType, List<CueState>> _stacks = [];
-    private readonly Dictionary<string, int> _requests = new(StringComparer.OrdinalIgnoreCase);
-    private readonly HashSet<string> _asked = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<AudioBusType, List<Playing>> _stacks = [];
+    private readonly Dictionary<Tag, int> _requests = [];
+    private readonly Dictionary<Tag, long> _asked = [];
+    private readonly HashSet<Tag> _askedNow = [];
+    private readonly List<Tag> _newlyAsked = [];
     private readonly HashSet<string> _warned = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<Entity> _activators = [];
     private readonly HashSet<string> _muted = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _soloed = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, float> _scales = new(StringComparer.OrdinalIgnoreCase);
+    private readonly MusicSequence _output = new();
+    private long _askCount;
     private double _now;
     private bool _sceneLeft;
 
@@ -71,186 +77,190 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
     /// </summary>
     public int Lookahead { get; set; } = LookaheadFrames;
 
-    /// <summary>Whether the tracks' <c>when</c> conditions are taken as true, as an editor auditioning a cue wants them.</summary>
+    /// <summary>Whether the layers' <c>when</c> conditions are taken as true, as an editor auditioning an arrangement wants them.</summary>
     public bool IgnoreConditions { get; set; }
 
     private Mixer Mixer => _audio.Mixer;
 
-    public void Play(string cue)
+    private long Horizon => Mixer.Position + Lookahead;
+
+    public void Play(string music)
     {
-        MusicCue? definition = FindCue(cue);
-        if (definition is null)
+        MusicArrangement? arrangement = FindArrangement(music);
+        if (arrangement is null)
         {
             return;
         }
 
-        List<CueState> stack = GetStackState(definition.Bus);
-        if (stack.Count > 0 && IsCue(stack[0], cue))
+        List<Playing> stack = GetStackState(arrangement.Bus);
+        if (stack.Count > 0 && IsNamed(stack[0], music))
         {
             return;
         }
 
-        CueState state = CreateState(cue, definition);
+        Playing playing = CreatePlaying(music, arrangement);
         if (stack.Count == 0)
         {
-            state.Start = Mixer.Position + Lookahead;
-            state.ActiveFrom = state.Start;
-            stack.Add(state);
+            Begin(playing, Horizon);
+            stack.Add(playing);
         }
         else if (stack.Count == 1)
         {
-            long at = NextBar(stack[0]);
-            Hold(stack[0], at);
-            state.Start = at;
-            state.ActiveFrom = at;
-            stack[0] = state;
+            long at = stack[0].Sequencer.NextLine(Horizon, MusicQuantize.Bar);
+            Halt(stack[0], at);
+            Begin(playing, at);
+            stack[0] = playing;
         }
         else
         {
-            state.Held = true;
-            stack[0] = state;
+            playing.Held = true;
+            stack[0] = playing;
         }
     }
 
     public void Stop(AudioBusType bus = AudioBusType.Music)
     {
-        List<CueState> stack = GetStackState(bus);
+        List<Playing> stack = GetStackState(bus);
         if (stack.Count == 0)
         {
             return;
         }
 
-        CueState top = stack[^1];
-        long at = NextBar(top);
-        Hold(top, at);
+        Playing top = stack[^1];
+        long at = top.Sequencer.NextLine(Horizon, MusicQuantize.Bar);
+        Halt(top, at);
         stack.Clear();
     }
 
-    public void Push(string cue)
+    public void Push(string music)
     {
-        MusicCue? definition = FindCue(cue);
-        if (definition is null)
+        MusicArrangement? arrangement = FindArrangement(music);
+        if (arrangement is null)
         {
             return;
         }
 
-        List<CueState> stack = GetStackState(definition.Bus);
-        if (definition.TempoFromBelow && stack.Count > 0)
+        List<Playing> stack = GetStackState(arrangement.Bus);
+        if (arrangement.TempoFromBelow && stack.Count > 0)
         {
-            definition = definition.WithGridOf(stack[^1].Cue);
+            arrangement = arrangement.WithGridOf(stack[^1].Sequencer.Arrangement);
         }
 
-        CueState state = CreateState(cue, definition);
-        long start = Mixer.Position + Lookahead;
+        Playing playing = CreatePlaying(music, arrangement);
+        long start = Horizon;
+        bool fills = false;
         if (stack.Count > 0)
         {
-            CueState top = stack[^1];
-            start = NextBar(top);
-            if (state.FillIn is { } fill)
-            {
-                PlayOnce(fill, definition.Bus, definition.Gain, start);
-                start += GridLength(definition, fill);
-            }
-
-            Hold(top, start);
+            Playing top = stack[^1];
+            UpdateWants(playing, MakeContext());
+            long lead = playing.Sequencer.GetFillInFrames();
+            start = top.Sequencer.NextLine(Horizon + lead, MusicQuantize.Bar);
+            top.HeldLayers = CountLayersOn(top);
+            top.HeldBar = Halt(top, start);
             top.Held = true;
-            top.HeldFrames = Math.Max(0, start - top.Start);
+            fills = true;
         }
 
-        state.Start = start;
-        state.ActiveFrom = start;
-        stack.Add(state);
+        Begin(playing, start, double.NaN, fills);
+        stack.Add(playing);
     }
 
     public void Pop(AudioBusType bus = AudioBusType.Music)
     {
-        List<CueState> stack = GetStackState(bus);
+        List<Playing> stack = GetStackState(bus);
         if (stack.Count < 2)
         {
             Stop(bus);
             return;
         }
 
-        CueState top = stack[^1];
-        CueState below = stack[^2];
-        long resume = NextBar(top);
-        Hold(top, resume);
-        if (top.FillOut is { } fill)
-        {
-            PlayOnce(fill, bus, top.Cue.Gain, resume);
-            resume += GridLength(top.Cue, fill);
-        }
-
-        below.HeldFrames = GetContinueFrames(below);
-        below.Start = resume - below.HeldFrames;
-        below.ActiveFrom = resume;
+        Playing top = stack[^1];
+        Playing below = stack[^2];
+        long resume = top.Sequencer.NextLine(Horizon, MusicQuantize.Bar);
+        Halt(top, resume, fillOuts: true);
         below.Held = false;
-        below.Fresh = true;
+        Begin(below, resume, below.HeldBar);
         stack.RemoveAt(stack.Count - 1);
     }
 
-    public void RequestLayer(string layer)
+    public void Ask(Tag tag)
     {
-        _requests.TryGetValue(layer, out int count);
-        _requests[layer] = count + 1;
+        _requests.TryGetValue(tag, out int count);
+        _requests[tag] = count + 1;
     }
 
-    public void ReleaseLayer(string layer)
+    public void Release(Tag tag)
     {
-        if (!_requests.TryGetValue(layer, out int count))
+        if (!_requests.TryGetValue(tag, out int count))
         {
             return;
         }
 
         if (count <= 1)
         {
-            _requests.Remove(layer);
+            _requests.Remove(tag);
         }
         else
         {
-            _requests[layer] = count - 1;
+            _requests[tag] = count - 1;
         }
     }
 
-    public void PlayStinger(string file, MusicQuantize quantize = MusicQuantize.Beat, float gain = 1)
+    public void PlayShot(string shot)
     {
-        SoundClip? clip = _audio.LoadClip(file);
-        if (clip is null)
+        foreach (AudioBusType bus in ShotBuses)
         {
-            return;
-        }
+            List<Playing> stack = GetStackState(bus);
+            if (stack.Count == 0)
+            {
+                continue;
+            }
 
-        long at = Mixer.Position + Lookahead;
-        List<CueState> stack = GetStackState(AudioBusType.Music);
-        if (stack.Count > 0)
-        {
-            CueState top = stack[^1];
-            long earliest = Math.Max(at, top.ActiveFrom);
-            at = NextLine(top, earliest, quantize);
+            Playing top = stack[^1];
+            int index = top.Sequencer.Arrangement.Shots.FindIndex(each => string.Equals(each.Name, shot, StringComparison.OrdinalIgnoreCase));
+            if (index >= 0)
+            {
+                top.Sequencer.FireShot(index, _output);
+                Apply(top);
+                return;
+            }
         }
-
-        PlayOnce(clip, AudioBusType.Music, gain, at);
     }
 
     public string? GetCurrent(AudioBusType bus = AudioBusType.Music)
     {
-        List<CueState> stack = GetStackState(bus);
+        List<Playing> stack = GetStackState(bus);
         return stack.Count == 0 ? null : stack[^1].Name;
     }
 
-    /// <summary>The cues of a bus's stack, the one heard first.</summary>
+    public string? GetCue(AudioBusType bus = AudioBusType.Music)
+    {
+        List<Playing> stack = GetStackState(bus);
+        return stack.Count == 0 ? null : stack[^1].Sequencer.GetCue(Mixer.Position);
+    }
+
+    public string? GetQueuedCue(AudioBusType bus = AudioBusType.Music)
+    {
+        List<Playing> stack = GetStackState(bus);
+        return stack.Count == 0 ? null : stack[^1].Sequencer.GetQueuedCue();
+    }
+
+    /// <summary>The arrangements of a bus's stack, the one heard first.</summary>
     public IReadOnlyList<MusicStackEntry> GetStack(AudioBusType bus)
     {
-        List<CueState> stack = GetStackState(bus);
+        List<Playing> stack = GetStackState(bus);
         List<MusicStackEntry> entries = [];
         for (int index = stack.Count - 1; index >= 0; index--)
         {
-            CueState state = stack[index];
-            double barFrames = BarFrames(state.Cue);
-            double played = state.Held ? state.HeldFrames : Mixer.Position - state.Start;
-            double bars = barFrames > 0 ? Math.Max(0, played) / barFrames : 0;
-            int layers = state.Held ? state.HeldLayers : state.Tracks.Count(track => track.On);
-            entries.Add(new MusicStackEntry(state.Name, state.Held, state.Held ? bars : 0, bars, layers));
+            Playing playing = stack[index];
+            if (playing.Held)
+            {
+                entries.Add(new MusicStackEntry(playing.Name, true, playing.HeldBar, playing.HeldLayers));
+                continue;
+            }
+
+            MusicPosition position = playing.Sequencer.GetPosition(Mixer.Position);
+            entries.Add(new MusicStackEntry(playing.Name, false, position.Bars + 1, CountLayersOn(playing)));
         }
 
         return entries;
@@ -258,131 +268,70 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
 
     public MusicPosition GetPosition(AudioBusType bus = AudioBusType.Music)
     {
-        List<CueState> stack = GetStackState(bus);
-        if (stack.Count == 0)
-        {
-            return new MusicPosition(1, 1, 0);
-        }
-
-        CueState top = stack[^1];
-        double beatFrames = BeatFrames(top.Cue);
-        long played = Mixer.Position - top.Start;
-        if (beatFrames <= 0 || played < 0)
-        {
-            return new MusicPosition(1, 1, 0);
-        }
-
-        double beats = played / beatFrames;
-        long beat = (long)beats;
-        int perBar = top.Cue.BeatsPerBar;
-        long bar = beat / perBar;
-        long inBar = beat % perBar;
-        return new MusicPosition((int)bar + 1, (int)inBar + 1, beats / perBar);
+        List<Playing> stack = GetStackState(bus);
+        return stack.Count == 0 ? new MusicPosition(1, 1, 0) : stack[^1].Sequencer.GetPosition(Mixer.Position);
     }
 
     public bool IsLayerOn(string layer, AudioBusType bus = AudioBusType.Music)
     {
-        List<CueState> stack = GetStackState(bus);
+        List<Playing> stack = GetStackState(bus);
         if (stack.Count == 0)
         {
             return false;
         }
 
-        foreach (TrackState track in stack[^1].Tracks)
-        {
-            if (track.On && string.Equals(track.Track.Name, layer, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-        }
-
-        return false;
+        MusicSequencer sequencer = stack[^1].Sequencer;
+        int index = FindLayer(sequencer.Arrangement, layer);
+        return index >= 0 && sequencer.IsLayerOn(index);
     }
 
-    /// <summary>The mixer frame a bar of the cue heard on a bus begins on, the bars counted from 1 with fractions; -1 without a cue or a tempo.</summary>
+    /// <summary>The mixer frame a bar of the arrangement heard on a bus is reached on this pass, counted from 1 with fractions; -1 without one or a tempo.</summary>
     public long GetFrameOfBar(double bar, AudioBusType bus = AudioBusType.Music)
     {
-        List<CueState> stack = GetStackState(bus);
-        if (stack.Count == 0)
-        {
-            return -1;
-        }
-
-        CueState top = stack[^1];
-        double barFrames = BarFrames(top.Cue);
-        if (barFrames <= 0)
-        {
-            return -1;
-        }
-
-        double frames = (bar - 1) * barFrames;
-        return top.Start + (long)Math.Round(frames);
+        List<Playing> stack = GetStackState(bus);
+        return stack.Count == 0 ? -1 : stack[^1].Sequencer.GetFrameOfBar(bar, Mixer.Position);
     }
 
     /// <summary>
-    /// Plays a cue held in memory, as an editor holds it while it is edited, in place of its bus's cues and from a bar, at once and
-    /// without fills; what is changed on the cue's values is heard as it plays.
+    /// Plays an arrangement held in memory, as an editor holds it while it is edited, in place of its bus's music and from a bar, at
+    /// once and without fills; the cue there stays wanted until something asks for another.
     /// </summary>
-    public void Preview(string name, MusicCue cue, double bar = 1)
+    public void Preview(string name, MusicArrangement arrangement, double bar = 1)
     {
-        StopNow(cue.Bus);
-        CueState state = CreateState(name, cue);
-        long at = Mixer.Position + Lookahead;
-        double behind = Math.Max(0, bar - 1) * BarFrames(cue);
-        state.Start = at - (long)Math.Round(behind);
-        state.ActiveFrom = at;
-        GetStackState(cue.Bus).Add(state);
+        StopNow(arrangement.Bus);
+        Playing playing = CreatePlaying(name, arrangement);
+        UpdateWants(playing, MakeContext());
+        playing.Sequencer.Seek(Horizon, bar, _output);
+        Apply(playing);
+        GetStackState(arrangement.Bus).Add(playing);
     }
 
     public void Seek(double bar, AudioBusType bus = AudioBusType.Music)
     {
-        List<CueState> stack = GetStackState(bus);
+        List<Playing> stack = GetStackState(bus);
         if (stack.Count == 0)
         {
             return;
         }
 
-        CueState top = stack[^1];
-        double barFrames = BarFrames(top.Cue);
-        if (barFrames <= 0)
-        {
-            return;
-        }
-
-        long at = Mixer.Position + Lookahead;
-        Hold(top, at);
-        double behind = Math.Max(0, bar - 1) * barFrames;
-        top.Start = at - (long)Math.Round(behind);
-        top.ActiveFrom = at;
-        top.Fresh = true;
-        top.Held = false;
-        top.LastBeat = -1;
-        top.LastBar = double.NaN;
-        top.ShotsUntil = 0;
+        Playing top = stack[^1];
+        top.Sequencer.Seek(Horizon, bar, _output);
+        Apply(top);
     }
 
     public void StopNow(AudioBusType bus = AudioBusType.Music)
     {
-        List<CueState> stack = GetStackState(bus);
-        long now = Mixer.Position;
-        foreach (CueState cue in stack)
+        List<Playing> stack = GetStackState(bus);
+        foreach (Playing playing in stack)
         {
-            Hold(cue, now);
-            foreach (TrackState track in cue.Tracks)
-            {
-                if (track.FillVoice != 0)
-                {
-                    MixerCommand stop = MixerCommand.Stop(track.FillVoice, DeclickFrames);
-                    Mixer.Send(in stop);
-                    track.FillVoice = 0;
-                }
-            }
+            playing.Sequencer.Stop(Mixer.Position, _output, now: true);
+            Apply(playing);
         }
 
         stack.Clear();
     }
 
-    public void SetTrackMuted(string layer, bool muted)
+    public void SetLayerMuted(string layer, bool muted)
     {
         if (muted)
         {
@@ -394,7 +343,7 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
         }
     }
 
-    public void SetTrackSoloed(string layer, bool soloed)
+    public void SetLayerSoloed(string layer, bool soloed)
     {
         if (soloed)
         {
@@ -406,30 +355,32 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
         }
     }
 
-    public void SetTrackGain(string layer, float gain)
+    public void SetLayerGain(string layer, float gain)
     {
         _scales[layer] = Math.Max(0, gain);
     }
 
     public float TakeLayerLevel(string layer, AudioBusType bus = AudioBusType.Music)
     {
-        List<CueState> stack = GetStackState(bus);
+        List<Playing> stack = GetStackState(bus);
         if (stack.Count == 0)
         {
             return 0;
         }
 
-        foreach (TrackState track in stack[^1].Tracks)
+        Playing top = stack[^1];
+        int index = FindLayer(top.Sequencer.Arrangement, layer);
+        float peak = 0;
+        foreach (PlayedVoice voice in top.Voices.Values)
         {
-            if (string.Equals(track.Track.Name, layer, StringComparison.OrdinalIgnoreCase))
+            if (index >= 0 && voice.Layer == index)
             {
-                float loop = track.LoopVoice == 0 ? 0 : Mixer.TakeVoicePeak(track.LoopVoice);
-                float fill = track.FillVoice == 0 ? 0 : Mixer.TakeVoicePeak(track.FillVoice);
-                return MathF.Max(loop, fill);
+                float level = Mixer.TakeVoicePeak(voice.Voice);
+                peak = MathF.Max(peak, level);
             }
         }
 
-        return 0;
+        return peak;
     }
 
     public override void Update(in GameTime t)
@@ -447,141 +398,38 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
 
         FindAsked();
         ConditionContext context = MakeContext();
-        foreach ((AudioBusType bus, List<CueState> stack) in _stacks)
+        long position = Mixer.Position;
+        foreach ((AudioBusType bus, List<Playing> stack) in _stacks)
         {
-            if (stack.Count == 0)
+            if (stack.Count == 0 || stack[^1].Held)
             {
                 continue;
             }
 
-            CueState top = stack[^1];
-            foreach (TrackState track in top.Tracks)
+            Playing top = stack[^1];
+            UpdateWants(top, context);
+            FireAskedShots(top);
+            top.Sequencer.Advance(position, Horizon, _output);
+            if (bus != AudioBusType.Music)
             {
-                bool wanted = IsWanted(track, context);
-                if (wanted && !track.On)
-                {
-                    TurnOn(top, track);
-                }
-                else if (!wanted && track.On)
-                {
-                    TurnOff(top, track);
-                }
-
-                if (track.On && track.LoopVoice != 0)
-                {
-                    ApplyGain(top, track);
-                }
-
-                if (track.On && track.Track.Scatter.Length > 0 && !_game.IsPaused && _now >= track.NextScatter)
-                {
-                    Scatter(track);
-                }
+                _output.Beat = null;
             }
 
-            top.Fresh = false;
-            if (bus == AudioBusType.Music)
+            Apply(top);
+            ApplyGains(top);
+            if (!_game.IsPaused)
             {
-                SendBeat(top);
+                Scatter(top, context);
             }
-
-            SendNotifies(top);
-            PlayShots(top);
         }
+
+        _newlyAsked.Clear();
     }
 
-    private static AudioBusType BusOf(CueState cue, MusicTrack track) => track.Bus ?? cue.Cue.Bus;
+    private static bool IsNamed(Playing playing, string music) => string.Equals(playing.Name, music, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Starts the sounds of the notifies whose bars come within the next frames, each on its frame of the grid.</summary>
-    private void PlayShots(CueState cue)
-    {
-        double barFrames = BarFrames(cue.Cue);
-        long soonest = Math.Max(Mixer.Position + Lookahead, cue.ActiveFrom);
-        long from = Math.Max(cue.ShotsUntil, soonest);
-        long until = Mixer.Position + (Lookahead * 3);
-        if (barFrames <= 0 || until <= from)
-        {
-            return;
-        }
-
-        cue.ShotsUntil = until;
-        int phrase = cue.Cue.PhraseBars;
-        foreach (MusicNotify notify in cue.Cue.Notifies)
-        {
-            if (notify.Sound.Length == 0)
-            {
-                continue;
-            }
-
-            double offset = (notify.Bar - 1) * barFrames;
-            if (!notify.Repeat || phrase <= 0)
-            {
-                PlayShot(cue, notify, cue.Start + (long)Math.Round(offset), from, until);
-                continue;
-            }
-
-            double phraseFrames = phrase * barFrames;
-            long first = (long)Math.Floor((from - cue.Start - offset) / phraseFrames);
-            long final = (long)Math.Floor((until - cue.Start - offset) / phraseFrames);
-            for (long round = Math.Max(0, first); round <= final; round++)
-            {
-                PlayShot(cue, notify, cue.Start + (long)Math.Round(offset + (round * phraseFrames)), from, until);
-            }
-        }
-    }
-
-    private void PlayShot(CueState cue, MusicNotify notify, long at, long from, long until)
-    {
-        if (at < from || at >= until)
-        {
-            return;
-        }
-
-        float gain = cue.Cue.Gain * notify.Gain;
-        AudioBusType bus = cue.Cue.Bus;
-        if (notify.Track.Length > 0)
-        {
-            TrackState? track = cue.Tracks.FirstOrDefault(track => string.Equals(track.Track.Name, notify.Track, StringComparison.OrdinalIgnoreCase));
-            if (track is null || !track.On)
-            {
-                return;
-            }
-
-            gain = TrackGain(cue, track) * notify.Gain;
-            bus = BusOf(cue, track.Track);
-        }
-
-        SoundClip? clip = _audio.LoadClip(notify.Sound);
-        if (clip is not null)
-        {
-            PlayOnce(clip, bus, gain, at);
-        }
-    }
-
-    private static bool IsCue(CueState state, string cue) => string.Equals(state.Name, cue, StringComparison.OrdinalIgnoreCase);
-
-    private static double BeatFrames(MusicCue cue) => cue.Tempo > 0 ? AudioFormat.SampleRate * 60.0 / cue.Tempo : 0;
-
-    private static long GetContinueFrames(CueState cue)
-    {
-        if (cue.Cue.ContinuePoints.Count == 0)
-        {
-            return cue.HeldFrames;
-        }
-
-        double barFrames = BarFrames(cue.Cue);
-        List<long> points = cue.Cue.ContinuePoints.Select(point => (long)Math.Round(Math.Max(0, point.Bar - 1) * barFrames)).Order().ToList();
-        foreach (long point in points)
-        {
-            if (point >= cue.HeldFrames)
-            {
-                return point;
-            }
-        }
-
-        return points[0];
-    }
-
-    private static double BarFrames(MusicCue cue) => BeatFrames(cue) * cue.BeatsPerBar;
+    private static int FindLayer(MusicArrangement arrangement, string layer) =>
+        arrangement.Layers.FindIndex(each => string.Equals(each.Name, layer, StringComparison.OrdinalIgnoreCase));
 
     private static long ClipFrames(SoundClip clip)
     {
@@ -589,44 +437,40 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
         return (long)Math.Round(frames);
     }
 
-    /// <summary>The frames a clip played once takes on a cue's grid: its length rounded to whole bars, at least one; its own length without a grid.</summary>
-    private static long GridLength(MusicCue cue, SoundClip clip)
+    private static int CountLayersOn(Playing playing)
     {
-        long frames = ClipFrames(clip);
-        double barFrames = BarFrames(cue);
-        if (barFrames <= 0)
+        int count = 0;
+        for (int layer = 0; layer < playing.Sequencer.Arrangement.Layers.Count; layer++)
         {
-            return frames;
+            if (playing.Sequencer.IsLayerOn(layer))
+            {
+                count++;
+            }
         }
 
-        double bars = Math.Round(frames / barFrames);
-        bars = Math.Max(1, bars);
-        return (long)Math.Round(bars * barFrames);
+        return count;
     }
 
-    /// <summary>The first line of the cue's grid on or after a frame; the frame itself without a grid.</summary>
-    private static long NextLine(CueState cue, long from, MusicQuantize quantize)
+    private static AudioBusType BusOf(MusicArrangement arrangement, int layer, int shot)
     {
-        double barFrames = BarFrames(cue.Cue);
-        double unit = MusicGrid.GetUnit(cue.Cue, quantize) * barFrames;
-        if (unit <= 0)
+        if (layer >= 0)
         {
-            return from;
+            return arrangement.Layers[layer].Bus ?? arrangement.Bus;
         }
 
-        double line = MusicGrid.NextLine(from - cue.Start, unit);
-        return cue.Start + (long)Math.Round(line);
+        if (shot >= 0)
+        {
+            return arrangement.Shots[shot].Bus ?? arrangement.Bus;
+        }
+
+        return arrangement.Bus;
     }
 
-    private long NextBar(CueState cue)
-    {
-        long earliest = Math.Max(Mixer.Position + Lookahead, cue.ActiveFrom);
-        return NextLine(cue, earliest, MusicQuantize.Bar);
-    }
+    private static float ShotGain(MusicArrangement arrangement, int shot) => shot >= 0 ? arrangement.Gain * arrangement.Shots[shot].Gain : arrangement.Gain;
 
-    private List<CueState> GetStackState(AudioBusType bus)
+    private List<Playing> GetStackState(AudioBusType bus)
     {
-        if (!_stacks.TryGetValue(bus, out List<CueState>? stack))
+        if (!_stacks.TryGetValue(bus, out List<Playing>? stack))
         {
             stack = [];
             _stacks[bus] = stack;
@@ -635,49 +479,98 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
         return stack;
     }
 
-    private CueState CreateState(string name, MusicCue cue)
+    private Playing CreatePlaying(string name, MusicArrangement arrangement)
     {
-        CueState state = new() { Name = name, Cue = cue };
-        state.FillIn = LoadOptional(cue.FillIn);
-        state.FillOut = LoadOptional(cue.FillOut);
-        foreach (MusicTrack track in cue.Tracks)
+        Playing playing = new(name, arrangement.Layers.Count);
+        playing.Sequencer = new MusicSequencer(name, arrangement, (layer, sound) => SoundFrames(playing, layer, sound), DeclickFrames);
+        return playing;
+    }
+
+    /// <summary>Starts an arrangement's sequencer on a frame, from a bar or its start, with the layers and cue wanted now.</summary>
+    private void Begin(Playing playing, long frame, double bar = double.NaN, bool fillIns = false)
+    {
+        FindAsked();
+        UpdateWants(playing, MakeContext());
+        playing.Sequencer.Start(frame, _output, bar, fillIns);
+        Apply(playing);
+    }
+
+    private double Halt(Playing playing, long frame, bool fillOuts = false)
+    {
+        double bar = playing.Sequencer.Stop(frame, _output, fillOuts);
+        Apply(playing);
+        return bar;
+    }
+
+    private long SoundFrames(Playing playing, int layer, string sound)
+    {
+        SoundClip? clip = LoadClip(playing, layer, sound);
+        return clip is null ? 0 : ClipFrames(clip);
+    }
+
+    /// <summary>The clip of a layer's sound (or a shot's, layer -1), stretched to the arrangement's tempo from the layer's own, and kept.</summary>
+    private SoundClip? LoadClip(Playing playing, int layer, string sound)
+    {
+        if (playing.Clips.TryGetValue((layer, sound), out SoundClip? kept))
         {
-            TrackState trackState = new()
+            return kept;
+        }
+
+        SoundClip? clip = LoadSound(sound);
+        MusicArrangement arrangement = playing.Sequencer.Arrangement;
+        float tempo = layer >= 0 ? arrangement.Layers[layer].Tempo : 0;
+        if (clip is not null && tempo > 0 && arrangement.Tempo > 0 && Math.Abs(tempo - arrangement.Tempo) >= 0.01f)
+        {
+            double ratio = tempo / arrangement.Tempo;
+            if (!_stretched.TryGetValue((clip, ratio), out SoundClip? stretched))
             {
-                Track = track,
-                Loop = LoadStretched(track.Loop, cue, track),
-                FillIn = LoadStretched(track.FillIn, cue, track),
-                FillOut = LoadStretched(track.FillOut, cue, track),
-            };
-            state.Tracks.Add(trackState);
+                stretched = TimeStretch.Stretch(clip, ratio);
+                _stretched[(clip, ratio)] = stretched;
+            }
+
+            clip = stretched;
         }
 
-        return state;
+        playing.Clips[(layer, sound)] = clip;
+        return clip;
     }
 
-    private SoundClip? LoadStretched(string file, MusicCue cue, MusicTrack track)
+    /// <summary>A sound file's clip, or the first file's of a <c>sound</c> data asset.</summary>
+    private SoundClip? LoadSound(string sound)
     {
-        SoundClip? clip = LoadOptional(file);
-        if (clip is null || track.Tempo <= 0 || cue.Tempo <= 0 || Math.Abs(track.Tempo - cue.Tempo) < 0.01f)
+        if (sound.Length == 0)
         {
-            return clip;
+            return null;
         }
 
-        double ratio = track.Tempo / cue.Tempo;
-        if (!_stretched.TryGetValue((clip, ratio), out SoundClip? stretched))
+        string extension = Path.GetExtension(sound);
+        bool asset = extension.Equals(SoundDefinition.Extension, StringComparison.OrdinalIgnoreCase) || extension.Equals(".fvdata", StringComparison.OrdinalIgnoreCase);
+        if (!asset)
         {
-            stretched = TimeStretch.Stretch(clip, ratio);
-            _stretched[(clip, ratio)] = stretched;
+            return _audio.LoadClip(sound);
         }
 
-        return stretched;
+        DataAssets? data = _game.Services.GetService<DataAssets>();
+        try
+        {
+            SoundDefinition? definition = data?.Load<SoundDefinition>(sound);
+            if (definition is null || definition.Files.Count == 0)
+            {
+                return null;
+            }
+
+            return _audio.LoadClip(definition.Files[0]);
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or System.Text.Json.JsonException)
+        {
+            WarnOnce(sound, exception.Message);
+            return null;
+        }
     }
 
-    private SoundClip? LoadOptional(string file) => file.Length == 0 ? null : _audio.LoadClip(file);
-
-    private MusicCue? FindCue(string cue)
+    private MusicArrangement? FindArrangement(string music)
     {
-        if (string.IsNullOrEmpty(cue))
+        if (string.IsNullOrEmpty(music))
         {
             return null;
         }
@@ -685,17 +578,17 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
         DataAssets? data = _game.Services.GetService<DataAssets>();
         if (data is null)
         {
-            WarnOnce(cue, "the game has no data assets service to read it from.");
+            WarnOnce(music, "the game has no data assets service to read it from.");
             return null;
         }
 
         try
         {
-            return data.Load<MusicCue>(cue);
+            return data.Load<MusicArrangement>(music);
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or System.Text.Json.JsonException)
         {
-            WarnOnce(cue, exception.Message);
+            WarnOnce(music, exception.Message);
             return null;
         }
     }
@@ -704,41 +597,51 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
     {
         if (_warned.Add(path))
         {
-            LogCueProblem(path, problem);
+            LogMusicProblem(path, problem);
         }
     }
 
-    /// <summary>Gathers the track names asked for now: by scripts, and by the music areas an activator stands in.</summary>
+    /// <summary>Gathers the tags asked for now, by scripts and by the music areas an activator stands in, numbering each newly asked one after the rest (and keeping it for the shots it fires until the next update ends).</summary>
     private void FindAsked()
     {
-        _asked.Clear();
-        foreach (string layer in _requests.Keys)
-        {
-            _asked.Add(layer);
-        }
-
+        _askedNow.Clear();
+        _askedNow.UnionWith(_requests.Keys);
         TriggerAreaSystem? triggers = _game.Services.GetService<TriggerAreaSystem>();
-        if (triggers is null)
+        if (triggers is not null)
         {
-            return;
+            _activators.Clear();
+            World.Query(in Activators, (Entity entity) => _activators.Add(entity));
+            World.Query(in Areas, (Entity entity, ref MusicArea area) =>
+            {
+                foreach (Entity activator in _activators)
+                {
+                    if (triggers.IsInside(entity, activator))
+                    {
+                        _askedNow.UnionWith(area.Asks);
+                        return;
+                    }
+                }
+            });
         }
 
-        _activators.Clear();
-        World.Query(in Activators, (Entity entity) => _activators.Add(entity));
-        World.Query(in Areas, (Entity entity, ref MusicArea area) =>
+        List<Tag> gone = _asked.Keys.Where(tag => !_askedNow.Contains(tag)).ToList();
+        foreach (Tag tag in gone)
         {
-            foreach (Entity activator in _activators)
+            _asked.Remove(tag);
+        }
+
+        foreach (Tag tag in _askedNow)
+        {
+            if (!_asked.ContainsKey(tag))
             {
-                if (triggers.IsInside(entity, activator))
-                {
-                    _asked.UnionWith(area.Layers);
-                    return;
-                }
+                _askCount++;
+                _asked[tag] = _askCount;
+                _newlyAsked.Add(tag);
             }
-        });
+        }
     }
 
-    /// <summary>A context for the tracks' conditions, with the listener as who acts.</summary>
+    /// <summary>A context for the layers' conditions, with the listener as who acts.</summary>
     private ConditionContext MakeContext()
     {
         Entity listener = Entity.Null;
@@ -753,292 +656,200 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
         return new ConditionContext(_game.Facts) { Instigator = view, Services = _game.Services };
     }
 
-    private bool IsAsked(MusicTrack track)
+    /// <summary>Tells a sequencer which of its layers are wanted and which cue: the one asked for most recently, or its first.</summary>
+    private void UpdateWants(Playing playing, ConditionContext context)
     {
-        if (!track.IsRequested)
+        MusicArrangement arrangement = playing.Sequencer.Arrangement;
+        for (int layer = 0; layer < arrangement.Layers.Count; layer++)
         {
-            return true;
+            bool wanted = IsWanted(arrangement.Layers[layer], context);
+            playing.Sequencer.SetLayerWanted(layer, wanted);
         }
 
-        foreach (string asked in _asked)
+        int cue = -1;
+        long latest = -1;
+        foreach ((Tag tag, long order) in _asked)
         {
-            if (track.IsAskedBy(asked))
+            for (int index = 0; index < arrangement.Cues.Count; index++)
             {
-                return true;
+                if (order > latest && arrangement.Cues[index].IsAskedBy(tag))
+                {
+                    cue = index;
+                    latest = order;
+                }
             }
         }
 
-        return false;
+        if (cue != playing.ChosenCue)
+        {
+            playing.ChosenCue = cue;
+            playing.Sequencer.Want(cue);
+        }
     }
 
-    private bool IsWanted(TrackState track, ConditionContext context)
+    private bool IsWanted(MusicLayer layer, ConditionContext context)
     {
-        if (!IsAsked(track.Track))
+        bool asked = !layer.IsRequested;
+        foreach (Tag tag in _asked.Keys)
+        {
+            asked |= layer.IsAskedBy(tag);
+        }
+
+        if (!asked)
         {
             return false;
         }
 
-        return IgnoreConditions || track.Track.When.IsEmpty || track.Track.When.Evaluate(context);
+        return IgnoreConditions || layer.When.IsEmpty || layer.When.Evaluate(context);
     }
 
-    /// <summary>Brings a track in: at once with a cue that is starting or continuing, else on its line of the grid after its fill-in.</summary>
-    private void TurnOn(CueState cue, TrackState track)
+    private void FireAskedShots(Playing playing)
     {
-        track.On = true;
-        track.NextScatter = _now + NextWait(track.Track);
-        if (track.Loop is not { } loop)
+        List<MusicShot> shots = playing.Sequencer.Arrangement.Shots;
+        foreach (Tag tag in _newlyAsked)
         {
-            return;
+            for (int index = 0; index < shots.Count; index++)
+            {
+                if (shots[index].Triggers.Any(trigger => tag.MatchesTag(trigger)))
+                {
+                    playing.Sequencer.FireShot(index, _output);
+                }
+            }
+        }
+    }
+
+    /// <summary>Sends what a sequencer decided to the mixer and its events to the game, and clears it.</summary>
+    private void Apply(Playing playing)
+    {
+        MusicArrangement arrangement = playing.Sequencer.Arrangement;
+        foreach (MusicVoiceStart start in _output.Starts)
+        {
+            SoundClip? clip = LoadClip(playing, start.Layer, start.Sound);
+            if (clip is null)
+            {
+                continue;
+            }
+
+            ISoundSource source = start.Pattern is { } pattern ? new ClipPatternSource(clip, pattern, DeclickFrames) : new SoundClipSource(clip);
+            float gain = start.Layer >= 0 ? LayerGain(arrangement, start.Layer) : ShotGain(arrangement, start.Shot);
+            AudioBusType bus = BusOf(arrangement, start.Layer, start.Shot);
+            int voice = _audio.TakeVoiceId();
+            long end = start.Pattern is null ? start.Frame + ClipFrames(clip) : long.MaxValue;
+            playing.Voices[start.Id] = new PlayedVoice(voice, start.Layer, end) { Gain = gain };
+            MixerCommand play = MixerCommand.PlayOnGrid(voice, source, bus, gain, start.Frame, start.FadeIn);
+            Mixer.Send(in play);
         }
 
-        MusicTrack settings = track.Track;
-        float gain = TrackGain(cue, track);
-        track.AppliedGain = gain;
-        long start = cue.ActiveFrom;
-        if (!cue.Fresh)
+        foreach (MusicVoiceStop stop in _output.Stops)
         {
-            long soonest = Math.Max(Mixer.Position + Lookahead, cue.ActiveFrom);
-            long earliest = Math.Max(soonest, track.BusyUntil);
-            start = NextLine(cue, earliest, settings.Start);
-            if (track.FillIn is { } fill)
+            if (playing.Voices.Remove(stop.Id, out PlayedVoice? voice))
             {
-                track.FillVoice = PlayOnce(fill, BusOf(cue, settings), gain, start);
-                track.FillStart = start;
-                start += GridLength(cue.Cue, fill);
+                MixerCommand command = MixerCommand.StopAt(voice.Voice, stop.Frame, stop.Fade);
+                Mixer.Send(in command);
             }
         }
 
-        double barFrames = BarFrames(cue.Cue);
-        double period = ClipFrames(loop);
-        double offset = 0;
-        if (barFrames > 0)
+        foreach (MusicCueEvent cue in _output.Cues)
         {
-            double fileBars = Math.Round(period / barFrames);
-            double bars = settings.Bars > 0 ? settings.Bars : Math.Max(1, fileBars);
-            period = bars * barFrames;
-            if (settings.Phase == MusicPhase.Locked)
-            {
-                offset = (start - cue.Start) % period;
-            }
+            _game.Events.Send(cue);
         }
 
-        GridLoopSource source = new(loop, period, offset);
-        float fadeIn = settings.FadeIn * AudioFormat.SampleRate;
-        track.LoopVoice = _audio.TakeVoiceId();
-        track.LoopStart = start;
-        AudioBusType bus = BusOf(cue, settings);
-        MixerCommand play = MixerCommand.PlayOnGrid(track.LoopVoice, source, bus, gain, start, (long)fadeIn);
-        Mixer.Send(in play);
-    }
-
-    /// <summary>Takes a track out on its line of the grid with its fill-out; one still in its fill-in just never starts its loop.</summary>
-    private void TurnOff(CueState cue, TrackState track)
-    {
-        track.On = false;
-        if (track.LoopVoice == 0)
+        foreach (MusicMarkerEvent marker in _output.Markers)
         {
-            return;
+            _game.Events.Send(marker);
         }
 
+        foreach (MusicShotEvent shot in _output.Shots)
+        {
+            _game.Events.Send(shot);
+        }
+
+        if (_output.Beat is { } beat)
+        {
+            _game.Events.Send(beat);
+        }
+
+        _output.Clear();
         long position = Mixer.Position;
-        if (track.LoopStart > position + Lookahead)
+        List<int> ended = playing.Voices.Where(pair => pair.Value.End < position).Select(pair => pair.Key).ToList();
+        foreach (int id in ended)
         {
-            MixerCommand cancel = MixerCommand.Stop(track.LoopVoice, 0);
-            Mixer.Send(in cancel);
-            track.BusyUntil = track.LoopStart;
-            track.LoopVoice = 0;
-            return;
-        }
-
-        long earliest = Math.Max(position + Lookahead, track.LoopStart);
-        long at = NextLine(cue, earliest, track.Track.Stop);
-        StopLoop(track, at);
-        if (track.FillOut is { } fill)
-        {
-            float gain = TrackGain(cue, track);
-            AudioBusType bus = BusOf(cue, track.Track);
-            PlayOnce(fill, bus, gain, at);
-        }
-
-        track.BusyUntil = at;
-    }
-
-    /// <summary>Stops everything of a cue from a frame on: loops playing fade from it, and what would start no sooner never sounds.</summary>
-    private void Hold(CueState cue, long at)
-    {
-        cue.HeldLayers = cue.Tracks.Count(track => track.On);
-        foreach (TrackState track in cue.Tracks)
-        {
-            if (track.LoopVoice != 0)
-            {
-                StopLoop(track, at);
-            }
-
-            if (track.FillVoice != 0 && track.FillStart >= at)
-            {
-                MixerCommand cancel = MixerCommand.Stop(track.FillVoice, 0);
-                Mixer.Send(in cancel);
-            }
-
-            track.FillVoice = 0;
-            track.On = false;
-            track.BusyUntil = 0;
+            playing.Voices.Remove(id);
         }
     }
 
-    private void StopLoop(TrackState track, long at)
+    /// <summary>A layer's gain with its arrangement's, scaled and with mute and solo on it.</summary>
+    private float LayerGain(MusicArrangement arrangement, int layer)
     {
-        float fadeOut = track.Track.FadeOut * AudioFormat.SampleRate;
-        long fade = Math.Max(DeclickFrames, (long)fadeOut);
-        MixerCommand stop = MixerCommand.StopAt(track.LoopVoice, at, fade);
-        Mixer.Send(in stop);
-        track.LoopVoice = 0;
-    }
-
-    private float TrackGain(CueState cue, TrackState track)
-    {
-        string name = track.Track.Name;
+        string name = arrangement.Layers[layer].Name;
         if (_muted.Contains(name) || (_soloed.Count > 0 && !_soloed.Contains(name)))
         {
             return 0;
         }
 
         float scale = _scales.TryGetValue(name, out float own) ? own : 1;
-        return cue.Cue.Gain * track.Track.Gain * scale;
+        return arrangement.Gain * arrangement.Layers[layer].Gain * scale;
     }
 
-    private void ApplyGain(CueState cue, TrackState track)
+    private void ApplyGains(Playing playing)
     {
-        float gain = TrackGain(cue, track);
-        if (MathF.Abs(gain - track.AppliedGain) < 0.0001f)
+        MusicArrangement arrangement = playing.Sequencer.Arrangement;
+        foreach (PlayedVoice voice in playing.Voices.Values)
         {
-            return;
-        }
-
-        track.AppliedGain = gain;
-        MixerCommand set = MixerCommand.SetVoice(track.LoopVoice, gain, gain);
-        Mixer.Send(in set);
-    }
-
-    private int PlayOnce(SoundClip clip, AudioBusType bus, float gain, long at)
-    {
-        SoundClipSource source = new(clip);
-        int voice = _audio.TakeVoiceId();
-        MixerCommand play = MixerCommand.PlayOnGrid(voice, source, bus, gain, at);
-        Mixer.Send(in play);
-        return voice;
-    }
-
-    private double NextWait(MusicTrack track)
-    {
-        float longest = Math.Max(track.EveryMin, track.EveryMax);
-        return track.EveryMin + (_random.NextDouble() * (longest - track.EveryMin));
-    }
-
-    private void Scatter(TrackState track)
-    {
-        MusicTrack settings = track.Track;
-        track.NextScatter = _now + NextWait(settings);
-        double angle = _random.NextDouble() * Math.Tau;
-        float farthest = Math.Max(settings.NearDistance, settings.FarDistance);
-        float distance = settings.NearDistance + (_random.NextSingle() * (farthest - settings.NearDistance));
-        (double sin, double cos) = Math.SinCos(angle);
-        Vector3 away = new((float)cos * distance, 0, (float)sin * distance);
-        _audio.Play(settings.Scatter, _audio.Listener + away);
-    }
-
-    private void SendBeat(CueState cue)
-    {
-        double beatFrames = BeatFrames(cue.Cue);
-        long played = Mixer.Position - cue.Start;
-        if (beatFrames <= 0 || played < 0)
-        {
-            return;
-        }
-
-        long beat = (long)(played / beatFrames);
-        if (beat == cue.LastBeat)
-        {
-            return;
-        }
-
-        cue.LastBeat = beat;
-        int perBar = cue.Cue.BeatsPerBar;
-        long bar = beat / perBar;
-        long inBar = beat % perBar;
-        _game.Events.Send(new MusicBeatEvent(cue.Name, (int)bar + 1, (int)inBar + 1));
-    }
-
-    /// <summary>Sends the notifies of the cue the music passed since the last frame; one whose bar repeats with the phrase sends once for each phrase, and one of a track only while that track sounds.</summary>
-    private void SendNotifies(CueState cue)
-    {
-        double barFrames = BarFrames(cue.Cue);
-        long played = Mixer.Position - cue.Start;
-        if (barFrames <= 0 || played < 0)
-        {
-            return;
-        }
-
-        double bar = played / barFrames;
-        double last = cue.LastBar;
-        cue.LastBar = bar;
-        if (double.IsNaN(last))
-        {
-            return;
-        }
-
-        SendSections(cue, last, bar);
-        if (cue.Cue.Notifies.Count == 0)
-        {
-            return;
-        }
-
-        int phrase = cue.Cue.PhraseBars;
-        foreach (MusicNotify notify in cue.Cue.Notifies)
-        {
-            double offset = notify.Bar - 1;
-            if (!notify.Repeat || phrase <= 0)
+            if (voice.Layer < 0)
             {
-                SendNotify(cue, notify, offset, last, bar);
                 continue;
             }
 
-            long first = (long)Math.Floor(last / phrase);
-            long final = (long)Math.Floor(bar / phrase);
-            for (long round = first; round <= final; round++)
+            float gain = LayerGain(arrangement, voice.Layer);
+            if (MathF.Abs(gain - voice.Gain) < 0.0001f)
             {
-                SendNotify(cue, notify, (round * phrase) + offset, last, bar);
+                continue;
             }
+
+            voice.Gain = gain;
+            MixerCommand set = MixerCommand.SetVoice(voice.Voice, gain, gain);
+            Mixer.Send(in set);
         }
     }
 
-    private void SendNotify(CueState cue, MusicNotify notify, double at, double last, double bar)
+    private double NextWait(MusicLayer layer)
     {
-        if (at <= last || at > bar)
-        {
-            return;
-        }
-
-        if (notify.Track.Length > 0 && !cue.Tracks.Any(track => track.On && string.Equals(track.Track.Name, notify.Track, StringComparison.OrdinalIgnoreCase)))
-        {
-            return;
-        }
-
-        int whole = (int)Math.Floor(at) + 1;
-        _game.Events.Send(new MusicNotifyEvent(cue.Name, notify.Name, whole, notify.Track));
+        float longest = Math.Max(layer.EveryMin, layer.EveryMax);
+        return layer.EveryMin + (_random.NextDouble() * (longest - layer.EveryMin));
     }
 
-    private void SendSections(CueState cue, double last, double bar)
+    /// <summary>Throws the sounds of the scatter layers wanted around the listener, each after a random wait.</summary>
+    private void Scatter(Playing playing, ConditionContext context)
     {
-        double begins = 0;
-        foreach (MusicSection section in cue.Cue.Sections)
+        MusicArrangement arrangement = playing.Sequencer.Arrangement;
+        for (int index = 0; index < arrangement.Layers.Count; index++)
         {
-            if (begins > last && begins <= bar)
+            MusicLayer layer = arrangement.Layers[index];
+            if (layer.Scatter.Length == 0)
             {
-                _game.Events.Send(new MusicSectionEvent(cue.Name, section.Name, (int)Math.Floor(begins) + 1));
+                continue;
             }
 
-            begins += section.Bars;
+            bool wanted = IsWanted(layer, context);
+            if (wanted && !playing.Scattering[index])
+            {
+                playing.NextScatter[index] = _now + NextWait(layer);
+            }
+
+            playing.Scattering[index] = wanted;
+            if (!wanted || _now < playing.NextScatter[index])
+            {
+                continue;
+            }
+
+            playing.NextScatter[index] = _now + NextWait(layer);
+            double angle = _random.NextDouble() * Math.Tau;
+            float farthest = Math.Max(layer.NearDistance, layer.FarDistance);
+            float distance = layer.NearDistance + (_random.NextSingle() * (farthest - layer.NearDistance));
+            (double sin, double cos) = Math.SinCos(angle);
+            Vector3 away = new((float)cos * distance, 0, (float)sin * distance);
+            _audio.Play(layer.Scatter, _audio.Listener + away);
         }
     }
 
@@ -1067,134 +878,100 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
     private MusicSaveState? Save()
     {
         MusicSaveState state = new();
-        state.Layers.AddRange(_requests.Keys);
-        long position = Mixer.Position;
-        foreach ((AudioBusType bus, List<CueState> stack) in _stacks)
+        state.Asks.AddRange(_requests.Keys.Select(tag => tag.Name));
+        foreach ((AudioBusType bus, List<Playing> stack) in _stacks)
         {
-            foreach (CueState cue in stack)
+            foreach (Playing playing in stack)
             {
-                long played = cue.Held ? cue.HeldFrames : position - cue.Start;
-                double barFrames = BarFrames(cue.Cue);
-                double bars = barFrames > 0 && played > 0 ? Math.Floor(played / barFrames) : 0;
-                state.Cues.Add(new SavedCue { Cue = cue.Name, Bus = bus, Bars = (int)bars });
+                double bar = playing.Held ? Math.Floor(playing.HeldBar) : playing.Sequencer.GetSaveBar(Mixer.Position);
+                state.Arrangements.Add(new SavedArrangement { Arrangement = playing.Name, Bus = bus, Bar = bar });
             }
         }
 
-        return state.Cues.Count == 0 && state.Layers.Count == 0 ? null : state;
+        return state.Arrangements.Count == 0 && state.Asks.Count == 0 ? null : state;
     }
 
-    /// <summary>Puts a save's cues back, each bus's lowest held and its top continuing from the bar it had reached.</summary>
+    /// <summary>Puts a save's arrangements back, each bus's lower ones held and its top continuing from the bar it had reached.</summary>
     private void Restore(MusicSaveState state)
     {
-        long now = Mixer.Position;
-        foreach (List<CueState> stack in _stacks.Values)
+        foreach (AudioBusType bus in _stacks.Keys.ToList())
         {
-            foreach (CueState cue in stack)
-            {
-                Hold(cue, now);
-            }
-
-            stack.Clear();
+            StopNow(bus);
         }
 
         _requests.Clear();
-        foreach (string layer in state.Layers)
+        foreach (string tag in state.Asks)
         {
-            _requests[layer] = 1;
+            _requests[new Tag(tag)] = 1;
         }
 
-        long start = now + Lookahead;
-        foreach (SavedCue saved in state.Cues)
+        FindAsked();
+        long start = Horizon;
+        foreach (SavedArrangement saved in state.Arrangements)
         {
-            MusicCue? definition = FindCue(saved.Cue);
-            if (definition is null)
+            MusicArrangement? arrangement = FindArrangement(saved.Arrangement);
+            if (arrangement is null)
             {
                 continue;
             }
 
-            List<CueState> stack = GetStackState(saved.Bus);
+            List<Playing> stack = GetStackState(saved.Bus);
             if (stack.Count > 0)
             {
-                stack[^1].Held = true;
+                Playing below = stack[^1];
+                Halt(below, start);
+                below.HeldBar = below.StartBar;
+                below.Held = true;
             }
 
-            CueState cue = CreateState(saved.Cue, definition);
-            double played = saved.Bars * BarFrames(definition);
-            cue.HeldFrames = (long)Math.Round(played);
-            cue.Start = start - cue.HeldFrames;
-            cue.ActiveFrom = start;
-            stack.Add(cue);
+            Playing playing = CreatePlaying(saved.Arrangement, arrangement);
+            playing.StartBar = Math.Max(1, saved.Bar);
+            Begin(playing, start, playing.StartBar);
+            stack.Add(playing);
         }
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The music {Path} can't be played: {Problem}")]
-    private partial void LogCueProblem(string path, string problem);
+    private partial void LogMusicProblem(string path, string problem);
 
-    private sealed class CueState
+    /// <summary>An arrangement on a bus's stack: its sequencer, the mixer voices of what it started, and where it was held.</summary>
+    private sealed class Playing(string name, int layers)
     {
-        public required string Name { get; init; }
+        public string Name { get; } = name;
 
-        public required MusicCue Cue { get; init; }
+        public MusicSequencer Sequencer { get; set; } = null!;
 
-        public List<TrackState> Tracks { get; } = [];
+        public Dictionary<int, PlayedVoice> Voices { get; } = [];
 
-        public SoundClip? FillIn { get; set; }
+        public Dictionary<(int Layer, string Sound), SoundClip?> Clips { get; } = [];
 
-        public SoundClip? FillOut { get; set; }
-
-        /// <summary>The mixer frame its first bar began on, or would have.</summary>
-        public long Start { get; set; }
-
-        /// <summary>The mixer frame it is heard from: its start, or where it continues after being held.</summary>
-        public long ActiveFrom { get; set; }
-
-        /// <summary>Whether its tracks have yet to be started, at once and without fill-ins.</summary>
-        public bool Fresh { get; set; } = true;
+        /// <summary>The cue chosen from the asks when the sequencer was last told; -2 before it was.</summary>
+        public int ChosenCue { get; set; } = -2;
 
         public bool Held { get; set; }
 
-        /// <summary>How many of its tracks sounded when it was last held.</summary>
+        /// <summary>The bar of the arrangement it was held at, counted from 1, to continue from.</summary>
+        public double HeldBar { get; set; } = 1;
+
         public int HeldLayers { get; set; }
 
-        /// <summary>The frames it had played when it was held.</summary>
-        public long HeldFrames { get; set; }
+        /// <summary>The bar a restored arrangement started from.</summary>
+        public double StartBar { get; set; } = 1;
 
-        public long LastBeat { get; set; } = -1;
+        public double[] NextScatter { get; } = new double[layers];
 
-        /// <summary>The bar (from 0, with fractions) the notifies were last sent up to; NaN before the first frame.</summary>
-        public double LastBar { get; set; } = double.NaN;
-
-        /// <summary>The mixer frame the notifies' sounds were last started up to.</summary>
-        public long ShotsUntil { get; set; }
+        public bool[] Scattering { get; } = new bool[layers];
     }
 
-    private sealed class TrackState
+    /// <summary>A mixer voice a sequencer started: its layer (-1 for a shot), when it ends (a clip never does by itself) and the gain last sent.</summary>
+    private sealed class PlayedVoice(int voice, int layer, long end)
     {
-        public required MusicTrack Track { get; init; }
+        public int Voice { get; } = voice;
 
-        public SoundClip? Loop { get; init; }
+        public int Layer { get; } = layer;
 
-        public SoundClip? FillIn { get; init; }
+        public long End { get; } = end;
 
-        public SoundClip? FillOut { get; init; }
-
-        public bool On { get; set; }
-
-        /// <summary>The gain last sent to its loop, with the mixer's mute, solo and level on it.</summary>
-        public float AppliedGain { get; set; }
-
-        public int LoopVoice { get; set; }
-
-        public long LoopStart { get; set; }
-
-        public int FillVoice { get; set; }
-
-        public long FillStart { get; set; }
-
-        /// <summary>The frame its last loop stops on, before which no new one comes in.</summary>
-        public long BusyUntil { get; set; }
-
-        /// <summary>When its next scattered sound is due, in seconds of play.</summary>
-        public double NextScatter { get; set; }
+        public float Gain { get; set; }
     }
 }

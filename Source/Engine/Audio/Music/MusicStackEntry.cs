@@ -1,4 +1,4 @@
 namespace FlickerVoid.Engine.Audio.Music;
 
-/// <summary>A cue on a bus's stack: whether a cue above it holds it, and the bars it has played (where it stopped, when held).</summary>
-public readonly record struct MusicStackEntry(string Cue, bool IsHeld, double HeldBars, double Bars, int Layers);
+/// <summary>An arrangement on a bus's stack: whether one above it holds it, the bar it is at (where it stopped, when held; counted from 1) and the layers sounding.</summary>
+public readonly record struct MusicStackEntry(string Arrangement, bool IsHeld, double Bar, int Layers);

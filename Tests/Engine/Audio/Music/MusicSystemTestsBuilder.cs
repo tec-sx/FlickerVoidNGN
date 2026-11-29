@@ -8,8 +8,8 @@ using FlickerVoid.Engine.Runtime.Loop;
 namespace FlickerVoid.Engine.Audio.Tests.Music;
 
 /// <summary>
-/// A playing game with audio heard through a null device, keeping every frame it played: writes cues at 480 beats a minute (a
-/// bar of 24,000 frames) over loops that hold one value a bar, plays up to a bar and tells what was heard at one.
+/// A playing game with audio heard through a null device, keeping every frame it played: writes arrangements at 480 beats a
+/// minute (a bar of 24,000 frames) over sounds that hold one value a bar, plays up to a bar and tells what was heard at one.
 /// </summary>
 internal sealed class MusicSystemTestsBuilder : IDisposable
 {
@@ -44,11 +44,18 @@ internal sealed class MusicSystemTestsBuilder : IDisposable
         return file;
     }
 
-    /// <summary>Writes a cue at 480 beats a minute with the tracks' JSON and any more settings as JSON members, and returns its content path.</summary>
-    public string WithCue(string name, string tracks, string settings = "\"tempo\": 480")
+    /// <summary>Writes an arrangement at 480 beats a minute with the layers' JSON and any more settings as JSON members, and returns its content path.</summary>
+    public string WithArrangement(string name, string layers, string settings = "\"tempo\": 480")
     {
-        string json = $$"""{ "type": "music", {{settings}}, "tracks": [ {{tracks}} ] }""";
+        string json = $$"""{ "type": "music", {{settings}}, "layers": [ {{layers}} ] }""";
         return _audio.WithSoundJson(name, json);
+    }
+
+    /// <summary>The JSON of a layer playing one clip of a sound file from a bar for a number of bars, with any more members.</summary>
+    public static string Layer(string name, string sound, double bar = 1, double bars = 1, string more = "")
+    {
+        string extra = more.Length == 0 ? string.Empty : ", " + more;
+        return $$"""{ "name": "{{name}}", "clips": [ { "sound": "{{sound}}", "bar": {{bar}}, "bars": {{bars}} } ]{{extra}} }""";
     }
 
     /// <summary>Runs the game a frame at a time, playing a hundredth of a second after each, until the mixer has played up to a frame.</summary>
@@ -66,13 +73,6 @@ internal sealed class MusicSystemTestsBuilder : IDisposable
     }
 
     public void PlayFor(long frames) => PlayUntil(_heard.Count + frames);
-
-    /// <summary>Plays up to a bar of the cue heard, counted from 1 with fractions; the cue must have been through a frame.</summary>
-    public void PlayUntilBar(double bar)
-    {
-        long frame = Music.GetFrameOfBar(bar);
-        PlayUntil(frame);
-    }
 
     /// <summary>The left sample played on a frame.</summary>
     public float HeardAt(long frame) => _heard[(int)frame];

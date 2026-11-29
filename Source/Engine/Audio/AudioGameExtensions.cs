@@ -15,7 +15,7 @@ namespace FlickerVoid.Engine.Audio;
 /// <c>playSound</c> effect and flow node, the <c>audio.</c> volumes on the console, and the audio system (a frame system and the
 /// <see cref="IAudioEngine"/> service), whose mixer a host's device plays; without a device nothing is heard and everything else
 /// works. And layered music and ambience: the <c>music</c> data asset type, the <c>musicArea</c> and <c>sceneMusic</c> components,
-/// the <c>playMusic</c> and <c>playStinger</c> effects and flow nodes, and the music system (a frame system and the
+/// the <c>playMusic</c>, <c>playMusicShot</c> and <c>askMusic</c> effects and flow nodes (and the <c>releaseMusic</c> effect), and the music system (a frame system and the
 /// <see cref="IMusicPlayer"/> service); music areas need the cameras' trigger areas (<c>AddCameras</c>).
 /// </summary>
 public static class AudioGameExtensions
@@ -37,11 +37,14 @@ public static class AudioGameExtensions
         game.Services.AddService<IAudioEngine>(audio);
         game.Spawner.Register("musicArea", AudioJsonContext.Default.MusicArea);
         game.Spawner.Register("sceneMusic", AudioJsonContext.Default.SceneMusic);
-        game.Data.Register<MusicCue>("music", MusicCue.Extension);
+        game.Data.Register<MusicArrangement>("music", MusicArrangement.Extension);
         game.Data.RegisterDerived<Effect, PlayMusicEffect>("playMusic");
         game.Data.RegisterDerived<FlowNode, PlayMusicNode>("playMusic");
-        game.Data.RegisterDerived<Effect, PlayStingerEffect>("playStinger");
-        game.Data.RegisterDerived<FlowNode, PlayStingerNode>("playStinger");
+        game.Data.RegisterDerived<Effect, PlayMusicShotEffect>("playMusicShot");
+        game.Data.RegisterDerived<FlowNode, PlayMusicShotNode>("playMusicShot");
+        game.Data.RegisterDerived<Effect, AskMusicEffect>("askMusic");
+        game.Data.RegisterDerived<Effect, ReleaseMusicEffect>("releaseMusic");
+        game.Data.RegisterDerived<FlowNode, AskMusicNode>("askMusic");
         MusicSystem music = new(game, audio);
         game.FrameSystems.Add(music);
         game.Services.AddService(music);
