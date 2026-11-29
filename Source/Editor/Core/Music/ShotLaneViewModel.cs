@@ -16,10 +16,14 @@ public sealed class ShotLaneViewModel
 
     public const int MostRows = 3;
 
+    /// <summary>The least step back of the playhead between ticks taken for a wrap of the loop, in bars.</summary>
+    public const double WrapJump = 0.25;
+
     private readonly MusicArrangement _arrangement;
     private readonly string _path;
     private readonly Func<string, float[]?> _peaks;
     private readonly List<Run> _runs = [];
+    private double _last = double.NaN;
 
     public ShotLaneViewModel(MusicArrangement arrangement, string path, Func<string, float[]?>? peaks = null)
     {
@@ -67,6 +71,9 @@ public sealed class ShotLaneViewModel
     /// <summary>Moves on by the bars passed: playing shots fill, waits count down, and a shot under a wrap of the loop is carried on.</summary>
     public void Tick(double playhead, double bars)
     {
+        // A wrap jumps back by the loop's length; what is heard runs a little ahead of the playhead, so a small step back is none.
+        bool wrapped = playhead < _last - WrapJump;
+        _last = playhead;
         foreach (Run run in _runs)
         {
             if (run.IsQueued)
@@ -76,7 +83,7 @@ public sealed class ShotLaneViewModel
             }
 
             run.Played += bars;
-            if (playhead < run.Item.Start - 1e-6)
+            if (wrapped && playhead < run.Item.Start - 1e-6)
             {
                 double start = FindLoop(playhead)?.Bar - 1 ?? playhead;
                 run.Item.Start = start;
@@ -109,6 +116,7 @@ public sealed class ShotLaneViewModel
     public void Clear()
     {
         _runs.Clear();
+        _last = double.NaN;
         Lay();
     }
 
@@ -132,6 +140,12 @@ public sealed class ShotLaneViewModel
     {
         _runs.RemoveAll(run => run.Shot == definition && run.IsQueued);
         double line = playhead + shot.Wait;
+        if (definition.Snap != MusicQuantize.None && _arrangement.BeatsPerBar > 0)
+        {
+            // The playhead runs a little behind what is heard, so the line is put on the beat it is nearest.
+            line = Math.Round(line * _arrangement.BeatsPerBar) / _arrangement.BeatsPerBar;
+        }
+
         if (FindLoop(playhead) is { } loop)
         {
             double end = loop.Bar - 1 + loop.Bars;

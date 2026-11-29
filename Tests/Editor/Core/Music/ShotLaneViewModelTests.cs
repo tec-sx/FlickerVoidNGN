@@ -97,6 +97,33 @@ public sealed class ShotLaneViewModelTests
     }
 
     [Fact]
+    public void KeepsAPlayingShotWhereItStartedWhenThePlayheadTrailsItABit()
+    {
+        _builder.WithShots("Bell");
+        ShotLaneViewModel shots = _builder.Build();
+        shots.Tick(4.2, 0.01);
+        shots.Handle(ShotLaneViewModelTestsBuilder.Started("Bell", 2), 4.25);
+
+        shots.Tick(4.22, 0.02);
+
+        TimelineItem item = shots.Lane.Items.Should().ContainSingle().Subject;
+        (item.Start, item.Length).Should().Be((4.25, 2.0), "what is heard runs a little ahead of the playhead, which is no wrap");
+        item.Progress.Should().BeApproximately(0.01, 1e-9);
+    }
+
+    [Fact]
+    public void PutsAQueuedShotOnTheBeatItWaitsForWhenThePlayheadTrailsWhatIsHeard()
+    {
+        _builder.WithShots("Bell");
+        ShotLaneViewModel shots = _builder.Build();
+
+        shots.Handle(ShotLaneViewModelTestsBuilder.Queued("Bell", 0.47, 1.9), 4.54);
+
+        TimelineItem item = shots.Lane.Items.Should().ContainSingle().Subject;
+        (item.Start, item.Label).Should().Be((5.0, "Bell · bar 6"));
+    }
+
+    [Fact]
     public void PutsAQueuedShotWhoseLineIsPastTheLoopsEndAtItsStart()
     {
         _builder.WithShots("Crash");
