@@ -8,14 +8,14 @@ using FlickerVoid.Editor.Core.Music;
 namespace FlickerVoid.Editor.Music;
 
 /// <summary>The selected clip's waveform with the cue's beats and bars drawn over it, so a loop that is off the grid shows it.</summary>
-public sealed class ClipWave : Control
+public sealed class SoundClipWave : Control
 {
     public static readonly StyledProperty<MusicEditorViewModel?> EditorProperty =
-        AvaloniaProperty.Register<ClipWave, MusicEditorViewModel?>(nameof(Editor));
+        AvaloniaProperty.Register<SoundClipWave, MusicEditorViewModel?>(nameof(Editor));
 
-    static ClipWave()
+    static SoundClipWave()
     {
-        AffectsRender<ClipWave>(EditorProperty);
+        AffectsRender<SoundClipWave>(EditorProperty);
     }
 
     public MusicEditorViewModel? Editor
