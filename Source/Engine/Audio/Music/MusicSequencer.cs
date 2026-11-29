@@ -202,8 +202,11 @@ public sealed class MusicSequencer
         MusicShot definition = _arrangement.Shots[shot];
         long frame = NextLine(_scheduled, definition.Snap);
         _shots.RemoveAll(each => each.Shot == shot && !each.Sent);
+        long length = _soundFrames(-1, definition.Sound);
         _shots.Add(new ShotState { Shot = shot, Frame = frame });
-        output.Shots.Add(new MusicShotEvent(Name, definition.Name, MusicShotEventKind.Queued));
+        double wait = _heard > long.MinValue ? ToBars(Math.Max(0, frame - _heard)) : 0;
+        double bars = ToBars(length);
+        output.Shots.Add(new MusicShotEvent(Name, definition.Name, MusicShotEventKind.Queued, wait, bars));
     }
 
     /// <summary>Sends what starts and stops before <paramref name="horizon"/> and what the music passed up to <paramref name="heard"/>.</summary>
@@ -341,6 +344,9 @@ public sealed class MusicSequencer
     }
 
     private bool HasGrid => _barFrames > 0;
+
+    /// <summary>Frames as bars of the grid; 0 without one.</summary>
+    private double ToBars(long frames) => HasGrid ? frames / _barFrames : 0;
 
     private static double Mod(double value, double length)
     {
@@ -1008,7 +1014,8 @@ public sealed class MusicSequencer
             if (shot.Sent && !shot.Started && shot.Frame <= heard)
             {
                 shot.Started = true;
-                output.Shots.Add(new MusicShotEvent(Name, name, MusicShotEventKind.Started));
+                double length = ToBars(shot.EndFrame - shot.Frame);
+                output.Shots.Add(new MusicShotEvent(Name, name, MusicShotEventKind.Started, 0, length));
             }
 
             if (shot.Started && !shot.Ended && shot.EndFrame <= heard)

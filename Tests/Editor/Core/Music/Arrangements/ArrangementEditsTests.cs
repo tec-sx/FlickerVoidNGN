@@ -207,4 +207,39 @@ public sealed class ArrangementEditsTests
         added.Bar.Should().Be(3.25);
         added.Layer.Should().Be("Drums");
     }
+
+    [Fact]
+    public void GivesAMarkerMovedOntoACuesEdgeToTheCueItStartsIn()
+    {
+        MusicCue street = _builder.Arrangement.WithCue("Street", 1, 8);
+        MusicCue inn = _builder.Arrangement.WithCue("Inn", 9, 4);
+        _builder.Arrangement.WithLayer("Drums");
+        MusicMarker marker = new() { Name = "Turn", Bar = 3 };
+        _builder.Arrangement.Arrangement.Markers.Add(marker);
+        ArrangementEdits edits = _builder.Build();
+
+        edits.Apply(new TimelineChange(TimelineChangeKind.MoveItem, _builder.ItemOf(marker), null, 8, 0));
+        edits.Complete();
+        edits.Apply(new TimelineChange(TimelineChangeKind.MoveRegion, null, _builder.RegionOf(inn), 10, 4));
+        edits.Complete();
+
+        marker.Bar.Should().Be(11, "on the edge it starts Inn, so it moves with Inn");
+        street.Bar.Should().Be(1);
+    }
+
+    [Fact]
+    public void LeavesAMarkerOnTheEndOfACueWhenThatCueMoves()
+    {
+        _builder.Arrangement.WithCue("Street", 1, 8);
+        MusicCue inn = _builder.Arrangement.WithCue("Inn", 13, 4);
+        MusicMarker marker = new() { Name = "Turn", Bar = 13 };
+        _builder.Arrangement.Arrangement.Markers.Add(marker);
+        ArrangementEdits edits = _builder.Build();
+
+        edits.Apply(new TimelineChange(TimelineChangeKind.MoveRegion, null, _builder.RegionOf(_builder.Arrangement.Arrangement.Cues[0]), 2, 8));
+        edits.Complete();
+
+        marker.Bar.Should().Be(13, "it starts Inn, not the end of Street");
+        inn.Bar.Should().Be(13);
+    }
 }

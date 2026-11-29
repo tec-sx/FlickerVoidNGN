@@ -34,6 +34,9 @@ internal sealed class MusicEditorViewModelTestsBuilder : IDisposable
 
     public List<MusicAreaAsks> Areas { get; } = [];
 
+    /// <summary>The name of the open level, or null for none.</summary>
+    public string? Level { get; set; } = "Main";
+
     /// <summary>The project's sounds, their files and the groups declared.</summary>
     public SoundGroupsTestsBuilder Groups { get; } = new();
 
@@ -82,6 +85,7 @@ internal sealed class MusicEditorViewModelTestsBuilder : IDisposable
         {
             Preview = _content is null ? null : _content.Preview,
             Areas = () => Areas,
+            Level = () => Level,
             Sounds = () => Sounds,
             DockHeight = () => DockHeight,
             SetDockHeight = height => DockHeight = height,

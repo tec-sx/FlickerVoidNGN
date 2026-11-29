@@ -180,6 +180,8 @@ public partial class MusicEditorView : UserControl, IArrangementPrompts
 
     private void HandleHeaderTapped(object? sender, TappedEventArgs args) => Pick(sender);
 
+    private void HandleShowShots(object? sender, RoutedEventArgs args) => Pick(sender);
+
     private void HandleMoveLayerUp(object? sender, RoutedEventArgs args) => Pick(sender)?.MoveUpCommand.Execute(null);
 
     private void HandleMoveLayerDown(object? sender, RoutedEventArgs args) => Pick(sender)?.MoveDownCommand.Execute(null);
@@ -194,7 +196,11 @@ public partial class MusicEditorView : UserControl, IArrangementPrompts
             return null;
         }
 
-        if (row.Layer is { } layer)
+        if (row.IsShots)
+        {
+            editor.ShowShots();
+        }
+        else if (row.Layer is { } layer)
         {
             editor.SelectLayer(layer);
         }

@@ -28,8 +28,8 @@ public sealed class MusicEditorViewTests
             TimelineLanes lanes = _builder.Find<TimelineLanes>("Lanes");
             IReadOnlyList<TimelineRow> rows = _builder.Editor.Timeline.GetRows();
 
-            headers.Select(header => header.Title).Should().Equal("Bass", "Drums", "fills", "Pad");
-            headers.Select(header => header.IsSub).Should().Equal(false, false, true, false);
+            headers.Select(header => header.Title).Should().Equal("Bass", "Drums", "fills", "Pad", "Shots");
+            headers.Select(header => header.IsSub).Should().Equal(false, false, true, false, false);
             for (int index = 0; index < headers.Count; index++)
             {
                 double top = MusicEditorViewTestsBuilder.PlaceOf(headers[index], lanes).Y;
@@ -57,14 +57,14 @@ public sealed class MusicEditorViewTests
     }
 
     [Fact]
-    public async Task ShowsATriggerPerCueAndAToggleForEachLayerOnRequest()
+    public async Task ShowsATriggerPerCueAToggleForEachLayerOnRequestAndAButtonPerShot()
     {
         await _builder.Run(() =>
         {
             List<TriggerButton> buttons = [.. _builder.FindAll<TriggerButton>()];
 
-            buttons.Select(button => button.Content).Should().Equal("Street", "Inn", "Pad");
-            buttons.Select(button => button.Key).Should().Equal("1", "2", null);
+            buttons.Select(button => button.Content).Should().Equal("Street", "Inn", "Pad", "KeyFound");
+            buttons.Select(button => button.Key).Should().Equal("1", "2", null, null);
             _builder.Editor.Arrangement.ShowPlaying(new CuePlayState("Street", "Inn", 3));
             _builder.Editor.CueBar.Show(new CuePlayState("Street", "Inn", 3));
             MusicEditorViewTestsBuilder.Settle();
@@ -231,5 +231,41 @@ public sealed class MusicEditorViewTests
     private static List<Button> PillButtons(ItemsControl pills)
     {
         return [.. pills.GetRealizedContainers().Select(container => container.GetVisualDescendants().OfType<Button>().First())];
+    }
+
+    [Fact]
+    public async Task FiresAShotFromItsButtonOnTheCueBarOntoTheShotsLane()
+    {
+        await _builder.Run(() =>
+        {
+            TriggerButton shot = _builder.FindAll<TriggerButton>().Single(button => Equals(button.Content, "KeyFound"));
+            _builder.Editor.Timeline.Cursor = 3;
+
+            _builder.Click(shot, new Point(10, 10));
+            _builder.Editor.Tick(TimeSpan.FromMilliseconds(10));
+            MusicEditorViewTestsBuilder.Settle();
+
+            TimelineItem item = _builder.Editor.Arrangement.Shots.Lane.Items.Should().ContainSingle().Subject;
+            item.Start.Should().Be(3, "stopped, it plays at once from the cursor");
+            shot.State.Should().Be(RegionState.Live);
+            shot.ShownIcon.Should().BeSameAs(LucideIcons.Zap);
+        });
+    }
+
+    [Fact]
+    public async Task ShowsTheShotsCardInTheLayerTabWhenTheShotsHeaderIsClicked()
+    {
+        await _builder.Run(() =>
+        {
+            LaneHeader header = _builder.FindAll<LaneHeader>().Single(each => each.Title == "Shots");
+            header.Note.Should().Be("live, outside the loop");
+
+            _builder.Click(header, new Point(40, 10));
+
+            _builder.Editor.ShowsShots.Should().BeTrue();
+            _builder.FindSide<DockPanel>("ShotsCard").IsEffectivelyVisible.Should().BeTrue();
+            header.IsSelected.Should().BeTrue();
+            _builder.Side.GetVisualDescendants().OfType<PanelCard>().Where(card => card.IsEffectivelyVisible).Select(card => card.Header).Should().Contain("KeyFound");
+        });
     }
 }

@@ -31,6 +31,8 @@ public class TriggerButton : Button
 
     public static readonly StyledProperty<Geometry?> IconProperty = AvaloniaProperty.Register<TriggerButton, Geometry?>(nameof(Icon));
 
+    public static readonly StyledProperty<Geometry?> LiveIconProperty = AvaloniaProperty.Register<TriggerButton, Geometry?>(nameof(LiveIcon), LucideIcons.Repeat);
+
     public static readonly DirectProperty<TriggerButton, IBrush?> TintBrushProperty =
         AvaloniaProperty.RegisterDirect<TriggerButton, IBrush?>(nameof(TintBrush), button => button.TintBrush);
 
@@ -89,11 +91,18 @@ public class TriggerButton : Button
         set => SetValue(NoteProperty, value);
     }
 
-    /// <summary>The icon after the key box while idle; live shows the loop's, queued the hourglass.</summary>
+    /// <summary>The icon after the key box while idle; live shows <see cref="LiveIcon"/>, queued the hourglass.</summary>
     public Geometry? Icon
     {
         get => GetValue(IconProperty);
         set => SetValue(IconProperty, value);
+    }
+
+    /// <summary>The icon while live: the loop's for a cue, a bolt for a shot.</summary>
+    public Geometry? LiveIcon
+    {
+        get => GetValue(LiveIconProperty);
+        set => SetValue(LiveIconProperty, value);
     }
 
     public IBrush? TintBrush
@@ -147,7 +156,7 @@ public class TriggerButton : Button
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == TintProperty || change.Property == StateProperty || change.Property == IconProperty)
+        if (change.Property == TintProperty || change.Property == StateProperty || change.Property == IconProperty || change.Property == LiveIconProperty)
         {
             Update();
         }
@@ -197,7 +206,7 @@ public class TriggerButton : Button
 
         ShownIcon = State switch
         {
-            RegionState.Live => LucideIcons.Repeat,
+            RegionState.Live => LiveIcon,
             RegionState.Queued => LucideIcons.Hourglass,
             _ => Icon,
         };

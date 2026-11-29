@@ -1,6 +1,8 @@
 using FlickerVoid.Editor.Core.Music;
 using FlickerVoid.Editor.Core.Music.Arrangements;
+using FlickerVoid.Editor.Core.Timelines;
 using FlickerVoid.Engine.Audio.Music;
+using FlickerVoid.Engine.Gameplay.Tags;
 
 namespace FlickerVoid.Editor.Core.Tests.Music;
 
@@ -123,6 +125,47 @@ public sealed class MusicTransportViewModelTests
         builder.Preview.Music.IsLayerOn("Pad").Should().BeFalse();
         transport.Stop();
         transport.LiveRows.Select(row => row.State).Should().Equal("plays in its cues", "waits to be asked for");
+    }
+
+    [Fact]
+    public void FiresAShotOnItsLineAndShowsItQueuedThenPlayingOnTheShotsLane()
+    {
+        using MusicTransportViewModelTestsBuilder builder = new();
+        builder.WithCue("Street", 1, 4).WithLayer("Bass", 4).WithShot("KeyFound", MusicQuantize.Bar);
+        MusicTransportViewModel transport = builder.Build();
+        ShotLaneViewModel shots = builder.Timeline.Shots;
+        transport.TogglePlay();
+        MusicTransportViewModelTestsBuilder.PumpUntil(transport, () => transport.Position > 0.2);
+
+        transport.FireShot(builder.Arrangement.Shots[0]);
+        MusicTransportViewModelTestsBuilder.PumpUntil(transport, () => shots.Lane.Items.Count > 0);
+
+        TimelineItem queued = shots.Lane.Items.Should().ContainSingle().Subject;
+        queued.IsQueued.Should().BeTrue();
+        queued.Start.Should().Be(Math.Ceiling(queued.Start), "a shot on the bar waits for a bar line");
+        MusicTransportViewModelTestsBuilder.PumpUntil(transport, () => shots.GetPlay("KeyFound").State == RegionState.Live);
+        shots.Lane.Items.Should().ContainSingle().Which.Start.Should().Be(queued.Start);
+
+        transport.Stop();
+        shots.Lane.Items.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void AsksForATagAsTheLevelWouldAndLetsItGo()
+    {
+        using MusicTransportViewModelTestsBuilder builder = new();
+        builder.WithCue("Street", 1, 4).WithLayer("Bass", 4).WithLayer("Pad", 4, "Music.Pad");
+        MusicTransportViewModel transport = builder.Build();
+        transport.AskTag(new Tag("Music.Pad"), true);
+
+        transport.TogglePlay();
+        MusicTransportViewModelTestsBuilder.PumpUntil(transport, () => builder.Preview.Music.IsLayerOn("Pad"));
+
+        builder.Preview.Music.IsLayerOn("Pad").Should().BeTrue();
+        transport.AskTag(new Tag("Music.Pad"), false);
+        MusicTransportViewModelTestsBuilder.PumpUntil(transport, () => !builder.Preview.Music.IsLayerOn("Pad"));
+        builder.Preview.Music.IsLayerOn("Pad").Should().BeFalse();
+        transport.Stop();
     }
 
     [Fact]

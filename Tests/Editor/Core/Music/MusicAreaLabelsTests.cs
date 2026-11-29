@@ -16,7 +16,7 @@ public sealed class MusicAreaLabelsTests
     private readonly World _world = World.Create();
 
     [Fact]
-    public void LabelsEachMusicAreaWithItsNameAndTheTracksItTurnsOnAtTheCentreOfItsBox()
+    public void LabelsEachMusicAreaWithItsNameAndTheTagsItAsksForInTheColourOfWhatTheyBringInAtTheCentreOfItsBox()
     {
         Transform transform = new() { Position = new Vector3(2, 0, 0) };
         TriggerArea area = new() { Size = new Vector3(4, 2, 4), Offset = new Vector3(0, 1, 0) };
@@ -26,11 +26,11 @@ public sealed class MusicAreaLabelsTests
         EditorCamera camera = new();
         camera.LookAt(Vector3.Zero, 0.3f, -0.4f, 10);
 
-        IReadOnlyList<MusicAreaLabel> labels = MusicAreaLabels.Collect(_world, camera, 640, 480);
+        IReadOnlyList<MusicAreaLabel> labels = MusicAreaLabels.Collect(_world, camera, 640, 480, tag => tag == "Drums" ? "EditorCue2" : null);
 
         MusicAreaLabel label = labels.Should().ContainSingle().Which;
         label.Name.Should().Be("Inn Room Music");
-        label.Layers.Should().Be("Drums, Hats");
+        label.Asks.Should().Equal(new AreaAsk("Drums", "EditorCue2"), new AreaAsk("Hats", null));
         label.X.Should().BeInRange(0, 640);
         label.Y.Should().BeInRange(0, 480);
     }

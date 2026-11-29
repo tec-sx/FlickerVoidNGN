@@ -5,6 +5,7 @@ using Avalonia.Threading;
 
 using FlickerVoid.Editor.Core.Music;
 using FlickerVoid.Editor.Core.Viewports;
+using FlickerVoid.Editor.Music;
 
 namespace FlickerVoid.Editor.Viewports;
 
@@ -42,7 +43,7 @@ public sealed partial class ViewportOverlay : UserControl
         // A creator draws its creation alone, so the level's music areas are not named over it.
         if (DataContext is ViewportViewModel { IsGameView: false, Creator: null } viewModel && Bounds.Width >= 1 && Bounds.Height >= 1)
         {
-            labels = MusicAreaLabels.Collect(viewModel.Scene.Game.World, viewModel.Camera, (int)Bounds.Width, (int)Bounds.Height);
+            labels = MusicAreaLabels.Collect(viewModel.Scene.Game.World, viewModel.Camera, (int)Bounds.Width, (int)Bounds.Height, viewModel.MusicTint);
         }
 
         // Chips are kept and only changed where their label did, as rebuilding them ten times a second fills the heap.
@@ -66,18 +67,18 @@ public sealed partial class ViewportOverlay : UserControl
         }
     }
 
-    /// <summary>The chip naming one music area and its layers.</summary>
+    /// <summary>The chip naming one music area and the tags it asks for, each in the colour of what it brings in.</summary>
     private sealed class AreaChip
     {
         private readonly TextBlock _name = new() { FontWeight = FontWeight.SemiBold, FontSize = 12 };
-        private readonly TextBlock _layers = new() { FontSize = 11, Opacity = 0.7 };
+        private readonly StackPanel _asks = new() { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 6 };
         private MusicAreaLabel? _shown;
 
         public AreaChip()
         {
-            StackPanel text = new() { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 6 };
+            StackPanel text = new() { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8 };
             text.Children.Add(_name);
-            text.Children.Add(_layers);
+            text.Children.Add(_asks);
             Chip = new Border { Child = text };
             Chip.Classes.Add("areaChip");
         }
@@ -86,17 +87,43 @@ public sealed partial class ViewportOverlay : UserControl
 
         public void Show(MusicAreaLabel label)
         {
-            if (_shown == label)
+            if (label.Shows(_shown))
             {
                 return;
             }
 
+            bool sameAsks = _shown is not null && _shown.Asks.SequenceEqual(label.Asks);
             _shown = label;
             _name.Text = label.Name;
-            _layers.Text = label.Layers;
-            _layers.IsVisible = label.Layers.Length > 0;
+            if (!sameAsks)
+            {
+                ShowAsks(label.Asks);
+            }
+
             Canvas.SetLeft(Chip, label.X - 40);
             Canvas.SetTop(Chip, label.Y - 24);
+        }
+
+        /// <summary>A tag per ask, the part after its last dot, in its colour, or faint when nothing open brings it in.</summary>
+        private void ShowAsks(IReadOnlyList<AreaAsk> asks)
+        {
+            _asks.Children.Clear();
+            foreach (AreaAsk ask in asks)
+            {
+                int dot = ask.Tag.LastIndexOf('.');
+                TextBlock tag = new() { Text = ask.Tag[(dot + 1)..], FontSize = 11, FontWeight = FontWeight.SemiBold };
+                if (ask.ThemeKey is { } key)
+                {
+                    Color color = LayerTint.FindKey(key);
+                    tag.Foreground = new SolidColorBrush(color);
+                }
+                else
+                {
+                    tag.Opacity = 0.7;
+                }
+
+                _asks.Children.Add(tag);
+            }
         }
     }
 }

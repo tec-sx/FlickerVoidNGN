@@ -12,6 +12,12 @@ public sealed class MusicEditorServices
     /// <summary>The music areas of the open scene and what they ask for.</summary>
     public Func<IReadOnlyList<MusicAreaAsks>> Areas { get; init; } = () => [];
 
+    /// <summary>The name of the level open in the viewport, or null when none is.</summary>
+    public Func<string?> Level { get; init; } = () => null;
+
+    /// <summary>The project's scripts that ask the music for tags.</summary>
+    public Func<IReadOnlyList<MusicScriptAsks>> Scripts { get; init; } = () => [];
+
     /// <summary>The content paths of the sound files and sounds of the project.</summary>
     public Func<IReadOnlyList<string>> Sounds { get; init; } = () => [];
 

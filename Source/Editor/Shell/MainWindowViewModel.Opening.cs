@@ -42,7 +42,14 @@ public sealed partial class MainWindowViewModel
     public UndoHistory GetMusicHistory(string path) => _content.GetHistory(path);
 
     /// <summary>Forgets a music cue whose editor window closed, so undo there no longer opens it.</summary>
-    public void CloseMusic(string path) => _openMusic.Remove(path);
+    public void CloseMusic(string path)
+    {
+        _openMusic.Remove(path);
+        if (_openMusic.Count == 0)
+        {
+            Viewport.MusicTint = null;
+        }
+    }
 
     /// <summary>The environment file's undo and redo steps, for its editor window.</summary>
     public UndoHistory GetEnvironmentHistory(string path) => _content.GetHistory(path);
@@ -199,6 +206,7 @@ public sealed partial class MainWindowViewModel
             UndoHistory history = GetMusicHistory(path);
             MusicEditorViewModel editor = new(path, title, cue, typeInfo, trackType, document.Hold, catalog, services, files.Find, history);
             _openMusic.Add(path);
+            Viewport.MusicTint = editor.FindTint;
             MusicRequested?.Invoke(path, editor);
             return;
         }
@@ -217,6 +225,8 @@ public sealed partial class MainWindowViewModel
             DockHeight = GetMusicDockHeight,
             SetDockHeight = SetMusicDockHeight,
             Areas = FindMusicAreas,
+            Level = FindLevel,
+            Scripts = () => FindMusicScripts(files),
             Sounds = () => files.Find([".wav", ".ogg", ".fvsound"]),
             Cues = () => files.Find([MusicArrangement.Extension]),
             Import = ImportSounds,
@@ -289,6 +299,35 @@ public sealed partial class MainWindowViewModel
 
             found.Add(new MusicAreaAsks(name, scene, [.. area.Asks.Select(tag => tag.Name)]));
         });
+        return found;
+    }
+
+    /// <summary>The name of the level open in the viewport, or null when none is.</summary>
+    private string? FindLevel()
+    {
+        string? path = Viewport.Scene.ScenePath;
+        return string.IsNullOrEmpty(path) ? null : Path.GetFileNameWithoutExtension(path);
+    }
+
+    /// <summary>The project's flows and data files that ask the music for tags.</summary>
+    private List<MusicScriptAsks> FindMusicScripts(ContentFileFinder files)
+    {
+        List<MusicScriptAsks> found = [];
+        foreach (string path in files.Find([".fvflow", ".fvdata"]))
+        {
+            byte[]? bytes = ReadContent(path);
+            if (bytes is null)
+            {
+                continue;
+            }
+
+            MusicScriptAsks? asks = MusicScripts.Read(path, bytes);
+            if (asks is not null)
+            {
+                found.Add(asks);
+            }
+        }
+
         return found;
     }
 

@@ -1,5 +1,7 @@
+using FlickerVoid.Editor.Core.Music;
 using FlickerVoid.Editor.Core.Music.Arrangements;
 using FlickerVoid.Editor.Core.Timelines;
+using FlickerVoid.Engine.Audio.Music;
 
 namespace FlickerVoid.Editor.Core.Tests.Music.Arrangements;
 
@@ -78,5 +80,37 @@ public sealed class CueBarViewModelTests
         bar.Toggle(bar.Layers[0]);
 
         _builder.Asked.Should().Equal(("Dusk pad", true), ("Dusk pad", false));
+    }
+
+    [Fact]
+    public void ShowsAButtonPerShotAfterTheCuesThatFiresIt()
+    {
+        CueBarViewModel bar = _builder.WithCues("Street").WithShot("Bell").WithShot("KeyFound").Build();
+
+        bar.Shots.Select(shot => (shot.Name, shot.State, shot.Icon)).Should().Equal(("Bell", RegionState.Idle, "Zap"), ("KeyFound", RegionState.Idle, "Zap"));
+        bar.HasShots.Should().BeTrue();
+        bar.Fire(bar.Shots[1]);
+
+        _builder.Fired.Should().Equal("KeyFound");
+    }
+
+    [Fact]
+    public void ShowsAShotPlayingOrQueuedWithItsWaitByItsSnap()
+    {
+        _builder.WithCues("Street").WithShot("Bell").WithShot("Crash").WithShot("Hit", MusicQuantize.Beat).WithShot("Gong", MusicQuantize.Phrase);
+        CueBarViewModel bar = _builder.Build();
+        ShotLaneViewModel lane = _builder.BuildLane();
+        lane.Handle(CueBarViewModelTestsBuilder.Shot("Bell", MusicShotEventKind.Started, 0), 2);
+        lane.Handle(CueBarViewModelTestsBuilder.Shot("Crash", MusicShotEventKind.Queued, 0.4), 2);
+        lane.Handle(CueBarViewModelTestsBuilder.Shot("Hit", MusicShotEventKind.Queued, 0.1), 2);
+        lane.Handle(CueBarViewModelTestsBuilder.Shot("Gong", MusicShotEventKind.Queued, 2.2), 2);
+
+        bar.ShowShots(lane);
+
+        bar.Shots.Select(shot => (shot.State, shot.Note, shot.Icon)).Should().Equal(
+            (RegionState.Live, "playing", "Zap"),
+            (RegionState.Queued, "queued · next bar", "Hourglass"),
+            (RegionState.Queued, "queued · next beat", "Hourglass"),
+            (RegionState.Queued, "queued · in 3 bars", "Hourglass"));
     }
 }

@@ -159,7 +159,19 @@ public sealed class TimelineControlsTests
             TimelinePainters.Find(TimelineKinds.Fill).Should().BeOfType<FillPainter>();
             TimelinePainters.Find(TimelineKinds.Key).Should().BeOfType<KeyPainter>();
             TimelinePainters.Find(TimelineKinds.Marker).Should().BeOfType<MarkerPainter>();
+            TimelinePainters.Find(TimelineKinds.Shot).Should().BeOfType<ShotPainter>();
             TimelinePainters.Find("unknown").Should().BeOfType<ClipPainter>("a kind nobody registered is drawn as a clip");
         });
+    }
+
+    [Fact]
+    public void PutsAShotInItsRowOfTheLaneInsideTheInsets()
+    {
+        Rect span = new(10, 100, 80, 40);
+        TimelineItem alone = new() { Kind = TimelineKinds.Shot, Start = 0, Length = 1 };
+        TimelineItem third = new() { Kind = TimelineKinds.Shot, Start = 0, Length = 1, Row = 2, Rows = 3 };
+
+        ShotPainter.FindBody(alone, span).Should().Be(new Rect(10, 105, 79, 30));
+        ShotPainter.FindBody(third, span).Should().Be(new Rect(10, 105 + (2 * (26.0 / 3 + 2)), 79, 26.0 / 3));
     }
 }

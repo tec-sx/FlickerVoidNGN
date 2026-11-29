@@ -26,7 +26,9 @@ public sealed partial class MusicTransportViewModel : ObservableObject, ITranspo
     private readonly MusicEditorServices _services;
     private readonly MusicMixerViewModel _mixer;
     private readonly Action<CuePlayState> _show;
+    private readonly ShotLaneViewModel _shots;
     private readonly HashSet<MusicLayer> _asked = [];
+    private readonly HashSet<Tag> _tags = [];
     private MusicPreview? _preview;
     private AudioReadout? _readout;
     private int _readoutFrames;
@@ -36,8 +38,9 @@ public sealed partial class MusicTransportViewModel : ObservableObject, ITranspo
     /// <summary>Where the music was started or sought to, until it is heard there: the sequencer counts bar 1 before it starts.</summary>
     private double? _startingAt;
 
-    public MusicTransportViewModel(string path, MusicArrangement arrangement, TimelineViewModel timeline, MusicEditorServices services, MusicMixerViewModel mixer, Action<CuePlayState> show)
+    public MusicTransportViewModel(string path, MusicArrangement arrangement, TimelineViewModel timeline, MusicEditorServices services, MusicMixerViewModel mixer, Action<CuePlayState> show, ShotLaneViewModel shots)
     {
+        _shots = shots;
         _path = path;
         _arrangement = arrangement;
         _timeline = timeline;
@@ -197,6 +200,7 @@ public sealed partial class MusicTransportViewModel : ObservableObject, ITranspo
         _timeline.Cursor = Position;
         _preview?.Music.StopNow(_arrangement.Bus);
         IsPlaying = false;
+        _shots.Clear();
         _timeline.Playhead = double.NaN;
         Show(CuePlayState.Stopped);
         RefreshLive();
@@ -257,6 +261,42 @@ public sealed partial class MusicTransportViewModel : ObservableObject, ITranspo
         }
     }
 
+    /// <summary>Asks for a tag in the preview, as a level's area or script would, or lets it go.</summary>
+    public void AskTag(Tag tag, bool on)
+    {
+        if (on)
+        {
+            _tags.Add(tag);
+        }
+        else
+        {
+            _tags.Remove(tag);
+        }
+
+        if (_preview is null)
+        {
+            return;
+        }
+
+        if (on)
+        {
+            _preview.Music.Ask(tag);
+        }
+        else
+        {
+            _preview.Music.Release(tag);
+        }
+    }
+
+    /// <summary>Fires a shot on its line while the music plays; stopped, nothing plays it here.</summary>
+    public void FireShot(MusicShot shot)
+    {
+        if (IsPlaying)
+        {
+            _preview?.Music.PlayShot(shot.Name);
+        }
+    }
+
     /// <summary>Starts the music again where it is, as after an edit, so it plays what the arrangement holds now.</summary>
     public void Restart()
     {
@@ -296,6 +336,10 @@ public sealed partial class MusicTransportViewModel : ObservableObject, ITranspo
             }
 
             RefreshLive();
+            foreach (MusicShotEvent shot in _preview.TakeShots())
+            {
+                _shots.Handle(shot, Position);
+            }
         }
 
         float limit = _mixer.Follow(elapsed, IsPlaying);
@@ -380,6 +424,11 @@ public sealed partial class MusicTransportViewModel : ObservableObject, ITranspo
         foreach (MusicLayer layer in _asked)
         {
             Ask(layer, true);
+        }
+
+        foreach (Tag tag in _tags)
+        {
+            _preview.Music.Ask(tag);
         }
 
         OnPropertyChanged(nameof(Problem));

@@ -5,7 +5,8 @@ namespace FlickerVoid.Editor.Core.Music.Arrangements;
 
 /// <summary>
 /// Shows an arrangement on the timeline kit (the adapter between the two models): a lane per layer, with a thin lane of its fills
-/// under it when it has any, the passes of its clips' files and its markers as items, and the cues as regions with keys 1 to 9.
+/// under it when it has any, the passes of its clips' files and its markers as items, the cues as regions with keys 1 to 9, and
+/// the Shots lane under the layers.
 /// Bars are counted from 0 on the timeline and from 1 in the file. An arrangement without a tempo lies on the hours of the day.
 /// </summary>
 public sealed class ArrangementTimeline
@@ -23,10 +24,11 @@ public sealed class ArrangementTimeline
     private readonly HashSet<MusicLayer> _asked = [];
     private CuePlayState _state = CuePlayState.Stopped;
 
-    public ArrangementTimeline(MusicArrangement arrangement, ClipCatalog catalog, TimeRange? range = null)
+    public ArrangementTimeline(MusicArrangement arrangement, ClipCatalog catalog, TimeRange? range = null, string path = "")
     {
         Arrangement = arrangement;
         _catalog = catalog;
+        Shots = new ShotLaneViewModel(arrangement, path, FindPeaks);
         Timeline = new TimelineViewModel(MakeScale(arrangement, MusicQuantize.Bar), range ?? new TimeRange { Earliest = 0 });
         Refresh();
     }
@@ -34,6 +36,9 @@ public sealed class ArrangementTimeline
     public MusicArrangement Arrangement { get; }
 
     public TimelineViewModel Timeline { get; }
+
+    /// <summary>The lane of the shots the preview fires, under the layers of an arrangement with a tempo.</summary>
+    public ShotLaneViewModel Shots { get; }
 
     public bool HasGrid => Arrangement.Tempo > 0;
 
@@ -68,6 +73,11 @@ public sealed class ArrangementTimeline
         }
 
         AddMarkers();
+        if (HasGrid)
+        {
+            Timeline.Lanes.Add(Shots.Lane);
+        }
+
         Timeline.Regions.Clear();
         for (int index = 0; index < Arrangement.Cues.Count; index++)
         {
@@ -111,6 +121,11 @@ public sealed class ArrangementTimeline
 
         foreach (TimelineRow row in Timeline.GetRows())
         {
+            if (row.Lane == Shots.Lane)
+            {
+                continue;
+            }
+
             MusicLayer? layer = LayerOf(row.Lane);
             bool off = layer is not null && state.Live is not null && layer.IsRequested && !_asked.Contains(layer);
             foreach (TimelineItem item in row.Lane.Items)
@@ -179,6 +194,19 @@ public sealed class ArrangementTimeline
         double barSeconds = 60 / Arrangement.Tempo * Arrangement.BeatsPerBar;
         double bars = Math.Round(info.Seconds * stretch / barSeconds);
         return Math.Max(1, bars);
+    }
+
+    /// <summary>A sound's length in bars of the arrangement, as it plays once; null when it can't be read or without a tempo.</summary>
+    public double? MeasureLength(string sound)
+    {
+        ClipInfo? info = _catalog.Find(sound);
+        if (info is null || !HasGrid)
+        {
+            return null;
+        }
+
+        double barSeconds = 60 / Arrangement.Tempo * Arrangement.BeatsPerBar;
+        return info.Seconds / barSeconds;
     }
 
     /// <summary>Whether a layer has a clip in a cue's bars.</summary>
@@ -328,8 +356,10 @@ public sealed class ArrangementTimeline
 
         foreach (MusicMarker marker in Arrangement.Markers)
         {
-            TimelineLane lane = Timeline.Lanes.FirstOrDefault(each => each.Source is MusicLayer layer && marker.Layer.Length > 0 && string.Equals(layer.Name, marker.Layer, StringComparison.OrdinalIgnoreCase)) ?? Timeline.Lanes[0];
-            lane.Items.Add(new TimelineItem { Source = marker, Kind = TimelineKinds.Marker, Start = marker.Bar - 1, Label = marker.Name });
+            TimelineLane? own = Timeline.Lanes.FirstOrDefault(each => each.Source is MusicLayer layer && marker.Layer.Length > 0 && string.Equals(layer.Name, marker.Layer, StringComparison.OrdinalIgnoreCase));
+            bool hollow = own?.Source is MusicLayer kept && !kept.Clips.Any(clip => marker.Bar >= clip.Bar - 1e-6 && marker.Bar < clip.Bar + clip.Bars - 1e-6);
+            TimelineLane lane = own ?? Timeline.Lanes[0];
+            lane.Items.Add(new TimelineItem { Source = marker, Kind = TimelineKinds.Marker, Start = marker.Bar - 1, Label = marker.Name, IsHollow = hollow });
         }
     }
 

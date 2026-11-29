@@ -33,6 +33,7 @@ public sealed class MusicPreview : IDisposable
     private readonly NullAudioDevice? _silent;
     private readonly MusicSystem _music;
     private readonly AudioSystem _audio;
+    private readonly List<MusicShotEvent> _shots = [];
 
     public MusicPreview(IContentManager content, int bufferFrames = DefaultBufferFrames)
     {
@@ -44,6 +45,7 @@ public sealed class MusicPreview : IDisposable
         _music = _game.Services.GetService<MusicSystem>()!;
         _music.IgnoreConditions = true;
         _music.Lookahead = LookaheadFrames;
+        _game.Events.Handle((in MusicShotEvent shot) => _shots.Add(shot));
         _device = SdlAudioDevice.TryOpen(_audio.Mixer, out string problem, null, bufferFrames);
         if (_device is null)
         {
@@ -93,7 +95,19 @@ public sealed class MusicPreview : IDisposable
 
     public Mixer Mixer => _audio.Mixer;
 
-    /// <summary>Runs the game's frames for the time passed; where no device pulls the mixer, renders what it would have played.</summary>
+    /// <summary>The shots queued, started and ended since this was last asked, oldest first.</summary>
+    public IReadOnlyList<MusicShotEvent> TakeShots()
+    {
+        if (_shots.Count == 0)
+        {
+            return [];
+        }
+
+        MusicShotEvent[] taken = [.. _shots];
+        _shots.Clear();
+        return taken;
+    }
+
     /// <summary>Sets the time of day the preview's conditions read, in hours; it does not run on.</summary>
     public void SetHour(double hour)
     {
@@ -101,6 +115,7 @@ public sealed class MusicPreview : IDisposable
         _game.Clock.Set(0, hour);
     }
 
+    /// <summary>Runs the game's frames for the time passed; where no device pulls the mixer, renders what it would have played.</summary>
     public void Tick(TimeSpan elapsed)
     {
         _game.Tick(elapsed);
