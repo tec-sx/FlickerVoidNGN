@@ -126,7 +126,7 @@
       <TextBlock Grid.Column="0" Classes="hint" TextWrapping="Wrap" Text="Click a clip in a lane to see its file, found tempo and length here. Drag a loop's right edge to cut its length and its top corners for the fades."
                  IsVisible="{Binding SelectedClip, Converter={x:Static ObjectConverters.IsNull}}" />
       <Border Grid.Column="1" Margin="12,0,0,0" CornerRadius="3" ClipToBounds="True">
-        <music:ClipWave Editor="{Binding}" />
+        <music:SoundClipWave Editor="{Binding}" />
       </Border>
     </Grid>
     <ScrollViewer IsVisible="{Binding DockTab, Converter={x:Static music:DockTabConverter.Instance}, ConverterParameter=2}">
