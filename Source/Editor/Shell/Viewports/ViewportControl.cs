@@ -11,6 +11,7 @@ using Avalonia.Input;
 using Avalonia.Platform;
 using Avalonia.Rendering;
 using Avalonia.Rendering.Composition;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 
 using FlickerVoid.Editor.Assets;
@@ -422,6 +423,9 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         QueueNextFrame();
     }
 
+    /// <summary>How often a hidden viewport looks whether it is shown again.</summary>
+    public static readonly TimeSpan HiddenInterval = TimeSpan.FromMilliseconds(200);
+
     private void QueueNextFrame()
     {
         if (_renderer is null || _updateQueued)
@@ -452,6 +456,14 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
             ViewModel?.Status = _lastUpdate.Exception.InnerException?.Message ?? "The viewport stopped.";
             _renderer.Dispose();
             _renderer = null;
+            return;
+        }
+
+        if (!IsEffectivelyVisible)
+        {
+            // Hidden behind another editor: nothing is drawn, and the loop only looks again now and then.
+            _clock.Restart();
+            DispatcherTimer.RunOnce(QueueNextFrame, HiddenInterval, DispatcherPriority.Background);
             return;
         }
 

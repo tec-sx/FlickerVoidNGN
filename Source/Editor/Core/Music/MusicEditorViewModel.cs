@@ -51,6 +51,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
     private MusicPreview? _preview;
     private AudioReadout? _readout;
     private int _readoutFrames;
+    private string _shownLayers = string.Empty;
     private TimeSpan _paused;
     private double _startedAt;
 
@@ -115,6 +116,10 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
     /// <summary>The tab shown in the dock under the lanes: 0 Mixer, 1 Clip.</summary>
     [ObservableProperty]
     private int _dockTab;
+
+    /// <summary>Counts the changes the lanes draw that no other property tells of: a rehearsal row turning on or off, a layer muted.</summary>
+    [ObservableProperty]
+    private int _lanesRevision;
 
     /// <summary>The tab shown beside the mixer's strips: 0 the master's strip, 1 the mix states.</summary>
     [ObservableProperty]
@@ -1353,6 +1358,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
             if (row.Asking)
             {
                 row.Asking = false;
+                LanesRevision++;
                 foreach (string layer in row.Layers)
                 {
                     _preview?.Music.ReleaseLayer(layer);
@@ -1420,7 +1426,13 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         }
 
         RefreshSounding();
-        OnPropertyChanged(nameof(LayersText));
+        string layers = LayersText;
+        if (layers != _shownLayers)
+        {
+            _shownLayers = layers;
+            OnPropertyChanged(nameof(LayersText));
+        }
+
         ReadAudio(elapsed);
     }
 
@@ -1515,6 +1527,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
             }
 
             row.Asking = inside;
+            LanesRevision++;
             foreach (string layer in row.Layers)
             {
                 if (inside)
@@ -1531,6 +1544,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
 
     private void PushTrackMix(MusicTrackViewModel track)
     {
+        LanesRevision++;
         if (_preview is null)
         {
             return;

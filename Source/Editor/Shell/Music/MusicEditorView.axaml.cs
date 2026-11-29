@@ -21,14 +21,14 @@ namespace FlickerVoid.Editor.Music;
 /// </summary>
 public partial class MusicEditorView : UserControl
 {
-    private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromMilliseconds(16) };
-    private DateTime _last;
+    private bool _attached;
+    private bool _frameRequested;
+    private TimeSpan? _lastFrame;
 
     public MusicEditorView()
     {
         InitializeComponent();
         UndoShortcuts.Attach(this, () => History);
-        _clock.Tick += HandleTick;
         KeyDown += HandleKeyDown;
         LanesContent.AddHandler(PointerWheelChangedEvent, HandleLanesWheel);
         LanesScroll.ScrollChanged += HandleLanesScrolled;
@@ -40,25 +40,49 @@ public partial class MusicEditorView : UserControl
     protected override void OnAttachedToVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _last = DateTime.UtcNow;
-        _clock.Start();
+        _attached = true;
+        RequestFrame();
     }
 
     protected override void OnDetachedFromVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
     {
+        _attached = false;
+        _lastFrame = null;
         base.OnDetachedFromVisualTree(e);
-        _clock.Stop();
     }
 
-    private void HandleTick(object? sender, EventArgs args)
+    /// <summary>
+    /// Asks for the next frame while the editor is in the window: the preview's clock runs with the frames drawn, as a timer waits
+    /// behind everything else the window does and the preview would be scheduled late.
+    /// </summary>
+    private void RequestFrame()
     {
-        DateTime now = DateTime.UtcNow;
-        TimeSpan elapsed = now - _last;
-        _last = now;
-        if (DataContext is MusicEditorViewModel editor)
+        if (!_attached || _frameRequested)
         {
+            return;
+        }
+
+        TopLevel? top = TopLevel.GetTopLevel(this);
+        if (top is null)
+        {
+            return;
+        }
+
+        _frameRequested = true;
+        top.RequestAnimationFrame(HandleFrame);
+    }
+
+    private void HandleFrame(TimeSpan time)
+    {
+        _frameRequested = false;
+        if (_lastFrame is { } last && DataContext is MusicEditorViewModel editor)
+        {
+            TimeSpan elapsed = time - last;
             editor.Tick(elapsed);
         }
+
+        _lastFrame = time;
+        RequestFrame();
     }
 
     private void HandleKeyDown(object? sender, KeyEventArgs args)

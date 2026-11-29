@@ -26,6 +26,11 @@ public sealed partial class ViewportOverlay : UserControl
 
     private void RefreshChips()
     {
+        if (!IsEffectivelyVisible)
+        {
+            return;
+        }
+
         Canvas? canvas = this.FindControl<Canvas>("AreaChips");
         if (canvas is null)
         {

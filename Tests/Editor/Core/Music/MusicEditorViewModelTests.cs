@@ -292,6 +292,9 @@ public sealed class MusicEditorViewModelTests
             MusicEditorServices services = new() { Preview = () => preview };
             MusicEditorViewModel editor = Build(cue, services);
 
+            List<string?> raised = [];
+            editor.PropertyChanged += (_, change) => raised.Add(change.PropertyName);
+
             editor.PlayCommand.Execute(null);
             for (int tick = 0; tick < 400; tick++)
             {
@@ -302,6 +305,10 @@ public sealed class MusicEditorViewModelTests
             editor.IsPlaying.Should().BeTrue();
             editor.Playhead.Should().BeGreaterThan(0.3);
             editor.LayersText.Should().StartWith("1 of 1");
+            int layers = raised.Count(name => name == nameof(MusicEditorViewModel.LayersText));
+            layers.Should().BeLessThan(10, "the text is only raised when it reads differently, not on every tick");
+            int lanes = raised.Count(name => name == nameof(MusicEditorViewModel.LanesRevision));
+            lanes.Should().BeLessThan(10, "the lanes are not drawn again while only the playhead moves");
             editor.StopCommand.Execute(null);
             editor.IsPlaying.Should().BeFalse();
         }

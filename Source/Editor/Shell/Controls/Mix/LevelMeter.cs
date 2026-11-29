@@ -23,6 +23,12 @@ public sealed class LevelMeter : Control
 
     public const double HoldThickness = 2;
 
+    private IBrush? _ground;
+    private IBrush? _across;
+    private IBrush? _upward;
+    private IBrush? _held;
+    private IBrush? _clipped;
+
     static LevelMeter()
     {
         AffectsRender<LevelMeter>(LevelProperty, VerticalProperty, HoldProperty, IsClippedProperty);
@@ -56,8 +62,8 @@ public sealed class LevelMeter : Control
     public override void Render(DrawingContext context)
     {
         Rect bounds = new(Bounds.Size);
-        Color ground = ThemeColors.Find(this, "EditorFrameBrush");
-        context.DrawRectangle(new SolidColorBrush(ground), null, bounds, 1, 1);
+        _ground ??= Solid("EditorFrameBrush");
+        context.DrawRectangle(_ground, null, bounds, 1, 1);
         DrawLevel(context, bounds);
         DrawHold(context, bounds);
     }
@@ -71,24 +77,19 @@ public sealed class LevelMeter : Control
             return;
         }
 
-        Color green = ThemeColors.Find(this, "EditorMeterBrush");
-        Color yellow = ThemeColors.Find(this, "EditorMeterWarnBrush");
-        LinearGradientBrush fill = new()
-        {
-            GradientStops = { new GradientStop(green, 0), new GradientStop(green, 0.72), new GradientStop(yellow, 0.92) },
-        };
         Rect lit;
+        IBrush fill;
         if (Vertical)
         {
-            fill.StartPoint = new RelativePoint(0, 1, RelativeUnit.Relative);
-            fill.EndPoint = new RelativePoint(0, 0, RelativeUnit.Relative);
+            _upward ??= Gradient(new RelativePoint(0, 1, RelativeUnit.Relative), new RelativePoint(0, 0, RelativeUnit.Relative));
+            fill = _upward;
             double height = bounds.Height * position;
             lit = new Rect(0, bounds.Height - height, bounds.Width, height);
         }
         else
         {
-            fill.StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative);
-            fill.EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative);
+            _across ??= Gradient(new RelativePoint(0, 0, RelativeUnit.Relative), new RelativePoint(1, 0, RelativeUnit.Relative));
+            fill = _across;
             lit = new Rect(0, 0, bounds.Width * position, bounds.Height);
         }
 
@@ -105,9 +106,18 @@ public sealed class LevelMeter : Control
             return;
         }
 
-        string key = IsClipped ? "EditorMeterPeakBrush" : "EditorMeterBrush";
-        Color color = ThemeColors.Find(this, key);
-        SolidColorBrush brush = new(color);
+        IBrush brush;
+        if (IsClipped)
+        {
+            _clipped ??= Solid("EditorMeterPeakBrush");
+            brush = _clipped;
+        }
+        else
+        {
+            _held ??= Solid("EditorMeterBrush");
+            brush = _held;
+        }
+
         Rect line;
         if (Vertical)
         {
@@ -121,5 +131,39 @@ public sealed class LevelMeter : Control
         }
 
         context.DrawRectangle(brush, null, line);
+    }
+
+    /// <summary>The brushes are kept between frames, as a meter draws on every one, and made again when the theme changes.</summary>
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == ThemeVariantScope.ActualThemeVariantProperty)
+        {
+            _ground = null;
+            _across = null;
+            _upward = null;
+            _held = null;
+            _clipped = null;
+        }
+    }
+
+    private IBrush Solid(string key)
+    {
+        Color color = ThemeColors.Find(this, key);
+        SolidColorBrush brush = new(color);
+        return brush.ToImmutable();
+    }
+
+    private IBrush Gradient(RelativePoint start, RelativePoint end)
+    {
+        Color green = ThemeColors.Find(this, "EditorMeterBrush");
+        Color yellow = ThemeColors.Find(this, "EditorMeterWarnBrush");
+        LinearGradientBrush fill = new()
+        {
+            StartPoint = start,
+            EndPoint = end,
+            GradientStops = { new GradientStop(green, 0), new GradientStop(green, 0.72), new GradientStop(yellow, 0.92) },
+        };
+        return fill.ToImmutable();
     }
 }

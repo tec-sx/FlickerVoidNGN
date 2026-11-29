@@ -7,6 +7,7 @@ using FlickerVoid.Editor.Controls;
 using FlickerVoid.Editor.Controls.Mix;
 using FlickerVoid.Editor.Controls.Timelines;
 using FlickerVoid.Editor.Core.Music;
+using FlickerVoid.Editor.Music;
 using FlickerVoid.Editor.Core.Timelines;
 
 namespace FlickerVoid.Editor.Tests.Music;
@@ -31,6 +32,32 @@ public sealed class MusicEditorViewTests
             double x = seen.X + _builder.Scroll.Offset.X - _builder.Lanes.Bounds.X;
             double bars = x / _builder.Editor.BarWidth;
             bars.Should().BeApproximately(6, 0.01, "the bar under the pointer stays under it");
+        });
+    }
+
+    [Theory]
+    [InlineData(nameof(MusicEditorViewModel.Playhead), false)]
+    [InlineData(nameof(MusicEditorViewModel.PositionText), false)]
+    [InlineData(nameof(MusicEditorViewModel.AudioText), false)]
+    [InlineData(nameof(MusicEditorViewModel.BarWidth), true)]
+    [InlineData(nameof(MusicEditorViewModel.LanesRevision), true)]
+    public void DrawsTheLanesAgainOnlyForWhatTheyShow(string property, bool redraws)
+    {
+        MusicLanes.Redraws(property).Should().Be(redraws);
+    }
+
+    [Fact]
+    public async Task MovesThePlayheadOverTheLanesWithoutDrawingThem()
+    {
+        await _builder.Run(() =>
+        {
+            MusicPlayhead playhead = _builder.Find<MusicPlayhead>("Playhead");
+
+            _builder.Editor.Playhead = 3;
+
+            playhead.LineX.Should().BeApproximately(3 * _builder.Editor.BarWidth, Precision);
+            playhead.IsHitTestVisible.Should().BeFalse("clicks go through to the lanes");
+            playhead.Bounds.Should().Be(_builder.Lanes.Bounds, "it lies exactly over the lanes");
         });
     }
 

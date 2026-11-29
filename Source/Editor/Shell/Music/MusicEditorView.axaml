@@ -193,6 +193,7 @@
             </StackPanel>
           </StackPanel>
           <music:MusicLanes x:Name="Lanes" Grid.Column="1" Editor="{Binding}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+          <music:MusicPlayhead x:Name="Playhead" Grid.Column="1" Editor="{Binding}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
         </Grid>
       </ScrollViewer>
       <TextBlock Classes="hint small" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,14,10" MaxWidth="420" TextWrapping="Wrap" TextAlignment="Right"

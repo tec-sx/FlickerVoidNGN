@@ -17,6 +17,7 @@ namespace FlickerVoid.Editor.Music;
 /// layer with its clips drawn as waveforms: fills are hatched, waits dashed, scatter marks dots. A loop clip's right edge drags
 /// its length, its top corners drag the fades, sounds dropped on a lane become its clip, and Delete removes what is picked. The
 /// lanes are as tall as the editor's <see cref="MusicEditorViewModel.LaneHeight"/>; the view around them turns the wheel into zoom.
+/// The playhead is a <see cref="MusicPlayhead"/> over them, so playing moves one line and never draws the lanes again.
 /// </summary>
 public sealed class MusicLanes : Control
 {
@@ -107,8 +108,6 @@ public sealed class MusicLanes : Control
             top += LaneHeight;
             context.DrawLine(linePen, new Point(0, top), new Point(width, top));
         }
-
-        DrawPlayhead(context, editor, bar);
     }
 
     private void DrawGrid(DrawingContext context, MusicEditorViewModel editor, double bar, double barsEnd, Pen linePen, IBrush text)
@@ -238,17 +237,6 @@ public sealed class MusicLanes : Control
         }
 
         context.DrawLine(linePen, new Point(0, top + MusicLayout.NotifierHeight), new Point(Bounds.Width, top + MusicLayout.NotifierHeight));
-    }
-
-    private void DrawPlayhead(DrawingContext context, MusicEditorViewModel editor, double bar)
-    {
-        double x = editor.Playhead * bar;
-        IBrush accent = Brush("EditorAccentBrush");
-        context.DrawLine(new Pen(accent, 1.5), new Point(x, 0), new Point(x, Bounds.Height));
-        FormattedText label = Label(editor.PositionText, Brush("EditorAccentInkBrush"), 10.5);
-        Rect chip = new(x - 2, 3, label.Width + 10, 17);
-        context.DrawRectangle(accent, null, chip, 3, 3);
-        context.DrawText(label, new Point(chip.X + 5, chip.Y + 2));
     }
 
     private void DrawTrack(DrawingContext context, MusicEditorViewModel editor, MusicTrackViewModel track, Color tint, double top, double bar)
@@ -788,8 +776,21 @@ public sealed class MusicLanes : Control
         InvalidateVisual();
     }
 
+    /// <summary>Whether a change of the editor's property changes what the lanes draw; what only moves while playing does not.</summary>
+    public static bool Redraws(string? property)
+    {
+        return property is not (nameof(MusicEditorViewModel.Playhead) or nameof(MusicEditorViewModel.PositionText) or nameof(MusicEditorViewModel.TimeText)
+            or nameof(MusicEditorViewModel.BarText) or nameof(MusicEditorViewModel.LayersText) or nameof(MusicEditorViewModel.AudioText)
+            or nameof(MusicEditorViewModel.AudioTip) or nameof(MusicEditorViewModel.Reduction) or nameof(MusicEditorViewModel.ReductionText));
+    }
+
     private void HandleEditorChanged(object? sender, PropertyChangedEventArgs args)
     {
+        if (!Redraws(args.PropertyName))
+        {
+            return;
+        }
+
         if (args.PropertyName is nameof(MusicEditorViewModel.BarWidth) or nameof(MusicEditorViewModel.TotalBars) or nameof(MusicEditorViewModel.LaneHeight))
         {
             InvalidateMeasure();
