@@ -1,0 +1,9 @@
+using FlickerVoid.Engine.Gameplay.Tags;
+
+namespace FlickerVoid.Editor.Core.Music;
+
+/// <summary>A pill over the Sounds list that shows one group's sounds (none for All), with how many it holds and whether it is shown.</summary>
+public sealed record GroupPill(Tag Group, string Name, int Count, bool IsSelected)
+{
+    public bool IsGroup => Group.IsValid;
+}

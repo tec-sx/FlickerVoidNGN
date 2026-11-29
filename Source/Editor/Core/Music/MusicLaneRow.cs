@@ -19,7 +19,7 @@ public sealed partial class MusicLaneRow(TimelineLane lane, MusicLayerViewModel?
 
     public string? Note => Lane.Detail;
 
-    public string? Icon => Lane.Icon;
+    public string? Icon => Layer?.Icon ?? Lane.Icon;
 
     public string Tint => Lane.Tint;
 

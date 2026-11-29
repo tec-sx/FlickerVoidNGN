@@ -1,4 +1,5 @@
 using FlickerVoid.Editor.Core.Music;
+using FlickerVoid.Engine.Gameplay.Tags;
 
 namespace FlickerVoid.Editor.Core.Tests.Music;
 
@@ -23,6 +24,29 @@ public sealed class SoundListViewModelTests
     }
 
     [Fact]
+    public void CallsAFileFarFromAnyWholeNumberOfBarsAStinger()
+    {
+        SoundListViewModelTestsBuilder builder = new();
+        builder.WithSound("Music/KeyFound.wav", 1, 120).WithSound("Sounds/DogBark1.wav", 1, 480);
+
+        SoundListViewModel list = builder.Build();
+
+        list.Sounds.Select(sound => sound.Detail).Should().Equal("stinger", "stinger");
+        list.Sounds.Select(sound => sound.IsStretched).Should().Equal(false, false);
+    }
+
+    [Fact]
+    public void MarksASoundStretchedToTheTempo()
+    {
+        SoundListViewModelTestsBuilder builder = new();
+        builder.WithSound("Music/BassLoop.wav", 4, 96).WithSound("Music/GarageJam.wav", 4, 87.4);
+
+        SoundListViewModel list = builder.Build();
+
+        list.Sounds.Select(sound => sound.IsStretched).Should().Equal(false, true);
+    }
+
+    [Fact]
     public void SearchesBothListsByName()
     {
         SoundListViewModelTestsBuilder builder = new();
@@ -34,5 +58,55 @@ public sealed class SoundListViewModelTests
 
         list.Sounds.Select(sound => sound.Name).Should().Equal("BassLoop");
         list.Arrangements.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ShowsAPillForEveryGroupWithItsCountAndEachSoundsGroup()
+    {
+        SoundListViewModelTestsBuilder builder = new();
+        builder.Groups.WithGroups("Sound.Bass", "Sound.Drums");
+        builder.Sounds.AddRange(["Music/BassLoop.wav", "Music/BassWalk.wav", "Music/DrumsLoop.wav", "Music/Pad.wav"]);
+        SoundListViewModel list = builder.Build();
+
+        builder.SoundGroups.SetGroup(["Music/BassLoop.wav", "Music/BassWalk.wav"], new Tag("Sound.Bass"));
+
+        list.Pills.Select(pill => (pill.Name, pill.Count, pill.IsSelected)).Should().Equal(("All", 4, true), ("Bass", 2, false), ("Drums", 0, false));
+        list.Sounds.Select(sound => (sound.Name, sound.Group)).Should().Equal(("BassLoop", "Bass"), ("BassWalk", "Bass"), ("DrumsLoop", ""), ("Pad", ""));
+    }
+
+    [Fact]
+    public void ShowsOnlyAGroupsSoundsWhenItsPillIsPicked()
+    {
+        SoundListViewModelTestsBuilder builder = new();
+        builder.Groups.WithGroups("Sound.Bass");
+        builder.Sounds.AddRange(["Music/BassLoop.wav", "Music/DrumsLoop.wav"]);
+        SoundListViewModel list = builder.Build();
+        builder.SoundGroups.SetGroup(["Music/BassLoop.wav"], new Tag("Sound.Bass"));
+
+        list.ShowGroup(list.Pills[1]);
+        list.SelectedPaths = ["Music/BassLoop.wav"];
+
+        list.Sounds.Select(sound => sound.Name).Should().Equal("BassLoop");
+        list.Pills.Select(pill => pill.IsSelected).Should().Equal(false, true);
+        list.Hint.Should().Be("Showing the group Bass. 1 selected: Ctrl or Shift click picks several. Right-click a pill to rename or delete its group.");
+    }
+
+    [Fact]
+    public void TicksInTheMenuTheGroupAllPickedSoundsAreInAndDashesOneSomeAreIn()
+    {
+        SoundListViewModelTestsBuilder builder = new();
+        builder.Groups.WithGroups("Sound.Bass", "Sound.Fills", "Sound.Hats");
+        builder.Sounds.AddRange(["Music/BassLoop.wav", "Music/BassWalk.wav", "Music/BassBreak.wav"]);
+        SoundListViewModel list = builder.Build();
+        builder.SoundGroups.SetGroup(["Music/BassLoop.wav", "Music/BassWalk.wav"], new Tag("Sound.Bass"));
+        builder.SoundGroups.SetGroup(["Music/BassBreak.wav"], new Tag("Sound.Fills"));
+
+        IReadOnlyList<GroupMenuItem> menu = list.MenuFor(["Music/BassLoop.wav", "Music/BassWalk.wav", "Music/BassBreak.wav"]);
+
+        menu.Select(item => (item.Name, item.Tick, item.Note)).Should().Equal(
+            ("Bass", GroupTick.Some, "2 of 3"),
+            ("Fills", GroupTick.Some, "1 of 3"),
+            ("Hats", GroupTick.None, ""));
+        list.MenuFor(["Music/BassLoop.wav", "Music/BassWalk.wav"])[0].Should().Be(new GroupMenuItem(new Tag("Sound.Bass"), "Bass", GroupTick.All, "all 2"));
     }
 }

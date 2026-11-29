@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 
 using FlickerVoid.Editor.Controls;
 using FlickerVoid.Editor.Controls.Mix;
@@ -8,6 +9,7 @@ using FlickerVoid.Editor.Controls.Timelines;
 using FlickerVoid.Editor.Core.Music;
 using FlickerVoid.Editor.Core.Music.Arrangements;
 using FlickerVoid.Editor.Core.Timelines;
+using FlickerVoid.Editor.Music;
 
 namespace FlickerVoid.Editor.Tests.Music;
 
@@ -104,6 +106,8 @@ public sealed class MusicEditorViewTests
             _builder.Editor.SelectedLayer!.Title.Should().Be("Drums");
             drums.IsSelected.Should().BeTrue();
             _builder.FindAll<LaneHeader>()[0].IsSelected.Should().BeFalse();
+            _builder.Arrangement.Layers[0].Group.Name.Should().Be("Sound.Bass", "the side column's fields never carry one layer's group to another");
+            _builder.Arrangement.Layers[1].Group.IsValid.Should().BeFalse();
         });
     }
 
@@ -156,5 +160,53 @@ public sealed class MusicEditorViewTests
             MusicEditorViewTestsBuilder.Settle();
             output.IsEffectivelyVisible.Should().BeFalse("the mix states are the other tab");
         });
+    }
+
+    [Fact]
+    public async Task OpensTheSoundsOfAClipsGroupFromItsTriangleAndStepsThroughThemWithTheWheel()
+    {
+        await _builder.Run(() =>
+        {
+            TimelineLanes lanes = _builder.Find<TimelineLanes>("Lanes");
+            TimelineRow bass = _builder.Editor.Timeline.GetRows()[0];
+            double right = Math.Round(_builder.Editor.Timeline.Range.ToX(16));
+            Point triangle = new(right - 1 - (ClipPainter.ChoicesWidth / 2), bass.Top + ClipPainter.Inset + (ClipPainter.TitleHeight / 2));
+
+            _builder.Wheel(lanes, triangle, -1);
+            _builder.Arrangement.Layers[0].Clips[0].Sound.Should().Be("BassWalk.wav", "a notch down over the triangle swaps to the next sound");
+
+            _builder.Click(lanes, triangle);
+
+            ClipChoicesView shown = _builder.View.ShownChoices!;
+            ClipChoicesViewModel choices = (ClipChoicesViewModel)shown.DataContext!;
+            choices.Choices.Select(choice => (choice.Name, choice.IsCurrent)).Should().Equal(("Bass", false), ("BassWalk", true));
+            choices.Title.Should().Be("Bass");
+        });
+    }
+
+    [Fact]
+    public async Task ShowsAPillPerGroupOverTheSoundsAndListsOnlyAGroupsSoundsWhenItsPillIsClicked()
+    {
+        await _builder.Run(() =>
+        {
+            ItemsControl pills = _builder.FindSide<ItemsControl>("Pills");
+            ListBox sounds = _builder.FindSide<ListBox>("SoundsBox");
+            _builder.Editor.SoundList.Pills.Select(pill => (pill.Name, pill.Count)).Should().Equal(("All", 2), ("Bass", 2));
+            _builder.Sounds.Add("Pad.wav");
+            _builder.Editor.SoundList.Refresh();
+            MusicEditorViewTestsBuilder.Settle();
+            sounds.ItemCount.Should().Be(3);
+
+            Button bass = PillButtons(pills)[1];
+            _builder.Click(bass, new Point(8, 8));
+
+            sounds.Items.OfType<SoundItem>().Select(item => (item.Name, item.Group)).Should().Equal(("Bass", "Bass"), ("BassWalk", "Bass"));
+            PillButtons(pills)[1].Classes.Should().Contain("selected");
+        });
+    }
+
+    private static List<Button> PillButtons(ItemsControl pills)
+    {
+        return [.. pills.GetRealizedContainers().Select(container => container.GetVisualDescendants().OfType<Button>().First())];
     }
 }

@@ -30,6 +30,12 @@ public sealed class TimelineLanes : TimelineControl
         ClipToBounds = true;
     }
 
+    /// <summary>Raised when an item's triangle is clicked, with where the triangle is in the lanes, to open its choices.</summary>
+    public event Action<TimelineItem, Rect>? ChoicesRequested;
+
+    /// <summary>Raised when the wheel turns over an item's triangle, with the step: 1 for the next choice, -1 for the one before.</summary>
+    public event Action<TimelineItem, int>? ChoicesStepped;
+
     protected override bool NeedsPulse(TimelineViewModel timeline)
     {
         foreach (TimelineRow row in timeline.GetRows())
@@ -83,6 +89,14 @@ public sealed class TimelineLanes : TimelineControl
 
         Point position = e.GetPosition(this);
         TimelineHit hit = TimelineEdit.HitLanes(timeline, position.X, position.Y);
+        if (FindChoices(timeline, hit, position) is { } triangle)
+        {
+            Focus();
+            ChoicesRequested?.Invoke(hit.Item!, triangle);
+            e.Handled = true;
+            return;
+        }
+
         bool snap = !e.KeyModifiers.HasFlag(KeyModifiers.Alt);
         bool add = e.KeyModifiers.HasFlag(KeyModifiers.Control);
         _drag = TimelineEdit.Press(timeline, hit, position.X, snap, add);
@@ -116,10 +130,22 @@ public sealed class TimelineLanes : TimelineControl
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
         base.OnPointerWheelChanged(e);
-        if (Timeline is { } timeline)
+        if (Timeline is not { } timeline)
         {
-            TimelineInput.Wheel(timeline, e, e.GetPosition(this).X);
+            return;
         }
+
+        Point position = e.GetPosition(this);
+        TimelineHit hit = TimelineEdit.HitLanes(timeline, position.X, position.Y);
+        if (FindChoices(timeline, hit, position) is not null && e.Delta.Y != 0)
+        {
+            int step = e.Delta.Y < 0 ? 1 : -1;
+            ChoicesStepped?.Invoke(hit.Item!, step);
+            e.Handled = true;
+            return;
+        }
+
+        TimelineInput.Wheel(timeline, e, position.X);
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -129,6 +155,21 @@ public sealed class TimelineLanes : TimelineControl
         {
             TimelineInput.Keys(timeline, e);
         }
+    }
+
+    /// <summary>Where the triangle of the item hit is, when the point is on it; null otherwise.</summary>
+    private static Rect? FindChoices(TimelineViewModel timeline, TimelineHit hit, Point position)
+    {
+        if (hit.Item is not { HasChoices: true } item || hit.Row is not { } row)
+        {
+            return null;
+        }
+
+        double left = Math.Round(timeline.Range.ToX(item.Start));
+        double right = Math.Round(timeline.Range.ToX(item.End));
+        Rect span = new(left, row.Top, Math.Max(right - left, 0), row.Lane.Height);
+        Rect triangle = ClipPainter.FindChoices(span);
+        return triangle.Contains(position) ? triangle : null;
     }
 
     private void DrawRow(DrawingContext context, TimelineViewModel timeline, TimelineRow row, Rect area, StyledColors colors, double pulse)

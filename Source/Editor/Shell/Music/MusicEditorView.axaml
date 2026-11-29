@@ -167,7 +167,10 @@
                           </StackPanel>
                           <Grid ColumnDefinitions="*,6,36" Height="18">
                             <mix:GainBar Grid.Column="0" Decibels="{Binding GainDb, Mode=TwoWay}" />
-                            <mix:LevelMeter Grid.Column="2" Level="{Binding Level}" Height="18" />
+                            <StackPanel Grid.Column="2" Spacing="3" VerticalAlignment="Center">
+                              <mix:LevelMeter Level="{Binding Level}" Height="4" />
+                              <mix:LevelMeter Level="{Binding Level}" Height="4" />
+                            </StackPanel>
                           </Grid>
                         </StackPanel>
                       </DataTemplate>

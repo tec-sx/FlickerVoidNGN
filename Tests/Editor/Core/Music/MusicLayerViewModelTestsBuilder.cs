@@ -27,6 +27,11 @@ internal sealed class MusicLayerViewModelTestsBuilder
 
     public int GainEdits { get; private set; }
 
+    /// <summary>The project's sounds and groups the layer picks from.</summary>
+    public SoundGroupsTestsBuilder Groups { get; } = new();
+
+    public SoundGroups SoundGroups { get; private set; } = null!;
+
     public MusicLayerViewModelTestsBuilder WithCue(string name, double bar, double bars)
     {
         Arrangement.Cues.Add(new MusicCue { Name = name, Bar = bar, Bars = bars });
@@ -41,7 +46,8 @@ internal sealed class MusicLayerViewModelTestsBuilder
         }
 
         JsonTypeInfo layerType = GameOptions.Value.GetTypeInfo(typeof(MusicLayer));
-        MusicLayerViewModel model = new(layer, layerType, () => Edits++, null, () => Arrangement.Tempo, () => Arrangement.Bus, () => GainEdits++);
+        SoundGroups = Groups.Build();
+        MusicLayerViewModel model = new(layer, layerType, () => Edits++, null, () => Arrangement.Tempo, () => Arrangement.Bus, () => GainEdits++, SoundGroups);
         model.Refresh(Arrangement);
         return model;
     }

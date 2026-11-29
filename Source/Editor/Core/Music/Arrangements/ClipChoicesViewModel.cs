@@ -1,0 +1,133 @@
+using System.Globalization;
+
+using FlickerVoid.Engine.Audio.Music;
+using FlickerVoid.Engine.Gameplay.Tags;
+
+namespace FlickerVoid.Editor.Core.Music.Arrangements;
+
+/// <summary>
+/// The list a clip's triangle opens: the sounds of its layer's group, each with its length against the clip's ("2 bars · twice",
+/// "8 bars · cut to 4") and a tick on the one it plays. Picking one, or a turn of the wheel over the triangle, swaps that clip only.
+/// </summary>
+public sealed class ClipChoicesViewModel
+{
+    private readonly ClipPass _pass;
+    private readonly ArrangementEdits _edits;
+
+    public ClipChoicesViewModel(ClipPass pass, ArrangementTimeline timeline, SoundGroups groups, ArrangementEdits edits)
+    {
+        _pass = pass;
+        _edits = edits;
+        int index = timeline.Arrangement.Layers.IndexOf(pass.Layer);
+        TintKey = ArrangementTimeline.LayerTint(Math.Max(index, 0));
+        Tag group = pass.Layer.Group;
+        HasGroup = group.IsValid;
+        if (!HasGroup)
+        {
+            Title = "No sound group";
+            Hint = "Set a group for this layer, and its clips list the group's sounds here to swap between.";
+            return;
+        }
+
+        Title = SoundGroups.NameOf(group);
+        List<ClipChoice> choices = [];
+        foreach (string path in groups.SoundsIn(group))
+        {
+            if (IsSoundFile(path))
+            {
+                choices.Add(MakeChoice(path, timeline));
+            }
+        }
+
+        Choices = choices;
+        string unit = choices.Count == 1 ? "sound" : "sounds";
+        Note = $"the layer's group · {choices.Count} {unit}";
+        Hint = choices.Count == 1
+            ? $"{Title} holds only this sound: add more to it in the Sounds list to swap between them."
+            : "Picking one swaps this clip only. The layer's group is set in the Layer tab; sounds join a group in the Sounds list.";
+    }
+
+    public bool HasGroup { get; }
+
+    public string Title { get; }
+
+    public string Note { get; } = string.Empty;
+
+    public IReadOnlyList<ClipChoice> Choices { get; } = [];
+
+    public string Hint { get; }
+
+    public MusicLayer Layer => _pass.Layer;
+
+    /// <summary>The theme colour's key of the clip's layer, which the waveforms are drawn in.</summary>
+    public string TintKey { get; }
+
+    public void Pick(ClipChoice choice)
+    {
+        if (string.Equals(choice.Path, _pass.Clip.Sound, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        _edits.SwapSound(_pass.Clip, choice.Path);
+    }
+
+    /// <summary>Swaps to the sound after the one played (1) or before it (-1); nothing past either end.</summary>
+    public void Step(int step)
+    {
+        int current = -1;
+        for (int index = 0; index < Choices.Count; index++)
+        {
+            if (string.Equals(Choices[index].Path, _pass.Clip.Sound, StringComparison.OrdinalIgnoreCase))
+            {
+                current = index;
+            }
+        }
+
+        int next = current + step;
+        if (current < 0 || next < 0 || next >= Choices.Count)
+        {
+            return;
+        }
+
+        Pick(Choices[next]);
+    }
+
+    private static bool IsSoundFile(string path)
+    {
+        return path.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".ogg", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private ClipChoice MakeChoice(string path, ArrangementTimeline timeline)
+    {
+        string name = Path.GetFileNameWithoutExtension(path);
+        bool current = string.Equals(path, _pass.Clip.Sound, StringComparison.OrdinalIgnoreCase);
+        double? bars = timeline.MeasureBars(_pass.Layer, path);
+        float[]? peaks = timeline.FindPeaks(path);
+        string length = bars is { } found ? DescribeLength(found, _pass.Clip.Bars) : "can't be read";
+        return new ClipChoice(path, name, peaks, length, current);
+    }
+
+    /// <summary>A sound's bars, and how it fills a clip of other bars: repeated ("twice", "3 times") or cut.</summary>
+    private static string DescribeLength(double bars, double clipBars)
+    {
+        string own = ArrangementTimeline.DescribeBars(bars);
+        if (Math.Abs(bars - clipBars) < 1e-6)
+        {
+            return own;
+        }
+
+        if (bars > clipBars)
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"{own} · cut to {clipBars:0.##}");
+        }
+
+        double times = clipBars / bars;
+        if (Math.Abs(times - 2) < 1e-6)
+        {
+            return $"{own} · twice";
+        }
+
+        return string.Create(CultureInfo.InvariantCulture, $"{own} · {times:0.#} times");
+    }
+}

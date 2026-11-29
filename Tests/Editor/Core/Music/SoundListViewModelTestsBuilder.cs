@@ -1,19 +1,26 @@
 using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.Engine.Audio.Music;
 using FlickerVoid.Engine.Audio.Mixing;
+using FlickerVoid.Engine.Audio.Music;
 
 namespace FlickerVoid.Editor.Core.Tests.Music;
 
-/// <summary>Builds the sound lists of an arrangement at 96 BPM over the project's files, with the lengths of the sound files it reads.</summary>
+/// <summary>
+/// Builds the sound lists of an arrangement at 96 BPM over the project's files held in memory, with the lengths of the sound files
+/// it reads and the project's sound groups.
+/// </summary>
 internal sealed class SoundListViewModelTestsBuilder
 {
     private readonly Dictionary<string, double> _seconds = [];
 
     public MusicArrangement Arrangement { get; } = new() { Tempo = 96 };
 
-    public List<string> Sounds { get; } = [];
+    public SoundGroupsTestsBuilder Groups { get; } = new();
 
-    public List<string> Arrangements { get; } = [];
+    public List<string> Sounds => Groups.Sounds;
+
+    public List<string> Arrangements => Groups.Arrangements;
+
+    public SoundGroups SoundGroups { get; private set; } = null!;
 
     /// <summary>A sound file of the project, as long as some bars at a tempo.</summary>
     public SoundListViewModelTestsBuilder WithSound(string path, double bars, double tempo)
@@ -26,8 +33,9 @@ internal sealed class SoundListViewModelTestsBuilder
     public SoundListViewModel Build()
     {
         ClipCatalog catalog = new(Load);
-        MusicEditorServices services = new() { Sounds = () => Sounds, Cues = () => Arrangements };
-        return new SoundListViewModel(Arrangement, catalog, services);
+        MusicEditorServices services = Groups.Services();
+        SoundGroups = new SoundGroups(services);
+        return new SoundListViewModel(Arrangement, catalog, services, SoundGroups);
     }
 
     private SoundClip? Load(string path)

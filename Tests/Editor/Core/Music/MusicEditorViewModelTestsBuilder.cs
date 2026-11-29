@@ -34,7 +34,10 @@ internal sealed class MusicEditorViewModelTestsBuilder : IDisposable
 
     public List<MusicAreaAsks> Areas { get; } = [];
 
-    public List<string> Sounds { get; } = [];
+    /// <summary>The project's sounds, their files and the groups declared.</summary>
+    public SoundGroupsTestsBuilder Groups { get; } = new();
+
+    public List<string> Sounds => Groups.Sounds;
 
     public IArrangementPrompts Prompts { get; } = Substitute.For<IArrangementPrompts>();
 
@@ -82,6 +85,10 @@ internal sealed class MusicEditorViewModelTestsBuilder : IDisposable
             Sounds = () => Sounds,
             DockHeight = () => DockHeight,
             SetDockHeight = height => DockHeight = height,
+            Cues = () => Groups.Arrangements,
+            ReadFile = Groups.Read,
+            WriteFile = Groups.Write,
+            Tags = Groups.Tags,
         };
         MusicEditorViewModel editor = new("Music/Street.fvmusic", "Street", Arrangement, arrangementType, layerType, () => Edits++, catalog, services);
         editor.Prompts = Prompts;

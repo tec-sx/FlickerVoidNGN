@@ -33,7 +33,12 @@ public partial class MusicEditorView : UserControl, IArrangementPrompts
         Ruler.AddHandler(KeyDownEvent, HandleTimelineKey, RoutingStrategies.Tunnel);
         Lanes.AddHandler(DragDrop.DragOverEvent, HandleDragOver);
         Lanes.AddHandler(DragDrop.DropEvent, HandleDrop);
+        Lanes.ChoicesRequested += ShowChoices;
+        Lanes.ChoicesStepped += (item, step) => Editor?.StepChoices(item, step);
     }
+
+    /// <summary>The list of a clip's sounds while its triangle has it open.</summary>
+    public ClipChoicesView? ShownChoices { get; private set; }
 
     /// <summary>The arrangement file's undo and redo steps, which Ctrl+Z and Ctrl+Y here step through.</summary>
     public UndoHistory? History { get; set; }
@@ -50,6 +55,28 @@ public partial class MusicEditorView : UserControl, IArrangementPrompts
         }
 
         return CueDeletePrompt.Ask(window, cue, clips);
+    }
+
+    /// <summary>Asks before a change of sound groups that reaches past what was picked.</summary>
+    public Task<bool> Confirm(string question, string detail, string yes)
+    {
+        if (TopLevel.GetTopLevel(this) is not Window window)
+        {
+            return Task.FromResult(false);
+        }
+
+        return ConfirmPrompt.Ask(window, question, detail, yes);
+    }
+
+    /// <summary>Asks for a name, such as a new sound group's.</summary>
+    public Task<string?> AskName(string question, string name)
+    {
+        if (TopLevel.GetTopLevel(this) is not Window window)
+        {
+            return Task.FromResult<string?>(null);
+        }
+
+        return NamePrompt.Ask(window, question, name);
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -178,6 +205,27 @@ public partial class MusicEditorView : UserControl, IArrangementPrompts
 
     private void HandleFit(object? sender, RoutedEventArgs args) => Editor?.Timeline.Fit();
 
+    /// <summary>Opens the list of a clip's sounds under its triangle.</summary>
+    private void ShowChoices(TimelineItem item, Rect triangle)
+    {
+        if (Editor?.OpenChoices(item) is not { } choices)
+        {
+            return;
+        }
+
+        ClipChoicesView view = new() { DataContext = choices, Audition = Editor.Audition };
+        Flyout flyout = new() { Content = view, Placement = PlacementMode.Pointer, FlyoutPresenterClasses = { "bare" } };
+        view.Picked += () => flyout.Hide();
+        view.SetGroupRequested += () =>
+        {
+            flyout.Hide();
+            Editor?.ShowGroupOf(choices.Layer);
+        };
+        flyout.Closed += (_, _) => ShownChoices = null;
+        ShownChoices = view;
+        flyout.ShowAt(Lanes, true);
+    }
+
     private void HandleDragOver(object? sender, DragEventArgs args)
     {
         bool sound = SoundDrag.GetPath(args.DataTransfer) is not null || SoundDrag.GetFiles(args.DataTransfer).Count > 0;
@@ -199,7 +247,7 @@ public partial class MusicEditorView : UserControl, IArrangementPrompts
         string? path = SoundDrag.GetPath(args.DataTransfer);
         if (path is not null)
         {
-            editor.DropSound(path, lane, time);
+            _ = editor.DropSound(path, lane, time);
             args.Handled = true;
             return;
         }
@@ -207,7 +255,7 @@ public partial class MusicEditorView : UserControl, IArrangementPrompts
         IReadOnlyList<string> files = SoundDrag.GetFiles(args.DataTransfer);
         if (files.Count > 0)
         {
-            editor.ImportAndDrop(files, lane, time);
+            _ = editor.ImportAndDrop(files, lane, time);
             args.Handled = true;
         }
     }

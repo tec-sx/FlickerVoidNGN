@@ -10,18 +10,58 @@ namespace FlickerVoid.Editor.Core.Tests.Music;
 public sealed class MusicLayerViewModelTests
 {
     [Fact]
-    public void GivesTheLayerTabACardForEachGroupOfItsValues()
+    public void GivesTheLayerTabItsTriggersAndACardForEachGroupOfItsOtherValues()
     {
         MusicLayerViewModelTestsBuilder builder = new();
 
         MusicLayerViewModel layer = builder.Build(new MusicLayer { Name = "Bass" });
 
-        layer.Forms.Select(form => form.Title).Should().Equal("Layer", "Plays when asked for", "Timing", "Scatter", "Where");
-        layer.Forms.Select(form => form.Icon).Should().Equal("Layers", "Tag", "Timer", "Scatter", "Where");
-        layer.Forms[0].Fields.Select(field => field.Label).Should().Contain("Group");
+        layer.Triggers.Fields.Select(field => field.Label).Should().Equal("Triggers");
+        layer.Forms.Select(form => form.Title).Should().Equal("Plays only when", "Timing", "Scatter", "Where");
+        layer.Forms.Select(form => form.Icon).Should().Equal("Branch", "Timer", "Scatter", "Where");
         IEnumerable<string> labels = layer.Forms.SelectMany(form => form.Fields).Select(field => field.Label);
-        labels.Should().NotContain(["Gain", "Bus", "Icon", "Clips", "Fills"], "the gain is set on the header and in the mixer, the bus under Routing, the icon on the panel's header, clips and fills on the timeline");
+        labels.Should().NotContain(["Name", "Group", "Fill Group", "Triggers", "Gain", "Bus", "Icon", "Clips", "Fills"], "the name, the groups and the triggers have their own cards, the gain is set on the header and in the mixer, the bus under Routing, the icon on the panel's header, clips and fills on the timeline");
         labels.Should().OnlyHaveUniqueItems("a value is edited in one card");
+        layer.PlaysWhenText.Should().Be("No tags: the layer plays in every cue it has clips in.");
+    }
+
+    [Fact]
+    public void RenamesTheLayerTrimmedAndRefusesNoName()
+    {
+        MusicLayerViewModelTestsBuilder builder = new();
+        MusicLayerViewModel layer = builder.Build(new MusicLayer { Name = "Bass" });
+
+        layer.Name = " Low bass ";
+        layer.Name = " ";
+
+        layer.Layer.Name.Should().Be("Low bass");
+        builder.Edits.Should().Be(1);
+    }
+
+    [Fact]
+    public void PicksTheGroupsItsClipsAndFillsComeFrom()
+    {
+        MusicLayerViewModelTestsBuilder builder = new();
+        builder.Groups.WithGroups("Sound.Bass", "Sound.Drums").WithFile("Music/BassLoop.ogg").WithFile("Music/BassWalk.ogg");
+        MusicLayer bass = new() { Name = "Bass", Clips = [new MusicClip { Sound = "Music/BassLoop.ogg" }, new MusicClip { Sound = "Music/BassWalk.ogg" }] };
+        MusicLayerViewModel layer = builder.Build(bass);
+        builder.SoundGroups.SetGroup(["Music/BassLoop.ogg", "Music/BassWalk.ogg"], new Tag("Sound.Bass"));
+        int changed = 0;
+        layer.GroupChanged += _ => changed++;
+
+        layer.GroupChoices.Should().Equal("No group", "Bass", "Drums");
+        layer.GroupChoice.Should().Be("No group");
+        layer.GroupChoice = "Bass";
+        layer.FillGroupChoice = "Drums";
+
+        bass.Group.Should().Be(new Tag("Sound.Bass"));
+        bass.FillGroup.Should().Be(new Tag("Sound.Drums"));
+        changed.Should().Be(1, "only the clips' group asks about the clips outside it");
+        builder.Edits.Should().Be(2);
+        layer.GroupText.Should().Be("Every clip on this layer picks its sound from the group: the triangle on a clip lists them. 2 sounds, 2 clips.");
+        layer.GroupChoice = "No group";
+        bass.Group.IsValid.Should().BeFalse();
+        layer.GroupText.Should().Be("Pick a group, and the triangle on each clip lists its sounds to swap between.");
     }
 
     [Fact]

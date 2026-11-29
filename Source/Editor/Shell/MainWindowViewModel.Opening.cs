@@ -17,6 +17,7 @@ using FlickerVoid.Editor.Core.Environments;
 using FlickerVoid.Editor.Core.Flows;
 using FlickerVoid.Editor.Core.Music;
 using FlickerVoid.Editor.Core.Scenes;
+using FlickerVoid.Editor.Core.Tags;
 using FlickerVoid.Editor.Core.Undo;
 using FlickerVoid.Editor.Core.Viewports;
 using FlickerVoid.Editor.Materials;
@@ -222,7 +223,30 @@ public sealed partial class MainWindowViewModel
             Mix = ReadMix,
             OpenMix = OpenMix,
             Open = OpenData,
+            Reveal = path => Assets.Reveal(path),
+            ReadFile = ReadContent,
+            WriteFile = _content.Write,
+            Tags = TagCatalog.Current,
         };
+    }
+
+    /// <summary>A content file as it is now, its unsaved edits or the file on disk; null when there is none.</summary>
+    private byte[]? ReadContent(string path)
+    {
+        string fullPath = _content.GetFullPath(path);
+        if (!_content.IsUnsaved(path) && !File.Exists(fullPath))
+        {
+            return null;
+        }
+
+        try
+        {
+            return _content.Read(path);
+        }
+        catch (IOException)
+        {
+            return null;
+        }
     }
 
     private int GetAudioBuffer() => _layout?.AudioBufferFrames ?? _audioBuffer;

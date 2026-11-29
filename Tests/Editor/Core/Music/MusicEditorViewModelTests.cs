@@ -2,6 +2,7 @@ using FlickerVoid.Editor.Core.Music;
 using FlickerVoid.Editor.Core.Music.Arrangements;
 using FlickerVoid.Editor.Core.Timelines;
 using FlickerVoid.Engine.Audio.Music;
+using FlickerVoid.Engine.Gameplay.Tags;
 
 using NSubstitute;
 
@@ -9,6 +10,10 @@ namespace FlickerVoid.Editor.Core.Tests.Music;
 
 public sealed class MusicEditorViewModelTests
 {
+    private static readonly Tag Bass = new("Sound.Bass");
+
+    private static readonly Tag Drums = new("Sound.Drums");
+
     [Fact]
     public void ShowsAHeaderPerLaneWithAFillsLaneUnderItsLayerAndSelectsTheFirstLayer()
     {
@@ -85,7 +90,7 @@ public sealed class MusicEditorViewModelTests
     }
 
     [Fact]
-    public void DropsASoundAsAClipOnALayerAFillOnAFillsLaneAndANewLayerBelowTheLanes()
+    public async Task DropsASoundAsAClipOnALayerAFillOnAFillsLaneAndANewLayerBelowTheLanes()
     {
         using MusicEditorViewModelTestsBuilder builder = new();
         builder.WithCue("Street", 1, 4).WithCue("Inn", 5, 4).WithLayer("Drums");
@@ -94,9 +99,9 @@ public sealed class MusicEditorViewModelTests
         TimelineLane drums = editor.Timeline.Lanes[0];
         TimelineLane fills = drums.Children[0];
 
-        editor.DropSound("Music/DrumsLoop.ogg", drums, 4.2);
-        editor.DropSound("Music/DrumsFillIn.ogg", fills, 3.5);
-        editor.DropSound("Music/Pad.ogg", null, 0);
+        await editor.DropSound("Music/DrumsLoop.ogg", drums, 4.2);
+        await editor.DropSound("Music/DrumsFillIn.ogg", fills, 3.5);
+        await editor.DropSound("Music/Pad.ogg", null, 0);
 
         MusicLayer layer = builder.Arrangement.Layers[0];
         layer.Clips.Should().ContainSingle().Which.Bar.Should().Be(5, "the clip starts on the bar it was dropped in");
@@ -107,14 +112,14 @@ public sealed class MusicEditorViewModelTests
     }
 
     [Fact]
-    public void SaysAFillNeedsACueWhenOneIsDroppedOnAFillsLaneWithoutCues()
+    public async Task SaysAFillNeedsACueWhenOneIsDroppedOnAFillsLaneWithoutCues()
     {
         using MusicEditorViewModelTestsBuilder builder = new();
         builder.WithLayer("Drums");
         MusicEditorViewModel editor = builder.Build();
         TimelineLane lane = new() { Source = new LayerFills(builder.Arrangement.Layers[0]) };
 
-        editor.DropSound("Music/DrumsFillIn.ogg", lane, 2);
+        await editor.DropSound("Music/DrumsFillIn.ogg", lane, 2);
 
         editor.Status.Should().Be("Fills play at a cue's edge: make a cue first.");
         builder.Arrangement.Layers[0].Fills.Should().BeEmpty();
@@ -196,5 +201,140 @@ public sealed class MusicEditorViewModelTests
         editor.CueBar.Toggle(editor.CueBar.Layers[0]);
 
         editor.Transport.LiveRows[1].State.Should().Be("asked");
+    }
+
+    [Fact]
+    public async Task PutsASoundInNoGroupDroppedOnALaneWithAGroupInThatGroup()
+    {
+        using MusicEditorViewModelTestsBuilder builder = new();
+        builder.Groups.WithGroups("Sound.Bass").WithFile("Music/BassWalk.ogg");
+        builder.WithLayer("Bass");
+        builder.Arrangement.Layers[0].Group = Bass;
+        MusicEditorViewModel editor = builder.Build();
+
+        await editor.DropSound("Music/BassWalk.ogg", editor.Timeline.Lanes[0], 0);
+
+        editor.Groups.GroupOf("Music/BassWalk.ogg").Should().Be(Bass);
+        builder.Arrangement.Layers[0].Clips.Should().ContainSingle();
+        await builder.Prompts.DidNotReceiveWithAnyArgs().Confirm(default!, default!, default!);
+    }
+
+    [Fact]
+    public async Task AsksBeforeMovingASoundFromAnotherGroupOnADropAndDropsNothingWhenCancelled()
+    {
+        using MusicEditorViewModelTestsBuilder builder = new();
+        builder.Groups.WithGroups("Sound.Bass", "Sound.Drums").WithFile("Music/Kick.ogg");
+        builder.WithLayer("Bass").WithLayer("Drums", MusicEditorViewModelTestsBuilder.Clip(1, 1, "Music/Kick.ogg"), MusicEditorViewModelTestsBuilder.Clip(2, 1, "Music/Kick.ogg"));
+        builder.Arrangement.Layers[0].Group = Bass;
+        string question = "This sound is in Drums. Change its group to Bass?";
+        string detail = "2 clips elsewhere use it. Layers set to Drums no longer list it.";
+        builder.Prompts.Confirm(question, detail, "Change group").Returns(false, true);
+        MusicEditorViewModel editor = builder.Build();
+        editor.Groups.SetGroup(["Music/Kick.ogg"], Drums);
+
+        await editor.DropSound("Music/Kick.ogg", editor.Timeline.Lanes[0], 0);
+        builder.Arrangement.Layers[0].Clips.Should().BeEmpty();
+        editor.Groups.GroupOf("Music/Kick.ogg").Should().Be(Drums);
+
+        await editor.DropSound("Music/Kick.ogg", editor.Timeline.Lanes[0], 0);
+        builder.Arrangement.Layers[0].Clips.Should().ContainSingle();
+        editor.Groups.GroupOf("Music/Kick.ogg").Should().Be(Bass);
+    }
+
+    [Fact]
+    public async Task DropsAPlainClipOnALaneWithoutAGroup()
+    {
+        using MusicEditorViewModelTestsBuilder builder = new();
+        builder.Groups.WithGroups("Sound.Drums").WithFile("Music/Kick.ogg");
+        builder.WithLayer("Bass");
+        MusicEditorViewModel editor = builder.Build();
+        editor.Groups.SetGroup(["Music/Kick.ogg"], Drums);
+
+        await editor.DropSound("Music/Kick.ogg", editor.Timeline.Lanes[0], 0);
+
+        builder.Arrangement.Layers[0].Clips.Should().ContainSingle();
+        editor.Groups.GroupOf("Music/Kick.ogg").Should().Be(Drums);
+    }
+
+    [Fact]
+    public void OffersToAddTheSoundsOfClipsOutsideALayersNewGroupToIt()
+    {
+        using MusicEditorViewModelTestsBuilder builder = new();
+        builder.Groups.WithGroups("Sound.Bass").WithFile("Music/BassLoop.ogg").WithFile("Music/BassWalk.ogg");
+        builder.WithLayer("Bass", MusicEditorViewModelTestsBuilder.Clip(1, 4, "Music/BassLoop.ogg"), MusicEditorViewModelTestsBuilder.Clip(5, 4, "Music/BassWalk.ogg"));
+        builder.Prompts.Confirm("2 clips on Bass use sounds outside Bass. Add those sounds to it?", "A sound is in one group at a time, so this takes them out of any other.", "Add them").Returns(true);
+        MusicEditorViewModel editor = builder.Build();
+
+        editor.Layers[0].GroupChoice = "Bass";
+
+        editor.Groups.GroupOf("Music/BassLoop.ogg").Should().Be(Bass);
+        editor.Groups.GroupOf("Music/BassWalk.ogg").Should().Be(Bass);
+    }
+
+    [Fact]
+    public async Task AsksBeforeTakingSoundsClipsUseOutOfTheirGroup()
+    {
+        using MusicEditorViewModelTestsBuilder builder = new();
+        builder.Groups.WithGroups("Sound.Bass").WithFile("Music/BassLoop.ogg");
+        builder.WithLayer("Bass", MusicEditorViewModelTestsBuilder.Clip(1, 4, "Music/BassLoop.ogg"));
+        builder.Prompts.Confirm("Take 1 sound out of its group?", "1 clip uses it and keeps its sound.", "Take out").Returns(true);
+        MusicEditorViewModel editor = builder.Build();
+        editor.Groups.SetGroup(["Music/BassLoop.ogg"], Bass);
+
+        await editor.RemoveFromGroup(["Music/BassLoop.ogg"]);
+
+        editor.Groups.GroupOf("Music/BassLoop.ogg").IsValid.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AsksBeforeDeletingAGroupLayersUseAndNamesThem()
+    {
+        using MusicEditorViewModelTestsBuilder builder = new();
+        builder.Groups.WithGroups("Sound.Bass");
+        builder.WithLayer("Bass").WithLayer("Bass 2");
+        builder.Arrangement.Layers[0].Group = Bass;
+        builder.Arrangement.Layers[1].FillGroup = Bass;
+        builder.Prompts.Confirm("Delete the group Bass?", "Bass and Bass 2 pick from it; they keep their clips and fills.", "Delete").Returns(true);
+        MusicEditorViewModel editor = builder.Build();
+
+        await editor.DeleteGroup(Bass);
+
+        editor.Groups.All.Should().BeEmpty();
+        builder.Arrangement.Layers[0].Group.IsValid.Should().BeFalse();
+        builder.Arrangement.Layers[1].FillGroup.IsValid.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task NamesANewGroupForTheSoundsPickedAndRenamesOne()
+    {
+        using MusicEditorViewModelTestsBuilder builder = new();
+        builder.Groups.WithFile("Music/HatsLoop.ogg");
+        builder.Prompts.AskName("New group", "Group 1").Returns("Hats");
+        builder.Prompts.AskName("Rename the group Hats", "Hats").Returns("Shakers");
+        MusicEditorViewModel editor = builder.Build();
+
+        await editor.NewGroup(["Music/HatsLoop.ogg"]);
+        await editor.RenameGroup(new Tag("Sound.Hats"));
+
+        editor.Groups.GroupOf("Music/HatsLoop.ogg").Should().Be(new Tag("Sound.Shakers"));
+        editor.SoundList.Pills.Select(pill => pill.Name).Should().Equal("All", "Shakers");
+    }
+
+    [Fact]
+    public void OpensTheChoicesOfAClipAndStepsThroughThemWithTheWheel()
+    {
+        using MusicEditorViewModelTestsBuilder builder = new();
+        builder.Groups.WithGroups("Sound.Bass").WithFile("Music/BassLoop.ogg").WithFile("Music/BassWalk.ogg");
+        builder.WithLayer("Bass", MusicEditorViewModelTestsBuilder.Clip(1, 4, "Music/BassLoop.ogg"));
+        builder.Arrangement.Layers[0].Group = Bass;
+        MusicEditorViewModel editor = builder.Build();
+        editor.Groups.SetGroup(["Music/BassLoop.ogg", "Music/BassWalk.ogg"], Bass);
+        TimelineItem clip = editor.Timeline.Lanes[0].Items[0];
+
+        ClipChoicesViewModel? choices = editor.OpenChoices(clip);
+        editor.StepChoices(clip, 1);
+
+        choices!.Choices.Select(choice => choice.Name).Should().Equal("BassLoop", "BassWalk");
+        builder.Arrangement.Layers[0].Clips[0].Sound.Should().Be("Music/BassWalk.ogg");
     }
 }

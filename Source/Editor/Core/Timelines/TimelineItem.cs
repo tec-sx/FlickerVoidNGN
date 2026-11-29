@@ -36,6 +36,9 @@ public sealed class TimelineItem
     /// <summary>A repeated pass of the clip before it, drawn lighter.</summary>
     public bool IsRepeat { get; set; }
 
+    /// <summary>Whether a triangle at its top right opens a list to pick another in its place, as a clip lists its layer's sounds.</summary>
+    public bool HasChoices { get; set; }
+
     public bool CanMove { get; init; } = true;
 
     public bool CanResize { get; init; }

@@ -351,6 +351,11 @@ public sealed partial class AudioSystem : BaseSystem<World, GameTime>, IAudioEng
             return null;
         }
 
+        if (IsSoundFile(sound))
+        {
+            return new SoundDefinition { Files = [sound], Spatial = false, Bus = AudioBusType.Interface };
+        }
+
         if (data is null)
         {
             WarnOnce(sound, "the game has no data assets service to read it from.");
@@ -366,6 +371,12 @@ public sealed partial class AudioSystem : BaseSystem<World, GameTime>, IAudioEng
             WarnOnce(sound, exception.Message);
             return null;
         }
+    }
+
+    /// <summary>Whether a sound is named by its file (<c>.wav</c> or <c>.ogg</c>), which plays as it is, as an editor auditions it.</summary>
+    private static bool IsSoundFile(string sound)
+    {
+        return sound.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) || sound.EndsWith(".ogg", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>The next voice id, for whoever else plays through the mixer.</summary>

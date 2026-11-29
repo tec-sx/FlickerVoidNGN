@@ -164,6 +164,13 @@ public sealed class ArrangementEdits : ITimelineEditor
         return clip;
     }
 
+    /// <summary>Gives a clip another sound, keeping its bars: a shorter sound repeats to fill them, a longer one is cut.</summary>
+    public void SwapSound(MusicClip clip, string sound)
+    {
+        clip.Sound = sound;
+        Changed();
+    }
+
     /// <summary>Gives a layer a fill at the cue edge nearest the drop: a fill-in at a cue's start, a fill-out at its end; null without cues.</summary>
     public MusicFill? DropFill(MusicLayer layer, string sound, double time)
     {

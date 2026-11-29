@@ -44,6 +44,7 @@ public sealed class ArrangementTimelineTests
         lane.Items[0].Source.Should().Be(new ClipPass(bass, bass.Clips[0], 0, 4));
         lane.Items.Should().AllSatisfy(item => item.Kind.Should().Be(TimelineKinds.Clip));
         lane.Items.Select(item => item.CanResize).Should().Equal(false, false, true);
+        lane.Items.Should().AllSatisfy(item => item.HasChoices.Should().BeTrue("every pass has the triangle that swaps its clip's sound"));
     }
 
     [Fact]

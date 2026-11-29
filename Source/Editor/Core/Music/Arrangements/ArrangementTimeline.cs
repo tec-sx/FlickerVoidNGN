@@ -135,6 +135,9 @@ public sealed class ArrangementTimeline
         return null;
     }
 
+    /// <summary>The peaks of a sound file's waveform, as its clips draw them; null when it can't be read.</summary>
+    public float[]? FindPeaks(string sound) => _catalog.Find(sound)?.Peaks;
+
     /// <summary>A sound's length in whole bars of the arrangement (at least one), stretched by the layer's tempo; null when it can't be read.</summary>
     public double? MeasureBars(MusicLayer layer, string sound)
     {
@@ -211,6 +214,7 @@ public sealed class ArrangementTimeline
             {
                 Source = new LayerFills(layer),
                 Name = "fills",
+                Icon = "CornerDownRight",
                 Detail = FillsDetail,
                 Tint = lane.Tint,
                 Height = TimelineLane.SubHeight,
@@ -249,6 +253,7 @@ public sealed class ArrangementTimeline
                 Length = length,
                 Label = pass == 0 ? $"{name} · {DescribeBars(fileBars)}" : null,
                 IsRepeat = pass > 0,
+                HasChoices = true,
                 CanResize = last,
                 Look = peaks,
             });
@@ -314,7 +319,8 @@ public sealed class ArrangementTimeline
         };
     }
 
-    private static string DescribeBars(double bars)
+    /// <summary>Bars as the lanes write them: "1 bar", "4 bars".</summary>
+    public static string DescribeBars(double bars)
     {
         if (Math.Abs(bars - 1) < 1e-6)
         {

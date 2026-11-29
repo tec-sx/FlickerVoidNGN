@@ -1,0 +1,70 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:music="using:FlickerVoid.Editor.Music"
+             xmlns:arrangements="using:FlickerVoid.Editor.Core.Music.Arrangements"
+             xmlns:shell="using:FlickerVoid.Editor"
+             x:Class="FlickerVoid.Editor.Music.ClipChoicesView"
+             x:DataType="arrangements:ClipChoicesViewModel">
+  <!-- The list a clip's triangle opens (design 10): the group's name and how many sounds it holds, a row per sound with a tick on
+       the one the clip plays (a play mark while the pointer is on a row, which plays it), its waveform and its length against the
+       clip's, then what picking does. A layer without a group offers to set one. -->
+  <UserControl.Styles>
+    <Style Selector="Border.choice">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="Height" Value="31" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Border.choice:pointerover">
+      <Setter Property="Background" Value="{DynamicResource EditorHoverBrush}" />
+    </Style>
+    <Style Selector="Border.choice PathIcon.play">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Border.choice:pointerover PathIcon.play">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="Border.choice:pointerover PathIcon.mark">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+  </UserControl.Styles>
+  <Border Classes="choices" Width="300" CornerRadius="5" ClipToBounds="True" BorderThickness="1"
+          Background="{DynamicResource EditorPanelBrush}" BorderBrush="{DynamicResource EditorLineBrush}">
+    <StackPanel>
+      <Border Height="30" Padding="10,0" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource EditorLineBrush}">
+        <DockPanel VerticalAlignment="Center">
+          <TextBlock DockPanel.Dock="Right" Classes="hint small" Text="{Binding Note}" VerticalAlignment="Center" />
+          <PathIcon Classes="small accent" Data="{x:Static shell:LucideIcons.AudioLines}" Margin="0,0,7,0" />
+          <TextBlock Text="{Binding Title}" FontWeight="SemiBold" VerticalAlignment="Center" />
+        </DockPanel>
+      </Border>
+      <ItemsControl ItemsSource="{Binding Choices}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="arrangements:ClipChoice">
+            <Border Classes="choice" Tapped="HandleChoiceTapped" PointerEntered="HandleChoiceEntered" PointerExited="HandleChoiceExited">
+              <Grid ColumnDefinitions="18,*,74,Auto" VerticalAlignment="Center">
+                <PathIcon Classes="small mark" Data="{x:Static shell:LucideIcons.Check}" IsVisible="{Binding IsCurrent}" />
+                <PathIcon Classes="small faint mark" Data="{x:Static shell:LucideIcons.AudioLines}" IsVisible="{Binding !IsCurrent}" />
+                <PathIcon Classes="small play" Data="{x:Static shell:LucideIcons.Play}" />
+                <TextBlock Grid.Column="1" Text="{Binding Name}" Margin="6,0,8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <music:WavePreview Grid.Column="2" Height="14" Peaks="{Binding Peaks}" Tint="{Binding $parent[UserControl].((arrangements:ClipChoicesViewModel)DataContext).TintKey, Converter={x:Static music:LayerTint.ColorByKey}, FallbackValue=Gray}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="3" Classes="hint small" Text="{Binding LengthText}" Margin="8,0,0,0" VerticalAlignment="Center" />
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <Border Padding="10,8,10,10" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource EditorLineBrush}">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="hint small" TextWrapping="Wrap" Text="{Binding Hint}" />
+          <Button Classes="quiet" IsVisible="{Binding !HasGroup}" Click="HandleSetGroupClick" HorizontalAlignment="Left">
+            <StackPanel Orientation="Horizontal" Spacing="5">
+              <PathIcon Classes="small accent" Data="{x:Static shell:LucideIcons.Group}" />
+              <TextBlock Text="Set a group for this layer" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </Border>
+</UserControl>

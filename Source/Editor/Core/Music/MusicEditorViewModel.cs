@@ -10,6 +10,8 @@ using FlickerVoid.Editor.Core.Music.Arrangements;
 using FlickerVoid.Editor.Core.Timelines;
 using FlickerVoid.Editor.Core.Undo;
 using FlickerVoid.Engine.Audio.Music;
+using FlickerVoid.Engine.Audio.Sounds;
+using FlickerVoid.Engine.Gameplay.Tags;
 
 namespace FlickerVoid.Editor.Core.Music;
 
@@ -30,6 +32,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
     private readonly FindContentFiles? _files;
     private readonly MusicEditorServices _services;
     private bool _restart;
+    private SoundHandle _audition = SoundHandle.None;
 
     public MusicEditorViewModel(string path, string title, MusicArrangement arrangement, JsonTypeInfo arrangementType, JsonTypeInfo layerType, Action edited, ClipCatalog catalog, MusicEditorServices? services = null, FindContentFiles? files = null, UndoHistory? history = null)
     {
@@ -42,6 +45,8 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         _files = files;
         _services = services ?? new MusicEditorServices();
         Catalog = catalog;
+        Groups = new SoundGroups(_services);
+        Groups.Changed += RefreshGroups;
         DockHeight = _services.DockHeight();
         Settings = new DataObjectViewModel("Arrangement", arrangement, arrangementType, Edited, files, ["layers", "cues", "markers", "shots", "tempo", "beatsPerBar", "phraseBars"]) { Icon = "Music" };
         Arrangement = new ArrangementTimeline(arrangement, catalog);
@@ -57,7 +62,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         Mixer = new MusicMixerViewModel(Layers, _services, () => _arrangement.Bus);
         CueBar = new CueBarViewModel(arrangement, Trigger, Ask);
         Transport = new MusicTransportViewModel(path, arrangement, Arrangement.Timeline, _services, Mixer, ShowPlaying);
-        SoundList = new SoundListViewModel(arrangement, catalog, _services);
+        SoundList = new SoundListViewModel(arrangement, catalog, _services, Groups);
         SelectedLayer = Layers.FirstOrDefault();
         Refresh();
     }
@@ -84,6 +89,9 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
     public MusicMixerViewModel Mixer { get; }
 
     public SoundListViewModel SoundList { get; }
+
+    /// <summary>The project's sound groups, from which layers pick their clips and fills.</summary>
+    public SoundGroups Groups { get; }
 
     public ObservableCollection<MusicLayerViewModel> Layers { get; }
 
@@ -208,6 +216,26 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         return Prompts.AskDeleteCue(cue, clips);
     }
 
+    Task<bool> IArrangementPrompts.Confirm(string question, string detail, string yes)
+    {
+        if (Prompts is null)
+        {
+            return Task.FromResult(false);
+        }
+
+        return Prompts.Confirm(question, detail, yes);
+    }
+
+    Task<string?> IArrangementPrompts.AskName(string question, string name)
+    {
+        if (Prompts is null)
+        {
+            return Task.FromResult<string?>(null);
+        }
+
+        return Prompts.AskName(question, name);
+    }
+
     /// <summary>Runs the preview a step; an edit made while playing is heard from the next step on.</summary>
     public void Tick(TimeSpan elapsed)
     {
@@ -231,16 +259,29 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
     /// <summary>Presses the cue of a number key while the lanes have focus; false when there is none.</summary>
     public bool PressKey(int number) => CueBar.PressKey(number);
 
-    /// <summary>Drops a sound on the lanes: on a layer's lane a clip, on a fills lane a fill, below them a new layer named after it.</summary>
-    public void DropSound(string file, TimelineLane? lane, double time)
+    /// <summary>
+    /// Drops a sound on the lanes: on a layer's lane a clip, on a fills lane a fill, below them a new layer named after it. A sound in
+    /// no group joins the group of the lane it lands on; one in another group moves to it only when the user says so.
+    /// </summary>
+    public async Task DropSound(string file, TimelineLane? lane, double time)
     {
         switch (lane?.Source)
         {
             case MusicLayer layer:
+                if (!await JoinGroup(file, layer.Group, layer))
+                {
+                    return;
+                }
+
                 Edits.DropClip(layer, file, time);
                 Select(layer);
                 break;
             case LayerFills fills:
+                if (!await JoinGroup(file, fills.Layer.FillGroup, fills.Layer))
+                {
+                    return;
+                }
+
                 if (Edits.DropFill(fills.Layer, file, time) is null)
                 {
                     Status = "Fills play at a cue's edge: make a cue first.";
@@ -257,11 +298,133 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Puts sounds in a group, taking them out of the one they were in.</summary>
+    public void SetGroup(IReadOnlyCollection<string> paths, Tag group) => Groups.SetGroup(paths, group);
+
+    /// <summary>Takes sounds out of their groups, asking first when clips use them.</summary>
+    public async Task RemoveFromGroup(IReadOnlyCollection<string> paths)
+    {
+        int clips = paths.Sum(path => Groups.CountClipsUsing(path, _arrangement, Path, null));
+        if (clips > 0)
+        {
+            string question = paths.Count == 1 ? "Take 1 sound out of its group?" : $"Take {paths.Count} sounds out of their groups?";
+            string them = paths.Count == 1 ? "it" : "them";
+            string uses = clips == 1 ? "1 clip uses" : $"{clips} clips use";
+            string keeps = clips == 1 ? "keeps its sound" : "keep their sounds";
+            IArrangementPrompts prompts = this;
+            if (!await prompts.Confirm(question, $"{uses} {them} and {keeps}.", "Take out"))
+            {
+                return;
+            }
+        }
+
+        Groups.SetGroup(paths, Tag.None);
+    }
+
+    /// <summary>Asks for a new group's name and puts the sounds given in it.</summary>
+    public async Task NewGroup(IReadOnlyCollection<string> paths)
+    {
+        IArrangementPrompts prompts = this;
+        string? name = await prompts.AskName("New group", $"Group {Groups.All.Count + 1}");
+        if (name is null)
+        {
+            return;
+        }
+
+        Tag group = Groups.AddGroup(name);
+        if (group.IsValid && paths.Count > 0)
+        {
+            Groups.SetGroup(paths, group);
+        }
+    }
+
+    /// <summary>Asks for a group's new name and renames it in the project's files, its sounds and the layers.</summary>
+    public async Task RenameGroup(Tag group)
+    {
+        string current = SoundGroups.NameOf(group);
+        IArrangementPrompts prompts = this;
+        string? name = await prompts.AskName($"Rename the group {current}", current);
+        if (name is null)
+        {
+            return;
+        }
+
+        if (!Groups.RenameGroup(group, name, _arrangement, out string? why))
+        {
+            Status = why ?? $"The group can't be renamed {name}.";
+            return;
+        }
+
+        Edited();
+    }
+
+    /// <summary>Deletes a group from its sounds and the layers, asking first and naming the layers that pick from it.</summary>
+    public async Task DeleteGroup(Tag group)
+    {
+        IReadOnlyList<string> layers = Groups.LayersUsing(group, _arrangement);
+        if (layers.Count > 0)
+        {
+            string name = SoundGroups.NameOf(group);
+            string detail = layers.Count == 1
+                ? $"{layers[0]} picks from it; it keeps its clips and fills."
+                : $"{JoinNames(layers)} pick from it; they keep their clips and fills.";
+            IArrangementPrompts prompts = this;
+            if (!await prompts.Confirm($"Delete the group {name}?", detail, "Delete"))
+            {
+                return;
+            }
+        }
+
+        if (!Groups.DeleteGroup(group, _arrangement, out string? why))
+        {
+            Status = why ?? "The group can't be deleted.";
+        }
+
+        Edited();
+    }
+
+    /// <summary>The list a clip's triangle opens, or null for an item that is not a clip.</summary>
+    public ClipChoicesViewModel? OpenChoices(TimelineItem item)
+    {
+        if (item.Source is not ClipPass pass)
+        {
+            return null;
+        }
+
+        return new ClipChoicesViewModel(pass, Arrangement, Groups, Edits);
+    }
+
+    /// <summary>Swaps a clip to the next sound of its layer's group (1) or the one before (-1), as the wheel over its triangle does.</summary>
+    public void StepChoices(TimelineItem item, int step) => OpenChoices(item)?.Step(step);
+
+    /// <summary>Plays a sound file as it is through the preview, as a row of a clip's choices does under the pointer; null stops it.</summary>
+    public void Audition(string? file)
+    {
+        if (_services.Preview?.Invoke() is not { } preview)
+        {
+            return;
+        }
+
+        preview.Audio.Stop(_audition);
+        _audition = SoundHandle.None;
+        if (file is not null)
+        {
+            _audition = preview.Audio.Play(file);
+        }
+    }
+
+    /// <summary>Shows a layer in the Layer tab, where its group is picked.</summary>
+    public void ShowGroupOf(MusicLayer layer)
+    {
+        Select(layer);
+        SideTab = 0;
+    }
+
     /// <summary>Puts a sound on the selected layer at the cursor, or on a new layer when none is selected.</summary>
-    public void DropOnSelected(string file)
+    public Task DropOnSelected(string file)
     {
         TimelineLane? lane = Timeline.Lanes.FirstOrDefault(each => SelectedLayer is { } selected && each.Source == selected.Layer);
-        DropSound(file, lane, Timeline.Cursor);
+        return DropSound(file, lane, Timeline.Cursor);
     }
 
     /// <summary>Imports sound files from the disk into the project's Content and lists them.</summary>
@@ -280,7 +443,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Imports sound files dropped on the lanes and drops the first where they fell, the rest as new layers.</summary>
-    public void ImportAndDrop(IReadOnlyList<string> files, TimelineLane? lane, double time)
+    public async Task ImportAndDrop(IReadOnlyList<string> files, TimelineLane? lane, double time)
     {
         if (_services.Import is null)
         {
@@ -294,11 +457,14 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         for (int index = 0; index < imported.Count; index++)
         {
             TimelineLane? target = index == 0 ? lane : null;
-            DropSound(imported[index], target, time);
+            await DropSound(imported[index], target, time);
         }
     }
 
     public void OpenFile(string path) => _services.Open?.Invoke(path);
+
+    /// <summary>Shows a content file in the Content drawer.</summary>
+    public void Reveal(string path) => _services.Reveal?.Invoke(path);
 
     /// <summary>Picks a layer by its header and shows it in the Layer tab.</summary>
     public void SelectLayer(MusicLayerViewModel layer)
@@ -407,9 +573,81 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
 
     private MusicLayerViewModel MakeLayer(MusicLayer layer)
     {
-        MusicLayerViewModel model = new(layer, _layerType, Edited, _files, () => _arrangement.Tempo, () => _arrangement.Bus, _hold);
+        MusicLayerViewModel model = new(layer, _layerType, Edited, _files, () => _arrangement.Tempo, () => _arrangement.Bus, _hold, Groups);
         model.MixChanged += changed => Mixer.PushLayer(changed);
+        model.GroupChanged += changed => _ = OfferGroup(changed.Layer);
         return model;
+    }
+
+    private static string JoinNames(IReadOnlyList<string> names)
+    {
+        string head = string.Join(", ", names.Take(names.Count - 1));
+        return $"{head} and {names[^1]}";
+    }
+
+    /// <summary>
+    /// Puts a sound dropped on a lane of a group in it: silently when it is in none, after asking when it is in another, since that
+    /// takes it from the layers set to the other. False when the user said no, so nothing is dropped.
+    /// </summary>
+    private async Task<bool> JoinGroup(string file, Tag group, MusicLayer layer)
+    {
+        Tag current = Groups.GroupOf(file);
+        if (!group.IsValid || current == group)
+        {
+            return true;
+        }
+
+        if (current.IsValid)
+        {
+            string from = SoundGroups.NameOf(current);
+            string to = SoundGroups.NameOf(group);
+            int clips = Groups.CountClipsUsing(file, _arrangement, Path, layer);
+            string uses = clips == 1 ? "1 clip elsewhere uses it." : $"{clips} clips elsewhere use it.";
+            IArrangementPrompts prompts = this;
+            if (!await prompts.Confirm($"This sound is in {from}. Change its group to {to}?", $"{uses} Layers set to {from} no longer list it.", "Change group"))
+            {
+                return false;
+            }
+        }
+
+        Groups.SetGroup([file], group);
+        return true;
+    }
+
+    /// <summary>Offers to add the sounds of a layer's clips outside its new group to it.</summary>
+    private async Task OfferGroup(MusicLayer layer)
+    {
+        Tag group = layer.Group;
+        if (!group.IsValid)
+        {
+            return;
+        }
+
+        List<MusicClip> outside = layer.Clips.Where(clip => Groups.GroupOf(clip.Sound) != group).ToList();
+        if (outside.Count == 0)
+        {
+            return;
+        }
+
+        string name = SoundGroups.NameOf(group);
+        string question = outside.Count == 1
+            ? $"1 clip on {layer.Name} uses a sound outside {name}. Add that sound to it?"
+            : $"{outside.Count} clips on {layer.Name} use sounds outside {name}. Add those sounds to it?";
+        IArrangementPrompts prompts = this;
+        if (await prompts.Confirm(question, "A sound is in one group at a time, so this takes them out of any other.", "Add them"))
+        {
+            List<string> sounds = outside.Select(clip => clip.Sound).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            Groups.SetGroup(sounds, group);
+        }
+    }
+
+    /// <summary>A sound changed group or a group came or went: the layers' group fields and texts follow.</summary>
+    private void RefreshGroups()
+    {
+        foreach (MusicLayerViewModel layer in Layers)
+        {
+            layer.Refresh(_arrangement);
+        }
     }
 
     private void Trigger(MusicCue cue) => Transport.Trigger(cue);
