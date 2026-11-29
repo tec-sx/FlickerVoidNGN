@@ -23,7 +23,7 @@ public sealed class ArrangementTimeline
     {
         Arrangement = arrangement;
         _catalog = catalog;
-        Timeline = new TimelineViewModel(MakeScale(arrangement), range ?? new TimeRange { Earliest = 0 });
+        Timeline = new TimelineViewModel(MakeScale(arrangement, MusicQuantize.Bar), range ?? new TimeRange { Earliest = 0 });
         Refresh();
     }
 
@@ -33,6 +33,18 @@ public sealed class ArrangementTimeline
 
     public bool HasGrid => Arrangement.Tempo > 0;
 
+    /// <summary>What drags and clicks snap to; None lets them go anywhere.</summary>
+    public MusicQuantize Snap
+    {
+        get;
+        set
+        {
+            field = value;
+            Timeline.Snaps = value != MusicQuantize.None;
+            Timeline.Scale = MakeScale(Arrangement, value);
+        }
+    } = MusicQuantize.Bar;
+
     public static string LayerTint(int index) => $"EditorTrack{(index % LayerTints) + 1}";
 
     /// <summary>Lays the arrangement out again after it changed, keeping what was selected.</summary>
@@ -40,7 +52,7 @@ public sealed class ArrangementTimeline
     {
         HashSet<object> selected = [.. Timeline.SelectedItems.Select(item => item.Source).OfType<object>()];
         object? region = Timeline.SelectedRegion?.Source;
-        Timeline.Scale = MakeScale(Arrangement);
+        Timeline.Scale = MakeScale(Arrangement, Snap);
         Timeline.CanCreateRegions = HasGrid;
         Timeline.RegionsOverlap = false;
         Timeline.Lanes.Clear();
@@ -146,11 +158,12 @@ public sealed class ArrangementTimeline
         return layer.Clips.Any(clip => clip.Bar < end && clip.Bar + clip.Bars > start);
     }
 
-    private static ITimeScale MakeScale(MusicArrangement arrangement)
+    private static ITimeScale MakeScale(MusicArrangement arrangement, MusicQuantize snap)
     {
         if (arrangement.Tempo > 0)
         {
-            return new BarScale(arrangement.BeatsPerBar, arrangement.PhraseBars);
+            double step = MusicGrid.GetUnit(arrangement, snap);
+            return new BarScale(arrangement.BeatsPerBar, arrangement.PhraseBars, step);
         }
 
         return new HourScale();

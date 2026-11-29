@@ -9,7 +9,7 @@ public sealed class MusicEditorServices
     public Func<MusicPreview?>? Preview { get; init; }
 
     /// <summary>The music areas of the open scene and what they ask for.</summary>
-    public Func<IReadOnlyList<RehearsalSource>> Areas { get; init; } = () => [];
+    public Func<IReadOnlyList<MusicAreaAsks>> Areas { get; init; } = () => [];
 
     /// <summary>The content paths of the sound files and sounds of the project.</summary>
     public Func<IReadOnlyList<string>> Sounds { get; init; } = () => [];

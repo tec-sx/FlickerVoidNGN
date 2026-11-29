@@ -1,13 +1,12 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.VisualTree;
 
 using FlickerVoid.Editor.Controls;
 using FlickerVoid.Editor.Controls.Mix;
 using FlickerVoid.Editor.Controls.Timelines;
 using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.Editor.Music;
+using FlickerVoid.Editor.Core.Music.Arrangements;
 using FlickerVoid.Editor.Core.Timelines;
 
 namespace FlickerVoid.Editor.Tests.Music;
@@ -19,129 +18,92 @@ public sealed class MusicEditorViewTests
     private readonly MusicEditorViewTestsBuilder _builder = new();
 
     [Fact]
-    public async Task ZoomsTheBarsAboutThePointerWithTheWheel()
+    public async Task ShowsAHeaderBesideEachLaneWithTheFillsHeaderUnderItsLayer()
     {
         await _builder.Run(() =>
         {
-            Point at = new(6 * MusicLayout.DefaultBarWidth, 200);
-            Point seen = _builder.Lanes.TranslatePoint(at, _builder.Scroll)!.Value;
+            List<LaneHeader> headers = [.. _builder.FindAll<LaneHeader>()];
+            TimelineLanes lanes = _builder.Find<TimelineLanes>("Lanes");
+            IReadOnlyList<TimelineRow> rows = _builder.Editor.Timeline.GetRows();
 
-            _builder.Wheel(_builder.Lanes, at, 1);
-
-            _builder.Editor.BarWidth.Should().BeApproximately(MusicLayout.DefaultBarWidth * TimeRange.ZoomPerStep, Precision);
-            double x = seen.X + _builder.Scroll.Offset.X - _builder.Lanes.Bounds.X;
-            double bars = x / _builder.Editor.BarWidth;
-            bars.Should().BeApproximately(6, 0.01, "the bar under the pointer stays under it");
-        });
-    }
-
-    [Theory]
-    [InlineData(nameof(MusicEditorViewModel.Playhead), false)]
-    [InlineData(nameof(MusicEditorViewModel.PositionText), false)]
-    [InlineData(nameof(MusicEditorViewModel.AudioText), false)]
-    [InlineData(nameof(MusicEditorViewModel.BarWidth), true)]
-    [InlineData(nameof(MusicEditorViewModel.LanesRevision), true)]
-    public void DrawsTheLanesAgainOnlyForWhatTheyShow(string property, bool redraws)
-    {
-        MusicLanes.Redraws(property).Should().Be(redraws);
-    }
-
-    [Fact]
-    public async Task MovesThePlayheadOverTheLanesWithoutDrawingThem()
-    {
-        await _builder.Run(() =>
-        {
-            MusicPlayhead playhead = _builder.Find<MusicPlayhead>("Playhead");
-
-            _builder.Editor.Playhead = 3;
-
-            playhead.LineX.Should().BeApproximately(3 * _builder.Editor.BarWidth, Precision);
-            playhead.IsHitTestVisible.Should().BeFalse("clicks go through to the lanes");
-            playhead.Bounds.Should().Be(_builder.Lanes.Bounds, "it lies exactly over the lanes");
+            headers.Select(header => header.Title).Should().Equal("Bass", "Drums", "fills", "Pad");
+            headers.Select(header => header.IsSub).Should().Equal(false, false, true, false);
+            for (int index = 0; index < headers.Count; index++)
+            {
+                double top = MusicEditorViewTestsBuilder.PlaceOf(headers[index], lanes).Y;
+                top.Should().BeApproximately(rows[index].Top, Precision, "a header lines up with its lane");
+                headers[index].Bounds.Height.Should().BeApproximately(rows[index].Lane.Height, Precision);
+            }
         });
     }
 
     [Fact]
-    public async Task SetsTheCursorOnlyWhenWhatIsUnderThePointerChanges()
+    public async Task DrawsTheCuesBandsOverEveryLaneFromUnderTheRuler()
     {
         await _builder.Run(() =>
         {
-            Func<int> changes = MusicEditorViewTestsBuilder.CountCursorChanges(_builder.Lanes);
+            TimeRuler ruler = _builder.Find<TimeRuler>("Ruler");
+            TimelineLanes lanes = _builder.Find<TimelineLanes>("Lanes");
+            TimelineOverlay overlay = _builder.Find<TimelineOverlay>("Overlay");
 
-            _builder.Move(_builder.Lanes, new Point(100, 5));
-            _builder.Move(_builder.Lanes, new Point(120, 5));
-            _builder.Move(_builder.Lanes, new Point(140, 5));
-            Cursor? overRuler = _builder.Lanes.Cursor;
-            _builder.Move(_builder.Lanes, new Point(60, _builder.Lanes.TracksTop + 10));
-
-            overRuler.Should().NotBeSameAs(Cursor.Default, "a press on the ruler moves the playhead");
-            _builder.Lanes.Cursor.Should().BeSameAs(Cursor.Default);
-            changes().Should().Be(2, "the window sets the system's cursor on each change, so moving over the same thing changes nothing");
+            MusicEditorViewTestsBuilder.PlaceOf(overlay, ruler).Y.Should().BeApproximately(ruler.Bounds.Height, Precision);
+            MusicEditorViewTestsBuilder.PlaceOf(overlay, lanes).X.Should().BeApproximately(0, Precision, "the bands line up with the lanes' bars");
+            overlay.Bounds.Width.Should().BeApproximately(lanes.Bounds.Width, Precision);
+            overlay.Bounds.Height.Should().BeGreaterThanOrEqualTo(lanes.Bounds.Height, "a band runs from the top of the lanes to the bottom");
+            _builder.Editor.Timeline.Regions.Select(region => region.Name).Should().Equal("Street", "Inn");
         });
     }
 
     [Fact]
-    public async Task ScrollsOverTheHeadersInsteadOfZooming()
+    public async Task ShowsATriggerPerCueAndAToggleForEachLayerOnRequest()
     {
         await _builder.Run(() =>
         {
-            Border header = _builder.Headers()[0];
+            List<TriggerButton> buttons = [.. _builder.FindAll<TriggerButton>()];
 
-            _builder.Wheel(header, new Point(60, 40), 1);
-
-            _builder.Editor.BarWidth.Should().Be(MusicLayout.DefaultBarWidth);
-        });
-    }
-
-    [Fact]
-    public async Task MakesTheLanesAndTheirHeadersTallerWithControlAndTheWheel()
-    {
-        await _builder.Run(() =>
-        {
-            _builder.Wheel(_builder.Lanes, new Point(100, 200), 2, RawInputModifiers.Control);
-
-            const double Tall = 111;
-            _builder.Editor.LaneHeight.Should().Be(Tall);
-            _builder.Editor.BarWidth.Should().Be(MusicLayout.DefaultBarWidth);
-            Border header = _builder.Headers()[1];
-            Point top = header.TranslatePoint(new Point(0, 0), _builder.Lanes)!.Value;
-            header.Bounds.Height.Should().Be(Tall);
-            top.Y.Should().Be(_builder.Lanes.TracksTop + Tall, "the headers keep in line with their lanes");
-            _builder.Lanes.Bounds.Height.Should().BeGreaterThanOrEqualTo(_builder.Lanes.TracksTop + (4 * Tall));
-        });
-    }
-
-    [Fact]
-    public async Task KeepsAShortLanesNameAndGainButNotItsChips()
-    {
-        await _builder.Run(() =>
-        {
-            _builder.Wheel(_builder.Lanes, new Point(100, 200), -6, RawInputModifiers.Control);
-
-            Border header = _builder.Headers()[0];
-            header.Bounds.Height.Should().Be(MusicEditorViewModel.MinLaneHeight);
-            Border chip = header.GetVisualDescendants().OfType<Border>().First(border => border.Classes.Contains("chip"));
-            chip.IsEffectivelyVisible.Should().BeFalse();
-            GainBar gain = header.GetVisualDescendants().OfType<GainBar>().First();
-            Point bottom = gain.TranslatePoint(new Point(0, gain.Bounds.Height), header)!.Value;
-            bottom.Y.Should().BeLessThanOrEqualTo(header.Bounds.Height);
-        });
-    }
-
-    [Fact]
-    public async Task PansWithShiftAndKeepsTheHeadersAtTheLeft()
-    {
-        await _builder.Run(() =>
-        {
-            _builder.Editor.BarWidth = 100;
+            buttons.Select(button => button.Content).Should().Equal("Street", "Inn", "Pad");
+            buttons.Select(button => button.Key).Should().Equal("1", "2", null);
+            _builder.Editor.Arrangement.ShowPlaying(new CuePlayState("Street", "Inn", 3));
+            _builder.Editor.CueBar.Show(new CuePlayState("Street", "Inn", 3));
             MusicEditorViewTestsBuilder.Settle();
+            buttons[0].State.Should().Be(RegionState.Live);
+            buttons[1].State.Should().Be(RegionState.Queued);
+            buttons[1].Note.Should().Be("queued · in 3 bars");
+            _builder.Editor.Timeline.Regions[1].State.Should().Be(RegionState.Queued, "the band pulses as the button does");
+        });
+    }
 
-            _builder.Wheel(_builder.Lanes, new Point(600, 200), -2, RawInputModifiers.Shift);
+    [Fact]
+    public async Task TriggersACueByItsNumberOnlyWhileTheLanesHaveFocus()
+    {
+        await _builder.Run(() =>
+        {
+            TimelineLanes lanes = _builder.Find<TimelineLanes>("Lanes");
+            List<TextBox> fields = [.. _builder.FindAll<TextBox>()];
 
-            _builder.Scroll.Offset.X.Should().BeApproximately(2 * TimelineInput.PanPerNotch, Precision);
-            StackPanel headers = _builder.Find<StackPanel>("Headers");
-            Point left = headers.TranslatePoint(new Point(0, 0), _builder.Scroll)!.Value;
-            left.X.Should().BeApproximately(0, 0.01);
+            fields[0].Focus();
+            _builder.Press(PhysicalKey.Digit2);
+            _builder.Editor.Timeline.Cursor.Should().Be(0, "a number typed in a field is the field's");
+
+            lanes.Focus();
+            _builder.Press(PhysicalKey.Digit2);
+            _builder.Editor.Transport.Status.Should().Be("Nothing can be played here.", "the editor has no preview to play Inn through");
+            _builder.Editor.Timeline.Cursor.Should().Be(8, "triggering a cue while stopped starts at its first bar");
+        });
+    }
+
+    [Fact]
+    public async Task PicksALayerByItsHeader()
+    {
+        await _builder.Run(() =>
+        {
+            LaneHeader drums = _builder.FindAll<LaneHeader>()[1];
+
+            _builder.Click(drums, new Point(60, 10));
+
+            _builder.Editor.SelectedLayer!.Title.Should().Be("Drums");
+            drums.IsSelected.Should().BeTrue();
+            _builder.FindAll<LaneHeader>()[0].IsSelected.Should().BeFalse();
         });
     }
 
@@ -164,20 +126,22 @@ public sealed class MusicEditorViewTests
     {
         await _builder.Run(() =>
         {
-            _builder.Editor.Tracks[0].IsSounding = true;
+            _builder.Editor.Layers[0].IsSounding = true;
             MusicEditorViewTestsBuilder.Settle();
 
-            List<ChannelStrip> strips = _builder.View.GetVisualDescendants().OfType<ChannelStrip>().ToList();
+            List<ChannelStrip> strips = [.. _builder.FindAll<ChannelStrip>()];
             strips[0].Opacity.Should().Be(1);
             strips[1].Opacity.Should().Be(0.55);
         });
     }
 
     [Fact]
-    public async Task SetsTheMastersLimiterFromItsStripBesideTheMixer()
+    public async Task SetsTheMastersLimiterFromTheTabBesideTheMixer()
     {
         await _builder.Run(() =>
         {
+            _builder.Editor.Mixer.SideTab = 0;
+            MusicEditorViewTestsBuilder.Settle();
             GainBar input = _builder.Find<GainBar>("LimiterInputBar");
             GainBar output = _builder.Find<GainBar>("LimiterCeilingBar");
             output.Decibels.Should().BeApproximately(-0.1, Precision, "the output starts a tenth of a decibel under full scale");
@@ -186,11 +150,9 @@ public sealed class MusicEditorViewTests
             _builder.Drag(output, new Point(5, middle), new Point(output.Bounds.Width + 40, middle));
             _builder.Drag(input, new Point(5, middle), new Point(input.Bounds.Width * 0.75, middle));
 
-            _builder.Editor.LimiterCeiling.Should().Be(0, "the output never goes over full scale");
-            _builder.Editor.LimiterInput.Should().Be(12);
-            _builder.Drag(output, new Point(5, middle), new Point(-40, middle));
-            _builder.Editor.LimiterCeiling.Should().Be(-24);
-            _builder.Editor.MixerSideTab = 1;
+            _builder.Editor.Mixer.LimiterCeiling.Should().Be(0, "the output never goes over full scale");
+            _builder.Editor.Mixer.LimiterInput.Should().Be(12);
+            _builder.Editor.Mixer.SideTab = 1;
             MusicEditorViewTestsBuilder.Settle();
             output.IsEffectivelyVisible.Should().BeFalse("the mix states are the other tab");
         });

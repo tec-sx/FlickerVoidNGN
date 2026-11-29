@@ -9,18 +9,17 @@ using FlickerVoid.Engine.Audio.Music;
 
 namespace FlickerVoid.Editor.Core.Music;
 
-/// <summary>One layer of an arrangement as a lane: its clips on the grid, and its values in cards for the side panel.</summary>
-public sealed partial class MusicTrackViewModel : ObservableObject
+/// <summary>One layer of an arrangement: its header on the lanes (name, chips, gain, mute and solo), its strip in the mixer and its cards in the Layer tab.</summary>
+public sealed partial class MusicLayerViewModel : ObservableObject
 {
     private static readonly string[] AllNames = ["name", "icon", "group", "clips", "fills", "tempo", "gain", "bus", "triggers", "when", "fadeIn", "fadeOut", "scatter", "everyMin", "everyMax", "nearDistance", "farDistance"];
 
     /// <summary>The cards of the Layer tab, each with its title, its icon and the values it holds; the gain, the bus and the icon are set elsewhere.</summary>
     private static readonly (string Title, string Icon, string[] Names)[] Cards =
     [
-        ("Layer", "Layers", ["name"]),
+        ("Layer", "Layers", ["name", "group"]),
         ("Plays when asked for", "Tag", ["triggers", "when"]),
-        ("Clips", "Clip", ["clips", "fills", "tempo", "group"]),
-        ("Timing", "Timer", ["fadeIn", "fadeOut"]),
+        ("Timing", "Timer", ["tempo", "fadeIn", "fadeOut"]),
         ("Scatter", "Scatter", ["scatter", "everyMin", "everyMax"]),
         ("Where", "Where", ["nearDistance", "farDistance"]),
     ];
@@ -38,7 +37,6 @@ public sealed partial class MusicTrackViewModel : ObservableObject
     private readonly Action _gainEdited;
     private readonly Func<float> _cueTempo;
     private readonly Func<AudioBusType> _cueBus;
-    private readonly Func<string> _firstCue;
 
     [ObservableProperty]
     private bool _muted;
@@ -55,12 +53,6 @@ public sealed partial class MusicTrackViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsClipped))]
     private double _peakHold;
 
-    [ObservableProperty]
-    private IReadOnlyList<ArrangementClip> _clips = [];
-
-    [ObservableProperty]
-    private TrackLengths _lengths;
-
     /// <summary>Its place among the arrangement's layers, from 0, which gives it its colour.</summary>
     [ObservableProperty]
     private int _index;
@@ -73,10 +65,9 @@ public sealed partial class MusicTrackViewModel : ObservableObject
     [ObservableProperty]
     private bool _isSounding;
 
-    public MusicTrackViewModel(MusicLayer track, JsonTypeInfo typeInfo, Action edited, FindContentFiles? files, Func<float>? cueTempo = null, Func<AudioBusType>? cueBus = null, Action? gainEdited = null, Func<string>? firstCue = null)
+    public MusicLayerViewModel(MusicLayer track, JsonTypeInfo typeInfo, Action edited, FindContentFiles? files, Func<float>? cueTempo = null, Func<AudioBusType>? cueBus = null, Action? gainEdited = null)
     {
-        Track = track;
-        _firstCue = firstCue ?? (() => string.Empty);
+        Layer = track;
         _edited = edited;
         _gainEdited = gainEdited ?? edited;
         _cueTempo = cueTempo ?? (() => 0);
@@ -91,59 +82,11 @@ public sealed partial class MusicTrackViewModel : ObservableObject
         Forms = forms;
     }
 
-    public MusicLayer Track { get; }
-
-    /// <summary>The sound of the layer's first clip, which the lanes loop; setting it makes the clip when there is none, and empty removes the clips.</summary>
-    public string Loop
-    {
-        get => Track.Clips.Count > 0 ? Track.Clips[0].Sound : string.Empty;
-        set
-        {
-            if (value.Length == 0)
-            {
-                Track.Clips.Clear();
-            }
-            else if (Track.Clips.Count == 0)
-            {
-                Track.Clips.Add(new MusicClip { Sound = value });
-            }
-            else
-            {
-                Track.Clips[0].Sound = value;
-            }
-        }
-    }
-
-    /// <summary>The bars the first clip fills, its file repeating through them.</summary>
-    public double LoopBars
-    {
-        get => Track.Clips.Count > 0 ? Track.Clips[0].Bars : 0;
-        set
-        {
-            if (Track.Clips.Count > 0)
-            {
-                Track.Clips[0].Bars = value;
-            }
-        }
-    }
-
-    /// <summary>The sound of the layer's fill of a kind at the arrangement's first cue, the one the lanes show; empty for none.</summary>
-    public string GetFill(MusicFillKind kind) => Track.FindFill(_firstCue(), kind)?.Sound ?? string.Empty;
-
-    /// <summary>Sets the layer's fill of a kind at the arrangement's first cue; empty removes it.</summary>
-    public void SetFill(MusicFillKind kind, string sound)
-    {
-        string cue = _firstCue();
-        Track.Fills.RemoveAll(fill => fill.Kind == kind && string.Equals(fill.Cue, cue, StringComparison.OrdinalIgnoreCase));
-        if (sound.Length > 0)
-        {
-            Track.Fills.Add(new MusicFill { Cue = cue, Kind = kind, Sound = sound });
-        }
-    }
+    public MusicLayer Layer { get; }
 
     public IReadOnlyList<DataObjectViewModel> Forms { get; }
 
-    public string Title => Track.Name.Length > 0 ? Track.Name : "Layer";
+    public string Title => Layer.Name.Length > 0 ? Layer.Name : "Layer";
 
     /// <summary>The icons a layer can be shown with, the one of its kind first.</summary>
     public IReadOnlyList<string> IconChoices { get; } = [LoopIcon, "Waveform", "Drum", "Guitar", "Piano", "Trigger", "Dog", "Wind", "Music", "Bell", ScatterIcon];
@@ -153,9 +96,9 @@ public sealed partial class MusicTrackViewModel : ObservableObject
     {
         get
         {
-            if (Track.Icon.Length > 0)
+            if (Layer.Icon.Length > 0)
             {
-                return Track.Icon;
+                return Layer.Icon;
             }
 
             return IsScatter ? ScatterIcon : LoopIcon;
@@ -165,12 +108,12 @@ public sealed partial class MusicTrackViewModel : ObservableObject
         {
             string kind = IsScatter ? ScatterIcon : LoopIcon;
             string own = value == kind ? string.Empty : value;
-            if (own == Track.Icon)
+            if (own == Layer.Icon)
             {
                 return;
             }
 
-            Track.Icon = own;
+            Layer.Icon = own;
             OnPropertyChanged();
             _edited();
         }
@@ -180,7 +123,7 @@ public sealed partial class MusicTrackViewModel : ObservableObject
     public IReadOnlyList<string> BusChoices { get; } = Buses.Select(bus => bus.ToString()).ToArray();
 
     /// <summary>The bus the layer goes to: its own, or the arrangement's.</summary>
-    public AudioBusType Bus => Track.Bus ?? _cueBus();
+    public AudioBusType Bus => Layer.Bus ?? _cueBus();
 
     /// <summary>The bus the layer goes to. The arrangement's own is not written to the layer, so it follows the arrangement.</summary>
     public string BusChoice
@@ -194,12 +137,12 @@ public sealed partial class MusicTrackViewModel : ObservableObject
             }
 
             AudioBusType? bus = named == _cueBus() ? null : named;
-            if (bus == Track.Bus)
+            if (bus == Layer.Bus)
             {
                 return;
             }
 
-            Track.Bus = bus;
+            Layer.Bus = bus;
             OnPropertyChanged();
             OnPropertyChanged(nameof(BusText));
             _edited();
@@ -209,10 +152,10 @@ public sealed partial class MusicTrackViewModel : ObservableObject
     /// <summary>Where the layer is mixed, as its panel's chip says it.</summary>
     public string BusText => $"to {BusChoice} bus";
 
-    public bool ByRequest => Track.IsRequested;
+    public bool ByRequest => Layer.IsRequested;
 
     /// <summary>Raised when mute or solo changes, so the editor tells the preview.</summary>
-    public event Action<MusicTrackViewModel>? MixChanged;
+    public event Action<MusicLayerViewModel>? MixChanged;
 
     partial void OnMutedChanged(bool value) => MixChanged?.Invoke(this);
 
@@ -225,11 +168,11 @@ public sealed partial class MusicTrackViewModel : ObservableObject
     /// <summary>The track's own gain in decibels, which the header's bar and the mixer's fader set.</summary>
     public double GainDb
     {
-        get => ToDecibels(Track.Gain);
+        get => ToDecibels(Layer.Gain);
         set
         {
             double clamped = Math.Clamp(value, -60, 6);
-            Track.Gain = FromDecibels(clamped);
+            Layer.Gain = FromDecibels(clamped);
             OnPropertyChanged();
             OnPropertyChanged(nameof(GainText));
             _gainEdited();
@@ -247,7 +190,7 @@ public sealed partial class MusicTrackViewModel : ObservableObject
     {
         get
         {
-            if (Track.IsRequested)
+            if (Layer.IsRequested)
             {
                 return "Tag";
             }
@@ -261,9 +204,9 @@ public sealed partial class MusicTrackViewModel : ObservableObject
     {
         get
         {
-            if (Track.Triggers.Count > 0)
+            if (Layer.Triggers.Count > 0)
             {
-                return string.Join(", ", Track.Triggers.Select(trigger => trigger.Name));
+                return string.Join(", ", Layer.Triggers.Select(trigger => trigger.Name));
             }
 
             string hours = Hours;
@@ -271,88 +214,28 @@ public sealed partial class MusicTrackViewModel : ObservableObject
         }
     }
 
-    /// <summary>How the layer comes in: thrown about, with nothing to loop, or on a line of the grid; empty where the arrangement has no grid.</summary>
-    public string StartText
-    {
-        get
-        {
-            if (IsScatter)
-            {
-                return "scattered";
-            }
-
-            if (Track.Clips.Count == 0)
-            {
-                return "no clips";
-            }
-
-            if (_cueTempo() <= 0)
-            {
-                return string.Empty;
-            }
-
-            return "Bar";
-        }
-    }
+    /// <summary>Where the layer plays: "on request", the cues it has clips in, "in every cue", or "no clips".</summary>
+    public string CuesText { get; private set; } = string.Empty;
 
     private string Hours
     {
         get
         {
-            IReadOnlyList<RehearsalSpan> spans = MusicPlan.GetHours(Track.When);
-            return DescribeHours(spans);
+            IReadOnlyList<HourSpan> spans = LayerHours.GetHours(Layer.When);
+            return LayerHours.Describe(spans);
         }
     }
-
-    /// <summary>The hours of the day a layer keeps, in words; empty for the whole day.</summary>
-    public static string DescribeHours(IReadOnlyList<RehearsalSpan> spans)
-    {
-        double day = MusicPlan.DayHours;
-        if (spans.Count == 0)
-        {
-            return "Never";
-        }
-
-        if (spans.Count == 1)
-        {
-            RehearsalSpan span = spans[0];
-            if (span.On <= 0 && span.Off >= day)
-            {
-                return string.Empty;
-            }
-
-            if (span.Off >= day)
-            {
-                return $"From {WordHour(span.On)}";
-            }
-
-            if (span.On <= 0)
-            {
-                return $"Until {WordHour(span.Off)}";
-            }
-
-            return $"{WordHour(span.On)} to {WordHour(span.Off)}";
-        }
-
-        if (spans.Count == 2 && spans[0].On <= 0 && spans[1].Off >= day)
-        {
-            return $"{WordHour(spans[1].On)} to {WordHour(spans[0].Off)}";
-        }
-
-        return "Some hours";
-    }
-
-    private static string WordHour(double hour) => $"{(int)hour:00}:00";
 
     /// <summary>Whether its clips are played at another tempo than the arrangement's, so they are stretched.</summary>
-    public bool IsStretched => Track.Tempo > 0 && _cueTempo() > 0 && Math.Abs(Track.Tempo - _cueTempo()) > 0.01f;
+    public bool IsStretched => Layer.Tempo > 0 && _cueTempo() > 0 && Math.Abs(Layer.Tempo - _cueTempo()) > 0.01f;
 
-    public bool IsScatter => Track.Scatter.Length > 0;
+    public bool IsScatter => Layer.Scatter.Length > 0;
 
-    public void Refresh(MusicArrangement cue, ClipCatalog catalog, IReadOnlyList<RehearsalSpan> spans, double totalBars)
+    /// <summary>Reads the layer again after the arrangement changed: its name, kind, routing, chips and gain.</summary>
+    public void Refresh(MusicArrangement arrangement)
     {
-        Lengths = MusicPlan.Measure(cue, Track, catalog);
-        Clips = MusicPlan.Plan(cue, Track, Lengths, spans, totalBars);
+        CuesText = DescribeCues(arrangement);
+        OnPropertyChanged(nameof(CuesText));
         OnPropertyChanged(nameof(Title));
         OnPropertyChanged(nameof(ByRequest));
         OnPropertyChanged(nameof(IsScatter));
@@ -361,9 +244,39 @@ public sealed partial class MusicTrackViewModel : ObservableObject
         OnPropertyChanged(nameof(BusText));
         OnPropertyChanged(nameof(PlaysIcon));
         OnPropertyChanged(nameof(PlaysText));
-        OnPropertyChanged(nameof(StartText));
         OnPropertyChanged(nameof(IsStretched));
         OnPropertyChanged(nameof(GainDb));
         OnPropertyChanged(nameof(GainText));
+    }
+
+    private string DescribeCues(MusicArrangement arrangement)
+    {
+        if (Layer.IsRequested)
+        {
+            return "on request";
+        }
+
+        if (IsScatter)
+        {
+            return "scattered";
+        }
+
+        if (Layer.Clips.Count == 0)
+        {
+            return "no clips";
+        }
+
+        if (arrangement.Cues.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        List<string> cues = [.. arrangement.Cues.Where(cue => Arrangements.ArrangementTimeline.SoundsIn(Layer, cue)).Select(cue => cue.Name)];
+        if (cues.Count == arrangement.Cues.Count)
+        {
+            return "in every cue";
+        }
+
+        return string.Join(", ", cues);
     }
 }

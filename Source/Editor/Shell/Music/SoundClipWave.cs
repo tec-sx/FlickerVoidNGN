@@ -43,7 +43,16 @@ public sealed class SoundClipWave : Control
             context.DrawLine(pen, new Point(column, mid - amount), new Point(column, mid + amount));
         }
 
-        double tempo = selected.Track.Track.Tempo > 0 ? selected.Track.Track.Tempo : editor.Tempo > 0 ? (double)editor.Tempo : 120;
+        double tempo = 120;
+        if (selected.Layer.Tempo > 0)
+        {
+            tempo = selected.Layer.Tempo;
+        }
+        else if (editor.Tempo > 0)
+        {
+            tempo = (double)editor.Tempo;
+        }
+
         double beatSeconds = 60 / tempo;
         int perBar = (int)editor.BeatsPerBar;
         IBrush line = DecibelScale.Brush(this, "EditorLineBrush", Brushes.Gray);
@@ -53,7 +62,14 @@ public sealed class SoundClipWave : Control
         {
             double x = at / info.Seconds * Bounds.Width;
             bool bar = beat % perBar == 0;
-            context.DrawLine(new Pen(bar ? strong : line, 1), new Point(x, bar ? 0 : mid - 10), new Point(x, bar ? Bounds.Height : mid + 10));
+            if (bar)
+            {
+                context.DrawLine(new Pen(strong, 1), new Point(x, 0), new Point(x, Bounds.Height));
+            }
+            else
+            {
+                context.DrawLine(new Pen(line, 1), new Point(x, mid - 10), new Point(x, mid + 10));
+            }
         }
     }
 }

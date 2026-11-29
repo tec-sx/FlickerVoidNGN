@@ -12,13 +12,18 @@ using FlickerVoid.Editor.Core.Music;
 using FlickerVoid.Editor.Music;
 using FlickerVoid.Engine.Audio.Music;
 using FlickerVoid.Engine.Audio.Serialization;
+using FlickerVoid.Engine.Gameplay.Tags;
 using FlickerVoid.Engine.Runtime.Loop;
 
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FlickerVoid.Editor.Tests.Music;
 
-/// <summary>Shows the arrangement editor over a cue of three layers in a headless window 1200 by 700, with nothing to play it through.</summary>
+/// <summary>
+/// Shows the arrangement editor in a headless window 1200 by 800, with nothing to play it through, over the Street arrangement at
+/// 96 BPM: the cues Street (bars 1 to 8) and Inn (9 to 12), and the layers Bass (a clip over 16 bars), Drums (a fill-in to Inn)
+/// and Pad (played on request).
+/// </summary>
 internal sealed class MusicEditorViewTestsBuilder
 {
     /// <summary>The options a game with audio reads its data with, so a layer's values have their types as in the editor.</summary>
@@ -31,13 +36,21 @@ internal sealed class MusicEditorViewTestsBuilder
 
     private Window? _window;
 
+    public MusicArrangement Arrangement { get; } = new()
+    {
+        Tempo = 96,
+        Cues = [new MusicCue { Name = "Street", Bar = 1, Bars = 8 }, new MusicCue { Name = "Inn", Bar = 9, Bars = 4 }],
+        Layers =
+        [
+            new MusicLayer { Name = "Bass", Clips = [new MusicClip { Sound = "Bass.wav", Bar = 1, Bars = 16 }] },
+            new MusicLayer { Name = "Drums", Fills = [new MusicFill { Cue = "Inn", Kind = MusicFillKind.In, Sound = "DrumsFillIn.wav" }] },
+            new MusicLayer { Name = "Pad", Triggers = [new Tag("Music.Pad")] },
+        ],
+    };
+
     public MusicEditorViewModel Editor { get; private set; } = null!;
 
     public MusicEditorView View { get; private set; } = null!;
-
-    public MusicLanes Lanes => Find<MusicLanes>("Lanes");
-
-    public ScrollViewer Scroll => Find<ScrollViewer>("LanesScroll");
 
     public async Task Run(Action test)
     {
@@ -59,39 +72,26 @@ internal sealed class MusicEditorViewTestsBuilder
         return View.GetVisualDescendants().OfType<T>().First(control => control.Name == name);
     }
 
-    /// <summary>The layers' headers beside the lanes, from the top.</summary>
-    public IReadOnlyList<Border> Headers()
+    public IReadOnlyList<T> FindAll<T>()
+        where T : Control
     {
-        return View.GetVisualDescendants().OfType<Border>().Where(border => border.Classes.Contains("laneHeader")).ToList();
+        return View.GetVisualDescendants().OfType<T>().ToList();
     }
 
-    public void Wheel(Control control, Point at, double notches, RawInputModifiers modifiers = RawInputModifiers.None)
+    /// <summary>Presses a key on the focused control.</summary>
+    public void Press(PhysicalKey key)
     {
-        Point point = control.TranslatePoint(at, _window!)!.Value;
-        _window!.MouseWheel(point, new Vector(0, notches), modifiers);
+        _window!.KeyPressQwerty(key, RawInputModifiers.None);
+        _window!.KeyReleaseQwerty(key, RawInputModifiers.None);
         Settle();
     }
 
-    /// <summary>Moves the pointer over a point of the control with no button held.</summary>
-    public void Move(Control control, Point at)
+    public void Click(Control control, Point at)
     {
         Point point = control.TranslatePoint(at, _window!)!.Value;
-        _window!.MouseMove(point);
+        _window!.MouseDown(point, MouseButton.Left);
+        _window!.MouseUp(point, MouseButton.Left);
         Settle();
-    }
-
-    /// <summary>Counts each time the control's cursor changes from now on; the window sets the system's cursor on each change.</summary>
-    public static Func<int> CountCursorChanges(Control control)
-    {
-        int changes = 0;
-        control.PropertyChanged += (_, args) =>
-        {
-            if (args.Property == InputElement.CursorProperty)
-            {
-                changes++;
-            }
-        };
-        return () => changes;
     }
 
     /// <summary>Presses, drags and releases the left button between two points of the control.</summary>
@@ -105,17 +105,21 @@ internal sealed class MusicEditorViewTestsBuilder
         Settle();
     }
 
+    /// <summary>Where a control's top left is in another's.</summary>
+    public static Point PlaceOf(Control control, Control within) => control.TranslatePoint(new Point(0, 0), within)!.Value;
+
     private void Show()
     {
         JsonSerializerOptions options = GameOptions.Value;
-        JsonTypeInfo cueType = options.GetTypeInfo(typeof(MusicArrangement));
-        JsonTypeInfo trackType = options.GetTypeInfo(typeof(MusicLayer));
-        MusicArrangement cue = new() { Tempo = 96, Layers = [new MusicLayer { Name = "Bass" }, new MusicLayer { Name = "Drums" }, new MusicLayer { Name = "Pad" }] };
+        JsonTypeInfo arrangementType = options.GetTypeInfo(typeof(MusicArrangement));
+        JsonTypeInfo layerType = options.GetTypeInfo(typeof(MusicLayer));
         ClipCatalog catalog = new(_ => null);
-        Editor = new MusicEditorViewModel("Music/Street.fvmusic", "Street", cue, cueType, trackType, () => { }, catalog);
+        Editor = new MusicEditorViewModel("Music/Street.fvmusic", "Street", Arrangement, arrangementType, layerType, () => { }, catalog);
         View = new MusicEditorView { DataContext = Editor };
-        _window = new Window { Content = View, Width = 1200, Height = 700 };
+        _window = new Window { Content = View, Width = 1200, Height = 800 };
         _window.Show();
+        Settle();
+        Editor.Timeline.Range.Show(0, 16);
         Settle();
     }
 }

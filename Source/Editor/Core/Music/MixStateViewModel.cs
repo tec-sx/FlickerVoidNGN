@@ -32,7 +32,7 @@ public sealed partial class MixStateViewModel(MixState state, Action<MixStateVie
 
                 if (duck.Gain < 0.999f)
                 {
-                    part += $", {MusicTrackViewModel.ToDecibels(duck.Gain):0} dB";
+                    part += $", {MusicLayerViewModel.ToDecibels(duck.Gain):0} dB";
                 }
 
                 parts.Add(part);

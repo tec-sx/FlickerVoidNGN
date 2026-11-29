@@ -195,7 +195,8 @@ public sealed partial class MainWindowViewModel
             JsonTypeInfo trackType = types.Options.GetTypeInfo(typeof(MusicLayer));
             ClipCatalog catalog = new(ReadClip);
             MusicEditorServices services = CreateMusicServices(files);
-            MusicEditorViewModel editor = new(path, title, cue, typeInfo, trackType, document.Hold, catalog, services, files.Find);
+            UndoHistory history = GetMusicHistory(path);
+            MusicEditorViewModel editor = new(path, title, cue, typeInfo, trackType, document.Hold, catalog, services, files.Find, history);
             _openMusic.Add(path);
             MusicRequested?.Invoke(path, editor);
             return;
@@ -248,9 +249,10 @@ public sealed partial class MainWindowViewModel
         _musicPreview?.SetBuffer(frames);
     }
 
-    private IReadOnlyList<RehearsalSource> FindMusicAreas()
+    private IReadOnlyList<MusicAreaAsks> FindMusicAreas()
     {
-        List<RehearsalSource> found = [];
+        List<MusicAreaAsks> found = [];
+        string scene = Path.GetFileNameWithoutExtension(Viewport.Scene.ScenePath ?? string.Empty);
         Arch.Core.World world = Viewport.Scene.Game.World;
         Arch.Core.QueryDescription query = new Arch.Core.QueryDescription().WithAll<MusicArea>();
         world.Query(in query, (Arch.Core.Entity entity, ref MusicArea area) =>
@@ -261,7 +263,7 @@ public sealed partial class MainWindowViewModel
                 name = world.Get<FlickerVoid.Engine.Runtime.Components.EntityName>(entity).Value;
             }
 
-            found.Add(new RehearsalSource(name, [.. area.Asks.Select(tag => tag.Name)]));
+            found.Add(new MusicAreaAsks(name, scene, [.. area.Asks.Select(tag => tag.Name)]));
         });
         return found;
     }

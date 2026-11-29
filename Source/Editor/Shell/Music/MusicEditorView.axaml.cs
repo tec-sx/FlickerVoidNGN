@@ -2,25 +2,24 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Media;
-using Avalonia.Threading;
-using Avalonia.VisualTree;
 
 using FlickerVoid.Editor.Controls;
-using FlickerVoid.Editor.Controls.Timelines;
 using FlickerVoid.Editor.Core.Music;
+using FlickerVoid.Editor.Core.Music.Arrangements;
+using FlickerVoid.Editor.Core.Timelines;
 using FlickerVoid.Editor.Core.Undo;
 
 namespace FlickerVoid.Editor.Music;
 
 /// <summary>
-/// The arrangement editor: the transport, the lanes with the layers' headers beside them, and the dock under them; it runs the
-/// preview's clock while shown. The wheel answers as on every timeline (<see cref="TimelineInput.Read"/>): over the lanes it zooms the
-/// bars about the pointer, with Ctrl it makes the lanes taller or shorter about it, with Shift it pans; over the headers, and with
-/// Alt, it scrolls. The headers stay at the left as the lanes scroll sideways.
+/// The arrangement editor on the timeline kit: the transport, the cue bar, the ruler and the lanes beside the layers' headers, and
+/// the dock under them; it runs the preview's clock while shown. Space plays and pauses, the number keys trigger the cues while the
+/// lanes or the ruler have focus, and sounds dropped on a lane become clips, on a fills lane fills, below the lanes new layers.
 /// </summary>
-public partial class MusicEditorView : UserControl
+public partial class MusicEditorView : UserControl, IArrangementPrompts
 {
+    private const double ZoomSteps = 1;
+
     private bool _attached;
     private bool _frameRequested;
     private TimeSpan? _lastFrame;
@@ -30,21 +29,46 @@ public partial class MusicEditorView : UserControl
         InitializeComponent();
         UndoShortcuts.Attach(this, () => History);
         KeyDown += HandleKeyDown;
-        LanesContent.AddHandler(PointerWheelChangedEvent, HandleLanesWheel);
-        LanesScroll.ScrollChanged += HandleLanesScrolled;
+        Lanes.AddHandler(KeyDownEvent, HandleTimelineKey, RoutingStrategies.Tunnel);
+        Ruler.AddHandler(KeyDownEvent, HandleTimelineKey, RoutingStrategies.Tunnel);
+        Lanes.AddHandler(DragDrop.DragOverEvent, HandleDragOver);
+        Lanes.AddHandler(DragDrop.DropEvent, HandleDrop);
     }
 
     /// <summary>The arrangement file's undo and redo steps, which Ctrl+Z and Ctrl+Y here step through.</summary>
     public UndoHistory? History { get; set; }
 
-    protected override void OnAttachedToVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
+    private MusicEditorViewModel? Editor => DataContext as MusicEditorViewModel;
+
+    /// <summary>Asks whether a cue's clips go with it, as the edits ask before deleting a cue that holds clips.</summary>
+    public Task<CueDeleteChoice> AskDeleteCue(string cue, int clips)
+    {
+        TopLevel? top = TopLevel.GetTopLevel(this);
+        if (top is not Window window)
+        {
+            return Task.FromResult(CueDeleteChoice.KeepClips);
+        }
+
+        return CueDeletePrompt.Ask(window, cue, clips);
+    }
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (Editor is { } editor)
+        {
+            editor.Prompts = this;
+        }
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
         _attached = true;
         RequestFrame();
     }
 
-    protected override void OnDetachedFromVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _attached = false;
         _lastFrame = null;
@@ -75,7 +99,7 @@ public partial class MusicEditorView : UserControl
     private void HandleFrame(TimeSpan time)
     {
         _frameRequested = false;
-        if (_lastFrame is { } last && DataContext is MusicEditorViewModel editor)
+        if (_lastFrame is { } last && Editor is { } editor)
         {
             TimeSpan elapsed = time - last;
             editor.Tick(elapsed);
@@ -87,107 +111,117 @@ public partial class MusicEditorView : UserControl
 
     private void HandleKeyDown(object? sender, KeyEventArgs args)
     {
-        if (args.Key == Key.Space && DataContext is MusicEditorViewModel editor && args.Source is not TextBox)
+        if (args.Key == Key.Space && Editor is { } editor && args.Source is not TextBox)
         {
-            editor.PlayCommand.Execute(null);
+            editor.Transport.TogglePlay();
             args.Handled = true;
         }
     }
 
-    /// <summary>Picks the layer whose header was clicked; the lanes take the keys, so Delete removes it.</summary>
-    private void HandleHeaderTapped(object? sender, TappedEventArgs args) => Pick(sender);
+    /// <summary>The number keys trigger the cues, only while the lanes or the ruler have focus, never while typing in a field.</summary>
+    private void HandleTimelineKey(object? sender, KeyEventArgs args)
+    {
+        if (Editor is not { } editor || args.KeyModifiers != KeyModifiers.None)
+        {
+            return;
+        }
 
-    private void HandleHeaderMenu(object? sender, ContextRequestedEventArgs args) => Pick(sender);
+        int number = args.Key switch
+        {
+            >= Key.D1 and <= Key.D9 => args.Key - Key.D0,
+            >= Key.NumPad1 and <= Key.NumPad9 => args.Key - Key.NumPad0,
+            _ => 0,
+        };
+        if (number > 0 && editor.PressKey(number))
+        {
+            args.Handled = true;
+        }
+    }
+
+    private void HandleHeaderTapped(object? sender, TappedEventArgs args) => Pick(sender);
 
     private void HandleMoveLayerUp(object? sender, RoutedEventArgs args) => Pick(sender)?.MoveUpCommand.Execute(null);
 
     private void HandleMoveLayerDown(object? sender, RoutedEventArgs args) => Pick(sender)?.MoveDownCommand.Execute(null);
 
-    private void HandleRemoveLayer(object? sender, RoutedEventArgs args) => Pick(sender)?.RemoveSelectedCommand.Execute(null);
+    private void HandleRemoveLayer(object? sender, RoutedEventArgs args) => Pick(sender)?.RemoveLayerCommand.Execute(null);
 
+    /// <summary>Picks the layer of a header clicked or opened; the lanes take the keys after.</summary>
     private MusicEditorViewModel? Pick(object? sender)
     {
-        if (sender is not Control { DataContext: MusicTrackViewModel layer } || DataContext is not MusicEditorViewModel editor)
+        if (sender is not StyledElement { DataContext: MusicLaneRow row } || Editor is not { } editor)
         {
             return null;
         }
 
-        editor.SelectLayer(layer);
+        if (row.Layer is { } layer)
+        {
+            editor.SelectLayer(layer);
+        }
+
         Lanes.Focus();
         return editor;
     }
 
-    private void HandleLanesWheel(object? sender, PointerWheelEventArgs args)
+    private void HandleZoomIn(object? sender, RoutedEventArgs args) => Zoom(ZoomSteps);
+
+    private void HandleZoomOut(object? sender, RoutedEventArgs args) => Zoom(-ZoomSteps);
+
+    private void Zoom(double steps)
     {
-        if (DataContext is not MusicEditorViewModel editor)
+        if (Editor is { } editor)
+        {
+            TimeRange range = editor.Timeline.Range;
+            range.ZoomAt(range.Width / 2, steps);
+        }
+    }
+
+    private void HandleFit(object? sender, RoutedEventArgs args) => Editor?.Timeline.Fit();
+
+    private void HandleDragOver(object? sender, DragEventArgs args)
+    {
+        bool sound = SoundDrag.GetPath(args.DataTransfer) is not null || SoundDrag.GetFiles(args.DataTransfer).Count > 0;
+        args.DragEffects = sound ? DragDropEffects.Copy : DragDropEffects.None;
+        args.Handled = true;
+    }
+
+    /// <summary>Drops a sound where it fell: the lane under the pointer and the time at it.</summary>
+    private void HandleDrop(object? sender, DragEventArgs args)
+    {
+        if (Editor is not { } editor)
         {
             return;
         }
 
-        TimelineWheel wheel = TimelineInput.Read(args.KeyModifiers, args.Delta);
-        bool overLanes = args.Source is Visual source && (source == Lanes || Lanes.IsVisualAncestorOf(source));
-        switch (wheel)
+        Point at = args.GetPosition(Lanes);
+        TimelineLane? lane = FindLane(editor.Timeline, at.Y);
+        double time = editor.Timeline.Range.ToTime(at.X);
+        string? path = SoundDrag.GetPath(args.DataTransfer);
+        if (path is not null)
         {
-            case TimelineWheel.ZoomTime when overLanes:
-                ZoomBarsAt(editor, args);
-                args.Handled = true;
-                break;
-            case TimelineWheel.ScaleLanes:
-                ScaleLanesAt(editor, args);
-                args.Handled = true;
-                break;
-            case TimelineWheel.Pan:
-                double notches = TimelineInput.Notches(args.Delta);
-                double x = LanesScroll.Offset.X - (notches * TimelineInput.PanPerNotch);
-                LanesScroll.Offset = new Vector(x, LanesScroll.Offset.Y);
-                args.Handled = true;
-                break;
-        }
-    }
-
-    /// <summary>Zooms the bars so the one under the pointer stays under it.</summary>
-    private void ZoomBarsAt(MusicEditorViewModel editor, PointerWheelEventArgs args)
-    {
-        double x = args.GetPosition(Lanes).X;
-        double seen = args.GetPosition(LanesScroll).X;
-        double bars = x / editor.BarWidth;
-        editor.ZoomBars(args.Delta.Y);
-        LanesScroll.UpdateLayout();
-        double offset = Lanes.Bounds.X + (bars * editor.BarWidth) - seen;
-        LanesScroll.Offset = new Vector(offset, LanesScroll.Offset.Y);
-    }
-
-    /// <summary>Makes the lanes taller or shorter so the one under the pointer stays under it.</summary>
-    private void ScaleLanesAt(MusicEditorViewModel editor, PointerWheelEventArgs args)
-    {
-        double y = args.GetPosition(Lanes).Y;
-        double seen = args.GetPosition(LanesScroll).Y;
-        double top = Lanes.TracksTop;
-        double lanes = Math.Max(0, y - top) / editor.LaneHeight;
-        editor.ScaleLanes(args.Delta.Y);
-        if (y <= top)
-        {
+            editor.DropSound(path, lane, time);
+            args.Handled = true;
             return;
         }
 
-        LanesScroll.UpdateLayout();
-        double offset = Lanes.Bounds.Y + top + (lanes * editor.LaneHeight) - seen;
-        LanesScroll.Offset = new Vector(LanesScroll.Offset.X, offset);
-    }
-
-    /// <summary>Holds the headers at the left while the lanes scroll sideways; they are drawn over the lanes they cover.</summary>
-    private void HandleLanesScrolled(object? sender, ScrollChangedEventArgs args)
-    {
-        Headers.RenderTransform = new TranslateTransform(LanesScroll.Offset.X, 0);
-    }
-
-    /// <summary>Zooms so that every bar shows beside the headers.</summary>
-    private void HandleFit(object? sender, RoutedEventArgs args)
-    {
-        if (DataContext is MusicEditorViewModel editor)
+        IReadOnlyList<string> files = SoundDrag.GetFiles(args.DataTransfer);
+        if (files.Count > 0)
         {
-            double width = LanesScroll.Viewport.Width - Lanes.Bounds.X - MusicLanes.EndGap;
-            editor.FitTo(width);
+            editor.ImportAndDrop(files, lane, time);
+            args.Handled = true;
         }
+    }
+
+    private static TimelineLane? FindLane(TimelineViewModel timeline, double y)
+    {
+        foreach (TimelineRow row in timeline.GetRows())
+        {
+            if (y >= row.Top && y < row.Bottom)
+            {
+                return row.Lane;
+            }
+        }
+
+        return null;
     }
 }

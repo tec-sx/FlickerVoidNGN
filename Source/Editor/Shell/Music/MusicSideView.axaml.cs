@@ -8,7 +8,7 @@ using FlickerVoid.Editor.Core.Music;
 
 namespace FlickerVoid.Editor.Music;
 
-/// <summary>The music editor's side column: the Layer and Arrangement tabs over the lists of sounds and arrangements.</summary>
+/// <summary>The music editor's side column: the Layer, Cue and Marker tabs over the lists of sounds and arrangements.</summary>
 public partial class MusicSideView : UserControl
 {
     private PointerPressedEventArgs? _pressed;
@@ -20,38 +20,24 @@ public partial class MusicSideView : UserControl
 
     private MusicEditorViewModel? Editor => DataContext as MusicEditorViewModel;
 
-    private void HandleRemoveNotifier(object? sender, RoutedEventArgs args)
-    {
-        if (sender is Control { DataContext: NotifierViewModel notifier } && Editor is { } editor)
-        {
-            editor.RemoveNotifier(notifier);
-        }
-    }
-
-    private void HandlePushCue(object? sender, RoutedEventArgs args)
+    private void HandlePush(object? sender, RoutedEventArgs args)
     {
         if (sender is Control { DataContext: SoundItem item } && Editor is { } editor)
         {
-            editor.PushCueCommand.Execute(item.Path);
+            editor.Transport.PushCommand.Execute(item.Path);
         }
     }
 
+    /// <summary>Puts a double-clicked sound on the selected layer at the cursor, or on a new layer.</summary>
     private void HandleSoundDoubleTapped(object? sender, TappedEventArgs args)
     {
         if (sender is ListBox { SelectedItem: SoundItem item } && Editor is { } editor)
         {
-            if (editor.Selected is { } track)
-            {
-                editor.Assign(item.Path, track);
-            }
-            else
-            {
-                editor.DropSound(item.Path, int.MaxValue);
-            }
+            editor.DropOnSelected(item.Path);
         }
     }
 
-    private void HandleCueDoubleTapped(object? sender, TappedEventArgs args)
+    private void HandleArrangementDoubleTapped(object? sender, TappedEventArgs args)
     {
         if (sender is ListBox { SelectedItem: SoundItem item } && Editor is { } editor)
         {

@@ -49,9 +49,13 @@ public sealed partial class CueBarViewModel : ObservableObject
         }
 
         Layers.Clear();
-        foreach (MusicLayer layer in _arrangement.Layers.Where(layer => layer.IsRequested))
+        for (int index = 0; index < _arrangement.Layers.Count; index++)
         {
-            Layers.Add(new LayerToggleViewModel(layer) { IsOn = asked.Contains(layer) });
+            MusicLayer layer = _arrangement.Layers[index];
+            if (layer.IsRequested)
+            {
+                Layers.Add(new LayerToggleViewModel(layer) { IsOn = asked.Contains(layer), ThemeKey = ArrangementTimeline.LayerTint(index) });
+            }
         }
 
         OnPropertyChanged(nameof(HasCues));
