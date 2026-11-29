@@ -6,4 +6,7 @@ namespace FlickerVoid.Editor.Core.Music.Arrangements;
 public sealed record CueFillToggle(MusicLayer Layer, MusicFillKind Kind, string Sound, bool IsOn)
 {
     public string Name => Layer.Name;
+
+    /// <summary>The row's label, on the first toggle of its kind only.</summary>
+    public string Label { get; init; } = string.Empty;
 }

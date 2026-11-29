@@ -143,7 +143,7 @@ public partial class MusicSideView : UserControl
         return new MenuItem { Header = header, Icon = new PathIcon { Data = icon } };
     }
 
-    /// <summary>A group in the Set group menu: a tick when all the sounds picked are in it, a dash when some are, and how many.</summary>
+    /// <summary>A group in the Set group menu: a tick when all the sounds picked are in it, a dash when some are, else a dot, and how many.</summary>
     private static MenuItem MakeGroupItem(GroupMenuItem group)
     {
         MenuItem item = new() { Header = group.Name, InputGesture = null };
@@ -154,6 +154,10 @@ public partial class MusicSideView : UserControl
         else if (group.Tick == GroupTick.Some)
         {
             item.Icon = new PathIcon { Data = LucideIcons.Minus };
+        }
+        else
+        {
+            item.Icon = new PathIcon { Data = LucideIcons.Dot, Classes = { "faint" } };
         }
 
         if (group.Note.Length > 0)
@@ -179,15 +183,26 @@ public partial class MusicSideView : UserControl
         }
     }
 
+    /// <summary>Keeps a left press on a sound, which a move while it is held turns into a drag.</summary>
     private void HandleItemPressed(object? sender, PointerPressedEventArgs args)
     {
-        _pressed = args;
+        _pressed = null;
+        if (sender is Control control && args.GetCurrentPoint(control).Properties.IsLeftButtonPressed)
+        {
+            _pressed = args;
+        }
     }
 
     private async void HandleItemMoved(object? sender, PointerEventArgs args)
     {
         if (_pressed is null || sender is not Control { DataContext: SoundItem item } control)
         {
+            return;
+        }
+
+        if (!args.GetCurrentPoint(control).Properties.IsLeftButtonPressed)
+        {
+            _pressed = null;
             return;
         }
 

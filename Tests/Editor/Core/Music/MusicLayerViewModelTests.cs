@@ -116,11 +116,12 @@ public sealed class MusicLayerViewModelTests
         MusicLayerViewModel pad = builder.Build(new MusicLayer { Name = "Pad", Clips = [new MusicClip { Sound = "Pad.ogg" }], When = fromDusk, Triggers = [new Tag("Music.Pad")] });
         MusicLayerViewModel hits = builder.Build(new MusicLayer { Name = "Hits" });
         MusicLayerViewModel dogs = builder.Build(new MusicLayer { Name = "Dogs", Scatter = "Sounds/Dog.fvsound" });
-        MusicLayerViewModel[] layers = [bass, drums, pad, hits, dogs];
+        MusicLayerViewModel hats = builder.Build(new MusicLayer { Name = "Hats", Triggers = [new Tag("Music.Hats")] });
+        MusicLayerViewModel[] layers = [bass, drums, pad, hits, dogs, hats];
 
-        layers.Select(layer => layer.PlaysIcon).Should().Equal("Always", "Always", "Tag", "Always", "Always");
-        layers.Select(layer => layer.PlaysText).Should().Equal("Always", "Always", "Music.Pad", "Always", "Always");
-        layers.Select(layer => layer.CuesText).Should().Equal("in every cue", "Inn", "on request", "no clips", "scattered");
+        layers.Select(layer => layer.PlaysIcon).Should().Equal("Always", "Always", "Clock", "Always", "Always", "Tag");
+        layers.Select(layer => layer.PlaysText).Should().Equal("Always", "Always", "From 18:00", "Always", "Always", "Music.Hats");
+        layers.Select(layer => layer.CuesText).Should().Equal("in every cue", "Inn", "on request", "no clips", "scattered", "on request");
     }
 
     [Fact]

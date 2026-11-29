@@ -85,7 +85,7 @@ public sealed class CueViewModelTests
 
         CueViewModel cue = builder.Build("Inn");
 
-        cue.TriggeredText.Should().Be("An area or a script asks for the tag and this cue is queued. Asked by Inn Room in Main. When nothing asks any more, the arrangement goes back to Street.");
+        cue.TriggeredText.Should().Be("An area or a script asks for the tag and this cue is queued. Asked by **Inn Room** in Main. When nothing asks any more, the arrangement goes back to **Street**.");
         builder.Build("Street").TriggeredText.Should().Be("No tags: it plays when nothing asks for another cue, as the arrangement's first.");
     }
 
@@ -95,10 +95,12 @@ public sealed class CueViewModelTests
         CueViewModelTestsBuilder builder = new();
         builder.WithCue("Street", 1, 4).WithCue("Inn", 5, 4)
             .WithFill("Drums", "Inn", MusicFillKind.In, "DrumsFillIn.wav")
-            .WithFill("Hats", "Street", MusicFillKind.In, "HatsFillIn.wav");
+            .WithFill("Hats", "Street", MusicFillKind.In, "HatsFillIn.wav").WithClip("Hats", 5, 4)
+            .WithFill("Pad", "Street", MusicFillKind.In, "PadFillIn.wav").WithClip("Pad", 1, 4);
         CueViewModel cue = builder.Build("Inn");
 
-        cue.FillIns.Select(toggle => (toggle.Name, toggle.IsOn)).Should().Equal(("Drums", true), ("Hats", false));
+        cue.FillIns.Select(toggle => (toggle.Name, toggle.IsOn)).Should().Equal([("Drums", true), ("Hats", false)], "a layer that plays nothing here has no fill to toggle");
+        cue.FillIns.Select(toggle => toggle.Label).Should().Equal("Fill-ins", string.Empty);
         cue.HasFillOuts.Should().BeFalse();
 
         cue.ToggleFillCommand.Execute(cue.FillIns[1]);

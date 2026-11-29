@@ -1,4 +1,5 @@
 using FlickerVoid.Editor.Core.Music;
+using FlickerVoid.Engine.Audio.Music;
 using FlickerVoid.Engine.Gameplay.Tags;
 
 namespace FlickerVoid.Editor.Core.Tests.Music;
@@ -65,13 +66,16 @@ public sealed class SoundListViewModelTests
     {
         SoundListViewModelTestsBuilder builder = new();
         builder.Groups.WithGroups("Sound.Bass", "Sound.Drums");
-        builder.Sounds.AddRange(["Music/BassLoop.wav", "Music/BassWalk.wav", "Music/DrumsLoop.wav", "Music/Pad.wav"]);
+        builder.WithSound("Music/BassLoop.wav", 4, 96).WithSound("Music/BassWalk.wav", 4, 96).WithSound("Music/DrumsLoop.wav", 2, 96).WithSound("Music/Pad.wav", 8, 96);
+        builder.Arrangement.Layers.AddRange([new MusicLayer { Name = "Drums" }, new MusicLayer { Name = "Bass", Group = new Tag("Sound.Bass") }]);
         SoundListViewModel list = builder.Build();
 
         builder.SoundGroups.SetGroup(["Music/BassLoop.wav", "Music/BassWalk.wav"], new Tag("Sound.Bass"));
 
         list.Pills.Select(pill => (pill.Name, pill.Count, pill.IsSelected)).Should().Equal(("All", 4, true), ("Bass", 2, false), ("Drums", 0, false));
         list.Sounds.Select(sound => (sound.Name, sound.Group)).Should().Equal(("BassLoop", "Bass"), ("BassWalk", "Bass"), ("DrumsLoop", ""), ("Pad", ""));
+        list.Sounds.Select(sound => sound.Detail).Should().Equal(["4 bars", "4 bars", "2 bars · 96", "8 bars · 96"], "a row with its group's chip leaves the tempo out, as the designs do");
+        list.Sounds.Select(sound => sound.TintKey).Should().Equal(["EditorTrack2", "EditorTrack2", "EditorTrack1", "EditorTrack1"], "a sound takes the colour of the layer that picks from its group");
     }
 
     [Fact]

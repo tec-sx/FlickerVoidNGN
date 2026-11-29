@@ -180,12 +180,12 @@ public sealed partial class CueViewModel : ObservableObject
         }
     }
 
-    /// <summary>What triggers it in the game: the music areas asking for its tags, and the cue it goes back to.</summary>
+    /// <summary>What triggers it in the game: the music areas asking for its tags, and the cue it goes back to, their names in **bold**.</summary>
     public string TriggeredText
     {
         get
         {
-            string back = _arrangement.Cues.Count > 0 && _arrangement.Cues[0] != Cue ? _arrangement.Cues[0].Name : "the first cue";
+            string back = _arrangement.Cues.Count > 0 && _arrangement.Cues[0] != Cue ? $"**{_arrangement.Cues[0].Name}**" : "the first cue";
             if (Cue.Triggers.Count == 0)
             {
                 if (_arrangement.Cues.Count > 0 && _arrangement.Cues[0] == Cue)
@@ -201,7 +201,7 @@ public sealed partial class CueViewModel : ObservableObject
             {
                 if (area.Asks.Any(ask => Cue.IsAskedBy(new Tag(ask))))
                 {
-                    askers.Add(area.Scene.Length > 0 ? $"{area.Name} in {area.Scene}" : area.Name);
+                    askers.Add(area.Scene.Length > 0 ? $"**{area.Name}** in {area.Scene}" : $"**{area.Name}**");
                 }
             }
 
@@ -266,18 +266,29 @@ public sealed partial class CueViewModel : ObservableObject
         Edited();
     }
 
-    /// <summary>A toggle for each layer with a fill of the kind: on when it plays one at this cue, off when it has one only elsewhere.</summary>
+    /// <summary>
+    /// A toggle for each layer with a fill of the kind: on when it plays one at this cue, off when it has one only elsewhere and
+    /// clips in this cue; the first is labelled.
+    /// </summary>
     private void AddToggle(MusicLayer layer, MusicFillKind kind, ObservableCollection<CueFillToggle> toggles)
     {
         MusicFill? own = layer.Fills.FirstOrDefault(fill => IsOwn(fill) && fill.Kind == kind);
         MusicFill? any = own ?? layer.Fills.LastOrDefault(fill => fill.Kind == kind);
-        if (any is null)
+        if (any is null || (own is null && !PlaysIn(layer)))
         {
             return;
         }
 
-        toggles.Add(new CueFillToggle(layer, kind, any.Sound, own is not null));
+        string label = string.Empty;
+        if (toggles.Count == 0)
+        {
+            label = kind == MusicFillKind.In ? "Fill-ins" : "Fill-outs";
+        }
+
+        toggles.Add(new CueFillToggle(layer, kind, any.Sound, own is not null) { Label = label });
     }
+
+    private bool PlaysIn(MusicLayer layer) => layer.Clips.Any(clip => clip.Bar < Cue.Bar + Cue.Bars && Cue.Bar < clip.Bar + clip.Bars);
 
     private bool Overlaps(double bar, double bars)
     {

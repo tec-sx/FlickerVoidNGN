@@ -3,6 +3,7 @@ using System.Globalization;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
+using FlickerVoid.Editor.Core.Music.Arrangements;
 using FlickerVoid.Engine.Audio.Music;
 using FlickerVoid.Engine.Gameplay.Tags;
 
@@ -93,7 +94,7 @@ public sealed partial class SoundListViewModel : ObservableObject
             {
                 Tag group = _groups.GroupOf(path);
                 string name = group.IsValid ? SoundGroups.NameOf(group) : string.Empty;
-                Sounds.Add(new SoundItem(path, Describe) { Group = name });
+                Sounds.Add(new SoundItem(path, Describe) { Group = name, TintKey = FindTint(group) });
             }
         }
 
@@ -153,6 +154,24 @@ public sealed partial class SoundListViewModel : ObservableObject
 
     partial void OnSearchChanged(string value) => Refresh();
 
+    /// <summary>The colour of the first layer that picks its clips or fills from a group, so a sound shows whose it is.</summary>
+    private string FindTint(Tag group)
+    {
+        if (group.IsValid)
+        {
+            for (int index = 0; index < _arrangement.Layers.Count; index++)
+            {
+                MusicLayer layer = _arrangement.Layers[index];
+                if (layer.Group == group || layer.FillGroup == group)
+                {
+                    return ArrangementTimeline.LayerTint(index);
+                }
+            }
+        }
+
+        return "EditorTrack1";
+    }
+
     private void RefreshPills()
     {
         Pills.Clear();
@@ -169,8 +188,8 @@ public sealed partial class SoundListViewModel : ObservableObject
     private bool Matches(string path) => Search.Length == 0 || path.Contains(Search, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// A sound as the list shows it: "4 bars · 96", "87.4 → 96" when its length says another tempo, or "stinger" when it is too far
-    /// from any whole number of bars to be a loop stretched to the arrangement.
+    /// A sound as the list shows it: "4 bars · 96" ("4 bars" beside its group's chip), "87.4 → 96" when its length says another
+    /// tempo, or "stinger" when it is too far from any whole number of bars to be a loop stretched to the arrangement.
     /// </summary>
     private string Describe(string path)
     {
@@ -200,6 +219,11 @@ public sealed partial class SoundListViewModel : ObservableObject
 
         double bars = Math.Max(1, Math.Round(info.Seconds / BarSeconds));
         string unit = bars == 1 ? "bar" : "bars";
+        if (_groups.GroupOf(path).IsValid)
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"{bars:0} {unit}");
+        }
+
         return string.Create(CultureInfo.InvariantCulture, $"{bars:0} {unit} · {_arrangement.Tempo:0}");
     }
 

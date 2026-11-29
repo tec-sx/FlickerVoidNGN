@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 
@@ -20,6 +21,11 @@ public partial class MusicEditorView : UserControl, IArrangementPrompts
 {
     private const double ZoomSteps = 1;
 
+    /// <summary>How far left of a clip's triangle its list starts, and how far under it.</summary>
+    private const double ChoicesInset = 6;
+
+    private const double ChoicesGap = 3;
+
     private bool _attached;
     private bool _frameRequested;
     private TimeSpan? _lastFrame;
@@ -34,6 +40,13 @@ public partial class MusicEditorView : UserControl, IArrangementPrompts
         Lanes.AddHandler(DragDrop.DragOverEvent, HandleDragOver);
         Lanes.AddHandler(DragDrop.DropEvent, HandleDrop);
         Lanes.ChoicesRequested += ShowChoices;
+        Lanes.SizeChanged += (_, args) =>
+        {
+            if (args.NewSize.Width > 0)
+            {
+                Editor?.FitOnce();
+            }
+        };
         Lanes.ChoicesStepped += (item, step) => Editor?.StepChoices(item, step);
     }
 
@@ -214,7 +227,16 @@ public partial class MusicEditorView : UserControl, IArrangementPrompts
         }
 
         ClipChoicesView view = new() { DataContext = choices, Audition = Editor.Audition };
-        Flyout flyout = new() { Content = view, Placement = PlacementMode.Pointer, FlyoutPresenterClasses = { "bare" } };
+        Flyout flyout = new()
+        {
+            Content = view,
+            Placement = PlacementMode.AnchorAndGravity,
+            PlacementAnchor = PopupAnchor.TopLeft,
+            PlacementGravity = PopupGravity.BottomRight,
+            HorizontalOffset = triangle.Left - ChoicesInset,
+            VerticalOffset = triangle.Bottom + ChoicesGap,
+            FlyoutPresenterClasses = { "bare" },
+        };
         view.Picked += () => flyout.Hide();
         view.SetGroupRequested += () =>
         {
@@ -223,7 +245,7 @@ public partial class MusicEditorView : UserControl, IArrangementPrompts
         };
         flyout.Closed += (_, _) => ShownChoices = null;
         ShownChoices = view;
-        flyout.ShowAt(Lanes, true);
+        flyout.ShowAt(Lanes);
     }
 
     private void HandleDragOver(object? sender, DragEventArgs args)

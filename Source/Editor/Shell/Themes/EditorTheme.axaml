@@ -636,9 +636,6 @@
       </Style>
       <Style Selector="^:compact /template/ DockPanel#PART_Body">
         <Setter Property="Margin" Value="8,0" />
-      </Style>
-      <Style Selector="^:compact /template/ DockPanel#PART_Row">
-        <Setter Property="DockPanel.Dock" Value="Left" />
         <Setter Property="VerticalAlignment" Value="Center" />
       </Style>
       <Style Selector="^:compact /template/ ContentPresenter#PART_ContentPresenter">
@@ -1972,6 +1969,9 @@
   </Style>
   <Style Selector="ToggleButton.viewportIcon.flat:checked /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="TextBlock.hint.accent">
+    <Setter Property="Foreground" Value="{StaticResource EditorAccentBrush}" />
   </Style>
   <Style Selector="PathIcon.accent">
     <Setter Property="Foreground" Value="{StaticResource EditorAccentBrush}" />

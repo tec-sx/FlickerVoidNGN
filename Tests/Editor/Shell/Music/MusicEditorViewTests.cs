@@ -205,6 +205,29 @@ public sealed class MusicEditorViewTests
         });
     }
 
+    [Fact]
+    public async Task OpensTheSoundsMenuOnTheSoundsPickedWithARightClick()
+    {
+        await _builder.Run(() =>
+        {
+            ListBox sounds = _builder.FindSide<ListBox>("SoundsBox");
+            Control first = sounds.ContainerFromIndex(0)!;
+            Control row = sounds.ContainerFromIndex(1)!;
+            _builder.Click(first, new Point(20, 8));
+            _builder.Move(row, new Point(20, 8));
+            _builder.Move(row, new Point(60, 12));
+            sounds.SelectedItems!.Add(sounds.Items[1]);
+            MusicEditorViewTestsBuilder.Settle();
+
+            _builder.RightClick(row, new Point(20, 8));
+
+            MenuFlyout menu = (MenuFlyout)sounds.ContextFlyout!;
+            menu.IsOpen.Should().BeTrue();
+            menu.Items.OfType<MenuItem>().Select(item => item.Header).Should().StartWith(["2 sounds", "Play", "Set group"], "a right-click keeps the sounds picked, and moving over the list after a click starts no drag");
+            menu.Hide();
+        });
+    }
+
     private static List<Button> PillButtons(ItemsControl pills)
     {
         return [.. pills.GetRealizedContainers().Select(container => container.GetVisualDescendants().OfType<Button>().First())];

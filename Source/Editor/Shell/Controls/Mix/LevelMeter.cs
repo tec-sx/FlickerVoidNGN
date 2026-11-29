@@ -6,7 +6,7 @@ namespace FlickerVoid.Editor.Controls.Mix;
 
 /// <summary>
 /// A level meter: a bar on the base colour that rises with the loudest sample lately, green to 72% of its length and warming to
-/// yellow by 92%, as the mixer of the designs draws it; across or upward. A held peak is a 2 px line at the loudest level since the
+/// yellow by 92%, as the mixer of the designs draws it; across, or upward on the fader's scale. A held peak is a 2 px line at the loudest level since the
 /// holds were cleared, green, or red once it reached full scale.
 /// </summary>
 public sealed class LevelMeter : Control
@@ -71,7 +71,7 @@ public sealed class LevelMeter : Control
     private void DrawLevel(DrawingContext context, Rect bounds)
     {
         double decibels = DecibelScale.FromLevel(Level);
-        double position = DecibelScale.ToPosition(decibels, Lowest, 0);
+        double position = Place(decibels);
         if (position <= 0)
         {
             return;
@@ -97,10 +97,21 @@ public sealed class LevelMeter : Control
         context.DrawRectangle(fill, null, bounds, 1, 1);
     }
 
+    /// <summary>How far along a level lights: an upright meter on the fader's scale beside it, one across from -48 to 0 dB.</summary>
+    private double Place(double decibels)
+    {
+        if (Vertical)
+        {
+            return DecibelScale.ToFader(decibels);
+        }
+
+        return DecibelScale.ToPosition(decibels, Lowest, 0);
+    }
+
     private void DrawHold(DrawingContext context, Rect bounds)
     {
         double decibels = DecibelScale.FromLevel(Hold);
-        double position = DecibelScale.ToPosition(decibels, Lowest, 0);
+        double position = Place(decibels);
         if (position <= 0)
         {
             return;

@@ -6,4 +6,7 @@ namespace FlickerVoid.Editor.Core.Music;
 public sealed record GroupPill(Tag Group, string Name, int Count, bool IsSelected)
 {
     public bool IsGroup => Group.IsValid;
+
+    /// <summary>Whether it shows the mark that goes back to all sounds: on the group shown.</summary>
+    public bool ShowsClose => IsGroup && IsSelected;
 }

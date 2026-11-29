@@ -14,9 +14,6 @@
     <Style Selector="ListBox.sounds > ListBoxItem">
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     </Style>
-    <Style Selector="TextBlock.hint.accent">
-      <Setter Property="Foreground" Value="{DynamicResource EditorAccentBrush}" />
-    </Style>
     <!-- Design 10's group pills: 22 px, radius 11, a hairline; the shown one in the accent's tint with a close mark. -->
     <Style Selector="Button.pill">
       <Setter Property="Height" Value="22" />
@@ -34,6 +31,10 @@
     </Style>
     <Style Selector="Button.pill.dashed">
       <Setter Property="BorderBrush" Value="{DynamicResource EditorLineBrush}" />
+    </Style>
+    <!-- The Layer tab's rarer values (conditions, timing, scatter, distances) start folded under the design's three cards. -->
+    <Style Selector="ItemsControl.moreCards controls|PanelCard">
+      <Setter Property="IsExpanded" Value="False" />
     </Style>
     <Style Selector="PathIcon.xsmall">
       <Setter Property="Width" Value="9" />
@@ -142,7 +143,7 @@
                     <ComboBox x:Name="BusBox" HorizontalAlignment="Stretch" ItemsSource="{Binding BusChoices}" SelectedItem="{Binding BusChoice}" />
                   </controls:PanelRow>
                 </controls:PanelCard>
-                <ItemsControl ItemsSource="{Binding Forms}" />
+                <ItemsControl Classes="moreCards" ItemsSource="{Binding Forms}" />
               </StackPanel>
             </ScrollViewer>
           </DockPanel>
@@ -195,8 +196,8 @@
                   </controls:PanelCard>
                   <controls:PanelCard Header="Triggered by" Icon="{x:Static shell:LucideIcons.Tag}">
                     <StackPanel>
-                      <ContentControl Content="{Binding Triggers}" ContentTemplate="{StaticResource DataBody}" />
-                      <TextBlock Classes="hint small" TextWrapping="Wrap" Margin="0,4,0,0" Text="{Binding TriggeredText}" />
+                      <ItemsControl ItemsSource="{Binding Triggers.Fields}" />
+                      <TextBlock Classes="hint small" TextWrapping="Wrap" Margin="0,4,0,0" controls:MarkedText.Text="{Binding TriggeredText}" />
                     </StackPanel>
                   </controls:PanelCard>
                   <controls:PanelCard Header="Coming in" Icon="{x:Static shell:LucideIcons.ComingIn}">
@@ -207,7 +208,7 @@
                       <ItemsControl ItemsSource="{Binding FillIns}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="arrangements:CueFillToggle">
-                            <controls:PanelRow Label="Fill-ins">
+                            <controls:PanelRow Label="{Binding Label}">
                               <ToggleSwitch Classes="fill" IsChecked="{Binding IsOn, Mode=OneWay}" OnContent="{Binding Name}" OffContent="{Binding Name}"
                                             Command="{Binding $parent[ItemsControl].((arrangements:CueViewModel)DataContext).ToggleFillCommand}" CommandParameter="{Binding}" />
                             </controls:PanelRow>
@@ -225,7 +226,7 @@
                       <ItemsControl ItemsSource="{Binding FillOuts}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="arrangements:CueFillToggle">
-                            <controls:PanelRow Label="Fill-outs">
+                            <controls:PanelRow Label="{Binding Label}">
                               <ToggleSwitch Classes="fill" IsChecked="{Binding IsOn, Mode=OneWay}" OnContent="{Binding Name}" OffContent="{Binding Name}"
                                             Command="{Binding $parent[ItemsControl].((arrangements:CueViewModel)DataContext).ToggleFillCommand}" CommandParameter="{Binding}" />
                             </controls:PanelRow>
@@ -325,7 +326,7 @@
                   <StackPanel Orientation="Horizontal" Spacing="5">
                     <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
                     <TextBlock Classes="hint small" Text="{Binding Count}" VerticalAlignment="Center" />
-                    <PathIcon Classes="xsmall" Data="{x:Static shell:LucideIcons.Close}" IsVisible="{Binding IsSelected}" />
+                    <PathIcon Classes="xsmall" Data="{x:Static shell:LucideIcons.Close}" IsVisible="{Binding ShowsClose}" />
                   </StackPanel>
                   <Button.ContextFlyout>
                     <MenuFlyout>
@@ -348,37 +349,46 @@
             </StackPanel>
           </Button>
         </WrapPanel>
-        <TextBlock DockPanel.Dock="Bottom" Classes="hint small" TextWrapping="Wrap" Margin="10,4,10,8" Text="{Binding Hint}" />
-        <ListBox x:Name="SoundsBox" Classes="sounds" ItemsSource="{Binding Sounds}" SelectionMode="Multiple"
-                 IsVisible="{Binding Tab, Converter={x:Static music:DockTabConverter.Instance}, ConverterParameter=0}"
-                 DoubleTapped="HandleSoundDoubleTapped" SelectionChanged="HandleSoundsSelected">
-          <ListBox.ContextFlyout>
-            <MenuFlyout Opening="HandleSoundMenuOpening" />
-          </ListBox.ContextFlyout>
-          <ListBox.ItemTemplate>
-            <DataTemplate DataType="coremusic:SoundItem">
-              <DockPanel Background="Transparent" PointerPressed="HandleItemPressed" PointerMoved="HandleItemMoved" ToolTip.Tip="{Binding Path}">
-                <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Classes="hint small" Classes.accent="{Binding IsStretched}" VerticalAlignment="Center" Margin="8,0,0,0" />
-                <Border DockPanel.Dock="Right" Classes="chip groupTag" IsVisible="{Binding HasGroup}" Margin="6,0,0,0">
-                  <TextBlock Classes="hint small" Text="{Binding Group}" VerticalAlignment="Center" />
-                </Border>
-                <PathIcon Classes="small accent" DockPanel.Dock="Left" Margin="0,0,7,0" Data="{x:Static shell:LucideIcons.AudioLines}" />
-                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-              </DockPanel>
-            </DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
-        <ListBox ItemsSource="{Binding Arrangements}" IsVisible="{Binding Tab, Converter={x:Static music:DockTabConverter.Instance}, ConverterParameter=1}" DoubleTapped="HandleArrangementDoubleTapped">
-          <ListBox.ItemTemplate>
-            <DataTemplate DataType="coremusic:SoundItem">
-              <DockPanel>
-                <Button DockPanel.Dock="Right" Classes="quiet" Click="HandlePush" ToolTip.Tip="Push over the playing arrangement"><TextBlock Text="Push over" /></Button>
-                <PathIcon Classes="small" DockPanel.Dock="Left" Margin="0,0,7,0" Data="{x:Static shell:LucideIcons.Arrangements}" />
-                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-              </DockPanel>
-            </DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
+        <!-- The hint follows the list, as the designs place it, and scrolls with it once the list is long. -->
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <StackPanel>
+            <ListBox x:Name="SoundsBox" Classes="sounds" ItemsSource="{Binding Sounds}" SelectionMode="Multiple"
+                     IsVisible="{Binding Tab, Converter={x:Static music:DockTabConverter.Instance}, ConverterParameter=0}"
+                     DoubleTapped="HandleSoundDoubleTapped" SelectionChanged="HandleSoundsSelected">
+              <ListBox.ContextFlyout>
+                <!-- Built for the sounds picked as it opens; an empty menu would not open at all. -->
+                <MenuFlyout Opening="HandleSoundMenuOpening">
+                  <MenuItem Header="Pick sounds to group them" IsEnabled="False" />
+                </MenuFlyout>
+              </ListBox.ContextFlyout>
+              <ListBox.ItemTemplate>
+                <DataTemplate DataType="coremusic:SoundItem">
+                  <DockPanel Background="Transparent" PointerPressed="HandleItemPressed" PointerMoved="HandleItemMoved" ToolTip.Tip="{Binding Path}">
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Classes="hint small" Classes.accent="{Binding IsStretched}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                    <Border DockPanel.Dock="Right" Classes="chip groupTag" IsVisible="{Binding HasGroup}" Margin="6,0,0,0">
+                      <TextBlock Classes="hint small" Text="{Binding Group}" VerticalAlignment="Center" />
+                    </Border>
+                    <PathIcon Classes="small" DockPanel.Dock="Left" Margin="0,0,7,0" Data="{x:Static shell:LucideIcons.AudioLines}"
+                              Foreground="{Binding TintKey, Converter={x:Static music:LayerTint.BrushByKey}}" />
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  </DockPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <ListBox ItemsSource="{Binding Arrangements}" IsVisible="{Binding Tab, Converter={x:Static music:DockTabConverter.Instance}, ConverterParameter=1}" DoubleTapped="HandleArrangementDoubleTapped">
+              <ListBox.ItemTemplate>
+                <DataTemplate DataType="coremusic:SoundItem">
+                  <DockPanel>
+                    <Button DockPanel.Dock="Right" Classes="quiet" Click="HandlePush" ToolTip.Tip="Push over the playing arrangement"><TextBlock Text="Push over" /></Button>
+                    <PathIcon Classes="small" DockPanel.Dock="Left" Margin="0,0,7,0" Data="{x:Static shell:LucideIcons.Arrangements}" />
+                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  </DockPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock Classes="hint small" TextWrapping="Wrap" Margin="10,10,10,8" Text="{Binding Hint}" />
+          </StackPanel>
+        </ScrollViewer>
       </DockPanel>
     </Grid>
   </Border>

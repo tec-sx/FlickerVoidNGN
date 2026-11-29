@@ -121,6 +121,23 @@ internal sealed class MusicEditorViewTestsBuilder
         Settle();
     }
 
+    /// <summary>Moves the pointer over a point of the control with no button held.</summary>
+    public void Move(Control control, Point at)
+    {
+        Point point = control.TranslatePoint(at, _window!)!.Value;
+        _window!.MouseMove(point, RawInputModifiers.None);
+        Settle();
+    }
+
+    /// <summary>Presses and releases the right button over a point of the control, which asks for its menu.</summary>
+    public void RightClick(Control control, Point at)
+    {
+        Point point = control.TranslatePoint(at, _window!)!.Value;
+        _window!.MouseDown(point, MouseButton.Right);
+        _window!.MouseUp(point, MouseButton.Right);
+        Settle();
+    }
+
     /// <summary>Presses, drags and releases the left button between two points of the control.</summary>
     public void Drag(Control control, Point from, Point to)
     {

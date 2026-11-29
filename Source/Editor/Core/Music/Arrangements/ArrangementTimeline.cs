@@ -13,10 +13,14 @@ public sealed class ArrangementTimeline
     public const string FillsDetail = "over the loop, on a cue change";
 
     private const int Keys = 9;
+    /// <summary>What the ruler says over the bars before the first cue, which play once on the way in.</summary>
+    public const string LeadLabel = "once";
+
     private const int LayerTints = 6;
     private const double HoursInDay = 24;
 
     private readonly ClipCatalog _catalog;
+    private readonly HashSet<MusicLayer> _asked = [];
     private CuePlayState _state = CuePlayState.Stopped;
 
     public ArrangementTimeline(MusicArrangement arrangement, ClipCatalog catalog, TimeRange? range = null)
@@ -55,6 +59,7 @@ public sealed class ArrangementTimeline
         Timeline.Scale = MakeScale(Arrangement, Snap);
         Timeline.CanCreateRegions = HasGrid;
         Timeline.RegionsOverlap = false;
+        Timeline.LeadLabel = HasGrid ? LeadLabel : null;
         Timeline.Lanes.Clear();
         for (int index = 0; index < Arrangement.Layers.Count; index++)
         {
@@ -82,7 +87,7 @@ public sealed class ArrangementTimeline
         ShowPlaying(_state);
     }
 
-    /// <summary>Marks the cue heard live and the one a change waits for queued, with the bars left and the fills that play next.</summary>
+    /// <summary>Marks the cue heard live and the one a change waits for queued, with the bars left, the fills that play next and the layers on request left off.</summary>
     public void ShowPlaying(CuePlayState state)
     {
         _state = state;
@@ -106,18 +111,41 @@ public sealed class ArrangementTimeline
 
         foreach (TimelineRow row in Timeline.GetRows())
         {
-            if (row.Lane.Source is not LayerFills fills)
-            {
-                continue;
-            }
-
+            MusicLayer? layer = LayerOf(row.Lane);
+            bool off = layer is not null && state.Live is not null && layer.IsRequested && !_asked.Contains(layer);
             foreach (TimelineItem item in row.Lane.Items)
             {
-                item.IsQueued = item.Source is MusicFill fill && PlaysNext(fills.Layer, fill, state);
+                item.IsDimmed = off && item.Source is ClipPass or MusicFill;
+                item.IsQueued = row.Lane.Source is LayerFills fills && item.Source is MusicFill fill && PlaysNext(fills.Layer, fill, state);
             }
         }
 
         Timeline.Invalidate();
+    }
+
+    /// <summary>Notes whether a layer played on request is asked for, so its clips show off (dimmed) while playing without it.</summary>
+    public void ShowAsked(MusicLayer layer, bool on)
+    {
+        if (on)
+        {
+            _asked.Add(layer);
+        }
+        else
+        {
+            _asked.Remove(layer);
+        }
+
+        ShowPlaying(_state);
+    }
+
+    private static MusicLayer? LayerOf(TimelineLane lane)
+    {
+        if (lane.Source is LayerFills fills)
+        {
+            return fills.Layer;
+        }
+
+        return lane.Source as MusicLayer;
     }
 
     /// <summary>The cue whose bars hold a time of the timeline, or null.</summary>

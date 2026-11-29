@@ -37,16 +37,15 @@ internal sealed class CueViewModelTestsBuilder
         return this;
     }
 
+    public CueViewModelTestsBuilder WithClip(string layer, double bar, double bars)
+    {
+        Find(layer).Clips.Add(new MusicClip { Sound = $"{layer}.wav", Bar = bar, Bars = bars });
+        return this;
+    }
+
     public CueViewModelTestsBuilder WithFill(string layer, string cue, MusicFillKind kind, string sound)
     {
-        MusicLayer? found = Arrangement.Layers.FirstOrDefault(each => each.Name == layer);
-        if (found is null)
-        {
-            found = new MusicLayer { Name = layer };
-            Arrangement.Layers.Add(found);
-        }
-
-        found.Fills.Add(new MusicFill { Cue = cue, Kind = kind, Sound = sound });
+        Find(layer).Fills.Add(new MusicFill { Cue = cue, Kind = kind, Sound = sound });
         return this;
     }
 
@@ -55,6 +54,18 @@ internal sealed class CueViewModelTestsBuilder
         MusicCue found = Arrangement.Cues.First(each => each.Name == cue);
         JsonTypeInfo cueType = GameOptions.Value.GetTypeInfo(typeof(MusicCue));
         return new CueViewModel(found, Arrangement, "Street", cueType, () => Edits++, each => Triggered.Add(each.Name), Remove, Areas);
+    }
+
+    private MusicLayer Find(string layer)
+    {
+        MusicLayer? found = Arrangement.Layers.FirstOrDefault(each => each.Name == layer);
+        if (found is null)
+        {
+            found = new MusicLayer { Name = layer };
+            Arrangement.Layers.Add(found);
+        }
+
+        return found;
     }
 
     private Task Remove(MusicCue cue)

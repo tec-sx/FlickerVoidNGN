@@ -10,18 +10,21 @@ public sealed class ClipChoicesViewModelTests
     public void ListsTheLayersGroupWithEachSoundsLengthAgainstTheClip()
     {
         ClipChoicesViewModelTestsBuilder builder = new();
-        builder.InGroup("Music/BassLoop.wav", 4).InGroup("Music/BassWalk.wav", 4).InGroup("Music/BassBreak.wav", 2).InGroup("Music/BassDrop.wav", 8);
+        builder.InGroup("Music/BassDrop.wav", 8).InGroup("Music/BassWalk.wav", 4).InGroup("Music/BassBreak.wav", 2).InGroup("Music/BassLoop.wav", 4);
         MusicClip clip = builder.WithClip("Music/BassLoop.wav", 1, 4);
 
         ClipChoicesViewModel choices = builder.Build(clip);
 
         choices.Title.Should().Be("Bass");
         choices.Note.Should().Be("the layer's group · 4 sounds");
-        choices.Choices.Select(choice => (choice.Name, choice.LengthText, choice.IsCurrent)).Should().Equal(
-            ("BassLoop", "4 bars", true),
-            ("BassWalk", "4 bars", false),
-            ("BassBreak", "2 bars · twice", false),
-            ("BassDrop", "8 bars · cut to 4", false));
+        choices.Choices.Select(choice => (choice.Name, choice.LengthText, choice.IsCurrent, choice.IsCut)).Should().Equal(
+            [
+                ("BassLoop", "4 bars", true, false),
+                ("BassWalk", "4 bars", false, false),
+                ("BassBreak", "2 bars · twice", false, false),
+                ("BassDrop", "8 bars · cut to 4", false, true),
+            ],
+            "the sounds that fit the clip come first, then those it repeats, then those it cuts");
         choices.Hint.Should().Be("Picking one swaps this clip only. The layer's group is set in the Layer tab; sounds join a group in the Sounds list.");
     }
 

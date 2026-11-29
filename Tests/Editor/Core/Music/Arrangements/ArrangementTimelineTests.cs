@@ -1,6 +1,7 @@
 using FlickerVoid.Editor.Core.Music.Arrangements;
 using FlickerVoid.Editor.Core.Timelines;
 using FlickerVoid.Engine.Audio.Music;
+using FlickerVoid.Engine.Gameplay.Tags;
 
 namespace FlickerVoid.Editor.Core.Tests.Music.Arrangements;
 
@@ -45,6 +46,7 @@ public sealed class ArrangementTimelineTests
         lane.Items.Should().AllSatisfy(item => item.Kind.Should().Be(TimelineKinds.Clip));
         lane.Items.Select(item => item.CanResize).Should().Equal(false, false, true);
         lane.Items.Should().AllSatisfy(item => item.HasChoices.Should().BeTrue("every pass has the triangle that swaps its clip's sound"));
+        _builder.Build().Timeline.LeadLabel.Should().Be("once", "the bars before the first cue play once on the way in");
     }
 
     [Fact]
@@ -150,6 +152,31 @@ public sealed class ArrangementTimelineTests
 
         timeline.Regions.Should().AllSatisfy(region => region.State.Should().Be(RegionState.Idle));
         timeline.Lanes[0].Children[0].Items.Should().AllSatisfy(item => item.IsQueued.Should().BeFalse());
+    }
+
+    [Fact]
+    public void DimsTheClipsOfALayerPlayedOnRequestWhileItIsNotAskedForAndPlaying()
+    {
+        _builder.WithCue("Street", 1, 8);
+        _builder.WithLayer("Bass", ArrangementTimelineTestsBuilder.Clip("Music/Bass.ogg", 1, 4));
+        MusicLayer pad = _builder.WithLayer("Pad", ArrangementTimelineTestsBuilder.Clip("Music/Pad.ogg", 1, 4));
+        pad.Triggers.Add(new Tag("Music.Pad"));
+        ArrangementTimeline arrangement = _builder.Build();
+        TimelineViewModel timeline = arrangement.Timeline;
+
+        arrangement.ShowPlaying(new CuePlayState("Street", null, double.NaN));
+
+        timeline.Lanes[0].Items.Should().AllSatisfy(item => item.IsDimmed.Should().BeFalse());
+        timeline.Lanes[1].Items.Should().AllSatisfy(item => item.IsDimmed.Should().BeTrue());
+
+        arrangement.ShowAsked(pad, true);
+
+        timeline.Lanes[1].Items.Should().AllSatisfy(item => item.IsDimmed.Should().BeFalse());
+
+        arrangement.ShowAsked(pad, false);
+        arrangement.ShowPlaying(CuePlayState.Stopped);
+
+        timeline.Lanes[1].Items.Should().AllSatisfy(item => item.IsDimmed.Should().BeFalse(), "stopped, every layer is shown to edit");
     }
 
     [Fact]

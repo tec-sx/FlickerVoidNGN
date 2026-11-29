@@ -32,6 +32,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
     private readonly FindContentFiles? _files;
     private readonly MusicEditorServices _services;
     private bool _restart;
+    private bool _fitted;
     private SoundHandle _audition = SoundHandle.None;
 
     public MusicEditorViewModel(string path, string title, MusicArrangement arrangement, JsonTypeInfo arrangementType, JsonTypeInfo layerType, Action edited, ClipCatalog catalog, MusicEditorServices? services = null, FindContentFiles? files = null, UndoHistory? history = null)
@@ -254,6 +255,18 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         Catalog.Forget();
         Arrangement.Refresh();
         RefreshParts();
+    }
+
+    /// <summary>Shows the whole arrangement the first time the lanes have a width; later views keep the zoom left.</summary>
+    public void FitOnce()
+    {
+        if (_fitted)
+        {
+            return;
+        }
+
+        _fitted = true;
+        Timeline.Fit();
     }
 
     /// <summary>Presses the cue of a number key while the lanes have focus; false when there is none.</summary>
@@ -652,7 +665,11 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
 
     private void Trigger(MusicCue cue) => Transport.Trigger(cue);
 
-    private void Ask(MusicLayer layer, bool on) => Transport.Ask(layer, on);
+    private void Ask(MusicLayer layer, bool on)
+    {
+        Transport.Ask(layer, on);
+        Arrangement.ShowAsked(layer, on);
+    }
 
     private void ShowPlaying(CuePlayState state)
     {

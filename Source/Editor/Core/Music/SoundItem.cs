@@ -14,6 +14,9 @@ public sealed class SoundItem(string path, Func<string, string> describe)
 
     public bool HasGroup => Group.Length > 0;
 
+    /// <summary>The theme colour's key its icon is drawn in: that of the layer picking from its group, else the first layer colour.</summary>
+    public string TintKey { get; init; } = "EditorTrack1";
+
     /// <summary>Its length in bars at the cue's tempo and, when it is not at it, the tempo found from its length; read the first time it is shown.</summary>
     public string Detail => _detail ??= describe(Path);
 

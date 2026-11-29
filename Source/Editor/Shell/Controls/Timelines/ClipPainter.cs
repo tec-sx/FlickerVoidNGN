@@ -146,10 +146,24 @@ public sealed class ClipPainter : ILaneItemPainter
         for (int index = 0; index < count; index++)
         {
             double share = (index + 0.5) / count;
-            int peak = Math.Min(peaks.Length - 1, (int)(share * peaks.Length));
-            double reach = Math.Min(peaks[peak], 1) * wave.Height * 0.44;
+            float loudest = FindLoudest(peaks, (double)index / count, (double)(index + 1) / count);
+            double reach = Math.Min(loudest, 1) * wave.Height * 0.44;
             double x = wave.X + (share * wave.Width);
             context.DrawLine(pen, new Point(x, middle - reach), new Point(x, middle + reach));
         }
+    }
+
+    /// <summary>The loudest peak between two shares of the waveform, so a short drawing keeps the hits a sparse one would skip.</summary>
+    private static float FindLoudest(float[] peaks, double from, double to)
+    {
+        int first = Math.Min(peaks.Length - 1, (int)(from * peaks.Length));
+        int last = Math.Clamp((int)Math.Ceiling(to * peaks.Length), first + 1, peaks.Length);
+        float loudest = 0;
+        for (int index = first; index < last; index++)
+        {
+            loudest = Math.Max(loudest, peaks[index]);
+        }
+
+        return loudest;
     }
 }

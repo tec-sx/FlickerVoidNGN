@@ -6,8 +6,8 @@ using FlickerVoid.Engine.Gameplay.Tags;
 namespace FlickerVoid.Editor.Core.Music.Arrangements;
 
 /// <summary>
-/// The list a clip's triangle opens: the sounds of its layer's group, each with its length against the clip's ("2 bars · twice",
-/// "8 bars · cut to 4") and a tick on the one it plays. Picking one, or a turn of the wheel over the triangle, swaps that clip only.
+/// The list a clip's triangle opens: the sounds of its layer's group, those that fit first, then those repeated, then those cut,
+/// each with its length against the clip's ("2 bars · twice", "8 bars · cut to 4") and a tick on the one it plays. Picking one, or a turn of the wheel over the triangle, swaps that clip only.
 /// </summary>
 public sealed class ClipChoicesViewModel
 {
@@ -39,6 +39,7 @@ public sealed class ClipChoicesViewModel
             }
         }
 
+        choices.Sort(CompareChoices);
         Choices = choices;
         string unit = choices.Count == 1 ? "sound" : "sounds";
         Note = $"the layer's group · {choices.Count} {unit}";
@@ -104,8 +105,34 @@ public sealed class ClipChoicesViewModel
         bool current = string.Equals(path, _pass.Clip.Sound, StringComparison.OrdinalIgnoreCase);
         double? bars = timeline.MeasureBars(_pass.Layer, path);
         float[]? peaks = timeline.FindPeaks(path);
-        string length = bars is { } found ? DescribeLength(found, _pass.Clip.Bars) : "can't be read";
-        return new ClipChoice(path, name, peaks, length, current);
+        if (bars is not { } found)
+        {
+            return new ClipChoice(path, name, peaks, "can't be read", current) { Fit = 3 };
+        }
+
+        string length = DescribeLength(found, _pass.Clip.Bars);
+        int fit = 0;
+        if (found > _pass.Clip.Bars + 1e-6)
+        {
+            fit = 2;
+        }
+        else if (found < _pass.Clip.Bars - 1e-6)
+        {
+            fit = 1;
+        }
+
+        return new ClipChoice(path, name, peaks, length, current) { IsCut = fit == 2, Fit = fit };
+    }
+
+    private static int CompareChoices(ClipChoice first, ClipChoice second)
+    {
+        int byFit = first.Fit.CompareTo(second.Fit);
+        if (byFit != 0)
+        {
+            return byFit;
+        }
+
+        return string.Compare(first.Name, second.Name, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>A sound's bars, and how it fills a clip of other bars: repeated ("twice", "3 times") or cut.</summary>

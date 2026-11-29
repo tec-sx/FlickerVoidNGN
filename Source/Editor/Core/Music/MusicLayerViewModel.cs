@@ -312,32 +312,37 @@ public sealed partial class MusicLayerViewModel : ObservableObject
     public bool IsClipped => PeakHold >= 1;
 
 
-    /// <summary>The name of the icon for when the layer plays: asked for, in some hours of the day, or always.</summary>
+    /// <summary>The name of the icon for when the layer plays: in some hours of the day, asked for, or always.</summary>
     public string PlaysIcon
     {
         get
         {
-            if (Layer.IsRequested)
+            if (Hours.Length > 0)
             {
-                return "Tag";
+                return "Clock";
             }
 
-            return Hours.Length > 0 ? "Clock" : "Always";
+            return Layer.IsRequested ? "Tag" : "Always";
         }
     }
 
-    /// <summary>When the layer plays: the tags that ask for it, the hours it keeps, or always.</summary>
+    /// <summary>When the layer plays: the hours it keeps, the tags that ask for it (its other chip says "on request"), or always.</summary>
     public string PlaysText
     {
         get
         {
+            string hours = Hours;
+            if (hours.Length > 0)
+            {
+                return hours;
+            }
+
             if (Layer.Triggers.Count > 0)
             {
                 return string.Join(", ", Layer.Triggers.Select(trigger => trigger.Name));
             }
 
-            string hours = Hours;
-            return hours.Length > 0 ? hours : "Always";
+            return "Always";
         }
     }
 
