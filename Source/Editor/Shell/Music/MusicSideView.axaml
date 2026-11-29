@@ -105,9 +105,9 @@
           <ScrollViewer>
             <StackPanel>
               <data:DataView DataContext="{Binding Cue}" />
-              <controls:PanelCard Header="Cues" Icon="{x:Static shell:LucideIcons.Cue}" Note="{Binding Notifiers.Count}">
+              <controls:PanelCard Header="Markers" Icon="{x:Static shell:LucideIcons.Cue}" Note="{Binding Notifiers.Count}">
                 <controls:PanelCard.Actions>
-                  <Button Classes="icon small" ToolTip.Tip="Add a cue at the playhead" Command="{Binding AddNotifierCommand}"><PathIcon Data="{x:Static shell:LucideIcons.Add}" /></Button>
+                  <Button Classes="icon small" ToolTip.Tip="Add a marker at the playhead" Command="{Binding AddNotifierCommand}"><PathIcon Data="{x:Static shell:LucideIcons.Add}" /></Button>
                 </controls:PanelCard.Actions>
                 <StackPanel>
                   <ItemsControl ItemsSource="{Binding Notifiers}">
@@ -116,50 +116,12 @@
                         <Grid ColumnDefinitions="*,4,56,2,Auto" Margin="0,1">
                           <TextBox Grid.Column="0" Text="{Binding Name}" ToolTip.Tip="The name the game hears" />
                           <TextBox Grid.Column="2" Text="{Binding Bar}" ToolTip.Tip="The bar it stands on" />
-                          <Button Grid.Column="4" Classes="icon small delete" Click="HandleRemoveNotifier" ToolTip.Tip="Remove the cue"><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></Button>
+                          <Button Grid.Column="4" Classes="icon small delete" Click="HandleRemoveNotifier" ToolTip.Tip="Remove the marker"><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></Button>
                         </Grid>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
-                  <TextBlock Classes="hint small" TextWrapping="Wrap" Margin="0,4,0,0" Text="A cue is a named point on the grid. The game gets a MusicNotifyEvent with its name as the music passes it, to flash a light on the snare or open a door on the drop. Double-click the Cues row over the lanes to place one." />
-                </StackPanel>
-              </controls:PanelCard>
-              <controls:PanelCard Header="Sections" Icon="{x:Static shell:LucideIcons.Sections}" Note="{Binding Sections.Count}">
-                <controls:PanelCard.Actions>
-                  <Button Classes="icon small" ToolTip.Tip="Add a section after the last" Command="{Binding AddSectionCommand}"><PathIcon Data="{x:Static shell:LucideIcons.Add}" /></Button>
-                </controls:PanelCard.Actions>
-                <StackPanel>
-                  <ItemsControl ItemsSource="{Binding Sections}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate DataType="coremusic:SectionViewModel">
-                        <Grid ColumnDefinitions="*,4,56,2,Auto" Margin="0,1">
-                          <TextBox Grid.Column="0" Text="{Binding Name}" />
-                          <TextBox Grid.Column="2" Text="{Binding Bars}" ToolTip.Tip="Length in bars" />
-                          <Button Grid.Column="4" Classes="icon small delete" Click="HandleRemoveSection" ToolTip.Tip="Remove the section"><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></Button>
-                        </Grid>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                  <TextBlock Classes="hint small" TextWrapping="Wrap" Margin="0,4,0,0" Text="The parts of a song, one after the other from bar 1. The game gets a MusicSectionEvent as the music enters each." />
-                </StackPanel>
-              </controls:PanelCard>
-              <controls:PanelCard Header="Continue points" Icon="{x:Static shell:LucideIcons.Flag}" Note="{Binding ContinuePoints.Count}">
-                <controls:PanelCard.Actions>
-                  <Button Classes="icon small" ToolTip.Tip="Add a continue point at the playhead" Command="{Binding AddContinuePointCommand}"><PathIcon Data="{x:Static shell:LucideIcons.Add}" /></Button>
-                </controls:PanelCard.Actions>
-                <StackPanel>
-                  <ItemsControl ItemsSource="{Binding ContinuePoints}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate DataType="coremusic:ContinuePointViewModel">
-                        <Grid ColumnDefinitions="*,4,56,2,Auto" Margin="0,1">
-                          <TextBox Grid.Column="0" Text="{Binding Name}" />
-                          <TextBox Grid.Column="2" Text="{Binding Bar}" ToolTip.Tip="The bar it picks up from" />
-                          <Button Grid.Column="4" Classes="icon small delete" Click="HandleRemoveContinuePoint" ToolTip.Tip="Remove the continue point"><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></Button>
-                        </Grid>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                  <TextBlock Classes="hint small" TextWrapping="Wrap" Margin="0,4,0,0" Text="When another arrangement is taken off this one, it continues at the first point at or after where it stopped, else the first." />
+                  <TextBlock Classes="hint small" TextWrapping="Wrap" Margin="0,4,0,0" Text="A marker is a named point on the grid. The game gets a MusicMarkerEvent with its name each time the music passes it, to flash a light on the snare or open a door on the drop. Double-click the markers row over the lanes to place one." />
                 </StackPanel>
               </controls:PanelCard>
               <controls:PanelCard Header="Playing now" Icon="{x:Static shell:LucideIcons.Layers}" Note="{Binding StackEntries.Count}">

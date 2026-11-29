@@ -28,11 +28,11 @@ public sealed class MusicEditorViewModelTests
 
     private int _edits;
 
-    private MusicEditorViewModel Build(MusicCue cue, MusicEditorServices? services = null)
+    private MusicEditorViewModel Build(MusicArrangement cue, MusicEditorServices? services = null)
     {
         JsonSerializerOptions options = GameOptions.Value;
-        JsonTypeInfo cueType = options.GetTypeInfo(typeof(MusicCue));
-        JsonTypeInfo trackType = options.GetTypeInfo(typeof(MusicTrack));
+        JsonTypeInfo cueType = options.GetTypeInfo(typeof(MusicArrangement));
+        JsonTypeInfo trackType = options.GetTypeInfo(typeof(MusicLayer));
         ClipCatalog catalog = new(_ => null);
         return new MusicEditorViewModel("Music/Street.fvmusic", "Street", cue, cueType, trackType, () => _edits++, catalog, services);
     }
@@ -40,7 +40,7 @@ public sealed class MusicEditorViewModelTests
     [Fact]
     public void ShowsALanePerTrackAndSelectsTheFirst()
     {
-        MusicCue cue = new() { Tracks = [new MusicTrack { Name = "Bass" }, new MusicTrack { Name = "Drums", ByRequest = true }] };
+        MusicArrangement cue = new() { Layers = [new MusicLayer { Name = "Bass" }, new MusicLayer { Name = "Drums", Triggers = [new Tag("Drums")] }] };
 
         MusicEditorViewModel editor = Build(cue);
 
@@ -52,7 +52,7 @@ public sealed class MusicEditorViewModelTests
     [Fact]
     public void AddsAndRemovesTracksInTheCueAndReportsTheEdit()
     {
-        MusicCue cue = new();
+        MusicArrangement cue = new();
         MusicEditorViewModel editor = Build(cue);
 
         editor.AddTrackCommand.Execute(null);
@@ -60,7 +60,7 @@ public sealed class MusicEditorViewModelTests
         editor.MoveUpCommand.Execute(null);
         editor.RemoveSelectedCommand.Execute(null);
 
-        cue.Tracks.Should().ContainSingle().Which.Name.Should().Be("Layer 1");
+        cue.Layers.Should().ContainSingle().Which.Name.Should().Be("Layer 1");
         editor.Tracks.Should().ContainSingle();
         _edits.Should().Be(4);
     }
@@ -68,7 +68,7 @@ public sealed class MusicEditorViewModelTests
     [Fact]
     public void LaysTheLanesOutAgainWhenARehearsalSpanMoves()
     {
-        MusicCue cue = new() { Tempo = 96, Tracks = [new MusicTrack { Name = "Drums", ByRequest = true, Loop = "Drums.ogg", Bars = 2 }] };
+        MusicArrangement cue = new() { Tempo = 96, Layers = [new MusicLayer { Name = "Drums", Triggers = [new Tag("Drums")], Clips = [new MusicClip { Sound = "Drums.ogg", Bars = 2 }] }] };
         MusicEditorViewModel editor = Build(cue);
         double before = editor.Tracks[0].Clips.First().Start;
 
@@ -80,12 +80,12 @@ public sealed class MusicEditorViewModelTests
     [Fact]
     public void GivesEachLayerACardForEachGroupOfItsValues()
     {
-        MusicEditorViewModel editor = Build(new MusicCue { Tracks = [new MusicTrack { Name = "Bass" }] });
+        MusicEditorViewModel editor = Build(new MusicArrangement { Layers = [new MusicLayer { Name = "Bass" }] });
         MusicTrackViewModel layer = editor.Tracks[0];
 
         layer.Forms.Select(form => form.Title).Should().Equal("Layer", "Plays when asked for", "Clips", "Timing", "Scatter", "Where");
         layer.Forms.Select(form => form.Icon).Should().Equal("Layers", "Tag", "Clip", "Timer", "Scatter", "Where");
-        layer.Forms[2].Fields.Select(field => field.Label).Should().Contain("Loop");
+        layer.Forms[2].Fields.Select(field => field.Label).Should().Contain("Group");
         IEnumerable<string> labels = layer.Forms.SelectMany(form => form.Fields).Select(field => field.Label);
         labels.Should().NotContain(["Gain", "Bus", "Icon"], "the gain is set on the header and in the mixer, the bus under Routing and the icon on the panel's header");
         labels.Should().OnlyHaveUniqueItems("a value is edited in one card");
@@ -94,7 +94,7 @@ public sealed class MusicEditorViewModelTests
     [Fact]
     public void NamesTheArrangementsOwnCard()
     {
-        MusicEditorViewModel editor = Build(new MusicCue());
+        MusicEditorViewModel editor = Build(new MusicArrangement());
 
         editor.Cue.Title.Should().Be("Arrangement");
         editor.Cue.Icon.Should().Be("Music");
@@ -103,7 +103,7 @@ public sealed class MusicEditorViewModelTests
     [Fact]
     public void RoutesALayerToABusOrLeavesItOnTheArrangements()
     {
-        MusicCue cue = new() { Bus = AudioBusType.Music, Tracks = [new MusicTrack { Name = "Rain" }] };
+        MusicArrangement cue = new() { Bus = AudioBusType.Music, Layers = [new MusicLayer { Name = "Rain" }] };
         MusicEditorViewModel editor = Build(cue);
         MusicTrackViewModel layer = editor.Tracks[0];
 
@@ -113,13 +113,13 @@ public sealed class MusicEditorViewModelTests
 
         layer.BusChoice = "Ambience";
 
-        cue.Tracks[0].Bus.Should().Be(AudioBusType.Ambience);
+        cue.Layers[0].Bus.Should().Be(AudioBusType.Ambience);
         layer.BusText.Should().Be("to Ambience bus");
         _edits.Should().Be(1);
 
         layer.BusChoice = "Music";
 
-        cue.Tracks[0].Bus.Should().BeNull("the arrangement's own bus is not written, so the layer follows it");
+        cue.Layers[0].Bus.Should().BeNull("the arrangement's own bus is not written, so the layer follows it");
         _edits.Should().Be(2);
 
         layer.BusChoice = null!;
@@ -130,7 +130,7 @@ public sealed class MusicEditorViewModelTests
     [Fact]
     public void ShowsALayerWithItsOwnIconOrOneForItsKind()
     {
-        MusicCue cue = new() { Tracks = [new MusicTrack { Name = "Bass" }, new MusicTrack { Name = "Dogs", Scatter = "Sounds/Dog.fvsound" }, new MusicTrack { Name = "Drums", Icon = "Drum" }] };
+        MusicArrangement cue = new() { Layers = [new MusicLayer { Name = "Bass" }, new MusicLayer { Name = "Dogs", Scatter = "Sounds/Dog.fvsound" }, new MusicLayer { Name = "Drums", Icon = "Drum" }] };
         MusicEditorViewModel editor = Build(cue);
 
         editor.Tracks.Select(layer => layer.Icon).Should().Equal("Clip", "Scatter", "Drum");
@@ -138,18 +138,18 @@ public sealed class MusicEditorViewModelTests
 
         editor.Tracks[0].Icon = "Guitar";
 
-        cue.Tracks[0].Icon.Should().Be("Guitar");
+        cue.Layers[0].Icon.Should().Be("Guitar");
         _edits.Should().Be(1);
 
         editor.Tracks[1].Icon = "Scatter";
 
-        cue.Tracks[1].Icon.Should().BeEmpty("the icon of its kind is not written");
+        cue.Layers[1].Icon.Should().BeEmpty("the icon of its kind is not written");
     }
 
     [Fact]
     public void SaysWhereTheSelectedLayerIs()
     {
-        MusicEditorViewModel editor = Build(new MusicCue { Tracks = [new MusicTrack { Name = "Bass" }, new MusicTrack { Name = "Drums" }] });
+        MusicEditorViewModel editor = Build(new MusicArrangement { Layers = [new MusicLayer { Name = "Bass" }, new MusicLayer { Name = "Drums" }] });
 
         editor.Selected = editor.Tracks[1];
 
@@ -159,7 +159,7 @@ public sealed class MusicEditorViewModelTests
     [Fact]
     public void MakesARehearsalRowOfEachSceneAreaThatAsksForATrack()
     {
-        MusicCue cue = new() { Tracks = [new MusicTrack { Name = "Bass" }, new MusicTrack { Name = "Drums", ByRequest = true }] };
+        MusicArrangement cue = new() { Layers = [new MusicLayer { Name = "Bass" }, new MusicLayer { Name = "Drums", Triggers = [new Tag("Drums")] }] };
         MusicEditorServices services = new()
         {
             Areas = () => [new RehearsalSource("Inn Room Cue", ["Drums"]), new RehearsalSource("Window Spot", ["Strings"])],
@@ -174,7 +174,7 @@ public sealed class MusicEditorViewModelTests
     [Fact]
     public void SnapsTheSeekToTheGridAndShowsThePosition()
     {
-        MusicEditorViewModel editor = Build(new MusicCue { Tempo = 96 });
+        MusicEditorViewModel editor = Build(new MusicArrangement { Tempo = 96 });
 
         editor.SeekTo(11.62);
 
@@ -188,12 +188,12 @@ public sealed class MusicEditorViewModelTests
     [Fact]
     public void ConvertsATracksGainToDecibelsAndBack()
     {
-        MusicCue cue = new() { Tracks = [new MusicTrack { Name = "Bass", Gain = 1 }] };
+        MusicArrangement cue = new() { Layers = [new MusicLayer { Name = "Bass", Gain = 1 }] };
         MusicEditorViewModel editor = Build(cue);
 
         editor.Tracks[0].GainDb = -6;
 
-        cue.Tracks[0].Gain.Should().BeApproximately(0.5012f, 0.001f);
+        cue.Layers[0].Gain.Should().BeApproximately(0.5012f, 0.001f);
         editor.Tracks[0].GainText.Should().Be("-6.0");
         _edits.Should().Be(1);
     }
@@ -201,36 +201,36 @@ public sealed class MusicEditorViewModelTests
     [Fact]
     public void AddsMovesAndRemovesNotifiersOnThePhrase()
     {
-        MusicCue cue = new() { PhraseBars = 4 };
+        MusicArrangement cue = new() { PhraseBars = 4 };
         MusicEditorViewModel editor = Build(cue);
 
         editor.AddNotifierAt(1.5);
         editor.MoveNotifier(editor.Notifiers[0], 3.1);
 
-        cue.Notifies.Should().ContainSingle().Which.Bar.Should().BeApproximately(4.0f, 0.01f);
+        cue.Markers.Should().ContainSingle().Which.Bar.Should().BeApproximately(4.0f, 0.01f);
         editor.RemoveNotifier(editor.Notifiers[0]);
-        cue.Notifies.Should().BeEmpty();
+        cue.Markers.Should().BeEmpty();
     }
 
     [Fact]
     public void AssignsADroppedSoundAsALoopOrAFillByItsName()
     {
-        MusicCue cue = new() { Tracks = [new MusicTrack { Name = "Drums" }] };
+        MusicArrangement cue = new() { Layers = [new MusicLayer { Name = "Drums" }] };
         MusicEditorViewModel editor = Build(cue);
 
         editor.DropSound("Music/DrumsLoop.ogg", 0);
         editor.DropSound("Music/DrumsFillIn.ogg", 0);
         editor.DropSound("Music/Pad.ogg", 1);
 
-        cue.Tracks[0].Loop.Should().Be("Music/DrumsLoop.ogg");
-        cue.Tracks[0].FillIn.Should().Be("Music/DrumsFillIn.ogg");
-        cue.Tracks.Select(track => track.Name).Should().Equal("Drums", "Pad");
+        editor.Tracks[0].Loop.Should().Be("Music/DrumsLoop.ogg");
+        editor.Tracks[0].GetFill(MusicFillKind.In).Should().Be("Music/DrumsFillIn.ogg");
+        cue.Layers.Select(track => track.Name).Should().Equal("Drums", "Pad");
     }
 
     [Fact]
     public void ListsTurnedOnMixStatesAndWordsWhatTheyDo()
     {
-        MusicEditorViewModel editor = Build(new MusicCue());
+        MusicEditorViewModel editor = Build(new MusicArrangement());
 
         editor.MixStates.Select(state => state.Name).Should().Contain(["Indoors", "Talking", "Hub open", "Paused"]);
         editor.MixStates.First(state => state.Name == "Indoors").Summary.Should().Contain("Ambience dulled to 1.2 kHz");
@@ -267,7 +267,7 @@ public sealed class MusicEditorViewModelTests
     {
         int chosen = 2048;
         MusicEditorServices services = new() { BufferFrames = () => chosen, SetBufferFrames = frames => chosen = frames };
-        MusicEditorViewModel editor = Build(new MusicCue(), services);
+        MusicEditorViewModel editor = Build(new MusicArrangement(), services);
 
         editor.BufferOptions.Should().Equal(512, 1024, 2048, 4096);
         editor.BufferFrames.Should().Be(2048);
@@ -287,7 +287,7 @@ public sealed class MusicEditorViewModelTests
         {
             File.WriteAllBytes(Path.Combine(folder, "Loop.wav"), Wav(48000 * 2));
             ContentManager content = new(folder);
-            MusicCue cue = new() { Tempo = 120, Tracks = [new MusicTrack { Name = "Bass", Loop = "Loop.wav" }] };
+            MusicArrangement cue = new() { Tempo = 120, Layers = [new MusicLayer { Name = "Bass", Clips = [new MusicClip { Sound = "Loop.wav" }] }] };
             using MusicPreview preview = new(content);
             MusicEditorServices services = new() { Preview = () => preview };
             MusicEditorViewModel editor = Build(cue, services);
@@ -327,7 +327,7 @@ public sealed class MusicEditorViewModelTests
         {
             File.WriteAllBytes(Path.Combine(folder, "Loop.wav"), Wav(48000 * 2));
             ContentManager content = new(folder);
-            MusicCue cue = new() { Tempo = 120, Tracks = [new MusicTrack { Name = "Bass", Loop = "Loop.wav" }] };
+            MusicArrangement cue = new() { Tempo = 120, Layers = [new MusicLayer { Name = "Bass", Clips = [new MusicClip { Sound = "Loop.wav" }] }] };
             using MusicPreview preview = new(content);
             MusicEditorViewModel editor = Build(cue, new MusicEditorServices { Preview = () => preview });
             editor.PlayCommand.Execute(null);
@@ -342,7 +342,7 @@ public sealed class MusicEditorViewModelTests
 
             Pump(editor, 5);
             preview.Music.GetFrameOfBar(1, cue.Bus).Should().Be(start, "a fader moves the level of what plays, it does not start it again");
-            cue.Tracks[0].Gain.Should().BeApproximately(0.3162f, 0.001f);
+            cue.Layers[0].Gain.Should().BeApproximately(0.3162f, 0.001f);
             _edits.Should().Be(20, "each move is still an edit to save");
             editor.StopCommand.Execute(null);
         }
@@ -361,7 +361,7 @@ public sealed class MusicEditorViewModelTests
         {
             File.WriteAllBytes(Path.Combine(folder, "Loop.wav"), Wav(48000 * 2));
             ContentManager content = new(folder);
-            MusicCue cue = new() { Tempo = 120, Tracks = [new MusicTrack { Name = "Bass", Loop = "Loop.wav", Gain = 2 }, new MusicTrack { Name = "Pad", Loop = "Loop.wav", Gain = 2 }] };
+            MusicArrangement cue = new() { Tempo = 120, Layers = [new MusicLayer { Name = "Bass", Clips = [new MusicClip { Sound = "Loop.wav" }], Gain = 2 }, new MusicLayer { Name = "Pad", Clips = [new MusicClip { Sound = "Loop.wav" }], Gain = 2 }] };
             using MusicPreview preview = new(content);
             MusicEditorViewModel editor = Build(cue, new MusicEditorServices { Preview = () => preview });
             BusStripViewModel master = editor.Buses.First(strip => strip.Bus == AudioBusType.Master);
@@ -397,7 +397,7 @@ public sealed class MusicEditorViewModelTests
         {
             File.WriteAllBytes(Path.Combine(folder, "Loop.wav"), Wav(48000 * 2));
             ContentManager content = new(folder);
-            MusicCue cue = new() { Tempo = 120, Tracks = [new MusicTrack { Name = "Bass", Loop = "Loop.wav" }] };
+            MusicArrangement cue = new() { Tempo = 120, Layers = [new MusicLayer { Name = "Bass", Clips = [new MusicClip { Sound = "Loop.wav" }] }] };
             using MusicPreview preview = new(content);
             MusicEditorViewModel editor = Build(cue, new MusicEditorServices { Preview = () => preview });
 
@@ -431,7 +431,7 @@ public sealed class MusicEditorViewModelTests
         {
             File.WriteAllBytes(Path.Combine(folder, "Loop.wav"), Wav(48000 * 2));
             ContentManager content = new(folder);
-            MusicCue cue = new() { Tempo = 120, Tracks = [new MusicTrack { Name = "Bass", Loop = "Loop.wav" }, new MusicTrack { Name = "Drums", Loop = "Loop.wav", ByRequest = true }] };
+            MusicArrangement cue = new() { Tempo = 120, Layers = [new MusicLayer { Name = "Bass", Clips = [new MusicClip { Sound = "Loop.wav" }] }, new MusicLayer { Name = "Drums", Clips = [new MusicClip { Sound = "Loop.wav" }], Triggers = [new Tag("Drums")] }] };
             using MusicPreview preview = new(content);
             MusicEditorViewModel editor = Build(cue, new MusicEditorServices { Preview = () => preview });
             BusStripViewModel Strip(AudioBusType bus) => editor.Buses.First(strip => strip.Bus == bus);
@@ -467,7 +467,7 @@ public sealed class MusicEditorViewModelTests
     [Fact]
     public void ZoomsTheBarsAndTheLanesByTurnsOfTheWheelWithinTheirLimits()
     {
-        MusicEditorViewModel editor = Build(new MusicCue());
+        MusicEditorViewModel editor = Build(new MusicArrangement());
 
         editor.ZoomBars(1);
         editor.BarWidth.Should().BeApproximately(MusicLayout.DefaultBarWidth * TimeRange.ZoomPerStep, 1e-9);
@@ -489,19 +489,19 @@ public sealed class MusicEditorViewModelTests
     {
         double kept = 300;
         MusicEditorServices services = new() { DockHeight = () => kept, SetDockHeight = height => kept = height };
-        MusicEditorViewModel editor = Build(new MusicCue(), services);
+        MusicEditorViewModel editor = Build(new MusicArrangement(), services);
 
         editor.DockHeight.Should().Be(300);
         editor.DockHeight = 280;
 
         kept.Should().Be(280);
-        Build(new MusicCue()).DockHeight.Should().Be(MusicEditorViewModel.DefaultDockHeight);
+        Build(new MusicArrangement()).DockHeight.Should().Be(MusicEditorViewModel.DefaultDockHeight);
     }
 
     [Fact]
     public void ShowsAnAmbienceCueOnTheHoursOfTheDay()
     {
-        MusicEditorViewModel editor = Build(new MusicCue { Tempo = 0, Tracks = [new MusicTrack { Name = "Bed", Loop = "Bed.ogg" }] });
+        MusicEditorViewModel editor = Build(new MusicArrangement { Tempo = 0, Layers = [new MusicLayer { Name = "Bed", Clips = [new MusicClip { Sound = "Bed.ogg" }] }] });
 
         editor.IsHours.Should().BeTrue();
         editor.TotalBars.Should().Be(24);
@@ -509,28 +509,9 @@ public sealed class MusicEditorViewModelTests
         editor.PositionText.Should().Be("18:30");
         editor.TimeText.Should().Be("18:30");
         editor.Tracks[0].StartText.Should().BeEmpty("an arrangement without a tempo has no lines to come in on");
-        Build(new MusicCue()).IsHours.Should().BeFalse();
+        Build(new MusicArrangement()).IsHours.Should().BeFalse();
     }
 
-    [Fact]
-    public void KeepsSectionsAndContinuePointsInTheCue()
-    {
-        MusicCue cue = new();
-        MusicEditorViewModel editor = Build(cue);
-
-        editor.AddSectionCommand.Execute(null);
-        editor.AddSectionCommand.Execute(null);
-        editor.Sections[1].Bars = 8;
-        editor.SeekTo(8);
-        editor.AddContinuePointCommand.Execute(null);
-
-        cue.Sections.Select(section => section.Bars).Should().Equal(4, 8);
-        cue.Sections.Select(section => section.Name).Should().Equal("Section 1", "Section 2");
-        cue.ContinuePoints.Should().ContainSingle().Which.Bar.Should().Be(9);
-        editor.SectionBands.Select(band => band.Start).Should().Equal(0, 4);
-        editor.RemoveSection(editor.Sections[0]);
-        cue.Sections.Should().ContainSingle();
-    }
 
     [Fact]
     public void ShowsTheCueStackWhileAnotherCueIsPushedOverIt()
@@ -540,9 +521,9 @@ public sealed class MusicEditorViewModelTests
         try
         {
             File.WriteAllBytes(Path.Combine(folder, "Loop.wav"), Wav(48000 * 2));
-            File.WriteAllText(Path.Combine(folder, "Music", "Hub.fvmusic"), """{ "type": "music", "tempo": 120, "tracks": [ { "name": "Song", "loop": "Loop.wav" } ] }""");
+            File.WriteAllText(Path.Combine(folder, "Music", "Hub.fvmusic"), """{ "type": "music", "tempo": 120, "layers": [ { "name": "Song", "clips": [ { "sound": "Loop.wav" } ] } ] }""");
             ContentManager content = new(folder);
-            MusicCue cue = new() { Tempo = 120, Tracks = [new MusicTrack { Name = "Bass", Loop = "Loop.wav" }] };
+            MusicArrangement cue = new() { Tempo = 120, Layers = [new MusicLayer { Name = "Bass", Clips = [new MusicClip { Sound = "Loop.wav" }] }] };
             using MusicPreview preview = new(content);
             MusicEditorViewModel editor = Build(cue, new MusicEditorServices { Preview = () => preview });
             editor.PlayCommand.Execute(null);
@@ -566,13 +547,13 @@ public sealed class MusicEditorViewModelTests
     [Fact]
     public void WordsWhatEachTrackIsWaitingForInTheLiveRows()
     {
-        MusicCue cue = new()
+        MusicArrangement cue = new()
         {
-            Tracks =
+            Layers =
             [
-                new MusicTrack { Name = "Bass" },
-                new MusicTrack { Name = "Drums", ByRequest = true },
-                new MusicTrack { Name = "Voice", ByRequest = true },
+                new MusicLayer { Name = "Bass" },
+                new MusicLayer { Name = "Drums", Triggers = [new Tag("Drums")] },
+                new MusicLayer { Name = "Voice", Triggers = [new Tag("Voice")] },
             ],
         };
         MusicEditorServices services = new() { Areas = () => [new RehearsalSource("Inn Room Cue", ["Drums"])] };
@@ -585,20 +566,17 @@ public sealed class MusicEditorViewModelTests
     }
 
     [Fact]
-    public void PlacesACueOnceAtTheBarClickedAndSelectsIt()
+    public void PlacesAMarkerAtTheBarClickedAndSelectsIt()
     {
-        MusicCue cue = new() { PhraseBars = 4 };
+        MusicArrangement cue = new() { PhraseBars = 4 };
         MusicEditorViewModel editor = Build(cue);
 
         editor.AddNotifierAt(9);
 
-        cue.Notifies.Should().ContainSingle().Which.Bar.Should().Be(10);
-        cue.Notifies[0].Repeat.Should().BeFalse();
+        cue.Markers.Should().ContainSingle().Which.Bar.Should().Be(10);
         editor.SelectedCue.Should().BeSameAs(editor.Notifiers[0]);
-        editor.SelectedCue!.Repeat = true;
-        cue.Notifies[0].Repeat.Should().BeTrue();
         editor.MoveNotifier(editor.Notifiers[0], 14.2);
-        cue.Notifies[0].Bar.Should().BeApproximately(15.25f, 0.01f);
+        cue.Markers[0].Bar.Should().BeApproximately(15.25f, 0.01f);
         editor.RemoveNotifier(editor.Notifiers[0]);
         editor.SelectedCue.Should().BeNull();
     }
@@ -606,7 +584,7 @@ public sealed class MusicEditorViewModelTests
     [Fact]
     public void SelectsARangeOfBarsToPlayInALoop()
     {
-        MusicEditorViewModel editor = Build(new MusicCue());
+        MusicEditorViewModel editor = Build(new MusicArrangement());
 
         editor.SetLoopRange(8, 4);
 
@@ -621,7 +599,7 @@ public sealed class MusicEditorViewModelTests
     [Fact]
     public void LoopsAndShowsThePositionThroughTheTransport()
     {
-        MusicEditorViewModel editor = Build(new MusicCue());
+        MusicEditorViewModel editor = Build(new MusicArrangement());
         ITransport transport = editor;
 
         transport.IsLooping = false;
@@ -637,25 +615,25 @@ public sealed class MusicEditorViewModelTests
     {
         ConditionSet fromDusk = new();
         fromDusk.Conditions.Add(new FactCondition { Fact = new Tag("Time.Hour"), Compare = FactCompare.GreaterOrEqual, Value = 18 });
-        MusicCue cue = new()
+        MusicArrangement cue = new()
         {
             Tempo = 96,
-            Tracks =
+            Layers =
             [
-                new MusicTrack { Name = "Bass", Loop = "Bass.ogg", Start = MusicQuantize.Phrase },
-                new MusicTrack { Name = "Drums", Loop = "Drums.ogg", Triggers = [new Tag("Music.Drums"), new Tag("Music.Chase")] },
-                new MusicTrack { Name = "Pad", Loop = "Pad.ogg", When = fromDusk },
-                new MusicTrack { Name = "Voice", Loop = "Voice.ogg", ByRequest = true, Start = MusicQuantize.None },
-                new MusicTrack { Name = "Hits" },
-                new MusicTrack { Name = "Dogs", Scatter = "Sounds/Dog.fvsound" },
+                new MusicLayer { Name = "Bass", Clips = [new MusicClip { Sound = "Bass.ogg" }] },
+                new MusicLayer { Name = "Drums", Clips = [new MusicClip { Sound = "Drums.ogg" }], Triggers = [new Tag("Music.Drums"), new Tag("Music.Chase")] },
+                new MusicLayer { Name = "Pad", Clips = [new MusicClip { Sound = "Pad.ogg" }], When = fromDusk },
+                new MusicLayer { Name = "Voice", Clips = [new MusicClip { Sound = "Voice.ogg" }], Triggers = [new Tag("Voice")] },
+                new MusicLayer { Name = "Hits" },
+                new MusicLayer { Name = "Dogs", Scatter = "Sounds/Dog.fvsound" },
             ],
         };
 
         MusicEditorViewModel editor = Build(cue);
 
         editor.Tracks.Select(layer => layer.PlaysIcon).Should().Equal("Always", "Tag", "Clock", "Tag", "Always", "Always");
-        editor.Tracks.Select(layer => layer.PlaysText).Should().Equal("Always", "Music.Drums, Music.Chase", "From 18:00", "On request", "Always", "Always");
-        editor.Tracks.Select(layer => layer.StartText).Should().Equal("Phrase", "Bar", "Bar", "At once", "no loop", "scattered");
+        editor.Tracks.Select(layer => layer.PlaysText).Should().Equal("Always", "Music.Drums, Music.Chase", "From 18:00", "Voice", "Always", "Always");
+        editor.Tracks.Select(layer => layer.StartText).Should().Equal("Bar", "Bar", "Bar", "Bar", "no clips", "scattered");
     }
 
     [Fact]
@@ -673,7 +651,7 @@ public sealed class MusicEditorViewModelTests
     [Fact]
     public void NumbersTheLayersForTheirColoursAndKeepsTheNumbersAsTheyMove()
     {
-        MusicEditorViewModel editor = Build(new MusicCue { Tracks = [new MusicTrack { Name = "Bass" }, new MusicTrack { Name = "Drums" }] });
+        MusicEditorViewModel editor = Build(new MusicArrangement { Layers = [new MusicLayer { Name = "Bass" }, new MusicLayer { Name = "Drums" }] });
 
         editor.Tracks.Select(layer => layer.Index).Should().Equal(0, 1);
 
@@ -687,14 +665,14 @@ public sealed class MusicEditorViewModelTests
     [Fact]
     public void SaysWhatTheRulerCounts()
     {
-        Build(new MusicCue { Tempo = 96 }).RulerText.Should().Be("arrangement · bars");
-        Build(new MusicCue { Tempo = 0 }).RulerText.Should().Be("arrangement · hours of the day");
+        Build(new MusicArrangement { Tempo = 96 }).RulerText.Should().Be("arrangement · bars");
+        Build(new MusicArrangement { Tempo = 0 }).RulerText.Should().Be("arrangement · hours of the day");
     }
 
     [Fact]
     public void FitsEveryBarIntoTheWidthItIsGiven()
     {
-        MusicEditorViewModel editor = Build(new MusicCue { Tempo = 96 });
+        MusicEditorViewModel editor = Build(new MusicArrangement { Tempo = 96 });
 
         editor.FitTo(1200);
 
@@ -714,7 +692,7 @@ public sealed class MusicEditorViewModelTests
         {
             File.WriteAllBytes(Path.Combine(folder, "Bed.wav"), Wav(48000 * 2));
             ContentManager content = new(folder);
-            MusicCue cue = new() { Tempo = 0, Tracks = [new MusicTrack { Name = "Bed", Loop = "Bed.wav" }] };
+            MusicArrangement cue = new() { Tempo = 0, Layers = [new MusicLayer { Name = "Bed", Clips = [new MusicClip { Sound = "Bed.wav" }] }] };
             using MusicPreview preview = new(content);
             MusicEditorViewModel editor = Build(cue, new MusicEditorServices { Preview = () => preview });
             editor.DayPaces.Select(pace => pace.Label).Should().Equal("10 s an hour", "2 s an hour", "Held");
@@ -749,7 +727,7 @@ public sealed class MusicEditorViewModelTests
         {
             File.WriteAllBytes(Path.Combine(folder, "Bed.wav"), Wav(48000 * 2));
             ContentManager content = new(folder);
-            MusicCue cue = new() { Tempo = 0, Tracks = [new MusicTrack { Name = "Bed", Loop = "Bed.wav" }] };
+            MusicArrangement cue = new() { Tempo = 0, Layers = [new MusicLayer { Name = "Bed", Clips = [new MusicClip { Sound = "Bed.wav" }] }] };
             using MusicPreview preview = new(content);
             MusicEditorViewModel editor = Build(cue, new MusicEditorServices { Preview = () => preview });
             editor.DayPace = editor.DayPaces[1];
@@ -777,7 +755,7 @@ public sealed class MusicEditorViewModelTests
     [Fact]
     public void MarksTheSelectedLayerSoItsHeaderShowsIt()
     {
-        MusicEditorViewModel editor = Build(new MusicCue { Tracks = [new MusicTrack { Name = "Bass" }, new MusicTrack { Name = "Drums" }] });
+        MusicEditorViewModel editor = Build(new MusicArrangement { Layers = [new MusicLayer { Name = "Bass" }, new MusicLayer { Name = "Drums" }] });
 
         editor.Tracks.Select(layer => layer.IsSelected).Should().Equal(true, false);
 
@@ -789,7 +767,7 @@ public sealed class MusicEditorViewModelTests
     [Fact]
     public void DeletesTheSelectedCueThenTheSelectedClipThenTheLayer()
     {
-        MusicCue cue = new() { Tempo = 96, Tracks = [new MusicTrack { Name = "Drums", Loop = "Drums.ogg", FillIn = "DrumsFillIn.ogg", ByRequest = true }] };
+        MusicArrangement cue = new() { Tempo = 96, Layers = [new MusicLayer { Name = "Drums", Clips = [new MusicClip { Sound = "Drums.ogg" }], Fills = [new MusicFill { Kind = MusicFillKind.In, Sound = "DrumsFillIn.ogg" }], Triggers = [new Tag("Drums")] }] };
         MusicEditorViewModel editor = Build(cue);
         editor.AddNotifierAt(4);
         ArrangementClip fill = new(ArrangementKind.FillIn, 4, 1, 0);
@@ -798,25 +776,25 @@ public sealed class MusicEditorViewModelTests
 
         editor.DeleteSelectionCommand.Execute(null);
 
-        cue.Notifies.Should().BeEmpty("the cue is what was picked last");
-        cue.Tracks[0].FillIn.Should().Be("DrumsFillIn.ogg");
+        cue.Markers.Should().BeEmpty("the cue is what was picked last");
+        editor.Tracks[0].GetFill(MusicFillKind.In).Should().Be("DrumsFillIn.ogg");
 
         editor.DeleteSelectionCommand.Execute(null);
 
-        cue.Tracks[0].FillIn.Should().BeEmpty("the selected clip's file is taken off the layer");
-        cue.Tracks[0].Loop.Should().Be("Drums.ogg");
+        editor.Tracks[0].GetFill(MusicFillKind.In).Should().BeEmpty("the selected clip's file is taken off the layer");
+        editor.Tracks[0].Loop.Should().Be("Drums.ogg");
         editor.SelectedClip.Should().BeNull();
-        cue.Tracks.Should().ContainSingle();
+        cue.Layers.Should().ContainSingle();
 
         editor.DeleteSelectionCommand.Execute(null);
 
-        cue.Tracks.Should().BeEmpty("with no cue and no clip picked, the layer goes");
+        cue.Layers.Should().BeEmpty("with no cue and no clip picked, the layer goes");
     }
 
     [Fact]
     public void ForgetsThePickedCueWhenALayerOrAClipIsPicked()
     {
-        MusicCue cue = new() { Tempo = 96, Tracks = [new MusicTrack { Name = "Bass", Loop = "Bass.ogg" }, new MusicTrack { Name = "Drums" }] };
+        MusicArrangement cue = new() { Tempo = 96, Layers = [new MusicLayer { Name = "Bass", Clips = [new MusicClip { Sound = "Bass.ogg" }] }, new MusicLayer { Name = "Drums" }] };
         MusicEditorViewModel editor = Build(cue);
         editor.AddNotifierAt(4);
 

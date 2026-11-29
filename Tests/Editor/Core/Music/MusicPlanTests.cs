@@ -6,9 +6,9 @@ using FlickerVoid.Engine.Gameplay.Tags;
 
 namespace FlickerVoid.Editor.Core.Tests.Music;
 
-public sealed class MusicArrangementTests
+public sealed class MusicPlanTests
 {
-    private static readonly MusicCue Cue = new() { Tempo = 96, BeatsPerBar = 4, PhraseBars = 4 };
+    private static readonly MusicArrangement Cue = new() { Tempo = 96, BeatsPerBar = 4, PhraseBars = 4 };
 
     private static void ShouldMatch(IReadOnlyList<ArrangementClip> actual, params ArrangementClip[] expected)
     {
@@ -25,9 +25,9 @@ public sealed class MusicArrangementTests
     [Fact]
     public void LoopsATrackWithoutARequestThroughTheWholeCue()
     {
-        MusicTrack track = new() { Name = "Bass" };
+        MusicLayer track = new() { Name = "Bass" };
 
-        IReadOnlyList<ArrangementClip> clips = MusicArrangement.Plan(Cue, track, new TrackLengths(4, 0, 0), [], 10);
+        IReadOnlyList<ArrangementClip> clips = MusicPlan.Plan(Cue, track, new TrackLengths(4, 0, 0), [], 10);
 
         ShouldMatch(clips,
             new ArrangementClip(ArrangementKind.Loop, 0, 4, 0),
@@ -38,9 +38,9 @@ public sealed class MusicArrangementTests
     [Fact]
     public void BringsARequestedTrackInOnTheNextBarAfterItsFillIn()
     {
-        MusicTrack track = new() { Name = "Drums", ByRequest = true };
+        MusicLayer track = new() { Name = "Drums", Triggers = [new Tag("Music.Asked")] };
 
-        IReadOnlyList<ArrangementClip> clips = MusicArrangement.Plan(Cue, track, new TrackLengths(2, 1, 1), [new RehearsalSpan(6.4, 11.2)], 16);
+        IReadOnlyList<ArrangementClip> clips = MusicPlan.Plan(Cue, track, new TrackLengths(2, 1, 1), [new RehearsalSpan(6.4, 11.2)], 16);
 
         ShouldMatch(clips,
             new ArrangementClip(ArrangementKind.Wait, 6.4, 0.6, 0),
@@ -51,23 +51,11 @@ public sealed class MusicArrangementTests
     }
 
     [Fact]
-    public void WaitsForTheNextPhraseWhenTheTrackQuantizesToPhrases()
-    {
-        MusicTrack track = new() { Name = "Pad", ByRequest = true, Start = MusicQuantize.Phrase, Stop = MusicQuantize.Phrase };
-
-        IReadOnlyList<ArrangementClip> clips = MusicArrangement.Plan(Cue, track, new TrackLengths(4, 0, 0), [new RehearsalSpan(5.5, 13)], 20);
-
-        clips[0].Should().Be(new ArrangementClip(ArrangementKind.Wait, 5.5, 2.5, 0));
-        clips[1].Should().Be(new ArrangementClip(ArrangementKind.Loop, 8, 4, 0));
-        clips[^1].Should().Be(new ArrangementClip(ArrangementKind.Loop, 12, 4, 1));
-    }
-
-    [Fact]
     public void NeverStartsTheLoopOfATrackNoLongerWantedDuringItsFillIn()
     {
-        MusicTrack track = new() { Name = "Drums", ByRequest = true };
+        MusicLayer track = new() { Name = "Drums", Triggers = [new Tag("Music.Asked")] };
 
-        IReadOnlyList<ArrangementClip> clips = MusicArrangement.Plan(Cue, track, new TrackLengths(2, 2, 1), [new RehearsalSpan(4.2, 5.5)], 16);
+        IReadOnlyList<ArrangementClip> clips = MusicPlan.Plan(Cue, track, new TrackLengths(2, 2, 1), [new RehearsalSpan(4.2, 5.5)], 16);
 
         clips.Select(clip => clip.Kind).Should().Equal(ArrangementKind.Wait, ArrangementKind.FillIn);
     }
@@ -75,9 +63,9 @@ public sealed class MusicArrangementTests
     [Fact]
     public void KeepsASecondSpanFromStartingBeforeTheFirstHasStopped()
     {
-        MusicTrack track = new() { Name = "Drums", ByRequest = true };
+        MusicLayer track = new() { Name = "Drums", Triggers = [new Tag("Music.Asked")] };
 
-        IReadOnlyList<ArrangementClip> clips = MusicArrangement.Plan(Cue, track, new TrackLengths(1, 0, 0), [new RehearsalSpan(1, 3.5), new RehearsalSpan(3.6, 6)], 10);
+        IReadOnlyList<ArrangementClip> clips = MusicPlan.Plan(Cue, track, new TrackLengths(1, 0, 0), [new RehearsalSpan(1, 3.5), new RehearsalSpan(3.6, 6)], 10);
 
         clips.Where(clip => clip.Kind == ArrangementKind.Loop).Select(clip => clip.Start).Should().Equal(1, 2, 3, 4, 5);
     }
@@ -85,10 +73,10 @@ public sealed class MusicArrangementTests
     [Fact]
     public void StartsAtOnceInACueWithoutATempo()
     {
-        MusicCue ambience = new() { Tempo = 0 };
-        MusicTrack track = new() { Name = "Bed", ByRequest = true };
+        MusicArrangement ambience = new() { Tempo = 0 };
+        MusicLayer track = new() { Name = "Bed", Triggers = [new Tag("Music.Asked")] };
 
-        IReadOnlyList<ArrangementClip> clips = MusicArrangement.Plan(ambience, track, new TrackLengths(2, 0, 0), [new RehearsalSpan(1.3, 4)], 8);
+        IReadOnlyList<ArrangementClip> clips = MusicPlan.Plan(ambience, track, new TrackLengths(2, 0, 0), [new RehearsalSpan(1.3, 4)], 8);
 
         ShouldMatch(clips,
             new ArrangementClip(ArrangementKind.Loop, 1.3, 2, 0),
@@ -98,9 +86,9 @@ public sealed class MusicArrangementTests
     [Fact]
     public void ScattersMarksAcrossTheTimeATrackIsWanted()
     {
-        MusicTrack track = new() { Scatter = "Sounds/Bark.fvdata", EveryMin = 10, EveryMax = 10 };
+        MusicLayer track = new() { Scatter = "Sounds/Bark.fvdata", EveryMin = 10, EveryMax = 10 };
 
-        IReadOnlyList<ArrangementClip> clips = MusicArrangement.Plan(Cue, track, new TrackLengths(0, 0, 0), [], 24);
+        IReadOnlyList<ArrangementClip> clips = MusicPlan.Plan(Cue, track, new TrackLengths(0, 0, 0), [], 24);
 
         clips.Should().OnlyContain(clip => clip.Kind == ArrangementKind.Scatter && clip.Length == 0);
         clips.Should().HaveCountGreaterThan(5);
@@ -108,17 +96,14 @@ public sealed class MusicArrangementTests
     }
 
     [Fact]
-    public void MeasuresTracksFromTheirFilesRoundedToWholeBars()
+    public void MeasuresALayersFirstClipAndFillsFromTheirFilesRoundedToWholeBars()
     {
-        MusicTrack loop = new() { Name = "Bass", Loop = "Bass.ogg", FillIn = "In.ogg" };
-        MusicTrack fixedLength = new() { Name = "Pad", Loop = "Pad.ogg", Bars = 8 };
+        MusicLayer loop = new() { Name = "Bass", Clips = [new MusicClip { Sound = "Bass.ogg" }], Fills = [new MusicFill { Kind = MusicFillKind.In, Sound = "In.ogg" }] };
         ClipCatalog catalog = new(file => file == "In.ogg" ? Clip(2.5) : Clip(10));
 
-        TrackLengths measured = MusicArrangement.Measure(Cue, loop, catalog);
-        TrackLengths set = MusicArrangement.Measure(Cue, fixedLength, catalog);
+        TrackLengths measured = MusicPlan.Measure(Cue, loop, catalog);
 
         measured.Should().Be(new TrackLengths(4, 1, 0));
-        set.LoopBars.Should().Be(8);
     }
 
     private static FlickerVoid.Engine.Audio.Mixing.SoundClip Clip(double seconds)
@@ -142,19 +127,19 @@ public sealed class MusicArrangementTests
     [Fact]
     public void ReadsTheHoursATrackSoundsFromItsTimeConditions()
     {
-        MusicArrangement.GetHours(new ConditionSet()).Should().Equal(new RehearsalSpan(0, 24));
-        MusicArrangement.GetHours(Hours(ConditionMode.All, (FactCompare.GreaterOrEqual, 18))).Should().Equal(new RehearsalSpan(18, 24));
-        MusicArrangement.GetHours(Hours(ConditionMode.All, (FactCompare.GreaterOrEqual, 6), (FactCompare.Less, 19))).Should().Equal(new RehearsalSpan(6, 19));
-        MusicArrangement.GetHours(Hours(ConditionMode.Any, (FactCompare.GreaterOrEqual, 19), (FactCompare.Less, 6))).Should().Equal(new RehearsalSpan(0, 6), new RehearsalSpan(19, 24));
+        MusicPlan.GetHours(new ConditionSet()).Should().Equal(new RehearsalSpan(0, 24));
+        MusicPlan.GetHours(Hours(ConditionMode.All, (FactCompare.GreaterOrEqual, 18))).Should().Equal(new RehearsalSpan(18, 24));
+        MusicPlan.GetHours(Hours(ConditionMode.All, (FactCompare.GreaterOrEqual, 6), (FactCompare.Less, 19))).Should().Equal(new RehearsalSpan(6, 19));
+        MusicPlan.GetHours(Hours(ConditionMode.Any, (FactCompare.GreaterOrEqual, 19), (FactCompare.Less, 6))).Should().Equal(new RehearsalSpan(0, 6), new RehearsalSpan(19, 24));
     }
 
     [Fact]
     public void LaysABedOutAsOneClipOverItsHours()
     {
-        MusicCue ambience = new() { Tempo = 0 };
-        MusicTrack bed = new() { Name = "Day", Loop = "Day.ogg", When = Hours(ConditionMode.All, (FactCompare.GreaterOrEqual, 6), (FactCompare.Less, 19)) };
+        MusicArrangement ambience = new() { Tempo = 0 };
+        MusicLayer bed = new() { Name = "Day", Clips = [new MusicClip { Sound = "Day.ogg" }], When = Hours(ConditionMode.All, (FactCompare.GreaterOrEqual, 6), (FactCompare.Less, 19)) };
 
-        IReadOnlyList<ArrangementClip> clips = MusicArrangement.Plan(ambience, bed, new TrackLengths(1, 0, 0), [], 24);
+        IReadOnlyList<ArrangementClip> clips = MusicPlan.Plan(ambience, bed, new TrackLengths(1, 0, 0), [], 24);
 
         ShouldMatch(clips, new ArrangementClip(ArrangementKind.Loop, 6, 13, 0));
     }
@@ -162,10 +147,10 @@ public sealed class MusicArrangementTests
     [Fact]
     public void ScattersMarksOnlyThroughTheHoursOfAnAmbienceTrack()
     {
-        MusicCue ambience = new() { Tempo = 0 };
-        MusicTrack dogs = new() { Name = "Dogs", Scatter = "Sounds/Bark.fvsound", When = Hours(ConditionMode.All, (FactCompare.GreaterOrEqual, 18)) };
+        MusicArrangement ambience = new() { Tempo = 0 };
+        MusicLayer dogs = new() { Name = "Dogs", Scatter = "Sounds/Bark.fvsound", When = Hours(ConditionMode.All, (FactCompare.GreaterOrEqual, 18)) };
 
-        IReadOnlyList<ArrangementClip> clips = MusicArrangement.Plan(ambience, dogs, new TrackLengths(0, 0, 0), [], 24);
+        IReadOnlyList<ArrangementClip> clips = MusicPlan.Plan(ambience, dogs, new TrackLengths(0, 0, 0), [], 24);
 
         clips.Should().NotBeEmpty().And.OnlyContain(clip => clip.Start >= 18 && clip.Start <= 24 && clip.Kind == ArrangementKind.Scatter);
     }
@@ -173,6 +158,6 @@ public sealed class MusicArrangementTests
     [Fact]
     public void CountsAnAmbienceBarAsAnHour()
     {
-        MusicArrangement.GetBarSeconds(new MusicCue { Tempo = 0 }).Should().Be(3600);
+        MusicPlan.GetBarSeconds(new MusicArrangement { Tempo = 0 }).Should().Be(3600);
     }
 }

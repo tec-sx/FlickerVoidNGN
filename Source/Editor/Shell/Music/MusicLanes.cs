@@ -8,6 +8,7 @@ using Avalonia.Media;
 
 using FlickerVoid.Editor.Controls.Mix;
 using FlickerVoid.Editor.Core.Music;
+using FlickerVoid.Engine.Audio.Music;
 
 namespace FlickerVoid.Editor.Music;
 
@@ -171,38 +172,12 @@ public sealed class MusicLanes : Control
             }
         }
 
-        IBrush accent = Brush("EditorAccentBrush");
-        foreach (ContinuePointViewModel point in editor.ContinuePoints)
-        {
-            double x = (point.Point.Bar - 1) * editor.BarWidth;
-            StreamGeometry flag = new();
-            using (StreamGeometryContext shape = flag.Open())
-            {
-                shape.BeginFigure(new Point(x - 4, MusicLayout.RulerHeight), true);
-                shape.LineTo(new Point(x + 4, MusicLayout.RulerHeight));
-                shape.LineTo(new Point(x, MusicLayout.RulerHeight - 7));
-                shape.EndFigure(true);
-            }
-
-            context.DrawGeometry(accent, null, flag);
-        }
     }
 
-    /// <summary>The bars, from 0, a cue stands on: its own, or that bar of every phrase when it repeats.</summary>
+    /// <summary>The bars, from 0, a marker stands on.</summary>
     private static IEnumerable<double> CueBars(MusicEditorViewModel editor, NotifierViewModel cue)
     {
-        double first = cue.Notify.Bar - 1;
-        yield return first;
-        if (!cue.Notify.Repeat)
-        {
-            yield break;
-        }
-
-        int phrase = Math.Max(1, (int)editor.PhraseBars);
-        for (double at = first + phrase; at < editor.TotalBars; at += phrase)
-        {
-            yield return at;
-        }
+        yield return cue.Marker.Bar - 1;
     }
 
     private void DrawNotifiers(DrawingContext context, MusicEditorViewModel editor, Pen linePen)
@@ -370,9 +345,9 @@ public sealed class MusicLanes : Control
     {
         string file = clip.Kind switch
         {
-            ArrangementKind.FillIn => track.Track.FillIn,
-            ArrangementKind.FillOut => track.Track.FillOut,
-            _ => track.Track.Loop,
+            ArrangementKind.FillIn => track.GetFill(MusicFillKind.In),
+            ArrangementKind.FillOut => track.GetFill(MusicFillKind.Out),
+            _ => track.Loop,
         };
         ClipInfo? info = editor.Catalog.Find(file);
         if (info is null || rect.Width < 4)
@@ -414,7 +389,7 @@ public sealed class MusicLanes : Control
                 }
 
                 string length = editor.IsHours ? "seamless loop" : $"{track.Lengths.LoopBars:0} bars";
-                name = $"{System.IO.Path.GetFileNameWithoutExtension(track.Track.Loop)} · {length}";
+                name = $"{System.IO.Path.GetFileNameWithoutExtension(track.Loop)} · {length}";
                 if (track.IsStretched)
                 {
                     name += $" · {track.Track.Tempo:0.#} → {editor.Tempo:0}";
@@ -612,9 +587,7 @@ public sealed class MusicLanes : Control
                 MoveSpan(editor, bars);
                 break;
             case Drag.Notifier:
-                double phrase = Math.Max(1, (double)editor.PhraseBars);
-                double at = _notifier!.Notify.Repeat ? bars % phrase : bars;
-                editor.MoveNotifier(_notifier, at);
+                editor.MoveNotifier(_notifier!, bars);
                 break;
             case Drag.LoopSize:
                 editor.SetLoopBars(_track!, (int)Math.Max(1, Math.Round(bars - FirstLoopStart())));
