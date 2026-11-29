@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 
+using FlickerVoid.Engine.Runtime.Content;
 using FlickerVoid.Tools.Builder.Watching;
 
 using Xunit;
@@ -30,5 +31,16 @@ public sealed class ContentWatchLockTests
         using ContentWatchLock? second = builder.Build();
 
         second.Should().NotBeNull();
+    }
+
+    [Fact]
+    public void KeepsItsLockBesideTheManifestUnderTheNameTheContentWatcherSkips()
+    {
+        using ContentWatchLockTestsBuilder builder = new();
+
+        using ContentWatchLock? taken = builder.Build();
+
+        string expected = Path.Combine(builder.Folder, ContentBuildManifest.LockFileName);
+        File.Exists(expected).Should().BeTrue();
     }
 }

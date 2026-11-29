@@ -5,16 +5,17 @@ namespace FlickerVoid.Tools.Builder.Tests.Watching;
 /// <summary>Takes watch locks on a manifest in a temporary folder.</summary>
 internal sealed class ContentWatchLockTestsBuilder : IDisposable
 {
-    private readonly string _folder;
-
     public ContentWatchLockTestsBuilder()
     {
         string name = Path.GetRandomFileName();
-        _folder = Path.Combine(Path.GetTempPath(), name);
-        Directory.CreateDirectory(_folder);
-        ManifestPath = Path.Combine(_folder, ".content-build");
+        Folder = Path.Combine(Path.GetTempPath(), name);
+        Directory.CreateDirectory(Folder);
+        ManifestPath = Path.Combine(Folder, ".content-build");
         File.WriteAllText(ManifestPath, "");
     }
+
+    /// <summary>The folder the manifest is in.</summary>
+    public string Folder { get; }
 
     public string ManifestPath { get; }
 
@@ -22,6 +23,6 @@ internal sealed class ContentWatchLockTestsBuilder : IDisposable
 
     public void Dispose()
     {
-        Directory.Delete(_folder, recursive: true);
+        Directory.Delete(Folder, recursive: true);
     }
 }
