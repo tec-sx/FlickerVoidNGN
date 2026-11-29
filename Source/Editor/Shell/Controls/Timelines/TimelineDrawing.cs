@@ -2,6 +2,7 @@ using System.Globalization;
 
 using Avalonia;
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
 
 using FlickerVoid.Editor.Core.Timelines;
 
@@ -21,6 +22,50 @@ public static class TimelineDrawing
     private static readonly Typeface SemiBold = new(FontFamily.Default, FontStyle.Normal, FontWeight.SemiBold);
     private static readonly Typeface Bold = new(FontFamily.Default, FontStyle.Normal, FontWeight.Bold);
 
+    /// <summary>How many brushes or pens are kept before they are all dropped and made again as needed.</summary>
+    private const int MaxKept = 512;
+
+    // Timelines redraw many times a second with a handful of colours, so their brushes and pens are made once and kept (UI thread only).
+    // Laid-out text is not: it holds the platform's font resources, so the controls keep their own.
+    private static readonly Dictionary<Color, IImmutableSolidColorBrush> Brushes = [];
+    private static readonly Dictionary<(Color Color, double Width, bool Dashed), IPen> Pens = [];
+    private static readonly ImmutableDashStyle Dash = new(DashStyle.Dash.Dashes!, DashStyle.Dash.Offset);
+
+    /// <summary>A kept brush of the colour.</summary>
+    public static IImmutableSolidColorBrush Brush(Color color)
+    {
+        if (Brushes.TryGetValue(color, out IImmutableSolidColorBrush? kept))
+        {
+            return kept;
+        }
+
+        Forget(Brushes);
+        ImmutableSolidColorBrush brush = new(color);
+        Brushes.Add(color, brush);
+        return brush;
+    }
+
+    /// <summary>A kept pen of the colour and width, solid or dashed.</summary>
+    public static IPen Pen(Color color, double width, bool dashed = false)
+    {
+        if (Pens.TryGetValue((color, width, dashed), out IPen? kept))
+        {
+            return kept;
+        }
+
+        Forget(Pens);
+        IImmutableSolidColorBrush brush = Brush(color);
+        ImmutableDashStyle? dash = null;
+        if (dashed)
+        {
+            dash = Dash;
+        }
+
+        ImmutablePen pen = new(brush, width, dash);
+        Pens.Add((color, width, dashed), pen);
+        return pen;
+    }
+
     public static FormattedText Text(string text, double size, Color color, FontWeight weight = FontWeight.Normal)
     {
         Typeface typeface = weight switch
@@ -30,23 +75,22 @@ public static class TimelineDrawing
             FontWeight.Bold => Bold,
             _ => Regular,
         };
-        SolidColorBrush brush = new(color);
+        IImmutableSolidColorBrush brush = Brush(color);
         return new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, typeface, size, brush);
     }
 
-    /// <summary>The middle of the pixel a 1 px line at the position covers, so it stays one pixel wide.</summary>
     public static double Crisp(double position) => Math.Floor(position) + 0.5;
 
     public static void VerticalLine(DrawingContext context, Color color, double x, double top, double bottom)
     {
-        Pen pen = new(new SolidColorBrush(color), 1);
+        IPen pen = Pen(color, 1);
         double crisp = Crisp(x);
         context.DrawLine(pen, new Point(crisp, top), new Point(crisp, bottom));
     }
 
     public static void HorizontalLine(DrawingContext context, Color color, double y, double left, double right)
     {
-        Pen pen = new(new SolidColorBrush(color), 1);
+        IPen pen = Pen(color, 1);
         double crisp = Crisp(y);
         context.DrawLine(pen, new Point(left, crisp), new Point(right, crisp));
     }
@@ -75,7 +119,7 @@ public static class TimelineDrawing
         }
 
         Rect chip = new(Math.Round(x - (ChipWidth / 2)), chipTop, ChipWidth, ChipHeight);
-        SolidColorBrush fill = new(accent);
+        IBrush fill = Brush(accent);
         context.DrawRectangle(fill, null, chip, ChipRadius, ChipRadius);
         FormattedText text = Text(label, 10.5, ink, FontWeight.SemiBold);
         double left = chip.X + ((chip.Width - text.Width) / 2);
@@ -91,7 +135,7 @@ public static class TimelineDrawing
             return;
         }
 
-        SolidColorBrush brush = new(shade);
+        IBrush brush = Brush(shade);
         double start = timeline.Range.ToX(0);
         double end = timeline.Range.ToX(period);
         if (start > bounds.Left)
@@ -131,5 +175,14 @@ public static class TimelineDrawing
         }
 
         return timeline.Playhead;
+    }
+
+    private static void Forget<TKey, TValue>(Dictionary<TKey, TValue> kept)
+        where TKey : notnull
+    {
+        if (kept.Count >= MaxKept)
+        {
+            kept.Clear();
+        }
     }
 }

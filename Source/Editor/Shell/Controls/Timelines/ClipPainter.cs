@@ -35,19 +35,15 @@ public sealed class ClipPainter : ILaneItemPainter
         using DrawingContext.PushedState faded = context.PushOpacity(opacity);
         Color fill = ThemeColors.Mix(paint.Tint, paint.Panel, 0.2);
         Color border = ThemeColors.Mix(paint.Tint, paint.Panel, 0.55);
-        Pen outline = new(new SolidColorBrush(border), 1);
+        bool dashed = item.IsDimmed || item.IsQueued;
+        IPen outline = TimelineDrawing.Pen(border, 1, dashed);
         if (item.IsSelected)
         {
-            outline = new Pen(new SolidColorBrush(paint.Text), 1);
-        }
-
-        if (item.IsDimmed || item.IsQueued)
-        {
-            outline.DashStyle = DashStyle.Dash;
+            outline = TimelineDrawing.Pen(paint.Text, 1, dashed);
         }
 
         Rect crisp = body.Deflate(0.5);
-        context.DrawRectangle(new SolidColorBrush(fill), null, body, Radius, Radius);
+        context.DrawRectangle(TimelineDrawing.Brush(fill), null, body, Radius, Radius);
         using (context.PushClip(new RoundedRect(body, Radius)))
         {
             DrawTitle(context, item, body, paint);
@@ -61,14 +57,14 @@ public sealed class ClipPainter : ILaneItemPainter
         context.DrawRectangle(null, outline, crisp, Radius, Radius);
         if (item.IsSelected)
         {
-            Pen ring = new(new SolidColorBrush(paint.Text), 1);
+            IPen ring = TimelineDrawing.Pen(paint.Text, 1);
             context.DrawRectangle(null, ring, body.Inflate(0.5), Radius + 1, Radius + 1);
         }
 
         if (item.IsQueued)
         {
             Color glow = ThemeColors.Fade(paint.Tint, 0.2 + (0.35 * paint.Pulse));
-            Pen halo = new(new SolidColorBrush(glow), 3);
+            IPen halo = TimelineDrawing.Pen(glow, 3);
             context.DrawRectangle(null, halo, body.Inflate(2), Radius + 2, Radius + 2);
         }
     }
@@ -85,7 +81,7 @@ public sealed class ClipPainter : ILaneItemPainter
 
         Color bar = ThemeColors.Mix(paint.Tint, paint.Panel, share);
         Rect title = new(body.X, body.Y, body.Width, TitleHeight);
-        context.DrawRectangle(new SolidColorBrush(bar), null, title);
+        context.DrawRectangle(TimelineDrawing.Brush(bar), null, title);
         string? label = item.Label;
         if (string.IsNullOrEmpty(label))
         {
@@ -111,7 +107,7 @@ public sealed class ClipPainter : ILaneItemPainter
         int count = Math.Max(4, (int)Math.Floor(wave.Width / 2));
         double step = wave.Width / count;
         Color color = ThemeColors.Fade(tint, 0.9);
-        Pen pen = new(new SolidColorBrush(color), step * 0.55);
+        IPen pen = TimelineDrawing.Pen(color, step * 0.55);
         double middle = wave.Y + (wave.Height / 2);
         for (int index = 0; index < count; index++)
         {

@@ -41,6 +41,12 @@ internal sealed class MeshLibrary : IDisposable
             return loaded.Model;
         }
 
+        return Make(mesh, sources);
+    }
+
+    // Apart from Get, whose every call would otherwise allocate the upload lambda's closure.
+    private GpuModel Make(string mesh, MeshSources sources)
+    {
         MadeMesh? made = sources.Make(mesh, _content);
         if (made is null)
         {

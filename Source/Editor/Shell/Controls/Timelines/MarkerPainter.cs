@@ -32,13 +32,13 @@ public sealed class MarkerPainter : ILaneItemPainter
 
         using DrawingContext.PushedState faded = context.PushOpacity(opacity);
         Geometry diamond = TimelineDrawing.Diamond(centre, Side);
-        Pen? ring = null;
+        IPen? ring = null;
         if (item.IsSelected)
         {
-            ring = new Pen(new SolidColorBrush(paint.Text), 1.5);
+            ring = TimelineDrawing.Pen(paint.Text, 1.5);
         }
 
-        context.DrawGeometry(new SolidColorBrush(paint.Tint), ring, diamond);
+        context.DrawGeometry(TimelineDrawing.Brush(paint.Tint), ring, diamond);
         if (string.IsNullOrEmpty(item.Label))
         {
             return;

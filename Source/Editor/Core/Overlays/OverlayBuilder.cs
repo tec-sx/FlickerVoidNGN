@@ -15,6 +15,11 @@ public sealed class OverlayBuilder
     private const int ConeSegments = 12;
     private const int MaxDashes = 400;
 
+    // The corners of each face and edge of a box, by GetCorners's numbering; fields, as inline arrays are made again on every call in Debug builds.
+    private static readonly int[] BoxFaces = [0, 1, 3, 2, 4, 6, 7, 5, 0, 4, 5, 1, 2, 3, 7, 6, 0, 2, 6, 4, 1, 5, 7, 3];
+
+    private static readonly int[] BoxEdges = [0, 1, 1, 3, 3, 2, 2, 0, 4, 5, 5, 7, 7, 6, 6, 4, 0, 4, 1, 5, 2, 6, 3, 7];
+
     private readonly List<OverlayVertex> _vertices = [];
     private readonly List<OverlayIcon> _icons = [];
     private EditorCamera _camera = new();
@@ -217,14 +222,14 @@ public sealed class OverlayBuilder
         float half = _camera.WorldUnitsPerPixel(centre, _viewportHeight) * halfPixels;
         Vector3 min = centre - new Vector3(half);
         Vector3 max = centre + new Vector3(half);
-        Vector3[] corners = GetCorners(min, max, Matrix4x4.Identity);
-        int[] faces = [0, 1, 3, 2, 4, 6, 7, 5, 0, 4, 5, 1, 2, 3, 7, 6, 0, 2, 6, 4, 1, 5, 7, 3];
-        for (int face = 0; face < faces.Length; face += 4)
+        Span<Vector3> corners = stackalloc Vector3[8];
+        GetCorners(min, max, Matrix4x4.Identity, corners);
+        for (int face = 0; face < BoxFaces.Length; face += 4)
         {
-            Vector3 a = corners[faces[face]];
-            Vector3 b = corners[faces[face + 1]];
-            Vector3 c = corners[faces[face + 2]];
-            Vector3 d = corners[faces[face + 3]];
+            Vector3 a = corners[BoxFaces[face]];
+            Vector3 b = corners[BoxFaces[face + 1]];
+            Vector3 c = corners[BoxFaces[face + 2]];
+            Vector3 d = corners[BoxFaces[face + 3]];
             AddTriangle(a, b, c, color);
             AddTriangle(a, c, d, color);
         }
@@ -233,12 +238,12 @@ public sealed class OverlayBuilder
     /// <summary>The twelve edges of a box given in the space a matrix carries into the world.</summary>
     public void AddBox(Vector3 min, Vector3 max, in Matrix4x4 world, Vector4 color, float widthPixels)
     {
-        Vector3[] corners = GetCorners(min, max, world);
-        int[] edges = [0, 1, 1, 3, 3, 2, 2, 0, 4, 5, 5, 7, 7, 6, 6, 4, 0, 4, 1, 5, 2, 6, 3, 7];
-        for (int edge = 0; edge < edges.Length; edge += 2)
+        Span<Vector3> corners = stackalloc Vector3[8];
+        GetCorners(min, max, world, corners);
+        for (int edge = 0; edge < BoxEdges.Length; edge += 2)
         {
-            Vector3 from = corners[edges[edge]];
-            Vector3 to = corners[edges[edge + 1]];
+            Vector3 from = corners[BoxEdges[edge]];
+            Vector3 to = corners[BoxEdges[edge + 1]];
             AddLine(from, to, color, widthPixels);
         }
     }
@@ -258,9 +263,8 @@ public sealed class OverlayBuilder
     }
 
     // Corner i takes x from bit 0, y from bit 1 and z from bit 2 of i, the minimum when the bit is clear.
-    private static Vector3[] GetCorners(Vector3 min, Vector3 max, in Matrix4x4 world)
+    private static void GetCorners(Vector3 min, Vector3 max, in Matrix4x4 world, Span<Vector3> corners)
     {
-        Vector3[] corners = new Vector3[8];
         for (int corner = 0; corner < 8; corner++)
         {
             float x = (corner & 1) == 0 ? min.X : max.X;
@@ -269,7 +273,5 @@ public sealed class OverlayBuilder
             Vector3 local = new(x, y, z);
             corners[corner] = Vector3.Transform(local, world);
         }
-
-        return corners;
     }
 }

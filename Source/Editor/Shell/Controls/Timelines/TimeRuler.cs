@@ -26,7 +26,13 @@ public sealed class TimeRuler : TimelineControl
 
     public static readonly StyledProperty<bool> ShowsPositionProperty = AvaloniaProperty.Register<TimeRuler, bool>(nameof(ShowsPosition), true);
 
+    /// <summary>How many tick labels are kept before they are all laid out again.</summary>
+    private const int MaxLabels = 256;
+
     private readonly List<TimeTick> _ticks = [];
+
+    // Tick labels repeat from frame to frame while the view holds still, so each is laid out once.
+    private readonly Dictionary<(string Text, Color Color, FontWeight Weight), FormattedText> _labels = [];
     private TimelineDrag? _drag;
 
     static TimeRuler()
@@ -57,7 +63,7 @@ public sealed class TimeRuler : TimelineControl
     {
         Rect bounds = new(Bounds.Size);
         StyledColors colors = StyledColors.Read(this);
-        context.DrawRectangle(new SolidColorBrush(colors.Base), null, bounds);
+        context.DrawRectangle(TimelineDrawing.Brush(colors.Base), null, bounds);
         if (Timeline is not { } timeline)
         {
             return;
@@ -174,7 +180,7 @@ public sealed class TimeRuler : TimelineControl
             }
 
             TimelineDrawing.VerticalLine(context, line, x, LabelTop, bounds.Height);
-            FormattedText label = TimelineDrawing.Text(tick.Label, 10.5, text, weight);
+            FormattedText label = GetLabel(tick.Label, text, weight);
             context.DrawText(label, new Point(TimelineDrawing.Crisp(x) + 4, LabelTop - 1));
         }
     }
@@ -199,6 +205,24 @@ public sealed class TimeRuler : TimelineControl
             Rect span = GetSpan(timeline, draft.Start, draft.End, bounds);
             RegionDrawing.DrawDraft(context, span, colors.Accent);
         }
+    }
+
+    private FormattedText GetLabel(string text, Color color, FontWeight weight)
+    {
+        (string, Color, FontWeight) key = (text, color, weight);
+        if (_labels.TryGetValue(key, out FormattedText? kept))
+        {
+            return kept;
+        }
+
+        if (_labels.Count >= MaxLabels)
+        {
+            _labels.Clear();
+        }
+
+        FormattedText label = TimelineDrawing.Text(text, 10.5, color, weight);
+        _labels.Add(key, label);
+        return label;
     }
 
     private static Rect GetSpan(TimelineViewModel timeline, double start, double end, Rect bounds)

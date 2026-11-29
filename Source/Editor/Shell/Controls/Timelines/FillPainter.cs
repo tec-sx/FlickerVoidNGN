@@ -29,21 +29,17 @@ public sealed class FillPainter : ILaneItemPainter
         Color dark = ThemeColors.Mix(paint.Tint, paint.Panel, 0.18);
         using (context.PushClip(new RoundedRect(body, ClipPainter.Radius)))
         {
-            context.DrawRectangle(new SolidColorBrush(dark), null, body);
+            context.DrawRectangle(TimelineDrawing.Brush(dark), null, body);
             DrawStripes(context, body, light);
             DrawTitle(context, item, body, paint);
         }
 
-        Pen outline = new(new SolidColorBrush(paint.Tint), 1);
-        if (item.IsQueued)
-        {
-            outline.DashStyle = DashStyle.Dash;
-        }
+        IPen outline = TimelineDrawing.Pen(paint.Tint, 1, item.IsQueued);
 
         context.DrawRectangle(null, outline, body.Deflate(0.5), ClipPainter.Radius, ClipPainter.Radius);
         if (item.IsSelected)
         {
-            Pen ring = new(new SolidColorBrush(paint.Text), 2);
+            IPen ring = TimelineDrawing.Pen(paint.Text, 2);
             context.DrawRectangle(null, ring, body.Inflate(1), ClipPainter.Radius + 1, ClipPainter.Radius + 1);
         }
     }
@@ -52,7 +48,7 @@ public sealed class FillPainter : ILaneItemPainter
     private static void DrawStripes(DrawingContext context, Rect body, Color light)
     {
         double period = Stripe * 2 * Math.Sqrt(2);
-        Pen pen = new(new SolidColorBrush(light), Stripe);
+        IPen pen = TimelineDrawing.Pen(light, Stripe);
         for (double offset = -body.Height; offset < body.Width + body.Height; offset += period)
         {
             Point from = new(body.X + offset, body.Bottom);
@@ -77,7 +73,8 @@ public sealed class FillPainter : ILaneItemPainter
         Geometry? outline = text.BuildGeometry(at);
         if (outline is not null)
         {
-            Pen halo = new(new SolidColorBrush(ThemeColors.Fade(paint.Panel, 0.8)), 3) { LineJoin = PenLineJoin.Round };
+            Color haloColor = ThemeColors.Fade(paint.Panel, 0.8);
+            Pen halo = new(TimelineDrawing.Brush(haloColor), 3) { LineJoin = PenLineJoin.Round };
             context.DrawGeometry(null, halo, outline);
         }
 

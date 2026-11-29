@@ -153,7 +153,7 @@ internal sealed class LightGatherPass : IRenderPass
         Bounds world = Bounds.Empty;
         foreach (MeshDraw draw in draws)
         {
-            if (draw.Flags.HasFlag(MeshFlags.OutlineOnly))
+            if ((draw.Flags & MeshFlags.OutlineOnly) != 0)
             {
                 continue;
             }

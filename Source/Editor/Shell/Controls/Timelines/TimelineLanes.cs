@@ -54,7 +54,7 @@ public sealed class TimelineLanes : TimelineControl
     {
         Rect bounds = new(Bounds.Size);
         StyledColors colors = StyledColors.Read(this);
-        context.DrawRectangle(new SolidColorBrush(colors.Deep), null, bounds);
+        context.DrawRectangle(TimelineDrawing.Brush(colors.Deep), null, bounds);
         if (Timeline is not { } timeline)
         {
             return;
@@ -134,12 +134,12 @@ public sealed class TimelineLanes : TimelineControl
         if (row.Lane.IsRaised || row.Depth > 0)
         {
             Color raised = ThemeColors.Mix(colors.Base, colors.Deep, 0.55);
-            context.DrawRectangle(new SolidColorBrush(raised), null, area);
+            context.DrawRectangle(TimelineDrawing.Brush(raised), null, area);
         }
         else if (row.Lane.IsHeld)
         {
             Color held = ThemeColors.Mix(colors.Base, colors.Deep, 0.5);
-            context.DrawRectangle(new SolidColorBrush(held), null, area);
+            context.DrawRectangle(TimelineDrawing.Brush(held), null, area);
         }
 
         using DrawingContext.PushedState clip = context.PushClip(area);

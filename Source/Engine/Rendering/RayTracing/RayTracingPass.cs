@@ -109,7 +109,7 @@ internal sealed class RayTracingPass : IRenderPass
         for (int index = 0; index < context.Draws.Count; index++)
         {
             MeshDraw draw = context.Draws[index];
-            if (draw.Instanced is not null && !draw.Flags.HasFlag(MeshFlags.ShadowMap) && draw.Bounds is { } bounds)
+            if (draw.Instanced is not null && (draw.Flags & MeshFlags.ShadowMap) == 0 && draw.Bounds is { } bounds)
             {
                 float distance = Vector3.Distance(bounds.Center, focus);
                 _batchDraws.Add((distance, index));

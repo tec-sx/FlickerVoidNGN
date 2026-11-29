@@ -98,12 +98,12 @@ internal sealed class ShadowRenderer : IDisposable
     private static bool Casts(in MeshDraw draw)
     {
         // Light passes through glass, and a batch with a shadow mesh casts through that alone.
-        if (draw.Flags.HasFlag(MeshFlags.OutlineOnly) || draw.Material.Transparent)
+        if ((draw.Flags & MeshFlags.OutlineOnly) != 0 || draw.Material.Transparent)
         {
             return false;
         }
 
-        bool replaced = draw.Instanced is { Batch.ShadowMesh.Length: > 0 } && !draw.Flags.HasFlag(MeshFlags.ShadowMap);
+        bool replaced = draw.Instanced is { Batch.ShadowMesh.Length: > 0 } && (draw.Flags & MeshFlags.ShadowMap) == 0;
         return !replaced;
     }
 

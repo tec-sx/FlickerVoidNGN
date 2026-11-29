@@ -62,6 +62,21 @@ public sealed class ContentManagerTests : IDisposable
     }
 
     [Fact]
+    public void ResolvesAPathItHasSeenWithoutAllocating()
+    {
+        ContentManager content = _builder.Build();
+        _ = content.GetFullPath("Materials/Wood.fvmat");
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        string fullPath = content.GetFullPath("Materials/Wood.fvmat");
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        allocated.Should().Be(0);
+        string expected = Path.GetFullPath(Path.Combine(_builder.RootDirectory, "Materials/Wood.fvmat"));
+        fullPath.Should().Be(expected);
+    }
+
+    [Fact]
     public void AcceptsNamesThatOnlyStartWithDots()
     {
         ContentManager content = _builder.Build();

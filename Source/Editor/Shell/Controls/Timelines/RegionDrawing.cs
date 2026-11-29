@@ -32,14 +32,14 @@ public static class RegionDrawing
         }
 
         using DrawingContext.PushedState clip = context.PushClip(tab);
-        context.DrawRectangle(new SolidColorBrush(background), null, tab);
+        context.DrawRectangle(TimelineDrawing.Brush(background), null, tab);
         double x = tab.X + 8;
         double middle = tab.Y + (tab.Height / 2);
         if (!string.IsNullOrEmpty(region.Key))
         {
             Rect box = new(x, middle - (KeyBox / 2), KeyBox, KeyBox);
             Color boxColor = ThemeColors.Fade(colors.Ink, 0.2);
-            context.DrawRectangle(new SolidColorBrush(boxColor), null, box, KeyRadius, KeyRadius);
+            context.DrawRectangle(TimelineDrawing.Brush(boxColor), null, box, KeyRadius, KeyRadius);
             FormattedText key = TimelineDrawing.Text(region.Key, 10.5, ink, FontWeight.Bold);
             context.DrawText(key, new Point(box.X + ((KeyBox - key.Width) / 2), middle - (key.Height / 2)));
             x = box.Right + 6;
@@ -84,8 +84,8 @@ public static class RegionDrawing
     public static void DrawDraft(DrawingContext context, Rect band, Color accent)
     {
         Color wash = ThemeColors.Fade(accent, 0.12);
-        context.DrawRectangle(new SolidColorBrush(wash), null, band);
-        Pen dashed = new(new SolidColorBrush(accent), 1) { DashStyle = DashStyle.Dash };
+        context.DrawRectangle(TimelineDrawing.Brush(wash), null, band);
+        Pen dashed = new(TimelineDrawing.Brush(accent), 1) { DashStyle = DashStyle.Dash };
         context.DrawRectangle(null, dashed, band.Deflate(0.5));
     }
 
@@ -109,8 +109,9 @@ public static class RegionDrawing
             share = 0.16;
         }
 
-        context.DrawRectangle(new SolidColorBrush(ThemeColors.Fade(tint, share)), null, band);
-        Pen inner = new(new SolidColorBrush(tint), 1);
+        Color fill = ThemeColors.Fade(tint, share);
+        context.DrawRectangle(TimelineDrawing.Brush(fill), null, band);
+        IPen inner = TimelineDrawing.Pen(tint, 1);
         context.DrawRectangle(null, inner, band.Deflate(0.5));
         DrawEdges(context, band, tint, ThemeColors.Fade(tint, 0.6));
     }
@@ -125,19 +126,21 @@ public static class RegionDrawing
             left = tint;
         }
 
-        context.DrawRectangle(new SolidColorBrush(wash), null, band);
+        context.DrawRectangle(TimelineDrawing.Brush(wash), null, band);
         DrawEdges(context, band, left, ThemeColors.Fade(tint, 0.6));
     }
 
     private static void DrawQueued(DrawingContext context, Rect band, Color tint, StyledColors colors, double pulse)
     {
         Color wash = ThemeColors.Fade(colors.Base, 0.3);
-        context.DrawRectangle(new SolidColorBrush(wash), null, band);
+        context.DrawRectangle(TimelineDrawing.Brush(wash), null, band);
         double strength = 0.55 + (0.45 * pulse);
         for (int step = 0; step < 8; step++)
         {
             double share = 0.22 * strength * (1 - (step / 8.0));
-            Pen glow = new(new SolidColorBrush(ThemeColors.Fade(tint, share)), 5);
+            // The pulse changes these colours every frame, so they are not kept.
+            Color glowColor = ThemeColors.Fade(tint, share);
+            Pen glow = new(new SolidColorBrush(glowColor), 5);
             Rect ring = band.Deflate(2.5 + (step * 5));
             if (ring.Width <= 0 || ring.Height <= 0)
             {
@@ -147,9 +150,10 @@ public static class RegionDrawing
             context.DrawRectangle(null, glow, ring);
         }
 
-        Pen halo = new(new SolidColorBrush(ThemeColors.Fade(tint, 0.28 * strength)), 4);
+        Color haloColor = ThemeColors.Fade(tint, 0.28 * strength);
+        Pen halo = new(new SolidColorBrush(haloColor), 4);
         context.DrawRectangle(null, halo, band.Inflate(2));
-        Pen dashed = new(new SolidColorBrush(tint), 2) { DashStyle = new DashStyle([3, 2], 0) };
+        Pen dashed = new(TimelineDrawing.Brush(tint), 2) { DashStyle = new DashStyle([3, 2], 0) };
         Rect line = band.Deflate(1);
         context.DrawLine(dashed, line.TopLeft, line.BottomLeft);
         context.DrawLine(dashed, line.BottomLeft, line.BottomRight);
@@ -159,7 +163,7 @@ public static class RegionDrawing
     /// <summary>The 2 px edges of a band: its start in one colour, its end in another.</summary>
     private static void DrawEdges(DrawingContext context, Rect band, Color start, Color end)
     {
-        context.DrawRectangle(new SolidColorBrush(start), null, new Rect(band.X, band.Y, 2, band.Height));
-        context.DrawRectangle(new SolidColorBrush(end), null, new Rect(band.Right - 2, band.Y, 2, band.Height));
+        context.DrawRectangle(TimelineDrawing.Brush(start), null, new Rect(band.X, band.Y, 2, band.Height));
+        context.DrawRectangle(TimelineDrawing.Brush(end), null, new Rect(band.Right - 2, band.Y, 2, band.Height));
     }
 }
