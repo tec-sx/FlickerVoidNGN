@@ -1,0 +1,396 @@
+using FlickerVoid.Editor.Core.Timelines;
+using FlickerVoid.Editor.Core.Undo;
+using FlickerVoid.Engine.Audio.Music;
+
+namespace FlickerVoid.Editor.Core.Music.Arrangements;
+
+/// <summary>
+/// Turns the timeline's edits into changes of the arrangement, each checked first: cues are made, resized and moved without
+/// covering their neighbours (a moved cue takes its clips and markers along), clips move and resize by any of their passes, and
+/// what is deleted goes, a cue that holds clips only after asking. A drag is one undo step; every change is reported to the owner.
+/// </summary>
+public sealed class ArrangementEdits : ITimelineEditor
+{
+    private const double MinBars = 0.25;
+
+    private readonly ArrangementTimeline _timeline;
+    private readonly Action _edited;
+    private readonly UndoHistory? _history;
+    private readonly IArrangementPrompts? _prompts;
+    private bool _grouping;
+    private (MusicCue Cue, double Bar)? _moving;
+
+    public ArrangementEdits(ArrangementTimeline timeline, Action edited, UndoHistory? history = null, IArrangementPrompts? prompts = null)
+    {
+        _timeline = timeline;
+        _edited = edited;
+        _history = history;
+        _prompts = prompts;
+    }
+
+    private MusicArrangement Arrangement => _timeline.Arrangement;
+
+    public void Apply(TimelineChange change)
+    {
+        switch (change.Kind)
+        {
+            case TimelineChangeKind.CreateRegion:
+                AddCue(change.Start, change.Length);
+                break;
+            case TimelineChangeKind.MoveRegion when change.Region?.Source is MusicCue cue:
+                BeginDrag("Move cue");
+                MoveCue(cue, change.Start);
+                break;
+            case TimelineChangeKind.ResizeRegion when change.Region?.Source is MusicCue cue:
+                BeginDrag("Resize cue");
+                ResizeCue(cue, change.Start, change.Length);
+                break;
+            case TimelineChangeKind.DeleteRegion when change.Region?.Source is MusicCue cue:
+                _ = DeleteCueAsking(cue);
+                break;
+            case TimelineChangeKind.MoveItem:
+                BeginDrag("Move");
+                MoveItem(change);
+                break;
+            case TimelineChangeKind.ResizeItem when change.Item?.Source is ClipPass pass:
+                BeginDrag("Resize clip");
+                pass.Clip.Bars = Math.Max(MinBars, change.Start + change.Length - (pass.Clip.Bar - 1));
+                Changed();
+                break;
+            case TimelineChangeKind.DeleteItem when change.Item is { } item:
+                DeleteItem(item);
+                break;
+        }
+    }
+
+    public void Complete()
+    {
+        _moving = null;
+        if (_grouping)
+        {
+            _grouping = false;
+            _history?.EndGroup();
+        }
+    }
+
+    /// <summary>Makes a cue over the bars given, cut short at the next cue; refused where a cue already is. It is selected.</summary>
+    public MusicCue? AddCue(double start, double length)
+    {
+        double from = Math.Max(0, start);
+        if (_timeline.FindCueAt(from) is not null)
+        {
+            return null;
+        }
+
+        double to = from + Math.Max(length, 1);
+        foreach (MusicCue other in Arrangement.Cues)
+        {
+            double otherStart = other.Bar - 1;
+            if (otherStart >= from)
+            {
+                to = Math.Min(to, otherStart);
+            }
+        }
+
+        if (to - from < MinBars)
+        {
+            return null;
+        }
+
+        CueColor color = CuePalette.ForNew(Arrangement.Cues.Select(cue => cue.Color).ToList());
+        MusicCue made = new() { Name = $"Cue {Arrangement.Cues.Count + 1}", Bar = from + 1, Bars = to - from, Color = color.Value };
+        Arrangement.Cues.Add(made);
+        Arrangement.Cues.Sort((a, b) => a.Bar.CompareTo(b.Bar));
+        Changed();
+        TimelineRegion? region = _timeline.Timeline.Regions.FirstOrDefault(each => ReferenceEquals(each.Source, made));
+        _timeline.Timeline.SelectRegion(region);
+        return made;
+    }
+
+    /// <summary>Removes a cue, asking first what happens to its clips when it holds any.</summary>
+    public async Task DeleteCueAsking(MusicCue cue)
+    {
+        int clips = CountClips(cue);
+        if (clips == 0 || _prompts is null)
+        {
+            DeleteCue(cue, removeClips: false);
+            return;
+        }
+
+        CueDeleteChoice choice = await _prompts.AskDeleteCue(cue.Name, clips);
+        if (choice == CueDeleteChoice.Cancel)
+        {
+            return;
+        }
+
+        DeleteCue(cue, choice == CueDeleteChoice.RemoveClips);
+    }
+
+    /// <summary>Removes a cue and its fills; its clips stay as bars that play once, or go with it.</summary>
+    public void DeleteCue(MusicCue cue, bool removeClips)
+    {
+        if (removeClips)
+        {
+            foreach (MusicLayer layer in Arrangement.Layers)
+            {
+                layer.Clips.RemoveAll(clip => IsInside(cue, clip.Bar));
+            }
+        }
+
+        foreach (MusicLayer layer in Arrangement.Layers)
+        {
+            layer.Fills.RemoveAll(fill => string.Equals(fill.Cue, cue.Name, StringComparison.OrdinalIgnoreCase));
+        }
+
+        Arrangement.Cues.Remove(cue);
+        Changed();
+    }
+
+    /// <summary>Puts a sound on a layer as a clip from the bar it was dropped on, as long as its file, cut to the cue it was dropped in.</summary>
+    public MusicClip DropClip(MusicLayer layer, string sound, double time)
+    {
+        double start = Math.Max(0, Math.Floor(time));
+        double bars = _timeline.MeasureBars(layer, sound) ?? 4;
+        double end = start + bars;
+        if (_timeline.FindCueAt(time) is { } cue)
+        {
+            start = Math.Max(start, cue.Bar - 1);
+            end = Math.Min(end, cue.Bar - 1 + cue.Bars);
+        }
+
+        MusicClip clip = new() { Sound = sound, Bar = start + 1, Bars = Math.Max(MinBars, end - start) };
+        layer.Clips.Add(clip);
+        Changed();
+        return clip;
+    }
+
+    /// <summary>Gives a layer a fill at the cue edge nearest the drop: a fill-in at a cue's start, a fill-out at its end; null without cues.</summary>
+    public MusicFill? DropFill(MusicLayer layer, string sound, double time)
+    {
+        (MusicCue? nearest, MusicFillKind kind) = FindFillEdge(time);
+        if (nearest is null)
+        {
+            return null;
+        }
+
+        MusicFill? fill = layer.Fills.FirstOrDefault(each => each.Kind == kind && string.Equals(each.Cue, nearest.Name, StringComparison.OrdinalIgnoreCase));
+        if (fill is null)
+        {
+            fill = new MusicFill { Cue = nearest.Name, Kind = kind };
+            layer.Fills.Add(fill);
+        }
+
+        fill.Sound = sound;
+        Changed();
+        return fill;
+    }
+
+    /// <summary>
+    /// The cue edge a fill dropped at a time belongs to: the cue whose bar before it holds the time (a fill-in), else the cue whose
+    /// bar after it does (a fill-out), else the nearest edge.
+    /// </summary>
+    private (MusicCue? Cue, MusicFillKind Kind) FindFillEdge(double time)
+    {
+        foreach (MusicCue cue in Arrangement.Cues)
+        {
+            double start = cue.Bar - 1;
+            if (time >= start - 1 && time < start)
+            {
+                return (cue, MusicFillKind.In);
+            }
+        }
+
+        foreach (MusicCue cue in Arrangement.Cues)
+        {
+            double end = cue.Bar - 1 + cue.Bars;
+            if (time >= end && time < end + 1)
+            {
+                return (cue, MusicFillKind.Out);
+            }
+        }
+
+        MusicCue? nearest = null;
+        MusicFillKind kind = MusicFillKind.In;
+        double distance = double.MaxValue;
+        foreach (MusicCue cue in Arrangement.Cues)
+        {
+            double start = cue.Bar - 1;
+            double end = start + cue.Bars;
+            if (Math.Abs(time - start) < distance)
+            {
+                distance = Math.Abs(time - start);
+                nearest = cue;
+                kind = MusicFillKind.In;
+            }
+
+            if (Math.Abs(time - end) < distance)
+            {
+                distance = Math.Abs(time - end);
+                nearest = cue;
+                kind = MusicFillKind.Out;
+            }
+        }
+
+        return (nearest, kind);
+    }
+
+    /// <summary>Places a marker at a time of the timeline, on a layer or the whole arrangement.</summary>
+    public MusicMarker AddMarker(double time, MusicLayer? layer)
+    {
+        MusicMarker marker = new() { Name = $"Marker {Arrangement.Markers.Count + 1}", Bar = Math.Max(0, time) + 1, Layer = layer?.Name ?? string.Empty };
+        Arrangement.Markers.Add(marker);
+        Changed();
+        return marker;
+    }
+
+    private void MoveCue(MusicCue cue, double start)
+    {
+        _moving ??= (cue, cue.Bar);
+        double length = cue.Bars;
+        double earliest = 0;
+        double latest = double.MaxValue;
+        foreach (MusicCue other in Arrangement.Cues)
+        {
+            if (ReferenceEquals(other, cue))
+            {
+                continue;
+            }
+
+            double otherStart = other.Bar - 1;
+            double otherEnd = otherStart + other.Bars;
+            if (otherEnd <= cue.Bar - 1 + 1e-6)
+            {
+                earliest = Math.Max(earliest, otherEnd);
+            }
+            else
+            {
+                latest = Math.Min(latest, otherStart - length);
+            }
+        }
+
+        double clamped = Math.Clamp(start, earliest, Math.Max(earliest, latest));
+        double shift = clamped + 1 - cue.Bar;
+        if (Math.Abs(shift) < 1e-9)
+        {
+            return;
+        }
+
+        foreach (MusicLayer layer in Arrangement.Layers)
+        {
+            foreach (MusicClip clip in layer.Clips.Where(clip => IsInside(cue, clip.Bar)))
+            {
+                clip.Bar += shift;
+            }
+        }
+
+        foreach (MusicMarker marker in Arrangement.Markers.Where(marker => IsInside(cue, marker.Bar)))
+        {
+            marker.Bar += shift;
+        }
+
+        cue.Bar += shift;
+        Changed();
+    }
+
+    private void ResizeCue(MusicCue cue, double start, double length)
+    {
+        double from = Math.Max(0, start);
+        double to = from + length;
+        foreach (MusicCue other in Arrangement.Cues)
+        {
+            if (ReferenceEquals(other, cue))
+            {
+                continue;
+            }
+
+            double otherStart = other.Bar - 1;
+            double otherEnd = otherStart + other.Bars;
+            if (otherEnd <= cue.Bar - 1 + 1e-6)
+            {
+                from = Math.Max(from, otherEnd);
+            }
+            else
+            {
+                to = Math.Min(to, otherStart);
+            }
+        }
+
+        if (to - from < MinBars)
+        {
+            return;
+        }
+
+        cue.Bar = from + 1;
+        cue.Bars = to - from;
+        Changed();
+    }
+
+    private void MoveItem(TimelineChange change)
+    {
+        switch (change.Item?.Source)
+        {
+            case ClipPass pass:
+                pass.Clip.Bar = Math.Max(0, change.Start - (pass.Pass * pass.FileBars)) + 1;
+                Changed();
+                break;
+            case MusicMarker marker:
+                marker.Bar = Math.Max(0, change.Start) + 1;
+                Changed();
+                break;
+        }
+    }
+
+    private void DeleteItem(TimelineItem item)
+    {
+        switch (item.Source)
+        {
+            case ClipPass pass:
+                pass.Layer.Clips.Remove(pass.Clip);
+                break;
+            case MusicFill fill:
+                foreach (MusicLayer layer in Arrangement.Layers)
+                {
+                    layer.Fills.Remove(fill);
+                }
+
+                break;
+            case MusicMarker marker:
+                Arrangement.Markers.Remove(marker);
+                break;
+            default:
+                return;
+        }
+
+        Changed();
+    }
+
+    private void BeginDrag(string name)
+    {
+        if (!_grouping && _history is not null)
+        {
+            _grouping = true;
+            _history.BeginGroup(name);
+        }
+    }
+
+    /// <summary>Whether a bar of the file (from 1) lies in a cue, by where the cue was when a move of it began.</summary>
+    private bool IsInside(MusicCue cue, double bar)
+    {
+        double start = cue.Bar;
+        if (_moving is { } moving && ReferenceEquals(moving.Cue, cue))
+        {
+            double moved = cue.Bar - moving.Bar;
+            start = moving.Bar + moved;
+        }
+
+        return bar >= start - 1e-6 && bar < start + cue.Bars - 1e-6;
+    }
+
+    private int CountClips(MusicCue cue) => Arrangement.Layers.Sum(layer => layer.Clips.Count(clip => IsInside(cue, clip.Bar)));
+
+    private void Changed()
+    {
+        _edited();
+        _timeline.Refresh();
+    }
+}

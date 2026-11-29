@@ -1,0 +1,210 @@
+using FlickerVoid.Editor.Core.Music.Arrangements;
+using FlickerVoid.Editor.Core.Timelines;
+using FlickerVoid.Engine.Audio.Music;
+
+using NSubstitute;
+
+namespace FlickerVoid.Editor.Core.Tests.Music.Arrangements;
+
+public sealed class ArrangementEditsTests
+{
+    private readonly ArrangementEditsTestsBuilder _builder = new();
+
+    [Fact]
+    public void MakesACueDrawnOnTheRulerUpToItsNeighboursEdge()
+    {
+        _builder.Arrangement.WithCue("Street", 5, 4);
+        ArrangementEdits edits = _builder.Build();
+
+        edits.Apply(new TimelineChange(TimelineChangeKind.CreateRegion, null, null, 1, 6));
+
+        MusicArrangement arrangement = _builder.Arrangement.Arrangement;
+        arrangement.Cues.Select(cue => (cue.Name, cue.Bar, cue.Bars)).Should().Equal(("Cue 2", 2, 3), ("Street", 5, 4));
+        CuePalette.Nearest(arrangement.Cues[0].Color).Name.Should().Be("Orchid", "a new cue takes a colour no other cue shows");
+        _builder.Timeline.Timeline.SelectedRegion!.Source.Should().BeSameAs(arrangement.Cues[0]);
+    }
+
+    [Fact]
+    public void RefusesACueDrawnInsideAnother()
+    {
+        _builder.Arrangement.WithCue("Street", 1, 8);
+        ArrangementEdits edits = _builder.Build();
+
+        edits.Apply(new TimelineChange(TimelineChangeKind.CreateRegion, null, null, 2, 3));
+
+        _builder.Arrangement.Arrangement.Cues.Should().ContainSingle();
+        _builder.Edits.Should().Be(0);
+    }
+
+    [Fact]
+    public void StopsAResizedCueAtItsNeighbourWithoutPushingIt()
+    {
+        MusicCue street = _builder.Arrangement.WithCue("Street", 1, 4);
+        MusicCue inn = _builder.Arrangement.WithCue("Inn", 7, 4);
+        ArrangementEdits edits = _builder.Build();
+
+        edits.Apply(new TimelineChange(TimelineChangeKind.ResizeRegion, null, _builder.RegionOf(street), 0, 10));
+        edits.Complete();
+
+        street.Bars.Should().Be(6);
+        inn.Bar.Should().Be(7);
+        inn.Bars.Should().Be(4);
+    }
+
+    [Fact]
+    public void MovesACueWithItsClipsAndMarkersAsOneUndoStep()
+    {
+        MusicCue inn = _builder.Arrangement.WithCue("Inn", 9, 4);
+        MusicClip drums = ArrangementTimelineTestsBuilder.Clip("Music/Drums.ogg", 9, 4);
+        MusicClip bass = ArrangementTimelineTestsBuilder.Clip("Music/Bass.ogg", 1, 4);
+        _builder.Arrangement.WithLayer("Drums", drums, bass);
+        MusicMarker drop = new() { Name = "Drop", Bar = 10 };
+        _builder.Arrangement.Arrangement.Markers.Add(drop);
+        ArrangementEdits edits = _builder.Build();
+        TimelineRegion region = _builder.RegionOf(inn);
+
+        edits.Apply(new TimelineChange(TimelineChangeKind.MoveRegion, null, region, 10, 4));
+        edits.Apply(new TimelineChange(TimelineChangeKind.MoveRegion, null, region, 12, 4));
+        edits.Complete();
+
+        inn.Bar.Should().Be(13);
+        drums.Bar.Should().Be(13);
+        drop.Bar.Should().Be(14);
+        bass.Bar.Should().Be(1, "a clip outside the cue stays");
+        _builder.CountSteps().Should().Be(1, "a drag is one undo step however many moves it made");
+    }
+
+    [Fact]
+    public void AsksBeforeRemovingACueThatHoldsClipsAndKeepsThemWhenToldTo()
+    {
+        MusicCue inn = _builder.Arrangement.WithCue("Inn", 9, 4);
+        MusicClip drums = ArrangementTimelineTestsBuilder.Clip("Music/Drums.ogg", 9, 4);
+        MusicLayer layer = _builder.Arrangement.WithLayer("Drums", drums);
+        _builder.Prompts.AskDeleteCue("Inn", 1).Returns(CueDeleteChoice.KeepClips);
+        ArrangementEdits edits = _builder.Build();
+
+        edits.Apply(new TimelineChange(TimelineChangeKind.DeleteRegion, null, _builder.RegionOf(inn), 8, 4));
+
+        _builder.Arrangement.Arrangement.Cues.Should().BeEmpty("the last cue may go; the arrangement then plays through once");
+        layer.Clips.Should().ContainSingle();
+    }
+
+    [Fact]
+    public void RemovesACuesClipsWithItWhenToldToAndKeepsEverythingOnCancel()
+    {
+        MusicCue street = _builder.Arrangement.WithCue("Street", 1, 8);
+        MusicCue inn = _builder.Arrangement.WithCue("Inn", 9, 4);
+        MusicLayer layer = _builder.Arrangement.WithLayer("Drums", ArrangementTimelineTestsBuilder.Clip("Music/Drums.ogg", 9, 4), ArrangementTimelineTestsBuilder.Clip("Music/Drums.ogg", 1, 2));
+        _builder.Prompts.AskDeleteCue("Street", 1).Returns(CueDeleteChoice.Cancel);
+        _builder.Prompts.AskDeleteCue("Inn", 1).Returns(CueDeleteChoice.RemoveClips);
+        ArrangementEdits edits = _builder.Build();
+
+        edits.Apply(new TimelineChange(TimelineChangeKind.DeleteRegion, null, _builder.RegionOf(street), 0, 8));
+        edits.Apply(new TimelineChange(TimelineChangeKind.DeleteRegion, null, _builder.RegionOf(inn), 8, 4));
+
+        _builder.Arrangement.Arrangement.Cues.Should().Equal(street);
+        layer.Clips.Should().ContainSingle().Which.Bar.Should().Be(1);
+    }
+
+    [Fact]
+    public void RemovesAnEmptyCueWithoutAsking()
+    {
+        MusicCue street = _builder.Arrangement.WithCue("Street", 1, 8);
+        ArrangementEdits edits = _builder.Build();
+
+        edits.Apply(new TimelineChange(TimelineChangeKind.DeleteRegion, null, _builder.RegionOf(street), 0, 8));
+
+        _builder.Arrangement.Arrangement.Cues.Should().BeEmpty();
+        _ = _builder.Prompts.DidNotReceive().AskDeleteCue(Arg.Any<string>(), Arg.Any<int>());
+    }
+
+    [Fact]
+    public void CutsADroppedClipToTheCueItWasDroppedIn()
+    {
+        _builder.Arrangement.WithSound("Music/Bass.ogg", 4);
+        _builder.Arrangement.WithCue("Inn", 9, 2);
+        MusicLayer bass = _builder.Arrangement.WithLayer("Bass");
+        ArrangementEdits edits = _builder.Build();
+
+        edits.DropClip(bass, "Music/Bass.ogg", 8.6);
+        edits.DropClip(bass, "Music/Bass.ogg", 1.2);
+
+        bass.Clips.Select(clip => (clip.Sound, clip.Bar, clip.Bars)).Should().Equal(("Music/Bass.ogg", 9, 2), ("Music/Bass.ogg", 2, 4));
+    }
+
+    [Fact]
+    public void MakesADroppedFillAtTheNearestEdgeOfACue()
+    {
+        _builder.Arrangement.WithCue("Street", 1, 8);
+        _builder.Arrangement.WithCue("Inn", 9, 4);
+        MusicLayer drums = _builder.Arrangement.WithLayer("Drums");
+        ArrangementEdits edits = _builder.Build();
+
+        edits.DropFill(drums, "Music/DrumsFillIn.ogg", 7.5);
+        edits.DropFill(drums, "Music/DrumsFillOut.ogg", 12.4);
+        edits.DropFill(drums, "Music/DrumsFillIn2.ogg", 7.2);
+
+        drums.Fills.Select(fill => (fill.Cue, fill.Kind, fill.Sound)).Should().Equal(
+            ("Inn", MusicFillKind.In, "Music/DrumsFillIn2.ogg"),
+            ("Inn", MusicFillKind.Out, "Music/DrumsFillOut.ogg"));
+    }
+
+    [Fact]
+    public void MovesAndResizesAClipByAnyOfItsPasses()
+    {
+        _builder.Arrangement.WithSound("Music/Bass.ogg", 2);
+        MusicClip clip = ArrangementTimelineTestsBuilder.Clip("Music/Bass.ogg", 1, 6);
+        _builder.Arrangement.WithLayer("Bass", clip);
+        ArrangementEdits edits = _builder.Build();
+        TimelineItem second = _builder.Timeline.Timeline.Lanes[0].Items[1];
+
+        edits.Apply(new TimelineChange(TimelineChangeKind.MoveItem, second, null, 4, 2));
+        edits.Complete();
+        TimelineItem last = _builder.Timeline.Timeline.Lanes[0].Items[^1];
+        edits.Apply(new TimelineChange(TimelineChangeKind.ResizeItem, last, null, last.Start, 5));
+        edits.Complete();
+
+        clip.Bar.Should().Be(3);
+        clip.Bars.Should().Be(9, "the last pass's new end is the clip's end");
+        _builder.CountSteps().Should().Be(2);
+    }
+
+    [Fact]
+    public void DeletesClipsFillsAndMarkersPicked()
+    {
+        _builder.Arrangement.WithCue("Inn", 9, 4);
+        MusicClip clip = ArrangementTimelineTestsBuilder.Clip("Music/Drums.ogg", 9, 4);
+        MusicLayer drums = _builder.Arrangement.WithLayer("Drums", clip);
+        drums.Fills.Add(ArrangementTimelineTestsBuilder.Fill("Inn", MusicFillKind.In, "Music/Fill.ogg"));
+        MusicMarker marker = new() { Name = "Drop", Bar = 10 };
+        _builder.Arrangement.Arrangement.Markers.Add(marker);
+        ArrangementEdits edits = _builder.Build();
+
+        edits.Apply(new TimelineChange(TimelineChangeKind.DeleteItem, _builder.ItemOf(clip), null, 0, 0));
+        edits.Apply(new TimelineChange(TimelineChangeKind.DeleteItem, _builder.ItemOf(drums.Fills[0]), null, 0, 0));
+        edits.Apply(new TimelineChange(TimelineChangeKind.DeleteItem, _builder.ItemOf(marker), null, 0, 0));
+
+        drums.Clips.Should().BeEmpty();
+        drums.Fills.Should().BeEmpty();
+        _builder.Arrangement.Arrangement.Markers.Should().BeEmpty();
+        _builder.Edits.Should().Be(3);
+    }
+
+    [Fact]
+    public void MovesAMarkerAndAddsOneOnALayer()
+    {
+        MusicLayer drums = _builder.Arrangement.WithLayer("Drums");
+        MusicMarker marker = new() { Name = "Turn", Bar = 3 };
+        _builder.Arrangement.Arrangement.Markers.Add(marker);
+        ArrangementEdits edits = _builder.Build();
+
+        edits.Apply(new TimelineChange(TimelineChangeKind.MoveItem, _builder.ItemOf(marker), null, 5.5, 0));
+        edits.Complete();
+        MusicMarker added = edits.AddMarker(2.25, drums);
+
+        marker.Bar.Should().Be(6.5);
+        added.Name.Should().Be("Marker 2");
+        added.Bar.Should().Be(3.25);
+        added.Layer.Should().Be("Drums");
+    }
+}
