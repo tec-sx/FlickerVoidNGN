@@ -285,6 +285,9 @@ public sealed class MusicSequencer
     }
 
     /// <summary>Whether a layer sounds in the region scheduled or is coming in.</summary>
+    /// <summary>The frame a change already scheduled leaves the cue heard on, or -1 when none is.</summary>
+    public long GetQueuedExit() => IsPlaying && _transition is { } transition ? transition.Exit : -1;
+
     public bool IsLayerOn(int layer)
     {
         if (_on[layer])

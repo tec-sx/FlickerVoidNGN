@@ -245,6 +245,45 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
         return stack.Count == 0 ? null : stack[^1].Sequencer.GetQueuedCue();
     }
 
+    /// <summary>Plays a cue of the arrangement heard on a bus whatever is asked, as an editor's trigger does; null gives the choice back to the asks.</summary>
+    public void PickCue(string? cue, AudioBusType bus = AudioBusType.Music)
+    {
+        List<Playing> stack = GetStackState(bus);
+        if (stack.Count == 0)
+        {
+            return;
+        }
+
+        Playing top = stack[^1];
+        int index = -1;
+        if (cue is not null)
+        {
+            index = top.Sequencer.Arrangement.Cues.FindIndex(each => string.Equals(each.Name, cue, StringComparison.OrdinalIgnoreCase));
+        }
+
+        top.PickedCue = index >= 0 ? index : null;
+        UpdateWants(top, MakeContext());
+    }
+
+    /// <summary>The bars heard before a change already scheduled on a bus leaves its cue, or NaN when none is.</summary>
+    public double GetBarsToChange(AudioBusType bus = AudioBusType.Music)
+    {
+        List<Playing> stack = GetStackState(bus);
+        if (stack.Count == 0)
+        {
+            return double.NaN;
+        }
+
+        MusicSequencer sequencer = stack[^1].Sequencer;
+        long exit = sequencer.GetQueuedExit();
+        if (exit < 0 || sequencer.BarFrames <= 0)
+        {
+            return double.NaN;
+        }
+
+        return Math.Max(0, exit - Mixer.Position) / sequencer.BarFrames;
+    }
+
     /// <summary>The arrangements of a bus's stack, the one heard first.</summary>
     public IReadOnlyList<MusicStackEntry> GetStack(AudioBusType bus)
     {
@@ -680,6 +719,11 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
             }
         }
 
+        if (playing.PickedCue is { } picked)
+        {
+            cue = picked;
+        }
+
         if (cue != playing.ChosenCue)
         {
             playing.ChosenCue = cue;
@@ -944,6 +988,9 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
         public Dictionary<int, PlayedVoice> Voices { get; } = [];
 
         public Dictionary<(int Layer, string Sound), SoundClip?> Clips { get; } = [];
+
+        /// <summary>The cue an editor picked over the asks, or null.</summary>
+        public int? PickedCue { get; set; }
 
         /// <summary>The cue chosen from the asks when the sequencer was last told; -2 before it was.</summary>
         public int ChosenCue { get; set; } = -2;

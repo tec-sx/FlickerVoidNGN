@@ -74,6 +74,49 @@ public sealed class MusicSystemTests : IDisposable
     }
 
     [Fact]
+    public void PlaysTheCuePickedByAnEditorOverTheAsksAndSaysHowManyBarsAreLeftBeforeIt()
+    {
+        string music = _builder.WithArrangement("Street", LongBass + ", " + InnDrums, TwoCues);
+        Start(music);
+        PlayTo(1.2);
+
+        _builder.Music.PickCue("Inn");
+        PlayTo(1.3);
+        double before = _builder.Music.GetBarsToChange();
+        PlayTo(3.6);
+
+        before.Should().BeApproximately(1.7, 0.05, "the change waits for the bar line its fill-in can lead into");
+        _builder.Music.GetCue().Should().Be("Inn");
+        double.IsNaN(_builder.Music.GetBarsToChange()).Should().BeTrue("nothing is queued once the cue plays");
+        _builder.Music.Ask(new Tag("Music.Other"));
+        PlayTo(5.5);
+        _builder.Music.GetCue().Should().Be("Inn", "an ask for nothing in the arrangement leaves the picked cue alone");
+
+        _builder.Music.PickCue(null);
+        PlayTo(7.6);
+
+        _builder.Music.GetCue().Should().Be("Street", "with no pick, the asks choose again and none asks for the inn");
+    }
+
+    [Fact]
+    public void CancelsAPickedChangeWhenThePlayingCueIsPickedAgain()
+    {
+        string music = _builder.WithArrangement("Street", LongBass + ", " + InnDrums, TwoCues);
+        Start(music);
+        PlayTo(1.1);
+
+        _builder.Music.PickCue("Inn");
+        PlayTo(1.2);
+        string? queued = _builder.Music.GetQueuedCue();
+        _builder.Music.PickCue("Street");
+        PlayTo(3.6);
+
+        queued.Should().Be("Inn");
+        _builder.Music.GetQueuedCue().Should().BeNull();
+        _builder.Music.GetCue().Should().Be("Street");
+    }
+
+    [Fact]
     public void LeavesTheCueWithTheFillOutOfTheLayerGoingOutWhenTheAskIsReleased()
     {
         string music = _builder.WithArrangement("Street", LongBass + ", " + InnDrums, TwoCues);
