@@ -1,0 +1,19 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="FlickerVoid.Editor.Music.ConfirmPrompt"
+        Title="Sound groups"
+        Width="440" SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner">
+  <!-- Asks once before a change of sound groups that reaches past what was picked: the question, what it touches, yes or cancel. -->
+  <StackPanel Margin="16" Spacing="12">
+    <StackPanel Spacing="4">
+      <TextBlock x:Name="Question" TextWrapping="Wrap" FontWeight="SemiBold" />
+      <TextBlock x:Name="Detail" Classes="hint" TextWrapping="Wrap" />
+    </StackPanel>
+    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+      <Button x:Name="YesButton" Click="HandleYesClick" IsDefault="True" />
+      <Button Content="Cancel" Click="HandleCancelClick" IsCancel="True" />
+    </StackPanel>
+  </StackPanel>
+</Window>

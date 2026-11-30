@@ -118,7 +118,8 @@ public static class TimelineDrawing
             return;
         }
 
-        Rect chip = new(Math.Round(x - (ChipWidth / 2)), chipTop, ChipWidth, ChipHeight);
+        double chipLeft = Math.Max(0, Math.Round(x - (ChipWidth / 2)));
+        Rect chip = new(chipLeft, chipTop, ChipWidth, ChipHeight);
         IBrush fill = Brush(accent);
         context.DrawRectangle(fill, null, chip, ChipRadius, ChipRadius);
         FormattedText text = Text(label, 10.5, ink, FontWeight.SemiBold);

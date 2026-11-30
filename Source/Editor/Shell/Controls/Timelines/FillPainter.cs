@@ -7,7 +7,7 @@ namespace FlickerVoid.Editor.Controls.Timelines;
 
 /// <summary>
 /// A fill-in or fill-out as the designs draw it: 3 px from the lane's top and bottom, hatched at 135 degrees in 5 px stripes of 34%
-/// and 18% of the colour over the panel, a border in the full colour, and its name bold in the middle of its height.
+/// and 18% of the colour over the panel, a border in the full colour (pale with a glow when it plays next), and its name bold in the middle of its height.
 /// </summary>
 public sealed class FillPainter : ILaneItemPainter
 {
@@ -34,9 +34,17 @@ public sealed class FillPainter : ILaneItemPainter
             DrawTitle(context, item, body, paint);
         }
 
-        IPen outline = TimelineDrawing.Pen(paint.Tint, 1, item.IsQueued);
+        IPen outline = TimelineDrawing.Pen(paint.Tint, 1);
+        if (item.IsQueued)
+        {
+            Color glow = ThemeColors.Fade(paint.Tint, 0.45);
+            IPen halo = TimelineDrawing.Pen(glow, 3);
+            context.DrawRectangle(null, halo, body.Inflate(1), ClipPainter.Radius + 1, ClipPainter.Radius + 1);
+            Color pale = ThemeColors.Mix(paint.Text, paint.Tint, 0.7);
+            outline = TimelineDrawing.Pen(pale, 1.5);
+        }
 
-        context.DrawRectangle(null, outline, body.Deflate(0.5), ClipPainter.Radius, ClipPainter.Radius);
+        context.DrawRectangle(null, outline, body.Deflate(0.75), ClipPainter.Radius, ClipPainter.Radius);
         if (item.IsSelected)
         {
             IPen ring = TimelineDrawing.Pen(paint.Text, 2);

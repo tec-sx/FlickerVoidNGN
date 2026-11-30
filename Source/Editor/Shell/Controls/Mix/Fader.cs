@@ -57,7 +57,7 @@ public sealed class Fader : Control
     {
         double top = Ends;
         double bottom = height - Ends;
-        return bottom - (DecibelScale.ToPosition(decibels, Lowest, Highest) * (bottom - top));
+        return bottom - (DecibelScale.ToFader(decibels) * (bottom - top));
     }
 
     public override void Render(DrawingContext context)
@@ -105,7 +105,7 @@ public sealed class Fader : Control
     private void Set(double y)
     {
         double along = Math.Clamp((Bottom - y) / (Bottom - Top), 0, 1);
-        double decibels = Lowest + (along * (Highest - Lowest));
+        double decibels = DecibelScale.FromFader(along);
         decibels = Math.Round(decibels * 2) / 2;
         decibels = Math.Min(decibels, Maximum);
         if (decibels <= Lowest)

@@ -73,6 +73,7 @@ public sealed class TimeRuler : TimelineControl
         DrawTicks(context, timeline, bounds, colors);
         if (ShowsRegions)
         {
+            DrawLead(context, timeline, bounds, colors);
             DrawTabs(context, timeline, bounds, colors);
         }
 
@@ -86,6 +87,29 @@ public sealed class TimeRuler : TimelineControl
         double x = timeline.Range.ToX(time);
         string label = timeline.Scale.Format(time);
         TimelineDrawing.Position(context, x, bounds.Height, ChipTop, label, colors.Accent, colors.AccentInk);
+    }
+
+    /// <summary>Writes the timeline's lead label over the time before its first region, in place of the bar numbers there.</summary>
+    private static void DrawLead(DrawingContext context, TimelineViewModel timeline, Rect bounds, StyledColors colors)
+    {
+        if (timeline.LeadLabel is not { } label || timeline.Regions.Count == 0)
+        {
+            return;
+        }
+
+        double first = timeline.Regions.Min(region => region.Start);
+        double left = Math.Max(timeline.Range.ToX(0), 0);
+        double right = Math.Min(timeline.Range.ToX(first), bounds.Width);
+        if (first <= 0 || right - left < 24)
+        {
+            return;
+        }
+
+        Rect lead = new(left, 0, right - left, bounds.Height - 1);
+        context.DrawRectangle(TimelineDrawing.Brush(colors.Base), null, lead);
+        FormattedText text = TimelineDrawing.Text(label, 10.5, colors.MutedText);
+        double top = (bounds.Height - text.Height) / 2;
+        context.DrawText(text, new Point(left + 8, top));
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)

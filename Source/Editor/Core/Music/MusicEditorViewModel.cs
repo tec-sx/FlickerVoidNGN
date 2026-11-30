@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Globalization;
 using System.Text.Json.Serialization.Metadata;
 
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -7,1038 +6,438 @@ using CommunityToolkit.Mvvm.Input;
 
 using FlickerVoid.Editor.Core.Data;
 using FlickerVoid.Editor.Core.Inspector;
+using FlickerVoid.Editor.Core.Music.Arrangements;
 using FlickerVoid.Editor.Core.Timelines;
-using FlickerVoid.Engine.Audio.Devices;
-using FlickerVoid.Engine.Audio.Mixing;
+using FlickerVoid.Editor.Core.Undo;
 using FlickerVoid.Engine.Audio.Music;
-using FlickerVoid.Engine.Gameplay.Tags;
 using FlickerVoid.Engine.Audio.Sounds;
+using FlickerVoid.Engine.Gameplay.Tags;
 
 namespace FlickerVoid.Editor.Core.Music;
 
 /// <summary>
-/// A music cue as a DAW: the transport (play, stop, the position, tempo, meter, phrase and snap), the ruler with its playhead,
-/// the rehearsal rows that stand for the game's music areas, a lane per track with its clips, notifiers, the mixer and mix states,
-/// the selected clip, and the lists of sounds and cues to drag in. <paramref name="edited"/> follows each change to the cue, and
-/// the lanes are laid out again after it; what plays follows the cue as it is edited.
+/// The music editor: an arrangement on the timeline kit with its cues as bands, the cue bar that triggers them, the transport over
+/// the engine's sequencer, the mixer, and the side panel's Layer, Cue and Marker tabs with the sounds to drop. It wires those parts
+/// together; each edit marks the arrangement unsaved through <c>edited</c> and lays every part out again.
 /// </summary>
-public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable, ITransport
+public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable, IArrangementPrompts
 {
-    public const double DefaultTotalBars = 24;
-
     /// <summary>The dock's height under the lanes until its grip is dragged.</summary>
     public const double DefaultDockHeight = 236;
 
-    public const double MinLaneHeight = 56;
-
-    public const double MaxLaneHeight = 240;
-
-    /// <summary>The lane height from which a layer's header has room for its chips; shorter, it keeps its name and gain.</summary>
-    public const double LaneDetailHeight = 76;
-
-    private const double MinBarWidth = 10;
-    private const double MaxBarWidth = 160;
-
-    private readonly MusicArrangement _cue;
-    private readonly string _path;
-    private readonly Action _edited;
-
-    /// <summary>Marks the arrangement unsaved without starting the music again, for changes the playing music follows.</summary>
-    private readonly Action _markEdited;
-    private readonly ClipCatalog _catalog;
-    private readonly JsonTypeInfo _trackType;
+    private readonly MusicArrangement _arrangement;
+    private readonly Action _hold;
+    private readonly JsonTypeInfo _layerType;
+    private readonly JsonTypeInfo _cueType;
     private readonly FindContentFiles? _files;
     private readonly MusicEditorServices _services;
-    private MusicPreview? _preview;
-    private AudioReadout? _readout;
-    private int _readoutFrames;
-    private string _shownLayers = string.Empty;
-    private TimeSpan _paused;
-    private double _startedAt;
+    private bool _restart;
+    private bool _fitted;
+    private SoundHandle _audition = SoundHandle.None;
 
-    [ObservableProperty]
-    private MusicTrackViewModel? _selected;
-
-    [ObservableProperty]
-    private ClipSelection? _selectedClip;
-
-    [ObservableProperty]
-    private double _totalBars = DefaultTotalBars;
-
-    [ObservableProperty]
-    private double _barWidth = MusicLayout.DefaultBarWidth;
-
-    /// <summary>How tall a layer's lane and header are; Ctrl with the wheel changes it.</summary>
-    [ObservableProperty]
-    private double _laneHeight = MusicLayout.TrackHeight;
-
-    /// <summary>How tall the dock under the lanes is; its grip drags it, and the editor keeps it.</summary>
-    [ObservableProperty]
-    private double _dockHeight;
-
-    [ObservableProperty]
-    private bool _isPlaying;
-
-    [ObservableProperty]
-    private bool _loopPlayback;
-
-    /// <summary>The cue of the timeline whose settings the Cue tab shows.</summary>
-    [ObservableProperty]
-    private NotifierViewModel? _selectedCue;
-
-    [ObservableProperty]
-    private bool _hasLoopRange;
-
-    /// <summary>The bars a loop range spans, from 0.</summary>
-    [ObservableProperty]
-    private double _loopStart;
-
-    [ObservableProperty]
-    private double _loopEnd;
-
-    /// <summary>Where the playhead is, in bars from the cue's start (0 is the start of bar 1).</summary>
-    [ObservableProperty]
-    private double _playhead;
-
-    [ObservableProperty]
-    private MusicQuantize _snap = MusicQuantize.Bar;
-
-    [ObservableProperty]
-    private string _status = string.Empty;
-
-    /// <summary>The tab shown in the side panel: 0 Track, 1 Cue.</summary>
-    [ObservableProperty]
-    private int _sideTab;
-
-    /// <summary>The list shown in the side panel's lower half: 0 Sounds, 1 Cues.</summary>
-    [ObservableProperty]
-    private int _listTab;
-
-    /// <summary>The tab shown in the dock under the lanes: 0 Mixer, 1 Clip.</summary>
-    [ObservableProperty]
-    private int _dockTab;
-
-    /// <summary>Counts the changes the lanes draw that no other property tells of: a rehearsal row turning on or off, a layer muted.</summary>
-    [ObservableProperty]
-    private int _lanesRevision;
-
-    /// <summary>The tab shown beside the mixer's strips: 0 the master's strip, 1 the mix states.</summary>
-    [ObservableProperty]
-    private int _mixerSideTab;
-
-    [ObservableProperty]
-    private bool _dockOpen = true;
-
-    [ObservableProperty]
-    private string _search = string.Empty;
-
-    /// <summary>How fast the day passes while an arrangement without a tempo plays.</summary>
-    [ObservableProperty]
-    private DayPace _dayPace;
-
-    /// <summary>The master strip's input: the decibels the whole mix is raised or lowered by before the limiter.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(LimiterInputText))]
-    private double _limiterInput;
-
-    /// <summary>The master strip's output: the loudest the mix may get, in decibels under full scale.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(LimiterCeilingText))]
-    private double _limiterCeiling = Math.Round(AudioSettings.DefaultCeilingDecibels, 2);
-
-    /// <summary>How far the limiter turns the mix down now, as a share of full scale, falling back as a meter does.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ReductionText))]
-    private double _reduction;
-
-    public MusicEditorViewModel(string path, string title, MusicArrangement cue, JsonTypeInfo cueType, JsonTypeInfo trackType, Action edited, ClipCatalog catalog, MusicEditorServices? services = null, FindContentFiles? files = null)
+    public MusicEditorViewModel(string path, string title, MusicArrangement arrangement, JsonTypeInfo arrangementType, JsonTypeInfo layerType, Action edited, ClipCatalog catalog, MusicEditorServices? services = null, FindContentFiles? files = null, UndoHistory? history = null)
     {
-        _path = path;
+        Path = path;
         Title = title;
-        _cue = cue;
-        _services = services ?? new MusicEditorServices();
-        _markEdited = edited;
-        _edited = () =>
-        {
-            edited();
-            Refresh();
-            if (IsPlaying)
-            {
-                Restart();
-            }
-        };
-        _catalog = catalog;
-        _trackType = trackType;
+        _arrangement = arrangement;
+        _hold = edited;
+        _layerType = layerType;
+        _cueType = arrangementType.Options.GetTypeInfo(typeof(MusicCue));
         _files = files;
-        _dayPace = DayPaces[0];
-        _dockHeight = _services.DockHeight();
-        Cue = new DataObjectViewModel("Arrangement", cue, cueType, _edited, files, ["layers", "markers", "tempo", "beatsPerBar", "phraseBars"]) { Icon = "Music" };
-        Tracks = [];
-        foreach (MusicLayer track in cue.Layers)
+        _services = services ?? new MusicEditorServices();
+        Catalog = catalog;
+        Groups = new SoundGroups(_services);
+        Groups.Changed += RefreshGroups;
+        DockHeight = _services.DockHeight();
+        Settings = new DataObjectViewModel("Arrangement", arrangement, arrangementType, Edited, files, ["layers", "cues", "markers", "shots", "tempo", "beatsPerBar", "phraseBars"]) { Icon = "Music" };
+        Arrangement = new ArrangementTimeline(arrangement, catalog);
+        Edits = new ArrangementEdits(Arrangement, EditedOnTimeline, history, this);
+        Arrangement.Timeline.Editor = Edits;
+        Arrangement.Timeline.SelectionChanged += FollowSelection;
+        Layers = [];
+        foreach (MusicLayer layer in arrangement.Layers)
         {
-            Tracks.Add(MakeTrack(track));
+            Layers.Add(MakeLayer(layer));
         }
 
-        Notifiers = [];
-        foreach (MusicMarker marker in cue.Markers)
-        {
-            Notifiers.Add(new NotifierViewModel(marker, _edited));
-        }
-
-        StackEntries = [];
-        LiveRows = [];
-        Rows = [];
-        MixStates = [];
-        Buses = [];
-        foreach (AudioBusType bus in Enum.GetValues<AudioBusType>().Where(bus => bus != AudioBusType.Master).Append(AudioBusType.Master))
-        {
-            Buses.Add(new BusStripViewModel(bus, PushBuses));
-        }
-
-        Sounds = [];
-        Cues = [];
-        Selected = Tracks.FirstOrDefault();
+        Mixer = new MusicMixerViewModel(Layers, _services, () => _arrangement.Bus);
+        CueBar = new CueBarViewModel(arrangement, Trigger, Ask);
+        Transport = new MusicTransportViewModel(path, arrangement, Arrangement.Timeline, _services, Mixer, ShowPlaying);
+        SoundList = new SoundListViewModel(arrangement, catalog, _services, Groups);
+        SelectedLayer = Layers.FirstOrDefault();
         Refresh();
-        RefreshRehearsal();
-        RefreshMix();
-        RefreshLists();
     }
 
     public string Title { get; }
 
-    public string Path => _path;
+    public string Path { get; }
 
-    public ClipCatalog Catalog => _catalog;
+    public ClipCatalog Catalog { get; }
 
-    public DataObjectViewModel Cue { get; }
+    public ArrangementTimeline Arrangement { get; }
 
-    public ObservableCollection<MusicTrackViewModel> Tracks { get; }
+    /// <summary>The arrangement's own values the top bar doesn't hold: its bus, gain and whether it keeps the tempo of the one under it.</summary>
+    public DataObjectViewModel Settings { get; }
 
-    public ObservableCollection<NotifierViewModel> Notifiers { get; }
+    public TimelineViewModel Timeline => Arrangement.Timeline;
 
-    /// <summary>The cues the preview keeps on the stack, the one heard first.</summary>
-    public ObservableCollection<StackEntryViewModel> StackEntries { get; }
+    public ArrangementEdits Edits { get; }
 
-    /// <summary>The Live dock's rows: each track with whether it sounds and what it plays on or waits for.</summary>
-    public ObservableCollection<LiveRowViewModel> LiveRows { get; }
+    public CueBarViewModel CueBar { get; }
 
-    private void RefreshLive()
-    {
-        bool same = LiveRows.Count == Tracks.Count && LiveRows.Select(row => row.Name).SequenceEqual(Tracks.Select(track => track.Track.Name));
-        if (!same)
-        {
-            LiveRows.Clear();
-            foreach (MusicTrackViewModel track in Tracks)
-            {
-                LiveRows.Add(new LiveRowViewModel(track.Track.Name));
-            }
-        }
+    public MusicTransportViewModel Transport { get; }
 
-        for (int index = 0; index < Tracks.Count; index++)
-        {
-            MusicTrackViewModel track = Tracks[index];
-            bool on = IsPlaying && IsLayerOn(track);
-            LiveRows[index].IsOn = on;
-            LiveRows[index].State = on ? "sounding" : DescribeWait(track);
-        }
-    }
+    public MusicMixerViewModel Mixer { get; }
 
-    private string DescribeWait(MusicTrackViewModel track)
-    {
-        if (track.Track.IsRequested)
-        {
-            List<string> areas = Rows.Where(row => row.IsArea && IsAskedBy(track.Track, row.Layers)).Select(row => row.Label.Replace("Rehearsal · ", string.Empty)).ToList();
-            return areas.Count > 0 ? $"in {string.Join(", ", areas)}" : "asked by script";
-        }
+    public SoundListViewModel SoundList { get; }
 
-        if (!track.Track.When.IsEmpty)
-        {
-            IReadOnlyList<RehearsalSpan> hours = MusicPlan.GetHours(track.Track.When);
-            if (hours.Count > 0 && !(hours.Count == 1 && hours[0].On == 0 && hours[0].Off >= MusicPlan.DayHours))
-            {
-                return $"waits for {(int)hours[0].On:00}:00";
-            }
-        }
+    /// <summary>The project's sound groups, from which layers pick their clips and fills.</summary>
+    public SoundGroups Groups { get; }
 
-        return IsPlaying ? "waits" : "plays always";
-    }
+    public ObservableCollection<MusicLayerViewModel> Layers { get; }
 
-    /// <summary>The arrangement's cues laid on the ruler, in bars from its start.</summary>
-    public IReadOnlyList<SectionBand> SectionBands
-    {
-        get
-        {
-            List<SectionBand> bands = [];
-            for (int index = 0; index < _cue.Cues.Count; index++)
-            {
-                MusicCue cue = _cue.Cues[index];
-                bands.Add(new SectionBand(cue.Name, cue.Bar - 1, cue.Bars, index));
-            }
+    /// <summary>The lanes' headers from the top: each layer's, then its fills' under it.</summary>
+    public ObservableCollection<MusicLaneRow> Rows { get; } = [];
 
-            return bands;
-        }
-    }
+    /// <summary>Shows the prompts of an edit that asks first, such as deleting a cue that holds clips; set by the view.</summary>
+    public IArrangementPrompts? Prompts { get; set; }
 
-    /// <summary>Whether a layer is asked for by any of the tags, named.</summary>
-    private static bool IsAskedBy(MusicLayer layer, IEnumerable<string> tags)
-    {
-        foreach (string tag in tags)
-        {
-            Tag asked = new(tag);
-            if (layer.IsAskedBy(asked))
-            {
-                return true;
-            }
-        }
+    [ObservableProperty]
+    public partial MusicLayerViewModel? SelectedLayer { get; set; }
 
-        return false;
-    }
+    /// <summary>The cue the Cue tab shows, or null.</summary>
+    [ObservableProperty]
+    public partial CueViewModel? SelectedCue { get; set; }
 
-    /// <summary>The rehearsal's rows: the music areas of the open scene that ask for this cue's tracks, and scripts that do.</summary>
-    public ObservableCollection<RehearsalRow> Rows { get; }
+    /// <summary>The marker the Marker tab shows, or null.</summary>
+    [ObservableProperty]
+    public partial MarkerViewModel? SelectedMarker { get; set; }
 
-    public ObservableCollection<MixStateViewModel> MixStates { get; }
+    /// <summary>The clip the Clip dock shows, or null.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedInfo), nameof(SelectedFound), nameof(SelectedLength), nameof(HasSelectedClip))]
+    public partial ClipPass? SelectedClip { get; set; }
 
-    public ObservableCollection<BusStripViewModel> Buses { get; }
+    /// <summary>The tab of the side panel: 0 Layer, 1 Cue, 2 Marker.</summary>
+    [ObservableProperty]
+    public partial int SideTab { get; set; }
 
-    public ObservableCollection<SoundItem> Sounds { get; }
+    /// <summary>The tab of the dock under the lanes: 0 Mixer, 1 Clip, 2 Live.</summary>
+    [ObservableProperty]
+    public partial int DockTab { get; set; }
 
-    public ObservableCollection<SoundItem> Cues { get; }
+    [ObservableProperty]
+    public partial bool DockOpen { get; set; } = true;
+
+    [ObservableProperty]
+    public partial double DockHeight { get; set; }
+
+    [ObservableProperty]
+    public partial string Status { get; set; } = string.Empty;
 
     public IReadOnlyList<MusicQuantize> SnapOptions { get; } = Enum.GetValues<MusicQuantize>();
 
-    /// <summary>The paces the day can pass at while an arrangement without a tempo plays; the last holds the hour.</summary>
-    public IReadOnlyList<int> BufferOptions => MusicPreview.BufferOptions;
-
-    /// <summary>The frames the sound device takes at a time while the editor plays.</summary>
-    public int BufferFrames
+    public MusicQuantize Snap
     {
-        get => _services.BufferFrames();
+        get => Arrangement.Snap;
         set
         {
-            if (value <= 0 || value == _services.BufferFrames())
-            {
-                return;
-            }
-
-            _services.SetBufferFrames?.Invoke(value);
+            Arrangement.Snap = value;
             OnPropertyChanged();
-            OnPropertyChanged(nameof(BufferText));
         }
     }
-
-    public const double LimiterRange = 24;
-
-    public string LimiterInputText => FormatDecibels(LimiterInput);
-
-    public string LimiterCeilingText => FormatDecibels(LimiterCeiling);
-
-    /// <summary>The limiter's gain reduction in decibels, or a dash while it lets the mix through.</summary>
-    public string ReductionText
-    {
-        get
-        {
-            double gain = 1 - Reduction;
-            if (gain >= 0.9999)
-            {
-                return "0.0 dB";
-            }
-
-            return FormatDecibels(20 * Math.Log10(gain));
-        }
-    }
-
-    /// <summary>How the sound keeps up, once a second: the mixer's share of the audio thread, late calls since Play, the limiter.</summary>
-    public string AudioText => _readout?.Text ?? string.Empty;
-
-    /// <summary>The readout in sentences, with the longest wait against the buffer and the runtime's pauses.</summary>
-    public string AudioTip => _readout?.Tip ?? string.Empty;
-
-    /// <summary>How late the buffer makes the sound, in milliseconds.</summary>
-    public string BufferText
-    {
-        get
-        {
-            double milliseconds = Math.Round(BufferFrames * 1000.0 / AudioFormat.SampleRate);
-            return $"{milliseconds:0} ms";
-        }
-    }
-
-    public IReadOnlyList<DayPace> DayPaces { get; } = [new DayPace("10 s an hour", 0.1), new DayPace("2 s an hour", 0.5), new DayPace("Held", 0)];
-
-    /// <summary>What the ruler counts, beside the arrangement's name over the lanes' headers.</summary>
-    public string RulerText => IsHours ? "arrangement · hours of the day" : "arrangement · bars";
-
-    public double BarSeconds => MusicPlan.GetBarSeconds(_cue);
-
-    public bool HasTracks => Tracks.Count > 0;
-
-    public bool HasRows => Rows.Count > 0;
-
-    /// <summary>Why nothing is heard, from the preview; empty when all is well.</summary>
-    public string Problem => _preview?.Problem ?? string.Empty;
 
     public decimal Tempo
     {
-        get => (decimal)_cue.Tempo;
+        get => (decimal)_arrangement.Tempo;
         set
         {
-            _cue.Tempo = (float)Math.Clamp(value, 0, 400);
-            OnPropertyChanged();
-            _edited();
+            _arrangement.Tempo = (float)Math.Clamp(value, 0, 400);
+            Edited();
         }
     }
 
     public decimal BeatsPerBar
     {
-        get => _cue.BeatsPerBar;
+        get => _arrangement.BeatsPerBar;
         set
         {
-            _cue.BeatsPerBar = (int)Math.Clamp(value, 1, 16);
-            OnPropertyChanged();
-            _edited();
+            _arrangement.BeatsPerBar = (int)Math.Clamp(value, 1, 16);
+            Edited();
         }
     }
 
     public decimal PhraseBars
     {
-        get => _cue.PhraseBars;
+        get => _arrangement.PhraseBars;
         set
         {
-            _cue.PhraseBars = (int)Math.Clamp(value, 1, 64);
-            OnPropertyChanged();
-            _edited();
+            _arrangement.PhraseBars = (int)Math.Clamp(value, 1, 64);
+            Edited();
         }
     }
 
-    public string BarText => (Math.Floor(Playhead) + 1).ToString("0");
+    public bool HasGrid => Arrangement.HasGrid;
 
-    /// <summary>The playhead as bar, beat and sixteenth, counted from 1: <c>12.2.1</c>.</summary>
-    public string PositionText
-    {
-        get
-        {
-            if (IsHours)
-            {
-                return HourText;
-            }
+    public bool HasLayers => Layers.Count > 0;
 
-            double bar = Math.Floor(Playhead);
-            double beats = (Playhead - bar) * _cue.BeatsPerBar;
-            double beat = Math.Floor(beats);
-            double sixteenth = Math.Floor((beats - beat) * 4);
-            return $"{bar + 1:0}.{beat + 1:0}.{sixteenth + 1:0}";
-        }
-    }
+    /// <summary>The words beside the arrangement's name over the lanes' headers.</summary>
+    public string HeaderNote => HasGrid ? "drag to add a cue" : "hours of the day";
 
-    /// <summary>Whether the cue has no tempo, so its lanes show the hours of the day: the playhead is the time of day it is heard at.</summary>
-    public bool IsHours => _cue.Tempo <= 0;
-
-    private string HourText
-    {
-        get
-        {
-            int minutes = (int)Math.Round(Playhead * 60);
-            return $"{minutes / 60 % 24:00}:{minutes % 60:00}";
-        }
-    }
-
-    public string TimeText
-    {
-        get
-        {
-            if (IsHours)
-            {
-                return HourText;
-            }
-
-            double seconds = Playhead * BarSeconds;
-            int minutes = (int)(seconds / 60);
-            double rest = seconds - (minutes * 60);
-            return $"{minutes}:{rest:00.0}";
-        }
-    }
-
-    public int LayersSounding => Tracks.Count(track => track.Level > 0.0005 || (IsPlaying && !track.Muted && IsLayerOn(track)));
-
-    public string LayersText => $"{Tracks.Count(track => IsPlaying && IsLayerOn(track))} of {Tracks.Count} layers sounding";
-
-    public bool HasMixStates => MixStates.Count > 0;
-
-    public string StateHint => "The game turns these on by itself: indoors, while talking, with the hub open, paused. Each changes some buses' volume or tone. Tick one to hear the arrangement as it will sound then.";
-
-    public string StripHint => "Everything heard goes through here last. The input raises or lowers the whole mix; the limiter then turns down any peak that would pass the output, so the mix never clips. The game starts at the same values (audio.LimiterInput and audio.LimiterCeiling in the project's settings).";
-
-    partial void OnPlayheadChanged(double value)
-    {
-        OnPropertyChanged(nameof(PositionText));
-        OnPropertyChanged(nameof(TimeText));
-        OnPropertyChanged(nameof(BarText));
-    }
-
-    partial void OnIsPlayingChanged(bool value) => OnPropertyChanged(nameof(LayersText));
-
-    /// <summary>Whether a layer's header has room for its chips at the lanes' height.</summary>
-    public bool ShowsLaneDetails => LaneHeight >= LaneDetailHeight;
-
-    partial void OnLaneHeightChanged(double value) => OnPropertyChanged(nameof(ShowsLaneDetails));
-
-    partial void OnDockHeightChanged(double value) => _services.SetDockHeight?.Invoke(value);
-
-    partial void OnLimiterInputChanged(double value)
-    {
-        double clamped = Math.Clamp(value, -LimiterRange, LimiterRange);
-        if (clamped != value)
-        {
-            LimiterInput = clamped;
-            return;
-        }
-
-        PushLimiter();
-    }
-
-    partial void OnLimiterCeilingChanged(double value)
-    {
-        double clamped = Math.Clamp(value, -LimiterRange, 0);
-        if (clamped != value)
-        {
-            LimiterCeiling = clamped;
-            return;
-        }
-
-        PushLimiter();
-    }
-
-    private static string FormatDecibels(double decibels) => string.Create(CultureInfo.InvariantCulture, $"{decibels:0.0} dB");
-
-    /// <summary>Clears every strip's held peak, as clicking a meter does.</summary>
-    [RelayCommand]
-    private void ResetHolds()
-    {
-        foreach (MusicTrackViewModel track in Tracks)
-        {
-            track.PeakHold = 0;
-        }
-
-        foreach (BusStripViewModel bus in Buses)
-        {
-            bus.PeakHold = 0;
-        }
-    }
-
-    private void PushLimiter()
-    {
-        if (_preview is null)
-        {
-            return;
-        }
-
-        _preview.Audio.Settings.LimiterInput.Value = (float)LimiterInput;
-        _preview.Audio.Settings.LimiterCeiling.Value = (float)LimiterCeiling;
-    }
-
-    /// <summary>The transport's loop: <see cref="LoopPlayback"/>.</summary>
-    public bool IsLooping
-    {
-        get => LoopPlayback;
-        set => LoopPlayback = value;
-    }
-
-    partial void OnLoopPlaybackChanged(bool value) => OnPropertyChanged(nameof(IsLooping));
-
-    void ITransport.TogglePlay() => Play();
-
-    /// <summary>Where the selected layer is, under its name in the panel's header: the arrangement and the layer's place in it.</summary>
+    /// <summary>Where the selected layer is, under its name in the panel: "Street / layer 1".</summary>
     public string SelectedPlace
     {
         get
         {
-            if (Selected is not { } selected)
+            if (SelectedLayer is not { } selected)
             {
                 return string.Empty;
             }
 
-            int place = Tracks.IndexOf(selected) + 1;
+            int place = Layers.IndexOf(selected) + 1;
             return $"{Title} / layer {place}";
         }
     }
 
-    partial void OnSelectedChanged(MusicTrackViewModel? oldValue, MusicTrackViewModel? newValue)
+    public ClipInfo? SelectedInfo => SelectedClip is { } clip ? Catalog.Find(clip.Clip.Sound) : null;
+
+    public bool HasSelectedClip => SelectedClip is not null;
+
+    public string SelectedFound => SelectedInfo is { } info ? $"{SoundList.FoundTempo(info):0.0} BPM" : "—";
+
+    public string SelectedLength => SelectedInfo is { } info ? $"{info.Seconds:0.00} s" : "—";
+
+    Task<CueDeleteChoice> IArrangementPrompts.AskDeleteCue(string cue, int clips)
     {
-        if (oldValue is not null)
+        if (Prompts is null)
         {
-            oldValue.IsSelected = false;
+            return Task.FromResult(CueDeleteChoice.KeepClips);
         }
 
-        if (newValue is not null)
-        {
-            newValue.IsSelected = true;
-        }
-
-        OnPropertyChanged(nameof(SelectedPlace));
-        if (SelectedClip is { } clip && clip.Track != newValue)
-        {
-            SelectedClip = null;
-        }
+        return Prompts.AskDeleteCue(cue, clips);
     }
 
-    partial void OnSearchChanged(string value) => RefreshLists();
-
-    private string FirstCueName() => _cue.Cues.Count > 0 ? _cue.Cues[0].Name : string.Empty;
-
-    private bool IsLayerOn(MusicTrackViewModel track) => _preview?.Music.IsLayerOn(track.Track.Name, _cue.Bus) == true;
-
-    private MusicTrackViewModel MakeTrack(MusicLayer track)
+    Task<bool> IArrangementPrompts.Confirm(string question, string detail, string yes)
     {
-        MusicTrackViewModel model = new(track, _trackType, _edited, _files, () => _cue.Tempo, () => _cue.Bus, _markEdited, FirstCueName);
-        model.MixChanged += PushTrackMix;
-        return model;
-    }
-
-    [RelayCommand]
-    private void AddTrack()
-    {
-        MusicLayer track = new() { Name = $"Layer {Tracks.Count + 1}" };
-        _cue.Layers.Add(track);
-        MusicTrackViewModel model = MakeTrack(track);
-        Tracks.Add(model);
-        Selected = model;
-        _edited();
-        RefreshRehearsal();
-    }
-
-    [RelayCommand]
-    private void RemoveSelected()
-    {
-        if (Selected is not { } selected)
+        if (Prompts is null)
         {
-            return;
+            return Task.FromResult(false);
         }
 
-        int index = Tracks.IndexOf(selected);
-        _cue.Layers.Remove(selected.Track);
-        Tracks.Remove(selected);
-        Selected = Tracks.Count > 0 ? Tracks[Math.Min(index, Tracks.Count - 1)] : null;
-        _edited();
-        RefreshRehearsal();
+        return Prompts.Confirm(question, detail, yes);
     }
 
-    /// <summary>Removes what is picked: the cue, else the clip, whose file is taken off its layer, else the layer.</summary>
-    [RelayCommand]
-    private void DeleteSelection()
+    Task<string?> IArrangementPrompts.AskName(string question, string name)
     {
-        if (SelectedCue is { } cue)
+        if (Prompts is null)
         {
-            RemoveNotifier(cue);
-            return;
+            return Task.FromResult<string?>(null);
         }
 
-        if (SelectedClip is { } clip)
-        {
-            ClearClip(clip);
-            return;
-        }
-
-        RemoveSelected();
+        return Prompts.AskName(question, name);
     }
 
-    private void ClearClip(ClipSelection clip)
+    /// <summary>Runs the preview a step; an edit made while playing is heard from the next step on.</summary>
+    public void Tick(TimeSpan elapsed)
     {
-        MusicTrackViewModel track = clip.Track;
-        switch (clip.Clip.Kind)
+        if (_restart)
         {
-            case ArrangementKind.FillIn:
-                track.SetFill(MusicFillKind.In, string.Empty);
-                break;
-            case ArrangementKind.FillOut:
-                track.SetFill(MusicFillKind.Out, string.Empty);
-                break;
-            default:
-                track.Loop = string.Empty;
-                break;
+            _restart = false;
+            Transport.Restart();
         }
 
-        SelectedClip = null;
-        _edited();
+        Transport.Tick(elapsed);
     }
 
-    /// <summary>Picks a layer by its lane or its header; the cue picked before is let go.</summary>
-    public void SelectLayer(MusicTrackViewModel layer)
-    {
-        SelectedCue = null;
-        SelectedClip = null;
-        Selected = layer;
-    }
-
-    [RelayCommand]
-    private void MoveUp() => Move(-1);
-
-    [RelayCommand]
-    private void MoveDown() => Move(1);
-
-    private void Move(int by)
-    {
-        if (Selected is not { } selected)
-        {
-            return;
-        }
-
-        int index = Tracks.IndexOf(selected);
-        int target = index + by;
-        if (target < 0 || target >= Tracks.Count)
-        {
-            return;
-        }
-
-        Tracks.Move(index, target);
-        _cue.Layers.RemoveAt(index);
-        _cue.Layers.Insert(target, selected.Track);
-        OnPropertyChanged(nameof(SelectedPlace));
-        _edited();
-    }
-
-    [RelayCommand]
-    private void AddNotifier() => AddNotifierAt(Math.Floor(Playhead));
-
-    /// <summary>Places a cue once on the timeline at a bar counted from 0 with fractions, snapped to a quarter bar, and selects it.</summary>
-    public void AddNotifierAt(double bar)
-    {
-        double snapped = Math.Round(Math.Clamp(bar, 0, TotalBars - 0.25) * 4) / 4;
-        MusicMarker marker = new() { Name = $"Marker {Notifiers.Count + 1}", Bar = snapped + 1 };
-        _cue.Markers.Add(marker);
-        NotifierViewModel added = new(marker, _edited);
-        Notifiers.Add(added);
-        SelectedCue = added;
-        SideTab = 1;
-        _edited();
-    }
-
-    public void RemoveNotifier(NotifierViewModel notifier)
-    {
-        _cue.Markers.Remove(notifier.Marker);
-        Notifiers.Remove(notifier);
-        if (SelectedCue == notifier)
-        {
-            SelectedCue = null;
-        }
-
-        _edited();
-    }
-
-    [RelayCommand]
-    private void RemoveSelectedCue()
-    {
-        if (SelectedCue is { } cue)
-        {
-            RemoveNotifier(cue);
-        }
-    }
-
-    public void MoveNotifier(NotifierViewModel notifier, double bar)
-    {
-        double snapped = Math.Round(Math.Clamp(bar, 0, TotalBars - 0.25) * 4) / 4;
-        notifier.Marker.Bar = snapped + 1;
-        notifier.Refresh();
-        _edited();
-    }
-
-    /// <summary>Selects a cue of the timeline and shows its settings in the Cue tab.</summary>
-    public void SelectCue(NotifierViewModel? cue)
-    {
-        SelectedCue = cue;
-        if (cue is not null)
-        {
-            SideTab = 1;
-        }
-    }
-
-    /// <summary>Picks the bars between two points of the timeline to play in a loop; the transport's loop then keeps to them.</summary>
-    public void SetLoopRange(double from, double to)
-    {
-        double start = Math.Clamp(Math.Min(from, to), 0, TotalBars);
-        double end = Math.Clamp(Math.Max(from, to), 0, TotalBars);
-        if (end - start < 0.25)
-        {
-            ClearLoopRange();
-            return;
-        }
-
-        LoopStart = start;
-        LoopEnd = end;
-        HasLoopRange = true;
-        LoopPlayback = true;
-    }
-
-    [RelayCommand]
-    private void ClearLoopRange()
-    {
-        HasLoopRange = false;
-        LoopStart = 0;
-        LoopEnd = 0;
-    }
-
-    /// <summary>Pushes a cue of Content over the one playing, as the game does for the hub's song; plays the cue first when nothing plays.</summary>
-    [RelayCommand]
-    private void PushCue(string? path)
-    {
-        if (string.IsNullOrEmpty(path))
-        {
-            return;
-        }
-
-        if (!IsPlaying)
-        {
-            Play();
-        }
-
-        _preview?.Music.Push(path);
-    }
-
-    /// <summary>Takes the arrangement on top off the stack; the one below continues where it was held.</summary>
-    [RelayCommand]
-    private void PopCue() => _preview?.Music.Pop(_cue.Bus);
-
-    private void FollowStack()
-    {
-        if (_preview is null)
-        {
-            return;
-        }
-
-        IReadOnlyList<MusicStackEntry> stack = _preview.Music.GetStack(_cue.Bus);
-        bool same = stack.Count == StackEntries.Count && stack.Select(entry => entry.Arrangement).SequenceEqual(StackEntries.Select(entry => entry.Name));
-        if (!same)
-        {
-            StackEntries.Clear();
-            foreach (MusicStackEntry entry in stack)
-            {
-                StackEntries.Add(new StackEntryViewModel(entry.Arrangement));
-            }
-        }
-
-        for (int index = 0; index < stack.Count; index++)
-        {
-            MusicStackEntry entry = stack[index];
-            StackEntryViewModel row = StackEntries[index];
-            row.IsTop = index == 0;
-            row.State = entry.IsHeld
-                ? $"held at bar {entry.Bar:0.#} · {entry.Layers} layers"
-                : $"on top · bar {entry.Bar:0.#}";
-        }
-    }
-
+    /// <summary>Lays every part out again after the arrangement changed.</summary>
     public void Refresh()
     {
-        _catalog.Forget();
-        Layout();
+        Catalog.Forget();
+        Arrangement.Refresh();
+        RefreshParts();
     }
 
-    private void Layout()
+    /// <summary>Shows the whole arrangement the first time the lanes have a width; later views keep the zoom left.</summary>
+    public void FitOnce()
     {
-        List<RehearsalSpan> spans = Rows.Select(row => row.Span).ToList();
-        for (int index = 0; index < Tracks.Count; index++)
+        if (_fitted)
         {
-            MusicTrackViewModel track = Tracks[index];
-            track.Index = index;
-            track.Refresh(_cue, _catalog, SpansFor(track, spans), TotalBars);
-        }
-
-        OnPropertyChanged(nameof(BarSeconds));
-        OnPropertyChanged(nameof(HasTracks));
-        OnPropertyChanged(nameof(Tempo));
-        OnPropertyChanged(nameof(IsHours));
-        OnPropertyChanged(nameof(RulerText));
-        OnPropertyChanged(nameof(BeatsPerBar));
-        OnPropertyChanged(nameof(PhraseBars));
-        OnPropertyChanged(nameof(PositionText));
-        OnPropertyChanged(nameof(TimeText));
-        OnPropertyChanged(nameof(LayersText));
-        RefreshLive();
-    }
-
-    private IReadOnlyList<RehearsalSpan> SpansFor(MusicTrackViewModel track, IReadOnlyList<RehearsalSpan> all)
-    {
-        List<RehearsalSpan> spans = [];
-        foreach (RehearsalRow row in Rows)
-        {
-            if (IsAskedBy(track.Track, row.Layers))
-            {
-                spans.Add(row.Span);
-            }
-        }
-
-        return spans;
-    }
-
-    /// <summary>Builds the rehearsal's rows from the open scene's music areas and from scripts, for every track that is played on request.</summary>
-    public void RefreshRehearsal()
-    {
-        Dictionary<string, RehearsalSpan> kept = Rows.ToDictionary(row => row.Label, row => row.Span);
-        Rows.Clear();
-        List<MusicLayer> wanted = Tracks.Where(track => track.ByRequest).Select(track => track.Track).ToList();
-        HashSet<MusicLayer> covered = [];
-        int index = 0;
-        foreach (RehearsalSource source in _services.Areas())
-        {
-            string[] layers = source.Layers.Where(layer => wanted.Any(track => IsAskedBy(track, [layer]))).ToArray();
-            if (layers.Length == 0)
-            {
-                continue;
-            }
-
-            covered.UnionWith(wanted.Where(track => IsAskedBy(track, layers)));
-            AddRow(new RehearsalRow(source.Name, layers, true, DefaultSpan(index++)), kept);
-        }
-
-        foreach (MusicLayer track in wanted.Where(track => !covered.Contains(track)))
-        {
-            string asked = track.Triggers.Count > 0 ? track.Triggers[0].Name : track.Name;
-            AddRow(new RehearsalRow(asked, [asked], false, DefaultSpan(index++)), kept);
-        }
-
-        OnPropertyChanged(nameof(HasRows));
-        Layout();
-    }
-
-    private void AddRow(RehearsalRow row, Dictionary<string, RehearsalSpan> kept)
-    {
-        if (kept.TryGetValue(row.Label, out RehearsalSpan span))
-        {
-            row.Span = span;
-        }
-
-        Rows.Add(row);
-    }
-
-    private RehearsalSpan DefaultSpan(int index)
-    {
-        double phrase = Math.Max(1, _cue.PhraseBars);
-        double on = Math.Min(TotalBars - 4, phrase + (index * phrase));
-        return new RehearsalSpan(on, on + (phrase * 2));
-    }
-
-    public void SetSpan(RehearsalRow row, RehearsalSpan span)
-    {
-        row.Span = span;
-        Layout();
-    }
-
-    /// <summary>Reads the project's mix states again, keeping those that are on.</summary>
-    public void RefreshMix()
-    {
-        HashSet<string> on = MixStates.Where(state => state.IsOn).Select(state => state.Name).ToHashSet();
-        MixStates.Clear();
-        MixSet mix = _services.Mix();
-        foreach (MixState state in mix.States)
-        {
-            MixStateViewModel model = new(state, PushMixState) { IsOn = on.Contains(state.Name) };
-            MixStates.Add(model);
-        }
-
-        OnPropertyChanged(nameof(HasMixStates));
-    }
-
-    public void RefreshLists()
-    {
-        Sounds.Clear();
-        Cues.Clear();
-        foreach (string path in _services.Sounds())
-        {
-            if (Matches(path))
-            {
-                Sounds.Add(new SoundItem(path, Describe));
-            }
-        }
-
-        foreach (string path in _services.Cues())
-        {
-            if (Matches(path))
-            {
-                Cues.Add(new SoundItem(path, DescribeCue));
-            }
-        }
-    }
-
-    private bool Matches(string path) => Search.Length == 0 || path.Contains(Search, StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>A sound file as the lists show it: its bars at the cue's tempo, and the tempo its length says when that is not the cue's.</summary>
-    private string Describe(string path)
-    {
-        if (!path.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) && !path.EndsWith(".ogg", StringComparison.OrdinalIgnoreCase))
-        {
-            return "sound";
-        }
-
-        ClipInfo? info = _catalog.Find(path);
-        if (info is null)
-        {
-            return "can't be read";
-        }
-
-        double found = FoundTempo(info);
-        double bars = Math.Max(1, Math.Round(info.Seconds / BarSeconds));
-        string text = $"{bars:0} bars";
-        if (_cue.Tempo > 0 && Math.Abs(found - _cue.Tempo) > 0.5)
-        {
-            return $"{text} · {found:0.#} → {_cue.Tempo:0}";
-        }
-
-        return $"{text} · {_cue.Tempo:0}";
-    }
-
-    private static string DescribeCue(string path)
-    {
-        return "cue";
-    }
-
-    /// <summary>The tempo a file would have if it were a whole number of bars of the cue's meter long.</summary>
-    public double FoundTempo(ClipInfo info)
-    {
-        double barSeconds = BarSeconds;
-        double bars = Math.Max(1, Math.Round(info.Seconds / barSeconds));
-        return bars * _cue.BeatsPerBar * 60 / info.Seconds;
-    }
-
-    /// <summary>Gives a track the sound file as its loop, or fill-in or fill-out when its name says so.</summary>
-    public void Assign(string file, MusicTrackViewModel track)
-    {
-        string name = System.IO.Path.GetFileNameWithoutExtension(file);
-        if (name.Contains("FillIn", StringComparison.OrdinalIgnoreCase))
-        {
-            track.SetFill(MusicFillKind.In, file);
-        }
-        else if (name.Contains("FillOut", StringComparison.OrdinalIgnoreCase))
-        {
-            track.SetFill(MusicFillKind.Out, file);
-        }
-        else
-        {
-            track.Loop = file;
-            if (track.Track.Name.StartsWith("Track ", StringComparison.Ordinal))
-            {
-                track.Track.Name = name;
-            }
-        }
-
-        Selected = track;
-        _edited();
-        RefreshRehearsal();
-    }
-
-    /// <summary>Drops a sound on the lanes: on a track's lane, it becomes that track's clip; below them, it makes a track.</summary>
-    public void DropSound(string file, int row)
-    {
-        if (row >= 0 && row < Tracks.Count)
-        {
-            Assign(file, Tracks[row]);
             return;
         }
 
-        MusicLayer track = new() { Name = System.IO.Path.GetFileNameWithoutExtension(file) };
-        _cue.Layers.Add(track);
-        MusicTrackViewModel model = MakeTrack(track);
-        Tracks.Add(model);
-        Assign(file, model);
+        _fitted = true;
+        Timeline.Fit();
+    }
+
+    /// <summary>Presses the cue of a number key while the lanes have focus; false when there is none.</summary>
+    public bool PressKey(int number) => CueBar.PressKey(number);
+
+    /// <summary>
+    /// Drops a sound on the lanes: on a layer's lane a clip, on a fills lane a fill, below them a new layer named after it. A sound in
+    /// no group joins the group of the lane it lands on; one in another group moves to it only when the user says so.
+    /// </summary>
+    public async Task DropSound(string file, TimelineLane? lane, double time)
+    {
+        switch (lane?.Source)
+        {
+            case MusicLayer layer:
+                if (!await JoinGroup(file, layer.Group, layer))
+                {
+                    return;
+                }
+
+                Edits.DropClip(layer, file, time);
+                Select(layer);
+                break;
+            case LayerFills fills:
+                if (!await JoinGroup(file, fills.Layer.FillGroup, fills.Layer))
+                {
+                    return;
+                }
+
+                if (Edits.DropFill(fills.Layer, file, time) is null)
+                {
+                    Status = "Fills play at a cue's edge: make a cue first.";
+                }
+
+                break;
+            default:
+                MusicLayer made = new() { Name = System.IO.Path.GetFileNameWithoutExtension(file) };
+                _arrangement.Layers.Add(made);
+                Layers.Add(MakeLayer(made));
+                Edits.DropClip(made, file, time);
+                Select(made);
+                break;
+        }
+    }
+
+    /// <summary>Puts sounds in a group, taking them out of the one they were in.</summary>
+    public void SetGroup(IReadOnlyCollection<string> paths, Tag group) => Groups.SetGroup(paths, group);
+
+    /// <summary>Takes sounds out of their groups, asking first when clips use them.</summary>
+    public async Task RemoveFromGroup(IReadOnlyCollection<string> paths)
+    {
+        int clips = paths.Sum(path => Groups.CountClipsUsing(path, _arrangement, Path, null));
+        if (clips > 0)
+        {
+            string question = paths.Count == 1 ? "Take 1 sound out of its group?" : $"Take {paths.Count} sounds out of their groups?";
+            string them = paths.Count == 1 ? "it" : "them";
+            string uses = clips == 1 ? "1 clip uses" : $"{clips} clips use";
+            string keeps = clips == 1 ? "keeps its sound" : "keep their sounds";
+            IArrangementPrompts prompts = this;
+            if (!await prompts.Confirm(question, $"{uses} {them} and {keeps}.", "Take out"))
+            {
+                return;
+            }
+        }
+
+        Groups.SetGroup(paths, Tag.None);
+    }
+
+    /// <summary>Asks for a new group's name and puts the sounds given in it.</summary>
+    public async Task NewGroup(IReadOnlyCollection<string> paths)
+    {
+        IArrangementPrompts prompts = this;
+        string? name = await prompts.AskName("New group", $"Group {Groups.All.Count + 1}");
+        if (name is null)
+        {
+            return;
+        }
+
+        Tag group = Groups.AddGroup(name);
+        if (group.IsValid && paths.Count > 0)
+        {
+            Groups.SetGroup(paths, group);
+        }
+    }
+
+    /// <summary>Asks for a group's new name and renames it in the project's files, its sounds and the layers.</summary>
+    public async Task RenameGroup(Tag group)
+    {
+        string current = SoundGroups.NameOf(group);
+        IArrangementPrompts prompts = this;
+        string? name = await prompts.AskName($"Rename the group {current}", current);
+        if (name is null)
+        {
+            return;
+        }
+
+        if (!Groups.RenameGroup(group, name, _arrangement, out string? why))
+        {
+            Status = why ?? $"The group can't be renamed {name}.";
+            return;
+        }
+
+        Edited();
+    }
+
+    /// <summary>Deletes a group from its sounds and the layers, asking first and naming the layers that pick from it.</summary>
+    public async Task DeleteGroup(Tag group)
+    {
+        IReadOnlyList<string> layers = Groups.LayersUsing(group, _arrangement);
+        if (layers.Count > 0)
+        {
+            string name = SoundGroups.NameOf(group);
+            string detail = layers.Count == 1
+                ? $"{layers[0]} picks from it; it keeps its clips and fills."
+                : $"{JoinNames(layers)} pick from it; they keep their clips and fills.";
+            IArrangementPrompts prompts = this;
+            if (!await prompts.Confirm($"Delete the group {name}?", detail, "Delete"))
+            {
+                return;
+            }
+        }
+
+        if (!Groups.DeleteGroup(group, _arrangement, out string? why))
+        {
+            Status = why ?? "The group can't be deleted.";
+        }
+
+        Edited();
+    }
+
+    /// <summary>The list a clip's triangle opens, or null for an item that is not a clip.</summary>
+    public ClipChoicesViewModel? OpenChoices(TimelineItem item)
+    {
+        if (item.Source is not ClipPass pass)
+        {
+            return null;
+        }
+
+        return new ClipChoicesViewModel(pass, Arrangement, Groups, Edits);
+    }
+
+    /// <summary>Swaps a clip to the next sound of its layer's group (1) or the one before (-1), as the wheel over its triangle does.</summary>
+    public void StepChoices(TimelineItem item, int step) => OpenChoices(item)?.Step(step);
+
+    /// <summary>Plays a sound file as it is through the preview, as a row of a clip's choices does under the pointer; null stops it.</summary>
+    public void Audition(string? file)
+    {
+        if (_services.Preview?.Invoke() is not { } preview)
+        {
+            return;
+        }
+
+        preview.Audio.Stop(_audition);
+        _audition = SoundHandle.None;
+        if (file is not null)
+        {
+            _audition = preview.Audio.Play(file);
+        }
+    }
+
+    /// <summary>Shows a layer in the Layer tab, where its group is picked.</summary>
+    public void ShowGroupOf(MusicLayer layer)
+    {
+        Select(layer);
+        SideTab = 0;
+    }
+
+    /// <summary>Puts a sound on the selected layer at the cursor, or on a new layer when none is selected.</summary>
+    public Task DropOnSelected(string file)
+    {
+        TimelineLane? lane = Timeline.Lanes.FirstOrDefault(each => SelectedLayer is { } selected && each.Source == selected.Layer);
+        return DropSound(file, lane, Timeline.Cursor);
     }
 
     /// <summary>Imports sound files from the disk into the project's Content and lists them.</summary>
@@ -1051,13 +450,13 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         }
 
         IReadOnlyList<string> imported = _services.Import(files);
-        RefreshLists();
+        SoundList.Refresh();
         Status = imported.Count == 1 ? $"Imported {imported[0]}" : $"Imported {imported.Count} sound files";
         return imported.Count;
     }
 
-    /// <summary>Imports sound files dropped on the lanes and gives the first to the lane they were dropped on.</summary>
-    public void ImportAndDrop(IReadOnlyList<string> files, int row)
+    /// <summary>Imports sound files dropped on the lanes and drops the first where they fell, the rest as new layers.</summary>
+    public async Task ImportAndDrop(IReadOnlyList<string> files, TimelineLane? lane, double time)
     {
         if (_services.Import is null)
         {
@@ -1066,107 +465,87 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         }
 
         IReadOnlyList<string> imported = _services.Import(files);
-        RefreshLists();
+        SoundList.Refresh();
         Status = $"Imported {imported.Count} sound file(s)";
         for (int index = 0; index < imported.Count; index++)
         {
-            DropSound(imported[index], index == 0 ? row : Tracks.Count);
+            TimelineLane? target = index == 0 ? lane : null;
+            await DropSound(imported[index], target, time);
         }
     }
 
     public void OpenFile(string path) => _services.Open?.Invoke(path);
 
-    [RelayCommand]
-    private void EditMix() => _services.OpenMix?.Invoke();
+    /// <summary>Shows a content file in the Content drawer.</summary>
+    public void Reveal(string path) => _services.Reveal?.Invoke(path);
 
-    [RelayCommand]
-    private void ShowMixer()
+    /// <summary>Picks a layer by its header and shows it in the Layer tab.</summary>
+    public void SelectLayer(MusicLayerViewModel layer)
     {
-        DockTab = 0;
-        DockOpen = true;
+        SelectedLayer = layer;
+        SideTab = 0;
     }
 
     [RelayCommand]
-    private void ShowLive()
+    private void AddLayer()
     {
-        DockTab = 2;
-        DockOpen = true;
+        MusicLayer layer = new() { Name = $"Layer {Layers.Count + 1}" };
+        _arrangement.Layers.Add(layer);
+        MusicLayerViewModel model = MakeLayer(layer);
+        Layers.Add(model);
+        SelectedLayer = model;
+        Edited();
     }
 
     [RelayCommand]
-    private void ShowClip()
+    private void RemoveLayer()
     {
-        DockTab = 1;
-        DockOpen = true;
-    }
-
-    [RelayCommand]
-    private void ZoomIn() => BarWidth = Math.Min(MaxBarWidth, BarWidth * 1.25);
-
-    [RelayCommand]
-    private void ZoomOut() => BarWidth = Math.Max(MinBarWidth, BarWidth / 1.25);
-
-    /// <summary>Zooms so that every bar of the lanes fits into a width in pixels.</summary>
-    public void FitTo(double width) => BarWidth = Math.Clamp(width / TotalBars, MinBarWidth, MaxBarWidth);
-
-    /// <summary>Widens the bars by turns of the wheel (narrows them for turns back), as every timeline's wheel zooms its time.</summary>
-    public void ZoomBars(double notches)
-    {
-        double scale = Math.Pow(TimeRange.ZoomPerStep, notches);
-        BarWidth = Math.Clamp(BarWidth * scale, MinBarWidth, MaxBarWidth);
-    }
-
-    /// <summary>Makes the lanes taller by turns of the wheel with Ctrl (shorter for turns back), in whole pixels so the headers keep in line.</summary>
-    public void ScaleLanes(double notches)
-    {
-        double scale = Math.Pow(TimeRange.ZoomPerStep, notches);
-        double height = Math.Clamp(LaneHeight * scale, MinLaneHeight, MaxLaneHeight);
-        LaneHeight = Math.Round(height);
-    }
-
-    /// <summary>Selects a clip of a track: the clip dock shows it, and its track is the selected one.</summary>
-    public void SelectClip(MusicTrackViewModel track, ArrangementClip clip)
-    {
-        SelectedCue = null;
-        Selected = track;
-        SelectedClip = new ClipSelection(track, clip);
-        DockTab = 1;
-    }
-
-    /// <summary>Sets the track's loop length in bars from dragging its clip's right edge.</summary>
-    public void SetLoopBars(MusicTrackViewModel track, int bars)
-    {
-        track.LoopBars = Math.Clamp(bars, 1, 256);
-        _edited();
-    }
-
-    public void SetFade(MusicTrackViewModel track, bool fadeIn, double bars)
-    {
-        float seconds = (float)Math.Clamp(bars * BarSeconds, 0, 600);
-        seconds = MathF.Round(seconds * 20) / 20;
-        if (fadeIn)
-        {
-            track.Track.FadeIn = seconds;
-        }
-        else
-        {
-            track.Track.FadeOut = seconds;
-        }
-
-        _edited();
-    }
-
-    /// <summary>Sets the loop's tempo to the one its length says, so it is stretched to the cue only when it truly differs.</summary>
-    [RelayCommand]
-    private void FitToCue()
-    {
-        if (SelectedClip is not { } clip || _catalog.Find(clip.Track.Loop) is not { } info)
+        if (SelectedLayer is not { } selected)
         {
             return;
         }
 
-        clip.Track.Track.Tempo = (float)Math.Round(FoundTempo(info), 2);
-        _edited();
+        int index = Layers.IndexOf(selected);
+        _arrangement.Layers.Remove(selected.Layer);
+        Layers.Remove(selected);
+        SelectedLayer = Layers.Count > 0 ? Layers[Math.Min(index, Layers.Count - 1)] : null;
+        Edited();
+    }
+
+    [RelayCommand]
+    private void MoveUp() => MoveLayer(-1);
+
+    [RelayCommand]
+    private void MoveDown() => MoveLayer(1);
+
+    /// <summary>Places a marker at the cursor, on the selected layer.</summary>
+    [RelayCommand]
+    private void AddMarker()
+    {
+        MusicMarker marker = Edits.AddMarker(Timeline.Cursor, SelectedLayer?.Layer);
+        ShowMarker(marker);
+    }
+
+    [RelayCommand]
+    private void ShowMixer() => ShowDock(0);
+
+    [RelayCommand]
+    private void ShowClip() => ShowDock(1);
+
+    [RelayCommand]
+    private void ShowLive() => ShowDock(2);
+
+    /// <summary>Sets the clip's layer to the tempo its file's length says, so it is stretched only when it truly differs.</summary>
+    [RelayCommand]
+    private void FitToCue()
+    {
+        if (SelectedInfo is not { } info || SelectedClip is not { } clip)
+        {
+            return;
+        }
+
+        clip.Layer.Tempo = (float)Math.Round(SoundList.FoundTempo(info), 2);
+        Edited();
     }
 
     [RelayCommand]
@@ -1174,386 +553,303 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
     {
         if (SelectedClip is { } clip)
         {
-            clip.Track.Track.Tempo = 0;
-            _edited();
+            clip.Layer.Tempo = 0;
+            Edited();
         }
     }
 
-    public ClipInfo? SelectedInfo => SelectedClip is { } clip ? _catalog.Find(clip.Track.Loop) : null;
-
-    public string SelectedFound => SelectedInfo is { } info ? $"{FoundTempo(info):0.0} BPM" : "—";
-
-    public string SelectedLength => SelectedInfo is { } info ? $"{info.Seconds:0.00} s" : "—";
-
-    partial void OnSelectedClipChanged(ClipSelection? value)
+    private void ShowDock(int tab)
     {
-        OnPropertyChanged(nameof(SelectedInfo));
-        OnPropertyChanged(nameof(SelectedFound));
-        OnPropertyChanged(nameof(SelectedLength));
+        DockTab = tab;
+        DockOpen = true;
     }
 
-    /// <summary>Opens the preview, once, and plays the cue from the playhead.</summary>
-    [RelayCommand]
-    private void Play()
+    private void MoveLayer(int by)
     {
-        if (IsPlaying)
-        {
-            Pause();
-            return;
-        }
-
-        EnsurePreview();
-        if (_preview is null)
-        {
-            Status = "Nothing can be played here.";
-            return;
-        }
-
-        IsPlaying = true;
-        _readout?.Reset();
-        ResetHolds();
-        Restart();
-    }
-
-    [RelayCommand]
-    private void Pause()
-    {
-        if (!IsPlaying)
+        if (SelectedLayer is not { } selected)
         {
             return;
         }
 
-        _preview?.Music.StopNow(_cue.Bus);
-        ReleaseRows();
-        IsPlaying = false;
-    }
-
-    /// <summary>Stops; stopped already, it goes back to the start.</summary>
-    [RelayCommand]
-    public void Stop()
-    {
-        if (IsPlaying)
-        {
-            Pause();
-            return;
-        }
-
-        Playhead = 0;
-    }
-
-    [RelayCommand]
-    private void ToggleLoop() => LoopPlayback = !LoopPlayback;
-
-    private void EnsurePreview()
-    {
-        if (_preview is null && _services.Preview is { } open)
-        {
-            _preview = open();
-            PushBuses();
-            PushLimiter();
-            OnPropertyChanged(nameof(Problem));
-            foreach (MixStateViewModel state in MixStates)
-            {
-                PushMixState(state);
-            }
-        }
-    }
-
-    /// <summary>Starts the cue again at the playhead, as after a seek or an edit.</summary>
-    private void Restart()
-    {
-        if (_preview is null)
+        int index = Layers.IndexOf(selected);
+        int target = index + by;
+        if (target < 0 || target >= Layers.Count)
         {
             return;
         }
 
-        ReleaseRows();
-        _preview.Music.IgnoreConditions = !IsHours;
-        if (IsHours)
-        {
-            _preview.SetHour(Playhead);
-            _preview.Music.Preview(_path, _cue, 1);
-        }
-        else
-        {
-            _preview.Music.Preview(_path, _cue, Playhead + 1);
-        }
-
-        _startedAt = Playhead;
-        foreach (MusicTrackViewModel track in Tracks)
-        {
-            PushTrackMix(track);
-        }
+        Layers.Move(index, target);
+        _arrangement.Layers.RemoveAt(index);
+        _arrangement.Layers.Insert(target, selected.Layer);
+        Edited();
     }
 
-    /// <summary>Moves the playhead to a bar of the lanes, from 0, snapped; playing, the music jumps there.</summary>
-    public void SeekTo(double bars)
+    private MusicLayerViewModel MakeLayer(MusicLayer layer)
     {
-        double unit = IsHours ? 0.25 : MusicGrid.GetUnit(_cue, Snap);
-        double clamped = Math.Clamp(bars, 0, TotalBars);
-        if (unit > 0)
-        {
-            clamped = Math.Round(clamped / unit) * unit;
-        }
-
-        Playhead = clamped;
-        if (IsPlaying && _preview is not null)
-        {
-            ReleaseRows();
-            if (IsHours)
-            {
-                _preview.SetHour(Playhead);
-            }
-            else
-            {
-                _preview.Music.Seek(Playhead + 1, _cue.Bus);
-            }
-        }
+        MusicLayerViewModel model = new(layer, _layerType, Edited, _files, () => _arrangement.Tempo, () => _arrangement.Bus, _hold, Groups);
+        model.MixChanged += changed => Mixer.PushLayer(changed);
+        model.GroupChanged += changed => _ = OfferGroup(changed.Layer);
+        return model;
     }
 
-    private void ReleaseRows()
+    private static string JoinNames(IReadOnlyList<string> names)
     {
-        foreach (RehearsalRow row in Rows)
-        {
-            if (row.Asking)
-            {
-                row.Asking = false;
-                LanesRevision++;
-                foreach (string layer in row.Layers)
-                {
-                    Tag asked = new(layer);
-                    _preview?.Music.Release(asked);
-                }
-            }
-        }
-    }
-
-    /// <summary>Runs the preview a step and follows it: the playhead, the rows asking for tracks, the meters.</summary>
-    public void Tick(TimeSpan elapsed)
-    {
-        if (_preview is null)
-        {
-            return;
-        }
-
-        _preview.Tick(elapsed);
-        if (IsPlaying)
-        {
-            FollowStack();
-            RefreshLive();
-            if (IsHours)
-            {
-                RunDay(elapsed);
-            }
-            else if (_preview.Music.GetCurrent(_cue.Bus) is not null)
-            {
-                MusicStackEntry? own = _preview.Music.GetStack(_cue.Bus).Cast<MusicStackEntry?>().FirstOrDefault(entry => entry!.Value.Arrangement == _path);
-                MusicPosition position = _preview.Music.GetPosition(_cue.Bus);
-                double bars = own is { } entry ? entry.Bar - 1 : position.Bars;
-                if (bars >= 0)
-                {
-                    Playhead = bars;
-                }
-            }
-
-            double end = HasLoopRange ? LoopEnd : TotalBars;
-            if (Playhead >= end)
-            {
-                if (LoopPlayback)
-                {
-                    SeekTo(HasLoopRange ? LoopStart : 0);
-                }
-                else
-                {
-                    Pause();
-                }
-            }
-
-            FollowRows();
-        }
-
-        foreach (MusicTrackViewModel track in Tracks)
-        {
-            double peak = _preview.Music.TakeLayerLevel(track.Track.Name, _cue.Bus);
-            track.Level = MeterBallistics.Follow(track.Level, peak, elapsed);
-            track.PeakHold = Math.Max(track.PeakHold, peak);
-        }
-
-        foreach (BusStripViewModel bus in Buses)
-        {
-            double peak = _preview.Mixer.TakeBusPeak(bus.Bus);
-            bus.Level = MeterBallistics.Follow(bus.Level, peak, elapsed);
-            bus.PeakHold = Math.Max(bus.PeakHold, peak);
-        }
-
-        RefreshSounding();
-        string layers = LayersText;
-        if (layers != _shownLayers)
-        {
-            _shownLayers = layers;
-            OnPropertyChanged(nameof(LayersText));
-        }
-
-        ReadAudio(elapsed);
+        string head = string.Join(", ", names.Take(names.Count - 1));
+        return $"{head} and {names[^1]}";
     }
 
     /// <summary>
-    /// Marks the strips of the layers heard now and of the buses they reach, and the master while any bus is heard; the rest show
-    /// faint. It follows what plays, not the meters, so a strip keeps still between the beats.
+    /// Puts a sound dropped on a lane of a group in it: silently when it is in none, after asking when it is in another, since that
+    /// takes it from the layers set to the other. False when the user said no, so nothing is dropped.
     /// </summary>
-    private void RefreshSounding()
+    private async Task<bool> JoinGroup(string file, Tag group, MusicLayer layer)
     {
-        bool anySolo = Tracks.Any(track => track.Soloed);
-        foreach (MusicTrackViewModel track in Tracks)
+        Tag current = Groups.GroupOf(file);
+        if (!group.IsValid || current == group)
         {
-            bool soloedOut = anySolo && !track.Soloed;
-            track.IsSounding = IsPlaying && !track.Muted && !soloedOut && IsLayerOn(track);
+            return true;
         }
 
-        bool pushed = IsPlaying && StackEntries.Count > 0 && StackEntries[0].Name != _path;
-        bool anyBusSolo = Buses.Any(bus => bus.Soloed);
-        bool heard = false;
-        BusStripViewModel? master = null;
-        foreach (BusStripViewModel bus in Buses)
+        if (current.IsValid)
         {
-            if (bus.Bus == AudioBusType.Master)
+            string from = SoundGroups.NameOf(current);
+            string to = SoundGroups.NameOf(group);
+            int clips = Groups.CountClipsUsing(file, _arrangement, Path, layer);
+            string uses = clips == 1 ? "1 clip elsewhere uses it." : $"{clips} clips elsewhere use it.";
+            IArrangementPrompts prompts = this;
+            if (!await prompts.Confirm($"This sound is in {from}. Change its group to {to}?", $"{uses} Layers set to {from} no longer list it.", "Change group"))
             {
-                master = bus;
-                continue;
+                return false;
             }
-
-            bool soloedOut = anyBusSolo && !bus.Soloed;
-            bool fed = (pushed && bus.Bus == _cue.Bus) || Tracks.Any(track => track.IsSounding && track.Bus == bus.Bus);
-            bus.IsSounding = !bus.Muted && !soloedOut && fed;
-            heard |= bus.IsSounding;
         }
 
-        if (master is not null)
-        {
-            master.IsSounding = !master.Muted && heard;
-        }
+        Groups.SetGroup([file], group);
+        return true;
     }
 
-    /// <summary>Gathers how the sound kept up into the readout, which changes once a second.</summary>
-    private void ReadAudio(TimeSpan elapsed)
+    /// <summary>Offers to add the sounds of a layer's clips outside its new group to it.</summary>
+    private async Task OfferGroup(MusicLayer layer)
     {
-        float limit = _preview!.Mixer.TakeLimit();
-        Reduction = MeterBallistics.Follow(Reduction, 1 - limit, elapsed);
-        int buffer = _preview.DeviceBufferFrames;
-        if (buffer == 0)
+        Tag group = layer.Group;
+        if (!group.IsValid)
         {
             return;
         }
 
-        if (_readout is null || _readoutFrames != buffer)
-        {
-            _readout = new AudioReadout(buffer);
-            _readoutFrames = buffer;
-        }
-
-        TimeSpan paused = GC.GetTotalPauseDuration();
-        TimeSpan collections = paused - _paused;
-        _paused = paused;
-        AudioTimingReport timing = _preview.TakeTiming();
-        if (_readout.Add(timing, collections, limit, elapsed))
-        {
-            OnPropertyChanged(nameof(AudioText));
-            OnPropertyChanged(nameof(AudioTip));
-        }
-    }
-
-    /// <summary>Lets the day of an arrangement without a tempo pass at the chosen pace, so the hours its layers keep come and go.</summary>
-    private void RunDay(TimeSpan elapsed)
-    {
-        if (DayPace.HoursPerSecond <= 0)
+        List<MusicClip> outside = layer.Clips.Where(clip => Groups.GroupOf(clip.Sound) != group).ToList();
+        if (outside.Count == 0)
         {
             return;
         }
 
-        Playhead = Math.Min(TotalBars, Playhead + (elapsed.TotalSeconds * DayPace.HoursPerSecond));
-        if (Playhead < TotalBars)
+        string name = SoundGroups.NameOf(group);
+        string question = outside.Count == 1
+            ? $"1 clip on {layer.Name} uses a sound outside {name}. Add that sound to it?"
+            : $"{outside.Count} clips on {layer.Name} use sounds outside {name}. Add those sounds to it?";
+        IArrangementPrompts prompts = this;
+        if (await prompts.Confirm(question, "A sound is in one group at a time, so this takes them out of any other.", "Add them"))
         {
-            _preview!.SetHour(Playhead);
+            List<string> sounds = outside.Select(clip => clip.Sound).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            Groups.SetGroup(sounds, group);
         }
     }
 
-    private void FollowRows()
+    /// <summary>A sound changed group or a group came or went: the layers' group fields and texts follow.</summary>
+    private void RefreshGroups()
     {
-        foreach (RehearsalRow row in Rows)
+        foreach (MusicLayerViewModel layer in Layers)
         {
-            bool inside = Playhead >= row.Span.On && Playhead < row.Span.Off;
-            if (inside == row.Asking)
+            layer.Refresh(_arrangement);
+        }
+    }
+
+    private void Trigger(MusicCue cue) => Transport.Trigger(cue);
+
+    private void Ask(MusicLayer layer, bool on)
+    {
+        Transport.Ask(layer, on);
+        Arrangement.ShowAsked(layer, on);
+    }
+
+    private void ShowPlaying(CuePlayState state)
+    {
+        Arrangement.ShowPlaying(state);
+        CueBar.Show(state);
+        SelectedCue?.Show(state);
+    }
+
+    /// <summary>An edit from the side panel or the mixer: marked unsaved, laid out again, and heard on the next step while playing.</summary>
+    private void Edited()
+    {
+        _hold();
+        Refresh();
+    }
+
+    /// <summary>An edit from the timeline, which lays itself out again.</summary>
+    private void EditedOnTimeline()
+    {
+        _hold();
+        RefreshParts();
+    }
+
+    private void RefreshParts()
+    {
+        for (int index = 0; index < Layers.Count; index++)
+        {
+            Layers[index].Index = index;
+            Layers[index].Refresh(_arrangement);
+        }
+
+        RefreshRows();
+        CueBar.Refresh();
+        Transport.Refresh();
+        SoundList.Refresh();
+        RefreshSelection();
+        _restart = Transport.IsPlaying;
+        OnPropertyChanged(nameof(Tempo));
+        OnPropertyChanged(nameof(BeatsPerBar));
+        OnPropertyChanged(nameof(PhraseBars));
+        OnPropertyChanged(nameof(HasGrid));
+        OnPropertyChanged(nameof(HasLayers));
+        OnPropertyChanged(nameof(HeaderNote));
+        OnPropertyChanged(nameof(SelectedPlace));
+    }
+
+    /// <summary>Keeps the side panel's cue, marker and clip while they are still in the arrangement, and lets them go when deleted.</summary>
+    private void RefreshSelection()
+    {
+        if (SelectedCue is { } cue)
+        {
+            if (_arrangement.Cues.Contains(cue.Cue))
             {
-                continue;
+                cue.Refresh();
+            }
+            else
+            {
+                SelectedCue = null;
+            }
+        }
+
+        if (SelectedMarker is { } marker)
+        {
+            if (_arrangement.Markers.Contains(marker.Marker))
+            {
+                marker.Refresh();
+            }
+            else
+            {
+                SelectedMarker = null;
+            }
+        }
+
+        if (SelectedClip is { } clip && !clip.Layer.Clips.Contains(clip.Clip))
+        {
+            SelectedClip = null;
+        }
+
+        if (SelectedLayer is { } layer && !Layers.Contains(layer))
+        {
+            SelectedLayer = Layers.FirstOrDefault();
+        }
+    }
+
+    private void RefreshRows()
+    {
+        Rows.Clear();
+        foreach (TimelineRow row in Timeline.GetRows())
+        {
+            MusicLayerViewModel? layer = null;
+            if (row.Lane.Source is MusicLayer own)
+            {
+                layer = Layers.FirstOrDefault(each => each.Layer == own);
             }
 
-            row.Asking = inside;
-            LanesRevision++;
-            foreach (string layer in row.Layers)
-            {
-                Tag asked = new(layer);
-                if (inside)
+            Rows.Add(new MusicLaneRow(row.Lane, layer, row.Depth > 0));
+        }
+
+        MarkSelectedLane();
+    }
+
+    private void MarkSelectedLane()
+    {
+        foreach (MusicLaneRow row in Rows)
+        {
+            bool selected = row.Layer is not null && row.Layer == SelectedLayer;
+            row.Lane.IsSelected = selected;
+            row.IsSelected = selected;
+        }
+
+        Timeline.Invalidate();
+    }
+
+    /// <summary>Follows what was picked on the timeline into the side panel and the dock.</summary>
+    private void FollowSelection()
+    {
+        if (Timeline.SelectedRegion?.Source is MusicCue cue)
+        {
+            ShowCue(cue);
+            return;
+        }
+
+        TimelineItem? item = Timeline.SelectedItems.FirstOrDefault();
+        switch (item?.Source)
+        {
+            case ClipPass pass:
+                Select(pass.Layer);
+                SelectedClip = pass;
+                break;
+            case MusicFill fill:
+                MusicLayer? owner = _arrangement.Layers.FirstOrDefault(layer => layer.Fills.Contains(fill));
+                if (owner is not null)
                 {
-                    _preview!.Music.Ask(asked);
+                    Select(owner);
                 }
-                else
-                {
-                    _preview!.Music.Release(asked);
-                }
-            }
+
+                break;
+            case MusicMarker marker:
+                ShowMarker(marker);
+                break;
         }
     }
 
-    private void PushTrackMix(MusicTrackViewModel track)
+    private void Select(MusicLayer layer)
     {
-        LanesRevision++;
-        if (_preview is null)
+        if (Layers.FirstOrDefault(each => each.Layer == layer) is { } model)
         {
-            return;
+            SelectLayer(model);
         }
-
-        string name = track.Track.Name;
-        _preview.Music.SetLayerMuted(name, track.Muted);
-        _preview.Music.SetLayerSoloed(name, track.Soloed);
     }
 
-    private void PushMixState(MixStateViewModel state)
+    private void ShowCue(MusicCue cue)
     {
-        if (_preview is null)
-        {
-            return;
-        }
-
-        _preview.Audio.Mix = new MixSet { States = MixStates.Select(model => model.State).ToList() };
-        _preview.Audio.SetMixState(state.Name, state.IsOn);
+        IReadOnlyList<MusicAreaAsks> areas = _services.Areas();
+        CueViewModel shown = new(cue, _arrangement, Title, _cueType, Edited, Trigger, Edits.DeleteCueAsking, areas, _files);
+        shown.Show(Transport.State);
+        SelectedCue = shown;
+        SideTab = 1;
     }
 
-    private void PushBuses()
+    private void ShowMarker(MusicMarker marker)
     {
-        if (_preview is null)
-        {
-            return;
-        }
-
-        bool anySolo = Buses.Any(bus => bus.Soloed);
-        foreach (BusStripViewModel bus in Buses)
-        {
-            bool silent = bus.Muted || (anySolo && !bus.Soloed && bus.Bus != AudioBusType.Master);
-            float volume = silent ? 0 : (float)bus.Volume;
-            _preview.Audio.Settings.Variables[(int)bus.Bus].Value = volume;
-        }
+        SelectedMarker = new MarkerViewModel(marker, _arrangement, Title, Edited, RemoveMarker);
+        SideTab = 2;
     }
 
-    public void Dispose()
+    private void RemoveMarker(MusicMarker marker)
     {
-        if (IsPlaying)
-        {
-            Pause();
-        }
-
-        _preview = null;
+        _arrangement.Markers.Remove(marker);
+        Edited();
     }
+
+    partial void OnSelectedLayerChanged(MusicLayerViewModel? oldValue, MusicLayerViewModel? newValue)
+    {
+        oldValue?.IsSelected = false;
+        newValue?.IsSelected = true;
+        OnPropertyChanged(nameof(SelectedPlace));
+        MarkSelectedLane();
+    }
+
+    partial void OnDockHeightChanged(double value) => _services.SetDockHeight?.Invoke(value);
+
+    public void Dispose() => Transport.Close();
 }
-
-/// <summary>The clip selected in the lanes: a piece of a track, which the clip dock shows.</summary>
-public sealed record ClipSelection(MusicTrackViewModel Track, ArrangementClip Clip);

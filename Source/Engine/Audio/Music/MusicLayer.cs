@@ -22,6 +22,9 @@ public sealed class MusicLayer
     /// <summary>The group of sounds its clips are picked from (a tag under <c>Sound</c>); empty for none. The game does not need it to play.</summary>
     public Tag Group { get; set; }
 
+    /// <summary>The group of sounds its fills are picked from, apart from its clips'; empty for none. The game does not need it to play.</summary>
+    public Tag FillGroup { get; set; }
+
     public List<MusicClip> Clips { get; set; } = [];
 
     public List<MusicFill> Fills { get; set; } = [];

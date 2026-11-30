@@ -1,3 +1,4 @@
+using FlickerVoid.Editor.Core.Tags;
 using FlickerVoid.Engine.Audio.Mixing;
 
 namespace FlickerVoid.Editor.Core.Music;
@@ -9,7 +10,7 @@ public sealed class MusicEditorServices
     public Func<MusicPreview?>? Preview { get; init; }
 
     /// <summary>The music areas of the open scene and what they ask for.</summary>
-    public Func<IReadOnlyList<RehearsalSource>> Areas { get; init; } = () => [];
+    public Func<IReadOnlyList<MusicAreaAsks>> Areas { get; init; } = () => [];
 
     /// <summary>The content paths of the sound files and sounds of the project.</summary>
     public Func<IReadOnlyList<string>> Sounds { get; init; } = () => [];
@@ -38,4 +39,16 @@ public sealed class MusicEditorServices
     public Action? OpenMix { get; init; }
 
     public Action<string>? Open { get; init; }
+
+    /// <summary>Shows a content file in the Content drawer.</summary>
+    public Action<string>? Reveal { get; init; }
+
+    /// <summary>Reads a content file as it is now, saved or not; null when there is none.</summary>
+    public Func<string, byte[]?> ReadFile { get; init; } = _ => null;
+
+    /// <summary>Writes a content file, as the sound groups do to sounds.</summary>
+    public Action<string, byte[]>? WriteFile { get; init; }
+
+    /// <summary>The project's tags, among them the sound groups under <c>Sound</c>.</summary>
+    public TagCatalog Tags { get; init; } = new();
 }

@@ -31,6 +31,20 @@ public sealed class AudioSystemTests : IDisposable
     }
 
     [Fact]
+    public void PlaysASoundFileAsItIsWhereNoSoundNamesIt()
+    {
+        byte[] wav = WavFile.Constant(48000, 0.5f);
+        _builder.Write("Loop.wav", wav);
+
+        SoundHandle handle = _builder.Audio.Play("Loop.wav");
+
+        (float left, float right) = _builder.Hear();
+        handle.IsNone.Should().BeFalse();
+        left.Should().BeApproximately(0.5f, 0.001f);
+        right.Should().BeApproximately(0.5f, 0.001f);
+    }
+
+    [Fact]
     public void HearsASoundOnTheRightLouderInTheRightEar()
     {
         _builder.SpawnListener();

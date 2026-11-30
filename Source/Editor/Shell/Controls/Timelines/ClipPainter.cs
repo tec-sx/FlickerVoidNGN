@@ -9,6 +9,7 @@ namespace FlickerVoid.Editor.Controls.Timelines;
 /// A clip as the designs draw it: 5 px from the lane's top and bottom, radius 3, 20% of the lane's colour over the panel with a 55%
 /// border, a 14 px title bar at 42%, and the waveform's peaks (the item's look, a float array) at 90% under it. A repeated pass is
 /// lighter at 72%, a dimmed one a dashed ghost at 32%, a selected one outlined in the text colour, a queued one dashed and pulsing.
+/// One with choices has a triangle at the right of its title bar, 14 px wide, which opens them.
 /// </summary>
 public sealed class ClipPainter : ILaneItemPainter
 {
@@ -17,6 +18,16 @@ public sealed class ClipPainter : ILaneItemPainter
     public const double Radius = 3;
 
     public const double TitleHeight = 14;
+
+    /// <summary>The width of the place at the right of the title bar where the triangle of an item with choices is.</summary>
+    public const double ChoicesWidth = 14;
+
+    /// <summary>Where the triangle of an item with choices is, within its span.</summary>
+    public static Rect FindChoices(Rect span)
+    {
+        double right = span.Right - 1;
+        return new Rect(right - ChoicesWidth, span.Y + Inset, ChoicesWidth, TitleHeight);
+    }
 
     public void Paint(DrawingContext context, TimelineItem item, Rect span, LanePaint paint)
     {
@@ -82,22 +93,45 @@ public sealed class ClipPainter : ILaneItemPainter
         Color bar = ThemeColors.Mix(paint.Tint, paint.Panel, share);
         Rect title = new(body.X, body.Y, body.Width, TitleHeight);
         context.DrawRectangle(TimelineDrawing.Brush(bar), null, title);
+        if (item.HasChoices)
+        {
+            DrawTriangle(context, title, textColor);
+        }
+
         string? label = item.Label;
         if (string.IsNullOrEmpty(label))
         {
             return;
         }
 
+        double room = item.HasChoices ? ChoicesWidth : 0;
         FormattedText text = TimelineDrawing.Text(label, 10.5, textColor);
-        text.MaxTextWidth = Math.Max(title.Width - 10, 1);
+        text.MaxTextWidth = Math.Max(title.Width - 10 - room, 1);
         text.MaxLineCount = 1;
         text.Trimming = TextTrimming.CharacterEllipsis;
         double top = title.Y + ((TitleHeight - text.Height) / 2);
         context.DrawText(text, new Point(title.X + 5, top));
     }
 
+    /// <summary>A triangle pointing down, 7 by 4 px, in the middle of the choices' place at the title bar's right.</summary>
+    private static void DrawTriangle(DrawingContext context, Rect title, Color color)
+    {
+        double middle = title.Right - (ChoicesWidth / 2);
+        double top = title.Y + ((TitleHeight - 4) / 2);
+        StreamGeometry triangle = new();
+        using (StreamGeometryContext shape = triangle.Open())
+        {
+            shape.BeginFigure(new Point(middle - 3.5, top), true);
+            shape.LineTo(new Point(middle + 3.5, top));
+            shape.LineTo(new Point(middle, top + 4));
+            shape.EndFigure(true);
+        }
+
+        context.DrawGeometry(TimelineDrawing.Brush(color), null, triangle);
+    }
+
     /// <summary>A bar every 2 px, 55% of the step wide, reaching up and down 44% of the height from the middle by the peak there.</summary>
-    private static void DrawWave(DrawingContext context, float[] peaks, Rect wave, Color tint)
+    public static void DrawWave(DrawingContext context, float[] peaks, Rect wave, Color tint)
     {
         if (peaks.Length == 0 || wave.Height < 2 || wave.Width < 2)
         {
@@ -112,10 +146,24 @@ public sealed class ClipPainter : ILaneItemPainter
         for (int index = 0; index < count; index++)
         {
             double share = (index + 0.5) / count;
-            int peak = Math.Min(peaks.Length - 1, (int)(share * peaks.Length));
-            double reach = Math.Min(peaks[peak], 1) * wave.Height * 0.44;
+            float loudest = FindLoudest(peaks, (double)index / count, (double)(index + 1) / count);
+            double reach = Math.Min(loudest, 1) * wave.Height * 0.44;
             double x = wave.X + (share * wave.Width);
             context.DrawLine(pen, new Point(x, middle - reach), new Point(x, middle + reach));
         }
+    }
+
+    /// <summary>The loudest peak between two shares of the waveform, so a short drawing keeps the hits a sparse one would skip.</summary>
+    private static float FindLoudest(float[] peaks, double from, double to)
+    {
+        int first = Math.Min(peaks.Length - 1, (int)(from * peaks.Length));
+        int last = Math.Clamp((int)Math.Ceiling(to * peaks.Length), first + 1, peaks.Length);
+        float loudest = 0;
+        for (int index = first; index < last; index++)
+        {
+            loudest = Math.Max(loudest, peaks[index]);
+        }
+
+        return loudest;
     }
 }

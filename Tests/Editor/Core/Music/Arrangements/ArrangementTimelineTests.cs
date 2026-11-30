@@ -1,0 +1,212 @@
+using FlickerVoid.Editor.Core.Music.Arrangements;
+using FlickerVoid.Editor.Core.Timelines;
+using FlickerVoid.Engine.Audio.Music;
+using FlickerVoid.Engine.Gameplay.Tags;
+
+namespace FlickerVoid.Editor.Core.Tests.Music.Arrangements;
+
+public sealed class ArrangementTimelineTests
+{
+    private readonly ArrangementTimelineTestsBuilder _builder = new();
+
+    [Fact]
+    public void GivesEachLayerALaneInItsColourAndAFillsLaneUnderTheOnesWithFills()
+    {
+        _builder.WithLayer("Bass");
+        MusicLayer drums = _builder.WithLayer("Drums");
+        drums.Fills.Add(ArrangementTimelineTestsBuilder.Fill("Inn", MusicFillKind.In, "DrumsFillIn.ogg"));
+
+        TimelineViewModel timeline = _builder.Build().Timeline;
+
+        timeline.Lanes.Select(lane => lane.Name).Should().Equal("Bass", "Drums");
+        timeline.Lanes.Select(lane => lane.Tint).Should().Equal("EditorTrack1", "EditorTrack2");
+        timeline.Lanes[0].Children.Should().BeEmpty();
+        TimelineLane fills = timeline.Lanes[1].Children.Should().ContainSingle().Subject;
+        fills.Source.Should().Be(new LayerFills(drums));
+        fills.Height.Should().Be(TimelineLane.SubHeight);
+        fills.Detail.Should().Be("over the loop, on a cue change");
+        timeline.Scale.Should().BeOfType<BarScale>();
+        timeline.CanCreateRegions.Should().BeTrue();
+        timeline.RegionsOverlap.Should().BeFalse();
+    }
+
+    [Fact]
+    public void DrawsAClipAsPassesOfItsFileTheFirstNamedAndTheRestLighter()
+    {
+        _builder.WithSound("Music/BassLoop.ogg", 4);
+        MusicLayer bass = _builder.WithLayer("Bass", ArrangementTimelineTestsBuilder.Clip("Music/BassLoop.ogg", 1, 10));
+
+        TimelineLane lane = _builder.Build().Timeline.Lanes[0];
+
+        lane.Items.Select(item => (item.Start, item.Length)).Should().Equal((0, 4), (4, 4), (8, 2));
+        lane.Items.Select(item => item.IsRepeat).Should().Equal(false, true, true);
+        lane.Items[0].Label.Should().Be("BassLoop · 4 bars");
+        lane.Items[1].Label.Should().BeNull();
+        lane.Items[0].Source.Should().Be(new ClipPass(bass, bass.Clips[0], 0, 4));
+        lane.Items.Should().AllSatisfy(item => item.Kind.Should().Be(TimelineKinds.Clip));
+        lane.Items.Select(item => item.CanResize).Should().Equal(false, false, true);
+        lane.Items.Should().AllSatisfy(item => item.HasChoices.Should().BeTrue("every pass has the triangle that swaps its clip's sound"));
+        _builder.Build().Timeline.LeadLabel.Should().Be("once", "the bars before the first cue play once on the way in");
+    }
+
+    [Fact]
+    public void DrawsAClipWhoseFileIsUnknownAsOnePass()
+    {
+        _builder.WithLayer("Bass", ArrangementTimelineTestsBuilder.Clip("Music/Missing.ogg", 3, 4));
+
+        TimelineLane lane = _builder.Build().Timeline.Lanes[0];
+
+        TimelineItem item = lane.Items.Should().ContainSingle().Subject;
+        item.Start.Should().Be(2);
+        item.Length.Should().Be(4);
+        item.Label.Should().Be("Missing · 4 bars");
+        item.CanResize.Should().BeTrue();
+    }
+
+    [Fact]
+    public void PutsAFillInUnderTheBarBeforeItsCueAndAFillOutUnderTheBarAfterIt()
+    {
+        _builder.WithSound("Music/DrumsFillIn.ogg", 1).WithSound("Music/DrumsFillOut.ogg", 2);
+        _builder.WithCue("Street", 1, 8);
+        _builder.WithCue("Inn", 9, 4);
+        MusicLayer drums = _builder.WithLayer("Drums");
+        MusicFill fillIn = ArrangementTimelineTestsBuilder.Fill("Inn", MusicFillKind.In, "Music/DrumsFillIn.ogg");
+        MusicFill fillOut = ArrangementTimelineTestsBuilder.Fill("Inn", MusicFillKind.Out, "Music/DrumsFillOut.ogg");
+        drums.Fills.AddRange([fillIn, fillOut]);
+
+        TimelineLane fills = _builder.Build().Timeline.Lanes[0].Children[0];
+
+        fills.Items.Select(item => (item.Start, item.Length, item.Label)).Should().Equal((7, 1, "Fill-in"), (12, 2, "Fill-out"));
+        fills.Items.Select(item => item.Source).Should().Equal(fillIn, fillOut);
+        fills.Items.Should().AllSatisfy(item => item.Kind.Should().Be(TimelineKinds.Fill));
+        fills.Items.Should().AllSatisfy(item => item.CanMove.Should().BeFalse("a fill belongs to its cue's edge"));
+    }
+
+    [Fact]
+    public void ShowsEachCueAsARegionWithItsKeyAndItsColourFromThePalette()
+    {
+        _builder.WithCue("Street", 1, 8);
+        _builder.WithCue("Inn", 9, 4);
+
+        TimelineViewModel timeline = _builder.Build().Timeline;
+
+        timeline.Regions.Select(region => (region.Name, region.Start, region.Length, region.Key, region.Tint)).Should().Equal(
+            ("Street", 0, 8, "1", "EditorCue1"),
+            ("Inn", 8, 4, "2", "EditorCue2"));
+        timeline.Regions.Should().AllSatisfy(region => region.State.Should().Be(RegionState.Idle));
+    }
+
+    [Fact]
+    public void GivesKeysToTheFirstNineCuesOnly()
+    {
+        for (int index = 0; index < 10; index++)
+        {
+            _builder.WithCue($"Cue {index + 1}", (index * 2) + 1, 2);
+        }
+
+        TimelineViewModel timeline = _builder.Build().Timeline;
+
+        timeline.Regions[8].Key.Should().Be("9");
+        timeline.Regions[9].Key.Should().BeNull();
+    }
+
+    [Fact]
+    public void PutsAMarkerOnItsLayersLaneOrOnTheFirst()
+    {
+        MusicLayer bass = _builder.WithLayer("Bass");
+        _builder.WithLayer("Drums");
+        _builder.Arrangement.Markers.Add(new MusicMarker { Name = "Turn", Bar = 3.5 });
+        _builder.Arrangement.Markers.Add(new MusicMarker { Name = "Drop", Bar = 10, Layer = "Drums" });
+
+        TimelineViewModel timeline = _builder.Build().Timeline;
+
+        TimelineItem turn = timeline.Lanes[0].Items.Should().ContainSingle().Subject;
+        turn.Kind.Should().Be(TimelineKinds.Marker);
+        turn.Start.Should().Be(2.5);
+        turn.IsPoint.Should().BeTrue();
+        turn.Label.Should().Be("Turn");
+        timeline.Lanes[1].Items.Should().ContainSingle().Which.Label.Should().Be("Drop");
+        bass.Should().NotBeNull();
+    }
+
+    [Fact]
+    public void MarksThePlayingCueLiveAndTheQueuedOneWithTheBarsLeftAndTheFillThatPlaysNext()
+    {
+        _builder.WithSound("Music/Drums.ogg", 2).WithSound("Music/DrumsFillIn.ogg", 1);
+        _builder.WithCue("Street", 1, 8);
+        _builder.WithCue("Inn", 9, 4);
+        _builder.WithCue("Chase", 13, 8);
+        MusicLayer drums = _builder.WithLayer("Drums", ArrangementTimelineTestsBuilder.Clip("Music/Drums.ogg", 9, 4));
+        drums.Fills.Add(ArrangementTimelineTestsBuilder.Fill("Inn", MusicFillKind.In, "Music/DrumsFillIn.ogg"));
+        drums.Fills.Add(ArrangementTimelineTestsBuilder.Fill("Chase", MusicFillKind.In, "Music/DrumsFillIn.ogg"));
+        ArrangementTimeline arrangement = _builder.Build();
+
+        arrangement.ShowPlaying(new CuePlayState("Street", "Inn", 2.4));
+
+        TimelineViewModel timeline = arrangement.Timeline;
+        timeline.Regions.Select(region => region.State).Should().Equal(RegionState.Live, RegionState.Queued, RegionState.Idle);
+        timeline.Regions.Select(region => region.Note).Should().Equal("playing", "starts in 3 bars", null);
+        timeline.Lanes[0].Children[0].Items.Select(item => item.IsQueued).Should().Equal(true, false);
+
+        arrangement.ShowPlaying(CuePlayState.Stopped);
+
+        timeline.Regions.Should().AllSatisfy(region => region.State.Should().Be(RegionState.Idle));
+        timeline.Lanes[0].Children[0].Items.Should().AllSatisfy(item => item.IsQueued.Should().BeFalse());
+    }
+
+    [Fact]
+    public void DimsTheClipsOfALayerPlayedOnRequestWhileItIsNotAskedForAndPlaying()
+    {
+        _builder.WithCue("Street", 1, 8);
+        _builder.WithLayer("Bass", ArrangementTimelineTestsBuilder.Clip("Music/Bass.ogg", 1, 4));
+        MusicLayer pad = _builder.WithLayer("Pad", ArrangementTimelineTestsBuilder.Clip("Music/Pad.ogg", 1, 4));
+        pad.Triggers.Add(new Tag("Music.Pad"));
+        ArrangementTimeline arrangement = _builder.Build();
+        TimelineViewModel timeline = arrangement.Timeline;
+
+        arrangement.ShowPlaying(new CuePlayState("Street", null, double.NaN));
+
+        timeline.Lanes[0].Items.Should().AllSatisfy(item => item.IsDimmed.Should().BeFalse());
+        timeline.Lanes[1].Items.Should().AllSatisfy(item => item.IsDimmed.Should().BeTrue());
+
+        arrangement.ShowAsked(pad, true);
+
+        timeline.Lanes[1].Items.Should().AllSatisfy(item => item.IsDimmed.Should().BeFalse());
+
+        arrangement.ShowAsked(pad, false);
+        arrangement.ShowPlaying(CuePlayState.Stopped);
+
+        timeline.Lanes[1].Items.Should().AllSatisfy(item => item.IsDimmed.Should().BeFalse(), "stopped, every layer is shown to edit");
+    }
+
+    [Fact]
+    public void KeepsWhatWasSelectedWhenItIsLaidOutAgain()
+    {
+        _builder.WithCue("Street", 1, 8);
+        _builder.WithLayer("Bass", ArrangementTimelineTestsBuilder.Clip("Music/Bass.ogg", 1, 4));
+        ArrangementTimeline arrangement = _builder.Build();
+        arrangement.Timeline.Select(arrangement.Timeline.Lanes[0].Items[0]);
+
+        arrangement.Refresh();
+
+        arrangement.Timeline.Lanes[0].Items[0].IsSelected.Should().BeTrue();
+        arrangement.Timeline.SelectRegion(arrangement.Timeline.Regions[0]);
+        arrangement.Refresh();
+        arrangement.Timeline.SelectedRegion.Should().NotBeNull();
+    }
+
+    [Fact]
+    public void LaysAnArrangementWithoutATempoOnTheHoursWithoutFillsLanesOrNewCues()
+    {
+        _builder.Arrangement.Tempo = 0;
+        MusicLayer bed = _builder.WithLayer("Bed", ArrangementTimelineTestsBuilder.Clip("Music/Bed.ogg", 1, 1));
+        bed.Fills.Add(ArrangementTimelineTestsBuilder.Fill("Rain", MusicFillKind.In, "Music/Thunder.ogg"));
+
+        TimelineViewModel timeline = _builder.Build().Timeline;
+
+        timeline.Scale.Should().BeOfType<HourScale>();
+        timeline.Lanes[0].Children.Should().BeEmpty();
+        timeline.CanCreateRegions.Should().BeFalse();
+        timeline.Lanes[0].Items.Should().ContainSingle().Which.Length.Should().Be(24, "without a grid a clip loops its file all day");
+    }
+}

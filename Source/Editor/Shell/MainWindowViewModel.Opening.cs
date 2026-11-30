@@ -17,6 +17,7 @@ using FlickerVoid.Editor.Core.Environments;
 using FlickerVoid.Editor.Core.Flows;
 using FlickerVoid.Editor.Core.Music;
 using FlickerVoid.Editor.Core.Scenes;
+using FlickerVoid.Editor.Core.Tags;
 using FlickerVoid.Editor.Core.Undo;
 using FlickerVoid.Editor.Core.Viewports;
 using FlickerVoid.Editor.Materials;
@@ -195,7 +196,8 @@ public sealed partial class MainWindowViewModel
             JsonTypeInfo trackType = types.Options.GetTypeInfo(typeof(MusicLayer));
             ClipCatalog catalog = new(ReadClip);
             MusicEditorServices services = CreateMusicServices(files);
-            MusicEditorViewModel editor = new(path, title, cue, typeInfo, trackType, document.Hold, catalog, services, files.Find);
+            UndoHistory history = GetMusicHistory(path);
+            MusicEditorViewModel editor = new(path, title, cue, typeInfo, trackType, document.Hold, catalog, services, files.Find, history);
             _openMusic.Add(path);
             MusicRequested?.Invoke(path, editor);
             return;
@@ -221,7 +223,30 @@ public sealed partial class MainWindowViewModel
             Mix = ReadMix,
             OpenMix = OpenMix,
             Open = OpenData,
+            Reveal = path => Assets.Reveal(path),
+            ReadFile = ReadContent,
+            WriteFile = _content.Write,
+            Tags = TagCatalog.Current,
         };
+    }
+
+    /// <summary>A content file as it is now, its unsaved edits or the file on disk; null when there is none.</summary>
+    private byte[]? ReadContent(string path)
+    {
+        string fullPath = _content.GetFullPath(path);
+        if (!_content.IsUnsaved(path) && !File.Exists(fullPath))
+        {
+            return null;
+        }
+
+        try
+        {
+            return _content.Read(path);
+        }
+        catch (IOException)
+        {
+            return null;
+        }
     }
 
     private int GetAudioBuffer() => _layout?.AudioBufferFrames ?? _audioBuffer;
@@ -248,9 +273,10 @@ public sealed partial class MainWindowViewModel
         _musicPreview?.SetBuffer(frames);
     }
 
-    private IReadOnlyList<RehearsalSource> FindMusicAreas()
+    private IReadOnlyList<MusicAreaAsks> FindMusicAreas()
     {
-        List<RehearsalSource> found = [];
+        List<MusicAreaAsks> found = [];
+        string scene = Path.GetFileNameWithoutExtension(Viewport.Scene.ScenePath ?? string.Empty);
         Arch.Core.World world = Viewport.Scene.Game.World;
         Arch.Core.QueryDescription query = new Arch.Core.QueryDescription().WithAll<MusicArea>();
         world.Query(in query, (Arch.Core.Entity entity, ref MusicArea area) =>
@@ -261,7 +287,7 @@ public sealed partial class MainWindowViewModel
                 name = world.Get<FlickerVoid.Engine.Runtime.Components.EntityName>(entity).Value;
             }
 
-            found.Add(new RehearsalSource(name, [.. area.Asks.Select(tag => tag.Name)]));
+            found.Add(new MusicAreaAsks(name, scene, [.. area.Asks.Select(tag => tag.Name)]));
         });
         return found;
     }

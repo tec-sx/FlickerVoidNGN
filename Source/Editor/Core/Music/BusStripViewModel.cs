@@ -35,10 +35,10 @@ public sealed partial class BusStripViewModel(AudioBusType bus, Action changed) 
     /// <summary>The fader in decibels, from -60 (silent) to +6; the volume it makes is capped at 1, as the settings' are.</summary>
     public double Decibels
     {
-        get => MusicTrackViewModel.ToDecibels((float)Volume);
+        get => MusicLayerViewModel.ToDecibels((float)Volume);
         set
         {
-            float volume = MusicTrackViewModel.FromDecibels(Math.Clamp(value, -60, 0));
+            float volume = MusicLayerViewModel.FromDecibels(Math.Clamp(value, -60, 0));
             Volume = volume;
         }
     }
@@ -46,7 +46,7 @@ public sealed partial class BusStripViewModel(AudioBusType bus, Action changed) 
     /// <summary>Whether the held peak reached full scale, which turns the hold's line red.</summary>
     public bool IsClipped => PeakHold >= 1;
 
-    public string VolumeText => $"{MusicTrackViewModel.ToDecibels((float)Volume):0.0}";
+    public string VolumeText => $"{MusicLayerViewModel.ToDecibels((float)Volume):0.0}";
 
     partial void OnVolumeChanged(double value)
     {

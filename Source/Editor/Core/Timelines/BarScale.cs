@@ -2,8 +2,11 @@ using System.Globalization;
 
 namespace FlickerVoid.Editor.Core.Timelines;
 
-/// <summary>Time in bars from the first bar's start, labelled from 1, with beats between and phrases marked; it does not wrap.</summary>
-public sealed class BarScale(int beatsPerBar, int phraseBars) : ITimeScale
+/// <summary>
+/// Time in bars from the first bar's start, labelled from 1, with beats between and phrases marked; it does not wrap. A fixed
+/// <c>snap</c> in bars replaces the step that follows the zoom.
+/// </summary>
+public sealed class BarScale(int beatsPerBar, int phraseBars, double snap = 0) : ITimeScale
 {
     /// <summary>The fewest pixels between two bar labels.</summary>
     public const double LabelSpacing = 28;
@@ -15,6 +18,9 @@ public sealed class BarScale(int beatsPerBar, int phraseBars) : ITimeScale
     public int BeatsPerBar { get; } = Math.Max(beatsPerBar, 1);
 
     public int PhraseBars { get; } = Math.Max(phraseBars, 1);
+
+    /// <summary>The step snapped to whatever the zoom, in bars; 0 follows the zoom.</summary>
+    public double Snap { get; } = Math.Max(snap, 0);
 
     public string Unit => "bars";
 
@@ -61,9 +67,14 @@ public sealed class BarScale(int beatsPerBar, int phraseBars) : ITimeScale
         }
     }
 
-    /// <summary>A beat when beats are drawn, else a bar, else the labelled step.</summary>
+    /// <summary>The fixed snap when there is one, else a beat when beats are drawn, else a bar, else the labelled step.</summary>
     public double GetSnapStep(TimeRange range)
     {
+        if (Snap > 0)
+        {
+            return Snap;
+        }
+
         double perBar = range.PixelsPerUnit;
         if (perBar / BeatsPerBar >= TimeScales.MinorSpacing)
         {

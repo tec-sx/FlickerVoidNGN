@@ -90,10 +90,10 @@
 
     <!-- Colours the code views draw with: layer and cue colours (with the ink for text on them), the curve palette, code assets, the splash track and shadows. -->
     <Color x:Key="EditorTrack1">#F5A639</Color>
-    <Color x:Key="EditorTrack2">#E27641</Color>
-    <Color x:Key="EditorTrack3">#F26A5D</Color>
-    <Color x:Key="EditorTrack4">#C9B957</Color>
-    <Color x:Key="EditorTrack5">#63B5B4</Color>
+    <Color x:Key="EditorTrack2">#F26A5D</Color>
+    <Color x:Key="EditorTrack3">#C9B957</Color>
+    <Color x:Key="EditorTrack4">#63B5B4</Color>
+    <Color x:Key="EditorTrack5">#E27641</Color>
     <Color x:Key="EditorTrack6">#DF84A8</Color>
     <Color x:Key="EditorCue1">#56D1A3</Color>
     <Color x:Key="EditorCue2">#D892E8</Color>
@@ -636,9 +636,6 @@
       </Style>
       <Style Selector="^:compact /template/ DockPanel#PART_Body">
         <Setter Property="Margin" Value="8,0" />
-      </Style>
-      <Style Selector="^:compact /template/ DockPanel#PART_Row">
-        <Setter Property="DockPanel.Dock" Value="Left" />
         <Setter Property="VerticalAlignment" Value="Center" />
       </Style>
       <Style Selector="^:compact /template/ ContentPresenter#PART_ContentPresenter">
@@ -1972,6 +1969,9 @@
   </Style>
   <Style Selector="ToggleButton.viewportIcon.flat:checked /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="TextBlock.hint.accent">
+    <Setter Property="Foreground" Value="{StaticResource EditorAccentBrush}" />
   </Style>
   <Style Selector="PathIcon.accent">
     <Setter Property="Foreground" Value="{StaticResource EditorAccentBrush}" />
