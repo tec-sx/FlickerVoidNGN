@@ -2,6 +2,11 @@ using System.Numerics;
 
 using Arch.Core;
 
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+
+using FlickerVoid.Engine.Graphics.Commands;
 using FlickerVoid.Engine.Graphics.Devices;
 using FlickerVoid.Engine.Graphics.Vulkan.Devices;
 using FlickerVoid.Engine.Rendering;
@@ -56,6 +61,33 @@ internal sealed class StageTestsBuilder : IDisposable
         Game.AddTurntables();
         _stages = Game.AddStages(device, content);
         return _stages.Create("Stage.fvscene");
+    }
+
+    /// <summary>A view of the stage, 80 by 60, placed 10 pixels from the left and 5 from the top of <see cref="Room"/>.</summary>
+    public static StageView View(Stage stage) => new()
+    {
+        Stage = stage,
+        Width = 80,
+        Height = 60,
+        Margin = new Thickness(10, 5, 0, 0),
+        HorizontalAlignment = HorizontalAlignment.Left,
+        VerticalAlignment = VerticalAlignment.Top,
+    };
+
+    /// <summary>The interface's root, holding the view.</summary>
+    public static Grid Room(StageView view) => new() { Children = { view } };
+
+    /// <summary>Records one frame of the stage's drawing, runs it and waits for it; returns whether the stage drew.</summary>
+    public bool Draw(Stage stage)
+    {
+        IGraphicsDevice device = _device!;
+        using ICommandList commands = device.CreateCommandList();
+        commands.Begin();
+        bool drawn = stage.Draw(commands);
+        commands.End();
+        device.Submit(commands);
+        device.WaitIdle();
+        return drawn;
     }
 
     /// <summary>Degrees the model's front (+Z) turned toward +X.</summary>

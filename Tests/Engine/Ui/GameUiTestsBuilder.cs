@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -12,6 +13,10 @@ using FlickerVoid.Engine.Graphics.Textures;
 using FlickerVoid.Engine.Graphics.Vulkan.Devices;
 using FlickerVoid.Engine.Platform.Input;
 using FlickerVoid.Engine.Platform.Windowing;
+using FlickerVoid.Engine.Rendering;
+using FlickerVoid.Engine.Runtime.Content;
+using FlickerVoid.Engine.Runtime.Loop;
+using FlickerVoid.Engine.Ui.Stages;
 using FlickerVoid.Engine.Ui.Surfaces;
 using FlickerVoid.Engine.Ui.Tests.Surfaces;
 
@@ -25,7 +30,8 @@ namespace FlickerVoid.Engine.Ui.Tests;
 
 /// <summary>
 /// Builds a game interface holding a red panel at the top left over a fake window and a Vulkan device with validation on, skipping
-/// the test without Vulkan 1.3, and draws it over a target cleared to the scene's colour, read back as Rgba8 pixels.
+/// the test without Vulkan 1.3, and draws it over a target cleared to the scene's colour, read back as Rgba8 pixels; with a stage, a
+/// view of it 80 by 60 at (200, 100) shows a scene without a camera, which the renderer clears to opaque black.
 /// </summary>
 internal sealed class GameUiTestsBuilder : IDisposable
 {
@@ -41,6 +47,9 @@ internal sealed class GameUiTestsBuilder : IDisposable
     private readonly IGameWindow _window = Substitute.For<IGameWindow>();
     private IGraphicsDevice? _device;
     private GameUi? _ui;
+    private string? _stageFolder;
+    private Game? _game;
+    private StageSystem? _stages;
 
     public GameUiTestsBuilder()
     {
@@ -60,6 +69,19 @@ internal sealed class GameUiTestsBuilder : IDisposable
         HorizontalAlignment = HorizontalAlignment.Left,
         VerticalAlignment = VerticalAlignment.Top,
     };
+
+    /// <summary>Where the stage's view sits.</summary>
+    public static PixelRect StageArea { get; } = new(200, 100, 80, 60);
+
+    /// <summary>Adds the stage and its view to the interface.</summary>
+    public GameUiTestsBuilder WithStage()
+    {
+        _stageFolder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(_stageFolder);
+        string scene = """{ "entities": [] }""";
+        File.WriteAllText(Path.Combine(_stageFolder, "Stage.fvscene"), scene);
+        return this;
+    }
 
     public void MoveMouse(Vector2 position) => _input.MoveMouse(position);
 
@@ -108,7 +130,14 @@ internal sealed class GameUiTestsBuilder : IDisposable
     public void Dispose()
     {
         _ui?.Dispose();
+        _stages?.Dispose();
+        _game?.Dispose();
         _device?.Dispose();
+        if (_stageFolder is not null)
+        {
+            Directory.Delete(_stageFolder, recursive: true);
+        }
+
         _loggerFactory.Dispose();
         _logs.Errors.Should().BeEmpty("the device logged no errors");
     }
@@ -119,6 +148,26 @@ internal sealed class GameUiTestsBuilder : IDisposable
         UiPlatform.Start<TestApplication>();
         Grid root = new() { Children = { Panel } };
         _ui = new GameUi(device, _window, PixelFormat.Rgba8UNorm, root);
+        if (_stageFolder is not null)
+        {
+            _game = new Game(_loggerFactory);
+            _game.AddRendering();
+            ContentManager content = new(_stageFolder);
+            _stages = _game.AddStages(device, content);
+            Stage stage = _stages.Create("Stage.fvscene");
+            StageView view = new()
+            {
+                Stage = stage,
+                Width = StageArea.Width,
+                Height = StageArea.Height,
+                Margin = new Thickness(StageArea.X, StageArea.Y, 0, 0),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Top,
+            };
+            root.Children.Add(view);
+            _ui.Stages = _stages;
+        }
+
         return _ui;
     }
 
