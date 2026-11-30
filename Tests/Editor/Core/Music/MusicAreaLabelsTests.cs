@@ -6,6 +6,7 @@ using FlickerVoid.Editor.Core.Cameras;
 using FlickerVoid.Editor.Core.Music;
 using FlickerVoid.Engine.Audio.Music;
 using FlickerVoid.Engine.Cameras.Triggers;
+using FlickerVoid.Engine.Gameplay.Tags;
 using FlickerVoid.Engine.Runtime.Components;
 
 namespace FlickerVoid.Editor.Core.Tests.Music;
@@ -19,7 +20,7 @@ public sealed class MusicAreaLabelsTests
     {
         Transform transform = new() { Position = new Vector3(2, 0, 0) };
         TriggerArea area = new() { Size = new Vector3(4, 2, 4), Offset = new Vector3(0, 1, 0) };
-        MusicArea music = new() { Layers = ["Drums", "Hats"] };
+        MusicArea music = new() { Asks = [new Tag("Drums"), new Tag("Hats")] };
         _world.Create(transform, area, music, new EntityName("Inn Room Music"));
         _world.Create(transform, area);
         EditorCamera camera = new();

@@ -26,7 +26,7 @@ public static class MusicAreaLabels
             Vector2 pixel = camera.Project(point, width, height);
             if (pixel.X >= 0 && pixel.X <= width && pixel.Y >= 0 && pixel.Y <= height)
             {
-                labels.Add(new MusicAreaLabel(name, string.Join(", ", music.Layers), pixel.X, pixel.Y));
+                labels.Add(new MusicAreaLabel(name, string.Join(", ", music.Asks.Select(tag => tag.Name)), pixel.X, pixel.Y));
             }
         });
         return labels;

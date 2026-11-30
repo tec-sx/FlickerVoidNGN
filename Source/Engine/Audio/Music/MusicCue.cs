@@ -1,64 +1,37 @@
 using System.ComponentModel.DataAnnotations;
+using System.Numerics;
 
-using FlickerVoid.Engine.Audio.Mixing;
-using FlickerVoid.Engine.Runtime.Components;
+using FlickerVoid.Engine.Gameplay.Tags;
 
 namespace FlickerVoid.Engine.Audio.Music;
 
 /// <summary>
-/// Music or ambience as layers (a <c>music</c> data asset): a tempo and meter that make its grid of beats, bars and phrases, and
-/// the tracks that come and go on it. A tempo of 0 makes a cue without a grid, such as an ambience, whose tracks change at once
-/// and fade. Pushed over another cue of its bus (the hub's song over the level's), it comes in after its fill-in and leaves with
-/// its fill-out, the cue below holding its place meanwhile.
+/// A named, coloured region of an arrangement's bars that loops until another cue is asked for, as a part of a song: the street,
+/// the inn. A change leaves it on its next <see cref="Leave"/> line and enters the next cue at its start or at the same place.
 /// </summary>
 public sealed class MusicCue
 {
-    /// <summary>The extension of music cue files; a <c>.fvdata</c> file of type <c>music</c> reads the same.</summary>
-    public const string Extension = ".fvmusic";
+    public string Name { get; set; } = string.Empty;
 
-    /// <summary>Beats a minute; 0 for no grid.</summary>
-    [Range(0, 400)]
-    public float Tempo { get; set; } = 120;
+    /// <summary>The colour the editor draws it in; the game does not read it.</summary>
+    public Vector3 Color { get; set; } = new(0.55f, 0.45f, 0.85f);
 
-    /// <summary>Whether, pushed over another cue, it plays on that cue's tempo and meter instead of its own.</summary>
-    public bool TempoFromBelow { get; set; }
+    /// <summary>The bar it starts on, counted from 1.</summary>
+    [Range(1, 4096)]
+    public double Bar { get; set; } = 1;
 
-    [Range(1, 16)]
-    public int BeatsPerBar { get; set; } = 4;
+    [Range(0.25, 4096)]
+    public double Bars { get; set; } = 4;
 
-    [Range(1, 64)]
-    public int PhraseBars { get; set; } = 4;
+    /// <summary>Tags that ask for it: the most recently asked cue plays, and with none asked the arrangement's first.</summary>
+    public List<Tag> Triggers { get; set; } = [];
 
-    /// <summary>The bus its tracks play on, and the stack of cues it belongs to: one cue of a bus is heard at a time.</summary>
-    public AudioBusType Bus { get; set; } = AudioBusType.Music;
+    /// <summary>The line a change leaves it on.</summary>
+    public MusicCueLeave Leave { get; set; } = MusicCueLeave.Bar;
 
-    public float Gain { get; set; } = 1;
+    /// <summary>Where it is entered when the music changes to it.</summary>
+    public MusicCueEnter Enter { get; set; } = MusicCueEnter.Start;
 
-    public List<MusicTrack> Tracks { get; set; } = [];
-
-    /// <summary>Points on the phrase that tell gameplay when the music passes them.</summary>
-    public List<MusicNotify> Notifies { get; set; } = [];
-
-    /// <summary>The parts of a song, one after the other from the cue's start.</summary>
-    public List<MusicSection> Sections { get; set; } = [];
-
-    /// <summary>Bars the cue can pick up from when it is taken back from under another: the first one at or after where it stopped, else the first.</summary>
-    public List<MusicContinuePoint> ContinuePoints { get; set; } = [];
-
-    /// <summary>Played once when the cue is pushed over another, which plays on under it; the cue starts when its bars are over.</summary>
-    [ContentFile(".wav", ".ogg")]
-    public string FillIn { get; set; } = string.Empty;
-
-    /// <summary>Played once when the cue is taken off another, which continues when its bars are over.</summary>
-    [ContentFile(".wav", ".ogg")]
-    public string FillOut { get; set; } = string.Empty;
-
-    /// <summary>A copy of the cue on another cue's tempo and meter.</summary>
-    public MusicCue WithGridOf(MusicCue other)
-    {
-        MusicCue copy = (MusicCue)MemberwiseClone();
-        copy.Tempo = other.Tempo;
-        copy.BeatsPerBar = other.BeatsPerBar;
-        return copy;
-    }
+    /// <summary>Whether an ask for a tag asks for this cue.</summary>
+    public bool IsAskedBy(Tag asked) => Triggers.Any(trigger => asked.MatchesTag(trigger));
 }

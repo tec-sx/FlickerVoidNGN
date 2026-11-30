@@ -109,7 +109,7 @@ public static class AssetTypes
     };
 
     /// <summary>A layered music cue or an ambience bed, edited in the music editor.</summary>
-    public static AssetType Music { get; } = new("Music", "Music", "#E58F65", MusicCue.Extension);
+    public static AssetType Music { get; } = new("Music", "Music", "#E58F65", MusicArrangement.Extension);
 
     /// <summary>A sound: a clip, or a few to pick from, with gain, pitch, spread and the bus it plays on.</summary>
     public static AssetType Sound { get; } = new("Sound", "Waveform", "#7FC4B8", SoundDefinition.Extension);

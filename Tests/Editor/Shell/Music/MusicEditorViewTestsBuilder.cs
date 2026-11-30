@@ -108,9 +108,9 @@ internal sealed class MusicEditorViewTestsBuilder
     private void Show()
     {
         JsonSerializerOptions options = GameOptions.Value;
-        JsonTypeInfo cueType = options.GetTypeInfo(typeof(MusicCue));
-        JsonTypeInfo trackType = options.GetTypeInfo(typeof(MusicTrack));
-        MusicCue cue = new() { Tempo = 96, Tracks = [new MusicTrack { Name = "Bass" }, new MusicTrack { Name = "Drums" }, new MusicTrack { Name = "Pad" }] };
+        JsonTypeInfo cueType = options.GetTypeInfo(typeof(MusicArrangement));
+        JsonTypeInfo trackType = options.GetTypeInfo(typeof(MusicLayer));
+        MusicArrangement cue = new() { Tempo = 96, Layers = [new MusicLayer { Name = "Bass" }, new MusicLayer { Name = "Drums" }, new MusicLayer { Name = "Pad" }] };
         ClipCatalog catalog = new(_ => null);
         Editor = new MusicEditorViewModel("Music/Street.fvmusic", "Street", cue, cueType, trackType, () => { }, catalog);
         View = new MusicEditorView { DataContext = Editor };

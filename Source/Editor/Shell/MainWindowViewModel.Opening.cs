@@ -190,9 +190,9 @@ public sealed partial class MainWindowViewModel
         JsonTypeInfo typeInfo = types.Options.GetTypeInfo(document.Asset.GetType());
         ContentFileFinder files = new(_content);
         string title = Path.GetFileNameWithoutExtension(path);
-        if (document.Asset is MusicCue cue)
+        if (document.Asset is MusicArrangement cue)
         {
-            JsonTypeInfo trackType = types.Options.GetTypeInfo(typeof(MusicTrack));
+            JsonTypeInfo trackType = types.Options.GetTypeInfo(typeof(MusicLayer));
             ClipCatalog catalog = new(ReadClip);
             MusicEditorServices services = CreateMusicServices(files);
             MusicEditorViewModel editor = new(path, title, cue, typeInfo, trackType, document.Hold, catalog, services, files.Find);
@@ -216,7 +216,7 @@ public sealed partial class MainWindowViewModel
             SetDockHeight = SetMusicDockHeight,
             Areas = FindMusicAreas,
             Sounds = () => files.Find([".wav", ".ogg", ".fvsound"]),
-            Cues = () => files.Find([MusicCue.Extension]),
+            Cues = () => files.Find([MusicArrangement.Extension]),
             Import = ImportSounds,
             Mix = ReadMix,
             OpenMix = OpenMix,
@@ -261,7 +261,7 @@ public sealed partial class MainWindowViewModel
                 name = world.Get<FlickerVoid.Engine.Runtime.Components.EntityName>(entity).Value;
             }
 
-            found.Add(new RehearsalSource(name, [.. area.Layers]));
+            found.Add(new RehearsalSource(name, [.. area.Asks.Select(tag => tag.Name)]));
         });
         return found;
     }

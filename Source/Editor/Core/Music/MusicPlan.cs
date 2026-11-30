@@ -24,15 +24,16 @@ public readonly record struct ArrangementClip(ArrangementKind Kind, double Start
 /// <summary>A stretch of the rehearsal, in bars, during which a track is wanted.</summary>
 public readonly record struct RehearsalSpan(double On, double Off);
 
-/// <summary>The bars a track's loop and fills take on the grid; 0 for a fill the track has none of.</summary>
+/// <summary>The bars a layer's first clip and its fills take on the grid; 0 for a fill the layer has none of.</summary>
 public readonly record struct TrackLengths(double LoopBars, double FillInBars, double FillOutBars);
 
 /// <summary>
-/// What the music system will play, laid out on the cue's grid for the editor's lanes: when a track is wanted (always, or in the
-/// rehearsal's spans) the loop comes in on its line after the fill-in and goes out on its line with the fill-out, as
-/// <see cref="MusicSystem"/> does with the same <see cref="MusicGrid"/>. A cue without a tempo has no lines and shows 10 seconds a bar.
+/// What the music system may play, laid out on the arrangement's grid for the editor's lanes: when a layer is wanted (always, or
+/// in the rehearsal's spans) its first clip loops from the next bar after its fill-in and goes out on a bar with its fill-out. An
+/// arrangement without a tempo has no lines and shows an hour a bar. It stands in for the sequencer until the timeline editor
+/// draws what the sequencer plays.
 /// </summary>
-public static class MusicArrangement
+public static class MusicPlan
 {
     /// <summary>The seconds one bar of the lanes stands for in a cue without a tempo: an hour, as its ruler shows the day.</summary>
     public const double UntimedBarSeconds = 3600;
@@ -40,7 +41,7 @@ public static class MusicArrangement
     /// <summary>The hours of the day a cue without a tempo spans.</summary>
     public const double DayHours = WorldClock.DayHours;
 
-    public static double GetBarSeconds(MusicCue cue)
+    public static double GetBarSeconds(MusicArrangement cue)
     {
         if (cue.Tempo <= 0)
         {
@@ -50,22 +51,21 @@ public static class MusicArrangement
         return 60 / cue.Tempo * cue.BeatsPerBar;
     }
 
-    /// <summary>The track's lengths in bars from its files, rounded to whole bars, at least one; its own <c>bars</c> for the loop when it has them.</summary>
-    public static TrackLengths Measure(MusicCue cue, MusicTrack track, ClipCatalog catalog)
+    /// <summary>The first clip's file and the fills of the first cue (by its name) in bars, rounded to whole bars, at least one.</summary>
+    public static TrackLengths Measure(MusicArrangement cue, MusicLayer track, ClipCatalog catalog)
     {
         double stretch = cue.Tempo > 0 && track.Tempo > 0 ? track.Tempo / cue.Tempo : 1;
-        double loop = track.Bars;
-        if (loop <= 0)
-        {
-            loop = GetBars(cue, catalog.Find(track.Loop), 4, stretch);
-        }
-
-        double fillIn = GetBars(cue, catalog.Find(track.FillIn), 0, stretch);
-        double fillOut = GetBars(cue, catalog.Find(track.FillOut), 0, stretch);
+        string first = cue.Cues.Count > 0 ? cue.Cues[0].Name : string.Empty;
+        string loopFile = track.Clips.Count > 0 ? track.Clips[0].Sound : string.Empty;
+        double loop = GetBars(cue, catalog.Find(loopFile), 4, stretch);
+        string fillInFile = track.FindFill(first, MusicFillKind.In)?.Sound ?? string.Empty;
+        string fillOutFile = track.FindFill(first, MusicFillKind.Out)?.Sound ?? string.Empty;
+        double fillIn = GetBars(cue, catalog.Find(fillInFile), 0, stretch);
+        double fillOut = GetBars(cue, catalog.Find(fillOutFile), 0, stretch);
         return new TrackLengths(loop, fillIn, fillOut);
     }
 
-    public static IReadOnlyList<ArrangementClip> Plan(MusicCue cue, MusicTrack track, TrackLengths lengths, IReadOnlyList<RehearsalSpan> spans, double totalBars)
+    public static IReadOnlyList<ArrangementClip> Plan(MusicArrangement cue, MusicLayer track, TrackLengths lengths, IReadOnlyList<RehearsalSpan> spans, double totalBars)
     {
         List<RehearsalSpan> wanted = [];
         bool hours = cue.Tempo <= 0 && !track.IsRequested;
@@ -99,8 +99,8 @@ public static class MusicArrangement
             return clips;
         }
 
-        double startUnit = timed ? MusicGrid.GetUnit(cue, track.Start) : 0;
-        double stopUnit = timed ? MusicGrid.GetUnit(cue, track.Stop) : 0;
+        double startUnit = timed ? 1 : 0;
+        double stopUnit = timed ? 1 : 0;
         double busyUntil = 0;
         foreach (RehearsalSpan span in wanted)
         {
@@ -193,7 +193,7 @@ public static class MusicArrangement
         return spans;
     }
 
-    private static double GetBars(MusicCue cue, ClipInfo? info, double fallback, double stretch)
+    private static double GetBars(MusicArrangement cue, ClipInfo? info, double fallback, double stretch)
     {
         if (info is null)
         {
@@ -216,7 +216,7 @@ public static class MusicArrangement
     }
 
     /// <summary>Marks where a scatter track might throw its sounds: every mean wait, nudged by a fixed pattern so the marks don't stand in rows.</summary>
-    private static List<ArrangementClip> Scatter(MusicCue cue, MusicTrack track, List<RehearsalSpan> wanted, double totalBars)
+    private static List<ArrangementClip> Scatter(MusicArrangement cue, MusicLayer track, List<RehearsalSpan> wanted, double totalBars)
     {
         List<ArrangementClip> marks = [];
         double barSeconds = GetBarSeconds(cue);

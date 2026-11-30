@@ -11,6 +11,7 @@ using FlickerVoid.Editor.Core.Timelines;
 using FlickerVoid.Engine.Audio.Devices;
 using FlickerVoid.Engine.Audio.Mixing;
 using FlickerVoid.Engine.Audio.Music;
+using FlickerVoid.Engine.Gameplay.Tags;
 using FlickerVoid.Engine.Audio.Sounds;
 
 namespace FlickerVoid.Editor.Core.Music;
@@ -38,7 +39,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
     private const double MinBarWidth = 10;
     private const double MaxBarWidth = 160;
 
-    private readonly MusicCue _cue;
+    private readonly MusicArrangement _cue;
     private readonly string _path;
     private readonly Action _edited;
 
@@ -150,7 +151,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(ReductionText))]
     private double _reduction;
 
-    public MusicEditorViewModel(string path, string title, MusicCue cue, JsonTypeInfo cueType, JsonTypeInfo trackType, Action edited, ClipCatalog catalog, MusicEditorServices? services = null, FindContentFiles? files = null)
+    public MusicEditorViewModel(string path, string title, MusicArrangement cue, JsonTypeInfo cueType, JsonTypeInfo trackType, Action edited, ClipCatalog catalog, MusicEditorServices? services = null, FindContentFiles? files = null)
     {
         _path = path;
         Title = title;
@@ -171,29 +172,17 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         _files = files;
         _dayPace = DayPaces[0];
         _dockHeight = _services.DockHeight();
-        Cue = new DataObjectViewModel("Arrangement", cue, cueType, _edited, files, ["tracks", "notifies", "sections", "continuePoints", "tempo", "beatsPerBar", "phraseBars"]) { Icon = "Music" };
+        Cue = new DataObjectViewModel("Arrangement", cue, cueType, _edited, files, ["layers", "markers", "tempo", "beatsPerBar", "phraseBars"]) { Icon = "Music" };
         Tracks = [];
-        foreach (MusicTrack track in cue.Tracks)
+        foreach (MusicLayer track in cue.Layers)
         {
             Tracks.Add(MakeTrack(track));
         }
 
         Notifiers = [];
-        foreach (MusicNotify notify in cue.Notifies)
+        foreach (MusicMarker marker in cue.Markers)
         {
-            Notifiers.Add(new NotifierViewModel(notify, _edited));
-        }
-
-        Sections = [];
-        foreach (MusicSection section in cue.Sections)
-        {
-            Sections.Add(new SectionViewModel(section, OnSectionsChanged));
-        }
-
-        ContinuePoints = [];
-        foreach (MusicContinuePoint point in cue.ContinuePoints)
-        {
-            ContinuePoints.Add(new ContinuePointViewModel(point, _edited));
+            Notifiers.Add(new NotifierViewModel(marker, _edited));
         }
 
         StackEntries = [];
@@ -227,10 +216,6 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
 
     public ObservableCollection<NotifierViewModel> Notifiers { get; }
 
-    public ObservableCollection<SectionViewModel> Sections { get; }
-
-    public ObservableCollection<ContinuePointViewModel> ContinuePoints { get; }
-
     /// <summary>The cues the preview keeps on the stack, the one heard first.</summary>
     public ObservableCollection<StackEntryViewModel> StackEntries { get; }
 
@@ -262,14 +247,14 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
     {
         if (track.Track.IsRequested)
         {
-            List<string> areas = Rows.Where(row => row.IsArea && row.Layers.Any(track.Track.IsAskedBy)).Select(row => row.Label.Replace("Rehearsal · ", string.Empty)).ToList();
+            List<string> areas = Rows.Where(row => row.IsArea && IsAskedBy(track.Track, row.Layers)).Select(row => row.Label.Replace("Rehearsal · ", string.Empty)).ToList();
             return areas.Count > 0 ? $"in {string.Join(", ", areas)}" : "asked by script";
         }
 
         if (!track.Track.When.IsEmpty)
         {
-            IReadOnlyList<RehearsalSpan> hours = MusicArrangement.GetHours(track.Track.When);
-            if (hours.Count > 0 && !(hours.Count == 1 && hours[0].On == 0 && hours[0].Off >= MusicArrangement.DayHours))
+            IReadOnlyList<RehearsalSpan> hours = MusicPlan.GetHours(track.Track.When);
+            if (hours.Count > 0 && !(hours.Count == 1 && hours[0].On == 0 && hours[0].Off >= MusicPlan.DayHours))
             {
                 return $"waits for {(int)hours[0].On:00}:00";
             }
@@ -278,22 +263,35 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         return IsPlaying ? "waits" : "plays always";
     }
 
-    /// <summary>The sections laid one after the other from the start of the cue.</summary>
+    /// <summary>The arrangement's cues laid on the ruler, in bars from its start.</summary>
     public IReadOnlyList<SectionBand> SectionBands
     {
         get
         {
             List<SectionBand> bands = [];
-            double start = 0;
-            for (int index = 0; index < _cue.Sections.Count; index++)
+            for (int index = 0; index < _cue.Cues.Count; index++)
             {
-                MusicSection section = _cue.Sections[index];
-                bands.Add(new SectionBand(section.Name, start, section.Bars, index));
-                start += section.Bars;
+                MusicCue cue = _cue.Cues[index];
+                bands.Add(new SectionBand(cue.Name, cue.Bar - 1, cue.Bars, index));
             }
 
             return bands;
         }
+    }
+
+    /// <summary>Whether a layer is asked for by any of the tags, named.</summary>
+    private static bool IsAskedBy(MusicLayer layer, IEnumerable<string> tags)
+    {
+        foreach (string tag in tags)
+        {
+            Tag asked = new(tag);
+            if (layer.IsAskedBy(asked))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>The rehearsal's rows: the music areas of the open scene that ask for this cue's tracks, and scripts that do.</summary>
@@ -371,7 +369,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
     /// <summary>What the ruler counts, beside the arrangement's name over the lanes' headers.</summary>
     public string RulerText => IsHours ? "arrangement · hours of the day" : "arrangement · bars";
 
-    public double BarSeconds => MusicArrangement.GetBarSeconds(_cue);
+    public double BarSeconds => MusicPlan.GetBarSeconds(_cue);
 
     public bool HasTracks => Tracks.Count > 0;
 
@@ -586,11 +584,13 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
 
     partial void OnSearchChanged(string value) => RefreshLists();
 
+    private string FirstCueName() => _cue.Cues.Count > 0 ? _cue.Cues[0].Name : string.Empty;
+
     private bool IsLayerOn(MusicTrackViewModel track) => _preview?.Music.IsLayerOn(track.Track.Name, _cue.Bus) == true;
 
-    private MusicTrackViewModel MakeTrack(MusicTrack track)
+    private MusicTrackViewModel MakeTrack(MusicLayer track)
     {
-        MusicTrackViewModel model = new(track, _trackType, _edited, _files, () => _cue.Tempo, () => _cue.Bus, _markEdited);
+        MusicTrackViewModel model = new(track, _trackType, _edited, _files, () => _cue.Tempo, () => _cue.Bus, _markEdited, FirstCueName);
         model.MixChanged += PushTrackMix;
         return model;
     }
@@ -598,8 +598,8 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void AddTrack()
     {
-        MusicTrack track = new() { Name = $"Layer {Tracks.Count + 1}" };
-        _cue.Tracks.Add(track);
+        MusicLayer track = new() { Name = $"Layer {Tracks.Count + 1}" };
+        _cue.Layers.Add(track);
         MusicTrackViewModel model = MakeTrack(track);
         Tracks.Add(model);
         Selected = model;
@@ -616,7 +616,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         }
 
         int index = Tracks.IndexOf(selected);
-        _cue.Tracks.Remove(selected.Track);
+        _cue.Layers.Remove(selected.Track);
         Tracks.Remove(selected);
         Selected = Tracks.Count > 0 ? Tracks[Math.Min(index, Tracks.Count - 1)] : null;
         _edited();
@@ -644,14 +644,14 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
 
     private void ClearClip(ClipSelection clip)
     {
-        MusicTrack track = clip.Track.Track;
+        MusicTrackViewModel track = clip.Track;
         switch (clip.Clip.Kind)
         {
             case ArrangementKind.FillIn:
-                track.FillIn = string.Empty;
+                track.SetFill(MusicFillKind.In, string.Empty);
                 break;
             case ArrangementKind.FillOut:
-                track.FillOut = string.Empty;
+                track.SetFill(MusicFillKind.Out, string.Empty);
                 break;
             default:
                 track.Loop = string.Empty;
@@ -691,8 +691,8 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         }
 
         Tracks.Move(index, target);
-        _cue.Tracks.RemoveAt(index);
-        _cue.Tracks.Insert(target, selected.Track);
+        _cue.Layers.RemoveAt(index);
+        _cue.Layers.Insert(target, selected.Track);
         OnPropertyChanged(nameof(SelectedPlace));
         _edited();
     }
@@ -704,9 +704,9 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
     public void AddNotifierAt(double bar)
     {
         double snapped = Math.Round(Math.Clamp(bar, 0, TotalBars - 0.25) * 4) / 4;
-        MusicNotify notify = new() { Name = $"Cue {Notifiers.Count + 1}", Bar = (float)(snapped + 1) };
-        _cue.Notifies.Add(notify);
-        NotifierViewModel added = new(notify, _edited);
+        MusicMarker marker = new() { Name = $"Marker {Notifiers.Count + 1}", Bar = snapped + 1 };
+        _cue.Markers.Add(marker);
+        NotifierViewModel added = new(marker, _edited);
         Notifiers.Add(added);
         SelectedCue = added;
         SideTab = 1;
@@ -715,7 +715,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
 
     public void RemoveNotifier(NotifierViewModel notifier)
     {
-        _cue.Notifies.Remove(notifier.Notify);
+        _cue.Markers.Remove(notifier.Marker);
         Notifiers.Remove(notifier);
         if (SelectedCue == notifier)
         {
@@ -737,7 +737,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
     public void MoveNotifier(NotifierViewModel notifier, double bar)
     {
         double snapped = Math.Round(Math.Clamp(bar, 0, TotalBars - 0.25) * 4) / 4;
-        notifier.Notify.Bar = (float)(snapped + 1);
+        notifier.Marker.Bar = snapped + 1;
         notifier.Refresh();
         _edited();
     }
@@ -777,46 +777,6 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         LoopEnd = 0;
     }
 
-    [RelayCommand]
-    private void AddSection()
-    {
-        MusicSection section = new() { Name = $"Section {Sections.Count + 1}", Bars = 4 };
-        _cue.Sections.Add(section);
-        Sections.Add(new SectionViewModel(section, OnSectionsChanged));
-        SideTab = 1;
-        OnSectionsChanged();
-    }
-
-    public void RemoveSection(SectionViewModel section)
-    {
-        _cue.Sections.Remove(section.Section);
-        Sections.Remove(section);
-        OnSectionsChanged();
-    }
-
-    private void OnSectionsChanged()
-    {
-        OnPropertyChanged(nameof(SectionBands));
-        _edited();
-    }
-
-    [RelayCommand]
-    private void AddContinuePoint()
-    {
-        MusicContinuePoint point = new() { Name = $"Point {ContinuePoints.Count + 1}", Bar = (float)Math.Floor(Playhead) + 1 };
-        _cue.ContinuePoints.Add(point);
-        ContinuePoints.Add(new ContinuePointViewModel(point, _edited));
-        SideTab = 1;
-        _edited();
-    }
-
-    public void RemoveContinuePoint(ContinuePointViewModel point)
-    {
-        _cue.ContinuePoints.Remove(point.Point);
-        ContinuePoints.Remove(point);
-        _edited();
-    }
-
     /// <summary>Pushes a cue of Content over the one playing, as the game does for the hub's song; plays the cue first when nothing plays.</summary>
     [RelayCommand]
     private void PushCue(string? path)
@@ -834,7 +794,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         _preview?.Music.Push(path);
     }
 
-    /// <summary>Takes the cue on top off the stack; the one below continues from its continue point.</summary>
+    /// <summary>Takes the arrangement on top off the stack; the one below continues where it was held.</summary>
     [RelayCommand]
     private void PopCue() => _preview?.Music.Pop(_cue.Bus);
 
@@ -846,13 +806,13 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         }
 
         IReadOnlyList<MusicStackEntry> stack = _preview.Music.GetStack(_cue.Bus);
-        bool same = stack.Count == StackEntries.Count && stack.Select(entry => entry.Cue).SequenceEqual(StackEntries.Select(entry => entry.Name));
+        bool same = stack.Count == StackEntries.Count && stack.Select(entry => entry.Arrangement).SequenceEqual(StackEntries.Select(entry => entry.Name));
         if (!same)
         {
             StackEntries.Clear();
             foreach (MusicStackEntry entry in stack)
             {
-                StackEntries.Add(new StackEntryViewModel(entry.Cue));
+                StackEntries.Add(new StackEntryViewModel(entry.Arrangement));
             }
         }
 
@@ -862,8 +822,8 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
             StackEntryViewModel row = StackEntries[index];
             row.IsTop = index == 0;
             row.State = entry.IsHeld
-                ? $"held at bar {entry.HeldBars + 1:0.#} · {entry.Layers} layers"
-                : $"on top · bar {entry.Bars + 1:0.#}";
+                ? $"held at bar {entry.Bar:0.#} · {entry.Layers} layers"
+                : $"on top · bar {entry.Bar:0.#}";
         }
     }
 
@@ -901,7 +861,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         List<RehearsalSpan> spans = [];
         foreach (RehearsalRow row in Rows)
         {
-            if (row.Layers.Any(track.Track.IsAskedBy))
+            if (IsAskedBy(track.Track, row.Layers))
             {
                 spans.Add(row.Span);
             }
@@ -915,22 +875,22 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
     {
         Dictionary<string, RehearsalSpan> kept = Rows.ToDictionary(row => row.Label, row => row.Span);
         Rows.Clear();
-        List<MusicTrack> wanted = Tracks.Where(track => track.ByRequest).Select(track => track.Track).ToList();
-        HashSet<MusicTrack> covered = [];
+        List<MusicLayer> wanted = Tracks.Where(track => track.ByRequest).Select(track => track.Track).ToList();
+        HashSet<MusicLayer> covered = [];
         int index = 0;
         foreach (RehearsalSource source in _services.Areas())
         {
-            string[] layers = source.Layers.Where(layer => wanted.Any(track => track.IsAskedBy(layer))).ToArray();
+            string[] layers = source.Layers.Where(layer => wanted.Any(track => IsAskedBy(track, [layer]))).ToArray();
             if (layers.Length == 0)
             {
                 continue;
             }
 
-            covered.UnionWith(wanted.Where(track => layers.Any(track.IsAskedBy)));
+            covered.UnionWith(wanted.Where(track => IsAskedBy(track, layers)));
             AddRow(new RehearsalRow(source.Name, layers, true, DefaultSpan(index++)), kept);
         }
 
-        foreach (MusicTrack track in wanted.Where(track => !covered.Contains(track)))
+        foreach (MusicLayer track in wanted.Where(track => !covered.Contains(track)))
         {
             string asked = track.Triggers.Count > 0 ? track.Triggers[0].Name : track.Name;
             AddRow(new RehearsalRow(asked, [asked], false, DefaultSpan(index++)), kept);
@@ -1045,15 +1005,15 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         string name = System.IO.Path.GetFileNameWithoutExtension(file);
         if (name.Contains("FillIn", StringComparison.OrdinalIgnoreCase))
         {
-            track.Track.FillIn = file;
+            track.SetFill(MusicFillKind.In, file);
         }
         else if (name.Contains("FillOut", StringComparison.OrdinalIgnoreCase))
         {
-            track.Track.FillOut = file;
+            track.SetFill(MusicFillKind.Out, file);
         }
         else
         {
-            track.Track.Loop = file;
+            track.Loop = file;
             if (track.Track.Name.StartsWith("Track ", StringComparison.Ordinal))
             {
                 track.Track.Name = name;
@@ -1074,8 +1034,8 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
             return;
         }
 
-        MusicTrack track = new() { Name = System.IO.Path.GetFileNameWithoutExtension(file) };
-        _cue.Tracks.Add(track);
+        MusicLayer track = new() { Name = System.IO.Path.GetFileNameWithoutExtension(file) };
+        _cue.Layers.Add(track);
         MusicTrackViewModel model = MakeTrack(track);
         Tracks.Add(model);
         Assign(file, model);
@@ -1176,7 +1136,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
     /// <summary>Sets the track's loop length in bars from dragging its clip's right edge.</summary>
     public void SetLoopBars(MusicTrackViewModel track, int bars)
     {
-        track.Track.Bars = Math.Clamp(bars, 1, 256);
+        track.LoopBars = Math.Clamp(bars, 1, 256);
         _edited();
     }
 
@@ -1200,7 +1160,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void FitToCue()
     {
-        if (SelectedClip is not { } clip || _catalog.Find(clip.Track.Track.Loop) is not { } info)
+        if (SelectedClip is not { } clip || _catalog.Find(clip.Track.Loop) is not { } info)
         {
             return;
         }
@@ -1219,7 +1179,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         }
     }
 
-    public ClipInfo? SelectedInfo => SelectedClip is { } clip ? _catalog.Find(clip.Track.Track.Loop) : null;
+    public ClipInfo? SelectedInfo => SelectedClip is { } clip ? _catalog.Find(clip.Track.Loop) : null;
 
     public string SelectedFound => SelectedInfo is { } info ? $"{FoundTempo(info):0.0} BPM" : "—";
 
@@ -1361,7 +1321,8 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
                 LanesRevision++;
                 foreach (string layer in row.Layers)
                 {
-                    _preview?.Music.ReleaseLayer(layer);
+                    Tag asked = new(layer);
+                    _preview?.Music.Release(asked);
                 }
             }
         }
@@ -1386,9 +1347,9 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
             }
             else if (_preview.Music.GetCurrent(_cue.Bus) is not null)
             {
-                MusicStackEntry? own = _preview.Music.GetStack(_cue.Bus).Cast<MusicStackEntry?>().FirstOrDefault(entry => entry!.Value.Cue == _path);
+                MusicStackEntry? own = _preview.Music.GetStack(_cue.Bus).Cast<MusicStackEntry?>().FirstOrDefault(entry => entry!.Value.Arrangement == _path);
                 MusicPosition position = _preview.Music.GetPosition(_cue.Bus);
-                double bars = own?.Bars ?? position.Bars;
+                double bars = own is { } entry ? entry.Bar - 1 : position.Bars;
                 if (bars >= 0)
                 {
                     Playhead = bars;
@@ -1530,13 +1491,14 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
             LanesRevision++;
             foreach (string layer in row.Layers)
             {
+                Tag asked = new(layer);
                 if (inside)
                 {
-                    _preview!.Music.RequestLayer(layer);
+                    _preview!.Music.Ask(asked);
                 }
                 else
                 {
-                    _preview!.Music.ReleaseLayer(layer);
+                    _preview!.Music.Release(asked);
                 }
             }
         }
@@ -1551,8 +1513,8 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         }
 
         string name = track.Track.Name;
-        _preview.Music.SetTrackMuted(name, track.Muted);
-        _preview.Music.SetTrackSoloed(name, track.Soloed);
+        _preview.Music.SetLayerMuted(name, track.Muted);
+        _preview.Music.SetLayerSoloed(name, track.Soloed);
     }
 
     private void PushMixState(MixStateViewModel state)

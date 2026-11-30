@@ -4,25 +4,25 @@ using FlickerVoid.Engine.Audio.Music;
 
 namespace FlickerVoid.Editor.Core.Music;
 
-/// <summary>A notifier of the cue as a row of the Cue tab: its name, which gameplay hears, and the bar of the phrase it sits on.</summary>
+/// <summary>A marker of the arrangement as a row of the Cue tab: its name, which gameplay hears, and the bar it sits on.</summary>
 public sealed partial class NotifierViewModel : ObservableObject
 {
     private readonly Action _edited;
 
-    public NotifierViewModel(MusicNotify notify, Action edited)
+    public NotifierViewModel(MusicMarker marker, Action edited)
     {
-        Notify = notify;
+        Marker = marker;
         _edited = edited;
     }
 
-    public MusicNotify Notify { get; }
+    public MusicMarker Marker { get; }
 
     public string Name
     {
-        get => Notify.Name;
+        get => Marker.Name;
         set
         {
-            Notify.Name = value;
+            Marker.Name = value;
             OnPropertyChanged();
             _edited();
         }
@@ -30,21 +30,10 @@ public sealed partial class NotifierViewModel : ObservableObject
 
     public decimal Bar
     {
-        get => (decimal)Notify.Bar;
+        get => (decimal)Marker.Bar;
         set
         {
-            Notify.Bar = (float)Math.Max(1, value);
-            OnPropertyChanged();
-            _edited();
-        }
-    }
-
-    public bool Repeat
-    {
-        get => Notify.Repeat;
-        set
-        {
-            Notify.Repeat = value;
+            Marker.Bar = (double)Math.Max(1, value);
             OnPropertyChanged();
             _edited();
         }
@@ -52,7 +41,6 @@ public sealed partial class NotifierViewModel : ObservableObject
 
     public void Refresh()
     {
-        OnPropertyChanged(nameof(Repeat));
         OnPropertyChanged(nameof(Name));
         OnPropertyChanged(nameof(Bar));
     }
