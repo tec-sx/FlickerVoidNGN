@@ -31,7 +31,9 @@ public sealed class TimelineOverlay : TimelineControl
         set => SetValue(ShowsPositionProperty, value);
     }
 
-    public override void Render(DrawingContext context)
+    protected override bool DrawsPosition => true;
+
+    protected override void Draw(DrawingContext context)
     {
         if (Timeline is not { } timeline)
         {

@@ -64,6 +64,10 @@ public sealed partial class TimelineViewModel : ObservableObject
     [ObservableProperty]
     public partial int Revision { get; private set; }
 
+    /// <summary>Counts the changes of how items look, so the controls draw again (and no more) when it moves.</summary>
+    [ObservableProperty]
+    public partial int Paints { get; private set; }
+
     /// <summary>The latest end of any item or region, or 0.</summary>
     public double End
     {
@@ -124,6 +128,9 @@ public sealed partial class TimelineViewModel : ObservableObject
     public event Action? SelectionChanged;
 
     public void Invalidate() => Revision++;
+
+    /// <summary>Draws the controls again without laying them out, after a change only of how items look (a block's progress).</summary>
+    public void Repaint() => Paints++;
 
     /// <summary>The lanes laid out from the top, each followed by the lanes under it.</summary>
     public IReadOnlyList<TimelineRow> GetRows()

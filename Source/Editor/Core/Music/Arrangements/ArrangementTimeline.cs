@@ -210,9 +210,13 @@ public sealed class ArrangementTimeline
         Timeline.Invalidate();
     }
 
-    /// <summary>Marks the block each shot layer has queued, which pulses, and fills the blocks playing by the share played.</summary>
-    public void ShowShots()
+    /// <summary>
+    /// Marks the block each shot layer has queued, which pulses, and fills the blocks playing by the share played; says whether any
+    /// block looks different.
+    /// </summary>
+    public bool ShowShots()
     {
+        bool changed = false;
         foreach (TimelineLane lane in Timeline.Lanes)
         {
             if (lane.Source is not MusicShot)
@@ -225,11 +229,16 @@ public sealed class ArrangementTimeline
                 if (item.Source is ShotBlock block)
                 {
                     int index = block.Shot.Blocks.IndexOf(block.Block);
-                    item.IsQueued = Shots.IsQueued(block.Shot, index);
-                    item.Progress = Shots.GetProgress(block.Shot, index);
+                    bool queued = Shots.IsQueued(block.Shot, index);
+                    double progress = Shots.GetProgress(block.Shot, index);
+                    changed |= queued != item.IsQueued || !progress.Equals(item.Progress);
+                    item.IsQueued = queued;
+                    item.Progress = progress;
                 }
             }
         }
+
+        return changed;
     }
 
     /// <summary>Notes whether a layer played on request is asked for, so its clips show off (dimmed) while playing without it.</summary>

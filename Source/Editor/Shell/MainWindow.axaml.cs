@@ -75,6 +75,9 @@ public sealed partial class MainWindow : Window
         this.GetControl<EntityTreeView>("EntityTree").DeleteRequested += HandleOutlineDelete;
         UndoShortcuts.Attach(this, FindHistory);
         AddHandler(KeyDownEvent, HandlePaletteKeyDown, RoutingStrategies.Tunnel);
+#if DEBUG
+        RedrawDiagnostics.Attach(this);
+#endif
         AddHandler(GotFocusEvent, (_, _) => TrackSidePanelFocus(), RoutingStrategies.Bubble, handledEventsToo: true);
     }
 

@@ -2,6 +2,7 @@ using System.ComponentModel;
 
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Media;
 
 using FlickerVoid.Editor.Core.Timelines;
 
@@ -25,6 +26,12 @@ public abstract class TimelineControl : Control
         get => GetValue(TimelineProperty);
         set => SetValue(TimelineProperty, value);
     }
+
+    /// <summary>How many times it drew, which shows what draws again each frame.</summary>
+    public int Draws { get; private set; }
+
+    /// <summary>Whether it draws the position (the playhead or the cursor), so it draws again when that moves.</summary>
+    protected virtual bool DrawsPosition => false;
 
     /// <summary>The beat's pulse now, from 0 to 1.</summary>
     protected static double Pulse => BeatPulse.Value;
@@ -55,6 +62,14 @@ public abstract class TimelineControl : Control
         InvalidateMeasure();
         InvalidateVisual();
     }
+
+    public sealed override void Render(DrawingContext context)
+    {
+        Draws++;
+        Draw(context);
+    }
+
+    protected abstract void Draw(DrawingContext context);
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -117,6 +132,13 @@ public abstract class TimelineControl : Control
         if (e.PropertyName == nameof(TimelineViewModel.Revision))
         {
             InvalidateMeasure();
+        }
+
+        // The playhead moves every frame while playing; only what draws it draws again.
+        bool moved = e.PropertyName is nameof(TimelineViewModel.Playhead) or nameof(TimelineViewModel.Cursor);
+        if (moved && !DrawsPosition)
+        {
+            return;
         }
 
         InvalidateVisual();
