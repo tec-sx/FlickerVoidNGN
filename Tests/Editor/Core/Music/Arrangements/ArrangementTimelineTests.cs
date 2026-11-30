@@ -32,6 +32,28 @@ public sealed class ArrangementTimelineTests
     }
 
     [Fact]
+    public void ScalesTheLayersLanesWithinTheirBoundsAndKeepsTheRest()
+    {
+        MusicLayer drums = _builder.WithLayer("Drums");
+        drums.Fills.Add(ArrangementTimelineTestsBuilder.Fill("Inn", MusicFillKind.In, "DrumsFillIn.ogg"));
+        ArrangementTimeline arrangement = _builder.Build();
+
+        arrangement.ScaleLanes(3);
+        arrangement.Refresh();
+
+        TimelineViewModel timeline = arrangement.Timeline;
+        timeline.Lanes[0].Height.Should().BeGreaterThan(TimelineLane.DefaultHeight);
+        timeline.Lanes[0].Height.Should().Be(arrangement.LaneHeight);
+        timeline.Lanes[0].Children[0].Height.Should().Be(TimelineLane.SubHeight);
+        timeline.Lanes[1].Height.Should().Be(ArrangementTimeline.AddLaneHeight);
+        arrangement.ScaleLanes(-100);
+        arrangement.LaneHeight.Should().Be(ArrangementTimeline.MinLaneHeight);
+        arrangement.ScaleLanes(100);
+        arrangement.LaneHeight.Should().Be(ArrangementTimeline.MaxLaneHeight);
+        timeline.Lanes[0].Height.Should().Be(ArrangementTimeline.MaxLaneHeight);
+    }
+
+    [Fact]
     public void DrawsAClipAsPassesOfItsFileTheFirstNamedAndTheRestLighter()
     {
         _builder.WithSound("Music/BassLoop.ogg", 4);

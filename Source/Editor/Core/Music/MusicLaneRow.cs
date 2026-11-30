@@ -29,6 +29,9 @@ public sealed partial class MusicLaneRow(TimelineLane lane, MusicLayerViewModel?
 
     public double Height => Lane.Height;
 
+    /// <summary>The layer whose chips, gain and meter the header shows under its name; null on a row too short for them.</summary>
+    public MusicLayerViewModel? Details => Height >= TimelineLane.DefaultHeight ? Layer : null;
+
     public string Title => Lane.Name;
 
     public string? Note => Lane.Detail;

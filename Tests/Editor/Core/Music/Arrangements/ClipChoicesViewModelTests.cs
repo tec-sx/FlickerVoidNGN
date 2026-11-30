@@ -93,6 +93,22 @@ public sealed class ClipChoicesViewModelTests
     }
 
     [Fact]
+    public void ALayerWithOnlyAFillsGroupListsThatGroup()
+    {
+        ClipChoicesViewModelTestsBuilder builder = new();
+        builder.InGroup("Music/BassLoop.wav", 4).Outside("Music/DrumsLoop.wav", 2);
+        builder.Layer.Group = Tag.None;
+        builder.Layer.FillGroup = ClipChoicesViewModelTestsBuilder.Bass;
+        MusicClip clip = builder.WithClip("Music/BassLoop.wav", 1, 4);
+
+        ClipChoicesViewModel choices = builder.Build(clip);
+
+        choices.HasGroup.Should().BeTrue();
+        choices.Choices.Select(choice => choice.Name).Should().Equal("BassLoop");
+        choices.Note.Should().Be("the layer's fills group · 1 sound");
+    }
+
+    [Fact]
     public void PickingASoundForARepeatSwapsThatSectionOnly()
     {
         ClipChoicesViewModelTestsBuilder builder = new();

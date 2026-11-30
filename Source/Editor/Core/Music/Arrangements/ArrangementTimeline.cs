@@ -19,6 +19,12 @@ public sealed class ArrangementTimeline
     /// <summary>The height of the row under the layers that adds one, as a click or a sound dropped on it does.</summary>
     public const double AddLaneHeight = 40;
 
+    /// <summary>The shortest a layer's lane gets with Ctrl and the wheel, where its header shows only its name.</summary>
+    public const double MinLaneHeight = 56;
+
+    /// <summary>The tallest a layer's lane gets with Ctrl and the wheel.</summary>
+    public const double MaxLaneHeight = 240;
+
     private const int Keys = 9;
     /// <summary>What the ruler says over the bars before the first cue, which play once on the way in.</summary>
     public const string LeadLabel = "once";
@@ -51,6 +57,9 @@ public sealed class ArrangementTimeline
 
     public bool HasGrid => Arrangement.Tempo > 0;
 
+    /// <summary>How tall each layer's lane and header are; Ctrl with the wheel changes it.</summary>
+    public double LaneHeight { get; private set; } = TimelineLane.DefaultHeight;
+
     /// <summary>What drags and clicks snap to; None lets them go anywhere.</summary>
     public MusicQuantize Snap
     {
@@ -64,6 +73,23 @@ public sealed class ArrangementTimeline
     } = MusicQuantize.Bar;
 
     public static string LayerTint(int index) => $"EditorTrack{(index % LayerTints) + 1}";
+
+    /// <summary>Makes the layers' lanes taller by turns of the wheel (shorter for turns back), in whole pixels so the headers keep in line.</summary>
+    public void ScaleLanes(double notches)
+    {
+        double scale = Math.Pow(TimeRange.ZoomPerStep, notches);
+        double height = Math.Clamp(LaneHeight * scale, MinLaneHeight, MaxLaneHeight);
+        LaneHeight = Math.Round(height);
+        foreach (TimelineLane lane in Timeline.Lanes)
+        {
+            if (lane.Source is MusicLayer)
+            {
+                lane.Height = LaneHeight;
+            }
+        }
+
+        Timeline.Invalidate();
+    }
 
     /// <summary>Lays the arrangement out again after it changed, keeping what was selected.</summary>
     public void Refresh()
@@ -267,6 +293,7 @@ public sealed class ArrangementTimeline
             Name = layer.Name.Length > 0 ? layer.Name : "Layer",
             Icon = layer.Icon.Length > 0 ? layer.Icon : null,
             Tint = LayerTint(index),
+            Height = LaneHeight,
         };
 
         foreach (MusicClip clip in layer.Clips)

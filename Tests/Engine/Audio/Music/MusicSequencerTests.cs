@@ -32,6 +32,22 @@ public sealed class MusicSequencerTests
     }
 
     [Fact]
+    public void KeepsTheLayersItStartedWithWhileTheEditorAddsOne()
+    {
+        _builder.WithCue("Street", 1, 4);
+        _builder.WithLayer("Bass", Clip("Bass", 1, 4));
+        _builder.Build();
+        _builder.PlayUntilBar(2);
+
+        _builder.WithLayer("Drums", Clip("Drums", 1, 1));
+        _builder.PlayUntilBar(9);
+
+        _builder.Sequencer.Layers.Should().ContainSingle();
+        _builder.Sequencer.IsLayerOn(1).Should().BeFalse();
+        _builder.StartsOf("Drums").Should().BeEmpty();
+    }
+
+    [Fact]
     public void PlaysTheBarsBeforeTheFirstCueOnceAndThenLoopsTheCue()
     {
         _builder.WithCue("Street", 3, 4);

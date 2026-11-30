@@ -16,6 +16,7 @@ public sealed class MusicSequencer
     private const double Epsilon = 0.000001;
 
     private readonly MusicArrangement _arrangement;
+    private readonly MusicLayer[] _layers;
     private readonly Func<int, string, long> _soundFrames;
     private readonly long _declick;
     private readonly double _barFrames;
@@ -44,8 +45,9 @@ public sealed class MusicSequencer
         _soundFrames = soundFrames;
         _declick = declickFrames;
         _barFrames = arrangement.Tempo > 0 ? AudioFormat.SampleRate * 60.0 / arrangement.Tempo * arrangement.BeatsPerBar : 0;
-        _wanted = new bool[arrangement.Layers.Count];
-        _on = new bool[arrangement.Layers.Count];
+        _layers = [.. arrangement.Layers];
+        _wanted = new bool[_layers.Length];
+        _on = new bool[_layers.Length];
         BuildRegions();
         _wantedRegion = FirstCueRegion();
     }
@@ -53,6 +55,10 @@ public sealed class MusicSequencer
     public string Name { get; }
 
     public MusicArrangement Arrangement => _arrangement;
+
+    /// <summary>The layers as they were when the sequencer was made; the indexes every per-layer call takes.</summary>
+    /// <remarks>The editor edits the arrangement while it plays; a layer added or removed counts from the next start.</remarks>
+    public IReadOnlyList<MusicLayer> Layers => _layers;
 
     public bool IsPlaying => _segments.Count > 0;
 
@@ -62,7 +68,13 @@ public sealed class MusicSequencer
     /// <summary>The index of the cue wanted, of the arrangement's cues; -1 when it has none.</summary>
     public int WantedCue => _regions[_wantedRegion].Cue;
 
-    public void SetLayerWanted(int layer, bool wanted) => _wanted[layer] = wanted;
+    public void SetLayerWanted(int layer, bool wanted)
+    {
+        if (layer < _wanted.Length)
+        {
+            _wanted[layer] = wanted;
+        }
+    }
 
     /// <summary>Asks for a cue by its index (-1 for the first); the change is decided on the next advance.</summary>
     public void Want(int cue)
@@ -293,6 +305,11 @@ public sealed class MusicSequencer
 
     public bool IsLayerOn(int layer)
     {
+        if (layer >= _on.Length)
+        {
+            return false;
+        }
+
         if (_on[layer])
         {
             return true;
@@ -357,7 +374,7 @@ public sealed class MusicSequencer
     private void BuildRegions()
     {
         double end = 0;
-        foreach (MusicLayer layer in _arrangement.Layers)
+        foreach (MusicLayer layer in _layers)
         {
             foreach (MusicClip clip in layer.Clips)
             {
@@ -514,7 +531,7 @@ public sealed class MusicSequencer
     private bool HasClips(int layer, int region)
     {
         Region bars = _regions[region];
-        foreach (MusicClip clip in _arrangement.Layers[layer].Clips)
+        foreach (MusicClip clip in _layers[layer].Clips)
         {
             if (Overlaps(clip, bars) && _soundFrames(layer, clip.Sound) > 0)
             {
@@ -544,7 +561,7 @@ public sealed class MusicSequencer
             return fills;
         }
 
-        for (int layer = 0; layer < _arrangement.Layers.Count; layer++)
+        for (int layer = 0; layer < _layers.Length; layer++)
         {
             bool sounding = from >= 0 && _on[layer];
             if (sounding || !Sounds(layer, region))
@@ -552,7 +569,7 @@ public sealed class MusicSequencer
                 continue;
             }
 
-            MusicFill? fill = _arrangement.Layers[layer].FindFill(target.Name, MusicFillKind.In);
+            MusicFill? fill = _layers[layer].FindFill(target.Name, MusicFillKind.In);
             if (fill is not null && FillFrames(layer, fill.Sound) > 0)
             {
                 fills.Add((layer, fill));
@@ -729,7 +746,7 @@ public sealed class MusicSequencer
                 long fade = _declick;
                 if (!HasGrid)
                 {
-                    float seconds = _arrangement.Layers[voice.Layer].FadeOut;
+                    float seconds = _layers[voice.Layer].FadeOut;
                     fade = Math.Max(_declick, (long)(seconds * AudioFormat.SampleRate));
                 }
 
@@ -752,7 +769,7 @@ public sealed class MusicSequencer
             long fadeIn = 0;
             if (!HasGrid)
             {
-                fadeIn = (long)(_arrangement.Layers[layer].FadeIn * AudioFormat.SampleRate);
+                fadeIn = (long)(_layers[layer].FadeIn * AudioFormat.SampleRate);
             }
             else if (from >= 0 && was[layer])
             {
@@ -785,7 +802,7 @@ public sealed class MusicSequencer
                 continue;
             }
 
-            MusicFill? fill = _arrangement.Layers[layer].FindFill(left.Name, MusicFillKind.Out);
+            MusicFill? fill = _layers[layer].FindFill(left.Name, MusicFillKind.Out);
             if (fill is not null)
             {
                 long length = FillFrames(layer, fill.Sound);
@@ -799,7 +816,7 @@ public sealed class MusicSequencer
     {
         Region region = _regions[segment.Region];
         double at = Local(segment, Elapsed(segment, frame));
-        foreach (MusicClip clip in _arrangement.Layers[layer].Clips)
+        foreach (MusicClip clip in _layers[layer].Clips)
         {
             long frames = _soundFrames(layer, clip.Sound);
             if (frames <= 0 || !Overlaps(clip, region))
@@ -886,7 +903,7 @@ public sealed class MusicSequencer
                 continue;
             }
 
-            MusicLayer settings = _arrangement.Layers[change.Layer];
+            MusicLayer settings = _layers[change.Layer];
             _on[change.Layer] = change.On;
             if (change.On)
             {
@@ -924,7 +941,7 @@ public sealed class MusicSequencer
 
         Region region = _regions[segment.Region];
         MusicFillKind kind = on ? MusicFillKind.In : MusicFillKind.Out;
-        MusicFill? fill = region.Cue >= 0 ? _arrangement.Layers[layer].FindFill(region.Name, kind) : null;
+        MusicFill? fill = region.Cue >= 0 ? _layers[layer].FindFill(region.Name, kind) : null;
         long length = fill is null ? 0 : FillFrames(layer, fill.Sound);
         long lead = on ? length : 0;
         double line = NextLineIn(segment, Elapsed(segment, earliest + lead), 1);
@@ -1042,7 +1059,7 @@ public sealed class MusicSequencer
                 continue;
             }
 
-            int layer = marker.Layer.Length == 0 ? -1 : _arrangement.Layers.FindIndex(each => string.Equals(each.Name, marker.Layer, StringComparison.OrdinalIgnoreCase));
+            int layer = marker.Layer.Length == 0 ? -1 : Array.FindIndex(_layers, each => string.Equals(each.Name, marker.Layer, StringComparison.OrdinalIgnoreCase));
             if (marker.Layer.Length > 0 && (layer < 0 || !_on[layer]))
             {
                 continue;

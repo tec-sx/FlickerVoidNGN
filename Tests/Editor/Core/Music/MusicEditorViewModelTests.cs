@@ -53,6 +53,58 @@ public sealed class MusicEditorViewModelTests
     }
 
     [Fact]
+    public void MovesALayerDraggedByItsHeaderToItsNewPlace()
+    {
+        using MusicEditorViewModelTestsBuilder builder = new();
+        builder.WithLayer("Bass").WithLayer("Drums").WithLayer("Pad");
+        MusicEditorViewModel editor = builder.Build();
+
+        editor.MoveLayerTo(editor.Layers[0], 2);
+
+        builder.Arrangement.Layers.Select(layer => layer.Name).Should().Equal("Drums", "Pad", "Bass");
+        editor.Rows.Select(row => row.Title).Should().Equal("Drums", "Pad", "Bass", "Add layer", "Shots");
+        editor.SelectedLayer!.Title.Should().Be("Bass");
+        builder.Edits.Should().Be(1);
+        editor.MoveLayerTo(editor.Layers[2], 2);
+        builder.Edits.Should().Be(1, "a layer dropped where it was is no edit");
+    }
+
+    [Fact]
+    public void ADraggedHeaderDropsBetweenTheLayersNearestThePointerWithItsFillsKept()
+    {
+        using MusicEditorViewModelTestsBuilder builder = new();
+        builder.WithCue("Street", 1, 4).WithLayer("Bass").WithLayer("Drums").WithLayer("Pad");
+        builder.Arrangement.Layers[1].Fills.Add(new MusicFill { Cue = "Street", Kind = MusicFillKind.In, Sound = "Fill.wav" });
+        MusicEditorViewModel editor = builder.Build();
+        double lane = TimelineLane.DefaultHeight;
+        double drums = lane + TimelineLane.SubHeight;
+
+        LayerDrop below = editor.FindLayerDrop(editor.Layers[0], lane + drums + 20);
+        LayerDrop top = editor.FindLayerDrop(editor.Layers[2], 10);
+        LayerDrop past = editor.FindLayerDrop(editor.Layers[0], 1000);
+
+        below.Should().Be(new LayerDrop(1, lane + drums), "Bass dropped past Drums and its fills lands after them");
+        top.Should().Be(new LayerDrop(0, 0));
+        past.Should().Be(new LayerDrop(2, (2 * lane) + drums));
+    }
+
+    [Fact]
+    public void CtrlAndTheWheelScaleTheLayersRowsAndShortRowsShowOnlyTheName()
+    {
+        using MusicEditorViewModelTestsBuilder builder = new();
+        builder.WithLayer("Bass");
+        MusicEditorViewModel editor = builder.Build();
+
+        editor.ScaleLanes(2);
+
+        editor.Rows[0].Height.Should().BeGreaterThan(TimelineLane.DefaultHeight);
+        editor.Rows[0].Details.Should().BeSameAs(editor.Layers[0]);
+        editor.ScaleLanes(-20);
+        editor.Rows[0].Height.Should().Be(ArrangementTimeline.MinLaneHeight);
+        editor.Rows[0].Details.Should().BeNull("a short row shows only the layer's name and buttons");
+    }
+
+    [Fact]
     public void ShowsACuePickedOnTheTimelineInTheCueTabAndAMarkerInTheMarkerTab()
     {
         using MusicEditorViewModelTestsBuilder builder = new();

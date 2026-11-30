@@ -230,7 +230,7 @@
                     <controls:PanelRow Label="Name">
                       <TextBox x:Name="LayerName" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" />
                     </controls:PanelRow>
-                    <controls:PanelRow Label="Sound group" ToolTip.Tip="The group of sounds the triangle on each of its clips lists to swap between.">
+                    <controls:PanelRow Label="Clips group" ToolTip.Tip="The group of sounds the triangle on each of its clips lists to swap between; without one the fills group, and without either every sound.">
                       <ComboBox x:Name="LayerGroup" HorizontalAlignment="Stretch" ItemsSource="{Binding GroupChoices}" SelectedItem="{Binding GroupChoice}">
                         <ComboBox.ItemTemplate>
                           <DataTemplate x:DataType="x:String">

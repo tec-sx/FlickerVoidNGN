@@ -3,8 +3,10 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 
 using FlickerVoid.Editor.Controls;
+using FlickerVoid.Editor.Controls.Timelines;
 using FlickerVoid.Editor.Core.Music;
 using FlickerVoid.Editor.Core.Music.Arrangements;
 using FlickerVoid.Editor.Core.Timelines;
@@ -27,6 +29,14 @@ public partial class MusicEditorView : UserControl, IArrangementPrompts
 
     private const double ChoicesGap = 3;
 
+    /// <summary>How far a header is dragged up or down before it moves its layer, so a click still picks it.</summary>
+    private const double HeaderDragStart = 5;
+
+    private static readonly Cursor HeaderDragCursor = new(StandardCursorType.SizeNorthSouth);
+
+    private LaneHeader? _pressedHeader;
+    private Point _pressedAt;
+    private bool _dragsLayer;
 
     public MusicEditorView()
     {
@@ -48,6 +58,11 @@ public partial class MusicEditorView : UserControl, IArrangementPrompts
         Lanes.ChoicesStepped += (item, step) => Editor?.StepChoices(item, step);
         Lanes.EmptyDoubleClicked += (lane, time) => Editor?.AddEmptyClip(lane, time);
         Lanes.MenuRequested += ShowLaneMenu;
+        LaneHeaders.AddHandler(PointerPressedEvent, HandleHeaderPressed);
+        LaneHeaders.AddHandler(PointerMovedEvent, HandleHeaderMoved);
+        LaneHeaders.AddHandler(PointerReleasedEvent, HandleHeaderReleased);
+        LaneHeaders.AddHandler(PointerCaptureLostEvent, (_, _) => EndHeaderDrag());
+        LanesScroll.AddHandler(PointerWheelChangedEvent, HandleLanesWheel, RoutingStrategies.Tunnel);
     }
 
     /// <summary>The list of a clip's sounds while its triangle has it open.</summary>
@@ -142,6 +157,95 @@ public partial class MusicEditorView : UserControl, IArrangementPrompts
     private void HandleMoveLayerDown(object? sender, RoutedEventArgs args) => Pick(sender)?.MoveDownCommand.Execute(null);
 
     private void HandleRemoveLayer(object? sender, RoutedEventArgs args) => Pick(sender)?.RemoveLayerCommand.Execute(null);
+
+    /// <summary>Ctrl with the wheel over the lanes or the headers makes the layers' rows taller or shorter.</summary>
+    private void HandleLanesWheel(object? sender, PointerWheelEventArgs args)
+    {
+        if (Editor is not { } editor || !args.KeyModifiers.HasFlag(KeyModifiers.Control))
+        {
+            return;
+        }
+
+        double notches = TimelineInput.Notches(args.Delta);
+        editor.ScaleLanes(notches);
+        args.Handled = true;
+    }
+
+    /// <summary>A layer's header pressed where no button or field took the press may be dragged up or down to move the layer.</summary>
+    private void HandleHeaderPressed(object? sender, PointerPressedEventArgs args)
+    {
+        PointerPoint point = args.GetCurrentPoint(LaneHeaders);
+        if (!point.Properties.IsLeftButtonPressed || args.Source is not Visual source)
+        {
+            return;
+        }
+
+        LaneHeader? header = source.FindAncestorOfType<LaneHeader>(includeSelf: true);
+        if (header?.DataContext is not MusicLaneRow { Layer: not null, IsSub: false })
+        {
+            return;
+        }
+
+        _pressedHeader = header;
+        _pressedAt = point.Position;
+    }
+
+    private void HandleHeaderMoved(object? sender, PointerEventArgs args)
+    {
+        if (_pressedHeader?.DataContext is not MusicLaneRow { Layer: { } layer } || Editor is not { } editor)
+        {
+            return;
+        }
+
+        Point at = args.GetPosition(LaneHeaders);
+        if (!_dragsLayer)
+        {
+            if (Math.Abs(at.Y - _pressedAt.Y) < HeaderDragStart)
+            {
+                return;
+            }
+
+            _dragsLayer = true;
+            args.Pointer.Capture(LaneHeaders);
+            _pressedHeader.Opacity = 0.5;
+            LaneHeaders.Cursor = HeaderDragCursor;
+        }
+
+        LayerDrop drop = editor.FindLayerDrop(layer, at.Y);
+        LayerDropLine.Width = LanesGrid.Bounds.Width;
+        Canvas.SetTop(LayerDropLine, drop.Line - (LayerDropLine.Height / 2));
+        LayerDropLine.IsVisible = true;
+        args.Handled = true;
+    }
+
+    private void HandleHeaderReleased(object? sender, PointerReleasedEventArgs args)
+    {
+        if (_dragsLayer && _pressedHeader?.DataContext is MusicLaneRow { Layer: { } layer } && Editor is { } editor)
+        {
+            Point at = args.GetPosition(LaneHeaders);
+            LayerDrop drop = editor.FindLayerDrop(layer, at.Y);
+            EndHeaderDrag();
+            args.Pointer.Capture(null);
+            editor.MoveLayerTo(layer, drop.Target);
+            args.Handled = true;
+            return;
+        }
+
+        EndHeaderDrag();
+    }
+
+    private void EndHeaderDrag()
+    {
+        if (_pressedHeader is { } header)
+        {
+            header.Opacity = 1;
+        }
+
+        _pressedHeader = null;
+        _dragsLayer = false;
+        LayerDropLine.IsVisible = false;
+        LaneHeaders.Cursor = null;
+    }
 
     /// <summary>Picks the layer of a header clicked or opened; the lanes take the keys after.</summary>
     private MusicEditorViewModel? Pick(object? sender)

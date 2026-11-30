@@ -831,16 +831,74 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         }
 
         int index = Layers.IndexOf(selected);
-        int target = index + by;
-        if (target < 0 || target >= Layers.Count)
+        MoveLayerTo(selected, index + by);
+    }
+
+    /// <summary>Moves a layer to a place among the layers, as dragging its header does, and picks it.</summary>
+    public void MoveLayerTo(MusicLayerViewModel layer, int target)
+    {
+        int index = Layers.IndexOf(layer);
+        if (index < 0 || target < 0 || target >= Layers.Count || target == index)
         {
             return;
         }
 
+        SelectedLayer = layer;
         Layers.Move(index, target);
         _arrangement.Layers.RemoveAt(index);
-        _arrangement.Layers.Insert(target, selected.Layer);
+        _arrangement.Layers.Insert(target, layer.Layer);
         Edited();
+    }
+
+    /// <summary>
+    /// Where a layer dragged by its header lands with the pointer at a height over the rows: between the layers whose middles are
+    /// either side of it, a layer's fills lane going with it.
+    /// </summary>
+    public LayerDrop FindLayerDrop(MusicLayerViewModel layer, double y)
+    {
+        List<(double Top, double Bottom)> blocks = [];
+        double top = 0;
+        foreach (MusicLaneRow row in Rows)
+        {
+            double bottom = top + row.Height;
+            if (row.Layer is not null && !row.IsSub)
+            {
+                blocks.Add((top, bottom));
+            }
+            else if (row.IsSub && blocks.Count > 0)
+            {
+                blocks[^1] = (blocks[^1].Top, bottom);
+            }
+
+            top = bottom;
+        }
+
+        int slot = 0;
+        while (slot < blocks.Count && (blocks[slot].Top + blocks[slot].Bottom) / 2 < y)
+        {
+            slot++;
+        }
+
+        double line = 0;
+        if (slot < blocks.Count)
+        {
+            line = blocks[slot].Top;
+        }
+        else if (blocks.Count > 0)
+        {
+            line = blocks[^1].Bottom;
+        }
+
+        int index = Layers.IndexOf(layer);
+        int target = slot > index ? slot - 1 : slot;
+        return new LayerDrop(target, line);
+    }
+
+    /// <summary>Makes the layers' rows taller by turns of the wheel with Ctrl (shorter for turns back).</summary>
+    public void ScaleLanes(double notches)
+    {
+        Arrangement.ScaleLanes(notches);
+        RefreshRows();
     }
 
     private MusicLayerViewModel MakeLayer(MusicLayer layer)

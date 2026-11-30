@@ -83,6 +83,26 @@ public sealed class MusicEditorViewTests
     }
 
     [Fact]
+    public async Task MovesALayerDraggedByItsHeaderAndScalesTheRowsWithCtrlAndTheWheel()
+    {
+        await _builder.Run(() =>
+        {
+            ItemsControl headers = _builder.Find<ItemsControl>("LaneHeaders");
+            TimelineLanes lanes = _builder.Find<TimelineLanes>("Lanes");
+
+            _builder.Drag(headers, new Point(120, 14), new Point(120, 260));
+
+            _builder.Arrangement.Layers.Select(layer => layer.Name).Should().Equal("Drums", "Pad", "Bass");
+            _builder.Find<Border>("LayerDropLine").IsVisible.Should().BeFalse();
+            double before = _builder.Editor.Rows[0].Height;
+            _builder.Wheel(lanes, new Point(300, 30), 2, RawInputModifiers.Control);
+            _builder.Editor.Rows[0].Height.Should().BeGreaterThan(before);
+            _builder.Wheel(headers, new Point(120, 30), -30, RawInputModifiers.Control);
+            _builder.Editor.Rows[0].Height.Should().Be(ArrangementTimeline.MinLaneHeight);
+        });
+    }
+
+    [Fact]
     public async Task MakesAnEmptyClipOnADoubleClickAndOpensTheLanesMenuOnARightClick()
     {
         await _builder.Run(() =>

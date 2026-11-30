@@ -148,7 +148,7 @@
       </Button>
       <timelines:TimeRuler x:Name="Ruler" Grid.Row="0" Grid.Column="1" Timeline="{Binding Timeline}" SecondsPerUnit="{Binding BarSeconds}" />
       <ScrollViewer x:Name="LanesScroll" Grid.Row="1" Grid.ColumnSpan="2" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-        <Grid ColumnDefinitions="252,*">
+        <Grid x:Name="LanesGrid" ColumnDefinitions="252,*">
           <StackPanel x:Name="Headers" Grid.Column="0" Background="{DynamicResource EditorPanelBrush}">
             <ItemsControl x:Name="LaneHeaders" ItemsSource="{Binding Rows}">
               <ItemsControl.ItemTemplate>
@@ -169,7 +169,7 @@
                   </Border>
                   <timelines:LaneHeader Height="{Binding Height}" IsVisible="{Binding IsLane}" Title="{Binding Title}" Note="{Binding Note}" IsSub="{Binding IsSub}" IsSelected="{Binding IsSelected}"
                                         Icon="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" Tint="{Binding Tint, Converter={x:Static music:LayerTint.BrushByKey}}"
-                                        Content="{Binding Layer}" Tapped="HandleHeaderTapped">
+                                        Content="{Binding Details}" Tapped="HandleHeaderTapped">
                     <timelines:LaneHeader.Buttons>
                       <StackPanel Orientation="Horizontal" Spacing="3" IsVisible="{Binding Layer, Converter={x:Static ObjectConverters.IsNotNull}}">
                         <ToggleButton Theme="{StaticResource MuteSoloToggle}" Content="M" IsChecked="{Binding Layer.Muted, Mode=TwoWay, FallbackValue=False}" ToolTip.Tip="Mute" />
@@ -225,6 +225,10 @@
             </ItemsControl>
           </StackPanel>
           <timelines:TimelineLanes x:Name="Lanes" Grid.Column="1" Timeline="{Binding Timeline}" VerticalAlignment="Top" DragDrop.AllowDrop="True" />
+          <!-- Where a layer dragged by its header goes: a line between the layers. -->
+          <Canvas Grid.ColumnSpan="2" IsHitTestVisible="False">
+            <Border x:Name="LayerDropLine" Height="2" Background="{DynamicResource EditorAccentBrush}" IsVisible="False" />
+          </Canvas>
         </Grid>
       </ScrollViewer>
       <timelines:TimelineOverlay x:Name="Overlay" Grid.Row="1" Grid.Column="1" Timeline="{Binding Timeline}" />

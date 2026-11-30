@@ -320,7 +320,7 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
         }
 
         MusicSequencer sequencer = stack[^1].Sequencer;
-        int index = FindLayer(sequencer.Arrangement, layer);
+        int index = FindLayer(sequencer, layer);
         return index >= 0 && sequencer.IsLayerOn(index);
     }
 
@@ -408,7 +408,7 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
         }
 
         Playing top = stack[^1];
-        int index = FindLayer(top.Sequencer.Arrangement, layer);
+        int index = FindLayer(top.Sequencer, layer);
         float peak = 0;
         foreach (PlayedVoice voice in top.Voices.Values)
         {
@@ -467,8 +467,18 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
 
     private static bool IsNamed(Playing playing, string music) => string.Equals(playing.Name, music, StringComparison.OrdinalIgnoreCase);
 
-    private static int FindLayer(MusicArrangement arrangement, string layer) =>
-        arrangement.Layers.FindIndex(each => string.Equals(each.Name, layer, StringComparison.OrdinalIgnoreCase));
+    private static int FindLayer(MusicSequencer sequencer, string layer)
+    {
+        for (int index = 0; index < sequencer.Layers.Count; index++)
+        {
+            if (string.Equals(sequencer.Layers[index].Name, layer, StringComparison.OrdinalIgnoreCase))
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
 
     private static long ClipFrames(SoundClip clip)
     {
@@ -479,7 +489,7 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
     private static int CountLayersOn(Playing playing)
     {
         int count = 0;
-        for (int layer = 0; layer < playing.Sequencer.Arrangement.Layers.Count; layer++)
+        for (int layer = 0; layer < playing.Sequencer.Layers.Count; layer++)
         {
             if (playing.Sequencer.IsLayerOn(layer))
             {
@@ -490,11 +500,12 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
         return count;
     }
 
-    private static AudioBusType BusOf(MusicArrangement arrangement, int layer, int shot)
+    private static AudioBusType BusOf(MusicSequencer sequencer, int layer, int shot)
     {
+        MusicArrangement arrangement = sequencer.Arrangement;
         if (layer >= 0)
         {
-            return arrangement.Layers[layer].Bus ?? arrangement.Bus;
+            return sequencer.Layers[layer].Bus ?? arrangement.Bus;
         }
 
         if (shot >= 0)
@@ -557,7 +568,7 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
 
         SoundClip? clip = LoadSound(sound);
         MusicArrangement arrangement = playing.Sequencer.Arrangement;
-        float tempo = layer >= 0 ? arrangement.Layers[layer].Tempo : 0;
+        float tempo = layer >= 0 ? playing.Sequencer.Layers[layer].Tempo : 0;
         if (clip is not null && tempo > 0 && arrangement.Tempo > 0 && Math.Abs(tempo - arrangement.Tempo) >= 0.01f)
         {
             double ratio = tempo / arrangement.Tempo;
@@ -699,9 +710,10 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
     private void UpdateWants(Playing playing, ConditionContext context)
     {
         MusicArrangement arrangement = playing.Sequencer.Arrangement;
-        for (int layer = 0; layer < arrangement.Layers.Count; layer++)
+        IReadOnlyList<MusicLayer> layers = playing.Sequencer.Layers;
+        for (int layer = 0; layer < layers.Count; layer++)
         {
-            bool wanted = IsWanted(arrangement.Layers[layer], context);
+            bool wanted = IsWanted(layers[layer], context);
             playing.Sequencer.SetLayerWanted(layer, wanted);
         }
 
@@ -775,8 +787,8 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
             }
 
             ISoundSource source = start.Pattern is { } pattern ? new ClipPatternSource(clip, pattern, DeclickFrames) : new SoundClipSource(clip);
-            float gain = start.Layer >= 0 ? LayerGain(arrangement, start.Layer) : ShotGain(arrangement, start.Shot);
-            AudioBusType bus = BusOf(arrangement, start.Layer, start.Shot);
+            float gain = start.Layer >= 0 ? LayerGain(playing.Sequencer, start.Layer) : ShotGain(arrangement, start.Shot);
+            AudioBusType bus = BusOf(playing.Sequencer, start.Layer, start.Shot);
             int voice = _audio.TakeVoiceId();
             long end = start.Pattern is null ? start.Frame + ClipFrames(clip) : long.MaxValue;
             playing.Voices[start.Id] = new PlayedVoice(voice, start.Layer, end) { Gain = gain };
@@ -823,21 +835,21 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
     }
 
     /// <summary>A layer's gain with its arrangement's, scaled and with mute and solo on it.</summary>
-    private float LayerGain(MusicArrangement arrangement, int layer)
+    private float LayerGain(MusicSequencer sequencer, int layer)
     {
-        string name = arrangement.Layers[layer].Name;
+        MusicLayer settings = sequencer.Layers[layer];
+        string name = settings.Name;
         if (_muted.Contains(name) || (_soloed.Count > 0 && !_soloed.Contains(name)))
         {
             return 0;
         }
 
         float scale = _scales.TryGetValue(name, out float own) ? own : 1;
-        return arrangement.Gain * arrangement.Layers[layer].Gain * scale;
+        return sequencer.Arrangement.Gain * settings.Gain * scale;
     }
 
     private void ApplyGains(Playing playing)
     {
-        MusicArrangement arrangement = playing.Sequencer.Arrangement;
         foreach (PlayedVoice voice in playing.Voices.Values)
         {
             if (voice.Layer < 0)
@@ -845,7 +857,7 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
                 continue;
             }
 
-            float gain = LayerGain(arrangement, voice.Layer);
+            float gain = LayerGain(playing.Sequencer, voice.Layer);
             if (MathF.Abs(gain - voice.Gain) < 0.0001f)
             {
                 continue;
@@ -866,10 +878,10 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
     /// <summary>Throws the sounds of the scatter layers wanted around the listener, each after a random wait.</summary>
     private void Scatter(Playing playing, ConditionContext context)
     {
-        MusicArrangement arrangement = playing.Sequencer.Arrangement;
-        for (int index = 0; index < arrangement.Layers.Count; index++)
+        IReadOnlyList<MusicLayer> layers = playing.Sequencer.Layers;
+        for (int index = 0; index < layers.Count; index++)
         {
-            MusicLayer layer = arrangement.Layers[index];
+            MusicLayer layer = layers[index];
             if (layer.Scatter.Length == 0)
             {
                 continue;

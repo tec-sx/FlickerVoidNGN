@@ -99,10 +99,10 @@ internal sealed class MusicEditorViewTestsBuilder
     }
 
     /// <summary>Turns the wheel over a point of a control, a notch down for a negative step.</summary>
-    public void Wheel(Control control, Point at, double step)
+    public void Wheel(Control control, Point at, double step, RawInputModifiers keys = RawInputModifiers.None)
     {
         Point point = control.TranslatePoint(at, _window!)!.Value;
-        _window!.MouseWheel(point, new Vector(0, step));
+        _window!.MouseWheel(point, new Vector(0, step), keys);
         Settle();
     }
 
