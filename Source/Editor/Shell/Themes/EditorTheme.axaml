@@ -1350,6 +1350,13 @@
   <Style Selector="MenuItem">
     <Setter Property="Padding" Value="8,3" />
   </Style>
+  <!-- A menu item that deletes: its label and icon in the delete colour. -->
+  <Style Selector="MenuItem.warning">
+    <Setter Property="Foreground" Value="{StaticResource EditorDeleteBrush}" />
+  </Style>
+  <Style Selector="MenuItem.warning PathIcon">
+    <Setter Property="Foreground" Value="{StaticResource EditorDeleteBrush}" />
+  </Style>
   <Style Selector="MenuFlyoutPresenter, ContextMenu, MenuItem /template/ Popup > Border">
     <Setter Property="MaxHeight" Value="{StaticResource EditorMenuMaxHeight}" />
   </Style>

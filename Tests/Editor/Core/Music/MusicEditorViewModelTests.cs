@@ -429,4 +429,77 @@ public sealed class MusicEditorViewModelTests
         editor.FindTint("Music.KeyFound").Should().Be(ShotLaneViewModel.Tint);
         editor.FindTint("Music.Hub").Should().BeNull();
     }
+    [Fact]
+    public void AsksForWhatTheListenerHearsAndLetsGoOfWhatItLeaves()
+    {
+        using MusicEditorViewModelTestsBuilder builder = new();
+        builder.WithCue("Street", 1, 4).WithLayerOnRequest("Pad", "Music.Pad").WithLayerOnRequest("Drums", "Music.Drums");
+        builder.Areas.Add(new MusicAreaAsks("Inn Room Cue", "Main", ["Music.Pad", "Music.Drums"]));
+        MusicEditorViewModel editor = builder.Build();
+        editor.ShowLiveCommand.Execute(null);
+
+        editor.Listen(["Music.Pad", "Music.Drums"]);
+
+        editor.CueBar.Layers.Select(toggle => toggle.IsOn).Should().Equal(true, true);
+        editor.Live.Rows.Should().OnlyContain(row => row.IsAsked);
+
+        editor.Listen(["Music.Drums"]);
+
+        editor.CueBar.Layers.Select(toggle => toggle.IsOn).Should().Equal(false, true);
+        editor.StopListening();
+        editor.CueBar.Layers.Should().OnlyContain(toggle => !toggle.IsOn);
+        editor.Live.Rows.Should().OnlyContain(row => !row.IsAsked);
+    }
+
+    [Fact]
+    public void NamesTheFileInTheStatusLineAndWhatIsQueuedWhilePlaying()
+    {
+        using MusicEditorViewModelTestsBuilder builder = new();
+        builder.WithPreview().WithCue("Street", 1, 4).WithCue("Inn", 5, 4).WithLayer("Bass", MusicEditorViewModelTestsBuilder.Clip(1, 8));
+        builder.Arrangement.Tempo = 60;
+        builder.Arrangement.Shots.Add(new MusicShot { Name = "Crash", Sound = "Loop.wav", Snap = MusicQuantize.Bar });
+        MusicEditorViewModel editor = builder.Build();
+
+        editor.StatusLine.Should().Be("Street.fvmusic");
+        editor.ChipText.Should().BeEmpty();
+
+        editor.Transport.TogglePlay();
+        MusicEditorViewModelTestsBuilder.Pump(editor, 20);
+        editor.Transport.Trigger(builder.Arrangement.Cues[1]);
+        editor.CueBar.Fire(editor.CueBar.Shots[0]);
+        MusicEditorViewModelTestsBuilder.Pump(editor, 10);
+
+        editor.StatusLine.Should().Be("Street.fvmusic · Inn queued, starts after Street bar 1 · Crash queued for bar 2", "a cue leaves on its next bar");
+        editor.ChipText.Should().MatchRegex("^Street · 1\\.[1-4]$");
+        editor.Transport.Stop();
+    }
+
+    [Fact]
+    public async Task AsksBeforeDeletingSoundsAndNamesTheClipsAndShotsLeftWithoutThem()
+    {
+        using MusicEditorViewModelTestsBuilder builder = new();
+        builder.Groups.WithGroups("Sound.Bass").WithFile("Music/BassLoop.ogg").WithFile("Music/Bell.ogg");
+        builder.WithLayer("Bass", MusicEditorViewModelTestsBuilder.Clip(1, 4, "Music/BassLoop.ogg"), MusicEditorViewModelTestsBuilder.Clip(5, 4, "Music/BassLoop.ogg"));
+        builder.Arrangement.Shots.Add(new MusicShot { Name = "Bell", Sound = "Music/Bell.ogg" });
+        builder.Prompts.Confirm("Delete 2 sounds?", "They leave the project's Content for good. 2 clips and 1 shot here play nothing until they are given another sound.", "Delete").Returns(true);
+        MusicEditorViewModel editor = builder.Build();
+        editor.Groups.SetGroup(["Music/BassLoop.ogg"], Bass);
+
+        await editor.DeleteSounds(["Music/BassLoop.ogg", "Music/Bell.ogg"]);
+
+        builder.Deleted.Should().BeEquivalentTo("Music/BassLoop.ogg", "Music/BassLoop.fvsound", "Music/Bell.ogg");
+    }
+
+    [Fact]
+    public async Task DeletesNothingWhenTheDeleteIsCancelled()
+    {
+        using MusicEditorViewModelTestsBuilder builder = new();
+        builder.Groups.WithFile("Music/Bell.ogg");
+        builder.Prompts.Confirm("Delete 1 sound?", "It leaves the project's Content for good.", "Delete").Returns(false);
+        MusicEditorViewModel editor = builder.Build();
+
+        await editor.DeleteSounds(["Music/Bell.ogg"]);
+
+        builder.Deleted.Should().BeEmpty();
+    }
 }

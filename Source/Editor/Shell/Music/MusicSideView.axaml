@@ -95,6 +95,12 @@
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="arrangements:ShotViewModel">
                       <controls:PanelCard Header="{Binding Name}" Icon="{x:Static shell:LucideIcons.Zap}">
+                        <controls:PanelCard.Menu>
+                          <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuItem Header="Fire" Command="{Binding FireCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Zap}" /></MenuItem.Icon></MenuItem>
+                            <MenuItem Header="Remove shot" Classes="warning" Command="{Binding RemoveCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon></MenuItem>
+                          </MenuFlyout>
+                        </controls:PanelCard.Menu>
                         <StackPanel>
                           <controls:PanelRow Label="Name"><TextBox Text="{Binding Name, UpdateSourceTrigger=LostFocus}" /></controls:PanelRow>
                           <ItemsControl ItemsSource="{Binding Fields.Fields}" />
@@ -170,6 +176,14 @@
               <StackPanel DataContext="{Binding SelectedLayer}" x:DataType="coremusic:MusicLayerViewModel"
                           IsVisible="{Binding $parent[UserControl].((coremusic:MusicEditorViewModel)DataContext).SelectedLayer, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
                 <controls:PanelCard Header="Layer" Icon="{x:Static shell:LucideIcons.Layers}">
+                  <controls:PanelCard.Menu>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                      <MenuItem Header="Move up" Command="{Binding $parent[UserControl].((coremusic:MusicEditorViewModel)DataContext).MoveUpCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.ArrowUp}" /></MenuItem.Icon></MenuItem>
+                      <MenuItem Header="Move down" Command="{Binding $parent[UserControl].((coremusic:MusicEditorViewModel)DataContext).MoveDownCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.ArrowDown}" /></MenuItem.Icon></MenuItem>
+                      <Separator />
+                      <MenuItem Header="Remove layer" Classes="warning" Command="{Binding $parent[UserControl].((coremusic:MusicEditorViewModel)DataContext).RemoveLayerCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon></MenuItem>
+                    </MenuFlyout>
+                  </controls:PanelCard.Menu>
                   <StackPanel>
                     <controls:PanelRow Label="Name">
                       <TextBox x:Name="LayerName" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" />
@@ -193,12 +207,22 @@
                   </StackPanel>
                 </controls:PanelCard>
                 <controls:PanelCard Header="Plays when asked for" Icon="{x:Static shell:LucideIcons.Tag}">
+                  <controls:PanelCard.Menu>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                      <MenuItem Header="Ask for it live" Command="{Binding $parent[UserControl].((coremusic:MusicEditorViewModel)DataContext).ShowLiveCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Ear}" /></MenuItem.Icon></MenuItem>
+                    </MenuFlyout>
+                  </controls:PanelCard.Menu>
                   <StackPanel>
                     <ItemsControl ItemsSource="{Binding Triggers.Fields}" />
                     <TextBlock Classes="hint small" TextWrapping="Wrap" Margin="0,6,0,0" Text="{Binding PlaysWhenText}" />
                   </StackPanel>
                 </controls:PanelCard>
                 <controls:PanelCard Header="Routing" Icon="{x:Static shell:LucideIcons.CornerDownRight}">
+                  <controls:PanelCard.Menu>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                      <MenuItem Header="Open the mixer" Command="{Binding $parent[UserControl].((coremusic:MusicEditorViewModel)DataContext).ShowMixerCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Mixer}" /></MenuItem.Icon></MenuItem>
+                    </MenuFlyout>
+                  </controls:PanelCard.Menu>
                   <controls:PanelRow Label="Bus" ToolTip.Tip="The mix bus the layer goes to: the arrangement's own, or another, such as Effects for a hit over the music.">
                     <ComboBox x:Name="BusBox" HorizontalAlignment="Stretch" ItemsSource="{Binding BusChoices}" SelectedItem="{Binding BusChoice}" />
                   </controls:PanelRow>
@@ -226,6 +250,13 @@
               <ScrollViewer>
                 <StackPanel>
                   <controls:PanelCard Header="Cue" Icon="{x:Static shell:LucideIcons.Repeat}">
+                    <controls:PanelCard.Menu>
+                      <MenuFlyout Placement="BottomEdgeAlignedRight">
+                        <MenuItem Header="Trigger now" Command="{Binding TriggerNowCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Play}" /></MenuItem.Icon></MenuItem>
+                        <Separator />
+                        <MenuItem Header="Remove cue" Classes="warning" Command="{Binding RemoveCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon></MenuItem>
+                      </MenuFlyout>
+                    </controls:PanelCard.Menu>
                     <StackPanel>
                       <controls:PanelRow Label="Name" ToolTip.Tip="The name the game and the cue bar show; renaming it renames its fills too.">
                         <TextBox x:Name="CueName" Text="{Binding Name}" />
@@ -255,12 +286,23 @@
                     </StackPanel>
                   </controls:PanelCard>
                   <controls:PanelCard Header="Triggered by" Icon="{x:Static shell:LucideIcons.Tag}">
+                    <controls:PanelCard.Menu>
+                      <MenuFlyout Placement="BottomEdgeAlignedRight">
+                        <MenuItem Header="Trigger now" Command="{Binding TriggerNowCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Play}" /></MenuItem.Icon></MenuItem>
+                        <MenuItem Header="Ask for it live" Command="{Binding $parent[UserControl].((coremusic:MusicEditorViewModel)DataContext).ShowLiveCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Ear}" /></MenuItem.Icon></MenuItem>
+                      </MenuFlyout>
+                    </controls:PanelCard.Menu>
                     <StackPanel>
                       <ItemsControl ItemsSource="{Binding Triggers.Fields}" />
                       <TextBlock Classes="hint small" TextWrapping="Wrap" Margin="0,4,0,0" controls:MarkedText.Text="{Binding TriggeredText}" />
                     </StackPanel>
                   </controls:PanelCard>
                   <controls:PanelCard Header="Coming in" Icon="{x:Static shell:LucideIcons.ComingIn}">
+                    <controls:PanelCard.Menu>
+                      <MenuFlyout Placement="BottomEdgeAlignedRight">
+                        <MenuItem Header="Trigger now" Command="{Binding TriggerNowCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Play}" /></MenuItem.Icon></MenuItem>
+                      </MenuFlyout>
+                    </controls:PanelCard.Menu>
                     <StackPanel>
                       <controls:PanelRow Label="Starts from">
                         <ComboBox x:Name="CueEnter" HorizontalAlignment="Stretch" ItemsSource="{Binding EnterChoices}" SelectedItem="{Binding Enter}" />
@@ -279,6 +321,11 @@
                     </StackPanel>
                   </controls:PanelCard>
                   <controls:PanelCard Header="Going out" Icon="{x:Static shell:LucideIcons.GoingOut}">
+                    <controls:PanelCard.Menu>
+                      <MenuFlyout Placement="BottomEdgeAlignedRight">
+                        <MenuItem Header="Trigger now" Command="{Binding TriggerNowCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Play}" /></MenuItem.Icon></MenuItem>
+                      </MenuFlyout>
+                    </controls:PanelCard.Menu>
                     <StackPanel>
                       <controls:PanelRow Label="Can leave">
                         <ComboBox x:Name="CueLeave" HorizontalAlignment="Stretch" ItemsSource="{Binding LeaveChoices}" SelectedItem="{Binding Leave}" />
@@ -339,6 +386,11 @@
               <ScrollViewer>
                 <StackPanel>
                   <controls:PanelCard Header="Marker" Icon="{x:Static shell:LucideIcons.Marker}">
+                    <controls:PanelCard.Menu>
+                      <MenuFlyout Placement="BottomEdgeAlignedRight">
+                        <MenuItem Header="Remove marker" Classes="warning" Command="{Binding RemoveCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon></MenuItem>
+                      </MenuFlyout>
+                    </controls:PanelCard.Menu>
                     <StackPanel>
                       <controls:PanelRow Label="Name"><TextBox x:Name="MarkerName" Text="{Binding Name}" /></controls:PanelRow>
                       <controls:PanelRow Label="At">

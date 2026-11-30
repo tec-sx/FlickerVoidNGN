@@ -149,6 +149,34 @@
                 ToolTip.Tip="Cut the other selected greyboxes out of the one selected last: a tunnel, a doorway, a window" />
       </StackPanel>
     </Border>
+    <!-- A music area picked in the level: add another, stand the fox in it, and hear the music from where the fox stands. -->
+    <Border Classes="viewportBar low" Margin="12" Height="34" HorizontalAlignment="Center" VerticalAlignment="Bottom" Padding="4,3"
+            IsVisible="{Binding ShowsMusicTools}">
+      <StackPanel Orientation="Horizontal" Spacing="2">
+        <Button Classes="viewportIcon text" Command="{Binding AddMusicAreaCommand}" ToolTip.Tip="Add a music area at the camera's pivot">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
+            <TextBlock Text="Music area" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Border Classes="vsep" />
+        <Button Classes="viewportIcon text" Command="{Binding WalkFoxHereCommand}" IsEnabled="{Binding IsMusicAreaSelected}"
+                ToolTip.Tip="Stand the scene's listener, the fox, in the middle of this area (undo takes it back)">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{x:Static shell:LucideIcons.Walk}" />
+            <TextBlock Text="Walk the fox here" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Border Classes="vsep" />
+        <ToggleButton Classes="viewportIcon text" IsChecked="{Binding IsListening, Mode=OneWay}" Command="{Binding ToggleListeningCommand}"
+                      ToolTip.Tip="Hear the music the fox asks for where it stands, as the game would; it follows the fox as you move it">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{x:Static shell:LucideIcons.Ear}" />
+            <TextBlock Text="Listen from the fox" VerticalAlignment="Center" />
+          </StackPanel>
+        </ToggleButton>
+      </StackPanel>
+    </Border>
     <!-- The building's labels over the view: rooms with their areas or shots, sizes, and the tag of a drag. -->
     <ItemsControl ItemsSource="{Binding Building.Labels}" IsHitTestVisible="False" IsVisible="{Binding IsBuildingPlan}">
       <ItemsControl.ItemsPanel>
@@ -329,6 +357,23 @@
               <TextBlock Text="{Binding HourText}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
+          <!-- The music playing, while it plays: its cue, bar and beat, which opens its arrangement, and the speaker that mutes it. -->
+          <StackPanel Orientation="Horizontal" Spacing="2" Margin="2,0" IsVisible="{Binding Music.Transport.IsPlaying, FallbackValue=False}">
+            <Button Classes="viewportIcon text accent" Command="{Binding $parent[Window].((shell:MainWindowViewModel)DataContext).ShowMusicEditorCommand}"
+                    ToolTip.Tip="The music playing, at its bar and beat; opens its arrangement.">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Data="{x:Static shell:LucideIcons.Music}" />
+                <TextBlock Text="{Binding Music.ChipText, FallbackValue={x:Null}}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <ToggleButton x:Name="MusicMute" Classes="viewportIcon flat" IsChecked="{Binding Music.Mixer.Master.Muted, FallbackValue=False}"
+                          ToolTip.Tip="Mutes the music in the editor; it keeps its time.">
+              <Panel>
+                <PathIcon Data="{x:Static shell:LucideIcons.Volume}" IsVisible="{Binding !#MusicMute.IsChecked}" />
+                <PathIcon Classes="faint" Data="{x:Static shell:LucideIcons.VolumeOff}" IsVisible="{Binding #MusicMute.IsChecked}" />
+              </Panel>
+            </ToggleButton>
+          </StackPanel>
           <Border Classes="vsep" />
           <Button Classes="viewportIcon text" ToolTip.Tip="What the viewport draws over the scene.">
             <StackPanel Orientation="Horizontal" Spacing="6">

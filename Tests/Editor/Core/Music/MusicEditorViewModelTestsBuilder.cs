@@ -48,6 +48,9 @@ internal sealed class MusicEditorViewModelTestsBuilder : IDisposable
 
     public int Edits { get; private set; }
 
+    /// <summary>The content files deleted, in order.</summary>
+    public List<string> Deleted { get; } = [];
+
     public MusicEditorViewModelTestsBuilder WithLayer(string name, params MusicClip[] clips)
     {
         Arrangement.Layers.Add(new MusicLayer { Name = name, Clips = [.. clips] });
@@ -93,6 +96,7 @@ internal sealed class MusicEditorViewModelTestsBuilder : IDisposable
             ReadFile = Groups.Read,
             WriteFile = Groups.Write,
             Tags = Groups.Tags,
+            Delete = Deleted.Add,
         };
         MusicEditorViewModel editor = new("Music/Street.fvmusic", "Street", Arrangement, arrangementType, layerType, () => Edits++, catalog, services);
         editor.Prompts = Prompts;

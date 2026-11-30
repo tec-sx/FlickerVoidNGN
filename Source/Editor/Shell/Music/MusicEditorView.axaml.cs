@@ -26,9 +26,6 @@ public partial class MusicEditorView : UserControl, IArrangementPrompts
 
     private const double ChoicesGap = 3;
 
-    private bool _attached;
-    private bool _frameRequested;
-    private TimeSpan? _lastFrame;
 
     public MusicEditorView()
     {
@@ -99,54 +96,6 @@ public partial class MusicEditorView : UserControl, IArrangementPrompts
         {
             editor.Prompts = this;
         }
-    }
-
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnAttachedToVisualTree(e);
-        _attached = true;
-        RequestFrame();
-    }
-
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        _attached = false;
-        _lastFrame = null;
-        base.OnDetachedFromVisualTree(e);
-    }
-
-    /// <summary>
-    /// Asks for the next frame while the editor is in the window: the preview's clock runs with the frames drawn, as a timer waits
-    /// behind everything else the window does and the preview would be scheduled late.
-    /// </summary>
-    private void RequestFrame()
-    {
-        if (!_attached || _frameRequested)
-        {
-            return;
-        }
-
-        TopLevel? top = TopLevel.GetTopLevel(this);
-        if (top is null)
-        {
-            return;
-        }
-
-        _frameRequested = true;
-        top.RequestAnimationFrame(HandleFrame);
-    }
-
-    private void HandleFrame(TimeSpan time)
-    {
-        _frameRequested = false;
-        if (_lastFrame is { } last && Editor is { } editor)
-        {
-            TimeSpan elapsed = time - last;
-            editor.Tick(elapsed);
-        }
-
-        _lastFrame = time;
-        RequestFrame();
     }
 
     private void HandleKeyDown(object? sender, KeyEventArgs args)

@@ -380,6 +380,19 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
         }
     }
 
+    /// <summary>Deletes a file another editor names, forgetting where it was imported from, and lists the folder again.</summary>
+    public void DeleteFile(string path)
+    {
+        _content.Delete(path);
+        _imports.Remove(path);
+        if (SelectedAsset?.Path == path)
+        {
+            SelectedAsset = null;
+        }
+
+        FindAssets();
+    }
+
     /// <summary>
     /// Deletes the selected file with the files it owns (an owned file goes alone), or the selected folder with everything in it
     /// when no file is selected.

@@ -52,6 +52,9 @@ public sealed class MusicEditorServices
     /// <summary>Reads a content file as it is now, saved or not; null when there is none.</summary>
     public Func<string, byte[]?> ReadFile { get; init; } = _ => null;
 
+    /// <summary>Deletes a content file from the project, for good.</summary>
+    public Action<string>? Delete { get; init; }
+
     /// <summary>Writes a content file, as the sound groups do to sounds.</summary>
     public Action<string, byte[]>? WriteFile { get; init; }
 

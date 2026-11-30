@@ -40,6 +40,9 @@ public sealed partial class MusicMixerViewModel : ObservableObject
 
     public ObservableCollection<BusStripViewModel> Buses { get; } = [];
 
+    /// <summary>The master strip, which the status bar's volume and the viewport's speaker turn.</summary>
+    public BusStripViewModel Master => Buses.First(bus => bus.Bus == AudioBusType.Master);
+
     public ObservableCollection<MixStateViewModel> MixStates { get; } = [];
 
     public bool HasMixStates => MixStates.Count > 0;

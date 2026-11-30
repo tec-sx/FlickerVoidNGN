@@ -483,6 +483,18 @@ public sealed class AssetBrowserViewModelTests : IDisposable
         _builder.Exists("Room.fvscene").Should().BeFalse();
     }
 
+    [Fact]
+    public void DeletesAFileAnotherEditorNamesAndListsTheFolderAgain()
+    {
+        AssetBrowserViewModel browser = _builder.WithFile("Music/Loop.wav").WithFile("Music/Bed.wav").Build();
+        browser.SelectedFolder = browser.Folders[0].Children[0];
+
+        browser.DeleteFile("Music/Loop.wav");
+
+        browser.Assets.Select(static asset => asset.Path).Should().Equal("Music/Bed.wav");
+        _builder.Exists("Music/Loop.wav").Should().BeFalse();
+    }
+
     [Theory]
     [InlineData("", "Room.glb")]
     [InlineData("Shared", "Shared/Room.glb")]

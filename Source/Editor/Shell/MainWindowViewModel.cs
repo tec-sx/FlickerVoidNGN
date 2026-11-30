@@ -104,6 +104,13 @@ public sealed partial class MainWindowViewModel : ObservableObject
         viewport.PropertyChanged += HandleViewportChanged;
         viewport.Selection.Changed += HandleSelectionChanged;
         viewport.MeshTools.PropertyChanged += HandleMeshToolsChanged;
+        Documents.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(DocumentTabs.Selected))
+            {
+                FollowMusicTab();
+            }
+        };
         ShowSceneMood();
         WatchHistory();
     }

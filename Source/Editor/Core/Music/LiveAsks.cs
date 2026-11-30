@@ -81,19 +81,26 @@ public sealed partial class LiveAsks : ObservableObject
 
     /// <summary>Asks for a row's tag in the preview, or lets it go when it is asked for.</summary>
     [RelayCommand]
-    public void Toggle(LiveAskViewModel row)
+    public void Toggle(LiveAskViewModel row) => Ask(row.Tag, !row.IsAsked);
+
+    /// <summary>Asks for a tag in the preview, or lets it go, marking its row as the dock's click does.</summary>
+    public void Ask(string tag, bool on)
     {
-        row.IsAsked = !row.IsAsked;
-        if (row.IsAsked)
+        if (on)
         {
-            _asked.Add(row.Tag);
+            _asked.Add(tag);
         }
         else
         {
-            _asked.Remove(row.Tag);
+            _asked.Remove(tag);
         }
 
-        _ask(new Tag(row.Tag), row.IsAsked);
+        foreach (LiveAskViewModel row in Rows.Where(row => string.Equals(row.Tag, tag, StringComparison.OrdinalIgnoreCase)))
+        {
+            row.IsAsked = on;
+        }
+
+        _ask(new Tag(tag), on);
     }
 
     private static void AddAsker(List<(string Tag, List<string> Who)> found, string tag, string who)

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Text.Json.Serialization.Metadata;
 
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -33,6 +34,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
     private readonly JsonTypeInfo _shotType;
     private readonly FindContentFiles? _files;
     private readonly MusicEditorServices _services;
+    private readonly HashSet<string> _listened = new(StringComparer.OrdinalIgnoreCase);
     private bool _restart;
     private bool _fitted;
     private SoundHandle _audition = SoundHandle.None;
@@ -70,11 +72,20 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         SoundList = new SoundListViewModel(arrangement, catalog, _services, Groups);
         SelectedLayer = Layers.FirstOrDefault();
         Refresh();
+        StatusLine = DescribeStatus();
     }
 
     public string Title { get; }
 
     public string Path { get; }
+
+    /// <summary>What plays, for the scene viewport's chip: "Street · 12.2", the cue heard and its bar and beat; empty while stopped.</summary>
+    [ObservableProperty]
+    public partial string ChipText { get; private set; } = string.Empty;
+
+    /// <summary>The status bar's line while the editor is shown: the file, and while playing the cue and shots queued.</summary>
+    [ObservableProperty]
+    public partial string StatusLine { get; private set; } = string.Empty;
 
     public ClipCatalog Catalog { get; }
 
@@ -264,13 +275,13 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         return Prompts.AskName(question, name);
     }
 
-    /// <summary>Runs the preview a step; an edit made while playing is heard from the next step on.</summary>
+    /// <summary>Runs the preview a step; an edit made while playing is heard from the loop's next pass.</summary>
     public void Tick(TimeSpan elapsed)
     {
         if (_restart)
         {
             _restart = false;
-            Transport.Restart();
+            Transport.RestartOnNextPass();
         }
 
         Transport.Tick(elapsed);
@@ -283,6 +294,87 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         {
             Timeline.Invalidate();
         }
+
+        ChipText = DescribePlaying();
+        StatusLine = DescribeStatus();
+    }
+
+    /// <summary>
+    /// Asks for what the scene's listener hears where it stands, as the game does while the fox walks: the tags of the areas it
+    /// stands in, each once, letting go of those it left.
+    /// </summary>
+    public void Listen(IReadOnlyCollection<string> tags)
+    {
+        HashSet<string> now = new(tags, StringComparer.OrdinalIgnoreCase);
+        foreach (string left in _listened.Where(tag => !now.Contains(tag)).ToList())
+        {
+            _listened.Remove(left);
+            Live.Ask(left, false);
+        }
+
+        foreach (string tag in now)
+        {
+            if (_listened.Add(tag))
+            {
+                Live.Ask(tag, true);
+            }
+        }
+    }
+
+    /// <summary>Lets go of everything the listener asked for.</summary>
+    public void StopListening() => Listen([]);
+
+    /// <summary>
+    /// Asks before deleting sound files from the project, with the sounds written beside them for their groups, naming the clips
+    /// and shots of this arrangement left without a sound.
+    /// </summary>
+    public async Task DeleteSounds(IReadOnlyCollection<string> paths)
+    {
+        if (paths.Count == 0 || _services.Delete is not { } delete)
+        {
+            return;
+        }
+
+        string question = paths.Count == 1 ? "Delete 1 sound?" : $"Delete {paths.Count} sounds?";
+        string detail = paths.Count == 1 ? "It leaves the project's Content for good." : "They leave the project's Content for good.";
+        int clips = paths.Sum(path => Groups.CountClipsUsing(path, _arrangement, Path, null));
+        int shots = _arrangement.Shots.Count(shot => paths.Contains(shot.Sound, StringComparer.OrdinalIgnoreCase));
+        if (clips + shots > 0)
+        {
+            List<string> users = [];
+            if (clips > 0)
+            {
+                users.Add(clips == 1 ? "1 clip" : $"{clips} clips");
+            }
+
+            if (shots > 0)
+            {
+                users.Add(shots == 1 ? "1 shot" : $"{shots} shots");
+            }
+
+            string verb = clips + shots == 1 ? "plays" : "play";
+            string them = clips + shots == 1 ? "it is" : "they are";
+            detail += $" {string.Join(" and ", users)} here {verb} nothing until {them} given another sound.";
+        }
+
+        IArrangementPrompts prompts = this;
+        if (!await prompts.Confirm(question, detail, "Delete"))
+        {
+            return;
+        }
+
+        foreach (string path in paths)
+        {
+            string? wrapper = Groups.WrapperOf(path);
+            delete(path);
+            if (wrapper is not null)
+            {
+                delete(wrapper);
+            }
+        }
+
+        Groups.Refresh();
+        SoundList.Refresh();
     }
 
     /// <summary>Lays every part out again after the arrangement changed.</summary>
@@ -774,6 +866,66 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>A sound changed group or a group came or went: the layers' group fields and texts follow.</summary>
+    /// <summary>The cue heard, else the arrangement, with the bar and beat it plays; an ambience gives its hour. Empty while stopped.</summary>
+    private string DescribePlaying()
+    {
+        if (!Transport.IsPlaying)
+        {
+            return string.Empty;
+        }
+
+        string name = Transport.State.Live ?? Title;
+        if (Transport.IsHours)
+        {
+            return $"{name} · {Transport.PositionText}";
+        }
+
+        double position = Math.Max(Transport.Position, 0);
+        int bar = (int)Math.Floor(position);
+        int beats = Math.Max(_arrangement.BeatsPerBar, 1);
+        int beat = Math.Clamp((int)Math.Floor((position - bar) * beats), 0, beats - 1);
+        return string.Create(CultureInfo.InvariantCulture, $"{name} · {bar + 1}.{beat + 1}");
+    }
+
+    /// <summary>"Street.fvmusic · Inn queued, starts after Street bar 8 · Crash queued for bar 7", or the transport's message while stopped.</summary>
+    private string DescribeStatus()
+    {
+        List<string> parts = [System.IO.Path.GetFileName(Path)];
+        if (!Transport.IsPlaying)
+        {
+            if (Transport.Status.Length > 0)
+            {
+                parts.Add(Transport.Status);
+            }
+
+            return string.Join(" · ", parts);
+        }
+
+        CuePlayState state = Transport.State;
+        if (state.Queued is { } queued)
+        {
+            if (state.Live is { } live && !double.IsNaN(state.BarsToChange))
+            {
+                double change = Math.Round(Transport.Position + state.BarsToChange);
+                parts.Add(string.Create(CultureInfo.InvariantCulture, $"{queued} queued, starts after {live} bar {change:0}"));
+            }
+            else
+            {
+                parts.Add($"{queued} queued");
+            }
+        }
+
+        foreach (TimelineItem item in Arrangement.Shots.Lane.Items.Where(item => item.IsQueued))
+        {
+            if (item.Source is MusicShot shot)
+            {
+                parts.Add(string.Create(CultureInfo.InvariantCulture, $"{shot.Name} queued for bar {item.Start + 1:0.##}"));
+            }
+        }
+
+        return string.Join(" · ", parts);
+    }
+
     private void RefreshGroups()
     {
         foreach (MusicLayerViewModel layer in Layers)

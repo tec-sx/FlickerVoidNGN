@@ -8,6 +8,8 @@
         xmlns:inspectorCore="using:FlickerVoid.Editor.Core.Inspector"
         xmlns:assets="using:FlickerVoid.Editor.Assets"
         xmlns:viewports="using:FlickerVoid.Editor.Viewports"
+        xmlns:music="using:FlickerVoid.Editor.Music"
+        xmlns:mix="using:FlickerVoid.Editor.Controls.Mix"
         xmlns:scenes="using:FlickerVoid.Editor.Scenes"
         xmlns:controls="using:FlickerVoid.Editor.Controls"
         xmlns:vehicles="using:FlickerVoid.Editor.Vehicles"
@@ -175,13 +177,31 @@
             <TextBlock Text="Day" />
           </StackPanel>
         </ToggleButton>
+        <ToggleButton DockPanel.Dock="Left" Classes="stripTab" IsVisible="{Binding HasMusic}" IsChecked="{Binding Music.DockOpen, Mode=OneWay, FallbackValue=False}"
+                      Command="{Binding ToggleMusicDockCommand}"
+                      ToolTip.Tip="Open or close the music dock: the mixer, the clip and what plays live, under the music editor or the level.">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{x:Static shell:LucideIcons.Music}" />
+            <TextBlock Text="Music" />
+          </StackPanel>
+        </ToggleButton>
         <Border DockPanel.Dock="Right" Classes="stripCell">
           <StackPanel Orientation="Horizontal" Spacing="6">
             <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Select}" />
             <TextBlock Text="{Binding Viewport.SelectionText}" />
           </StackPanel>
         </Border>
-        <TextBlock Text="{Binding Viewport.Status}" Classes="muted" TextTrimming="CharacterEllipsis" Margin="12,0"
+        <Border DockPanel.Dock="Right" Classes="stripCell" IsVisible="{Binding HasMusic}"
+                ToolTip.Tip="The music's master volume in the editor; the game's own is set in its settings.">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Volume}" />
+            <TextBlock Text="Master" VerticalAlignment="Center" />
+            <mix:VolumeBar Width="72" Height="14" Decibels="{Binding Music.Mixer.Master.Decibels, FallbackValue=0}" VerticalAlignment="Center" Cursor="Hand" />
+          </StackPanel>
+        </Border>
+        <TextBlock Text="{Binding Music.StatusLine, FallbackValue={x:Null}}" Classes="muted" TextTrimming="CharacterEllipsis" Margin="12,0"
+                   IsVisible="{Binding IsMusicShown}" />
+        <TextBlock Text="{Binding Viewport.Status}" Classes="muted" TextTrimming="CharacterEllipsis" Margin="12,0" IsVisible="{Binding !IsMusicShown}"
                    ToolTip.Tip="Shift+A over the viewport adds an entity at the camera's pivot. Alt+left drag orbits, Alt+middle drag pans, Alt+right drag or the wheel zooms; hold the right button to look round and fly with WASD, Q and E." />
       </DockPanel>
     </Border>
@@ -193,7 +213,7 @@
         <ColumnDefinition Width="1" />
         <ColumnDefinition Width="{Binding SideWidth, Mode=TwoWay}" MinWidth="240" MaxWidth="900" />
       </Grid.ColumnDefinitions>
-      <Grid RowDefinitions="*,Auto,Auto">
+      <Grid RowDefinitions="*,Auto,Auto,Auto">
         <Panel>
         <ContentControl Content="{Binding Documents.Selected.Content}" IsVisible="{Binding !Documents.IsLevelShown}" />
         <Border Classes="well viewport" IsVisible="{Binding Documents.IsLevelShown}">
@@ -247,7 +267,14 @@
                                               Height="{Binding $parent[Window].((shell:MainWindowViewModel)DataContext).DayDockHeight}" />
           <controls:HeightGrip Value="{Binding DayDockHeight}"><Border /></controls:HeightGrip>
         </Panel>
-        <Panel Grid.Row="2" IsVisible="{Binding IsContentOpen}">
+        <!-- The music dock under the level: the mixer, the clip and what plays live, of the arrangement playing. -->
+        <Panel Grid.Row="2" IsVisible="{Binding IsMusicDockShown}">
+          <Border Height="{Binding Music.DockHeight, FallbackValue=236}" Background="{DynamicResource EditorPanelBrush}">
+            <music:MusicDockView DataContext="{Binding Music}" />
+          </Border>
+          <controls:HeightGrip Value="{Binding Music.DockHeight, FallbackValue=236}" Minimum="160"><Border /></controls:HeightGrip>
+        </Panel>
+        <Panel Grid.Row="3" IsVisible="{Binding IsContentOpen}">
           <assets:AssetBrowserView DataContext="{Binding Assets}" Height="{Binding $parent[Window].((shell:MainWindowViewModel)DataContext).ContentHeight}" />
           <controls:HeightGrip Value="{Binding ContentHeight}"><Border /></controls:HeightGrip>
         </Panel>

@@ -37,6 +37,7 @@ public sealed partial class MusicTransportViewModel : ObservableObject, ITranspo
 
     /// <summary>Where the music was started or sought to, until it is heard there: the sequencer counts bar 1 before it starts.</summary>
     private double? _startingAt;
+    private double _lastBar = double.NaN;
 
     public MusicTransportViewModel(string path, MusicArrangement arrangement, TimelineViewModel timeline, MusicEditorServices services, MusicMixerViewModel mixer, Action<CuePlayState> show, ShotLaneViewModel shots)
     {
@@ -109,6 +110,10 @@ public sealed partial class MusicTransportViewModel : ObservableObject, ITranspo
         }
     }
 
+    /// <summary>Whether an edit made while playing waits for the loop to come round before it is heard.</summary>
+    [ObservableProperty]
+    public partial bool IsEditWaiting { get; private set; }
+
     public double BarSeconds => _arrangement.Tempo > 0 ? 60.0 / _arrangement.Tempo * _arrangement.BeatsPerBar : 0;
 
     /// <summary>What the music does now, beside the zoom buttons: "looping Street · bar 5 of 8".</summary>
@@ -123,14 +128,24 @@ public sealed partial class MusicTransportViewModel : ObservableObject, ITranspo
 
             MusicCue? cue = _arrangement.Cues.FirstOrDefault(each => string.Equals(each.Name, _state.Live, StringComparison.OrdinalIgnoreCase));
             int bar = (int)Math.Floor(Position) + 1;
+            string text;
             if (cue is null)
             {
-                return $"playing through · bar {bar}";
+                text = $"playing through · bar {bar}";
+            }
+            else
+            {
+                int bars = Math.Max((int)Math.Ceiling(cue.Bars), 1);
+                int inside = Math.Clamp(bar - (int)cue.Bar + 1, 1, bars);
+                text = $"looping {cue.Name} · bar {inside} of {bars}";
             }
 
-            int bars = Math.Max((int)Math.Ceiling(cue.Bars), 1);
-            int inside = Math.Clamp(bar - (int)cue.Bar + 1, 1, bars);
-            return $"looping {cue.Name} · bar {inside} of {bars}";
+            if (IsEditWaiting)
+            {
+                text += " · the edit comes in on the next pass";
+            }
+
+            return text;
         }
     }
 
@@ -200,6 +215,8 @@ public sealed partial class MusicTransportViewModel : ObservableObject, ITranspo
         _timeline.Cursor = Position;
         _preview?.Music.StopNow(_arrangement.Bus);
         IsPlaying = false;
+        IsEditWaiting = false;
+        _lastBar = double.NaN;
         _shots.Clear();
         _timeline.Playhead = double.NaN;
         Show(CuePlayState.Stopped);
@@ -286,6 +303,21 @@ public sealed partial class MusicTransportViewModel : ObservableObject, ITranspo
         {
             _preview.Music.Release(tag);
         }
+
+        if (_arrangement.Cues.Any(cue => cue.IsAskedBy(tag)))
+        {
+            _preview.Music.PickCue(null, _arrangement.Bus);
+        }
+    }
+
+    /// <summary>Whether a tag asked for here triggers a cue, so the asks pick the cue heard, as in the game, and not the playhead.</summary>
+    private bool AsksPickTheCue => _tags.Any(tag => _arrangement.Cues.Any(cue => cue.IsAskedBy(tag)));
+
+    /// <summary>Holds the cue the playhead stands in, unless the asks pick the cue.</summary>
+    private void PickCueAt(string? cue)
+    {
+        string? picked = AsksPickTheCue ? null : cue;
+        _preview?.Music.PickCue(picked, _arrangement.Bus);
     }
 
     /// <summary>Fires a shot on its line while the music plays; stopped, nothing plays it here.</summary>
@@ -295,6 +327,27 @@ public sealed partial class MusicTransportViewModel : ObservableObject, ITranspo
         {
             _preview?.Music.PlayShot(shot.Name);
         }
+    }
+
+    /// <summary>
+    /// Hears an edit made while playing from the loop's next pass, or once the music crosses into another cue, so the bars playing
+    /// are not cut; an ambience, which has no passes, starts again at once.
+    /// </summary>
+    public void RestartOnNextPass()
+    {
+        if (!IsPlaying || _preview is null)
+        {
+            return;
+        }
+
+        if (IsHours)
+        {
+            Restart();
+            return;
+        }
+
+        IsEditWaiting = true;
+        OnPropertyChanged(nameof(LoopText));
     }
 
     /// <summary>Starts the music again where it is, as after an edit, so it plays what the arrangement holds now.</summary>
@@ -310,7 +363,7 @@ public sealed partial class MusicTransportViewModel : ObservableObject, ITranspo
         Start(position);
         if (live is not null)
         {
-            _preview.Music.PickCue(live, _arrangement.Bus);
+            PickCueAt(live);
         }
     }
 
@@ -383,7 +436,7 @@ public sealed partial class MusicTransportViewModel : ObservableObject, ITranspo
         if (!IsHours)
         {
             MusicCue? cue = FindCue(_timeline.Cursor);
-            _preview.Music.PickCue(cue?.Name, _arrangement.Bus);
+            PickCueAt(cue?.Name);
         }
 
         OnPropertyChanged(nameof(LoopText));
@@ -458,7 +511,7 @@ public sealed partial class MusicTransportViewModel : ObservableObject, ITranspo
         _preview.Music.Seek(cursor + 1, _arrangement.Bus);
         _startingAt = cursor;
         MusicCue? cue = FindCue(cursor);
-        _preview.Music.PickCue(cue?.Name, _arrangement.Bus);
+        PickCueAt(cue?.Name);
     }
 
     private MusicCue? FindCue(double time)
@@ -503,6 +556,13 @@ public sealed partial class MusicTransportViewModel : ObservableObject, ITranspo
         if (_startingAt is null && bar >= 0)
         {
             _timeline.Playhead = bar;
+            if (IsEditWaiting && HasComeRound(bar))
+            {
+                IsEditWaiting = false;
+                Restart();
+            }
+
+            _lastBar = bar;
         }
 
         bool heard = stack.Count > 0 && stack[0].Arrangement == _path;
@@ -515,6 +575,24 @@ public sealed partial class MusicTransportViewModel : ObservableObject, ITranspo
         }
 
         OnPropertyChanged(nameof(LoopText));
+    }
+
+    /// <summary>Whether the music went round its loop or into another cue since the last step; what is heard runs a little ahead, so a small step back is none.</summary>
+    private bool HasComeRound(double bar)
+    {
+        if (double.IsNaN(_lastBar))
+        {
+            return false;
+        }
+
+        if (bar < _lastBar - ShotLaneViewModel.WrapJump)
+        {
+            return true;
+        }
+
+        MusicCue? before = FindCue(_lastBar);
+        MusicCue? now = FindCue(bar);
+        return before != now;
     }
 
     private void Show(CuePlayState state)

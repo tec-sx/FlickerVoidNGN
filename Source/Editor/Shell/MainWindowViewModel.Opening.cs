@@ -45,10 +45,7 @@ public sealed partial class MainWindowViewModel
     public void CloseMusic(string path)
     {
         _openMusic.Remove(path);
-        if (_openMusic.Count == 0)
-        {
-            Viewport.MusicTint = null;
-        }
+        ForgetMusic(path);
     }
 
     /// <summary>The environment file's undo and redo steps, for its editor window.</summary>
@@ -206,8 +203,8 @@ public sealed partial class MainWindowViewModel
             UndoHistory history = GetMusicHistory(path);
             MusicEditorViewModel editor = new(path, title, cue, typeInfo, trackType, document.Hold, catalog, services, files.Find, history);
             _openMusic.Add(path);
-            Viewport.MusicTint = editor.FindTint;
             MusicRequested?.Invoke(path, editor);
+            Music = editor;
             return;
         }
 
@@ -234,6 +231,7 @@ public sealed partial class MainWindowViewModel
             OpenMix = OpenMix,
             Open = OpenData,
             Reveal = path => Assets.Reveal(path),
+            Delete = Assets.DeleteFile,
             ReadFile = ReadContent,
             WriteFile = _content.Write,
             Tags = TagCatalog.Current,

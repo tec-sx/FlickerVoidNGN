@@ -111,6 +111,17 @@ public sealed class SoundGroups
         }
     }
 
+    /// <summary>The sound written beside a sound file only to give it a group, which goes with the file; null when it has none.</summary>
+    public string? WrapperOf(string file)
+    {
+        if (_owners.TryGetValue(file, out string? owner) && _wrappers.Contains(owner))
+        {
+            return owner;
+        }
+
+        return null;
+    }
+
     /// <summary>The group of a sound, or of the sound that lists a sound file; none when it is in none.</summary>
     public Tag GroupOf(string path)
     {

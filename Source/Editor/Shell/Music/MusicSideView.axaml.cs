@@ -155,6 +155,10 @@ public partial class MusicSideView : UserControl
         MenuItem reveal = MakeItem("Show in Content", LucideIcons.FolderOpen);
         reveal.Click += (_, _) => editor.Reveal(paths[0]);
         menu.Items.Add(reveal);
+        MenuItem delete = MakeItem("Delete", LucideIcons.Delete);
+        delete.Classes.Add("warning");
+        delete.Click += (_, _) => _ = editor.DeleteSounds([.. paths]);
+        menu.Items.Add(delete);
     }
 
     private static MenuItem MakeItem(string header, Geometry icon)
