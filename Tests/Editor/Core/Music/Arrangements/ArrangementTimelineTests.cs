@@ -321,8 +321,8 @@ public sealed class ArrangementTimelineTests
         TimelineLane lane = arrangement.Timeline.Lanes[2];
         (lane.Source, lane.Icon, lane.Tint, lane.Height, lane.Detail).Should().Be((key, ArrangementTimeline.ShotIcon, ArrangementTimeline.ShotTint, TimelineLane.DefaultHeight, null));
         lane.Items.Select(item => (item.Kind, item.Start, item.Length, item.Label, item.CanResize)).Should().Equal(
-            (TimelineKinds.Shot, 2.0, 0.5, "KeyFound", false),
-            (TimelineKinds.Shot, 6.5, 0.5, "KeyFound", false));
+            (TimelineKinds.Shot, 2.0, 0.5, (string?)null, false),
+            (TimelineKinds.Shot, 6.5, 0.5, (string?)null, false));
         lane.Items[1].Source.Should().Be(new ShotBlock(key, key.Blocks[1]));
         lane.Items[0].MinWidth.Should().Be(ArrangementTimeline.BlockMinWidth);
     }

@@ -388,7 +388,7 @@ public sealed class MusicEditorViewTests
 
             TimelineItem block = lane.Items.Should().ContainSingle().Subject;
 
-            (block.Kind, block.Start, block.Label).Should().Be((TimelineKinds.Shot, 2.0, "KeyFound"));
+            (block.Kind, block.Start, block.Label).Should().Be((TimelineKinds.Shot, 2.0, (string?)null));
         });
     }
 

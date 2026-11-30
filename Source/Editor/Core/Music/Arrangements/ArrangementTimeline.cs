@@ -452,7 +452,6 @@ public sealed class ArrangementTimeline
                 Kind = TimelineKinds.Shot,
                 Start = block.Bar - 1,
                 Length = length,
-                Label = lane.Name,
                 MinWidth = BlockMinWidth,
             });
         }
