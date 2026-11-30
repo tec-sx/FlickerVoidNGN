@@ -46,7 +46,7 @@ internal sealed class ShadowRenderer : IDisposable
             Name = "Shadow atlas",
         };
         Atlas = device.CreateTexture(atlasDescription);
-        TextureDescription stillDescription = atlasDescription with { Usage = TextureUsage.DepthStencil | TextureUsage.CopySource, Name = "Still shadow atlas" };
+        TextureDescription stillDescription = atlasDescription with { Usage = TextureUsage.DepthStencil | TextureUsage.CopySource | TextureUsage.CopyDestination, Name = "Still shadow atlas" };
         _still = device.CreateTexture(stillDescription);
         TextureDescription scratchDescription = atlasDescription with
         {
