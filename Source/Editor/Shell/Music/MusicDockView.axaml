@@ -129,7 +129,8 @@
         <music:SoundClipWave Editor="{Binding}" />
       </Border>
     </Grid>
-    <ScrollViewer IsVisible="{Binding DockTab, Converter={x:Static music:DockTabConverter.Instance}, ConverterParameter=2}">
+    <Grid IsVisible="{Binding DockTab, Converter={x:Static music:DockTabConverter.Instance}, ConverterParameter=2}" ColumnDefinitions="*,1,*">
+    <ScrollViewer Grid.Column="0">
       <StackPanel Margin="12,8" Spacing="2">
         <ItemsControl ItemsSource="{Binding Transport.LiveRows}">
           <ItemsControl.ItemTemplate>
@@ -161,5 +162,35 @@
         <TextBlock Classes="hint small" TextWrapping="Wrap" Margin="0,4,0,0" Text="What the game keeps while it plays. Push an arrangement over this one from the Arrangements list; each one below remembers its bar and layers." />
       </StackPanel>
     </ScrollViewer>
+    <Border Grid.Column="1" Background="{DynamicResource EditorLineBrush}" />
+    <!-- What the open level asks the music for: each tag, who asks and what it brings in here; a click asks for it in the preview. -->
+    <ScrollViewer Grid.Column="2" DataContext="{Binding Live}" x:DataType="coremusic:LiveAsks">
+      <StackPanel Margin="12,8" Spacing="2">
+        <TextBlock Text="Asked for by the level" Classes="muted small" FontWeight="SemiBold" />
+        <TextBlock Text="{Binding Note}" Classes="hint small" TextWrapping="Wrap" Margin="0,0,0,4" />
+        <ItemsControl x:Name="LiveAsks" ItemsSource="{Binding Rows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="coremusic:LiveAskViewModel">
+              <Button Classes="listRow" Classes.warning="{Binding IsWarning}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="0,3"
+                      Command="{Binding $parent[ItemsControl].((coremusic:LiveAsks)DataContext).ToggleCommand}" CommandParameter="{Binding}"
+                      ToolTip.Tip="Ask for the tag here, as the level would; click again to let it go.">
+                <Grid ColumnDefinitions="18,Auto,*">
+                  <Ellipse Grid.Column="0" Width="9" Height="9" HorizontalAlignment="Left" Stroke="{DynamicResource EditorAccentBrush}" StrokeThickness="1.5" Fill="{DynamicResource EditorAccentBrush}" Opacity="{Binding IsAsked, Converter={x:Static music:LiveDotConverter.Instance}}" />
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                    <PathIcon Classes="small rowIcon" Data="{x:Static shell:LucideIcons.Tag}" />
+                    <TextBlock Classes="rowLabel" Text="{Binding Tag}" VerticalAlignment="Center" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" Margin="10,0,0,0">
+                    <TextBlock Classes="rowLabel hint small" Text="{Binding Brings}" VerticalAlignment="Center" />
+                    <TextBlock Classes="faint small" Text="{Binding Who}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Grid>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </ScrollViewer>
+    </Grid>
   </DockPanel>
 </UserControl>

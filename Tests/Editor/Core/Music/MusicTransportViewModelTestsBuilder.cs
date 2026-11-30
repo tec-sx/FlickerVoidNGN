@@ -44,6 +44,19 @@ internal sealed class MusicTransportViewModelTestsBuilder : IDisposable
         return this;
     }
 
+    /// <summary>A shot of <c>Loop.wav</c> on its snap, fired by a tag when one is given.</summary>
+    public MusicTransportViewModelTestsBuilder WithShot(string name, MusicQuantize snap, string? tag = null)
+    {
+        MusicShot shot = new() { Name = name, Sound = "Loop.wav", Snap = snap };
+        if (tag is not null)
+        {
+            shot.Triggers.Add(new Tag(tag));
+        }
+
+        Arrangement.Shots.Add(shot);
+        return this;
+    }
+
     public MusicTransportViewModelTestsBuilder WithContent(string name, string text)
     {
         _content.WithText(name, text);
@@ -53,11 +66,11 @@ internal sealed class MusicTransportViewModelTestsBuilder : IDisposable
     public MusicTransportViewModel Build()
     {
         ClipCatalog catalog = new(_ => null);
-        Timeline = new ArrangementTimeline(Arrangement, catalog);
+        Timeline = new ArrangementTimeline(Arrangement, catalog, null, "Music/Street.fvmusic");
         MusicEditorServices services = new() { Preview = HasPreview ? _content.Preview : null };
         ObservableCollection<MusicLayerViewModel> layers = [];
         MusicMixerViewModel mixer = new(layers, services, () => Arrangement.Bus);
-        return new MusicTransportViewModel("Music/Street.fvmusic", Arrangement, Timeline.Timeline, services, mixer, Shown.Add);
+        return new MusicTransportViewModel("Music/Street.fvmusic", Arrangement, Timeline.Timeline, services, mixer, Shown.Add, Timeline.Shots);
     }
 
     /// <summary>Runs the transport until a condition holds or about four seconds passed, sleeping between ticks so the device plays on.</summary>

@@ -114,6 +114,18 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+          <Border Classes="vsep" IsVisible="{Binding CueBar.HasShots}" />
+          <TextBlock Text="Shots" Classes="hint" VerticalAlignment="Center" IsVisible="{Binding CueBar.HasShots}" />
+          <ItemsControl x:Name="ShotButtons" ItemsSource="{Binding CueBar.Shots}" IsVisible="{Binding CueBar.HasShots}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="arrangements:ShotButtonViewModel">
+                <timelines:TriggerButton Content="{Binding Name}" State="{Binding State}" Note="{Binding Note}" Icon="{x:Static shell:LucideIcons.Zap}" LiveIcon="{x:Static shell:LucideIcons.Zap}"
+                                         Tint="{Binding ThemeKey, Converter={x:Static music:LayerTint.ColorByKey}}"
+                                         Command="{Binding $parent[ItemsControl].((coremusic:MusicEditorViewModel)DataContext).CueBar.FireCommand}" CommandParameter="{Binding}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
         </StackPanel>
       </ScrollViewer>
     </Border>
@@ -177,14 +189,17 @@
                     </timelines:LaneHeader.ContentTemplate>
                     <timelines:LaneHeader.ContextFlyout>
                       <MenuFlyout>
-                        <MenuItem Header="Move layer up" Click="HandleMoveLayerUp">
+                        <MenuItem Header="Show the shots" Click="HandleShowShots" IsVisible="{Binding IsShots}">
+                          <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Zap}" /></MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem Header="Move layer up" Click="HandleMoveLayerUp" IsVisible="{Binding HasLayerMenu}">
                           <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Up}" /></MenuItem.Icon>
                         </MenuItem>
-                        <MenuItem Header="Move layer down" Click="HandleMoveLayerDown">
+                        <MenuItem Header="Move layer down" Click="HandleMoveLayerDown" IsVisible="{Binding HasLayerMenu}">
                           <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Expand}" /></MenuItem.Icon>
                         </MenuItem>
-                        <Separator />
-                        <MenuItem Header="Remove layer" Click="HandleRemoveLayer">
+                        <Separator IsVisible="{Binding HasLayerMenu}" />
+                        <MenuItem Header="Remove layer" Click="HandleRemoveLayer" IsVisible="{Binding HasLayerMenu}">
                           <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon>
                         </MenuItem>
                       </MenuFlyout>

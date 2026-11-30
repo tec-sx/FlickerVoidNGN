@@ -55,6 +55,7 @@ internal sealed class MusicEditorViewTestsBuilder
             new MusicLayer { Name = "Drums", Fills = [new MusicFill { Cue = "Inn", Kind = MusicFillKind.In, Sound = "DrumsFillIn.wav" }] },
             new MusicLayer { Name = "Pad", Triggers = [new Tag("Music.Pad")] },
         ],
+        Shots = [new MusicShot { Name = "KeyFound", Sound = "KeyFound.wav" }],
     };
 
     public MusicEditorViewModel Editor { get; private set; } = null!;

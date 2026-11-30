@@ -7,7 +7,8 @@ namespace FlickerVoid.Editor.Controls.Timelines;
 
 /// <summary>
 /// A marker as the designs draw it: at the lane's foot, a 9 px diamond in the lane's colour at its time and its name 5 px after it
-/// in 10.5 px text; a selected one ringed in the text colour with its name bold, a repeated one at 38%.
+/// in 10.5 px text; a selected one ringed in the text colour with its name bold, a repeated one at 38%, a hollow one (not sent
+/// there) only outlined in its colour.
 /// </summary>
 public sealed class MarkerPainter : ILaneItemPainter
 {
@@ -38,7 +39,15 @@ public sealed class MarkerPainter : ILaneItemPainter
             ring = TimelineDrawing.Pen(paint.Text, 1.5);
         }
 
-        context.DrawGeometry(TimelineDrawing.Brush(paint.Tint), ring, diamond);
+        if (item.IsHollow)
+        {
+            IPen outline = TimelineDrawing.Pen(paint.Tint, 1.5);
+            context.DrawGeometry(null, ring ?? outline, diamond);
+        }
+        else
+        {
+            context.DrawGeometry(TimelineDrawing.Brush(paint.Tint), ring, diamond);
+        }
         if (string.IsNullOrEmpty(item.Label))
         {
             return;

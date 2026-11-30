@@ -19,6 +19,25 @@ public partial class MusicSideView : UserControl
     public MusicSideView()
     {
         InitializeComponent();
+        ShotsCard.AddHandler(DragDrop.DragOverEvent, HandleShotDragOver);
+        ShotsCard.AddHandler(DragDrop.DropEvent, HandleShotDrop);
+    }
+
+    private static void HandleShotDragOver(object? sender, DragEventArgs args)
+    {
+        args.DragEffects = SoundDrag.GetPath(args.DataTransfer) is not null ? DragDropEffects.Copy : DragDropEffects.None;
+        args.Handled = true;
+    }
+
+    /// <summary>Adds a shot of a sound dropped on the Shots card.</summary>
+    private void HandleShotDrop(object? sender, DragEventArgs args)
+    {
+        string? path = SoundDrag.GetPath(args.DataTransfer);
+        if (path is not null && Editor is { } editor)
+        {
+            editor.AddShot(path);
+            args.Handled = true;
+        }
     }
 
     private MusicEditorViewModel? Editor => DataContext as MusicEditorViewModel;

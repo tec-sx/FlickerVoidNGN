@@ -331,6 +331,30 @@ public sealed class MusicSequencerTests
     }
 
     [Fact]
+    public void TellsAQueuedShotsWaitAndEachShotsLengthInBars()
+    {
+        _builder.WithSound("Hit", 1.5);
+        _builder.WithCue("Street", 1, 4);
+        _builder.WithShot("Key", "Hit", MusicQuantize.Bar);
+        _builder.Build();
+        _builder.PlayUntilBar(1.3);
+        long fired = _builder.Heard;
+
+        _builder.FireShot("Key");
+        _builder.PlayUntilBar(2.1);
+
+        double wait = (_builder.Frame(2) - fired) / (double)MusicSequencerTestsBuilder.BarFrames;
+        MusicShotEvent queued = _builder.Shots[0];
+        queued.Kind.Should().Be(MusicShotEventKind.Queued);
+        queued.Wait.Should().BeApproximately(wait, 1e-9);
+        queued.Length.Should().Be(1.5);
+        MusicShotEvent started = _builder.Shots[1];
+        started.Kind.Should().Be(MusicShotEventKind.Started);
+        started.Wait.Should().Be(0);
+        started.Length.Should().Be(1.5);
+    }
+
+    [Fact]
     public void AShotFiredWhileItPlaysStartsOverWithAShortFade()
     {
         _builder.WithCue("Street", 1, 4);

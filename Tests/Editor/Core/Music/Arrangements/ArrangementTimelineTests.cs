@@ -1,3 +1,4 @@
+using FlickerVoid.Editor.Core.Music;
 using FlickerVoid.Editor.Core.Music.Arrangements;
 using FlickerVoid.Editor.Core.Timelines;
 using FlickerVoid.Engine.Audio.Music;
@@ -18,8 +19,8 @@ public sealed class ArrangementTimelineTests
 
         TimelineViewModel timeline = _builder.Build().Timeline;
 
-        timeline.Lanes.Select(lane => lane.Name).Should().Equal("Bass", "Drums");
-        timeline.Lanes.Select(lane => lane.Tint).Should().Equal("EditorTrack1", "EditorTrack2");
+        timeline.Lanes.Select(lane => lane.Name).Should().Equal("Bass", "Drums", "Shots");
+        timeline.Lanes.Select(lane => lane.Tint).Should().Equal("EditorTrack1", "EditorTrack2", ShotLaneViewModel.Tint);
         timeline.Lanes[0].Children.Should().BeEmpty();
         TimelineLane fills = timeline.Lanes[1].Children.Should().ContainSingle().Subject;
         fills.Source.Should().Be(new LayerFills(drums));
@@ -208,5 +209,36 @@ public sealed class ArrangementTimelineTests
         timeline.Lanes[0].Children.Should().BeEmpty();
         timeline.CanCreateRegions.Should().BeFalse();
         timeline.Lanes[0].Items.Should().ContainSingle().Which.Length.Should().Be(24, "without a grid a clip loops its file all day");
+    }
+
+    [Fact]
+    public void DrawsAMarkerHollowOnALayerWithNoClipAtItsBar()
+    {
+        _builder.WithLayer("Bass", ArrangementTimelineTestsBuilder.Clip("Music/Bass.ogg", 1, 4));
+        _builder.Arrangement.Markers.Add(new MusicMarker { Name = "Turn", Bar = 3, Layer = "Bass" });
+        _builder.Arrangement.Markers.Add(new MusicMarker { Name = "Drop", Bar = 6, Layer = "Bass" });
+        _builder.Arrangement.Markers.Add(new MusicMarker { Name = "Whole", Bar = 6 });
+
+        TimelineLane lane = _builder.Build().Timeline.Lanes[0];
+
+        lane.Items.Where(item => item.Kind == TimelineKinds.Marker).Select(item => (item.Label, item.IsHollow)).Should().Equal(
+            ("Turn", false),
+            ("Drop", true),
+            ("Whole", false));
+    }
+
+    [Fact]
+    public void PutsTheShotsLaneUnderTheLayersWhenTheArrangementHasATempo()
+    {
+        _builder.WithLayer("Bass");
+        ArrangementTimeline arrangement = _builder.Build();
+
+        arrangement.Timeline.Lanes.Select(lane => lane.Name).Should().Equal("Bass", "Shots");
+        arrangement.Timeline.Lanes[^1].Should().BeSameAs(arrangement.Shots.Lane);
+
+        _builder.Arrangement.Tempo = 0;
+        arrangement.Refresh();
+
+        arrangement.Timeline.Lanes.Select(lane => lane.Name).Should().Equal("Bass");
     }
 }

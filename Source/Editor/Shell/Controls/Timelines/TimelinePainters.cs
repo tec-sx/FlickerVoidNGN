@@ -11,6 +11,7 @@ public static class TimelinePainters
         [TimelineKinds.Fill] = new FillPainter(),
         [TimelineKinds.Key] = new KeyPainter(),
         [TimelineKinds.Marker] = new MarkerPainter(),
+        [TimelineKinds.Shot] = new ShotPainter(),
     };
 
     public static void Register(string kind, ILaneItemPainter painter) => Painters[kind] = painter;

@@ -10,4 +10,6 @@ public static class TimelineKinds
     public const string Key = "key";
 
     public const string Marker = "marker";
+
+    public const string Shot = "shot";
 }

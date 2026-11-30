@@ -39,6 +39,15 @@ public sealed class TimelineItem
     /// <summary>Whether a triangle at its top right opens a list to pick another in its place, as a clip lists its layer's sounds.</summary>
     public bool HasChoices { get; set; }
 
+    /// <summary>Drawn as an outline only, as a marker that will not be sent where it is.</summary>
+    public bool IsHollow { get; set; }
+
+    /// <summary>Which of its lane's stacked rows it is drawn in, from 0, as shots playing at once are.</summary>
+    public int Row { get; set; }
+
+    /// <summary>How many stacked rows its lane is split into; 1 draws it across the whole lane.</summary>
+    public int Rows { get; set; } = 1;
+
     public bool CanMove { get; init; } = true;
 
     public bool CanResize { get; init; }

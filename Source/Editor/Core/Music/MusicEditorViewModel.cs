@@ -17,8 +17,9 @@ namespace FlickerVoid.Editor.Core.Music;
 
 /// <summary>
 /// The music editor: an arrangement on the timeline kit with its cues as bands, the cue bar that triggers them, the transport over
-/// the engine's sequencer, the mixer, and the side panel's Layer, Cue and Marker tabs with the sounds to drop. It wires those parts
-/// together; each edit marks the arrangement unsaved through <c>edited</c> and lays every part out again.
+/// the engine's sequencer, the Shots lane and its card, the mixer, the Live dock's asks of the level, and the side panel's Layer,
+/// Cue and Marker tabs with the sounds to drop. It wires those parts together; each edit marks the arrangement unsaved through
+/// <c>edited</c> and lays every part out again.
 /// </summary>
 public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable, IArrangementPrompts
 {
@@ -29,6 +30,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
     private readonly Action _hold;
     private readonly JsonTypeInfo _layerType;
     private readonly JsonTypeInfo _cueType;
+    private readonly JsonTypeInfo _shotType;
     private readonly FindContentFiles? _files;
     private readonly MusicEditorServices _services;
     private bool _restart;
@@ -43,6 +45,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         _hold = edited;
         _layerType = layerType;
         _cueType = arrangementType.Options.GetTypeInfo(typeof(MusicCue));
+        _shotType = arrangementType.Options.GetTypeInfo(typeof(MusicShot));
         _files = files;
         _services = services ?? new MusicEditorServices();
         Catalog = catalog;
@@ -50,7 +53,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         Groups.Changed += RefreshGroups;
         DockHeight = _services.DockHeight();
         Settings = new DataObjectViewModel("Arrangement", arrangement, arrangementType, Edited, files, ["layers", "cues", "markers", "shots", "tempo", "beatsPerBar", "phraseBars"]) { Icon = "Music" };
-        Arrangement = new ArrangementTimeline(arrangement, catalog);
+        Arrangement = new ArrangementTimeline(arrangement, catalog, null, path);
         Edits = new ArrangementEdits(Arrangement, EditedOnTimeline, history, this);
         Arrangement.Timeline.Editor = Edits;
         Arrangement.Timeline.SelectionChanged += FollowSelection;
@@ -61,8 +64,9 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         }
 
         Mixer = new MusicMixerViewModel(Layers, _services, () => _arrangement.Bus);
-        CueBar = new CueBarViewModel(arrangement, Trigger, Ask);
-        Transport = new MusicTransportViewModel(path, arrangement, Arrangement.Timeline, _services, Mixer, ShowPlaying);
+        CueBar = new CueBarViewModel(arrangement, Trigger, Ask, FireShot);
+        Transport = new MusicTransportViewModel(path, arrangement, Arrangement.Timeline, _services, Mixer, ShowPlaying, Arrangement.Shots);
+        Live = new LiveAsks(arrangement, _services.Tags, AskTag);
         SoundList = new SoundListViewModel(arrangement, catalog, _services, Groups);
         SelectedLayer = Layers.FirstOrDefault();
         Refresh();
@@ -91,6 +95,12 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
 
     public SoundListViewModel SoundList { get; }
 
+    /// <summary>The Live dock's list of the tags the open level asks for.</summary>
+    public LiveAsks Live { get; }
+
+    /// <summary>The Shots card: a row per shot of the arrangement.</summary>
+    public ObservableCollection<ShotViewModel> Shots { get; } = [];
+
     /// <summary>The project's sound groups, from which layers pick their clips and fills.</summary>
     public SoundGroups Groups { get; }
 
@@ -104,6 +114,17 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     public partial MusicLayerViewModel? SelectedLayer { get; set; }
+
+    /// <summary>Whether the Layer tab shows the Shots card, as when the Shots lane is picked, in place of a layer.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedPlace), nameof(ShowsLayerCard), nameof(ShowsShotsCard))]
+    public partial bool ShowsShots { get; set; }
+
+    /// <summary>Whether the Layer tab is shown with a layer's cards.</summary>
+    public bool ShowsLayerCard => SideTab == 0 && !ShowsShots;
+
+    /// <summary>Whether the Layer tab is shown with the Shots card.</summary>
+    public bool ShowsShotsCard => SideTab == 0 && ShowsShots;
 
     /// <summary>The cue the Cue tab shows, or null.</summary>
     [ObservableProperty]
@@ -120,6 +141,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
 
     /// <summary>The tab of the side panel: 0 Layer, 1 Cue, 2 Marker.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsLayerCard), nameof(ShowsShotsCard))]
     public partial int SideTab { get; set; }
 
     /// <summary>The tab of the dock under the lanes: 0 Mixer, 1 Clip, 2 Live.</summary>
@@ -189,6 +211,11 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
     {
         get
         {
+            if (ShowsShots)
+            {
+                return $"{Title} / shots";
+            }
+
             if (SelectedLayer is not { } selected)
             {
                 return string.Empty;
@@ -247,6 +274,15 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         }
 
         Transport.Tick(elapsed);
+        double bars = Transport.BarSeconds > 0 ? elapsed.TotalSeconds / Transport.BarSeconds : 0;
+        ShotLaneViewModel shots = Arrangement.Shots;
+        bool drawn = shots.Lane.Items.Count > 0;
+        shots.Tick(Transport.Position, bars);
+        CueBar.ShowShots(shots);
+        if (drawn || shots.Lane.Items.Count > 0)
+        {
+            Timeline.Invalidate();
+        }
     }
 
     /// <summary>Lays every part out again after the arrangement changed.</summary>
@@ -280,6 +316,9 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
     {
         switch (lane?.Source)
         {
+            case ShotLaneViewModel:
+                AddShot(file);
+                break;
             case MusicLayer layer:
                 if (!await JoinGroup(file, layer.Group, layer))
                 {
@@ -433,9 +472,15 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         SideTab = 0;
     }
 
-    /// <summary>Puts a sound on the selected layer at the cursor, or on a new layer when none is selected.</summary>
+    /// <summary>Puts a sound on the selected layer at the cursor, or on a new layer when none is selected; with the Shots card shown, adds a shot of it.</summary>
     public Task DropOnSelected(string file)
     {
+        if (ShowsShots)
+        {
+            AddShot(file);
+            return Task.CompletedTask;
+        }
+
         TimelineLane? lane = Timeline.Lanes.FirstOrDefault(each => SelectedLayer is { } selected && each.Source == selected.Layer);
         return DropSound(file, lane, Timeline.Cursor);
     }
@@ -482,8 +527,73 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
     /// <summary>Picks a layer by its header and shows it in the Layer tab.</summary>
     public void SelectLayer(MusicLayerViewModel layer)
     {
+        ShowsShots = false;
         SelectedLayer = layer;
         SideTab = 0;
+        MarkSelectedLane();
+    }
+
+    /// <summary>Shows the Shots card in the Layer tab, as picking the Shots lane does.</summary>
+    public void ShowShots()
+    {
+        ShowsShots = true;
+        SideTab = 0;
+        MarkSelectedLane();
+    }
+
+    /// <summary>Adds a shot of a sound, named after its file, and shows it in the Shots card.</summary>
+    public MusicShot AddShot(string file)
+    {
+        string name = System.IO.Path.GetFileNameWithoutExtension(file);
+        string unique = name;
+        for (int number = 2; _arrangement.Shots.Any(shot => string.Equals(shot.Name, unique, StringComparison.OrdinalIgnoreCase)); number++)
+        {
+            unique = $"{name} {number}";
+        }
+
+        MusicShot made = new() { Name = unique, Sound = file };
+        _arrangement.Shots.Add(made);
+        Edited();
+        ShowShots();
+        return made;
+    }
+
+    /// <summary>The theme colour of what a tag brings in here: the cue it triggers, else the layer or the shot it fires; null for nothing.</summary>
+    public string? FindTint(string tag)
+    {
+        Tag asked = new(tag);
+        if (_arrangement.Cues.FirstOrDefault(cue => cue.IsAskedBy(asked)) is { } cue)
+        {
+            return CuePalette.Nearest(cue.Color).ThemeKey;
+        }
+
+        int layer = _arrangement.Layers.FindIndex(each => each.IsAskedBy(asked));
+        if (layer >= 0)
+        {
+            return ArrangementTimeline.LayerTint(layer);
+        }
+
+        if (_arrangement.Shots.Any(shot => shot.Triggers.Any(trigger => asked.MatchesTag(trigger))))
+        {
+            return ShotLaneViewModel.Tint;
+        }
+
+        return null;
+    }
+
+    /// <summary>Fires a shot: on its line while the music plays, at once as an audition while stopped.</summary>
+    public void FireShot(MusicShot shot)
+    {
+        if (Transport.IsPlaying)
+        {
+            Transport.FireShot(shot);
+            return;
+        }
+
+        Audition(shot.Sound);
+        double length = Arrangement.MeasureLength(shot.Sound) ?? 1;
+        Arrangement.Shots.Audition(shot, Timeline.Cursor, length);
+        Timeline.Invalidate();
     }
 
     [RelayCommand]
@@ -562,6 +672,15 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
     {
         DockTab = tab;
         DockOpen = true;
+    }
+
+    /// <summary>Reads again what the open level asks for, for the Live dock.</summary>
+    public void RefreshLive()
+    {
+        string? level = _services.Level();
+        IReadOnlyList<MusicAreaAsks> areas = _services.Areas();
+        IReadOnlyList<MusicScriptAsks> scripts = _services.Scripts();
+        Live.Refresh(level, areas, scripts);
     }
 
     private void MoveLayer(int by)
@@ -671,6 +790,47 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         Arrangement.ShowAsked(layer, on);
     }
 
+    /// <summary>Asks for a tag from the Live dock: a layer's own tag through its toggle on the cue bar, any other straight to the preview.</summary>
+    private void AskTag(Tag tag, bool on)
+    {
+        LayerToggleViewModel? toggle = CueBar.Layers.FirstOrDefault(each => each.Layer.Triggers.Count > 0 && each.Layer.Triggers[0] == tag);
+        if (toggle is null)
+        {
+            Transport.AskTag(tag, on);
+            return;
+        }
+
+        toggle.IsOn = on;
+        Ask(toggle.Layer, on);
+    }
+
+    private void RemoveShot(MusicShot shot)
+    {
+        _arrangement.Shots.Remove(shot);
+        Edited();
+    }
+
+    /// <summary>Builds the Shots card's rows again when the shots changed, else reads them again.</summary>
+    private void RefreshShots()
+    {
+        bool same = Shots.Count == _arrangement.Shots.Count && Shots.Select(row => row.Shot).SequenceEqual(_arrangement.Shots);
+        if (same)
+        {
+            foreach (ShotViewModel row in Shots)
+            {
+                row.Refresh();
+            }
+
+            return;
+        }
+
+        Shots.Clear();
+        foreach (MusicShot shot in _arrangement.Shots)
+        {
+            Shots.Add(new ShotViewModel(shot, _arrangement, _shotType, Edited, FireShot, RemoveShot, _files));
+        }
+    }
+
     private void ShowPlaying(CuePlayState state)
     {
         Arrangement.ShowPlaying(state);
@@ -701,6 +861,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         }
 
         RefreshRows();
+        RefreshShots();
         CueBar.Refresh();
         Transport.Refresh();
         SoundList.Refresh();
@@ -774,7 +935,12 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
     {
         foreach (MusicLaneRow row in Rows)
         {
-            bool selected = row.Layer is not null && row.Layer == SelectedLayer;
+            bool selected = row.Layer is not null && row.Layer == SelectedLayer && !ShowsShots;
+            if (row.Lane.Source is ShotLaneViewModel)
+            {
+                selected = ShowsShots;
+            }
+
             row.Lane.IsSelected = selected;
             row.IsSelected = selected;
         }
@@ -808,6 +974,9 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
                 break;
             case MusicMarker marker:
                 ShowMarker(marker);
+                break;
+            case MusicShot:
+                ShowShots();
                 break;
         }
     }
@@ -847,6 +1016,14 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         newValue?.IsSelected = true;
         OnPropertyChanged(nameof(SelectedPlace));
         MarkSelectedLane();
+    }
+
+    partial void OnDockTabChanged(int value)
+    {
+        if (value == 2)
+        {
+            RefreshLive();
+        }
     }
 
     partial void OnDockHeightChanged(double value) => _services.SetDockHeight?.Invoke(value);
