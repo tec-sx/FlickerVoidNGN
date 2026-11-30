@@ -1,5 +1,6 @@
 using System.Numerics;
 
+using Avalonia;
 using Avalonia.Media;
 
 using FlickerVoid.Engine.Ui.Surfaces;
@@ -87,6 +88,25 @@ public sealed class UiSurfaceTests : IDisposable
         same.Should().BeFalse("nothing changed");
         recoloured.Should().BeTrue("the panel took a new colour");
         UiSurfaceTestsBuilder.At(surface, 10, 10).Should().Be(((byte)0, (byte)255, (byte)0, (byte)255));
+    }
+
+    [Fact]
+    public void ItTellsWhereADrawingChanged()
+    {
+        UiSurface surface = _builder.Build();
+        surface.Draw();
+        PixelRect first = surface.Changed;
+        surface.Update(_builder.Input);
+        surface.Draw();
+        PixelRect same = surface.Changed;
+
+        _builder.Panel.Background = Brushes.Lime;
+        surface.Update(_builder.Input);
+        surface.Draw();
+
+        first.Should().Be(new PixelRect(0, 0, UiSurfaceTestsBuilder.Width, UiSurfaceTestsBuilder.Height), "nothing was drawn before");
+        same.Should().Be(default(PixelRect), "nothing changed");
+        surface.Changed.Should().Be(new PixelRect(0, 0, 100, 60), "only the panel took a new colour");
     }
 
     [Fact]

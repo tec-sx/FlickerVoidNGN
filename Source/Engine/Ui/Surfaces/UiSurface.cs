@@ -21,7 +21,7 @@ namespace FlickerVoid.Engine.Ui.Surfaces;
 /// The game's interface as Avalonia controls in a window of their own that is never shown on screen: the game's mouse and keys are
 /// handed to it each frame, and it is drawn into memory, transparent where it has no controls, for the frame to draw over the scene.
 /// It draws straight into a bitmap it keeps (Avalonia's headless frame capture renders far slower and makes a new bitmap each time)
-/// and tells whether the drawing changed, so an unchanged interface need not be uploaded again.
+/// and tells where the drawing changed, so only that part of it is uploaded again, and nothing when it did not change.
 /// </summary>
 public sealed unsafe class UiSurface : IPointerCapture, IDisposable
 {
@@ -59,6 +59,9 @@ public sealed unsafe class UiSurface : IPointerCapture, IDisposable
     public int Width { get; private set; }
 
     public int Height { get; private set; }
+
+    /// <summary>The smallest rectangle holding every pixel the last drawing changed: all of it after a resize, empty when nothing changed.</summary>
+    public PixelRect Changed { get; private set; }
 
     /// <summary>Whether the pointer is over one of its controls, so the game leaves the mouse's buttons to it.</summary>
     public bool CapturesPointer { get; private set; }
@@ -137,7 +140,7 @@ public sealed unsafe class UiSurface : IPointerCapture, IDisposable
         CapturesPointer = IsOverControl(point);
     }
 
-    /// <summary>Draws the controls into <see cref="Pixels"/>; returns whether they look different from the last drawing.</summary>
+    /// <summary>Draws the controls into <see cref="Pixels"/>; returns whether they look different from the last drawing, and where in <see cref="Changed"/>.</summary>
     public bool Draw()
     {
         Dispatcher.UIThread.RunJobs();
@@ -149,9 +152,17 @@ public sealed unsafe class UiSurface : IPointerCapture, IDisposable
             _bitmap.CopyPixels(area, (nint)pixels, _pixels.Length, Width * 4);
         }
 
-        bool changed = _stale || !_pixels.AsSpan().SequenceEqual(_previous);
+        if (_stale)
+        {
+            Changed = new PixelRect(0, 0, Width, Height);
+        }
+        else
+        {
+            Changed = FindChanged();
+        }
+
         _stale = false;
-        return changed;
+        return Changed.Width > 0;
     }
 
     public void Dispose()
@@ -159,6 +170,67 @@ public sealed unsafe class UiSurface : IPointerCapture, IDisposable
         _bitmap.Dispose();
         _window.Close();
         Dispatcher.UIThread.RunJobs();
+    }
+
+    private PixelRect FindChanged()
+    {
+        int stride = Width * 4;
+        int top = -1;
+        int bottom = -1;
+        int left = Width;
+        int right = -1;
+        for (int y = 0; y < Height; y++)
+        {
+            ReadOnlySpan<byte> row = _pixels.AsSpan(y * stride, stride);
+            ReadOnlySpan<byte> before = _previous.AsSpan(y * stride, stride);
+            int first = row.CommonPrefixLength(before);
+            if (first == stride)
+            {
+                continue;
+            }
+
+            if (top < 0)
+            {
+                top = y;
+            }
+
+            bottom = y;
+            left = Math.Min(left, first / 4);
+            int last = FindLastDifference(row, before);
+            right = Math.Max(right, last / 4);
+        }
+
+        if (top < 0)
+        {
+            return default;
+        }
+
+        return new PixelRect(left, top, right - left + 1, bottom - top + 1);
+    }
+
+    /// <summary>The last byte at which two rows of the same length differ, comparing from the end in blocks.</summary>
+    private static int FindLastDifference(ReadOnlySpan<byte> row, ReadOnlySpan<byte> before)
+    {
+        const int Block = 64;
+        int end = row.Length;
+        while (end > 0)
+        {
+            int start = Math.Max(0, end - Block);
+            if (!row[start..end].SequenceEqual(before[start..end]))
+            {
+                for (int index = end - 1; index >= start; index--)
+                {
+                    if (row[index] != before[index])
+                    {
+                        return index;
+                    }
+                }
+            }
+
+            end = start;
+        }
+
+        return -1;
     }
 
     private static RenderTargetBitmap NewBitmap(int width, int height)

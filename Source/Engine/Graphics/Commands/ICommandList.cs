@@ -43,6 +43,12 @@ public interface ICommandList : IDisposable
     /// <summary>Copies a whole mip level of the texture from rows padded to <see cref="PixelFormatExtensions.GetCopyRowPitch"/>.</summary>
     void CopyBufferToTexture(IBuffer source, long sourceOffset, ITexture destination, int mipLevel = 0);
 
+    /// <summary>
+    /// Copies a rectangle into the top level of the texture, from rows as wide as the rectangle padded to
+    /// <see cref="PixelFormatExtensions.GetCopyRowPitch"/>, such as the part of an interface that changed.
+    /// </summary>
+    void CopyBufferToTexture(IBuffer source, long sourceOffset, ITexture destination, int x, int y, int width, int height);
+
     /// <summary>Copies a whole mip level of the texture into rows padded to <see cref="PixelFormatExtensions.GetCopyRowPitch"/>.</summary>
     void CopyTextureToBuffer(ITexture source, IBuffer destination, long destinationOffset, int mipLevel = 0);
 

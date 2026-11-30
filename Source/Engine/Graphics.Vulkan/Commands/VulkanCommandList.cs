@@ -224,6 +224,25 @@ internal sealed unsafe class VulkanCommandList : ICommandList
         _vk.CmdCopyBufferToImage(Handle, from.Handle, to.Handle, ImageLayout.TransferDstOptimal, 1, &region);
     }
 
+    public void CopyBufferToTexture(IBuffer source, long sourceOffset, ITexture destination, int x, int y, int width, int height)
+    {
+        VulkanBuffer from = (VulkanBuffer)source;
+        VulkanTexture to = (VulkanTexture)destination;
+        PixelFormat format = to.Description.Format;
+        int pitch = format.GetCopyRowPitch(width);
+        ImageSubresourceLayers level = new(to.Aspect, 0, 0, 1);
+        BufferImageCopy region = new()
+        {
+            BufferOffset = (ulong)sourceOffset,
+            BufferRowLength = (uint)(pitch / format.GetBytesPerPixel()),
+            BufferImageHeight = (uint)height,
+            ImageSubresource = level,
+            ImageOffset = new Offset3D(x, y, 0),
+            ImageExtent = new Extent3D((uint)width, (uint)height, 1),
+        };
+        _vk.CmdCopyBufferToImage(Handle, from.Handle, to.Handle, ImageLayout.TransferDstOptimal, 1, &region);
+    }
+
     public void CopyTextureToBuffer(ITexture source, IBuffer destination, long destinationOffset, int mipLevel = 0)
     {
         VulkanTexture from = (VulkanTexture)source;
