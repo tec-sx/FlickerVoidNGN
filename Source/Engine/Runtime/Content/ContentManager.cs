@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
@@ -10,6 +11,7 @@ public sealed class ContentManager : IContentManager
 
     private readonly Dictionary<string, object> _loaded;
     private readonly ContentBuildManifest? _manifest;
+    private readonly ConcurrentDictionary<string, string> _fullPaths = new(StringComparer.Ordinal);
 
     public ContentManager(string rootDirectory)
     {
@@ -116,7 +118,20 @@ public sealed class ContentManager : IContentManager
         ReportChanged(moved);
     }
 
+    /// <summary>The full path of a content path; remembered, as renderers ask for the same paths every frame.</summary>
     public string GetFullPath(string path)
+    {
+        if (_fullPaths.TryGetValue(path, out string? known))
+        {
+            return known;
+        }
+
+        string fullPath = ResolveFullPath(path);
+        _fullPaths.TryAdd(path, fullPath);
+        return fullPath;
+    }
+
+    private string ResolveFullPath(string path)
     {
         string combined = Path.Combine(RootDirectory, path);
         string fullPath = Path.GetFullPath(combined);

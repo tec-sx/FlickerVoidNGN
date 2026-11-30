@@ -37,6 +37,19 @@ internal sealed class MixerTestsBuilder
         return new SoundClip(samples, 1, AudioFormat.SampleRate);
     }
 
+    /// <summary>A mono sine at the mixer's rate, of a frequency in hertz and a peak.</summary>
+    public static SoundClip Sine(int frames, double hertz, float peak)
+    {
+        float[] samples = new float[frames];
+        for (int frame = 0; frame < frames; frame++)
+        {
+            double phase = 2 * Math.PI * hertz * frame / AudioFormat.SampleRate;
+            samples[frame] = peak * (float)Math.Sin(phase);
+        }
+
+        return new SoundClip(samples, 1, AudioFormat.SampleRate);
+    }
+
     /// <summary>A mono clip swinging between 1 and -1 every frame, the highest tone there is.</summary>
     public static SoundClip Alternating(int frames)
     {
@@ -50,10 +63,10 @@ internal sealed class MixerTestsBuilder
     }
 
     /// <summary>Plays the clip once and returns its voice's id.</summary>
-    public int Play(SoundClip clip, AudioBus bus = AudioBus.Effects, float left = 1, float right = 1, long startFrame = 0, float cutoff = MixerCommand.NoCutoff)
+    public int Play(SoundClip clip, AudioBusType bus = AudioBusType.Effects, float left = 1, float right = 1, long startFrame = 0, float cutoff = MixerCommand.NoCutoff)
     {
         _lastVoice++;
-        ClipSource source = new(clip);
+        SoundClipSource source = new(clip);
         MixerCommand play = MixerCommand.Play(_lastVoice, source, bus, left, right, cutoff, startFrame);
         Mixer.Send(in play);
         return _lastVoice;

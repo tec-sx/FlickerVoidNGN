@@ -98,7 +98,7 @@ internal sealed class SkinningPass : IRenderPass
 
             GpuMaterial material = _materials.Get(materialPath, context.Textures);
             Outline? outline = mesh.Outline;
-            if (mesh.Flags.HasFlag(MeshFlags.ShadowOnly))
+            if ((mesh.Flags & MeshFlags.ShadowOnly) != 0)
             {
                 outline = null;
             }

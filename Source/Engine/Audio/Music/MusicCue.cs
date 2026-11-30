@@ -30,7 +30,7 @@ public sealed class MusicCue
     public int PhraseBars { get; set; } = 4;
 
     /// <summary>The bus its tracks play on, and the stack of cues it belongs to: one cue of a bus is heard at a time.</summary>
-    public AudioBus Bus { get; set; } = AudioBus.Music;
+    public AudioBusType Bus { get; set; } = AudioBusType.Music;
 
     public float Gain { get; set; } = 1;
 

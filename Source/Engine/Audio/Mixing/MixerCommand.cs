@@ -12,7 +12,7 @@ public readonly record struct MixerCommand
 
     public ISoundSource? Source { get; private init; }
 
-    public AudioBus Bus { get; private init; }
+    public AudioBusType Bus { get; private init; }
 
     public float Left { get; private init; }
 
@@ -32,14 +32,14 @@ public readonly record struct MixerCommand
     public bool CatchUp { get; private init; }
 
     /// <summary>Starts a voice on a bus with its gain to each ear and a low-pass cutoff in hertz, on the mixer frame <paramref name="startFrame"/>.</summary>
-    public static MixerCommand Play(int voice, ISoundSource source, AudioBus bus, float left, float right, float cutoff = NoCutoff, long startFrame = 0) =>
+    public static MixerCommand Play(int voice, ISoundSource source, AudioBusType bus, float left, float right, float cutoff = NoCutoff, long startFrame = 0) =>
         new() { Kind = MixerCommandKind.Play, Voice = voice, Source = source, Bus = bus, Left = left, Right = right, Cutoff = cutoff, Frames = startFrame };
 
     /// <summary>
     /// Starts a voice on the grid: on the mixer frame <paramref name="startFrame"/>, fading in over <paramref name="fadeInFrames"/>,
     /// and when that frame has passed already, from where it would have been by now.
     /// </summary>
-    public static MixerCommand PlayOnGrid(int voice, ISoundSource source, AudioBus bus, float gain, long startFrame, long fadeInFrames = 0) =>
+    public static MixerCommand PlayOnGrid(int voice, ISoundSource source, AudioBusType bus, float gain, long startFrame, long fadeInFrames = 0) =>
         new() { Kind = MixerCommandKind.Play, Voice = voice, Source = source, Bus = bus, Left = gain, Right = gain, Cutoff = NoCutoff, Frames = startFrame, More = fadeInFrames, CatchUp = true };
 
     public static MixerCommand SetVoice(int voice, float left, float right, float cutoff = NoCutoff) =>
@@ -52,7 +52,7 @@ public readonly record struct MixerCommand
     public static MixerCommand StopAt(int voice, long atFrame, long fadeFrames) =>
         new() { Kind = MixerCommandKind.StopAt, Voice = voice, Frames = fadeFrames, More = atFrame };
 
-    public static MixerCommand SetBus(AudioBus bus, float gain, float cutoff = NoCutoff) =>
+    public static MixerCommand SetBus(AudioBusType bus, float gain, float cutoff = NoCutoff) =>
         new() { Kind = MixerCommandKind.SetBus, Bus = bus, Left = gain, Cutoff = cutoff };
 
     /// <summary>For a reverb change, how big the room is (0 to 1); its wet mix is <see cref="Left"/> and its damping <see cref="Right"/>.</summary>
@@ -63,5 +63,8 @@ public readonly record struct MixerCommand
         new() { Kind = MixerCommandKind.SetReverb, Left = wet, Right = damping, Size = size };
 
     /// <summary>Holds a bus's voices where they are, silent, or lets them go on.</summary>
-    public static MixerCommand PauseBus(AudioBus bus, bool paused) => new() { Kind = MixerCommandKind.PauseBus, Bus = bus, Paused = paused };
+    /// <summary>Sets the master limiter's input gain and ceiling, both as linear gains.</summary>
+    public static MixerCommand SetLimiter(float inputGain, float ceiling) => new() { Kind = MixerCommandKind.SetLimiter, Left = inputGain, Right = ceiling };
+
+    public static MixerCommand PauseBus(AudioBusType bus, bool paused) => new() { Kind = MixerCommandKind.PauseBus, Bus = bus, Paused = paused };
 }

@@ -40,15 +40,17 @@ public sealed partial class AssetBrowserView : UserControl
         _tree.KeyDown += HandleTreeKeyDown;
     }
 
+    private AssetBrowserViewModel? _listened;
+
     private AssetBrowserViewModel? Browser => DataContext as AssetBrowserViewModel;
 
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        if (Browser is { } browser)
-        {
-            browser.PropertyChanged += HandleBrowserChanged;
-        }
+        // Each browser is listened to once: a new data context drops the old one's handler rather than stacking another.
+        _listened?.PropertyChanged -= HandleBrowserChanged;
+        _listened = Browser;
+        _listened?.PropertyChanged += HandleBrowserChanged;
     }
 
     private void HandleBrowserChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)

@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 
+using FlickerVoid.Engine.Audio.Mixing.Effects;
+
 namespace FlickerVoid.Engine.Audio.Mixing;
 
 /// <summary>
@@ -15,15 +17,19 @@ public sealed class Mixer
     private const float WetFollow = 0.02f;
     private const float CutoffSnap = 50;
 
-    private static readonly int BusCount = Enum.GetValues<AudioBus>().Length;
+    private static readonly int BusCount = Enum.GetValues<AudioBusType>().Length;
 
     private readonly ConcurrentQueue<MixerCommand> _commands = new();
     private readonly ConcurrentQueue<int> _finished = new();
+
+    /// <summary>The voices that ended in the block being rendered, told only once its frames are counted in <see cref="Position"/>.</summary>
+    private readonly List<int> _ended = new(MaxVoices * 4);
     private readonly Voice[] _voices = new Voice[MaxVoices];
     private readonly Bus[] _buses = new Bus[BusCount];
     private readonly float[] _scratch = new float[AudioFormat.BlockFrames * AudioFormat.Channels];
     private readonly float[] _send = new float[AudioFormat.BlockFrames * AudioFormat.Channels];
     private readonly Reverb _reverb = new();
+    private readonly Limiter _limiter = new();
     private float _wet;
     private float _targetWet;
     private long _position;
@@ -63,13 +69,16 @@ public sealed class Mixer
     }
 
     /// <summary>The loudest sample a bus put out, after its gain, since this was last asked.</summary>
-    public float TakeBusPeak(AudioBus bus)
+    public float TakeBusPeak(AudioBusType bus)
     {
         Bus found = _buses[(int)bus];
         float peak = found.Peak;
         found.Peak = 0;
         return peak;
     }
+
+    /// <summary>The lowest gain the master's limiter turned the mix down to since this was last asked; 1 when it never had to.</summary>
+    public float TakeLimit() => _limiter.TakeLowest();
 
     /// <summary>Takes the id of a voice that ended (its source ran out, it was stopped, or no voice was free for it) since the last call.</summary>
     public bool TryTakeFinished(out int voice) => _finished.TryDequeue(out voice);
@@ -114,7 +123,7 @@ public sealed class Mixer
             }
         }
 
-        Bus master = _buses[(int)AudioBus.Master];
+        Bus master = _buses[(int)AudioBusType.Master];
         Span<float> mix = master.Buffer.AsSpan(0, output.Length);
         Span<float> send = _send.AsSpan(0, output.Length);
         send.Clear();
@@ -122,7 +131,7 @@ public sealed class Mixer
         {
             Bus bus = _buses[index];
             Span<float> buffer = bus.Buffer.AsSpan(0, output.Length);
-            bool rings = (AudioBus)index is AudioBus.Ambience or AudioBus.Effects or AudioBus.Dialogue;
+            bool rings = (AudioBusType)index is AudioBusType.Ambience or AudioBusType.Effects or AudioBusType.Dialogue;
             MixBus(bus, buffer, mix, rings ? send : default);
         }
 
@@ -136,12 +145,15 @@ public sealed class Mixer
         Span<float> whole = _scratch.AsSpan(0, output.Length);
         output.Clear();
         MixBus(master, whole, output);
-        for (int index = 0; index < output.Length; index++)
-        {
-            output[index] = Math.Clamp(output[index], -1, 1);
-        }
+        _limiter.Process(output);
 
         Interlocked.Add(ref _position, frames);
+        foreach (int ended in _ended)
+        {
+            _finished.Enqueue(ended);
+        }
+
+        _ended.Clear();
     }
 
     /// <summary>Filters a bus's block, and adds it to <paramref name="into"/> at its gain, ramped across the block.</summary>
@@ -284,6 +296,10 @@ public sealed class Mixer
                     _reverb.Size = command.Size;
                     _reverb.Damping = command.Right;
                     break;
+                case MixerCommandKind.SetLimiter:
+                    _limiter.InputGain = command.Left;
+                    _limiter.Ceiling = command.Right;
+                    break;
                 case MixerCommandKind.PauseBus:
                     _buses[(int)command.Bus].Paused = command.Paused;
                     break;
@@ -305,7 +321,7 @@ public sealed class Mixer
 
         if (free is null || command.Source is null)
         {
-            _finished.Enqueue(command.Voice);
+            _ended.Add(command.Voice);
             return;
         }
 
@@ -410,7 +426,7 @@ public sealed class Mixer
     {
         voice.Active = false;
         voice.Source = null;
-        _finished.Enqueue(voice.Id);
+        _ended.Add(voice.Id);
     }
 
     private sealed class Voice
@@ -418,7 +434,7 @@ public sealed class Mixer
         public bool Active;
         public int Id;
         public ISoundSource? Source;
-        public AudioBus Bus;
+        public AudioBusType Bus;
         public float Left;
         public float Right;
         public float TargetLeft;

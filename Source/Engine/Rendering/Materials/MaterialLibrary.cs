@@ -51,6 +51,12 @@ internal sealed class MaterialLibrary : IDisposable
             return loaded;
         }
 
+        return Load(path, fullPath, textures);
+    }
+
+    // Apart from Get, whose every call would otherwise allocate the lambdas' closure.
+    private GpuMaterial Load(string path, string fullPath, TextureLibrary textures)
+    {
         MaterialFile instance = _content.Load(path, RenderingJsonContext.Default.MaterialFile);
         MaterialFile material = MaterialChain.Flatten(instance, parentPath =>
         {

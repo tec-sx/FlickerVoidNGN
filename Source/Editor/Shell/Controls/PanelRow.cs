@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Metadata;
 using Avalonia.Controls.Primitives;
+using Avalonia.Media.TextFormatting;
 
 namespace FlickerVoid.Editor.Controls;
 
@@ -67,7 +68,12 @@ public class PanelRow : ContentControl
         {
             double gap = _label.Margin.Left + _label.Margin.Right;
             double room = availableSize.Width - ValueWidth - gap;
-            _label.MaxWidth = Math.Clamp(room, LabelColumn - gap, LongestLabel);
+            double width = Math.Clamp(room, LabelColumn - gap, LongestLabel);
+            // Set only when it changes: each change measures the row again, and every row of every panel is measured often.
+            if (_label.MaxWidth != width)
+            {
+                _label.MaxWidth = width;
+            }
         }
 
         return base.MeasureOverride(availableSize);
@@ -78,9 +84,17 @@ public class PanelRow : ContentControl
         Size size = base.ArrangeOverride(finalSize);
         if (_label is not null)
         {
-            bool cut = _label.TextLayout.TextLines.Any(line => line.HasCollapsed);
+            bool cut = false;
+            foreach (TextLine line in _label.TextLayout.TextLines)
+            {
+                cut |= line.HasCollapsed;
+            }
+
             string? whole = cut ? Label : null;
-            ToolTip.SetTip(_label, whole);
+            if (!Equals(ToolTip.GetTip(_label), whole))
+            {
+                ToolTip.SetTip(_label, whole);
+            }
         }
 
         return size;

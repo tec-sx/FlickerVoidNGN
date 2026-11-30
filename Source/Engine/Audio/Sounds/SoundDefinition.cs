@@ -29,7 +29,7 @@ public sealed class SoundDefinition
     [Range(0, 1)]
     public float PitchVariation { get; set; }
 
-    public AudioBus Bus { get; set; } = AudioBus.Effects;
+    public AudioBusType Bus { get; set; } = AudioBusType.Effects;
 
     /// <summary>Whether it is heard from where it is played, fading with distance and panned; otherwise it plays as it is.</summary>
     public bool Spatial { get; set; } = true;

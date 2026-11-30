@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Numerics;
@@ -19,7 +20,11 @@ public static class GreyboxMesh
     private const string Prefix = "$greybox:";
     private const string SolidPrefix = "$solid:";
 
+    /// <summary>How many box names are remembered before they are forgotten all at once, as sizes dragged in an editor would grow them.</summary>
+    private const int MaxSizeNames = 4096;
+
     private static readonly ConditionalWeakTable<SolidMesh, string> SolidNames = [];
+    private static readonly ConcurrentDictionary<Vector3, string> SizeNames = new();
 
     /// <summary>The mesh a greybox is drawn and picked as: the swap shown in its place, else its shape, else the box of its size.</summary>
     public static string GetName(in Greybox greybox)
@@ -67,7 +72,19 @@ public static class GreyboxMesh
     /// <summary>The mesh name of a box of <paramref name="size"/>.</summary>
     public static string GetName(Vector3 size)
     {
-        return string.Create(CultureInfo.InvariantCulture, $"{Prefix}{size.X:R},{size.Y:R},{size.Z:R}");
+        if (SizeNames.TryGetValue(size, out string? known))
+        {
+            return known;
+        }
+
+        if (SizeNames.Count >= MaxSizeNames)
+        {
+            SizeNames.Clear();
+        }
+
+        string name = string.Create(CultureInfo.InvariantCulture, $"{Prefix}{size.X:R},{size.Y:R},{size.Z:R}");
+        SizeNames.TryAdd(size, name);
+        return name;
     }
 
     /// <summary>Reads the size a greybox mesh name names; false for any other mesh.</summary>

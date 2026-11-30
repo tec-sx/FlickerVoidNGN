@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
 using FlickerVoid.Editor.Core.Music;
+using FlickerVoid.Editor.Core.Timelines;
 using FlickerVoid.Engine.Runtime.Content;
 using FlickerVoid.Engine.Audio.Mixing;
 using FlickerVoid.Engine.Audio.Music;
@@ -102,7 +103,7 @@ public sealed class MusicEditorViewModelTests
     [Fact]
     public void RoutesALayerToABusOrLeavesItOnTheArrangements()
     {
-        MusicCue cue = new() { Bus = AudioBus.Music, Tracks = [new MusicTrack { Name = "Rain" }] };
+        MusicCue cue = new() { Bus = AudioBusType.Music, Tracks = [new MusicTrack { Name = "Rain" }] };
         MusicEditorViewModel editor = Build(cue);
         MusicTrackViewModel layer = editor.Tracks[0];
 
@@ -112,7 +113,7 @@ public sealed class MusicEditorViewModelTests
 
         layer.BusChoice = "Ambience";
 
-        cue.Tracks[0].Bus.Should().Be(AudioBus.Ambience);
+        cue.Tracks[0].Bus.Should().Be(AudioBusType.Ambience);
         layer.BusText.Should().Be("to Ambience bus");
         _edits.Should().Be(1);
 
@@ -291,6 +292,9 @@ public sealed class MusicEditorViewModelTests
             MusicEditorServices services = new() { Preview = () => preview };
             MusicEditorViewModel editor = Build(cue, services);
 
+            List<string?> raised = [];
+            editor.PropertyChanged += (_, change) => raised.Add(change.PropertyName);
+
             editor.PlayCommand.Execute(null);
             for (int tick = 0; tick < 400; tick++)
             {
@@ -301,6 +305,10 @@ public sealed class MusicEditorViewModelTests
             editor.IsPlaying.Should().BeTrue();
             editor.Playhead.Should().BeGreaterThan(0.3);
             editor.LayersText.Should().StartWith("1 of 1");
+            int layers = raised.Count(name => name == nameof(MusicEditorViewModel.LayersText));
+            layers.Should().BeLessThan(10, "the text is only raised when it reads differently, not on every tick");
+            int lanes = raised.Count(name => name == nameof(MusicEditorViewModel.LanesRevision));
+            lanes.Should().BeLessThan(10, "the lanes are not drawn again while only the playhead moves");
             editor.StopCommand.Execute(null);
             editor.IsPlaying.Should().BeFalse();
         }
@@ -308,6 +316,186 @@ public sealed class MusicEditorViewModelTests
         {
             Directory.Delete(folder, true);
         }
+    }
+
+    [Fact]
+    public void ChangesALayersGainWhilePlayingWithoutStartingTheMusicAgain()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            File.WriteAllBytes(Path.Combine(folder, "Loop.wav"), Wav(48000 * 2));
+            ContentManager content = new(folder);
+            MusicCue cue = new() { Tempo = 120, Tracks = [new MusicTrack { Name = "Bass", Loop = "Loop.wav" }] };
+            using MusicPreview preview = new(content);
+            MusicEditorViewModel editor = Build(cue, new MusicEditorServices { Preview = () => preview });
+            editor.PlayCommand.Execute(null);
+            Pump(editor, 30);
+            long start = preview.Music.GetFrameOfBar(1, cue.Bus);
+            _edits = 0;
+
+            for (int step = 1; step <= 20; step++)
+            {
+                editor.Tracks[0].GainDb = -step * 0.5;
+            }
+
+            Pump(editor, 5);
+            preview.Music.GetFrameOfBar(1, cue.Bus).Should().Be(start, "a fader moves the level of what plays, it does not start it again");
+            cue.Tracks[0].Gain.Should().BeApproximately(0.3162f, 0.001f);
+            _edits.Should().Be(20, "each move is still an edit to save");
+            editor.StopCommand.Execute(null);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
+    public void HoldsEachStripsPeakAndMarksTheOnesThatWentOverFullScale()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            File.WriteAllBytes(Path.Combine(folder, "Loop.wav"), Wav(48000 * 2));
+            ContentManager content = new(folder);
+            MusicCue cue = new() { Tempo = 120, Tracks = [new MusicTrack { Name = "Bass", Loop = "Loop.wav", Gain = 2 }, new MusicTrack { Name = "Pad", Loop = "Loop.wav", Gain = 2 }] };
+            using MusicPreview preview = new(content);
+            MusicEditorViewModel editor = Build(cue, new MusicEditorServices { Preview = () => preview });
+            BusStripViewModel master = editor.Buses.First(strip => strip.Bus == AudioBusType.Master);
+
+            editor.PlayCommand.Execute(null);
+            Pump(editor, 60);
+            double held = editor.Tracks[0].PeakHold;
+            editor.Tracks[0].Level = 0;
+            editor.Tick(TimeSpan.FromMilliseconds(10));
+
+            held.Should().BeInRange(0.5, 0.7, "a layer at +6 dB of a loop peaking near 0.3");
+            editor.Tracks[0].PeakHold.Should().BeGreaterThanOrEqualTo(held, "the hold stays at the loudest peak");
+            editor.Tracks[0].IsClipped.Should().BeFalse();
+            master.PeakHold.Should().BeGreaterThan(1);
+            master.IsClipped.Should().BeTrue("the two layers together went over full scale");
+            editor.ResetHoldsCommand.Execute(null);
+            master.PeakHold.Should().Be(0);
+            master.IsClipped.Should().BeFalse();
+            editor.StopCommand.Execute(null);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
+    public void LimitsThePreviewThroughTheMastersStrip()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            File.WriteAllBytes(Path.Combine(folder, "Loop.wav"), Wav(48000 * 2));
+            ContentManager content = new(folder);
+            MusicCue cue = new() { Tempo = 120, Tracks = [new MusicTrack { Name = "Bass", Loop = "Loop.wav" }] };
+            using MusicPreview preview = new(content);
+            MusicEditorViewModel editor = Build(cue, new MusicEditorServices { Preview = () => preview });
+
+            editor.LimiterCeiling.Should().Be(-0.1, "the mix stays a tenth of a decibel under full scale");
+            editor.LimiterInput.Should().Be(0);
+            editor.LimiterCeilingText.Should().Be("-0.1 dB");
+            editor.PlayCommand.Execute(null);
+            editor.LimiterInput = 30;
+            editor.LimiterCeiling = 2;
+            Pump(editor, 60);
+
+            editor.LimiterInput.Should().Be(24);
+            editor.LimiterCeiling.Should().Be(0, "the ceiling never goes over full scale");
+            preview.Audio.Settings.LimiterInput.Value.Should().Be(24);
+            preview.Audio.Settings.LimiterCeiling.Value.Should().Be(0);
+            editor.ReductionText.Should().StartWith("-").And.EndWith(" dB", "a loop raised 24 dB is turned down");
+            editor.StopCommand.Execute(null);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
+    public void MarksTheStripsOfWhatIsHeardAndKeepsThemStillBetweenBeats()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            File.WriteAllBytes(Path.Combine(folder, "Loop.wav"), Wav(48000 * 2));
+            ContentManager content = new(folder);
+            MusicCue cue = new() { Tempo = 120, Tracks = [new MusicTrack { Name = "Bass", Loop = "Loop.wav" }, new MusicTrack { Name = "Drums", Loop = "Loop.wav", ByRequest = true }] };
+            using MusicPreview preview = new(content);
+            MusicEditorViewModel editor = Build(cue, new MusicEditorServices { Preview = () => preview });
+            BusStripViewModel Strip(AudioBusType bus) => editor.Buses.First(strip => strip.Bus == bus);
+
+            editor.PlayCommand.Execute(null);
+            Pump(editor, 60);
+
+            editor.Tracks[0].IsSounding.Should().BeTrue();
+            editor.Tracks[1].IsSounding.Should().BeFalse("it waits for an area to ask for it");
+            Strip(AudioBusType.Music).IsSounding.Should().BeTrue();
+            Strip(AudioBusType.Master).IsSounding.Should().BeTrue();
+            Strip(AudioBusType.Dialogue).IsSounding.Should().BeFalse("no layer goes to it");
+            editor.Tracks[0].Level = 0;
+            editor.Tick(TimeSpan.FromMilliseconds(10));
+            editor.Tracks[0].IsSounding.Should().BeTrue("a quiet moment between beats is not silence");
+
+            editor.Tracks[0].Muted = true;
+            editor.Tick(TimeSpan.FromMilliseconds(10));
+            editor.Tracks[0].IsSounding.Should().BeFalse();
+            Strip(AudioBusType.Music).IsSounding.Should().BeFalse();
+            Strip(AudioBusType.Master).IsSounding.Should().BeFalse();
+            editor.Tracks[0].Muted = false;
+            editor.StopCommand.Execute(null);
+            editor.Tick(TimeSpan.FromMilliseconds(10));
+            editor.Tracks[0].IsSounding.Should().BeFalse();
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
+    public void ZoomsTheBarsAndTheLanesByTurnsOfTheWheelWithinTheirLimits()
+    {
+        MusicEditorViewModel editor = Build(new MusicCue());
+
+        editor.ZoomBars(1);
+        editor.BarWidth.Should().BeApproximately(MusicLayout.DefaultBarWidth * TimeRange.ZoomPerStep, 1e-9);
+        editor.ZoomBars(-100);
+        editor.BarWidth.Should().Be(10);
+        editor.ScaleLanes(2);
+        editor.LaneHeight.Should().Be(111, "84 px by 1.15 twice, in whole pixels so the headers keep in line with the lanes");
+        editor.ShowsLaneDetails.Should().BeTrue();
+        editor.ScaleLanes(-100);
+
+        editor.LaneHeight.Should().Be(MusicEditorViewModel.MinLaneHeight);
+        editor.ShowsLaneDetails.Should().BeFalse("a short lane's header keeps only its name and gain");
+        editor.ScaleLanes(100);
+        editor.LaneHeight.Should().Be(MusicEditorViewModel.MaxLaneHeight);
+    }
+
+    [Fact]
+    public void KeepsTheDocksHeightThroughTheEditor()
+    {
+        double kept = 300;
+        MusicEditorServices services = new() { DockHeight = () => kept, SetDockHeight = height => kept = height };
+        MusicEditorViewModel editor = Build(new MusicCue(), services);
+
+        editor.DockHeight.Should().Be(300);
+        editor.DockHeight = 280;
+
+        kept.Should().Be(280);
+        Build(new MusicCue()).DockHeight.Should().Be(MusicEditorViewModel.DefaultDockHeight);
     }
 
     [Fact]
@@ -428,6 +616,20 @@ public sealed class MusicEditorViewModelTests
         editor.LoopPlayback.Should().BeTrue();
         editor.ClearLoopRangeCommand.Execute(null);
         editor.HasLoopRange.Should().BeFalse();
+    }
+
+    [Fact]
+    public void LoopsAndShowsThePositionThroughTheTransport()
+    {
+        MusicEditorViewModel editor = Build(new MusicCue());
+        ITransport transport = editor;
+
+        transport.IsLooping = false;
+        editor.LoopPlayback.Should().BeFalse();
+
+        editor.ToggleLoopCommand.Execute(null);
+        transport.IsLooping.Should().BeTrue();
+        transport.PositionText.Should().Be(editor.PositionText);
     }
 
     [Fact]

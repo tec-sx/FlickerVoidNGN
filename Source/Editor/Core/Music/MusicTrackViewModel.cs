@@ -26,15 +26,18 @@ public sealed partial class MusicTrackViewModel : ObservableObject
     ];
 
     /// <summary>The buses a layer can be mixed on; the master carries them all.</summary>
-    private static readonly AudioBus[] Buses = [AudioBus.Music, AudioBus.Ambience, AudioBus.Effects, AudioBus.Dialogue, AudioBus.Interface];
+    private static readonly AudioBusType[] Buses = [AudioBusType.Music, AudioBusType.Ambience, AudioBusType.Effects, AudioBusType.Dialogue, AudioBusType.Interface];
 
     private const string LoopIcon = "Clip";
 
     private const string ScatterIcon = "Scatter";
 
     private readonly Action _edited;
+
+    /// <summary>Told of a gain change, which the playing music follows without starting again.</summary>
+    private readonly Action _gainEdited;
     private readonly Func<float> _cueTempo;
-    private readonly Func<AudioBus> _cueBus;
+    private readonly Func<AudioBusType> _cueBus;
 
     [ObservableProperty]
     private bool _muted;
@@ -45,6 +48,11 @@ public sealed partial class MusicTrackViewModel : ObservableObject
     /// <summary>The loudest sample the track put out lately, 0 to 1, falling away between ticks; drawn as its meter.</summary>
     [ObservableProperty]
     private double _level;
+
+    /// <summary>The loudest sample since the holds were last cleared, drawn as a line over the meter.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsClipped))]
+    private double _peakHold;
 
     [ObservableProperty]
     private IReadOnlyList<ArrangementClip> _clips = [];
@@ -60,12 +68,17 @@ public sealed partial class MusicTrackViewModel : ObservableObject
     [ObservableProperty]
     private bool _isSelected;
 
-    public MusicTrackViewModel(MusicTrack track, JsonTypeInfo typeInfo, Action edited, FindContentFiles? files, Func<float>? cueTempo = null, Func<AudioBus>? cueBus = null)
+    /// <summary>Whether the layer is heard now: playing, on, not muted and not soloed out. Its strip is faint otherwise.</summary>
+    [ObservableProperty]
+    private bool _isSounding;
+
+    public MusicTrackViewModel(MusicTrack track, JsonTypeInfo typeInfo, Action edited, FindContentFiles? files, Func<float>? cueTempo = null, Func<AudioBusType>? cueBus = null, Action? gainEdited = null)
     {
         Track = track;
         _edited = edited;
+        _gainEdited = gainEdited ?? edited;
         _cueTempo = cueTempo ?? (() => 0);
-        _cueBus = cueBus ?? (() => AudioBus.Music);
+        _cueBus = cueBus ?? (() => AudioBusType.Music);
         List<DataObjectViewModel> forms = [];
         foreach ((string title, string icon, string[] names) in Cards)
         {
@@ -116,18 +129,21 @@ public sealed partial class MusicTrackViewModel : ObservableObject
     /// <summary>The buses the layer can go to, by name.</summary>
     public IReadOnlyList<string> BusChoices { get; } = Buses.Select(bus => bus.ToString()).ToArray();
 
+    /// <summary>The bus the layer goes to: its own, or the arrangement's.</summary>
+    public AudioBusType Bus => Track.Bus ?? _cueBus();
+
     /// <summary>The bus the layer goes to. The arrangement's own is not written to the layer, so it follows the arrangement.</summary>
     public string BusChoice
     {
-        get => (Track.Bus ?? _cueBus()).ToString();
+        get => Bus.ToString();
         set
         {
-            if (!Enum.TryParse(value, out AudioBus named) || !Buses.Contains(named))
+            if (!Enum.TryParse(value, out AudioBusType named) || !Buses.Contains(named))
             {
                 return;
             }
 
-            AudioBus? bus = named == _cueBus() ? null : named;
+            AudioBusType? bus = named == _cueBus() ? null : named;
             if (bus == Track.Bus)
             {
                 return;
@@ -166,11 +182,15 @@ public sealed partial class MusicTrackViewModel : ObservableObject
             Track.Gain = FromDecibels(clamped);
             OnPropertyChanged();
             OnPropertyChanged(nameof(GainText));
-            _edited();
+            _gainEdited();
         }
     }
 
     public string GainText => $"{GainDb:0.0}";
+
+    /// <summary>Whether the held peak reached full scale, which turns the hold's line red.</summary>
+    public bool IsClipped => PeakHold >= 1;
+
 
     /// <summary>The name of the icon for when the layer plays: asked for, in some hours of the day, or always.</summary>
     public string PlaysIcon
