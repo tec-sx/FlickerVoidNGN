@@ -142,6 +142,11 @@ public sealed partial class SceneHost : IDisposable
         RenderingSettings settings = Game.Services.GetService<RenderingSettings>()!;
         renderer.VSync = settings.VSync.Value;
         settings.VSync.Changed += value => renderer.VSync = value;
+        if (_options.ReportsReady)
+        {
+            renderer.FirstFramePresented += ReportReady;
+        }
+
         Renderer = renderer;
         return renderer;
     }
@@ -152,6 +157,12 @@ public sealed partial class SceneHost : IDisposable
         SceneRenderSystem renderer = Renderer ?? Start();
         Game.FrameSystems.Add(renderer);
         Window.Run();
+    }
+
+    private static void ReportReady()
+    {
+        Console.Out.WriteLine(HostOptions.ReadyLine);
+        Console.Out.Flush();
     }
 
     public void Dispose()

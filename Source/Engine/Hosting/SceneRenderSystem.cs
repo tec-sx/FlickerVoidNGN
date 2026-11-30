@@ -35,6 +35,7 @@ public sealed class SceneRenderSystem : ISystem<GameTime>
     private readonly Stopwatch _clock = new();
     private readonly IFrameOverlay? _overlay;
     private LightingMood? _sourceMood;
+    private bool _presented;
     private bool _disposed;
 
     public SceneRenderSystem(IGameWindow window, IGraphicsDevice device, World world, Func<PixelFormat, SceneRenderer> createRenderer, int frameLimit, Func<PixelFormat, SceneRenderer, IFrameOverlay?> createOverlay)
@@ -56,6 +57,9 @@ public sealed class SceneRenderSystem : ISystem<GameTime>
     }
 
     public SceneRenderer Renderer => _renderer;
+
+    /// <summary>Raised once, when the first frame has been sent to the window.</summary>
+    public event Action? FirstFramePresented;
 
     public IFrameOverlay? Overlay => _overlay;
 
@@ -183,5 +187,10 @@ public sealed class SceneRenderSystem : ISystem<GameTime>
         commands.End();
         _device.Submit(commands);
         _swapchain.Present();
+        if (!_presented)
+        {
+            _presented = true;
+            FirstFramePresented?.Invoke();
+        }
     }
 }

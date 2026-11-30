@@ -12,7 +12,15 @@ internal sealed class ScenePlayerTestsBuilder : IDisposable
 
     public EditorSceneTestsBuilder Scenes { get; } = new();
 
+    public ScenePlayerTestsBuilder()
+    {
+        Launcher.Start(default!, default!).ReturnsForAnyArgs(Game);
+    }
+
     public IGameLauncher Launcher { get; } = Substitute.For<IGameLauncher>();
+
+    /// <summary>The game the launcher hands back, which neither shows nor ends.</summary>
+    public RunningGame Game { get; } = new(new TaskCompletionSource().Task, new TaskCompletionSource().Task);
 
     public ScenePlayer Build() => new(Scenes.Scene, Program, Launcher);
 

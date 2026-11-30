@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Numerics;
 
 using FlickerVoid.Engine.Graphics.Textures;
@@ -692,6 +693,24 @@ public sealed class SceneRendererTests : IDisposable
         _builder.Statistics.ShadowTilesDrawn.Should().Be(1);
         left.Should().BeInRange(195, 203, "the shadow leaves with its caster");
         fallen.Should().BeInRange(62, 66, "and falls where it went");
+    }
+
+    [Fact]
+    public void ScrollsTheSunsShadowAsTheCameraMovesDrawingOnlyTheNewStrip()
+    {
+        WithScrollingStreet(_builder);
+        _builder.WithTargetSize(16).Render();
+
+        uint[] scrolled = _builder.WithPosition("Camera", new Vector3(0, 0.5f, 5)).Render();
+
+        RenderStatistics statistics = _builder.Statistics;
+        using SceneRendererTestsBuilder fresh = new();
+        WithScrollingStreet(fresh);
+        uint[] drawn = fresh.WithTargetSize(16).WithPosition("Camera", new Vector3(0, 0.5f, 5)).Render();
+        statistics.ShadowTilesScrolled.Should().Be(1, "the camera moved, so the sun's tile moved with it by whole texels");
+        statistics.ShadowTilesDrawn.Should().Be(0);
+        statistics.ShadowDrawn.Should().BeLessThan(fresh.Statistics.ShadowDrawn, "only the casters in the newly shown strip are drawn");
+        scrolled.Should().Equal(drawn, "a scrolled tile shows what a tile drawn anew shows");
     }
 
     [Fact]
@@ -2931,6 +2950,22 @@ public sealed class SceneRendererTests : IDisposable
     {
         Quaternion turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, float.DegreesToRadians(degrees));
         return Vector3.Transform(direction, turn);
+    }
+
+    /// <summary>A long floor with blockers along it, under a sun from the side, and the camera over its middle.</summary>
+    private static void WithScrollingStreet(SceneRendererTestsBuilder builder)
+    {
+        builder.WithModel("Quad.glb", static model => model.WithQuad(1).WithBaseColor(Red));
+        List<string> entities = [Camera, """{ "name": "Floor", "components": { "transform": { "scale": [16, 16, 1] }, "meshRenderer": { "mesh": "Quad.glb" } } }"""];
+        for (int index = -6; index <= 6; index++)
+        {
+            float position = index * 0.5f;
+            string y = position.ToString(CultureInfo.InvariantCulture);
+            entities.Add($$"""{ "name": "Blocker {{index}}", "components": { "transform": { "position": [0.75, {{y}}, 1], "scale": [0.25, 0.25, 1] }, "meshRenderer": { "mesh": "Quad.glb" } } }""");
+        }
+
+        builder.WithScene([.. entities]);
+        builder.WithLight(sunDirection: new Vector3(-1, 0, -1), ambient: 0.25f);
     }
 
     private void WithSunBlocker()

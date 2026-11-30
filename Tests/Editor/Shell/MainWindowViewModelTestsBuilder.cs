@@ -83,7 +83,8 @@ internal sealed class MainWindowViewModelTestsBuilder : IDisposable
         InspectorViewModel inspector = new(_scene, files.Find);
         LayoutFile = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName(), "Layout.json");
         EditorLayout layout = new(LayoutFile);
-        ScenePlayer player = new(_scene, Program, Launcher);
+        Launcher.Start(default!, default!).ReturnsForAnyArgs(_ => new RunningGame(GameShown.Task, GameExited.Task));
+        ScenePlayer player = new(_scene, Program, Launcher) { Title = "Bleeders" };
         ViewModel = new MainWindowViewModel(viewport, inspector, _content, player, layout: layout);
         ViewModel.AskUnsaved = Ask;
     }
@@ -92,6 +93,21 @@ internal sealed class MainWindowViewModelTestsBuilder : IDisposable
 
     /// <summary>Starts the game when the view model plays the scene.</summary>
     public IGameLauncher Launcher { get; } = Substitute.For<IGameLauncher>();
+
+    /// <summary>Completes when the started game shows its first frame.</summary>
+    public TaskCompletionSource GameShown { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>Completes when the started game ends.</summary>
+    public TaskCompletionSource GameExited { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>Waits a little for something the view model does after a game event.</summary>
+    public static async Task WaitUntil(Func<bool> done)
+    {
+        for (int tries = 0; tries < 200 && !done(); tries++)
+        {
+            await Task.Delay(10);
+        }
+    }
 
     /// <summary>The arguments of the last time the game was started.</summary>
     public IReadOnlyList<string> PlayedArguments()

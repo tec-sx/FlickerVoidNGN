@@ -15,7 +15,8 @@ namespace FlickerVoid.Engine.Ai.Paths;
 
 /// <summary>
 /// Finds paths for characters around the bodies that are obstacles (a fixed system, a service and the movement system's
-/// <see cref="IPathFinder"/>): the navigation mesh is built when first asked for a path, and an obstacle that starts, stops, or comes to
+/// <see cref="IPathFinder"/>): the navigation mesh is built on the first tick of play (or when first asked for a path, if sooner), so
+/// the first walk does not wait for it, and an obstacle that starts, stops, or comes to
 /// rest somewhere new builds again only the tiles it touched and touches. One that is still moving changes nothing until it stops.
 /// </summary>
 public sealed class PathSystem : BaseSystem<World, GameTime>, IPathFinder
@@ -40,7 +41,7 @@ public sealed class PathSystem : BaseSystem<World, GameTime>, IPathFinder
         lifecycle.OnDeactivate((Entity entity, ref RigidBody _) => Untrack(entity));
     }
 
-    /// <summary>The walkable ground as last built; null before the first path or when there is none.</summary>
+    /// <summary>The walkable ground as last built; null before the first tick or path, or when there is none.</summary>
     public NavigationMesh? Mesh { get; private set; }
 
     /// <summary>Builds the whole mesh again before the next path.</summary>
@@ -91,6 +92,10 @@ public sealed class PathSystem : BaseSystem<World, GameTime>, IPathFinder
         }
 
         _gone.Clear();
+        if (!_built)
+        {
+            Build();
+        }
     }
 
     public bool TryFindPath(Vector3 from, Vector3 to, List<Vector3> corners)

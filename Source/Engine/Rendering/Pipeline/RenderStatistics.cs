@@ -19,6 +19,9 @@ public sealed class RenderStatistics
 
     public int ShadowTilesKept { get; internal set; }
 
+    /// <summary>Shadow atlas tiles whose view moved by whole texels, so they kept what they drew, moved it and drew only the new strip.</summary>
+    public int ShadowTilesScrolled { get; internal set; }
+
     /// <summary>Instance batches drawn in the view, and skipped as wholly outside it.</summary>
     public int BatchesDrawn { get; internal set; }
 
@@ -56,6 +59,7 @@ public sealed class RenderStatistics
         ShadowCulled = 0;
         ShadowTilesDrawn = 0;
         ShadowTilesKept = 0;
+        ShadowTilesScrolled = 0;
         BatchesDrawn = 0;
         BatchesCulled = 0;
         CopiesSubmitted = 0;

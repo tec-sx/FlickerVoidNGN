@@ -326,6 +326,29 @@ public sealed class MainWindowViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task ShowsTheSplashAndPausesTheViewportUntilTheGameShowsAndEnds()
+    {
+        _builder.ViewModel.Play();
+        _builder.ViewModel.Play();
+
+        _builder.Launcher.ReceivedWithAnyArgs(1).Start(default!, default!);
+        _builder.ViewModel.PlayCommand.CanExecute(null).Should().BeFalse("the game runs already");
+        _builder.ViewModel.GameSplash.Should().NotBeNull();
+        _builder.ViewModel.GameSplash!.Project.Should().Be("Bleeders");
+        _builder.ViewModel.Viewport.IsGameRunning.Should().BeTrue("the viewport draws nothing while the game runs");
+
+        _builder.GameShown.SetResult();
+        await MainWindowViewModelTestsBuilder.WaitUntil(() => _builder.ViewModel.GameSplash is null);
+        _builder.ViewModel.GameSplash.Should().BeNull("the game's window shows");
+        _builder.ViewModel.PlayCommand.CanExecute(null).Should().BeFalse();
+
+        _builder.GameExited.SetResult();
+        await MainWindowViewModelTestsBuilder.WaitUntil(() => !_builder.ViewModel.Viewport.IsGameRunning);
+        _builder.ViewModel.Viewport.IsGameRunning.Should().BeFalse();
+        _builder.ViewModel.PlayCommand.CanExecute(null).Should().BeTrue("the game ended");
+    }
+
+    [Fact]
     public void PlaysASceneWithoutAMoodInTheGamesOwnLight()
     {
         _builder.ViewModel.Play();

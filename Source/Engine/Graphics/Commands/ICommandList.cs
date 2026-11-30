@@ -59,6 +59,12 @@ public interface ICommandList : IDisposable
     /// </summary>
     void CopyTextureRegion(ITexture source, ITexture destination, int x, int y, int width, int height);
 
+    /// <summary>
+    /// Copies a rectangle of a texture's top level to another place in another texture of the same format, such as a tile moved
+    /// within a shadow atlas through a scratch texture; the source must be in the CopySource state and the destination in CopyDestination.
+    /// </summary>
+    void CopyTextureRegion(ITexture source, int sourceX, int sourceY, ITexture destination, int destinationX, int destinationY, int width, int height);
+
     void BeginRendering(ReadOnlySpan<ColorTarget> colorTargets, DepthTarget? depthTarget = null);
 
     void EndRendering();

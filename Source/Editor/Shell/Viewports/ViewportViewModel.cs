@@ -90,6 +90,10 @@ public sealed partial class ViewportViewModel : ObservableObject
     [ObservableProperty]
     public partial LightingMood Mood { get; set; } = new();
 
+    /// <summary>Whether the project's game runs a scene played from here; the viewport draws nothing meanwhile, leaving the GPU to the game.</summary>
+    [ObservableProperty]
+    public partial bool IsGameRunning { get; set; }
+
     public EditorSelection Selection => Scene.Selection;
 
     public TransformGizmo Gizmo { get; } = new();

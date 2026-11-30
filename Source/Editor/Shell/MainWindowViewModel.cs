@@ -218,16 +218,32 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// <summary>The editors opened in place, as tabs over the viewport.</summary>
     public DocumentTabs Documents { get; } = new();
 
-    /// <summary>Runs the project's game on the open scene as it is now, without saving it.</summary>
+    /// <summary>The splash shown while the played game starts, until its first frame; null otherwise.</summary>
+    [ObservableProperty]
+    public partial SplashViewModel? GameSplash { get; private set; }
+
+    /// <summary>
+    /// Runs the project's game on the open scene as it is now, without saving it, with the project's splash until the game shows;
+    /// Play waits for the game to end before it plays again, and the viewport draws nothing meanwhile.
+    /// </summary>
     [RelayCommand(CanExecute = nameof(CanPlay))]
     public void Play()
     {
+        if (Viewport.IsGameRunning)
+        {
+            return;
+        }
+
         try
         {
             LightingMood? mood = FindMoodToPlay();
-            if (_player!.Play(mood))
+            if (_player!.Play(mood) is { } game)
             {
                 Viewport.Status = $"Playing {Viewport.Scene.ScenePath} in the game.";
+                Viewport.IsGameRunning = true;
+                GameSplash = new SplashViewModel(_player.Title, _player.SplashImage, "Starting the game");
+                PlayCommand.NotifyCanExecuteChanged();
+                _ = FollowGame(game);
                 return;
             }
 
@@ -354,7 +370,25 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Viewport.Status = $"Discarded the edits of {count} asset(s).";
     }
 
-    private bool CanPlay() => _player is not null;
+    private bool CanPlay() => _player is not null && !Viewport.IsGameRunning;
+
+    /// <summary>Takes the splash down once the game shows, and lets Play and the viewport go once it ends.</summary>
+    private async Task FollowGame(RunningGame game)
+    {
+        try
+        {
+            await game.Shown;
+            GameSplash = null;
+            await game.Exited;
+        }
+        finally
+        {
+            GameSplash = null;
+            Viewport.IsGameRunning = false;
+            Viewport.Status = "The game ended.";
+            PlayCommand.NotifyCanExecuteChanged();
+        }
+    }
 
     /// <summary>
     /// The mood the viewport draws, lens included, when the game would not draw it from the scene's files (the default mood
