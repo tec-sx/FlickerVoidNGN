@@ -42,18 +42,23 @@ internal sealed class SoundListViewModelTestsBuilder : IDisposable
         return this;
     }
 
-    /// <summary>Runs the list for about as long as the ticks say, sleeping between them so the device plays on.</summary>
-    public static void Pump(SoundListViewModel list, int ticks)
+    /// <summary>
+    /// Runs the preview and the list for about as long as the ticks say, as the editor's frames do, sleeping between them so a device
+    /// plays on; where there is none the preview renders what it would have played.
+    /// </summary>
+    public void Pump(SoundListViewModel list, int ticks)
     {
+        TimeSpan step = TimeSpan.FromMilliseconds(10);
         for (int tick = 0; tick < ticks; tick++)
         {
-            list.Tick(TimeSpan.FromMilliseconds(10));
+            _content?.Preview().Tick(step);
+            list.Tick(step);
             Thread.Sleep(10);
         }
     }
 
     /// <summary>Runs the list until the condition holds or the time is up, for what the device must play to the end first.</summary>
-    public static void PumpUntil(SoundListViewModel list, Func<bool> done, TimeSpan limit)
+    public void PumpUntil(SoundListViewModel list, Func<bool> done, TimeSpan limit)
     {
         Stopwatch clock = Stopwatch.StartNew();
         while (!done() && clock.Elapsed < limit)

@@ -124,7 +124,7 @@ public sealed class SoundListViewModelTests
         SoundItem loop = list.Sounds[0];
 
         list.TogglePlay(loop);
-        SoundListViewModelTestsBuilder.Pump(list, 150);
+        builder.Pump(list, 150);
         list.Tick(TimeSpan.FromSeconds(0.125));
 
         loop.IsPlaying.Should().BeTrue("a loop plays on past its end until it is stopped");
@@ -146,7 +146,7 @@ public sealed class SoundListViewModelTests
 
         list.TogglePlay(hit);
         hit.IsPlaying.Should().BeTrue();
-        SoundListViewModelTestsBuilder.PumpUntil(list, () => !hit.IsPlaying, TimeSpan.FromSeconds(5));
+        builder.PumpUntil(list, () => !hit.IsPlaying, TimeSpan.FromSeconds(5));
 
         hit.Detail.Should().Be("stinger");
         hit.IsPlaying.Should().BeFalse("a stinger plays once");
@@ -163,7 +163,7 @@ public sealed class SoundListViewModelTests
 
         list.TogglePlay(list.Sounds[0]);
         list.TogglePlay(list.Sounds[1]);
-        SoundListViewModelTestsBuilder.Pump(list, 5);
+        builder.Pump(list, 5);
 
         list.Sounds.Select(sound => sound.IsPlaying).Should().Equal(false, true);
     }
