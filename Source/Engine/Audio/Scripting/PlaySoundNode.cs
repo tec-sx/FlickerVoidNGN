@@ -8,7 +8,7 @@ namespace FlickerVoid.Engine.Audio.Scripting;
 public sealed class PlaySoundNode : FlowNode<FlowOutput>
 {
     /// <summary>The <c>sound</c> data asset.</summary>
-    [ContentFile(".fvsound", ".fvdata")]
+    [ContentFile(".fvsound", ".fvdata", DataType = "sound")]
     public string Sound { get; set; } = string.Empty;
 
     public override string Describe() => $"Play {Sound}";

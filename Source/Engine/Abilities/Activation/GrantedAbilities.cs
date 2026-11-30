@@ -9,10 +9,10 @@ public struct GrantedAbilities
     {
     }
 
-    [ContentFile(".fvdata")]
+    [ContentFile(".fvdata", DataType = "abilitySet")]
     public List<string> Sets { get; set; } = [];
 
     /// <summary>An <c>abilityTagRelationships</c> file; none when abilities follow only their own tags.</summary>
-    [ContentFile(".fvdata")]
+    [ContentFile(".fvdata", DataType = "abilityTagRelationships")]
     public string? Relationships { get; set; }
 }

@@ -10,7 +10,7 @@ namespace FlickerVoid.Engine.Attributes.Rules;
 /// <summary>Puts a modifier (a perk, a status, an outfit bonus) on the subject, the instigator by default, until something removes it.</summary>
 public sealed class ApplyModifierEffect : Effect
 {
-    [ContentFile(".fvdata")]
+    [ContentFile(".fvdata", DataType = "modifier")]
     public string Modifier { get; set; } = string.Empty;
 
     public ContextEntity Subject { get; set; }

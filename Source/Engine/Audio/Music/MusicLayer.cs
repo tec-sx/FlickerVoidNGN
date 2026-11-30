@@ -53,7 +53,7 @@ public sealed class MusicLayer
     public float FadeOut { get; set; }
 
     /// <summary>A <c>sound</c> data asset played around the listener at random while the layer is wanted, in place of clips.</summary>
-    [ContentFile(".fvsound", ".fvdata")]
+    [ContentFile(".fvsound", ".fvdata", DataType = "sound")]
     public string Scatter { get; set; } = string.Empty;
 
     /// <summary>The shortest wait in seconds between two scattered sounds.</summary>

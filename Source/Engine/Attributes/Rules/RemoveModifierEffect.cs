@@ -10,7 +10,7 @@ namespace FlickerVoid.Engine.Attributes.Rules;
 /// <summary>Takes every instance of a modifier off the subject, the instigator by default, such as a status that ends with a quest step.</summary>
 public sealed class RemoveModifierEffect : Effect
 {
-    [ContentFile(".fvdata")]
+    [ContentFile(".fvdata", DataType = "modifier")]
     public string Modifier { get; set; } = string.Empty;
 
     public ContextEntity Subject { get; set; }

@@ -1,12 +1,16 @@
 using FlickerVoid.Engine.Runtime.Content;
+using FlickerVoid.Engine.Runtime.Data;
 
 namespace FlickerVoid.Editor.Assets;
 
 /// <summary>Finds the content files with given extensions, by content path, for fields that name a file.</summary>
 public sealed class ContentFileFinder(IContentManager content)
 {
-    /// <summary>The visible files ending in one of the extensions, ignoring case, owned ones too, sorted; the folders are read on every call.</summary>
-    public IReadOnlyList<string> Find(IReadOnlyList<string> extensions)
+    /// <summary>
+    /// The visible files ending in one of the extensions, ignoring case, owned ones too, sorted; the folders are read on every call.
+    /// With a data type, <c>.fvdata</c> files are listed only when they hold it.
+    /// </summary>
+    public IReadOnlyList<string> Find(IReadOnlyList<string> extensions, string? dataType = null)
     {
         List<string> found = [];
         List<AssetCatalog> catalogs = AssetCatalog.ForContent(content);
@@ -16,14 +20,33 @@ public sealed class ContentFileFinder(IContentManager content)
             IEnumerable<AssetEntry> entries = groups.SelectMany(static group => group.Owned.Prepend(group));
             foreach (AssetEntry entry in entries)
             {
-                if (extensions.Any(extension => entry.Path.EndsWith(extension, StringComparison.OrdinalIgnoreCase)))
+                if (!extensions.Any(extension => entry.Path.EndsWith(extension, StringComparison.OrdinalIgnoreCase)))
                 {
-                    found.Add(entry.Path);
+                    continue;
                 }
+
+                if (dataType is not null && !HoldsType(entry.Path, dataType))
+                {
+                    continue;
+                }
+
+                found.Add(entry.Path);
             }
         }
 
         found.Sort(StringComparer.OrdinalIgnoreCase);
         return found;
+    }
+
+    private bool HoldsType(string path, string dataType)
+    {
+        if (!path.EndsWith(".fvdata", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        string fullPath = content.GetFullPath(path);
+        string? type = DataFileType.Read(fullPath);
+        return string.Equals(type, dataType, StringComparison.Ordinal);
     }
 }

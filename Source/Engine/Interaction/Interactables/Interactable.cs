@@ -10,6 +10,6 @@ public struct Interactable
     }
 
     /// <summary>The <see cref="InteractableDefinition"/> data asset.</summary>
-    [ContentFile(".fvdata")]
+    [ContentFile(".fvdata", DataType = "interactable")]
     public string Definition { get; set; } = string.Empty;
 }

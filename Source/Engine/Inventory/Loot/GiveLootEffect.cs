@@ -12,7 +12,7 @@ namespace FlickerVoid.Engine.Inventory.Loot;
 public sealed class GiveLootEffect : Effect
 {
     /// <summary>The <see cref="LootTableDefinition"/> data asset.</summary>
-    [ContentFile(".fvdata")]
+    [ContentFile(".fvdata", DataType = "lootTable")]
     public string Table { get; set; } = string.Empty;
 
     public ContextEntity Subject { get; set; }
