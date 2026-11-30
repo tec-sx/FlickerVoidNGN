@@ -51,13 +51,19 @@ internal sealed class FrameDataWriter : IDisposable
     {
         Camera camera = context.Camera;
         CameraView view = context.View;
-        ReadOnlySpan<LightBounds> bounds = CollectionsMarshal.AsSpan(context.LightBounds);
-        _clusters.Build(camera, view, bounds);
+        ClusterSlicing slicing = ClusterSlicing.Of(camera);
+        ReadOnlySpan<byte> rangeBytes = default;
+        ReadOnlySpan<byte> indexBytes = default;
+        if (context.LightClusterBuffer is null)
+        {
+            ReadOnlySpan<LightBounds> bounds = CollectionsMarshal.AsSpan(context.LightBounds);
+            _clusters.Build(camera, view, bounds);
+            rangeBytes = MemoryMarshal.AsBytes(_clusters.Ranges);
+            indexBytes = MemoryMarshal.AsBytes(_clusters.Indices);
+        }
 
         ReadOnlySpan<byte> lightBytes = MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(context.Lights));
         ReadOnlySpan<byte> shadowBytes = MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(context.Shadows));
-        ReadOnlySpan<byte> rangeBytes = MemoryMarshal.AsBytes(_clusters.Ranges);
-        ReadOnlySpan<byte> indexBytes = MemoryMarshal.AsBytes(_clusters.Indices);
         int lightsOffset = Marshal.SizeOf<FrameData>();
         int shadowsOffset = lightsOffset + lightBytes.Length;
         int clustersOffset = shadowsOffset + shadowBytes.Length;
@@ -74,9 +80,20 @@ internal sealed class FrameDataWriter : IDisposable
         int drawsOffset = AlignUp(indoorsOffset + indoorBytes.Length, DrawAlignment);
         int size = drawsOffset + drawBytes.Length;
         uint logarithmic = 0;
-        if (_clusters.LogarithmicSlices)
+        if (slicing.Logarithmic)
         {
             logarithmic = 1;
+        }
+
+        // The light cull pass's clusters start its buffer, ranges and then lights; the CPU's follow the shadows in this one.
+        uint clusterBuffer = GpuLight.None;
+        uint clustersAt = (uint)clustersOffset;
+        uint indicesAt = (uint)indicesOffset;
+        if (context.LightClusterBuffer is { } culled)
+        {
+            clusterBuffer = culled.BindlessIndex;
+            clustersAt = 0;
+            indicesAt = LightCullPass.IndicesOffset;
         }
 
         uint probeBuffer = GpuLight.None;
@@ -176,12 +193,12 @@ internal sealed class FrameDataWriter : IDisposable
             sunDirection,
             mood.Ambient,
             new Vector2(context.RenderWidth, context.RenderHeight),
-            _clusters.SliceScale,
-            _clusters.SliceBias,
+            slicing.Scale,
+            slicing.Bias,
             logarithmic,
             (uint)context.Lights.Count,
-            (uint)clustersOffset,
-            (uint)indicesOffset,
+            clustersAt,
+            indicesAt,
             (uint)shadowsOffset,
             context.SunShadow,
             context.ShadowAtlas,
@@ -245,7 +262,7 @@ internal sealed class FrameDataWriter : IDisposable
             mood.FogRange,
             fogVolume,
             mood.Rain,
-            0,
+            clusterBuffer,
             context.Targets.Behind.BindlessIndex,
             reflection,
             context.Sampler.BindlessIndex,
@@ -258,8 +275,11 @@ internal sealed class FrameDataWriter : IDisposable
         frame.Write(MemoryMarshal.AsBytes(header));
         frame.Write(lightBytes, lightsOffset);
         frame.Write(shadowBytes, shadowsOffset);
-        frame.Write(rangeBytes, clustersOffset);
-        frame.Write(indexBytes, indicesOffset);
+        if (!rangeBytes.IsEmpty)
+        {
+            frame.Write(rangeBytes, clustersOffset);
+            frame.Write(indexBytes, indicesOffset);
+        }
         frame.Write(indoorBytes, indoorsOffset);
         frame.Write(drawBytes, drawsOffset);
         return frame;

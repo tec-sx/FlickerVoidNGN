@@ -86,7 +86,7 @@ internal readonly record struct FrameData(
     float FogRange,
     uint FogVolume,
     float Rain,
-    float RainPadding,
+    uint ClusterBuffer,
     uint Behind,
     uint Reflection,
     uint ReflectionSampler,

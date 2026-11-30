@@ -60,18 +60,10 @@ public sealed class LightClusters
         Remember(camera, view, lights);
         float near = camera.NearPlane;
         float far = camera.FarPlane;
-        LogarithmicSlices = camera.Projection == CameraProjection.Perspective;
-        if (LogarithmicSlices)
-        {
-            float logRange = MathF.Log(far / near);
-            SliceScale = Slices / logRange;
-            SliceBias = -Slices * MathF.Log(near) / logRange;
-        }
-        else
-        {
-            SliceScale = Slices / (far - near);
-            SliceBias = -Slices * near / (far - near);
-        }
+        ClusterSlicing slicing = ClusterSlicing.Of(camera);
+        LogarithmicSlices = slicing.Logarithmic;
+        SliceScale = slicing.Scale;
+        SliceBias = slicing.Bias;
 
         Vector2 extent = new(1 / view.Projection.M11, 1 / view.Projection.M22);
         PlaceBoxes(near, far, extent);

@@ -69,6 +69,9 @@ public sealed class RenderContext
 
     public bool LocalLights { get; internal set; } = true;
 
+    /// <summary>Whether the GPU sorts the lights into the light clusters (<see cref="SceneRenderer.GpuLightClusters"/>).</summary>
+    public bool GpuLightClusters { get; internal set; } = true;
+
     public bool Probes { get; internal set; } = true;
 
     /// <summary>Whether the probes follow the light live while the frame traces rays (<see cref="SceneRenderer.LiveProbes"/>).</summary>
@@ -159,6 +162,9 @@ public sealed class RenderContext
 
     internal List<LightBounds> LightBounds { get; } = [];
 
+    /// <summary>The buffer the light cull pass sorts this frame's lights into, or null when the CPU sorts them into the frame buffer.</summary>
+    internal IBuffer? LightClusterBuffer { get; set; }
+
     internal List<GpuShadow> Shadows { get; } = [];
 
     internal List<ShadowView> ShadowViews { get; } = [];
@@ -197,6 +203,7 @@ public sealed class RenderContext
         Draws.Clear();
         Lights.Clear();
         LightBounds.Clear();
+        LightClusterBuffer = null;
         Shadows.Clear();
         ShadowViews.Clear();
         SunShadow = GpuLight.None;

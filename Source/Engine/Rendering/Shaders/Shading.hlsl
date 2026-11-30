@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "Clusters.hlsl"
 #include "Frame.hlsl"
 #include "GBuffer.hlsl"
 #include "Light.hlsl"
@@ -25,13 +26,6 @@ static const float AtlasSize = 4096;
 static const float NormalBias = 1.5;
 
 static const float DepthBias = 0.0003;
-
-// The cluster grid of LightClusters.
-static const uint TilesX = 16;
-
-static const uint TilesY = 9;
-
-static const uint Slices = 24;
 
 // A Blinn-Phong highlight, sharper as the glossiness rises, on surfaces facing the light.
 float Specular(Material material, float3 normal, float3 toLight, float3 toCamera)
@@ -61,19 +55,6 @@ uint PointFace(float3 offset)
     }
 
     return offset.z >= 0 ? 4 : 5;
-}
-
-uint FindCluster(FrameData frame, float2 pixel, float3 worldPosition)
-{
-    uint2 tile = min(uint2(pixel * float2(TilesX, TilesY) / frame.TargetSize), uint2(TilesX - 1, TilesY - 1));
-    float depth = dot(float4(worldPosition, 1), frame.DepthAxis);
-    if (frame.LogarithmicSlices != 0)
-    {
-        depth = log(max(depth, 1e-6));
-    }
-
-    float slice = clamp(floor(depth * frame.SliceScale + frame.SliceBias), 0, Slices - 1);
-    return ((uint)slice * TilesY + tile.y) * TilesX + tile.x;
 }
 
 Shadow LoadShadow(FrameData frame, uint index)
@@ -177,7 +158,7 @@ float3 IncomingLight(FrameData frame, Light light, float3 worldPosition, float3 
 void ShadeClusterLights(FrameData frame, Material material, float2 pixel, float3 worldPosition, float3 normal, float3 toCamera, inout float3 diffuse, inout float3 specular)
 {
     int3 texel = int3(pixel, 0);
-    ByteAddressBuffer buffer = Buffers[frame.Buffer];
+    ByteAddressBuffer buffer = Buffers[ClusterBufferIndex(frame)];
     uint cluster = FindCluster(frame, pixel, worldPosition);
     uint2 range = buffer.Load<uint2>(frame.ClustersOffset + cluster * 8);
     for (uint index = 0; index < range.y; index++)
@@ -213,7 +194,7 @@ float3 DirectFogLight(FrameData frame, float2 pixel, float3 position, float3 tow
     }
 
     light += sun;
-    ByteAddressBuffer buffer = Buffers[frame.Buffer];
+    ByteAddressBuffer buffer = Buffers[ClusterBufferIndex(frame)];
     uint cluster = FindCluster(frame, pixel, position);
     uint2 range = buffer.Load<uint2>(frame.ClustersOffset + cluster * 8);
     for (uint index = 0; index < range.y; index++)

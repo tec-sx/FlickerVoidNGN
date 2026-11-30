@@ -11,8 +11,9 @@ public sealed class RenderingSettings
 {
     public RenderingSettings()
     {
-        Variables = [LocalLights, Probes, RayTracing, LiveProbes, Upscaling, ViewportUpscaling, RayReconstruction, DepthFades, VSync, DebugView];
+        Variables = [LocalLights, GpuLightClusters, Probes, RayTracing, LiveProbes, Upscaling, ViewportUpscaling, RayReconstruction, DepthFades, VSync, DebugView];
         LocalLights.Changed += HandleChanged;
+        GpuLightClusters.Changed += HandleChanged;
         Probes.Changed += HandleChanged;
         RayTracing.Changed += HandleChanged;
         LiveProbes.Changed += HandleChanged;
@@ -28,6 +29,9 @@ public sealed class RenderingSettings
     public event Action? Changed;
 
     public ConsoleVariable<bool> LocalLights { get; } = ConsoleVariable.Create("r.LocalLights", "Draws point and spot lights.", true);
+
+    public ConsoleVariable<bool> GpuLightClusters { get; } =
+        ConsoleVariable.Create("r.GpuLightClusters", "Sorts the lights into the light clusters on the GPU each frame, else on the CPU.", true);
 
     public ConsoleVariable<bool> Probes { get; } = ConsoleVariable.Create("r.Probes", "Lights the scene with its irradiance probes.", true);
 
@@ -60,6 +64,7 @@ public sealed class RenderingSettings
     {
         RenderingSettings settings = new();
         settings.LocalLights.Value = renderer.LocalLights;
+        settings.GpuLightClusters.Value = renderer.GpuLightClusters;
         settings.Probes.Value = renderer.Probes;
         settings.RayTracing.Value = renderer.RayTracing;
         settings.LiveProbes.Value = renderer.LiveProbes;
@@ -82,6 +87,7 @@ public sealed class RenderingSettings
     public void Apply(SceneRenderer renderer)
     {
         renderer.LocalLights = LocalLights.Value;
+        renderer.GpuLightClusters = GpuLightClusters.Value;
         renderer.Probes = Probes.Value;
         renderer.RayTracing = RayTracing.Value;
         renderer.LiveProbes = LiveProbes.Value;
