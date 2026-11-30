@@ -21,6 +21,9 @@ public sealed class Mixer
 
     private readonly ConcurrentQueue<MixerCommand> _commands = new();
     private readonly ConcurrentQueue<int> _finished = new();
+
+    /// <summary>The voices that ended in the block being rendered, told only once its frames are counted in <see cref="Position"/>.</summary>
+    private readonly List<int> _ended = new(MaxVoices * 4);
     private readonly Voice[] _voices = new Voice[MaxVoices];
     private readonly Bus[] _buses = new Bus[BusCount];
     private readonly float[] _scratch = new float[AudioFormat.BlockFrames * AudioFormat.Channels];
@@ -145,6 +148,12 @@ public sealed class Mixer
         _limiter.Process(output);
 
         Interlocked.Add(ref _position, frames);
+        foreach (int ended in _ended)
+        {
+            _finished.Enqueue(ended);
+        }
+
+        _ended.Clear();
     }
 
     /// <summary>Filters a bus's block, and adds it to <paramref name="into"/> at its gain, ramped across the block.</summary>
@@ -312,7 +321,7 @@ public sealed class Mixer
 
         if (free is null || command.Source is null)
         {
-            _finished.Enqueue(command.Voice);
+            _ended.Add(command.Voice);
             return;
         }
 
@@ -417,7 +426,7 @@ public sealed class Mixer
     {
         voice.Active = false;
         voice.Source = null;
-        _finished.Enqueue(voice.Id);
+        _ended.Add(voice.Id);
     }
 
     private sealed class Voice
