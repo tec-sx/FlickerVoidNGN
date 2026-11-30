@@ -6,12 +6,15 @@ namespace FlickerVoid.Editor.Core.Music.Arrangements;
 
 /// <summary>
 /// Turns the timeline's edits into changes of the arrangement, each checked first: cues are made, resized and moved without
-/// covering their neighbours (a moved cue takes its clips and markers along), clips move and resize by any of their passes, and
-/// what is deleted goes, a cue that holds clips only after asking. A drag is one undo step; every change is reported to the owner.
+/// covering their neighbours (a moved cue takes its clips and markers along), clips move and resize by any of their passes, a
+/// section of a loop is deleted or given another sound alone, and what is deleted goes, a cue that holds clips only after asking.
+/// A drag is one undo step; every change is reported to the owner.
 /// </summary>
 public sealed class ArrangementEdits : ITimelineEditor
 {
     private const double MinBars = 0.25;
+
+    private const double Epsilon = 1e-6;
 
     private readonly ArrangementTimeline _timeline;
     private readonly Action _edited;
@@ -58,6 +61,13 @@ public sealed class ArrangementEdits : ITimelineEditor
                 Changed();
                 break;
             case TimelineChangeKind.DeleteItem when change.Item is { } item:
+                DeleteItem(item);
+                break;
+            case TimelineChangeKind.DeleteWhole when change.Item?.Source is ClipPass pass:
+                pass.Layer.Clips.Remove(pass.Clip);
+                Changed();
+                break;
+            case TimelineChangeKind.DeleteWhole when change.Item is { } item:
                 DeleteItem(item);
                 break;
         }
@@ -164,11 +174,77 @@ public sealed class ArrangementEdits : ITimelineEditor
         return clip;
     }
 
-    /// <summary>Gives a clip another sound, keeping its bars: a shorter sound repeats to fill them, a longer one is cut.</summary>
-    public void SwapSound(MusicClip clip, string sound)
+    /// <summary>
+    /// Gives one section of a loop another sound, keeping its bars: a shorter sound repeats to fill them, a longer one is cut, and
+    /// the sections before and after keep theirs, so the sounds play one after another. A clip of one section is changed in place;
+    /// an empty one takes the sound's whole length, up to the next clip. Returns the clip that plays the section now.
+    /// </summary>
+    public MusicClip SwapSound(ClipPass pass, string sound)
     {
-        clip.Sound = sound;
+        MusicClip clip = pass.Clip;
+        double start = clip.Bar - 1;
+        double end = start + clip.Bars;
+        if (pass.Start <= start + Epsilon && pass.End >= end - Epsilon)
+        {
+            if (clip.Sound.Length == 0)
+            {
+                double bars = _timeline.MeasureBars(pass.Layer, sound) ?? clip.Bars;
+                double next = FindNextStart(pass.Layer, start, clip);
+                double fits = Math.Min(bars, next - start);
+                clip.Bars = Math.Max(MinBars, fits);
+            }
+
+            clip.Sound = sound;
+            Changed();
+            return clip;
+        }
+
+        double from = pass.Start;
+        double to = pass.End;
+        CutOut(pass.Layer, from, to);
+        MusicClip made = new() { Sound = sound, Bar = from + 1, Bars = to - from };
+        pass.Layer.Clips.Add(made);
+        pass.Layer.Clips.Sort((first, second) => first.Bar.CompareTo(second.Bar));
         Changed();
+        return made;
+    }
+
+    /// <summary>
+    /// Puts an empty clip of one bar on a layer from the beat at a time, cut short at the next clip, and selects it; refused where a
+    /// clip already plays. Its triangle then lists the sounds to pick from.
+    /// </summary>
+    public MusicClip? AddEmptyClip(MusicLayer layer, double time)
+    {
+        if (!_timeline.HasGrid)
+        {
+            return null;
+        }
+
+        double beat = 1.0 / Math.Max(Arrangement.BeatsPerBar, 1);
+        double beats = Math.Floor((time / beat) + Epsilon);
+        double start = Math.Max(0, beats * beat);
+        bool covered = layer.Clips.Any(clip => start >= clip.Bar - 1 - Epsilon && start < clip.Bar - 1 + clip.Bars - Epsilon);
+        if (covered)
+        {
+            return null;
+        }
+
+        double next = FindNextStart(layer, start, null);
+        double bars = Math.Min(1, next - start);
+        if (bars < MinBars - Epsilon)
+        {
+            return null;
+        }
+
+        MusicClip made = new() { Sound = string.Empty, Bar = start + 1, Bars = bars };
+        layer.Clips.Add(made);
+        layer.Clips.Sort((first, second) => first.Bar.CompareTo(second.Bar));
+        Changed();
+        TimelineItem? item = _timeline.Timeline.GetRows()
+            .SelectMany(row => row.Lane.Items)
+            .FirstOrDefault(each => each.Source is ClipPass pass && ReferenceEquals(pass.Clip, made));
+        _timeline.Timeline.Select(item);
+        return made;
     }
 
     /// <summary>Gives a layer a fill at the cue edge nearest the drop: a fill-in at a cue's start, a fill-out at its end; null without cues.</summary>
@@ -352,7 +428,9 @@ public sealed class ArrangementEdits : ITimelineEditor
         switch (item.Source)
         {
             case ClipPass pass:
-                pass.Layer.Clips.Remove(pass.Clip);
+                double from = pass.Start;
+                double to = pass.End;
+                CutOut(pass.Layer, from, to);
                 break;
             case MusicFill fill:
                 foreach (MusicLayer layer in Arrangement.Layers)
@@ -369,6 +447,56 @@ public sealed class ArrangementEdits : ITimelineEditor
         }
 
         Changed();
+    }
+
+    /// <summary>
+    /// Cuts the bars between two times out of a layer's clips: a clip over them keeps what lies before, and what lies after becomes
+    /// a clip of its own from the cut's end, its file starting there as its pass did.
+    /// </summary>
+    private static void CutOut(MusicLayer layer, double from, double to)
+    {
+        List<MusicClip> clips = [.. layer.Clips];
+        foreach (MusicClip clip in clips)
+        {
+            double start = clip.Bar - 1;
+            double end = start + clip.Bars;
+            if (end <= from + Epsilon || start >= to - Epsilon)
+            {
+                continue;
+            }
+
+            if (end > to + Epsilon)
+            {
+                layer.Clips.Add(new MusicClip { Sound = clip.Sound, Bar = to + 1, Bars = end - to });
+            }
+
+            if (start < from - Epsilon)
+            {
+                clip.Bars = from - start;
+            }
+            else
+            {
+                layer.Clips.Remove(clip);
+            }
+        }
+
+        layer.Clips.Sort((first, second) => first.Bar.CompareTo(second.Bar));
+    }
+
+    /// <summary>Where the first clip of a layer after a time starts, leaving one out, or no end when none does.</summary>
+    private static double FindNextStart(MusicLayer layer, double time, MusicClip? except)
+    {
+        double next = double.PositiveInfinity;
+        foreach (MusicClip clip in layer.Clips)
+        {
+            double start = clip.Bar - 1;
+            if (!ReferenceEquals(clip, except) && start > time + Epsilon)
+            {
+                next = Math.Min(next, start);
+            }
+        }
+
+        return next;
     }
 
     private void BeginDrag(string name)

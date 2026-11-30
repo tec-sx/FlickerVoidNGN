@@ -191,6 +191,72 @@ public sealed class ArrangementEditsTests
     }
 
     [Fact]
+    public void RemovesOnlyTheSectionPickedLeavingAGapOrTheWholeLoopAsAsked()
+    {
+        _builder.Arrangement.WithSound("Music/Bass.ogg", 1);
+        MusicLayer bass = _builder.Arrangement.WithLayer("Bass", ArrangementTimelineTestsBuilder.Clip("Music/Bass.ogg", 1, 4));
+        ArrangementEdits edits = _builder.Build();
+        TimelineItem second = _builder.Timeline.Timeline.Lanes[0].Items[1];
+
+        edits.Apply(new TimelineChange(TimelineChangeKind.DeleteItem, second, null, second.Start, second.Length));
+
+        bass.Clips.Select(clip => (clip.Sound, clip.Bar, clip.Bars)).Should().Equal(("Music/Bass.ogg", 1, 1), ("Music/Bass.ogg", 3, 2));
+        TimelineItem last = _builder.Timeline.Timeline.Lanes[0].Items[^1];
+        edits.Apply(new TimelineChange(TimelineChangeKind.DeleteWhole, last, null, last.Start, last.Length));
+        bass.Clips.Select(clip => (clip.Bar, clip.Bars)).Should().Equal((1, 1));
+    }
+
+    [Fact]
+    public void SwapsTheSoundOfOneSectionOfALoopSoTheSoundsPlayOneAfterAnother()
+    {
+        _builder.Arrangement.WithSound("Music/Bass01.ogg", 1).WithSound("Music/Bass02.ogg", 1);
+        MusicLayer bass = _builder.Arrangement.WithLayer("Bass", ArrangementTimelineTestsBuilder.Clip("Music/Bass01.ogg", 1, 3));
+        ArrangementEdits edits = _builder.Build();
+        ClipPass second = (ClipPass)_builder.Timeline.Timeline.Lanes[0].Items[1].Source!;
+
+        MusicClip played = edits.SwapSound(second, "Music/Bass02.ogg");
+
+        bass.Clips.Select(clip => (clip.Sound, clip.Bar, clip.Bars)).Should().Equal(
+            ("Music/Bass01.ogg", 1, 1),
+            ("Music/Bass02.ogg", 2, 1),
+            ("Music/Bass01.ogg", 3, 1));
+        played.Should().BeSameAs(bass.Clips[1]);
+        _builder.Edits.Should().Be(1);
+    }
+
+    [Fact]
+    public void AddsAnEmptyBarOnTheBeatClickedCutShortAtTheNextClip()
+    {
+        MusicLayer bass = _builder.Arrangement.WithLayer("Bass", ArrangementTimelineTestsBuilder.Clip("Music/Bass.ogg", 5, 4));
+        ArrangementEdits edits = _builder.Build();
+
+        MusicClip? made = edits.AddEmptyClip(bass, 1.6);
+        MusicClip? cut = edits.AddEmptyClip(bass, 3.6);
+        MusicClip? refused = edits.AddEmptyClip(bass, 4.5);
+
+        (made!.Sound, made.Bar, made.Bars).Should().Be(("", 2.5, 1), "it starts on the beat clicked and lasts a bar");
+        (cut!.Bar, cut.Bars).Should().Be((4.5, 0.5));
+        refused.Should().BeNull("a clip is already there");
+        _builder.Timeline.Timeline.SelectedItems.Should().ContainSingle().Which.Source.Should().Be(new ClipPass(bass, cut, 0, 0.5));
+    }
+
+    [Fact]
+    public void AnEmptyClipTakesThePickedSoundsLengthUpToTheNextClip()
+    {
+        _builder.Arrangement.WithSound("Music/Bass.ogg", 4).WithSound("Music/Hit.ogg", 1);
+        MusicClip empty = ArrangementTimelineTestsBuilder.Clip("", 1, 1);
+        MusicClip other = ArrangementTimelineTestsBuilder.Clip("", 6, 1);
+        MusicLayer bass = _builder.Arrangement.WithLayer("Bass", empty, ArrangementTimelineTestsBuilder.Clip("Music/Hit.ogg", 4, 1), other);
+        ArrangementEdits edits = _builder.Build();
+
+        edits.SwapSound(new ClipPass(bass, empty, 0, 1), "Music/Bass.ogg");
+        edits.SwapSound(new ClipPass(bass, other, 0, 1), "Music/Bass.ogg");
+
+        (empty.Sound, empty.Bars).Should().Be(("Music/Bass.ogg", 3));
+        other.Bars.Should().Be(4, "nothing comes after it");
+    }
+
+    [Fact]
     public void MovesAMarkerAndAddsOneOnALayer()
     {
         MusicLayer drums = _builder.Arrangement.WithLayer("Drums");

@@ -6,12 +6,13 @@ using FlickerVoid.Engine.Gameplay.Tags;
 namespace FlickerVoid.Editor.Core.Music.Arrangements;
 
 /// <summary>
-/// The list a clip's triangle opens: the sounds of its layer's group, those that fit first, then those repeated, then those cut,
-/// each with its length against the clip's ("2 bars · twice", "8 bars · cut to 4") and a tick on the one it plays. Picking one, or a turn of the wheel over the triangle, swaps that clip only.
+/// The list a clip's triangle opens: the sounds of its layer's group (every sound when it has none), those that fit first, then
+/// those repeated, then those cut, each with its length against the section's ("2 bars · twice", "8 bars · cut to 4") and a tick on
+/// the one it plays. Picking one, or a turn of the wheel over the triangle, swaps that section of the loop only.
 /// </summary>
 public sealed class ClipChoicesViewModel
 {
-    private readonly ClipPass _pass;
+    private ClipPass _pass;
     private readonly ArrangementEdits _edits;
 
     public ClipChoicesViewModel(ClipPass pass, ArrangementTimeline timeline, SoundGroups groups, ArrangementEdits edits)
@@ -22,14 +23,6 @@ public sealed class ClipChoicesViewModel
         TintKey = ArrangementTimeline.LayerTint(Math.Max(index, 0));
         Tag group = pass.Layer.Group;
         HasGroup = group.IsValid;
-        if (!HasGroup)
-        {
-            Title = "No sound group";
-            Hint = "Set a group for this layer, and its clips list the group's sounds here to swap between.";
-            return;
-        }
-
-        Title = SoundGroups.NameOf(group);
         List<ClipChoice> choices = [];
         foreach (string path in groups.SoundsIn(group))
         {
@@ -42,10 +35,19 @@ public sealed class ClipChoicesViewModel
         choices.Sort(CompareChoices);
         Choices = choices;
         string unit = choices.Count == 1 ? "sound" : "sounds";
+        if (!HasGroup)
+        {
+            Title = "All sounds";
+            Note = $"no group on the layer · {choices.Count} {unit}";
+            Hint = "Picking one swaps this section only. Set a group for the layer to list only its sounds.";
+            return;
+        }
+
+        Title = SoundGroups.NameOf(group);
         Note = $"the layer's group · {choices.Count} {unit}";
         Hint = choices.Count == 1
             ? $"{Title} holds only this sound: add more to it in the Sounds list to swap between them."
-            : "Picking one swaps this clip only. The layer's group is set in the Layer tab; sounds join a group in the Sounds list.";
+            : "Picking one swaps this section only. The layer's group is set in the Layer tab; sounds join a group in the Sounds list.";
     }
 
     public bool HasGroup { get; }
@@ -70,7 +72,8 @@ public sealed class ClipChoicesViewModel
             return;
         }
 
-        _edits.SwapSound(_pass.Clip, choice.Path);
+        MusicClip played = _edits.SwapSound(_pass, choice.Path);
+        _pass = new ClipPass(_pass.Layer, played, 0, played.Bars);
     }
 
     /// <summary>Swaps to the sound after the one played (1) or before it (-1); nothing past either end.</summary>
@@ -110,13 +113,14 @@ public sealed class ClipChoicesViewModel
             return new ClipChoice(path, name, peaks, "can't be read", current) { Fit = 3 };
         }
 
-        string length = DescribeLength(found, _pass.Clip.Bars);
+        double section = _pass.End - _pass.Start;
+        string length = DescribeLength(found, section);
         int fit = 0;
-        if (found > _pass.Clip.Bars + 1e-6)
+        if (found > section + 1e-6)
         {
             fit = 2;
         }
-        else if (found < _pass.Clip.Bars - 1e-6)
+        else if (found < section - 1e-6)
         {
             fit = 1;
         }

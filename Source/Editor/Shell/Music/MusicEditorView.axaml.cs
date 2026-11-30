@@ -15,7 +15,8 @@ namespace FlickerVoid.Editor.Music;
 /// <summary>
 /// The arrangement editor on the timeline kit: the transport, the cue bar, the ruler and the lanes beside the layers' headers, and
 /// the dock under them; it runs the preview's clock while shown. Space plays and pauses, the number keys trigger the cues while the
-/// lanes or the ruler have focus, and sounds dropped on a lane become clips, on a fills lane fills, below the lanes new layers.
+/// lanes or the ruler have focus, and sounds dropped on a lane become clips, on a fills lane fills, on the row that adds a layer
+/// new layers. A double click on a layer's free bars makes an empty clip, and the right button opens the lanes' menu.
 /// </summary>
 public partial class MusicEditorView : UserControl, IArrangementPrompts
 {
@@ -45,10 +46,15 @@ public partial class MusicEditorView : UserControl, IArrangementPrompts
             }
         };
         Lanes.ChoicesStepped += (item, step) => Editor?.StepChoices(item, step);
+        Lanes.EmptyDoubleClicked += (lane, time) => Editor?.AddEmptyClip(lane, time);
+        Lanes.MenuRequested += ShowLaneMenu;
     }
 
     /// <summary>The list of a clip's sounds while its triangle has it open.</summary>
     public ClipChoicesView? ShownChoices { get; private set; }
+
+    /// <summary>The lanes' menu while a right click has it open.</summary>
+    public MenuFlyout? ShownMenu { get; private set; }
 
     /// <summary>The arrangement file's undo and redo steps, which Ctrl+Z and Ctrl+Y here step through.</summary>
     public UndoHistory? History { get; set; }
@@ -201,6 +207,63 @@ public partial class MusicEditorView : UserControl, IArrangementPrompts
         flyout.Closed += (_, _) => ShownChoices = null;
         ShownChoices = view;
         flyout.ShowAt(Lanes);
+    }
+
+    /// <summary>
+    /// Opens the lanes' menu at the pointer: an empty clip on a layer's free bars, then removing the sections picked (X, Delete) or
+    /// the whole loops they are in (Ctrl+X, Ctrl+Delete), as the editor describes them for what is picked.
+    /// </summary>
+    private void ShowLaneMenu(TimelineHit hit, double time)
+    {
+        if (Editor is not { } editor)
+        {
+            return;
+        }
+
+        LaneMenu described = editor.DescribeMenu(hit.Row?.Lane, hit.Item is not null, time);
+        MenuFlyout menu = new();
+        if (described.AddTo is { } layer)
+        {
+            MenuItem add = MakeItem("Add an empty clip here", LucideIcons.Add, null);
+            add.Click += (_, _) => editor.Edits.AddEmptyClip(layer, described.Time);
+            menu.Items.Add(add);
+        }
+
+        if (described.Remove is { } remove)
+        {
+            KeyGesture single = new(Key.X);
+            MenuItem item = MakeItem(remove, LucideIcons.Delete, single);
+            item.Click += (_, _) => TimelineEdit.DeleteSelected(editor.Timeline);
+            menu.Items.Add(item);
+        }
+
+        if (described.RemoveWhole is { } whole)
+        {
+            KeyGesture all = new(Key.X, KeyModifiers.Control);
+            MenuItem item = MakeItem(whole, LucideIcons.Delete, all);
+            item.Classes.Add("warning");
+            item.Click += (_, _) => TimelineEdit.DeleteSelected(editor.Timeline, whole: true);
+            menu.Items.Add(item);
+        }
+
+        if (menu.Items.Count == 0)
+        {
+            return;
+        }
+
+        menu.Closed += (_, _) => ShownMenu = null;
+        ShownMenu = menu;
+        menu.ShowAt(Lanes, showAtPointer: true);
+    }
+
+    private static MenuItem MakeItem(string header, Avalonia.Media.Geometry icon, KeyGesture? gesture)
+    {
+        return new MenuItem
+        {
+            Header = header,
+            Icon = new PathIcon { Data = icon },
+            InputGesture = gesture,
+        };
     }
 
     private void HandleDragOver(object? sender, DragEventArgs args)

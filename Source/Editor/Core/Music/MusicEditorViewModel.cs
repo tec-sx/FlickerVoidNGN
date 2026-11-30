@@ -190,6 +190,9 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>How many seconds a bar lasts, which the ruler's strip of seconds counts by; 0 for an arrangement on the hours.</summary>
+    public double BarSeconds => _arrangement.Tempo > 0 ? 60.0 / _arrangement.Tempo * _arrangement.BeatsPerBar : 0;
+
     public decimal BeatsPerBar
     {
         get => _arrangement.BeatsPerBar;
@@ -526,6 +529,50 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         }
 
         Edited();
+    }
+
+    /// <summary>Puts an empty clip of a bar on a layer's lane from the beat at a time, as a double click on its free bars does.</summary>
+    public MusicClip? AddEmptyClip(TimelineLane lane, double time)
+    {
+        if (lane.Source is not MusicLayer layer)
+        {
+            return null;
+        }
+
+        MusicClip? made = Edits.AddEmptyClip(layer, time);
+        if (made is null)
+        {
+            Status = "An empty clip goes on a layer's free bars.";
+        }
+
+        return made;
+    }
+
+    /// <summary>What the lanes' menu offers for a right click on a lane, on an item or not, at a time, with what is picked then.</summary>
+    public LaneMenu DescribeMenu(TimelineLane? lane, bool onItem, double time)
+    {
+        MusicLayer? addTo = null;
+        if (!onItem && lane?.Source is MusicLayer layer && HasGrid)
+        {
+            addTo = layer;
+        }
+
+        List<TimelineItem> picked = [.. Timeline.SelectedItems];
+        List<ClipPass> sections = [.. picked.Select(item => item.Source).OfType<ClipPass>()];
+        string? remove = null;
+        string? whole = null;
+        if (sections.Count > 0)
+        {
+            remove = sections.Count == 1 ? "Remove this section" : $"Remove {sections.Count} sections";
+            int loops = sections.Select(section => section.Clip).Distinct().Count();
+            whole = loops == 1 ? "Remove the whole loop" : $"Remove {loops} whole loops";
+        }
+        else if (picked.Count > 0)
+        {
+            remove = "Remove";
+        }
+
+        return new LaneMenu(addTo, time, remove, whole);
     }
 
     /// <summary>The list a clip's triangle opens, or null for an item that is not a clip.</summary>
@@ -1024,6 +1071,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(BeatsPerBar));
         OnPropertyChanged(nameof(PhraseBars));
         OnPropertyChanged(nameof(HasGrid));
+        OnPropertyChanged(nameof(BarSeconds));
         OnPropertyChanged(nameof(HasLayers));
         OnPropertyChanged(nameof(HeaderNote));
         OnPropertyChanged(nameof(SelectedPlace));
@@ -1078,7 +1126,8 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
                 layer = Layers.FirstOrDefault(each => each.Layer == own);
             }
 
-            Rows.Add(new MusicLaneRow(row.Lane, layer, row.Depth > 0));
+            bool adds = ReferenceEquals(row.Lane, Arrangement.AddLane);
+            Rows.Add(new MusicLaneRow(row.Lane, layer, row.Depth > 0, adds));
         }
 
         MarkSelectedLane();

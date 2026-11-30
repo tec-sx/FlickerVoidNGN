@@ -69,7 +69,10 @@ public static class TimelineInput
         }
     }
 
-    /// <summary>Arrows nudge the selection by a snap step, Delete removes it, Home and End move the cursor to the ends.</summary>
+    /// <summary>
+    /// Arrows nudge the selection by a snap step, Delete or X removes it (with Ctrl the wholes it is part of, as a loop of a section),
+    /// Home and End move the cursor to the ends.
+    /// </summary>
     public static void Keys(TimelineViewModel timeline, KeyEventArgs e)
     {
         switch (e.Key)
@@ -84,7 +87,9 @@ public static class TimelineInput
                 break;
             case Key.Delete:
             case Key.Back:
-                TimelineEdit.DeleteSelected(timeline);
+            case Key.X:
+                bool whole = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+                TimelineEdit.DeleteSelected(timeline, whole);
                 e.Handled = true;
                 break;
             case Key.Home:

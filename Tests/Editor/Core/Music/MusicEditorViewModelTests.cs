@@ -23,9 +23,10 @@ public sealed class MusicEditorViewModelTests
 
         MusicEditorViewModel editor = builder.Build();
 
-        editor.Rows.Select(row => row.Title).Should().Equal("Bass", "Drums", "fills", "Shots");
-        editor.Rows.Select(row => row.IsSub).Should().Equal(false, false, true, false);
-        editor.Rows[3].Layer.Should().BeNull("the Shots lane has no strip either");
+        editor.Rows.Select(row => row.Title).Should().Equal("Bass", "Drums", "fills", "Add layer", "Shots");
+        editor.Rows.Select(row => row.IsSub).Should().Equal(false, false, true, false, false);
+        editor.Rows.Select(row => row.IsAddLayer).Should().Equal([false, false, false, true, false], "Add layer sits under the layers, above the shots");
+        editor.Rows[4].Layer.Should().BeNull("the Shots lane has no strip either");
         editor.Rows[2].Layer.Should().BeNull("a fills lane has no strip of its own");
         editor.SelectedLayer.Should().BeSameAs(editor.Layers[0]);
         editor.Rows[0].IsSelected.Should().BeTrue();
@@ -44,7 +45,7 @@ public sealed class MusicEditorViewModelTests
 
         editor.Layers.Select(layer => layer.Title).Should().Equal("Layer 2", "Layer 1");
         editor.Layers.Select(layer => layer.Index).Should().Equal(0, 1);
-        editor.Rows.Select(row => row.Title).Should().Equal("Layer 2", "Layer 1", "Shots");
+        editor.Rows.Select(row => row.Title).Should().Equal("Layer 2", "Layer 1", "Add layer", "Shots");
         editor.SelectedPlace.Should().Be("Street / layer 1");
         editor.RemoveLayerCommand.Execute(null);
         builder.Arrangement.Layers.Should().ContainSingle().Which.Name.Should().Be("Layer 1");
@@ -87,7 +88,7 @@ public sealed class MusicEditorViewModelTests
         editor.SideTab.Should().Be(0);
         editor.SelectedClip!.Clip.Sound.Should().Be("Drums.ogg");
         editor.HasSelectedClip.Should().BeTrue();
-        editor.Rows.Select(row => row.IsSelected).Should().Equal(false, true, false);
+        editor.Rows.Select(row => row.IsSelected).Should().Equal(false, true, false, false);
     }
 
     [Fact]
@@ -103,13 +104,34 @@ public sealed class MusicEditorViewModelTests
         await editor.DropSound("Music/DrumsLoop.ogg", drums, 4.2);
         await editor.DropSound("Music/DrumsFillIn.ogg", fills, 3.5);
         await editor.DropSound("Music/Pad.ogg", null, 0);
+        await editor.DropSound("Music/Hats.ogg", editor.Arrangement.AddLane, 0);
 
         MusicLayer layer = builder.Arrangement.Layers[0];
         layer.Clips.Should().ContainSingle().Which.Bar.Should().Be(5, "the clip starts on the bar it was dropped in");
         layer.Fills.Should().Contain(fill => fill.Cue == "Inn" && fill.Kind == MusicFillKind.In && fill.Sound == "Music/DrumsFillIn.ogg");
-        builder.Arrangement.Layers.Select(each => each.Name).Should().Equal("Drums", "Pad");
-        editor.SelectedLayer!.Title.Should().Be("Pad");
-        builder.Edits.Should().Be(3);
+        builder.Arrangement.Layers.Select(each => each.Name).Should().Equal("Drums", "Pad", "Hats");
+        editor.SelectedLayer!.Title.Should().Be("Hats");
+        builder.Edits.Should().Be(4);
+    }
+
+    [Fact]
+    public void AddsAnEmptyClipOnALayersFreeBarsAndOffersToRemoveASectionOrTheWholeLoop()
+    {
+        using MusicEditorViewModelTestsBuilder builder = new();
+        builder.WithLayer("Bass", MusicEditorViewModelTestsBuilder.Clip(5, 4));
+        MusicEditorViewModel editor = builder.Build();
+        TimelineLane bass = editor.Timeline.Lanes[0];
+
+        LaneMenu free = editor.DescribeMenu(bass, onItem: false, 1.3);
+        MusicClip? made = editor.AddEmptyClip(bass, 1.3);
+        LaneMenu onClip = editor.DescribeMenu(bass, onItem: true, 1.3);
+
+        free.AddTo.Should().BeSameAs(builder.Arrangement.Layers[0]);
+        (made!.Bar, made.Bars, made.Sound).Should().Be((2.25, 1, ""));
+        (onClip.AddTo, onClip.Remove, onClip.RemoveWhole).Should().Be((null, "Remove this section", "Remove the whole loop"), "the new clip is picked");
+        editor.AddEmptyClip(bass, 1.5).Should().BeNull();
+        editor.Status.Should().Be("An empty clip goes on a layer's free bars.");
+        editor.DescribeMenu(editor.Arrangement.AddLane, onItem: false, 0).AddTo.Should().BeNull();
     }
 
     [Fact]

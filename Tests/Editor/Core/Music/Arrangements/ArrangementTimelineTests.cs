@@ -19,8 +19,8 @@ public sealed class ArrangementTimelineTests
 
         TimelineViewModel timeline = _builder.Build().Timeline;
 
-        timeline.Lanes.Select(lane => lane.Name).Should().Equal("Bass", "Drums", "Shots");
-        timeline.Lanes.Select(lane => lane.Tint).Should().Equal("EditorTrack1", "EditorTrack2", ShotLaneViewModel.Tint);
+        timeline.Lanes.Select(lane => lane.Name).Should().Equal("Bass", "Drums", "Add layer", "Shots");
+        timeline.Lanes.Select(lane => lane.Tint).Should().Equal("EditorTrack1", "EditorTrack2", "", ShotLaneViewModel.Tint);
         timeline.Lanes[0].Children.Should().BeEmpty();
         TimelineLane fills = timeline.Lanes[1].Children.Should().ContainSingle().Subject;
         fills.Source.Should().Be(new LayerFills(drums));
@@ -48,6 +48,32 @@ public sealed class ArrangementTimelineTests
         lane.Items.Select(item => item.CanResize).Should().Equal(false, false, true);
         lane.Items.Should().AllSatisfy(item => item.HasChoices.Should().BeTrue("every pass has the triangle that swaps its clip's sound"));
         _builder.Build().Timeline.LeadLabel.Should().Be("once", "the bars before the first cue play once on the way in");
+    }
+
+    [Fact]
+    public void LetsTheLastPassShrinkTheLoopBackAndShowsOnlyThePartOfTheWaveItPlays()
+    {
+        _builder.WithSound("Music/BassLoop.ogg", 4);
+        _builder.WithLayer("Bass", ArrangementTimelineTestsBuilder.Clip("Music/BassLoop.ogg", 3, 10));
+
+        TimelineLane lane = _builder.Build().Timeline.Lanes[0];
+
+        lane.Items.Select(item => item.WholeStart).Should().Equal(2, 2, 2);
+        lane.Items.Select(item => item.LookShare).Should().Equal(1, 1, 0.5);
+    }
+
+    [Fact]
+    public void DrawsAnEmptyClipWithItsTriangleToPickASound()
+    {
+        _builder.WithLayer("Bass", ArrangementTimelineTestsBuilder.Clip("", 2, 1));
+
+        TimelineItem item = _builder.Build().Timeline.Lanes[0].Items.Should().ContainSingle().Subject;
+
+        item.Label.Should().Be("Empty");
+        item.Look.Should().BeNull();
+        item.HasChoices.Should().BeTrue();
+        item.CanResize.Should().BeTrue();
+        (item.Start, item.Length).Should().Be((1, 1));
     }
 
     [Fact]
@@ -233,12 +259,13 @@ public sealed class ArrangementTimelineTests
         _builder.WithLayer("Bass");
         ArrangementTimeline arrangement = _builder.Build();
 
-        arrangement.Timeline.Lanes.Select(lane => lane.Name).Should().Equal("Bass", "Shots");
+        arrangement.Timeline.Lanes.Select(lane => lane.Name).Should().Equal("Bass", "Add layer", "Shots");
         arrangement.Timeline.Lanes[^1].Should().BeSameAs(arrangement.Shots.Lane);
+        arrangement.Timeline.Lanes[^2].Should().BeSameAs(arrangement.AddLane, "a layer is added under the layers, above the shots");
 
         _builder.Arrangement.Tempo = 0;
         arrangement.Refresh();
 
-        arrangement.Timeline.Lanes.Select(lane => lane.Name).Should().Equal("Bass");
+        arrangement.Timeline.Lanes.Select(lane => lane.Name).Should().Equal("Bass", "Add layer");
     }
 }

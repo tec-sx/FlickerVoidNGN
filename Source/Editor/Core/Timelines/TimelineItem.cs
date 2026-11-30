@@ -52,6 +52,15 @@ public sealed class TimelineItem
 
     public bool CanResize { get; init; }
 
+    /// <summary>
+    /// The start of the whole it is part of (a loop it repeats in), or null when it is whole: a drag of its end shrinks the whole
+    /// back as far as there.
+    /// </summary>
+    public double? WholeStart { get; set; }
+
+    /// <summary>How much of its look it shows from the look's start, from 0 to 1, as a repeat cut short shows part of its waveform.</summary>
+    public double LookShare { get; set; } = 1;
+
     /// <summary>How much of it has played, from 0 to 1, or NaN when it is not playing.</summary>
     public double Progress { get; set; } = double.NaN;
 

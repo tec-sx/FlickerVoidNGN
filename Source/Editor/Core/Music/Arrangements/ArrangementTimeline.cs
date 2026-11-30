@@ -6,12 +6,18 @@ namespace FlickerVoid.Editor.Core.Music.Arrangements;
 /// <summary>
 /// Shows an arrangement on the timeline kit (the adapter between the two models): a lane per layer, with a thin lane of its fills
 /// under it when it has any, the passes of its clips' files and its markers as items, the cues as regions with keys 1 to 9, and
-/// the Shots lane under the layers.
+/// the row that adds a layer and the Shots lane under the layers.
 /// Bars are counted from 0 on the timeline and from 1 in the file. An arrangement without a tempo lies on the hours of the day.
 /// </summary>
 public sealed class ArrangementTimeline
 {
     public const string FillsDetail = "over the loop, on a cue change";
+
+    /// <summary>What a clip without a sound says, until one is picked from its triangle.</summary>
+    public const string EmptyLabel = "Empty";
+
+    /// <summary>The height of the row under the layers that adds one, as a click or a sound dropped on it does.</summary>
+    public const double AddLaneHeight = 40;
 
     private const int Keys = 9;
     /// <summary>What the ruler says over the bars before the first cue, which play once on the way in.</summary>
@@ -39,6 +45,9 @@ public sealed class ArrangementTimeline
 
     /// <summary>The lane of the shots the preview fires, under the layers of an arrangement with a tempo.</summary>
     public ShotLaneViewModel Shots { get; }
+
+    /// <summary>The empty row under the layers, above the shots, whose header adds a layer and where a sound dropped makes one.</summary>
+    public TimelineLane AddLane { get; } = new() { Name = "Add layer", Tint = string.Empty, Height = AddLaneHeight };
 
     public bool HasGrid => Arrangement.Tempo > 0;
 
@@ -73,6 +82,7 @@ public sealed class ArrangementTimeline
         }
 
         AddMarkers();
+        Timeline.Lanes.Add(AddLane);
         if (HasGrid)
         {
             Timeline.Lanes.Add(Shots.Lane);
@@ -287,6 +297,11 @@ public sealed class ArrangementTimeline
     {
         string name = Path.GetFileNameWithoutExtension(clip.Sound);
         float[]? peaks = _catalog.Find(clip.Sound)?.Peaks;
+        if (clip.Sound.Length == 0)
+        {
+            name = EmptyLabel;
+        }
+
         if (!HasGrid)
         {
             lane.Items.Add(new TimelineItem { Source = new ClipPass(layer, clip, 0, HoursInDay), Start = 0, Length = HoursInDay, Label = name, Look = peaks, CanMove = false });
@@ -294,6 +309,7 @@ public sealed class ArrangementTimeline
         }
 
         double fileBars = MeasureBars(layer, clip.Sound) ?? clip.Bars;
+        string first = clip.Sound.Length == 0 ? name : $"{name} · {DescribeBars(fileBars)}";
         double start = clip.Bar - 1;
         double end = start + clip.Bars;
         int pass = 0;
@@ -307,11 +323,13 @@ public sealed class ArrangementTimeline
                 Kind = TimelineKinds.Clip,
                 Start = at,
                 Length = length,
-                Label = pass == 0 ? $"{name} · {DescribeBars(fileBars)}" : null,
+                Label = pass == 0 ? first : null,
                 IsRepeat = pass > 0,
                 HasChoices = true,
                 CanResize = last,
+                WholeStart = start,
                 Look = peaks,
+                LookShare = length / fileBars,
             });
         }
     }

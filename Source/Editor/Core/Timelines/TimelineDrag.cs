@@ -162,12 +162,14 @@ public sealed class TimelineDrag
         Apply(new TimelineChange(TimelineChangeKind.ResizeItem, _item, null, start, end - start));
     }
 
+    /// <summary>Moves an item's end, no nearer its start than one step; the start of the whole it is part of, when it is a part.</summary>
     private void ResizeItemEnd(double delta, bool snap)
     {
         double minLength = TimelineEdit.GetMinLength(_timeline, snap);
         double end = TimelineEdit.Snap(_timeline, _start + _length + delta, snap);
-        double length = Math.Max(end - _start, minLength);
-        Apply(new TimelineChange(TimelineChangeKind.ResizeItem, _item, null, _start, length));
+        double start = _item?.WholeStart ?? _start;
+        double length = Math.Max(end - start, minLength);
+        Apply(new TimelineChange(TimelineChangeKind.ResizeItem, _item, null, start, length));
     }
 
     private void MoveRegion(double delta, bool snap)

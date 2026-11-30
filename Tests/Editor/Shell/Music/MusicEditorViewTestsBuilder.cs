@@ -150,6 +150,28 @@ internal sealed class MusicEditorViewTestsBuilder
         Settle();
     }
 
+    /// <summary>Clicks the left button twice at one point of the control, as a double click.</summary>
+    public void DoubleClick(Control control, Point at)
+    {
+        Point point = control.TranslatePoint(at, _window!)!.Value;
+        _window!.MouseDown(point, MouseButton.Left);
+        _window!.MouseUp(point, MouseButton.Left);
+        _window!.MouseDown(point, MouseButton.Left);
+        _window!.MouseUp(point, MouseButton.Left);
+        Settle();
+    }
+
+    /// <summary>Presses, drags and releases the middle button between two points of the control.</summary>
+    public void MiddleDrag(Control control, Point from, Point to)
+    {
+        Point start = control.TranslatePoint(from, _window!)!.Value;
+        Point end = control.TranslatePoint(to, _window!)!.Value;
+        _window!.MouseDown(start, MouseButton.Middle);
+        _window!.MouseMove(end, RawInputModifiers.MiddleMouseButton);
+        _window!.MouseUp(end, MouseButton.Middle);
+        Settle();
+    }
+
     /// <summary>Where a control's top left is in another's.</summary>
     public static Point PlaceOf(Control control, Control within) => control.TranslatePoint(new Point(0, 0), within)!.Value;
 

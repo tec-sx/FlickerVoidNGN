@@ -7,7 +7,7 @@
              x:DataType="arrangements:ClipChoicesViewModel">
   <!-- The list a clip's triangle opens (design 10): the group's name and how many sounds it holds, a row per sound with a tick on
        the one the clip plays (a play mark while the pointer is on a row, which plays it), its waveform and its length against the
-       clip's, then what picking does. A layer without a group offers to set one. -->
+       clip's, then what picking does. A layer without a group lists every sound and offers to set one; a long list scrolls. -->
   <UserControl.Styles>
     <Style Selector="Border.choice">
       <Setter Property="Background" Value="Transparent" />
@@ -38,6 +38,7 @@
           <TextBlock Text="{Binding Title}" FontWeight="SemiBold" VerticalAlignment="Center" />
         </DockPanel>
       </Border>
+      <ScrollViewer MaxHeight="320" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
       <ItemsControl ItemsSource="{Binding Choices}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="arrangements:ClipChoice">
@@ -54,6 +55,7 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
+      </ScrollViewer>
       <Border Padding="10,8,10,10" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource EditorLineBrush}">
         <StackPanel Spacing="8">
           <TextBlock Classes="hint small" TextWrapping="Wrap" Text="{Binding Hint}" />

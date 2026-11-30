@@ -107,6 +107,14 @@ public static class TimelineEdit
         return drag;
     }
 
+    /// <summary>Starts a scrub of the cursor wherever the pointer pressed, as a handle that only moves the cursor does.</summary>
+    public static TimelineDrag PressScrub(TimelineViewModel timeline, double x, bool snap)
+    {
+        TimelineDrag drag = new(timeline, TimelineDragMode.Scrub, TimelineHit.None, x);
+        drag.Move(x, snap);
+        return drag;
+    }
+
     /// <summary>Moves the selected items by whole snap steps, later for positive steps.</summary>
     public static void Nudge(TimelineViewModel timeline, int steps)
     {
@@ -136,18 +144,21 @@ public static class TimelineEdit
         }
     }
 
-    /// <summary>Asks the owner to delete the selected items and region, as one undo step.</summary>
-    public static void DeleteSelected(TimelineViewModel timeline)
+    /// <summary>
+    /// Asks the owner to delete the selected items, or the wholes they are part of, and the selected region, as one undo step.
+    /// </summary>
+    public static void DeleteSelected(TimelineViewModel timeline, bool whole = false)
     {
         if (timeline.Editor is not { } editor)
         {
             return;
         }
 
+        TimelineChangeKind kind = whole ? TimelineChangeKind.DeleteWhole : TimelineChangeKind.DeleteItem;
         List<TimelineItem> selected = timeline.SelectedItems.ToList();
         foreach (TimelineItem item in selected)
         {
-            editor.Apply(new TimelineChange(TimelineChangeKind.DeleteItem, item, null, item.Start, item.Length));
+            editor.Apply(new TimelineChange(kind, item, null, item.Start, item.Length));
         }
 
         TimelineRegion? region = timeline.SelectedRegion;
