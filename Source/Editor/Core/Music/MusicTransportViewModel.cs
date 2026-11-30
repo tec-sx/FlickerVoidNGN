@@ -20,13 +20,16 @@ namespace FlickerVoid.Editor.Core.Music;
 /// </summary>
 public sealed partial class MusicTransportViewModel : ObservableObject, ITransport
 {
+    /// <summary>The least step back of the playhead between ticks taken for a wrap of the loop, in bars.</summary>
+    public const double WrapJump = 0.25;
+
     private readonly string _path;
     private readonly MusicArrangement _arrangement;
     private readonly TimelineViewModel _timeline;
     private readonly MusicEditorServices _services;
     private readonly MusicMixerViewModel _mixer;
     private readonly Action<CuePlayState> _show;
-    private readonly ShotLaneViewModel _shots;
+    private readonly ShotPlayback _shots;
     private readonly HashSet<MusicLayer> _asked = [];
     private readonly HashSet<Tag> _tags = [];
     private MusicPreview? _preview;
@@ -39,7 +42,7 @@ public sealed partial class MusicTransportViewModel : ObservableObject, ITranspo
     private double? _startingAt;
     private double _lastBar = double.NaN;
 
-    public MusicTransportViewModel(string path, MusicArrangement arrangement, TimelineViewModel timeline, MusicEditorServices services, MusicMixerViewModel mixer, Action<CuePlayState> show, ShotLaneViewModel shots)
+    public MusicTransportViewModel(string path, MusicArrangement arrangement, TimelineViewModel timeline, MusicEditorServices services, MusicMixerViewModel mixer, Action<CuePlayState> show, ShotPlayback shots)
     {
         _shots = shots;
         _path = path;
@@ -320,7 +323,23 @@ public sealed partial class MusicTransportViewModel : ObservableObject, ITranspo
         _preview?.Music.PickCue(picked, _arrangement.Bus);
     }
 
-    /// <summary>Fires a shot on its line while the music plays; stopped, nothing plays it here.</summary>
+    /// <summary>The units of the timeline a time passes while playing: bars, or hours of the day at its pace without a tempo; 0 stopped.</summary>
+    public double UnitsIn(TimeSpan elapsed)
+    {
+        if (!IsPlaying)
+        {
+            return 0;
+        }
+
+        if (IsHours)
+        {
+            return elapsed.TotalSeconds * DayPace.HoursPerSecond;
+        }
+
+        return BarSeconds > 0 ? elapsed.TotalSeconds / BarSeconds : 0;
+    }
+
+    /// <summary>Triggers a shot layer while the music plays, queuing its next block; stopped, nothing plays it here.</summary>
     public void FireShot(MusicShot shot)
     {
         if (IsPlaying)
@@ -391,7 +410,7 @@ public sealed partial class MusicTransportViewModel : ObservableObject, ITranspo
             RefreshLive();
             foreach (MusicShotEvent shot in _preview.TakeShots())
             {
-                _shots.Handle(shot, Position);
+                _shots.Handle(shot);
             }
         }
 
@@ -585,7 +604,7 @@ public sealed partial class MusicTransportViewModel : ObservableObject, ITranspo
             return false;
         }
 
-        if (bar < _lastBar - ShotLaneViewModel.WrapJump)
+        if (bar < _lastBar - WrapJump)
         {
             return true;
         }

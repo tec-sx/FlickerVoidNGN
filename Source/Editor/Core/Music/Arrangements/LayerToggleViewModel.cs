@@ -22,5 +22,5 @@ public sealed partial class LayerToggleViewModel(MusicLayer layer) : ObservableO
     /// <summary>The theme's colour of its layer's lane.</summary>
     public string ThemeKey { get; init; } = ArrangementTimeline.LayerTint(0);
 
-    public string Note => IsOn ? "asked · click to let it go" : "off · click to ask for it";
+    public string Note => IsOn ? "asked" : "off";
 }

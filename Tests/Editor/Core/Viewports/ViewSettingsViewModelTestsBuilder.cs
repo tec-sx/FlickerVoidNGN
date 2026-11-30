@@ -19,7 +19,7 @@ internal sealed class ViewSettingsViewModelTestsBuilder
 
     public ViewSettingsViewModel Build() => new(Mood, Find);
 
-    private IReadOnlyList<string> Find(IReadOnlyList<string> extensions, string? dataType)
+    private IReadOnlyList<string> Find(IReadOnlyList<string> extensions, string? dataType, string? kind)
     {
         return [.. _files.Where(path => extensions.Any(extension => path.EndsWith(extension, StringComparison.OrdinalIgnoreCase)))];
     }

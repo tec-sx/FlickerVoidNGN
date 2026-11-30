@@ -1,6 +1,8 @@
+using FlickerVoid.Editor.Core.Inspector;
 using FlickerVoid.Editor.Core.Music.Arrangements;
 using FlickerVoid.Engine.Audio.Mixing;
 using FlickerVoid.Engine.Audio.Music;
+using FlickerVoid.Engine.Gameplay.Tags;
 
 namespace FlickerVoid.Editor.Core.Tests.Music.Arrangements;
 
@@ -9,61 +11,69 @@ public sealed class ShotViewModelTests
     private readonly ShotViewModelTestsBuilder _builder = new();
 
     [Fact]
-    public void ShowsTheShotsSoundAndTriggerTagsAsFieldsAndItsSnapGainAndBusAsChoices()
+    public void ShowsTheSoundInTheShotCardTheTagsInTheTriggeredByCardAndTheBusInRouting()
     {
         ShotViewModel shot = _builder.Build("Bell");
 
-        shot.Fields.Fields.Select(field => field.Label).Should().Equal("Sound", "Triggers");
-        shot.Snap.Should().Be("On a beat");
-        shot.SnapChoices.Should().Equal("At once", "On a beat", "On a bar", "On a phrase");
+        shot.Sound.Fields.Select(field => field.Label).Should().Equal("Sound");
+        shot.Triggers.Fields.Select(field => field.Label).Should().Equal("Triggers");
+        shot.BusChoice.Should().Be("Music");
+        shot.BusChoices.Should().Equal("Music", "Ambience", "Effects", "Dialogue", "Interface");
+        shot.BusText.Should().Be("to Music bus");
         shot.GainDb.Should().Be(0);
-        shot.Bus.Should().Be(ShotViewModel.OwnBus);
-        shot.BusChoices.Should().Equal(ShotViewModel.OwnBus, "Music", "Ambience", "Effects", "Dialogue", "Interface");
-        shot.Detail.Should().Be("Bell.ogg · on a beat");
     }
 
     [Fact]
-    public void SetsTheSnapGainAndBusAndReportsEachEdit()
+    public void ShowsItsTriggerTagsForItsHeader()
     {
         ShotViewModel shot = _builder.Build("Bell");
 
-        shot.Snap = "On a phrase";
+        shot.HasTriggers.Should().BeFalse();
+        shot.Shot.Triggers.Add(new Tag("Music.Street.Key"));
+        shot.Shot.Triggers.Add(new Tag("Music.Bell"));
+
+        shot.TriggersText.Should().Be("Music.Street.Key, Music.Bell");
+        shot.HasTriggers.Should().BeTrue();
+    }
+
+    [Fact]
+    public void SetsTheBusLeavingTheArrangementsOwnUnwritten()
+    {
+        ShotViewModel shot = _builder.Build("Bell");
+
+        shot.BusChoice = "Effects";
+        _builder.Arrangement.Shots[0].Bus.Should().Be(AudioBusType.Effects);
+        shot.BusChoice = "Music";
+
+        _builder.Arrangement.Shots[0].Bus.Should().BeNull();
+        _builder.Edits.Should().Be(2);
+    }
+
+    [Fact]
+    public void SetsTheGainInDecibelsAsAGainEdit()
+    {
+        ShotViewModel shot = _builder.Build("Bell");
+
         shot.GainDb = -6;
-        shot.Bus = "Effects";
-        shot.Bus = ShotViewModel.OwnBus;
 
-        MusicShot edited = _builder.Arrangement.Shots[0];
-        edited.Snap.Should().Be(MusicQuantize.Phrase);
-        edited.Gain.Should().BeApproximately(0.501f, 0.001f);
-        edited.Bus.Should().BeNull();
-        _builder.Edits.Should().Be(4);
-        shot.Bus = "Effects";
-        edited.Bus.Should().Be(AudioBusType.Effects);
+        _builder.Arrangement.Shots[0].Gain.Should().BeApproximately(0.501f, 0.001f);
+        _builder.GainEdits.Should().Be(1);
+        _builder.Edits.Should().Be(0);
     }
 
     [Fact]
-    public void RenamesAShotButNotOntoAnotherOrToNothing()
+    public void RenamesAShotNamedAfterItsSoundWhenTheSoundChanges()
     {
-        _builder.Build("Crash");
-        ShotViewModel shot = _builder.Build("Bell");
+        ShotViewModel bell = _builder.Build("Bell");
+        ShotViewModel key = _builder.Build("KeyFound", "Music/Sting.ogg");
+        TextFieldViewModel bellSound = bell.Sound.Fields.OfType<TextFieldViewModel>().Single();
+        TextFieldViewModel keySound = key.Sound.Fields.OfType<TextFieldViewModel>().Single();
 
-        shot.Name = "  ";
-        shot.Name = "crash";
-        shot.Name = "Gong";
+        bellSound.Value = "Music/Gong.ogg";
+        keySound.Value = "Music/Chord.ogg";
 
-        _builder.Arrangement.Shots[1].Name.Should().Be("Gong");
-        _builder.Edits.Should().Be(1);
-    }
-
-    [Fact]
-    public void FiresAndRemovesTheShot()
-    {
-        ShotViewModel shot = _builder.Build("Bell");
-
-        shot.FireCommand.Execute(null);
-        shot.RemoveCommand.Execute(null);
-
-        _builder.Fired.Should().Equal("Bell");
-        _builder.Removed.Should().Equal("Bell");
+        (bell.Shot.Name, bell.Shot.Sound).Should().Be(("Gong", "Music/Gong.ogg"));
+        key.Shot.Name.Should().Be("KeyFound", "it was not named after its sound");
+        bell.Title.Should().Be("Gong");
     }
 }

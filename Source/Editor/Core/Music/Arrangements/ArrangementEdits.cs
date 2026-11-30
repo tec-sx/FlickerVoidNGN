@@ -19,6 +19,9 @@ public sealed class ArrangementEdits : ITimelineEditor
 
     private const double HoursInDay = 24;
 
+    /// <summary>The step a block is put on without a tempo: a quarter of an hour.</summary>
+    private const double HourStep = 0.25;
+
     private const double Epsilon = 1e-6;
 
     private readonly ArrangementTimeline _timeline;
@@ -155,6 +158,11 @@ public sealed class ArrangementEdits : ITimelineEditor
             foreach (MusicLayer layer in Arrangement.Layers)
             {
                 layer.Clips.RemoveAll(clip => IsInside(cue, clip.Bar));
+            }
+
+            foreach (MusicShot shot in Arrangement.Shots)
+            {
+                shot.Blocks.RemoveAll(block => IsInside(cue, block.Bar));
             }
         }
 
@@ -301,6 +309,54 @@ public sealed class ArrangementEdits : ITimelineEditor
             .SelectMany(row => row.Lane.Items)
             .FirstOrDefault(each => each.Source is ClipPass pass && ReferenceEquals(pass.Clip, made));
         _timeline.Timeline.Select(item);
+        return made;
+    }
+
+    /// <summary>
+    /// Puts a block on a shot layer from the beat at a time (the quarter hour without a tempo) and selects it; refused where a block
+    /// already starts or past the day's end.
+    /// </summary>
+    public MusicShotBlock? AddShotBlock(MusicShot shot, double time)
+    {
+        double step = _timeline.HasGrid ? 1.0 / Math.Max(Arrangement.BeatsPerBar, 1) : HourStep;
+        double steps = Math.Floor((time / step) + Epsilon);
+        double start = Math.Max(0, steps * step);
+        bool taken = shot.Blocks.Any(block => Math.Abs(block.Bar - 1 - start) < Epsilon);
+        if (taken || (!_timeline.HasGrid && start >= HoursInDay - Epsilon))
+        {
+            return null;
+        }
+
+        MusicShotBlock made = new() { Bar = start + 1 };
+        shot.Blocks.Add(made);
+        shot.Blocks.Sort((first, second) => first.Bar.CompareTo(second.Bar));
+        Changed();
+        TimelineItem? item = _timeline.Timeline.GetRows()
+            .SelectMany(row => row.Lane.Items)
+            .FirstOrDefault(each => each.Source is ShotBlock block && ReferenceEquals(block.Block, made));
+        _timeline.Timeline.Select(item);
+        return made;
+    }
+
+    /// <summary>The shot layer of a sound file, made with no blocks and named after the file when the arrangement has none.</summary>
+    public MusicShot AddShotLayer(string sound)
+    {
+        MusicShot? own = Arrangement.Shots.FirstOrDefault(shot => string.Equals(shot.Sound, sound, StringComparison.OrdinalIgnoreCase));
+        if (own is not null)
+        {
+            return own;
+        }
+
+        string name = Path.GetFileNameWithoutExtension(sound);
+        string unique = name;
+        for (int number = 2; Arrangement.Shots.Any(shot => string.Equals(shot.Name, unique, StringComparison.OrdinalIgnoreCase)); number++)
+        {
+            unique = $"{name} {number}";
+        }
+
+        MusicShot made = new() { Name = unique, Sound = sound };
+        Arrangement.Shots.Add(made);
+        Changed();
         return made;
     }
 
@@ -461,6 +517,11 @@ public sealed class ArrangementEdits : ITimelineEditor
             marker.Bar += shift;
         }
 
+        foreach (MusicShotBlock block in Arrangement.Shots.SelectMany(shot => shot.Blocks).Where(block => IsInside(cue, block.Bar)))
+        {
+            block.Bar += shift;
+        }
+
         cue.Bar += shift;
         Changed();
     }
@@ -510,6 +571,11 @@ public sealed class ArrangementEdits : ITimelineEditor
                 marker.Bar = Math.Max(0, change.Start) + 1;
                 Changed();
                 break;
+            case ShotBlock block:
+                double latest = _timeline.HasGrid ? double.MaxValue : HoursInDay - HourStep;
+                block.Block.Bar = Math.Clamp(change.Start, 0, latest) + 1;
+                Changed();
+                break;
         }
     }
 
@@ -531,6 +597,9 @@ public sealed class ArrangementEdits : ITimelineEditor
                 break;
             case MusicMarker marker:
                 Arrangement.Markers.Remove(marker);
+                break;
+            case ShotBlock block:
+                block.Shot.Blocks.Remove(block.Block);
                 break;
             default:
                 return;

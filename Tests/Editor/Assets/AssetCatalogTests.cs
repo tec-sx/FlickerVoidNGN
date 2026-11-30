@@ -27,6 +27,25 @@ public sealed class AssetCatalogTests : IDisposable
         assets.Should().ContainSingle().Which.Type.Name.Should().Be(type);
     }
 
+    [Fact]
+    public void TellsAnAmbienceFromMusicByItsTempoOfNone()
+    {
+        AssetCatalog catalog = _builder
+            .WithFile("Music/Street.fvmusic", """{ "tempo": 96, "layers": [] }""")
+            .WithFile("Music/Bed.fvmusic", """
+                // The street's bed, with a comment as content files may have.
+                { "layers": [], "tempo": 0, }
+                """)
+            .WithFile("Music/Plain.fvmusic", "{}")
+            .Build();
+
+        IReadOnlyList<AssetEntry> assets = catalog.Find("", recursive: true, type: null, text: "");
+
+        assets.Should().ContainSingle(entry => entry.Name == "Bed").Which.Type.Should().BeSameAs(AssetTypes.Ambience);
+        assets.Should().ContainSingle(entry => entry.Name == "Street").Which.Type.Should().BeSameAs(AssetTypes.Music);
+        assets.Should().ContainSingle(entry => entry.Name == "Plain").Which.Type.Should().BeSameAs(AssetTypes.Music, "a tempo left out is the default, a grid");
+    }
+
     [Theory]
     [InlineData("Paper.png", true)]
     [InlineData("Brick.jpg", true)]

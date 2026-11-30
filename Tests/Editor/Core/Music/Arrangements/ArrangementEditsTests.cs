@@ -360,4 +360,74 @@ public sealed class ArrangementEditsTests
         marker.Bar.Should().Be(13, "it starts Inn, not the end of Street");
         inn.Bar.Should().Be(13);
     }
+
+    [Fact]
+    public void MovingACueTakesTheBlocksInItAlong()
+    {
+        MusicCue inn = _builder.Arrangement.WithCue("Inn", 9, 4);
+        MusicShot key = _builder.Arrangement.WithShot("KeyFound", "Key.ogg", 10, 2);
+        ArrangementEdits edits = _builder.Build();
+
+        edits.Apply(new TimelineChange(TimelineChangeKind.MoveRegion, null, _builder.RegionOf(inn), 12, 4));
+        edits.Complete();
+
+        key.Blocks.Select(block => block.Bar).Should().Equal(14, 2);
+    }
+
+    [Fact]
+    public void AddsABlockToAShotLayerOnTheBeatClickedAndSelectsIt()
+    {
+        MusicShot key = _builder.Arrangement.WithShot("KeyFound", "Key.ogg", 2);
+        ArrangementEdits edits = _builder.Build();
+
+        MusicShotBlock? made = edits.AddShotBlock(key, 4.6);
+
+        made.Should().NotBeNull();
+        key.Blocks.Select(block => block.Bar).Should().Equal(2, 5.5);
+        _builder.Timeline.Timeline.SelectedItems.Should().ContainSingle().Which.Source.Should().Be(new ShotBlock(key, made!));
+        edits.AddShotBlock(key, 4.7).Should().BeNull("a block already starts on that beat");
+        _builder.Edits.Should().Be(1);
+    }
+
+    [Fact]
+    public void AddsABlockOnTheQuarterHourWithoutATempo()
+    {
+        _builder.Arrangement.Arrangement.Tempo = 0;
+        MusicShot bell = _builder.Arrangement.WithShot("Bell", "Bell.ogg");
+        ArrangementEdits edits = _builder.Build();
+
+        edits.AddShotBlock(bell, 18.4);
+        edits.AddShotBlock(bell, 25);
+
+        bell.Blocks.Select(block => block.Bar).Should().Equal(19.25);
+    }
+
+    [Fact]
+    public void MovesAndDeletesABlock()
+    {
+        MusicShot key = _builder.Arrangement.WithShot("KeyFound", "Key.ogg", 2, 6);
+        ArrangementEdits edits = _builder.Build();
+
+        edits.Apply(new TimelineChange(TimelineChangeKind.MoveItem, _builder.ItemOf(new ShotBlock(key, key.Blocks[0])), null, 3.5, 0.5));
+        edits.Complete();
+        edits.Apply(new TimelineChange(TimelineChangeKind.DeleteItem, _builder.ItemOf(new ShotBlock(key, key.Blocks[1])), null, 0, 0));
+
+        key.Blocks.Select(block => block.Bar).Should().Equal(4.5);
+    }
+
+    [Fact]
+    public void MakesOneShotLayerPerSoundFileNamedAfterIt()
+    {
+        _builder.Arrangement.WithShot("KeyFound", "Music/Other.ogg");
+        ArrangementEdits edits = _builder.Build();
+
+        MusicShot made = edits.AddShotLayer("Music/KeyFound.ogg");
+        MusicShot again = edits.AddShotLayer("Music/KeyFound.ogg");
+
+        again.Should().BeSameAs(made);
+        (made.Name, made.Sound).Should().Be(("KeyFound 2", "Music/KeyFound.ogg"));
+        made.Blocks.Should().BeEmpty();
+        _builder.Arrangement.Arrangement.Shots.Should().HaveCount(2);
+        _builder.Timeline.Timeline.Lanes.Should().Contain(lane => lane.Source == made);
+    }
 }

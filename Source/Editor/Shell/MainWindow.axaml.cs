@@ -357,7 +357,7 @@ public sealed partial class MainWindow : Window
 
         MusicEditorView view = new() { DataContext = editor, History = main.GetMusicHistory(path) };
         MusicSideView side = new() { DataContext = editor };
-        EditorDocument created = new(path, editor.Title, view, () => CloseMusic(main, view, path), icon: "Music") { Side = side };
+        EditorDocument created = new(path, editor.Title, view, () => CloseMusic(main, view, path), icon: editor.Icon) { Side = side };
         main.Documents.Show(created);
     }
 

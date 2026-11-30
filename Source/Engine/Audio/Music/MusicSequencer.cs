@@ -14,6 +14,7 @@ namespace FlickerVoid.Engine.Audio.Music;
 public sealed class MusicSequencer
 {
     private const double Epsilon = 0.000001;
+    private const double HoursInDay = 24;
 
     private readonly MusicArrangement _arrangement;
     private readonly MusicLayer[] _layers;
@@ -193,6 +194,7 @@ public sealed class MusicSequencer
             PlayFillOuts(segment.Region, -1, frame, output);
         }
 
+        DropShots(frame, output);
         _shots.Clear();
         _layerChanges.Clear();
         _transition = null;
@@ -203,23 +205,47 @@ public sealed class MusicSequencer
         return bar;
     }
 
-    /// <summary>Fires a shot by its index on its next line of the grid after what has been sent; one still sounding starts over.</summary>
+    /// <summary>
+    /// Triggers a shot layer by its index: queues its next block after what has been sent, in the cue heard (on the hours of the day
+    /// without a tempo, waiting for <see cref="Hour"/>); ignored while one of its blocks is queued or when none lies ahead in the cue.
+    /// </summary>
     public void FireShot(int shot, MusicSequence output)
     {
-        if (!IsPlaying || shot < 0 || shot >= _arrangement.Shots.Count)
+        if (!IsPlaying || shot < 0 || shot >= _arrangement.Shots.Count || GetQueuedBlock(shot) >= 0)
         {
             return;
         }
 
         MusicShot definition = _arrangement.Shots[shot];
-        long frame = NextLine(_scheduled, definition.Snap);
-        _shots.RemoveAll(each => each.Shot == shot && !each.Sent);
+        ShotState? state = HasGrid ? QueueOnGrid(shot, definition) : QueueOnHours(shot, definition);
+        if (state is null)
+        {
+            return;
+        }
+
+        _shots.Add(state);
         long length = _soundFrames(-1, definition.Sound);
-        _shots.Add(new ShotState { Shot = shot, Frame = frame });
-        double wait = _heard > long.MinValue ? ToBars(Math.Max(0, frame - _heard)) : 0;
+        double wait = HasGrid && _heard > long.MinValue ? ToBars(Math.Max(0, state.Frame - _heard)) : 0;
         double bars = ToBars(length);
-        output.Shots.Add(new MusicShotEvent(Name, definition.Name, MusicShotEventKind.Queued, wait, bars));
+        output.Shots.Add(new MusicShotEvent(Name, definition.Name, MusicShotEventKind.Queued, wait, bars, state.Block));
     }
+
+    /// <summary>The index of a shot layer's block queued and not yet sounding; -1 when none is.</summary>
+    public int GetQueuedBlock(int shot)
+    {
+        foreach (ShotState state in _shots)
+        {
+            if (state.Shot == shot && !state.Started)
+            {
+                return state.Block;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>The hour of the game's clock, which the blocks of shots wait for without a tempo.</summary>
+    public double Hour { get; set; }
 
     /// <summary>Sends what starts and stops before <paramref name="horizon"/> and what the music passed up to <paramref name="heard"/>.</summary>
     public void Advance(long heard, long horizon, MusicSequence output)
@@ -737,6 +763,7 @@ public sealed class MusicSequencer
         bool[] was = (bool[])_on.Clone();
         if (from >= 0)
         {
+            DropShots(frame, output);
             if (HasGrid)
             {
                 PlayFillOuts(from, region, frame, output);
@@ -967,10 +994,87 @@ public sealed class MusicSequencer
         return change;
     }
 
+    private ShotState? QueueOnGrid(int shot, MusicShot definition)
+    {
+        Segment segment = _segments[^1];
+        Region region = _regions[segment.Region];
+        long from = Math.Max(_scheduled, segment.Start);
+        double elapsed = Elapsed(segment, from);
+        double pass = region.Loops ? Math.Floor((elapsed / region.Bars) + Epsilon) : 0;
+        double best = double.MaxValue;
+        int block = -1;
+        for (int index = 0; index < definition.Blocks.Count; index++)
+        {
+            double local = definition.Blocks[index].Bar - 1 - region.Bar;
+            if (local < -Epsilon || local >= region.Bars - Epsilon)
+            {
+                continue;
+            }
+
+            double at = (pass * region.Bars) + local;
+            if (at < elapsed - Epsilon)
+            {
+                if (!region.Loops)
+                {
+                    continue;
+                }
+
+                at += region.Bars;
+            }
+
+            if (at < best)
+            {
+                best = at;
+                block = index;
+            }
+        }
+
+        if (block < 0)
+        {
+            return null;
+        }
+
+        long frame = FrameOf(segment, best);
+        return new ShotState { Shot = shot, Block = block, Frame = frame };
+    }
+
+    private ShotState? QueueOnHours(int shot, MusicShot definition)
+    {
+        double best = double.MaxValue;
+        int block = -1;
+        for (int index = 0; index < definition.Blocks.Count; index++)
+        {
+            double hour = Mod(definition.Blocks[index].Bar - 1, HoursInDay);
+            double wait = Mod(hour - Hour, HoursInDay);
+            if (wait < best)
+            {
+                best = wait;
+                block = index;
+            }
+        }
+
+        if (block < 0)
+        {
+            return null;
+        }
+
+        return new ShotState { Shot = shot, Block = block, Frame = long.MaxValue, HoursLeft = best, LastHour = Hour };
+    }
+
     private void ScheduleShots(long horizon, MusicSequence output)
     {
         foreach (ShotState shot in _shots)
         {
+            if (!HasGrid && !shot.Sent)
+            {
+                shot.HoursLeft -= Mod(Hour - shot.LastHour, HoursInDay);
+                shot.LastHour = Hour;
+                if (shot.HoursLeft <= Epsilon)
+                {
+                    shot.Frame = _scheduled;
+                }
+            }
+
             if (shot.Sent || shot.Frame >= horizon)
             {
                 continue;
@@ -991,6 +1095,29 @@ public sealed class MusicSequencer
             shot.Id = StartOnce(-1, shot.Shot, definition.Sound, shot.Frame, length, output);
             shot.EndFrame = shot.Frame + length;
             shot.Sent = true;
+        }
+    }
+
+    /// <summary>Drops the blocks queued to start on or after a frame, stopping any already sent.</summary>
+    private void DropShots(long frame, MusicSequence output)
+    {
+        for (int index = _shots.Count - 1; index >= 0; index--)
+        {
+            ShotState shot = _shots[index];
+            if (shot.Started || (shot.Sent && shot.Frame < frame))
+            {
+                continue;
+            }
+
+            if (shot.Sent)
+            {
+                output.Stops.Add(new MusicVoiceStop(shot.Id, shot.Frame, _declick));
+                _voices.RemoveAll(voice => voice.Id == shot.Id);
+            }
+
+            _shots.RemoveAt(index);
+            string name = _arrangement.Shots[shot.Shot].Name;
+            output.Shots.Add(new MusicShotEvent(Name, name, MusicShotEventKind.Dropped, 0, 0, shot.Block));
         }
     }
 
@@ -1039,13 +1166,13 @@ public sealed class MusicSequencer
             {
                 shot.Started = true;
                 double length = ToBars(shot.EndFrame - shot.Frame);
-                output.Shots.Add(new MusicShotEvent(Name, name, MusicShotEventKind.Started, 0, length));
+                output.Shots.Add(new MusicShotEvent(Name, name, MusicShotEventKind.Started, 0, length, shot.Block));
             }
 
             if (shot.Started && !shot.Ended && shot.EndFrame <= heard)
             {
                 shot.Ended = true;
-                output.Shots.Add(new MusicShotEvent(Name, name, MusicShotEventKind.Ended));
+                output.Shots.Add(new MusicShotEvent(Name, name, MusicShotEventKind.Ended, 0, 0, shot.Block));
             }
         }
 
@@ -1162,7 +1289,14 @@ public sealed class MusicSequencer
     {
         public int Shot { get; init; }
 
-        public long Frame { get; init; }
+        public int Block { get; init; }
+
+        public long Frame { get; set; }
+
+        /// <summary>Without a tempo, the hours of the clock left until its block.</summary>
+        public double HoursLeft { get; set; }
+
+        public double LastHour { get; set; }
 
         public int Id { get; set; }
 

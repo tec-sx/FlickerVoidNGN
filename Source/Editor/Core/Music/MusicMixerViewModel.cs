@@ -4,6 +4,8 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
+using FlickerVoid.Editor.Core.Music.Arrangements;
+
 using FlickerVoid.Engine.Audio.Mixing;
 using FlickerVoid.Engine.Audio.Music;
 using FlickerVoid.Engine.Audio.Sounds;
@@ -137,6 +139,9 @@ public sealed partial class MusicMixerViewModel : ObservableObject
         OnPropertyChanged(nameof(HasMixStates));
     }
 
+    /// <summary>The shot layers, whose headers' meters follow the preview too.</summary>
+    public IReadOnlyList<ShotViewModel> Shots { get; set; } = [];
+
     /// <summary>Clears every strip's held peak, as clicking a meter or pressing Play does.</summary>
     [RelayCommand]
     public void ResetHolds()
@@ -169,6 +174,12 @@ public sealed partial class MusicMixerViewModel : ObservableObject
             double peak = _preview.Music.TakeLayerLevel(layer.Layer.Name, own);
             layer.Level = MeterBallistics.Follow(layer.Level, peak, elapsed);
             layer.PeakHold = Math.Max(layer.PeakHold, peak);
+        }
+
+        foreach (ShotViewModel shot in Shots)
+        {
+            double peak = _preview.Music.TakeShotLevel(shot.Shot.Name, own);
+            shot.Level = MeterBallistics.Follow(shot.Level, peak, elapsed);
         }
 
         foreach (BusStripViewModel bus in Buses)

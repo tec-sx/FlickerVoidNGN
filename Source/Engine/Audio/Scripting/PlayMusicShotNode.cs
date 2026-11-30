@@ -3,7 +3,7 @@ using FlickerVoid.Engine.Flow.Graphs;
 
 namespace FlickerVoid.Engine.Audio.Scripting;
 
-/// <summary>Fires a shot of the music heard by its name, on its next line of the grid, and passes the signal straight on.</summary>
+/// <summary>Triggers a shot layer of the music heard by its name, queuing its next block in the cue heard, and passes the signal straight on.</summary>
 public sealed class PlayMusicShotNode : FlowNode<FlowOutput>
 {
     public string Shot { get; set; } = string.Empty;

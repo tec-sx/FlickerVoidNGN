@@ -45,6 +45,15 @@ internal sealed class ArrangementTimelineTestsBuilder
         return cue;
     }
 
+    /// <summary>Adds a shot layer of a sound with blocks on bars of the arrangement (hours plus 1 without a tempo).</summary>
+    public MusicShot WithShot(string name, string sound, params double[] bars)
+    {
+        List<MusicShotBlock> blocks = bars.Select(bar => new MusicShotBlock { Bar = bar }).ToList();
+        MusicShot shot = new() { Name = name, Sound = sound, Blocks = blocks };
+        Arrangement.Shots.Add(shot);
+        return shot;
+    }
+
     public static MusicClip Clip(string sound, double bar, double bars) => new() { Sound = sound, Bar = bar, Bars = bars };
 
     public static MusicFill Fill(string cue, MusicFillKind kind, string sound) => new() { Cue = cue, Kind = kind, Sound = sound };

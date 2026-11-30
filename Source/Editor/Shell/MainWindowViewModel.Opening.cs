@@ -119,6 +119,7 @@ public sealed partial class MainWindowViewModel
             [AssetTypes.Canvas] = asset => OpenTexture(asset.Path),
             [AssetTypes.Data] = asset => OpenData(asset.Path),
             [AssetTypes.Music] = asset => OpenData(asset.Path),
+            [AssetTypes.Ambience] = asset => OpenData(asset.Path),
             [AssetTypes.Sound] = asset => OpenData(asset.Path),
             [AssetTypes.Mix] = asset => OpenData(asset.Path),
             [AssetTypes.Table] = asset => OpenTable(asset.Path),

@@ -11,4 +11,7 @@ public sealed class ContentFileAttribute(params string[] extensions) : Attribute
 
     /// <summary>The data asset type a <c>.fvdata</c> file named must hold (its <c>type</c>, such as <c>item</c>); null for any.</summary>
     public string? DataType { get; init; }
+
+    /// <summary>The kind of file the editor offers, as its content drawer names it (<c>Music</c> or <c>Ambience</c>); null for any.</summary>
+    public string? Kind { get; init; }
 }

@@ -19,13 +19,13 @@ public sealed class ArrangementTimelineTests
 
         TimelineViewModel timeline = _builder.Build().Timeline;
 
-        timeline.Lanes.Select(lane => lane.Name).Should().Equal("Bass", "Drums", "Add layer", "Shots");
-        timeline.Lanes.Select(lane => lane.Tint).Should().Equal("EditorTrack1", "EditorTrack2", "", ShotLaneViewModel.Tint);
+        timeline.Lanes.Select(lane => lane.Name).Should().Equal("Bass", "Drums", "Add layer", "Add Shot Layer");
+        timeline.Lanes.Select(lane => lane.Tint).Should().Equal("EditorTrack1", "EditorTrack2", "", "");
         timeline.Lanes[0].Children.Should().BeEmpty();
         TimelineLane fills = timeline.Lanes[1].Children.Should().ContainSingle().Subject;
         fills.Source.Should().Be(new LayerFills(drums));
         fills.Height.Should().Be(TimelineLane.SubHeight);
-        fills.Detail.Should().Be("over the loop, on a cue change");
+        fills.Detail.Should().BeNull();
         timeline.Scale.Should().BeOfType<BarScale>();
         timeline.CanCreateRegions.Should().BeTrue();
         timeline.RegionsOverlap.Should().BeFalse();
@@ -308,18 +308,73 @@ public sealed class ArrangementTimelineTests
     }
 
     [Fact]
-    public void PutsTheShotsLaneUnderTheLayersWithATempoOrOnTheHours()
+    public void PutsALanePerShotLayerUnderTheLayersWithABlockPerPlaceItPlays()
     {
+        _builder.WithSound("Key.ogg", 0.5);
         _builder.WithLayer("Bass");
+        MusicShot key = _builder.WithShot("KeyFound", "Key.ogg", 3, 7.5);
         ArrangementTimeline arrangement = _builder.Build();
 
-        arrangement.Timeline.Lanes.Select(lane => lane.Name).Should().Equal("Bass", "Add layer", "Shots");
-        arrangement.Timeline.Lanes[^1].Should().BeSameAs(arrangement.Shots.Lane);
-        arrangement.Timeline.Lanes[^2].Should().BeSameAs(arrangement.AddLane, "a layer is added under the layers, above the shots");
+        arrangement.Timeline.Lanes.Select(lane => lane.Name).Should().Equal("Bass", "Add layer", "KeyFound", "Add Shot Layer");
+        arrangement.Timeline.Lanes[1].Should().BeSameAs(arrangement.AddLane);
+        arrangement.Timeline.Lanes[^1].Should().BeSameAs(arrangement.AddShotLane);
+        TimelineLane lane = arrangement.Timeline.Lanes[2];
+        (lane.Source, lane.Icon, lane.Tint, lane.Height, lane.Detail).Should().Be((key, ArrangementTimeline.ShotIcon, ArrangementTimeline.ShotTint, TimelineLane.DefaultHeight, null));
+        lane.Items.Select(item => (item.Kind, item.Start, item.Length, item.Label, item.CanResize)).Should().Equal(
+            (TimelineKinds.Shot, 2.0, 0.5, "KeyFound", false),
+            (TimelineKinds.Shot, 6.5, 0.5, "KeyFound", false));
+        lane.Items[1].Source.Should().Be(new ShotBlock(key, key.Blocks[1]));
+        lane.Items[0].MinWidth.Should().Be(ArrangementTimeline.BlockMinWidth);
+    }
 
+    [Fact]
+    public void PutsTheBlocksOfAShotLayerOnTheHoursWithoutATempo()
+    {
         _builder.Arrangement.Tempo = 0;
-        arrangement.Refresh();
+        _builder.WithSound("Bell.ogg", 0.5);
+        _builder.WithShot("Bell", "Bell.ogg", 19);
 
-        arrangement.Timeline.Lanes.Select(lane => lane.Name).Should().Equal("Bass", "Add layer", "Shots");
+        TimelineLane lane = _builder.Build().Timeline.Lanes[1];
+
+        TimelineItem block = lane.Items.Should().ContainSingle().Subject;
+        block.Start.Should().Be(18);
+        block.Length.Should().BeApproximately(1.0 / 3600, 1e-9, "a bar of the sounds is two seconds");
+    }
+
+    [Fact]
+    public void PulsesTheBlockAShotHasQueuedAndFillsTheOnePlaying()
+    {
+        _builder.WithShot("KeyFound", "Key.ogg", 3, 7);
+        ArrangementTimeline arrangement = _builder.Build();
+        string path = string.Empty;
+
+        arrangement.Shots.Handle(new MusicShotEvent(path, "KeyFound", MusicShotEventKind.Started, 0, 2, 0));
+        arrangement.Shots.Handle(new MusicShotEvent(path, "KeyFound", MusicShotEventKind.Queued, 2, 2, 1));
+        arrangement.Shots.Tick(1);
+        arrangement.ShowShots();
+
+        List<TimelineItem> blocks = arrangement.Timeline.Lanes[1].Items;
+        blocks.Select(item => (item.IsQueued, item.Progress)).Should().Equal((false, 0.5), (true, double.NaN));
+    }
+
+    [Fact]
+    public void CollapsesALayersOrAShotLayersLaneToItsName()
+    {
+        MusicLayer bass = _builder.WithLayer("Bass");
+        MusicShot key = _builder.WithShot("KeyFound", "Key.ogg", 3);
+        ArrangementTimeline arrangement = _builder.Build();
+
+        arrangement.SetCollapsed(bass, true);
+        arrangement.SetCollapsed(key, true);
+
+        arrangement.IsCollapsed(bass).Should().BeTrue();
+        arrangement.Timeline.Lanes.Select(lane => lane.Height).Should().Equal(
+            ArrangementTimeline.CollapsedHeight, ArrangementTimeline.AddLaneHeight, ArrangementTimeline.CollapsedHeight, ArrangementTimeline.AddLaneHeight);
+
+        arrangement.ScaleLanes(2);
+        arrangement.Timeline.Lanes[0].Height.Should().Be(ArrangementTimeline.CollapsedHeight, "a collapsed lane keeps its height");
+
+        arrangement.SetCollapsed(bass, false);
+        arrangement.Timeline.Lanes[0].Height.Should().Be(arrangement.LaneHeight);
     }
 }

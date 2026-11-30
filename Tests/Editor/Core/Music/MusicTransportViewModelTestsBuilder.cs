@@ -51,10 +51,11 @@ internal sealed class MusicTransportViewModelTestsBuilder : IDisposable
         return this;
     }
 
-    /// <summary>A shot of <c>Loop.wav</c> on its snap, fired by a tag when one is given.</summary>
-    public MusicTransportViewModelTestsBuilder WithShot(string name, MusicQuantize snap, string? tag = null)
+    /// <summary>A shot layer of <c>Loop.wav</c> with blocks on bars of the arrangement, triggered by a tag when one is given.</summary>
+    public MusicTransportViewModelTestsBuilder WithShot(string name, double[] bars, string? tag = null)
     {
-        MusicShot shot = new() { Name = name, Sound = "Loop.wav", Snap = snap };
+        List<MusicShotBlock> blocks = bars.Select(bar => new MusicShotBlock { Bar = bar }).ToList();
+        MusicShot shot = new() { Name = name, Sound = "Loop.wav", Blocks = blocks };
         if (tag is not null)
         {
             shot.Triggers.Add(new Tag(tag));

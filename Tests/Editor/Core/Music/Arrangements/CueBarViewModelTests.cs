@@ -59,12 +59,12 @@ public sealed class CueBarViewModelTests
     }
 
     [Fact]
-    public void SaysTheArrangementPlaysThroughOnceWithoutCues()
+    public void ShowsNothingWithoutCues()
     {
         CueBarViewModel bar = _builder.Build();
 
         bar.HasCues.Should().BeFalse();
-        bar.EmptyText.Should().Be("No cues: the arrangement plays through once");
+        bar.Cues.Should().BeEmpty();
     }
 
     [Fact]
@@ -73,44 +73,12 @@ public sealed class CueBarViewModelTests
         CueBarViewModel bar = _builder.WithLayer("Bass", onRequest: false).WithLayer("Dusk pad", onRequest: true).Build();
         LayerToggleViewModel pad = bar.Layers.Should().ContainSingle().Subject;
 
-        pad.Note.Should().Be("off · click to ask for it");
+        pad.Note.Should().Be("off");
         bar.Toggle(pad);
         bar.Refresh();
         bar.Layers[0].IsOn.Should().BeTrue();
         bar.Toggle(bar.Layers[0]);
 
         _builder.Asked.Should().Equal(("Dusk pad", true), ("Dusk pad", false));
-    }
-
-    [Fact]
-    public void ShowsAButtonPerShotAfterTheCuesThatFiresIt()
-    {
-        CueBarViewModel bar = _builder.WithCues("Street").WithShot("Bell").WithShot("KeyFound").Build();
-
-        bar.Shots.Select(shot => (shot.Name, shot.State, shot.Icon)).Should().Equal(("Bell", RegionState.Idle, "Zap"), ("KeyFound", RegionState.Idle, "Zap"));
-        bar.HasShots.Should().BeTrue();
-        bar.Fire(bar.Shots[1]);
-
-        _builder.Fired.Should().Equal("KeyFound");
-    }
-
-    [Fact]
-    public void ShowsAShotPlayingOrQueuedWithItsWaitByItsSnap()
-    {
-        _builder.WithCues("Street").WithShot("Bell").WithShot("Crash").WithShot("Hit", MusicQuantize.Beat).WithShot("Gong", MusicQuantize.Phrase);
-        CueBarViewModel bar = _builder.Build();
-        ShotLaneViewModel lane = _builder.BuildLane();
-        lane.Handle(CueBarViewModelTestsBuilder.Shot("Bell", MusicShotEventKind.Started, 0), 2);
-        lane.Handle(CueBarViewModelTestsBuilder.Shot("Crash", MusicShotEventKind.Queued, 0.4), 2);
-        lane.Handle(CueBarViewModelTestsBuilder.Shot("Hit", MusicShotEventKind.Queued, 0.1), 2);
-        lane.Handle(CueBarViewModelTestsBuilder.Shot("Gong", MusicShotEventKind.Queued, 2.2), 2);
-
-        bar.ShowShots(lane);
-
-        bar.Shots.Select(shot => (shot.State, shot.Note, shot.Icon)).Should().Equal(
-            (RegionState.Live, "playing", "Zap"),
-            (RegionState.Queued, "queued · next bar", "Hourglass"),
-            (RegionState.Queued, "queued · next beat", "Hourglass"),
-            (RegionState.Queued, "queued · in 3 bars", "Hourglass"));
     }
 }

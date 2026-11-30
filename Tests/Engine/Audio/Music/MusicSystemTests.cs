@@ -412,10 +412,10 @@ public sealed class MusicSystemTests : IDisposable
     }
 
     [Fact]
-    public void PlaysAShotOnTheNextBeat()
+    public void PlaysAShotOnItsNextBlock()
     {
         _builder.WithClip("Sting", 0.5f);
-        string music = _builder.WithArrangement("Street", Bass, "\"tempo\": 480, \"shots\": [ { \"name\": \"Key\", \"sound\": \"Sting.wav\" } ]");
+        string music = _builder.WithArrangement("Street", Bass, "\"tempo\": 480, \"shots\": [ { \"name\": \"Key\", \"sound\": \"Sting.wav\", \"blocks\": [ { \"bar\": 1.25 } ] } ]");
         List<MusicShotEvent> shots = [];
         _builder.Game.Events.Handle((in MusicShotEvent shot) => shots.Add(shot));
         Start(music);
@@ -433,7 +433,7 @@ public sealed class MusicSystemTests : IDisposable
     public void FiresAShotWhenATagItCarriesIsAsked()
     {
         _builder.WithClip("Sting", 0.5f);
-        string music = _builder.WithArrangement("Street", Bass, "\"tempo\": 480, \"shots\": [ { \"name\": \"Key\", \"sound\": \"Sting.wav\", \"snap\": \"Bar\", \"triggers\": [ \"Music.Key\" ] } ]");
+        string music = _builder.WithArrangement("Street", Bass, "\"tempo\": 480, \"shots\": [ { \"name\": \"Key\", \"sound\": \"Sting.wav\", \"blocks\": [ { \"bar\": 1 } ], \"triggers\": [ \"Music.Key\" ] } ]");
         Start(music);
         PlayTo(1.1);
 
@@ -442,6 +442,42 @@ public sealed class MusicSystemTests : IDisposable
 
         _builder.HeardAtBar(_first, 1.9).Should().BeApproximately(0.1f, Close);
         _builder.HeardAtBar(_first, 2.1).Should().BeApproximately(0.6f, Close);
+    }
+
+    [Fact]
+    public void PlaysAShotOnTheHoursWhenTheClockReachesItsBlock()
+    {
+        _builder.Game.Clock.Set(0, 17.5);
+        _builder.WithClip("Sting", 0.5f);
+        string music = _builder.WithArrangement("Ambience", Bass, "\"tempo\": 0, \"bus\": \"Ambience\", \"shots\": [ { \"name\": \"Bell\", \"sound\": \"Sting.wav\", \"blocks\": [ { \"bar\": 19 } ] } ]");
+        List<MusicShotEvent> shots = [];
+        _builder.Game.Events.Handle((in MusicShotEvent shot) => shots.Add(shot));
+        _builder.Music.Play(music);
+        _builder.PlayFor(4800);
+
+        _builder.Music.PlayShot("Bell");
+        _builder.PlayFor(4800);
+        shots.Select(shot => shot.Kind).Should().Equal(MusicShotEventKind.Queued);
+
+        _builder.Game.Clock.Set(0, 18.1);
+        _builder.PlayFor(4800);
+
+        shots.Select(shot => shot.Kind).Should().StartWith([MusicShotEventKind.Queued, MusicShotEventKind.Started]);
+    }
+
+    [Fact]
+    public void MetersAShotLayersLevel()
+    {
+        _builder.WithClip("Sting", 0.5f);
+        string music = _builder.WithArrangement("Street", Bass, "\"tempo\": 480, \"shots\": [ { \"name\": \"Key\", \"sound\": \"Sting.wav\", \"blocks\": [ { \"bar\": 1.25 } ] } ]");
+        Start(music);
+        PlayTo(1.1);
+        _builder.Music.PlayShot("Key");
+
+        PlayTo(1.4);
+
+        _builder.Music.TakeShotLevel("Key").Should().BeApproximately(0.5f, Close);
+        _builder.Music.TakeShotLevel("Missing").Should().Be(0);
     }
 
     [Fact]

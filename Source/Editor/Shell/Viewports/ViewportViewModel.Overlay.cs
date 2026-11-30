@@ -72,12 +72,11 @@ public sealed partial class ViewportViewModel
         }
 
         ShotOverlay.Draw(overlay, world, Timeline);
-        if (Selection.Selected is not { } selected || !world.IsAlive(selected))
+        if (Selection.Selected is not { } selected || !world.IsAlive(selected) || !world.TryGet(selected, out Transform transform))
         {
             return;
         }
 
-        Transform transform = world.Get<Transform>(selected);
         if (Timeline.TryGetKeyTransform(out Transform key))
         {
             transform = key;

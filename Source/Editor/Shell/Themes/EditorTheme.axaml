@@ -817,11 +817,11 @@
                 <TextBlock x:Name="PART_Title" Text="{TemplateBinding Title}" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" Margin="4,0" />
               </Border>
-              <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="3" HorizontalAlignment="Center" Margin="0,5,0,0">
+              <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="3" HorizontalAlignment="Center" Margin="0,5,0,0"
+                          IsVisible="{TemplateBinding ShowsMuteSolo}">
                 <ToggleButton x:Name="PART_Mute" Theme="{StaticResource MuteSoloToggle}" Content="M" ToolTip.Tip="Mute"
                               IsChecked="{Binding IsMuted, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" />
                 <ToggleButton x:Name="PART_Solo" Theme="{StaticResource MuteSoloToggle}" Content="S" ToolTip.Tip="Solo"
-                              IsVisible="{TemplateBinding ShowsSolo}"
                               IsChecked="{Binding IsSoloed, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" />
               </StackPanel>
               <TextBlock x:Name="PART_Gain" DockPanel.Dock="Bottom" Text="{TemplateBinding GainText}" FontSize="11" HorizontalAlignment="Center" Margin="0,5,0,0" />

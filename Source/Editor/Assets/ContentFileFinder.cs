@@ -8,9 +8,10 @@ public sealed class ContentFileFinder(IContentManager content)
 {
     /// <summary>
     /// The visible files ending in one of the extensions, ignoring case, owned ones too, sorted; the folders are read on every call.
-    /// With a data type, <c>.fvdata</c> files are listed only when they hold it.
+    /// With a data type, <c>.fvdata</c> files are listed only when they hold it; with a kind, only files of the asset type of that
+    /// name (<c>Music</c> or <c>Ambience</c>).
     /// </summary>
-    public IReadOnlyList<string> Find(IReadOnlyList<string> extensions, string? dataType = null)
+    public IReadOnlyList<string> Find(IReadOnlyList<string> extensions, string? dataType = null, string? kind = null)
     {
         List<string> found = [];
         List<AssetCatalog> catalogs = AssetCatalog.ForContent(content);
@@ -26,6 +27,11 @@ public sealed class ContentFileFinder(IContentManager content)
                 }
 
                 if (dataType is not null && !HoldsType(entry.Path, dataType))
+                {
+                    continue;
+                }
+
+                if (kind is not null && entry.Type.Name != kind)
                 {
                     continue;
                 }

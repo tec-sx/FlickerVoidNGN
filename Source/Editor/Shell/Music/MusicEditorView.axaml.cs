@@ -150,7 +150,17 @@ public partial class MusicEditorView : UserControl, IArrangementPrompts
 
     private void HandleHeaderTapped(object? sender, TappedEventArgs args) => Pick(sender);
 
-    private void HandleShowShots(object? sender, RoutedEventArgs args) => Pick(sender);
+    private void HandleToggleCollapsed(object? sender, RoutedEventArgs args)
+    {
+        if (sender is StyledElement { DataContext: MusicLaneRow row } && Editor is { } editor)
+        {
+            editor.ToggleCollapsed(row);
+        }
+    }
+
+    private void HandleRemoveShotLayer(object? sender, RoutedEventArgs args) => Pick(sender)?.RemoveShotLayerCommand.Execute(null);
+
+    private void HandleTriggerShot(object? sender, RoutedEventArgs args) => Pick(sender)?.TriggerShotCommand.Execute(null);
 
     private void HandleMoveLayerUp(object? sender, RoutedEventArgs args) => Pick(sender)?.MoveUpCommand.Execute(null);
 
@@ -255,9 +265,9 @@ public partial class MusicEditorView : UserControl, IArrangementPrompts
             return null;
         }
 
-        if (row.IsShots)
+        if (row.Shot is { } shot)
         {
-            editor.ShowShots();
+            editor.SelectShot(shot);
         }
         else if (row.Layer is { } layer)
         {
@@ -326,10 +336,10 @@ public partial class MusicEditorView : UserControl, IArrangementPrompts
 
         LaneMenu described = editor.DescribeMenu(hit.Row?.Lane, hit.Item is not null, time);
         MenuFlyout menu = new();
-        if (described.AddTo is { } layer)
+        if (described.AddTo is not null && hit.Row?.Lane is { } lane)
         {
             MenuItem add = MakeItem(described.AddText, LucideIcons.Add, null);
-            add.Click += (_, _) => editor.Edits.AddEmptyClip(layer, described.Time);
+            add.Click += (_, _) => editor.AddEmptyClip(lane, described.Time);
             menu.Items.Add(add);
         }
 

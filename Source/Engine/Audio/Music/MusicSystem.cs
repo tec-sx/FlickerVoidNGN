@@ -222,6 +222,7 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
             int index = top.Sequencer.Arrangement.Shots.FindIndex(each => string.Equals(each.Name, shot, StringComparison.OrdinalIgnoreCase));
             if (index >= 0)
             {
+                top.Sequencer.Hour = _game.Clock.Hour;
                 top.Sequencer.FireShot(index, _output);
                 Apply(top);
                 return;
@@ -401,6 +402,30 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
         _scales[layer] = Math.Max(0, gain);
     }
 
+    /// <summary>The peak a shot layer of the arrangement playing on a bus reached since last asked.</summary>
+    public float TakeShotLevel(string shot, AudioBusType bus = AudioBusType.Music)
+    {
+        List<Playing> stack = GetStackState(bus);
+        if (stack.Count == 0)
+        {
+            return 0;
+        }
+
+        Playing top = stack[^1];
+        int index = top.Sequencer.Arrangement.Shots.FindIndex(each => string.Equals(each.Name, shot, StringComparison.OrdinalIgnoreCase));
+        float peak = 0;
+        foreach (PlayedVoice voice in top.Voices.Values)
+        {
+            if (index >= 0 && voice.Layer < 0 && voice.Shot == index)
+            {
+                float level = Mixer.TakeVoicePeak(voice.Voice);
+                peak = MathF.Max(peak, level);
+            }
+        }
+
+        return peak;
+    }
+
     public float TakeLayerLevel(string layer, AudioBusType bus = AudioBusType.Music)
     {
         List<Playing> stack = GetStackState(bus);
@@ -448,6 +473,7 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
             }
 
             Playing top = stack[^1];
+            top.Sequencer.Hour = _game.Clock.Hour;
             UpdateWants(top, context);
             FireAskedShots(top);
             top.Sequencer.Advance(position, Horizon, _output);
@@ -793,7 +819,7 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
             AudioBusType bus = BusOf(playing.Sequencer, start.Layer, start.Shot);
             int voice = _audio.TakeVoiceId();
             long end = start.Pattern is null ? start.Frame + ClipFrames(clip) : long.MaxValue;
-            playing.Voices[start.Id] = new PlayedVoice(voice, start.Layer, end) { Gain = gain };
+            playing.Voices[start.Id] = new PlayedVoice(voice, start.Layer, end, start.Shot) { Gain = gain };
             MixerCommand play = MixerCommand.PlayOnGrid(voice, source, bus, gain, start.Frame, start.FadeIn);
             Mixer.Send(in play);
         }
@@ -1071,11 +1097,13 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
     }
 
     /// <summary>A mixer voice a sequencer started: its layer (-1 for a shot), when it ends (a clip never does by itself) and the gain last sent.</summary>
-    private sealed class PlayedVoice(int voice, int layer, long end)
+    private sealed class PlayedVoice(int voice, int layer, long end, int shot = -1)
     {
         public int Voice { get; } = voice;
 
         public int Layer { get; } = layer;
+
+        public int Shot { get; } = shot;
 
         public long End { get; } = end;
 
