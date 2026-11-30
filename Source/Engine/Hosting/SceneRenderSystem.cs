@@ -78,6 +78,9 @@ public sealed class SceneRenderSystem : ISystem<GameTime>
     /// </summary>
     public Func<LightingMood>? MoodSource { get; set; }
 
+    /// <summary>Where it notes the time its interface, drawing and wait for the screen take each frame; null notes nothing.</summary>
+    public FrameTimes? Times { get; init; }
+
     /// <summary>Whether Escape closes the window; a game that gives Escape to its own menus turns it off and closes the window itself.</summary>
     public bool CloseOnEscape { get; set; } = true;
 
@@ -118,7 +121,10 @@ public sealed class SceneRenderSystem : ISystem<GameTime>
         }
 
         TakeMood();
+        long start = Stopwatch.GetTimestamp();
         _overlay?.Update((float)t.Elapsed.TotalSeconds);
+        TimeSpan overlayElapsed = Stopwatch.GetElapsedTime(start);
+        Times?.AddInterface(overlayElapsed.TotalMilliseconds);
         if (visible)
         {
             Render();
@@ -172,21 +178,30 @@ public sealed class SceneRenderSystem : ISystem<GameTime>
 
     private void Render()
     {
+        long start = Stopwatch.GetTimestamp();
         ITexture backBuffer = _swapchain.AcquireNextTexture();
         ICommandList commands = _commandLists[Frames % FramesInFlight];
         commands.Begin();
+        long drawing = Stopwatch.GetTimestamp();
+        Times?.AddWaiting(Stopwatch.GetElapsedTime(start, drawing).TotalMilliseconds);
         _renderer.Render(commands, _world, backBuffer);
         if (_overlay is not null)
         {
+            long overlay = Stopwatch.GetTimestamp();
             commands.BeginTimer("Overlay");
             _overlay.Draw(commands, backBuffer);
             commands.EndTimer();
+            Times?.AddInterface(Stopwatch.GetElapsedTime(overlay).TotalMilliseconds);
+            drawing += Stopwatch.GetTimestamp() - overlay;
         }
 
         commands.Barrier(backBuffer, ResourceState.Present);
         commands.End();
         _device.Submit(commands);
+        long presenting = Stopwatch.GetTimestamp();
+        Times?.AddDrawing(Stopwatch.GetElapsedTime(drawing, presenting).TotalMilliseconds);
         _swapchain.Present();
+        Times?.AddWaiting(Stopwatch.GetElapsedTime(presenting).TotalMilliseconds);
         if (!_presented)
         {
             _presented = true;

@@ -138,7 +138,7 @@ public sealed partial class SceneHost : IDisposable
         LoadSettings();
         OpenAudioDevice();
         createOverlay ??= static (_, _) => null;
-        SceneRenderSystem renderer = new(Window, Device, Game.World, CreateRenderer, _options.FrameLimit, createOverlay) { MoodSource = () => Moods.Current };
+        SceneRenderSystem renderer = new(Window, Device, Game.World, CreateRenderer, _options.FrameLimit, createOverlay) { MoodSource = () => Moods.Current, Times = Game.Times };
         RenderingSettings settings = Game.Services.GetService<RenderingSettings>()!;
         renderer.VSync = settings.VSync.Value;
         settings.VSync.Changed += value => renderer.VSync = value;

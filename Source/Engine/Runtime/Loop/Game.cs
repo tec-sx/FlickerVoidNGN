@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 using Arch.Core;
 using Arch.System;
 
@@ -66,6 +68,7 @@ public sealed partial class Game : IDisposable
         Services.AddService(Facts);
         Services.AddService(Clock);
         Services.AddService(Hierarchy);
+        Services.AddService(Smoothing);
 
         Loop.FixedUpdate += HandleFixedUpdate;
         Loop.Update += HandleUpdate;
@@ -106,6 +109,12 @@ public sealed partial class Game : IDisposable
 
     /// <summary>Moves nested entities with their parents after each fixed step and before each frame.</summary>
     public TransformHierarchy Hierarchy { get; } = new();
+
+    /// <summary>Where the frames' time goes, for the debug interface.</summary>
+    public FrameTimes Times { get; } = new();
+
+    /// <summary>Draws what the fixed steps move between their last two steps, so it moves on every frame.</summary>
+    public MotionSmoothing Smoothing { get; } = new();
 
     public GameLoop Loop { get; } = new();
 
@@ -163,6 +172,7 @@ public sealed partial class Game : IDisposable
         }
 
         Loop.Advance(elapsed);
+        Times.EndFrame();
     }
 
     public void Dispose()
@@ -224,15 +234,24 @@ public sealed partial class Game : IDisposable
 
     private void HandleFixedUpdate(GameTime time)
     {
+        long start = Stopwatch.GetTimestamp();
+        Smoothing.Restore(World);
         Clock.Tick(time.Elapsed);
         Run(FixedSystems, time);
         Hierarchy.Update(World);
+        Smoothing.Capture(World);
+        TimeSpan elapsed = Stopwatch.GetElapsedTime(start);
+        Times.AddStep(elapsed.TotalMilliseconds);
     }
 
     private void HandleUpdate(GameTime time)
     {
+        long start = Stopwatch.GetTimestamp();
+        Smoothing.Show(World, Loop.Interpolation);
         Hierarchy.Update(World);
         Run(FrameSystems, time);
+        TimeSpan elapsed = Stopwatch.GetElapsedTime(start);
+        Times.AddSystems(elapsed.TotalMilliseconds);
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "A frame took {Milliseconds:F0} ms; the game advanced {MaxMilliseconds:F0} ms.")]
