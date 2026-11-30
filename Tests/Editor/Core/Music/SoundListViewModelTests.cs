@@ -146,7 +146,7 @@ public sealed class SoundListViewModelTests
 
         list.TogglePlay(hit);
         hit.IsPlaying.Should().BeTrue();
-        SoundListViewModelTestsBuilder.Pump(list, 100);
+        SoundListViewModelTestsBuilder.PumpUntil(list, () => !hit.IsPlaying, TimeSpan.FromSeconds(5));
 
         hit.Detail.Should().Be("stinger");
         hit.IsPlaying.Should().BeFalse("a stinger plays once");

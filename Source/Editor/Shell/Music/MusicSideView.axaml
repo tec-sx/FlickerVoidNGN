@@ -44,6 +44,12 @@
     <Style Selector="Button.soundPlay:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource EditorHoverBrush}" />
     </Style>
+    <!-- A sound's bars in a column of its own, wide enough for "99 bars · 120", so the play buttons before it stand in one line. -->
+    <Style Selector="TextBlock.soundDetail">
+      <Setter Property="Width" Value="76" />
+      <Setter Property="Margin" Value="10,0,0,0" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
     <!-- Design 10's group pills: 22 px, radius 11, a hairline; the shown one in the accent's tint with a close mark. -->
     <Style Selector="Button.pill">
       <Setter Property="Height" Value="22" />
@@ -511,14 +517,14 @@
               </ListBox.ContextFlyout>
               <ListBox.ItemTemplate>
                 <DataTemplate DataType="coremusic:SoundItem">
-                  <!-- A row: how far its playing has got as a faint fill under it, then its icon, name, group, play button and bars. -->
+                  <!-- A row: how far its playing has got as a faint fill under it, then its icon, name, group, play button and bars, the bars in a fixed column. -->
                   <Panel Background="Transparent" PointerPressed="HandleItemPressed" PointerMoved="HandleItemMoved" ToolTip.Tip="{Binding Path}">
                     <Border Classes="soundProgress" Margin="-8,0" IsVisible="{Binding IsPlaying}" RenderTransformOrigin="0%,50%">
                       <Border.RenderTransform><ScaleTransform ScaleX="{Binding Progress}" ScaleY="1" /></Border.RenderTransform>
                     </Border>
                     <DockPanel VerticalAlignment="Center">
-                      <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Classes="hint small" Classes.accent="{Binding IsStretched}" VerticalAlignment="Center"
-                                 Margin="4,0,0,0" Opacity="{Binding Pulse}" />
+                      <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Classes="hint small soundDetail" Classes.accent="{Binding IsStretched}" VerticalAlignment="Center"
+                                 Opacity="{Binding Pulse}" />
                       <Button DockPanel.Dock="Right" Classes="soundPlay" Classes.playing="{Binding IsPlaying}" Click="HandleSoundPlay"
                               ToolTip.Tip="Play it: a loop plays until stopped, a stinger once. Double-clicking the row does the same.">
                         <Panel>

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using FlickerVoid.Editor.Core.Music;
 using FlickerVoid.Engine.Audio.Mixing;
 using FlickerVoid.Engine.Audio.Music;
@@ -48,6 +49,16 @@ internal sealed class SoundListViewModelTestsBuilder : IDisposable
         {
             list.Tick(TimeSpan.FromMilliseconds(10));
             Thread.Sleep(10);
+        }
+    }
+
+    /// <summary>Runs the list until the condition holds or the time is up, for what the device must play to the end first.</summary>
+    public static void PumpUntil(SoundListViewModel list, Func<bool> done, TimeSpan limit)
+    {
+        Stopwatch clock = Stopwatch.StartNew();
+        while (!done() && clock.Elapsed < limit)
+        {
+            Pump(list, 1);
         }
     }
 
