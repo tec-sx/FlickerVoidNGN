@@ -10,7 +10,8 @@ namespace FlickerVoid.Engine.Ui.Drawing;
 /// <summary>
 /// Draws a surface over a target: when the surface's drawing changed its pixels go into the upload buffer and texture of the next
 /// slot (made again when the surface's size changes), and one triangle blends the latest texture over the target. Unchanged frames
-/// upload nothing; the slots keep a texture the GPU may still read from being written.
+/// upload nothing; the slots keep a texture the GPU may still read from being written. Layers drawn on the GPU, such as stages, go
+/// over it inside their areas.
 /// </summary>
 internal sealed class UiRenderer : IDisposable
 {
@@ -60,7 +61,31 @@ internal sealed class UiRenderer : IDisposable
         commands.SetScissor(0, 0, width, height);
         commands.SetPipeline(_pipeline);
         uint linear = _linearOutput ? 1u : 0u;
-        commands.PushConstants(new GameUiConstants(texture.BindlessIndex, linear));
+        commands.PushConstants(new GameUiConstants(texture.BindlessIndex, linear, 0, 0, 0));
+        commands.Draw(3);
+        commands.EndRendering();
+    }
+
+    /// <summary>Draws a readable texture over the target inside an area of it (pixels of the surface), alpha premultiplied in sRGB.</summary>
+    public void DrawLayer(ICommandList commands, ITexture target, ITexture layer, int x, int y)
+    {
+        int left = Math.Max(x, 0);
+        int top = Math.Max(y, 0);
+        int right = Math.Min(x + layer.Description.Width, target.Description.Width);
+        int bottom = Math.Min(y + layer.Description.Height, target.Description.Height);
+        if (right <= left || bottom <= top)
+        {
+            return;
+        }
+
+        commands.Barrier(target, ResourceState.RenderTarget);
+        commands.BeginRendering([new ColorTarget(target)]);
+        commands.SetViewport(new Viewport(0, 0, target.Description.Width, target.Description.Height));
+        commands.SetScissor(left, top, right - left, bottom - top);
+        commands.SetPipeline(_pipeline);
+        uint linear = _linearOutput ? 1u : 0u;
+        uint srgb = layer.Description.Format is PixelFormat.Bgra8UNormSrgb or PixelFormat.Rgba8UNormSrgb ? 1u : 0u;
+        commands.PushConstants(new GameUiConstants(layer.BindlessIndex, linear, x, y, srgb));
         commands.Draw(3);
         commands.EndRendering();
     }
