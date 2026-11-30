@@ -6,11 +6,12 @@ namespace FlickerVoid.Editor.Core.Tests.Music;
 
 /// <summary>
 /// Builds the sound lists of an arrangement at 96 BPM over the project's files held in memory, with the lengths of the sound files
-/// it reads and the project's sound groups.
+/// it reads and the project's sound groups; sounds made playable are also written to a Content folder a preview plays from.
 /// </summary>
-internal sealed class SoundListViewModelTestsBuilder
+internal sealed class SoundListViewModelTestsBuilder : IDisposable
 {
     private readonly Dictionary<string, double> _seconds = [];
+    private MusicTestContent? _content;
 
     public MusicArrangement Arrangement { get; } = new() { Tempo = 96 };
 
@@ -30,10 +31,31 @@ internal sealed class SoundListViewModelTestsBuilder
         return this;
     }
 
+    /// <summary>A sound file of the project some seconds long, which the list can play through a preview.</summary>
+    public SoundListViewModelTestsBuilder WithPlayable(string path, double seconds)
+    {
+        Sounds.Add(path);
+        _seconds[path] = seconds;
+        _content ??= new MusicTestContent();
+        _content.WithWav(path, seconds);
+        return this;
+    }
+
+    /// <summary>Runs the list for about as long as the ticks say, sleeping between them so the device plays on.</summary>
+    public static void Pump(SoundListViewModel list, int ticks)
+    {
+        for (int tick = 0; tick < ticks; tick++)
+        {
+            list.Tick(TimeSpan.FromMilliseconds(10));
+            Thread.Sleep(10);
+        }
+    }
+
     public SoundListViewModel Build()
     {
         ClipCatalog catalog = new(Load);
-        MusicEditorServices services = Groups.Services();
+        Func<MusicPreview?>? preview = _content is null ? null : _content.Preview;
+        MusicEditorServices services = Groups.Services(preview);
         SoundGroups = new SoundGroups(services);
         return new SoundListViewModel(Arrangement, catalog, services, SoundGroups);
     }
@@ -48,4 +70,6 @@ internal sealed class SoundListViewModelTestsBuilder
         int frames = (int)(seconds * 48000);
         return new SoundClip(new float[frames], 1, 48000);
     }
+
+    public void Dispose() => _content?.Dispose();
 }

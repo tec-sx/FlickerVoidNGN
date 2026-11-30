@@ -44,6 +44,21 @@ public sealed class AudioSystemTests : IDisposable
         right.Should().BeApproximately(0.5f, 0.001f);
     }
 
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public void LoopsASoundFileUntilItIsStoppedOrPlaysItOnceAsAsked(bool loop, bool playsOn)
+    {
+        byte[] wav = WavFile.Constant(4800, 0.5f);
+        _builder.Write("Hit.wav", wav);
+
+        SoundHandle handle = _builder.Audio.Play("Hit.wav", loop);
+        (float left, _) = _builder.Hear(AudioFormat.BlockFrames * 40);
+
+        _builder.Audio.IsPlaying(handle).Should().Be(playsOn);
+        left.Should().BeApproximately(playsOn ? 0.5f : 0, 0.001f);
+    }
+
     [Fact]
     public void HearsASoundOnTheRightLouderInTheRightEar()
     {

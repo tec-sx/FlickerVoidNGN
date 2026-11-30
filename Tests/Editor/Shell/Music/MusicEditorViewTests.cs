@@ -223,7 +223,7 @@ public sealed class MusicEditorViewTests
 
             MenuFlyout menu = (MenuFlyout)sounds.ContextFlyout!;
             menu.IsOpen.Should().BeTrue();
-            menu.Items.OfType<MenuItem>().Select(item => item.Header).Should().StartWith(["2 sounds", "Play", "Set group"], "a right-click keeps the sounds picked, and moving over the list after a click starts no drag");
+            menu.Items.OfType<MenuItem>().Select(item => item.Header).Should().StartWith(["2 sounds", "Play", "Put on the layer", "Set group"], "a right-click keeps the sounds picked, and moving over the list after a click starts no drag");
             menu.Hide();
         });
     }

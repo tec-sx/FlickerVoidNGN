@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Avalonia.VisualTree;
 
 using Avalonia.Media;
 
@@ -51,11 +52,28 @@ public partial class MusicSideView : UserControl
     }
 
     /// <summary>Puts a double-clicked sound on the selected layer at the cursor, or on a new layer.</summary>
+    /// <summary>Plays the sound double-clicked, or stops it when it plays, as its play button does.</summary>
     private void HandleSoundDoubleTapped(object? sender, TappedEventArgs args)
     {
-        if (sender is ListBox { SelectedItem: SoundItem item } && Editor is { } editor)
+        if (args.Source is not Visual { DataContext: SoundItem item } source || Editor is not { } editor)
         {
-            _ = editor.DropOnSelected(item.Path);
+            return;
+        }
+
+        // A double-click on the play button is two clicks of it already.
+        if (source.FindAncestorOfType<Button>(true) is not null)
+        {
+            return;
+        }
+
+        editor.SoundList.TogglePlay(item);
+    }
+
+    private void HandleSoundPlay(object? sender, RoutedEventArgs args)
+    {
+        if (sender is Control { DataContext: SoundItem item } && Editor is { } editor)
+        {
+            editor.SoundList.TogglePlay(item);
         }
     }
 
@@ -131,8 +149,12 @@ public partial class MusicSideView : UserControl
         string count = paths.Count == 1 ? "1 sound" : $"{paths.Count} sounds";
         menu.Items.Add(new MenuItem { Header = count, IsEnabled = false, Classes = { "caption" } });
         MenuItem play = MakeItem("Play", LucideIcons.Play);
-        play.Click += (_, _) => editor.Audition(paths[0]);
+        play.Click += (_, _) => PlayPath(editor, paths[0]);
         menu.Items.Add(play);
+        MenuItem put = MakeItem("Put on the layer", LucideIcons.Add);
+        put.IsEnabled = paths.Count == 1;
+        put.Click += (_, _) => _ = editor.DropOnSelected(paths[0]);
+        menu.Items.Add(put);
         MenuItem setGroup = MakeItem("Set group", LucideIcons.Group);
         foreach (GroupMenuItem group in editor.SoundList.MenuFor([.. paths]))
         {
@@ -159,6 +181,15 @@ public partial class MusicSideView : UserControl
         delete.Classes.Add("warning");
         delete.Click += (_, _) => _ = editor.DeleteSounds([.. paths]);
         menu.Items.Add(delete);
+    }
+
+    private static void PlayPath(MusicEditorViewModel editor, string path)
+    {
+        SoundItem? item = editor.SoundList.Sounds.FirstOrDefault(sound => sound.Path == path);
+        if (item is not null)
+        {
+            editor.SoundList.TogglePlay(item);
+        }
     }
 
     private static MenuItem MakeItem(string header, Geometry icon)

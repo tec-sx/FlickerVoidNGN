@@ -13,6 +13,36 @@
   <UserControl.Styles>
     <Style Selector="ListBox.sounds > ListBoxItem">
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Stretch" />
+    </Style>
+    <!-- A playing sound's row fills faintly from the left as it plays. -->
+    <Style Selector="Border.soundProgress">
+      <Setter Property="Background" Value="{DynamicResource EditorFillBrush}" />
+    </Style>
+    <!-- The play button before a sound's bars: faint until the row is hovered, in the accent while it plays. -->
+    <Style Selector="Button.soundPlay">
+      <Setter Property="Width" Value="18" />
+      <Setter Property="Height" Value="18" />
+      <Setter Property="MinHeight" Value="18" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Foreground" Value="{DynamicResource EditorHintBrush}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.soundPlay PathIcon">
+      <Setter Property="Width" Value="9" />
+      <Setter Property="Height" Value="9" />
+    </Style>
+    <Style Selector="ListBoxItem:pointerover Button.soundPlay">
+      <Setter Property="Foreground" Value="{DynamicResource EditorTextBrush}" />
+    </Style>
+    <Style Selector="Button.soundPlay.playing">
+      <Setter Property="Foreground" Value="{DynamicResource EditorAccentBrush}" />
+    </Style>
+    <Style Selector="Button.soundPlay:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource EditorHoverBrush}" />
     </Style>
     <!-- Design 10's group pills: 22 px, radius 11, a hairline; the shown one in the accent's tint with a close mark. -->
     <Style Selector="Button.pill">
@@ -47,7 +77,13 @@
     </Style>
   </UserControl.Styles>
   <Border Classes="well">
-    <Grid RowDefinitions="*,1,440">
+    <!-- The cards over the lists, sharing the column's height half and half until the line between them is dragged. -->
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="*" MinHeight="120" />
+        <RowDefinition Height="1" />
+        <RowDefinition Height="*" MinHeight="120" />
+      </Grid.RowDefinitions>
       <DockPanel Grid.Row="0">
         <Border DockPanel.Dock="Top" Classes="dockTabs">
           <DockPanel>
@@ -416,7 +452,7 @@
           </DockPanel>
         </Panel>
       </DockPanel>
-      <Border Grid.Row="1" Background="{DynamicResource EditorLineBrush}" />
+      <GridSplitter Grid.Row="1" ResizeDirection="Rows" />
       <DockPanel Grid.Row="2" DataContext="{Binding SoundList}" x:DataType="coremusic:SoundListViewModel">
         <Border DockPanel.Dock="Top" Classes="dockTabs">
           <DockPanel>
@@ -475,15 +511,29 @@
               </ListBox.ContextFlyout>
               <ListBox.ItemTemplate>
                 <DataTemplate DataType="coremusic:SoundItem">
-                  <DockPanel Background="Transparent" PointerPressed="HandleItemPressed" PointerMoved="HandleItemMoved" ToolTip.Tip="{Binding Path}">
-                    <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Classes="hint small" Classes.accent="{Binding IsStretched}" VerticalAlignment="Center" Margin="8,0,0,0" />
-                    <Border DockPanel.Dock="Right" Classes="chip groupTag" IsVisible="{Binding HasGroup}" Margin="6,0,0,0">
-                      <TextBlock Classes="hint small" Text="{Binding Group}" VerticalAlignment="Center" />
+                  <!-- A row: how far its playing has got as a faint fill under it, then its icon, name, group, play button and bars. -->
+                  <Panel Background="Transparent" PointerPressed="HandleItemPressed" PointerMoved="HandleItemMoved" ToolTip.Tip="{Binding Path}">
+                    <Border Classes="soundProgress" Margin="-8,0" IsVisible="{Binding IsPlaying}" RenderTransformOrigin="0%,50%">
+                      <Border.RenderTransform><ScaleTransform ScaleX="{Binding Progress}" ScaleY="1" /></Border.RenderTransform>
                     </Border>
-                    <PathIcon Classes="small" DockPanel.Dock="Left" Margin="0,0,7,0" Data="{x:Static shell:LucideIcons.AudioLines}"
-                              Foreground="{Binding TintKey, Converter={x:Static music:LayerTint.BrushByKey}}" />
-                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                  </DockPanel>
+                    <DockPanel VerticalAlignment="Center">
+                      <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Classes="hint small" Classes.accent="{Binding IsStretched}" VerticalAlignment="Center"
+                                 Margin="4,0,0,0" Opacity="{Binding Pulse}" />
+                      <Button DockPanel.Dock="Right" Classes="soundPlay" Classes.playing="{Binding IsPlaying}" Click="HandleSoundPlay"
+                              ToolTip.Tip="Play it: a loop plays until stopped, a stinger once. Double-clicking the row does the same.">
+                        <Panel>
+                          <PathIcon Data="{x:Static shell:LucideIcons.Play}" IsVisible="{Binding !IsPlaying}" />
+                          <PathIcon Data="{x:Static shell:LucideIcons.Stop}" IsVisible="{Binding IsPlaying}" />
+                        </Panel>
+                      </Button>
+                      <Border DockPanel.Dock="Right" Classes="chip groupTag" IsVisible="{Binding HasGroup}" Margin="6,0,2,0">
+                        <TextBlock Classes="hint small" Text="{Binding Group}" VerticalAlignment="Center" />
+                      </Border>
+                      <PathIcon Classes="small" DockPanel.Dock="Left" Margin="0,0,7,0" Data="{x:Static shell:LucideIcons.AudioLines}"
+                                Foreground="{Binding TintKey, Converter={x:Static music:LayerTint.BrushByKey}}" />
+                      <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Opacity="{Binding Pulse}" />
+                    </DockPanel>
+                  </Panel>
                 </DataTemplate>
               </ListBox.ItemTemplate>
             </ListBox>

@@ -285,6 +285,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         }
 
         Transport.Tick(elapsed);
+        SoundList.Tick(elapsed);
         double bars = Transport.BarSeconds > 0 ? elapsed.TotalSeconds / Transport.BarSeconds : 0;
         ShotLaneViewModel shots = Arrangement.Shots;
         bool drawn = shots.Lane.Items.Count > 0;
@@ -1180,5 +1181,9 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
 
     partial void OnDockHeightChanged(double value) => _services.SetDockHeight?.Invoke(value);
 
-    public void Dispose() => Transport.Close();
+    public void Dispose()
+    {
+        SoundList.StopPlaying();
+        Transport.Close();
+    }
 }
