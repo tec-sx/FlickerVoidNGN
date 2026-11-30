@@ -246,6 +246,11 @@ public sealed class TimelineLanes : TimelineControl
         using DrawingContext.PushedState clip = context.PushClip(area);
         TimelineDrawing.Grid(context, _ticks, timeline.Range, area, colors.Line);
         Color tint = ThemeColors.Find(this, row.Lane.Tint);
+        if (row.Lane.Blocked is { } blocked)
+        {
+            DrawBlocked(context, area, blocked, tint, colors);
+        }
+
         LanePaint paint = new()
         {
             Tint = tint,
@@ -259,19 +264,46 @@ public sealed class TimelineLanes : TimelineControl
         };
         foreach (TimelineItem item in row.Lane.Items)
         {
-            if (item.End < timeline.Range.MinTime || item.Start > timeline.Range.MaxTime)
+            if (item.GetDrawnEnd(timeline.Range.PixelsPerUnit) < timeline.Range.MinTime || item.Start > timeline.Range.MaxTime)
             {
                 continue;
             }
 
+            double end = item.GetDrawnEnd(timeline.Range.PixelsPerUnit);
             double left = Math.Round(timeline.Range.ToX(item.Start));
-            double right = Math.Round(timeline.Range.ToX(item.End));
+            double right = Math.Round(timeline.Range.ToX(end));
             Rect span = new(left, area.Top, Math.Max(right - left, 0), area.Height);
             ILaneItemPainter painter = TimelinePainters.Find(item.Kind);
             painter.Paint(context, item, span, paint);
         }
 
         TimelineDrawing.HorizontalLine(context, colors.Line, area.Bottom - 1, area.Left, area.Right);
+    }
+
+    /// <summary>
+    /// A lane that takes no items: thin stripes of its colour across it at 135 degrees, lighter than its ground, and why on a chip at
+    /// the left of the view, so the reason reads wherever the lane is scrolled.
+    /// </summary>
+    private static void DrawBlocked(DrawingContext context, Rect area, string reason, Color tint, StyledColors colors)
+    {
+        Color wash = ThemeColors.Fade(tint, 0.06);
+        context.DrawRectangle(TimelineDrawing.Brush(wash), null, area);
+        Color stripe = ThemeColors.Fade(tint, 0.16);
+        IPen pen = TimelineDrawing.Pen(stripe, 1);
+        double step = 9;
+        for (double offset = -area.Height; offset < area.Width + area.Height; offset += step)
+        {
+            Point from = new(area.X + offset, area.Bottom);
+            Point to = new(area.X + offset + area.Height, area.Top);
+            context.DrawLine(pen, from, to);
+        }
+
+        FormattedText text = TimelineDrawing.Text(reason, 11, colors.MutedText, FontWeight.Medium);
+        double width = text.Width + 16;
+        double height = text.Height + 6;
+        Rect chip = new(area.X + 10, area.Y + Math.Round((area.Height - height) / 2), width, height);
+        context.DrawRectangle(TimelineDrawing.Brush(colors.Panel), TimelineDrawing.Pen(stripe, 1), chip, 3, 3);
+        context.DrawText(text, new Point(chip.X + 8, chip.Y + 3));
     }
 
     /// <summary>

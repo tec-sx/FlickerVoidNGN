@@ -19,6 +19,8 @@ public sealed class ArrangementTimeline
     /// <summary>The height of the row under the layers that adds one, as a click or a sound dropped on it does.</summary>
     public const double AddLaneHeight = 40;
 
+    private const double SecondsPerHour = 3600;
+
     /// <summary>The shortest a layer's lane gets with Ctrl and the wheel, where its header shows only its name.</summary>
     public const double MinLaneHeight = 56;
 
@@ -40,7 +42,7 @@ public sealed class ArrangementTimeline
     {
         Arrangement = arrangement;
         _catalog = catalog;
-        Shots = new ShotLaneViewModel(arrangement, path, FindPeaks);
+        Shots = new ShotLaneViewModel(arrangement, path, FindPeaks, MeasureLength);
         Timeline = new TimelineViewModel(MakeScale(arrangement, MusicQuantize.Bar), range ?? new TimeRange { Earliest = 0 });
         Refresh();
     }
@@ -49,7 +51,7 @@ public sealed class ArrangementTimeline
 
     public TimelineViewModel Timeline { get; }
 
-    /// <summary>The lane of the shots the preview fires, under the layers of an arrangement with a tempo.</summary>
+    /// <summary>The lane of the shots the preview fires, under the layers.</summary>
     public ShotLaneViewModel Shots { get; }
 
     /// <summary>The empty row under the layers, above the shots, whose header adds a layer and where a sound dropped makes one.</summary>
@@ -109,10 +111,7 @@ public sealed class ArrangementTimeline
 
         AddMarkers();
         Timeline.Lanes.Add(AddLane);
-        if (HasGrid)
-        {
-            Timeline.Lanes.Add(Shots.Lane);
-        }
+        Timeline.Lanes.Add(Shots.Lane);
 
         Timeline.Regions.Clear();
         for (int index = 0; index < Arrangement.Cues.Count; index++)
@@ -232,13 +231,18 @@ public sealed class ArrangementTimeline
         return Math.Max(1, bars);
     }
 
-    /// <summary>A sound's length in bars of the arrangement, as it plays once; null when it can't be read or without a tempo.</summary>
+    /// <summary>A sound's length in units of the timeline as it plays once: bars, or hours without a tempo; null when it can't be read.</summary>
     public double? MeasureLength(string sound)
     {
         ClipInfo? info = _catalog.Find(sound);
-        if (info is null || !HasGrid)
+        if (info is null)
         {
             return null;
+        }
+
+        if (!HasGrid)
+        {
+            return info.Seconds / SecondsPerHour;
         }
 
         double barSeconds = 60 / Arrangement.Tempo * Arrangement.BeatsPerBar;
@@ -285,6 +289,24 @@ public sealed class ArrangementTimeline
         return live is not null && IsNamed(live, fill.Cue) && before && !after;
     }
 
+    /// <summary>What a scatter layer's lane says over its stripes: the sounds it throws, and that it takes no loops; null for another layer.</summary>
+    public static string? DescribeScatter(MusicLayer layer)
+    {
+        if (!layer.Scatters)
+        {
+            return null;
+        }
+
+        if (layer.ScatterSounds.Count == 0)
+        {
+            return "Scatter: drop sounds here to throw them · no loops";
+        }
+
+        IEnumerable<string> names = layer.ScatterSounds.Select(Path.GetFileNameWithoutExtension).OfType<string>();
+        string joined = string.Join(", ", names);
+        return $"Scatter: {joined} · no loops";
+    }
+
     private TimelineLane MakeLane(MusicLayer layer, int index)
     {
         TimelineLane lane = new()
@@ -294,6 +316,7 @@ public sealed class ArrangementTimeline
             Icon = layer.Icon.Length > 0 ? layer.Icon : null,
             Tint = LayerTint(index),
             Height = LaneHeight,
+            Blocked = DescribeScatter(layer),
         };
 
         foreach (MusicClip clip in layer.Clips)

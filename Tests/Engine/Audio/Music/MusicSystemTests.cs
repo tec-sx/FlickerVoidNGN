@@ -342,13 +342,26 @@ public sealed class MusicSystemTests : IDisposable
     {
         _builder.Audio.SpawnListener();
         string bark = _builder.Audio.WithSound("Bark", "\"bus\": \"Ambience\", \"maxDistance\": 100", 0.5f);
-        string music = _builder.WithArrangement("Ambience", $$"""{ "name": "Dogs", "scatter": "{{bark}}", "everyMin": 0.5, "everyMax": 0.5, "nearDistance": 2, "farDistance": 4 }""", "\"tempo\": 0, \"bus\": \"Ambience\"");
+        string music = _builder.WithArrangement("Ambience", $$"""{ "name": "Dogs", "scatters": true, "scatterSounds": [ "{{bark}}" ], "scatterSeed": 3, "everyMin": 0.5, "everyMax": 0.5, "nearDistance": 2, "farDistance": 4 }""", "\"tempo\": 0, \"bus\": \"Ambience\"");
 
         _builder.Music.Play(music);
         _builder.PlayFor(48000);
 
         _builder.HeardAt(12000).Should().Be(0);
         MathF.Abs(_builder.HeardAt(40000)).Should().BeGreaterThan(0);
+    }
+
+    [Fact]
+    public void KeepsAScatterLayerQuietWhileItsScatterIsOff()
+    {
+        _builder.Audio.SpawnListener();
+        string bark = _builder.Audio.WithSound("Bark", "\"bus\": \"Ambience\", \"maxDistance\": 100", 0.5f);
+        string music = _builder.WithArrangement("Ambience", $$"""{ "name": "Dogs", "scatters": false, "scatterSounds": [ "{{bark}}" ], "everyMin": 0.5, "everyMax": 0.5 }""", "\"tempo\": 0, \"bus\": \"Ambience\"");
+
+        _builder.Music.Play(music);
+        _builder.PlayFor(48000);
+
+        _builder.HeardAt(40000).Should().Be(0);
     }
 
     [Fact]

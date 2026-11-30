@@ -68,7 +68,7 @@
     <Style Selector="Button.pill.dashed">
       <Setter Property="BorderBrush" Value="{DynamicResource EditorLineBrush}" />
     </Style>
-    <!-- The Layer tab's rarer values (conditions, timing, scatter, distances) start folded under the design's three cards. -->
+    <!-- The Layer tab's rarer values (conditions, timing) start folded under the design's three cards. -->
     <Style Selector="ItemsControl.moreCards controls|PanelCard">
       <Setter Property="IsExpanded" Value="False" />
     </Style>
@@ -270,6 +270,16 @@
                   </controls:PanelRow>
                 </controls:PanelCard>
                 <ItemsControl Classes="moreCards" ItemsSource="{Binding Forms}" />
+                <!-- Scatter: a switch that trades the layer's loops for single sounds thrown around the listener, then their values. -->
+                <controls:PanelCard x:Name="ScatterCard" Header="Scatter" Icon="{x:Static shell:LucideIcons.Scatter}" IsExpanded="{Binding Scatters, Mode=OneWay}" Summary="{Binding ScatterSummary}" ShowsMenu="False">
+                  <StackPanel>
+                    <controls:PanelRow Label="Scatter" ToolTip.Tip="Throws single sounds around the listener while the layer plays, in place of loops; turning it on over loops asks first, as they go.">
+                      <ToggleSwitch x:Name="ScatterSwitch" Classes="fill" IsChecked="{Binding Scatters}" OnContent="On" OffContent="Off" />
+                    </controls:PanelRow>
+                    <ItemsControl ItemsSource="{Binding ScatterForm.Fields}" IsVisible="{Binding Scatters}" />
+                    <TextBlock Classes="hint small" TextWrapping="Wrap" Margin="0,4,0,0" Text="{Binding ScatterText}" />
+                  </StackPanel>
+                </controls:PanelCard>
               </StackPanel>
             </ScrollViewer>
           </DockPanel>

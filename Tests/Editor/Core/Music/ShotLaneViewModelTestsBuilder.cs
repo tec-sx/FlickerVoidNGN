@@ -25,7 +25,10 @@ internal sealed class ShotLaneViewModelTestsBuilder
 
     public const string Path = "Music/Street.fvmusic";
 
-    public ShotLaneViewModel Build() => new(Arrangement, Path);
+    /// <summary>Each sound's length in units of the timeline, as the arrangement measures it; none known by default.</summary>
+    public Dictionary<string, double> Lengths { get; } = [];
+
+    public ShotLaneViewModel Build() => new(Arrangement, Path, measure: sound => Lengths.TryGetValue(sound, out double length) ? length : null);
 
     public static MusicShotEvent Queued(string shot, double wait, double length) => new(Path, shot, MusicShotEventKind.Queued, wait, length);
 

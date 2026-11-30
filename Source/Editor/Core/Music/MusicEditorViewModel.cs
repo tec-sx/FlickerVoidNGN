@@ -258,14 +258,14 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         return Prompts.AskDeleteCue(cue, clips);
     }
 
-    Task<bool> IArrangementPrompts.Confirm(string question, string detail, string yes)
+    Task<bool> IArrangementPrompts.Confirm(string question, string detail, string yes, string no)
     {
         if (Prompts is null)
         {
             return Task.FromResult(false);
         }
 
-        return Prompts.Confirm(question, detail, yes);
+        return Prompts.Confirm(question, detail, yes, no);
     }
 
     Task<string?> IArrangementPrompts.AskName(string question, string name)
@@ -405,7 +405,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
     public bool PressKey(int number) => CueBar.PressKey(number);
 
     /// <summary>
-    /// Drops a sound on the lanes: on a layer's lane a clip, on a fills lane a fill, below them a new layer named after it. A sound in
+    /// Drops a sound on the lanes: on a layer's lane a clip (on a scatter layer's, one more sound for it to throw), on a fills lane a fill, below them a new layer named after it. A sound in
     /// no group joins the group of the lane it lands on; one in another group moves to it only when the user says so.
     /// </summary>
     public async Task DropSound(string file, TimelineLane? lane, double time)
@@ -414,6 +414,10 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         {
             case ShotLaneViewModel:
                 AddShot(file);
+                break;
+            case MusicLayer { Scatters: true } scatter:
+                Edits.AddScatterSound(scatter, file);
+                Select(scatter);
                 break;
             case MusicLayer layer:
                 if (!await JoinGroup(file, layer.Group, layer))
@@ -901,11 +905,26 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         RefreshRows();
     }
 
+    /// <summary>Asks before scatter takes a layer's loops away.</summary>
+    private Task<bool> ConfirmScatter(MusicLayer layer, int loops)
+    {
+        if (Prompts is null)
+        {
+            return Task.FromResult(true);
+        }
+
+        string unit = loops == 1 ? "loop" : "loops";
+        string name = layer.Name.Length > 0 ? layer.Name : "this layer";
+        string question = $"Scatter {name}? Its {loops} {unit} will be lost.";
+        return Prompts.Confirm(question, "A scatter layer throws single sounds around the listener and holds no loops.", "Yes", "No");
+    }
+
     private MusicLayerViewModel MakeLayer(MusicLayer layer)
     {
         MusicLayerViewModel model = new(layer, _layerType, Edited, _files, () => _arrangement.Tempo, () => _arrangement.Bus, _hold, Groups);
         model.MixChanged += changed => Mixer.PushLayer(changed);
         model.GroupChanged += changed => _ = OfferGroup(changed.Layer);
+        model.ConfirmScatter = loops => ConfirmScatter(layer, loops);
         return model;
     }
 

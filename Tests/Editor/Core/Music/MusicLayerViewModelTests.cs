@@ -17,12 +17,57 @@ public sealed class MusicLayerViewModelTests
         MusicLayerViewModel layer = builder.Build(new MusicLayer { Name = "Bass" });
 
         layer.Triggers.Fields.Select(field => field.Label).Should().Equal("Triggers");
-        layer.Forms.Select(form => form.Title).Should().Equal("Plays only when", "Timing", "Scatter", "Where");
-        layer.Forms.Select(form => form.Icon).Should().Equal("Branch", "Timer", "Scatter", "Where");
-        IEnumerable<string> labels = layer.Forms.SelectMany(form => form.Fields).Select(field => field.Label);
-        labels.Should().NotContain(["Name", "Group", "Fill Group", "Triggers", "Gain", "Bus", "Icon", "Clips", "Fills"], "the name, the groups and the triggers have their own cards, the gain is set on the header and in the mixer, the bus under Routing, the icon on the panel's header, clips and fills on the timeline");
+        layer.Forms.Select(form => form.Title).Should().Equal("Plays only when", "Timing");
+        layer.Forms.Select(form => form.Icon).Should().Equal("Branch", "Timer");
+        IEnumerable<string> labels = layer.Forms.Append(layer.ScatterForm).SelectMany(form => form.Fields).Select(field => field.Label);
+        labels.Should().NotContain(["Name", "Group", "Fill Group", "Triggers", "Gain", "Bus", "Icon", "Clips", "Fills", "Scatters"], "the name, the groups, the triggers and the scatter switch have their own cards, the gain is set on the header and in the mixer, the bus under Routing, the icon on the panel's header, clips and fills on the timeline");
         labels.Should().OnlyHaveUniqueItems("a value is edited in one card");
         layer.PlaysWhenText.Should().Be("No tags: the layer plays in every cue it has clips in.");
+    }
+
+    [Fact]
+    public void ShowsTheScatterValuesWithTheSeedOnlyForARandomOrder()
+    {
+        MusicLayerViewModelTestsBuilder builder = new();
+        MusicLayerViewModel dogs = builder.Build(new MusicLayer { Name = "Dogs", Scatters = true, ScatterSounds = ["Sounds/Dog.fvsound"] });
+
+        IEnumerable<string> random = dogs.ScatterForm.Fields.Select(field => field.Label).ToList();
+        dogs.Layer.ScatterOrder = MusicScatterOrder.PingPong;
+        dogs.Refresh(builder.Arrangement);
+        IEnumerable<string> pingPong = dogs.ScatterForm.Fields.Select(field => field.Label).ToList();
+
+        random.Should().Equal("Scatter Sounds", "Scatter Order", "Scatter Seed", "Every Min", "Every Max", "Near Distance", "Far Distance");
+        pingPong.Should().NotContain("Scatter Seed");
+        dogs.ScatterText.Should().Be("Every 10 to 30 s one of its 1 sound plays 5 to 15 m away, back and forth.");
+    }
+
+    [Fact]
+    public async Task TurningScatterOnOverLoopsAsksFirstAndTakesTheLoopsAway()
+    {
+        MusicLayerViewModelTestsBuilder builder = new();
+        MusicLayerViewModel bass = builder.Build(new MusicLayer { Name = "Bass", Clips = [new MusicClip { Sound = "Bass.ogg", Bar = 1, Bars = 8 }] });
+        List<int> asked = [];
+        bool answer = false;
+        bass.ConfirmScatter = loops =>
+        {
+            asked.Add(loops);
+            return Task.FromResult(answer);
+        };
+
+        await bass.SetScatters(true);
+        bass.Layer.Scatters.Should().BeFalse("the answer was no");
+        bass.Layer.Clips.Should().ContainSingle();
+        answer = true;
+        await bass.SetScatters(true);
+
+        asked.Should().Equal(1, 1);
+        bass.Layer.Scatters.Should().BeTrue();
+        bass.Layer.Clips.Should().BeEmpty();
+        bass.Scatters.Should().BeTrue();
+        builder.Edits.Should().Be(1);
+        await bass.SetScatters(false);
+        asked.Should().HaveCount(2, "turning it off or on over no loops asks nothing");
+        bass.Layer.Scatters.Should().BeFalse();
     }
 
     [Fact]
@@ -89,7 +134,7 @@ public sealed class MusicLayerViewModelTests
     {
         MusicLayerViewModelTestsBuilder builder = new();
         MusicLayerViewModel bass = builder.Build(new MusicLayer { Name = "Bass" });
-        MusicLayerViewModel dogs = builder.Build(new MusicLayer { Name = "Dogs", Scatter = "Sounds/Dog.fvsound" });
+        MusicLayerViewModel dogs = builder.Build(new MusicLayer { Name = "Dogs", Scatters = true, ScatterSounds = ["Sounds/Dog.fvsound"] });
         MusicLayerViewModel drums = builder.Build(new MusicLayer { Name = "Drums", Icon = "Drum" });
 
         new[] { bass.Icon, dogs.Icon, drums.Icon }.Should().Equal("Clip", "Scatter", "Drum");
@@ -115,7 +160,7 @@ public sealed class MusicLayerViewModelTests
         MusicLayerViewModel drums = builder.Build(new MusicLayer { Name = "Drums", Clips = [new MusicClip { Sound = "Drums.ogg", Bar = 5, Bars = 4 }] });
         MusicLayerViewModel pad = builder.Build(new MusicLayer { Name = "Pad", Clips = [new MusicClip { Sound = "Pad.ogg" }], When = fromDusk, Triggers = [new Tag("Music.Pad")] });
         MusicLayerViewModel hits = builder.Build(new MusicLayer { Name = "Hits" });
-        MusicLayerViewModel dogs = builder.Build(new MusicLayer { Name = "Dogs", Scatter = "Sounds/Dog.fvsound" });
+        MusicLayerViewModel dogs = builder.Build(new MusicLayer { Name = "Dogs", Scatters = true, ScatterSounds = ["Sounds/Dog.fvsound"] });
         MusicLayerViewModel hats = builder.Build(new MusicLayer { Name = "Hats", Triggers = [new Tag("Music.Hats")] });
         MusicLayerViewModel[] layers = [bass, drums, pad, hits, dogs, hats];
 

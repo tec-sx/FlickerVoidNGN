@@ -105,6 +105,38 @@ public sealed class MusicEditorViewModelTests
     }
 
     [Fact]
+    public async Task AScatterLayerTakesNoClipsAndASoundDroppedOnItJoinsItsSounds()
+    {
+        using MusicEditorViewModelTestsBuilder builder = new();
+        builder.WithLayer("Dogs");
+        builder.Arrangement.Layers[0].Scatters = true;
+        MusicEditorViewModel editor = builder.Build();
+
+        MusicClip? empty = editor.Edits.AddEmptyClip(builder.Arrangement.Layers[0], 1);
+        await editor.DropSound("Sounds/Bark.fvsound", editor.Timeline.Lanes[0], 2);
+        await editor.DropSound("Sounds/Bark.fvsound", editor.Timeline.Lanes[0], 3);
+
+        empty.Should().BeNull();
+        builder.Arrangement.Layers[0].Clips.Should().BeEmpty();
+        builder.Arrangement.Layers[0].ScatterSounds.Should().Equal("Sounds/Bark.fvsound");
+        editor.Timeline.Lanes[0].Blocked.Should().Be("Scatter: Bark · no loops");
+    }
+
+    [Fact]
+    public async Task TurningScatterOnOverLoopsAsksYesOrNoNamingThem()
+    {
+        using MusicEditorViewModelTestsBuilder builder = new();
+        builder.WithCue("Street", 1, 4).WithLayer("Bass", MusicEditorViewModelTestsBuilder.Clip(1, 4));
+        MusicEditorViewModel editor = builder.Build();
+        builder.Prompts.Confirm("Scatter Bass? Its 1 loop will be lost.", "A scatter layer throws single sounds around the listener and holds no loops.", "Yes", "No").Returns(true);
+
+        await editor.Layers[0].SetScatters(true);
+
+        builder.Arrangement.Layers[0].Clips.Should().BeEmpty();
+        editor.Timeline.Lanes[0].Blocked.Should().NotBeNull();
+    }
+
+    [Fact]
     public void ShowsACuePickedOnTheTimelineInTheCueTabAndAMarkerInTheMarkerTab()
     {
         using MusicEditorViewModelTestsBuilder builder = new();

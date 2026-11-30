@@ -347,6 +347,24 @@ public sealed class MusicSequencerTests
     }
 
     [Fact]
+    public void FiresAShotAtOnceInAnArrangementOnTheHours()
+    {
+        _builder.WithoutTempo();
+        _builder.WithLayer("Bed", Clip("Bass", 1, 1));
+        _builder.WithShot("Bell", "Hit");
+        _builder.Build();
+        _builder.PlayUntilBar(4);
+        long fired = _builder.Heard;
+
+        _builder.FireShot("Bell");
+        _builder.PlayUntilBar(5);
+
+        MusicVoiceStart shot = _builder.StartsOfSound("Hit").Should().ContainSingle().Subject;
+        shot.Frame.Should().BeInRange(fired, fired + (2 * MusicSequencerTestsBuilder.Lookahead));
+        _builder.Shots.Select(each => each.Kind).Should().StartWith([MusicShotEventKind.Queued, MusicShotEventKind.Started]);
+    }
+
+    [Fact]
     public void TellsAQueuedShotsWaitAndEachShotsLengthInBars()
     {
         _builder.WithSound("Hit", 1.5);

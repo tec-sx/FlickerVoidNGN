@@ -174,6 +174,18 @@ public sealed class ArrangementEdits : ITimelineEditor
         return clip;
     }
 
+    /// <summary>Adds a sound to those a scatter layer throws, once.</summary>
+    public void AddScatterSound(MusicLayer layer, string sound)
+    {
+        if (layer.ScatterSounds.Contains(sound, StringComparer.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        layer.ScatterSounds.Add(sound);
+        Changed();
+    }
+
     /// <summary>
     /// Gives one section of a loop another sound, keeping its bars: a shorter sound repeats to fill them, a longer one is cut, and
     /// the sections before and after keep theirs, so the sounds play one after another. A clip of one section is changed in place;
@@ -215,7 +227,7 @@ public sealed class ArrangementEdits : ITimelineEditor
     /// </summary>
     public MusicClip? AddEmptyClip(MusicLayer layer, double time)
     {
-        if (!_timeline.HasGrid)
+        if (!_timeline.HasGrid || layer.Scatters)
         {
             return null;
         }

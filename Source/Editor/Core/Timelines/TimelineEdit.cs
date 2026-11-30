@@ -236,7 +236,8 @@ public static class TimelineEdit
     {
         if (!item.IsPoint)
         {
-            return HitSpan(range, item.Start, item.End, x, item.CanResize);
+            double end = item.GetDrawnEnd(range.PixelsPerUnit);
+            return HitSpan(range, item.Start, end, x, item.CanResize);
         }
 
         double at = range.ToX(item.Start);

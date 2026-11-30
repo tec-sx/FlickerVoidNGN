@@ -869,43 +869,50 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
         }
     }
 
-    private double NextWait(MusicLayer layer)
+    private static double NextWait(MusicLayer layer, Random random)
     {
         float longest = Math.Max(layer.EveryMin, layer.EveryMax);
-        return layer.EveryMin + (_random.NextDouble() * (longest - layer.EveryMin));
+        return layer.EveryMin + (random.NextDouble() * (longest - layer.EveryMin));
     }
 
-    /// <summary>Throws the sounds of the scatter layers wanted around the listener, each after a random wait.</summary>
+    /// <summary>Throws the sounds of the scatter layers wanted around the listener, each after a wait, in the layer's order.</summary>
     private void Scatter(Playing playing, ConditionContext context)
     {
         IReadOnlyList<MusicLayer> layers = playing.Sequencer.Layers;
         for (int index = 0; index < layers.Count; index++)
         {
             MusicLayer layer = layers[index];
-            if (layer.Scatter.Length == 0)
+            bool wanted = layer.IsScattering && IsWanted(layer, context);
+            if (!wanted)
+            {
+                playing.Scatters[index] = null;
+                continue;
+            }
+
+            if (playing.Scatters[index] is not { } scatter)
+            {
+                int seed = layer.ScatterSeed != 0 ? layer.ScatterSeed : _random.Next();
+                Random random = new(seed);
+                MusicScatterPicker picker = new(layer.ScatterOrder, layer.ScatterSounds.Count, random);
+                scatter = new ScatterState(random, picker) { Next = _now + NextWait(layer, random) };
+                playing.Scatters[index] = scatter;
+            }
+
+            if (_now < scatter.Next)
             {
                 continue;
             }
 
-            bool wanted = IsWanted(layer, context);
-            if (wanted && !playing.Scattering[index])
-            {
-                playing.NextScatter[index] = _now + NextWait(layer);
-            }
-
-            playing.Scattering[index] = wanted;
-            if (!wanted || _now < playing.NextScatter[index])
-            {
-                continue;
-            }
-
-            playing.NextScatter[index] = _now + NextWait(layer);
-            double angle = _random.NextDouble() * Math.Tau;
+            scatter.Next = _now + NextWait(layer, scatter.Random);
+            int pick = scatter.Picker.Next();
+            int last = layer.ScatterSounds.Count - 1;
+            string sound = layer.ScatterSounds[Math.Min(pick, last)];
+            double angle = scatter.Random.NextDouble() * Math.Tau;
             float farthest = Math.Max(layer.NearDistance, layer.FarDistance);
-            float distance = layer.NearDistance + (_random.NextSingle() * (farthest - layer.NearDistance));
+            float distance = layer.NearDistance + (scatter.Random.NextSingle() * (farthest - layer.NearDistance));
             (double sin, double cos) = Math.SinCos(angle);
             Vector3 away = new((float)cos * distance, 0, (float)sin * distance);
-            _audio.Play(layer.Scatter, _audio.Listener + away);
+            _audio.Play(sound, _audio.Listener + away);
         }
     }
 
@@ -1017,9 +1024,18 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
         /// <summary>The bar a restored arrangement started from.</summary>
         public double StartBar { get; set; } = 1;
 
-        public double[] NextScatter { get; } = new double[layers];
+        /// <summary>Each scatter layer's throws while it is wanted, by layer; null while it is not.</summary>
+        public ScatterState?[] Scatters { get; } = new ScatterState?[layers];
+    }
 
-        public bool[] Scattering { get; } = new bool[layers];
+    /// <summary>A scatter layer's random, the picker of its next sound and when it throws it.</summary>
+    private sealed class ScatterState(Random random, MusicScatterPicker picker)
+    {
+        public Random Random { get; } = random;
+
+        public MusicScatterPicker Picker { get; } = picker;
+
+        public double Next { get; set; }
     }
 
     /// <summary>A mixer voice a sequencer started: its layer (-1 for a shot), when it ends (a clip never does by itself) and the gain last sent.</summary>

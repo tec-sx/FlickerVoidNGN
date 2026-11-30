@@ -64,6 +64,24 @@ public sealed class ShotLaneViewModelTests
     }
 
     [Fact]
+    public void DrawsAShotOfAnArrangementOnTheHoursAtItsTimeForItsSoundsLengthWideEnoughToRead()
+    {
+        _builder.Arrangement.Tempo = 0;
+        _builder.Arrangement.Cues.Clear();
+        _builder.WithShots("Bell");
+        _builder.Lengths["Music/Bell.ogg"] = 3.0 / 3600;
+        ShotLaneViewModel shots = _builder.Build();
+
+        shots.Handle(ShotLaneViewModelTestsBuilder.Queued("Bell", 0, 0), 18.5);
+        shots.Handle(ShotLaneViewModelTestsBuilder.Started("Bell", 0), 18.5);
+
+        TimelineItem item = shots.Lane.Items.Should().ContainSingle().Subject;
+        (item.Start, item.Label).Should().Be((18.5, "Bell · from 18:30"));
+        item.Length.Should().BeApproximately(3.0 / 3600, 1e-12);
+        item.MinWidth.Should().Be(ShotLaneViewModel.MinWidth);
+    }
+
+    [Fact]
     public void ShowsAShotFiredAgainWhilePlayingAsOneItemRestarted()
     {
         _builder.WithShots("Bell");

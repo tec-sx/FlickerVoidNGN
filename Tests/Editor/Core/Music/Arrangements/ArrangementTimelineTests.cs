@@ -54,6 +54,26 @@ public sealed class ArrangementTimelineTests
     }
 
     [Fact]
+    public void BlocksAScatterLayersLaneNamingWhatItThrows()
+    {
+        _builder.WithLayer("Bass");
+        MusicLayer dogs = _builder.WithLayer("Dogs");
+        dogs.Scatters = true;
+        MusicLayer birds = _builder.WithLayer("Birds");
+        birds.Scatters = true;
+        birds.ScatterSounds = ["Sounds/Robin.fvsound", "Sounds/Crow.fvsound"];
+
+        TimelineViewModel timeline = _builder.Build().Timeline;
+
+        timeline.Lanes.Select(lane => lane.Blocked).Should().Equal(
+            null,
+            "Scatter: drop sounds here to throw them · no loops",
+            "Scatter: Robin, Crow · no loops",
+            null,
+            null);
+    }
+
+    [Fact]
     public void DrawsAClipAsPassesOfItsFileTheFirstNamedAndTheRestLighter()
     {
         _builder.WithSound("Music/BassLoop.ogg", 4);
@@ -276,7 +296,7 @@ public sealed class ArrangementTimelineTests
     }
 
     [Fact]
-    public void PutsTheShotsLaneUnderTheLayersWhenTheArrangementHasATempo()
+    public void PutsTheShotsLaneUnderTheLayersWithATempoOrOnTheHours()
     {
         _builder.WithLayer("Bass");
         ArrangementTimeline arrangement = _builder.Build();
@@ -288,6 +308,6 @@ public sealed class ArrangementTimelineTests
         _builder.Arrangement.Tempo = 0;
         arrangement.Refresh();
 
-        arrangement.Timeline.Lanes.Select(lane => lane.Name).Should().Equal("Bass", "Add layer");
+        arrangement.Timeline.Lanes.Select(lane => lane.Name).Should().Equal("Bass", "Add layer", "Shots");
     }
 }

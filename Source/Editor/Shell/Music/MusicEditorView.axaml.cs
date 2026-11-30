@@ -89,14 +89,14 @@ public partial class MusicEditorView : UserControl, IArrangementPrompts
     }
 
     /// <summary>Asks before a change of sound groups that reaches past what was picked.</summary>
-    public Task<bool> Confirm(string question, string detail, string yes)
+    public Task<bool> Confirm(string question, string detail, string yes, string no = "Cancel")
     {
         if (TopLevel.GetTopLevel(this) is not Window window)
         {
             return Task.FromResult(false);
         }
 
-        return ConfirmPrompt.Ask(window, question, detail, yes);
+        return ConfirmPrompt.Ask(window, question, detail, yes, no);
     }
 
     /// <summary>Asks for a name, such as a new sound group's.</summary>

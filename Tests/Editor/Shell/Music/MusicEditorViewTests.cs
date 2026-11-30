@@ -103,6 +103,29 @@ public sealed class MusicEditorViewTests
     }
 
     [Fact]
+    public async Task TurnsScatterOnFromItsSwitchShowingItsValuesAndHatchingTheLane()
+    {
+        await _builder.Run(() =>
+        {
+            _builder.Editor.SelectLayer(_builder.Editor.Layers[2]);
+            MusicEditorViewTestsBuilder.Settle();
+            PanelCard card = _builder.FindSide<PanelCard>("ScatterCard");
+            card.Summary.Should().Be("Off");
+            card.IsExpanded = true;
+            MusicEditorViewTestsBuilder.Settle();
+            ToggleSwitch scatter = _builder.FindSide<ToggleSwitch>("ScatterSwitch");
+
+            scatter.IsChecked = true;
+            MusicEditorViewTestsBuilder.Settle();
+
+            _builder.Arrangement.Layers[2].Scatters.Should().BeTrue("the Pad layer has no loops, so nothing is asked");
+            card.IsExpanded.Should().BeTrue();
+            card.Summary.Should().Be("On · 0 sounds");
+            _builder.Editor.Timeline.Lanes[2].Blocked.Should().Be("Scatter: drop sounds here to throw them · no loops");
+        });
+    }
+
+    [Fact]
     public async Task MakesAnEmptyClipOnADoubleClickAndOpensTheLanesMenuOnARightClick()
     {
         await _builder.Run(() =>

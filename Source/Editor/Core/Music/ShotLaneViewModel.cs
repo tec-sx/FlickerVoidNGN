@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using FlickerVoid.Editor.Core.Timelines;
 using FlickerVoid.Engine.Audio.Music;
 
@@ -16,20 +18,26 @@ public sealed class ShotLaneViewModel
 
     public const int MostRows = 3;
 
+    /// <summary>The fewest pixels a shot is drawn across, so one of a few seconds on the hours of the day reads.</summary>
+    public const double MinWidth = 88;
+
     /// <summary>The least step back of the playhead between ticks taken for a wrap of the loop, in bars.</summary>
     public const double WrapJump = 0.25;
 
     private readonly MusicArrangement _arrangement;
     private readonly string _path;
     private readonly Func<string, float[]?> _peaks;
+    private readonly Func<string, double?> _measure;
     private readonly List<Run> _runs = [];
     private double _last = double.NaN;
 
-    public ShotLaneViewModel(MusicArrangement arrangement, string path, Func<string, float[]?>? peaks = null)
+    /// <param name="measure">A sound's length in units of the timeline, for the shots the music tells no length of (without a tempo).</param>
+    public ShotLaneViewModel(MusicArrangement arrangement, string path, Func<string, float[]?>? peaks = null, Func<string, double?>? measure = null)
     {
         _arrangement = arrangement;
         _path = path;
         _peaks = peaks ?? (_ => null);
+        _measure = measure ?? (_ => null);
         Lane = new TimelineLane
         {
             Source = this,
@@ -155,7 +163,7 @@ public sealed class ShotLaneViewModel
             }
         }
 
-        Run run = MakeRun(definition, line, Length(shot), true);
+        Run run = MakeRun(definition, line, Length(definition, shot), true);
         run.Wait = shot.Wait;
         _runs.Add(run);
     }
@@ -169,30 +177,54 @@ public sealed class ShotLaneViewModel
         }
 
         _runs.RemoveAll(run => run.Shot == definition);
-        Run playing = MakeRun(definition, start, Length(shot), false);
+        Run playing = MakeRun(definition, start, Length(definition, shot), false);
         playing.Item.Progress = 0;
         _runs.Add(playing);
     }
 
-    private static double Length(MusicShotEvent shot) => shot.Length > 0 ? shot.Length : 1;
+    /// <summary>The shot's length the music told, else its sound's as measured, else a bar.</summary>
+    private double Length(MusicShot definition, MusicShotEvent shot)
+    {
+        if (shot.Length > 0)
+        {
+            return shot.Length;
+        }
+
+        return _measure(definition.Sound) ?? 1;
+    }
 
     private Run MakeRun(MusicShot shot, double start, double length, bool queued)
     {
-        string bar = $"{start + 1:0.##}";
+        string at = DescribeTime(start);
         TimelineItem item = new()
         {
             Source = shot,
             Kind = TimelineKinds.Shot,
             Start = start,
             Length = length,
-            Label = queued ? $"{shot.Name} · bar {bar}" : $"{shot.Name} · from bar {bar}",
+            Label = queued ? $"{shot.Name} · {at}" : $"{shot.Name} · from {at}",
             Icon = queued ? "Hourglass" : null,
             IsQueued = queued,
             CanMove = false,
+            MinWidth = MinWidth,
             Look = _peaks(shot.Sound),
         };
 
         return new Run(shot, item) { Total = length };
+    }
+
+    /// <summary>Where a shot is on the timeline: "bar 5", or "18:30" on the hours of the day.</summary>
+    private string DescribeTime(double start)
+    {
+        if (_arrangement.Tempo > 0)
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"bar {start + 1:0.##}");
+        }
+
+        int minutes = (int)Math.Round(start * 60);
+        int hour = minutes / 60 % 24;
+        int minute = minutes % 60;
+        return string.Create(CultureInfo.InvariantCulture, $"{hour:00}:{minute:00}");
     }
 
     /// <summary>Puts the items on the lane, each in the first of three rows where it overlaps no other; the rest share the last.</summary>

@@ -11,12 +11,26 @@ public sealed class TimelineItem
     /// <summary>The painter's name: "clip", "fill", "key", "marker" and so on.</summary>
     public string Kind { get; init; } = TimelineKinds.Clip;
 
+    /// <summary>The fewest pixels it is drawn and hit across, so a short one (a shot on the hours of the day) still reads; 0 for none.</summary>
+    public double MinWidth { get; init; }
+
     public double Start { get; set; }
 
     /// <summary>The length in the scale's unit; 0 makes a point.</summary>
     public double Length { get; set; }
 
     public double End => Start + Length;
+
+    /// <summary>Where it ends as drawn at a scale: its end, or later so it is at least <see cref="MinWidth"/> pixels across.</summary>
+    public double GetDrawnEnd(double pixelsPerUnit)
+    {
+        if (MinWidth <= 0 || pixelsPerUnit <= 0)
+        {
+            return End;
+        }
+
+        return Math.Max(End, Start + (MinWidth / pixelsPerUnit));
+    }
 
     public bool IsPoint => Length <= 0;
 
