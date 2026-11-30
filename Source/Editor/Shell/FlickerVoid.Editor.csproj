@@ -5,6 +5,10 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
+  <!-- Debug runs JIT everything; without the instrumented tier each method compiles twice, not three times (66 thousand compilations a session in the 2026-11-29 profile). -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+    <TieredPGO>false</TieredPGO>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Controls.ColorPicker" />

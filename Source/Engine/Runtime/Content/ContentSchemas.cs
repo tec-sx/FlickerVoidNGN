@@ -18,6 +18,9 @@ public sealed class ContentSchemas
 
     private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true };
 
+    // Two games, such as the editor's before and after a Compile, may write the same folder at once.
+    private static readonly Lock WriteLock = new();
+
     private readonly Dictionary<string, Func<JsonObject>> _schemas = [];
     private readonly Dictionary<string, Func<JsonTypeInfo>> _files = [];
 
@@ -44,6 +47,17 @@ public sealed class ContentSchemas
 
     /// <summary>Writes every schema into the source folder's schema folder as <c>name.schema.json</c>, leaving unchanged files alone.</summary>
     public void Write(string sourceFolder)
+    {
+        lock (WriteLock)
+        {
+            WriteAll(sourceFolder);
+        }
+    }
+
+    /// <summary>Writes the schemas as <see cref="Write"/> does on a pool thread, as making them all takes a while and only text editors read them.</summary>
+    public Task WriteInBackground(string sourceFolder) => Task.Run(() => Write(sourceFolder));
+
+    private void WriteAll(string sourceFolder)
     {
         string folder = Path.Combine(sourceFolder, FolderName);
         Directory.CreateDirectory(folder);

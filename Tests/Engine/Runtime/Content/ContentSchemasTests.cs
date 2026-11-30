@@ -44,4 +44,22 @@ public sealed class ContentSchemasTests : IDisposable
 
         File.GetLastWriteTimeUtc(path).Should().Be(past, "rewriting it would wake the content builder for nothing");
     }
+
+    [Fact]
+    public async Task WritesInTheBackgroundOffTheCallersThread()
+    {
+        ContentSchemas schemas = new();
+        int caller = Environment.CurrentManagedThreadId;
+        int writer = caller;
+        schemas.Add("mood", () =>
+        {
+            writer = Environment.CurrentManagedThreadId;
+            return new JsonObject { ["type"] = "object" };
+        });
+
+        await schemas.WriteInBackground(_folder);
+
+        writer.Should().NotBe(caller, "making every schema again takes half a second of the editor's UI thread");
+        File.Exists(Path.Combine(_folder, ContentSchemas.FolderName, "mood.schema.json")).Should().BeTrue();
+    }
 }
