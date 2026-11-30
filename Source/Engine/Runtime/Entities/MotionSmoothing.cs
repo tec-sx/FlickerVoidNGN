@@ -46,8 +46,15 @@ public sealed class MotionSmoothing
         }
 
         _shown = false;
-        world.Query(in Smoothed, static (ref Transform transform, ref SmoothedMotion motion) =>
+        long step = _step;
+        world.Query(in Smoothed, (ref Transform transform, ref SmoothedMotion motion) =>
         {
+            if (motion.Step == 0 || motion.Step != step)
+            {
+                // The last step did not see it (it is new, or was nested), so it stands where it was put.
+                return;
+            }
+
             if (Same(transform, motion.Shown))
             {
                 transform = motion.Current;
@@ -96,7 +103,7 @@ public sealed class MotionSmoothing
                 motion.Current = transform;
             }
 
-            if (motion.Step == step)
+            if (motion.Step > 0 && motion.Step == step)
             {
                 transform = Between(motion.Previous, motion.Current, fraction);
             }

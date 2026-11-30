@@ -47,6 +47,34 @@ public sealed class MotionSmoothingTests : IDisposable
     }
 
     [Fact]
+    public void FramesBeforeTheFirstStepLeaveTheMoverWhereItStands()
+    {
+        _builder.Place(new Vector3(5, 0, 0));
+
+        _builder.Tick(0.4);
+        float before = _builder.ShownX;
+        _builder.Tick(0.4);
+        _builder.Tick(0.4);
+
+        before.Should().Be(5, "nothing has stepped it yet");
+        _builder.Found.Should().Equal(5);
+    }
+
+    [Fact]
+    public void AMoverNoLongerNestedStartsWhereItWasLeft()
+    {
+        _builder.Tick(2.5);
+        _builder.Nested();
+        _builder.Tick(2);
+
+        _builder.Unnested(new Vector3(20, 0, 0));
+        _builder.Tick(0.4);
+        _builder.Tick(0.4);
+
+        _builder.Found[^1].Should().Be(20, "it does not go back to where the steps last smoothed it");
+    }
+
+    [Fact]
     public void LeavesANestedMoverToItsParent()
     {
         _builder.Nested();

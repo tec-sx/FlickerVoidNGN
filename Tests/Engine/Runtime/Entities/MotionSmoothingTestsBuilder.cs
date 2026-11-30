@@ -46,6 +46,13 @@ internal sealed class MotionSmoothingTestsBuilder : IDisposable
         return this;
     }
 
+    /// <summary>Takes the mover out from under its parent and puts it somewhere, as getting out of a car does.</summary>
+    public void Unnested(Vector3 position)
+    {
+        Game.World.Remove<NestedUnder>(Mover);
+        Place(position);
+    }
+
     public void Tick(double steps)
     {
         TimeSpan elapsed = Step * steps;
