@@ -9,12 +9,13 @@ using FlickerVoid.Engine.Runtime.Components;
 
 namespace FlickerVoid.Editor.Core.Music;
 
-/// <summary>Finds the music areas of a scene and where their name chips hang in a viewport.</summary>
+/// <summary>Finds the music areas of a scene and where their name chips hang in a viewport, each tag in the colour of what it brings in.</summary>
 public static class MusicAreaLabels
 {
     private static readonly QueryDescription Areas = new QueryDescription().WithAll<MusicArea, TriggerArea, Transform>();
 
-    public static IReadOnlyList<MusicAreaLabel> Collect(World world, EditorCamera camera, int width, int height)
+    /// <summary>The labels of the areas in view; <paramref name="tint"/> gives the theme colour of what a tag brings in, or null.</summary>
+    public static IReadOnlyList<MusicAreaLabel> Collect(World world, EditorCamera camera, int width, int height, Func<string, string?>? tint = null)
     {
         List<MusicAreaLabel> labels = [];
         world.Query(in Areas, (Entity entity, ref MusicArea music, ref TriggerArea area, ref Transform transform) =>
@@ -26,7 +27,8 @@ public static class MusicAreaLabels
             Vector2 pixel = camera.Project(point, width, height);
             if (pixel.X >= 0 && pixel.X <= width && pixel.Y >= 0 && pixel.Y <= height)
             {
-                labels.Add(new MusicAreaLabel(name, string.Join(", ", music.Layers), pixel.X, pixel.Y));
+                List<AreaAsk> asks = [.. music.Asks.Select(tag => new AreaAsk(tag.Name, tint?.Invoke(tag.Name)))];
+                labels.Add(new MusicAreaLabel(name, asks, pixel.X, pixel.Y));
             }
         });
         return labels;

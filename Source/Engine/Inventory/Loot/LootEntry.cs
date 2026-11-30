@@ -7,11 +7,11 @@ namespace FlickerVoid.Engine.Inventory.Loot;
 public sealed class LootEntry
 {
     /// <summary>The <see cref="Items.ItemDefinition"/> data asset given.</summary>
-    [ContentFile(".fvdata")]
+    [ContentFile(".fvdata", DataType = "item")]
     public string Item { get; set; } = string.Empty;
 
     /// <summary>A <see cref="LootTableDefinition"/> rolled instead of giving an item; nest tables to go past three entries.</summary>
-    [ContentFile(".fvdata")]
+    [ContentFile(".fvdata", DataType = "lootTable")]
     public string Table { get; set; } = string.Empty;
 
     /// <summary>Fewest units given, or times the nested table is rolled.</summary>

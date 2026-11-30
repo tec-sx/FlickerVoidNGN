@@ -1,0 +1,17 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="FlickerVoid.Editor.Music.NamePrompt"
+        Title="Name"
+        Width="360" SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner">
+  <!-- Asks for a name, such as a new sound group's, with the one given picked to type over. -->
+  <StackPanel Margin="16" Spacing="12">
+    <TextBlock x:Name="Question" TextWrapping="Wrap" FontWeight="SemiBold" />
+    <TextBox x:Name="NameBox" />
+    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+      <Button Content="OK" Click="HandleOkClick" IsDefault="True" />
+      <Button Content="Cancel" Click="HandleCancelClick" IsCancel="True" />
+    </StackPanel>
+  </StackPanel>
+</Window>

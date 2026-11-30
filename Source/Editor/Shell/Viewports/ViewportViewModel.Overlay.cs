@@ -17,6 +17,9 @@ namespace FlickerVoid.Editor.Viewports;
 
 public sealed partial class ViewportViewModel
 {
+    /// <summary>The theme colour of what a tag brings in, from the music editor open last, for the music areas' chips; null without one.</summary>
+    public Func<string, string?>? MusicTint { get; set; }
+
     /// <summary>
     /// Fills the overlay with this frame's icons, the selection's outline or reach, and the gizmo; in the creator only the selected
     /// part's outline.
@@ -69,12 +72,11 @@ public sealed partial class ViewportViewModel
         }
 
         ShotOverlay.Draw(overlay, world, Timeline);
-        if (Selection.Selected is not { } selected || !world.IsAlive(selected))
+        if (Selection.Selected is not { } selected || !world.IsAlive(selected) || !world.TryGet(selected, out Transform transform))
         {
             return;
         }
 
-        Transform transform = world.Get<Transform>(selected);
         if (Timeline.TryGetKeyTransform(out Transform key))
         {
             transform = key;

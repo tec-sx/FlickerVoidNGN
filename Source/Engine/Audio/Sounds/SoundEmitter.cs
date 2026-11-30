@@ -10,6 +10,6 @@ public struct SoundEmitter
     }
 
     /// <summary>The <c>sound</c> data asset to play, usually a looping one.</summary>
-    [ContentFile(".fvsound", ".fvdata")]
+    [ContentFile(".fvsound", ".fvdata", DataType = "sound")]
     public string Sound { get; set; } = string.Empty;
 }

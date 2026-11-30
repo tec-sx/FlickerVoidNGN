@@ -79,6 +79,21 @@ public sealed class ContentCheckTests : IDisposable
     }
 
     [Fact]
+    public void ReportsADataAssetOfAnotherTypeThanTheValueTakes()
+    {
+        _builder
+            .WithFile("Journeys/Home.fvdata", """{ "type": "journey" }""")
+            .WithFile("Tolls/Bridge.fvdata", """{ "type": "toll", "price": 1 }""")
+            .WithFile("Fares.fvtable", """{ "type": "fare", "rows": { "Short": { "price": 2, "journey": "Journeys/Home.fvdata" }, "Odd": { "price": 2, "journey": "Tolls/Bridge.fvdata" } } }""");
+
+        IReadOnlyList<ContentProblem> problems = _builder.Check();
+
+        ContentProblem problem = problems.Should().ContainSingle().Subject;
+        problem.Path.Should().Be("Fares.fvtable");
+        problem.Message.Should().Contain("Odd").And.Contain("Tolls/Bridge.fvdata, a toll data asset, where a journey goes");
+    }
+
+    [Fact]
     public void ReportsEntitiesNamedThatTheirSceneLacksAndNamesOrSaveIdsTwoShare()
     {
         _builder.WithFile("Scenes/Town.fvscene", """

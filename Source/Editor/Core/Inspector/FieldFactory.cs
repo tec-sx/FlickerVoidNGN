@@ -107,6 +107,6 @@ public static class FieldFactory
             return null;
         }
 
-        return () => files(file.Extensions);
+        return () => files(file.Extensions, file.DataType, file.Kind);
     }
 }

@@ -1,4 +1,5 @@
 using FlickerVoid.Engine.Audio.Mixing;
+using FlickerVoid.Engine.Audio.Mixing.Effects;
 
 namespace FlickerVoid.Engine.Audio.Tests.Mixing;
 
@@ -91,17 +92,17 @@ public sealed class MixerTests
     [Fact]
     public void ScalesABusByItsGainAndEverythingByTheMasters()
     {
-        SoundClip clip = MixerTestsBuilder.Constant(10000);
-        _builder.Play(clip, AudioBus.Music);
-        _builder.Play(clip, AudioBus.Effects);
-        MixerCommand music = MixerCommand.SetBus(AudioBus.Music, 0.5f);
-        MixerCommand master = MixerCommand.SetBus(AudioBus.Master, 0.5f);
+        SoundClip clip = MixerTestsBuilder.Constant(10000, 0.5f);
+        _builder.Play(clip, AudioBusType.Music);
+        _builder.Play(clip, AudioBusType.Effects);
+        MixerCommand music = MixerCommand.SetBus(AudioBusType.Music, 0.5f);
+        MixerCommand master = MixerCommand.SetBus(AudioBusType.Master, 0.5f);
         _builder.Mixer.Send(in music);
         _builder.Mixer.Send(in master);
 
         float[] heard = _builder.Device.Render(512);
 
-        heard[^1].Should().BeApproximately(0.75f, 0.0001f);
+        heard[^1].Should().BeApproximately(0.375f, 0.0001f);
     }
 
     [Fact]
@@ -132,11 +133,11 @@ public sealed class MixerTests
         SoundClip ramp = MixerTestsBuilder.Ramp(900);
         _builder.Play(ramp);
         _builder.Device.Render(256);
-        MixerCommand pause = MixerCommand.PauseBus(AudioBus.Effects, true);
+        MixerCommand pause = MixerCommand.PauseBus(AudioBusType.Effects, true);
         _builder.Mixer.Send(in pause);
 
         float[] paused = _builder.Device.Render(256);
-        MixerCommand resume = MixerCommand.PauseBus(AudioBus.Effects, false);
+        MixerCommand resume = MixerCommand.PauseBus(AudioBusType.Effects, false);
         _builder.Mixer.Send(in resume);
         float[] resumed = _builder.Device.Render(4);
 
@@ -159,8 +160,8 @@ public sealed class MixerTests
     public void DullsABusBelowItsCutoff()
     {
         SoundClip shrill = MixerTestsBuilder.Alternating(100000);
-        _builder.Play(shrill, AudioBus.Ambience);
-        MixerCommand dull = MixerCommand.SetBus(AudioBus.Ambience, 1, 500);
+        _builder.Play(shrill, AudioBusType.Ambience);
+        MixerCommand dull = MixerCommand.SetBus(AudioBusType.Ambience, 1, 500);
         _builder.Mixer.Send(in dull);
 
         float[] heard = _builder.Device.Render(48000);
@@ -184,15 +185,100 @@ public sealed class MixerTests
     }
 
     [Fact]
-    public void KeepsTheOutputWithinFullScale()
+    public void TurnsALoudMixDownInsteadOfClippingIt()
     {
-        SoundClip clip = MixerTestsBuilder.Constant(1000);
-        _builder.Play(clip);
-        _builder.Play(clip);
+        SoundClip tone = MixerTestsBuilder.Sine(4800, 100, 0.8f);
+        _builder.Play(tone);
+        _builder.Play(tone);
 
-        float[] heard = _builder.Device.Render(16);
+        float[] heard = _builder.Device.Render(4800);
 
-        heard.Should().OnlyContain(sample => sample == 1);
+        heard.Should().OnlyContain(sample => MathF.Abs(sample) <= Limiter.FullScale);
+        float[] lastCycle = heard[^960..];
+        float loudest = lastCycle.Max(MathF.Abs);
+        loudest.Should().BeGreaterThan(0.9f, "the limiter holds the mix just under full scale");
+        List<double> gains = [];
+        for (int frame = 4320; frame < 4800; frame++)
+        {
+            double mixed = 1.6 * Math.Sin(2 * Math.PI * 100 * frame / AudioFormat.SampleRate);
+            if (Math.Abs(mixed) > 0.2)
+            {
+                gains.Add(heard[frame * 2] / mixed);
+            }
+        }
+
+        double spread = gains.Max() - gains.Min();
+        spread.Should().BeLessThan(0.05, "the tone is turned down whole, where clipping would flatten its peaks");
+        _builder.Mixer.TakeLimit().Should().BeApproximately(Limiter.FullScale / 1.6f, 0.01f);
+    }
+
+    [Fact]
+    public void LeavesAMixUnderFullScaleUntouched()
+    {
+        SoundClip clip = MixerTestsBuilder.Constant(1000, 0.5f);
+        _builder.Play(clip);
+        _builder.Play(clip, left: 0.5f, right: 0.5f);
+
+        float[] heard = _builder.Device.Render(512);
+
+        heard.Should().OnlyContain(sample => sample == 0.75f);
+        _builder.Mixer.TakeLimit().Should().Be(1);
+    }
+
+    [Fact]
+    public void RaisesTheMixByTheLimitersInputAndHoldsItUnderTheCeilingItIsGiven()
+    {
+        SoundClip clip = MixerTestsBuilder.Constant(96000, 0.25f);
+        _builder.Play(clip);
+        MixerCommand set = MixerCommand.SetLimiter(2, 1);
+        _builder.Mixer.Send(in set);
+
+        _builder.Device.Render(512);
+        float[] raised = _builder.Device.Render(512);
+        MixerCommand lower = MixerCommand.SetLimiter(4, 0.5f);
+        _builder.Mixer.Send(in lower);
+        _builder.Device.Render(512);
+        float[] held = _builder.Device.Render(512);
+
+        raised[^2].Should().BeApproximately(0.5f, 0.0001f, "the input gain comes before the limiter");
+        held.Should().OnlyContain(sample => sample <= 0.5f + 0.0001f);
+        held[^2].Should().BeApproximately(0.5f, 0.0001f);
+    }
+
+    [Fact]
+    public void RampsTheLimitersInputAcrossABlockSoItNeverClicks()
+    {
+        SoundClip clip = MixerTestsBuilder.Constant(96000, 0.25f);
+        _builder.Play(clip);
+        _builder.Device.Render(512);
+        MixerCommand set = MixerCommand.SetLimiter(2, 1);
+        _builder.Mixer.Send(in set);
+
+        float[] heard = _builder.Device.Render(512);
+
+        heard[0].Should().BeLessThan(0.26f);
+        heard[^2].Should().BeApproximately(0.5f, 0.0001f);
+        for (int index = 2; index < heard.Length; index += 2)
+        {
+            float step = heard[index] - heard[index - 2];
+            step.Should().BeLessThan(0.01f);
+        }
+    }
+
+    [Fact]
+    public void BringsTheGainBackAfterALoudPassage()
+    {
+        SoundClip loud = MixerTestsBuilder.Constant(480);
+        SoundClip quiet = MixerTestsBuilder.Constant(96000, 0.5f);
+        _builder.Play(loud);
+        _builder.Play(loud);
+        _builder.Play(quiet, startFrame: 480);
+
+        _builder.Device.Render(480);
+        _builder.Mixer.TakeLimit().Should().BeLessThan(0.6f);
+        float[] later = _builder.Device.Render(TimeSpan.FromSeconds(1.5));
+
+        later[^2].Should().Be(0.5f, "the release has brought the gain back to unity");
     }
 
     [Fact]
@@ -243,8 +329,8 @@ public sealed class MixerTests
     public void FadesAVoiceInFromItsStart()
     {
         SoundClip clip = MixerTestsBuilder.Constant(5000);
-        ClipSource source = new(clip);
-        MixerCommand play = MixerCommand.PlayOnGrid(1, source, AudioBus.Music, 1, 100, 200);
+        SoundClipSource source = new(clip);
+        MixerCommand play = MixerCommand.PlayOnGrid(1, source, AudioBusType.Music, 1, 100, 200);
         _builder.Mixer.Send(in play);
 
         float[] heard = _builder.Device.Render(400);
@@ -259,8 +345,8 @@ public sealed class MixerTests
     {
         SoundClip ramp = MixerTestsBuilder.Ramp(5000);
         _builder.Device.Render(1000);
-        ClipSource source = new(ramp);
-        MixerCommand play = MixerCommand.PlayOnGrid(1, source, AudioBus.Music, 1, 400);
+        SoundClipSource source = new(ramp);
+        MixerCommand play = MixerCommand.PlayOnGrid(1, source, AudioBusType.Music, 1, 400);
         _builder.Mixer.Send(in play);
 
         float[] heard = _builder.Device.Render(4);

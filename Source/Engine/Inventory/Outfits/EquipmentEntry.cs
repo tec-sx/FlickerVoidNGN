@@ -9,6 +9,6 @@ public sealed class EquipmentEntry
     public Tag Slot { get; set; }
 
     /// <summary>The <see cref="Items.ItemDefinition"/> data asset; a carried stack of it is worn.</summary>
-    [ContentFile(".fvdata")]
+    [ContentFile(".fvdata", DataType = "item")]
     public string Item { get; set; } = string.Empty;
 }

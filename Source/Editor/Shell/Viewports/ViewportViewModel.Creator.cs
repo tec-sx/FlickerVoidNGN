@@ -227,6 +227,7 @@ public sealed partial class ViewportViewModel
         OnPropertyChanged(nameof(IsCreating));
         OnPropertyChanged(nameof(CreatorFile));
         NotifyPieces();
+        NotifyMusic();
         MeshTools.Refresh();
     }
 }

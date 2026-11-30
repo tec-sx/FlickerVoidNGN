@@ -1,4 +1,6 @@
 using FlickerVoid.Editor.Core.Menus;
+using FlickerVoid.Editor.Core.Music;
+using FlickerVoid.Engine.Audio.Sounds;
 using FlickerVoid.Engine.Vehicles;
 
 namespace FlickerVoid.Editor.Assets.Tests;
@@ -254,7 +256,7 @@ public sealed class AssetBrowserViewModelTests : IDisposable
         AssetBrowserViewModel browser = _builder.Build();
 
         browser.NewChoices.Select(static choice => $"{choice.Group}/{choice.Name}").Should()
-            .Equal("/Folder", "/Scene", "/Vehicle", "/Building", "/Prop", "/Tree", "Look/Material", "Look/Mood", "Look/Environment", "Look/Lens", "Look/Canvas", "Flow/Flow Graph", "/Mix");
+            .Equal("/Folder", "/Scene", "/Vehicle", "/Building", "/Prop", "/Tree", "Look/Material", "Look/Mood", "Look/Environment", "Look/Lens", "Look/Canvas", "Flow/Flow Graph", "Sound/Music", "Sound/Ambience", "Sound/Mix");
     }
 
     [Fact]
@@ -483,6 +485,18 @@ public sealed class AssetBrowserViewModelTests : IDisposable
         _builder.Exists("Room.fvscene").Should().BeFalse();
     }
 
+    [Fact]
+    public void DeletesAFileAnotherEditorNamesAndListsTheFolderAgain()
+    {
+        AssetBrowserViewModel browser = _builder.WithFile("Music/Loop.wav").WithFile("Music/Bed.wav").Build();
+        browser.SelectedFolder = browser.Folders[0].Children[0];
+
+        browser.DeleteFile("Music/Loop.wav");
+
+        browser.Assets.Select(static asset => asset.Path).Should().Equal("Music/Bed.wav");
+        _builder.Exists("Music/Loop.wav").Should().BeFalse();
+    }
+
     [Theory]
     [InlineData("", "Room.glb")]
     [InlineData("Shared", "Shared/Room.glb")]
@@ -493,5 +507,106 @@ public sealed class AssetBrowserViewModelTests : IDisposable
         browser.SelectedFilter = browser.Filters.Single(static filter => filter.Label == "Art");
 
         browser.Assets.Select(static asset => asset.Path).Should().Equal(path);
+    }
+
+    [Fact]
+    public void PlaysTheSelectedSoundOnceAndStopsItWhenAskedAgain()
+    {
+        AssetBrowserViewModel browser = _builder.WithFile("DogBark.fvsound").BuildWithSounds();
+        browser.SelectedAsset = browser.Assets[0];
+
+        browser.TogglePreview();
+        bool playing = browser.IsPreviewPlaying;
+        browser.TogglePreview();
+
+        browser.CanPreview.Should().BeTrue();
+        playing.Should().BeTrue();
+        browser.IsPreviewPlaying.Should().BeFalse();
+        _builder.Sounds.Received(1).PlayOnce("DogBark.fvsound");
+        _builder.Sounds.Received(1).Stop(new SoundHandle(7));
+    }
+
+    [Fact]
+    public void PlaysAnAudioFileAsASound()
+    {
+        AssetBrowserViewModel browser = _builder.WithFile("Bark.wav").BuildWithSounds();
+        browser.SelectedAsset = browser.Assets[0];
+
+        browser.TogglePreview();
+
+        _builder.Sounds.Received(1).PlayOnce("Bark.wav");
+    }
+
+    [Fact]
+    public void HasNothingToPlayForAFileThatIsNotASound()
+    {
+        AssetBrowserViewModel browser = _builder.WithFile("Room.glb").BuildWithSounds();
+        browser.SelectedAsset = browser.Assets[0];
+
+        browser.TogglePreview();
+
+        browser.CanPreview.Should().BeFalse();
+        browser.IsPreviewPlaying.Should().BeFalse();
+        _builder.Sounds.DidNotReceive().PlayOnce(Arg.Any<string>());
+    }
+
+    [Fact]
+    public void StopsTheSoundWhenAnotherFileIsSelected()
+    {
+        AssetBrowserViewModel browser = _builder.WithFile("DogBark.fvsound").WithFile("Room.glb").BuildWithSounds();
+        browser.SelectedAsset = browser.Assets.Single(static asset => asset.Name == "DogBark");
+        browser.TogglePreview();
+
+        browser.SelectedAsset = browser.Assets.Single(static asset => asset.Name == "Room");
+
+        browser.IsPreviewPlaying.Should().BeFalse();
+        _builder.Sounds.Received(1).Stop(new SoundHandle(7));
+    }
+
+    [Fact]
+    public void ShowsTheSoundStoppedOnceItHasPlayedToItsEnd()
+    {
+        AssetBrowserViewModel browser = _builder.WithFile("DogBark.fvsound").BuildWithSounds();
+        browser.SelectedAsset = browser.Assets[0];
+        browser.TogglePreview();
+        _builder.EndSounds();
+
+        bool following = browser.FollowPreview(TimeSpan.FromSeconds(1));
+
+        following.Should().BeFalse();
+        browser.IsPreviewPlaying.Should().BeFalse();
+    }
+
+    [Fact]
+    public void AClickOnTheSelectedSoundPlaysItOnceTheDoubleClickTimeHasPassed()
+    {
+        AssetBrowserViewModel browser = _builder.WithFile("DogBark.fvsound").BuildWithSounds();
+        browser.SelectedAsset = browser.Assets[0];
+        TimeSpan doubleClick = TimeSpan.FromMilliseconds(500);
+
+        browser.ClickSelected(TimeSpan.FromSeconds(10), doubleClick);
+        bool waiting = browser.FollowPreview(TimeSpan.FromSeconds(10.4));
+        bool early = browser.IsPreviewPlaying;
+        browser.FollowPreview(TimeSpan.FromSeconds(10.5));
+
+        waiting.Should().BeTrue();
+        early.Should().BeFalse();
+        browser.IsPreviewPlaying.Should().BeTrue();
+        _builder.Sounds.Received(1).PlayOnce("DogBark.fvsound");
+    }
+
+    [Fact]
+    public void ADoubleClickOnTheSelectedSoundOpensItWithoutPlayingIt()
+    {
+        AssetBrowserViewModel browser = _builder.WithFile("DogBark.fvsound").BuildWithSounds();
+        browser.SelectedAsset = browser.Assets[0];
+        TimeSpan doubleClick = TimeSpan.FromMilliseconds(500);
+
+        browser.ClickSelected(TimeSpan.FromSeconds(10), doubleClick);
+        browser.CancelClick();
+        bool following = browser.FollowPreview(TimeSpan.FromSeconds(11));
+
+        following.Should().BeFalse();
+        _builder.Sounds.DidNotReceive().PlayOnce(Arg.Any<string>());
     }
 }

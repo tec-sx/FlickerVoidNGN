@@ -32,7 +32,7 @@ public sealed partial class AudioSystem : BaseSystem<World, GameTime>, IAudioEng
     private static readonly QueryDescription Listeners = new QueryDescription().WithAll<AudioListener, Transform>();
     private static readonly QueryDescription Indoors = new QueryDescription().WithAll<IndoorVolume, Transform>();
     private static readonly QueryDescription Rooms = new QueryDescription().WithAll<IndoorVolume, RoomReverb, Transform>();
-    private static readonly AudioBus[] WorldBuses = [AudioBus.Ambience, AudioBus.Effects, AudioBus.Dialogue];
+    private static readonly AudioBusType[] WorldBuses = [AudioBusType.Ambience, AudioBusType.Effects, AudioBusType.Dialogue];
 
     private readonly Game _game;
     private readonly ILogger _logger;
@@ -120,6 +120,9 @@ public sealed partial class AudioSystem : BaseSystem<World, GameTime>, IAudioEng
 
     public SoundHandle Play(string sound) => Start(sound, null, Entity.Null);
 
+    /// <summary>Plays a sound where it has no place, looping it until stopped or once, whatever the sound itself says.</summary>
+    public SoundHandle Play(string sound, bool loop) => Start(sound, null, Entity.Null, loop);
+
     public SoundHandle Play(string sound, Vector3 position) => Start(sound, position, Entity.Null);
 
     public SoundHandle Play(string sound, Entity entity) => Start(sound, null, entity);
@@ -197,7 +200,7 @@ public sealed partial class AudioSystem : BaseSystem<World, GameTime>, IAudioEng
         if (_game.IsPaused != _paused)
         {
             _paused = _game.IsPaused;
-            foreach (AudioBus bus in WorldBuses)
+            foreach (AudioBusType bus in WorldBuses)
             {
                 MixerCommand pause = MixerCommand.PauseBus(bus, _paused);
                 Mixer.Send(in pause);
@@ -228,7 +231,7 @@ public sealed partial class AudioSystem : BaseSystem<World, GameTime>, IAudioEng
         }
     }
 
-    private SoundHandle Start(string sound, Vector3? position, Entity entity)
+    private SoundHandle Start(string sound, Vector3? position, Entity entity, bool? loop = null)
     {
         SoundDefinition? definition = FindDefinition(sound);
         if (definition is null || definition.Files.Count == 0)
@@ -261,7 +264,8 @@ public sealed partial class AudioSystem : BaseSystem<World, GameTime>, IAudioEng
         float quieter = _random.NextSingle() * definition.GainVariation;
         float detune = ((_random.NextSingle() * 2) - 1) * definition.PitchVariation;
         float pitch = definition.Pitch * (1 + detune);
-        ClipSource clipSource = new(clip, definition.Loop, pitch);
+        bool loops = loop ?? definition.Loop;
+        SoundClipSource clipSource = new(clip, loops, pitch);
         ISoundSource source = clipSource;
         bool placed = position is not null || entity != Entity.Null;
         Playing playing = new()
@@ -351,6 +355,11 @@ public sealed partial class AudioSystem : BaseSystem<World, GameTime>, IAudioEng
             return null;
         }
 
+        if (IsSoundFile(sound))
+        {
+            return new SoundDefinition { Files = [sound], Spatial = false, Bus = AudioBusType.Interface };
+        }
+
         if (data is null)
         {
             WarnOnce(sound, "the game has no data assets service to read it from.");
@@ -366,6 +375,12 @@ public sealed partial class AudioSystem : BaseSystem<World, GameTime>, IAudioEng
             WarnOnce(sound, exception.Message);
             return null;
         }
+    }
+
+    /// <summary>Whether a sound is named by its file (<c>.wav</c> or <c>.ogg</c>), which plays as it is, as an editor auditions it.</summary>
+    private static bool IsSoundFile(string sound)
+    {
+        return sound.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) || sound.EndsWith(".ogg", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>The next voice id, for whoever else plays through the mixer.</summary>
@@ -529,7 +544,7 @@ public sealed partial class AudioSystem : BaseSystem<World, GameTime>, IAudioEng
 
     private void SendBuses()
     {
-        foreach (AudioBus bus in Enum.GetValues<AudioBus>())
+        foreach (AudioBusType bus in Enum.GetValues<AudioBusType>())
         {
             float gain = Settings.GetVolume(bus);
             float cutoff = MixerCommand.NoCutoff;
@@ -557,6 +572,11 @@ public sealed partial class AudioSystem : BaseSystem<World, GameTime>, IAudioEng
             MixerCommand set = MixerCommand.SetBus(bus, gain, cutoff);
             Mixer.Send(in set);
         }
+
+        float input = Settings.GetLimiterInput();
+        float ceiling = Settings.GetCeiling();
+        MixerCommand limit = MixerCommand.SetLimiter(input, ceiling);
+        Mixer.Send(in limit);
     }
 
     private void HandleSettingsChanged()

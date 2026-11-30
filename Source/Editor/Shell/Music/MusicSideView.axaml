@@ -2,21 +2,99 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:music="using:FlickerVoid.Editor.Music"
              xmlns:coremusic="using:FlickerVoid.Editor.Core.Music"
-             xmlns:data="using:FlickerVoid.Editor.Data"
+             xmlns:arrangements="using:FlickerVoid.Editor.Core.Music.Arrangements"
              xmlns:shell="using:FlickerVoid.Editor"
+             xmlns:timelines="using:FlickerVoid.Editor.Controls.Timelines"
              xmlns:controls="using:FlickerVoid.Editor.Controls"
              x:Class="FlickerVoid.Editor.Music.MusicSideView"
              x:DataType="coremusic:MusicEditorViewModel">
-  <!-- The music editor's side column, in place of the context panel and the outliner while its tab is shown: the Layer and
-       Arrangement tabs, each a column of panel cards, over the lists of sounds and arrangements to drag in. -->
+  <!-- The music editor's side column, in place of the context panel and the outliner while its tab is shown: the Layer, Cue and
+       Marker tabs, each a header over a column of panel cards, over the lists of sounds and arrangements to drag in. -->
+  <UserControl.Styles>
+    <Style Selector="ListBox.sounds > ListBoxItem">
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Stretch" />
+    </Style>
+    <!-- A playing sound's row fills faintly from the left as it plays. -->
+    <Style Selector="Border.soundProgress">
+      <Setter Property="Background" Value="{DynamicResource EditorFillBrush}" />
+    </Style>
+    <!-- The play button before a sound's bars: faint until the row is hovered, in the accent while it plays. -->
+    <Style Selector="Button.soundPlay">
+      <Setter Property="Width" Value="18" />
+      <Setter Property="Height" Value="18" />
+      <Setter Property="MinHeight" Value="18" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Foreground" Value="{DynamicResource EditorHintBrush}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.soundPlay PathIcon">
+      <Setter Property="Width" Value="9" />
+      <Setter Property="Height" Value="9" />
+    </Style>
+    <Style Selector="ListBoxItem:pointerover Button.soundPlay">
+      <Setter Property="Foreground" Value="{DynamicResource EditorTextBrush}" />
+    </Style>
+    <Style Selector="Button.soundPlay.playing">
+      <Setter Property="Foreground" Value="{DynamicResource EditorAccentBrush}" />
+    </Style>
+    <Style Selector="Button.soundPlay:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource EditorHoverBrush}" />
+    </Style>
+    <!-- A sound's bars in a column of its own, wide enough for "99 bars · 120", so the play buttons before it stand in one line. -->
+    <Style Selector="TextBlock.soundDetail">
+      <Setter Property="Width" Value="76" />
+      <Setter Property="Margin" Value="10,0,0,0" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <!-- Design 10's group pills: 22 px, radius 11, a hairline; the shown one in the accent's tint with a close mark. -->
+    <Style Selector="Button.pill">
+      <Setter Property="Height" Value="22" />
+      <Setter Property="MinHeight" Value="22" />
+      <Setter Property="Padding" Value="9,0" />
+      <Setter Property="CornerRadius" Value="11" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="{DynamicResource EditorLineBrush}" />
+    </Style>
+    <Style Selector="Button.pill.selected">
+      <Setter Property="Background" Value="{DynamicResource EditorAccentSoftBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource EditorAccentBrush}" />
+    </Style>
+    <Style Selector="Button.pill.dashed">
+      <Setter Property="BorderBrush" Value="{DynamicResource EditorLineBrush}" />
+    </Style>
+    <!-- The Layer tab's rarer values (conditions, timing) start folded under the design's three cards. -->
+    <Style Selector="ItemsControl.moreCards controls|PanelCard">
+      <Setter Property="IsExpanded" Value="False" />
+    </Style>
+    <Style Selector="PathIcon.xsmall">
+      <Setter Property="Width" Value="9" />
+      <Setter Property="Height" Value="9" />
+    </Style>
+    <Style Selector="Border.chip.groupTag">
+      <Setter Property="Height" Value="16" />
+      <Setter Property="CornerRadius" Value="3" />
+      <Setter Property="Padding" Value="5,0" />
+    </Style>
+  </UserControl.Styles>
   <Border Classes="well">
-    <Grid RowDefinitions="*,1,260">
+    <!-- The cards over the lists, sharing the column's height half and half until the line between them is dragged. -->
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="*" MinHeight="120" />
+        <RowDefinition Height="1" />
+        <RowDefinition Height="*" MinHeight="120" />
+      </Grid.RowDefinitions>
       <DockPanel Grid.Row="0">
         <Border DockPanel.Dock="Top" Classes="dockTabs">
           <DockPanel>
-            <!-- What can be done with the picked layer as a whole. -->
             <Button x:Name="LayerMenu" DockPanel.Dock="Right" Classes="icon" ToolTip.Tip="Move or remove the layer" Margin="0,0,4,0"
-                    IsEnabled="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    IsEnabled="{Binding SelectedLayer, Converter={x:Static ObjectConverters.IsNotNull}}">
               <PathIcon Data="{x:Static shell:LucideIcons.More}" />
               <Button.Flyout>
                 <MenuFlyout Placement="BottomEdgeAlignedRight">
@@ -27,207 +105,434 @@
                     <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Expand}" /></MenuItem.Icon>
                   </MenuItem>
                   <Separator />
-                  <MenuItem Header="Remove layer" Command="{Binding RemoveSelectedCommand}">
+                  <MenuItem Header="Remove layer" Command="{Binding RemoveLayerCommand}">
                     <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon>
                   </MenuItem>
                 </MenuFlyout>
               </Button.Flyout>
             </Button>
-            <StackPanel Orientation="Horizontal">
-              <ToggleButton Classes="stripTab" IsChecked="{Binding SideTab, Converter={x:Static music:DockTabConverter.Instance}, ConverterParameter=0, Mode=OneWay}" Click="HandleLayerTab">
-                <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Layers}" /><TextBlock Text="Layer" /></StackPanel>
-              </ToggleButton>
-              <ToggleButton Classes="stripTab" IsChecked="{Binding SideTab, Converter={x:Static music:DockTabConverter.Instance}, ConverterParameter=1, Mode=OneWay}" Click="HandleArrangementTab">
-                <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Music}" /><TextBlock Text="Arrangement" /></StackPanel>
-              </ToggleButton>
-            </StackPanel>
+            <timelines:ButtonGroup x:Name="SideTabs" SelectedIndex="{Binding SideTab, Mode=TwoWay}">
+              <ListBoxItem><StackPanel Classes="tabHeader"><PathIcon Data="{x:Static shell:LucideIcons.Layers}" /><TextBlock Text="Layer" /></StackPanel></ListBoxItem>
+              <ListBoxItem><StackPanel Classes="tabHeader"><PathIcon Data="{x:Static shell:LucideIcons.Repeat}" /><TextBlock Text="Cue" /></StackPanel></ListBoxItem>
+              <ListBoxItem><StackPanel Classes="tabHeader"><PathIcon Data="{x:Static shell:LucideIcons.Marker}" /><TextBlock Text="Marker" /></StackPanel></ListBoxItem>
+            </timelines:ButtonGroup>
           </DockPanel>
         </Border>
-        <!-- The selected layer: its icon (a click picks another), its name over where it is, the bus it goes to, then its cards. -->
-        <DockPanel IsVisible="{Binding SideTab, Converter={x:Static music:DockTabConverter.Instance}, ConverterParameter=0}">
-          <Border DockPanel.Dock="Top" Classes="entityHeader" IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-              <Button Classes="iconTile" ToolTip.Tip="The layer's icon; click to pick another.">
-                <PathIcon Data="{Binding Selected.Icon, Converter={x:Static shell:LucideIcons.ByName}, FallbackValue={x:Null}}" />
-                <Button.Flyout>
-                  <Flyout Placement="BottomEdgeAlignedLeft">
-                    <ListBox Classes="iconChoices" ItemsSource="{Binding Selected.IconChoices}" SelectedItem="{Binding Selected.Icon}">
-                      <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel MaxWidth="168" /></ItemsPanelTemplate></ListBox.ItemsPanel>
-                      <ListBox.ItemTemplate>
-                        <DataTemplate x:DataType="x:String">
-                          <PathIcon Data="{Binding Converter={x:Static shell:LucideIcons.ByName}}" ToolTip.Tip="{Binding}" />
-                        </DataTemplate>
-                      </ListBox.ItemTemplate>
-                    </ListBox>
-                  </Flyout>
-                </Button.Flyout>
-              </Button>
-              <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                <TextBlock Text="{Binding Selected.Title}" Classes="title" TextTrimming="CharacterEllipsis" />
-                <TextBlock Text="{Binding SelectedPlace}" Classes="faint small" TextTrimming="CharacterEllipsis" />
-              </StackPanel>
-              <Border Grid.Column="2" Classes="chip" VerticalAlignment="Center">
-                <TextBlock Classes="hint small" Text="{Binding Selected.BusText}" VerticalAlignment="Center" />
-              </Border>
-            </Grid>
-          </Border>
-          <TextBlock DockPanel.Dock="Top" Classes="hint" Margin="12,10" TextWrapping="Wrap" Text="Select a layer in the lanes to edit it here."
-                     IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNull}}" />
-          <ScrollViewer>
-            <StackPanel IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
-              <ItemsControl ItemsSource="{Binding Selected.Forms}" />
-              <controls:PanelCard Header="Routing" Icon="{x:Static shell:LucideIcons.Route}">
-                <StackPanel>
-                  <controls:PanelRow Label="Bus" ToolTip.Tip="The mix bus the layer goes to: the arrangement's own, or another, such as Effects for a hit over the music.">
-                    <ComboBox x:Name="BusBox" HorizontalAlignment="Stretch" ItemsSource="{Binding Selected.BusChoices}" SelectedItem="{Binding Selected.BusChoice}" />
+
+        <Panel>
+          <!-- The selected shot layer, in the Layer tab's place while its lane is picked: its name over where it is and the bus it
+               goes to, then its Shot, Triggered by and Routing cards. -->
+          <DockPanel x:Name="ShotCards" IsVisible="{Binding ShowsShotCard}">
+            <Border DockPanel.Dock="Top" Classes="entityHeader">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                <Border Classes="iconTile"><PathIcon Data="{x:Static shell:LucideIcons.Zap}" /></Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding SelectedShot.Title, FallbackValue={x:Null}}" Classes="title" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding SelectedPlace}" Classes="faint small" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <TextBlock Grid.Column="2" Classes="hint small" Text="{Binding SelectedShot.BusText, FallbackValue={x:Null}}" VerticalAlignment="Top" Margin="0,3,0,0" />
+              </Grid>
+            </Border>
+            <ScrollViewer>
+              <StackPanel DataContext="{Binding SelectedShot}" x:DataType="arrangements:ShotViewModel">
+                <controls:PanelCard Header="Shot" Icon="{x:Static shell:LucideIcons.Layers}">
+                  <controls:PanelCard.Menu>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                      <MenuItem Header="Trigger now" Command="{Binding $parent[UserControl].((coremusic:MusicEditorViewModel)DataContext).TriggerShotCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Zap}" /></MenuItem.Icon></MenuItem>
+                      <Separator />
+                      <MenuItem Header="Remove shot layer" Classes="warning" Command="{Binding $parent[UserControl].((coremusic:MusicEditorViewModel)DataContext).RemoveShotLayerCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon></MenuItem>
+                    </MenuFlyout>
+                  </controls:PanelCard.Menu>
+                  <ItemsControl x:Name="ShotSound" ItemsSource="{Binding Sound.Fields}" />
+                </controls:PanelCard>
+                <controls:PanelCard Header="Triggered by" Icon="{x:Static shell:LucideIcons.Tag}">
+                  <controls:PanelCard.Menu>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                      <MenuItem Header="Trigger now" Command="{Binding $parent[UserControl].((coremusic:MusicEditorViewModel)DataContext).TriggerShotCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Zap}" /></MenuItem.Icon></MenuItem>
+                      <MenuItem Header="Ask for it live" Command="{Binding $parent[UserControl].((coremusic:MusicEditorViewModel)DataContext).ShowLiveCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Ear}" /></MenuItem.Icon></MenuItem>
+                    </MenuFlyout>
+                  </controls:PanelCard.Menu>
+                  <ItemsControl ItemsSource="{Binding Triggers.Fields}" />
+                </controls:PanelCard>
+                <controls:PanelCard Header="Routing" Icon="{x:Static shell:LucideIcons.CornerDownRight}">
+                  <controls:PanelCard.Menu>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                      <MenuItem Header="Open the mixer" Command="{Binding $parent[UserControl].((coremusic:MusicEditorViewModel)DataContext).ShowMixerCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Mixer}" /></MenuItem.Icon></MenuItem>
+                    </MenuFlyout>
+                  </controls:PanelCard.Menu>
+                  <controls:PanelRow Label="Bus">
+                    <ComboBox x:Name="ShotBus" HorizontalAlignment="Stretch" ItemsSource="{Binding BusChoices}" SelectedItem="{Binding BusChoice}" />
                   </controls:PanelRow>
-                  <TextBlock Classes="hint small" TextWrapping="Wrap" Margin="0,4,0,0" Text="Gain is set on the layer's header and in the mixer." />
-                </StackPanel>
-              </controls:PanelCard>
-              <Button x:Name="RemoveLayer" Classes="delete" Command="{Binding RemoveSelectedCommand}" HorizontalAlignment="Right" Margin="10,6"
-                      ToolTip.Tip="Take the layer out of the arrangement (Delete in the lanes).">
-                <StackPanel Orientation="Horizontal" Spacing="5">
-                  <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Delete}" />
-                  <TextBlock Text="Remove layer" VerticalAlignment="Center" />
-                </StackPanel>
-              </Button>
-            </StackPanel>
-          </ScrollViewer>
-        </DockPanel>
-        <!-- The arrangement: its own values, its cues, its sections and where it continues, and what the preview keeps playing. -->
-        <DockPanel IsVisible="{Binding SideTab, Converter={x:Static music:DockTabConverter.Instance}, ConverterParameter=1}">
-          <Border DockPanel.Dock="Top" Classes="entityHeader">
-            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-              <Border Classes="iconTile"><PathIcon Data="{x:Static shell:LucideIcons.Music}" /></Border>
-              <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                <TextBlock Text="{Binding Title}" Classes="title" TextTrimming="CharacterEllipsis" />
-                <TextBlock Text="{Binding Path}" Classes="faint small" TextTrimming="CharacterEllipsis" />
+                </controls:PanelCard>
               </StackPanel>
-            </Grid>
-          </Border>
-          <ScrollViewer>
-            <StackPanel>
-              <data:DataView DataContext="{Binding Cue}" />
-              <controls:PanelCard Header="Cues" Icon="{x:Static shell:LucideIcons.Cue}" Note="{Binding Notifiers.Count}">
-                <controls:PanelCard.Actions>
-                  <Button Classes="icon small" ToolTip.Tip="Add a cue at the playhead" Command="{Binding AddNotifierCommand}"><PathIcon Data="{x:Static shell:LucideIcons.Add}" /></Button>
-                </controls:PanelCard.Actions>
-                <StackPanel>
-                  <ItemsControl ItemsSource="{Binding Notifiers}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate DataType="coremusic:NotifierViewModel">
-                        <Grid ColumnDefinitions="*,4,56,2,Auto" Margin="0,1">
-                          <TextBox Grid.Column="0" Text="{Binding Name}" ToolTip.Tip="The name the game hears" />
-                          <TextBox Grid.Column="2" Text="{Binding Bar}" ToolTip.Tip="The bar it stands on" />
-                          <Button Grid.Column="4" Classes="icon small delete" Click="HandleRemoveNotifier" ToolTip.Tip="Remove the cue"><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></Button>
-                        </Grid>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                  <TextBlock Classes="hint small" TextWrapping="Wrap" Margin="0,4,0,0" Text="A cue is a named point on the grid. The game gets a MusicNotifyEvent with its name as the music passes it, to flash a light on the snare or open a door on the drop. Double-click the Cues row over the lanes to place one." />
+            </ScrollViewer>
+          </DockPanel>
+
+          <!-- The selected layer: its icon (a click picks another), its name over where it is, the bus it goes to, then its cards. -->
+          <DockPanel IsVisible="{Binding ShowsLayerCard}">
+            <Border DockPanel.Dock="Top" Classes="entityHeader" IsVisible="{Binding SelectedLayer, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                <Button Classes="iconTile" ToolTip.Tip="The layer's icon; click to pick another.">
+                  <PathIcon Data="{Binding SelectedLayer.Icon, Converter={x:Static shell:LucideIcons.ByName}, FallbackValue={x:Null}}" />
+                  <Button.Flyout>
+                    <Flyout Placement="BottomEdgeAlignedLeft">
+                      <ListBox Classes="iconChoices" ItemsSource="{Binding SelectedLayer.IconChoices}" SelectedItem="{Binding SelectedLayer.Icon}">
+                        <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel MaxWidth="168" /></ItemsPanelTemplate></ListBox.ItemsPanel>
+                        <ListBox.ItemTemplate>
+                          <DataTemplate x:DataType="x:String">
+                            <PathIcon Data="{Binding Converter={x:Static shell:LucideIcons.ByName}}" ToolTip.Tip="{Binding}" />
+                          </DataTemplate>
+                        </ListBox.ItemTemplate>
+                      </ListBox>
+                    </Flyout>
+                  </Button.Flyout>
+                </Button>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding SelectedLayer.Title}" Classes="title" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding SelectedPlace}" Classes="faint small" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
-              </controls:PanelCard>
-              <controls:PanelCard Header="Sections" Icon="{x:Static shell:LucideIcons.Sections}" Note="{Binding Sections.Count}">
-                <controls:PanelCard.Actions>
-                  <Button Classes="icon small" ToolTip.Tip="Add a section after the last" Command="{Binding AddSectionCommand}"><PathIcon Data="{x:Static shell:LucideIcons.Add}" /></Button>
-                </controls:PanelCard.Actions>
+                <TextBlock Grid.Column="2" Classes="hint small" Text="{Binding SelectedLayer.BusText}" VerticalAlignment="Top" Margin="0,3,0,0" />
+              </Grid>
+            </Border>
+            <TextBlock DockPanel.Dock="Top" Classes="hint" Margin="12,10" TextWrapping="Wrap" Text="Pick a layer by its header to edit it here."
+                       IsVisible="{Binding SelectedLayer, Converter={x:Static ObjectConverters.IsNull}}" />
+            <ScrollViewer>
+              <StackPanel DataContext="{Binding SelectedLayer}" x:DataType="coremusic:MusicLayerViewModel"
+                          IsVisible="{Binding $parent[UserControl].((coremusic:MusicEditorViewModel)DataContext).SelectedLayer, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+                <controls:PanelCard Header="Layer" Icon="{x:Static shell:LucideIcons.Layers}" ToolTip.Tip="{Binding GroupText}">
+                  <controls:PanelCard.Menu>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                      <MenuItem Header="Move up" Command="{Binding $parent[UserControl].((coremusic:MusicEditorViewModel)DataContext).MoveUpCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.ArrowUp}" /></MenuItem.Icon></MenuItem>
+                      <MenuItem Header="Move down" Command="{Binding $parent[UserControl].((coremusic:MusicEditorViewModel)DataContext).MoveDownCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.ArrowDown}" /></MenuItem.Icon></MenuItem>
+                      <Separator />
+                      <MenuItem Header="Remove layer" Classes="warning" Command="{Binding $parent[UserControl].((coremusic:MusicEditorViewModel)DataContext).RemoveLayerCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon></MenuItem>
+                    </MenuFlyout>
+                  </controls:PanelCard.Menu>
+                  <StackPanel>
+                    <controls:PanelRow Label="Name">
+                      <TextBox x:Name="LayerName" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" />
+                    </controls:PanelRow>
+                    <controls:PanelRow Label="Group" ToolTip.Tip="The group of sounds its clips and fills are picked from: the triangle on each clip lists them to swap between; without one, every sound.">
+                      <ComboBox x:Name="LayerGroup" HorizontalAlignment="Stretch" ItemsSource="{Binding GroupChoices}" SelectedItem="{Binding GroupChoice}">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate x:DataType="x:String">
+                            <StackPanel Orientation="Horizontal" Spacing="7">
+                              <PathIcon Classes="small faint" Data="{x:Static shell:LucideIcons.Group}" />
+                              <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+                            </StackPanel>
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+                    </controls:PanelRow>
+                  </StackPanel>
+                </controls:PanelCard>
+                <controls:PanelCard Header="Plays when asked for" Icon="{x:Static shell:LucideIcons.Tag}" ToolTip.Tip="{Binding PlaysWhenText}">
+                  <controls:PanelCard.Menu>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                      <MenuItem Header="Ask for it live" Command="{Binding $parent[UserControl].((coremusic:MusicEditorViewModel)DataContext).ShowLiveCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Ear}" /></MenuItem.Icon></MenuItem>
+                    </MenuFlyout>
+                  </controls:PanelCard.Menu>
+                  <ItemsControl ItemsSource="{Binding Triggers.Fields}" />
+                </controls:PanelCard>
+                <controls:PanelCard Header="Routing" Icon="{x:Static shell:LucideIcons.CornerDownRight}">
+                  <controls:PanelCard.Menu>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                      <MenuItem Header="Open the mixer" Command="{Binding $parent[UserControl].((coremusic:MusicEditorViewModel)DataContext).ShowMixerCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Mixer}" /></MenuItem.Icon></MenuItem>
+                    </MenuFlyout>
+                  </controls:PanelCard.Menu>
+                  <controls:PanelRow Label="Bus" ToolTip.Tip="The mix bus the layer goes to: the arrangement's own, or another, such as Effects for a hit over the music.">
+                    <ComboBox x:Name="BusBox" HorizontalAlignment="Stretch" ItemsSource="{Binding BusChoices}" SelectedItem="{Binding BusChoice}" />
+                  </controls:PanelRow>
+                </controls:PanelCard>
+                <ItemsControl Classes="moreCards" ItemsSource="{Binding Forms}" />
+                <!-- Scatter: a switch that trades the layer's loops for single sounds thrown around the listener, then their values. -->
+                <controls:PanelCard x:Name="ScatterCard" Header="Scatter" Icon="{x:Static shell:LucideIcons.Scatter}" IsExpanded="{Binding Scatters, Mode=OneWay}" Summary="{Binding ScatterSummary}" ShowsMenu="False" ToolTip.Tip="{Binding ScatterText}">
+                  <StackPanel>
+                    <controls:PanelRow Label="Scatter" ToolTip.Tip="Throws single sounds around the listener while the layer plays, in place of loops; turning it on over loops asks first, as they go.">
+                      <ToggleSwitch x:Name="ScatterSwitch" Classes="fill" IsChecked="{Binding Scatters}" OnContent="On" OffContent="Off" />
+                    </controls:PanelRow>
+                    <ContentControl Content="{Binding ScatterForm}" ContentTemplate="{StaticResource DataBody}" IsVisible="{Binding Scatters}" />
+                  </StackPanel>
+                </controls:PanelCard>
+              </StackPanel>
+            </ScrollViewer>
+          </DockPanel>
+
+          <!-- The selected cue: its name, colour, bars, the tags that trigger it, how it comes in and goes out, and its buttons. -->
+          <DockPanel IsVisible="{Binding SideTab, Converter={x:Static music:DockTabConverter.Instance}, ConverterParameter=1}">
+            <TextBlock DockPanel.Dock="Top" Classes="hint" Margin="12,10" TextWrapping="Wrap" Text="Pick a cue by its tab in the ruler, or drag in the ruler to make one."
+                       IsVisible="{Binding SelectedCue, Converter={x:Static ObjectConverters.IsNull}}" />
+            <DockPanel DataContext="{Binding SelectedCue}" x:DataType="arrangements:CueViewModel" IsVisible="{Binding $parent[UserControl].((coremusic:MusicEditorViewModel)DataContext).SelectedCue, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+              <Border DockPanel.Dock="Top" Classes="entityHeader">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                  <Border Classes="iconTile"><PathIcon Data="{x:Static shell:LucideIcons.Repeat}" /></Border>
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}" Classes="title" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Place}" Classes="faint small" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="2" Classes="hint small" Text="{Binding StateText}" VerticalAlignment="Top" Margin="0,3,0,0" />
+                </Grid>
+              </Border>
+              <ScrollViewer>
                 <StackPanel>
-                  <ItemsControl ItemsSource="{Binding Sections}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate DataType="coremusic:SectionViewModel">
-                        <Grid ColumnDefinitions="*,4,56,2,Auto" Margin="0,1">
-                          <TextBox Grid.Column="0" Text="{Binding Name}" />
-                          <TextBox Grid.Column="2" Text="{Binding Bars}" ToolTip.Tip="Length in bars" />
-                          <Button Grid.Column="4" Classes="icon small delete" Click="HandleRemoveSection" ToolTip.Tip="Remove the section"><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></Button>
-                        </Grid>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                  <TextBlock Classes="hint small" TextWrapping="Wrap" Margin="0,4,0,0" Text="The parts of a song, one after the other from bar 1. The game gets a MusicSectionEvent as the music enters each." />
+                  <controls:PanelCard Header="Cue" Icon="{x:Static shell:LucideIcons.Repeat}">
+                    <controls:PanelCard.Menu>
+                      <MenuFlyout Placement="BottomEdgeAlignedRight">
+                        <MenuItem Header="Trigger now" Command="{Binding TriggerNowCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Play}" /></MenuItem.Icon></MenuItem>
+                        <Separator />
+                        <MenuItem Header="Remove cue" Classes="warning" Command="{Binding RemoveCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon></MenuItem>
+                      </MenuFlyout>
+                    </controls:PanelCard.Menu>
+                    <StackPanel>
+                      <controls:PanelRow Label="Name" ToolTip.Tip="The name the game and the cue bar show; renaming it renames its fills too.">
+                        <TextBox x:Name="CueName" Text="{Binding Name}" />
+                      </controls:PanelRow>
+                      <controls:PanelRow Label="Colour">
+                        <ComboBox x:Name="CueColour" HorizontalAlignment="Stretch" ItemsSource="{Binding Colors}" SelectedItem="{Binding Color}">
+                          <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="arrangements:CueColor">
+                              <StackPanel Orientation="Horizontal" Spacing="7">
+                                <Border Width="12" Height="12" CornerRadius="3" Background="{Binding ThemeKey, Converter={x:Static music:LayerTint.BrushByKey}}" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                              </StackPanel>
+                            </DataTemplate>
+                          </ComboBox.ItemTemplate>
+                        </ComboBox>
+                      </controls:PanelRow>
+                      <controls:PanelRow Label="Starts at">
+                        <TextBox x:Name="CueStart" Text="{Binding StartsAt}">
+                          <TextBox.InnerRightContent><TextBlock Classes="hint small" Text="bar" VerticalAlignment="Center" Margin="0,0,6,0" /></TextBox.InnerRightContent>
+                        </TextBox>
+                      </controls:PanelRow>
+                      <controls:PanelRow Label="Length">
+                        <TextBox x:Name="CueLength" Text="{Binding Length}">
+                          <TextBox.InnerRightContent><TextBlock Classes="hint small" Text="bars" VerticalAlignment="Center" Margin="0,0,6,0" /></TextBox.InnerRightContent>
+                        </TextBox>
+                      </controls:PanelRow>
+                    </StackPanel>
+                  </controls:PanelCard>
+                  <controls:PanelCard Header="Triggered by" Icon="{x:Static shell:LucideIcons.Tag}" ToolTip.Tip="{Binding TriggeredText}">
+                    <controls:PanelCard.Menu>
+                      <MenuFlyout Placement="BottomEdgeAlignedRight">
+                        <MenuItem Header="Trigger now" Command="{Binding TriggerNowCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Play}" /></MenuItem.Icon></MenuItem>
+                        <MenuItem Header="Ask for it live" Command="{Binding $parent[UserControl].((coremusic:MusicEditorViewModel)DataContext).ShowLiveCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Ear}" /></MenuItem.Icon></MenuItem>
+                      </MenuFlyout>
+                    </controls:PanelCard.Menu>
+                    <ItemsControl ItemsSource="{Binding Triggers.Fields}" />
+                  </controls:PanelCard>
+                  <controls:PanelCard Header="Coming in" Icon="{x:Static shell:LucideIcons.ComingIn}" ToolTip.Tip="{Binding FillInText}">
+                    <controls:PanelCard.Menu>
+                      <MenuFlyout Placement="BottomEdgeAlignedRight">
+                        <MenuItem Header="Trigger now" Command="{Binding TriggerNowCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Play}" /></MenuItem.Icon></MenuItem>
+                      </MenuFlyout>
+                    </controls:PanelCard.Menu>
+                    <StackPanel>
+                      <controls:PanelRow Label="Starts from">
+                        <ComboBox x:Name="CueEnter" HorizontalAlignment="Stretch" ItemsSource="{Binding EnterChoices}" SelectedItem="{Binding Enter}" />
+                      </controls:PanelRow>
+                      <ItemsControl ItemsSource="{Binding FillIns}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="arrangements:CueFillToggle">
+                            <controls:PanelRow Label="{Binding Label}">
+                              <ToggleSwitch Classes="fill" IsChecked="{Binding IsOn, Mode=OneWay}" OnContent="{Binding Name}" OffContent="{Binding Name}"
+                                            Command="{Binding $parent[ItemsControl].((arrangements:CueViewModel)DataContext).ToggleFillCommand}" CommandParameter="{Binding}" />
+                            </controls:PanelRow>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </controls:PanelCard>
+                  <controls:PanelCard Header="Going out" Icon="{x:Static shell:LucideIcons.GoingOut}" ToolTip.Tip="{Binding FillOutText}">
+                    <controls:PanelCard.Menu>
+                      <MenuFlyout Placement="BottomEdgeAlignedRight">
+                        <MenuItem Header="Trigger now" Command="{Binding TriggerNowCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Play}" /></MenuItem.Icon></MenuItem>
+                      </MenuFlyout>
+                    </controls:PanelCard.Menu>
+                    <StackPanel>
+                      <controls:PanelRow Label="Can leave">
+                        <ComboBox x:Name="CueLeave" HorizontalAlignment="Stretch" ItemsSource="{Binding LeaveChoices}" SelectedItem="{Binding Leave}" />
+                      </controls:PanelRow>
+                      <ItemsControl ItemsSource="{Binding FillOuts}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="arrangements:CueFillToggle">
+                            <controls:PanelRow Label="{Binding Label}">
+                              <ToggleSwitch Classes="fill" IsChecked="{Binding IsOn, Mode=OneWay}" OnContent="{Binding Name}" OffContent="{Binding Name}"
+                                            Command="{Binding $parent[ItemsControl].((arrangements:CueViewModel)DataContext).ToggleFillCommand}" CommandParameter="{Binding}" />
+                            </controls:PanelRow>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </controls:PanelCard>
+                  <DockPanel Margin="10,8">
+                    <Button x:Name="RemoveCue" DockPanel.Dock="Right" Classes="delete" Command="{Binding RemoveCommand}" ToolTip.Tip="Take the cue off the arrangement (Delete on its tab).">
+                      <StackPanel Orientation="Horizontal" Spacing="5">
+                        <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Delete}" />
+                        <TextBlock Text="Remove cue" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </Button>
+                    <Button x:Name="TriggerCue" Classes="quiet" HorizontalAlignment="Left" Command="{Binding TriggerNowCommand}" ToolTip.Tip="Play this cue now, as the game would queue it.">
+                      <StackPanel Orientation="Horizontal" Spacing="5">
+                        <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Play}" />
+                        <TextBlock Text="Trigger now" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </Button>
+                  </DockPanel>
                 </StackPanel>
-              </controls:PanelCard>
-              <controls:PanelCard Header="Continue points" Icon="{x:Static shell:LucideIcons.Flag}" Note="{Binding ContinuePoints.Count}">
-                <controls:PanelCard.Actions>
-                  <Button Classes="icon small" ToolTip.Tip="Add a continue point at the playhead" Command="{Binding AddContinuePointCommand}"><PathIcon Data="{x:Static shell:LucideIcons.Add}" /></Button>
-                </controls:PanelCard.Actions>
+              </ScrollViewer>
+            </DockPanel>
+          </DockPanel>
+
+          <!-- The selected marker: its name, which gameplay hears, its bar and the layer it belongs to. -->
+          <DockPanel IsVisible="{Binding SideTab, Converter={x:Static music:DockTabConverter.Instance}, ConverterParameter=2}">
+            <TextBlock DockPanel.Dock="Top" Classes="hint" Margin="12,10" TextWrapping="Wrap" Text="Pick a marker on a lane, or add one at the cursor."
+                       IsVisible="{Binding SelectedMarker, Converter={x:Static ObjectConverters.IsNull}}" />
+            <Button DockPanel.Dock="Top" Classes="quiet" HorizontalAlignment="Left" Margin="8,0" Command="{Binding AddMarkerCommand}"
+                    IsVisible="{Binding SelectedMarker, Converter={x:Static ObjectConverters.IsNull}}">
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <PathIcon Classes="small accent" Data="{x:Static shell:LucideIcons.Add}" />
+                <TextBlock Text="Add a marker at the cursor" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <DockPanel DataContext="{Binding SelectedMarker}" x:DataType="arrangements:MarkerViewModel" IsVisible="{Binding $parent[UserControl].((coremusic:MusicEditorViewModel)DataContext).SelectedMarker, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+              <Border DockPanel.Dock="Top" Classes="entityHeader">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                  <Border Classes="iconTile"><PathIcon Data="{x:Static shell:LucideIcons.Marker}" /></Border>
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}" Classes="title" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Place}" Classes="faint small" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Grid>
+              </Border>
+              <ScrollViewer>
                 <StackPanel>
-                  <ItemsControl ItemsSource="{Binding ContinuePoints}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate DataType="coremusic:ContinuePointViewModel">
-                        <Grid ColumnDefinitions="*,4,56,2,Auto" Margin="0,1">
-                          <TextBox Grid.Column="0" Text="{Binding Name}" />
-                          <TextBox Grid.Column="2" Text="{Binding Bar}" ToolTip.Tip="The bar it picks up from" />
-                          <Button Grid.Column="4" Classes="icon small delete" Click="HandleRemoveContinuePoint" ToolTip.Tip="Remove the continue point"><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></Button>
-                        </Grid>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                  <TextBlock Classes="hint small" TextWrapping="Wrap" Margin="0,4,0,0" Text="When another arrangement is taken off this one, it continues at the first point at or after where it stopped, else the first." />
+                  <controls:PanelCard Header="Marker" Icon="{x:Static shell:LucideIcons.Marker}" ToolTip.Tip="{Binding HeardText}">
+                    <controls:PanelCard.Menu>
+                      <MenuFlyout Placement="BottomEdgeAlignedRight">
+                        <MenuItem Header="Remove marker" Classes="warning" Command="{Binding RemoveCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon></MenuItem>
+                      </MenuFlyout>
+                    </controls:PanelCard.Menu>
+                    <StackPanel>
+                      <controls:PanelRow Label="Name"><TextBox x:Name="MarkerName" Text="{Binding Name}" /></controls:PanelRow>
+                      <controls:PanelRow Label="At">
+                        <TextBox x:Name="MarkerBar" Text="{Binding Bar}">
+                          <TextBox.InnerRightContent><TextBlock Classes="hint small" Text="bar" VerticalAlignment="Center" Margin="0,0,6,0" /></TextBox.InnerRightContent>
+                        </TextBox>
+                      </controls:PanelRow>
+                      <controls:PanelRow Label="Layer">
+                        <ComboBox x:Name="MarkerLayer" HorizontalAlignment="Stretch" ItemsSource="{Binding LayerChoices}" SelectedItem="{Binding Layer}" />
+                      </controls:PanelRow>
+                    </StackPanel>
+                  </controls:PanelCard>
+                  <Button x:Name="RemoveMarker" Classes="delete" Command="{Binding RemoveCommand}" HorizontalAlignment="Right" Margin="10,6">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                      <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Delete}" />
+                      <TextBlock Text="Remove marker" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
                 </StackPanel>
-              </controls:PanelCard>
-              <controls:PanelCard Header="Playing now" Icon="{x:Static shell:LucideIcons.Layers}" Note="{Binding StackEntries.Count}">
-                <controls:PanelCard.Actions>
-                  <Button Classes="icon small" ToolTip.Tip="Take the arrangement on top off; the one under it continues." Command="{Binding PopCueCommand}"><PathIcon Data="{x:Static shell:LucideIcons.GoingOut}" /></Button>
-                </controls:PanelCard.Actions>
-                <StackPanel>
-                  <ItemsControl ItemsSource="{Binding StackEntries}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate DataType="coremusic:StackEntryViewModel">
-                        <DockPanel Margin="0,2">
-                          <TextBlock DockPanel.Dock="Right" Text="{Binding State}" Classes="hint small" VerticalAlignment="Center" />
-                          <PathIcon Classes="small" DockPanel.Dock="Left" Margin="0,0,7,0" Data="{x:Static shell:LucideIcons.Music}" />
-                          <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
-                        </DockPanel>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                  <TextBlock Classes="hint small" TextWrapping="Wrap" Margin="0,4,0,0" Text="What the game keeps while it plays. Push an arrangement over this one from the Arrangements list; each one below remembers its bar and layers." />
-                </StackPanel>
-              </controls:PanelCard>
-            </StackPanel>
-          </ScrollViewer>
-        </DockPanel>
+              </ScrollViewer>
+            </DockPanel>
+          </DockPanel>
+        </Panel>
       </DockPanel>
-      <Border Grid.Row="1" Background="{DynamicResource EditorLineBrush}" />
-      <DockPanel Grid.Row="2">
+      <GridSplitter Grid.Row="1" ResizeDirection="Rows" />
+      <DockPanel Grid.Row="2" DataContext="{Binding SoundList}" x:DataType="coremusic:SoundListViewModel">
         <Border DockPanel.Dock="Top" Classes="dockTabs">
           <DockPanel>
             <Button DockPanel.Dock="Right" Classes="icon" ToolTip.Tip="Import sound files into Content" Click="HandleImport"><PathIcon Data="{x:Static shell:LucideIcons.Import}" /></Button>
-            <StackPanel Orientation="Horizontal">
-              <ToggleButton Classes="stripTab" IsChecked="{Binding ListTab, Converter={x:Static music:DockTabConverter.Instance}, ConverterParameter=0, Mode=OneWay}" Click="HandleSoundsTab">
-                <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Clip}" /><TextBlock Text="Sounds" /></StackPanel>
-              </ToggleButton>
-              <ToggleButton Classes="stripTab" IsChecked="{Binding ListTab, Converter={x:Static music:DockTabConverter.Instance}, ConverterParameter=1, Mode=OneWay}" Click="HandleCuesTab">
-                <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Arrangements}" /><TextBlock Text="Arrangements" /></StackPanel>
-              </ToggleButton>
-            </StackPanel>
+            <timelines:ButtonGroup SelectedIndex="{Binding Tab, Mode=TwoWay}">
+              <ListBoxItem ToolTip.Tip="{Binding Hint}"><StackPanel Classes="tabHeader"><PathIcon Data="{x:Static shell:LucideIcons.AudioLines}" /><TextBlock Text="Sounds" /></StackPanel></ListBoxItem>
+              <ListBoxItem><StackPanel Classes="tabHeader"><PathIcon Data="{x:Static shell:LucideIcons.Arrangements}" /><TextBlock Text="Arrangements" /></StackPanel></ListBoxItem>
+            </timelines:ButtonGroup>
           </DockPanel>
         </Border>
         <controls:SearchBox DockPanel.Dock="Top" Classes="row" PlaceholderText="Search sounds" Text="{Binding Search}" />
-        <TextBlock DockPanel.Dock="Bottom" Classes="hint small" TextWrapping="Wrap" Margin="10,4" Text="Drag a sound onto a lane, or drop sound files from the disk to import them. A loop at another tempo is stretched to the arrangement without changing its pitch." />
-        <ListBox ItemsSource="{Binding Sounds}" IsVisible="{Binding ListTab, Converter={x:Static music:DockTabConverter.Instance}, ConverterParameter=0}" DoubleTapped="HandleSoundDoubleTapped">
-          <ListBox.ItemTemplate>
-            <DataTemplate DataType="coremusic:SoundItem">
-              <DockPanel Background="Transparent" PointerPressed="HandleItemPressed" PointerMoved="HandleItemMoved" ToolTip.Tip="{Binding Path}">
-                <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Classes="hint small" VerticalAlignment="Center" />
-                <PathIcon Classes="small" DockPanel.Dock="Left" Margin="0,0,7,0" Data="{x:Static shell:LucideIcons.Clip}" />
-                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-              </DockPanel>
-            </DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
-        <ListBox ItemsSource="{Binding Cues}" IsVisible="{Binding ListTab, Converter={x:Static music:DockTabConverter.Instance}, ConverterParameter=1}" DoubleTapped="HandleCueDoubleTapped">
-          <ListBox.ItemTemplate>
-            <DataTemplate DataType="coremusic:SoundItem">
-              <StackPanel Orientation="Horizontal" Spacing="7">
-                <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Music}" />
-                <TextBlock Text="{Binding Name}" />
-                <TextBlock Text="{Binding Path}" Classes="hint small" VerticalAlignment="Center" />
-                <Button Classes="quiet" Click="HandlePushCue" ToolTip.Tip="Push over the playing arrangement"><TextBlock Text="Push over" /></Button>
-              </StackPanel>
-            </DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
+        <WrapPanel DockPanel.Dock="Top" Margin="8,2,8,6" IsVisible="{Binding Tab, Converter={x:Static music:DockTabConverter.Instance}, ConverterParameter=0}">
+          <ItemsControl x:Name="Pills" ItemsSource="{Binding Pills}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="coremusic:GroupPill">
+                <Button Classes="pill" Classes.selected="{Binding IsSelected}" Click="HandlePillClick" Margin="0,0,5,5"
+                        ToolTip.Tip="Show this group's sounds; right-click to rename or delete it.">
+                  <StackPanel Orientation="Horizontal" Spacing="5">
+                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                    <TextBlock Classes="hint small" Text="{Binding Count}" VerticalAlignment="Center" />
+                    <PathIcon Classes="xsmall" Data="{x:Static shell:LucideIcons.Close}" IsVisible="{Binding ShowsClose}" />
+                  </StackPanel>
+                  <Button.ContextFlyout>
+                    <MenuFlyout>
+                      <MenuItem Header="Rename group" Click="HandleRenameGroup" IsEnabled="{Binding IsGroup}">
+                        <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Rename}" /></MenuItem.Icon>
+                      </MenuItem>
+                      <MenuItem Header="Delete group" Click="HandleDeleteGroup" IsEnabled="{Binding IsGroup}">
+                        <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon>
+                      </MenuItem>
+                    </MenuFlyout>
+                  </Button.ContextFlyout>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button Classes="pill dashed" Click="HandleAddGroup" Margin="0,0,5,5" ToolTip.Tip="Make a new group of sounds">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <PathIcon Classes="xsmall accent" Data="{x:Static shell:LucideIcons.Add}" />
+              <TextBlock Text="Group" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </WrapPanel>
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <StackPanel>
+            <ListBox x:Name="SoundsBox" Classes="sounds" ItemsSource="{Binding Sounds}" SelectionMode="Multiple"
+                     IsVisible="{Binding Tab, Converter={x:Static music:DockTabConverter.Instance}, ConverterParameter=0}"
+                     DoubleTapped="HandleSoundDoubleTapped" SelectionChanged="HandleSoundsSelected">
+              <ListBox.ContextFlyout>
+                <!-- Built for the sounds picked as it opens; an empty menu would not open at all. -->
+                <MenuFlyout Opening="HandleSoundMenuOpening">
+                  <MenuItem Header="Pick sounds to group them" IsEnabled="False" />
+                </MenuFlyout>
+              </ListBox.ContextFlyout>
+              <ListBox.ItemTemplate>
+                <DataTemplate DataType="coremusic:SoundItem">
+                  <!-- A row: how far its playing has got as a faint fill under it, then its icon, name, group, play button and bars, the bars in a fixed column. -->
+                  <Panel Background="Transparent" PointerPressed="HandleItemPressed" PointerMoved="HandleItemMoved" ToolTip.Tip="{Binding Path}">
+                    <Border Classes="soundProgress" Margin="-8,0" IsVisible="{Binding IsPlaying}" RenderTransformOrigin="0%,50%">
+                      <Border.RenderTransform><ScaleTransform ScaleX="{Binding Progress}" ScaleY="1" /></Border.RenderTransform>
+                    </Border>
+                    <DockPanel VerticalAlignment="Center">
+                      <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Classes="hint small soundDetail" Classes.accent="{Binding IsStretched}" VerticalAlignment="Center"
+                                 Opacity="{Binding Pulse}" />
+                      <Button DockPanel.Dock="Right" Classes="soundPlay" Classes.playing="{Binding IsPlaying}" Click="HandleSoundPlay"
+                              ToolTip.Tip="Play it: a loop plays until stopped, a stinger once. Double-clicking the row does the same.">
+                        <Panel>
+                          <PathIcon Data="{x:Static shell:LucideIcons.Play}" IsVisible="{Binding !IsPlaying}" />
+                          <PathIcon Data="{x:Static shell:LucideIcons.Stop}" IsVisible="{Binding IsPlaying}" />
+                        </Panel>
+                      </Button>
+                      <Border DockPanel.Dock="Right" Classes="chip groupTag" IsVisible="{Binding HasGroup}" Margin="6,0,2,0">
+                        <TextBlock Classes="hint small" Text="{Binding Group}" VerticalAlignment="Center" />
+                      </Border>
+                      <PathIcon Classes="small" DockPanel.Dock="Left" Margin="0,0,7,0" Data="{x:Static shell:LucideIcons.AudioLines}"
+                                Foreground="{Binding TintKey, Converter={x:Static music:LayerTint.BrushByKey}}" />
+                      <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Opacity="{Binding Pulse}" />
+                    </DockPanel>
+                  </Panel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <ListBox ItemsSource="{Binding Arrangements}" IsVisible="{Binding Tab, Converter={x:Static music:DockTabConverter.Instance}, ConverterParameter=1}" DoubleTapped="HandleArrangementDoubleTapped">
+              <ListBox.ItemTemplate>
+                <DataTemplate DataType="coremusic:SoundItem">
+                  <DockPanel>
+                    <Button DockPanel.Dock="Right" Classes="quiet" Click="HandlePush" ToolTip.Tip="Push over the playing arrangement"><TextBlock Text="Push over" /></Button>
+                    <PathIcon Classes="small" DockPanel.Dock="Left" Margin="0,0,7,0" Data="{x:Static shell:LucideIcons.Arrangements}" />
+                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  </DockPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </StackPanel>
+        </ScrollViewer>
       </DockPanel>
     </Grid>
   </Border>

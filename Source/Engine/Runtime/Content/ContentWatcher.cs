@@ -17,9 +17,18 @@ public sealed class ContentWatcher : ISystem<GameTime>
     /// <summary>How long a file must go without writes before it counts as saved: editors write a file in several steps.</summary>
     public static readonly TimeSpan SettleTime = TimeSpan.FromMilliseconds(100);
 
+    /// <summary>How long a file another program still holds open waits before it is opened again, rather than on every update.</summary>
+    public static readonly TimeSpan HeldTime = TimeSpan.FromMilliseconds(500);
+
+    private static readonly long SettleTicks = (long)(SettleTime.TotalSeconds * Stopwatch.Frequency);
+    private static readonly long HeldTicks = (long)(HeldTime.TotalSeconds * Stopwatch.Frequency);
+
     private readonly IContentManager _content;
     private readonly ContentSchemas? _schemas;
+
+    // Each changed file and the Stopwatch timestamp from which it may be opened.
     private readonly Dictionary<string, long> _pending = [];
+    private readonly List<string> _due = [];
     private readonly List<string> _ready = [];
     private FileSystemWatcher? _watcher;
     private ContentBuildProcess? _builder;
@@ -104,25 +113,41 @@ public sealed class ContentWatcher : ISystem<GameTime>
         _builder = ContentBuildProcess.Start(manifest, manifestPath);
     }
 
-    /// <summary>Moves the files whose last write is older than the settle time and that can be opened into the ready list; files still locked wait for a later frame.</summary>
+    /// <summary>
+    /// Moves the files that are due and can be opened into the ready list. A file gone since it changed, such as the temporary
+    /// file of a save through a rename, is forgotten; one another program still holds waits <see cref="HeldTime"/>, as every
+    /// failed open throws, and a debugger stops the whole game on each exception.
+    /// </summary>
     private void CollectSettled()
     {
         _ready.Clear();
+        _due.Clear();
         long now = Stopwatch.GetTimestamp();
         lock (_pending)
         {
-            foreach ((string path, long written) in _pending)
+            foreach ((string path, long due) in _pending)
             {
-                TimeSpan quiet = Stopwatch.GetElapsedTime(written, now);
-                if (quiet >= SettleTime && CanRead(path))
+                if (now >= due)
                 {
-                    _ready.Add(path);
+                    _due.Add(path);
                 }
             }
 
-            foreach (string path in _ready)
+            foreach (string path in _due)
             {
-                _pending.Remove(path);
+                if (!File.Exists(path))
+                {
+                    _pending.Remove(path);
+                }
+                else if (CanRead(path))
+                {
+                    _pending.Remove(path);
+                    _ready.Add(path);
+                }
+                else
+                {
+                    _pending[path] = now + HeldTicks;
+                }
             }
         }
     }
@@ -137,18 +162,19 @@ public sealed class ContentWatcher : ISystem<GameTime>
         Record(e.FullPath);
     }
 
-    /// <summary>Notes a write from the watcher's thread; folders are skipped.</summary>
+    /// <summary>Notes a write from the watcher's thread; folders and the builder's lock, which it keeps open while it runs, are skipped.</summary>
     private void Record(string path)
     {
-        if (Directory.Exists(path))
+        string name = Path.GetFileName(path);
+        if (name == ContentBuildManifest.LockFileName || Directory.Exists(path))
         {
             return;
         }
 
-        long now = Stopwatch.GetTimestamp();
+        long due = Stopwatch.GetTimestamp() + SettleTicks;
         lock (_pending)
         {
-            _pending[path] = now;
+            _pending[path] = due;
         }
     }
 }

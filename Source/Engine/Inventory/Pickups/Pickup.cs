@@ -10,7 +10,7 @@ public struct Pickup
     }
 
     /// <summary>The <see cref="Items.ItemDefinition"/> data asset.</summary>
-    [ContentFile(".fvdata")]
+    [ContentFile(".fvdata", DataType = "item")]
     public string Item { get; set; } = string.Empty;
 
     public int Quantity { get; set; } = 1;

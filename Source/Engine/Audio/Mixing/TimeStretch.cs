@@ -1,3 +1,5 @@
+using System.Numerics.Tensors;
+
 namespace FlickerVoid.Engine.Audio.Mixing;
 
 /// <summary>
@@ -7,6 +9,7 @@ namespace FlickerVoid.Engine.Audio.Mixing;
 /// </summary>
 public static class TimeStretch
 {
+    private const float Quiet = 1e-9f;
     private const int Window = 2048;
     private const int Hop = Window / 2;
     private const int Search = 384;
@@ -23,6 +26,7 @@ public static class TimeStretch
         int channels = clip.Channels;
         int inFrames = clip.Frames;
         int outFrames = Math.Max(1, (int)Math.Round(inFrames * ratio));
+
         if (Math.Abs(ratio - 1) < 1e-6 || inFrames < Window * 2)
         {
             return ratio == 1 ? clip : Resample(clip, outFrames);
@@ -34,6 +38,7 @@ public static class TimeStretch
         double analysisHop = Hop / ratio;
         int previous = 0;
         double nominal = 0;
+
         for (int outStart = 0; outStart < outFrames; outStart += Hop)
         {
             int start;
@@ -51,6 +56,12 @@ public static class TimeStretch
             {
                 int source = start + frame;
                 float weight = window[frame];
+                
+                if (outStart == 0 && frame < Hop)
+                {
+                    weight = 1;
+                }
+
                 for (int channel = 0; channel < channels; channel++)
                 {
                     float value = source < inFrames ? clip.Samples[(source * channels) + channel] : 0;
@@ -67,24 +78,29 @@ public static class TimeStretch
         return new SoundClip(trimmed, channels, clip.SampleRate);
     }
 
-    private static int FindBest(float[] mono, int nominal, int target)
+    private static int FindBest(ReadOnlySpan<float> mono, int nominal, int target)
     {
-        int best = Math.Clamp(nominal, 0, Math.Max(0, mono.Length - Window));
+        int last = Math.Max(0, mono.Length - Window);
+        int best = Math.Clamp(nominal, 0, last);
+
         if (target + Window > mono.Length)
         {
             return best;
         }
 
-        double bestScore = double.MinValue;
+        ReadOnlySpan<float> wanted = mono.Slice(target, Window);
+
         int low = Math.Max(0, nominal - Search);
-        int high = Math.Min(mono.Length - Window, nominal + Search);
-        for (int candidate = low; candidate <= high; candidate += 2)
+        int high = Math.Min(last, nominal + Search);
+        float bestScore = float.MinValue;
+
+        for (int candidate = low; candidate <= high; candidate++)
         {
-            double score = 0;
-            for (int frame = 0; frame < Window; frame += Step)
-            {
-                score += mono[candidate + frame] * mono[target + frame];
-            }
+            ReadOnlySpan<float> tried = mono.Slice(candidate, Window);
+            float match = TensorPrimitives.Dot(wanted, tried);
+            float energy = TensorPrimitives.SumOfSquares(tried);
+            float loudness = MathF.Sqrt(energy + Quiet);
+            float score = match / loudness;
 
             if (score > bestScore)
             {
@@ -127,6 +143,7 @@ public static class TimeStretch
     private static SoundClip Resample(SoundClip clip, int frames)
     {
         float[] samples = new float[frames * clip.Channels];
+
         for (int frame = 0; frame < frames; frame++)
         {
             int source = Math.Min(clip.Frames - 1, (int)((long)frame * clip.Frames / frames));

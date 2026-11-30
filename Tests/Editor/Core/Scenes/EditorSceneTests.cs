@@ -4,6 +4,8 @@ using Arch.Core;
 
 using FlickerVoid.Editor.Core.Scenes;
 using FlickerVoid.Editor.Core.Tests.Projects;
+using FlickerVoid.Engine.Audio.Music;
+using FlickerVoid.Engine.Cameras.Triggers;
 using FlickerVoid.Engine.Rendering.Lighting;
 using FlickerVoid.Engine.Runtime.Components;
 using FlickerVoid.Engine.Runtime.Entities;
@@ -189,6 +191,23 @@ public sealed class EditorSceneTests : IDisposable
         }
 
         scene.Entities.Should().HaveCount(EntityPreset.All.Count);
+    }
+
+    [Fact]
+    public void AddsAMusicAreaOfARoomsSizeStandingOnTheGroundInAGameWithMusic()
+    {
+        using EditorSceneTestsBuilder builder = new([new CamerasModule(), new AudioModule()]);
+        builder.WithScene("Room.fvscene", """{ "entities": [] }""").Open("Room.fvscene");
+        EditorScene scene = builder.Scene;
+
+        EntityData data = EntityPreset.MusicArea.Create(scene.Game.World, scene.Entities, new Vector3(2, 0, 3));
+        Entity area = scene.AddEntity(data);
+
+        TriggerArea trigger = scene.Game.World.Get<TriggerArea>(area);
+        trigger.Size.Should().Be(new Vector3(8, 3, 8));
+        trigger.Offset.Should().Be(new Vector3(0, 1.5f, 0));
+        scene.Game.World.Has<MusicArea>(area).Should().BeTrue();
+        scene.Game.World.Get<Transform>(area).Position.Should().Be(new Vector3(2, 0, 3));
     }
 
     [Fact]

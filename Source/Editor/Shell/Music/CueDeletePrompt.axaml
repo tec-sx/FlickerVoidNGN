@@ -1,0 +1,17 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="FlickerVoid.Editor.Music.CueDeletePrompt"
+        Title="Remove cue"
+        Width="440" SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner">
+  <!-- Asks once what happens to a removed cue's clips: kept as bars that play once, or removed with it. -->
+  <StackPanel Margin="16" Spacing="12">
+    <TextBlock x:Name="Question" TextWrapping="Wrap" />
+    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+      <Button x:Name="KeepButton" Content="Keep the clips" Click="HandleKeepClick" IsDefault="True" />
+      <Button x:Name="RemoveButton" Classes="delete" Content="Remove them too" Click="HandleRemoveClick" />
+      <Button Content="Cancel" Click="HandleCancelClick" IsCancel="True" />
+    </StackPanel>
+  </StackPanel>
+</Window>

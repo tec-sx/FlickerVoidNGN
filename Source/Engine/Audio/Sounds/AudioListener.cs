@@ -7,6 +7,5 @@ public struct AudioListener
     {
     }
 
-    /// <summary>How high above the entity's place the ears are, in metres.</summary>
     public float Height { get; set; } = 1.5f;
 }

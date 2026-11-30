@@ -9,6 +9,9 @@ public sealed class ContentBuildManifest
 {
     public const string FileName = ".content-build";
 
+    /// <summary>The file beside the manifest that the watching builder keeps open while it runs, so only one builder watches; the content watcher leaves it alone.</summary>
+    public const string LockFileName = FileName + ".lock";
+
     private ContentBuildManifest(string dotnet, string builder, IReadOnlyList<ContentBuildFolder> folders)
     {
         Dotnet = dotnet;

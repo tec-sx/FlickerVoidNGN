@@ -11,7 +11,7 @@ namespace FlickerVoid.Engine.Inventory.Rules;
 public sealed class TakeItemEffect : Effect
 {
     /// <summary>The <see cref="ItemDefinition"/> data asset.</summary>
-    [ContentFile(".fvdata")]
+    [ContentFile(".fvdata", DataType = "item")]
     public string Item { get; set; } = string.Empty;
 
     public int Quantity { get; set; } = 1;

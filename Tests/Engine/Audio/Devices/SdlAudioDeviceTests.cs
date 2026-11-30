@@ -13,8 +13,8 @@ public sealed class SdlAudioDeviceTests
     {
         Mixer mixer = new();
         SoundClip clip = MixerTestsBuilder.Constant(480);
-        ClipSource source = new(clip);
-        MixerCommand play = MixerCommand.Play(1, source, AudioBus.Effects, 1, 1);
+        SoundClipSource source = new(clip);
+        MixerCommand play = MixerCommand.Play(1, source, AudioBusType.Effects, 1, 1);
         mixer.Send(in play);
 
         // SDL's dummy driver plays to nowhere at the real pace, so this runs where there are no speakers.
@@ -30,6 +30,9 @@ public sealed class SdlAudioDeviceTests
 
         finished.Should().BeTrue();
         mixer.Position.Should().BeGreaterThanOrEqualTo(480);
+        AudioTimingReport timing = device!.TakeTiming();
+        timing.Callbacks.Should().BeGreaterThan(0, "the device times every call of its audio thread");
+        timing.LongestRender.Should().BePositive();
     }
 
     [Fact]

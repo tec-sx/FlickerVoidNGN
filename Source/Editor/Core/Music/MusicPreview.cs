@@ -18,7 +18,7 @@ namespace FlickerVoid.Editor.Core.Music;
 /// the project's sound files are read through the content manager. It plays to the system's output device, or to SDL's dummy
 /// one, or to nowhere, and then the time still runs with <see cref="Tick"/>.
 /// </summary>
-public sealed class MusicPreview : IDisposable
+public sealed class MusicPreview : ISoundPreview, IDisposable
 {
     /// <summary>The device's buffer unless another is chosen, 21 ms: twice a game's, and the editor's top bar offers longer ones.</summary>
     public const int DefaultBufferFrames = 1024;
@@ -33,6 +33,7 @@ public sealed class MusicPreview : IDisposable
     private readonly NullAudioDevice? _silent;
     private readonly MusicSystem _music;
     private readonly AudioSystem _audio;
+    private readonly List<MusicShotEvent> _shots = [];
 
     public MusicPreview(IContentManager content, int bufferFrames = DefaultBufferFrames)
     {
@@ -44,6 +45,7 @@ public sealed class MusicPreview : IDisposable
         _music = _game.Services.GetService<MusicSystem>()!;
         _music.IgnoreConditions = true;
         _music.Lookahead = LookaheadFrames;
+        _game.Events.Handle((in MusicShotEvent shot) => _shots.Add(shot));
         _device = SdlAudioDevice.TryOpen(_audio.Mixer, out string problem, null, bufferFrames);
         if (_device is null)
         {
@@ -78,6 +80,9 @@ public sealed class MusicPreview : IDisposable
         _device = SdlAudioDevice.TryOpen(_audio.Mixer, out _, _driver, frames);
     }
 
+    /// <summary>How the device's audio thread kept up since this was last asked; nothing without a device.</summary>
+    public AudioTimingReport TakeTiming() => _device?.TakeTiming() ?? default;
+
     /// <summary>The frames the open device takes at a time; 0 without one.</summary>
     public int DeviceBufferFrames => _device?.BufferFrames ?? 0;
 
@@ -90,7 +95,32 @@ public sealed class MusicPreview : IDisposable
 
     public Mixer Mixer => _audio.Mixer;
 
-    /// <summary>Runs the game's frames for the time passed; where no device pulls the mixer, renders what it would have played.</summary>
+    /// <summary>The shots queued, started and ended since this was last asked, oldest first.</summary>
+    public IReadOnlyList<MusicShotEvent> TakeShots()
+    {
+        if (_shots.Count == 0)
+        {
+            return [];
+        }
+
+        MusicShotEvent[] taken = [.. _shots];
+        _shots.Clear();
+        return taken;
+    }
+
+    /// <summary>Plays a sound once where it has no place, whatever the sound says about looping.</summary>
+    public SoundHandle PlayOnce(string path)
+    {
+        SoundHandle handle = _audio.Play(path, false);
+        // A frame of no time sends the buses and the room before anything else ticks this preview.
+        _game.Tick(TimeSpan.Zero);
+        return handle;
+    }
+
+    public void Stop(SoundHandle handle) => _audio.Stop(handle);
+
+    public bool IsPlaying(SoundHandle handle) => _audio.IsPlaying(handle);
+
     /// <summary>Sets the time of day the preview's conditions read, in hours; it does not run on.</summary>
     public void SetHour(double hour)
     {
@@ -98,6 +128,7 @@ public sealed class MusicPreview : IDisposable
         _game.Clock.Set(0, hour);
     }
 
+    /// <summary>Runs the game's frames for the time passed; where no device pulls the mixer, renders what it would have played.</summary>
     public void Tick(TimeSpan elapsed)
     {
         _game.Tick(elapsed);

@@ -3,7 +3,7 @@
              xmlns:shell="using:FlickerVoid.Editor"
              xmlns:viewports="using:FlickerVoid.Editor.Viewports"
              xmlns:inspector="using:FlickerVoid.Editor.Inspector"
-             xmlns:shots="using:FlickerVoid.Editor.Shots"
+             xmlns:timelines="using:FlickerVoid.Editor.Controls.Timelines"
              xmlns:buildings="using:FlickerVoid.Editor.Buildings"
              xmlns:toasts="using:FlickerVoid.Editor.Core.Toasts"
              xmlns:buildingModels="using:FlickerVoid.Editor.Assets.Buildings"
@@ -19,7 +19,7 @@
         <Setter Property="Padding" Value="7,3" />
       </Style>
     </Panel.Styles>
-    <!-- Music areas: the name chip of each area of the scene, with the tracks it turns on. -->
+    <!-- Music areas: the name chip of each area of the scene, with the tags it asks for in the colours of what they bring in. -->
     <Canvas x:Name="AreaChips" IsHitTestVisible="False" ClipToBounds="True" />
     <!-- Top left, the tools in hand: select, move, turn and scale, the axes they follow, and the snap of the tool chosen. -->
     <!-- A building's plan or a part's mesh, the top view and the plan's snap (rule R4: frequent actions over the viewport). -->
@@ -147,6 +147,34 @@
                 ToolTip.Tip="Shape this greybox with the mesh tools, in place (double-click it)" />
         <Button Classes="viewportIcon text" Content="Cut" Command="{Binding CutSelectedCommand}" IsVisible="{Binding CanCutSelected}"
                 ToolTip.Tip="Cut the other selected greyboxes out of the one selected last: a tunnel, a doorway, a window" />
+      </StackPanel>
+    </Border>
+    <!-- A music area picked in the level: add another, stand the fox in it, and hear the music from where the fox stands. -->
+    <Border Classes="viewportBar low" Margin="12" Height="34" HorizontalAlignment="Center" VerticalAlignment="Bottom" Padding="4,3"
+            IsVisible="{Binding ShowsMusicTools}">
+      <StackPanel Orientation="Horizontal" Spacing="2">
+        <Button Classes="viewportIcon text" Command="{Binding AddMusicAreaCommand}" ToolTip.Tip="Add a music area at the camera's pivot">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
+            <TextBlock Text="Music area" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Border Classes="vsep" />
+        <Button Classes="viewportIcon text" Command="{Binding WalkFoxHereCommand}" IsEnabled="{Binding IsMusicAreaSelected}"
+                ToolTip.Tip="Stand the scene's listener, the fox, in the middle of this area (undo takes it back)">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{x:Static shell:LucideIcons.Walk}" />
+            <TextBlock Text="Walk the fox here" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Border Classes="vsep" />
+        <ToggleButton Classes="viewportIcon text" IsChecked="{Binding IsListening, Mode=OneWay}" Command="{Binding ToggleListeningCommand}"
+                      ToolTip.Tip="Hear the music the fox asks for where it stands, as the game would; it follows the fox as you move it">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{x:Static shell:LucideIcons.Ear}" />
+            <TextBlock Text="Listen from the fox" VerticalAlignment="Center" />
+          </StackPanel>
+        </ToggleButton>
       </StackPanel>
     </Border>
     <!-- The building's labels over the view: rooms with their areas or shots, sizes, and the tag of a drag. -->
@@ -293,9 +321,9 @@
         <Button Classes="viewportIcon text accent" Height="26" Padding="10,0" Content="Apply" Command="{Binding ApplyCommand}" ToolTip.Tip="Keep the result (Enter)" />
       </StackPanel>
     </Border>
-    <!-- The selected shot's timeline, left of the camera preview in the bottom right corner. -->
+    <!-- The selected shot's timeline, left of the camera preview in the bottom right corner: the kit's ruler over one lane of keys. -->
     <Grid ColumnDefinitions="3*,*" VerticalAlignment="Bottom" IsVisible="{Binding Timeline.HasShot}">
-      <Border Classes="viewportBar" Margin="12,4,8,12" Height="34">
+      <Border Classes="viewportBar" Margin="12,4,8,12" Height="58">
         <DockPanel>
           <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
             <Button Classes="icon" Command="{Binding AddShotKeyCommand}"
@@ -308,7 +336,13 @@
           </StackPanel>
           <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" Margin="6,0" MinWidth="48" TextAlignment="Right"
                      Text="{Binding Timeline.ScrubTime, StringFormat={}{0:0.00} s}" />
-          <shots:ShotTimelineStrip Timeline="{Binding Timeline}" Height="28" />
+          <Panel>
+            <DockPanel>
+              <timelines:TimeRuler DockPanel.Dock="Top" Timeline="{Binding Timeline.Timeline}" />
+              <timelines:TimelineLanes Timeline="{Binding Timeline.Timeline}" />
+            </DockPanel>
+            <timelines:TimelineOverlay Timeline="{Binding Timeline.Timeline}" />
+          </Panel>
         </DockPanel>
       </Border>
     </Grid>
@@ -323,6 +357,23 @@
               <TextBlock Text="{Binding HourText}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
+          <!-- The music playing, while it plays: its cue, bar and beat, which opens its arrangement, and the speaker that mutes it. -->
+          <StackPanel Orientation="Horizontal" Spacing="2" Margin="2,0" IsVisible="{Binding Music.Transport.IsPlaying, FallbackValue=False}">
+            <Button Classes="viewportIcon text accent" Command="{Binding $parent[Window].((shell:MainWindowViewModel)DataContext).ShowMusicEditorCommand}"
+                    ToolTip.Tip="The music playing, at its bar and beat; opens its arrangement.">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Data="{x:Static shell:LucideIcons.Music}" />
+                <TextBlock Text="{Binding Music.ChipText, FallbackValue={x:Null}}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <ToggleButton x:Name="MusicMute" Classes="viewportIcon flat" IsChecked="{Binding Music.Mixer.Master.Muted, FallbackValue=False}"
+                          ToolTip.Tip="Mutes the music in the editor; it keeps its time.">
+              <Panel>
+                <PathIcon Data="{x:Static shell:LucideIcons.Volume}" IsVisible="{Binding !#MusicMute.IsChecked}" />
+                <PathIcon Classes="faint" Data="{x:Static shell:LucideIcons.VolumeOff}" IsVisible="{Binding #MusicMute.IsChecked}" />
+              </Panel>
+            </ToggleButton>
+          </StackPanel>
           <Border Classes="vsep" />
           <Button Classes="viewportIcon text" ToolTip.Tip="What the viewport draws over the scene.">
             <StackPanel Orientation="Horizontal" Spacing="6">

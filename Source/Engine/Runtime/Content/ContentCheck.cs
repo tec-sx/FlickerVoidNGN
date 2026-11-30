@@ -501,7 +501,7 @@ public sealed class ContentCheck
             string where = Join(at, property.Name);
             if (GetContentFile(property) is { } file)
             {
-                CheckNamedFiles(member, where, file.Extensions);
+                CheckNamedFiles(member, where, file);
             }
             else if (FindTypeInfo(shape.Options, property.PropertyType) is { } memberType)
             {
@@ -565,12 +565,12 @@ public sealed class ContentCheck
         return null;
     }
 
-    private void CheckNamedFiles(JsonElement value, string at, IReadOnlyList<string> extensions)
+    private void CheckNamedFiles(JsonElement value, string at, ContentFileAttribute wanted)
     {
         if (value.ValueKind == JsonValueKind.String)
         {
             string file = value.GetString()!;
-            CheckNamedFile(file, at, extensions);
+            CheckNamedFile(file, at, wanted);
             return;
         }
 
@@ -585,11 +585,34 @@ public sealed class ContentCheck
             if (item.ValueKind == JsonValueKind.String)
             {
                 string file = item.GetString()!;
-                CheckNamedFile(file, $"{at}[{index}]", extensions);
+                CheckNamedFile(file, $"{at}[{index}]", wanted);
             }
 
             index++;
         }
+    }
+
+    /// <summary>Checks a file a value names as <see cref="CheckNamedFile(string, string, IReadOnlyList{string})"/> does, and that a data file holds the type the value takes.</summary>
+    private void CheckNamedFile(string file, string at, ContentFileAttribute wanted)
+    {
+        if (!CheckNamedFile(file, at, wanted.Extensions) || file.Length == 0 || wanted.DataType is not { } dataType)
+        {
+            return;
+        }
+
+        string combined = Path.Combine(_folder, file);
+        if (!file.EndsWith(".fvdata", StringComparison.OrdinalIgnoreCase) || !File.Exists(combined))
+        {
+            return;
+        }
+
+        string? found = DataFileType.Read(combined);
+        if (string.Equals(found, dataType, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        Report($"{at} names {file}, a {found ?? "untyped"} data asset, where a {dataType} goes.");
     }
 
     /// <summary>Whether the file is in the folder with one of the extensions, when any are given; reported when it isn't, and never for an empty name.</summary>

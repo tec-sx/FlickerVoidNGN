@@ -3,7 +3,10 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
+using Avalonia.Platform;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 using FlickerVoid.Editor.Controls;
 using FlickerVoid.Editor.Core.Menus;
@@ -15,15 +18,23 @@ namespace FlickerVoid.Editor.Assets;
 /// Delete deletes after asking; a group's arrow shows or hides the files named after it; a tile dragged a few pixels can be
 /// dropped on a folder (a tile or in the tree) to move it there, or a model on the viewport.
 /// Files dropped from outside the editor, or picked with Import, are imported into the folder they land on or the selected one.
+/// A click on the selected sound plays it once, or stops it, when no second click follows within the double-click time.
 /// </summary>
 public sealed partial class AssetBrowserView : UserControl
 {
     private const double DragThreshold = 4;
 
+    private static readonly TimeSpan FollowEvery = TimeSpan.FromMilliseconds(50);
+
+    /// <summary>The double-click time where the platform gives none.</summary>
+    private static readonly TimeSpan DoubleClickTime = TimeSpan.FromMilliseconds(500);
+
     private readonly ListBox _list;
     private readonly TreeView _tree;
     private PointerPressedEventArgs? _pressed;
     private AssetEntry? _pressedAsset;
+    private bool _pressedSelected;
+    private readonly DispatcherTimer _preview;
 
     public AssetBrowserView()
     {
@@ -38,17 +49,23 @@ public sealed partial class AssetBrowserView : UserControl
         _tree.AddHandler(DragDrop.DragOverEvent, HandleDragOver);
         _tree.AddHandler(DragDrop.DropEvent, HandleDrop);
         _tree.KeyDown += HandleTreeKeyDown;
+        _preview = new DispatcherTimer { Interval = FollowEvery };
+        _preview.Tick += HandlePreviewTick;
     }
+
+    private static TimeSpan Now => TimeSpan.FromMilliseconds(Environment.TickCount64);
+
+    private AssetBrowserViewModel? _listened;
 
     private AssetBrowserViewModel? Browser => DataContext as AssetBrowserViewModel;
 
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        if (Browser is { } browser)
-        {
-            browser.PropertyChanged += HandleBrowserChanged;
-        }
+        // Each browser is listened to once: a new data context drops the old one's handler rather than stacking another.
+        _listened?.PropertyChanged -= HandleBrowserChanged;
+        _listened = Browser;
+        _listened?.PropertyChanged += HandleBrowserChanged;
     }
 
     private void HandleBrowserChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -79,7 +96,33 @@ public sealed partial class AssetBrowserView : UserControl
 
     private void HandlePromptCancelClick(object? sender, RoutedEventArgs e) => Browser?.CancelPromptCommand.Execute(null);
 
-    private void HandleDoubleTapped(object? sender, TappedEventArgs e) => OpenSelected();
+    private void HandleDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        Browser?.CancelClick();
+        OpenSelected();
+    }
+
+    private void HandlePreviewTick(object? sender, EventArgs e)
+    {
+        if (Browser?.FollowPreview(Now) != true)
+        {
+            _preview.Stop();
+        }
+    }
+
+    /// <summary>A click let go on the tile that was already selected: it plays once a double-click can no longer follow.</summary>
+    private void ClickSelected()
+    {
+        if (Browser is not { } browser)
+        {
+            return;
+        }
+
+        IPlatformSettings? settings = Application.Current?.PlatformSettings;
+        TimeSpan doubleClick = settings?.GetDoubleTapTime(PointerType.Mouse) ?? DoubleClickTime;
+        browser.ClickSelected(Now, doubleClick);
+        _preview.Start();
+    }
 
     private void OpenSelected()
     {
@@ -279,10 +322,17 @@ public sealed partial class AssetBrowserView : UserControl
         PointerPoint point = e.GetCurrentPoint(this);
         bool left = point.Properties.IsLeftButtonPressed;
         StyledElement? source = e.Source as StyledElement;
-        if (left && source?.DataContext is AssetEntry asset)
+        if (e.ClickCount > 1)
+        {
+            Browser?.CancelClick();
+        }
+
+        bool onButton = (source as Visual)?.FindAncestorOfType<Button>(includeSelf: true) is not null;
+        if (left && !onButton && source?.DataContext is AssetEntry asset)
         {
             _pressed = e;
             _pressedAsset = asset;
+            _pressedSelected = e.ClickCount == 1 && Equals(asset, Browser?.SelectedAsset);
         }
     }
 
@@ -310,6 +360,12 @@ public sealed partial class AssetBrowserView : UserControl
 
     private void HandlePointerReleased(object? sender, PointerReleasedEventArgs e)
     {
+        if (_pressedAsset is not null && _pressedSelected)
+        {
+            ClickSelected();
+        }
+
+        _pressedSelected = false;
         _pressed = null;
         _pressedAsset = null;
     }

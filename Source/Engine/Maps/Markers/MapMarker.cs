@@ -11,7 +11,7 @@ public struct MapMarker
     {
     }
 
-    [ContentFile(".fvdata")]
+    [ContentFile(".fvdata", DataType = "marker")]
     public string Definition { get; set; } = string.Empty;
 
     /// <summary>The name of this place, such as the inn's; empty uses the definition's name.</summary>

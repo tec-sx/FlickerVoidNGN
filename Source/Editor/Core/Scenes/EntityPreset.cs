@@ -17,6 +17,16 @@ namespace FlickerVoid.Editor.Core.Scenes;
 /// </summary>
 public sealed record EntityPreset(string Name, IReadOnlyList<string> Components, string? Group = null)
 {
+    /// <summary>
+    /// A music area: a box of a room's size standing on the ground, asking the music for nothing yet; added from the viewport's music
+    /// tools, not the Add menu, as only a game with cameras and audio knows its components.
+    /// </summary>
+    public static EntityPreset MusicArea { get; } = new("Music Area", ["transform", "triggerArea", "musicArea"], "Sound")
+    {
+        Icon = "Music",
+        Values = new Dictionary<string, string> { ["triggerArea"] = """{ "size": [8, 3, 8], "offset": [0, 1.5, 0] }""" },
+    };
+
     public static IReadOnlyList<EntityPreset> All { get; } =
     [
         new("Empty", ["transform"], "Empty") { Icon = "Empty" },

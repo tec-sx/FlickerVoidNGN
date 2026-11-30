@@ -7,7 +7,7 @@ namespace FlickerVoid.Engine.Attributes.Checks;
 /// <summary>Passes when the check would succeed for the instigator without rolling.</summary>
 public sealed class PassiveCheckCondition : Condition
 {
-    [ContentFile(".fvdata")]
+    [ContentFile(".fvdata", DataType = "check")]
     public string Definition { get; set; } = string.Empty;
 
     public int Difficulty { get; set; } = 10;

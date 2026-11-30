@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
 using Avalonia.Threading;
 
 using FlickerVoid.Editor.Core.Cameras;
@@ -26,6 +27,8 @@ public sealed class NavigationGizmo : Control
     /// <summary>A click is a press and release that moved less than this, in device-independent pixels.</summary>
     private const double ClickSlop = 3;
 
+    private static readonly Typeface LabelFace = new(FontFamily.Default, FontStyle.Normal, FontWeight.Bold);
+
     private static readonly Axis[] Axes =
     [
         new("X", Vector3.UnitX, Color.FromRgb(0xE8, 0x4A, 0x5F), true),
@@ -36,9 +39,12 @@ public sealed class NavigationGizmo : Control
         new("-Z", -Vector3.UnitZ, Color.FromRgb(0x3C, 0x8C, 0xE8), false),
     ];
 
-    private static readonly Typeface LabelFace = new(FontFamily.Default, FontStyle.Normal, FontWeight.Bold);
+    private static readonly IBrush HoverBrush = new ImmutableSolidColorBrush(Colors.White, 0.12);
 
     private readonly DispatcherTimer _redraw = new() { Interval = TimeSpan.FromMilliseconds(33) };
+    private readonly (Axis Axis, Point Point, float Depth)[] _projected = new (Axis, Point, float)[Axes.Length];
+    private readonly Dictionary<Axis, FormattedText> _labels = [];
+    private Quaternion _drawnRotation;
     private Point? _pressed;
     private Point _last;
     private bool _dragged;
@@ -46,7 +52,7 @@ public sealed class NavigationGizmo : Control
 
     public NavigationGizmo()
     {
-        _redraw.Tick += (_, _) => InvalidateVisual();
+        _redraw.Tick += (_, _) => RedrawIfTurned();
         ToolTip.SetTip(this, "Drag to orbit; click an axis to look along it.");
     }
 
@@ -61,35 +67,34 @@ public sealed class NavigationGizmo : Control
         Rect bounds = new(Bounds.Size);
         Point center = bounds.Center;
         double radius = (Math.Min(bounds.Width, bounds.Height) / 2) - BallRadius;
+        IBrush backdrop = Brushes.Transparent;
         if (_hovered || _pressed is not null)
         {
-            context.DrawEllipse(new SolidColorBrush(Colors.White, 0.12), null, center, radius + BallRadius, radius + BallRadius);
-        }
-        else
-        {
-            context.DrawEllipse(Brushes.Transparent, null, center, radius + BallRadius, radius + BallRadius);
+            backdrop = HoverBrush;
         }
 
+        context.DrawEllipse(backdrop, null, center, radius + BallRadius, radius + BallRadius);
         if (Camera is not { } camera)
         {
             return;
         }
 
-        foreach ((Axis axis, Point point, float depth) in Project(camera, center, radius).OrderBy(projected => projected.Depth))
+        // Nearest last, so the balls facing the viewer are drawn over those behind.
+        Project(camera, center, radius, _projected);
+        Array.Sort(_projected, static (a, b) => a.Depth.CompareTo(b.Depth));
+        foreach ((Axis axis, Point point, float depth) in _projected)
         {
-            Color color = axis.Positive ? axis.Color : Blend(axis.Color, depth);
             if (axis.Positive)
             {
-                context.DrawLine(new Pen(new SolidColorBrush(color), 2), center, point);
+                context.DrawLine(axis.Line!, center, point);
+                context.DrawEllipse(axis.Fill, null, point, BallRadius, BallRadius);
+                FormattedText label = GetLabel(axis);
+                context.DrawText(label, new Point(point.X - (label.Width / 2), point.Y - (label.Height / 2)));
+                continue;
             }
 
-            IBrush fill = new SolidColorBrush(color, axis.Positive ? 1 : 0.55);
-            context.DrawEllipse(fill, null, point, BallRadius, BallRadius);
-            if (axis.Positive)
-            {
-                FormattedText label = new(axis.Name, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, LabelFace, 10, Brushes.Black);
-                context.DrawText(label, new Point(point.X - (label.Width / 2), point.Y - (label.Height / 2)));
-            }
+            Color color = Blend(axis.Color, depth);
+            context.DrawEllipse(axis.GetFill(color), null, point, BallRadius, BallRadius);
         }
     }
 
@@ -109,12 +114,14 @@ public sealed class NavigationGizmo : Control
     {
         base.OnPointerEntered(e);
         _hovered = true;
+        InvalidateVisual();
     }
 
     protected override void OnPointerExited(PointerEventArgs e)
     {
         base.OnPointerExited(e);
         _hovered = false;
+        InvalidateVisual();
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -169,6 +176,7 @@ public sealed class NavigationGizmo : Control
         }
 
         _pressed = null;
+        InvalidateVisual();
         e.Pointer.Capture(null);
         e.Handled = true;
     }
@@ -184,7 +192,9 @@ public sealed class NavigationGizmo : Control
     {
         Rect bounds = new(Bounds.Size);
         double radius = (Math.Min(bounds.Width, bounds.Height) / 2) - BallRadius;
-        foreach ((Axis axis, Point point, _) in Project(camera, bounds.Center, radius).OrderByDescending(projected => projected.Depth))
+        Project(camera, bounds.Center, radius, _projected);
+        Array.Sort(_projected, static (a, b) => b.Depth.CompareTo(a.Depth));
+        foreach ((Axis axis, Point point, _) in _projected)
         {
             Point offset = position - point;
             if ((offset.X * offset.X) + (offset.Y * offset.Y) > BallRadius * BallRadius)
@@ -210,18 +220,49 @@ public sealed class NavigationGizmo : Control
         }
     }
 
-    private static IEnumerable<(Axis Axis, Point Point, float Depth)> Project(EditorCamera camera, Point center, double radius)
+    private static void Project(EditorCamera camera, Point center, double radius, (Axis Axis, Point Point, float Depth)[] projected)
     {
         Vector3 right = camera.Right;
         Vector3 up = camera.Up;
         Vector3 toViewer = -camera.Forward;
-        foreach (Axis axis in Axes)
+        for (int index = 0; index < Axes.Length; index++)
         {
+            Axis axis = Axes[index];
             double x = Vector3.Dot(axis.Direction, right) * radius;
             double y = -Vector3.Dot(axis.Direction, up) * radius;
             float depth = Vector3.Dot(axis.Direction, toViewer);
-            yield return (axis, new Point(center.X + x, center.Y + y), depth);
+            projected[index] = (axis, new Point(center.X + x, center.Y + y), depth);
         }
+    }
+
+    /// <summary>The axis's label, laid out once by each gizmo, as text holds its platform's font resources.</summary>
+    private FormattedText GetLabel(Axis axis)
+    {
+        if (!_labels.TryGetValue(axis, out FormattedText? label))
+        {
+            label = new FormattedText(axis.Name, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, LabelFace, 10, Brushes.Black);
+            _labels.Add(axis, label);
+        }
+
+        return label;
+    }
+
+    /// <summary>Redraws when the camera has turned since the last drawing; the timer asks, as the camera raises no event.</summary>
+    private void RedrawIfTurned()
+    {
+        if (Camera is not { } camera)
+        {
+            return;
+        }
+
+        Quaternion rotation = camera.Rotation;
+        if (rotation == _drawnRotation)
+        {
+            return;
+        }
+
+        _drawnRotation = rotation;
+        InvalidateVisual();
     }
 
     /// <summary>Darkens a negative axis's ball as it turns away from the viewer.</summary>
@@ -231,5 +272,43 @@ public sealed class NavigationGizmo : Control
         return Color.FromRgb((byte)(color.R * keep), (byte)(color.G * keep), (byte)(color.B * keep));
     }
 
-    private sealed record Axis(string Name, Vector3 Direction, Color Color, bool Positive);
+    /// <summary>One axis's ball, with the pen and fill a positive axis draws every time, made once.</summary>
+    private sealed class Axis
+    {
+        private SolidColorBrush? _fill;
+
+        public Axis(string name, Vector3 direction, Color color, bool positive)
+        {
+            Name = name;
+            Direction = direction;
+            Color = color;
+            Positive = positive;
+            if (positive)
+            {
+                ImmutableSolidColorBrush brush = new(color);
+                Line = new ImmutablePen(brush, 2);
+                Fill = brush;
+            }
+        }
+
+        public string Name { get; }
+
+        public Vector3 Direction { get; }
+
+        public Color Color { get; }
+
+        public bool Positive { get; }
+
+        public IPen? Line { get; }
+
+        public IBrush? Fill { get; }
+
+        /// <summary>A negative axis's fill, kept and recoloured, as its shade follows the camera.</summary>
+        public IBrush GetFill(Color color)
+        {
+            _fill ??= new SolidColorBrush(color, 0.55);
+            _fill.Color = color;
+            return _fill;
+        }
+    }
 }

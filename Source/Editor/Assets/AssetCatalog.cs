@@ -257,7 +257,7 @@ public sealed class AssetCatalog(string root, string prefix = "", string? name =
         string fullPath = Path.Combine(fullFolder, fileName);
         string path = ToContentPath(fullPath);
         string name = GetName(fileName);
-        AssetType type = AssetTypes.Find(fileName);
+        AssetType type = AssetTypes.Read(fullPath);
         string? thumbnail = null;
         if (IsDrawnImage(fileName))
         {

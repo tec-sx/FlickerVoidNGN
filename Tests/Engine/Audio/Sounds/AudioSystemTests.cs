@@ -31,6 +31,35 @@ public sealed class AudioSystemTests : IDisposable
     }
 
     [Fact]
+    public void PlaysASoundFileAsItIsWhereNoSoundNamesIt()
+    {
+        byte[] wav = WavFile.Constant(48000, 0.5f);
+        _builder.Write("Loop.wav", wav);
+
+        SoundHandle handle = _builder.Audio.Play("Loop.wav");
+
+        (float left, float right) = _builder.Hear();
+        handle.IsNone.Should().BeFalse();
+        left.Should().BeApproximately(0.5f, 0.001f);
+        right.Should().BeApproximately(0.5f, 0.001f);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public void LoopsASoundFileUntilItIsStoppedOrPlaysItOnceAsAsked(bool loop, bool playsOn)
+    {
+        byte[] wav = WavFile.Constant(4800, 0.5f);
+        _builder.Write("Hit.wav", wav);
+
+        SoundHandle handle = _builder.Audio.Play("Hit.wav", loop);
+        (float left, _) = _builder.Hear(AudioFormat.BlockFrames * 40);
+
+        _builder.Audio.IsPlaying(handle).Should().Be(playsOn);
+        left.Should().BeApproximately(playsOn ? 0.5f : 0, 0.001f);
+    }
+
+    [Fact]
     public void HearsASoundOnTheRightLouderInTheRightEar()
     {
         _builder.SpawnListener();
@@ -290,7 +319,7 @@ public sealed class AudioSystemTests : IDisposable
     {
         string hum = _builder.WithSound("Hum", "\"spatial\": false, \"loop\": true, \"bus\": \"Effects\"", 0.5f);
         _builder.Audio.Play(hum);
-        _builder.Audio.Mix = new MixSet { States = [new MixState { Name = "Muffled", Fade = 0, Ducks = [new MixDuck { Bus = AudioBus.Effects, Gain = 0.2f }] }] };
+        _builder.Audio.Mix = new MixSet { States = [new MixState { Name = "Muffled", Fade = 0, Ducks = [new MixDuck { Bus = AudioBusType.Effects, Gain = 0.2f }] }] };
 
         _builder.Audio.SetMixState("muffled", true);
         _builder.Run();
@@ -312,6 +341,35 @@ public sealed class AudioSystemTests : IDisposable
 
         (float left, _) = _builder.Hear();
         left.Should().BeApproximately(0.125f, 0.001f);
+    }
+
+    [Fact]
+    public void KeepsTheMixATenthOfADecibelUnderFullScale()
+    {
+        string sound = _builder.WithSound("Hum", "\"spatial\": false, \"loop\": true", 0.5f);
+        _builder.Audio.Play(sound);
+
+        _builder.Audio.Settings.LimiterInput.Value = 12;
+        _builder.Run();
+
+        (float left, _) = _builder.Hear();
+        left.Should().BeApproximately(0.98855f, 0.0001f);
+    }
+
+    [Fact]
+    public void LimitsTheMixAsTheSettingsSay()
+    {
+        string sound = _builder.WithSound("Hum", "\"spatial\": false, \"loop\": true", 0.5f);
+        _builder.Audio.Play(sound);
+
+        _builder.Audio.Settings.LimiterInput.Value = 6;
+        _builder.Audio.Settings.LimiterCeiling.Value = -12;
+        _builder.Run();
+
+        (float left, _) = _builder.Hear();
+        left.Should().BeApproximately(0.2512f, 0.001f, "raised 6 dB into a ceiling 12 dB under full scale");
+        _builder.Audio.Settings.LimiterCeiling.Value = 3;
+        _builder.Audio.Settings.GetCeiling().Should().Be(1, "the ceiling is never over full scale");
     }
 
     [Fact]

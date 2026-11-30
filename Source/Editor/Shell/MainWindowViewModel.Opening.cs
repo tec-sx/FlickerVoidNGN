@@ -17,12 +17,13 @@ using FlickerVoid.Editor.Core.Environments;
 using FlickerVoid.Editor.Core.Flows;
 using FlickerVoid.Editor.Core.Music;
 using FlickerVoid.Editor.Core.Scenes;
+using FlickerVoid.Editor.Core.Tags;
 using FlickerVoid.Editor.Core.Undo;
 using FlickerVoid.Editor.Core.Viewports;
 using FlickerVoid.Editor.Materials;
 using FlickerVoid.Engine.Audio.Mixing;
 using FlickerVoid.Engine.Audio.Music;
-using FlickerVoid.Engine.Audio.Sounds;
+using FlickerVoid.Engine.Audio.Sounds.Readers;
 using FlickerVoid.Engine.Graphics.Devices;
 using FlickerVoid.Engine.Runtime.Content;
 using FlickerVoid.Engine.Runtime.Data;
@@ -41,7 +42,11 @@ public sealed partial class MainWindowViewModel
     public UndoHistory GetMusicHistory(string path) => _content.GetHistory(path);
 
     /// <summary>Forgets a music cue whose editor window closed, so undo there no longer opens it.</summary>
-    public void CloseMusic(string path) => _openMusic.Remove(path);
+    public void CloseMusic(string path)
+    {
+        _openMusic.Remove(path);
+        ForgetMusic(path);
+    }
 
     /// <summary>The environment file's undo and redo steps, for its editor window.</summary>
     public UndoHistory GetEnvironmentHistory(string path) => _content.GetHistory(path);
@@ -114,6 +119,7 @@ public sealed partial class MainWindowViewModel
             [AssetTypes.Canvas] = asset => OpenTexture(asset.Path),
             [AssetTypes.Data] = asset => OpenData(asset.Path),
             [AssetTypes.Music] = asset => OpenData(asset.Path),
+            [AssetTypes.Ambience] = asset => OpenData(asset.Path),
             [AssetTypes.Sound] = asset => OpenData(asset.Path),
             [AssetTypes.Mix] = asset => OpenData(asset.Path),
             [AssetTypes.Table] = asset => OpenTable(asset.Path),
@@ -190,39 +196,83 @@ public sealed partial class MainWindowViewModel
         JsonTypeInfo typeInfo = types.Options.GetTypeInfo(document.Asset.GetType());
         ContentFileFinder files = new(_content);
         string title = Path.GetFileNameWithoutExtension(path);
-        if (document.Asset is MusicCue cue)
+        if (document.Asset is MusicArrangement cue)
         {
-            JsonTypeInfo trackType = types.Options.GetTypeInfo(typeof(MusicTrack));
+            JsonTypeInfo trackType = types.Options.GetTypeInfo(typeof(MusicLayer));
             ClipCatalog catalog = new(ReadClip);
             MusicEditorServices services = CreateMusicServices(files);
-            MusicEditorViewModel editor = new(path, title, cue, typeInfo, trackType, document.Hold, catalog, services, files.Find);
+            UndoHistory history = GetMusicHistory(path);
+            MusicEditorViewModel editor = new(path, title, cue, typeInfo, trackType, document.Hold, catalog, services, files.Find, history);
             _openMusic.Add(path);
             MusicRequested?.Invoke(path, editor);
+            Music = editor;
             return;
         }
 
         ShowData(path, new DataObjectViewModel(title, document.Asset, typeInfo, document.Hold, files.Find));
     }
 
+    /// <summary>The editor's one preview game, which the music editor and the content drawer listen through, opened when first asked for.</summary>
+    private MusicPreview GetSoundPreview() => _musicPreview ??= new MusicPreview(_content, GetAudioBuffer());
+
     /// <summary>What the music editor asks of the editor: a preview over the project's content, the open scene's music areas, the project's sounds and mix, and importing.</summary>
     private MusicEditorServices CreateMusicServices(ContentFileFinder files)
     {
         return new MusicEditorServices
         {
-            Preview = () => _musicPreview ??= new MusicPreview(_content, GetAudioBuffer()),
+            Preview = GetSoundPreview,
             BufferFrames = GetAudioBuffer,
             SetBufferFrames = SetAudioBuffer,
+            DockHeight = GetMusicDockHeight,
+            SetDockHeight = SetMusicDockHeight,
             Areas = FindMusicAreas,
+            Level = FindLevel,
+            Scripts = () => FindMusicScripts(files),
             Sounds = () => files.Find([".wav", ".ogg", ".fvsound"]),
-            Cues = () => files.Find([MusicCue.Extension]),
+            Cues = () => files.Find([MusicArrangement.Extension]),
             Import = ImportSounds,
             Mix = ReadMix,
             OpenMix = OpenMix,
             Open = OpenData,
+            Reveal = path => Assets.Reveal(path),
+            Delete = Assets.DeleteFile,
+            ReadFile = ReadContent,
+            WriteFile = _content.Write,
+            Tags = TagCatalog.Current,
         };
     }
 
+    /// <summary>A content file as it is now, its unsaved edits or the file on disk; null when there is none.</summary>
+    private byte[]? ReadContent(string path)
+    {
+        string fullPath = _content.GetFullPath(path);
+        if (!_content.IsUnsaved(path) && !File.Exists(fullPath))
+        {
+            return null;
+        }
+
+        try
+        {
+            return _content.Read(path);
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+    }
+
     private int GetAudioBuffer() => _layout?.AudioBufferFrames ?? _audioBuffer;
+
+    private double GetMusicDockHeight() => _layout?.MusicDockHeight ?? _musicDockHeight;
+
+    private void SetMusicDockHeight(double height)
+    {
+        _musicDockHeight = height;
+        if (_layout is not null)
+        {
+            _layout.MusicDockHeight = height;
+        }
+    }
 
     private void SetAudioBuffer(int frames)
     {
@@ -235,9 +285,10 @@ public sealed partial class MainWindowViewModel
         _musicPreview?.SetBuffer(frames);
     }
 
-    private IReadOnlyList<RehearsalSource> FindMusicAreas()
+    private IReadOnlyList<MusicAreaAsks> FindMusicAreas()
     {
-        List<RehearsalSource> found = [];
+        List<MusicAreaAsks> found = [];
+        string scene = Path.GetFileNameWithoutExtension(Viewport.Scene.ScenePath ?? string.Empty);
         Arch.Core.World world = Viewport.Scene.Game.World;
         Arch.Core.QueryDescription query = new Arch.Core.QueryDescription().WithAll<MusicArea>();
         world.Query(in query, (Arch.Core.Entity entity, ref MusicArea area) =>
@@ -248,8 +299,37 @@ public sealed partial class MainWindowViewModel
                 name = world.Get<FlickerVoid.Engine.Runtime.Components.EntityName>(entity).Value;
             }
 
-            found.Add(new RehearsalSource(name, [.. area.Layers]));
+            found.Add(new MusicAreaAsks(name, scene, [.. area.Asks.Select(tag => tag.Name)]));
         });
+        return found;
+    }
+
+    /// <summary>The name of the level open in the viewport, or null when none is.</summary>
+    private string? FindLevel()
+    {
+        string? path = Viewport.Scene.ScenePath;
+        return string.IsNullOrEmpty(path) ? null : Path.GetFileNameWithoutExtension(path);
+    }
+
+    /// <summary>The project's flows and data files that ask the music for tags.</summary>
+    private List<MusicScriptAsks> FindMusicScripts(ContentFileFinder files)
+    {
+        List<MusicScriptAsks> found = [];
+        foreach (string path in files.Find([".fvflow", ".fvdata"]))
+        {
+            byte[]? bytes = ReadContent(path);
+            if (bytes is null)
+            {
+                continue;
+            }
+
+            MusicScriptAsks? asks = MusicScripts.Read(path, bytes);
+            if (asks is not null)
+            {
+                found.Add(asks);
+            }
+        }
+
         return found;
     }
 

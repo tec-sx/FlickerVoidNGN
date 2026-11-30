@@ -19,6 +19,20 @@ public sealed class GreyboxMeshTests
     }
 
     [Fact]
+    public void NamesASizeItHasNamedWithoutAllocating()
+    {
+        Vector3 size = new(1.25f, 2.5f, 0.75f);
+        string first = GreyboxMesh.GetName(size);
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        string again = GreyboxMesh.GetName(size);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        allocated.Should().Be(0);
+        again.Should().BeSameAs(first);
+    }
+
+    [Fact]
     public void ModelFilesAreNotGreyboxes()
     {
         bool read = GreyboxMesh.TryGetSize("Walls/Plain.glb", out _);

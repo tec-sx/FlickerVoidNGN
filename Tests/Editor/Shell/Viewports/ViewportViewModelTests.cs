@@ -5,6 +5,7 @@ using Arch.Core;
 using FlickerVoid.Editor.Core.Cameras;
 using FlickerVoid.Editor.Core.Gizmos;
 using FlickerVoid.Editor.Core.Overlays;
+using FlickerVoid.Engine.Audio.Music;
 using FlickerVoid.Engine.Cameras.Shots;
 using FlickerVoid.Engine.Creations;
 using FlickerVoid.Engine.Rendering.Cameras;
@@ -510,5 +511,18 @@ public sealed class ViewportViewModelTests : IDisposable
 
         overlay.Icons.IsEmpty.Should().BeTrue();
         overlay.Vertices.IsEmpty.Should().BeTrue();
+    }
+
+    [Fact]
+    public void DrawsNoGizmoForASelectedEntityWithoutATransform()
+    {
+        Entity music = _builder.World.Create(new SceneMusic());
+        _builder.ViewModel.Selection.Select(music);
+        _builder.ViewModel.GizmoMode = GizmoMode.Move;
+        OverlayBuilder overlay = new();
+
+        _builder.ViewModel.BuildOverlay(overlay, Height);
+
+        overlay.Vertices.IsEmpty.Should().BeTrue("a scene's music has no place to move");
     }
 }

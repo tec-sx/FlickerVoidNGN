@@ -1,3 +1,4 @@
+using FlickerVoid.Editor.Core.Tags;
 using FlickerVoid.Engine.Audio.Mixing;
 
 namespace FlickerVoid.Editor.Core.Music;
@@ -9,7 +10,13 @@ public sealed class MusicEditorServices
     public Func<MusicPreview?>? Preview { get; init; }
 
     /// <summary>The music areas of the open scene and what they ask for.</summary>
-    public Func<IReadOnlyList<RehearsalSource>> Areas { get; init; } = () => [];
+    public Func<IReadOnlyList<MusicAreaAsks>> Areas { get; init; } = () => [];
+
+    /// <summary>The name of the level open in the viewport, or null when none is.</summary>
+    public Func<string?> Level { get; init; } = () => null;
+
+    /// <summary>The project's scripts that ask the music for tags.</summary>
+    public Func<IReadOnlyList<MusicScriptAsks>> Scripts { get; init; } = () => [];
 
     /// <summary>The content paths of the sound files and sounds of the project.</summary>
     public Func<IReadOnlyList<string>> Sounds { get; init; } = () => [];
@@ -26,10 +33,31 @@ public sealed class MusicEditorServices
     /// <summary>Keeps the buffer chosen and opens the preview's device with it.</summary>
     public Action<int>? SetBufferFrames { get; init; }
 
+    /// <summary>The height of the dock under the lanes.</summary>
+    public Func<double> DockHeight { get; init; } = () => MusicEditorViewModel.DefaultDockHeight;
+
+    /// <summary>Keeps the dock's height as its grip drags it.</summary>
+    public Action<double>? SetDockHeight { get; init; }
+
     public Func<MixSet> Mix { get; init; } = MixSet.Default;
 
     /// <summary>Opens the project's mix file in the data editor, making it first when the project has none.</summary>
     public Action? OpenMix { get; init; }
 
     public Action<string>? Open { get; init; }
+
+    /// <summary>Shows a content file in the Content drawer.</summary>
+    public Action<string>? Reveal { get; init; }
+
+    /// <summary>Reads a content file as it is now, saved or not; null when there is none.</summary>
+    public Func<string, byte[]?> ReadFile { get; init; } = _ => null;
+
+    /// <summary>Deletes a content file from the project, for good.</summary>
+    public Action<string>? Delete { get; init; }
+
+    /// <summary>Writes a content file, as the sound groups do to sounds.</summary>
+    public Action<string, byte[]>? WriteFile { get; init; }
+
+    /// <summary>The project's tags, among them the sound groups under <c>Sound</c>.</summary>
+    public TagCatalog Tags { get; init; } = new();
 }
