@@ -2,21 +2,18 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
-using Avalonia.Media.Imaging;
 
 namespace FlickerVoid.Engine.Ui.Stages;
 
-/// <summary>Shows a <see cref="Stage"/> at the control's size, shown only while the control is, and turns it as the pointer drags across.</summary>
+/// <summary>
+/// Shows a <see cref="Stage"/> at the control's place and size, shown only while the control is, and turns it as the pointer drags across.
+/// The control itself draws only its background: the game's interface draws the stage over it.
+/// </summary>
 public sealed class StageView : Control
 {
     public static readonly StyledProperty<Stage?> StageProperty = AvaloniaProperty.Register<StageView, Stage?>(nameof(Stage));
 
     private Point? _dragFrom;
-
-    static StageView()
-    {
-        AffectsRender<StageView>(StageProperty);
-    }
 
     public StageView()
     {
@@ -36,12 +33,6 @@ public sealed class StageView : Control
     {
         Rect bounds = new(Bounds.Size);
         context.FillRectangle(Background!, bounds);
-        WriteableBitmap? bitmap = Stage?.Bitmap;
-        if (bitmap is not null)
-        {
-            Rect source = new(bitmap.Size);
-            context.DrawImage(bitmap, source, bounds);
-        }
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -51,18 +42,12 @@ public sealed class StageView : Control
         {
             if (change.OldValue is Stage old)
             {
-                old.Rendered -= InvalidateVisual;
                 old.IsShown = false;
-            }
-
-            if (change.NewValue is Stage stage)
-            {
-                stage.Rendered += InvalidateVisual;
             }
 
             UpdateStage();
         }
-        else if (change.Property == BoundsProperty || change.Property == IsVisibleProperty)
+        else if (change.Property == IsVisibleProperty)
         {
             UpdateStage();
         }
@@ -71,12 +56,14 @@ public sealed class StageView : Control
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        LayoutUpdated += HandleLayoutUpdated;
         UpdateStage();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
+        LayoutUpdated -= HandleLayoutUpdated;
         UpdateStage();
     }
 
@@ -115,7 +102,10 @@ public sealed class StageView : Control
         _dragFrom = null;
     }
 
-    /// <summary>Shows the stage while the control is on screen, at the control's size in pixels.</summary>
+    // Any layout pass may move the control without changing its own bounds, which are relative to its parent.
+    private void HandleLayoutUpdated(object? sender, EventArgs e) => UpdateStage();
+
+    /// <summary>Shows the stage while the control is on screen, at the control's place and size in pixels.</summary>
     private void UpdateStage()
     {
         Stage? stage = Stage;
@@ -125,9 +115,22 @@ public sealed class StageView : Control
         }
 
         TopLevel? top = TopLevel.GetTopLevel(this);
-        double scaling = top?.RenderScaling ?? 1;
-        PixelSize size = PixelSize.FromSize(Bounds.Size, scaling);
-        stage.Size = size;
-        stage.IsShown = top is not null && IsEffectivelyVisible && size.Width > 0 && size.Height > 0;
+        Point? corner = null;
+        if (top is not null)
+        {
+            corner = this.TranslatePoint(default, top);
+        }
+
+        if (corner is not { } origin)
+        {
+            stage.IsShown = false;
+            return;
+        }
+
+        double scaling = top!.RenderScaling;
+        Rect bounds = new(origin, Bounds.Size);
+        PixelRect area = PixelRect.FromRect(bounds, scaling);
+        stage.Area = area;
+        stage.IsShown = IsEffectivelyVisible && area.Width > 0 && area.Height > 0;
     }
 }
