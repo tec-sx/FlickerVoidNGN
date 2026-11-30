@@ -36,6 +36,10 @@ public sealed partial class MainWindow : Window
     /// <summary>The project the editor reopens on once this window has closed, chosen with Open Project.</summary>
     private string? _reopenProject;
 
+    private bool _musicFrameRequested;
+
+    private TimeSpan? _lastMusicFrame;
+
     /// <summary>Ctrl+K opens the command palette in the middle of the window.</summary>
     private void HandlePaletteKeyDown(object? sender, KeyEventArgs e)
     {
@@ -151,7 +155,42 @@ public sealed partial class MainWindow : Window
             main.TextureRequested += ShowTexture;
             AddHandler(AssetPickerView.OpenRequestedEvent, HandleOpenAsset);
             main.AskUnsaved = AskUnsaved;
+            main.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(MainWindowViewModel.Music))
+                {
+                    RequestMusicFrame();
+                }
+            };
         }
+    }
+
+    /// <summary>
+    /// Asks for the next frame while a music editor is open, shown or not: the preview's clock runs with the frames drawn, so the
+    /// music plays on while the level is shown, and a timer would wait behind everything else the window does.
+    /// </summary>
+    private void RequestMusicFrame()
+    {
+        if (_musicFrameRequested || DataContext is not MainWindowViewModel { HasMusic: true })
+        {
+            _lastMusicFrame = null;
+            return;
+        }
+
+        _musicFrameRequested = true;
+        RequestAnimationFrame(HandleMusicFrame);
+    }
+
+    private void HandleMusicFrame(TimeSpan time)
+    {
+        _musicFrameRequested = false;
+        if (_lastMusicFrame is { } last && DataContext is MainWindowViewModel main)
+        {
+            main.TickMusic(time - last);
+        }
+
+        _lastMusicFrame = time;
+        RequestMusicFrame();
     }
 
     /// <summary>Starts the editor again on the project chosen with Open Project, as Unreal does, since a run loads one game's code.</summary>
@@ -318,7 +357,7 @@ public sealed partial class MainWindow : Window
 
         MusicEditorView view = new() { DataContext = editor, History = main.GetMusicHistory(path) };
         MusicSideView side = new() { DataContext = editor };
-        EditorDocument created = new(path, editor.Title, view, () => CloseMusic(main, view, path), icon: "Music") { Side = side };
+        EditorDocument created = new(path, editor.Title, view, () => CloseMusic(main, view, path), icon: editor.Icon) { Side = side };
         main.Documents.Show(created);
     }
 

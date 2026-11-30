@@ -3,6 +3,7 @@
              xmlns:music="using:FlickerVoid.Editor.Music"
              xmlns:mix="using:FlickerVoid.Editor.Controls.Mix"
              xmlns:coremusic="using:FlickerVoid.Editor.Core.Music"
+             xmlns:arrangements="using:FlickerVoid.Editor.Core.Music.Arrangements"
              xmlns:data="using:FlickerVoid.Editor.Data"
              xmlns:shell="using:FlickerVoid.Editor"
              xmlns:timelines="using:FlickerVoid.Editor.Controls.Timelines"
@@ -46,6 +47,20 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+          <ItemsControl ItemsSource="{Binding ShotLayers}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="arrangements:ShotViewModel">
+                <mix:ChannelStrip Title="{Binding Title}" Tint="{Binding Source=EditorTrack6, Converter={x:Static music:LayerTint.BrushByKey}}" ShowsMuteSolo="False"
+                                  Decibels="{Binding GainDb, Mode=TwoWay}" Maximum="6" Level="{Binding Level}" GainText="{Binding GainText}"
+                                  ResetHoldsCommand="{Binding #Root.((coremusic:MusicEditorViewModel)DataContext).Mixer.ResetHoldsCommand}">
+                  <mix:ChannelStrip.Route>
+                    <ComboBox Classes="route" ItemsSource="{Binding BusChoices}" SelectedItem="{Binding BusChoice}" />
+                  </mix:ChannelStrip.Route>
+                </mix:ChannelStrip>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
           <Border Width="1" Background="{DynamicResource EditorAccentLineBrush}" Margin="2,0" />
           <ItemsControl ItemsSource="{Binding Mixer.Buses}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -64,11 +79,10 @@
       <Border Grid.Column="1" Width="420" BorderBrush="{DynamicResource EditorLineBrush}" BorderThickness="1,0,0,0" Padding="12,6,12,8">
         <DockPanel>
           <timelines:ButtonGroup DockPanel.Dock="Top" HorizontalAlignment="Left" SelectedIndex="{Binding Mixer.SideTab, Mode=TwoWay}" Margin="0,0,0,8">
-            <ListBoxItem><StackPanel Classes="tabHeader"><PathIcon Data="{x:Static shell:LucideIcons.Mixer}" /><TextBlock Text="Limiter" /></StackPanel></ListBoxItem>
-            <ListBoxItem><StackPanel Classes="tabHeader"><PathIcon Data="{x:Static shell:LucideIcons.Activity}" /><TextBlock Text="Mix states" /></StackPanel></ListBoxItem>
+            <ListBoxItem ToolTip.Tip="{Binding Mixer.StripHint}"><StackPanel Classes="tabHeader"><PathIcon Data="{x:Static shell:LucideIcons.Mixer}" /><TextBlock Text="Limiter" /></StackPanel></ListBoxItem>
+            <ListBoxItem ToolTip.Tip="{Binding Mixer.StateHint}"><StackPanel Classes="tabHeader"><PathIcon Data="{x:Static shell:LucideIcons.Activity}" /><TextBlock Text="Mix states" /></StackPanel></ListBoxItem>
           </timelines:ButtonGroup>
           <DockPanel IsVisible="{Binding Mixer.SideTab, Converter={x:Static music:DockTabConverter.Instance}, ConverterParameter=0}">
-            <TextBlock DockPanel.Dock="Bottom" Classes="hint small" TextWrapping="Wrap" Text="{Binding Mixer.StripHint}" Margin="0,6,0,0" />
             <Grid x:Name="MasterStrip" ColumnDefinitions="80,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="8" VerticalAlignment="Top">
               <TextBlock Grid.Row="0" Grid.ColumnSpan="2" Text="Limiter" Classes="muted small" FontWeight="SemiBold" />
               <TextBlock Grid.Row="1" Text="Input" Classes="hint" VerticalAlignment="Center" />
@@ -82,10 +96,8 @@
             </Grid>
           </DockPanel>
           <DockPanel IsVisible="{Binding Mixer.SideTab, Converter={x:Static music:DockTabConverter.Instance}, ConverterParameter=1}">
-            <TextBlock DockPanel.Dock="Bottom" Classes="hint small" TextWrapping="Wrap" Text="{Binding Mixer.StateHint}" Margin="0,6,0,0" />
             <DockPanel DockPanel.Dock="Top">
-              <Button DockPanel.Dock="Right" Classes="quiet" Command="{Binding Mixer.EditMixCommand}"><TextBlock Text="Edit mix" /></Button>
-              <TextBlock Text="Situations of the game" Classes="muted small" FontWeight="SemiBold" VerticalAlignment="Center" />
+              <Button DockPanel.Dock="Right" HorizontalAlignment="Right" Classes="quiet" Command="{Binding Mixer.EditMixCommand}"><TextBlock Text="Edit mix" /></Button>
             </DockPanel>
             <ScrollViewer>
               <ItemsControl ItemsSource="{Binding Mixer.MixStates}">

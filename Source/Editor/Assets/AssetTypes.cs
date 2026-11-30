@@ -25,8 +25,12 @@ public static class AssetTypes
 {
     private const string LookGroup = "Look";
     private const string FlowGroup = "Flow";
+    private const string SoundGroup = "Sound";
+    private const string TempoProperty = "tempo";
 
     private static readonly JsonWriterOptions WriterOptions = new() { Indented = true };
+
+    private static readonly JsonReaderOptions ReaderOptions = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
     /// <summary>A file of no type the editor knows.</summary>
     public static AssetType Other { get; } = new("Other", "File", "#9C9A88");
@@ -108,8 +112,20 @@ public static class AssetTypes
         New = new AssetNew("Flow Graph", "New Flow", "flow", AssetNew.Json("\"nodes\": [ { \"$type\": \"start\", \"id\": \"start\" } ],\n  \"links\": []")) { Group = FlowGroup },
     };
 
-    /// <summary>A layered music cue or an ambience bed, edited in the music editor.</summary>
-    public static AssetType Music { get; } = new("Music", "Music", "#E58F65", MusicArrangement.Extension);
+    /// <summary>Layered music on a grid of bars, edited in the music editor.</summary>
+    public static AssetType Music { get; } = new("Music", "Music", "#E58F65", MusicArrangement.Extension)
+    {
+        New = new AssetNew("Music", "New Music", "data", AssetNew.Json("\"tempo\": 120,\n  \"bus\": \"Music\",\n  \"layers\": []")) { Group = SoundGroup },
+    };
+
+    /// <summary>
+    /// An ambience: a music file without a grid (a tempo of 0), whose layers loop and keep the hours; told from music by reading the
+    /// file (<see cref="Read"/>), as both share the extension.
+    /// </summary>
+    public static AssetType Ambience { get; } = new("Ambience", "Wind", "#9FB98A", MusicArrangement.Extension)
+    {
+        New = new AssetNew("Ambience", "New Ambience", "data", AssetNew.Json("\"tempo\": 0,\n  \"bus\": \"Ambience\",\n  \"layers\": []")) { Group = SoundGroup },
+    };
 
     /// <summary>A sound: a clip, or a few to pick from, with gain, pitch, spread and the bus it plays on.</summary>
     public static AssetType Sound { get; } = new("Sound", "Waveform", "#7FC4B8", SoundDefinition.Extension);
@@ -120,13 +136,13 @@ public static class AssetTypes
     /// <summary>The mix states of a game: what lowers and dulls which bus while the player is indoors, talking or in the hub.</summary>
     public static AssetType Mix { get; } = new("Mix", "Mixer", "#D9A66B", MixSet.Extension)
     {
-        New = new AssetNew("Mix", "Mix", "data", WriteMix),
+        New = new AssetNew("Mix", "Mix", "data", WriteMix) { Group = SoundGroup },
     };
 
     public static AssetType Code { get; } = new("Code", "Code", "#6FC2B0", ".cs");
 
     /// <summary>Every type a file can have, in the order the browser's filter and New menu list them.</summary>
-    public static IReadOnlyList<AssetType> Files { get; } = [Other, Scene, Vehicle, Building, Prop, Foliage, Model, Material, Texture, Mood, Environment, Lens, Canvas, Shader, Data, Table, Flow, Music, Sound, Audio, Mix, Code];
+    public static IReadOnlyList<AssetType> Files { get; } = [Other, Scene, Vehicle, Building, Prop, Foliage, Model, Material, Texture, Mood, Environment, Lens, Canvas, Shader, Data, Table, Flow, Music, Ambience, Sound, Audio, Mix, Code];
 
     /// <summary>The content drawer's filter chips (rule R11, categories before long lists): everything, then five kinds of work.</summary>
     public static IReadOnlyList<AssetFilter> Filters { get; } =
@@ -135,7 +151,7 @@ public static class AssetTypes
         new("Scenes", [Scene, Vehicle, Building, Prop, Foliage], Scene.Color),
         new("Art", [Model, Material, Texture, Canvas, Shader], Model.Color),
         new("Light", [Mood, Environment, Lens], Mood.Color),
-        new("Sound", [Music, Sound, Audio, Mix], Music.Color),
+        new("Sound", [Music, Ambience, Sound, Audio, Mix], Music.Color),
         new("Data", [Data, Table, Flow], Flow.Color),
         new("Code", [Code], Code.Color),
     ];
@@ -152,6 +168,63 @@ public static class AssetTypes
         }
 
         return Other;
+    }
+
+    /// <summary>The type of the file at the full path: by its extension, then, for music, by its tempo, as an ambience has none.</summary>
+    public static AssetType Read(string fullPath)
+    {
+        AssetType type = Find(fullPath);
+        if (type == Music && HasNoTempo(fullPath))
+        {
+            return Ambience;
+        }
+
+        return type;
+    }
+
+    /// <summary>Whether the file's object sets its tempo to 0; false when it leaves it out or can't be read.</summary>
+    private static bool HasNoTempo(string fullPath)
+    {
+        byte[] bytes;
+        try
+        {
+            bytes = File.ReadAllBytes(fullPath);
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+
+        Utf8JsonReader reader = new(bytes, ReaderOptions);
+        try
+        {
+            if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
+            {
+                return false;
+            }
+
+            while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
+            {
+                bool isTempo = reader.ValueTextEquals(TempoProperty);
+                reader.Read();
+                if (isTempo)
+                {
+                    return reader.TokenType == JsonTokenType.Number && reader.GetDouble() == 0;
+                }
+
+                reader.Skip();
+            }
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+
+        return false;
     }
 
     private static string WriteMix(string schemaPath)

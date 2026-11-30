@@ -1,7 +1,8 @@
 namespace FlickerVoid.Engine.Audio.Music;
 
 /// <summary>
-/// Sent when a shot is queued for its line, when it starts sounding and when it ends; <paramref name="Wait"/> is the bars from what is
-/// heard to its line when it is queued, and <paramref name="Length"/> the bars its sound lasts (both 0 without a tempo).
+/// Sent when a shot's block is queued, when it starts sounding, when it ends and when it is dropped; <paramref name="Wait"/> is the
+/// bars from what is heard to the block when it is queued, <paramref name="Length"/> the bars its sound lasts (both 0 without a
+/// tempo) and <paramref name="Block"/> the index of the block in the shot's blocks.
 /// </summary>
-public readonly record struct MusicShotEvent(string Arrangement, string Shot, MusicShotEventKind Kind, double Wait = 0, double Length = 0);
+public readonly record struct MusicShotEvent(string Arrangement, string Shot, MusicShotEventKind Kind, double Wait = 0, double Length = 0, int Block = -1);

@@ -6,7 +6,7 @@ namespace FlickerVoid.Engine.Maps.Navigation;
 public sealed class MapSettings
 {
     /// <summary>The marker of the waypoint the player places.</summary>
-    [ContentFile(".fvdata")]
+    [ContentFile(".fvdata", DataType = "marker")]
     public string WaypointMarker { get; set; } = string.Empty;
 
     /// <summary>Metres of height beyond which a marker reads as above or below the navigator.</summary>

@@ -36,6 +36,14 @@ internal sealed class ClipChoicesViewModelTestsBuilder
         return this;
     }
 
+    /// <summary>A sound file of the project in no group.</summary>
+    public ClipChoicesViewModelTestsBuilder Outside(string file, double bars)
+    {
+        _edits.Arrangement.WithSound(file, bars);
+        _groups.WithFile(file);
+        return this;
+    }
+
     public MusicClip WithClip(string sound, double bar, double bars)
     {
         MusicClip clip = ArrangementTimelineTestsBuilder.Clip(sound, bar, bars);
@@ -43,12 +51,13 @@ internal sealed class ClipChoicesViewModelTestsBuilder
         return clip;
     }
 
-    public ClipChoicesViewModel Build(MusicClip clip)
+    public ClipChoicesViewModel Build(MusicClip clip) => Build(new ClipPass(Layer, clip, 0, clip.Bars));
+
+    public ClipChoicesViewModel Build(ClipPass pass)
     {
         ArrangementEdits edits = _edits.Build();
         SoundGroups groups = _groups.Build();
         groups.SetGroup(_members, Bass);
-        ClipPass pass = new(Layer, clip, 0, clip.Bars);
         return new ClipChoicesViewModel(pass, _edits.Timeline, groups, edits);
     }
 }

@@ -32,6 +32,22 @@ public sealed class MusicSequencerTests
     }
 
     [Fact]
+    public void KeepsTheLayersItStartedWithWhileTheEditorAddsOne()
+    {
+        _builder.WithCue("Street", 1, 4);
+        _builder.WithLayer("Bass", Clip("Bass", 1, 4));
+        _builder.Build();
+        _builder.PlayUntilBar(2);
+
+        _builder.WithLayer("Drums", Clip("Drums", 1, 1));
+        _builder.PlayUntilBar(9);
+
+        _builder.Sequencer.Layers.Should().ContainSingle();
+        _builder.Sequencer.IsLayerOn(1).Should().BeFalse();
+        _builder.StartsOf("Drums").Should().BeEmpty();
+    }
+
+    [Fact]
     public void PlaysTheBarsBeforeTheFirstCueOnceAndThenLoopsTheCue()
     {
         _builder.WithCue("Street", 3, 4);
@@ -314,20 +330,143 @@ public sealed class MusicSequencerTests
     }
 
     [Fact]
-    public void FiresAShotOnItsNextLine()
+    public void QueuesTheShotsNextBlockAfterThePlayhead()
     {
+        _builder.WithSound("Hit", 0.5);
         _builder.WithCue("Street", 1, 4);
-        _builder.WithShot("Key", "Hit", MusicQuantize.Bar);
+        _builder.WithShot("Key", "Hit", 2, 4);
         _builder.Build();
-        _builder.PlayUntilBar(1.3);
+        _builder.PlayUntilBar(2.3);
 
         _builder.FireShot("Key");
         _builder.PlayUntilBar(5);
 
         MusicVoiceStart shot = _builder.StartsOfSound("Hit").Should().ContainSingle().Subject;
-        shot.Frame.Should().Be(_builder.Frame(2));
+        shot.Frame.Should().Be(_builder.Frame(4));
         shot.Shot.Should().Be(0);
         _builder.Shots.Select(each => each.Kind).Should().Equal(MusicShotEventKind.Queued, MusicShotEventKind.Started, MusicShotEventKind.Ended);
+    }
+
+    [Fact]
+    public void AQueuedBlockWaitsForTheNextPassOfTheLoop()
+    {
+        _builder.WithCue("Street", 1, 4);
+        _builder.WithShot("Key", "Hit", 2);
+        _builder.Build();
+        _builder.PlayUntilBar(2.5);
+
+        _builder.FireShot("Key");
+        _builder.PlayUntilBar(7);
+
+        _builder.StartsOfSound("Hit").Should().ContainSingle().Which.Frame.Should().Be(_builder.Frame(6));
+    }
+
+    [Fact]
+    public void IgnoresATriggerWhileABlockIsQueued()
+    {
+        _builder.WithCue("Street", 1, 4);
+        _builder.WithShot("Key", "Hit", 2, 3);
+        _builder.Build();
+        _builder.PlayUntilBar(1.5);
+        _builder.FireShot("Key");
+        _builder.PlayUntilBar(1.8);
+
+        _builder.FireShot("Key");
+        _builder.PlayUntilBar(4);
+
+        _builder.StartsOfSound("Hit").Should().ContainSingle().Which.Frame.Should().Be(_builder.Frame(2));
+        _builder.Shots.Count(each => each.Kind == MusicShotEventKind.Queued).Should().Be(1);
+    }
+
+    [Fact]
+    public void DropsAQueuedBlockOnACueChange()
+    {
+        WithTwoCues();
+        _builder.WithShot("Key", "Hit", 3);
+        _builder.Build();
+        _builder.PlayUntilBar(1.5);
+        _builder.FireShot("Key");
+
+        _builder.Want("Inn");
+        _builder.PlayUntilBar(5);
+
+        _builder.StartsOfSound("Hit").Should().BeEmpty();
+        _builder.Shots.Select(each => each.Kind).Should().Equal(MusicShotEventKind.Queued, MusicShotEventKind.Dropped);
+        _builder.Sequencer.GetQueuedBlock(0).Should().Be(-1);
+    }
+
+    [Fact]
+    public void QueuesOnlyBlocksInTheCueHeard()
+    {
+        WithTwoCues();
+        _builder.WithShot("Key", "Hit", 6);
+        _builder.Build();
+        _builder.PlayUntilBar(1.5);
+
+        _builder.FireShot("Key");
+        _builder.PlayUntilBar(9);
+
+        _builder.StartsOfSound("Hit").Should().BeEmpty();
+        _builder.Shots.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void TellsWhichBlockIsQueued()
+    {
+        _builder.WithCue("Street", 1, 4);
+        _builder.WithShot("Key", "Hit", 2, 3);
+        _builder.Build();
+        _builder.PlayUntilBar(2.5);
+
+        _builder.FireShot("Key");
+
+        _builder.Sequencer.GetQueuedBlock(0).Should().Be(1);
+        _builder.PlayUntilBar(3.1);
+        _builder.Sequencer.GetQueuedBlock(0).Should().Be(-1);
+    }
+
+    [Fact]
+    public void ABlockOnTheHoursWaitsForTheClock()
+    {
+        _builder.WithoutTempo();
+        _builder.WithLayer("Bed", Clip("Bass", 1, 1));
+        _builder.WithShot("Bell", "Hit", 19);
+        _builder.Build();
+        _builder.Sequencer.Hour = 17.5;
+        _builder.PlayUntilBar(2);
+
+        _builder.FireShot("Bell");
+        _builder.Sequencer.Hour = 17.9;
+        _builder.PlayUntilBar(3);
+        _builder.StartsOfSound("Hit").Should().BeEmpty();
+        _builder.Sequencer.GetQueuedBlock(0).Should().Be(0);
+
+        _builder.Sequencer.Hour = 18.1;
+        _builder.PlayUntilBar(4);
+
+        _builder.StartsOfSound("Hit").Should().ContainSingle();
+        _builder.Shots.Select(each => each.Kind).Should().StartWith([MusicShotEventKind.Queued, MusicShotEventKind.Started]);
+    }
+
+    [Fact]
+    public void ABlockOnTheHoursWaitsPastMidnight()
+    {
+        _builder.WithoutTempo();
+        _builder.WithLayer("Bed", Clip("Bass", 1, 1));
+        _builder.WithShot("Bell", "Hit", 2);
+        _builder.Build();
+        _builder.Sequencer.Hour = 23;
+        _builder.PlayUntilBar(2);
+
+        _builder.FireShot("Bell");
+        _builder.Sequencer.Hour = 0.5;
+        _builder.PlayUntilBar(3);
+        _builder.StartsOfSound("Hit").Should().BeEmpty();
+
+        _builder.Sequencer.Hour = 1.2;
+        _builder.PlayUntilBar(4);
+
+        _builder.StartsOfSound("Hit").Should().ContainSingle();
     }
 
     [Fact]
@@ -335,7 +474,7 @@ public sealed class MusicSequencerTests
     {
         _builder.WithSound("Hit", 1.5);
         _builder.WithCue("Street", 1, 4);
-        _builder.WithShot("Key", "Hit", MusicQuantize.Bar);
+        _builder.WithShot("Key", "Hit", 2);
         _builder.Build();
         _builder.PlayUntilBar(1.3);
         long fired = _builder.Heard;
@@ -355,14 +494,14 @@ public sealed class MusicSequencerTests
     }
 
     [Fact]
-    public void AShotFiredWhileItPlaysStartsOverWithAShortFade()
+    public void ABlockReachedWhileTheLastStillPlaysStartsItOverWithAShortFade()
     {
+        _builder.WithSound("Hit", 1);
         _builder.WithCue("Street", 1, 4);
-        _builder.WithShot("Key", "Hit");
+        _builder.WithShot("Key", "Hit", 1.25, 1.5);
         _builder.Build();
-        _builder.PlayUntilBar(1.1);
         _builder.FireShot("Key");
-        _builder.PlayUntilBar(1.6);
+        _builder.PlayUntilBar(1.3);
 
         _builder.FireShot("Key");
         _builder.PlayUntilBar(2);
@@ -376,7 +515,7 @@ public sealed class MusicSequencerTests
     public void DropsAQueuedShotWhenTheArrangementStops()
     {
         _builder.WithCue("Street", 1, 4);
-        _builder.WithShot("Key", "Hit", MusicQuantize.Bar);
+        _builder.WithShot("Key", "Hit", 3);
         _builder.Build();
         _builder.PlayUntilBar(1.1);
         _builder.FireShot("Key");

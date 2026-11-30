@@ -111,6 +111,17 @@ public sealed class SoundGroups
         }
     }
 
+    /// <summary>The sound written beside a sound file only to give it a group, which goes with the file; null when it has none.</summary>
+    public string? WrapperOf(string file)
+    {
+        if (_owners.TryGetValue(file, out string? owner) && _wrappers.Contains(owner))
+        {
+            return owner;
+        }
+
+        return null;
+    }
+
     /// <summary>The group of a sound, or of the sound that lists a sound file; none when it is in none.</summary>
     public Tag GroupOf(string path)
     {
@@ -203,10 +214,10 @@ public sealed class SoundGroups
         return group;
     }
 
-    /// <summary>The names of the arrangement's layers that pick their clips or fills from a group.</summary>
+    /// <summary>The names of the arrangement's layers that pick their sounds from a group.</summary>
     public IReadOnlyList<string> LayersUsing(Tag group, MusicArrangement arrangement)
     {
-        return arrangement.Layers.Where(layer => layer.Group == group || layer.FillGroup == group).Select(layer => layer.Name).ToList();
+        return arrangement.Layers.Where(layer => layer.Group == group).Select(layer => layer.Name).ToList();
     }
 
     /// <summary>Takes a group off its sounds and the arrangement's layers and forgets it; false, with why, when the project's files refuse.</summary>
@@ -219,11 +230,6 @@ public sealed class SoundGroups
             if (layer.Group == group)
             {
                 layer.Group = Tag.None;
-            }
-
-            if (layer.FillGroup == group)
-            {
-                layer.FillGroup = Tag.None;
             }
         }
 
@@ -247,11 +253,6 @@ public sealed class SoundGroups
             if (layer.Group == group)
             {
                 layer.Group = renamed;
-            }
-
-            if (layer.FillGroup == group)
-            {
-                layer.FillGroup = renamed;
             }
         }
 

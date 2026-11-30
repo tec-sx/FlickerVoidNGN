@@ -47,7 +47,7 @@ public class ChannelStrip : TemplatedControl
     public static readonly StyledProperty<bool> IsSoloedProperty =
         AvaloniaProperty.Register<ChannelStrip, bool>(nameof(IsSoloed), defaultBindingMode: BindingMode.TwoWay);
 
-    public static readonly StyledProperty<bool> ShowsSoloProperty = AvaloniaProperty.Register<ChannelStrip, bool>(nameof(ShowsSolo), true);
+    public static readonly StyledProperty<bool> ShowsMuteSoloProperty = AvaloniaProperty.Register<ChannelStrip, bool>(nameof(ShowsMuteSolo), true);
 
     public static readonly StyledProperty<object?> RouteProperty = AvaloniaProperty.Register<ChannelStrip, object?>(nameof(Route));
 
@@ -132,10 +132,10 @@ public class ChannelStrip : TemplatedControl
         set => SetValue(IsSoloedProperty, value);
     }
 
-    public bool ShowsSolo
+    public bool ShowsMuteSolo
     {
-        get => GetValue(ShowsSoloProperty);
-        set => SetValue(ShowsSoloProperty, value);
+        get => GetValue(ShowsMuteSoloProperty);
+        set => SetValue(ShowsMuteSoloProperty, value);
     }
 
     /// <summary>What picks the bus the channel goes to, under the fader; none leaves the room empty.</summary>

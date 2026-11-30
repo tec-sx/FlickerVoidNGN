@@ -24,11 +24,11 @@ public sealed class MusicEditorViewTests
     {
         await _builder.Run(() =>
         {
-            List<LaneHeader> headers = [.. _builder.FindAll<LaneHeader>()];
+            List<LaneHeader> headers = [.. _builder.FindAll<LaneHeader>().Where(header => header.IsVisible)];
             TimelineLanes lanes = _builder.Find<TimelineLanes>("Lanes");
-            IReadOnlyList<TimelineRow> rows = _builder.Editor.Timeline.GetRows();
+            List<TimelineRow> rows = [.. _builder.Editor.Timeline.GetRows().Where(row => row.Lane != _builder.Editor.Arrangement.AddLane && row.Lane != _builder.Editor.Arrangement.AddShotLane)];
 
-            headers.Select(header => header.Title).Should().Equal("Bass", "Drums", "fills", "Pad", "Shots");
+            headers.Select(header => header.Title).Should().Equal("Bass", "Drums", "fills", "Pad", "KeyFound");
             headers.Select(header => header.IsSub).Should().Equal(false, false, true, false, false);
             for (int index = 0; index < headers.Count; index++)
             {
@@ -36,6 +36,123 @@ public sealed class MusicEditorViewTests
                 top.Should().BeApproximately(rows[index].Top, Precision, "a header lines up with its lane");
                 headers[index].Bounds.Height.Should().BeApproximately(rows[index].Lane.Height, Precision);
             }
+        });
+    }
+
+    [Fact]
+    public async Task PutsAddLayerUnderTheLayersAndAddShotLayerUnderTheShotLayers()
+    {
+        await _builder.Run(() =>
+        {
+            Button add = _builder.FindAll<Button>().First(button => button.Name == "AddLayerButton" && button.IsEffectivelyVisible);
+            TimelineLanes lanes = _builder.Find<TimelineLanes>("Lanes");
+            ItemsControl headers = _builder.Find<ItemsControl>("LaneHeaders");
+            TimelineRow row = _builder.Editor.Timeline.GetRows().First(each => each.Lane == _builder.Editor.Arrangement.AddLane);
+
+            double top = MusicEditorViewTestsBuilder.PlaceOf(add, lanes).Y;
+            top.Should().BeInRange(row.Top, row.Bottom - add.Bounds.Height, "the button sits in its own row of the lanes");
+            _builder.Editor.Timeline.GetRows()[^1].Lane.Should().BeSameAs(_builder.Editor.Arrangement.AddShotLane);
+            Button addShot = _builder.FindAll<Button>().First(button => button.Name == "AddShotLayerButton" && button.IsEffectivelyVisible);
+            TimelineRow shotRow = _builder.Editor.Timeline.GetRows()[^1];
+            double shotTop = MusicEditorViewTestsBuilder.PlaceOf(addShot, lanes).Y;
+            shotTop.Should().BeInRange(shotRow.Top, shotRow.Bottom - addShot.Bounds.Height);
+            ((Visual)add.Parent!).GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text).Should().Equal("Add layer");
+            headers.Bounds.Width.Should().BeGreaterThan(0);
+
+            _builder.Click(addShot, new Point(10, 8));
+            _builder.Arrangement.Shots.Select(shot => shot.Name).Should().Equal("KeyFound", "Shot 2");
+            add = _builder.FindAll<Button>().First(button => button.Name == "AddLayerButton" && button.IsEffectivelyVisible);
+            _builder.Click(add, new Point(10, 8));
+            _builder.Arrangement.Layers.Select(layer => layer.Name).Should().Equal("Bass", "Drums", "Pad", "Layer 4");
+        });
+    }
+
+    [Fact]
+    public async Task MovesTheCursorByTheHandleInTheSecondsOverTheRulerAndDragsTheViewWithTheMiddleButton()
+    {
+        await _builder.Run(() =>
+        {
+            TimeRuler ruler = _builder.Find<TimeRuler>("Ruler");
+            TimelineLanes lanes = _builder.Find<TimelineLanes>("Lanes");
+            TimeRange range = _builder.Editor.Timeline.Range;
+            ruler.Bounds.Height.Should().Be(TimeRuler.DefaultHeight + TimeRuler.SecondsHeight);
+
+            double x = range.ToX(3);
+            _builder.Drag(ruler, new Point(range.ToX(1), 6), new Point(x, 6));
+            _builder.Editor.Timeline.Cursor.Should().BeApproximately(3, Precision, "dragging in the seconds moves the cursor, never makes a cue");
+            _builder.Editor.Timeline.Regions.Should().HaveCount(2);
+
+            range.Show(4, 12);
+            _builder.MiddleDrag(lanes, new Point(300, 30), new Point(300 + range.ToX(6) - range.ToX(4), 30));
+            range.MinTime.Should().BeApproximately(2, Precision, "the view follows the pointer two bars to the right");
+        });
+    }
+
+    [Fact]
+    public async Task MovesALayerDraggedByItsHeaderAndScalesTheRowsWithCtrlAndTheWheel()
+    {
+        await _builder.Run(() =>
+        {
+            ItemsControl headers = _builder.Find<ItemsControl>("LaneHeaders");
+            TimelineLanes lanes = _builder.Find<TimelineLanes>("Lanes");
+
+            _builder.Drag(headers, new Point(120, 14), new Point(120, 260));
+
+            _builder.Arrangement.Layers.Select(layer => layer.Name).Should().Equal("Drums", "Pad", "Bass");
+            _builder.Find<Border>("LayerDropLine").IsVisible.Should().BeFalse();
+            double before = _builder.Editor.Rows[0].Height;
+            _builder.Wheel(lanes, new Point(300, 30), 2, RawInputModifiers.Control);
+            _builder.Editor.Rows[0].Height.Should().BeGreaterThan(before);
+            _builder.Wheel(headers, new Point(120, 30), -30, RawInputModifiers.Control);
+            _builder.Editor.Rows[0].Height.Should().Be(ArrangementTimeline.MinLaneHeight);
+        });
+    }
+
+    [Fact]
+    public async Task TurnsScatterOnFromItsSwitchShowingItsValuesAndARegionOnTheLane()
+    {
+        await _builder.Run(() =>
+        {
+            _builder.Editor.SelectLayer(_builder.Editor.Layers[2]);
+            MusicEditorViewTestsBuilder.Settle();
+            PanelCard card = _builder.FindSide<PanelCard>("ScatterCard");
+            card.Summary.Should().Be("Off");
+            card.IsExpanded = true;
+            MusicEditorViewTestsBuilder.Settle();
+            ToggleSwitch scatter = _builder.FindSide<ToggleSwitch>("ScatterSwitch");
+
+            scatter.IsChecked = true;
+            MusicEditorViewTestsBuilder.Settle();
+
+            _builder.Arrangement.Layers[2].Scatters.Should().BeTrue("the Pad layer has no loops, so nothing is asked");
+            card.IsExpanded.Should().BeTrue();
+            card.Summary.Should().Be("On · 0 sounds");
+            _builder.Editor.Timeline.Lanes[2].Items.Should().ContainSingle().Which.Label.Should().Be("Pad");
+        });
+    }
+
+    [Fact]
+    public async Task MakesAnEmptyClipOnADoubleClickAndOpensTheLanesMenuOnARightClick()
+    {
+        await _builder.Run(() =>
+        {
+            TimelineLanes lanes = _builder.Find<TimelineLanes>("Lanes");
+            TimelineRow drums = _builder.Editor.Timeline.GetRows()[1];
+            TimeRange range = _builder.Editor.Timeline.Range;
+            Point free = new(range.ToX(2.1), drums.Top + 40);
+
+            _builder.DoubleClick(lanes, free);
+
+            Engine.Audio.Music.MusicClip made = _builder.Arrangement.Layers[1].Clips.Should().ContainSingle().Subject;
+            (made.Sound, made.Bar, made.Bars).Should().Be(("", 3.0, 1.0));
+            _builder.RightClick(lanes, new Point(range.ToX(2.5), drums.Top + 40));
+            _builder.View.ShownMenu!.Items.OfType<MenuItem>().Select(item => (item.Header, item.InputGesture?.ToString())).Should().Equal(
+                ("Remove this section", "X"),
+                ("Remove the whole loop", "Ctrl+X"));
+            _builder.View.ShownMenu.Hide();
+
+            _builder.RightClick(lanes, new Point(range.ToX(6), drums.Top + 40));
+            _builder.View.ShownMenu!.Items.OfType<MenuItem>().Select(item => item.Header).Should().StartWith(["Add an empty clip here"]);
         });
     }
 
@@ -57,14 +174,14 @@ public sealed class MusicEditorViewTests
     }
 
     [Fact]
-    public async Task ShowsATriggerPerCueAToggleForEachLayerOnRequestAndAButtonPerShot()
+    public async Task ShowsATriggerPerCueAndAToggleForEachLayerOnRequest()
     {
         await _builder.Run(() =>
         {
             List<TriggerButton> buttons = [.. _builder.FindAll<TriggerButton>()];
 
-            buttons.Select(button => button.Content).Should().Equal("Street", "Inn", "Pad", "KeyFound");
-            buttons.Select(button => button.Key).Should().Equal("1", "2", null, null);
+            buttons.Select(button => button.Content).Should().Equal("Street", "Inn", "Pad");
+            buttons.Select(button => button.Key).Should().Equal("1", "2", null);
             _builder.Editor.Arrangement.ShowPlaying(new CuePlayState("Street", "Inn", 3));
             _builder.Editor.CueBar.Show(new CuePlayState("Street", "Inn", 3));
             MusicEditorViewTestsBuilder.Settle();
@@ -136,6 +253,18 @@ public sealed class MusicEditorViewTests
             List<ChannelStrip> strips = [.. _builder.FindAll<ChannelStrip>()];
             strips[0].Opacity.Should().Be(1);
             strips[1].Opacity.Should().Be(0.55);
+        });
+    }
+
+    [Fact]
+    public async Task GivesEachShotLayerAStripWithoutMuteOrSolo()
+    {
+        await _builder.Run(() =>
+        {
+            ChannelStrip strip = _builder.FindAll<ChannelStrip>().First(each => each.Title == "KeyFound");
+
+            strip.ShowsMuteSolo.Should().BeFalse();
+            strip.GainText.Should().Be("0.0");
         });
     }
 
@@ -223,7 +352,7 @@ public sealed class MusicEditorViewTests
 
             MenuFlyout menu = (MenuFlyout)sounds.ContextFlyout!;
             menu.IsOpen.Should().BeTrue();
-            menu.Items.OfType<MenuItem>().Select(item => item.Header).Should().StartWith(["2 sounds", "Play", "Set group"], "a right-click keeps the sounds picked, and moving over the list after a click starts no drag");
+            menu.Items.OfType<MenuItem>().Select(item => item.Header).Should().StartWith(["2 sounds", "Play", "Put on the layer", "Set group"], "a right-click keeps the sounds picked, and moving over the list after a click starts no drag");
             menu.Hide();
         });
     }
@@ -234,38 +363,52 @@ public sealed class MusicEditorViewTests
     }
 
     [Fact]
-    public async Task FiresAShotFromItsButtonOnTheCueBarOntoTheShotsLane()
+    public async Task ShowsAShotLayersCardsInTheLayerTabWhenItsHeaderIsClicked()
     {
         await _builder.Run(() =>
         {
-            TriggerButton shot = _builder.FindAll<TriggerButton>().Single(button => Equals(button.Content, "KeyFound"));
-            _builder.Editor.Timeline.Cursor = 3;
+            LaneHeader header = _builder.FindAll<LaneHeader>().Single(each => each.Title == "KeyFound");
+            header.Note.Should().BeNull();
 
-            _builder.Click(shot, new Point(10, 10));
-            _builder.Editor.Tick(TimeSpan.FromMilliseconds(10));
-            MusicEditorViewTestsBuilder.Settle();
+            _builder.Click(header, new Point(40, 10));
 
-            TimelineItem item = _builder.Editor.Arrangement.Shots.Lane.Items.Should().ContainSingle().Subject;
-            item.Start.Should().Be(3, "stopped, it plays at once from the cursor");
-            shot.State.Should().Be(RegionState.Live);
-            shot.ShownIcon.Should().BeSameAs(LucideIcons.Zap);
+            _builder.Editor.SelectedShot!.Title.Should().Be("KeyFound");
+            _builder.FindSide<DockPanel>("ShotCards").IsEffectivelyVisible.Should().BeTrue();
+            header.IsSelected.Should().BeTrue();
+            _builder.Side.GetVisualDescendants().OfType<PanelCard>().Where(card => card.IsEffectivelyVisible).Select(card => card.Header).Should().Equal("Shot", "Triggered by", "Routing");
         });
     }
 
     [Fact]
-    public async Task ShowsTheShotsCardInTheLayerTabWhenTheShotsHeaderIsClicked()
+    public async Task DrawsAShotLayersBlocksOnItsLane()
     {
         await _builder.Run(() =>
         {
-            LaneHeader header = _builder.FindAll<LaneHeader>().Single(each => each.Title == "Shots");
-            header.Note.Should().Be("live, outside the loop");
+            TimelineLane lane = _builder.Editor.Timeline.Lanes.Single(each => each.Name == "KeyFound");
 
-            _builder.Click(header, new Point(40, 10));
+            TimelineItem block = lane.Items.Should().ContainSingle().Subject;
 
-            _builder.Editor.ShowsShots.Should().BeTrue();
-            _builder.FindSide<DockPanel>("ShotsCard").IsEffectivelyVisible.Should().BeTrue();
-            header.IsSelected.Should().BeTrue();
-            _builder.Side.GetVisualDescendants().OfType<PanelCard>().Where(card => card.IsEffectivelyVisible).Select(card => card.Header).Should().Contain("KeyFound");
+            (block.Kind, block.Start, block.Label).Should().Be((TimelineKinds.Shot, 2.0, (string?)null));
+        });
+    }
+
+    [Fact]
+    public async Task CollapsesALaneToItsNameOverAThinMeterFromItsHeader()
+    {
+        await _builder.Run(() =>
+        {
+            LaneHeader bass = _builder.FindAll<LaneHeader>().First(each => each.Title == "Bass");
+            Button fold = bass.GetVisualDescendants().OfType<Button>().First(button => button.Classes.Contains("fold"));
+
+            _builder.Click(fold, new Point(6, 6));
+            MusicEditorViewTestsBuilder.Settle();
+
+            LaneHeader collapsed = _builder.FindAll<LaneHeader>().First(each => each.Title == "Bass");
+            collapsed.Bounds.Height.Should().BeApproximately(ArrangementTimeline.CollapsedHeight, Precision);
+            collapsed.Content.Should().BeNull();
+            Panel row = (Panel)collapsed.Parent!;
+            row.Children.OfType<LevelMeter>().Should().Contain(meter => meter.IsVisible);
+            _builder.Editor.Timeline.Lanes[0].Height.Should().Be(ArrangementTimeline.CollapsedHeight);
         });
     }
 }

@@ -11,7 +11,7 @@ public struct Lootable
     }
 
     /// <summary>The <see cref="LootTableDefinition"/> data asset.</summary>
-    [ContentFile(".fvdata")]
+    [ContentFile(".fvdata", DataType = "lootTable")]
     public string Table { get; set; } = string.Empty;
 
     /// <summary>The faction or character id owning the contents, so what is taken is stolen; none leaves it free to take.</summary>

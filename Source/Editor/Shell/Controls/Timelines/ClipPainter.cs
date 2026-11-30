@@ -7,7 +7,8 @@ namespace FlickerVoid.Editor.Controls.Timelines;
 
 /// <summary>
 /// A clip as the designs draw it: 5 px from the lane's top and bottom, radius 3, 20% of the lane's colour over the panel with a 55%
-/// border, a 14 px title bar at 42%, and the waveform's peaks (the item's look, a float array) at 90% under it. A repeated pass is
+/// border, a 14 px title bar at 42%, and the waveform's peaks (the item's look, a float array) at 90% under it, only the share of
+/// them the item plays when it is cut short. A repeated pass is
 /// lighter at 72%, a dimmed one a dashed ghost at 32%, a selected one outlined in the text colour, a queued one dashed and pulsing.
 /// One with choices has a triangle at the right of its title bar, 14 px wide, which opens them.
 /// </summary>
@@ -61,7 +62,7 @@ public sealed class ClipPainter : ILaneItemPainter
             if (item.Look is float[] peaks)
             {
                 Rect wave = new(body.X, body.Y + TitleHeight, body.Width, Math.Max(body.Height - TitleHeight, 0));
-                DrawWave(context, peaks, wave, paint.Tint);
+                DrawWave(context, peaks, wave, paint.Tint, item.LookShare);
             }
         }
 
@@ -130,8 +131,11 @@ public sealed class ClipPainter : ILaneItemPainter
         context.DrawGeometry(TimelineDrawing.Brush(color), null, triangle);
     }
 
-    /// <summary>A bar every 2 px, 55% of the step wide, reaching up and down 44% of the height from the middle by the peak there.</summary>
-    public static void DrawWave(DrawingContext context, float[] peaks, Rect wave, Color tint)
+    /// <summary>
+    /// A bar every 2 px, 55% of the step wide, reaching up and down 44% of the height from the middle by the peak there, over the
+    /// share of the peaks from their start that is shown.
+    /// </summary>
+    public static void DrawWave(DrawingContext context, float[] peaks, Rect wave, Color tint, double share = 1)
     {
         if (peaks.Length == 0 || wave.Height < 2 || wave.Width < 2)
         {
@@ -145,10 +149,12 @@ public sealed class ClipPainter : ILaneItemPainter
         double middle = wave.Y + (wave.Height / 2);
         for (int index = 0; index < count; index++)
         {
-            double share = (index + 0.5) / count;
-            float loudest = FindLoudest(peaks, (double)index / count, (double)(index + 1) / count);
+            double along = (index + 0.5) / count;
+            double from = share * index / count;
+            double to = share * (index + 1) / count;
+            float loudest = FindLoudest(peaks, from, to);
             double reach = Math.Min(loudest, 1) * wave.Height * 0.44;
-            double x = wave.X + (share * wave.Width);
+            double x = wave.X + (along * wave.Width);
             context.DrawLine(pen, new Point(x, middle - reach), new Point(x, middle + reach));
         }
     }

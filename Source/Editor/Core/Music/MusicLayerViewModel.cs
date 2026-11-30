@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Serialization.Metadata;
 
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -13,7 +14,7 @@ namespace FlickerVoid.Editor.Core.Music;
 /// <summary>One layer of an arrangement: its header on the lanes (name, chips, gain, mute and solo), its strip in the mixer and its cards in the Layer tab.</summary>
 public sealed partial class MusicLayerViewModel : ObservableObject
 {
-    private static readonly string[] AllNames = ["name", "icon", "group", "fillGroup", "clips", "fills", "tempo", "gain", "bus", "triggers", "when", "fadeIn", "fadeOut", "scatter", "everyMin", "everyMax", "nearDistance", "farDistance"];
+    private static readonly string[] AllNames = ["name", "icon", "group", "clips", "fills", "tempo", "gain", "bus", "triggers", "when", "fadeIn", "fadeOut", "scatters", "scatterSounds", "scatterOrder", "scatterSeed", "everyMin", "everyMax", "nearDistance", "farDistance"];
 
     /// <summary>
     /// The cards of the Layer tab after its own Layer, Plays when asked for and Routing cards, each with its title, its icon and the
@@ -23,9 +24,10 @@ public sealed partial class MusicLayerViewModel : ObservableObject
     [
         ("Plays only when", "Branch", ["when"]),
         ("Timing", "Timer", ["tempo", "fadeIn", "fadeOut"]),
-        ("Scatter", "Scatter", ["scatter", "everyMin", "everyMax"]),
-        ("Where", "Where", ["nearDistance", "farDistance"]),
     ];
+
+    /// <summary>The Scatter card's values under its switch; the seed only for a random order.</summary>
+    private static readonly string[] ScatterNames = ["scatterSounds", "scatterOrder", "scatterSeed", "everyMin", "everyMax", "nearDistance", "farDistance"];
 
     /// <summary>The buses a layer can be mixed on; the master carries them all.</summary>
     private static readonly AudioBusType[] Buses = [AudioBusType.Music, AudioBusType.Ambience, AudioBusType.Effects, AudioBusType.Dialogue, AudioBusType.Interface];
@@ -47,6 +49,9 @@ public sealed partial class MusicLayerViewModel : ObservableObject
     private readonly Func<float> _cueTempo;
     private readonly Func<AudioBusType> _cueBus;
     private readonly SoundGroups? _groups;
+    private readonly JsonTypeInfo _typeInfo;
+    private readonly FindContentFiles? _files;
+    private MusicScatterOrder _formOrder;
 
     [ObservableProperty]
     private bool _muted;
@@ -78,6 +83,8 @@ public sealed partial class MusicLayerViewModel : ObservableObject
     public MusicLayerViewModel(MusicLayer track, JsonTypeInfo typeInfo, Action edited, FindContentFiles? files, Func<float>? cueTempo = null, Func<AudioBusType>? cueBus = null, Action? gainEdited = null, SoundGroups? groups = null)
     {
         _groups = groups;
+        _typeInfo = typeInfo;
+        _files = files;
         Layer = track;
         _edited = edited;
         _gainEdited = gainEdited ?? edited;
@@ -93,6 +100,7 @@ public sealed partial class MusicLayerViewModel : ObservableObject
         Forms = forms;
         string[] notTriggers = AllNames.Where(name => name != "triggers").ToArray();
         Triggers = new DataObjectViewModel("Plays when asked for", track, typeInfo, edited, files, notTriggers) { Icon = "Tag" };
+        ScatterForm = MakeScatterForm();
     }
 
     /// <summary>Raised when the group its clips come from changed, so the editor can offer to add the clips outside it.</summary>
@@ -101,6 +109,107 @@ public sealed partial class MusicLayerViewModel : ObservableObject
     public MusicLayer Layer { get; }
 
     public IReadOnlyList<DataObjectViewModel> Forms { get; }
+
+    /// <summary>The Scatter card's values: its sounds, their order (and seed), the waits and the distances.</summary>
+    [ObservableProperty]
+    public partial DataObjectViewModel ScatterForm { get; private set; }
+
+    /// <summary>Asks, with the number of loops, whether turning scatter on may take the layer's loops away; true for yes.</summary>
+    public Func<int, Task<bool>>? ConfirmScatter { get; set; }
+
+    /// <summary>Whether the layer throws single sounds in place of clips; turning it on over loops asks first, as they go.</summary>
+    public bool Scatters
+    {
+        get => Layer.Scatters;
+        set
+        {
+            if (value != Layer.Scatters)
+            {
+                _ = SetScatters(value);
+            }
+        }
+    }
+
+    /// <summary>The Scatter card's words while folded: off, or on with how many sounds.</summary>
+    public string ScatterSummary
+    {
+        get
+        {
+            if (!Layer.Scatters)
+            {
+                return "Off";
+            }
+
+            int count = Layer.ScatterSounds.Count;
+            string unit = count == 1 ? "sound" : "sounds";
+            return $"On · {count} {unit}";
+        }
+    }
+
+    /// <summary>What the scatter does, under its switch.</summary>
+    public string ScatterText
+    {
+        get
+        {
+            if (!Layer.Scatters)
+            {
+                return "Turn it on to throw single sounds around the listener while the layer plays, in regions on its lane in place of loops.";
+            }
+
+            int count = Layer.ScatterSounds.Count;
+            string unit = count == 1 ? "sound" : "sounds";
+            float longest = Math.Max(Layer.EveryMin, Layer.EveryMax);
+            float farthest = Math.Max(Layer.NearDistance, Layer.FarDistance);
+            string order = Layer.ScatterOrder switch
+            {
+                MusicScatterOrder.Forward => "first to last",
+                MusicScatterOrder.Backward => "last to first",
+                MusicScatterOrder.PingPong => "back and forth",
+                _ => "at random",
+            };
+            return string.Create(CultureInfo.InvariantCulture, $"Every {Layer.EveryMin:0.#} to {longest:0.#} s one of its {count} {unit} plays {Layer.NearDistance:0.#} to {farthest:0.#} m away, {order}, inside the regions on its lane.");
+        }
+    }
+
+    /// <summary>The region a layer turned to scatter starts with, over the whole arrangement; none starts it without one.</summary>
+    public Func<MusicClip>? WholeRegion { get; set; }
+
+    /// <summary>
+    /// Turns scatter on or off; on over loops, it asks first and takes them away on a yes, giving it one region over the whole
+    /// arrangement, and off it takes its regions away.
+    /// </summary>
+    public async Task SetScatters(bool on)
+    {
+        if (on == Layer.Scatters)
+        {
+            return;
+        }
+
+        int loops = Layer.Clips.Count;
+        if (on && loops > 0 && ConfirmScatter is { } confirm)
+        {
+            bool yes = await confirm(loops);
+            if (!yes)
+            {
+                OnPropertyChanged(nameof(Scatters));
+                return;
+            }
+        }
+
+        Layer.Scatters = on;
+        Layer.Clips.Clear();
+        if (on && WholeRegion?.Invoke() is { } region)
+        {
+            Layer.Clips.Add(region);
+        }
+
+        OnPropertyChanged(nameof(Scatters));
+        OnPropertyChanged(nameof(ScatterText));
+        OnPropertyChanged(nameof(ScatterSummary));
+        OnPropertyChanged(nameof(IsScatter));
+        OnPropertyChanged(nameof(Icon));
+        _edited();
+    }
 
     /// <summary>The tags that ask for the layer, as the Plays when asked for card edits them.</summary>
     public DataObjectViewModel Triggers { get; }
@@ -131,7 +240,7 @@ public sealed partial class MusicLayerViewModel : ObservableObject
     /// </summary>
     public IReadOnlyList<string> GroupChoices => _groups?.Choices ?? NoChoices;
 
-    /// <summary>The group its clips' triangles list, by name.</summary>
+    /// <summary>The group its clips' triangles list and its fills are dropped from, by name.</summary>
     public string GroupChoice
     {
         get => DescribeGroup(Layer.Group);
@@ -156,29 +265,6 @@ public sealed partial class MusicLayerViewModel : ObservableObject
         }
     }
 
-    /// <summary>The group its fills are picked from, apart from its clips'.</summary>
-    public string FillGroupChoice
-    {
-        get => DescribeGroup(Layer.FillGroup);
-        set
-        {
-            if (value is null)
-            {
-                return;
-            }
-
-            Tag group = FindGroup(value);
-            if (group == Layer.FillGroup)
-            {
-                return;
-            }
-
-            Layer.FillGroup = group;
-            OnPropertyChanged();
-            _edited();
-        }
-    }
-
     /// <summary>What the group means for the layer, under its field: how many sounds it holds and how many clips pick from it.</summary>
     public string GroupText
     {
@@ -195,9 +281,6 @@ public sealed partial class MusicLayerViewModel : ObservableObject
             return $"Every clip on this layer picks its sound from the group: the triangle on a clip lists them. {sounds} {soundUnit}, {Layer.Clips.Count} {clipUnit}.";
         }
     }
-
-    /// <summary>Whether it has fills, so the Layer tab shows the group they are picked from.</summary>
-    public bool HasFills => Layer.Fills.Count > 0;
 
     /// <summary>What its triggers mean, under them.</summary>
     public string PlaysWhenText
@@ -361,7 +444,7 @@ public sealed partial class MusicLayerViewModel : ObservableObject
     /// <summary>Whether its clips are played at another tempo than the arrangement's, so they are stretched.</summary>
     public bool IsStretched => Layer.Tempo > 0 && _cueTempo() > 0 && Math.Abs(Layer.Tempo - _cueTempo()) > 0.01f;
 
-    public bool IsScatter => Layer.Scatter.Length > 0;
+    public bool IsScatter => Layer.Scatters;
 
     /// <summary>Reads the layer again after the arrangement changed: its name, kind, routing, chips and gain.</summary>
     public void Refresh(MusicArrangement arrangement)
@@ -372,12 +455,18 @@ public sealed partial class MusicLayerViewModel : ObservableObject
         OnPropertyChanged(nameof(Name));
         OnPropertyChanged(nameof(GroupChoices));
         OnPropertyChanged(nameof(GroupChoice));
-        OnPropertyChanged(nameof(FillGroupChoice));
         OnPropertyChanged(nameof(GroupText));
         OnPropertyChanged(nameof(PlaysWhenText));
-        OnPropertyChanged(nameof(HasFills));
         OnPropertyChanged(nameof(ByRequest));
         OnPropertyChanged(nameof(IsScatter));
+        OnPropertyChanged(nameof(Scatters));
+        OnPropertyChanged(nameof(ScatterText));
+        OnPropertyChanged(nameof(ScatterSummary));
+        if (Layer.ScatterOrder != _formOrder)
+        {
+            ScatterForm = MakeScatterForm();
+        }
+
         OnPropertyChanged(nameof(Icon));
         OnPropertyChanged(nameof(BusChoice));
         OnPropertyChanged(nameof(BusText));
@@ -386,6 +475,14 @@ public sealed partial class MusicLayerViewModel : ObservableObject
         OnPropertyChanged(nameof(IsStretched));
         OnPropertyChanged(nameof(GainDb));
         OnPropertyChanged(nameof(GainText));
+    }
+
+    private DataObjectViewModel MakeScatterForm()
+    {
+        _formOrder = Layer.ScatterOrder;
+        bool seeded = Layer.ScatterOrder == MusicScatterOrder.Random;
+        string[] hidden = AllNames.Where(name => !ScatterNames.Contains(name) || (name == "scatterSeed" && !seeded)).ToArray();
+        return new DataObjectViewModel("Scatter", Layer, _typeInfo, _edited, _files, hidden) { Icon = ScatterIcon };
     }
 
     private static string DescribeGroup(Tag group) => group.IsValid ? SoundGroups.NameOf(group) : NoGroup;

@@ -8,7 +8,7 @@ namespace FlickerVoid.Engine.Audio.Scripting;
 public sealed class PlaySoundEffect : Effect
 {
     /// <summary>The <c>sound</c> data asset.</summary>
-    [ContentFile(".fvsound", ".fvdata")]
+    [ContentFile(".fvsound", ".fvdata", DataType = "sound")]
     public string Sound { get; set; } = string.Empty;
 
     public override void Apply(ConditionContext context)

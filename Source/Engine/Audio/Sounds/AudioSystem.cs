@@ -120,6 +120,9 @@ public sealed partial class AudioSystem : BaseSystem<World, GameTime>, IAudioEng
 
     public SoundHandle Play(string sound) => Start(sound, null, Entity.Null);
 
+    /// <summary>Plays a sound where it has no place, looping it until stopped or once, whatever the sound itself says.</summary>
+    public SoundHandle Play(string sound, bool loop) => Start(sound, null, Entity.Null, loop);
+
     public SoundHandle Play(string sound, Vector3 position) => Start(sound, position, Entity.Null);
 
     public SoundHandle Play(string sound, Entity entity) => Start(sound, null, entity);
@@ -228,7 +231,7 @@ public sealed partial class AudioSystem : BaseSystem<World, GameTime>, IAudioEng
         }
     }
 
-    private SoundHandle Start(string sound, Vector3? position, Entity entity)
+    private SoundHandle Start(string sound, Vector3? position, Entity entity, bool? loop = null)
     {
         SoundDefinition? definition = FindDefinition(sound);
         if (definition is null || definition.Files.Count == 0)
@@ -261,7 +264,8 @@ public sealed partial class AudioSystem : BaseSystem<World, GameTime>, IAudioEng
         float quieter = _random.NextSingle() * definition.GainVariation;
         float detune = ((_random.NextSingle() * 2) - 1) * definition.PitchVariation;
         float pitch = definition.Pitch * (1 + detune);
-        SoundClipSource clipSource = new(clip, definition.Loop, pitch);
+        bool loops = loop ?? definition.Loop;
+        SoundClipSource clipSource = new(clip, loops, pitch);
         ISoundSource source = clipSource;
         bool placed = position is not null || entity != Entity.Null;
         Playing playing = new()

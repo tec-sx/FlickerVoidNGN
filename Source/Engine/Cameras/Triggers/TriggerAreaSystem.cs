@@ -94,13 +94,10 @@ public sealed class TriggerAreaSystem : BaseSystem<World, GameTime>
         {
             TriggerArea trigger = World.Get<TriggerArea>(area);
             Transform transform = World.Get<Transform>(area);
-            Matrix4x4 areaWorld = transform.ToMatrix();
-            Matrix4x4.Invert(areaWorld, out Matrix4x4 toArea);
             foreach (Entity activator in _activators)
             {
                 Vector3 position = World.Get<Transform>(activator).Position;
-                Vector3 local = Vector3.Transform(position, toArea);
-                if (Contains(trigger, local) && HasTags(trigger, activator))
+                if (Holds(trigger, transform, position) && HasTags(trigger, activator))
                 {
                     _now.Add((area, activator));
                 }
@@ -113,6 +110,15 @@ public sealed class TriggerAreaSystem : BaseSystem<World, GameTime>
         FindInside();
         _inside.Clear();
         _inside.UnionWith(_now);
+    }
+
+    /// <summary>Whether a point stands in an area placed by its transform.</summary>
+    public static bool Holds(in TriggerArea trigger, in Transform transform, Vector3 position)
+    {
+        Matrix4x4 areaWorld = transform.ToMatrix();
+        Matrix4x4.Invert(areaWorld, out Matrix4x4 toArea);
+        Vector3 local = Vector3.Transform(position, toArea);
+        return Contains(trigger, local);
     }
 
     private static bool Contains(in TriggerArea trigger, Vector3 local)

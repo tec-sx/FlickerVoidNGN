@@ -113,4 +113,58 @@ public sealed class SoundListViewModelTests
             ("Hats", GroupTick.None, ""));
         list.MenuFor(["Music/BassLoop.wav", "Music/BassWalk.wav"])[0].Should().Be(new GroupMenuItem(new Tag("Sound.Bass"), "Bass", GroupTick.All, "all 2"));
     }
+
+    [Fact]
+    public void LoopsALoopUntilItIsStoppedShowingHowFarItHasPlayedAndPulsingOnTheBeat()
+    {
+        using SoundListViewModelTestsBuilder builder = new();
+        builder.Arrangement.Tempo = 240;
+        builder.WithPlayable("Music/Loop.wav", 1);
+        SoundListViewModel list = builder.Build();
+        SoundItem loop = list.Sounds[0];
+
+        list.TogglePlay(loop);
+        builder.Pump(list, 150);
+        list.Tick(TimeSpan.FromSeconds(0.125));
+
+        loop.IsPlaying.Should().BeTrue("a loop plays on past its end until it is stopped");
+        loop.Progress.Should().BeApproximately(0.625, 0.01, "it is five eighths into its second pass");
+        loop.Pulse.Should().BeApproximately(0.775, 0.01, "it is half a beat on from the last");
+        list.TogglePlay(loop);
+        loop.IsPlaying.Should().BeFalse();
+        loop.Progress.Should().Be(0);
+    }
+
+    [Fact]
+    public void PlaysAStingerOnceAndStopsByItself()
+    {
+        using SoundListViewModelTestsBuilder builder = new();
+        builder.Arrangement.Tempo = 240;
+        builder.WithPlayable("Music/Hit.wav", 0.3);
+        SoundListViewModel list = builder.Build();
+        SoundItem hit = list.Sounds[0];
+
+        list.TogglePlay(hit);
+        hit.IsPlaying.Should().BeTrue();
+        builder.PumpUntil(list, () => !hit.IsPlaying, TimeSpan.FromSeconds(5));
+
+        hit.Detail.Should().Be("stinger");
+        hit.IsPlaying.Should().BeFalse("a stinger plays once");
+        hit.Progress.Should().Be(0);
+    }
+
+    [Fact]
+    public void StopsTheSoundPlayingWhenAnotherIsPlayed()
+    {
+        using SoundListViewModelTestsBuilder builder = new();
+        builder.Arrangement.Tempo = 240;
+        builder.WithPlayable("Music/Bass.wav", 1).WithPlayable("Music/Drums.wav", 1);
+        SoundListViewModel list = builder.Build();
+
+        list.TogglePlay(list.Sounds[0]);
+        list.TogglePlay(list.Sounds[1]);
+        builder.Pump(list, 5);
+
+        list.Sounds.Select(sound => sound.IsPlaying).Should().Equal(false, true);
+    }
 }

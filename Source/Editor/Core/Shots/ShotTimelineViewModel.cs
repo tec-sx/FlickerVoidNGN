@@ -112,7 +112,7 @@ public sealed partial class ShotTimelineViewModel : ObservableObject, ITimelineE
             MoveKeyTime(key, (float)change.Start);
             SelectKey(key);
         }
-        else if (change.Kind == TimelineChangeKind.DeleteItem)
+        else if (change.Kind is TimelineChangeKind.DeleteItem or TimelineChangeKind.DeleteWhole)
         {
             SelectKey(key);
             DeleteSelectedKey();

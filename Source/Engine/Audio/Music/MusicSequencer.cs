@@ -14,8 +14,10 @@ namespace FlickerVoid.Engine.Audio.Music;
 public sealed class MusicSequencer
 {
     private const double Epsilon = 0.000001;
+    private const double HoursInDay = 24;
 
     private readonly MusicArrangement _arrangement;
+    private readonly MusicLayer[] _layers;
     private readonly Func<int, string, long> _soundFrames;
     private readonly long _declick;
     private readonly double _barFrames;
@@ -44,8 +46,9 @@ public sealed class MusicSequencer
         _soundFrames = soundFrames;
         _declick = declickFrames;
         _barFrames = arrangement.Tempo > 0 ? AudioFormat.SampleRate * 60.0 / arrangement.Tempo * arrangement.BeatsPerBar : 0;
-        _wanted = new bool[arrangement.Layers.Count];
-        _on = new bool[arrangement.Layers.Count];
+        _layers = [.. arrangement.Layers];
+        _wanted = new bool[_layers.Length];
+        _on = new bool[_layers.Length];
         BuildRegions();
         _wantedRegion = FirstCueRegion();
     }
@@ -53,6 +56,10 @@ public sealed class MusicSequencer
     public string Name { get; }
 
     public MusicArrangement Arrangement => _arrangement;
+
+    /// <summary>The layers as they were when the sequencer was made; the indexes every per-layer call takes.</summary>
+    /// <remarks>The editor edits the arrangement while it plays; a layer added or removed counts from the next start.</remarks>
+    public IReadOnlyList<MusicLayer> Layers => _layers;
 
     public bool IsPlaying => _segments.Count > 0;
 
@@ -62,7 +69,13 @@ public sealed class MusicSequencer
     /// <summary>The index of the cue wanted, of the arrangement's cues; -1 when it has none.</summary>
     public int WantedCue => _regions[_wantedRegion].Cue;
 
-    public void SetLayerWanted(int layer, bool wanted) => _wanted[layer] = wanted;
+    public void SetLayerWanted(int layer, bool wanted)
+    {
+        if (layer < _wanted.Length)
+        {
+            _wanted[layer] = wanted;
+        }
+    }
 
     /// <summary>Asks for a cue by its index (-1 for the first); the change is decided on the next advance.</summary>
     public void Want(int cue)
@@ -181,6 +194,7 @@ public sealed class MusicSequencer
             PlayFillOuts(segment.Region, -1, frame, output);
         }
 
+        DropShots(frame, output);
         _shots.Clear();
         _layerChanges.Clear();
         _transition = null;
@@ -191,23 +205,47 @@ public sealed class MusicSequencer
         return bar;
     }
 
-    /// <summary>Fires a shot by its index on its next line of the grid after what has been sent; one still sounding starts over.</summary>
+    /// <summary>
+    /// Triggers a shot layer by its index: queues its next block after what has been sent, in the cue heard (on the hours of the day
+    /// without a tempo, waiting for <see cref="Hour"/>); ignored while one of its blocks is queued or when none lies ahead in the cue.
+    /// </summary>
     public void FireShot(int shot, MusicSequence output)
     {
-        if (!IsPlaying || shot < 0 || shot >= _arrangement.Shots.Count)
+        if (!IsPlaying || shot < 0 || shot >= _arrangement.Shots.Count || GetQueuedBlock(shot) >= 0)
         {
             return;
         }
 
         MusicShot definition = _arrangement.Shots[shot];
-        long frame = NextLine(_scheduled, definition.Snap);
-        _shots.RemoveAll(each => each.Shot == shot && !each.Sent);
+        ShotState? state = HasGrid ? QueueOnGrid(shot, definition) : QueueOnHours(shot, definition);
+        if (state is null)
+        {
+            return;
+        }
+
+        _shots.Add(state);
         long length = _soundFrames(-1, definition.Sound);
-        _shots.Add(new ShotState { Shot = shot, Frame = frame });
-        double wait = _heard > long.MinValue ? ToBars(Math.Max(0, frame - _heard)) : 0;
+        double wait = HasGrid && _heard > long.MinValue ? ToBars(Math.Max(0, state.Frame - _heard)) : 0;
         double bars = ToBars(length);
-        output.Shots.Add(new MusicShotEvent(Name, definition.Name, MusicShotEventKind.Queued, wait, bars));
+        output.Shots.Add(new MusicShotEvent(Name, definition.Name, MusicShotEventKind.Queued, wait, bars, state.Block));
     }
+
+    /// <summary>The index of a shot layer's block queued and not yet sounding; -1 when none is.</summary>
+    public int GetQueuedBlock(int shot)
+    {
+        foreach (ShotState state in _shots)
+        {
+            if (state.Shot == shot && !state.Started)
+            {
+                return state.Block;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>The hour of the game's clock, which the blocks of shots wait for without a tempo.</summary>
+    public double Hour { get; set; }
 
     /// <summary>Sends what starts and stops before <paramref name="horizon"/> and what the music passed up to <paramref name="heard"/>.</summary>
     public void Advance(long heard, long horizon, MusicSequence output)
@@ -293,6 +331,11 @@ public sealed class MusicSequencer
 
     public bool IsLayerOn(int layer)
     {
+        if (layer >= _on.Length)
+        {
+            return false;
+        }
+
         if (_on[layer])
         {
             return true;
@@ -343,7 +386,8 @@ public sealed class MusicSequencer
         return bar + 1;
     }
 
-    private bool HasGrid => _barFrames > 0;
+    /// <summary>Whether the arrangement has a tempo, so its bars lie on a grid of frames.</summary>
+    public bool HasGrid => _barFrames > 0;
 
     /// <summary>Frames as bars of the grid; 0 without one.</summary>
     private double ToBars(long frames) => HasGrid ? frames / _barFrames : 0;
@@ -357,7 +401,7 @@ public sealed class MusicSequencer
     private void BuildRegions()
     {
         double end = 0;
-        foreach (MusicLayer layer in _arrangement.Layers)
+        foreach (MusicLayer layer in _layers)
         {
             foreach (MusicClip clip in layer.Clips)
             {
@@ -511,10 +555,16 @@ public sealed class MusicSequencer
         return NextLineIn(segment, elapsed, unit);
     }
 
+    /// <summary>Whether a layer has clips to play in a region's bars; a scatter layer's clips are only where it scatters.</summary>
     private bool HasClips(int layer, int region)
     {
+        if (_layers[layer].Scatters)
+        {
+            return false;
+        }
+
         Region bars = _regions[region];
-        foreach (MusicClip clip in _arrangement.Layers[layer].Clips)
+        foreach (MusicClip clip in _layers[layer].Clips)
         {
             if (Overlaps(clip, bars) && _soundFrames(layer, clip.Sound) > 0)
             {
@@ -544,7 +594,7 @@ public sealed class MusicSequencer
             return fills;
         }
 
-        for (int layer = 0; layer < _arrangement.Layers.Count; layer++)
+        for (int layer = 0; layer < _layers.Length; layer++)
         {
             bool sounding = from >= 0 && _on[layer];
             if (sounding || !Sounds(layer, region))
@@ -552,7 +602,7 @@ public sealed class MusicSequencer
                 continue;
             }
 
-            MusicFill? fill = _arrangement.Layers[layer].FindFill(target.Name, MusicFillKind.In);
+            MusicFill? fill = _layers[layer].FindFill(target.Name, MusicFillKind.In);
             if (fill is not null && FillFrames(layer, fill.Sound) > 0)
             {
                 fills.Add((layer, fill));
@@ -713,6 +763,7 @@ public sealed class MusicSequencer
         bool[] was = (bool[])_on.Clone();
         if (from >= 0)
         {
+            DropShots(frame, output);
             if (HasGrid)
             {
                 PlayFillOuts(from, region, frame, output);
@@ -729,7 +780,7 @@ public sealed class MusicSequencer
                 long fade = _declick;
                 if (!HasGrid)
                 {
-                    float seconds = _arrangement.Layers[voice.Layer].FadeOut;
+                    float seconds = _layers[voice.Layer].FadeOut;
                     fade = Math.Max(_declick, (long)(seconds * AudioFormat.SampleRate));
                 }
 
@@ -752,7 +803,7 @@ public sealed class MusicSequencer
             long fadeIn = 0;
             if (!HasGrid)
             {
-                fadeIn = (long)(_arrangement.Layers[layer].FadeIn * AudioFormat.SampleRate);
+                fadeIn = (long)(_layers[layer].FadeIn * AudioFormat.SampleRate);
             }
             else if (from >= 0 && was[layer])
             {
@@ -785,7 +836,7 @@ public sealed class MusicSequencer
                 continue;
             }
 
-            MusicFill? fill = _arrangement.Layers[layer].FindFill(left.Name, MusicFillKind.Out);
+            MusicFill? fill = _layers[layer].FindFill(left.Name, MusicFillKind.Out);
             if (fill is not null)
             {
                 long length = FillFrames(layer, fill.Sound);
@@ -799,7 +850,7 @@ public sealed class MusicSequencer
     {
         Region region = _regions[segment.Region];
         double at = Local(segment, Elapsed(segment, frame));
-        foreach (MusicClip clip in _arrangement.Layers[layer].Clips)
+        foreach (MusicClip clip in _layers[layer].Clips)
         {
             long frames = _soundFrames(layer, clip.Sound);
             if (frames <= 0 || !Overlaps(clip, region))
@@ -886,7 +937,7 @@ public sealed class MusicSequencer
                 continue;
             }
 
-            MusicLayer settings = _arrangement.Layers[change.Layer];
+            MusicLayer settings = _layers[change.Layer];
             _on[change.Layer] = change.On;
             if (change.On)
             {
@@ -924,7 +975,7 @@ public sealed class MusicSequencer
 
         Region region = _regions[segment.Region];
         MusicFillKind kind = on ? MusicFillKind.In : MusicFillKind.Out;
-        MusicFill? fill = region.Cue >= 0 ? _arrangement.Layers[layer].FindFill(region.Name, kind) : null;
+        MusicFill? fill = region.Cue >= 0 ? _layers[layer].FindFill(region.Name, kind) : null;
         long length = fill is null ? 0 : FillFrames(layer, fill.Sound);
         long lead = on ? length : 0;
         double line = NextLineIn(segment, Elapsed(segment, earliest + lead), 1);
@@ -943,10 +994,87 @@ public sealed class MusicSequencer
         return change;
     }
 
+    private ShotState? QueueOnGrid(int shot, MusicShot definition)
+    {
+        Segment segment = _segments[^1];
+        Region region = _regions[segment.Region];
+        long from = Math.Max(_scheduled, segment.Start);
+        double elapsed = Elapsed(segment, from);
+        double pass = region.Loops ? Math.Floor((elapsed / region.Bars) + Epsilon) : 0;
+        double best = double.MaxValue;
+        int block = -1;
+        for (int index = 0; index < definition.Blocks.Count; index++)
+        {
+            double local = definition.Blocks[index].Bar - 1 - region.Bar;
+            if (local < -Epsilon || local >= region.Bars - Epsilon)
+            {
+                continue;
+            }
+
+            double at = (pass * region.Bars) + local;
+            if (at < elapsed - Epsilon)
+            {
+                if (!region.Loops)
+                {
+                    continue;
+                }
+
+                at += region.Bars;
+            }
+
+            if (at < best)
+            {
+                best = at;
+                block = index;
+            }
+        }
+
+        if (block < 0)
+        {
+            return null;
+        }
+
+        long frame = FrameOf(segment, best);
+        return new ShotState { Shot = shot, Block = block, Frame = frame };
+    }
+
+    private ShotState? QueueOnHours(int shot, MusicShot definition)
+    {
+        double best = double.MaxValue;
+        int block = -1;
+        for (int index = 0; index < definition.Blocks.Count; index++)
+        {
+            double hour = Mod(definition.Blocks[index].Bar - 1, HoursInDay);
+            double wait = Mod(hour - Hour, HoursInDay);
+            if (wait < best)
+            {
+                best = wait;
+                block = index;
+            }
+        }
+
+        if (block < 0)
+        {
+            return null;
+        }
+
+        return new ShotState { Shot = shot, Block = block, Frame = long.MaxValue, HoursLeft = best, LastHour = Hour };
+    }
+
     private void ScheduleShots(long horizon, MusicSequence output)
     {
         foreach (ShotState shot in _shots)
         {
+            if (!HasGrid && !shot.Sent)
+            {
+                shot.HoursLeft -= Mod(Hour - shot.LastHour, HoursInDay);
+                shot.LastHour = Hour;
+                if (shot.HoursLeft <= Epsilon)
+                {
+                    shot.Frame = _scheduled;
+                }
+            }
+
             if (shot.Sent || shot.Frame >= horizon)
             {
                 continue;
@@ -967,6 +1095,29 @@ public sealed class MusicSequencer
             shot.Id = StartOnce(-1, shot.Shot, definition.Sound, shot.Frame, length, output);
             shot.EndFrame = shot.Frame + length;
             shot.Sent = true;
+        }
+    }
+
+    /// <summary>Drops the blocks queued to start on or after a frame, stopping any already sent.</summary>
+    private void DropShots(long frame, MusicSequence output)
+    {
+        for (int index = _shots.Count - 1; index >= 0; index--)
+        {
+            ShotState shot = _shots[index];
+            if (shot.Started || (shot.Sent && shot.Frame < frame))
+            {
+                continue;
+            }
+
+            if (shot.Sent)
+            {
+                output.Stops.Add(new MusicVoiceStop(shot.Id, shot.Frame, _declick));
+                _voices.RemoveAll(voice => voice.Id == shot.Id);
+            }
+
+            _shots.RemoveAt(index);
+            string name = _arrangement.Shots[shot.Shot].Name;
+            output.Shots.Add(new MusicShotEvent(Name, name, MusicShotEventKind.Dropped, 0, 0, shot.Block));
         }
     }
 
@@ -1015,13 +1166,13 @@ public sealed class MusicSequencer
             {
                 shot.Started = true;
                 double length = ToBars(shot.EndFrame - shot.Frame);
-                output.Shots.Add(new MusicShotEvent(Name, name, MusicShotEventKind.Started, 0, length));
+                output.Shots.Add(new MusicShotEvent(Name, name, MusicShotEventKind.Started, 0, length, shot.Block));
             }
 
             if (shot.Started && !shot.Ended && shot.EndFrame <= heard)
             {
                 shot.Ended = true;
-                output.Shots.Add(new MusicShotEvent(Name, name, MusicShotEventKind.Ended));
+                output.Shots.Add(new MusicShotEvent(Name, name, MusicShotEventKind.Ended, 0, 0, shot.Block));
             }
         }
 
@@ -1042,7 +1193,7 @@ public sealed class MusicSequencer
                 continue;
             }
 
-            int layer = marker.Layer.Length == 0 ? -1 : _arrangement.Layers.FindIndex(each => string.Equals(each.Name, marker.Layer, StringComparison.OrdinalIgnoreCase));
+            int layer = marker.Layer.Length == 0 ? -1 : Array.FindIndex(_layers, each => string.Equals(each.Name, marker.Layer, StringComparison.OrdinalIgnoreCase));
             if (marker.Layer.Length > 0 && (layer < 0 || !_on[layer]))
             {
                 continue;
@@ -1138,7 +1289,14 @@ public sealed class MusicSequencer
     {
         public int Shot { get; init; }
 
-        public long Frame { get; init; }
+        public int Block { get; init; }
+
+        public long Frame { get; set; }
+
+        /// <summary>Without a tempo, the hours of the clock left until its block.</summary>
+        public double HoursLeft { get; set; }
+
+        public double LastHour { get; set; }
 
         public int Id { get; set; }
 

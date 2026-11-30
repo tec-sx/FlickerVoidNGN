@@ -33,6 +33,25 @@ public sealed class MusicTransportViewModelTests
     }
 
     [Fact]
+    public void LetsTheAsksPickTheCueWhenATagThatTriggersOneIsAskedForAndGoesBackWhenItIsLetGo()
+    {
+        using MusicTransportViewModelTestsBuilder builder = new();
+        builder.WithCue("Street", 1, 2).WithCue("Inn", 3, 2, "Music.Street.Inn").WithLayer("Bass", 4);
+        MusicTransportViewModel transport = builder.Build();
+        transport.TogglePlay();
+        MusicTransportViewModelTestsBuilder.PumpUntil(transport, () => transport.State.Live == "Street");
+
+        transport.AskTag(new Tag("Music.Street.Inn"), true);
+        MusicTransportViewModelTestsBuilder.PumpUntil(transport, () => transport.State.Live == "Inn");
+
+        transport.State.Live.Should().Be("Inn", "an area asking for the cue's tag brings it in, as the game would");
+        transport.AskTag(new Tag("Music.Street.Inn"), false);
+        MusicTransportViewModelTestsBuilder.PumpUntil(transport, () => transport.State.Live == "Street");
+        transport.State.Live.Should().Be("Street");
+        transport.Stop();
+    }
+
+    [Fact]
     public void QueuesATriggeredCueUntilItsBarAndCancelsItWhenThePlayingOneIsTriggeredAgain()
     {
         using MusicTransportViewModelTestsBuilder builder = new();
@@ -56,6 +75,43 @@ public sealed class MusicTransportViewModelTests
         MusicTransportViewModelTestsBuilder.PumpUntil(transport, () => transport.State.Live == "Inn");
         transport.State.Live.Should().Be("Inn");
         transport.Stop();
+    }
+
+    [Fact]
+    public void HearsAnEditMadeWhilePlayingFromTheLoopsNextPass()
+    {
+        using MusicTransportViewModelTestsBuilder builder = new();
+        builder.WithCue("Street", 1, 2).WithLayer("Bass", 4);
+        MusicTransportViewModel transport = builder.Build();
+        transport.TogglePlay();
+        MusicTransportViewModelTestsBuilder.PumpUntil(transport, () => transport.State.Live == "Street" && transport.Position > 0.2);
+
+        transport.RestartOnNextPass();
+
+        transport.IsEditWaiting.Should().BeTrue();
+        transport.LoopText.Should().EndWith("· the edit comes in on the next pass");
+        MusicTransportViewModelTestsBuilder.PumpUntil(transport, () => !transport.IsEditWaiting);
+        transport.IsEditWaiting.Should().BeFalse();
+        transport.Position.Should().BeLessThan(1, "the edit came in as the loop went round");
+        transport.State.Live.Should().Be("Street");
+        transport.Stop();
+    }
+
+    [Fact]
+    public void ForgetsAWaitingEditWhenTheMusicStops()
+    {
+        using MusicTransportViewModelTestsBuilder builder = new();
+        builder.WithCue("Street", 1, 2).WithLayer("Bass", 4);
+        MusicTransportViewModel transport = builder.Build();
+        transport.RestartOnNextPass();
+        transport.IsEditWaiting.Should().BeFalse("nothing plays to come back round");
+        transport.TogglePlay();
+        MusicTransportViewModelTestsBuilder.PumpUntil(transport, () => transport.State.Live == "Street");
+        transport.RestartOnNextPass();
+
+        transport.Stop();
+
+        transport.IsEditWaiting.Should().BeFalse();
     }
 
     [Fact]
@@ -128,26 +184,25 @@ public sealed class MusicTransportViewModelTests
     }
 
     [Fact]
-    public void FiresAShotOnItsLineAndShowsItQueuedThenPlayingOnTheShotsLane()
+    public void TriggersAShotLayerQueuingItsNextBlockThenPlayingIt()
     {
         using MusicTransportViewModelTestsBuilder builder = new();
-        builder.WithCue("Street", 1, 4).WithLayer("Bass", 4).WithShot("KeyFound", MusicQuantize.Bar);
+        builder.WithCue("Street", 1, 4).WithLayer("Bass", 4).WithShot("KeyFound", [1, 2]);
         MusicTransportViewModel transport = builder.Build();
-        ShotLaneViewModel shots = builder.Timeline.Shots;
+        ShotPlayback shots = builder.Timeline.Shots;
+        MusicShot shot = builder.Arrangement.Shots[0];
         transport.TogglePlay();
         MusicTransportViewModelTestsBuilder.PumpUntil(transport, () => transport.Position > 0.2);
 
-        transport.FireShot(builder.Arrangement.Shots[0]);
-        MusicTransportViewModelTestsBuilder.PumpUntil(transport, () => shots.Lane.Items.Count > 0);
+        transport.FireShot(shot);
+        MusicTransportViewModelTestsBuilder.PumpUntil(transport, () => shots.IsQueued(shot, 1));
 
-        TimelineItem queued = shots.Lane.Items.Should().ContainSingle().Subject;
-        queued.IsQueued.Should().BeTrue();
-        queued.Start.Should().Be(Math.Ceiling(queued.Start), "a shot on the bar waits for a bar line");
-        MusicTransportViewModelTestsBuilder.PumpUntil(transport, () => shots.GetPlay("KeyFound").State == RegionState.Live);
-        shots.Lane.Items.Should().ContainSingle().Which.Start.Should().Be(queued.Start);
+        shots.IsQueued(shot, 0).Should().BeFalse("the block on bar 1 was passed");
+        MusicTransportViewModelTestsBuilder.PumpUntil(transport, () => !double.IsNaN(shots.GetProgress(shot, 1)));
+        shots.IsQueued(shot, 1).Should().BeFalse();
 
         transport.Stop();
-        shots.Lane.Items.Should().BeEmpty();
+        shots.GetProgress(shot, 1).Should().Be(double.NaN);
     }
 
     [Fact]

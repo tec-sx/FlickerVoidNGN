@@ -11,12 +11,26 @@ public sealed class TimelineItem
     /// <summary>The painter's name: "clip", "fill", "key", "marker" and so on.</summary>
     public string Kind { get; init; } = TimelineKinds.Clip;
 
+    /// <summary>The fewest pixels it is drawn and hit across, so a short one (a shot on the hours of the day) still reads; 0 for none.</summary>
+    public double MinWidth { get; init; }
+
     public double Start { get; set; }
 
     /// <summary>The length in the scale's unit; 0 makes a point.</summary>
     public double Length { get; set; }
 
     public double End => Start + Length;
+
+    /// <summary>Where it ends as drawn at a scale: its end, or later so it is at least <see cref="MinWidth"/> pixels across.</summary>
+    public double GetDrawnEnd(double pixelsPerUnit)
+    {
+        if (MinWidth <= 0 || pixelsPerUnit <= 0)
+        {
+            return End;
+        }
+
+        return Math.Max(End, Start + (MinWidth / pixelsPerUnit));
+    }
 
     public bool IsPoint => Length <= 0;
 
@@ -51,6 +65,15 @@ public sealed class TimelineItem
     public bool CanMove { get; init; } = true;
 
     public bool CanResize { get; init; }
+
+    /// <summary>
+    /// The start of the whole it is part of (a loop it repeats in), or null when it is whole: a drag of its end shrinks the whole
+    /// back as far as there.
+    /// </summary>
+    public double? WholeStart { get; set; }
+
+    /// <summary>How much of its look it shows from the look's start, from 0 to 1, as a repeat cut short shows part of its waveform.</summary>
+    public double LookShare { get; set; } = 1;
 
     /// <summary>How much of it has played, from 0 to 1, or NaN when it is not playing.</summary>
     public double Progress { get; set; } = double.NaN;

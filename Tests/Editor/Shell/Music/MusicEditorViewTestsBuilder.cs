@@ -55,7 +55,7 @@ internal sealed class MusicEditorViewTestsBuilder
             new MusicLayer { Name = "Drums", Fills = [new MusicFill { Cue = "Inn", Kind = MusicFillKind.In, Sound = "DrumsFillIn.wav" }] },
             new MusicLayer { Name = "Pad", Triggers = [new Tag("Music.Pad")] },
         ],
-        Shots = [new MusicShot { Name = "KeyFound", Sound = "KeyFound.wav" }],
+        Shots = [new MusicShot { Name = "KeyFound", Sound = "KeyFound.wav", Blocks = [new MusicShotBlock { Bar = 3 }] }],
     };
 
     public MusicEditorViewModel Editor { get; private set; } = null!;
@@ -99,10 +99,10 @@ internal sealed class MusicEditorViewTestsBuilder
     }
 
     /// <summary>Turns the wheel over a point of a control, a notch down for a negative step.</summary>
-    public void Wheel(Control control, Point at, double step)
+    public void Wheel(Control control, Point at, double step, RawInputModifiers keys = RawInputModifiers.None)
     {
         Point point = control.TranslatePoint(at, _window!)!.Value;
-        _window!.MouseWheel(point, new Vector(0, step));
+        _window!.MouseWheel(point, new Vector(0, step), keys);
         Settle();
     }
 
@@ -147,6 +147,28 @@ internal sealed class MusicEditorViewTestsBuilder
         _window!.MouseDown(start, MouseButton.Left);
         _window!.MouseMove(end, RawInputModifiers.LeftMouseButton);
         _window!.MouseUp(end, MouseButton.Left);
+        Settle();
+    }
+
+    /// <summary>Clicks the left button twice at one point of the control, as a double click.</summary>
+    public void DoubleClick(Control control, Point at)
+    {
+        Point point = control.TranslatePoint(at, _window!)!.Value;
+        _window!.MouseDown(point, MouseButton.Left);
+        _window!.MouseUp(point, MouseButton.Left);
+        _window!.MouseDown(point, MouseButton.Left);
+        _window!.MouseUp(point, MouseButton.Left);
+        Settle();
+    }
+
+    /// <summary>Presses, drags and releases the middle button between two points of the control.</summary>
+    public void MiddleDrag(Control control, Point from, Point to)
+    {
+        Point start = control.TranslatePoint(from, _window!)!.Value;
+        Point end = control.TranslatePoint(to, _window!)!.Value;
+        _window!.MouseDown(start, MouseButton.Middle);
+        _window!.MouseMove(end, RawInputModifiers.MiddleMouseButton);
+        _window!.MouseUp(end, MouseButton.Middle);
         Settle();
     }
 

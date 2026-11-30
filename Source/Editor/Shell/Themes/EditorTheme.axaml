@@ -817,11 +817,11 @@
                 <TextBlock x:Name="PART_Title" Text="{TemplateBinding Title}" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" Margin="4,0" />
               </Border>
-              <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="3" HorizontalAlignment="Center" Margin="0,5,0,0">
+              <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="3" HorizontalAlignment="Center" Margin="0,5,0,0"
+                          IsVisible="{TemplateBinding ShowsMuteSolo}">
                 <ToggleButton x:Name="PART_Mute" Theme="{StaticResource MuteSoloToggle}" Content="M" ToolTip.Tip="Mute"
                               IsChecked="{Binding IsMuted, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" />
                 <ToggleButton x:Name="PART_Solo" Theme="{StaticResource MuteSoloToggle}" Content="S" ToolTip.Tip="Solo"
-                              IsVisible="{TemplateBinding ShowsSolo}"
                               IsChecked="{Binding IsSoloed, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" />
               </StackPanel>
               <TextBlock x:Name="PART_Gain" DockPanel.Dock="Bottom" Text="{TemplateBinding GainText}" FontSize="11" HorizontalAlignment="Center" Margin="0,5,0,0" />
@@ -1349,6 +1349,13 @@
   <!-- Menus. -->
   <Style Selector="MenuItem">
     <Setter Property="Padding" Value="8,3" />
+  </Style>
+  <!-- A menu item that deletes: its label and icon in the delete colour. -->
+  <Style Selector="MenuItem.warning">
+    <Setter Property="Foreground" Value="{StaticResource EditorDeleteBrush}" />
+  </Style>
+  <Style Selector="MenuItem.warning PathIcon">
+    <Setter Property="Foreground" Value="{StaticResource EditorDeleteBrush}" />
   </Style>
   <Style Selector="MenuFlyoutPresenter, ContextMenu, MenuItem /template/ Popup > Border">
     <Setter Property="MaxHeight" Value="{StaticResource EditorMenuMaxHeight}" />
@@ -2087,6 +2094,22 @@
   <Style Selector="ListBox.tiles ListBoxItem:selected Border.thumb">
     <Setter Property="BorderBrush" Value="{StaticResource EditorAccentBrush}" />
     <Setter Property="BoxShadow" Value="0 0 0 1 #F5A639" />
+  </Style>
+  <!-- The selected sound's play button, over its thumbnail as the viewport's overlay buttons are drawn. -->
+  <Style Selector="Border.tilePlay">
+    <Setter Property="Width" Value="36" />
+    <Setter Property="Height" Value="36" />
+    <Setter Property="CornerRadius" Value="18" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Background" Value="{StaticResource EditorOverlayBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource EditorOverlayLineBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Border.tilePlay PathIcon">
+    <Setter Property="Width" Value="14" />
+    <Setter Property="Height" Value="14" />
+    <Setter Property="Foreground" Value="{StaticResource EditorPlayBrush}" />
   </Style>
 
   <!-- The building creator's Tool tab (rule R3: hairlines, warm colours): segmented choices, row actions, list rows. -->

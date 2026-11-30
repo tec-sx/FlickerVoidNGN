@@ -6,12 +6,35 @@ namespace FlickerVoid.Editor.Core.Music.Arrangements;
 /// <summary>
 /// Shows an arrangement on the timeline kit (the adapter between the two models): a lane per layer, with a thin lane of its fills
 /// under it when it has any, the passes of its clips' files and its markers as items, the cues as regions with keys 1 to 9, and
-/// the Shots lane under the layers.
+/// the row that adds a layer, then a lane per shot layer with its blocks and the row that adds one. A layer or shot lane collapsed
+/// shows only its name over a thin meter.
 /// Bars are counted from 0 on the timeline and from 1 in the file. An arrangement without a tempo lies on the hours of the day.
 /// </summary>
 public sealed class ArrangementTimeline
 {
-    public const string FillsDetail = "over the loop, on a cue change";
+    public const string ShotTint = "EditorTrack6";
+
+    public const string ShotIcon = "Zap";
+
+    /// <summary>The height of a collapsed lane: its name over a thin meter.</summary>
+    public const double CollapsedHeight = 30;
+
+    /// <summary>The fewest pixels a shot's block is drawn across, so one of a short sound on the hours of the day can be picked.</summary>
+    public const double BlockMinWidth = 24;
+
+    /// <summary>What a clip without a sound says, until one is picked from its triangle.</summary>
+    public const string EmptyLabel = "Empty";
+
+    /// <summary>The height of the row under the layers that adds one, as a click or a sound dropped on it does.</summary>
+    public const double AddLaneHeight = 40;
+
+    private const double SecondsPerHour = 3600;
+
+    /// <summary>The shortest a layer's lane gets with Ctrl and the wheel, where its header shows only its name.</summary>
+    public const double MinLaneHeight = 56;
+
+    /// <summary>The tallest a layer's lane gets with Ctrl and the wheel.</summary>
+    public const double MaxLaneHeight = 240;
 
     private const int Keys = 9;
     /// <summary>What the ruler says over the bars before the first cue, which play once on the way in.</summary>
@@ -22,13 +45,14 @@ public sealed class ArrangementTimeline
 
     private readonly ClipCatalog _catalog;
     private readonly HashSet<MusicLayer> _asked = [];
+    private readonly HashSet<object> _collapsed = [];
     private CuePlayState _state = CuePlayState.Stopped;
 
     public ArrangementTimeline(MusicArrangement arrangement, ClipCatalog catalog, TimeRange? range = null, string path = "")
     {
         Arrangement = arrangement;
         _catalog = catalog;
-        Shots = new ShotLaneViewModel(arrangement, path, FindPeaks);
+        Shots = new ShotPlayback(arrangement, path, MeasureLength);
         Timeline = new TimelineViewModel(MakeScale(arrangement, MusicQuantize.Bar), range ?? new TimeRange { Earliest = 0 });
         Refresh();
     }
@@ -37,10 +61,19 @@ public sealed class ArrangementTimeline
 
     public TimelineViewModel Timeline { get; }
 
-    /// <summary>The lane of the shots the preview fires, under the layers of an arrangement with a tempo.</summary>
-    public ShotLaneViewModel Shots { get; }
+    /// <summary>What the shot layers do in the preview: their queued and playing blocks.</summary>
+    public ShotPlayback Shots { get; }
+
+    /// <summary>The empty row under the layers, above the shot layers, whose header adds a layer and where a sound dropped makes one.</summary>
+    public TimelineLane AddLane { get; } = new() { Name = "Add layer", Tint = string.Empty, Height = AddLaneHeight };
+
+    /// <summary>The empty row under the shot layers, whose header adds one and where a sound dropped makes one with a block there.</summary>
+    public TimelineLane AddShotLane { get; } = new() { Name = "Add Shot Layer", Tint = string.Empty, Height = AddLaneHeight };
 
     public bool HasGrid => Arrangement.Tempo > 0;
+
+    /// <summary>How tall each layer's lane and header are; Ctrl with the wheel changes it.</summary>
+    public double LaneHeight { get; private set; } = TimelineLane.DefaultHeight;
 
     /// <summary>What drags and clicks snap to; None lets them go anywhere.</summary>
     public MusicQuantize Snap
@@ -55,6 +88,40 @@ public sealed class ArrangementTimeline
     } = MusicQuantize.Bar;
 
     public static string LayerTint(int index) => $"EditorTrack{(index % LayerTints) + 1}";
+
+    /// <summary>Makes the layers' lanes taller by turns of the wheel (shorter for turns back), in whole pixels so the headers keep in line.</summary>
+    public void ScaleLanes(double notches)
+    {
+        double scale = Math.Pow(TimeRange.ZoomPerStep, notches);
+        double height = Math.Clamp(LaneHeight * scale, MinLaneHeight, MaxLaneHeight);
+        LaneHeight = Math.Round(height);
+        foreach (TimelineLane lane in Timeline.Lanes)
+        {
+            if (lane.Source is MusicLayer or MusicShot)
+            {
+                lane.Height = HeightOf(lane.Source);
+            }
+        }
+
+        Timeline.Invalidate();
+    }
+
+    /// <summary>Whether a layer's or a shot layer's lane is collapsed to its name over a thin meter.</summary>
+    public bool IsCollapsed(object? source) => source is not null && _collapsed.Contains(source);
+
+    public void SetCollapsed(object source, bool collapsed)
+    {
+        if (collapsed)
+        {
+            _collapsed.Add(source);
+        }
+        else
+        {
+            _collapsed.Remove(source);
+        }
+
+        Refresh();
+    }
 
     /// <summary>Lays the arrangement out again after it changed, keeping what was selected.</summary>
     public void Refresh()
@@ -73,10 +140,14 @@ public sealed class ArrangementTimeline
         }
 
         AddMarkers();
-        if (HasGrid)
+        Timeline.Lanes.Add(AddLane);
+        foreach (MusicShot shot in Arrangement.Shots)
         {
-            Timeline.Lanes.Add(Shots.Lane);
+            TimelineLane lane = MakeShotLane(shot);
+            Timeline.Lanes.Add(lane);
         }
+
+        Timeline.Lanes.Add(AddShotLane);
 
         Timeline.Regions.Clear();
         for (int index = 0; index < Arrangement.Cues.Count; index++)
@@ -119,9 +190,10 @@ public sealed class ArrangementTimeline
             }
         }
 
+        ShowShots();
         foreach (TimelineRow row in Timeline.GetRows())
         {
-            if (row.Lane == Shots.Lane)
+            if (row.Lane.Source is MusicShot)
             {
                 continue;
             }
@@ -136,6 +208,28 @@ public sealed class ArrangementTimeline
         }
 
         Timeline.Invalidate();
+    }
+
+    /// <summary>Marks the block each shot layer has queued, which pulses, and fills the blocks playing by the share played.</summary>
+    public void ShowShots()
+    {
+        foreach (TimelineLane lane in Timeline.Lanes)
+        {
+            if (lane.Source is not MusicShot)
+            {
+                continue;
+            }
+
+            foreach (TimelineItem item in lane.Items)
+            {
+                if (item.Source is ShotBlock block)
+                {
+                    int index = block.Shot.Blocks.IndexOf(block.Block);
+                    item.IsQueued = Shots.IsQueued(block.Shot, index);
+                    item.Progress = Shots.GetProgress(block.Shot, index);
+                }
+            }
+        }
     }
 
     /// <summary>Notes whether a layer played on request is asked for, so its clips show off (dimmed) while playing without it.</summary>
@@ -196,13 +290,18 @@ public sealed class ArrangementTimeline
         return Math.Max(1, bars);
     }
 
-    /// <summary>A sound's length in bars of the arrangement, as it plays once; null when it can't be read or without a tempo.</summary>
+    /// <summary>A sound's length in units of the timeline as it plays once: bars, or hours without a tempo; null when it can't be read.</summary>
     public double? MeasureLength(string sound)
     {
         ClipInfo? info = _catalog.Find(sound);
-        if (info is null || !HasGrid)
+        if (info is null)
         {
             return null;
+        }
+
+        if (!HasGrid)
+        {
+            return info.Seconds / SecondsPerHour;
         }
 
         double barSeconds = 60 / Arrangement.Tempo * Arrangement.BeatsPerBar;
@@ -257,6 +356,7 @@ public sealed class ArrangementTimeline
             Name = layer.Name.Length > 0 ? layer.Name : "Layer",
             Icon = layer.Icon.Length > 0 ? layer.Icon : null,
             Tint = LayerTint(index),
+            Height = HeightOf(layer),
         };
 
         foreach (MusicClip clip in layer.Clips)
@@ -271,7 +371,6 @@ public sealed class ArrangementTimeline
                 Source = new LayerFills(layer),
                 Name = "fills",
                 Icon = "CornerDownRight",
-                Detail = FillsDetail,
                 Tint = lane.Tint,
                 Height = TimelineLane.SubHeight,
                 IsRaised = true,
@@ -285,8 +384,19 @@ public sealed class ArrangementTimeline
 
     private void AddPasses(TimelineLane lane, MusicLayer layer, MusicClip clip)
     {
+        if (layer.Scatters)
+        {
+            AddScatterRegion(lane, layer, clip);
+            return;
+        }
+
         string name = Path.GetFileNameWithoutExtension(clip.Sound);
         float[]? peaks = _catalog.Find(clip.Sound)?.Peaks;
+        if (clip.Sound.Length == 0)
+        {
+            name = EmptyLabel;
+        }
+
         if (!HasGrid)
         {
             lane.Items.Add(new TimelineItem { Source = new ClipPass(layer, clip, 0, HoursInDay), Start = 0, Length = HoursInDay, Label = name, Look = peaks, CanMove = false });
@@ -294,6 +404,7 @@ public sealed class ArrangementTimeline
         }
 
         double fileBars = MeasureBars(layer, clip.Sound) ?? clip.Bars;
+        string first = clip.Sound.Length == 0 ? name : $"{name} · {DescribeBars(fileBars)}";
         double start = clip.Bar - 1;
         double end = start + clip.Bars;
         int pass = 0;
@@ -307,13 +418,59 @@ public sealed class ArrangementTimeline
                 Kind = TimelineKinds.Clip,
                 Start = at,
                 Length = length,
-                Label = pass == 0 ? $"{name} · {DescribeBars(fileBars)}" : null,
+                Label = pass == 0 ? first : null,
                 IsRepeat = pass > 0,
                 HasChoices = true,
                 CanResize = last,
+                WholeStart = start,
                 Look = peaks,
+                LookShare = length / fileBars,
             });
         }
+    }
+
+    private double HeightOf(object source) => IsCollapsed(source) ? CollapsedHeight : LaneHeight;
+
+    /// <summary>A shot layer's lane: a block per place it may play, as long as its sound and named after it.</summary>
+    private TimelineLane MakeShotLane(MusicShot shot)
+    {
+        TimelineLane lane = new()
+        {
+            Source = shot,
+            Name = shot.Name.Length > 0 ? shot.Name : Path.GetFileNameWithoutExtension(shot.Sound),
+            Icon = ShotIcon,
+            Tint = ShotTint,
+            Height = HeightOf(shot),
+        };
+
+        double length = MeasureLength(shot.Sound) ?? 1;
+        foreach (MusicShotBlock block in shot.Blocks)
+        {
+            lane.Items.Add(new TimelineItem
+            {
+                Source = new ShotBlock(shot, block),
+                Kind = TimelineKinds.Shot,
+                Start = block.Bar - 1,
+                Length = length,
+                MinWidth = BlockMinWidth,
+            });
+        }
+
+        return lane;
+    }
+
+    /// <summary>A scatter layer's clip as the region it scatters in: a plain block named after the layer, moved and resized whole.</summary>
+    private static void AddScatterRegion(TimelineLane lane, MusicLayer layer, MusicClip clip)
+    {
+        lane.Items.Add(new TimelineItem
+        {
+            Source = new ClipPass(layer, clip, 0, clip.Bars),
+            Kind = TimelineKinds.Clip,
+            Start = clip.Bar - 1,
+            Length = clip.Bars,
+            Label = lane.Name,
+            CanResize = true,
+        });
     }
 
     private void AddFills(TimelineLane lane, MusicLayer layer)

@@ -121,6 +121,19 @@ public sealed class TimelineEditTests
     }
 
     [Fact]
+    public void ShortensAPartBackPastItsOwnStartToTheStartOfItsWhole()
+    {
+        TimelineViewModel timeline = _builder.Build();
+        _builder.Clip.WholeStart = 0;
+        TimelineDrag drag = Press(timeline, 380, 40);
+
+        drag.Move(80, snap: true);
+
+        _builder.Editor.Last.Should().Be(new TimelineChange(TimelineChangeKind.ResizeItem, _builder.Clip, null, 0, 1.25),
+            "a repeat's end shrinks the whole loop it is part of, back to its first bars");
+    }
+
+    [Fact]
     public void LengthensAnItemPastTheEndShown()
     {
         TimelineViewModel timeline = _builder.Build();
@@ -304,6 +317,31 @@ public sealed class TimelineEditTests
 
         _builder.Editor.Changes.Select(change => change.Kind).Should().Equal(TimelineChangeKind.DeleteItem, TimelineChangeKind.DeleteItem);
         _builder.Editor.Completions.Should().Be(1);
+    }
+
+    [Fact]
+    public void DeletesTheWholesOfTheSelectedItemsAsAsked()
+    {
+        TimelineViewModel timeline = _builder.Build();
+        timeline.Select(_builder.Clip);
+
+        TimelineEdit.DeleteSelected(timeline, whole: true);
+
+        _builder.Editor.Changes.Should().Equal(new TimelineChange(TimelineChangeKind.DeleteWhole, _builder.Clip, null, 2, 4));
+        _builder.Editor.Completions.Should().Be(1);
+    }
+
+    [Fact]
+    public void ScrubsFromAHandleWhereverItIsPressed()
+    {
+        TimelineViewModel timeline = _builder.Build();
+
+        TimelineDrag drag = TimelineEdit.PressScrub(timeline, 200, snap: false);
+        drag.Move(330, snap: true);
+
+        timeline.Cursor.Should().BeApproximately(5.25, Precision);
+        drag.Release();
+        _builder.Editor.Changes.Should().BeEmpty();
     }
 
     [Fact]

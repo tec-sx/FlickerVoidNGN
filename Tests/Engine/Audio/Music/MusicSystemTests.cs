@@ -342,7 +342,7 @@ public sealed class MusicSystemTests : IDisposable
     {
         _builder.Audio.SpawnListener();
         string bark = _builder.Audio.WithSound("Bark", "\"bus\": \"Ambience\", \"maxDistance\": 100", 0.5f);
-        string music = _builder.WithArrangement("Ambience", $$"""{ "name": "Dogs", "scatter": "{{bark}}", "everyMin": 0.5, "everyMax": 0.5, "nearDistance": 2, "farDistance": 4 }""", "\"tempo\": 0, \"bus\": \"Ambience\"");
+        string music = _builder.WithArrangement("Ambience", $$"""{ "name": "Dogs", "scatters": true, "scatterSounds": [ "{{bark}}" ], "scatterSeed": 3, "everyMin": 0.5, "everyMax": 0.5, "nearDistance": 2, "farDistance": 4, "clips": [ { "bar": 1, "bars": 24 } ] }""", "\"tempo\": 0, \"bus\": \"Ambience\"");
 
         _builder.Music.Play(music);
         _builder.PlayFor(48000);
@@ -351,11 +351,71 @@ public sealed class MusicSystemTests : IDisposable
         MathF.Abs(_builder.HeardAt(40000)).Should().BeGreaterThan(0);
     }
 
+    [Theory]
+    [InlineData(12, false)]
+    [InlineData(20, true)]
+    [InlineData(1, true)]
+    public void ThrowsAScatterLayersSoundsOnlyInTheHoursOfItsRegionsWithoutATempo(double hour, bool heard)
+    {
+        _builder.Audio.SpawnListener();
+        _builder.Game.Clock.Set(0, hour);
+        string bark = _builder.Audio.WithSound("Bark", "\"bus\": \"Ambience\", \"maxDistance\": 100", 0.5f);
+        string music = _builder.WithArrangement("Ambience", $$"""{ "name": "Dogs", "scatters": true, "scatterSounds": [ "{{bark}}" ], "everyMin": 0.5, "everyMax": 0.5, "clips": [ { "bar": 19, "bars": 4 }, { "bar": 24, "bars": 3 } ] }""", "\"tempo\": 0, \"bus\": \"Ambience\"");
+
+        _builder.Music.Play(music);
+        _builder.PlayFor(48000);
+
+        bool sounded = _builder.HeardAt(40000) != 0;
+        sounded.Should().Be(heard, "the regions run 18:00 to 22:00 and 23:00 past midnight to 02:00");
+    }
+
     [Fact]
-    public void PlaysAShotOnTheNextBeat()
+    public void ThrowsAScatterLayersSoundsOnlyInTheBarsOfItsRegions()
+    {
+        _builder.Audio.SpawnListener();
+        string bark = _builder.Audio.WithSound("Bark", "\"bus\": \"Ambience\", \"maxDistance\": 100", 0.05f);
+        string layers = $$"""{ "name": "Dogs", "scatters": true, "scatterSounds": [ "{{bark}}" ], "everyMin": 0.05, "everyMax": 0.05, "clips": [ { "bar": 4, "bars": 1 } ] }""";
+        string music = _builder.WithArrangement("Street", layers);
+
+        _builder.Music.Play(music);
+        _builder.PlayFor(120000);
+
+        long start = MusicSystem.LookaheadFrames;
+        long bar = 24000;
+        _builder.HeardAt(start + (bar * 2) + 6000).Should().Be(0, "bars 1 to 3 lie before the region");
+        MathF.Abs(_builder.HeardAt(start + (bar * 3) + 12000)).Should().BeGreaterThan(0);
+    }
+
+    [Fact]
+    public void NeverPlaysTheSoundOfAScatterLayersRegion()
+    {
+        _builder.WithClip("Bass", 0.5f);
+        string music = _builder.WithArrangement("Street", """{ "name": "Dogs", "scatters": true, "clips": [ { "sound": "Bass.wav", "bar": 1, "bars": 4 } ] }""");
+
+        _builder.Music.Play(music);
+        _builder.PlayFor(48000);
+
+        _builder.HeardAt(MusicSystem.LookaheadFrames + 12000).Should().Be(0);
+    }
+
+    [Fact]
+    public void KeepsAScatterLayerQuietWhileItsScatterIsOff()
+    {
+        _builder.Audio.SpawnListener();
+        string bark = _builder.Audio.WithSound("Bark", "\"bus\": \"Ambience\", \"maxDistance\": 100", 0.5f);
+        string music = _builder.WithArrangement("Ambience", $$"""{ "name": "Dogs", "scatters": false, "scatterSounds": [ "{{bark}}" ], "everyMin": 0.5, "everyMax": 0.5 }""", "\"tempo\": 0, \"bus\": \"Ambience\"");
+
+        _builder.Music.Play(music);
+        _builder.PlayFor(48000);
+
+        _builder.HeardAt(40000).Should().Be(0);
+    }
+
+    [Fact]
+    public void PlaysAShotOnItsNextBlock()
     {
         _builder.WithClip("Sting", 0.5f);
-        string music = _builder.WithArrangement("Street", Bass, "\"tempo\": 480, \"shots\": [ { \"name\": \"Key\", \"sound\": \"Sting.wav\" } ]");
+        string music = _builder.WithArrangement("Street", Bass, "\"tempo\": 480, \"shots\": [ { \"name\": \"Key\", \"sound\": \"Sting.wav\", \"blocks\": [ { \"bar\": 1.25 } ] } ]");
         List<MusicShotEvent> shots = [];
         _builder.Game.Events.Handle((in MusicShotEvent shot) => shots.Add(shot));
         Start(music);
@@ -373,7 +433,7 @@ public sealed class MusicSystemTests : IDisposable
     public void FiresAShotWhenATagItCarriesIsAsked()
     {
         _builder.WithClip("Sting", 0.5f);
-        string music = _builder.WithArrangement("Street", Bass, "\"tempo\": 480, \"shots\": [ { \"name\": \"Key\", \"sound\": \"Sting.wav\", \"snap\": \"Bar\", \"triggers\": [ \"Music.Key\" ] } ]");
+        string music = _builder.WithArrangement("Street", Bass, "\"tempo\": 480, \"shots\": [ { \"name\": \"Key\", \"sound\": \"Sting.wav\", \"blocks\": [ { \"bar\": 1 } ], \"triggers\": [ \"Music.Key\" ] } ]");
         Start(music);
         PlayTo(1.1);
 
@@ -382,6 +442,42 @@ public sealed class MusicSystemTests : IDisposable
 
         _builder.HeardAtBar(_first, 1.9).Should().BeApproximately(0.1f, Close);
         _builder.HeardAtBar(_first, 2.1).Should().BeApproximately(0.6f, Close);
+    }
+
+    [Fact]
+    public void PlaysAShotOnTheHoursWhenTheClockReachesItsBlock()
+    {
+        _builder.Game.Clock.Set(0, 17.5);
+        _builder.WithClip("Sting", 0.5f);
+        string music = _builder.WithArrangement("Ambience", Bass, "\"tempo\": 0, \"bus\": \"Ambience\", \"shots\": [ { \"name\": \"Bell\", \"sound\": \"Sting.wav\", \"blocks\": [ { \"bar\": 19 } ] } ]");
+        List<MusicShotEvent> shots = [];
+        _builder.Game.Events.Handle((in MusicShotEvent shot) => shots.Add(shot));
+        _builder.Music.Play(music);
+        _builder.PlayFor(4800);
+
+        _builder.Music.PlayShot("Bell");
+        _builder.PlayFor(4800);
+        shots.Select(shot => shot.Kind).Should().Equal(MusicShotEventKind.Queued);
+
+        _builder.Game.Clock.Set(0, 18.1);
+        _builder.PlayFor(4800);
+
+        shots.Select(shot => shot.Kind).Should().StartWith([MusicShotEventKind.Queued, MusicShotEventKind.Started]);
+    }
+
+    [Fact]
+    public void MetersAShotLayersLevel()
+    {
+        _builder.WithClip("Sting", 0.5f);
+        string music = _builder.WithArrangement("Street", Bass, "\"tempo\": 480, \"shots\": [ { \"name\": \"Key\", \"sound\": \"Sting.wav\", \"blocks\": [ { \"bar\": 1.25 } ] } ]");
+        Start(music);
+        PlayTo(1.1);
+        _builder.Music.PlayShot("Key");
+
+        PlayTo(1.4);
+
+        _builder.Music.TakeShotLevel("Key").Should().BeApproximately(0.5f, Close);
+        _builder.Music.TakeShotLevel("Missing").Should().Be(0);
     }
 
     [Fact]

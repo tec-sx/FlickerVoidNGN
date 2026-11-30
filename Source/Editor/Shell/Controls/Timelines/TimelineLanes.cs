@@ -10,7 +10,8 @@ namespace FlickerVoid.Editor.Controls.Timelines;
 /// The lanes of every timeline (rule R28): one row for each lane and the lanes under it, its grid from the scale, and the items
 /// within the shown span, each drawn by the painter of its kind; nothing off screen costs anything. As tall as its rows, so a
 /// scroller around it and the lane headers scrolls both together. A press picks an item (Ctrl adds it), a drag moves or resizes
-/// it, a press on empty lane scrubs; the arrows nudge, Delete removes, Home and End move the cursor; the wheel zooms the time
+/// it, a press on empty lane scrubs, a double click there and the right button ask the owner (for a new item and a menu); the
+/// middle button drags the view; the arrows nudge, Delete removes, Home and End move the cursor; the wheel zooms the time
 /// (<see cref="TimelineInput.Read"/>), Shift with it pans, and Alt turns snapping off.
 /// </summary>
 public sealed class TimelineLanes : TimelineControl
@@ -19,6 +20,7 @@ public sealed class TimelineLanes : TimelineControl
     private readonly Cursor _hand = new(StandardCursorType.Hand);
     private readonly Cursor _resize = new(StandardCursorType.SizeWestEast);
     private TimelineDrag? _drag;
+    private TimelinePan? _pan;
 
     static TimelineLanes()
     {
@@ -35,6 +37,15 @@ public sealed class TimelineLanes : TimelineControl
 
     /// <summary>Raised when the wheel turns over an item's triangle, with the step: 1 for the next choice, -1 for the one before.</summary>
     public event Action<TimelineItem, int>? ChoicesStepped;
+
+    /// <summary>Raised on a double click on a lane where no item is, with the lane and the time there, to make an item.</summary>
+    public event Action<TimelineLane, double>? EmptyDoubleClicked;
+
+    /// <summary>
+    /// Raised when the right button presses, after picking the item under it unless it was picked already, with what is there and
+    /// its time, to open a menu.
+    /// </summary>
+    public event Action<TimelineHit, double>? MenuRequested;
 
     protected override bool NeedsPulse(TimelineViewModel timeline)
     {
@@ -82,13 +93,40 @@ public sealed class TimelineLanes : TimelineControl
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        if (Timeline is not { } timeline || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        if (Timeline is not { } timeline)
+        {
+            return;
+        }
+
+        _pan = TimelinePan.Press(this, e);
+        if (_pan is not null)
         {
             return;
         }
 
         Point position = e.GetPosition(this);
         TimelineHit hit = TimelineEdit.HitLanes(timeline, position.X, position.Y);
+        PointerPointProperties buttons = e.GetCurrentPoint(this).Properties;
+        if (buttons.IsRightButtonPressed)
+        {
+            PressRight(timeline, hit, position);
+            e.Handled = true;
+            return;
+        }
+
+        if (!buttons.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        if (e.ClickCount == 2 && hit is { Kind: TimelineHitKind.Lane, Row: { } row })
+        {
+            double time = timeline.Range.ToTime(position.X);
+            EmptyDoubleClicked?.Invoke(row.Lane, time);
+            e.Handled = true;
+            return;
+        }
+
         if (FindChoices(timeline, hit, position) is { } triangle)
         {
             Focus();
@@ -108,6 +146,12 @@ public sealed class TimelineLanes : TimelineControl
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
+        if (_pan is not null && Timeline is { } timeline)
+        {
+            _pan.Move(timeline, e);
+            return;
+        }
+
         Point position = e.GetPosition(this);
         if (_drag is null)
         {
@@ -122,6 +166,7 @@ public sealed class TimelineLanes : TimelineControl
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
+        _pan = null;
         _drag?.Release();
         _drag = null;
         e.Pointer.Capture(null);
@@ -155,6 +200,19 @@ public sealed class TimelineLanes : TimelineControl
         {
             TimelineInput.Keys(timeline, e);
         }
+    }
+
+    /// <summary>Picks the item under the right button unless it is picked already, so a menu acts on what was picked, then asks for the menu.</summary>
+    private void PressRight(TimelineViewModel timeline, TimelineHit hit, Point position)
+    {
+        if (hit.Item is { IsSelected: false } item)
+        {
+            timeline.Select(item);
+        }
+
+        Focus();
+        double time = timeline.Range.ToTime(position.X);
+        MenuRequested?.Invoke(hit, time);
     }
 
     /// <summary>Where the triangle of the item hit is, when the point is on it; null otherwise.</summary>
@@ -201,13 +259,14 @@ public sealed class TimelineLanes : TimelineControl
         };
         foreach (TimelineItem item in row.Lane.Items)
         {
-            if (item.End < timeline.Range.MinTime || item.Start > timeline.Range.MaxTime)
+            if (item.GetDrawnEnd(timeline.Range.PixelsPerUnit) < timeline.Range.MinTime || item.Start > timeline.Range.MaxTime)
             {
                 continue;
             }
 
+            double end = item.GetDrawnEnd(timeline.Range.PixelsPerUnit);
             double left = Math.Round(timeline.Range.ToX(item.Start));
-            double right = Math.Round(timeline.Range.ToX(item.End));
+            double right = Math.Round(timeline.Range.ToX(end));
             Rect span = new(left, area.Top, Math.Max(right - left, 0), area.Height);
             ILaneItemPainter painter = TimelinePainters.Find(item.Kind);
             painter.Paint(context, item, span, paint);

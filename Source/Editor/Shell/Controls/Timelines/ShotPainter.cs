@@ -6,10 +6,9 @@ using FlickerVoid.Editor.Core.Timelines;
 namespace FlickerVoid.Editor.Controls.Timelines;
 
 /// <summary>
-/// A shot on the Shots lane as the designs draw it, 5 px from the lane's top and bottom (in its row when shots stack), radius 3.
-/// Playing: 22% of the colour over the panel with a 1 px border and a 3 px left edge in the colour, the share played filled at 45%,
-/// its waveform faint under its name. Queued: no fill, a dashed 2 px border and a 3 px glow that pulses on the beat, an hourglass
-/// before its name. The name is 10.5 px semi-bold in the text colour with a panel halo.
+/// A block of a shot layer, 5 px from the lane's top and bottom (in its row when blocks stack), radius 3: 22% of the colour over the
+/// panel with a 1 px border and a 3 px left edge in the colour, the share played filled at 45% while it plays. Queued, it also gets a
+/// dashed 2 px border and a 3 px glow that pulses on the beat. The name is 10.5 px semi-bold in the text colour with a panel halo.
 /// </summary>
 public sealed class ShotPainter : ILaneItemPainter
 {
@@ -22,13 +21,10 @@ public sealed class ShotPainter : ILaneItemPainter
     public void Paint(DrawingContext context, TimelineItem item, Rect span, LanePaint paint)
     {
         Rect body = FindBody(item, span);
+        DrawBlock(context, item, body, paint);
         if (item.IsQueued)
         {
             DrawQueued(context, body, paint);
-        }
-        else
-        {
-            DrawPlaying(context, item, body, paint);
         }
 
         if (item.IsSelected)
@@ -53,7 +49,7 @@ public sealed class ShotPainter : ILaneItemPainter
         return new Rect(span.X, top, Math.Max(span.Width - 1, 1), height);
     }
 
-    private static void DrawPlaying(DrawingContext context, TimelineItem item, Rect body, LanePaint paint)
+    private static void DrawBlock(DrawingContext context, TimelineItem item, Rect body, LanePaint paint)
     {
         Color fill = ThemeColors.Mix(paint.Tint, paint.Panel, 0.22);
         context.DrawRectangle(TimelineDrawing.Brush(fill), null, body, ClipPainter.Radius, ClipPainter.Radius);

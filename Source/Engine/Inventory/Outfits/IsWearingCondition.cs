@@ -11,7 +11,7 @@ namespace FlickerVoid.Engine.Inventory.Outfits;
 public sealed class IsWearingCondition : Condition
 {
     /// <summary>The <see cref="ItemDefinition"/> data asset; empty checks <see cref="GrantedTag"/>.</summary>
-    [ContentFile(".fvdata")]
+    [ContentFile(".fvdata", DataType = "item")]
     public string Item { get; set; } = string.Empty;
 
     public Tag GrantedTag { get; set; }

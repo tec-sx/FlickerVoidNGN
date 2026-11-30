@@ -10,7 +10,7 @@ namespace FlickerVoid.Engine.Audio.Music;
 
 /// <summary>
 /// One row of an arrangement: clips of its sounds on the bars, and fills it plays when a cue it sounds in starts or ends; or,
-/// with a <see cref="Scatter"/> sound instead of clips, single sounds thrown around the listener at random while it is wanted.
+/// when it <see cref="Scatters"/>, single sounds thrown around the listener while it is wanted, in place of clips.
 /// </summary>
 public sealed class MusicLayer
 {
@@ -19,11 +19,8 @@ public sealed class MusicLayer
     /// <summary>The name of the icon the editor shows it with (a drum, a guitar, a dog); empty for the editor's own choice. The game does not read it.</summary>
     public string Icon { get; set; } = string.Empty;
 
-    /// <summary>The group of sounds its clips are picked from (a tag under <c>Sound</c>); empty for none. The game does not need it to play.</summary>
+    /// <summary>The group of sounds its clips and fills are picked from (a tag under <c>Sound</c>); empty for none. The game does not need it to play.</summary>
     public Tag Group { get; set; }
-
-    /// <summary>The group of sounds its fills are picked from, apart from its clips'; empty for none. The game does not need it to play.</summary>
-    public Tag FillGroup { get; set; }
 
     public List<MusicClip> Clips { get; set; } = [];
 
@@ -52,9 +49,17 @@ public sealed class MusicLayer
     [Range(0, 600)]
     public float FadeOut { get; set; }
 
-    /// <summary>A <c>sound</c> data asset played around the listener at random while the layer is wanted, in place of clips.</summary>
-    [ContentFile(".fvsound", ".fvdata")]
-    public string Scatter { get; set; } = string.Empty;
+    /// <summary>Whether the layer throws single sounds around the listener while it is wanted, in place of clips.</summary>
+    public bool Scatters { get; set; }
+
+    /// <summary>The <c>sound</c> data assets a scatter layer throws, one at a time in <see cref="ScatterOrder"/>.</summary>
+    [ContentFile(".fvsound", ".fvdata", DataType = "sound")]
+    public List<string> ScatterSounds { get; set; } = [];
+
+    public MusicScatterOrder ScatterOrder { get; set; }
+
+    /// <summary>The seed of a scatter layer's random order, waits and places, the same each time it comes in; 0 for new ones each time.</summary>
+    public int ScatterSeed { get; set; }
 
     /// <summary>The shortest wait in seconds between two scattered sounds.</summary>
     [Range(0, 3600)]
@@ -69,6 +74,10 @@ public sealed class MusicLayer
 
     /// <summary>The farthest a scattered sound is thrown from the listener, in metres.</summary>
     public float FarDistance { get; set; } = 15;
+
+    /// <summary>Whether it scatters and has sounds to throw.</summary>
+    [JsonIgnore]
+    public bool IsScattering => Scatters && ScatterSounds.Count > 0;
 
     /// <summary>Whether it plays only when asked, by a tag at or below one of its triggers.</summary>
     [JsonIgnore]

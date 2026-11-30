@@ -25,6 +25,9 @@ public static class AssetTypeLooks
 
     public static FuncValueConverter<AssetType?, bool> IsFile { get; } = new(static type => type != AssetTypes.Folder);
 
+    /// <summary>Whether a tile is a sound's or an audio file's, which a second click plays.</summary>
+    public static FuncValueConverter<AssetType?, bool> IsSound { get; } = new(static type => type == AssetTypes.Sound || type == AssetTypes.Audio);
+
     /// <summary>A brush of a colour written as <c>#RRGGBB</c>, such as a filter chip's; transparent for none.</summary>
     public static FuncValueConverter<string?, IBrush> HexBrush { get; } = new(GetHexBrush);
 

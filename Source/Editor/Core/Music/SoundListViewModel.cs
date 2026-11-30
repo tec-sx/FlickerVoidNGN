@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 using FlickerVoid.Editor.Core.Music.Arrangements;
 using FlickerVoid.Engine.Audio.Music;
+using FlickerVoid.Engine.Audio.Sounds;
 using FlickerVoid.Engine.Gameplay.Tags;
 
 namespace FlickerVoid.Editor.Core.Music;
@@ -19,11 +20,19 @@ public sealed partial class SoundListViewModel : ObservableObject
     /// <summary>How far, as a share of the arrangement's tempo, a file's found tempo may lie before it counts as a stinger, not a loop.</summary>
     private const double StingerShare = 0.2;
 
+    /// <summary>The opacity a playing sound's name fades to just before each beat.</summary>
+    private const double PulseLow = 0.55;
+
     private readonly MusicArrangement _arrangement;
     private readonly ClipCatalog _catalog;
     private readonly MusicEditorServices _services;
     private readonly SoundGroups _groups;
     private IReadOnlyList<string> _selectedPaths = [];
+    private SoundItem? _playing;
+    private SoundHandle _handle;
+    private double _played;
+    private double _length;
+    private bool _loops;
 
     public SoundListViewModel(MusicArrangement arrangement, ClipCatalog catalog, MusicEditorServices services, SoundGroups groups)
     {
@@ -154,7 +163,7 @@ public sealed partial class SoundListViewModel : ObservableObject
 
     partial void OnSearchChanged(string value) => Refresh();
 
-    /// <summary>The colour of the first layer that picks its clips or fills from a group, so a sound shows whose it is.</summary>
+    /// <summary>The colour of the first layer that picks its sounds from a group, so a sound shows whose it is.</summary>
     private string FindTint(Tag group)
     {
         if (group.IsValid)
@@ -162,7 +171,7 @@ public sealed partial class SoundListViewModel : ObservableObject
             for (int index = 0; index < _arrangement.Layers.Count; index++)
             {
                 MusicLayer layer = _arrangement.Layers[index];
-                if (layer.Group == group || layer.FillGroup == group)
+                if (layer.Group == group)
                 {
                     return ArrangementTimeline.LayerTint(index);
                 }
@@ -185,6 +194,104 @@ public sealed partial class SoundListViewModel : ObservableObject
         OnPropertyChanged(nameof(Hint));
     }
 
+    /// <summary>
+    /// Plays a sound from the list, stopping the one playing: a loop plays on until it is stopped, a stinger once; playing the one
+    /// that plays stops it.
+    /// </summary>
+    public void TogglePlay(SoundItem item)
+    {
+        bool same = _playing == item;
+        StopPlaying();
+        if (same || _services.Preview?.Invoke() is not { } preview)
+        {
+            return;
+        }
+
+        bool? loop = LoopOf(item);
+        SoundHandle handle = loop is { } loops ? preview.Audio.Play(item.Path, loops) : preview.Audio.Play(item.Path);
+        if (handle.IsNone)
+        {
+            return;
+        }
+
+        _playing = item;
+        _handle = handle;
+        _played = 0;
+        _loops = loop ?? false;
+        _length = _catalog.Find(item.Path)?.Seconds ?? 0;
+        item.IsPlaying = true;
+        item.Progress = 0;
+        item.Pulse = 1;
+    }
+
+    /// <summary>Stops the sound the list plays, if any.</summary>
+    public void StopPlaying()
+    {
+        if (_playing is not { } item)
+        {
+            return;
+        }
+
+        _services.Preview?.Invoke()?.Audio.Stop(_handle);
+        _playing = null;
+        _handle = SoundHandle.None;
+        item.IsPlaying = false;
+        item.Progress = 0;
+        item.Pulse = 1;
+    }
+
+    /// <summary>Follows the sound playing: how far it has got, its pulse on the arrangement's beat, and its end when it plays once.</summary>
+    public void Tick(TimeSpan elapsed)
+    {
+        if (_playing is not { } item || _services.Preview?.Invoke() is not { } preview)
+        {
+            return;
+        }
+
+        if (!preview.Audio.IsPlaying(_handle))
+        {
+            StopPlaying();
+            return;
+        }
+
+        _played += elapsed.TotalSeconds;
+        item.Progress = FindProgress();
+        double beat = _arrangement.Tempo > 0 ? 60 / _arrangement.Tempo : 0.5;
+        double phase = (_played % beat) / beat;
+        item.Pulse = PulseLow + ((1 - PulseLow) * (1 - phase));
+    }
+
+    private double FindProgress()
+    {
+        if (_length <= 0)
+        {
+            return 0;
+        }
+
+        if (_loops)
+        {
+            return (_played % _length) / _length;
+        }
+
+        return Math.Min(1, _played / _length);
+    }
+
+    /// <summary>Whether a sound file loops when played from the list (not when it is a stinger); null plays a sound as it says.</summary>
+    private static bool? LoopOf(SoundItem item)
+    {
+        if (!IsSoundFile(item.Path))
+        {
+            return null;
+        }
+
+        return item.Detail != "stinger";
+    }
+
+    private static bool IsSoundFile(string path)
+    {
+        return path.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".ogg", StringComparison.OrdinalIgnoreCase);
+    }
+
     private bool Matches(string path) => Search.Length == 0 || path.Contains(Search, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
@@ -193,8 +300,7 @@ public sealed partial class SoundListViewModel : ObservableObject
     /// </summary>
     private string Describe(string path)
     {
-        bool file = path.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".ogg", StringComparison.OrdinalIgnoreCase);
-        if (!file || _arrangement.Tempo <= 0)
+        if (!IsSoundFile(path) || _arrangement.Tempo <= 0)
         {
             return "sound";
         }

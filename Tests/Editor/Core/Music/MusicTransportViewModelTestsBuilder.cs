@@ -25,9 +25,16 @@ internal sealed class MusicTransportViewModelTestsBuilder : IDisposable
 
     public bool HasPreview { get; set; } = true;
 
-    public MusicTransportViewModelTestsBuilder WithCue(string name, double bar, double bars)
+    /// <summary>A cue over bars, triggered by a tag when one is given.</summary>
+    public MusicTransportViewModelTestsBuilder WithCue(string name, double bar, double bars, string? tag = null)
     {
-        Arrangement.Cues.Add(new MusicCue { Name = name, Bar = bar, Bars = bars });
+        MusicCue cue = new() { Name = name, Bar = bar, Bars = bars };
+        if (tag is not null)
+        {
+            cue.Triggers.Add(new Tag(tag));
+        }
+
+        Arrangement.Cues.Add(cue);
         return this;
     }
 
@@ -44,10 +51,11 @@ internal sealed class MusicTransportViewModelTestsBuilder : IDisposable
         return this;
     }
 
-    /// <summary>A shot of <c>Loop.wav</c> on its snap, fired by a tag when one is given.</summary>
-    public MusicTransportViewModelTestsBuilder WithShot(string name, MusicQuantize snap, string? tag = null)
+    /// <summary>A shot layer of <c>Loop.wav</c> with blocks on bars of the arrangement, triggered by a tag when one is given.</summary>
+    public MusicTransportViewModelTestsBuilder WithShot(string name, double[] bars, string? tag = null)
     {
-        MusicShot shot = new() { Name = name, Sound = "Loop.wav", Snap = snap };
+        List<MusicShotBlock> blocks = bars.Select(bar => new MusicShotBlock { Bar = bar }).ToList();
+        MusicShot shot = new() { Name = name, Sound = "Loop.wav", Blocks = blocks };
         if (tag is not null)
         {
             shot.Triggers.Add(new Tag(tag));

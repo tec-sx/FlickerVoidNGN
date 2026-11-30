@@ -8,4 +8,7 @@ public enum MusicShotEventKind
     Started,
 
     Ended,
+
+    /// <summary>A queued block was dropped before it played, by a cue change or a stop.</summary>
+    Dropped,
 }

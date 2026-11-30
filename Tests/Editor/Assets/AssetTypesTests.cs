@@ -1,3 +1,6 @@
+using FlickerVoid.Engine.Audio.Mixing;
+using FlickerVoid.Engine.Audio.Music;
+using FlickerVoid.Engine.Audio.Serialization;
 using FlickerVoid.Engine.Rendering.Moods;
 using FlickerVoid.Engine.Rendering.Serialization;
 
@@ -8,7 +11,8 @@ public sealed class AssetTypesTests
     [Fact]
     public void GivesEachExtensionToOneType()
     {
-        IEnumerable<string> extensions = AssetTypes.Files.SelectMany(static type => type.Extensions);
+        IEnumerable<AssetType> told = AssetTypes.Files.Where(static type => type != AssetTypes.Ambience);
+        IEnumerable<string> extensions = told.SelectMany(static type => type.Extensions);
 
         extensions.Should().OnlyHaveUniqueItems(static extension => extension.ToLowerInvariant());
     }
@@ -19,6 +23,22 @@ public sealed class AssetTypesTests
         IEnumerable<AssetType> made = AssetTypes.Files.Where(static type => type.New is not null);
 
         made.Should().OnlyContain(static type => type.Extensions.Count > 0);
+    }
+
+    [Fact]
+    public void WritesANewMusicWithAGridAndANewAmbienceWithout()
+    {
+        string music = AssetTypes.Music.New!.Write(".schemas/data.schema.json");
+        string ambience = AssetTypes.Ambience.New!.Write(".schemas/data.schema.json");
+
+        MusicArrangement? readMusic = System.Text.Json.JsonSerializer.Deserialize(music, AudioJsonContext.Default.MusicArrangement);
+        MusicArrangement? readAmbience = System.Text.Json.JsonSerializer.Deserialize(ambience, AudioJsonContext.Default.MusicArrangement);
+
+        readMusic!.Tempo.Should().BeGreaterThan(0);
+        readMusic.Bus.Should().Be(AudioBusType.Music);
+        readAmbience!.Tempo.Should().Be(0);
+        readAmbience.Bus.Should().Be(AudioBusType.Ambience);
+        AssetTypes.Find("Music/Street.fvmusic").Should().BeSameAs(AssetTypes.Music, "the name alone can't tell an ambience");
     }
 
     [Fact]

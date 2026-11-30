@@ -49,10 +49,12 @@ internal sealed class SoundGroupsTestsBuilder
     }
 
     /// <summary>The services over the project held here, for whatever else reads its sounds and arrangements.</summary>
-    public MusicEditorServices Services()
+    /// <summary>The services over the project's files, with a preview to play through when one is given.</summary>
+    public MusicEditorServices Services(Func<MusicPreview?>? preview = null)
     {
         return new MusicEditorServices
         {
+            Preview = preview,
             Sounds = () => Sounds,
             Cues = () => Arrangements,
             ReadFile = Read,

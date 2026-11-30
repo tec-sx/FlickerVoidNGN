@@ -45,10 +45,7 @@ public sealed partial class MainWindowViewModel
     public void CloseMusic(string path)
     {
         _openMusic.Remove(path);
-        if (_openMusic.Count == 0)
-        {
-            Viewport.MusicTint = null;
-        }
+        ForgetMusic(path);
     }
 
     /// <summary>The environment file's undo and redo steps, for its editor window.</summary>
@@ -122,6 +119,7 @@ public sealed partial class MainWindowViewModel
             [AssetTypes.Canvas] = asset => OpenTexture(asset.Path),
             [AssetTypes.Data] = asset => OpenData(asset.Path),
             [AssetTypes.Music] = asset => OpenData(asset.Path),
+            [AssetTypes.Ambience] = asset => OpenData(asset.Path),
             [AssetTypes.Sound] = asset => OpenData(asset.Path),
             [AssetTypes.Mix] = asset => OpenData(asset.Path),
             [AssetTypes.Table] = asset => OpenTable(asset.Path),
@@ -206,20 +204,23 @@ public sealed partial class MainWindowViewModel
             UndoHistory history = GetMusicHistory(path);
             MusicEditorViewModel editor = new(path, title, cue, typeInfo, trackType, document.Hold, catalog, services, files.Find, history);
             _openMusic.Add(path);
-            Viewport.MusicTint = editor.FindTint;
             MusicRequested?.Invoke(path, editor);
+            Music = editor;
             return;
         }
 
         ShowData(path, new DataObjectViewModel(title, document.Asset, typeInfo, document.Hold, files.Find));
     }
 
+    /// <summary>The editor's one preview game, which the music editor and the content drawer listen through, opened when first asked for.</summary>
+    private MusicPreview GetSoundPreview() => _musicPreview ??= new MusicPreview(_content, GetAudioBuffer());
+
     /// <summary>What the music editor asks of the editor: a preview over the project's content, the open scene's music areas, the project's sounds and mix, and importing.</summary>
     private MusicEditorServices CreateMusicServices(ContentFileFinder files)
     {
         return new MusicEditorServices
         {
-            Preview = () => _musicPreview ??= new MusicPreview(_content, GetAudioBuffer()),
+            Preview = GetSoundPreview,
             BufferFrames = GetAudioBuffer,
             SetBufferFrames = SetAudioBuffer,
             DockHeight = GetMusicDockHeight,
@@ -234,6 +235,7 @@ public sealed partial class MainWindowViewModel
             OpenMix = OpenMix,
             Open = OpenData,
             Reveal = path => Assets.Reveal(path),
+            Delete = Assets.DeleteFile,
             ReadFile = ReadContent,
             WriteFile = _content.Write,
             Tags = TagCatalog.Current,

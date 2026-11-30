@@ -3,8 +3,10 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 
 using FlickerVoid.Editor.Controls;
+using FlickerVoid.Editor.Controls.Timelines;
 using FlickerVoid.Editor.Core.Music;
 using FlickerVoid.Editor.Core.Music.Arrangements;
 using FlickerVoid.Editor.Core.Timelines;
@@ -15,7 +17,8 @@ namespace FlickerVoid.Editor.Music;
 /// <summary>
 /// The arrangement editor on the timeline kit: the transport, the cue bar, the ruler and the lanes beside the layers' headers, and
 /// the dock under them; it runs the preview's clock while shown. Space plays and pauses, the number keys trigger the cues while the
-/// lanes or the ruler have focus, and sounds dropped on a lane become clips, on a fills lane fills, below the lanes new layers.
+/// lanes or the ruler have focus, and sounds dropped on a lane become clips, on a fills lane fills, on the row that adds a layer
+/// new layers. A double click on a layer's free bars makes an empty clip, and the right button opens the lanes' menu.
 /// </summary>
 public partial class MusicEditorView : UserControl, IArrangementPrompts
 {
@@ -26,9 +29,14 @@ public partial class MusicEditorView : UserControl, IArrangementPrompts
 
     private const double ChoicesGap = 3;
 
-    private bool _attached;
-    private bool _frameRequested;
-    private TimeSpan? _lastFrame;
+    /// <summary>How far a header is dragged up or down before it moves its layer, so a click still picks it.</summary>
+    private const double HeaderDragStart = 5;
+
+    private static readonly Cursor HeaderDragCursor = new(StandardCursorType.SizeNorthSouth);
+
+    private LaneHeader? _pressedHeader;
+    private Point _pressedAt;
+    private bool _dragsLayer;
 
     public MusicEditorView()
     {
@@ -48,10 +56,20 @@ public partial class MusicEditorView : UserControl, IArrangementPrompts
             }
         };
         Lanes.ChoicesStepped += (item, step) => Editor?.StepChoices(item, step);
+        Lanes.EmptyDoubleClicked += (lane, time) => Editor?.AddEmptyClip(lane, time);
+        Lanes.MenuRequested += ShowLaneMenu;
+        LaneHeaders.AddHandler(PointerPressedEvent, HandleHeaderPressed);
+        LaneHeaders.AddHandler(PointerMovedEvent, HandleHeaderMoved);
+        LaneHeaders.AddHandler(PointerReleasedEvent, HandleHeaderReleased);
+        LaneHeaders.AddHandler(PointerCaptureLostEvent, (_, _) => EndHeaderDrag());
+        LanesScroll.AddHandler(PointerWheelChangedEvent, HandleLanesWheel, RoutingStrategies.Tunnel);
     }
 
     /// <summary>The list of a clip's sounds while its triangle has it open.</summary>
     public ClipChoicesView? ShownChoices { get; private set; }
+
+    /// <summary>The lanes' menu while a right click has it open.</summary>
+    public MenuFlyout? ShownMenu { get; private set; }
 
     /// <summary>The arrangement file's undo and redo steps, which Ctrl+Z and Ctrl+Y here step through.</summary>
     public UndoHistory? History { get; set; }
@@ -71,14 +89,14 @@ public partial class MusicEditorView : UserControl, IArrangementPrompts
     }
 
     /// <summary>Asks before a change of sound groups that reaches past what was picked.</summary>
-    public Task<bool> Confirm(string question, string detail, string yes)
+    public Task<bool> Confirm(string question, string detail, string yes, string no = "Cancel")
     {
         if (TopLevel.GetTopLevel(this) is not Window window)
         {
             return Task.FromResult(false);
         }
 
-        return ConfirmPrompt.Ask(window, question, detail, yes);
+        return ConfirmPrompt.Ask(window, question, detail, yes, no);
     }
 
     /// <summary>Asks for a name, such as a new sound group's.</summary>
@@ -99,54 +117,6 @@ public partial class MusicEditorView : UserControl, IArrangementPrompts
         {
             editor.Prompts = this;
         }
-    }
-
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnAttachedToVisualTree(e);
-        _attached = true;
-        RequestFrame();
-    }
-
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        _attached = false;
-        _lastFrame = null;
-        base.OnDetachedFromVisualTree(e);
-    }
-
-    /// <summary>
-    /// Asks for the next frame while the editor is in the window: the preview's clock runs with the frames drawn, as a timer waits
-    /// behind everything else the window does and the preview would be scheduled late.
-    /// </summary>
-    private void RequestFrame()
-    {
-        if (!_attached || _frameRequested)
-        {
-            return;
-        }
-
-        TopLevel? top = TopLevel.GetTopLevel(this);
-        if (top is null)
-        {
-            return;
-        }
-
-        _frameRequested = true;
-        top.RequestAnimationFrame(HandleFrame);
-    }
-
-    private void HandleFrame(TimeSpan time)
-    {
-        _frameRequested = false;
-        if (_lastFrame is { } last && Editor is { } editor)
-        {
-            TimeSpan elapsed = time - last;
-            editor.Tick(elapsed);
-        }
-
-        _lastFrame = time;
-        RequestFrame();
     }
 
     private void HandleKeyDown(object? sender, KeyEventArgs args)
@@ -180,13 +150,112 @@ public partial class MusicEditorView : UserControl, IArrangementPrompts
 
     private void HandleHeaderTapped(object? sender, TappedEventArgs args) => Pick(sender);
 
-    private void HandleShowShots(object? sender, RoutedEventArgs args) => Pick(sender);
+    private void HandleToggleCollapsed(object? sender, RoutedEventArgs args)
+    {
+        if (sender is StyledElement { DataContext: MusicLaneRow row } && Editor is { } editor)
+        {
+            editor.ToggleCollapsed(row);
+        }
+    }
+
+    private void HandleRemoveShotLayer(object? sender, RoutedEventArgs args) => Pick(sender)?.RemoveShotLayerCommand.Execute(null);
+
+    private void HandleTriggerShot(object? sender, RoutedEventArgs args) => Pick(sender)?.TriggerShotCommand.Execute(null);
 
     private void HandleMoveLayerUp(object? sender, RoutedEventArgs args) => Pick(sender)?.MoveUpCommand.Execute(null);
 
     private void HandleMoveLayerDown(object? sender, RoutedEventArgs args) => Pick(sender)?.MoveDownCommand.Execute(null);
 
     private void HandleRemoveLayer(object? sender, RoutedEventArgs args) => Pick(sender)?.RemoveLayerCommand.Execute(null);
+
+    /// <summary>Ctrl with the wheel over the lanes or the headers makes the layers' rows taller or shorter.</summary>
+    private void HandleLanesWheel(object? sender, PointerWheelEventArgs args)
+    {
+        if (Editor is not { } editor || !args.KeyModifiers.HasFlag(KeyModifiers.Control))
+        {
+            return;
+        }
+
+        double notches = TimelineInput.Notches(args.Delta);
+        editor.ScaleLanes(notches);
+        args.Handled = true;
+    }
+
+    /// <summary>A layer's header pressed where no button or field took the press may be dragged up or down to move the layer.</summary>
+    private void HandleHeaderPressed(object? sender, PointerPressedEventArgs args)
+    {
+        PointerPoint point = args.GetCurrentPoint(LaneHeaders);
+        if (!point.Properties.IsLeftButtonPressed || args.Source is not Visual source)
+        {
+            return;
+        }
+
+        LaneHeader? header = source.FindAncestorOfType<LaneHeader>(includeSelf: true);
+        if (header?.DataContext is not MusicLaneRow { Layer: not null, IsSub: false })
+        {
+            return;
+        }
+
+        _pressedHeader = header;
+        _pressedAt = point.Position;
+    }
+
+    private void HandleHeaderMoved(object? sender, PointerEventArgs args)
+    {
+        if (_pressedHeader?.DataContext is not MusicLaneRow { Layer: { } layer } || Editor is not { } editor)
+        {
+            return;
+        }
+
+        Point at = args.GetPosition(LaneHeaders);
+        if (!_dragsLayer)
+        {
+            if (Math.Abs(at.Y - _pressedAt.Y) < HeaderDragStart)
+            {
+                return;
+            }
+
+            _dragsLayer = true;
+            args.Pointer.Capture(LaneHeaders);
+            _pressedHeader.Opacity = 0.5;
+            LaneHeaders.Cursor = HeaderDragCursor;
+        }
+
+        LayerDrop drop = editor.FindLayerDrop(layer, at.Y);
+        LayerDropLine.Width = LanesGrid.Bounds.Width;
+        Canvas.SetTop(LayerDropLine, drop.Line - (LayerDropLine.Height / 2));
+        LayerDropLine.IsVisible = true;
+        args.Handled = true;
+    }
+
+    private void HandleHeaderReleased(object? sender, PointerReleasedEventArgs args)
+    {
+        if (_dragsLayer && _pressedHeader?.DataContext is MusicLaneRow { Layer: { } layer } && Editor is { } editor)
+        {
+            Point at = args.GetPosition(LaneHeaders);
+            LayerDrop drop = editor.FindLayerDrop(layer, at.Y);
+            EndHeaderDrag();
+            args.Pointer.Capture(null);
+            editor.MoveLayerTo(layer, drop.Target);
+            args.Handled = true;
+            return;
+        }
+
+        EndHeaderDrag();
+    }
+
+    private void EndHeaderDrag()
+    {
+        if (_pressedHeader is { } header)
+        {
+            header.Opacity = 1;
+        }
+
+        _pressedHeader = null;
+        _dragsLayer = false;
+        LayerDropLine.IsVisible = false;
+        LaneHeaders.Cursor = null;
+    }
 
     /// <summary>Picks the layer of a header clicked or opened; the lanes take the keys after.</summary>
     private MusicEditorViewModel? Pick(object? sender)
@@ -196,9 +265,9 @@ public partial class MusicEditorView : UserControl, IArrangementPrompts
             return null;
         }
 
-        if (row.IsShots)
+        if (row.Shot is { } shot)
         {
-            editor.ShowShots();
+            editor.SelectShot(shot);
         }
         else if (row.Layer is { } layer)
         {
@@ -254,9 +323,74 @@ public partial class MusicEditorView : UserControl, IArrangementPrompts
         flyout.ShowAt(Lanes);
     }
 
+    /// <summary>
+    /// Opens the lanes' menu at the pointer: an empty clip on a layer's free bars, then removing the sections picked (X, Delete) or
+    /// the whole loops they are in (Ctrl+X, Ctrl+Delete), as the editor describes them for what is picked.
+    /// </summary>
+    private void ShowLaneMenu(TimelineHit hit, double time)
+    {
+        if (Editor is not { } editor)
+        {
+            return;
+        }
+
+        LaneMenu described = editor.DescribeMenu(hit.Row?.Lane, hit.Item is not null, time);
+        MenuFlyout menu = new();
+        if (described.AddTo is not null && hit.Row?.Lane is { } lane)
+        {
+            MenuItem add = MakeItem(described.AddText, LucideIcons.Add, null);
+            add.Click += (_, _) => editor.AddEmptyClip(lane, described.Time);
+            menu.Items.Add(add);
+        }
+
+        if (described.Remove is { } remove)
+        {
+            KeyGesture single = new(Key.X);
+            MenuItem item = MakeItem(remove, LucideIcons.Delete, single);
+            item.Click += (_, _) => TimelineEdit.DeleteSelected(editor.Timeline);
+            menu.Items.Add(item);
+        }
+
+        if (described.RemoveWhole is { } whole)
+        {
+            KeyGesture all = new(Key.X, KeyModifiers.Control);
+            MenuItem item = MakeItem(whole, LucideIcons.Delete, all);
+            item.Classes.Add("warning");
+            item.Click += (_, _) => TimelineEdit.DeleteSelected(editor.Timeline, whole: true);
+            menu.Items.Add(item);
+        }
+
+        if (menu.Items.Count == 0)
+        {
+            return;
+        }
+
+        menu.Closed += (_, _) => ShownMenu = null;
+        ShownMenu = menu;
+        menu.ShowAt(Lanes, showAtPointer: true);
+    }
+
+    private static MenuItem MakeItem(string header, Avalonia.Media.Geometry icon, KeyGesture? gesture)
+    {
+        return new MenuItem
+        {
+            Header = header,
+            Icon = new PathIcon { Data = icon },
+            InputGesture = gesture,
+        };
+    }
+
+    /// <summary>Takes a sound over the lanes, but not over a scatter layer's lane, where the pointer shows the drop is refused.</summary>
     private void HandleDragOver(object? sender, DragEventArgs args)
     {
         bool sound = SoundDrag.GetPath(args.DataTransfer) is not null || SoundDrag.GetFiles(args.DataTransfer).Count > 0;
+        if (sound && Editor is { } editor)
+        {
+            Point at = args.GetPosition(Lanes);
+            TimelineLane? lane = FindLane(editor.Timeline, at.Y);
+            sound = editor.TakesSounds(lane);
+        }
+
         args.DragEffects = sound ? DragDropEffects.Copy : DragDropEffects.None;
         args.Handled = true;
     }

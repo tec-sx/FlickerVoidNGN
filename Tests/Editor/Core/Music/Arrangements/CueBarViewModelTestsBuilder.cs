@@ -14,8 +14,6 @@ internal sealed class CueBarViewModelTestsBuilder
 
     public List<(string Layer, bool On)> Asked { get; } = [];
 
-    public List<string> Fired { get; } = [];
-
     public CueBarViewModelTestsBuilder WithCues(params string[] names)
     {
         foreach (string name in names)
@@ -38,16 +36,5 @@ internal sealed class CueBarViewModelTestsBuilder
         return this;
     }
 
-    public CueBarViewModelTestsBuilder WithShot(string name, MusicQuantize snap = MusicQuantize.Bar)
-    {
-        Arrangement.Shots.Add(new MusicShot { Name = name, Sound = $"Music/{name}.ogg", Snap = snap });
-        return this;
-    }
-
-    public CueBarViewModel Build() => new(Arrangement, cue => Triggered.Add(cue.Name), (layer, on) => Asked.Add((layer.Name, on)), shot => Fired.Add(shot.Name));
-
-    /// <summary>A Shots lane over the arrangement, to show the shot buttons what plays.</summary>
-    public ShotLaneViewModel BuildLane() => new(Arrangement, "Music/Street.fvmusic");
-
-    public static MusicShotEvent Shot(string shot, MusicShotEventKind kind, double wait) => new("Music/Street.fvmusic", shot, kind, wait, 1);
+    public CueBarViewModel Build() => new(Arrangement, cue => Triggered.Add(cue.Name), (layer, on) => Asked.Add((layer.Name, on)));
 }

@@ -191,6 +191,124 @@ public sealed class ArrangementEditsTests
     }
 
     [Fact]
+    public void RemovesOnlyTheSectionPickedLeavingAGapOrTheWholeLoopAsAsked()
+    {
+        _builder.Arrangement.WithSound("Music/Bass.ogg", 1);
+        MusicLayer bass = _builder.Arrangement.WithLayer("Bass", ArrangementTimelineTestsBuilder.Clip("Music/Bass.ogg", 1, 4));
+        ArrangementEdits edits = _builder.Build();
+        TimelineItem second = _builder.Timeline.Timeline.Lanes[0].Items[1];
+
+        edits.Apply(new TimelineChange(TimelineChangeKind.DeleteItem, second, null, second.Start, second.Length));
+
+        bass.Clips.Select(clip => (clip.Sound, clip.Bar, clip.Bars)).Should().Equal(("Music/Bass.ogg", 1, 1), ("Music/Bass.ogg", 3, 2));
+        TimelineItem last = _builder.Timeline.Timeline.Lanes[0].Items[^1];
+        edits.Apply(new TimelineChange(TimelineChangeKind.DeleteWhole, last, null, last.Start, last.Length));
+        bass.Clips.Select(clip => (clip.Bar, clip.Bars)).Should().Equal((1, 1));
+    }
+
+    [Fact]
+    public void SwapsTheSoundOfOneSectionOfALoopSoTheSoundsPlayOneAfterAnother()
+    {
+        _builder.Arrangement.WithSound("Music/Bass01.ogg", 1).WithSound("Music/Bass02.ogg", 1);
+        MusicLayer bass = _builder.Arrangement.WithLayer("Bass", ArrangementTimelineTestsBuilder.Clip("Music/Bass01.ogg", 1, 3));
+        ArrangementEdits edits = _builder.Build();
+        ClipPass second = (ClipPass)_builder.Timeline.Timeline.Lanes[0].Items[1].Source!;
+
+        MusicClip played = edits.SwapSound(second, "Music/Bass02.ogg");
+
+        bass.Clips.Select(clip => (clip.Sound, clip.Bar, clip.Bars)).Should().Equal(
+            ("Music/Bass01.ogg", 1, 1),
+            ("Music/Bass02.ogg", 2, 1),
+            ("Music/Bass01.ogg", 3, 1));
+        played.Should().BeSameAs(bass.Clips[1]);
+        _builder.Edits.Should().Be(1);
+    }
+
+    [Fact]
+    public void AddsAnEmptyBarOnTheBeatClickedCutShortAtTheNextClip()
+    {
+        MusicLayer bass = _builder.Arrangement.WithLayer("Bass", ArrangementTimelineTestsBuilder.Clip("Music/Bass.ogg", 5, 4));
+        ArrangementEdits edits = _builder.Build();
+
+        MusicClip? made = edits.AddEmptyClip(bass, 1.6);
+        MusicClip? cut = edits.AddEmptyClip(bass, 3.6);
+        MusicClip? refused = edits.AddEmptyClip(bass, 4.5);
+
+        (made!.Sound, made.Bar, made.Bars).Should().Be(("", 2.5, 1), "it starts on the beat clicked and lasts a bar");
+        (cut!.Bar, cut.Bars).Should().Be((4.5, 0.5));
+        refused.Should().BeNull("a clip is already there");
+        _builder.Timeline.Timeline.SelectedItems.Should().ContainSingle().Which.Source.Should().Be(new ClipPass(bass, cut, 0, 0.5));
+    }
+
+    [Fact]
+    public void AddsAScatterRegionOfAPhraseFromTheBarClickedCutShortAtTheNextRegion()
+    {
+        MusicLayer dogs = _builder.Arrangement.WithLayer("Dogs", ArrangementTimelineTestsBuilder.Clip("", 7, 2));
+        dogs.Scatters = true;
+        ArrangementEdits edits = _builder.Build();
+
+        MusicClip? made = edits.AddEmptyClip(dogs, 0.6);
+        MusicClip? cut = edits.AddEmptyClip(dogs, 4.2);
+        MusicClip? refused = edits.AddEmptyClip(dogs, 7.5);
+
+        (made!.Sound, made.Bar, made.Bars).Should().Be(("", 1, 4), "a region starts on the bar clicked and lasts a phrase");
+        (cut!.Bar, cut.Bars).Should().Be((5, 2));
+        refused.Should().BeNull("a region is already there");
+        _builder.Timeline.Timeline.SelectedItems.Should().ContainSingle().Which.Source.Should().Be(new ClipPass(dogs, cut, 0, 2));
+    }
+
+    [Fact]
+    public void AddsAScatterRegionOfSixHoursUpToMidnightWithoutATempo()
+    {
+        _builder.Arrangement.Arrangement.Tempo = 0;
+        MusicLayer dogs = _builder.Arrangement.WithLayer("Dogs");
+        dogs.Scatters = true;
+        MusicLayer bed = _builder.Arrangement.WithLayer("Bed");
+        ArrangementEdits edits = _builder.Build();
+
+        MusicClip? made = edits.AddEmptyClip(dogs, 20.4);
+        MusicClip? loop = edits.AddEmptyClip(bed, 2);
+
+        (made!.Bar, made.Bars).Should().Be((21, 4), "20:00 to midnight");
+        loop.Should().BeNull("a loop without a tempo plays all day");
+    }
+
+    [Fact]
+    public void ResizesAScatterRegionFromEitherEdgeAndMovesIt()
+    {
+        MusicClip region = ArrangementTimelineTestsBuilder.Clip("", 3, 4);
+        MusicLayer dogs = _builder.Arrangement.WithLayer("Dogs", region);
+        dogs.Scatters = true;
+        ArrangementEdits edits = _builder.Build();
+
+        edits.Apply(new TimelineChange(TimelineChangeKind.ResizeItem, _builder.ItemOf(region), null, 1, 5));
+        (double Bar, double Bars) started = (region.Bar, region.Bars);
+        edits.Apply(new TimelineChange(TimelineChangeKind.ResizeItem, _builder.ItemOf(region), null, 1, 3));
+        (double Bar, double Bars) ended = (region.Bar, region.Bars);
+        edits.Apply(new TimelineChange(TimelineChangeKind.MoveItem, _builder.ItemOf(region), null, 6, 3));
+
+        started.Should().Be((2, 5));
+        ended.Should().Be((2, 3));
+        (region.Bar, region.Bars).Should().Be((7, 3));
+    }
+
+    [Fact]
+    public void AnEmptyClipTakesThePickedSoundsLengthUpToTheNextClip()
+    {
+        _builder.Arrangement.WithSound("Music/Bass.ogg", 4).WithSound("Music/Hit.ogg", 1);
+        MusicClip empty = ArrangementTimelineTestsBuilder.Clip("", 1, 1);
+        MusicClip other = ArrangementTimelineTestsBuilder.Clip("", 6, 1);
+        MusicLayer bass = _builder.Arrangement.WithLayer("Bass", empty, ArrangementTimelineTestsBuilder.Clip("Music/Hit.ogg", 4, 1), other);
+        ArrangementEdits edits = _builder.Build();
+
+        edits.SwapSound(new ClipPass(bass, empty, 0, 1), "Music/Bass.ogg");
+        edits.SwapSound(new ClipPass(bass, other, 0, 1), "Music/Bass.ogg");
+
+        (empty.Sound, empty.Bars).Should().Be(("Music/Bass.ogg", 3));
+        other.Bars.Should().Be(4, "nothing comes after it");
+    }
+
+    [Fact]
     public void MovesAMarkerAndAddsOneOnALayer()
     {
         MusicLayer drums = _builder.Arrangement.WithLayer("Drums");
@@ -241,5 +359,75 @@ public sealed class ArrangementEditsTests
 
         marker.Bar.Should().Be(13, "it starts Inn, not the end of Street");
         inn.Bar.Should().Be(13);
+    }
+
+    [Fact]
+    public void MovingACueTakesTheBlocksInItAlong()
+    {
+        MusicCue inn = _builder.Arrangement.WithCue("Inn", 9, 4);
+        MusicShot key = _builder.Arrangement.WithShot("KeyFound", "Key.ogg", 10, 2);
+        ArrangementEdits edits = _builder.Build();
+
+        edits.Apply(new TimelineChange(TimelineChangeKind.MoveRegion, null, _builder.RegionOf(inn), 12, 4));
+        edits.Complete();
+
+        key.Blocks.Select(block => block.Bar).Should().Equal(14, 2);
+    }
+
+    [Fact]
+    public void AddsABlockToAShotLayerOnTheBeatClickedAndSelectsIt()
+    {
+        MusicShot key = _builder.Arrangement.WithShot("KeyFound", "Key.ogg", 2);
+        ArrangementEdits edits = _builder.Build();
+
+        MusicShotBlock? made = edits.AddShotBlock(key, 4.6);
+
+        made.Should().NotBeNull();
+        key.Blocks.Select(block => block.Bar).Should().Equal(2, 5.5);
+        _builder.Timeline.Timeline.SelectedItems.Should().ContainSingle().Which.Source.Should().Be(new ShotBlock(key, made!));
+        edits.AddShotBlock(key, 4.7).Should().BeNull("a block already starts on that beat");
+        _builder.Edits.Should().Be(1);
+    }
+
+    [Fact]
+    public void AddsABlockOnTheQuarterHourWithoutATempo()
+    {
+        _builder.Arrangement.Arrangement.Tempo = 0;
+        MusicShot bell = _builder.Arrangement.WithShot("Bell", "Bell.ogg");
+        ArrangementEdits edits = _builder.Build();
+
+        edits.AddShotBlock(bell, 18.4);
+        edits.AddShotBlock(bell, 25);
+
+        bell.Blocks.Select(block => block.Bar).Should().Equal(19.25);
+    }
+
+    [Fact]
+    public void MovesAndDeletesABlock()
+    {
+        MusicShot key = _builder.Arrangement.WithShot("KeyFound", "Key.ogg", 2, 6);
+        ArrangementEdits edits = _builder.Build();
+
+        edits.Apply(new TimelineChange(TimelineChangeKind.MoveItem, _builder.ItemOf(new ShotBlock(key, key.Blocks[0])), null, 3.5, 0.5));
+        edits.Complete();
+        edits.Apply(new TimelineChange(TimelineChangeKind.DeleteItem, _builder.ItemOf(new ShotBlock(key, key.Blocks[1])), null, 0, 0));
+
+        key.Blocks.Select(block => block.Bar).Should().Equal(4.5);
+    }
+
+    [Fact]
+    public void MakesOneShotLayerPerSoundFileNamedAfterIt()
+    {
+        _builder.Arrangement.WithShot("KeyFound", "Music/Other.ogg");
+        ArrangementEdits edits = _builder.Build();
+
+        MusicShot made = edits.AddShotLayer("Music/KeyFound.ogg");
+        MusicShot again = edits.AddShotLayer("Music/KeyFound.ogg");
+
+        again.Should().BeSameAs(made);
+        (made.Name, made.Sound).Should().Be(("KeyFound 2", "Music/KeyFound.ogg"));
+        made.Blocks.Should().BeEmpty();
+        _builder.Arrangement.Arrangement.Shots.Should().HaveCount(2);
+        _builder.Timeline.Timeline.Lanes.Should().Contain(lane => lane.Source == made);
     }
 }

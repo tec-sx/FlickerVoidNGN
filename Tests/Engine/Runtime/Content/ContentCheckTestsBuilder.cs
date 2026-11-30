@@ -20,6 +20,7 @@ internal sealed class ContentCheckTestsBuilder : IDisposable
         _game.Spawner.Register("signpost", ContentCheckTestsJsonContext.Default.Signpost);
         _game.Data.AddResolver(ContentCheckTestsJsonContext.Default);
         _game.Data.Register<Journey>("journey");
+        _game.Data.Register<Toll>("toll");
         _game.Data.RegisterDerived<Leg, WalkLeg>("walk");
         _game.Data.RegisterRow<FareRow>("fare");
         _game.Schemas.AddFile("trail", ".fvtrail", static () => ContentCheckTestsJsonContext.Default.Trail);

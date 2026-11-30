@@ -40,7 +40,7 @@ public sealed class FareRow
 {
     public int Price { get; set; }
 
-    [ContentFile(".fvdata")]
+    [ContentFile(".fvdata", DataType = "journey")]
     public string Journey { get; set; } = "";
 }
 
@@ -51,10 +51,17 @@ public sealed class Trail
     public string Journey { get; set; } = "";
 }
 
+/// <summary>A data asset of another type than a journey.</summary>
+public sealed class Toll
+{
+    public int Price { get; set; }
+}
+
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow)]
 [JsonSerializable(typeof(Signpost))]
 [JsonSerializable(typeof(Journey))]
 [JsonSerializable(typeof(WalkLeg))]
 [JsonSerializable(typeof(FareRow))]
 [JsonSerializable(typeof(Trail))]
+[JsonSerializable(typeof(Toll))]
 internal sealed partial class ContentCheckTestsJsonContext : JsonSerializerContext;

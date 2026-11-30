@@ -72,9 +72,11 @@ internal sealed class MusicSequencerTestsBuilder
         return this;
     }
 
-    public MusicSequencerTestsBuilder WithShot(string name, string sound, MusicQuantize snap = MusicQuantize.Beat)
+    /// <summary>Adds a shot layer with blocks on bars of the arrangement (hours plus 1 without a tempo).</summary>
+    public MusicSequencerTestsBuilder WithShot(string name, string sound, params double[] bars)
     {
-        _arrangement.Shots.Add(new MusicShot { Name = name, Sound = sound, Snap = snap });
+        List<MusicShotBlock> blocks = bars.Select(bar => new MusicShotBlock { Bar = bar }).ToList();
+        _arrangement.Shots.Add(new MusicShot { Name = name, Sound = sound, Blocks = blocks });
         return this;
     }
 
