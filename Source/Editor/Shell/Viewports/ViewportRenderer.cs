@@ -49,7 +49,7 @@ internal sealed class ViewportRenderer : IDisposable
     private readonly SceneRenderer _scene;
     private readonly GridPass _grid;
     private readonly OverlayPass _overlay;
-    private readonly ICommandList _commands;
+    private readonly CommandListRing _commandLists;
     private readonly IContentManager _content;
     private ITexture? _view;
     private SceneRenderer? _previewScene;
@@ -75,7 +75,7 @@ internal sealed class ViewportRenderer : IDisposable
         string icons = Path.Combine(AppContext.BaseDirectory, "Content", "Engine", "EditorIcons");
         _overlay = new OverlayPass(_device, shaders, ViewFormat, icons);
         _scene.Pipeline.Add(_overlay);
-        _commands = _device.CreateCommandList();
+        _commandLists = new CommandListRing(_device, SceneRenderer.MaxFramesInFlight);
         _content = content;
     }
 
@@ -147,25 +147,27 @@ internal sealed class ViewportRenderer : IDisposable
         _scene.Focus = depthFade.Focus;
         VulkanSharedTexture target = Target!;
         ITexture view = _view!;
+        // A list per frame in flight: beginning one waits for the frame that used it three frames ago, not the one just sent.
+        ICommandList commands = _commandLists.Next();
         target.BeginFrame();
-        _commands.Begin();
-        _scene.Render(_commands, world, view, camera, cameraTransform);
+        commands.Begin();
+        _scene.Render(commands, world, view, camera, cameraTransform);
         if (preview is { } previewCamera)
         {
-            RenderPreview(world, view, previewCamera, depthFade);
+            RenderPreview(commands, world, view, previewCamera, depthFade);
         }
 
-        _commands.Barrier(view, ResourceState.CopySource);
-        _commands.Barrier(target.Texture, ResourceState.CopyDestination);
-        _commands.CopyTexture(view, target.Texture);
-        _commands.Barrier(target.Texture, ResourceState.CopySource);
-        _commands.End();
-        _device.Submit(_commands);
+        commands.Barrier(view, ResourceState.CopySource);
+        commands.Barrier(target.Texture, ResourceState.CopyDestination);
+        commands.CopyTexture(view, target.Texture);
+        commands.Barrier(target.Texture, ResourceState.CopySource);
+        commands.End();
+        _device.Submit(commands);
         target.EndFrame();
     }
 
     /// <summary>Draws the preview camera's view the viewport's shape, a quarter of its width, and copies it framed into the bottom right.</summary>
-    private void RenderPreview(World world, ITexture view, in RenderCamera preview, in ViewportDepthFade depthFade)
+    private void RenderPreview(ICommandList commands, World world, ITexture view, in RenderCamera preview, in ViewportDepthFade depthFade)
     {
         int viewWidth = view.Description.Width;
         int viewHeight = view.Description.Height;
@@ -190,25 +192,25 @@ internal sealed class ViewportRenderer : IDisposable
         _previewScene.Meshes = _scene.Meshes;
         _previewScene.DepthFade = depthFade.Preview;
         _previewScene.Focus = depthFade.Focus;
-        _previewScene.Render(_commands, world, _preview, preview.Camera, preview.Transform);
-        _commands.Barrier(_frame, ResourceState.RenderTarget);
+        _previewScene.Render(commands, world, _preview, preview.Camera, preview.Transform);
+        commands.Barrier(_frame, ResourceState.RenderTarget);
         ColorTarget frameClear = new(_frame, LoadAction.Clear, FrameColor);
-        _commands.BeginRendering([frameClear]);
-        _commands.EndRendering();
+        commands.BeginRendering([frameClear]);
+        commands.EndRendering();
 
         int x = viewWidth - width - PreviewMargin;
         int y = viewHeight - height - PreviewMargin;
-        _commands.Barrier(_frame, ResourceState.CopySource);
-        _commands.Barrier(_preview, ResourceState.CopySource);
-        _commands.Barrier(view, ResourceState.CopyDestination);
-        _commands.CopyTexture(_frame, view, x - FrameWidth, y - FrameWidth);
-        _commands.CopyTexture(_preview, view, x, y);
+        commands.Barrier(_frame, ResourceState.CopySource);
+        commands.Barrier(_preview, ResourceState.CopySource);
+        commands.Barrier(view, ResourceState.CopyDestination);
+        commands.CopyTexture(_frame, view, x - FrameWidth, y - FrameWidth);
+        commands.CopyTexture(_preview, view, x, y);
     }
 
     public void Dispose()
     {
         _device.WaitIdle();
-        _commands.Dispose();
+        _commandLists.Dispose();
         _preview?.Dispose();
         _frame?.Dispose();
         _previewScene?.Dispose();
