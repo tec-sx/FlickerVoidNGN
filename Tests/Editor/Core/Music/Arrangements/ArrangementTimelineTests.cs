@@ -54,23 +54,35 @@ public sealed class ArrangementTimelineTests
     }
 
     [Fact]
-    public void BlocksAScatterLayersLaneNamingWhatItThrows()
+    public void DrawsAScatterLayersRegionsAsPlainBlocksNamedAfterTheLayer()
     {
-        _builder.WithLayer("Bass");
-        MusicLayer dogs = _builder.WithLayer("Dogs");
+        _builder.WithSound("Music/BassLoop.ogg", 1);
+        MusicLayer dogs = _builder.WithLayer("Dogs", ArrangementTimelineTestsBuilder.Clip("", 3, 6), ArrangementTimelineTestsBuilder.Clip("Music/BassLoop.ogg", 10, 2));
         dogs.Scatters = true;
-        MusicLayer birds = _builder.WithLayer("Birds");
-        birds.Scatters = true;
-        birds.ScatterSounds = ["Sounds/Robin.fvsound", "Sounds/Crow.fvsound"];
 
         TimelineViewModel timeline = _builder.Build().Timeline;
 
-        timeline.Lanes.Select(lane => lane.Blocked).Should().Equal(
-            null,
-            "Scatter: drop sounds here to throw them · no loops",
-            "Scatter: Robin, Crow · no loops",
-            null,
-            null);
+        IEnumerable<object> regions = timeline.Lanes[0].Items.Select(item => (object)new { item.Start, item.Length, item.Label, item.Look, item.HasChoices, item.IsRepeat, item.CanMove, item.CanResize });
+        regions.Should().BeEquivalentTo(
+            [
+                new { Start = 2.0, Length = 6.0, Label = "Dogs", Look = (float[]?)null, HasChoices = false, IsRepeat = false, CanMove = true, CanResize = true },
+                new { Start = 9.0, Length = 2.0, Label = "Dogs", Look = (float[]?)null, HasChoices = false, IsRepeat = false, CanMove = true, CanResize = true },
+            ],
+            options => options.WithStrictOrdering(),
+            "a region shows neither the sound its clip names nor the passes of a loop");
+    }
+
+    [Fact]
+    public void DrawsAScatterRegionOnTheHoursOfTheDayWithoutATempo()
+    {
+        _builder.Arrangement.Tempo = 0;
+        MusicLayer dogs = _builder.WithLayer("Dogs", ArrangementTimelineTestsBuilder.Clip("", 19, 4));
+        dogs.Scatters = true;
+
+        TimelineViewModel timeline = _builder.Build().Timeline;
+
+        TimelineItem region = timeline.Lanes[0].Items.Should().ContainSingle().Subject;
+        (region.Start, region.Length, region.CanMove).Should().Be((18.0, 4.0, true), "18:00 to 22:00");
     }
 
     [Fact]

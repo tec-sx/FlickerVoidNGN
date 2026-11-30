@@ -112,7 +112,7 @@ public sealed class SoundGroupsTests
     {
         SoundGroupsTestsBuilder builder = new();
         builder.WithGroups("Sound.Bass").WithFile("Music/BassLoop.ogg");
-        builder.Arrangement.Layers.Add(new MusicLayer { Name = "Bass", Group = Bass, FillGroup = Bass });
+        builder.Arrangement.Layers.Add(new MusicLayer { Name = "Bass", Group = Bass });
         SoundGroups groups = builder.Build();
         groups.SetGroup(["Music/BassLoop.ogg"], Bass);
 
@@ -124,7 +124,6 @@ public sealed class SoundGroupsTests
         groups.All.Should().BeEmpty();
         groups.GroupOf("Music/BassLoop.ogg").Should().Be(Tag.None);
         builder.Arrangement.Layers[0].Group.Should().Be(Tag.None);
-        builder.Arrangement.Layers[0].FillGroup.Should().Be(Tag.None);
     }
 
     [Fact]

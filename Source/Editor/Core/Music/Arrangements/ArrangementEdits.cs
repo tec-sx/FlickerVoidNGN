@@ -14,6 +14,11 @@ public sealed class ArrangementEdits : ITimelineEditor
 {
     private const double MinBars = 0.25;
 
+    /// <summary>How long a scatter region is when added on the hours of the day.</summary>
+    private const double ScatterHours = 6;
+
+    private const double HoursInDay = 24;
+
     private const double Epsilon = 1e-6;
 
     private readonly ArrangementTimeline _timeline;
@@ -54,6 +59,12 @@ public sealed class ArrangementEdits : ITimelineEditor
             case TimelineChangeKind.MoveItem:
                 BeginDrag("Move");
                 MoveItem(change);
+                break;
+            case TimelineChangeKind.ResizeItem when change.Item?.Source is ClipPass { Layer.Scatters: true } region:
+                BeginDrag("Resize region");
+                region.Clip.Bar = Math.Max(0, change.Start) + 1;
+                region.Clip.Bars = Math.Max(MinBars, change.Length);
+                Changed();
                 break;
             case TimelineChangeKind.ResizeItem when change.Item?.Source is ClipPass pass:
                 BeginDrag("Resize clip");
@@ -174,18 +185,6 @@ public sealed class ArrangementEdits : ITimelineEditor
         return clip;
     }
 
-    /// <summary>Adds a sound to those a scatter layer throws, once.</summary>
-    public void AddScatterSound(MusicLayer layer, string sound)
-    {
-        if (layer.ScatterSounds.Contains(sound, StringComparer.OrdinalIgnoreCase))
-        {
-            return;
-        }
-
-        layer.ScatterSounds.Add(sound);
-        Changed();
-    }
-
     /// <summary>
     /// Gives one section of a loop another sound, keeping its bars: a shorter sound repeats to fill them, a longer one is cut, and
     /// the sections before and after keep theirs, so the sounds play one after another. A clip of one section is changed in place;
@@ -223,11 +222,16 @@ public sealed class ArrangementEdits : ITimelineEditor
 
     /// <summary>
     /// Puts an empty clip of one bar on a layer from the beat at a time, cut short at the next clip, and selects it; refused where a
-    /// clip already plays. Its triangle then lists the sounds to pick from.
+    /// clip already plays. Its triangle then lists the sounds to pick from. On a scatter layer it adds a region instead.
     /// </summary>
     public MusicClip? AddEmptyClip(MusicLayer layer, double time)
     {
-        if (!_timeline.HasGrid || layer.Scatters)
+        if (layer.Scatters)
+        {
+            return AddScatterRegion(layer, time);
+        }
+
+        if (!_timeline.HasGrid)
         {
             return null;
         }
@@ -257,6 +261,80 @@ public sealed class ArrangementEdits : ITimelineEditor
             .FirstOrDefault(each => each.Source is ClipPass pass && ReferenceEquals(pass.Clip, made));
         _timeline.Timeline.Select(item);
         return made;
+    }
+
+    /// <summary>
+    /// Puts a region where a scatter layer scatters from the bar clicked (the hour without a tempo), a phrase long (six hours, up to
+    /// midnight), cut short at its next region, and selects it; refused where one already is.
+    /// </summary>
+    public MusicClip? AddScatterRegion(MusicLayer layer, double time)
+    {
+        double bar = Math.Floor(time + Epsilon);
+        double start = Math.Max(0, bar);
+        bool covered = layer.Clips.Any(clip => start >= clip.Bar - 1 - Epsilon && start < clip.Bar - 1 + clip.Bars - Epsilon);
+        if (covered)
+        {
+            return null;
+        }
+
+        double length = Math.Max(Arrangement.PhraseBars, 1);
+        double end = double.PositiveInfinity;
+        if (!_timeline.HasGrid)
+        {
+            length = ScatterHours;
+            end = HoursInDay;
+        }
+
+        double next = FindNextStart(layer, start, null);
+        double limit = Math.Min(next, end);
+        double bars = Math.Min(length, limit - start);
+        if (bars < MinBars - Epsilon)
+        {
+            return null;
+        }
+
+        MusicClip made = new() { Sound = string.Empty, Bar = start + 1, Bars = bars };
+        layer.Clips.Add(made);
+        layer.Clips.Sort((first, second) => first.Bar.CompareTo(second.Bar));
+        Changed();
+        TimelineItem? item = _timeline.Timeline.GetRows()
+            .SelectMany(row => row.Lane.Items)
+            .FirstOrDefault(each => each.Source is ClipPass pass && ReferenceEquals(pass.Clip, made));
+        _timeline.Timeline.Select(item);
+        return made;
+    }
+
+    /// <summary>
+    /// A region over the whole arrangement, which a layer turned to scatter starts with: the day without a tempo, else up to the end
+    /// of its last cue or clip, or a phrase in an empty one.
+    /// </summary>
+    public MusicClip MakeWholeRegion()
+    {
+        if (!_timeline.HasGrid)
+        {
+            return new MusicClip { Bar = 1, Bars = HoursInDay };
+        }
+
+        double end = 0;
+        foreach (MusicCue cue in Arrangement.Cues)
+        {
+            end = Math.Max(end, cue.Bar - 1 + cue.Bars);
+        }
+
+        foreach (MusicLayer layer in Arrangement.Layers)
+        {
+            foreach (MusicClip clip in layer.Clips)
+            {
+                end = Math.Max(end, clip.Bar - 1 + clip.Bars);
+            }
+        }
+
+        if (end <= 0)
+        {
+            end = Math.Max(Arrangement.PhraseBars, 1);
+        }
+
+        return new MusicClip { Bar = 1, Bars = end };
     }
 
     /// <summary>Gives a layer a fill at the cue edge nearest the drop: a fill-in at a cue's start, a fill-out at its end; null without cues.</summary>

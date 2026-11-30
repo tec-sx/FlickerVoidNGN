@@ -34,12 +34,6 @@ public sealed class TimelineLane
     /// <summary>Drawn on a darker ground, as a layer held out of the mix.</summary>
     public bool IsHeld { get; set; }
 
-    /// <summary>
-    /// Why the lane takes no items (a scatter layer, which throws single sounds instead of clips), drawn over it hatched; null while
-    /// it takes them. The owner refuses what lands on it.
-    /// </summary>
-    public string? Blocked { get; set; }
-
     public List<TimelineItem> Items { get; } = [];
 
     public ObservableCollection<TimelineLane> Children { get; } = [];

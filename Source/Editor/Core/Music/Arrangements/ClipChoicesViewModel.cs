@@ -6,7 +6,7 @@ using FlickerVoid.Engine.Gameplay.Tags;
 namespace FlickerVoid.Editor.Core.Music.Arrangements;
 
 /// <summary>
-/// The list a clip's triangle opens: the sounds of its layer's group (its fills group when it has only that, every sound when it has neither), those that fit first, then
+/// The list a clip's triangle opens: the sounds of its layer's group (every sound when it has none), those that fit first, then
 /// those repeated, then those cut, each with its length against the section's ("2 bars · twice", "8 bars · cut to 4") and a tick on
 /// the one it plays. Picking one, or a turn of the wheel over the triangle, swaps that section of the loop only.
 /// </summary>
@@ -22,12 +22,6 @@ public sealed class ClipChoicesViewModel
         int index = timeline.Arrangement.Layers.IndexOf(pass.Layer);
         TintKey = ArrangementTimeline.LayerTint(Math.Max(index, 0));
         Tag group = pass.Layer.Group;
-        bool fills = !group.IsValid && pass.Layer.FillGroup.IsValid;
-        if (fills)
-        {
-            group = pass.Layer.FillGroup;
-        }
-
         HasGroup = group.IsValid;
         List<ClipChoice> choices = [];
         foreach (string path in groups.SoundsIn(group))
@@ -50,8 +44,7 @@ public sealed class ClipChoicesViewModel
         }
 
         Title = SoundGroups.NameOf(group);
-        string which = fills ? "the layer's fills group" : "the layer's group";
-        Note = $"{which} · {choices.Count} {unit}";
+        Note = $"the layer's group · {choices.Count} {unit}";
         Hint = choices.Count == 1
             ? $"{Title} holds only this sound: add more to it in the Sounds list to swap between them."
             : "Picking one swaps this section only. The layer's group is set in the Layer tab; sounds join a group in the Sounds list.";

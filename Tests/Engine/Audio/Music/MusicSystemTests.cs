@@ -342,13 +342,60 @@ public sealed class MusicSystemTests : IDisposable
     {
         _builder.Audio.SpawnListener();
         string bark = _builder.Audio.WithSound("Bark", "\"bus\": \"Ambience\", \"maxDistance\": 100", 0.5f);
-        string music = _builder.WithArrangement("Ambience", $$"""{ "name": "Dogs", "scatters": true, "scatterSounds": [ "{{bark}}" ], "scatterSeed": 3, "everyMin": 0.5, "everyMax": 0.5, "nearDistance": 2, "farDistance": 4 }""", "\"tempo\": 0, \"bus\": \"Ambience\"");
+        string music = _builder.WithArrangement("Ambience", $$"""{ "name": "Dogs", "scatters": true, "scatterSounds": [ "{{bark}}" ], "scatterSeed": 3, "everyMin": 0.5, "everyMax": 0.5, "nearDistance": 2, "farDistance": 4, "clips": [ { "bar": 1, "bars": 24 } ] }""", "\"tempo\": 0, \"bus\": \"Ambience\"");
 
         _builder.Music.Play(music);
         _builder.PlayFor(48000);
 
         _builder.HeardAt(12000).Should().Be(0);
         MathF.Abs(_builder.HeardAt(40000)).Should().BeGreaterThan(0);
+    }
+
+    [Theory]
+    [InlineData(12, false)]
+    [InlineData(20, true)]
+    [InlineData(1, true)]
+    public void ThrowsAScatterLayersSoundsOnlyInTheHoursOfItsRegionsWithoutATempo(double hour, bool heard)
+    {
+        _builder.Audio.SpawnListener();
+        _builder.Game.Clock.Set(0, hour);
+        string bark = _builder.Audio.WithSound("Bark", "\"bus\": \"Ambience\", \"maxDistance\": 100", 0.5f);
+        string music = _builder.WithArrangement("Ambience", $$"""{ "name": "Dogs", "scatters": true, "scatterSounds": [ "{{bark}}" ], "everyMin": 0.5, "everyMax": 0.5, "clips": [ { "bar": 19, "bars": 4 }, { "bar": 24, "bars": 3 } ] }""", "\"tempo\": 0, \"bus\": \"Ambience\"");
+
+        _builder.Music.Play(music);
+        _builder.PlayFor(48000);
+
+        bool sounded = _builder.HeardAt(40000) != 0;
+        sounded.Should().Be(heard, "the regions run 18:00 to 22:00 and 23:00 past midnight to 02:00");
+    }
+
+    [Fact]
+    public void ThrowsAScatterLayersSoundsOnlyInTheBarsOfItsRegions()
+    {
+        _builder.Audio.SpawnListener();
+        string bark = _builder.Audio.WithSound("Bark", "\"bus\": \"Ambience\", \"maxDistance\": 100", 0.05f);
+        string layers = $$"""{ "name": "Dogs", "scatters": true, "scatterSounds": [ "{{bark}}" ], "everyMin": 0.05, "everyMax": 0.05, "clips": [ { "bar": 4, "bars": 1 } ] }""";
+        string music = _builder.WithArrangement("Street", layers);
+
+        _builder.Music.Play(music);
+        _builder.PlayFor(120000);
+
+        long start = MusicSystem.LookaheadFrames;
+        long bar = 24000;
+        _builder.HeardAt(start + (bar * 2) + 6000).Should().Be(0, "bars 1 to 3 lie before the region");
+        MathF.Abs(_builder.HeardAt(start + (bar * 3) + 12000)).Should().BeGreaterThan(0);
+    }
+
+    [Fact]
+    public void NeverPlaysTheSoundOfAScatterLayersRegion()
+    {
+        _builder.WithClip("Bass", 0.5f);
+        string music = _builder.WithArrangement("Street", """{ "name": "Dogs", "scatters": true, "clips": [ { "sound": "Bass.wav", "bar": 1, "bars": 4 } ] }""");
+
+        _builder.Music.Play(music);
+        _builder.PlayFor(48000);
+
+        _builder.HeardAt(MusicSystem.LookaheadFrames + 12000).Should().Be(0);
     }
 
     [Fact]

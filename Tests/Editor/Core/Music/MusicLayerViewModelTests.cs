@@ -38,7 +38,7 @@ public sealed class MusicLayerViewModelTests
 
         random.Should().Equal("Scatter Sounds", "Scatter Order", "Scatter Seed", "Every Min", "Every Max", "Near Distance", "Far Distance");
         pingPong.Should().NotContain("Scatter Seed");
-        dogs.ScatterText.Should().Be("Every 10 to 30 s one of its 1 sound plays 5 to 15 m away, back and forth.");
+        dogs.ScatterText.Should().Be("Every 10 to 30 s one of its 1 sound plays 5 to 15 m away, back and forth, inside the regions on its lane.");
     }
 
     [Fact]
@@ -54,6 +54,9 @@ public sealed class MusicLayerViewModelTests
             return Task.FromResult(answer);
         };
 
+        MusicClip whole = new() { Bar = 1, Bars = 24 };
+        bass.WholeRegion = () => whole;
+
         await bass.SetScatters(true);
         bass.Layer.Scatters.Should().BeFalse("the answer was no");
         bass.Layer.Clips.Should().ContainSingle();
@@ -62,12 +65,13 @@ public sealed class MusicLayerViewModelTests
 
         asked.Should().Equal(1, 1);
         bass.Layer.Scatters.Should().BeTrue();
-        bass.Layer.Clips.Should().BeEmpty();
+        bass.Layer.Clips.Should().Equal(whole);
         bass.Scatters.Should().BeTrue();
         builder.Edits.Should().Be(1);
         await bass.SetScatters(false);
-        asked.Should().HaveCount(2, "turning it off or on over no loops asks nothing");
+        asked.Should().HaveCount(2, "turning it off over its regions asks nothing");
         bass.Layer.Scatters.Should().BeFalse();
+        bass.Layer.Clips.Should().BeEmpty("its regions go with the scatter");
     }
 
     [Fact]
@@ -97,12 +101,10 @@ public sealed class MusicLayerViewModelTests
         layer.GroupChoices.Should().Equal("No group", "Bass", "Drums");
         layer.GroupChoice.Should().Be("No group");
         layer.GroupChoice = "Bass";
-        layer.FillGroupChoice = "Drums";
 
         bass.Group.Should().Be(new Tag("Sound.Bass"));
-        bass.FillGroup.Should().Be(new Tag("Sound.Drums"));
-        changed.Should().Be(1, "only the clips' group asks about the clips outside it");
-        builder.Edits.Should().Be(2);
+        changed.Should().Be(1);
+        builder.Edits.Should().Be(1);
         layer.GroupText.Should().Be("Every clip on this layer picks its sound from the group: the triangle on a clip lists them. 2 sounds, 2 clips.");
         layer.GroupChoice = "No group";
         bass.Group.IsValid.Should().BeFalse();

@@ -241,6 +241,58 @@ public sealed class ArrangementEditsTests
     }
 
     [Fact]
+    public void AddsAScatterRegionOfAPhraseFromTheBarClickedCutShortAtTheNextRegion()
+    {
+        MusicLayer dogs = _builder.Arrangement.WithLayer("Dogs", ArrangementTimelineTestsBuilder.Clip("", 7, 2));
+        dogs.Scatters = true;
+        ArrangementEdits edits = _builder.Build();
+
+        MusicClip? made = edits.AddEmptyClip(dogs, 0.6);
+        MusicClip? cut = edits.AddEmptyClip(dogs, 4.2);
+        MusicClip? refused = edits.AddEmptyClip(dogs, 7.5);
+
+        (made!.Sound, made.Bar, made.Bars).Should().Be(("", 1, 4), "a region starts on the bar clicked and lasts a phrase");
+        (cut!.Bar, cut.Bars).Should().Be((5, 2));
+        refused.Should().BeNull("a region is already there");
+        _builder.Timeline.Timeline.SelectedItems.Should().ContainSingle().Which.Source.Should().Be(new ClipPass(dogs, cut, 0, 2));
+    }
+
+    [Fact]
+    public void AddsAScatterRegionOfSixHoursUpToMidnightWithoutATempo()
+    {
+        _builder.Arrangement.Arrangement.Tempo = 0;
+        MusicLayer dogs = _builder.Arrangement.WithLayer("Dogs");
+        dogs.Scatters = true;
+        MusicLayer bed = _builder.Arrangement.WithLayer("Bed");
+        ArrangementEdits edits = _builder.Build();
+
+        MusicClip? made = edits.AddEmptyClip(dogs, 20.4);
+        MusicClip? loop = edits.AddEmptyClip(bed, 2);
+
+        (made!.Bar, made.Bars).Should().Be((21, 4), "20:00 to midnight");
+        loop.Should().BeNull("a loop without a tempo plays all day");
+    }
+
+    [Fact]
+    public void ResizesAScatterRegionFromEitherEdgeAndMovesIt()
+    {
+        MusicClip region = ArrangementTimelineTestsBuilder.Clip("", 3, 4);
+        MusicLayer dogs = _builder.Arrangement.WithLayer("Dogs", region);
+        dogs.Scatters = true;
+        ArrangementEdits edits = _builder.Build();
+
+        edits.Apply(new TimelineChange(TimelineChangeKind.ResizeItem, _builder.ItemOf(region), null, 1, 5));
+        (double Bar, double Bars) started = (region.Bar, region.Bars);
+        edits.Apply(new TimelineChange(TimelineChangeKind.ResizeItem, _builder.ItemOf(region), null, 1, 3));
+        (double Bar, double Bars) ended = (region.Bar, region.Bars);
+        edits.Apply(new TimelineChange(TimelineChangeKind.MoveItem, _builder.ItemOf(region), null, 6, 3));
+
+        started.Should().Be((2, 5));
+        ended.Should().Be((2, 3));
+        (region.Bar, region.Bars).Should().Be((7, 3));
+    }
+
+    [Fact]
     public void AnEmptyClipTakesThePickedSoundsLengthUpToTheNextClip()
     {
         _builder.Arrangement.WithSound("Music/Bass.ogg", 4).WithSound("Music/Hit.ogg", 1);

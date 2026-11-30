@@ -33,6 +33,8 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
     /// <summary>The frames a stopped clip fades over at least, so it ends without a click.</summary>
     public const int DeclickFrames = 240;
 
+    private const double HoursInDay = 24;
+
     private static readonly QueryDescription Areas = new QueryDescription().WithAll<MusicArea, TriggerArea>();
     private static readonly QueryDescription Activators = new QueryDescription().WithAll<TriggerActivator>();
     private static readonly QueryDescription Listeners = new QueryDescription().WithAll<AudioListener>();
@@ -875,6 +877,36 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
         return layer.EveryMin + (random.NextDouble() * (longest - layer.EveryMin));
     }
 
+    /// <summary>
+    /// Whether the music heard lies in one of a scatter layer's regions (its clips, whose sounds it never plays): their bars, or
+    /// without a tempo their hours of the day (bar 1 is midnight), a region past midnight going on into the next day.
+    /// </summary>
+    private bool IsInRegion(MusicSequencer sequencer, MusicLayer layer)
+    {
+        double at = _game.Clock.Hour;
+        double period = HoursInDay;
+        if (sequencer.HasGrid)
+        {
+            MusicPosition position = sequencer.GetPosition(Mixer.Position);
+            at = position.Bars;
+            period = double.PositiveInfinity;
+        }
+
+        foreach (MusicClip clip in layer.Clips)
+        {
+            double start = clip.Bar - 1;
+            double end = start + clip.Bars;
+            bool inside = at >= start && at < end;
+            bool nextDay = at + period >= start && at + period < end;
+            if (inside || nextDay)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Throws the sounds of the scatter layers wanted around the listener, each after a wait, in the layer's order.</summary>
     private void Scatter(Playing playing, ConditionContext context)
     {
@@ -882,7 +914,7 @@ public sealed partial class MusicSystem : BaseSystem<World, GameTime>, IMusicPla
         for (int index = 0; index < layers.Count; index++)
         {
             MusicLayer layer = layers[index];
-            bool wanted = layer.IsScattering && IsWanted(layer, context);
+            bool wanted = layer.IsScattering && IsInRegion(playing.Sequencer, layer) && IsWanted(layer, context);
             if (!wanted)
             {
                 playing.Scatters[index] = null;

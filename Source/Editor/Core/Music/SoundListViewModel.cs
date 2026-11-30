@@ -163,7 +163,7 @@ public sealed partial class SoundListViewModel : ObservableObject
 
     partial void OnSearchChanged(string value) => Refresh();
 
-    /// <summary>The colour of the first layer that picks its clips or fills from a group, so a sound shows whose it is.</summary>
+    /// <summary>The colour of the first layer that picks its sounds from a group, so a sound shows whose it is.</summary>
     private string FindTint(Tag group)
     {
         if (group.IsValid)
@@ -171,7 +171,7 @@ public sealed partial class SoundListViewModel : ObservableObject
             for (int index = 0; index < _arrangement.Layers.Count; index++)
             {
                 MusicLayer layer = _arrangement.Layers[index];
-                if (layer.Group == group || layer.FillGroup == group)
+                if (layer.Group == group)
                 {
                     return ArrangementTimeline.LayerTint(index);
                 }

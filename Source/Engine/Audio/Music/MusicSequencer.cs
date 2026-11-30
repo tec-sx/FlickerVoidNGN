@@ -360,7 +360,8 @@ public sealed class MusicSequencer
         return bar + 1;
     }
 
-    private bool HasGrid => _barFrames > 0;
+    /// <summary>Whether the arrangement has a tempo, so its bars lie on a grid of frames.</summary>
+    public bool HasGrid => _barFrames > 0;
 
     /// <summary>Frames as bars of the grid; 0 without one.</summary>
     private double ToBars(long frames) => HasGrid ? frames / _barFrames : 0;
@@ -528,8 +529,14 @@ public sealed class MusicSequencer
         return NextLineIn(segment, elapsed, unit);
     }
 
+    /// <summary>Whether a layer has clips to play in a region's bars; a scatter layer's clips are only where it scatters.</summary>
     private bool HasClips(int layer, int region)
     {
+        if (_layers[layer].Scatters)
+        {
+            return false;
+        }
+
         Region bars = _regions[region];
         foreach (MusicClip clip in _layers[layer].Clips)
         {

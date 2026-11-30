@@ -103,7 +103,7 @@ public sealed class MusicEditorViewTests
     }
 
     [Fact]
-    public async Task TurnsScatterOnFromItsSwitchShowingItsValuesAndHatchingTheLane()
+    public async Task TurnsScatterOnFromItsSwitchShowingItsValuesAndARegionOnTheLane()
     {
         await _builder.Run(() =>
         {
@@ -121,7 +121,7 @@ public sealed class MusicEditorViewTests
             _builder.Arrangement.Layers[2].Scatters.Should().BeTrue("the Pad layer has no loops, so nothing is asked");
             card.IsExpanded.Should().BeTrue();
             card.Summary.Should().Be("On · 0 sounds");
-            _builder.Editor.Timeline.Lanes[2].Blocked.Should().Be("Scatter: drop sounds here to throw them · no loops");
+            _builder.Editor.Timeline.Lanes[2].Items.Should().ContainSingle().Which.Label.Should().Be("Pad");
         });
     }
 

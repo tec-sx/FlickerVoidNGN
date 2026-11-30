@@ -14,7 +14,7 @@ namespace FlickerVoid.Editor.Core.Music;
 /// <summary>One layer of an arrangement: its header on the lanes (name, chips, gain, mute and solo), its strip in the mixer and its cards in the Layer tab.</summary>
 public sealed partial class MusicLayerViewModel : ObservableObject
 {
-    private static readonly string[] AllNames = ["name", "icon", "group", "fillGroup", "clips", "fills", "tempo", "gain", "bus", "triggers", "when", "fadeIn", "fadeOut", "scatters", "scatterSounds", "scatterOrder", "scatterSeed", "everyMin", "everyMax", "nearDistance", "farDistance"];
+    private static readonly string[] AllNames = ["name", "icon", "group", "clips", "fills", "tempo", "gain", "bus", "triggers", "when", "fadeIn", "fadeOut", "scatters", "scatterSounds", "scatterOrder", "scatterSeed", "everyMin", "everyMax", "nearDistance", "farDistance"];
 
     /// <summary>
     /// The cards of the Layer tab after its own Layer, Plays when asked for and Routing cards, each with its title, its icon and the
@@ -153,7 +153,7 @@ public sealed partial class MusicLayerViewModel : ObservableObject
         {
             if (!Layer.Scatters)
             {
-                return "Turn it on to throw single sounds around the listener while the layer plays, in place of loops.";
+                return "Turn it on to throw single sounds around the listener while the layer plays, in regions on its lane in place of loops.";
             }
 
             int count = Layer.ScatterSounds.Count;
@@ -167,11 +167,17 @@ public sealed partial class MusicLayerViewModel : ObservableObject
                 MusicScatterOrder.PingPong => "back and forth",
                 _ => "at random",
             };
-            return string.Create(CultureInfo.InvariantCulture, $"Every {Layer.EveryMin:0.#} to {longest:0.#} s one of its {count} {unit} plays {Layer.NearDistance:0.#} to {farthest:0.#} m away, {order}.");
+            return string.Create(CultureInfo.InvariantCulture, $"Every {Layer.EveryMin:0.#} to {longest:0.#} s one of its {count} {unit} plays {Layer.NearDistance:0.#} to {farthest:0.#} m away, {order}, inside the regions on its lane.");
         }
     }
 
-    /// <summary>Turns scatter on or off; on over loops, it asks first and takes them away on a yes.</summary>
+    /// <summary>The region a layer turned to scatter starts with, over the whole arrangement; none starts it without one.</summary>
+    public Func<MusicClip>? WholeRegion { get; set; }
+
+    /// <summary>
+    /// Turns scatter on or off; on over loops, it asks first and takes them away on a yes, giving it one region over the whole
+    /// arrangement, and off it takes its regions away.
+    /// </summary>
     public async Task SetScatters(bool on)
     {
         if (on == Layer.Scatters)
@@ -191,9 +197,10 @@ public sealed partial class MusicLayerViewModel : ObservableObject
         }
 
         Layer.Scatters = on;
-        if (on)
+        Layer.Clips.Clear();
+        if (on && WholeRegion?.Invoke() is { } region)
         {
-            Layer.Clips.Clear();
+            Layer.Clips.Add(region);
         }
 
         OnPropertyChanged(nameof(Scatters));
@@ -233,7 +240,7 @@ public sealed partial class MusicLayerViewModel : ObservableObject
     /// </summary>
     public IReadOnlyList<string> GroupChoices => _groups?.Choices ?? NoChoices;
 
-    /// <summary>The group its clips' triangles list, by name.</summary>
+    /// <summary>The group its clips' triangles list and its fills are dropped from, by name.</summary>
     public string GroupChoice
     {
         get => DescribeGroup(Layer.Group);
@@ -258,29 +265,6 @@ public sealed partial class MusicLayerViewModel : ObservableObject
         }
     }
 
-    /// <summary>The group its fills are picked from, apart from its clips'.</summary>
-    public string FillGroupChoice
-    {
-        get => DescribeGroup(Layer.FillGroup);
-        set
-        {
-            if (value is null)
-            {
-                return;
-            }
-
-            Tag group = FindGroup(value);
-            if (group == Layer.FillGroup)
-            {
-                return;
-            }
-
-            Layer.FillGroup = group;
-            OnPropertyChanged();
-            _edited();
-        }
-    }
-
     /// <summary>What the group means for the layer, under its field: how many sounds it holds and how many clips pick from it.</summary>
     public string GroupText
     {
@@ -297,9 +281,6 @@ public sealed partial class MusicLayerViewModel : ObservableObject
             return $"Every clip on this layer picks its sound from the group: the triangle on a clip lists them. {sounds} {soundUnit}, {Layer.Clips.Count} {clipUnit}.";
         }
     }
-
-    /// <summary>Whether it has fills, so the Layer tab shows the group they are picked from.</summary>
-    public bool HasFills => Layer.Fills.Count > 0;
 
     /// <summary>What its triggers mean, under them.</summary>
     public string PlaysWhenText
@@ -474,10 +455,8 @@ public sealed partial class MusicLayerViewModel : ObservableObject
         OnPropertyChanged(nameof(Name));
         OnPropertyChanged(nameof(GroupChoices));
         OnPropertyChanged(nameof(GroupChoice));
-        OnPropertyChanged(nameof(FillGroupChoice));
         OnPropertyChanged(nameof(GroupText));
         OnPropertyChanged(nameof(PlaysWhenText));
-        OnPropertyChanged(nameof(HasFills));
         OnPropertyChanged(nameof(ByRequest));
         OnPropertyChanged(nameof(IsScatter));
         OnPropertyChanged(nameof(Scatters));

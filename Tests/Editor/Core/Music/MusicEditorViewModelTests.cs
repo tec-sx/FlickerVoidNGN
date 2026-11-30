@@ -105,21 +105,27 @@ public sealed class MusicEditorViewModelTests
     }
 
     [Fact]
-    public async Task AScatterLayerTakesNoClipsAndASoundDroppedOnItJoinsItsSounds()
+    public async Task AScatterLayerTakesRegionsButRefusesSoundsDroppedOnIt()
     {
         using MusicEditorViewModelTestsBuilder builder = new();
-        builder.WithLayer("Dogs");
+        builder.WithLayer("Dogs").WithLayer("Bass");
         builder.Arrangement.Layers[0].Scatters = true;
         MusicEditorViewModel editor = builder.Build();
+        TimelineLane dogs = editor.Timeline.Lanes[0];
 
-        MusicClip? empty = editor.Edits.AddEmptyClip(builder.Arrangement.Layers[0], 1);
-        await editor.DropSound("Sounds/Bark.fvsound", editor.Timeline.Lanes[0], 2);
-        await editor.DropSound("Sounds/Bark.fvsound", editor.Timeline.Lanes[0], 3);
+        LaneMenu menu = editor.DescribeMenu(dogs, onItem: false, 1);
+        MusicClip? region = editor.AddEmptyClip(dogs, 1);
+        LaneMenu onRegion = editor.DescribeMenu(dogs, onItem: true, 1);
+        await editor.DropSound("Sounds/Bark.fvsound", dogs, 6);
 
-        empty.Should().BeNull();
-        builder.Arrangement.Layers[0].Clips.Should().BeEmpty();
-        builder.Arrangement.Layers[0].ScatterSounds.Should().Equal("Sounds/Bark.fvsound");
-        editor.Timeline.Lanes[0].Blocked.Should().Be("Scatter: Bark · no loops");
+        (menu.AddTo, menu.AddText).Should().Be((builder.Arrangement.Layers[0], "Add a scatter region here"));
+        (region!.Sound, region.Bar).Should().Be(("", 2));
+        (onRegion.Remove, onRegion.RemoveWhole).Should().Be(("Remove this region", null));
+        builder.Arrangement.Layers[0].Clips.Should().ContainSingle();
+        builder.Arrangement.Layers[0].ScatterSounds.Should().BeEmpty();
+        editor.Status.Should().Be("A scatter layer throws the sounds of its Scatter card: it takes none on its lane.");
+        editor.TakesSounds(dogs).Should().BeFalse();
+        editor.TakesSounds(editor.Timeline.Lanes[1]).Should().BeTrue();
     }
 
     [Fact]
@@ -128,12 +134,13 @@ public sealed class MusicEditorViewModelTests
         using MusicEditorViewModelTestsBuilder builder = new();
         builder.WithCue("Street", 1, 4).WithLayer("Bass", MusicEditorViewModelTestsBuilder.Clip(1, 4));
         MusicEditorViewModel editor = builder.Build();
-        builder.Prompts.Confirm("Scatter Bass? Its 1 loop will be lost.", "A scatter layer throws single sounds around the listener and holds no loops.", "Yes", "No").Returns(true);
+        builder.Prompts.Confirm("Scatter Bass? Its 1 loop will be lost.", "A scatter layer throws single sounds around the listener in its regions, in place of loops.", "Yes", "No").Returns(true);
 
         await editor.Layers[0].SetScatters(true);
 
-        builder.Arrangement.Layers[0].Clips.Should().BeEmpty();
-        editor.Timeline.Lanes[0].Blocked.Should().NotBeNull();
+        MusicClip region = builder.Arrangement.Layers[0].Clips.Should().ContainSingle().Subject;
+        (region.Sound, region.Bar, region.Bars).Should().Be(("", 1, 4), "it scatters over the whole arrangement until its region is changed");
+        editor.Timeline.Lanes[0].Items.Should().ContainSingle().Which.Label.Should().Be("Bass");
     }
 
     [Fact]
@@ -400,7 +407,7 @@ public sealed class MusicEditorViewModelTests
         builder.Groups.WithGroups("Sound.Bass");
         builder.WithLayer("Bass").WithLayer("Bass 2");
         builder.Arrangement.Layers[0].Group = Bass;
-        builder.Arrangement.Layers[1].FillGroup = Bass;
+        builder.Arrangement.Layers[1].Group = Bass;
         builder.Prompts.Confirm("Delete the group Bass?", "Bass and Bass 2 pick from it; they keep their clips and fills.", "Delete").Returns(true);
         MusicEditorViewModel editor = builder.Build();
 
@@ -408,7 +415,7 @@ public sealed class MusicEditorViewModelTests
 
         editor.Groups.All.Should().BeEmpty();
         builder.Arrangement.Layers[0].Group.IsValid.Should().BeFalse();
-        builder.Arrangement.Layers[1].FillGroup.IsValid.Should().BeFalse();
+        builder.Arrangement.Layers[1].Group.IsValid.Should().BeFalse();
     }
 
     [Fact]

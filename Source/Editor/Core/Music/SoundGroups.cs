@@ -214,10 +214,10 @@ public sealed class SoundGroups
         return group;
     }
 
-    /// <summary>The names of the arrangement's layers that pick their clips or fills from a group.</summary>
+    /// <summary>The names of the arrangement's layers that pick their sounds from a group.</summary>
     public IReadOnlyList<string> LayersUsing(Tag group, MusicArrangement arrangement)
     {
-        return arrangement.Layers.Where(layer => layer.Group == group || layer.FillGroup == group).Select(layer => layer.Name).ToList();
+        return arrangement.Layers.Where(layer => layer.Group == group).Select(layer => layer.Name).ToList();
     }
 
     /// <summary>Takes a group off its sounds and the arrangement's layers and forgets it; false, with why, when the project's files refuse.</summary>
@@ -230,11 +230,6 @@ public sealed class SoundGroups
             if (layer.Group == group)
             {
                 layer.Group = Tag.None;
-            }
-
-            if (layer.FillGroup == group)
-            {
-                layer.FillGroup = Tag.None;
             }
         }
 
@@ -258,11 +253,6 @@ public sealed class SoundGroups
             if (layer.Group == group)
             {
                 layer.Group = renamed;
-            }
-
-            if (layer.FillGroup == group)
-            {
-                layer.FillGroup = renamed;
             }
         }
 

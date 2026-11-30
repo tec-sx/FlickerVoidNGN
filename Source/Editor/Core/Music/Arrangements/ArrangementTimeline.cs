@@ -289,24 +289,6 @@ public sealed class ArrangementTimeline
         return live is not null && IsNamed(live, fill.Cue) && before && !after;
     }
 
-    /// <summary>What a scatter layer's lane says over its stripes: the sounds it throws, and that it takes no loops; null for another layer.</summary>
-    public static string? DescribeScatter(MusicLayer layer)
-    {
-        if (!layer.Scatters)
-        {
-            return null;
-        }
-
-        if (layer.ScatterSounds.Count == 0)
-        {
-            return "Scatter: drop sounds here to throw them · no loops";
-        }
-
-        IEnumerable<string> names = layer.ScatterSounds.Select(Path.GetFileNameWithoutExtension).OfType<string>();
-        string joined = string.Join(", ", names);
-        return $"Scatter: {joined} · no loops";
-    }
-
     private TimelineLane MakeLane(MusicLayer layer, int index)
     {
         TimelineLane lane = new()
@@ -316,7 +298,6 @@ public sealed class ArrangementTimeline
             Icon = layer.Icon.Length > 0 ? layer.Icon : null,
             Tint = LayerTint(index),
             Height = LaneHeight,
-            Blocked = DescribeScatter(layer),
         };
 
         foreach (MusicClip clip in layer.Clips)
@@ -345,6 +326,12 @@ public sealed class ArrangementTimeline
 
     private void AddPasses(TimelineLane lane, MusicLayer layer, MusicClip clip)
     {
+        if (layer.Scatters)
+        {
+            AddScatterRegion(lane, layer, clip);
+            return;
+        }
+
         string name = Path.GetFileNameWithoutExtension(clip.Sound);
         float[]? peaks = _catalog.Find(clip.Sound)?.Peaks;
         if (clip.Sound.Length == 0)
@@ -382,6 +369,20 @@ public sealed class ArrangementTimeline
                 LookShare = length / fileBars,
             });
         }
+    }
+
+    /// <summary>A scatter layer's clip as the region it scatters in: a plain block named after the layer, moved and resized whole.</summary>
+    private static void AddScatterRegion(TimelineLane lane, MusicLayer layer, MusicClip clip)
+    {
+        lane.Items.Add(new TimelineItem
+        {
+            Source = new ClipPass(layer, clip, 0, clip.Bars),
+            Kind = TimelineKinds.Clip,
+            Start = clip.Bar - 1,
+            Length = clip.Bars,
+            Label = lane.Name,
+            CanResize = true,
+        });
     }
 
     private void AddFills(TimelineLane lane, MusicLayer layer)

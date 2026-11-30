@@ -415,9 +415,8 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
             case ShotLaneViewModel:
                 AddShot(file);
                 break;
-            case MusicLayer { Scatters: true } scatter:
-                Edits.AddScatterSound(scatter, file);
-                Select(scatter);
+            case MusicLayer { Scatters: true }:
+                Status = "A scatter layer throws the sounds of its Scatter card: it takes none on its lane.";
                 break;
             case MusicLayer layer:
                 if (!await JoinGroup(file, layer.Group, layer))
@@ -429,7 +428,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
                 Select(layer);
                 break;
             case LayerFills fills:
-                if (!await JoinGroup(file, fills.Layer.FillGroup, fills.Layer))
+                if (!await JoinGroup(file, fills.Layer.Group, fills.Layer))
                 {
                     return;
                 }
@@ -535,6 +534,9 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         Edited();
     }
 
+    /// <summary>Whether sounds dropped on a lane are taken: a scatter layer's lane takes none, so the pointer shows a drop is refused.</summary>
+    public bool TakesSounds(TimelineLane? lane) => lane?.Source is not MusicLayer { Scatters: true };
+
     /// <summary>Puts an empty clip of a bar on a layer's lane from the beat at a time, as a double click on its free bars does.</summary>
     public MusicClip? AddEmptyClip(TimelineLane lane, double time)
     {
@@ -556,7 +558,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
     public LaneMenu DescribeMenu(TimelineLane? lane, bool onItem, double time)
     {
         MusicLayer? addTo = null;
-        if (!onItem && lane?.Source is MusicLayer layer && HasGrid)
+        if (!onItem && lane?.Source is MusicLayer layer && (HasGrid || layer.Scatters))
         {
             addTo = layer;
         }
@@ -565,7 +567,11 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         List<ClipPass> sections = [.. picked.Select(item => item.Source).OfType<ClipPass>()];
         string? remove = null;
         string? whole = null;
-        if (sections.Count > 0)
+        if (sections.Count > 0 && sections.All(section => section.Layer.Scatters))
+        {
+            remove = sections.Count == 1 ? "Remove this region" : $"Remove {sections.Count} regions";
+        }
+        else if (sections.Count > 0)
         {
             remove = sections.Count == 1 ? "Remove this section" : $"Remove {sections.Count} sections";
             int loops = sections.Select(section => section.Clip).Distinct().Count();
@@ -582,7 +588,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
     /// <summary>The list a clip's triangle opens, or null for an item that is not a clip.</summary>
     public ClipChoicesViewModel? OpenChoices(TimelineItem item)
     {
-        if (item.Source is not ClipPass pass)
+        if (item.Source is not ClipPass pass || pass.Layer.Scatters)
         {
             return null;
         }
@@ -916,7 +922,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         string unit = loops == 1 ? "loop" : "loops";
         string name = layer.Name.Length > 0 ? layer.Name : "this layer";
         string question = $"Scatter {name}? Its {loops} {unit} will be lost.";
-        return Prompts.Confirm(question, "A scatter layer throws single sounds around the listener and holds no loops.", "Yes", "No");
+        return Prompts.Confirm(question, "A scatter layer throws single sounds around the listener in its regions, in place of loops.", "Yes", "No");
     }
 
     private MusicLayerViewModel MakeLayer(MusicLayer layer)
@@ -925,6 +931,7 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         model.MixChanged += changed => Mixer.PushLayer(changed);
         model.GroupChanged += changed => _ = OfferGroup(changed.Layer);
         model.ConfirmScatter = loops => ConfirmScatter(layer, loops);
+        model.WholeRegion = Edits.MakeWholeRegion;
         return model;
     }
 

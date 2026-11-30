@@ -230,7 +230,7 @@
                     <controls:PanelRow Label="Name">
                       <TextBox x:Name="LayerName" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" />
                     </controls:PanelRow>
-                    <controls:PanelRow Label="Clips group" ToolTip.Tip="The group of sounds the triangle on each of its clips lists to swap between; without one the fills group, and without either every sound.">
+                    <controls:PanelRow Label="Group" ToolTip.Tip="The group of sounds its clips and fills are picked from: the triangle on each clip lists them to swap between; without one, every sound.">
                       <ComboBox x:Name="LayerGroup" HorizontalAlignment="Stretch" ItemsSource="{Binding GroupChoices}" SelectedItem="{Binding GroupChoice}">
                         <ComboBox.ItemTemplate>
                           <DataTemplate x:DataType="x:String">
@@ -241,9 +241,6 @@
                           </DataTemplate>
                         </ComboBox.ItemTemplate>
                       </ComboBox>
-                    </controls:PanelRow>
-                    <controls:PanelRow Label="Fills group" IsVisible="{Binding HasFills}" ToolTip.Tip="The group its fills are dropped from, apart from its clips'.">
-                      <ComboBox x:Name="LayerFillGroup" HorizontalAlignment="Stretch" ItemsSource="{Binding GroupChoices}" SelectedItem="{Binding FillGroupChoice}" />
                     </controls:PanelRow>
                     <TextBlock Classes="hint small" TextWrapping="Wrap" Margin="0,4,0,0" Text="{Binding GroupText}" />
                   </StackPanel>

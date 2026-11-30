@@ -328,7 +328,7 @@ public partial class MusicEditorView : UserControl, IArrangementPrompts
         MenuFlyout menu = new();
         if (described.AddTo is { } layer)
         {
-            MenuItem add = MakeItem("Add an empty clip here", LucideIcons.Add, null);
+            MenuItem add = MakeItem(described.AddText, LucideIcons.Add, null);
             add.Click += (_, _) => editor.Edits.AddEmptyClip(layer, described.Time);
             menu.Items.Add(add);
         }
@@ -370,9 +370,17 @@ public partial class MusicEditorView : UserControl, IArrangementPrompts
         };
     }
 
+    /// <summary>Takes a sound over the lanes, but not over a scatter layer's lane, where the pointer shows the drop is refused.</summary>
     private void HandleDragOver(object? sender, DragEventArgs args)
     {
         bool sound = SoundDrag.GetPath(args.DataTransfer) is not null || SoundDrag.GetFiles(args.DataTransfer).Count > 0;
+        if (sound && Editor is { } editor)
+        {
+            Point at = args.GetPosition(Lanes);
+            TimelineLane? lane = FindLane(editor.Timeline, at.Y);
+            sound = editor.TakesSounds(lane);
+        }
+
         args.DragEffects = sound ? DragDropEffects.Copy : DragDropEffects.None;
         args.Handled = true;
     }
