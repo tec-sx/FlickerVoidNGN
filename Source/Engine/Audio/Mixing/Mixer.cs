@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using System.Numerics;
+using System.Runtime.InteropServices;
 
 using FlickerVoid.Engine.Audio.Mixing.Effects;
 
@@ -165,6 +167,13 @@ public sealed class Mixer
         float step = frames == 0 ? 0 : (bus.TargetGain - bus.Gain) / frames;
         float gain = bus.Gain;
         float peak = bus.Peak;
+        if (step == 0)
+        {
+            Vector<float> gains = new(gain);
+            bus.Peak = MixSteady(buffer, gains, into, send, peak);
+            return;
+        }
+
         for (int frame = 0; frame < frames; frame++)
         {
             gain += step;
@@ -211,6 +220,18 @@ public sealed class Mixer
         bool faded = false;
         float peak = voice.Peak;
         long first = _position + offset;
+        if (IsSteady(voice, leftStep, rightStep, first + read))
+        {
+            Vector<float> gains = EarGains(voice.Left, voice.Right);
+            voice.Peak = MixSteady(played, gains, into, default, peak);
+            if (read < wanted)
+            {
+                End(voice);
+            }
+
+            return;
+        }
+
         for (int frame = 0; frame < read; frame++)
         {
             voice.Left += leftStep;
@@ -260,6 +281,78 @@ public sealed class Mixer
         {
             End(voice);
         }
+    }
+
+    /// <summary>Whether a voice keeps its gains, fades and stop through the frames before <paramref name="end"/>.</summary>
+    private static bool IsSteady(Voice voice, float leftStep, float rightStep, long end)
+    {
+        if (leftStep != 0 || rightStep != 0 || voice.FadeTotal > 0 || voice.FadeInDone < voice.FadeInTotal)
+        {
+            return false;
+        }
+
+        return voice.StopAt < 0 || voice.StopAt >= end;
+    }
+
+    /// <summary>A vector of interleaved left and right gains, as stereo samples line up in it.</summary>
+    private static Vector<float> EarGains(float left, float right)
+    {
+        Span<float> gains = stackalloc float[Vector<float>.Count];
+        for (int index = 0; index < gains.Length; index += 2)
+        {
+            gains[index] = left;
+            gains[index + 1] = right;
+        }
+
+        return new Vector<float>(gains);
+    }
+
+    /// <summary>
+    /// Adds the samples at their gains (interleaved, starting on a left one) to <paramref name="into"/> and the send when there is
+    /// one, and returns the peak grown by the loudest of them; the same sums as frame by frame, a vector at a time.
+    /// </summary>
+    private static float MixSteady(ReadOnlySpan<float> samples, Vector<float> gains, Span<float> into, Span<float> send, float peak)
+    {
+        int width = Vector<float>.Count;
+        int whole = samples.Length - (samples.Length % width);
+        ReadOnlySpan<Vector<float>> sampleVectors = MemoryMarshal.Cast<float, Vector<float>>(samples[..whole]);
+        Span<Vector<float>> intoVectors = MemoryMarshal.Cast<float, Vector<float>>(into[..whole]);
+        Span<Vector<float>> sendVectors = default;
+        if (!send.IsEmpty)
+        {
+            sendVectors = MemoryMarshal.Cast<float, Vector<float>>(send[..whole]);
+        }
+
+        Vector<float> loudest = Vector<float>.Zero;
+        for (int index = 0; index < sampleVectors.Length; index++)
+        {
+            Vector<float> heard = sampleVectors[index] * gains;
+            Vector<float> size = Vector.Abs(heard);
+            loudest = Vector.Max(loudest, size);
+            intoVectors[index] += heard;
+            if (!send.IsEmpty)
+            {
+                sendVectors[index] += heard;
+            }
+        }
+
+        for (int index = 0; index < width; index++)
+        {
+            peak = MathF.Max(peak, loudest[index]);
+        }
+
+        for (int index = whole; index < samples.Length; index++)
+        {
+            float heard = samples[index] * gains[index % width];
+            peak = MathF.Max(peak, MathF.Abs(heard));
+            into[index] += heard;
+            if (!send.IsEmpty)
+            {
+                send[index] += heard;
+            }
+        }
+
+        return peak;
     }
 
     private void TakeCommands()
