@@ -276,7 +276,7 @@
                     <controls:PanelRow Label="Scatter" ToolTip.Tip="Throws single sounds around the listener while the layer plays, in place of loops; turning it on over loops asks first, as they go.">
                       <ToggleSwitch x:Name="ScatterSwitch" Classes="fill" IsChecked="{Binding Scatters}" OnContent="On" OffContent="Off" />
                     </controls:PanelRow>
-                    <ItemsControl ItemsSource="{Binding ScatterForm.Fields}" IsVisible="{Binding Scatters}" />
+                    <ContentControl Content="{Binding ScatterForm}" ContentTemplate="{StaticResource DataBody}" IsVisible="{Binding Scatters}" />
                     <TextBlock Classes="hint small" TextWrapping="Wrap" Margin="0,4,0,0" Text="{Binding ScatterText}" />
                   </StackPanel>
                 </controls:PanelCard>
