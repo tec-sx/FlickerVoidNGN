@@ -18,7 +18,7 @@ namespace FlickerVoid.Editor.Core.Music;
 /// the project's sound files are read through the content manager. It plays to the system's output device, or to SDL's dummy
 /// one, or to nowhere, and then the time still runs with <see cref="Tick"/>.
 /// </summary>
-public sealed class MusicPreview : IDisposable
+public sealed class MusicPreview : ISoundPreview, IDisposable
 {
     /// <summary>The device's buffer unless another is chosen, 21 ms: twice a game's, and the editor's top bar offers longer ones.</summary>
     public const int DefaultBufferFrames = 1024;
@@ -107,6 +107,19 @@ public sealed class MusicPreview : IDisposable
         _shots.Clear();
         return taken;
     }
+
+    /// <summary>Plays a sound once where it has no place, whatever the sound says about looping.</summary>
+    public SoundHandle PlayOnce(string path)
+    {
+        SoundHandle handle = _audio.Play(path, false);
+        // A frame of no time sends the buses and the room before anything else ticks this preview.
+        _game.Tick(TimeSpan.Zero);
+        return handle;
+    }
+
+    public void Stop(SoundHandle handle) => _audio.Stop(handle);
+
+    public bool IsPlaying(SoundHandle handle) => _audio.IsPlaying(handle);
 
     /// <summary>Sets the time of day the preview's conditions read, in hours; it does not run on.</summary>
     public void SetHour(double hour)

@@ -1,5 +1,7 @@
 using System.Text.Json;
 
+using FlickerVoid.Editor.Core.Music;
+using FlickerVoid.Engine.Audio.Sounds;
 using FlickerVoid.Engine.Runtime.Content;
 using FlickerVoid.Engine.Vehicles;
 using FlickerVoid.Engine.Vehicles.Serialization;
@@ -48,7 +50,23 @@ internal sealed class AssetBrowserViewModelTestsBuilder : IDisposable
         return WithFile(Path.Combine(CodeFolderName, path), text);
     }
 
+    /// <summary>What the browser plays a sound through; each play answers a new handle that plays until the test says.</summary>
+    public ISoundPreview Sounds { get; } = Substitute.For<ISoundPreview>();
+
     public AssetBrowserViewModel Build() => new(new ContentManager(_folder));
+
+    /// <summary>The browser with <see cref="Sounds"/> to play through, playing whatever it starts.</summary>
+    public AssetBrowserViewModel BuildWithSounds()
+    {
+        Sounds.PlayOnce(Arg.Any<string>()).Returns(new SoundHandle(7));
+        Sounds.IsPlaying(Arg.Any<SoundHandle>()).Returns(true);
+        AssetBrowserViewModel browser = Build();
+        browser.Sounds = () => Sounds;
+        return browser;
+    }
+
+    /// <summary>Lets the sound the browser plays reach its end.</summary>
+    public void EndSounds() => Sounds.IsPlaying(Arg.Any<SoundHandle>()).Returns(false);
 
     /// <summary>The browser over the content folder and the code folder.</summary>
     public AssetBrowserViewModel BuildWithCode()

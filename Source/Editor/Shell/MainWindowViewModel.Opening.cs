@@ -211,12 +211,15 @@ public sealed partial class MainWindowViewModel
         ShowData(path, new DataObjectViewModel(title, document.Asset, typeInfo, document.Hold, files.Find));
     }
 
+    /// <summary>The editor's one preview game, which the music editor and the content drawer listen through, opened when first asked for.</summary>
+    private MusicPreview GetSoundPreview() => _musicPreview ??= new MusicPreview(_content, GetAudioBuffer());
+
     /// <summary>What the music editor asks of the editor: a preview over the project's content, the open scene's music areas, the project's sounds and mix, and importing.</summary>
     private MusicEditorServices CreateMusicServices(ContentFileFinder files)
     {
         return new MusicEditorServices
         {
-            Preview = () => _musicPreview ??= new MusicPreview(_content, GetAudioBuffer()),
+            Preview = GetSoundPreview,
             BufferFrames = GetAudioBuffer,
             SetBufferFrames = SetAudioBuffer,
             DockHeight = GetMusicDockHeight,
