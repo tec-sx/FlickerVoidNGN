@@ -18,7 +18,9 @@ jobs:
           cache: true
       - shell: bash
         run: |
-          dir=$(ls -d "$RUNNER_WORKSPACE"/../../_actions/jakoch/install-vulkan-sdk-action/v1 2>/dev/null || find /d/a/_actions /c/actions -maxdepth 4 -name 'install-vulkan-sdk-action' 2>/dev/null | head -1)
-          echo "$dir"; ls "$dir"
-          cat "$dir/action.yml"
-          grep -rn -i "lavapipe" "$dir"/dist/*.js | grep -iE "version|url|releases|github.com" | head -40
+          set +e
+          echo "ws=$RUNNER_WORKSPACE"
+          dir=$(find /d/a/_actions -maxdepth 4 -type d -name 'install-vulkan-sdk-action' | head -1)
+          echo "dir=$dir"; ls "$dir"/*
+          cat "$dir"/*/action.yml
+          grep -o -i '[^"]*lavapipe[^"]*' "$dir"/*/dist/*.js | sort -u | head -60
