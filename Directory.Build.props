@@ -20,6 +20,8 @@
     <PackageReference Include="NSubstitute" />
     <PackageReference Include="NSubstitute.Analyzers.CSharp" PrivateAssets="all" />
     <PackageReference Include="xunit.v3" />
+    <!-- CI dumps a test program that stops making progress (the hangdump option). -->
+    <PackageReference Include="Microsoft.Testing.Extensions.HangDump" />
     <Using Include="AwesomeAssertions" />
     <Using Include="NSubstitute" />
     <Using Include="Xunit" />
