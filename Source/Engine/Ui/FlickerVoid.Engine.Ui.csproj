@@ -7,6 +7,9 @@
     <PackageReference Include="Noesis.GUI" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="FlickerVoid.Engine.Ui.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../Hosting/FlickerVoid.Engine.Hosting.csproj" />
   </ItemGroup>
 </Project>
