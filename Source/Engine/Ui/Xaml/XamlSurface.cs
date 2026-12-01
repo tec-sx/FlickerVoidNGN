@@ -35,7 +35,7 @@ public sealed class XamlSurface : IDisposable
             PhysicalDevice = native.PhysicalDevice,
             Device = native.Device,
             QueueFamilyIndex = native.QueueFamily,
-            GetInstanceProcAddr = native.GetInstanceProcAddr,
+            GetInstanceProcAddr = NoesisMemory.GetInstanceProcAddr(native.GetInstanceProcAddr),
         };
         _renderDevice = NoesisVulkan.Create(ref info, srgb: false);
         _pass = new VulkanExternalPass(device, Format, StencilFormat);
