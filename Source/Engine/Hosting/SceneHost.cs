@@ -29,7 +29,8 @@ namespace FlickerVoid.Engine.Hosting;
 /// (<see cref="SettingsFile.FileName"/>, read as it starts with the player's over them, <see cref="UserSettings"/>, so the renderer
 /// follows the <see cref="RenderingSettings"/>, DLSS Quality where the GPU has it unless they say otherwise, and the window its
 /// <see cref="WindowSettings"/>), the options' scene and lighting mood, and a <see cref="SceneRenderSystem"/> that draws after every
-/// other frame system. When the game added audio, its mixer plays through the default output device.
+/// other frame system and takes the pictures kept beside the saves (<see cref="SavePictures"/>). When the game added audio, its mixer
+/// plays through the default output device.
 /// </summary>
 public sealed partial class SceneHost : IDisposable
 {
@@ -38,6 +39,7 @@ public sealed partial class SceneHost : IDisposable
     private readonly HostOptions _options;
     private readonly ILogger<SceneHost> _logger;
     private SdlAudioDevice? _audioDevice;
+    private SavePictures? _savePictures;
     private bool _disposed;
 
     /// <summary>Creates the device, game and window; add modules and frame systems, then <see cref="Run"/>.</summary>
@@ -156,6 +158,8 @@ public sealed partial class SceneHost : IDisposable
             LogNoCamera(_options.Scene ?? "The world");
         }
 
+        ILogger<SavePictures> picturesLogger = Game.LoggerFactory.CreateLogger<SavePictures>();
+        _savePictures = new SavePictures(Saves, renderer, picturesLogger);
         Renderer = renderer;
         return renderer;
     }
@@ -183,6 +187,7 @@ public sealed partial class SceneHost : IDisposable
 
         _disposed = true;
         Renderer?.Dispose();
+        _savePictures?.Dispose();
         _audioDevice?.Dispose();
         Scenes.Dispose();
         Data.Dispose();

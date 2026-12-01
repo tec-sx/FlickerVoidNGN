@@ -6,7 +6,8 @@ namespace FlickerVoid.Engine.Ui.Xaml;
 /// Lets Noesis read XAML, fonts and images from an assembly's embedded resources, named by their path (<c>Hud/HudView.xaml</c>,
 /// <c>Fonts/Rajdhani-Regular.ttf</c>, <c>Images/MapGrid.png</c>), so a game's interface ships inside its assembly, NativeAOT
 /// builds included. A project embeds a folder with
-/// <c>&lt;EmbeddedResource Include="Assets/**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" /&gt;</c>.
+/// <c>&lt;EmbeddedResource Include="Assets/**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" /&gt;</c>. Images named by a
+/// file URI are read from the disk, such as a save's picture; a query after the URI (<c>?2</c>) shows a file written again anew.
 /// </summary>
 public static class AssemblyResources
 {
@@ -113,8 +114,26 @@ public static class AssemblyResources
     {
         public override Stream OpenStream(Uri filename)
         {
+            if (filename.IsAbsoluteUri && filename.IsFile)
+            {
+                return OpenFile(filename.LocalPath)!;
+            }
+
             string name = ToName(filename);
             return resources.Open(name)!;
+        }
+
+        /// <summary>The file, or null when it is missing or can't be read, which Noesis logs as an image not found.</summary>
+        private static FileStream? OpenFile(string path)
+        {
+            try
+            {
+                return File.OpenRead(path);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                return null;
+            }
         }
     }
 }

@@ -106,6 +106,13 @@ Used in: `Source/Native/Manifold` and `Source/Editor/Core/Meshes/Booleans` (the 
 - Licence: MIT
 - Copyright (c) Andrew Ward
 
+## StbImageWriteSharp
+
+`Source/Engine/Hosting` writes the pictures kept beside saves as JPEGs through the StbImageWriteSharp package, a C# port of Sean Barrett's `stb_image_write.h`.
+
+- Source: https://github.com/StbSharp/StbImageWriteSharp
+- Licence: public domain
+
 ## Steam Audio
 
 https://github.com/ValveSoftware/steam-audio (v4.6.1), Copyright (c) Valve Corporation
