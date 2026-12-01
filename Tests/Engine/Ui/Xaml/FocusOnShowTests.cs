@@ -36,6 +36,17 @@ public sealed class FocusOnShowTests : IDisposable
     }
 
     [Fact]
+    public void AControlMarkedPreferredTakesTheFocusBeforeTheFirst()
+    {
+        _builder.FocusOutside();
+        _builder.PreferSecond();
+
+        _builder.ShowPanel();
+
+        _builder.Second.IsKeyboardFocused.Should().BeTrue("the second is the one chosen, such as the item picked before");
+    }
+
+    [Fact]
     public void GivesTheFocusBackWhenItHides()
     {
         _builder.FocusOutside();

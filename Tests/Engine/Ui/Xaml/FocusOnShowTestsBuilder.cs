@@ -7,7 +7,7 @@ namespace FlickerVoid.Engine.Ui.Tests.Xaml;
 
 /// <summary>
 /// Builds a view without a GPU holding a button outside and a collapsed panel with focus on show and two buttons (First and Second),
-/// or with the panel shown from the start, and can add a second panel like it.
+/// or with the panel shown from the start, and can add a second panel like it or mark the second button as preferred.
 /// </summary>
 internal sealed class FocusOnShowTestsBuilder : IDisposable
 {
@@ -59,6 +59,9 @@ internal sealed class FocusOnShowTestsBuilder : IDisposable
         Outside.Focus();
         Frame();
     }
+
+    /// <summary>Marks the second button as the one to focus first, as a view marks the item chosen.</summary>
+    public void PreferSecond() => FocusPreference.SetIsPreferred(Second, true);
 
     public void ShowPanel()
     {
