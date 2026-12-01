@@ -60,6 +60,31 @@ public sealed class PanZoomTests : IDisposable
     }
 
     [Fact]
+    public void KeepsACentreGivenBeforeTheContentIsLaidOut()
+    {
+        _builder.WithCentre(500, 400);
+
+        _builder.Frame();
+
+        _builder.Map.Center.Should().Be(new Noesis.Point(500, 400));
+        Noesis.Matrix matrix = ((Noesis.MatrixTransform)_builder.Plan.RenderTransform).Matrix;
+        matrix.OffsetX.Should().Be(-300);
+        matrix.OffsetY.Should().Be(-250);
+    }
+
+    [Fact]
+    public void KeepsACentreGivenWithTheContentsNewSize()
+    {
+        _builder.Frame();
+
+        _builder.Plan.Width = 2000;
+        _builder.Map.Center = new Noesis.Point(1500, 400);
+        _builder.Frame();
+
+        _builder.Map.Center.Should().Be(new Noesis.Point(1500, 400));
+    }
+
+    [Fact]
     public void PlacesTheContentSoItsCentreIsInTheMiddle()
     {
         _builder.Frame();

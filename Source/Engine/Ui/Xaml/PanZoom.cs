@@ -4,6 +4,7 @@ namespace FlickerVoid.Engine.Ui.Xaml;
 /// Holds content larger than itself, such as a map: dragging with the left button moves it and the wheel scales it about the pointer,
 /// between <see cref="MinZoom"/> and <see cref="MaxZoom"/>. <see cref="Center"/> is the point of the content at the middle of the
 /// decorator, kept on the content, and with <see cref="Zoom"/> it can be bound both ways, so a view model can centre on the player.
+/// Both are kept within their limits at each layout, so a centre given before the content is laid out, or with its new size, stays.
 /// The content keeps its own size and is moved by a render transform; clip the decorator to hide what lies outside it.
 /// </summary>
 public sealed class PanZoom : Noesis.Decorator
@@ -51,7 +52,6 @@ public sealed class PanZoom : Noesis.Decorator
         MouseLeftButtonUp += HandleReleased;
         MouseWheel += HandleWheel;
         LostMouseCapture += (_, _) => _dragFrom = null;
-        SizeChanged += (_, _) => Apply();
     }
 
     /// <summary>A brush under the content that takes the drags where the content has none; transparent by default.</summary>
@@ -129,6 +129,7 @@ public sealed class PanZoom : Noesis.Decorator
             child.Arrange(new Noesis.Rect(0, 0, child.DesiredSize.Width, child.DesiredSize.Height));
         }
 
+        Apply(finalSize);
         return finalSize;
     }
 
@@ -140,17 +141,16 @@ public sealed class PanZoom : Noesis.Decorator
 
     private static void OnViewChanged(Noesis.DependencyObject element, Noesis.DependencyPropertyChangedEventArgs change)
     {
-        ((PanZoom)element).Apply();
+        ((PanZoom)element).InvalidateArrange();
     }
 
-    /// <summary>Keeps the zoom within its limits and the centre on the content, and moves the content to match.</summary>
-    private void Apply()
+    /// <summary>Keeps the zoom within its limits and the centre on the content as last measured, and moves the content to match.</summary>
+    private void Apply(Noesis.Size size)
     {
         float zoom = Math.Clamp(Zoom, MinZoom, MaxZoom);
         if (zoom != Zoom)
         {
             Zoom = zoom;
-            return;
         }
 
         Noesis.Point center = Center;
@@ -160,11 +160,10 @@ public sealed class PanZoom : Noesis.Decorator
         if (x != center.X || y != center.Y)
         {
             Center = new Noesis.Point(x, y);
-            return;
         }
 
-        float offsetX = (ActualWidth / 2) - (x * zoom);
-        float offsetY = (ActualHeight / 2) - (y * zoom);
+        float offsetX = (size.Width / 2) - (x * zoom);
+        float offsetY = (size.Height / 2) - (y * zoom);
         _transform.Matrix = new Noesis.Matrix(zoom, 0, 0, zoom, offsetX, offsetY);
     }
 

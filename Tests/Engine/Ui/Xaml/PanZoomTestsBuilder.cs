@@ -10,18 +10,9 @@ namespace FlickerVoid.Engine.Ui.Tests.Xaml;
 /// <summary>Builds a pan and zoom 400 by 300 at the top left of a view without a GPU, holding a plan 1000 by 800, and drives its pointer.</summary>
 internal sealed class PanZoomTestsBuilder : IDisposable
 {
-    private const string Xaml = """
-        <Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-              xmlns:ui="clr-namespace:FlickerVoid.Engine.Ui.Xaml;assembly=FlickerVoid.Engine.Ui">
-          <ui:PanZoom x:Name="Map" Width="400" Height="300" HorizontalAlignment="Left" VerticalAlignment="Top">
-            <Border x:Name="Plan" Width="1000" Height="800" Background="Gray" />
-          </ui:PanZoom>
-        </Grid>
-        """;
-
     private readonly InputState _input = new();
     private XamlView? _view;
+    private string _centre = "0,0";
 
     public PanZoomTestsBuilder()
     {
@@ -33,6 +24,13 @@ internal sealed class PanZoomTestsBuilder : IDisposable
     public Noesis.Border Plan => (Noesis.Border)View.Content.FindName("Plan");
 
     private XamlView View => _view ?? Build();
+
+    /// <summary>Gives the pan and zoom its centre in the XAML, before it or its plan is laid out.</summary>
+    public PanZoomTestsBuilder WithCentre(float x, float y)
+    {
+        _centre = FormattableString.Invariant($"{x},{y}");
+        return this;
+    }
 
     public void Drag(Vector2 from, Vector2 to)
     {
@@ -67,7 +65,16 @@ internal sealed class PanZoomTestsBuilder : IDisposable
 
     private XamlView Build()
     {
-        Noesis.FrameworkElement content = (Noesis.FrameworkElement)Noesis.GUI.ParseXaml(Xaml);
+        string xaml = $$"""
+            <Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                  xmlns:ui="clr-namespace:FlickerVoid.Engine.Ui.Xaml;assembly=FlickerVoid.Engine.Ui">
+              <ui:PanZoom x:Name="Map" Width="400" Height="300" HorizontalAlignment="Left" VerticalAlignment="Top" Center="{{_centre}}">
+                <Border x:Name="Plan" Width="1000" Height="800" Background="Gray" />
+              </ui:PanZoom>
+            </Grid>
+            """;
+        Noesis.FrameworkElement content = (Noesis.FrameworkElement)Noesis.GUI.ParseXaml(xaml);
         _view = new XamlView(content, 1280, 720);
         return _view;
     }
