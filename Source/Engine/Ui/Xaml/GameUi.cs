@@ -14,10 +14,11 @@ namespace FlickerVoid.Engine.Ui.Xaml;
 
 /// <summary>
 /// The game's interface, XAML controls drawn by NoesisGUI over the scene each frame at the window's size, with the window's mouse and
-/// keys handed to them; while the pointer is over a control it keeps the mouse's buttons from the game. The shown stages of
-/// <see cref="Stages"/> are rendered in the same frame and drawn over the controls at their views. Start <see cref="NoesisRuntime"/> first.
+/// the view's navigation handed to them; while the pointer is over a control it keeps the mouse's buttons from the game, and while a
+/// text box has the focus, the keys. The shown stages of <see cref="Stages"/> are rendered in the same frame and drawn over the controls
+/// at their views. Start <see cref="NoesisRuntime"/> first.
 /// </summary>
-public sealed class GameUi : IFrameOverlay, IPointerCapture
+public sealed class GameUi : IFrameOverlay, IPointerCapture, IKeyboardCapture
 {
     private readonly IGameWindow _window;
     private readonly UiRenderer _renderer;
@@ -43,6 +44,8 @@ public sealed class GameUi : IFrameOverlay, IPointerCapture
     public bool Visible { get; set; } = true;
 
     public bool CapturesPointer => Visible && View.CapturesPointer;
+
+    public bool CapturesKeyboard => Visible && View.CapturesKeyboard;
 
     public void Update(float deltaSeconds)
     {

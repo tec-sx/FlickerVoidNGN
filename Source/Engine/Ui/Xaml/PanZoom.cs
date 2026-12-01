@@ -1,0 +1,211 @@
+namespace FlickerVoid.Engine.Ui.Xaml;
+
+/// <summary>
+/// Holds content larger than itself, such as a map: dragging with the left button moves it and the wheel scales it about the pointer,
+/// between <see cref="MinZoom"/> and <see cref="MaxZoom"/>. <see cref="Center"/> is the point of the content at the middle of the
+/// decorator, kept on the content, and with <see cref="Zoom"/> it can be bound both ways, so a view model can centre on the player.
+/// The content keeps its own size and is moved by a render transform; clip the decorator to hide what lies outside it.
+/// </summary>
+public sealed class PanZoom : Noesis.Decorator
+{
+    /// <summary>How much one notch of the wheel (120) scales the content.</summary>
+    public const float WheelStep = 1.2f;
+
+    public static readonly Noesis.DependencyProperty ZoomProperty = Noesis.DependencyProperty.Register(
+        nameof(Zoom),
+        typeof(float),
+        typeof(PanZoom),
+        new Noesis.FrameworkPropertyMetadata(1f, Noesis.FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, OnViewChanged));
+
+    public static readonly Noesis.DependencyProperty CenterProperty = Noesis.DependencyProperty.Register(
+        nameof(Center),
+        typeof(Noesis.Point),
+        typeof(PanZoom),
+        new Noesis.FrameworkPropertyMetadata(new Noesis.Point(0, 0), Noesis.FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, OnViewChanged));
+
+    public static readonly Noesis.DependencyProperty MinZoomProperty = Noesis.DependencyProperty.Register(
+        nameof(MinZoom),
+        typeof(float),
+        typeof(PanZoom),
+        new Noesis.PropertyMetadata(0.5f, OnViewChanged));
+
+    public static readonly Noesis.DependencyProperty MaxZoomProperty = Noesis.DependencyProperty.Register(
+        nameof(MaxZoom),
+        typeof(float),
+        typeof(PanZoom),
+        new Noesis.PropertyMetadata(4f, OnViewChanged));
+
+    public static readonly Noesis.DependencyProperty BackgroundProperty = Noesis.DependencyProperty.Register(
+        nameof(Background),
+        typeof(Noesis.Brush),
+        typeof(PanZoom),
+        new Noesis.FrameworkPropertyMetadata(Noesis.Brushes.Transparent, Noesis.FrameworkPropertyMetadataOptions.AffectsRender));
+
+    private readonly Noesis.MatrixTransform _transform = new();
+    private Noesis.Point? _dragFrom;
+
+    public PanZoom()
+    {
+        MouseLeftButtonDown += HandlePressed;
+        MouseMove += HandleMoved;
+        MouseLeftButtonUp += HandleReleased;
+        MouseWheel += HandleWheel;
+        LostMouseCapture += (_, _) => _dragFrom = null;
+        SizeChanged += (_, _) => Apply();
+    }
+
+    /// <summary>A brush under the content that takes the drags where the content has none; transparent by default.</summary>
+    public Noesis.Brush? Background
+    {
+        get => (Noesis.Brush?)GetValue(BackgroundProperty);
+        set => SetValue(BackgroundProperty, value);
+    }
+
+    public float Zoom
+    {
+        get => (float)GetValue(ZoomProperty);
+        set => SetValue(ZoomProperty, value);
+    }
+
+    /// <summary>The point of the content, in its own units, at the middle of the decorator.</summary>
+    public Noesis.Point Center
+    {
+        get => (Noesis.Point)GetValue(CenterProperty);
+        set => SetValue(CenterProperty, value);
+    }
+
+    public float MinZoom
+    {
+        get => (float)GetValue(MinZoomProperty);
+        set => SetValue(MinZoomProperty, value);
+    }
+
+    public float MaxZoom
+    {
+        get => (float)GetValue(MaxZoomProperty);
+        set => SetValue(MaxZoomProperty, value);
+    }
+
+    /// <summary>Where a point of the content shows on the decorator, in its units.</summary>
+    public Noesis.Point ToView(Noesis.Point content)
+    {
+        float zoom = Zoom;
+        Noesis.Point center = Center;
+        float x = (ActualWidth / 2) + ((content.X - center.X) * zoom);
+        float y = (ActualHeight / 2) + ((content.Y - center.Y) * zoom);
+        return new Noesis.Point(x, y);
+    }
+
+    /// <summary>Which point of the content shows at a point of the decorator.</summary>
+    public Noesis.Point ToContent(Noesis.Point view)
+    {
+        float zoom = Zoom;
+        Noesis.Point center = Center;
+        float x = center.X + ((view.X - (ActualWidth / 2)) / zoom);
+        float y = center.Y + ((view.Y - (ActualHeight / 2)) / zoom);
+        return new Noesis.Point(x, y);
+    }
+
+    protected override Noesis.Size MeasureOverride(Noesis.Size availableSize)
+    {
+        Noesis.UIElement? child = Child;
+        if (child is null)
+        {
+            return new Noesis.Size(0, 0);
+        }
+
+        child.Measure(new Noesis.Size(float.PositiveInfinity, float.PositiveInfinity));
+        float width = float.IsInfinity(availableSize.Width) ? child.DesiredSize.Width : availableSize.Width;
+        float height = float.IsInfinity(availableSize.Height) ? child.DesiredSize.Height : availableSize.Height;
+        return new Noesis.Size(width, height);
+    }
+
+    protected override Noesis.Size ArrangeOverride(Noesis.Size finalSize)
+    {
+        Noesis.UIElement? child = Child;
+        if (child is not null)
+        {
+            child.RenderTransform = _transform;
+            child.Arrange(new Noesis.Rect(0, 0, child.DesiredSize.Width, child.DesiredSize.Height));
+        }
+
+        return finalSize;
+    }
+
+    protected override void OnRender(Noesis.DrawingContext context)
+    {
+        Noesis.Rect bounds = new(0, 0, ActualWidth, ActualHeight);
+        context.DrawRectangle(Background, null, bounds);
+    }
+
+    private static void OnViewChanged(Noesis.DependencyObject element, Noesis.DependencyPropertyChangedEventArgs change)
+    {
+        ((PanZoom)element).Apply();
+    }
+
+    /// <summary>Keeps the zoom within its limits and the centre on the content, and moves the content to match.</summary>
+    private void Apply()
+    {
+        float zoom = Math.Clamp(Zoom, MinZoom, MaxZoom);
+        if (zoom != Zoom)
+        {
+            Zoom = zoom;
+            return;
+        }
+
+        Noesis.Point center = Center;
+        Noesis.Size content = Child?.DesiredSize ?? new Noesis.Size(0, 0);
+        float x = Math.Clamp(center.X, 0, content.Width);
+        float y = Math.Clamp(center.Y, 0, content.Height);
+        if (x != center.X || y != center.Y)
+        {
+            Center = new Noesis.Point(x, y);
+            return;
+        }
+
+        float offsetX = (ActualWidth / 2) - (x * zoom);
+        float offsetY = (ActualHeight / 2) - (y * zoom);
+        _transform.Matrix = new Noesis.Matrix(zoom, 0, 0, zoom, offsetX, offsetY);
+    }
+
+    private void HandlePressed(object sender, Noesis.MouseButtonEventArgs e)
+    {
+        _dragFrom = e.GetPosition(this);
+        CaptureMouse();
+        e.Handled = true;
+    }
+
+    private void HandleMoved(object sender, Noesis.MouseEventArgs e)
+    {
+        if (_dragFrom is not { } from)
+        {
+            return;
+        }
+
+        Noesis.Point to = e.GetPosition(this);
+        float zoom = Zoom;
+        Noesis.Point center = Center;
+        Center = new Noesis.Point(center.X - ((to.X - from.X) / zoom), center.Y - ((to.Y - from.Y) / zoom));
+        _dragFrom = to;
+    }
+
+    private void HandleReleased(object sender, Noesis.MouseButtonEventArgs e)
+    {
+        _dragFrom = null;
+        ReleaseMouseCapture();
+    }
+
+    /// <summary>Scales the content about the pointer: the point of the content under it stays under it.</summary>
+    private void HandleWheel(object sender, Noesis.MouseWheelEventArgs e)
+    {
+        Noesis.Point pointer = e.GetPosition(this);
+        Noesis.Point held = ToContent(pointer);
+        float notches = e.Delta / 120f;
+        float zoom = Math.Clamp(Zoom * MathF.Pow(WheelStep, notches), MinZoom, MaxZoom);
+        float x = held.X - ((pointer.X - (ActualWidth / 2)) / zoom);
+        float y = held.Y - ((pointer.Y - (ActualHeight / 2)) / zoom);
+        Zoom = zoom;
+        Center = new Noesis.Point(x, y);
+        e.Handled = true;
+    }
+}

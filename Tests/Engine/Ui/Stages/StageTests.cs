@@ -78,6 +78,35 @@ public sealed class StageTests : IDisposable
     }
 
     [Fact]
+    public void ItsViewShowsItInThePixelsOfAScaledInterface()
+    {
+        Stage stage = _builder.Build();
+        StageView view = StageTestsBuilder.View(stage);
+        using XamlView surface = new(StageTestsBuilder.Room(view), 120, 90);
+        surface.LayoutSize = new Vector2(60, 45);
+
+        surface.Update(new InputState(), 0);
+
+        stage.Area.Should().Be(new Rectangle(20, 10, 160, 120));
+    }
+
+    [Fact]
+    public void ItsViewFollowsItWhenItMovesWithoutALayout()
+    {
+        Stage stage = _builder.Build();
+        StageView view = StageTestsBuilder.View(stage);
+        Noesis.Grid room = StageTestsBuilder.Room(view);
+        using XamlView surface = new(room, 120, 90);
+        InputState input = new();
+        surface.Update(input, 0);
+
+        room.RenderTransform = new Noesis.TranslateTransform { X = 7 };
+        surface.Update(input, 1f / 60);
+
+        stage.Area.Should().Be(new Rectangle(17, 5, 80, 60));
+    }
+
+    [Fact]
     public void ItsViewLeavesTheInterfacesDrawingUnchangedAsTheStageTurns()
     {
         Stage stage = _builder.Build();

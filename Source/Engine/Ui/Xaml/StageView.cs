@@ -5,8 +5,9 @@ using FlickerVoid.Engine.Ui.Stages;
 namespace FlickerVoid.Engine.Ui.Xaml;
 
 /// <summary>
-/// Shows a <see cref="Stages.Stage"/> at the element's place and size while the element is visible, and turns it as the pointer
-/// drags across. The element draws only its transparent background, which takes the drag; the game's interface draws the stage over it.
+/// Shows a <see cref="Stages.Stage"/> at the element's place and size in the window's pixels while the element is visible, following
+/// it every frame as it moves (a page sliding in), and turns it as the pointer drags across. The element draws only its transparent
+/// background, which takes the drag; the game's interface draws the stage over it.
 /// </summary>
 public sealed class StageView : Noesis.FrameworkElement
 {
@@ -17,13 +18,14 @@ public sealed class StageView : Noesis.FrameworkElement
         new Noesis.PropertyMetadata(null, OnStageChanged));
 
     private Noesis.Point? _dragFrom;
+    private Noesis.View? _view;
 
     public StageView()
     {
         LayoutUpdated += (_, _) => UpdateStage();
         IsVisibleChanged += (_, _) => UpdateStage();
-        Loaded += (_, _) => UpdateStage();
-        Unloaded += (_, _) => UpdateStage();
+        Loaded += (_, _) => Follow();
+        Unloaded += (_, _) => Leave();
         MouseLeftButtonDown += HandlePressed;
         MouseMove += HandleMoved;
         MouseLeftButtonUp += HandleReleased;
@@ -50,6 +52,38 @@ public sealed class StageView : Noesis.FrameworkElement
         }
 
         ((StageView)element).UpdateStage();
+    }
+
+    /// <summary>Follows the view it is in every frame, as a transform moving it (a slide) lays nothing out again.</summary>
+    private void Follow()
+    {
+        Leave();
+        _view = Noesis.View.Find(this);
+        if (_view is not null)
+        {
+            _view.Rendering += HandleRendering;
+        }
+
+        UpdateStage();
+    }
+
+    private void Leave()
+    {
+        if (_view is not null)
+        {
+            _view.Rendering -= HandleRendering;
+            _view = null;
+        }
+
+        UpdateStage();
+    }
+
+    private void HandleRendering(object sender, Noesis.EventArgs e)
+    {
+        if (IsVisible)
+        {
+            UpdateStage();
+        }
     }
 
     private void HandlePressed(object sender, Noesis.MouseButtonEventArgs e)
@@ -93,10 +127,11 @@ public sealed class StageView : Noesis.FrameworkElement
         }
 
         Noesis.Point corner = PointToScreen(new Noesis.Point(0, 0));
+        Noesis.Point far = PointToScreen(new Noesis.Point(ActualWidth, ActualHeight));
         int x = (int)MathF.Round(corner.X);
         int y = (int)MathF.Round(corner.Y);
-        int width = (int)MathF.Round(ActualWidth);
-        int height = (int)MathF.Round(ActualHeight);
+        int width = (int)MathF.Round(far.X) - x;
+        int height = (int)MathF.Round(far.Y) - y;
         stage.Area = new Rectangle(x, y, width, height);
         stage.IsShown = IsVisible && width > 0 && height > 0;
     }
