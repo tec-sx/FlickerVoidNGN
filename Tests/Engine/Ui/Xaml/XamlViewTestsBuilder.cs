@@ -138,7 +138,7 @@ internal sealed class XamlViewTestsBuilder : IDisposable
         return _view;
     }
 
-    /// <summary>Keeps Noesis's warnings and errors.</summary>
+    /// <summary>Keeps Noesis's warnings and errors, but for its notice that it runs without a licence, which the first view of a run logs.</summary>
     private sealed class ProblemLogger : ILogger
     {
         public List<string> Messages { get; } = [];
@@ -150,9 +150,10 @@ internal sealed class XamlViewTestsBuilder : IDisposable
 
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         {
-            if (IsEnabled(logLevel))
+            string message = formatter(state, exception);
+            if (IsEnabled(logLevel) && !message.Contains("[TRIAL]", StringComparison.Ordinal))
             {
-                Messages.Add(formatter(state, exception));
+                Messages.Add(message);
             }
         }
     }
