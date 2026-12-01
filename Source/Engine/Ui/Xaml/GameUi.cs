@@ -28,8 +28,11 @@ public sealed class GameUi : IFrameOverlay, IPointerCapture
         ShaderLibrary shaders = ShaderLibrary.ForEngine("Ui");
         _renderer = new UiRenderer(device, shaders, targetFormat);
         Vector2D<int> size = window.Size;
-        Surface = new XamlSurface(device, content, Math.Max(size.X, 1), Math.Max(size.Y, 1));
+        View = new XamlView(content, Math.Max(size.X, 1), Math.Max(size.Y, 1));
+        Surface = new XamlSurface(device, View);
     }
+
+    public XamlView View { get; }
 
     public XamlSurface Surface { get; }
 
@@ -39,7 +42,7 @@ public sealed class GameUi : IFrameOverlay, IPointerCapture
     /// <summary>Whether the interface is drawn and given input.</summary>
     public bool Visible { get; set; } = true;
 
-    public bool CapturesPointer => Visible && Surface.CapturesPointer;
+    public bool CapturesPointer => Visible && View.CapturesPointer;
 
     public void Update(float deltaSeconds)
     {
@@ -51,10 +54,10 @@ public sealed class GameUi : IFrameOverlay, IPointerCapture
         Vector2D<int> size = _window.Size;
         if (size.X > 0 && size.Y > 0)
         {
-            Surface.Resize(size.X, size.Y);
+            View.Resize(size.X, size.Y);
         }
 
-        Surface.Update(_window.Input, deltaSeconds);
+        View.Update(_window.Input, deltaSeconds);
     }
 
     public void Draw(ICommandList commands, ITexture target)
@@ -84,5 +87,6 @@ public sealed class GameUi : IFrameOverlay, IPointerCapture
     {
         _renderer.Dispose();
         Surface.Dispose();
+        View.Dispose();
     }
 }

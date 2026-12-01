@@ -55,10 +55,10 @@ public sealed class XamlSurfaceTests : IDisposable
     {
         _builder.Input.MoveMouse(new Vector2(20, 20));
         _builder.RenderFrame();
-        bool over = _builder.Surface.CapturesPointer;
+        bool over = _builder.Surface.View.CapturesPointer;
         _builder.Input.MoveMouse(new Vector2(200, 150));
         _builder.RenderFrame();
-        bool away = _builder.Surface.CapturesPointer;
+        bool away = _builder.Surface.View.CapturesPointer;
 
         over.Should().BeTrue();
         away.Should().BeFalse();
@@ -67,7 +67,7 @@ public sealed class XamlSurfaceTests : IDisposable
     [Fact]
     public void FollowsANewSize()
     {
-        _builder.Surface.Resize(160, 100);
+        _builder.Surface.View.Resize(160, 100);
 
         _builder.RenderFrame();
 
@@ -85,7 +85,7 @@ public sealed class XamlSurfaceTests : IDisposable
         XamlSurfaceTestsBuilder.At(pixels, 10, 10).Should().Be(Red, "the image's top left quarter is red");
         XamlSurfaceTestsBuilder.At(pixels, 30, 10).Should().Be(Lime);
         XamlSurfaceTestsBuilder.At(pixels, 30, 30).Should().Be(0xFFFFFFFF);
-        Noesis.TextBlock text = (Noesis.TextBlock)_builder.Surface.Content.FindName("Text");
+        Noesis.TextBlock text = (Noesis.TextBlock)_builder.Surface.View.Content.FindName("Text");
         text.ActualWidth.Should().BeInRange(80, 120, "Rajdhani sets the line about 100 pixels wide at 17");
         int lit = 0;
         for (int y = 60; y < 85; y++)

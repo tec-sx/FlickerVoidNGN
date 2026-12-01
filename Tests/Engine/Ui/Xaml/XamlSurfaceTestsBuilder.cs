@@ -44,7 +44,7 @@ internal sealed class XamlSurfaceTestsBuilder : IDisposable
 
     public XamlSurface Surface => _surface ?? BuildSurface();
 
-    public Noesis.Border Panel => (Noesis.Border)Surface.Content.FindName("Panel");
+    public Noesis.Border Panel => (Noesis.Border)Surface.View.Content.FindName("Panel");
 
     public static uint At(uint[] pixels, int x, int y) => pixels[(y * Width) + x];
 
@@ -53,9 +53,10 @@ internal sealed class XamlSurfaceTestsBuilder : IDisposable
     {
         XamlSurface surface = Surface;
         IGraphicsDevice device = _device!;
-        surface.Update(Input, 1f / 60);
-        int pitch = PixelFormat.Rgba8UNorm.GetCopyRowPitch(surface.Width);
-        BufferDescription readbackDescription = new(pitch * surface.Height, BufferUsage.CopyDestination, MemoryLocation.Readback);
+        XamlView view = surface.View;
+        view.Update(Input, 1f / 60);
+        int pitch = PixelFormat.Rgba8UNorm.GetCopyRowPitch(view.Width);
+        BufferDescription readbackDescription = new(pitch * view.Height, BufferUsage.CopyDestination, MemoryLocation.Readback);
         using IBuffer readback = device.CreateBuffer(readbackDescription);
         using ICommandList commands = device.CreateCommandList();
         commands.Begin();
@@ -68,12 +69,12 @@ internal sealed class XamlSurfaceTestsBuilder : IDisposable
         device.WaitIdle();
         Input.EndFrame();
 
-        uint[] pixels = new uint[surface.Width * surface.Height];
-        byte[] row = new byte[surface.Width * 4];
-        for (int y = 0; y < surface.Height; y++)
+        uint[] pixels = new uint[view.Width * view.Height];
+        byte[] row = new byte[view.Width * 4];
+        for (int y = 0; y < view.Height; y++)
         {
             readback.Read(row, (long)y * pitch);
-            MemoryMarshal.Cast<byte, uint>(row).CopyTo(pixels.AsSpan(y * surface.Width, surface.Width));
+            MemoryMarshal.Cast<byte, uint>(row).CopyTo(pixels.AsSpan(y * view.Width, view.Width));
         }
 
         return pixels;
@@ -82,6 +83,7 @@ internal sealed class XamlSurfaceTestsBuilder : IDisposable
     public void Dispose()
     {
         _surface?.Dispose();
+        _surface?.View.Dispose();
         _device?.Dispose();
         _loggerFactory.Dispose();
         _logs.Errors.Should().BeEmpty("the device logged no errors");
@@ -110,7 +112,8 @@ internal sealed class XamlSurfaceTestsBuilder : IDisposable
         NoesisRuntime.Start(_loggerFactory.CreateLogger("Noesis"));
         AssemblyResources.Use(typeof(XamlSurfaceTestsBuilder).Assembly);
         Noesis.FrameworkElement content = LoadContent();
-        _surface = new XamlSurface(_device, content, Width, Height);
+        XamlView view = new(content, Width, Height);
+        _surface = new XamlSurface(_device, view);
         return _surface;
     }
 

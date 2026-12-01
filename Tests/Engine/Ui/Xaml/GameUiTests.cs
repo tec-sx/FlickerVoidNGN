@@ -34,8 +34,8 @@ public sealed class GameUiTests : IDisposable
 
         _builder.RenderFrame();
 
-        _builder.Ui.Surface.Width.Should().Be(GameUiTestsBuilder.Width / 2);
-        _builder.Ui.Surface.Height.Should().Be(GameUiTestsBuilder.Height / 2);
+        _builder.Ui.Surface.Texture!.Description.Width.Should().Be(GameUiTestsBuilder.Width / 2);
+        _builder.Ui.Surface.Texture!.Description.Height.Should().Be(GameUiTestsBuilder.Height / 2);
     }
 
     [Fact]
