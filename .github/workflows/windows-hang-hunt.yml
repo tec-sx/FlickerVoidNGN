@@ -1,5 +1,5 @@
-# Temporary: loops the Rendering tests' scene renderer class on Windows, on the action's lavapipe (25.2.5) and on a newer
-# Mesa build, to see whether the newer driver ends the hang. Removed before the branch merges.
+# Temporary: loops the Rendering tests' scene renderer class on Windows on a newer Mesa's lavapipe, to see whether it ends
+# the hang. Removed before the branch merges.
 name: Windows hang hunt
 
 on:
@@ -11,8 +11,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lavapipe: [action, newer]
-        run: [1, 2, 3, 4, 5, 6, 7, 8]
+        lavapipe: [newer]
+        run: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     runs-on: windows-latest
     timeout-minutes: 100
     env:
@@ -33,20 +33,7 @@ jobs:
       - name: Put a newer Mesa's lavapipe in the action's place
         if: matrix.lavapipe == 'newer'
         shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          url=$(gh api repos/pal1000/mesa-dist-win/releases/latest --jq '.assets[] | select(.name | test("release-msvc.7z$")) | .browser_download_url')
-          echo "$url"
-          curl -sSL "$url" -o "$RUNNER_TEMP/mesa.7z"
-          7z x -y -o"$RUNNER_TEMP/mesa" "$RUNNER_TEMP/mesa.7z" > /dev/null
-          ls "$RUNNER_TEMP/mesa/x64" | grep -i -E "lvp|vulkan"
-          bin=$(ls -d /c/hostedtoolcache/windows/lavapipe/*/x64/bin)
-          ls "$bin"
-          cp -f "$RUNNER_TEMP/mesa/x64/vulkan_lvp.dll" "$bin/vulkan_lvp.dll"
-      - name: Show the driver
-        shell: bash
-        run: vulkaninfo --summary 2>&1 | grep -iE "driverName|driverInfo|deviceName|conformance" || true
+        run: bash .github/scripts/install-newer-lavapipe.sh
       - name: Build the Rendering tests
         shell: bash
         run: dotnet build Tests/Engine/Rendering/FlickerVoid.Engine.Rendering.Tests.csproj -c Release
