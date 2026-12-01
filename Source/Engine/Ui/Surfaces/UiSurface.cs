@@ -2,13 +2,11 @@ using System.Numerics;
 
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Embedding;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.Input.Raw;
-using Avalonia.Media;
-using Avalonia.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
@@ -19,21 +17,21 @@ using MouseButton = Silk.NET.Input.MouseButton;
 namespace FlickerVoid.Engine.Ui.Surfaces;
 
 /// <summary>
-/// The game's interface as Avalonia controls in a window of their own that is never shown on screen: the game's mouse and keys are
-/// handed to it each frame, and it is drawn into memory, transparent where it has no controls, for the frame to draw over the scene.
-/// Each part is drawn on its own (<see cref="UiLayer"/>), straight into a bitmap its size (Avalonia's headless frame capture renders far
-/// slower and makes a new bitmap each time): the parts are what is left after going down through the containers that cover the whole
-/// window and draw nothing themselves, such as the panel holding the HUD and the HUD's own grid, so the minimap, the quest tracker and
-/// the dialogue box are each a part and an idle HUD costs their pixels, not the window's. The parts are put together into one drawing
-/// only where one changed, and the surface tells where that is, so only that part is uploaded again. A part is drawn only inside its
-/// own bounds: Avalonia cuts off what a control draws outside them, such as a shadow or a frame's ticks, so controls keep their
-/// drawing inside.
+/// The game's interface as Avalonia controls under a root that stands in for a window and that Avalonia never paints
+/// (<see cref="UiRoot"/>): the game's mouse and keys are handed to it each frame, and it is drawn into memory, transparent where it
+/// has no controls, for the frame to draw over the scene. Each part is drawn on its own (<see cref="UiLayer"/>), straight into a
+/// bitmap its size: the parts are what is left after going down through the containers that cover the whole surface and draw nothing
+/// themselves, such as the panel holding the HUD and the HUD's own grid, so the minimap, the quest tracker and the dialogue box are
+/// each a part and an idle HUD costs their pixels, not the surface's. The parts are put together into one drawing only where one
+/// changed, and the surface tells where that is, so only that part is uploaded again. A part is drawn only inside its own bounds:
+/// Avalonia cuts off what a control draws outside them, such as a shadow or a frame's ticks, so controls keep their drawing inside.
 /// </summary>
 public sealed class UiSurface : IPointerCapture, IDisposable
 {
     private static readonly MouseButton[] Buttons = [MouseButton.Left, MouseButton.Right, MouseButton.Middle];
 
-    private readonly Window _window;
+    private readonly UiRoot _root;
+    private readonly EmbeddableControlRoot _top;
     private Vector2 _pointer = new(-1, -1);
     private readonly Dictionary<Visual, UiLayer> _layers = [];
     private readonly List<UiLayer> _order = [];
@@ -44,18 +42,15 @@ public sealed class UiSurface : IPointerCapture, IDisposable
     public UiSurface(Control content, int width, int height)
     {
         Content = content;
-        _window = new Window
-        {
-            Width = width,
-            Height = height,
-            Background = Brushes.Transparent,
-            TransparencyLevelHint = [WindowTransparencyLevel.Transparent],
-            Content = content,
-        };
-        _window.Show();
+        Size size = new(width, height);
+        _root = new UiRoot(size);
+        _top = new EmbeddableControlRoot(_root) { Background = null, Content = content };
+        _top.Prepare();
+        _top.StartRendering();
         Width = width;
         Height = height;
         _pixels = new byte[width * height * 4];
+        Settle();
     }
 
     /// <summary>The controls it shows.</summary>
@@ -83,21 +78,21 @@ public sealed class UiSurface : IPointerCapture, IDisposable
 
         Width = width;
         Height = height;
-        _window.Width = width;
-        _window.Height = height;
+        Size size = new(width, height);
+        _root.Resize(size);
         _pixels = new byte[width * height * 4];
         _stale = true;
-        Dispatcher.UIThread.RunJobs();
+        Settle();
     }
 
-    /// <summary>Hands the frame's mouse and typed text to the controls and runs Avalonia's queued work.</summary>
+    /// <summary>Hands the frame's mouse, keys and typed text to the controls, as they were last drawn, and runs Avalonia's queued work.</summary>
     public void Update(IInputState input)
     {
         Point point = new(input.MousePosition.X, input.MousePosition.Y);
         if (input.MousePosition != _pointer)
         {
             _pointer = input.MousePosition;
-            _window.MouseMove(point, RawInputModifiers.None);
+            _root.MovePointer(point);
         }
 
         foreach (MouseButton button in Buttons)
@@ -105,47 +100,47 @@ public sealed class UiSurface : IPointerCapture, IDisposable
             Avalonia.Input.MouseButton avaloniaButton = ToAvalonia(button);
             if (input.WasPressed(button))
             {
-                _window.MouseDown(point, avaloniaButton, RawInputModifiers.None);
+                _root.PressButton(point, avaloniaButton);
             }
 
             if (input.WasReleased(button))
             {
-                _window.MouseUp(point, avaloniaButton, RawInputModifiers.None);
+                _root.ReleaseButton(point, avaloniaButton);
             }
         }
 
         if (input.ScrollDelta != 0)
         {
             Avalonia.Vector delta = new(0, input.ScrollDelta);
-            _window.MouseWheel(point, delta, RawInputModifiers.None);
+            _root.Scroll(point, delta);
         }
 
         foreach ((Silk.NET.Input.Key key, Key avaloniaKey) in UiKeys.Map)
         {
             if (input.WasPressed(key))
             {
-                _window.KeyPress(avaloniaKey, RawInputModifiers.None, PhysicalKey.None, null);
+                _root.PressKey(avaloniaKey);
             }
 
             if (input.WasReleased(key))
             {
-                _window.KeyRelease(avaloniaKey, RawInputModifiers.None, PhysicalKey.None, null);
+                _root.ReleaseKey(avaloniaKey);
             }
         }
 
         if (input.TypedText.Length > 0)
         {
-            _window.KeyTextInput(input.TypedText);
+            _root.Type(input.TypedText);
         }
 
-        Dispatcher.UIThread.RunJobs();
+        Settle();
         CapturesPointer = IsOverControl(point);
     }
 
     /// <summary>Draws the controls into <see cref="Pixels"/>; returns whether they look different from the last drawing, and where in <see cref="Changed"/>.</summary>
     public bool Draw()
     {
-        Dispatcher.UIThread.RunJobs();
+        Settle();
         foreach (UiLayer layer in _layers.Values)
         {
             layer.Found = false;
@@ -196,11 +191,23 @@ public sealed class UiSurface : IPointerCapture, IDisposable
             layer.Dispose();
         }
 
-        _window.Close();
+        _top.Dispose();
         Dispatcher.UIThread.RunJobs();
     }
 
-    /// <summary>Goes down through the containers that cover the window and draw nothing, drawing what it finds as parts, in drawing order.</summary>
+    /// <summary>
+    /// Runs Avalonia's queued work and has it note where the controls now are, which is what it finds the control under a point by.
+    /// It notes that on a tick of its render timer, and takes one change at a time: the first tick is for a change still waiting, the
+    /// second for the one the queued work made.
+    /// </summary>
+    private static void Settle()
+    {
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+    }
+
+    /// <summary>Goes down through the containers that cover the surface and draw nothing, drawing what it finds as parts, in Avalonia's drawing order.</summary>
     private void Collect(Visual visual, ref PixelRect changed)
     {
         if (!visual.IsVisible)
@@ -211,7 +218,7 @@ public sealed class UiSurface : IPointerCapture, IDisposable
         PixelRect bounds = GetPixelBounds(visual);
         if (IsEmptyContainer(visual) && Covers(bounds))
         {
-            foreach (Visual child in visual.GetVisualChildren())
+            foreach (Visual child in GetChildrenInDrawingOrder(visual))
             {
                 Collect(child, ref changed);
             }
@@ -236,9 +243,26 @@ public sealed class UiSurface : IPointerCapture, IDisposable
         changed = UiLayer.Union(changed, drawn);
     }
 
+    /// <summary>The children as Avalonia draws them: by ZIndex where one of them has one, and as they were added where that is the same.</summary>
+    private static IEnumerable<Visual> GetChildrenInDrawingOrder(Visual visual)
+    {
+        IEnumerable<Visual> children = visual.GetVisualChildren();
+        foreach (Visual child in children)
+        {
+            if (child.ZIndex != 0)
+            {
+                return children.OrderBy(sibling => sibling.ZIndex);
+            }
+        }
+
+        return children;
+    }
+
+    /// <summary>Where its layout puts the visual, in whole pixels: its own transform is part of its drawing, inside these bounds.</summary>
     private PixelRect GetPixelBounds(Visual visual)
     {
-        Point? corner = visual.TranslatePoint(default, _window);
+        Visual? parent = visual.GetVisualParent();
+        Point? corner = parent?.TranslatePoint(visual.Bounds.Position, _top);
         if (corner is not { } position)
         {
             return default;
@@ -359,7 +383,7 @@ public sealed class UiSurface : IPointerCapture, IDisposable
 
     private bool IsOverControl(Point point)
     {
-        IInputElement? hit = _window.InputHitTest(point);
+        IInputElement? hit = _top.InputHitTest(point);
         if (hit is not Visual visual)
         {
             return false;
