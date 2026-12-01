@@ -1,6 +1,7 @@
 using FlickerVoid.Engine.Gameplay.Conditions;
 using FlickerVoid.Engine.Gameplay.Tags;
 using FlickerVoid.Engine.Inventory.Inventories;
+using FlickerVoid.Engine.Inventory.Items;
 using FlickerVoid.Engine.Inventory.Rules;
 
 namespace FlickerVoid.Engine.Inventory.Tests.Rules;
@@ -12,6 +13,19 @@ public sealed class InventoryRulesTests : IDisposable
     private readonly InventoryRulesTestsBuilder _builder = new();
 
     public void Dispose() => _builder.Dispose();
+
+    [Fact]
+    public void ReadsWhatUsingAnItemIsCalled()
+    {
+        _builder.WithFile("Items/Ale.fvdata", """
+            { "type": "item", "fragments": [ { "$type": "usable", "label": { "key": "Test.Ale.Use", "text": "Drink" } } ] }
+            """).Build(hero: """ "items": [ { "item": "Items/Ale.fvdata" } ] """);
+        ItemStack ale = _builder.Inventories.GetStacks(_builder.Hero)[0];
+
+        UsableFragment usable = ale.Item.FindFragment<UsableFragment>()!;
+
+        usable.Label.Text.Should().Be("Drink");
+    }
 
     [Fact]
     public void HasItemReadsTheInstigatorOrTheTarget()

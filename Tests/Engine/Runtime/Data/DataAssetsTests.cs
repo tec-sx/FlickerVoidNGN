@@ -39,6 +39,18 @@ public sealed class DataAssetsTests : IDisposable
     }
 
     [Fact]
+    public void ReadsTheNameOfThePictureOnADefinitionsDisplay()
+    {
+        DataAssets data = _builder
+            .WithFile("Items/Ale.fvdata", """{ "type": "item", "id": "Item.Ale", "display": { "icon": "Stein" } }""")
+            .Build();
+
+        TestItem ale = data.Load<TestItem>("Items/Ale.fvdata");
+
+        ale.Display.Icon.Should().Be("Stein");
+    }
+
+    [Fact]
     public void LoadsAnAssetOfATypeWithItsOwnExtensionWithoutATypeProperty()
     {
         DataAssets data = _builder.WithFile("Factions/Guild.fvfaction", """{ "id": "Faction.Guild" }""").Build();
