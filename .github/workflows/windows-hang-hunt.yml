@@ -1,5 +1,4 @@
-# Temporary: runs the Rendering tests' ray traced shadows on Windows over and over in several jobs at once, to catch the
-# hang with its stacks. Removed before the branch merges.
+# Temporary: looks at the Vulkan SDK action's inputs. Removed before the branch merges.
 name: Windows hang hunt
 
 on:
@@ -7,22 +6,9 @@ on:
     branches: [bug/windows-rendering-tests-hang]
 
 jobs:
-  hunt:
-    strategy:
-      fail-fast: false
-      matrix:
-        tests: [softens, scene]
-        run: [1, 2, 3, 4]
+  look:
     runs-on: windows-latest
-    timeout-minutes: 90
-    env:
-      DOTNET_CLI_TELEMETRY_OPTOUT: 1
-      DOTNET_NOLOGO: 1
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-dotnet@v5
-        with:
-          global-json-file: global.json
       - uses: jakoch/install-vulkan-sdk-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -30,35 +16,9 @@ jobs:
           install_runtime: true
           install_lavapipe: true
           cache: true
-      - name: Build the Rendering tests
-        shell: bash
-        run: dotnet build Tests/Engine/Rendering/FlickerVoid.Engine.Rendering.Tests.csproj -c Release
-      - name: Test over and over for 50 minutes
-        shell: bash
-        timeout-minutes: 70
+      - shell: bash
         run: |
-          filter="--filter-method *SoftensLampShadowsByTheSizeOfTheirSource*"
-          if [ "${{ matrix.tests }}" = "scene" ]; then filter="--filter-class *SceneRendererTests"; fi
-          round=0
-          while [ $SECONDS -lt 3000 ]; do
-            round=$((round + 1))
-            start=$SECONDS
-            dotnet test --project Tests/Engine/Rendering/FlickerVoid.Engine.Rendering.Tests.csproj -c Release --no-build $filter \
-              --results-directory "$RUNNER_TEMP/test-results" --hangdump --hangdump-timeout 5m --hangdump-type Full \
-              --long-running 60 --xunit-diagnostics on --diagnostic --diagnostic-synchronous-write \
-              --diagnostic-verbosity Information --diagnostic-output-directory "$RUNNER_TEMP/test-diagnostics" > "$RUNNER_TEMP/round.log" 2>&1 || { cat "$RUNNER_TEMP/round.log"; echo "Round $round failed"; exit 1; }
-            echo "Round $round: $((SECONDS - start)) s, $(grep -E 'total:' "$RUNNER_TEMP/round.log" | tail -1)"
-          done
-        env:
-          LP_PERF: no_rast_linear
-      - name: Report a stalled test run
-        if: failure()
-        shell: bash
-        run: bash .github/scripts/report-test-hang.sh "$RUNNER_TEMP/test-diagnostics" "$RUNNER_TEMP/test-results"
-      - uses: actions/upload-artifact@v7
-        if: failure()
-        with:
-          name: hang-dumps-${{ matrix.tests }}-${{ matrix.run }}
-          path: ${{ runner.temp }}/test-results/**/*.dmp
-          if-no-files-found: ignore
-          retention-days: 7
+          dir=$(ls -d "$RUNNER_WORKSPACE"/../../_actions/jakoch/install-vulkan-sdk-action/v1 2>/dev/null || find /d/a/_actions /c/actions -maxdepth 4 -name 'install-vulkan-sdk-action' 2>/dev/null | head -1)
+          echo "$dir"; ls "$dir"
+          cat "$dir/action.yml"
+          grep -rn -i "lavapipe" "$dir"/dist/*.js | grep -iE "version|url|releases|github.com" | head -40
