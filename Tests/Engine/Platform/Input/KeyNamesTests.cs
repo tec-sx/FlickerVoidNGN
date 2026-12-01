@@ -1,5 +1,8 @@
 using FlickerVoid.Engine.Gameplay.Localization;
 using FlickerVoid.Engine.Platform.Input;
+using FlickerVoid.Engine.Runtime.Loop;
+
+using Microsoft.Extensions.Logging.Abstractions;
 
 using Silk.NET.Input;
 
@@ -37,5 +40,15 @@ public sealed class KeyNamesTests
         KeyNames.Of(key)!.Text.Should().Be("Q");
         KeyNames.Of(button)!.Text.Should().Be("RMB");
         KeyNames.Of(movement).Should().BeNull();
+    }
+
+    [Fact]
+    public void AreDeclaredToTheLocalizerWithInput()
+    {
+        using Game game = new(NullLoggerFactory.Instance);
+
+        game.AddInput();
+
+        game.Localization.Declared.Should().Contain(KeyNames.Of(Key.Escape));
     }
 }
