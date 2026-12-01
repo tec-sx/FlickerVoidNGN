@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 
+using FlickerVoid.Engine.Gameplay.Facts;
 using FlickerVoid.Engine.Platform.Input;
 using FlickerVoid.Engine.Runtime.Events;
 using FlickerVoid.Engine.Runtime.Loop;
@@ -22,6 +23,8 @@ internal sealed class InputActionsTestsBuilder : IDisposable
     public InputState Input { get; } = new();
 
     public EventBus Bus => _game.Events;
+
+    public IFactDatabase Facts => _game.Facts;
 
     public List<InputActionEvent> Events { get; } = [];
 

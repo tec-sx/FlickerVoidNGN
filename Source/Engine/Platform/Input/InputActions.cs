@@ -2,6 +2,7 @@ using System.Numerics;
 
 using Arch.System;
 
+using FlickerVoid.Engine.Gameplay.Facts;
 using FlickerVoid.Engine.Gameplay.Tags;
 using FlickerVoid.Engine.Runtime.Events;
 using FlickerVoid.Engine.Runtime.Loop;
@@ -31,6 +32,9 @@ public sealed class InputActions : ISystem<GameTime>
 
     /// <summary>The actions read; changing it, such as after the map's file changed, takes effect on the next frame.</summary>
     public InputMap Map { get; set; }
+
+    /// <summary>Where the contexts held show as app facts (<c>App.Input.Context.Hub</c>); none keeps them nowhere.</summary>
+    public IFactDatabase? Facts { get; set; }
 
     /// <summary>Overlays that take the mouse's buttons: while any captures the pointer, button bindings read as up.</summary>
     public List<IPointerCapture> PointerCaptures { get; } = [];
@@ -80,12 +84,14 @@ public sealed class InputActions : ISystem<GameTime>
     {
         _contexts.Remove(context);
         _contexts.Add(context);
+        AppFacts.Hold(Facts, context, held: true);
     }
 
     /// <summary>Lets the context go, wherever it is among those held; the next frame reads the actions of the one left innermost.</summary>
     public void Leave(Tag context)
     {
         _contexts.Remove(context);
+        AppFacts.Hold(Facts, context, held: false);
     }
 
     public bool IsInContext(Tag context) => _contexts.Contains(context);

@@ -14,7 +14,7 @@ using Microsoft.Extensions.Logging;
 namespace FlickerVoid.Engine.Runtime.Saves;
 
 /// <summary>
-/// Writes the game to save slots and reads it back: the facts, which hold quests, knowledge and standing, the <see cref="SaveStates"/>
+/// Writes the game to save slots and reads it back: the facts, which hold quests, knowledge and standing (but not the app facts), the <see cref="SaveStates"/>
 /// of every <see cref="Saveable"/> entity (those gone when saving are destroyed when loading) and of the game as a whole; modules
 /// that need to follow a load handle <see cref="Loading"/> and <see cref="Loaded"/>. With <see cref="SceneTravel"/> it also keeps the
 /// scenes the game left as they were left, carries travellers' state to the next scene, and loads by travelling to the save's scene,
@@ -74,9 +74,18 @@ public sealed partial class SaveSystem
 
     public SaveGame? LastLoaded { get; private set; }
 
-    public void AddBlock(Tag reason) => _blocks.Add(reason);
+    /// <summary>Blocks saving for a reason until it is removed; each reason shows as an app fact (<c>App.Save.Block.Dialogue</c>).</summary>
+    public void AddBlock(Tag reason)
+    {
+        _blocks.Add(reason);
+        AppFacts.Hold(_facts, reason, held: true);
+    }
 
-    public void RemoveBlock(Tag reason) => _blocks.Remove(reason);
+    public void RemoveBlock(Tag reason)
+    {
+        _blocks.Remove(reason);
+        AppFacts.Hold(_facts, reason, held: false);
+    }
 
     public bool Save(string slot) => Write(slot, checkpoint: false);
 
@@ -195,7 +204,10 @@ public sealed partial class SaveSystem
         save.Metadata.IsCheckpoint = checkpoint;
         foreach ((Tag tag, int value) in _facts.AllFacts)
         {
-            save.Facts[tag.Name] = value;
+            if (!AppFacts.Contains(tag))
+            {
+                save.Facts[tag.Name] = value;
+            }
         }
 
         save.Scene = _travel?.Current ?? string.Empty;

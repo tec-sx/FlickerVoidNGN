@@ -135,18 +135,20 @@ public sealed partial class Game : IDisposable
 
     /// <summary>
     /// Holds the game paused for a reason, such as the hub being open, until every reason held is resumed: fixed systems stop, and frames
-    /// go on marked paused, so the interface still runs.
+    /// go on marked paused, so the interface still runs. Each reason held shows as an app fact (<c>App.Pause.Hub</c>).
     /// </summary>
     public void Pause(Tag reason)
     {
         _pauses.Add(reason);
         Loop.Paused = true;
+        AppFacts.Hold(Facts, reason, held: true);
     }
 
     public void Resume(Tag reason)
     {
         _pauses.Remove(reason);
         Loop.Paused = _pauses.Count > 0;
+        AppFacts.Hold(Facts, reason, held: false);
     }
 
     /// <summary>Runs the action before the next tick advances the game, outside every system, such as travel, which replaces entities systems use.</summary>

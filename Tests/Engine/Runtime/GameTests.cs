@@ -139,6 +139,20 @@ public class GameTests
     }
 
     [Fact]
+    public void ShowsWhatHoldsItPausedAsAppFacts()
+    {
+        using Game game = _builder.Build();
+        Tag hubPaused = new("App.Pause.Hub");
+
+        game.Pause(HubPause);
+        int whilePaused = game.Facts.GetFact(hubPaused);
+        game.Resume(HubPause);
+
+        whilePaused.Should().Be(1);
+        game.Facts.IsFactDefined(hubPaused).Should().BeFalse();
+    }
+
+    [Fact]
     public void PausingStopsFixedSystemsUntilEveryReasonResumes()
     {
         using Game game = _builder.WithFixedSystem(_fixedSystem).WithFrameSystem(_frameSystem).Build();

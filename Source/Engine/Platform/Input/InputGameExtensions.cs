@@ -16,7 +16,7 @@ public static class InputGameExtensions
     /// <summary>Reads input actions from <paramref name="input"/> each frame, before the game's frame systems, with an empty map until one is set.</summary>
     public static InputActions AddInputActions(this Game game, IInputState input)
     {
-        InputActions actions = new(input, game.Events, new InputMap());
+        InputActions actions = new(input, game.Events, new InputMap()) { Facts = game.Facts };
         game.FrameSystems.Add(actions);
         game.Services.AddService(actions);
         return actions;

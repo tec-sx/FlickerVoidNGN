@@ -53,6 +53,38 @@ public sealed class SaveSystemTests : IDisposable
     }
 
     [Fact]
+    public void NeverWritesAppFactsAndKeepsThemThroughALoad()
+    {
+        Tag screen = new("App.Screen");
+        _builder.Build();
+        _builder.Game.Facts.SetFact(Quest, 1);
+        _builder.Game.Facts.SetFact(screen, 2);
+
+        _builder.Saves.Save("Slot1");
+        _builder.Game.Facts.SetFact(screen, 3);
+        _builder.Saves.Load("Slot1");
+
+        string written = File.ReadAllText(Path.Combine(_builder.Folder, "Slot1" + SaveSystem.Extension));
+        written.Should().NotContain("App.");
+        _builder.Game.Facts.GetFact(screen).Should().Be(3, "app facts belong to the running game, not to the story");
+        _builder.Game.Facts.GetFact(Quest).Should().Be(1);
+    }
+
+    [Fact]
+    public void ShowsWhatBlocksSavingAsAppFacts()
+    {
+        Tag blocked = new("App.Save.Block.Dialogue");
+        _builder.Build();
+
+        _builder.Saves.AddBlock(Dialogue);
+        int whileBlocked = _builder.Game.Facts.GetFact(blocked);
+        _builder.Saves.RemoveBlock(Dialogue);
+
+        whileBlocked.Should().Be(1);
+        _builder.Game.Facts.IsFactDefined(blocked).Should().BeFalse();
+    }
+
+    [Fact]
     public void ALoadRollsWhatTheGamesRandomWouldHaveRolledAfterTheSave()
     {
         _builder.Build();

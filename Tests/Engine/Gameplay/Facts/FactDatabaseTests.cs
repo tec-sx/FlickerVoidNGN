@@ -131,4 +131,40 @@ public class FactDatabaseTests
 
         write.Should().Throw<ArgumentException>();
     }
+
+    [Fact]
+    public void KeepsAppFactsThroughResetsAndRestores()
+    {
+        Tag paused = AppFacts.Of(new Tag("Pause.Hub"));
+        FactDatabase facts = _builder.WithFact(TestTags.A, 5).Build();
+        facts.SetFact(paused, 1);
+
+        facts.ResetToDefaults();
+        bool keptByReset = facts.IsFactDefined(paused);
+        facts.RestoreFacts(new Dictionary<Tag, int> { [TestTags.B] = 2, [new Tag("App.Screen")] = 3 });
+
+        keptByReset.Should().BeTrue();
+        facts.AllFacts.Should().BeEquivalentTo(new Dictionary<Tag, int> { [TestTags.B] = 2, [paused] = 1 });
+    }
+
+    [Fact]
+    public void KeepsAppFactsWhenClearing()
+    {
+        Tag screen = new("App.Screen");
+        FactDatabase facts = _builder.WithFact(TestTags.A, 5).WithFact(screen, 2).Build();
+
+        facts.ClearFacts();
+
+        facts.AllFacts.Should().BeEquivalentTo(new Dictionary<Tag, int> { [screen] = 2 });
+    }
+
+    [Fact]
+    public void NamesTheAppFactOfATag()
+    {
+        Tag fact = AppFacts.Of(new Tag("Input.Context.Hub"));
+
+        fact.Name.Should().Be("App.Input.Context.Hub");
+        AppFacts.Contains(fact).Should().BeTrue();
+        AppFacts.Contains(TestTags.A).Should().BeFalse();
+    }
 }

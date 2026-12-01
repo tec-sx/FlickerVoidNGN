@@ -137,6 +137,21 @@ public sealed class InputActionsTests : IDisposable
     }
 
     [Fact]
+    public void ShowsTheContextsItHoldsAsAppFacts()
+    {
+        InputActions actions = _builder.Build(Map);
+        actions.Facts = _builder.Facts;
+        Tag menu = new("App.Input.Context.Menu");
+
+        actions.Enter(MenuContext);
+        int whileHeld = _builder.Facts.GetFact(menu);
+        actions.Leave(MenuContext);
+
+        whileHeld.Should().Be(1);
+        _builder.Facts.IsFactDefined(menu).Should().BeFalse();
+    }
+
+    [Fact]
     public void EnteringAContextReleasesTheHeldActionsItBlocks()
     {
         InputActions actions = _builder.Build(Map);
