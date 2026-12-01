@@ -271,4 +271,26 @@ public sealed class SaveSystemTests : IDisposable
         again.Should().BeFalse();
         _builder.Saves.GetSlots().Should().BeEmpty();
     }
+
+    [Fact]
+    public void KnowsTheSaveThisGameWasLastWrittenToOrLoadedFrom()
+    {
+        _builder.Build();
+        SaveMetadata? before = _builder.Saves.LastSaved;
+        _builder.Saves.Save("Slot1");
+        _builder.Play(1);
+        _builder.Saves.Save("Slot2");
+        string? written = _builder.Saves.LastSaved?.Slot;
+        TimeSpan writtenAt = _builder.Saves.LastSaved!.PlayTime;
+
+        _builder.Saves.Load("Slot1");
+        string? loaded = _builder.Saves.LastSaved?.Slot;
+        _builder.Saves.StartNew("Scenes/Street.fvscene");
+
+        before.Should().BeNull();
+        written.Should().Be("Slot2");
+        writtenAt.Should().BeGreaterThan(TimeSpan.Zero);
+        loaded.Should().Be("Slot1");
+        _builder.Saves.LastSaved.Should().BeNull("a new game has never been saved");
+    }
 }

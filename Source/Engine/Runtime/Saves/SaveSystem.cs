@@ -74,6 +74,12 @@ public sealed partial class SaveSystem
 
     public SaveGame? LastLoaded { get; private set; }
 
+    /// <summary>
+    /// The save this game was last written to or loaded from, whose play time tells how much play a step back to it would lose; null
+    /// for a game never saved since it started.
+    /// </summary>
+    public SaveMetadata? LastSaved { get; private set; }
+
     /// <summary>Blocks saving for a reason until it is removed; each reason shows as an app fact (<c>App.Save.Block.Dialogue</c>).</summary>
     public void AddBlock(Tag reason)
     {
@@ -218,6 +224,7 @@ public sealed partial class SaveSystem
         byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(save, SavesJsonContext.Default.SaveGame);
         File.WriteAllBytes(temporary, bytes);
         File.Move(temporary, path, overwrite: true);
+        LastSaved = save.Metadata;
         return true;
     }
 
@@ -249,6 +256,7 @@ public sealed partial class SaveSystem
         _loadedPlayTime = save.Metadata.PlayTime;
         _totalAtLoad = _total;
         LastLoaded = anew ? null : save;
+        LastSaved = anew ? null : save.Metadata;
         Loaded?.Invoke(save);
     }
 
