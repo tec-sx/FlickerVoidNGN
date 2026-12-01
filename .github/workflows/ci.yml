@@ -33,6 +33,10 @@ jobs:
           install_runtime: true
           install_lavapipe: true
           cache: true
+      - name: Put Mesa 26.3.1's lavapipe in place of the action's 25.2.5, which hangs a ray traced test
+        if: runner.os == 'Windows'
+        shell: bash
+        run: bash .github/scripts/install-newer-lavapipe.sh
       # Beside the tests and samples, NGX finds no DLSS on these GPUs, so the devices turn it off as on every GPU without it.
       - name: Build the engine's DLSS library
         shell: bash
