@@ -7,7 +7,7 @@ namespace FlickerVoid.Engine.Ui.Tests.Xaml;
 
 /// <summary>
 /// Builds a view without a GPU holding a button outside and a collapsed panel with focus on show and two buttons (First and Second),
-/// and can add a second panel like it.
+/// or with the panel shown from the start, and can add a second panel like it.
 /// </summary>
 internal sealed class FocusOnShowTestsBuilder : IDisposable
 {
@@ -43,6 +43,16 @@ internal sealed class FocusOnShowTestsBuilder : IDisposable
     public Noesis.Button Second => Find<Noesis.Button>("Second");
 
     private XamlView View => _view ?? Build();
+
+    /// <summary>Makes the view with the panel showing from the start, as a game's interface starts on its title's menu.</summary>
+    public void StartWithThePanelShown()
+    {
+        Noesis.FrameworkElement content = (Noesis.FrameworkElement)Noesis.GUI.ParseXaml(Xaml);
+        Noesis.StackPanel panel = (Noesis.StackPanel)content.FindName("Panel");
+        panel.Visibility = Noesis.Visibility.Visible;
+        _view = new XamlView(content, 1280, 720);
+        Frame();
+    }
 
     public void FocusOutside()
     {

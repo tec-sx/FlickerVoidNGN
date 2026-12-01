@@ -28,6 +28,14 @@ public sealed class FocusOnShowTests : IDisposable
     }
 
     [Fact]
+    public void TheFirstControlInItTakesTheFocusWhenTheViewStartsWithItShown()
+    {
+        _builder.StartWithThePanelShown();
+
+        _builder.First.IsKeyboardFocused.Should().BeTrue();
+    }
+
+    [Fact]
     public void GivesTheFocusBackWhenItHides()
     {
         _builder.FocusOutside();

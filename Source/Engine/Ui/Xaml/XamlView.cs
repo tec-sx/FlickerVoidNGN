@@ -26,11 +26,13 @@ public sealed class XamlView : IDisposable
     {
         Content = content;
         View = Noesis.GUI.CreateView(content);
+
+        // Active before its first layout, which can hand a control the focus (FocusOnShow); activating after would take it away.
+        View.Activate();
         View.SetFlags(Noesis.RenderFlags.PPAA);
         Width = Math.Max(width, 1);
         Height = Math.Max(height, 1);
         View.SetSize(Width, Height);
-        View.Activate();
         View.Update(0);
     }
 
