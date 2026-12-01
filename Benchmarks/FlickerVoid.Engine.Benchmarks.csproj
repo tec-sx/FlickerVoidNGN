@@ -12,6 +12,9 @@
     <PackageReference Include="Microsoft.VisualStudio.DiagnosticsHub.BenchmarkDotNetDiagnosers" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="../Tests/Engine/Ui/Text/Fonts/Rajdhani-Regular.ttf" Link="Fonts/Rajdhani-Regular.ttf" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../Source/Engine/Rendering/FlickerVoid.Engine.Rendering.csproj" />
     <ProjectReference Include="../Source/Engine/Audio/FlickerVoid.Engine.Audio.csproj" />
     <ProjectReference Include="../Source/Engine/Ui/FlickerVoid.Engine.Ui.csproj" />
