@@ -1,4 +1,5 @@
-# Temporary: looks at the Vulkan SDK action's inputs. Removed before the branch merges.
+# Temporary: loops the Rendering tests' scene renderer class on Windows, on the action's lavapipe (25.2.5) and on a newer
+# Mesa build, to see whether the newer driver ends the hang. Removed before the branch merges.
 name: Windows hang hunt
 
 on:
@@ -6,9 +7,22 @@ on:
     branches: [bug/windows-rendering-tests-hang]
 
 jobs:
-  look:
+  hunt:
+    strategy:
+      fail-fast: false
+      matrix:
+        lavapipe: [action, newer]
+        run: [1, 2, 3, 4, 5, 6, 7, 8]
     runs-on: windows-latest
+    timeout-minutes: 100
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
     steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
       - uses: jakoch/install-vulkan-sdk-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -16,12 +30,43 @@ jobs:
           install_runtime: true
           install_lavapipe: true
           cache: true
-      - shell: bash
+      - name: Put a newer Mesa's lavapipe in the action's place
+        if: matrix.lavapipe == 'newer'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          set +e
-          echo "ws=$RUNNER_WORKSPACE"
-          dir=$(find /d/a/_actions -maxdepth 4 -type d -name 'install-vulkan-sdk-action' | head -1)
-          echo "dir=$dir"; ls "$dir"/*
-          cat "$dir"/*/action.yml
-          grep -o -iE '.{300}lavapipe-win64.{300}' "$dir"/*/dist/*.js | head -5
-          grep -o -iE 'https://[^"`]*(rasterizer|lavapipe|mesa)[^"`]*' "$dir"/*/dist/*.js | sort -u | head
+          url=$(gh api repos/pal1000/mesa-dist-win/releases/latest --jq '.assets[] | select(.name | test("release-msvc.7z$")) | .browser_download_url')
+          echo "$url"
+          curl -sSL "$url" -o "$RUNNER_TEMP/mesa.7z"
+          7z x -y -o"$RUNNER_TEMP/mesa" "$RUNNER_TEMP/mesa.7z" > /dev/null
+          ls "$RUNNER_TEMP/mesa/x64" | grep -i -E "lvp|vulkan"
+          bin=$(ls -d /c/hostedtoolcache/windows/lavapipe/*/x64/bin)
+          ls "$bin"
+          cp -f "$RUNNER_TEMP/mesa/x64/vulkan_lvp.dll" "$bin/vulkan_lvp.dll"
+      - name: Show the driver
+        shell: bash
+        run: vulkaninfo --summary 2>&1 | grep -iE "driverName|driverInfo|deviceName|conformance" || true
+      - name: Build the Rendering tests
+        shell: bash
+        run: dotnet build Tests/Engine/Rendering/FlickerVoid.Engine.Rendering.Tests.csproj -c Release
+      - name: Test over and over for 75 minutes
+        shell: bash
+        timeout-minutes: 90
+        run: |
+          round=0
+          while [ $SECONDS -lt 4500 ]; do
+            round=$((round + 1))
+            start=$SECONDS
+            dotnet test --project Tests/Engine/Rendering/FlickerVoid.Engine.Rendering.Tests.csproj -c Release --no-build --filter-class "*SceneRendererTests" \
+              --results-directory "$RUNNER_TEMP/test-results" --hangdump --hangdump-timeout 5m --hangdump-type Full \
+              --long-running 60 --xunit-diagnostics on --diagnostic --diagnostic-synchronous-write \
+              --diagnostic-verbosity Information --diagnostic-output-directory "$RUNNER_TEMP/test-diagnostics" > "$RUNNER_TEMP/round.log" 2>&1 || { cat "$RUNNER_TEMP/round.log"; echo "Round $round failed"; exit 1; }
+            echo "Round $round: $((SECONDS - start)) s, $(grep -E 'total:' "$RUNNER_TEMP/round.log" | tail -1)"
+          done
+        env:
+          LP_PERF: no_rast_linear
+      - name: Report a stalled test run
+        if: failure()
+        shell: bash
+        run: bash .github/scripts/report-test-hang.sh "$RUNNER_TEMP/test-diagnostics" "$RUNNER_TEMP/test-results"
