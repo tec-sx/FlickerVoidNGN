@@ -129,12 +129,6 @@ public sealed partial class SceneHost : IDisposable
         GameTime beforeTheFirstFrame = default;
         Moods.Update(in beforeTheFirstFrame);
 
-        int cameras = Game.World.CountEntities(in Cameras);
-        if (cameras == 0)
-        {
-            LogNoCamera(_options.Scene ?? "The world");
-        }
-
         LoadSettings();
         OpenAudioDevice();
         createOverlay ??= static (_, _) => null;
@@ -145,6 +139,13 @@ public sealed partial class SceneHost : IDisposable
         if (_options.ReportsReady)
         {
             renderer.FirstFramePresented += ReportReady;
+        }
+
+        // A scene with no camera is a menu's, such as a title, when an overlay draws over it; with none the window stays empty.
+        int cameras = Game.World.CountEntities(in Cameras);
+        if (cameras == 0 && renderer.Overlay is null)
+        {
+            LogNoCamera(_options.Scene ?? "The world");
         }
 
         Renderer = renderer;

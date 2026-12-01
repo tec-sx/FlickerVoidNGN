@@ -126,25 +126,20 @@ public sealed partial class SaveSystem
             return false;
         }
 
-        Loading?.Invoke(save);
-        TravelTo(save);
-        Dictionary<Tag, int> facts = [];
-        foreach ((string name, int value) in save.Facts)
-        {
-            Tag tag = new(name);
-            facts[tag] = value;
-        }
-
-        _facts.RestoreFacts(facts);
-        _visited = new Dictionary<string, SavedScene>(save.Scenes);
-        _carried = [];
-        ReadEntities(save.Entities, save.Destroyed);
-        ReadGlobals(save);
-        _loadedPlayTime = save.Metadata.PlayTime;
-        _totalAtLoad = _total;
-        LastLoaded = save;
-        Loaded?.Invoke(save);
+        Restore(save, anew: false);
         return true;
+    }
+
+    /// <summary>
+    /// Starts the game anew in a scene, as New game does, read in as a load of a save that holds nothing (<see cref="Loading"/> and
+    /// <see cref="Loaded"/> are raised): the scenes left and the travellers carried are forgotten, the facts go back to their defaults
+    /// (and the clock with them), the play time starts at nothing, and the scene starts as it is.
+    /// </summary>
+    public void StartNew(string scene)
+    {
+        SaveGame blank = new() { Scene = scene };
+        blank.Metadata.Version = SaveGame.CurrentVersion;
+        Restore(blank, anew: true);
     }
 
     public bool Delete(string slot)
@@ -224,6 +219,37 @@ public sealed partial class SaveSystem
         File.WriteAllBytes(temporary, bytes);
         File.Move(temporary, path, overwrite: true);
         return true;
+    }
+
+    /// <summary>Puts the game back as the save holds it, or as a new game starts with <paramref name="anew"/>: the facts at their defaults.</summary>
+    private void Restore(SaveGame save, bool anew)
+    {
+        Loading?.Invoke(save);
+        TravelTo(save);
+        if (anew)
+        {
+            _facts.ResetToDefaults();
+        }
+        else
+        {
+            Dictionary<Tag, int> facts = [];
+            foreach ((string name, int value) in save.Facts)
+            {
+                Tag tag = new(name);
+                facts[tag] = value;
+            }
+
+            _facts.RestoreFacts(facts);
+        }
+
+        _visited = new Dictionary<string, SavedScene>(save.Scenes);
+        _carried = [];
+        ReadEntities(save.Entities, save.Destroyed);
+        ReadGlobals(save);
+        _loadedPlayTime = save.Metadata.PlayTime;
+        _totalAtLoad = _total;
+        LastLoaded = anew ? null : save;
+        Loaded?.Invoke(save);
     }
 
     /// <summary>Respawns the save's scene, or the scene loaded when the save names none, so nothing from before the load lingers.</summary>
