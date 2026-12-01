@@ -25,6 +25,25 @@ public sealed class TextLayoutTests : IDisposable
     }
 
     [Fact]
+    public void ShapesTheSameAfterTheGarbageCollectorMovesAndReusesMemory()
+    {
+        float before = _builder.Layout("Leave the cellar").Measure().X;
+
+        for (int round = 0; round < 3; round++)
+        {
+            GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
+            for (int index = 0; index < 64; index++)
+            {
+                byte[] garbage = GC.AllocateUninitializedArray<byte>(16 * 1024);
+                garbage.AsSpan().Fill(0xFF);
+            }
+        }
+
+        float after = _builder.Layout("Leave the cellar").Measure().X;
+        after.Should().Be(before);
+    }
+
+    [Fact]
     public void AddsTheLetterSpacingAfterEveryGlyph()
     {
         TextLayout plain = _builder.Layout("OBJECTIVES");

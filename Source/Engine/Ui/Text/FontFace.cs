@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 using HarfBuzzSharp;
 
 using SkiaSharp;
@@ -18,8 +20,7 @@ public sealed class FontFace : IDisposable
     private FontFace(byte[] data)
     {
         Id = Interlocked.Increment(ref _nextId);
-        using MemoryStream stream = new(data, writable: false);
-        _blob = Blob.FromStream(stream);
+        _blob = CreateBlob(data);
         _face = new Face(_blob, 0);
         Shaper = new Font(_face);
         Shaper.SetFunctionsOpenType();
@@ -71,6 +72,17 @@ public sealed class FontFace : IDisposable
             Edging = SKFontEdging.Antialias,
             BaselineSnap = true,
         };
+    }
+
+    /// <summary>
+    /// The font's bytes in native memory that HarfBuzz frees with the blob. HarfBuzzSharp's <c>Blob.FromStream</c> hands HarfBuzz an
+    /// unpinned managed array, which the garbage collector moves or frees while the face still reads it.
+    /// </summary>
+    private static unsafe Blob CreateBlob(byte[] data)
+    {
+        nint memory = (nint)NativeMemory.Alloc((nuint)data.Length);
+        data.CopyTo(new Span<byte>((void*)memory, data.Length));
+        return new Blob(memory, data.Length, MemoryMode.ReadOnly, () => NativeMemory.Free((void*)memory));
     }
 
     public void Dispose()
