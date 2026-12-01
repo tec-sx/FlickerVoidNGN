@@ -1,6 +1,7 @@
 using System.Numerics;
 
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Media;
 
 using FlickerVoid.Engine.Ui.Surfaces;
@@ -107,6 +108,46 @@ public sealed class UiSurfaceTests : IDisposable
         first.Should().Be(new PixelRect(0, 0, UiSurfaceTestsBuilder.Width, UiSurfaceTestsBuilder.Height), "nothing was drawn before");
         same.Should().Be(default(PixelRect), "nothing changed");
         surface.Changed.Should().Be(new PixelRect(0, 0, 100, 60), "only the panel took a new colour");
+    }
+
+    [Fact]
+    public void APartThatHidesLeavesItsPlaceClear()
+    {
+        UiSurface surface = _builder.Build();
+        surface.Draw();
+
+        _builder.Panel.IsVisible = false;
+        surface.Update(_builder.Input);
+        bool changed = surface.Draw();
+
+        changed.Should().BeTrue();
+        surface.Changed.Should().Be(new PixelRect(0, 0, 100, 60), "only its place");
+        UiSurfaceTestsBuilder.At(surface, 10, 10).A.Should().Be(0);
+    }
+
+    [Fact]
+    public void PartsOverOthersAreBlendedOverThem()
+    {
+        UiSurface surface = _builder.Build();
+        Border veil = new()
+        {
+            Width = 50,
+            Height = 50,
+            Background = new SolidColorBrush(Colors.Blue, 0.5),
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top,
+        };
+        ((Grid)surface.Content).Children.Add(veil);
+        surface.Update(_builder.Input);
+
+        surface.Draw();
+
+        (byte red, byte green, byte blue, byte alpha) = UiSurfaceTestsBuilder.At(surface, 10, 10);
+        red.Should().BeInRange(126, 129, "half the red panel shows through the veil");
+        green.Should().Be(0);
+        blue.Should().BeInRange(126, 129);
+        alpha.Should().Be(255);
+        UiSurfaceTestsBuilder.At(surface, 75, 10).Should().Be(((byte)255, (byte)0, (byte)0, (byte)255), "the panel beside the veil is as it was");
     }
 
     [Fact]
