@@ -25,9 +25,16 @@ internal sealed class PageSliderTestsBuilder : IDisposable
         </Grid>
         """;
 
+    private const string TextTemplate = """
+        <DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+          <TextBlock Text="{Binding StringFormat=Page {0}}" />
+        </DataTemplate>
+        """;
+
     private readonly InputState _input = new();
     private XamlView? _view;
     private bool _slide = true;
+    private bool _textPages;
 
     public PageSliderTestsBuilder()
     {
@@ -49,6 +56,21 @@ internal sealed class PageSliderTestsBuilder : IDisposable
     {
         _slide = false;
         return this;
+    }
+
+    /// <summary>Pages of text in place of the panels (One, Two and Three), each shown by a template as "Page" and its text.</summary>
+    public PageSliderTestsBuilder WithTextPages()
+    {
+        _textPages = true;
+        return this;
+    }
+
+    /// <summary>The text a page of text shows.</summary>
+    public string TextOf(string page)
+    {
+        Noesis.FrameworkElement view = Slider.FindView(page)!;
+        Noesis.TextBlock text = (Noesis.TextBlock)Noesis.VisualTreeHelper.GetChild(view, 0);
+        return text.Text;
     }
 
     /// <summary>Shows a page and runs a frame of the given length.</summary>
@@ -99,6 +121,12 @@ internal sealed class PageSliderTestsBuilder : IDisposable
         }
 
         slider.ItemsSource = new List<object> { A, B, C };
+        if (_textPages)
+        {
+            slider.ItemsSource = new List<object> { "One", "Two", "Three" };
+            slider.ItemTemplate = (Noesis.DataTemplate)Noesis.GUI.ParseXaml(TextTemplate);
+        }
+
         _view = new XamlView(content, 1280, 720);
         return _view;
     }

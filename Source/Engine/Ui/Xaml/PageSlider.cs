@@ -6,7 +6,8 @@ namespace FlickerVoid.Engine.Ui.Xaml;
 /// Shows one page of several and slides between them. When <see cref="SelectedItem"/> changes, the page arriving comes in from the
 /// side its place in <see cref="ItemsSource"/> gives (from the right for a page further on) while the page leaving goes out the
 /// other way, both moved by <see cref="Progress"/>, which the <see cref="Slide"/> storyboard animates from 0 to 1, so the theme sets
-/// the slide's length and easing. Each page's view is made from its data template the first time it shows and kept, hidden, after.
+/// the slide's length and easing. Each page's view is made from <see cref="ItemTemplate"/>, or the data template for its type, the
+/// first time it shows and kept, hidden, after.
 /// Only transforms move, and the slider clips its pages only while they slide. Its children are those views; it makes them itself.
 /// </summary>
 public sealed class PageSlider : Noesis.Grid
@@ -14,6 +15,12 @@ public sealed class PageSlider : Noesis.Grid
     public static readonly Noesis.DependencyProperty ItemsSourceProperty = Noesis.DependencyProperty.Register(
         nameof(ItemsSource),
         typeof(IEnumerable),
+        typeof(PageSlider),
+        new Noesis.PropertyMetadata(null));
+
+    public static readonly Noesis.DependencyProperty ItemTemplateProperty = Noesis.DependencyProperty.Register(
+        nameof(ItemTemplate),
+        typeof(Noesis.DataTemplate),
         typeof(PageSlider),
         new Noesis.PropertyMetadata(null));
 
@@ -41,7 +48,7 @@ public sealed class PageSlider : Noesis.Grid
         typeof(PageSlider),
         new Noesis.PropertyMetadata(false));
 
-    private readonly Dictionary<object, Noesis.ContentPresenter> _views = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<object, Noesis.ContentPresenter> _views = new();
     private Noesis.ContentPresenter? _arriving;
     private Noesis.ContentPresenter? _leaving;
     private float _direction = 1;
@@ -51,6 +58,13 @@ public sealed class PageSlider : Noesis.Grid
     {
         get => (IEnumerable?)GetValue(ItemsSourceProperty);
         set => SetValue(ItemsSourceProperty, value);
+    }
+
+    /// <summary>The template each page's view is made from; none takes the data template for the page's type.</summary>
+    public Noesis.DataTemplate? ItemTemplate
+    {
+        get => (Noesis.DataTemplate?)GetValue(ItemTemplateProperty);
+        set => SetValue(ItemTemplateProperty, value);
     }
 
     /// <summary>The page shown; none hides them all at once.</summary>
@@ -108,26 +122,6 @@ public sealed class PageSlider : Noesis.Grid
         view.RenderTransform = new Noesis.TranslateTransform { X = x };
     }
 
-    private static bool FocusFirst(Noesis.Visual parent)
-    {
-        int count = Noesis.VisualTreeHelper.GetChildrenCount(parent);
-        for (int index = 0; index < count; index++)
-        {
-            Noesis.Visual child = (Noesis.Visual)Noesis.VisualTreeHelper.GetChild(parent, index);
-            if (child is Noesis.UIElement { Focusable: true, IsVisible: true, IsEnabled: true } control && control.Focus())
-            {
-                return true;
-            }
-
-            if (FocusFirst(child))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     private void Show(object? page, object? previous)
     {
         if (_leaving is not null)
@@ -152,7 +146,7 @@ public sealed class PageSlider : Noesis.Grid
         if (FocusArriving && to is not null)
         {
             to.UpdateLayout();
-            FocusFirst(to);
+            Focusing.First(to);
         }
 
         Noesis.Storyboard? slide = Slide;
@@ -181,7 +175,7 @@ public sealed class PageSlider : Noesis.Grid
             return view;
         }
 
-        view = new Noesis.ContentPresenter { Content = page };
+        view = new Noesis.ContentPresenter { Content = page, ContentTemplate = ItemTemplate };
         _views[page] = view;
         Children.Add(view);
         return view;
@@ -197,12 +191,12 @@ public sealed class PageSlider : Noesis.Grid
         {
             foreach (object item in ItemsSource)
             {
-                if (ReferenceEquals(item, page))
+                if (Equals(item, page))
                 {
                     arriving = index;
                 }
 
-                if (ReferenceEquals(item, previous))
+                if (Equals(item, previous))
                 {
                     leaving = index;
                 }

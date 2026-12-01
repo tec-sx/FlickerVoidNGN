@@ -17,6 +17,17 @@ public sealed class PageSliderTests : IDisposable
     }
 
     [Fact]
+    public void MakesThePagesViewsFromItsItemTemplate()
+    {
+        _builder.WithTextPages();
+
+        _builder.Slider.SelectedItem = "Two";
+        _builder.Frame();
+
+        _builder.TextOf("Two").Should().Be("Page Two");
+    }
+
+    [Fact]
     public void SlidesAPageFurtherOnInFromTheRightAndTheOldOneOutToTheLeft()
     {
         _builder.Show(_builder.A);
