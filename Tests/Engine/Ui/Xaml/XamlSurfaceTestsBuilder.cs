@@ -33,6 +33,7 @@ internal sealed class XamlSurfaceTestsBuilder : IDisposable
     private readonly ILoggerFactory _loggerFactory;
     private IGraphicsDevice? _device;
     private XamlSurface? _surface;
+    private string? _xaml = Xaml;
 
     public XamlSurfaceTestsBuilder()
     {
@@ -86,6 +87,13 @@ internal sealed class XamlSurfaceTestsBuilder : IDisposable
         _logs.Errors.Should().BeEmpty("the device logged no errors");
     }
 
+    /// <summary>Holds the test assembly's <c>Views/Shapes.xaml</c> (an image and a text in Rajdhani) in place of the red panel.</summary>
+    public XamlSurfaceTestsBuilder WithShapes()
+    {
+        _xaml = null;
+        return this;
+    }
+
     private XamlSurface BuildSurface()
     {
         GraphicsDeviceOptions options = new() { Validation = true };
@@ -100,8 +108,19 @@ internal sealed class XamlSurfaceTestsBuilder : IDisposable
         }
 
         NoesisRuntime.Start(_loggerFactory.CreateLogger("Noesis"));
-        Noesis.FrameworkElement content = (Noesis.FrameworkElement)Noesis.GUI.ParseXaml(Xaml);
+        AssemblyResources.Use(typeof(XamlSurfaceTestsBuilder).Assembly);
+        Noesis.FrameworkElement content = LoadContent();
         _surface = new XamlSurface(_device, content, Width, Height);
         return _surface;
+    }
+
+    private Noesis.FrameworkElement LoadContent()
+    {
+        if (_xaml is not null)
+        {
+            return (Noesis.FrameworkElement)Noesis.GUI.ParseXaml(_xaml);
+        }
+
+        return (Noesis.FrameworkElement)Noesis.GUI.LoadXaml("Views/Shapes.xaml");
     }
 }

@@ -74,4 +74,31 @@ public sealed class XamlSurfaceTests : IDisposable
         _builder.Surface.Texture!.Description.Width.Should().Be(160);
         _builder.Surface.Texture!.Description.Height.Should().Be(100);
     }
+
+    [Fact]
+    public void ReadsImagesAndFontsFromTheAssembly()
+    {
+        _builder.WithShapes();
+
+        uint[] pixels = _builder.RenderFrame();
+
+        XamlSurfaceTestsBuilder.At(pixels, 10, 10).Should().Be(Red, "the image's top left quarter is red");
+        XamlSurfaceTestsBuilder.At(pixels, 30, 10).Should().Be(Lime);
+        XamlSurfaceTestsBuilder.At(pixels, 30, 30).Should().Be(0xFFFFFFFF);
+        Noesis.TextBlock text = (Noesis.TextBlock)_builder.Surface.Content.FindName("Text");
+        text.ActualWidth.Should().BeInRange(80, 120, "Rajdhani sets the line about 100 pixels wide at 17");
+        int lit = 0;
+        for (int y = 60; y < 85; y++)
+        {
+            for (int x = 0; x < 120; x++)
+            {
+                if ((XamlSurfaceTestsBuilder.At(pixels, x, y) >> 24) > 128)
+                {
+                    lit++;
+                }
+            }
+        }
+
+        lit.Should().BeGreaterThan(100, "the text's glyphs are drawn");
+    }
 }
