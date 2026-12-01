@@ -13,9 +13,10 @@ public static class AssemblyResources
     /// <summary>Sets Noesis's XAML, font and image providers to read from the assembly. Start <see cref="NoesisRuntime"/> first.</summary>
     public static void Use(Assembly assembly)
     {
-        Noesis.GUI.SetXamlProvider(new XamlFiles(assembly));
-        Noesis.GUI.SetFontProvider(new FontFiles(assembly));
-        Noesis.GUI.SetTextureProvider(new ImageFiles(assembly));
+        Resources resources = new(assembly);
+        Noesis.GUI.SetXamlProvider(new XamlFiles(resources));
+        Noesis.GUI.SetFontProvider(new FontFiles(resources));
+        Noesis.GUI.SetTextureProvider(new ImageFiles(resources));
     }
 
     /// <summary>The resource name a URI names: its path without a leading slash, a pack prefix or backslashes.</summary>
@@ -32,16 +33,49 @@ public static class AssemblyResources
         return Uri.UnescapeDataString(path.TrimStart('/'));
     }
 
-    private sealed class XamlFiles(Assembly assembly) : Noesis.XamlProvider
+    /// <summary>
+    /// An assembly's resources by path with forward slashes: MSBuild names them with the build machine's separator, so a resource
+    /// embedded on Windows is <c>Views\Shapes.xaml</c>.
+    /// </summary>
+    private sealed class Resources
+    {
+        private readonly Assembly _assembly;
+        private readonly Dictionary<string, string> _names = new(StringComparer.Ordinal);
+
+        public Resources(Assembly assembly)
+        {
+            _assembly = assembly;
+            foreach (string name in assembly.GetManifestResourceNames())
+            {
+                _names[name.Replace('\\', '/')] = name;
+            }
+        }
+
+        public string AssemblyName => _assembly.GetName().Name ?? "";
+
+        public IEnumerable<string> Names => _names.Keys;
+
+        public Stream? Open(string name)
+        {
+            if (!_names.TryGetValue(name, out string? resource))
+            {
+                return null;
+            }
+
+            return _assembly.GetManifestResourceStream(resource);
+        }
+    }
+
+    private sealed class XamlFiles(Resources resources) : Noesis.XamlProvider
     {
         public override Stream LoadXaml(Uri uri)
         {
             string name = ToName(uri);
-            return assembly.GetManifestResourceStream(name) ?? throw new FileNotFoundException($"No XAML named {name} in {assembly.GetName().Name}.");
+            return resources.Open(name) ?? throw new FileNotFoundException($"No XAML named {name} in {resources.AssemblyName}.");
         }
     }
 
-    private sealed class FontFiles(Assembly assembly) : Noesis.FontProvider
+    private sealed class FontFiles(Resources resources) : Noesis.FontProvider
     {
         public override void ScanFolder(Uri folder)
         {
@@ -51,7 +85,7 @@ public static class AssemblyResources
                 prefix += "/";
             }
 
-            foreach (string name in assembly.GetManifestResourceNames())
+            foreach (string name in resources.Names)
             {
                 if (!name.StartsWith(prefix, StringComparison.Ordinal))
                 {
@@ -71,16 +105,16 @@ public static class AssemblyResources
         {
             string prefix = ToName(folder).TrimEnd('/');
             string name = prefix.Length > 0 ? $"{prefix}/{filename}" : filename;
-            return assembly.GetManifestResourceStream(name) ?? throw new FileNotFoundException($"No font named {name} in {assembly.GetName().Name}.");
+            return resources.Open(name) ?? throw new FileNotFoundException($"No font named {name} in {resources.AssemblyName}.");
         }
     }
 
-    private sealed class ImageFiles(Assembly assembly) : Noesis.FileTextureProvider
+    private sealed class ImageFiles(Resources resources) : Noesis.FileTextureProvider
     {
         public override Stream OpenStream(Uri filename)
         {
             string name = ToName(filename);
-            return assembly.GetManifestResourceStream(name)!;
+            return resources.Open(name)!;
         }
     }
 }
