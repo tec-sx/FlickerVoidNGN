@@ -1,4 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!-- One Vulkan instance kept for the whole test program, so the driver is not unloaded between tests. -->
+  <ItemGroup>
+    <Compile Include="../../Shared/VulkanDriverFixture.cs" Link="Shared/VulkanDriverFixture.cs" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia.Themes.Fluent" />
     <PackageReference Include="Microsoft.Extensions.Logging" />
