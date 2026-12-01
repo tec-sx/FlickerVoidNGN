@@ -316,8 +316,10 @@ public sealed partial class MusicEditorViewModel : ObservableObject, IDisposable
         SoundList.Tick(elapsed);
         double units = Transport.UnitsIn(elapsed);
         Arrangement.Shots.Tick(units);
-        Arrangement.ShowShots();
-        Timeline.Invalidate();
+        if (Arrangement.ShowShots())
+        {
+            Timeline.Repaint();
+        }
 
         ChipText = DescribePlaying();
         StatusLine = DescribeStatus();

@@ -358,6 +358,24 @@ public sealed class ArrangementTimelineTests
     }
 
     [Fact]
+    public void SaysWhetherAShotsBlocksLookDifferent()
+    {
+        _builder.WithShot("KeyFound", "Key.ogg", 3, 7);
+        ArrangementTimeline arrangement = _builder.Build();
+        arrangement.ShowShots();
+
+        bool idle = arrangement.ShowShots();
+        arrangement.Shots.Handle(new MusicShotEvent(string.Empty, "KeyFound", MusicShotEventKind.Started, 0, 2, 0));
+        arrangement.Shots.Tick(1);
+        bool playing = arrangement.ShowShots();
+        bool again = arrangement.ShowShots();
+
+        idle.Should().BeFalse("nothing played");
+        playing.Should().BeTrue("the block playing filled");
+        again.Should().BeFalse("nothing moved since");
+    }
+
+    [Fact]
     public void CollapsesALayersOrAShotLayersLaneToItsName()
     {
         MusicLayer bass = _builder.WithLayer("Bass");

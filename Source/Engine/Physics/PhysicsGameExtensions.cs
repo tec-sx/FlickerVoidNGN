@@ -3,6 +3,7 @@ using System.Numerics;
 using Arch.Core;
 
 using FlickerVoid.Engine.Physics.Colliders;
+using FlickerVoid.Engine.Runtime.Entities;
 using FlickerVoid.Engine.Runtime.Greyboxes;
 using FlickerVoid.Engine.Runtime.Loop;
 using FlickerVoid.Engine.Runtime.Solids;
@@ -12,7 +13,7 @@ namespace FlickerVoid.Engine.Physics;
 /// <summary>Adds physics to a game.</summary>
 public static class PhysicsGameExtensions
 {
-    /// <summary>Runs a <see cref="PhysicsSystem"/> in the game's fixed steps, registers it as a service, lets scene files add "rigidBody", "staticBody" and "wheeledBody" components, and gives solid greyboxes static boxes while playing.</summary>
+    /// <summary>Runs a <see cref="PhysicsSystem"/> in the game's fixed steps, registers it as a service, lets scene files add "rigidBody", "staticBody" and "wheeledBody" components, gives solid greyboxes static boxes while playing, and draws moving bodies between their steps.</summary>
     public static IPhysicsSystem AddPhysics(this Game game)
     {
         IPhysicsSystem physics = new PhysicsSystem(game.World);
@@ -23,6 +24,8 @@ public static class PhysicsGameExtensions
         game.Spawner.Register("wheeledBody", PhysicsJsonContext.Default.WheeledBody);
         World world = game.World;
         game.Lifecycle.OnActivate((Entity entity, ref Greybox greybox) => AddGreyboxBody(world, entity, greybox));
+        game.Lifecycle.OnActivate((Entity entity, ref RigidBody _) => MotionSmoothing.Smooth(world, entity));
+        game.Lifecycle.OnActivate((Entity entity, ref WheeledBody _) => MotionSmoothing.Smooth(world, entity));
         return physics;
     }
 

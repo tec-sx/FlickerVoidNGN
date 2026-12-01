@@ -98,6 +98,8 @@ struct FrameData
     uint FogVolume;
     // How hard it rains, from 0 to 1 (LightingMood.Rain), which wets outdoor surfaces.
     float Rain;
+    // The buffer the light cull pass wrote the clusters into (LightCullPass.cs), else None: the frame buffer holds them.
+    uint ClusterBuffer;
     // The lit scene before glass was drawn over it (TransparentPass), which glass bends and blurs.
     uint Behind;
     // The world glossy surfaces reflect (LightingMood.Reflection), an equirectangular image with its mips, else None; the sampler
@@ -202,6 +204,7 @@ FrameData LoadFrame(uint index)
     frame.FogRange = buffer.Load<float>(576);
     frame.FogVolume = buffer.Load<uint>(580);
     frame.Rain = buffer.Load<float>(584);
+    frame.ClusterBuffer = buffer.Load<uint>(588);
     frame.Behind = buffer.Load<uint>(592);
     frame.Reflection = buffer.Load<uint>(596);
     frame.ReflectionSampler = buffer.Load<uint>(600);

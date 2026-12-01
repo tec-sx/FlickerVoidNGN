@@ -47,6 +47,26 @@ internal sealed class UiSurfaceTestsBuilder : IDisposable
         return _surface;
     }
 
+    /// <summary>Adds a control to the built surface's controls, over the panel and the button.</summary>
+    public T Add<T>(T control)
+        where T : Control
+    {
+        Grid root = (Grid)_surface!.Content;
+        root.Children.Add(control);
+        return control;
+    }
+
+    /// <summary>Hands the surface a press and a release of the left button where the mouse is, a frame each.</summary>
+    public void Click()
+    {
+        Input.PressButton(Silk.NET.Input.MouseButton.Left);
+        _surface!.Update(Input);
+        Input.EndFrame();
+        Input.ReleaseButton(Silk.NET.Input.MouseButton.Left);
+        _surface.Update(Input);
+        Input.EndFrame();
+    }
+
     /// <summary>The pixel at a point of the surface's last drawing, with premultiplied alpha.</summary>
     public static (byte R, byte G, byte B, byte A) At(UiSurface surface, int x, int y)
     {

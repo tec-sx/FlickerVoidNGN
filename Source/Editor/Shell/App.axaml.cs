@@ -52,7 +52,7 @@ public sealed partial class App : Application
             }
             else
             {
-                desktop.MainWindow = CreateEditor(Options.Content, Options.Scene, Options.Game, Options.GameProject, Options.Solution, Options.Code);
+                desktop.MainWindow = CreateEditor(Options.Content, Options.Scene, Options.Game, Options.GameProject, Options.Solution, Options.Code, Options.Project);
             }
         }
 
@@ -69,7 +69,7 @@ public sealed partial class App : Application
         ProjectPickerWindow window = new() { DataContext = picker };
         picker.Opened += project =>
         {
-            Window editor = CreateEditor(project.ContentFolder, project.StartupScene, project.Program, project.Game, project.Solution, project.CodeFolder);
+            Window editor = CreateEditor(project.ContentFolder, project.StartupScene, project.Program, project.Game, project.Solution, project.CodeFolder, project.File);
             desktop.MainWindow = editor;
             editor.Show();
             window.Close();
@@ -77,7 +77,7 @@ public sealed partial class App : Application
         return window;
     }
 
-    private Window CreateEditor(string content, string? scene, string? game, string? gameProject, string? solution, string? code)
+    private Window CreateEditor(string content, string? scene, string? game, string? gameProject, string? solution, string? code, string? projectFile)
     {
         UnsavedContent unsaved = new(new ContentManager(content));
         IReadOnlyList<IGameModule> modules = [];
@@ -121,7 +121,15 @@ public sealed partial class App : Application
         ScenePlayer? player = null;
         if (game is not null)
         {
-            player = new ScenePlayer(_scene, game, new ProcessGameLauncher());
+            string title = "";
+            string? splash = null;
+            if (projectFile is not null)
+            {
+                title = Path.GetFileNameWithoutExtension(projectFile);
+                splash = EditorProject.ReadSplash(projectFile);
+            }
+
+            player = new ScenePlayer(_scene, game, new ProcessGameLauncher()) { Title = title, SplashImage = splash };
         }
 
         string? codeFolder = null;

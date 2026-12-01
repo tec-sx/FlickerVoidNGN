@@ -43,6 +43,12 @@ public interface ICommandList : IDisposable
     /// <summary>Copies a whole mip level of the texture from rows padded to <see cref="PixelFormatExtensions.GetCopyRowPitch"/>.</summary>
     void CopyBufferToTexture(IBuffer source, long sourceOffset, ITexture destination, int mipLevel = 0);
 
+    /// <summary>
+    /// Copies a rectangle into the top level of the texture, from rows as wide as the rectangle padded to
+    /// <see cref="PixelFormatExtensions.GetCopyRowPitch"/>, such as the part of an interface that changed.
+    /// </summary>
+    void CopyBufferToTexture(IBuffer source, long sourceOffset, ITexture destination, int x, int y, int width, int height);
+
     /// <summary>Copies a whole mip level of the texture into rows padded to <see cref="PixelFormatExtensions.GetCopyRowPitch"/>.</summary>
     void CopyTextureToBuffer(ITexture source, IBuffer destination, long destinationOffset, int mipLevel = 0);
 
@@ -58,6 +64,12 @@ public interface ICommandList : IDisposable
     /// atlas; the source must be in the CopySource state and the destination in CopyDestination.
     /// </summary>
     void CopyTextureRegion(ITexture source, ITexture destination, int x, int y, int width, int height);
+
+    /// <summary>
+    /// Copies a rectangle of a texture's top level to another place in another texture of the same format, such as a tile moved
+    /// within a shadow atlas through a scratch texture; the source must be in the CopySource state and the destination in CopyDestination.
+    /// </summary>
+    void CopyTextureRegion(ITexture source, int sourceX, int sourceY, ITexture destination, int destinationX, int destinationY, int width, int height);
 
     void BeginRendering(ReadOnlySpan<ColorTarget> colorTargets, DepthTarget? depthTarget = null);
 

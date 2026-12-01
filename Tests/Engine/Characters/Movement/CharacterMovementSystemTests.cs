@@ -42,6 +42,17 @@ public sealed class CharacterMovementSystemTests : IDisposable
     }
 
     [Fact]
+    public void IsDrawnBetweenItsStepsWhilePlaying()
+    {
+        _builder.Build();
+        Entity hero = _builder.Spawn(Walker)[0];
+
+        _builder.Game.Lifecycle.Play(_builder.Game.World);
+
+        _builder.Game.World.Has<SmoothedMotion>(hero).Should().BeTrue("it moves in fixed steps, and frames come faster");
+    }
+
+    [Fact]
     public void ASavedCharacterWalksOnWhereItWasGoingAfterALoad()
     {
         _builder.Build();

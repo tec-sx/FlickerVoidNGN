@@ -104,6 +104,7 @@ public sealed class SceneRenderer : IDisposable
         Pipeline.Add(new SkinningPass(device, shaders, _meshes, _materials));
         Pipeline.Add(new InstancingPass(device, shaders, _meshes, _materials));
         Pipeline.Add(new LightGatherPass());
+        Pipeline.Add(new LightCullPass(device, shaders, MaxFramesInFlight));
         Pipeline.Add(new ShadowPass(device, shaders));
         Pipeline.Add(new RayTracingPass(device));
         Pipeline.Add(_probePass);
@@ -141,6 +142,9 @@ public sealed class SceneRenderer : IDisposable
 
     /// <summary>Whether point and spot lights light the scene; switch it off to judge the sun and ambient light alone.</summary>
     public bool LocalLights { get; set; } = true;
+
+    /// <summary>Whether the GPU sorts the lights into the light clusters each frame, else the CPU (<see cref="Lighting.LightClusters"/>).</summary>
+    public bool GpuLightClusters { get; set; } = true;
 
     /// <summary>Whether the irradiance volume's probes add bounced light.</summary>
     public bool Probes { get; set; } = true;
@@ -353,6 +357,7 @@ public sealed class SceneRenderer : IDisposable
         context.View = CameraView.Create(camera, cameraTransform, width, height);
         context.Mood = Mood;
         context.LocalLights = LocalLights;
+        context.GpuLightClusters = GpuLightClusters;
         context.Probes = Probes;
         context.LiveProbes = LiveProbes;
         context.ProbesFrom = ProbesFrom?._probePass;

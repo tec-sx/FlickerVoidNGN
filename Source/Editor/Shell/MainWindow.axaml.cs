@@ -40,6 +40,8 @@ public sealed partial class MainWindow : Window
 
     private TimeSpan? _lastMusicFrame;
 
+    private SplashWindow? _gameSplash;
+
     /// <summary>Ctrl+K opens the command palette in the middle of the window.</summary>
     private void HandlePaletteKeyDown(object? sender, KeyEventArgs e)
     {
@@ -75,6 +77,9 @@ public sealed partial class MainWindow : Window
         this.GetControl<EntityTreeView>("EntityTree").DeleteRequested += HandleOutlineDelete;
         UndoShortcuts.Attach(this, FindHistory);
         AddHandler(KeyDownEvent, HandlePaletteKeyDown, RoutingStrategies.Tunnel);
+#if DEBUG
+        RedrawDiagnostics.Attach(this);
+#endif
         AddHandler(GotFocusEvent, (_, _) => TrackSidePanelFocus(), RoutingStrategies.Bubble, handledEventsToo: true);
     }
 
@@ -157,6 +162,11 @@ public sealed partial class MainWindow : Window
             main.AskUnsaved = AskUnsaved;
             main.PropertyChanged += (_, args) =>
             {
+                if (args.PropertyName == nameof(MainWindowViewModel.GameSplash))
+                {
+                    ShowGameSplash(main.GameSplash);
+                }
+
                 if (args.PropertyName == nameof(MainWindowViewModel.Music))
                 {
                     RequestMusicFrame();
@@ -191,6 +201,20 @@ public sealed partial class MainWindow : Window
 
         _lastMusicFrame = time;
         RequestMusicFrame();
+    }
+
+    /// <summary>Shows the project's splash over the editor while the played game starts, and closes it once the game shows.</summary>
+    private void ShowGameSplash(SplashViewModel? splash)
+    {
+        _gameSplash?.Close();
+        _gameSplash = null;
+        if (splash is null)
+        {
+            return;
+        }
+
+        _gameSplash = new SplashWindow { DataContext = splash };
+        _gameSplash.Show(this);
     }
 
     /// <summary>Starts the editor again on the project chosen with Open Project, as Unreal does, since a run loads one game's code.</summary>

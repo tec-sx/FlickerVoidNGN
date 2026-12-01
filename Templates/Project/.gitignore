@@ -3,3 +3,5 @@ artifacts/
 .vs/
 .idea/
 *.user
+# The local solution the editor's Open in Visual Studio writes, with the engine's projects in it.
+*.Local.slnx

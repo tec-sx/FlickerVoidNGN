@@ -92,7 +92,9 @@ public sealed class TimeRuler : TimelineControl
         }
     }
 
-    public override void Render(DrawingContext context)
+    protected override bool DrawsPosition => true;
+
+    protected override void Draw(DrawingContext context)
     {
         double strip = StripHeight;
         StyledColors colors = StyledColors.Read(this);

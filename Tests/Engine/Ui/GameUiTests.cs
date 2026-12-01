@@ -82,6 +82,23 @@ public sealed class GameUiTests : IDisposable
     }
 
     [Fact]
+    public void KeepsWhatDidNotChangeWhenOnlyAPartChanges()
+    {
+        _builder.RenderFrame();
+        _builder.Panel.Background = Brushes.Lime;
+        _builder.RenderFrame();
+
+        _builder.Panel.Width = 50;
+        uint[] narrowed = _builder.RenderFrame();
+        uint[] kept = _builder.RenderFrame();
+
+        GameUiTestsBuilder.At(narrowed, 10, 10).Should().Be(0xFF00FF00, "the panel kept the colour of the frame before");
+        GameUiTestsBuilder.At(narrowed, 75, 10).Should().Be(GameUiTestsBuilder.Scene, "the part the panel left shows the scene again");
+        GameUiTestsBuilder.At(kept, 10, 10).Should().Be(0xFF00FF00);
+        GameUiTestsBuilder.At(kept, 160, 100).Should().Be(GameUiTestsBuilder.Scene);
+    }
+
+    [Fact]
     public void DrawsItsShownStagesOverItsControlsInsideTheirViews()
     {
         _builder.WithStage();

@@ -18,6 +18,16 @@ public sealed class PathSystemTests : IDisposable
     public void Dispose() => _builder.Dispose();
 
     [Fact]
+    public void BuildsTheGroundOnTheFirstTickBeforeAnyoneAsksForAPath()
+    {
+        PathSystem paths = _builder.WithFloor().Build();
+
+        _builder.Run(1f / 60);
+
+        paths.Mesh.Should().NotBeNull("the first walk must not wait for the whole ground to be built");
+    }
+
+    [Fact]
     public void GoesStraightWhenNothingIsInTheWay()
     {
         PathSystem paths = _builder.WithFloor().Build();

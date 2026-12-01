@@ -72,6 +72,7 @@ public sealed partial class ViewportOverlay : UserControl
     {
         private readonly TextBlock _name = new() { FontWeight = FontWeight.SemiBold, FontSize = 12 };
         private readonly StackPanel _asks = new() { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 6 };
+        private readonly TranslateTransform _move = new();
         private MusicAreaLabel? _shown;
 
         public AreaChip()
@@ -79,7 +80,8 @@ public sealed partial class ViewportOverlay : UserControl
             StackPanel text = new() { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8 };
             text.Children.Add(_name);
             text.Children.Add(_asks);
-            Chip = new Border { Child = text };
+            // Moved by a transform, so following the camera draws the chip again without laying the overlay out.
+            Chip = new Border { Child = text, RenderTransform = _move };
             Chip.Classes.Add("areaChip");
         }
 
@@ -100,8 +102,8 @@ public sealed partial class ViewportOverlay : UserControl
                 ShowAsks(label.Asks);
             }
 
-            Canvas.SetLeft(Chip, label.X - 40);
-            Canvas.SetTop(Chip, label.Y - 24);
+            _move.X = label.X - 40;
+            _move.Y = label.Y - 24;
         }
 
         /// <summary>A tag per ask, the part after its last dot, in its colour, or faint when nothing open brings it in.</summary>

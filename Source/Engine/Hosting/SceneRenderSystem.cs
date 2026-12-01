@@ -35,6 +35,7 @@ public sealed class SceneRenderSystem : ISystem<GameTime>
     private readonly Stopwatch _clock = new();
     private readonly IFrameOverlay? _overlay;
     private LightingMood? _sourceMood;
+    private bool _presented;
     private bool _disposed;
 
     public SceneRenderSystem(IGameWindow window, IGraphicsDevice device, World world, Func<PixelFormat, SceneRenderer> createRenderer, int frameLimit, Func<PixelFormat, SceneRenderer, IFrameOverlay?> createOverlay)
@@ -57,6 +58,9 @@ public sealed class SceneRenderSystem : ISystem<GameTime>
 
     public SceneRenderer Renderer => _renderer;
 
+    /// <summary>Raised once, when the first frame has been sent to the window.</summary>
+    public event Action? FirstFramePresented;
+
     public IFrameOverlay? Overlay => _overlay;
 
     /// <summary>Whether the window's frames wait for the display's refresh (<see cref="ISwapchain.VSync"/>).</summary>
@@ -73,6 +77,9 @@ public sealed class SceneRenderSystem : ISystem<GameTime>
     /// object than the frame before gave, so a mood tweaked in place, as the debug panel does, stays until the source's changes.
     /// </summary>
     public Func<LightingMood>? MoodSource { get; set; }
+
+    /// <summary>Where it notes the time its interface, drawing and wait for the screen take each frame; null notes nothing.</summary>
+    public FrameTimes? Times { get; init; }
 
     /// <summary>Whether Escape closes the window; a game that gives Escape to its own menus turns it off and closes the window itself.</summary>
     public bool CloseOnEscape { get; set; } = true;
@@ -114,7 +121,10 @@ public sealed class SceneRenderSystem : ISystem<GameTime>
         }
 
         TakeMood();
+        long start = Stopwatch.GetTimestamp();
         _overlay?.Update((float)t.Elapsed.TotalSeconds);
+        TimeSpan overlayElapsed = Stopwatch.GetElapsedTime(start);
+        Times?.AddInterface(overlayElapsed.TotalMilliseconds);
         if (visible)
         {
             Render();
@@ -168,20 +178,34 @@ public sealed class SceneRenderSystem : ISystem<GameTime>
 
     private void Render()
     {
+        long start = Stopwatch.GetTimestamp();
         ITexture backBuffer = _swapchain.AcquireNextTexture();
         ICommandList commands = _commandLists[Frames % FramesInFlight];
         commands.Begin();
+        long drawing = Stopwatch.GetTimestamp();
+        Times?.AddWaiting(Stopwatch.GetElapsedTime(start, drawing).TotalMilliseconds);
         _renderer.Render(commands, _world, backBuffer);
         if (_overlay is not null)
         {
+            long overlay = Stopwatch.GetTimestamp();
             commands.BeginTimer("Overlay");
             _overlay.Draw(commands, backBuffer);
             commands.EndTimer();
+            Times?.AddInterface(Stopwatch.GetElapsedTime(overlay).TotalMilliseconds);
+            drawing += Stopwatch.GetTimestamp() - overlay;
         }
 
         commands.Barrier(backBuffer, ResourceState.Present);
         commands.End();
         _device.Submit(commands);
+        long presenting = Stopwatch.GetTimestamp();
+        Times?.AddDrawing(Stopwatch.GetElapsedTime(drawing, presenting).TotalMilliseconds);
         _swapchain.Present();
+        Times?.AddWaiting(Stopwatch.GetElapsedTime(presenting).TotalMilliseconds);
+        if (!_presented)
+        {
+            _presented = true;
+            FirstFramePresented?.Invoke();
+        }
     }
 }

@@ -459,9 +459,9 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
             return;
         }
 
-        if (!IsEffectivelyVisible)
+        // Hidden behind another editor, or the game plays the scene: nothing is drawn, and the loop only looks again now and then.
+        if (!IsEffectivelyVisible || ViewModel is { IsGameRunning: true })
         {
-            // Hidden behind another editor: nothing is drawn, and the loop only looks again now and then.
             _clock.Restart();
             DispatcherTimer.RunOnce(QueueNextFrame, HiddenInterval, DispatcherPriority.Background);
             return;

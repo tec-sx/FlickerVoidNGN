@@ -69,7 +69,7 @@ public sealed class TimelineLanes : TimelineControl
         return new Size(0, height);
     }
 
-    public override void Render(DrawingContext context)
+    protected override void Draw(DrawingContext context)
     {
         Rect bounds = new(Bounds.Size);
         StyledColors colors = StyledColors.Read(this);

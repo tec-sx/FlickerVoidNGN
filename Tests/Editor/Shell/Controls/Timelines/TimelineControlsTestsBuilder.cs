@@ -43,6 +43,14 @@ internal sealed class TimelineControlsTestsBuilder
 
     public static void Settle() => Dispatcher.UIThread.RunJobs();
 
+    /// <summary>Lets the window lay out and draw a frame.</summary>
+    public static void Draw()
+    {
+        Settle();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Settle();
+    }
+
     /// <summary>Presses, drags and releases the left button between two points of the control.</summary>
     public void Drag(Control control, Point from, Point to, RawInputModifiers modifiers = RawInputModifiers.None)
     {

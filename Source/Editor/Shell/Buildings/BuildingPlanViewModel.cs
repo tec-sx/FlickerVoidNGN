@@ -63,7 +63,7 @@ public sealed partial class BuildingPlanViewModel : ObservableObject, IDisposabl
     public BuildingToolViewModel Tool { get; }
 
     /// <summary>The labels over the view, placed for this frame's camera.</summary>
-    public ObservableCollection<PlanLabelView> Labels { get; } = [];
+    public PlanLabels Labels { get; } = [];
 
     /// <summary>The snap steps offered in the mode bar, in metres.</summary>
     public IReadOnlyList<float> SnapSteps { get; } = [0.05f, 0.1f, 0.25f, 0.5f, 1];
@@ -358,7 +358,6 @@ public sealed partial class BuildingPlanViewModel : ObservableObject, IDisposabl
         _labelYaw = _camera.Yaw;
         _labelPitch = _camera.Pitch;
         _labelDistance = _camera.PivotDistance;
-        Labels.Clear();
         Vector3 eye = _camera.Forward;
         List<PlanLabel> seen = [];
         List<PlanTag> tags = [];
@@ -382,8 +381,10 @@ public sealed partial class BuildingPlanViewModel : ObservableObject, IDisposabl
         for (int index = 0; index < seen.Count; index++)
         {
             PlanLabel label = seen[index];
-            Labels.Add(new PlanLabelView(placed[index].X, placed[index].Y, label.Title, label.Detail, label.Kind));
+            Labels.Place(index, placed[index].X, placed[index].Y, label.Title, label.Detail, label.Kind);
         }
+
+        Labels.Trim(seen.Count);
     }
 
     /// <summary>

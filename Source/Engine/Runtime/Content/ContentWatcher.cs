@@ -105,7 +105,7 @@ public sealed class ContentWatcher : ISystem<GameTime>
         {
             if (!folder.Engine)
             {
-                _schemas?.Write(folder.Source);
+                _ = _schemas?.WriteInBackground(folder.Source);
             }
         }
 

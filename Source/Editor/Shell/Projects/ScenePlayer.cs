@@ -11,21 +11,28 @@ namespace FlickerVoid.Editor.Projects;
 /// Plays the open scene in the project's game as the viewport shows it, without saving anything: the world and, when given,
 /// a lighting mood are written to <c>.play/&lt;scene&gt;.fvscene</c> and <c>.play/&lt;scene&gt;.fvmood</c> in the built content
 /// folder, outside the source folders, and the game runs them with <c>--scene</c> and <c>--mood</c>. A mood given names every
-/// value, so it covers the scene's environment; without one the game draws the scene's own mood and environment.
+/// value, so it covers the scene's environment; without one the game draws the scene's own mood and environment. The game is
+/// asked to say when it shows (<c>--ready</c>), so the editor's splash can wait for it.
 /// </summary>
 public sealed class ScenePlayer(EditorScene scene, string program, IGameLauncher launcher)
 {
     public const string PlayFolder = ".play";
 
+    /// <summary>The project's name, which the splash shows while the game starts.</summary>
+    public string Title { get; init; } = "";
+
+    /// <summary>The image the project names for its splash; null shows the editor's star.</summary>
+    public string? SplashImage { get; init; }
+
     /// <summary>
-    /// Starts the game on the world, lit by <paramref name="mood"/> or, without one, as the scene's files light it; false when
+    /// Starts the game on the world, lit by <paramref name="mood"/> or, without one, as the scene's files light it; null when
     /// the world has no scene file to play.
     /// </summary>
-    public bool Play(LightingMood? mood)
+    public RunningGame? Play(LightingMood? mood)
     {
         if (scene.Capture() is not { } contents)
         {
-            return false;
+            return null;
         }
 
         string fileName = Path.GetFileName(scene.ScenePath)!;
@@ -41,8 +48,8 @@ public sealed class ScenePlayer(EditorScene scene, string program, IGameLauncher
             arguments.Add(moodPath);
         }
 
-        launcher.Launch(program, arguments);
-        return true;
+        arguments.Add("--ready");
+        return launcher.Start(program, arguments);
     }
 
     private void Write(string path, byte[] contents)

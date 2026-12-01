@@ -224,6 +224,25 @@ internal sealed unsafe class VulkanCommandList : ICommandList
         _vk.CmdCopyBufferToImage(Handle, from.Handle, to.Handle, ImageLayout.TransferDstOptimal, 1, &region);
     }
 
+    public void CopyBufferToTexture(IBuffer source, long sourceOffset, ITexture destination, int x, int y, int width, int height)
+    {
+        VulkanBuffer from = (VulkanBuffer)source;
+        VulkanTexture to = (VulkanTexture)destination;
+        PixelFormat format = to.Description.Format;
+        int pitch = format.GetCopyRowPitch(width);
+        ImageSubresourceLayers level = new(to.Aspect, 0, 0, 1);
+        BufferImageCopy region = new()
+        {
+            BufferOffset = (ulong)sourceOffset,
+            BufferRowLength = (uint)(pitch / format.GetBytesPerPixel()),
+            BufferImageHeight = (uint)height,
+            ImageSubresource = level,
+            ImageOffset = new Offset3D(x, y, 0),
+            ImageExtent = new Extent3D((uint)width, (uint)height, 1),
+        };
+        _vk.CmdCopyBufferToImage(Handle, from.Handle, to.Handle, ImageLayout.TransferDstOptimal, 1, &region);
+    }
+
     public void CopyTextureToBuffer(ITexture source, IBuffer destination, long destinationOffset, int mipLevel = 0)
     {
         VulkanTexture from = (VulkanTexture)source;
@@ -247,13 +266,19 @@ internal sealed unsafe class VulkanCommandList : ICommandList
 
     public void CopyTextureRegion(ITexture source, ITexture destination, int x, int y, int width, int height)
     {
+        CopyTextureRegion(source, x, y, destination, x, y, width, height);
+    }
+
+    public void CopyTextureRegion(ITexture source, int sourceX, int sourceY, ITexture destination, int destinationX, int destinationY, int width, int height)
+    {
         VulkanTexture from = (VulkanTexture)source;
         VulkanTexture to = (VulkanTexture)destination;
         ImageSubresourceLayers fromLevel = new(from.Aspect, 0, 0, 1);
         ImageSubresourceLayers toLevel = new(to.Aspect, 0, 0, 1);
-        Offset3D offset = new(x, y, 0);
+        Offset3D fromOffset = new(sourceX, sourceY, 0);
+        Offset3D toOffset = new(destinationX, destinationY, 0);
         Extent3D extent = new((uint)width, (uint)height, 1);
-        ImageCopy region = new() { SrcSubresource = fromLevel, SrcOffset = offset, DstSubresource = toLevel, DstOffset = offset, Extent = extent };
+        ImageCopy region = new() { SrcSubresource = fromLevel, SrcOffset = fromOffset, DstSubresource = toLevel, DstOffset = toOffset, Extent = extent };
         _vk.CmdCopyImage(Handle, from.Handle, ImageLayout.TransferSrcOptimal, to.Handle, ImageLayout.TransferDstOptimal, 1, &region);
     }
 

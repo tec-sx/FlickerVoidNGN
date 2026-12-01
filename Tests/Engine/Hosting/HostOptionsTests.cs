@@ -36,6 +36,16 @@ public sealed class HostOptionsTests
     }
 
     [Fact]
+    public void ReportsTheFirstFrameWhenAsked()
+    {
+        HostOptions asked = new HostOptionsTestsBuilder().WithArguments("--ready").Build();
+        HostOptions plain = new HostOptionsTestsBuilder().Build();
+
+        asked.ReportsReady.Should().BeTrue("the editor's Play waits for the line to close its splash");
+        plain.ReportsReady.Should().BeFalse();
+    }
+
+    [Fact]
     public void RejectsAnUnknownOption()
     {
         HostOptionsTestsBuilder builder = new HostOptionsTestsBuilder().WithArguments("--fast");

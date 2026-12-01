@@ -97,4 +97,38 @@ public sealed class LightClustersTests
         clusters.GetLights(LightClusters.TilesX - 1, 4, slice).ToArray().Should().Equal(0u);
         clusters.GetLights(LightClusters.TilesX / 2, 4, slice).Length.Should().Be(0, "the light sits at the right edge of the view");
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void GivesEveryClusterTheLightsWhoseSphereTouchesItsBox(bool perspective)
+    {
+        if (perspective)
+        {
+            _builder.WithPerspective(60);
+        }
+
+        _builder.WithScatteredLights(200);
+
+        LightClusters clusters = _builder.Build();
+
+        for (int cluster = 0; cluster < LightClusters.Count; cluster++)
+        {
+            ClusterRange range = clusters.Ranges[cluster];
+            uint[] lights = clusters.Indices.Slice((int)range.Offset, (int)range.Count).ToArray();
+            lights.Should().Equal(_builder.Reaching(cluster), $"cluster {cluster} lists the lights touching its box, in order");
+        }
+    }
+
+    [Fact]
+    public void FollowsALightThatMovedSinceTheLastBuild()
+    {
+        LightClusters clusters = _builder.WithLight(Vector3.Zero, 0.4f).Build();
+        int slice = clusters.GetSlice(LightClustersTestsBuilder.CameraZ);
+
+        _builder.Rebuild(clusters, 0, new Vector3(-6, 0, 0));
+
+        clusters.GetLights(7, 4, slice).Length.Should().Be(0);
+        clusters.GetLights(1, 4, slice).ToArray().Should().Equal(0u);
+    }
 }

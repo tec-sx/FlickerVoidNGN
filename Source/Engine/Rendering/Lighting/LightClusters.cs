@@ -19,7 +19,18 @@ public sealed class LightClusters
 
     private readonly ClusterRange[] _ranges = new ClusterRange[Count];
     private readonly List<uint> _indices = [];
+    private readonly Vector3[] _boxMin = new Vector3[Count];
+    private readonly Vector3[] _boxMax = new Vector3[Count];
+    private readonly int[] _counts = new int[Count];
+    private readonly List<(int Cluster, uint Light)> _pairs = [];
     private Vector4[] _viewLights = [];
+    private LightBounds[] _lastLights = [];
+    private Matrix4x4 _lastView;
+    private Matrix4x4 _lastProjection;
+    private CameraProjection _lastProjectionKind;
+    private float _lastNear;
+    private float _lastFar;
+    private bool _built;
 
     /// <summary>Whether slices split the logarithm of the depth (perspective) or the depth itself (orthographic).</summary>
     public bool LogarithmicSlices { get; private set; }
@@ -35,23 +46,27 @@ public sealed class LightClusters
     /// <summary>The indices of the lights given to <see cref="Build"/>, cluster after cluster.</summary>
     public ReadOnlySpan<uint> Indices => CollectionsMarshal.AsSpan(_indices);
 
-    /// <summary>Sorts the lights into the clusters of the camera's view, replacing the last build.</summary>
+    /// <summary>
+    /// Sorts the lights into the clusters of the camera's view, replacing the last build; a build with the same camera, view and
+    /// lights as the last keeps it. Each light visits only the clusters of the slices and tiles its sphere can reach.
+    /// </summary>
     public void Build(in Camera camera, in CameraView view, ReadOnlySpan<LightBounds> lights)
     {
+        if (IsSameAsLast(camera, view, lights))
+        {
+            return;
+        }
+
+        Remember(camera, view, lights);
         float near = camera.NearPlane;
         float far = camera.FarPlane;
-        LogarithmicSlices = camera.Projection == CameraProjection.Perspective;
-        if (LogarithmicSlices)
-        {
-            float logRange = MathF.Log(far / near);
-            SliceScale = Slices / logRange;
-            SliceBias = -Slices * MathF.Log(near) / logRange;
-        }
-        else
-        {
-            SliceScale = Slices / (far - near);
-            SliceBias = -Slices * near / (far - near);
-        }
+        ClusterSlicing slicing = ClusterSlicing.Of(camera);
+        LogarithmicSlices = slicing.Logarithmic;
+        SliceScale = slicing.Scale;
+        SliceBias = slicing.Bias;
+
+        Vector2 extent = new(1 / view.Projection.M11, 1 / view.Projection.M22);
+        PlaceBoxes(near, far, extent);
 
         if (_viewLights.Length < lights.Length)
         {
@@ -65,34 +80,13 @@ public sealed class LightClusters
             viewLights[index] = new Vector4(center.X, center.Y, -center.Z, lights[index].Range);
         }
 
-        _indices.Clear();
-        Vector2 extent = new(1 / view.Projection.M11, 1 / view.Projection.M22);
-        for (int slice = 0; slice < Slices; slice++)
+        _pairs.Clear();
+        for (int light = 0; light < viewLights.Length; light++)
         {
-            float sliceNear = GetSliceStart(slice, near, far);
-            float sliceFar = GetSliceStart(slice + 1, near, far);
-            for (int tileY = 0; tileY < TilesY; tileY++)
-            {
-                for (int tileX = 0; tileX < TilesX; tileX++)
-                {
-                    GetTileBounds(tileX, tileY, sliceNear, sliceFar, extent, out Vector3 min, out Vector3 max);
-                    int first = _indices.Count;
-                    for (int light = 0; light < viewLights.Length; light++)
-                    {
-                        Vector4 sphere = viewLights[light];
-                        Vector3 center = new(sphere.X, sphere.Y, sphere.Z);
-                        Vector3 closest = Vector3.Clamp(center, min, max);
-                        if (Vector3.DistanceSquared(closest, center) <= sphere.W * sphere.W)
-                        {
-                            _indices.Add((uint)light);
-                        }
-                    }
-
-                    int cluster = GetIndex(tileX, tileY, slice);
-                    _ranges[cluster] = new ClusterRange((uint)first, (uint)(_indices.Count - first));
-                }
-            }
+            AddReachedClusters(viewLights[light], (uint)light, near, far);
         }
+
+        Sort();
     }
 
     /// <summary>The slice holding a view depth (distance in front of the camera), clamped to the grid.</summary>
@@ -115,6 +109,122 @@ public sealed class LightClusters
         int cluster = GetIndex(tileX, tileY, slice);
         ClusterRange range = _ranges[cluster];
         return Indices.Slice((int)range.Offset, (int)range.Count);
+    }
+
+    private bool IsSameAsLast(in Camera camera, in CameraView view, ReadOnlySpan<LightBounds> lights)
+    {
+        bool sameCamera = camera.Projection == _lastProjectionKind && camera.NearPlane == _lastNear && camera.FarPlane == _lastFar;
+        return _built && sameCamera && view.View == _lastView && view.Projection == _lastProjection && lights.SequenceEqual(_lastLights);
+    }
+
+    private void Remember(in Camera camera, in CameraView view, ReadOnlySpan<LightBounds> lights)
+    {
+        _built = true;
+        _lastProjectionKind = camera.Projection;
+        _lastNear = camera.NearPlane;
+        _lastFar = camera.FarPlane;
+        _lastView = view.View;
+        _lastProjection = view.Projection;
+        if (_lastLights.Length != lights.Length)
+        {
+            _lastLights = new LightBounds[lights.Length];
+        }
+
+        lights.CopyTo(_lastLights);
+    }
+
+    private void PlaceBoxes(float near, float far, Vector2 extent)
+    {
+        for (int slice = 0; slice < Slices; slice++)
+        {
+            float sliceNear = GetSliceStart(slice, near, far);
+            float sliceFar = GetSliceStart(slice + 1, near, far);
+            for (int tileY = 0; tileY < TilesY; tileY++)
+            {
+                for (int tileX = 0; tileX < TilesX; tileX++)
+                {
+                    int cluster = GetIndex(tileX, tileY, slice);
+                    GetTileBounds(tileX, tileY, sliceNear, sliceFar, extent, out _boxMin[cluster], out _boxMax[cluster]);
+                }
+            }
+        }
+    }
+
+    // A box's sides along x hold for its whole column and along y for its whole row, so a slice's tiles are first narrowed on each
+    // axis alone, and only the boxes left get the sphere test.
+    private void AddReachedClusters(Vector4 sphere, uint light, float near, float far)
+    {
+        Vector3 center = new(sphere.X, sphere.Y, sphere.Z);
+        float radius = sphere.W;
+        if (center.Z + radius < near || center.Z - radius > far)
+        {
+            return;
+        }
+
+        int firstSlice = GetSlice(center.Z - radius);
+        int lastSlice = GetSlice(center.Z + radius);
+        float radiusSquared = radius * radius;
+        for (int slice = firstSlice; slice <= lastSlice; slice++)
+        {
+            int row = GetIndex(0, 0, slice);
+            int firstX = TilesX;
+            int lastX = -1;
+            for (int tileX = 0; tileX < TilesX; tileX++)
+            {
+                if (center.X + radius >= _boxMin[row + tileX].X && center.X - radius <= _boxMax[row + tileX].X)
+                {
+                    firstX = Math.Min(firstX, tileX);
+                    lastX = tileX;
+                }
+            }
+
+            for (int tileY = 0; tileY < TilesY && firstX <= lastX; tileY++)
+            {
+                int start = GetIndex(0, tileY, slice);
+                if (center.Y + radius < _boxMin[start].Y || center.Y - radius > _boxMax[start].Y)
+                {
+                    continue;
+                }
+
+                for (int tileX = firstX; tileX <= lastX; tileX++)
+                {
+                    int cluster = start + tileX;
+                    Vector3 closest = Vector3.Clamp(center, _boxMin[cluster], _boxMax[cluster]);
+                    if (Vector3.DistanceSquared(closest, center) <= radiusSquared)
+                    {
+                        _pairs.Add((cluster, light));
+                    }
+                }
+            }
+        }
+    }
+
+    // Counting sort by cluster; the pairs come light after light, so each cluster keeps its lights in order.
+    private void Sort()
+    {
+        Array.Clear(_counts);
+        foreach ((int cluster, uint _) in _pairs)
+        {
+            _counts[cluster]++;
+        }
+
+        uint offset = 0;
+        for (int cluster = 0; cluster < Count; cluster++)
+        {
+            uint count = (uint)_counts[cluster];
+            _ranges[cluster] = new ClusterRange(offset, count);
+            _counts[cluster] = (int)offset;
+            offset += count;
+        }
+
+        _indices.Clear();
+        CollectionsMarshal.SetCount(_indices, (int)offset);
+        Span<uint> indices = CollectionsMarshal.AsSpan(_indices);
+        foreach ((int cluster, uint light) in _pairs)
+        {
+            indices[_counts[cluster]] = light;
+            _counts[cluster]++;
+        }
     }
 
     private float GetSliceStart(int slice, float near, float far)

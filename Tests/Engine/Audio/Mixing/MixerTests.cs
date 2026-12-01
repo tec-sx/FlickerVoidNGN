@@ -353,4 +353,36 @@ public sealed class MixerTests
 
         heard[0].Should().BeApproximately(0.6f, 0.0001f);
     }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(37)]
+    [InlineData(255)]
+    public void HearsASteadyVoiceSampleForSampleAtItsGains(int start)
+    {
+        SoundClip clip = MixerTestsBuilder.Sine(2000, 440, 0.5f);
+        _builder.Play(clip, left: 0.7f, right: 0.3f, startFrame: start);
+
+        float[] heard = _builder.Device.Render(1500);
+
+        for (int frame = start; frame < 1500; frame++)
+        {
+            float sample = clip.Samples[frame - start];
+            heard[frame * 2].Should().Be(sample * 0.7f);
+            heard[(frame * 2) + 1].Should().Be(sample * 0.3f);
+        }
+    }
+
+    [Fact]
+    public void ReportsTheLoudestSampleOfASteadyVoiceAndItsBus()
+    {
+        SoundClip clip = MixerTestsBuilder.Constant(1000, 0.25f);
+        clip.Samples[301] = -0.9f;
+        int voice = _builder.Play(clip, left: 0.5f, right: 0.25f);
+
+        _builder.Device.Render(512);
+
+        _builder.Mixer.TakeVoicePeak(voice).Should().Be(0.9f * 0.5f);
+        _builder.Mixer.TakeBusPeak(AudioBusType.Effects).Should().Be(0.9f * 0.5f);
+    }
 }

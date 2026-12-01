@@ -26,11 +26,11 @@ public sealed class ScenePlayerTests : IDisposable
         Entity lamp = _builder.Scenes.WithScene("Scenes/Room.fvscene", Room).Open("Scenes/Room.fvscene");
         _builder.Scenes.Scene.Game.World.Get<Transform>(lamp).Position = new Vector3(2, 1, 0);
 
-        bool played = _builder.Build().Play(new LightingMood());
+        RunningGame? played = _builder.Build().Play(new LightingMood());
 
-        played.Should().BeTrue();
-        string[] expected = ["--scene", ".play/Room.fvscene", "--mood", ".play/Room.fvmood"];
-        _builder.Launcher.Received(1).Launch(ScenePlayerTestsBuilder.Program, Arg.Is<IReadOnlyList<string>>(arguments => arguments.SequenceEqual(expected)));
+        played.Should().BeSameAs(_builder.Game);
+        string[] expected = ["--scene", ".play/Room.fvscene", "--mood", ".play/Room.fvmood", "--ready"];
+        _builder.Launcher.Received(1).Start(ScenePlayerTestsBuilder.Program, Arg.Is<IReadOnlyList<string>>(arguments => arguments.SequenceEqual(expected)));
         _builder.Scenes.ReadScene(".play/Room.fvscene").Should().Contain("\"position\":[2,1,0]");
         _builder.Scenes.ReadScene("Scenes/Room.fvscene").Should().Be(Room);
     }
@@ -55,16 +55,16 @@ public sealed class ScenePlayerTests : IDisposable
 
         _builder.Build().Play(null);
 
-        string[] expected = ["--scene", ".play/Room.fvscene"];
-        _builder.Launcher.Received(1).Launch(ScenePlayerTestsBuilder.Program, Arg.Is<IReadOnlyList<string>>(arguments => arguments.SequenceEqual(expected)));
+        string[] expected = ["--scene", ".play/Room.fvscene", "--ready"];
+        _builder.Launcher.Received(1).Start(ScenePlayerTestsBuilder.Program, Arg.Is<IReadOnlyList<string>>(arguments => arguments.SequenceEqual(expected)));
     }
 
     [Fact]
     public void CannotPlayAWorldWithoutASceneFile()
     {
-        bool played = _builder.Build().Play(new LightingMood());
+        RunningGame? played = _builder.Build().Play(new LightingMood());
 
-        played.Should().BeFalse();
-        _builder.Launcher.DidNotReceiveWithAnyArgs().Launch(default!, default!);
+        played.Should().BeNull();
+        _builder.Launcher.DidNotReceiveWithAnyArgs().Start(default!, default!);
     }
 }

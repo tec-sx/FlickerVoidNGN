@@ -104,6 +104,18 @@ public class GameTests
     }
 
     [Fact]
+    public void NotesWhereTheFramesTimeGoes()
+    {
+        using Game game = _builder.WithFixedSystem(_fixedSystem).WithFrameSystem(_frameSystem).Build();
+
+        game.Tick(game.Loop.FixedStep * 2);
+
+        game.Times.StepsPerFrame.Should().Be(2);
+        game.Times.Steps.Should().BeGreaterThan(0);
+        game.Times.Systems.Should().BeGreaterThan(0);
+    }
+
+    [Fact]
     public void RunsFixedSystemsBeforeFrameSystems()
     {
         using Game game = _builder.WithFixedSystem(_fixedSystem).WithFrameSystem(_frameSystem).Build();

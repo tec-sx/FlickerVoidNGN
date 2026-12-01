@@ -1,3 +1,5 @@
+using Avalonia;
+
 using FlickerVoid.Engine.Graphics.Buffers;
 using FlickerVoid.Engine.Graphics.Commands;
 using FlickerVoid.Engine.Graphics.Devices;
@@ -8,10 +10,10 @@ using FlickerVoid.Engine.Ui.Surfaces;
 namespace FlickerVoid.Engine.Ui.Drawing;
 
 /// <summary>
-/// Draws a surface over a target: when the surface's drawing changed its pixels go into the upload buffer and texture of the next
-/// slot (made again when the surface's size changes), and one triangle blends the latest texture over the target. Unchanged frames
-/// upload nothing; the slots keep a texture the GPU may still read from being written. Layers drawn on the GPU, such as stages, go
-/// over it inside their areas.
+/// Draws a surface over a target: when the surface's drawing changed, the pixels of the part that changed go into the upload buffer
+/// of the next slot and from there into the one texture it keeps (made again when the surface's size changes), and one triangle
+/// blends the texture over the target. Unchanged frames upload nothing, and a minimap turning uploads only the minimap; the slots
+/// keep a buffer the GPU may still copy from being written. Layers drawn on the GPU, such as stages, go over it inside their areas.
 /// </summary>
 internal sealed class UiRenderer : IDisposable
 {
@@ -23,7 +25,7 @@ internal sealed class UiRenderer : IDisposable
     private readonly IPipeline _pipeline;
     private readonly bool _linearOutput;
     private readonly IBuffer?[] _uploads = new IBuffer?[FramesInFlight];
-    private readonly ITexture?[] _textures = new ITexture?[FramesInFlight];
+    private ITexture? _texture;
     private int _slot;
 
     public UiRenderer(IGraphicsDevice device, ShaderLibrary shaders, PixelFormat targetFormat)
@@ -51,7 +53,7 @@ internal sealed class UiRenderer : IDisposable
             Upload(commands, surface);
         }
 
-        ITexture texture = _textures[_slot]!;
+        ITexture texture = _texture!;
 
         int width = Math.Min(target.Description.Width, surface.Width);
         int height = Math.Min(target.Description.Height, surface.Height);
@@ -97,36 +99,44 @@ internal sealed class UiRenderer : IDisposable
             upload?.Dispose();
         }
 
-        foreach (ITexture? texture in _textures)
-        {
-            texture?.Dispose();
-        }
-
+        _texture?.Dispose();
         _pipeline.Dispose();
     }
 
     private void Upload(ICommandList commands, UiSurface surface)
     {
-        int rowPitch = Format.GetCopyRowPitch(surface.Width);
-        int rowBytes = surface.Width * 4;
-        IBuffer upload = UploadBuffer(rowPitch * surface.Height);
-        ReadOnlySpan<byte> pixels = surface.Pixels;
-        if (rowPitch == rowBytes)
+        PixelRect area = surface.Changed;
+        ITexture texture = Texture(surface.Width, surface.Height);
+        if (!ReferenceEquals(texture, _texture))
         {
-            upload.Write(pixels);
+            // A new texture holds nothing yet, so all of the drawing goes into it.
+            _texture = texture;
+            area = new PixelRect(0, 0, surface.Width, surface.Height);
+        }
+
+        int rowPitch = Format.GetCopyRowPitch(area.Width);
+        int rowBytes = area.Width * 4;
+        int surfaceRowBytes = surface.Width * 4;
+        IBuffer upload = UploadBuffer(Format.GetCopyRowPitch(surface.Width) * surface.Height);
+        ReadOnlySpan<byte> pixels = surface.Pixels;
+        if (rowPitch == rowBytes && rowBytes == surfaceRowBytes)
+        {
+            int start = area.Y * surfaceRowBytes;
+            ReadOnlySpan<byte> rows = pixels.Slice(start, rowBytes * area.Height);
+            upload.Write(rows);
         }
         else
         {
-            for (int y = 0; y < surface.Height; y++)
+            for (int y = 0; y < area.Height; y++)
             {
-                ReadOnlySpan<byte> row = pixels.Slice(y * rowBytes, rowBytes);
+                int start = ((area.Y + y) * surfaceRowBytes) + (area.X * 4);
+                ReadOnlySpan<byte> row = pixels.Slice(start, rowBytes);
                 upload.Write(row, (long)y * rowPitch);
             }
         }
 
-        ITexture texture = Texture(surface.Width, surface.Height);
         commands.Barrier(texture, ResourceState.CopyDestination);
-        commands.CopyBufferToTexture(upload, 0, texture);
+        commands.CopyBufferToTexture(upload, 0, texture, area.X, area.Y, area.Width, area.Height);
         commands.Barrier(texture, ResourceState.ShaderRead);
     }
 
@@ -145,18 +155,17 @@ internal sealed class UiRenderer : IDisposable
         return upload;
     }
 
+    /// <summary>The texture the surface is drawn from, made again when the surface's size changes.</summary>
     private ITexture Texture(int width, int height)
     {
-        ITexture? texture = _textures[_slot];
+        ITexture? texture = _texture;
         if (texture is not null && texture.Description.Width == width && texture.Description.Height == height)
         {
             return texture;
         }
 
         texture?.Dispose();
-        TextureDescription description = new(width, height, Format, TextureUsage.ShaderRead | TextureUsage.CopyDestination) { Name = $"Game UI {_slot}" };
-        texture = _device.CreateTexture(description);
-        _textures[_slot] = texture;
-        return texture;
+        TextureDescription description = new(width, height, Format, TextureUsage.ShaderRead | TextureUsage.CopyDestination) { Name = "Game UI" };
+        return _device.CreateTexture(description);
     }
 }

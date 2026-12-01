@@ -21,11 +21,20 @@ public sealed class HostOptions
     /// <summary>Starts with the debug interface shown, for games that have one.</summary>
     public bool Debug { get; set; }
 
+    /// <summary>
+    /// Writes <see cref="ReadyLine"/> to the standard output once the first frame is drawn (<c>--ready</c>), so the editor's Play
+    /// can close its splash when the game shows.
+    /// </summary>
+    public bool ReportsReady { get; set; }
+
+    /// <summary>The line <see cref="ReportsReady"/> writes; the editor's <c>RunningGame.ReadyLine</c> is the same.</summary>
+    public const string ReadyLine = "FlickerVoid: ready";
+
     /// <summary>The folder save slots go to; none uses <c>FlickerVoid/&lt;title&gt;/Saves</c> in the user's local application data.</summary>
     public string? SaveFolder { get; set; }
 
     /// <summary>
-    /// Reads <c>--scene &lt;file&gt;</c>, <c>--mood &lt;file&gt;</c>, <c>--frames &lt;count&gt;</c>, <c>--saves &lt;folder&gt;</c>, <c>--validation</c> and <c>--debug</c>, starting from
+    /// Reads <c>--scene &lt;file&gt;</c>, <c>--mood &lt;file&gt;</c>, <c>--frames &lt;count&gt;</c>, <c>--saves &lt;folder&gt;</c>, <c>--validation</c>, <c>--debug</c> and <c>--ready</c>, starting from
     /// <paramref name="startupScene"/>; throws <see cref="ArgumentException"/> for anything else.
     /// </summary>
     public static HostOptions Parse(IReadOnlyList<string> arguments, string? startupScene = null)
@@ -54,6 +63,9 @@ public sealed class HostOptions
                     break;
                 case "--debug":
                     options.Debug = true;
+                    break;
+                case "--ready":
+                    options.ReportsReady = true;
                     break;
                 default:
                     throw new ArgumentException($"Unknown option {argument}.", nameof(arguments));

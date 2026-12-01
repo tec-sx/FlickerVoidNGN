@@ -91,7 +91,7 @@ float4 TransparentMain(VertexOutput input, bool front : SV_IsFrontFace) : SV_Tar
     float3 diffuse = ambient + sunLight * Diffuse(material, dot(normal, toSun));
     float3 specular = sunLight * Specular(material, normal, toSun, toCamera);
     uint cluster = FindCluster(frame, pixel, position);
-    ByteAddressBuffer buffer = Buffers[frame.Buffer];
+    ByteAddressBuffer buffer = Buffers[ClusterBufferIndex(frame)];
     uint2 range = buffer.Load<uint2>(frame.ClustersOffset + cluster * 8);
     for (uint index = 0; index < range.y; index++)
     {

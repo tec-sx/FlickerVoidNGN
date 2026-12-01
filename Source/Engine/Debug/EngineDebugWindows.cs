@@ -13,7 +13,7 @@ public static class EngineDebugWindows
     /// <summary>Adds Stats (frame rate, CPU, memory, GPU) and Console to the Engine menu.</summary>
     public static void AddEngineWindows(this DebugUi ui, Game game, IGraphicsDevice device)
     {
-        StatsWindow stats = new(ui, device, game.World) { IsOpen = true };
+        StatsWindow stats = new(ui, device, game.World, game.Times) { IsOpen = true };
         ConsoleWindow console = new(game.DebugConsole);
         ui.Windows.Add(stats);
         ui.Windows.Add(console);

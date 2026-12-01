@@ -174,4 +174,41 @@ public sealed class TimelineControlsTests
         ShotPainter.FindBody(alone, span).Should().Be(new Rect(10, 105, 79, 30));
         ShotPainter.FindBody(third, span).Should().Be(new Rect(10, 105 + (2 * (26.0 / 3 + 2)), 79, 26.0 / 3));
     }
+
+    [Fact]
+    public async Task DrawsOnlyWhatShowsThePlayheadWhileItMoves()
+    {
+        await _builder.Run(() =>
+        {
+            TimelineControlsTestsBuilder.Draw();
+            int lanes = _builder.Lanes.Draws;
+            int overlay = _builder.Overlay.Draws;
+
+            for (int frame = 1; frame <= 5; frame++)
+            {
+                _builder.Timeline.Playhead = frame * 0.5;
+                TimelineControlsTestsBuilder.Draw();
+            }
+
+            _builder.Lanes.Draws.Should().Be(lanes, "the lanes don't show the playhead");
+            _builder.Lanes.IsMeasureValid.Should().BeTrue();
+            _builder.Overlay.Draws.Should().BeGreaterThan(overlay, "the overlay draws the playhead's line");
+        });
+    }
+
+    [Fact]
+    public async Task RepaintsWithoutLayingTheLanesOut()
+    {
+        await _builder.Run(() =>
+        {
+            TimelineControlsTestsBuilder.Draw();
+            int lanes = _builder.Lanes.Draws;
+
+            _builder.Timeline.Repaint();
+
+            _builder.Lanes.IsMeasureValid.Should().BeTrue();
+            TimelineControlsTestsBuilder.Draw();
+            _builder.Lanes.Draws.Should().BeGreaterThan(lanes);
+        });
+    }
 }

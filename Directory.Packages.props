@@ -44,7 +44,9 @@
     <PackageVersion Include="Vortice.Dxc.Native" Version="1.0.6" />
   </ItemGroup>
   <ItemGroup Label="Editor">
-    <PackageVersion Include="Avalonia" Version="12.1.6" />
+    <!-- Exactly this version: the Ui module compiles against Avalonia's platform types (UiRoot), which any release may change.
+         Move the Avalonia packages together, and run the Ui module's tests when they move. -->
+    <PackageVersion Include="Avalonia" Version="[12.1.6]" />
     <PackageVersion Include="Avalonia.Controls.ColorPicker" Version="12.1.6" />
     <PackageVersion Include="Avalonia.Desktop" Version="12.1.6" />
     <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.1.6" />
