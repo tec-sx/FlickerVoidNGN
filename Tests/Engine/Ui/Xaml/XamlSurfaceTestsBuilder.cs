@@ -46,6 +46,8 @@ internal sealed class XamlSurfaceTestsBuilder : IDisposable
 
     public Noesis.Border Panel => (Noesis.Border)Surface.View.Content.FindName("Panel");
 
+    public Noesis.Image Picture => (Noesis.Image)Surface.View.Content.FindName("Picture");
+
     public static uint At(uint[] pixels, int x, int y) => pixels[(y * Width) + x];
 
     /// <summary>Hands the input over, draws the surface and reads its texture back, top row first.</summary>

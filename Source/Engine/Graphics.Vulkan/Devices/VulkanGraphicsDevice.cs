@@ -865,7 +865,8 @@ public sealed unsafe class VulkanGraphicsDevice : IGraphicsDevice
         {
             SType = StructureType.PhysicalDeviceFeatures2,
             PNext = &features12,
-            Features = new PhysicalDeviceFeatures { ShaderStorageImageWriteWithoutFormat = true, TextureCompressionBC = true },
+            // Lines as polygons: NoesisGUI makes its wireframe pipelines with the rest; desktop GPUs and lavapipe all have it.
+            Features = new PhysicalDeviceFeatures { ShaderStorageImageWriteWithoutFormat = true, TextureCompressionBC = true, FillModeNonSolid = true },
         };
         List<string> extensions = [];
         PhysicalDeviceRayQueryFeaturesKHR rayQuery = new() { SType = StructureType.PhysicalDeviceRayQueryFeaturesKhr, RayQuery = true };

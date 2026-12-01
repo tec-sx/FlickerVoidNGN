@@ -53,19 +53,23 @@ internal sealed class GameUiTestsBuilder : IDisposable
         _loggerFactory = LoggerFactory.Create(logging => logging.AddProvider(_logs));
         _window.Input.Returns(_input);
         _window.Size.Returns(new Vector2D<int>(Width, Height));
+
+        // Noesis makes no element before it starts.
+        NoesisRuntime.Start(_loggerFactory.CreateLogger("Noesis"));
+        Panel = new Noesis.Border
+        {
+            Width = 100,
+            Height = 60,
+            Background = Noesis.Brushes.Red,
+            HorizontalAlignment = Noesis.HorizontalAlignment.Left,
+            VerticalAlignment = Noesis.VerticalAlignment.Top,
+        };
     }
 
     public Ui.Xaml.GameUi Ui => _ui ?? BuildUi();
 
     /// <summary>The red panel at the top left.</summary>
-    public Noesis.Border Panel { get; } = new()
-    {
-        Width = 100,
-        Height = 60,
-        Background = Noesis.Brushes.Red,
-        HorizontalAlignment = Noesis.HorizontalAlignment.Left,
-        VerticalAlignment = Noesis.VerticalAlignment.Top,
-    };
+    public Noesis.Border Panel { get; }
 
     /// <summary>Where the stage's view sits.</summary>
     public static PixelRect StageArea { get; } = new(200, 100, 80, 60);
@@ -142,7 +146,6 @@ internal sealed class GameUiTestsBuilder : IDisposable
     private Ui.Xaml.GameUi BuildUi()
     {
         IGraphicsDevice device = BuildDevice();
-        NoesisRuntime.Start(_loggerFactory.CreateLogger("Noesis"));
         Noesis.Grid root = new();
         root.Children.Add(Panel);
         _ui = new Ui.Xaml.GameUi(device, _window, PixelFormat.Rgba8UNorm, root);

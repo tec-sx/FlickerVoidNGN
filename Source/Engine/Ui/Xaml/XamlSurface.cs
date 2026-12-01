@@ -39,7 +39,6 @@ public sealed class XamlSurface : IDisposable
         };
         _renderDevice = NoesisVulkan.Create(ref info, srgb: false);
         _pass = new VulkanExternalPass(device, Format, StencilFormat);
-        NoesisVulkan.SetRenderPass(_renderDevice, _pass.RenderPass, 1);
         _renderer = view.View.Renderer;
         _renderer.Init(_renderDevice);
     }
@@ -74,6 +73,9 @@ public sealed class XamlSurface : IDisposable
         };
         NoesisVulkan.SetCommandBuffer(_renderDevice, ref recording);
         _renderer.RenderOffscreen();
+
+        // Noesis's offscreen passes (opacity groups, masks) leave it with no render pass, so it is told ours again each time.
+        NoesisVulkan.SetRenderPass(_renderDevice, _pass.RenderPass, 1);
         _pass.Begin(commands, _texture!, _stencil!);
         _renderer.Render(flipY: false, clear: true);
         _pass.End(commands);

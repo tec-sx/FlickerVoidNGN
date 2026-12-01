@@ -23,6 +23,52 @@ public sealed class XamlSurfaceTests : IDisposable
     }
 
     [Fact]
+    public void DrawsAGroupWithItsOpacityAsOne()
+    {
+        _builder.Panel.Opacity = 0.5f;
+
+        uint[] pixels = _builder.RenderFrame();
+
+        uint alpha = XamlSurfaceTestsBuilder.At(pixels, 10, 10) >> 24;
+        alpha.Should().BeInRange(126u, 129u, "the panel is drawn half see-through, through an offscreen group");
+    }
+
+    [Fact]
+    public void DrawsTextAndImagesInsideAGroup()
+    {
+        _builder.WithShapes();
+        _builder.Surface.View.Content.Opacity = 0.5f;
+
+        uint[] pixels = _builder.RenderFrame();
+
+        uint alpha = XamlSurfaceTestsBuilder.At(pixels, 10, 10) >> 24;
+        alpha.Should().BeInRange(126u, 129u);
+    }
+
+    [Fact]
+    public void DrawsTwoShapesInsideAGroup()
+    {
+        _builder.Panel.Child = new Noesis.Border { Width = 20, Height = 20, Background = Noesis.Brushes.Lime };
+        _builder.Panel.Opacity = 0.5f;
+
+        uint[] pixels = _builder.RenderFrame();
+
+        (XamlSurfaceTestsBuilder.At(pixels, 60, 40) >> 24).Should().BeInRange(126u, 129u);
+    }
+
+    [Fact]
+    public void DrawsAMaskedImage()
+    {
+        _builder.WithShapes();
+        Noesis.ImageBrush mask = new() { ImageSource = new Noesis.BitmapImage(new Uri("/Images/Quarters.png", UriKind.Relative)) };
+        _builder.Picture.OpacityMask = mask;
+
+        uint[] pixels = _builder.RenderFrame();
+
+        (XamlSurfaceTestsBuilder.At(pixels, 10, 10) >> 24).Should().Be(255u);
+    }
+
+    [Fact]
     public void DrawsAgainOnlyWhenTheControlsChange()
     {
         _builder.RenderFrame();
