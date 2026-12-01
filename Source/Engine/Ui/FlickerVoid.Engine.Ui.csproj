@@ -13,6 +13,7 @@
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Headless" />
     <PackageReference Include="Avalonia.Skia" />
+    <PackageReference Include="Noesis.GUI" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Hosting/FlickerVoid.Engine.Hosting.csproj" />

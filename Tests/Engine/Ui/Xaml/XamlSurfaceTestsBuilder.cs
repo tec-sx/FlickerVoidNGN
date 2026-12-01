@@ -1,0 +1,107 @@
+using System.Runtime.InteropServices;
+
+using FlickerVoid.Engine.Graphics.Buffers;
+using FlickerVoid.Engine.Graphics.Commands;
+using FlickerVoid.Engine.Graphics.Devices;
+using FlickerVoid.Engine.Graphics.Textures;
+using FlickerVoid.Engine.Graphics.Vulkan.Devices;
+using FlickerVoid.Engine.Platform.Input;
+using FlickerVoid.Engine.Ui.Tests.Surfaces;
+using FlickerVoid.Engine.Ui.Xaml;
+
+using Microsoft.Extensions.Logging;
+
+namespace FlickerVoid.Engine.Ui.Tests.Xaml;
+
+/// <summary>
+/// Builds a XAML surface 320 by 200 holding a red panel 100 by 60 at the top left on a Vulkan device with validation on, skipping the
+/// test without Vulkan 1.3, and reads its drawing back as Rgba8 pixels.
+/// </summary>
+internal sealed class XamlSurfaceTestsBuilder : IDisposable
+{
+    public const int Width = 320;
+    public const int Height = 200;
+
+    public const string Xaml = """
+        <Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+          <Border x:Name="Panel" Width="100" Height="60" Background="Red" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        </Grid>
+        """;
+
+    private readonly RecordingLoggerProvider _logs = new();
+    private readonly ILoggerFactory _loggerFactory;
+    private IGraphicsDevice? _device;
+    private XamlSurface? _surface;
+
+    public XamlSurfaceTestsBuilder()
+    {
+        _loggerFactory = LoggerFactory.Create(logging => logging.AddProvider(_logs));
+    }
+
+    public InputState Input { get; } = new();
+
+    public XamlSurface Surface => _surface ?? BuildSurface();
+
+    public Noesis.Border Panel => (Noesis.Border)Surface.Content.FindName("Panel");
+
+    public static uint At(uint[] pixels, int x, int y) => pixels[(y * Width) + x];
+
+    /// <summary>Hands the input over, draws the surface and reads its texture back, top row first.</summary>
+    public uint[] RenderFrame()
+    {
+        XamlSurface surface = Surface;
+        IGraphicsDevice device = _device!;
+        surface.Update(Input, 1f / 60);
+        int pitch = PixelFormat.Rgba8UNorm.GetCopyRowPitch(surface.Width);
+        BufferDescription readbackDescription = new(pitch * surface.Height, BufferUsage.CopyDestination, MemoryLocation.Readback);
+        using IBuffer readback = device.CreateBuffer(readbackDescription);
+        using ICommandList commands = device.CreateCommandList();
+        commands.Begin();
+        ITexture texture = surface.Draw(commands);
+        commands.Barrier(texture, ResourceState.CopySource);
+        commands.CopyTextureToBuffer(texture, readback, 0);
+        commands.Barrier(texture, ResourceState.ShaderRead);
+        commands.End();
+        device.Submit(commands);
+        device.WaitIdle();
+        Input.EndFrame();
+
+        uint[] pixels = new uint[surface.Width * surface.Height];
+        byte[] row = new byte[surface.Width * 4];
+        for (int y = 0; y < surface.Height; y++)
+        {
+            readback.Read(row, (long)y * pitch);
+            MemoryMarshal.Cast<byte, uint>(row).CopyTo(pixels.AsSpan(y * surface.Width, surface.Width));
+        }
+
+        return pixels;
+    }
+
+    public void Dispose()
+    {
+        _surface?.Dispose();
+        _device?.Dispose();
+        _loggerFactory.Dispose();
+        _logs.Errors.Should().BeEmpty("the device logged no errors");
+    }
+
+    private XamlSurface BuildSurface()
+    {
+        GraphicsDeviceOptions options = new() { Validation = true };
+        try
+        {
+            _device = new VulkanGraphicsDevice(options, _loggerFactory);
+        }
+        catch (GraphicsUnavailableException exception)
+        {
+            Assert.Skip(exception.Message);
+            throw;
+        }
+
+        NoesisRuntime.Start(_loggerFactory.CreateLogger("Noesis"));
+        Noesis.FrameworkElement content = (Noesis.FrameworkElement)Noesis.GUI.ParseXaml(Xaml);
+        _surface = new XamlSurface(_device, content, Width, Height);
+        return _surface;
+    }
+}

@@ -361,6 +361,19 @@ public sealed unsafe class VulkanGraphicsDevice : IGraphicsDevice
         return _accelerationStructures;
     }
 
+    /// <summary>The timeline value of the last submission.</summary>
+    internal ulong SubmittedValue => _submitted;
+
+    /// <summary>The timeline value the GPU has finished.</summary>
+    internal ulong CompletedValue
+    {
+        get
+        {
+            VulkanResult.Check(Vk.GetSemaphoreCounterValue(Handle, _timeline, out ulong completed));
+            return completed;
+        }
+    }
+
     /// <summary>Runs the release once the GPU has finished everything submitted so far.</summary>
     internal void ReleaseLater(Action release)
     {
