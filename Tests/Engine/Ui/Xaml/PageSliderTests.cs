@@ -86,6 +86,19 @@ public sealed class PageSliderTests : IDisposable
     }
 
     [Fact]
+    public void EndsASlideWhoseFirstFrameIsLongerThanIt()
+    {
+        _builder.Show(_builder.A);
+        _builder.Show(_builder.B);
+        _builder.Show(_builder.C, 1);
+        _builder.Show(_builder.A, 1);
+
+        _builder.Slider.IsSliding.Should().BeFalse("a slow frame, such as one that builds a page, can pass the whole slide at once");
+        _builder.IsShowing(_builder.C).Should().BeFalse();
+        _builder.OffsetOf(_builder.A).Should().Be(0);
+    }
+
+    [Fact]
     public void EndsARunningSlideWhenThePageChangesAgain()
     {
         _builder.Show(_builder.A);

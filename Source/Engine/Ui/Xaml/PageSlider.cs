@@ -164,8 +164,13 @@ public sealed class PageSlider : Noesis.Grid
         _leaving = from;
         _direction = SideOf(page!, previous!);
         ClipToBounds = true;
+
+        // The last slide holds Progress at 1. Without it, Progress starts at 0, so reaching 1 is a change that ends the slide even
+        // when one slow frame, such as one that builds a page, passes the whole slide at once.
+        slide.Remove(this);
+        Progress = 0;
         Place(0);
-        slide.Begin(this);
+        slide.Begin(this, true);
     }
 
     private Noesis.ContentPresenter GetView(object page)
