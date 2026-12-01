@@ -23,4 +23,5 @@ jobs:
           dir=$(find /d/a/_actions -maxdepth 4 -type d -name 'install-vulkan-sdk-action' | head -1)
           echo "dir=$dir"; ls "$dir"/*
           cat "$dir"/*/action.yml
-          grep -o -i '[^"]*lavapipe[^"]*' "$dir"/*/dist/*.js | sort -u | head -60
+          grep -o -iE '.{300}lavapipe-win64.{300}' "$dir"/*/dist/*.js | head -5
+          grep -o -iE 'https://[^"`]*(rasterizer|lavapipe|mesa)[^"`]*' "$dir"/*/dist/*.js | sort -u | head
