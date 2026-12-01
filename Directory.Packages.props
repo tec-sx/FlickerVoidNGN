@@ -48,14 +48,12 @@
     <PackageVersion Include="Noesis.GUI" Version="4.0.1.18263" />
   </ItemGroup>
   <ItemGroup Label="Editor">
-    <!-- Exactly this version: the Ui module compiles against Avalonia's platform types (UiRoot), which any release may change.
-         Move the Avalonia packages together, and run the Ui module's tests when they move. -->
-    <PackageVersion Include="Avalonia" Version="[12.1.6]" />
+    <!-- The editor's; move the Avalonia packages together. -->
+    <PackageVersion Include="Avalonia" Version="12.1.6" />
     <PackageVersion Include="Avalonia.Controls.ColorPicker" Version="12.1.6" />
     <PackageVersion Include="Avalonia.Desktop" Version="12.1.6" />
     <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.1.6" />
     <PackageVersion Include="Avalonia.Headless" Version="12.1.6" />
-    <PackageVersion Include="Avalonia.Skia" Version="12.1.6" />
     <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.1.6" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
   </ItemGroup>

@@ -7,7 +7,7 @@ using FlickerVoid.Engine.Ui.Xaml;
 namespace FlickerVoid.Engine.Benchmarks.Ui;
 
 /// <summary>
-/// The CPU side of a frame of the game's interface on Noesis at 1080p, the same controls as <see cref="UiSurfaceBenchmarks"/>: the
+/// The CPU side of a frame of the game's interface on Noesis at 1080p, the same controls the Avalonia interface was timed with (82 µs a frame): the
 /// mouse moves, a key is typed and the needle turns, then the view handles the input and lays out. Drawing happens on the GPU.
 /// </summary>
 [MemoryDiagnoser]

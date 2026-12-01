@@ -2,10 +2,6 @@ using System.Numerics;
 
 using Arch.Core;
 
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Layout;
-
 using FlickerVoid.Engine.Graphics.Commands;
 using FlickerVoid.Engine.Graphics.Devices;
 using FlickerVoid.Engine.Graphics.Vulkan.Devices;
@@ -14,8 +10,7 @@ using FlickerVoid.Engine.Runtime.Components;
 using FlickerVoid.Engine.Runtime.Content;
 using FlickerVoid.Engine.Runtime.Loop;
 using FlickerVoid.Engine.Ui.Stages;
-using FlickerVoid.Engine.Ui.Surfaces;
-using FlickerVoid.Engine.Ui.Tests.Surfaces;
+using FlickerVoid.Engine.Ui.Xaml;
 
 using Microsoft.Extensions.Logging;
 
@@ -54,8 +49,8 @@ internal sealed class StageTestsBuilder : IDisposable
 
     public Stage Build()
     {
-        UiPlatform.Start<TestApplication>();
         IGraphicsDevice device = BuildDevice();
+        NoesisRuntime.Start(_loggerFactory.CreateLogger("Noesis"));
         Game.AddRendering();
         ContentManager content = new(_folder);
         Game.AddTurntables();
@@ -69,13 +64,33 @@ internal sealed class StageTestsBuilder : IDisposable
         Stage = stage,
         Width = 80,
         Height = 60,
-        Margin = new Thickness(10, 5, 0, 0),
-        HorizontalAlignment = HorizontalAlignment.Left,
-        VerticalAlignment = VerticalAlignment.Top,
+        Margin = new Noesis.Thickness(10, 5, 0, 0),
+        HorizontalAlignment = Noesis.HorizontalAlignment.Left,
+        VerticalAlignment = Noesis.VerticalAlignment.Top,
     };
 
     /// <summary>The interface's root, holding the view.</summary>
-    public static Grid Room(StageView view) => new() { Children = { view } };
+    public static Noesis.Grid Room(StageView view)
+    {
+        Noesis.Grid room = new();
+        room.Children.Add(view);
+        return room;
+    }
+
+    /// <summary>Draws a surface of the view and waits for it; returns whether it drew its controls again.</summary>
+    public bool Draw(XamlSurface surface)
+    {
+        IGraphicsDevice device = _device!;
+        using ICommandList commands = device.CreateCommandList();
+        commands.Begin();
+        surface.Draw(commands);
+        commands.End();
+        device.Submit(commands);
+        device.WaitIdle();
+        return surface.Redrew;
+    }
+
+    public IGraphicsDevice Device => _device!;
 
     /// <summary>Records one frame of the stage's drawing, runs it and waits for it; returns whether the stage drew.</summary>
     public bool Draw(Stage stage)

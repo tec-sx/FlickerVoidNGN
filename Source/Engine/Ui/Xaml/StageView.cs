@@ -1,4 +1,4 @@
-using Avalonia;
+using System.Drawing;
 
 using FlickerVoid.Engine.Ui.Stages;
 
@@ -97,7 +97,7 @@ public sealed class StageView : Noesis.FrameworkElement
         int y = (int)MathF.Round(corner.Y);
         int width = (int)MathF.Round(ActualWidth);
         int height = (int)MathF.Round(ActualHeight);
-        stage.Area = new PixelRect(x, y, width, height);
+        stage.Area = new Rectangle(x, y, width, height);
         stage.IsShown = IsVisible && width > 0 && height > 0;
     }
 }

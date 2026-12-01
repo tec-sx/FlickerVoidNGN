@@ -1,6 +1,6 @@
-using Arch.Core;
+using System.Drawing;
 
-using Avalonia;
+using Arch.Core;
 
 using FlickerVoid.Engine.Graphics.Commands;
 using FlickerVoid.Engine.Graphics.Devices;
@@ -54,7 +54,7 @@ public sealed class Stage : IDisposable
     public World World { get; } = World.Create();
 
     /// <summary>Where the view showing the stage sits, in the interface's pixels; the stage renders at its size.</summary>
-    public PixelRect Area { get; set; }
+    public Rectangle Area { get; set; }
 
     /// <summary>Set while a view shows the stage; a hidden stage only spins.</summary>
     public bool IsShown { get; set; }

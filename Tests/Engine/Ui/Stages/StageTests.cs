@@ -2,13 +2,12 @@ using Arch.Core;
 
 using System.Numerics;
 
-using Avalonia;
-using Avalonia.Controls;
+using System.Drawing;
 
 using FlickerVoid.Engine.Platform.Input;
-using FlickerVoid.Engine.Ui.Surfaces;
 
 using FlickerVoid.Engine.Ui.Stages;
+using FlickerVoid.Engine.Ui.Xaml;
 
 namespace FlickerVoid.Engine.Ui.Tests.Stages;
 
@@ -34,7 +33,7 @@ public sealed class StageTests : IDisposable
         Stage stage = _builder.Build();
 
         bool hidden = _builder.Draw(stage);
-        stage.Area = new PixelRect(0, 0, 64, 48);
+        stage.Area = new Rectangle(0, 0, 64, 48);
         stage.IsShown = true;
         bool shown = _builder.Draw(stage);
 
@@ -61,20 +60,20 @@ public sealed class StageTests : IDisposable
     {
         Stage stage = _builder.Build();
         StageView view = StageTestsBuilder.View(stage);
-        using UiSurface surface = new(StageTestsBuilder.Room(view), 120, 90);
+        using XamlView surface = new(StageTestsBuilder.Room(view), 120, 90);
         InputState input = new();
-        surface.Update(input);
+        surface.Update(input, 0);
 
         input.MoveMouse(new Vector2(30, 35));
-        surface.Update(input);
+        surface.Update(input, 0);
         input.PressButton(Silk.NET.Input.MouseButton.Left);
-        surface.Update(input);
+        surface.Update(input, 0);
         input.EndFrame();
         input.MoveMouse(new Vector2(50, 35));
-        surface.Update(input);
+        surface.Update(input, 0);
 
         stage.IsShown.Should().BeTrue();
-        stage.Area.Should().Be(new PixelRect(10, 5, 80, 60));
+        stage.Area.Should().Be(new Rectangle(10, 5, 80, 60));
         _builder.Yaw(stage).Should().BeApproximately(10, 0.01f);
     }
 
@@ -83,15 +82,16 @@ public sealed class StageTests : IDisposable
     {
         Stage stage = _builder.Build();
         StageView view = StageTestsBuilder.View(stage);
-        using UiSurface surface = new(StageTestsBuilder.Room(view), 120, 90);
+        using XamlView interfaceView = new(StageTestsBuilder.Room(view), 120, 90);
+        using XamlSurface surface = new(_builder.Device, interfaceView);
         InputState input = new();
-        surface.Update(input);
-        surface.Draw();
+        interfaceView.Update(input, 0);
+        _builder.Draw(surface);
 
         stage.Update(0.5f);
         _builder.Draw(stage);
-        surface.Update(input);
-        bool changed = surface.Draw();
+        interfaceView.Update(input, 1f / 60);
+        bool changed = _builder.Draw(surface);
 
         changed.Should().BeFalse("the interface draws the stage on the GPU, not into its controls");
     }
@@ -101,13 +101,13 @@ public sealed class StageTests : IDisposable
     {
         Stage stage = _builder.Build();
         StageView view = StageTestsBuilder.View(stage);
-        Grid room = StageTestsBuilder.Room(view);
-        using UiSurface surface = new(room, 120, 90);
+        Noesis.Grid room = StageTestsBuilder.Room(view);
+        using XamlView surface = new(room, 120, 90);
         InputState input = new();
-        surface.Update(input);
+        surface.Update(input, 0);
 
         room.Children.Clear();
-        surface.Update(input);
+        surface.Update(input, 0);
 
         stage.IsShown.Should().BeFalse();
     }

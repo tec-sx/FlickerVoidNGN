@@ -1,7 +1,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 
-using Avalonia;
+using Rectangle = System.Drawing.Rectangle;
 
 using FlickerVoid.Engine.Graphics.Buffers;
 using FlickerVoid.Engine.Graphics.Commands;
@@ -14,7 +14,6 @@ using FlickerVoid.Engine.Rendering;
 using FlickerVoid.Engine.Runtime.Content;
 using FlickerVoid.Engine.Runtime.Loop;
 using FlickerVoid.Engine.Ui.Stages;
-using FlickerVoid.Engine.Ui.Tests.Surfaces;
 using FlickerVoid.Engine.Ui.Xaml;
 
 using Microsoft.Extensions.Logging;
@@ -72,7 +71,7 @@ internal sealed class GameUiTestsBuilder : IDisposable
     public Noesis.Border Panel { get; }
 
     /// <summary>Where the stage's view sits.</summary>
-    public static PixelRect StageArea { get; } = new(200, 100, 80, 60);
+    public static Rectangle StageArea { get; } = new(200, 100, 80, 60);
 
     /// <summary>Adds the stage and its view to the interface.</summary>
     public GameUiTestsBuilder WithStage()
