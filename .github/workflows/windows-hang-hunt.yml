@@ -1,4 +1,4 @@
-# Temporary: runs CI's Windows build and tests in several jobs at once, three times each, to catch the Rendering tests'
+# Temporary: runs the Rendering tests' ray traced shadows on Windows over and over in several jobs at once, to catch the
 # hang with its stacks. Removed before the branch merges.
 name: Windows hang hunt
 
@@ -11,10 +11,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        driver: [kept, reloaded]
-        run: [1, 2, 3, 4, 5]
+        tests: [softens, scene]
+        run: [1, 2, 3, 4]
     runs-on: windows-latest
-    timeout-minutes: 120
+    timeout-minutes: 90
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: 1
       DOTNET_NOLOGO: 1
@@ -30,37 +30,27 @@ jobs:
           install_runtime: true
           install_lavapipe: true
           cache: true
-      - name: Build the native libraries
-        shell: pwsh
+      - name: Build the Rendering tests
+        shell: bash
+        run: dotnet build Tests/Engine/Rendering/FlickerVoid.Engine.Rendering.Tests.csproj -c Release
+      - name: Test over and over for 50 minutes
+        shell: bash
+        timeout-minutes: 70
         run: |
-          ./Source/Native/Dlss/build.ps1
-          ./Source/Native/SteamAudio/build.ps1
-          ./Source/Native/Manifold/build.ps1
-      - name: Drop the kept Vulkan instance
-        if: matrix.driver == 'reloaded'
-        shell: bash
-        run: sed -i '/VulkanDriverFixture/d' $(git ls-files 'Tests/*.csproj')
-      - name: Build the engine
-        shell: bash
-        run: dotnet build FlickerVoidNGN.slnx -c Release
-      - name: Test three times
-        shell: bash
-        timeout-minutes: 90
-        run: |
-          nproc || true
-          for round in 1 2 3; do
-            echo "::group::Round $round"
+          filter="--filter-method *SoftensLampShadowsByTheSizeOfTheirSource*"
+          if [ "${{ matrix.tests }}" = "scene" ]; then filter="--filter-class *SceneRendererTests"; fi
+          round=0
+          while [ $SECONDS -lt 3000 ]; do
+            round=$((round + 1))
             start=$SECONDS
-            dotnet test --solution FlickerVoidNGN.slnx -c Release --no-build \
-              --results-directory "$RUNNER_TEMP/test-results" --hangdump --hangdump-timeout 10m --hangdump-type Full \
-              --long-running 120 --xunit-diagnostics on --diagnostic --diagnostic-synchronous-write \
-              --diagnostic-verbosity Information --diagnostic-output-directory "$RUNNER_TEMP/test-diagnostics" || exit 1
-            echo "Round $round took $((SECONDS - start)) s"
-            echo "::endgroup::"
+            dotnet test --project Tests/Engine/Rendering/FlickerVoid.Engine.Rendering.Tests.csproj -c Release --no-build $filter \
+              --results-directory "$RUNNER_TEMP/test-results" --hangdump --hangdump-timeout 5m --hangdump-type Full \
+              --long-running 60 --xunit-diagnostics on --diagnostic --diagnostic-synchronous-write \
+              --diagnostic-verbosity Information --diagnostic-output-directory "$RUNNER_TEMP/test-diagnostics" > "$RUNNER_TEMP/round.log" 2>&1 || { cat "$RUNNER_TEMP/round.log"; echo "Round $round failed"; exit 1; }
+            echo "Round $round: $((SECONDS - start)) s, $(grep -E 'total:' "$RUNNER_TEMP/round.log" | tail -1)"
           done
         env:
           LP_PERF: no_rast_linear
-          FLICKERVOID_REQUIRE_MANIFOLD: "1"
       - name: Report a stalled test run
         if: failure()
         shell: bash
@@ -68,7 +58,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: hang-dumps-${{ matrix.driver }}-${{ matrix.run }}
+          name: hang-dumps-${{ matrix.tests }}-${{ matrix.run }}
           path: ${{ runner.temp }}/test-results/**/*.dmp
           if-no-files-found: ignore
           retention-days: 7
