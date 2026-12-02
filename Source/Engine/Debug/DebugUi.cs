@@ -225,6 +225,11 @@ public sealed unsafe class DebugUi : IFrameOverlay, IPointerCapture, IKeyboardCa
 
             bool open = true;
             ImGui.SetNextWindowSize(window.DefaultSize, ImGuiCond.FirstUseEver);
+            if (window.DefaultPosition is { } position)
+            {
+                ImGui.SetNextWindowPos(position, ImGuiCond.FirstUseEver);
+            }
+
             if (ImGui.Begin(window.Title, ref open))
             {
                 window.Render();

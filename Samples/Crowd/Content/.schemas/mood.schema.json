@@ -1,0 +1,351 @@
+{
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "sunDirection": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "ambient": {
+      "type": "number"
+    },
+    "sunShadowDistance": {
+      "type": "number"
+    },
+    "sunAngle": {
+      "type": "number"
+    },
+    "sunColor": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "sunIntensity": {
+      "type": "number"
+    },
+    "moonDirection": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "moonColor": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "moonIntensity": {
+      "type": "number"
+    },
+    "skyZenith": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "skyHorizon": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "skyGround": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "horizonSoftness": {
+      "type": "number"
+    },
+    "sunDiscSize": {
+      "type": "number"
+    },
+    "sunDiscIntensity": {
+      "type": "number"
+    },
+    "sunGlow": {
+      "type": "number"
+    },
+    "sunGlowSize": {
+      "type": "number"
+    },
+    "moonDiscSize": {
+      "type": "number"
+    },
+    "moonDiscIntensity": {
+      "type": "number"
+    },
+    "moonCorona": {
+      "type": "number"
+    },
+    "starPole": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "starIntensity": {
+      "type": "number"
+    },
+    "skyMaskStrength": {
+      "type": "number"
+    },
+    "skyBandColor": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "fogDensity": {
+      "type": "number"
+    },
+    "fogColor": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "fogAnisotropy": {
+      "type": "number"
+    },
+    "fogHeight": {
+      "type": "number"
+    },
+    "fogHeightFalloff": {
+      "type": "number"
+    },
+    "fogRange": {
+      "type": "number"
+    },
+    "fogNoise": {
+      "type": "number"
+    },
+    "fogNoiseScale": {
+      "type": "number"
+    },
+    "fogWind": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "fogWindSpeed": {
+      "type": "number"
+    },
+    "beamIntensity": {
+      "type": "number"
+    },
+    "beamWidth": {
+      "type": "number"
+    },
+    "beamReach": {
+      "type": "number"
+    },
+    "beamColor": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "rain": {
+      "type": "number"
+    },
+    "dust": {
+      "type": "number"
+    },
+    "hazeDensity": {
+      "type": "number"
+    },
+    "hazeStart": {
+      "type": "number"
+    },
+    "hazeMax": {
+      "type": "number"
+    },
+    "hazeHeight": {
+      "type": "number"
+    },
+    "hazeHeightFalloff": {
+      "type": "number"
+    },
+    "hazeColor": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "hazeFromSky": {
+      "type": "number"
+    },
+    "ambientOcclusion": {
+      "type": "number"
+    },
+    "ambientOcclusionRadius": {
+      "type": "number"
+    },
+    "reflection": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "reflectionIntensity": {
+      "type": "number"
+    },
+    "contactShadowLength": {
+      "type": "number"
+    },
+    "shadowDarkness": {
+      "type": "number"
+    },
+    "shadowColor": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "bloom": {
+      "type": "number"
+    },
+    "bloomRadius": {
+      "type": "number"
+    },
+    "dirt": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "dirtAmount": {
+      "type": "number"
+    },
+    "vignetteIntensity": {
+      "type": "number"
+    },
+    "vignetteRadius": {
+      "type": "number"
+    },
+    "vignetteSoftness": {
+      "type": "number"
+    },
+    "vignetteRoundness": {
+      "type": "number"
+    },
+    "vignetteColor": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "flare": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "flareIntensity": {
+      "type": "number"
+    },
+    "flareThreshold": {
+      "type": "number"
+    },
+    "flareThresholdRange": {
+      "type": "number"
+    },
+    "exposure": {
+      "type": "number"
+    },
+    "contrast": {
+      "type": "number"
+    },
+    "saturation": {
+      "type": "number"
+    },
+    "tint": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "tonemapper": {
+      "enum": [
+        "None",
+        "Uncharted2",
+        "Aces"
+      ]
+    },
+    "whitePoint": {
+      "type": "number"
+    },
+    "canvas": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "skyFieldOfView": {
+      "type": "number"
+    },
+    "depthNearStart": {
+      "type": "number"
+    },
+    "depthNearEnd": {
+      "type": "number"
+    },
+    "depthNearAmount": {
+      "type": "number"
+    },
+    "depthNearBurn": {
+      "type": "number"
+    },
+    "depthFarStart": {
+      "type": "number"
+    },
+    "depthFarEnd": {
+      "type": "number"
+    },
+    "depthFarAmount": {
+      "type": "number"
+    }
+  },
+  "additionalProperties": false
+}

@@ -73,9 +73,9 @@ internal sealed class SkinningPass : IRenderPass
                 posed = _skinner.Pose(mesh.Id, model, skins, _joints, level, maxWeights);
             }
 
-            if (posed is { Skinned: true })
+            if (posed is { } drawnPosed)
             {
-                context.Statistics.Skinned++;
+                CountPosed(context.Statistics, drawnPosed, level);
             }
 
             AddDraws(context, mesh, previousWorld, model, level, posed, view);
@@ -94,6 +94,16 @@ internal sealed class SkinningPass : IRenderPass
         _skinner.Dispose();
         _joints.Dispose();
         _copies.Dispose();
+    }
+
+    private static void CountPosed(RenderStatistics statistics, PosedVertices posed, int level)
+    {
+        statistics.Posed++;
+        statistics.CountPosedLevel(level);
+        if (posed.Skinned)
+        {
+            statistics.Skinned++;
+        }
     }
 
     /// <summary>Whether the view draws the part: neither shadow nor outline only, and not wholly outside it; counted when it is shown.</summary>
@@ -134,6 +144,7 @@ internal sealed class SkinningPass : IRenderPass
         }
 
         context.Statistics.InstancedSkins++;
+        context.Statistics.CountPosedLevel(level);
         GpuSkinnedCopy copy = GpuSkinnedCopy.Create(mesh.World, previousWorld, now, before);
         bool boxed = skins.TryGetBounds(mesh.Id, out Bounds reach);
         foreach (int index in model.Levels.PartsAt(level))
@@ -212,8 +223,10 @@ internal sealed class SkinningPass : IRenderPass
             bounds = reach.Transform(mesh.World);
         }
 
-        bool inView = IsInView(context.Statistics, mesh.Flags, bounds, view);
-        context.Draws.Add(new MeshDraw(mesh.Id, mesh.World, previousWorld, part, vertices, previousVertices, material, outline, mesh.Flags, bounds, inView) { Posed = posed is not null, Skinned = skinned });
+        // Only a gathering of copies draws as instanced skins; a rigid part of one, or one without a pose this frame, draws as any mesh does.
+        MeshFlags flags = mesh.Flags & ~MeshFlags.InstancedSkin;
+        bool inView = IsInView(context.Statistics, flags, bounds, view);
+        context.Draws.Add(new MeshDraw(mesh.Id, mesh.World, previousWorld, part, vertices, previousVertices, material, outline, flags, bounds, inView) { Posed = posed is not null, Skinned = skinned });
     }
 
     private GpuMaterial FindMaterial(RenderContext context, RenderMesh mesh, int index)

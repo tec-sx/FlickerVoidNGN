@@ -1,0 +1,9 @@
+// Clear afternoon: a warm high sun and soft shade.
+{
+  "$schema": "../.schemas/mood.schema.json",
+  "sunDirection": [-0.4, -0.8, -0.45],
+  "ambient": 0.35,
+  "contrast": 1.05,
+  "saturation": 1.05,
+  "tint": [1.02, 1, 0.96]
+}

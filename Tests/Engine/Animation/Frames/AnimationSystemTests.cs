@@ -72,6 +72,26 @@ public sealed class AnimationSystemTests : IDisposable
     }
 
     [Fact]
+    public void CountsTheCharactersItWorkedOutAnewAndThoseThatHeldTheirPose()
+    {
+        _builder.WithCharacter(Slider, new MeshAnimator { Animation = "Slide" }, out _);
+        _builder.WithCharacter(Slider, new MeshAnimator { Animation = "Stand", Speed = 0 }, out _);
+        _builder.WithAnimator(Slider, Plays("Slider.glb#Slide"), out _);
+        AnimationSystem system = _builder.Build();
+        system.Play(0.1f);
+
+        system.Play(0.1f);
+
+        AnimationStatistics statistics = system.Statistics;
+        statistics.Characters.Should().Be(3);
+        statistics.Changed.Should().Be(2, "the standing take's time does not move");
+        statistics.Held.Should().Be(1);
+        statistics.Animators.Should().Be(1, "one plays a setup, the others their mesh's own takes");
+        statistics.Total.Should().BeGreaterThan(0);
+        statistics.Total.Should().Be(statistics.Gathering + statistics.Updating + statistics.Skinning + statistics.Finishing);
+    }
+
+    [Fact]
     public void FillsThePaletteWithEachCharactersSkinAtItsTime()
     {
         _builder.WithCharacter(Slider, new MeshAnimator { Animation = "Slide", Time = 0.25f }, out Entity character);
@@ -182,7 +202,7 @@ public sealed class AnimationSystemTests : IDisposable
         system.Play(0.1f);
 
         _builder.Palette.TryGet(crate.Id, out _).Should().BeFalse();
-        system.CharacterCount.Should().Be(0);
+        system.Statistics.Characters.Should().Be(0);
     }
 
     [Fact]
@@ -196,7 +216,7 @@ public sealed class AnimationSystemTests : IDisposable
         system.Play(0.1f);
 
         _builder.Palette.TryGet(character.Id, out _).Should().BeFalse();
-        system.CharacterCount.Should().Be(0);
+        system.Statistics.Characters.Should().Be(0);
     }
 
     [Fact]
@@ -234,7 +254,7 @@ public sealed class AnimationSystemTests : IDisposable
         JointTransform hand = PlaceIn(Waving, 0.25f, "hand_l");
         _builder.SkinJoint(hero, "hand_l").Should().BeApproximately(hand.Translation, 1e-4f);
         _builder.SkinJoint(hero, "hand_r").Should().BeApproximately(new Vector3(-0.7f, 1.5f, 0), 1e-4f);
-        system.CharacterCount.Should().Be(1);
+        system.Statistics.Characters.Should().Be(1);
     }
 
     [Fact]
@@ -461,7 +481,7 @@ public sealed class AnimationSystemTests : IDisposable
         system.Play(0.1f);
 
         _builder.Palette.TryGet(hero.Id, out _).Should().BeFalse();
-        system.CharacterCount.Should().Be(0);
+        system.Statistics.Characters.Should().Be(0);
     }
 
     [Fact]

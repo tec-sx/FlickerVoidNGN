@@ -147,16 +147,47 @@ public sealed class SceneRendererTests : IDisposable
         }
     }
 
-    [Fact]
-    public void DrawsASkinnedMeshThePaletteDidNotPoseInItsBindPose()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DrawsASkinnedMeshThePaletteDidNotPoseInItsBindPose(bool instanced)
     {
         _builder.WithModel("Walker.glb", static model => model.WithQuad(0.5f).WithBaseColor(Red).WithSecondJoint());
         _builder.WithScene(Camera, Walker);
+        if (instanced)
+        {
+            _builder.WithComponent("Walker", new InstancedSkin());
+        }
+
         _builder.WithSecondJointAt("Walker", new Vector3(0.5f, 0.5f, 0)).Render();
 
         uint[] pixels = _builder.WithoutPose("Walker").Render();
 
         pixels.Should().Equal(CenteredWalker);
+    }
+
+    [Fact]
+    public void DrawsTheRigidPartsOfAnInstancedSkinAsAnyMeshsParts()
+    {
+        _builder.WithModelParts(
+            "Walker.glb",
+            static model => model.WithQuad(0.3f).WithBaseColor(Red).WithSecondJoint(),
+            static model => model.WithQuad(0.3f).WithBaseColor(Blue));
+        _builder.WithScene(Camera, Walker);
+        _builder.WithSecondJointAt("Walker", new Vector3(1, 1, 0));
+        uint[] skinned = _builder.Render();
+
+        uint[] instanced = _builder.WithComponent("Walker", new InstancedSkin()).Render();
+
+        instanced.Should().Equal(skinned);
+        skinned.Should().Equal(
+            [
+                EmptyPixel, EmptyPixel, EmptyPixel, RedPixel,
+                EmptyPixel, BluePixel, BluePixel, EmptyPixel,
+                EmptyPixel, BluePixel, BluePixel, EmptyPixel,
+                EmptyPixel, EmptyPixel, EmptyPixel, EmptyPixel,
+            ],
+            "the rigid part stands where the walker does and the skinned one where its joint took it");
     }
 
     [Fact]
@@ -173,6 +204,22 @@ public sealed class SceneRendererTests : IDisposable
         moved.Should().Equal(MovedWalker);
         held.Should().Equal(MovedWalker, "a pose that did not change is drawn as it was");
         back.Should().Equal(CenteredWalker);
+    }
+
+    [Fact]
+    public void CountsThePosedMeshesItSkinnedAnewAndThoseThatHeldTheirPose()
+    {
+        _builder.WithModel("Walker.glb", static model => model.WithQuad(0.5f).WithBaseColor(Red).WithSecondJoint());
+        _builder.WithScene(Camera, Walker);
+        _builder.WithSecondJointAt("Walker", Vector3.Zero).Render();
+        int skinnedWhenPosed = _builder.Statistics.Skinned;
+
+        _builder.Render();
+
+        skinnedWhenPosed.Should().Be(1);
+        _builder.Statistics.Skinned.Should().Be(0, "the pose held, so nothing was skinned anew");
+        _builder.Statistics.Posed.Should().Be(1, "the held pose is still drawn from the walker's own posed buffers");
+        _builder.Statistics.PosedLevels.Should().Equal(1, 0, 0, 0);
     }
 
     [Theory]
@@ -259,7 +306,9 @@ public sealed class SceneRendererTests : IDisposable
         skinned.Should().Contain(static pixel => pixel != EmptyPixel);
         skinnedBefore.Should().Be(1);
         _builder.Statistics.Skinned.Should().Be(0, "an instanced skin has no skinning work of its own");
+        _builder.Statistics.Posed.Should().Be(0, "nor posed buffers");
         _builder.Statistics.InstancedSkins.Should().Be(1);
+        _builder.Statistics.PosedLevels.Should().Equal(1, 0, 0, 0);
     }
 
     [Fact]
@@ -433,10 +482,13 @@ public sealed class SceneRendererTests : IDisposable
         // The four lightest joints lift the walker out of the view; only a vertex blending all eight follows them.
         PosedJoint[] pose = [.. joints.Select(static joint => joint < 4 ? PosedJoint.Still : PosedJoint.Moved(new Vector3(0, 10, 0)))];
         uint[] far = _builder.WithPose("Walker", pose).Render();
+        int[] farLevels = [.. _builder.Statistics.PosedLevels];
         uint[] near = _builder.WithViewHeight(2).Render();
 
         far.Should().Equal(Centered(BluePixel), "the second level blends only the four heaviest joints, which hold still");
         near.Should().OnlyContain(static pixel => pixel == EmptyPixel, "the first blends all eight, which lift it 2.8 up, out of the view");
+        farLevels.Should().Equal(0, 1, 0, 0);
+        _builder.Statistics.PosedLevels.Should().Equal(1, 0, 0, 0);
     }
 
     [Fact]

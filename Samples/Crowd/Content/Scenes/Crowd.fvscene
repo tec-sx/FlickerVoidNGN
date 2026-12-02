@@ -1,0 +1,8 @@
+// A plane for the crowd to walk on, under a clear afternoon; the sample adds the camera and the walkers.
+{
+  "$schema": "../.schemas/scene.schema.json",
+  "entities": [
+    {"name": "Ground", "components": {"transform": {"position": [0, -0.2, 0]}, "greybox": {"size": [160, 0.2, 160], "solid": false}}},
+    {"name": "Mood", "components": {"sceneMood": {"mood": "Moods/Day.fvmood"}}}
+  ]
+}

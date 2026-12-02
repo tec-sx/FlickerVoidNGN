@@ -59,6 +59,19 @@ public sealed class SkinPaletteTests
     }
 
     [Fact]
+    public void CountsTheBytesOfTheJointsScalesAndMorphWeightsItHolds()
+    {
+        _palette.Begin();
+
+        _palette.Reserve(entity: 1, jointCount: 3, scaled: true, changed: true, morphCount: 2);
+        _palette.Reserve(entity: 2, jointCount: 2, scaled: false, changed: false);
+
+        _palette.Bytes.Should().Be((5 * 32) + (3 * 16) + (2 * 4), "a joint is two float4s, a scale one and a weight a float");
+        _palette.Begin();
+        _palette.Bytes.Should().Be(0);
+    }
+
+    [Fact]
     public void KeepsWhatWasFilledWhenItGrows()
     {
         _palette.Begin();

@@ -37,6 +37,9 @@ public sealed class SkinPalette
     /// <summary>Every reserved morph weight, in order.</summary>
     public ReadOnlySpan<float> Morphs => _morphs.AsSpan(0, _morphCount);
 
+    /// <summary>The bytes of the reserved joints, scales and morph weights, which the renderer uploads once a frame.</summary>
+    public int Bytes => (_jointCount * 32) + (_scaleCount * 16) + (_morphCount * sizeof(float));
+
     /// <summary>Starts a frame: no mesh is posed yet.</summary>
     public void Begin()
     {

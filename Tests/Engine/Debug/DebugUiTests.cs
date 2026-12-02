@@ -1,3 +1,5 @@
+using System.Numerics;
+
 using Silk.NET.Input;
 
 namespace FlickerVoid.Engine.Debug.Tests;
@@ -42,6 +44,21 @@ public sealed class DebugUiTests : IDisposable
 
         int changed = opened.Where((pixel, index) => pixel != closed[index]).Count();
         changed.Should().BeGreaterThan(1000, "an open window covers part of the target");
+    }
+
+    [Fact]
+    public void OpensAWindowAtItsDefaultPositionTheFirstTimeItIsShown()
+    {
+        Vector2 corner = new(200, 60);
+        _builder.WithWindow("Hello", "Test", open: true, position: corner);
+
+        _builder.RenderFrame(visible: true);
+        uint[] pixels = _builder.RenderFrame(visible: true);
+
+        uint inside = pixels[(70 * DebugUiTestsBuilder.Width) + 210];
+        uint before = pixels[(70 * DebugUiTestsBuilder.Width) + 100];
+        inside.Should().NotBe(DebugUiTestsBuilder.Background, "the window's corner is where it was asked to open");
+        before.Should().Be(DebugUiTestsBuilder.Background, "Dear ImGui would have placed it here");
     }
 
     [Fact]

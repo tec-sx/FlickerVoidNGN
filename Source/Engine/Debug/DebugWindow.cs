@@ -25,6 +25,12 @@ public abstract class DebugWindow
     /// <summary>The size the window opens at the first time it is shown, before the layout remembers it; zero fits its contents.</summary>
     public virtual Vector2 DefaultSize => Vector2.Zero;
 
+    /// <summary>
+    /// Where the window's top left corner opens the first time it is shown, before the layout remembers it, set by whoever lays the
+    /// windows out; null lets Dear ImGui place it.
+    /// </summary>
+    public Vector2? DefaultPosition { get; set; }
+
     /// <summary>Draws the contents inside the window while it is open.</summary>
     public abstract void Render();
 }

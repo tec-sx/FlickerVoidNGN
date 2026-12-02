@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Numerics;
 
 using Arch.Core;
@@ -30,7 +31,7 @@ namespace FlickerVoid.Engine.Animation.Frames;
 /// turns each pose into skins and a box on the workers; and finishes on the calling thread, moving characters by their root
 /// motion, sending the events they passed on the game's events in the order they passed them, and putting what hangs on sockets
 /// in place. A paused game holds every pose, and a pose that did not change is copied, not worked out again. The results are the
-/// same on one thread and on many.
+/// same on one thread and on many, and <see cref="Statistics"/> keeps each phase's time and the characters it gathered.
 /// </summary>
 public sealed class AnimationSystem : ISystem<GameTime>
 {
@@ -77,8 +78,8 @@ public sealed class AnimationSystem : ISystem<GameTime>
     /// <summary>The skins of the frame last played, which the world's renderers draw.</summary>
     public SkinPalette Palette { get; }
 
-    /// <summary>How many characters the last frame posed or held.</summary>
-    public int CharacterCount => _gathered.Count;
+    /// <summary>What the frames cost, phase by phase, and how many characters the last one posed or held.</summary>
+    public AnimationStatistics Statistics { get; } = new();
 
     /// <summary>The node types setups are read with; without them only animators without a setup play.</summary>
     public DataTypes? Types { get; init; }
@@ -120,6 +121,25 @@ public sealed class AnimationSystem : ISystem<GameTime>
     /// <summary>Advances every animator by <paramref name="seconds"/> and fills the palette with the frame's skins.</summary>
     public void Play(float seconds)
     {
+        long started = Stopwatch.GetTimestamp();
+        Gather(seconds);
+        long gathered = Stopwatch.GetTimestamp();
+        Evaluate();
+        long evaluated = Stopwatch.GetTimestamp();
+
+        // The sync point: nothing a character does reaches beyond it yet. Rays the second half needs, such as feet finding the
+        // ground, will be cast here, all at once, between the two halves.
+        Skin();
+        long skinned = Stopwatch.GetTimestamp();
+        Finish();
+        long finished = Stopwatch.GetTimestamp();
+        Statistics.Record(gathered - started, evaluated - gathered, skinned - evaluated, finished - skinned);
+        Statistics.Count(_gathered);
+    }
+
+    /// <summary>The first phase, on the calling thread: gathers the drawn characters, taking what their animators ask, and reserves their rooms.</summary>
+    internal void Gather(float seconds)
+    {
         _frame++;
         _named = false;
         Palette.Begin();
@@ -134,13 +154,13 @@ public sealed class AnimationSystem : ISystem<GameTime>
         }
 
         Forget();
-        Run(_update);
-
-        // The sync point: nothing a character does reaches beyond it yet. Rays the second half needs, such as feet finding the
-        // ground, will be cast here, all at once, between the two halves.
-        Run(_skin);
-        Finish();
     }
+
+    /// <summary>The second phase, on the workers: updates and evaluates the gathered characters whose pose changed.</summary>
+    internal void Evaluate() => Run(_update);
+
+    /// <summary>The third phase, on the workers: turns the gathered characters' poses into skins in their rooms.</summary>
+    internal void Skin() => Run(_skin);
 
     /// <summary>The play of the entity's setup, as the last frame left it; null for an entity no animator poses.</summary>
     public PoseGraphInstance? FindInstance(Entity entity)
@@ -280,7 +300,8 @@ public sealed class AnimationSystem : ISystem<GameTime>
         }
     }
 
-    private void Finish()
+    /// <summary>The last phase, on the calling thread: moves characters by their root motion, sends their events and places what hangs on sockets.</summary>
+    internal void Finish()
     {
         _events.Clear();
         foreach (Character character in _gathered)
