@@ -814,14 +814,21 @@ public sealed class SceneRendererTests : IDisposable
         _builder.Statistics.ShadowTilesDrawn.Should().Be(1, "the sun moves through the day, so its shadow follows");
     }
 
-    [Fact]
-    public void DrawsAPosedCastersShadowAnewOverTheKeptTile()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DrawsAPosedCastersShadowAnewOverTheKeptTile(bool boxed)
     {
         _builder.WithModel("Quad.glb", static model => model.WithQuad(1).WithBaseColor(Red));
         _builder.WithModel("Walker.glb", static model => model.WithQuad(0.25f).WithBaseColor(Red).WithSecondJoint());
         string walker = """{ "name": "Walker", "components": { "transform": { "position": [0.25, -0.25, 1] }, "meshRenderer": { "mesh": "Walker.glb" } } }""";
         _builder.WithScene(Camera, Quad, walker);
         _builder.WithSecondJointAt("Walker", Vector3.Zero);
+        if (boxed)
+        {
+            _builder.WithSkinBounds("Walker", new Bounds(new Vector3(-0.25f, -0.25f, 0), new Vector3(0.75f, 0.75f, 0)));
+        }
+
         _builder.WithLight(sunDirection: new Vector3(-1, 0, -1), ambient: 0.25f);
         uint[] standing = _builder.RenderFrames(2);
 

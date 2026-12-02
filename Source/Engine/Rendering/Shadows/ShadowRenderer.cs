@@ -111,6 +111,9 @@ internal sealed class ShadowRenderer : IDisposable
         return device.CreateGraphicsPipeline(description);
     }
 
+    /// <summary>Whether the caster is drawn anew in every frame, over the still ones: a posed part, or one without a box.</summary>
+    private static bool IsPosed(in MeshDraw draw) => draw.Posed || draw.Bounds is null;
+
     private static bool Casts(in MeshDraw draw)
     {
         // Light passes through glass, and a batch with a shadow mesh casts through that alone.
@@ -190,14 +193,14 @@ internal sealed class ShadowRenderer : IDisposable
                 continue;
             }
 
-            if (draw.Bounds is not { } bounds)
+            if (IsPosed(draw))
             {
-                Bounds reach = PosedBounds(draw);
+                Bounds reach = draw.Bounds ?? PosedBounds(draw);
                 posed |= frustum.Intersects(reach);
                 continue;
             }
 
-            if (frustum.Intersects(bounds))
+            if (frustum.Intersects(draw.Bounds!.Value))
             {
                 AddCaster(ref still, draw);
             }
@@ -406,7 +409,7 @@ internal sealed class ShadowRenderer : IDisposable
         for (int index = 0; index < draws.Count; index++)
         {
             MeshDraw draw = draws[index];
-            if (!Casts(draw) || (draw.Bounds is null) != posed)
+            if (!Casts(draw) || IsPosed(draw) != posed)
             {
                 continue;
             }

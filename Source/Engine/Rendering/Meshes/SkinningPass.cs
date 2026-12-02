@@ -117,7 +117,7 @@ internal sealed class SkinningPass : IRenderPass
             }
 
             bool inView = IsInView(context.Statistics, mesh.Flags, bounds, view);
-            context.Draws.Add(new MeshDraw(mesh.Id, mesh.World, previousWorld, part, vertices, previousVertices, material, outline, mesh.Flags, bounds, inView) { Skinned = skinned });
+            context.Draws.Add(new MeshDraw(mesh.Id, mesh.World, previousWorld, part, vertices, previousVertices, material, outline, mesh.Flags, bounds, inView) { Posed = posed is not null, Skinned = skinned });
         }
     }
 }
