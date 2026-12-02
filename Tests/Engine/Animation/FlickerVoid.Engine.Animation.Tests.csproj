@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../../Source/Engine/Animation/FlickerVoid.Engine.Animation.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="../../../Source/Engine/Animation/Content/**" Link="Content/Engine/Animation/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

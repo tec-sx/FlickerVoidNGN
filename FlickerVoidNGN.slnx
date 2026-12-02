@@ -11,6 +11,7 @@
   </Folder>
   <Folder Name="/Source/Engine/">
     <Project Path="Source/Engine/Abilities/FlickerVoid.Engine.Abilities.csproj" />
+    <Project Path="Source/Engine/Animation/FlickerVoid.Engine.Animation.csproj" />
     <Project Path="Source/Engine/Ai/FlickerVoid.Engine.Ai.csproj" />
     <Project Path="Source/Engine/Attributes/FlickerVoid.Engine.Attributes.csproj" />
     <Project Path="Source/Engine/Audio/FlickerVoid.Engine.Audio.csproj" />
@@ -52,6 +53,7 @@
   </Folder>
   <Folder Name="/Tests/Engine/">
     <Project Path="Tests/Engine/Abilities/FlickerVoid.Engine.Abilities.Tests.csproj" />
+    <Project Path="Tests/Engine/Animation/FlickerVoid.Engine.Animation.Tests.csproj" />
     <Project Path="Tests/Engine/Ai/FlickerVoid.Engine.Ai.Tests.csproj" />
     <Project Path="Tests/Engine/Attributes/FlickerVoid.Engine.Attributes.Tests.csproj" />
     <Project Path="Tests/Engine/Audio/FlickerVoid.Engine.Audio.Tests.csproj" />

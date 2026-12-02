@@ -1,0 +1,284 @@
+namespace FlickerVoid.Engine.Animation.Skeletons;
+
+/// <summary>
+/// The joints a character's poses and clips are made of, each after its parent, with their rest pose, named masks, mirror
+/// pairs and the joints whose translations clips move. Read from a <see cref="SkeletonFile"/> or made from a model's rig;
+/// shared by every character on it.
+/// </summary>
+public sealed class Skeleton
+{
+    private static readonly (string Left, string Right)[] MirrorEndings = [("_l", "_r"), ("_L", "_R"), (".l", ".r"), (".L", ".R")];
+    private static readonly (string Left, string Right)[] MirrorInfixes = [("_l_", "_r_"), ("_L_", "_R_"), ("Left", "Right")];
+
+    private readonly string[] _names;
+    private readonly int[] _parents;
+    private readonly JointTransform[] _restPose;
+    private readonly JointTransform[] _modelRestPose;
+    private readonly int[] _mirror;
+    private readonly bool[] _translated;
+    private readonly Dictionary<string, int> _indices;
+    private readonly Dictionary<string, JointMask> _masks;
+
+    private Skeleton(string[] names, int[] parents, JointTransform[] restPose, Dictionary<string, int> indices)
+    {
+        _names = names;
+        _parents = parents;
+        _restPose = restPose;
+        _indices = indices;
+        _modelRestPose = new JointTransform[names.Length];
+        for (int joint = 0; joint < names.Length; joint++)
+        {
+            int parent = parents[joint];
+            if (parent < 0)
+            {
+                _modelRestPose[joint] = restPose[joint];
+            }
+            else
+            {
+                _modelRestPose[joint] = JointTransform.Combine(_modelRestPose[parent], restPose[joint]);
+            }
+        }
+
+        _mirror = new int[names.Length];
+        _translated = new bool[names.Length];
+        _masks = new Dictionary<string, JointMask>(StringComparer.Ordinal);
+    }
+
+    public int JointCount => _names.Length;
+
+    public IReadOnlyList<string> Names => _names;
+
+    /// <summary>Each joint's parent, -1 for a root; always before the joint.</summary>
+    public ReadOnlySpan<int> Parents => _parents;
+
+    /// <summary>Each joint's rest place in its parent.</summary>
+    public ReadOnlySpan<JointTransform> RestPose => _restPose;
+
+    /// <summary>Each joint's rest place in the skeleton's space.</summary>
+    public ReadOnlySpan<JointTransform> ModelRestPose => _modelRestPose;
+
+    /// <summary>Each joint's counterpart on the other side, itself for joints on the mirror plane.</summary>
+    public ReadOnlySpan<int> Mirror => _mirror;
+
+    public MirrorAxis MirrorAxis { get; private set; }
+
+    public IReadOnlyDictionary<string, JointMask> Masks => _masks;
+
+    /// <summary>The joint's index, or -1 when the skeleton has no joint of that name.</summary>
+    public int Find(string name) => _indices.GetValueOrDefault(name, -1);
+
+    /// <summary>Whether clips move the joint's translation, rather than keeping the character's own bone length.</summary>
+    public bool IsTranslated(int joint) => _translated[joint];
+
+    /// <summary>The mask of that name, or null.</summary>
+    public JointMask? FindMask(string name) => _masks.GetValueOrDefault(name);
+
+    /// <summary>Reads a skeleton file; a joint before its parent, an unknown or repeated name throws <see cref="InvalidDataException"/>.</summary>
+    public static Skeleton FromFile(SkeletonFile file)
+    {
+        string[] names = new string[file.Joints.Count];
+        int[] parents = new int[names.Length];
+        JointTransform[] restPose = new JointTransform[names.Length];
+        Dictionary<string, int> indices = new(StringComparer.Ordinal);
+        for (int joint = 0; joint < names.Length; joint++)
+        {
+            SkeletonFileJoint entry = file.Joints[joint];
+            if (!indices.TryAdd(entry.Name, joint))
+            {
+                throw new InvalidDataException($"The skeleton names the joint {entry.Name} twice.");
+            }
+
+            names[joint] = entry.Name;
+            parents[joint] = FindParent(entry, indices, joint);
+            restPose[joint] = new JointTransform(entry.Rotation, entry.Translation, entry.Scale);
+        }
+
+        Skeleton skeleton = new(names, parents, restPose, indices);
+        skeleton.SetMirror(file.Mirror.Axis, file.Mirror.Pairs);
+        skeleton.SetTranslated(file.Translated);
+        foreach ((string name, SkeletonFileMask mask) in file.Masks)
+        {
+            float[] weights = skeleton.WeighMask(name, mask);
+            skeleton._masks.Add(name, new JointMask(name, weights));
+        }
+
+        return skeleton;
+    }
+
+    /// <summary>
+    /// A skeleton of a model's own rig: its joints, each after its parent, mirrored by their names. Every joint is translated, as
+    /// the rig's own clips were made for its bones.
+    /// </summary>
+    public static Skeleton FromRig(IReadOnlyList<string> names, IReadOnlyList<int> parents, IReadOnlyList<JointTransform> restPose)
+    {
+        SkeletonFile file = new() { Translated = ["*"] };
+        for (int joint = 0; joint < names.Count; joint++)
+        {
+            int parent = parents[joint];
+            string? parentName = parent < 0 ? null : names[parent];
+            JointTransform rest = restPose[joint];
+            SkeletonFileJoint entry = new() { Name = names[joint], Parent = parentName, Rotation = rest.Rotation, Translation = rest.Translation, Scale = rest.Scale };
+            file.Joints.Add(entry);
+        }
+
+        return FromFile(file);
+    }
+
+    private static int FindParent(SkeletonFileJoint entry, Dictionary<string, int> indices, int joint)
+    {
+        if (entry.Parent is null)
+        {
+            return -1;
+        }
+
+        if (!indices.TryGetValue(entry.Parent, out int parent) || parent == joint)
+        {
+            throw new InvalidDataException($"The joint {entry.Name} names the parent {entry.Parent}, which isn't a joint listed before it.");
+        }
+
+        return parent;
+    }
+
+    private void SetMirror(MirrorAxis axis, Dictionary<string, string> pairs)
+    {
+        MirrorAxis = axis;
+        for (int joint = 0; joint < _names.Length; joint++)
+        {
+            _mirror[joint] = FindCounterpart(_names[joint]);
+        }
+
+        foreach ((string left, string right) in pairs)
+        {
+            int first = RequireJoint(left, "mirror pairs");
+            int second = RequireJoint(right, "mirror pairs");
+            _mirror[first] = second;
+            _mirror[second] = first;
+        }
+    }
+
+    private int FindCounterpart(string name)
+    {
+        foreach ((string left, string right) in MirrorEndings)
+        {
+            if (name.EndsWith(left, StringComparison.Ordinal))
+            {
+                string other = string.Concat(name.AsSpan(0, name.Length - left.Length), right);
+                return FindOrSelf(other, name);
+            }
+
+            if (name.EndsWith(right, StringComparison.Ordinal))
+            {
+                string other = string.Concat(name.AsSpan(0, name.Length - right.Length), left);
+                return FindOrSelf(other, name);
+            }
+        }
+
+        foreach ((string left, string right) in MirrorInfixes)
+        {
+            int leftAt = name.IndexOf(left, StringComparison.Ordinal);
+            if (leftAt >= 0)
+            {
+                string other = string.Concat(name.AsSpan(0, leftAt), right, name.AsSpan(leftAt + left.Length));
+                return FindOrSelf(other, name);
+            }
+
+            int rightAt = name.IndexOf(right, StringComparison.Ordinal);
+            if (rightAt >= 0)
+            {
+                string other = string.Concat(name.AsSpan(0, rightAt), left, name.AsSpan(rightAt + right.Length));
+                return FindOrSelf(other, name);
+            }
+        }
+
+        return Find(name);
+    }
+
+    private int FindOrSelf(string other, string name)
+    {
+        int found = Find(other);
+        if (found >= 0)
+        {
+            return found;
+        }
+
+        return Find(name);
+    }
+
+    private void SetTranslated(List<string> patterns)
+    {
+        for (int joint = 0; joint < _names.Length; joint++)
+        {
+            string name = _names[joint];
+            _translated[joint] = patterns.Any(pattern => Matches(pattern, name));
+        }
+    }
+
+    /// <summary>Whether the name matches the pattern, where <c>*</c> stands for any letters, none included.</summary>
+    private static bool Matches(ReadOnlySpan<char> pattern, ReadOnlySpan<char> name)
+    {
+        int star = pattern.IndexOf('*');
+        if (star < 0)
+        {
+            return pattern.SequenceEqual(name);
+        }
+
+        if (!name.StartsWith(pattern[..star]))
+        {
+            return false;
+        }
+
+        ReadOnlySpan<char> rest = pattern[(star + 1)..];
+        for (int start = star; start <= name.Length; start++)
+        {
+            if (Matches(rest, name[start..]))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private float[] WeighMask(string mask, SkeletonFileMask entry)
+    {
+        float[] branches = new float[_names.Length];
+        bool[] named = new bool[_names.Length];
+        foreach ((string joint, float weight) in entry.Branches)
+        {
+            int index = RequireJoint(joint, $"mask {mask}");
+            branches[index] = weight;
+            named[index] = true;
+        }
+
+        float[] weights = new float[_names.Length];
+        for (int joint = 0; joint < _names.Length; joint++)
+        {
+            int parent = _parents[joint];
+            if (!named[joint] && parent >= 0)
+            {
+                branches[joint] = branches[parent];
+            }
+
+            weights[joint] = branches[joint];
+        }
+
+        foreach ((string joint, float weight) in entry.Joints)
+        {
+            int index = RequireJoint(joint, $"mask {mask}");
+            weights[index] = weight;
+        }
+
+        return weights;
+    }
+
+    private int RequireJoint(string name, string where)
+    {
+        int joint = Find(name);
+        if (joint < 0)
+        {
+            throw new InvalidDataException($"The skeleton's {where} name {name}, which isn't one of its joints.");
+        }
+
+        return joint;
+    }
+}

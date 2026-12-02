@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Rendering/FlickerVoid.Engine.Rendering.csproj" />
+    <ProjectReference Include="../Runtime/FlickerVoid.Engine.Runtime.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="FlickerVoid.Engine.Animation.Tests" />
+    <InternalsVisibleTo Include="FlickerVoid.Engine.Benchmarks" />
+  </ItemGroup>
+</Project>
