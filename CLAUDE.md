@@ -43,7 +43,7 @@ Each module's behaviour, API and decisions are in `Docs/Modules`; read the one y
 - `Cameras.md`: shots, the director, layers, triggers, cues, scripting, the depth fade and cutaways.
 - `Environment.md`: curves of numbers and colors over time, the mood's values, mood overrides, environment files, the world clock, and the mood director and system that build the mood on screen from layers, and lens files.
 - `Localisation.md`: keyed texts, string tables, the text localizer and the language switch; every text the player sees goes through a key.
-- `Interaction.md`, `Maps.md`, `Inventory.md`, `Attributes.md` (attributes and abilities), `Flow.md`, `Story.md` (quests, knowledge and dialogue), `Saves.md` and `Ui.md` (the game's interface and stages).
+- `Interaction.md`, `Maps.md`, `Inventory.md`, `Attributes.md` (attributes and abilities), `Flow.md`, `Story.md` (quests, knowledge and dialogue), `Saves.md` and `Ui.md` (the game's interface: Noesis views, the kit's controls, stages, counters and live XAML in development).
 - `Creations.md`: the parts of creations: kinds, spawning under a placed entity and patching by part id.
 - `Projects.md`: users' projects, the solutions, `.fvproject` files, the editor's project picker and splash, Compile and Play, and the template.
 - `Vehicles.md`: vehicle files, their parts and the wheel rules, vehicles placed in levels, their looks from Blender (the round trip), and driving.

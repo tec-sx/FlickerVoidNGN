@@ -105,10 +105,7 @@ internal sealed class GameUiTestsBuilder : IDisposable
         using ICommandList commands = device.CreateCommandList();
 
         commands.Begin();
-        commands.Barrier(color, ResourceState.RenderTarget);
-        commands.BeginRendering([new ColorTarget(color, LoadAction.Clear, new Vector4(0, 0, 1, 1))]);
-        commands.EndRendering();
-        ui.Draw(commands, color);
+        DrawOverScene(commands, color);
         commands.Barrier(color, ResourceState.CopySource);
         commands.CopyTextureToBuffer(color, readback, 0);
         commands.End();
@@ -127,6 +124,39 @@ internal sealed class GameUiTestsBuilder : IDisposable
         return pixels;
     }
 
+    /// <summary>
+    /// Runs one frame of the interface drawn inside an Overlay timer, as the host's renderer times its overlays, and gives the GPU
+    /// timings the frame recorded; skips the test where the GPU writes no timestamps.
+    /// </summary>
+    public IReadOnlyList<GpuTiming> RenderTimedFrame()
+    {
+        Ui.Xaml.GameUi ui = Ui;
+        IGraphicsDevice device = _device!;
+        if (!device.Features.HasFlag(GraphicsFeatures.Timestamps))
+        {
+            Assert.Skip($"{device.AdapterName} writes no timestamps.");
+        }
+
+        ui.Update(1f / 60);
+        TextureDescription description = new(Width, Height, PixelFormat.Rgba8UNorm, TextureUsage.RenderTarget);
+        using ITexture color = device.CreateTexture(description);
+        using ICommandList commands = device.CreateCommandList();
+        commands.Begin();
+        commands.BeginTimer("Overlay");
+        DrawOverScene(commands, color);
+        commands.EndTimer();
+        commands.End();
+        device.Submit(commands);
+        device.WaitIdle();
+        _input.EndFrame();
+
+        // A command list reads the timings of its last submission as it begins again.
+        commands.Begin();
+        GpuTiming[] timings = [.. commands.Timings];
+        commands.End();
+        return timings;
+    }
+
     public void Dispose()
     {
         _ui?.Dispose();
@@ -140,6 +170,15 @@ internal sealed class GameUiTestsBuilder : IDisposable
 
         _loggerFactory.Dispose();
         _logs.Errors.Should().BeEmpty("the device logged no errors");
+    }
+
+    /// <summary>Clears the target to the scene's colour and draws the interface over it.</summary>
+    private void DrawOverScene(ICommandList commands, ITexture color)
+    {
+        commands.Barrier(color, ResourceState.RenderTarget);
+        commands.BeginRendering([new ColorTarget(color, LoadAction.Clear, new Vector4(0, 0, 1, 1))]);
+        commands.EndRendering();
+        Ui.Draw(commands, color);
     }
 
     private Ui.Xaml.GameUi BuildUi()

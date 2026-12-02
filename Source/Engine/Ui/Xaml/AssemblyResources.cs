@@ -1,5 +1,7 @@
 using System.Reflection;
 
+using FlickerVoid.Engine.Runtime.Content;
+
 namespace FlickerVoid.Engine.Ui.Xaml;
 
 /// <summary>
@@ -8,16 +10,84 @@ namespace FlickerVoid.Engine.Ui.Xaml;
 /// builds included. A project embeds a folder with
 /// <c>&lt;EmbeddedResource Include="Assets/**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" /&gt;</c>. Images named by a
 /// file URI are read from the disk, such as a save's picture; a query after the URI (<c>?2</c>) shows a file written again anew.
+/// In development the XAML is read from the folder it is written in, and what Noesis made from a file is made again as it is saved.
 /// </summary>
 public static class AssemblyResources
 {
-    /// <summary>Sets Noesis's XAML, font and image providers to read from the assembly. Start <see cref="NoesisRuntime"/> first.</summary>
+    /// <summary>
+    /// The key of the assembly metadata naming the folder an assembly's XAML is written in, which a development build sets
+    /// (<c>&lt;AssemblyMetadata Include="XamlSourceFolder" Value="$(MSBuildProjectDirectory)" /&gt;</c>) and a release build leaves out.
+    /// </summary>
+    public const string SourceFolderKey = "XamlSourceFolder";
+
+    private static XamlFiles? _xaml;
+    private static SavedFiles? _saved;
+
+    /// <summary>
+    /// Sets Noesis's XAML, font and image providers to read from the assembly, its XAML from the source folder the assembly names
+    /// (<see cref="SourceFolderKey"/>) when that folder is there. Start <see cref="NoesisRuntime"/> first.
+    /// </summary>
     public static void Use(Assembly assembly)
     {
+        string? sourceFolder = SourceFolderOf(assembly);
+        Use(assembly, sourceFolder);
+    }
+
+    /// <summary>
+    /// Sets Noesis's providers to read from the assembly, and its XAML from the source folder first when one is given and is there: a
+    /// file there is read in place of the assembly's copy, and <see cref="ReloadSaved"/> has what was made from it made again once it
+    /// is saved.
+    /// </summary>
+    public static void Use(Assembly assembly, string? sourceFolder)
+    {
         Resources resources = new(assembly);
-        Noesis.GUI.SetXamlProvider(new XamlFiles(resources));
+        _saved?.Dispose();
+        _saved = null;
+        string? folder = null;
+        if (sourceFolder is not null && Directory.Exists(sourceFolder))
+        {
+            folder = Path.GetFullPath(sourceFolder);
+            _saved = new SavedFiles(folder, IsXaml);
+        }
+
+        _xaml = new XamlFiles(resources, folder);
+        Noesis.GUI.SetXamlProvider(_xaml);
         Noesis.GUI.SetFontProvider(new FontFiles(resources));
         Noesis.GUI.SetTextureProvider(new ImageFiles(resources));
+    }
+
+    /// <summary>
+    /// Has Noesis make again, in place, what it made from the XAML files saved in the source folder since the last call: views, the
+    /// templates and dictionaries they hold and the application's resources. A view keeps its data context, and a file that does
+    /// not parse is logged and leaves things as they were. Call it on the interface's thread, as <see cref="GameUi"/> does each frame.
+    /// </summary>
+    public static void ReloadSaved()
+    {
+        if (_saved is null || _xaml is null)
+        {
+            return;
+        }
+
+        IReadOnlyList<string> saved = _saved.Collect();
+        foreach (string path in saved)
+        {
+            _xaml.Reload(path);
+        }
+    }
+
+    /// <summary>The folder an assembly's metadata names as the one its XAML is written in (<see cref="SourceFolderKey"/>), or null.</summary>
+    internal static string? SourceFolderOf(Assembly assembly)
+    {
+        IEnumerable<AssemblyMetadataAttribute> metadata = assembly.GetCustomAttributes<AssemblyMetadataAttribute>();
+        foreach (AssemblyMetadataAttribute entry in metadata)
+        {
+            if (entry.Key == SourceFolderKey)
+            {
+                return entry.Value;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>The resource name a URI names: its path without a leading slash, a pack prefix or backslashes.</summary>
@@ -85,12 +155,58 @@ public static class AssemblyResources
         }
     }
 
-    private sealed class XamlFiles(Resources resources) : Noesis.XamlProvider
+    private static bool IsXaml(string path) => path.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The XAML of the assembly, or of the source folder first when there is one.</summary>
+    private sealed class XamlFiles(Resources resources, string? folder) : Noesis.XamlProvider
     {
         public override Stream LoadXaml(Uri uri)
         {
             string name = ToName(uri);
+            Stream? source = OpenSource(name);
+            if (source is not null)
+            {
+                return source;
+            }
+
             return resources.Open(name) ?? throw new FileNotFoundException($"No XAML named {name} in {resources.AssemblyName}.");
+        }
+
+        /// <summary>Has Noesis make again what it made from a file of the source folder, by either name a view may have read it by.</summary>
+        public void Reload(string path)
+        {
+            string relative = Path.GetRelativePath(folder!, path);
+            string name = relative.Replace('\\', '/');
+            RaiseXamlChanged(new Uri(name, UriKind.Relative));
+            RaiseXamlChanged(new Uri("/" + name, UriKind.Relative));
+        }
+
+        /// <summary>
+        /// The source folder's file of the name, read whole so that an editor saving it again is never kept from it, or null when the
+        /// folder has no such file or it can't be read.
+        /// </summary>
+        private MemoryStream? OpenSource(string name)
+        {
+            if (folder is null)
+            {
+                return null;
+            }
+
+            string path = Path.Combine(folder, name);
+            if (!File.Exists(path))
+            {
+                return null;
+            }
+
+            try
+            {
+                byte[] bytes = File.ReadAllBytes(path);
+                return new MemoryStream(bytes, writable: false);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                return null;
+            }
         }
     }
 

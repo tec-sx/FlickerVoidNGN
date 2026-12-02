@@ -81,6 +81,12 @@ public sealed class XamlView : IDisposable
 
     internal Noesis.View View { get; }
 
+    /// <summary>
+    /// Noesis's counts of its last frame: the update's and the drawing's time, the triangles, draws and batches drawn, and the work
+    /// drawn apart from the frame (masks, opacity groups and render target switches).
+    /// </summary>
+    public Noesis.ViewStats Stats => View.GetStats();
+
     public void Resize(int width, int height)
     {
         if (width == Width && height == Height)

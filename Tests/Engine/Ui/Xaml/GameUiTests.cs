@@ -1,5 +1,7 @@
 using System.Numerics;
 
+using FlickerVoid.Engine.Graphics.Commands;
+
 namespace FlickerVoid.Engine.Ui.Tests.Xaml;
 
 public sealed class GameUiTests : IDisposable
@@ -110,5 +112,35 @@ public sealed class GameUiTests : IDisposable
         GameUiTestsBuilder.At(pixels, 280, 130).Should().Be(GameUiTestsBuilder.Scene);
         GameUiTestsBuilder.At(pixels, 240, 160).Should().Be(GameUiTestsBuilder.Scene);
         GameUiTestsBuilder.At(pixels, 10, 10).Should().Be(0xFF0000FF);
+    }
+
+    [Fact]
+    public void TimesItsDrawingOnTheGpuInsideTheTimerThatIsOpen()
+    {
+        IReadOnlyList<GpuTiming> timings = _builder.RenderTimedFrame();
+
+        timings.Select(timing => timing.Name).Should().Equal("Overlay", "Interface");
+        timings.Select(timing => timing.Depth).Should().Equal(0, 1);
+    }
+
+    [Fact]
+    public void TimesItsStagesApartFromItsControls()
+    {
+        _builder.WithStage();
+
+        IReadOnlyList<GpuTiming> timings = _builder.RenderTimedFrame();
+
+        timings.Where(timing => timing.Depth == 1).Select(timing => timing.Name).Should().Equal("Interface", "Stages");
+    }
+
+    [Fact]
+    public void CountsNoesissWorkOnTheFrameItDrew()
+    {
+        _builder.RenderFrame();
+
+        Noesis.ViewStats stats = _builder.Ui.View.Stats;
+
+        stats.Triangles.Should().BeGreaterThan(0u);
+        stats.Draws.Should().BeGreaterThan(0u);
     }
 }
