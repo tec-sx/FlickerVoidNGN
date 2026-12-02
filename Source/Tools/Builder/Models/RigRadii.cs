@@ -5,7 +5,10 @@ using FlickerVoid.Engine.Rendering.Meshes;
 
 namespace FlickerVoid.Tools.Builder.Models;
 
-/// <summary>Measures how far each joint of a rig reaches into its model's skin: the farthest vertex it weighs, from where it is bound.</summary>
+/// <summary>
+/// Measures how far each joint of a rig reaches into its model's skin: the farthest vertex it weighs, from where it is bound, and
+/// as far again as the vertex's morphs together can move it.
+/// </summary>
 internal static class RigRadii
 {
     public static float[] Measure(Rig rig, ModelData model)
@@ -22,18 +25,27 @@ internal static class RigRadii
         {
             if (part.Skin is { } skin)
             {
-                Reach(part.Vertices, skin, binds, radii);
+                Reach(part, skin, binds, radii);
             }
         }
 
         return radii;
     }
 
-    private static void Reach(MeshVertex[] vertices, SkinData skin, Vector3[] binds, float[] radii)
+    private static void Reach(MeshPart part, SkinData skin, Vector3[] binds, float[] radii)
     {
-        for (int vertex = 0; vertex < vertices.Length; vertex++)
+        for (int vertex = 0; vertex < part.Vertices.Length; vertex++)
         {
-            Vector3 position = vertices[vertex].Position;
+            Vector3 position = part.Vertices[vertex].Position;
+            float moved = 0;
+            if (part.Morphs is { } morphs)
+            {
+                foreach (MorphDelta delta in morphs.GetRun(vertex))
+                {
+                    moved += delta.Position.Length();
+                }
+            }
+
             for (int slot = 0; slot < skin.Influences; slot++)
             {
                 int joint = skin.GetJoint(vertex, slot);
@@ -43,7 +55,7 @@ internal static class RigRadii
                     continue;
                 }
 
-                float distance = Vector3.Distance(position, binds[joint]);
+                float distance = Vector3.Distance(position, binds[joint]) + moved;
                 radii[joint] = MathF.Max(radii[joint], distance);
             }
         }

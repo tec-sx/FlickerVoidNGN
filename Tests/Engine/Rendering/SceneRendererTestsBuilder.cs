@@ -46,6 +46,8 @@ internal sealed class SceneRendererTestsBuilder : IDisposable
     private readonly Dictionary<string, PosedJoint[]> _poses = [];
     private readonly Dictionary<string, PosedJoint[]> _posed = [];
     private readonly Dictionary<string, Bounds> _skinBounds = [];
+    private readonly Dictionary<string, float[]> _morphs = [];
+    private readonly Dictionary<string, float[]> _morphed = [];
     private IGraphicsDevice? _device;
     private SceneRenderer? _renderer;
     // One command list for every frame, as a window's are reused, so each frame can read the GPU timers of the one before.
@@ -80,19 +82,27 @@ internal sealed class SceneRendererTestsBuilder : IDisposable
         return WithModelParts(path, build);
     }
 
-    /// <summary>Writes a model of several parts, in order, each built as <see cref="WithModel"/> builds a model of one.</summary>
+    /// <summary>
+    /// Writes a model of several parts, in order, each built as <see cref="WithModel"/> builds a model of one, with the morphs
+    /// of the part with the most, which every part's morphs are numbered among.
+    /// </summary>
     public SceneRendererTestsBuilder WithModelParts(string path, params Action<TestModelBuilder>[] builds)
     {
         List<MeshPart> parts = [];
+        IReadOnlyList<string> morphs = [];
         foreach (Action<TestModelBuilder> build in builds)
         {
             TestModelBuilder model = new();
             build(model);
             ModelData built = model.Build();
             parts.AddRange(built.Parts);
+            if (built.Morphs.Count > morphs.Count)
+            {
+                morphs = built.Morphs;
+            }
         }
 
-        ModelData data = new(parts);
+        ModelData data = new(parts) { Morphs = morphs };
         string builtPath = Path.ChangeExtension(path, ".fvmodel");
         string fullPath = Path.Combine(_contentFolder, builtPath);
         using FileStream stream = File.Create(fullPath);
@@ -222,6 +232,13 @@ internal sealed class SceneRendererTestsBuilder : IDisposable
     {
         PosedJoint moved = PosedJoint.Moved(offset);
         return WithPose(name, PosedJoint.Still, moved);
+    }
+
+    /// <summary>Weighs the posed entity's morphs, in its model's order, in every frame from now on, as the animation module would.</summary>
+    public SceneRendererTestsBuilder WithMorphs(string name, params float[] weights)
+    {
+        _morphs[name] = weights;
+        return this;
     }
 
     /// <summary>Gives the posed entity's skin the box it stays in, in its own space, as the animation module measures it.</summary>
@@ -558,24 +575,29 @@ internal sealed class SceneRendererTestsBuilder : IDisposable
     private void PoseSkins()
     {
         _skins.Begin();
-        List<(PosedJoint[] Joints, SkinPose Pose)> rooms = [];
+        List<(PosedJoint[] Joints, float[] Morphs, SkinPose Pose)> rooms = [];
         foreach ((string name, PosedJoint[] joints) in _poses)
         {
             Entity entity = FindNamed(name);
-            bool changed = !_posed.TryGetValue(name, out PosedJoint[]? before) || !before.SequenceEqual(joints);
+            float[] morphs = _morphs.GetValueOrDefault(name, []);
+            bool moved = !_posed.TryGetValue(name, out PosedJoint[]? before) || !before.SequenceEqual(joints);
+            bool morphed = !_morphed.TryGetValue(name, out float[]? weighed) || !weighed.SequenceEqual(morphs);
             bool scaled = joints.Any(static joint => joint.Scale != Vector3.One);
-            SkinPose pose = _skins.Reserve(entity.Id, joints.Length, scaled, changed);
+            SkinPose pose = _skins.Reserve(entity.Id, joints.Length, scaled, moved || morphed, morphs.Length);
             if (_skinBounds.TryGetValue(name, out Bounds bounds))
             {
                 _skins.SetBounds(pose, bounds);
             }
 
-            rooms.Add((joints, pose));
+            rooms.Add((joints, morphs, pose));
             _posed[name] = joints;
+            _morphed[name] = morphs;
         }
 
-        foreach ((PosedJoint[] joints, SkinPose pose) in rooms)
+        foreach ((PosedJoint[] joints, float[] morphs, SkinPose pose) in rooms)
         {
+            Span<float> weights = _skins.GetMorphs(pose);
+            morphs.CopyTo(weights);
             Span<Vector4> room = _skins.GetJoints(pose);
             Span<Vector4> scales = _skins.GetScales(pose);
             for (int joint = 0; joint < joints.Length; joint++)

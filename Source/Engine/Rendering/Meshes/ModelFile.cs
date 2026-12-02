@@ -8,19 +8,25 @@ using FlickerVoid.Engine.Rendering.Materials;
 namespace FlickerVoid.Engine.Rendering.Meshes;
 
 /// <summary>
-/// Reads and writes a model as the content build bakes it (<c>Name.fvmodel</c>): its parts' vertices, indices, skins and
-/// materials with their textures as DDS images, all little-endian.
+/// Reads and writes a model as the content build bakes it (<c>Name.fvmodel</c>): its morphs' names, then its parts' vertices,
+/// indices, skins, morph moves and materials with their textures as DDS images, all little-endian.
 /// </summary>
 public static class ModelFile
 {
     private const uint Magic = 0x444D5646;
-    private const int Version = 3;
+    private const int Version = 4;
 
     public static void Write(ModelData model, Stream stream)
     {
         using BinaryWriter writer = new(stream, Encoding.UTF8, leaveOpen: true);
         writer.Write(Magic);
         writer.Write(Version);
+        writer.Write(model.Morphs.Count);
+        foreach (string morph in model.Morphs)
+        {
+            writer.Write(morph);
+        }
+
         writer.Write(model.Parts.Count);
         foreach (MeshPart part in model.Parts)
         {
@@ -30,6 +36,13 @@ public static class ModelFile
             if (part.Skin is not null)
             {
                 WriteSkin(writer, part.Skin);
+            }
+
+            writer.Write(part.Morphs is not null);
+            if (part.Morphs is not null)
+            {
+                WriteArray<int>(writer, part.Morphs.Starts);
+                WriteArray<MorphDelta>(writer, part.Morphs.Deltas);
             }
 
             WriteMaterial(writer, part.Material);
@@ -55,6 +68,12 @@ public static class ModelFile
             throw new InvalidDataException($"The model file is version {version}; this engine reads version {Version}. Build the content again.");
         }
 
+        string[] morphs = new string[reader.ReadInt32()];
+        for (int morph = 0; morph < morphs.Length; morph++)
+        {
+            morphs[morph] = reader.ReadString();
+        }
+
         int partCount = reader.ReadInt32();
         List<MeshPart> parts = new(partCount);
         for (int index = 0; index < partCount; index++)
@@ -67,6 +86,14 @@ public static class ModelFile
                 skin = ReadSkin(reader);
             }
 
+            MorphData? moves = null;
+            if (reader.ReadBoolean())
+            {
+                int[] starts = ReadArray<int>(reader);
+                MorphDelta[] deltas = ReadArray<MorphDelta>(reader);
+                moves = new MorphData(starts, deltas);
+            }
+
             MaterialData material = ReadMaterial(reader);
             string[] nodes = new string[reader.ReadInt32()];
             for (int node = 0; node < nodes.Length; node++)
@@ -74,11 +101,11 @@ public static class ModelFile
                 nodes[node] = reader.ReadString();
             }
 
-            MeshPart part = new(vertices, indices, material) { Skin = skin, Nodes = nodes };
+            MeshPart part = new(vertices, indices, material) { Skin = skin, Morphs = moves, Nodes = nodes };
             parts.Add(part);
         }
 
-        return new ModelData(parts);
+        return new ModelData(parts) { Morphs = morphs };
     }
 
     private static void WriteSkin(BinaryWriter writer, SkinData skin)

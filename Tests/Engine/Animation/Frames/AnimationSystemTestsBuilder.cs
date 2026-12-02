@@ -239,8 +239,11 @@ internal sealed class AnimationSystemTestsBuilder : IDisposable
             .Build();
     }
 
-    /// <summary>The small test body as a model's rig, bound where it rests, with <paramref name="pelvis"/> for its pelvis's height.</summary>
-    public static Rig BodyRig(float pelvis = 1)
+    /// <summary>
+    /// The small test body as a model's rig, bound where it rests, with <paramref name="pelvis"/> for its pelvis's height, skinning
+    /// a mesh with the morphs named.
+    /// </summary>
+    public static Rig BodyRig(float pelvis = 1, params string[] morphs)
     {
         Skeleton skeleton = new SkeletonTestsBuilder().WithBody().Build();
         RigTestsBuilder rig = new();
@@ -255,6 +258,11 @@ internal sealed class AnimationSystemTestsBuilder : IDisposable
             }
 
             rig.WithJoint(skeleton.Names[joint], parentName, rest);
+        }
+
+        foreach (string morph in morphs)
+        {
+            rig.WithMorph(morph);
         }
 
         return rig.WithRadius("hand_l", 0.1f).WithRadius("hand_r", 0.1f).Build();

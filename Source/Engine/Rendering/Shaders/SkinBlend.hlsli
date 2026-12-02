@@ -2,12 +2,15 @@
 // instanced vertex shaders, which skin as they draw. Joints are dual quaternions, two float4s each (the rotation, then half the
 // translation times it), read from a byte address buffer at a byte offset; scales, when a character has scaled joints, are a
 // float4 run (x, y, z, unused) beside them, applied in the bind pose's space before the joints turn and move the vertex.
-// A vertex's skin is its joints as 16-bit indices, then its weights as 8-bit fractions of 255, strongest first.
+// A vertex's skin is its joints as 16-bit indices, then its weights as 8-bit fractions of 255, strongest first. Morphs move the
+// vertex in the bind pose first, each by its weight in the pose.
 
 #ifndef SKIN_BLEND_HLSLI
 #define SKIN_BLEND_HLSLI
 
 static const uint SkinNoScales = 0xFFFFFFFF;
+static const uint SkinNoMorphs = 0xFFFFFFFF;
+static const uint SkinMorphDeltaSize = 28;
 static const uint SkinDualQuaternion = 0;
 static const uint SkinLinear = 1;
 static const uint SkinMixed = 2;
@@ -67,6 +70,30 @@ void SkinRead(ByteAddressBuffer skins, uint vertex, uint influences, out uint jo
         joints[slot] = (jointWord >> ((slot % 2) * 16)) & 0xFFFF;
         uint weightWord = packedWeights[slot / 4];
         weights[slot] = ((weightWord >> ((slot % 4) * 8)) & 0xFF) / 255.0;
+    }
+}
+
+// Adds the morphs' moves to a vertex in the bind pose, before its joints move it: the part's moves start at morphsOffset in the
+// skin (where their entries start, then each vertex's first entry, with one more after the last), each entry a morph, then the
+// change of the position and the normal at full weight, weighed by the pose's weight for that morph from weightsOffset in the
+// joints. Nothing moves for a part without morphs or a pose without weights.
+void SkinMorph(ByteAddressBuffer skins, ByteAddressBuffer joints, uint vertex, uint morphsOffset, uint weightsOffset, inout float3 position, inout float3 normal)
+{
+    if (morphsOffset == SkinNoMorphs || weightsOffset == SkinNoMorphs)
+    {
+        return;
+    }
+
+    uint deltas = skins.Load(morphsOffset);
+    uint first = skins.Load(morphsOffset + 4 + (vertex * 4));
+    uint end = skins.Load(morphsOffset + 8 + (vertex * 4));
+    for (uint entry = first; entry < end; entry++)
+    {
+        uint offset = deltas + (entry * SkinMorphDeltaSize);
+        uint morph = skins.Load(offset);
+        float weight = asfloat(joints.Load(weightsOffset + (morph * 4)));
+        position += weight * skins.Load<float3>(offset + 4);
+        normal += weight * skins.Load<float3>(offset + 16);
     }
 }
 

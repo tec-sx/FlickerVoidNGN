@@ -130,7 +130,8 @@ public sealed partial class AnimationLibrary : IAnimationAssets, IDisposable
 
     /// <summary>
     /// What every character of the setup on the mesh shares, posed on <paramref name="skeleton"/>, else the setup's skeleton,
-    /// else the mesh's own rig; null for a mesh without a rig, or a setup or skeleton that can't be read.
+    /// else the mesh's own rig, with a channel for each of the mesh's morphs; null for a mesh without a rig, or a setup or
+    /// skeleton that can't be read.
     /// </summary>
     internal CharacterSetup? FindSetup(string setup, string skeleton, string mesh)
     {
@@ -187,7 +188,7 @@ public sealed partial class AnimationLibrary : IAnimationAssets, IDisposable
 
             binding = new RigBinding(rig, skeleton);
             JointTransform[] rest = binding.FitRest();
-            body = new Body(skeleton, rest);
+            body = new Body(skeleton, rest, rig.Morphs);
         }
 
         try

@@ -4,6 +4,7 @@ using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Compression;
 using FlickerVoid.Engine.Animation.Skeletons;
 
+using SharpGLTF.Animations;
 using SharpGLTF.Schema2;
 using SharpGLTF.Transforms;
 
@@ -15,7 +16,8 @@ namespace FlickerVoid.Tools.Builder.Models;
 /// A glTF skin's joints as a rig: each after its parent, keeping the skin's order where it already is, named uniquely without a
 /// namespace (Mixamo's <c>mixamorig:</c>), with the
 /// nearest joint above each as its parent; a joint with none is placed in the model by every node above it. Samples the model's
-/// animations into raw clips of those joints at the rate their keys were made at.
+/// animations into raw clips of those joints at the rate their keys were made at, with the morph weights they key as curves
+/// named after the morphs (<see cref="GltfMorphs"/>).
 /// </summary>
 internal sealed class GltfRig
 {
@@ -65,7 +67,10 @@ internal sealed class GltfRig
 
     public int JointCount => _nodes.Length;
 
-    /// <summary>The rig with its rest pose and inverse bind poses, and the model's animations as takes compressed with <paramref name="options"/>.</summary>
+    /// <summary>
+    /// The rig with its rest pose and inverse bind poses, the model's morphs, and its animations as takes compressed with
+    /// <paramref name="options"/>.
+    /// </summary>
     public Rig ToRig(IReadOnlyList<GltfAnimation> animations, ClipOptions options)
     {
         JointTransform[] rest = new JointTransform[JointCount];
@@ -90,7 +95,8 @@ internal sealed class GltfRig
             takes[index] = ClipCompressor.Compress(raw, options);
         }
 
-        return new Rig { Names = Names, Parents = Parents, Rest = rest, InverseBinds = inverseBinds, Takes = takes };
+        List<string> morphs = GltfMorphs.Collect(Skin.LogicalParent);
+        return new Rig { Names = Names, Parents = Parents, Rest = rest, InverseBinds = inverseBinds, Morphs = [.. morphs], Takes = takes };
     }
 
     /// <summary>The animation sampled at the rate its keys were made at, every joint in its parent's space.</summary>
@@ -119,7 +125,8 @@ internal sealed class GltfRig
         }
 
         string name = animation.Name ?? $"Take {animation.LogicalIndex}";
-        return new RawClip { Name = name, FrameRate = frameRate, FrameCount = frameCount, Joints = Names, Parents = Parents, Rest = rest, Frames = frames };
+        Dictionary<string, float[]> curves = SampleMorphs(animation, frameRate, frameCount);
+        return new RawClip { Name = name, FrameRate = frameRate, FrameCount = frameCount, Joints = Names, Parents = Parents, Rest = rest, Frames = frames, Curves = curves };
     }
 
     /// <summary>
@@ -142,6 +149,9 @@ internal sealed class GltfRig
                 case PropertyPath.scale:
                     AddTimes(channel.GetScaleSampler(), times);
                     break;
+                case PropertyPath.weights:
+                    AddTimes(channel.GetMorphSampler(), times);
+                    break;
             }
         }
 
@@ -163,6 +173,42 @@ internal sealed class GltfRig
 
         float rate = MathF.Round(1 / shortest);
         return Math.Clamp(rate, 1, MostFrameRate);
+    }
+
+    // The weight of each morph the animation keys at every frame, named as the model names its mesh's targets.
+    private static Dictionary<string, float[]> SampleMorphs(GltfAnimation animation, float frameRate, int frameCount)
+    {
+        Dictionary<string, float[]> curves = new(StringComparer.Ordinal);
+        float duration = animation.Duration;
+        foreach (AnimationChannel channel in animation.Channels)
+        {
+            if (channel.TargetNodePath != PropertyPath.weights || channel.TargetNode?.Mesh is not { } mesh)
+            {
+                continue;
+            }
+
+            string[] names = GltfMorphs.Name(mesh);
+            IAnimationSampler<float[]> sampler = channel.GetMorphSampler();
+            ICurveSampler<float[]> curve = sampler.CreateCurveSampler();
+            for (int frame = 0; frame < frameCount; frame++)
+            {
+                float time = MathF.Min(frame / frameRate, duration);
+                float[] weights = curve.GetPoint(time);
+                int count = Math.Min(names.Length, weights.Length);
+                for (int target = 0; target < count; target++)
+                {
+                    if (!curves.TryGetValue(names[target], out float[]? values))
+                    {
+                        values = new float[frameCount];
+                        curves[names[target]] = values;
+                    }
+
+                    values[frame] = weights[target];
+                }
+            }
+        }
+
+        return curves;
     }
 
     private static void AddTimes<T>(IAnimationSampler<T>? sampler, List<float> times)

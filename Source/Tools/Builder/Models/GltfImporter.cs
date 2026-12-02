@@ -20,8 +20,10 @@ namespace FlickerVoid.Tools.Builder.Models;
 /// <summary>
 /// Reads glTF models into mesh parts, one per primitive, with each node's transform baked in and the names of the nodes it hangs
 /// from. Skinned meshes stay in their bind pose with up to 8 joints and weights a vertex (<c>JOINTS_0</c> and <c>JOINTS_1</c>),
-/// their joints numbered as the model's rig orders them, each after its parent; the rig and the model's animations, as takes,
-/// are read apart (<see cref="ImportRig"/>). A model has at most one skin. Textures are compressed to BC7.
+/// their joints numbered as the model's rig orders them, each after its parent, and their morph targets kept as the moves of
+/// the vertices each moves, by the model's morphs (<see cref="GltfMorphs"/>); the rig and the model's animations, as takes with
+/// their morph weights as curves, are read apart (<see cref="ImportRig"/>). A model has at most one skin. Textures are
+/// compressed to BC7.
 /// </summary>
 public static class GltfImporter
 {
@@ -36,6 +38,9 @@ public static class GltfImporter
 
     /// <summary>The vertex attribute of a mixed skin: 1 blends the vertex as dual quaternions, 0 linearly, between them both.</summary>
     public const string SkinBlendAttribute = "_SKIN_BLEND";
+
+    // The squared move below which a target leaves a vertex where it is: a thousandth of a millimetre.
+    private const float MorphThreshold = 1e-12f;
 
     public static ModelData Load(string path)
     {
@@ -91,6 +96,7 @@ public static class GltfImporter
             remap = rig.Remap;
         }
 
+        List<string> morphs = GltfMorphs.Collect(model);
         List<MeshPart> parts = [];
         IEnumerable<Node> nodes = Node.Flatten(model.DefaultScene);
         foreach (Node node in nodes)
@@ -102,18 +108,21 @@ public static class GltfImporter
 
             // glTF places skinned meshes by their joints alone, ignoring the node's own transform.
             int[]? skin = null;
+            int[] targets = [];
             Matrix4x4 world = node.WorldMatrix;
             if (node.Skin is not null)
             {
                 skin = remap;
                 world = Matrix4x4.Identity;
+                string[] targetNames = GltfMorphs.Name(node.Mesh);
+                targets = [.. targetNames.Select(name => morphs.IndexOf(name))];
             }
 
             SkinMethod method = ReadSkinMethod(node);
             IReadOnlyList<string> names = GetNames(node);
             foreach (MeshPrimitive primitive in node.Mesh.Primitives)
             {
-                MeshPart? part = ImportPrimitive(primitive, world, skin, method, settings);
+                MeshPart? part = ImportPrimitive(primitive, world, skin, targets, method, settings);
                 if (part is not null)
                 {
                     parts.Add(part with { Nodes = names });
@@ -121,7 +130,7 @@ public static class GltfImporter
             }
         }
 
-        return new ModelData(parts);
+        return new ModelData(parts) { Morphs = morphs };
     }
 
     /// <summary>
@@ -184,8 +193,11 @@ public static class GltfImporter
         return names;
     }
 
-    /// <summary>Returns null for primitives without triangles, such as lines and points.</summary>
-    private static MeshPart? ImportPrimitive(MeshPrimitive primitive, Matrix4x4 world, int[]? remap, SkinMethod method, ModelImportSettings settings)
+    /// <summary>
+    /// Returns null for primitives without triangles, such as lines and points. A skinned primitive's targets are the model's
+    /// morphs <paramref name="targets"/> names.
+    /// </summary>
+    private static MeshPart? ImportPrimitive(MeshPrimitive primitive, Matrix4x4 world, int[]? remap, int[] targets, SkinMethod method, ModelImportSettings settings)
     {
         uint[] indices = ImportIndices(primitive, world);
         if (indices.Length == 0)
@@ -213,12 +225,64 @@ public static class GltfImporter
 
         MaterialData material = ImportMaterial(primitive.Material);
         SkinData? skin = null;
+        MorphData? morphs = null;
         if (remap is not null)
         {
             skin = ImportSkin(primitive, remap, method, sources);
+            morphs = ImportMorphs(primitive, targets, vertices.Length, sources);
         }
 
-        return new MeshPart(vertices, indices, material) { Skin = skin };
+        return new MeshPart(vertices, indices, material) { Skin = skin, Morphs = morphs };
+    }
+
+    /// <summary>
+    /// How the primitive's targets move each vertex, as the model's morphs <paramref name="targets"/> names, leaving out the
+    /// vertices a target doesn't move; with <paramref name="sources"/>, those of the vertex each vertex was made from. Null when
+    /// no target moves a vertex.
+    /// </summary>
+    private static MorphData? ImportMorphs(MeshPrimitive primitive, int[] targets, int vertexCount, int[]? sources)
+    {
+        int targetCount = Math.Min(primitive.MorphTargetsCount, targets.Length);
+        if (targetCount == 0)
+        {
+            return null;
+        }
+
+        IAccessorArray<Vector3>?[] positions = new IAccessorArray<Vector3>?[targetCount];
+        IAccessorArray<Vector3>?[] normals = new IAccessorArray<Vector3>?[targetCount];
+        for (int target = 0; target < targetCount; target++)
+        {
+            IReadOnlyDictionary<string, Accessor> accessors = primitive.GetMorphTargetAccessors(target);
+            positions[target] = accessors.GetValueOrDefault("POSITION")?.AsVector3Array();
+            normals[target] = accessors.GetValueOrDefault("NORMAL")?.AsVector3Array();
+        }
+
+        int[] starts = new int[vertexCount + 1];
+        List<MorphDelta> deltas = [];
+        for (int vertex = 0; vertex < vertexCount; vertex++)
+        {
+            starts[vertex] = deltas.Count;
+            int source = sources is null ? vertex : sources[vertex];
+            for (int target = 0; target < targetCount; target++)
+            {
+                Vector3 position = positions[target]?[source] ?? Vector3.Zero;
+                Vector3 normal = normals[target]?[source] ?? Vector3.Zero;
+                if (position.LengthSquared() <= MorphThreshold && normal.LengthSquared() <= MorphThreshold)
+                {
+                    continue;
+                }
+
+                deltas.Add(new MorphDelta(targets[target], position, normal));
+            }
+        }
+
+        starts[vertexCount] = deltas.Count;
+        if (deltas.Count == 0)
+        {
+            return null;
+        }
+
+        return new MorphData(starts, [.. deltas]);
     }
 
     /// <summary>

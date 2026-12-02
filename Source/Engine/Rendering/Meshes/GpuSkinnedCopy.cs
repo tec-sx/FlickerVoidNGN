@@ -5,8 +5,8 @@ namespace FlickerVoid.Engine.Rendering.Meshes;
 
 /// <summary>
 /// An instanced skin's record among the frame's skinned copies (Shaders/SkinnedCopy.hlsl): where its mesh stands now and stood in
-/// the frame before, each as the first three columns of the matrix's four rows, then where its joints and scales are in the
-/// frame's joint buffers now and in the frame before, in bytes, <see cref="JointBuffers.None"/> for none. 112 bytes.
+/// the frame before, each as the first three columns of the matrix's four rows, then where its joints, scales and morph weights
+/// are in the frame's joint buffers now and in the frame before, in bytes, <see cref="JointBuffers.None"/> for none. 120 bytes.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal readonly record struct GpuSkinnedCopy(
@@ -21,17 +21,21 @@ internal readonly record struct GpuSkinnedCopy(
     uint Joints,
     uint PreviousJoints,
     uint Scales,
-    uint PreviousScales)
+    uint PreviousScales,
+    uint Morphs,
+    uint PreviousMorphs)
 {
     /// <summary>The copy of a mesh at <paramref name="world"/>, posed at <paramref name="now"/>, and before at <paramref name="before"/> if it was posed then.</summary>
     public static GpuSkinnedCopy Create(in Matrix4x4 world, in Matrix4x4 previousWorld, SkinOffsets now, SkinOffsets? before)
     {
         uint previousJoints = JointBuffers.None;
         uint previousScales = JointBuffers.None;
+        uint previousMorphs = JointBuffers.None;
         if (before is { } offsets)
         {
             previousJoints = offsets.Joints;
             previousScales = offsets.Scales;
+            previousMorphs = offsets.Morphs;
         }
 
         return new GpuSkinnedCopy(
@@ -46,6 +50,8 @@ internal readonly record struct GpuSkinnedCopy(
             now.Joints,
             previousJoints,
             now.Scales,
-            previousScales);
+            previousScales,
+            now.Morphs,
+            previousMorphs);
     }
 }

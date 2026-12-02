@@ -1,6 +1,6 @@
 // Poses a skinned mesh part: each thread takes one bind-pose vertex (float3 position, float3 normal, float2 uv) and its skin,
-// blends the transforms of its joints from the frame's joint buffer (SkinBlend.hlsli), and writes the posed vertex, which every
-// later pass draws like a rigid one.
+// moves it by the part's morphs as the pose weighs them, blends the transforms of its joints from the frame's joint buffer
+// (SkinBlend.hlsli), and writes the posed vertex, which every later pass draws like a rigid one.
 
 #include "SkinBlend.hlsli"
 
@@ -20,6 +20,8 @@ struct SkinningConstants
     uint MaxWeights;
     uint Method;
     uint BlendsOffset;
+    uint MorphsOffset;
+    uint MorphWeightsOffset;
 };
 
 [[vk::push_constant]] ConstantBuffer<SkinningConstants> Skinning : register(b0, space0);
@@ -42,6 +44,7 @@ void ComputeMain(uint3 id : SV_DispatchThreadID)
     float3 normal = source.Load<float3>(offset + 12);
     float2 uv = source.Load<float2>(offset + 24);
 
+    SkinMorph(skins, joints, id.x, Skinning.MorphsOffset, Skinning.MorphWeightsOffset, position, normal);
     float blend = SkinMethodBlend(skins, id.x, Skinning.Method, Skinning.BlendsOffset);
 
     SkinInput input;

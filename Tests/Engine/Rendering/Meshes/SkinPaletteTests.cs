@@ -39,6 +39,26 @@ public sealed class SkinPaletteTests
     }
 
     [Fact]
+    public void ReservesMorphWeightsOnlyForMeshesWithMorphs()
+    {
+        _palette.Begin();
+
+        SkinPose rigid = _palette.Reserve(entity: 1, jointCount: 2, scaled: false, changed: true);
+        SkinPose smiling = _palette.Reserve(entity: 2, jointCount: 2, scaled: false, changed: true, morphCount: 3);
+        SkinPose blinking = _palette.Reserve(entity: 3, jointCount: 2, scaled: false, changed: true, morphCount: 2);
+        _palette.GetMorphs(blinking)[1] = 0.5f;
+
+        rigid.MorphOffset.Should().Be(-1);
+        _palette.GetMorphs(rigid).IsEmpty.Should().BeTrue();
+        smiling.MorphOffset.Should().Be(0);
+        blinking.MorphOffset.Should().Be(3);
+        blinking.MorphCount.Should().Be(2);
+        _palette.Morphs.ToArray().Should().Equal(0, 0, 0, 0, 0.5f);
+        _palette.Begin();
+        _palette.Morphs.IsEmpty.Should().BeTrue();
+    }
+
+    [Fact]
     public void KeepsWhatWasFilledWhenItGrows()
     {
         _palette.Begin();

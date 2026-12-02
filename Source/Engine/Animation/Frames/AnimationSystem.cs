@@ -196,7 +196,8 @@ public sealed class AnimationSystem : ISystem<GameTime>
 
     private void Reserve(Character character)
     {
-        character.Room = Palette.Reserve(character.Entity.Id, character.Binding.Rig.JointCount, character.Scaled, character.Changed);
+        Rig rig = character.Binding.Rig;
+        character.Room = Palette.Reserve(character.Entity.Id, rig.JointCount, character.Scaled, character.Changed, rig.Morphs.Length);
         character.Frame = _frame;
         _gathered.Add(character);
     }

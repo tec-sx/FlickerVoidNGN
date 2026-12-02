@@ -18,7 +18,7 @@ public sealed class ModelImporter : IAssetImporter
 {
     public string Name => "Model";
 
-    public int Version => 6;
+    public int Version => 7;
 
     public IReadOnlyList<string> Extensions { get; } = [".glb", ".gltf"];
 

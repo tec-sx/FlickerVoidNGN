@@ -5,8 +5,8 @@ namespace FlickerVoid.Engine.Animation.Skeletons;
 /// <summary>
 /// A skinned model's rig, as the content build bakes it beside the model (<c>Name.fvrig</c>): its joints, each after its parent,
 /// in the order its skin names them; their rest pose in parent space; the inverse of each joint's place in the model's bind pose,
-/// which takes a vertex from the bind pose into the joint's space; how far each joint's skin reaches; and the model's own takes,
-/// compressed.
+/// which takes a vertex from the bind pose into the joint's space; how far each joint's skin reaches; the names of the model's
+/// morphs, which a body on the rig has channels for; and the model's own takes, compressed.
 /// </summary>
 public sealed class Rig
 {
@@ -27,6 +27,9 @@ public sealed class Rig
     /// </summary>
     public float[] Radii { get; init; } = [];
 
+    /// <summary>The model's morphs in its own order, which a pose weighs in that order; their curves in a take are named after them.</summary>
+    public string[] Morphs { get; init; } = [];
+
     public Clip[] Takes { get; init; } = [];
 
     public int JointCount => Names.Length;
@@ -37,7 +40,7 @@ public sealed class Rig
     /// <summary>The same rig with the skin's reach measured.</summary>
     public Rig WithRadii(float[] radii)
     {
-        return new Rig { Names = Names, Parents = Parents, Rest = Rest, InverseBinds = InverseBinds, Radii = radii, Takes = Takes };
+        return new Rig { Names = Names, Parents = Parents, Rest = Rest, InverseBinds = InverseBinds, Radii = radii, Morphs = Morphs, Takes = Takes };
     }
 
     /// <summary>The take of that name, or the first take for none; null when there is no such take.</summary>

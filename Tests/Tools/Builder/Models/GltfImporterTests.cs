@@ -259,6 +259,56 @@ public sealed class GltfImporterTests
     }
 
     [Fact]
+    public void ImportsASkinnedMeshsMorphTargetsAsTheMovesOfTheVerticesTheyMove()
+    {
+        Vector3 topRight = new(1, 1, 0);
+        Vector3 bottomLeft = new(-1, -1, 0);
+        ModelData data = _builder.WithQuad(1).WithMovingJoint(Vector3.Zero, Vector3.UnitX, 1).WithMorphTarget("Smile", topRight, new Vector3(0, 0.5f, 0)).WithMorphTarget("Blink", bottomLeft, new Vector3(0.25f, 0, 0)).BuildData();
+
+        data.Morphs.Should().Equal("Smile", "Blink");
+        MeshPart part = data.Parts.Should().ContainSingle().Subject;
+        GltfImporterTestsBuilder.MorphsAt(part, topRight).Should().ContainSingle().Which.Should().Equal(new MorphDelta(0, new Vector3(0, 0.5f, 0), Vector3.Zero));
+        GltfImporterTestsBuilder.MorphsAt(part, bottomLeft).Should().ContainSingle().Which.Should().Equal(new MorphDelta(1, new Vector3(0.25f, 0, 0), Vector3.Zero));
+        part.Morphs!.Deltas.Should().HaveCount(2, "the corners no target moves have no entries");
+        part.Morphs.Starts.Should().HaveCount(part.Vertices.Length + 1);
+    }
+
+    [Fact]
+    public void NamesAMeshsUnnamedMorphTargetsAfterTheMeshAndTheirPlace()
+    {
+        ModelData data = _builder.WithQuad(1).WithMovingJoint(Vector3.Zero, Vector3.UnitX, 1).WithMorphTarget(null, new Vector3(1, 1, 0), Vector3.UnitX).WithMorphTarget(null, new Vector3(-1, -1, 0), Vector3.UnitY).BuildData();
+
+        data.Morphs.Should().Equal("Mesh.0", "Mesh.1");
+    }
+
+    [Fact]
+    public void KeepsTheMorphsOfTheCornerEachNewVertexWasMadeFrom()
+    {
+        Vector3 topRight = new(1, 1, 0);
+        ModelData data = _builder.WithQuad(1).WithoutNormals().WithMovingJoint(Vector3.Zero, Vector3.UnitX, 1).WithMorphTarget("Smile", topRight, new Vector3(0, 0.5f, 0)).BuildData();
+
+        MeshPart part = data.Parts[0];
+        part.Vertices.Should().HaveCount(6, "each triangle's flat normal gives it corners of its own");
+        GltfImporterTestsBuilder.MorphsAt(part, topRight).Should().HaveCount(2).And.AllSatisfy(static run => run.Should().Equal(new MorphDelta(0, new Vector3(0, 0.5f, 0), Vector3.Zero)));
+    }
+
+    [Fact]
+    public void ImportsTheMorphsOfAModelsRigAndItsMorphAnimationsAsCurvesNamedAfterThem()
+    {
+        ModelRoot model = _builder.WithQuad(1).WithMovingJoint(Vector3.Zero, Vector3.UnitX, 1)
+            .WithMorphTarget("Smile", new Vector3(1, 1, 0), Vector3.UnitY).WithMorphTarget("Blink", new Vector3(-1, -1, 0), Vector3.UnitX)
+            .WithMorphKey(0, 0, 0).WithMorphKey(1, 1, 0.5f).BuildModel();
+
+        Rig rig = GltfImporter.ImportRig(model)!;
+        RawClip take = GltfImporter.ImportTake(model, "Move");
+
+        rig.Morphs.Should().Equal("Smile", "Blink");
+        take.Curves["Smile"].Should().Equal([0, 1], static (value, expected) => MathF.Abs(value - expected) < 1e-5f);
+        take.Curves["Blink"].Should().Equal([0, 0.5f], static (value, expected) => MathF.Abs(value - expected) < 1e-5f);
+        rig.Takes[0].Curves.Select(static curve => curve.Name).Should().BeEquivalentTo("Smile", "Blink");
+    }
+
+    [Fact]
     public void NumbersTheJointsSoEachComesAfterItsParent()
     {
         ModelRoot model = _builder.WithTriangle().WithMovingJoint(Vector3.Zero, Vector3.UnitX, 1).WithJointsChildFirst().BuildModel();

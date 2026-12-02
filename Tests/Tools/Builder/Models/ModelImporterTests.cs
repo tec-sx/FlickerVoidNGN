@@ -49,6 +49,20 @@ public sealed class ModelImporterTests : IDisposable
     }
 
     [Fact]
+    public void ReachesAsFarAsTheMorphsCanMoveTheSkin()
+    {
+        _files.WithGlb("Face.glb", static model => model.WithQuad(1).WithMovingJoint(Vector3.Zero, Vector3.UnitX, 1).WithMorphTarget("Smile", new Vector3(1, 1, 0), new Vector3(1, 1, 0)));
+        AssetBuilder builder = _files.Build();
+
+        _files.BuildAll(builder);
+
+        Rig rig = _files.ReadRig("Face.fvrig");
+        rig.Morphs.Should().Equal("Smile");
+        rig.Radii[1].Should().BeApproximately(2 * MathF.Sqrt(2), 1e-5f, "the smile moves the corner a diagonal farther from the joint");
+        _files.ReadOutput("Face.fvmodel").Morphs.Should().Equal("Smile");
+    }
+
+    [Fact]
     public void LeavesNoRigBesideARigidModel()
     {
         _files.WithGlb("Props/Crate.glb", static model => model.WithQuad(1));

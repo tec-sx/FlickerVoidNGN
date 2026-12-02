@@ -18,6 +18,7 @@ internal sealed class RigTestsBuilder
     private readonly Dictionary<int, JointTransform> _binds = [];
     private readonly List<Clip> _takes = [];
     private readonly Dictionary<int, float> _radii = [];
+    private readonly List<string> _morphs = [];
 
     public RigTestsBuilder WithJoint(string name, string? parent, Vector3 translation)
     {
@@ -51,6 +52,42 @@ internal sealed class RigTestsBuilder
     {
         int joint = _names.IndexOf(name);
         _radii[joint] = radius;
+        return this;
+    }
+
+    /// <summary>Adds a morph of the model the rig skins, which its body has a channel for.</summary>
+    public RigTestsBuilder WithMorph(string name)
+    {
+        _morphs.Add(name);
+        return this;
+    }
+
+    /// <summary>A take holding every joint at rest while its curve of that name rises from 0 to <paramref name="to"/> over a second, at 30 frames a second.</summary>
+    public RigTestsBuilder WithCurveTake(string name, string curve, float to)
+    {
+        const int frameCount = 31;
+        JointTransform[] frames = new JointTransform[frameCount * _names.Count];
+        float[] values = new float[frameCount];
+        for (int frame = 0; frame < frameCount; frame++)
+        {
+            _rest.CopyTo(frames, frame * _names.Count);
+            values[frame] = to * frame / 30f;
+        }
+
+        RawClip raw = new()
+        {
+            Name = name,
+            FrameRate = 30,
+            FrameCount = frameCount,
+            Joints = [.. _names],
+            Parents = [.. _parents],
+            Rest = [.. _rest],
+            Frames = frames,
+            Curves = { [curve] = values },
+        };
+        ClipOptions options = new() { RootMotion = RootMotionMode.None, Compression = CompressionSettings.Fine };
+        Clip take = ClipCompressor.Compress(raw, options);
+        _takes.Add(take);
         return this;
     }
 
@@ -124,6 +161,6 @@ internal sealed class RigTestsBuilder
             radii[joint] = radius;
         }
 
-        return new Rig { Names = [.. _names], Parents = [.. _parents], Rest = [.. _rest], InverseBinds = inverseBinds, Takes = [.. _takes], Radii = radii };
+        return new Rig { Names = [.. _names], Parents = [.. _parents], Rest = [.. _rest], InverseBinds = inverseBinds, Takes = [.. _takes], Radii = radii, Morphs = [.. _morphs] };
     }
 }

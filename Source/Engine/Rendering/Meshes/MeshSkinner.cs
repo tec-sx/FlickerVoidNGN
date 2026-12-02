@@ -99,7 +99,9 @@ internal sealed class MeshSkinner : IDisposable
                 (uint)skin.Influences,
                 (uint)work.MaxWeights,
                 (uint)skin.Method,
-                skin.BlendsOffset);
+                skin.BlendsOffset,
+                skin.MorphsOffset,
+                work.Offsets.Morphs);
             commands.PushConstants(constants);
             commands.Dispatch((work.Part.VertexCount + GroupSize - 1) / GroupSize);
             commands.Barrier(work.Output, ResourceState.ShaderRead);

@@ -5,8 +5,9 @@ using FlickerVoid.Engine.Animation.Skeletons;
 namespace FlickerVoid.Engine.Animation.Animators;
 
 /// <summary>
-/// What every mesh playing a rig's own takes shares: the rig as its own skeleton and body, the binding that skins it, where its
-/// skin reaches, and each take bound to the body, made the first time it is played, with whether it scales a joint.
+/// What every mesh playing a rig's own takes shares: the rig as its own skeleton and body, with a channel for each of the model's
+/// morphs, the binding that skins it, where its skin reaches, and each take bound to the body, made the first time it is played,
+/// with whether it scales a joint.
 /// </summary>
 internal sealed class RigPlayback
 {
@@ -17,7 +18,7 @@ internal sealed class RigPlayback
     {
         Rig = rig;
         Skeleton = Skeleton.FromRig(rig.Names, rig.Parents, rig.Rest);
-        Body = new Body(Skeleton, rig.Rest);
+        Body = new Body(Skeleton, rig.Rest, rig.Morphs);
         Binding = new RigBinding(rig, Skeleton);
         Reach = new SkinReach(rig);
     }

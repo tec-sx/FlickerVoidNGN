@@ -12,7 +12,8 @@ static const uint FlagInstancedSkin = 32;
 // A draw's record: where its mesh stands this frame and the frame before, its vertices then and now, its looks, its outline's
 // color, its MeshFlags, its indices, for a batch's part its copies' smallest and largest size as two halves, the centre of
 // its box with how wholly it takes that depth for the depth tone, and for a part's instanced skins its skin (the buffer, its
-// influences, method and most weights packed, and where a mixed part's blends start) and its first copy.
+// influences, method and most weights packed, and where a mixed part's blends start), its first copy and where its morph moves
+// start in the skin.
 struct Draw
 {
     float4x4 World;
@@ -33,9 +34,10 @@ struct Draw
     uint SkinShape;
     uint BlendsOffset;
     uint FirstCopy;
+    uint Morphs;
 };
 
-static const uint DrawSize = 224;
+static const uint DrawSize = 240;
 
 static const uint VertexStride = 32;
 
@@ -68,6 +70,7 @@ Draw LoadDraw(FrameData frame, uint index)
     draw.SkinShape = skin.y;
     draw.BlendsOffset = skin.z;
     draw.FirstCopy = skin.w;
+    draw.Morphs = buffer.Load<uint>(offset + 224);
     return draw;
 }
 

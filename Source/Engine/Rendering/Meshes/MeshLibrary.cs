@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Runtime.InteropServices;
 
 using FlickerVoid.Engine.Graphics.Buffers;
@@ -136,7 +137,7 @@ internal sealed class MeshLibrary : IDisposable
         GpuSkin? skin = null;
         if (part.Skin is { } skinData)
         {
-            skin = UploadSkin(skinData, name);
+            skin = UploadSkin(skinData, part.Morphs, name);
         }
 
         ITexture? texture = null;
@@ -147,17 +148,39 @@ internal sealed class MeshLibrary : IDisposable
             texture = _device.CreateTexture(description, image.Data);
         }
 
-        Bounds bounds = Bounds.Empty;
-        foreach (MeshVertex vertex in part.Vertices)
-        {
-            bounds = bounds.Include(vertex.Position);
-        }
-
+        Bounds bounds = Enclose(part);
         return new GpuMeshPart(vertices, part.Vertices.Length, indices, part.Indices.Length, skin, texture, part.Material.BaseColor, bounds);
     }
 
-    /// <summary>The skin's bytes, then a mixed part's blend bytes from the next four-byte boundary, in one buffer.</summary>
-    private GpuSkin UploadSkin(SkinData skin, string name)
+    /// <summary>The box around the part's vertices, each grown by as far as its morphs together can move it.</summary>
+    private static Bounds Enclose(MeshPart part)
+    {
+        Bounds bounds = Bounds.Empty;
+        for (int vertex = 0; vertex < part.Vertices.Length; vertex++)
+        {
+            Vector3 position = part.Vertices[vertex].Position;
+            float reach = 0;
+            if (part.Morphs is { } morphs)
+            {
+                foreach (MorphDelta delta in morphs.GetRun(vertex))
+                {
+                    reach += delta.Position.Length();
+                }
+            }
+
+            Vector3 grown = new(reach);
+            bounds = bounds.Include(position - grown);
+            bounds = bounds.Include(position + grown);
+        }
+
+        return bounds;
+    }
+
+    /// <summary>
+    /// The skin's bytes, then a mixed part's blend bytes from the next four-byte boundary, then the morphs' moves from the next
+    /// (where their entries start, each vertex's first entry with one more after the last, then the entries), in one buffer.
+    /// </summary>
+    private GpuSkin UploadSkin(SkinData skin, MorphData? morphs, string name)
     {
         int blendsOffset = (skin.Data.Length + 3) / 4 * 4;
         int blendsLength = 0;
@@ -166,12 +189,32 @@ internal sealed class MeshLibrary : IDisposable
             blendsLength = (skin.Blends.Length + 3) / 4 * 4;
         }
 
-        byte[] data = new byte[Math.Max(blendsOffset + blendsLength, 4)];
+        int morphsOffset = blendsOffset + blendsLength;
+        int startsBytes = 0;
+        int morphsLength = 0;
+        if (morphs is not null)
+        {
+            startsBytes = morphs.Starts.Length * sizeof(int);
+            int deltaBytes = morphs.Deltas.Length * Marshal.SizeOf<MorphDelta>();
+            morphsLength = sizeof(uint) + startsBytes + deltaBytes;
+        }
+
+        byte[] data = new byte[Math.Max(morphsOffset + morphsLength, 4)];
         skin.Data.CopyTo(data, 0);
         skin.Blends?.CopyTo(data, blendsOffset);
+        uint morphsAt = JointBuffers.None;
+        if (morphs is not null)
+        {
+            morphsAt = (uint)morphsOffset;
+            int deltasOffset = morphsOffset + sizeof(uint) + startsBytes;
+            BitConverter.TryWriteBytes(data.AsSpan(morphsOffset), (uint)deltasOffset);
+            MemoryMarshal.AsBytes(morphs.Starts.AsSpan()).CopyTo(data.AsSpan(morphsOffset + sizeof(uint)));
+            MemoryMarshal.AsBytes(morphs.Deltas.AsSpan()).CopyTo(data.AsSpan(deltasOffset));
+        }
+
         BufferDescription description = new(data.Length, BufferUsage.ShaderRead) { Name = $"{name} skin" };
         IBuffer buffer = _device.CreateBuffer(description, data);
         int jointCount = skin.CountJoints();
-        return new GpuSkin(buffer, skin.Influences, skin.Method, (uint)blendsOffset, jointCount);
+        return new GpuSkin(buffer, skin.Influences, skin.Method, (uint)blendsOffset, jointCount) { MorphsOffset = morphsAt };
     }
 }

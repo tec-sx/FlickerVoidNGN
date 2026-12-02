@@ -12,7 +12,8 @@ namespace FlickerVoid.Engine.Animation.Frames;
 /// <summary>
 /// A drawn character the animation system poses: its entity and mesh, the binding that skins the mesh's rig from its body's poses,
 /// where its skins go in the frame's palette, and the pose in model space, the skins and the box it last worked out, which a
-/// frame whose pose did not change writes again in place of working them out.
+/// frame whose pose did not change writes again in place of working them out. Its body's first channels are the mesh's morphs,
+/// which it writes as the morphs' weights.
 /// </summary>
 internal abstract class Character
 {
@@ -98,6 +99,10 @@ internal abstract class Character
             _scales.CopyTo(roomScales);
         }
 
+        Span<float> morphs = palette.GetMorphs(Room);
+        ReadOnlySpan<float> channels = Pose.Channels;
+        int weighed = Math.Min(morphs.Length, Pose.ChannelCount);
+        channels[..weighed].CopyTo(morphs);
         palette.SetBounds(Room, _bounds);
     }
 }

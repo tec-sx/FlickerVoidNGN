@@ -338,6 +338,53 @@ public sealed class SceneRendererTests : IDisposable
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void MovesASkinsVerticesByItsMorphsBeforeItsJointsMoveThem(bool instanced)
+    {
+        _builder.WithModel("Walker.glb", static model => model.WithQuad(0.5f).WithBaseColor(Red).WithSecondJoint().WithMorph("Lean", new Vector3(0.5f, 0, 0)).WithMorph("Drop", new Vector3(0, -5, 0)));
+        _builder.WithScene(Camera, Walker);
+        if (instanced)
+        {
+            _builder.WithComponent("Walker", new InstancedSkin());
+        }
+
+        PosedJoint turned = new(Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 2), Vector3.Zero, Vector3.One);
+        uint[] pixels = _builder.WithPose("Walker", PosedJoint.Still, turned).WithMorphs("Walker", 1, 0).Render();
+
+        uint[] raised =
+        [
+            EmptyPixel, RedPixel, RedPixel, EmptyPixel,
+            EmptyPixel, RedPixel, RedPixel, EmptyPixel,
+            EmptyPixel, EmptyPixel, EmptyPixel, EmptyPixel,
+            EmptyPixel, EmptyPixel, EmptyPixel, EmptyPixel,
+        ];
+        pixels.Should().Equal(raised, "the morph leans the square half a unit along +X, which the joint then turns to +Y; the unweighed morph moves nothing");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CountsAMorphsNewWeightInTheMotion(bool instanced)
+    {
+        _builder.WithModel("Walker.glb", static model => model.WithQuad(0.5f).WithBaseColor(Red).WithSecondJoint().WithMorph("Lean", new Vector3(0.5f, 0, 0)));
+        _builder.WithScene(Camera, Walker);
+        if (instanced)
+        {
+            _builder.WithComponent("Walker", new InstancedSkin());
+        }
+
+        _builder.WithSecondJointAt("Walker", Vector3.Zero).WithMorphs("Walker", 0).Render();
+
+        Vector2[] leaned = _builder.WithMorphs("Walker", 1).RenderHalfPairs(static gBuffer => gBuffer.Motion);
+        Vector2[] held = _builder.RenderHalfPairs(static gBuffer => gBuffer.Motion);
+
+        leaned[6].X.Should().BeApproximately(-1, 0.01f, "the walker stood a pixel to the left before it leaned");
+        leaned[6].Y.Should().BeApproximately(0, 0.01f);
+        held.Should().AllBeEquivalentTo(Vector2.Zero, "the morph held its weight since the frame before");
+    }
+
+    [Theory]
     [InlineData(2, false)]
     [InlineData(3.6f, true)]
     public void DrawsTheLevelOfDetailAMeshsSizeOnScreenPicks(float viewHeight, bool far)

@@ -354,6 +354,7 @@ internal sealed class FrameDataWriter : IDisposable
             uint skinShape = 0;
             uint blendsOffset = 0;
             uint firstCopy = 0;
+            uint morphs = GpuLight.None;
             if (draw.SkinnedCopies is { } skinnedCopies && part.Skin is { } partSkin)
             {
                 // Each copy places the part's own box, as a batch's do.
@@ -362,6 +363,7 @@ internal sealed class FrameDataWriter : IDisposable
                 skinShape = PackSkinShape(partSkin, skinnedCopies.MaxWeights);
                 blendsOffset = partSkin.BlendsOffset;
                 firstCopy = (uint)skinnedCopies.First;
+                morphs = partSkin.MorphsOffset;
             }
 
             float wholeness = ObjectDepth.Wholeness(box, viewDirection);
@@ -384,7 +386,9 @@ internal sealed class FrameDataWriter : IDisposable
                 skin,
                 skinShape,
                 blendsOffset,
-                firstCopy);
+                firstCopy,
+                morphs,
+                Vector3.Zero);
             _draws.Add(record);
         }
     }

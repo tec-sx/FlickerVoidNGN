@@ -7,7 +7,8 @@ using FlickerVoid.Engine.Graphics.Devices;
 namespace FlickerVoid.Engine.Rendering.Meshes;
 
 /// <summary>
-/// The frame's joints on the GPU, which skinning and instanced skins read: the palette's joints, then its scales, uploaded once
+/// The frame's joints on the GPU, which skinning and instanced skins read: the palette's joints, its scales, then its morph
+/// weights, uploaded once
 /// for each of the palette's frames into the next buffer of a ring one longer than the frames in flight, so the buffer of the
 /// palette's frame before stays readable while every frame that reads it is drawn. Remembers where the poses it was asked about
 /// were, so their joints of the frame before can be found for their motion.
@@ -19,6 +20,7 @@ internal sealed class JointBuffers(IGraphicsDevice device) : IDisposable
 
     private const int JointSize = 32;
     private const int ScaleSize = 16;
+    private const int MorphSize = 4;
 
     private readonly IBuffer?[] _ring = new IBuffer?[SceneRenderer.MaxFramesInFlight + 1];
     private Dictionary<int, SkinOffsets> _placed = [];
@@ -27,6 +29,7 @@ internal sealed class JointBuffers(IGraphicsDevice device) : IDisposable
     private int _frame;
     private int _uploads;
     private int _jointBytes;
+    private int _scaleBytes;
 
     /// <summary>The palette's joints this frame; null when nothing is posed.</summary>
     public IBuffer? Current { get; private set; }
@@ -60,20 +63,27 @@ internal sealed class JointBuffers(IGraphicsDevice device) : IDisposable
 
         ReadOnlySpan<Vector4> joints = palette.Joints;
         ReadOnlySpan<Vector4> scales = palette.Scales;
+        ReadOnlySpan<float> morphs = palette.Morphs;
         _jointBytes = joints.Length * 16;
+        _scaleBytes = scales.Length * ScaleSize;
         Current = null;
         if (joints.IsEmpty)
         {
             return;
         }
 
-        int scaleBytes = scales.Length * 16;
-        IBuffer buffer = Ensure(_uploads % _ring.Length, _jointBytes + scaleBytes);
+        int morphBytes = morphs.Length * MorphSize;
+        IBuffer buffer = Ensure(_uploads % _ring.Length, _jointBytes + _scaleBytes + morphBytes);
         _uploads++;
         buffer.Write(MemoryMarshal.AsBytes(joints));
-        if (scaleBytes > 0)
+        if (_scaleBytes > 0)
         {
             buffer.Write(MemoryMarshal.AsBytes(scales), _jointBytes);
+        }
+
+        if (morphBytes > 0)
+        {
+            buffer.Write(MemoryMarshal.AsBytes(morphs), _jointBytes + _scaleBytes);
         }
 
         Current = buffer;
@@ -88,7 +98,13 @@ internal sealed class JointBuffers(IGraphicsDevice device) : IDisposable
             scales = (uint)(_jointBytes + (pose.ScaleOffset * ScaleSize));
         }
 
-        SkinOffsets offsets = new((uint)(pose.JointOffset * JointSize), scales);
+        uint morphs = None;
+        if (pose.MorphOffset >= 0)
+        {
+            morphs = (uint)(_jointBytes + _scaleBytes + (pose.MorphOffset * MorphSize));
+        }
+
+        SkinOffsets offsets = new((uint)(pose.JointOffset * JointSize), scales, morphs);
         _placed[entity] = offsets;
         return offsets;
     }

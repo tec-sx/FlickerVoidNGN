@@ -139,6 +139,41 @@ public sealed class AnimationSystemTests : IDisposable
     }
 
     [Fact]
+    public void WeighsTheMeshsMorphsByTheCurvesOfTheTakeItPlays()
+    {
+        Rig rig = new RigTestsBuilder().WithJoint("root", null, Vector3.Zero).WithMorph("Blink").WithMorph("Smile").WithCurveTake("Smile", "Smile", 1).Build();
+        _builder.WithRig("Smiler.glb", rig).WithCharacter("Smiler.glb", new MeshAnimator { Animation = "Smile", Time = 0.25f }, out Entity character);
+        AnimationSystem system = _builder.Build();
+
+        system.Play(0.25f);
+
+        _builder.Palette.TryGet(character.Id, out SkinPose pose).Should().BeTrue();
+        pose.MorphCount.Should().Be(2);
+        _builder.Palette.GetMorphs(pose).ToArray().Should().Equal([0, 0.5f], static (weight, expected) => MathF.Abs(weight - expected) < 1e-3f);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WeighsTheMeshsMorphsByTheCurvesOfTheClipsItsSetupPlays(bool onSkeleton)
+    {
+        Animator animator = Plays("Smile.fvclip");
+        if (onSkeleton)
+        {
+            animator.Skeleton = AnimationSystemTestsBuilder.BodySkeleton;
+        }
+
+        _builder.WithRig("Face.glb", AnimationSystemTestsBuilder.BodyRig(morphs: ["Blink", "Smile"])).WithClip("Smile.fvclip", static clip => clip.WithFrames(31).WithCurve("Smile", static time => time));
+        _builder.WithAnimator("Face.glb", animator, out Entity hero);
+        AnimationSystem system = _builder.Build();
+
+        system.Play(0.25f);
+
+        _builder.Palette.TryGet(hero.Id, out SkinPose pose).Should().BeTrue();
+        _builder.Palette.GetMorphs(pose).ToArray().Should().Equal([0, 0.25f], static (weight, expected) => MathF.Abs(weight - expected) < 1e-3f);
+    }
+
+    [Fact]
     public void LeavesMeshesWithoutARigOutOfThePalette()
     {
         _builder.WithCharacter("Crate.glb", new MeshAnimator(), out Entity crate);

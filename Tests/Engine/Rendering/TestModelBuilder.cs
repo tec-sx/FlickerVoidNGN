@@ -19,6 +19,7 @@ internal sealed class TestModelBuilder
     private float[] _weights = [];
     private SkinMethod _method;
     private string[] _nodes = [];
+    private readonly List<(string Name, Vector3 Delta)> _morphs = [];
 
     /// <summary>Covers the square from -size to size in X and Y, with uvs from the top left.</summary>
     public TestModelBuilder WithQuad(float size)
@@ -66,6 +67,13 @@ internal sealed class TestModelBuilder
         return this;
     }
 
+    /// <summary>Adds a morph of the model, named <paramref name="name"/>, moving every vertex of a skinned quad by <paramref name="delta"/> at full weight.</summary>
+    public TestModelBuilder WithMorph(string name, Vector3 delta)
+    {
+        _morphs.Add((name, delta));
+        return this;
+    }
+
     public ModelData Build()
     {
         MeshVertex[] vertices =
@@ -100,7 +108,31 @@ internal sealed class TestModelBuilder
         }
 
         SkinData skin = packed with { Method = _method, Blends = blends };
-        MeshPart skinned = part with { Skin = skin };
-        return new ModelData([skinned]);
+        MeshPart skinned = part with { Skin = skin, Morphs = BuildMorphs(vertices.Length) };
+        string[] morphs = [.. _morphs.Select(static morph => morph.Name)];
+        return new ModelData([skinned]) { Morphs = morphs };
+    }
+
+    // Every vertex's run holds each morph in turn.
+    private MorphData? BuildMorphs(int vertexCount)
+    {
+        if (_morphs.Count == 0)
+        {
+            return null;
+        }
+
+        int[] starts = new int[vertexCount + 1];
+        List<MorphDelta> deltas = [];
+        for (int vertex = 0; vertex < vertexCount; vertex++)
+        {
+            starts[vertex] = deltas.Count;
+            for (int morph = 0; morph < _morphs.Count; morph++)
+            {
+                deltas.Add(new MorphDelta(morph, _morphs[morph].Delta, Vector3.Zero));
+            }
+        }
+
+        starts[vertexCount] = deltas.Count;
+        return new MorphData(starts, [.. deltas]);
     }
 }

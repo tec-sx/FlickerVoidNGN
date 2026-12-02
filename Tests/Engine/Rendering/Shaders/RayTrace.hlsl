@@ -10,7 +10,7 @@ RWByteAddressBuffer RWBuffers[] : register(u0, space2);
 
 static const uint DrawsOffsetField = 480;
 static const uint AccelerationStructureField = 508;
-static const uint DrawSize = 224;
+static const uint DrawSize = 240;
 static const uint DrawTranslation = 48;
 static const uint RaySize = 32;
 static const uint HitSize = 32;

@@ -54,6 +54,24 @@ public sealed class ModelFileTests
     }
 
     [Fact]
+    public void ReadsTheModelsMorphsAndHowEachMovesThePartsVertices()
+    {
+        ModelData model = new TestModelBuilder().WithQuad(1).WithSecondJoint().WithMorph("Smile", new Vector3(0, 0.5f, 0)).WithMorph("Blink", new Vector3(0.25f, 0, 0)).Build();
+        using MemoryStream stream = new();
+
+        ModelFile.Write(model, stream);
+        stream.Position = 0;
+        ModelData read = ModelFile.Read(stream);
+
+        read.Morphs.Should().Equal("Smile", "Blink");
+        MorphData morphs = read.Parts[0].Morphs!;
+        MorphData written = model.Parts[0].Morphs!;
+        morphs.Starts.Should().Equal(written.Starts);
+        morphs.Deltas.Should().Equal(written.Deltas);
+        stream.Position.Should().Be(stream.Length);
+    }
+
+    [Fact]
     public void ReadsARigidUntexturedModel()
     {
         ModelData model = new TestModelBuilder().WithQuad(1).Build();
@@ -64,6 +82,8 @@ public sealed class ModelFileTests
         ModelData read = ModelFile.Read(stream);
 
         read.Parts[0].Skin.Should().BeNull();
+        read.Parts[0].Morphs.Should().BeNull();
+        read.Morphs.Should().BeEmpty();
         read.Parts[0].Material.BaseColorTexture.Should().BeNull();
     }
 

@@ -15,4 +15,6 @@ internal readonly record struct SkinningConstants(
     uint Influences,
     uint MaxWeights,
     uint Method,
-    uint BlendsOffset);
+    uint BlendsOffset,
+    uint MorphsOffset,
+    uint MorphWeightsOffset);

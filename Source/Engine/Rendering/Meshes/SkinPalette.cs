@@ -7,8 +7,8 @@ namespace FlickerVoid.Engine.Rendering.Meshes;
 /// <summary>
 /// The frame's posed skins: for each posed mesh, by its entity, the transform of every joint of its model's rig, as a dual
 /// quaternion (two float4s: the rotation, then half the translation times it), all in one array the renderer uploads once a
-/// frame, with a float4 scale per joint beside them for meshes whose joints scale, whether the pose changed since the frame
-/// before, and the box the posed skin stays in, which culls it. Whatever animates meshes, such as the animation module, reserves
+/// frame, with a float4 scale per joint beside them for meshes whose joints scale, a weight for each of its model's morphs,
+/// whether the pose changed since the frame before, and the box the posed skin stays in, which culls it. Whatever animates meshes, such as the animation module, reserves
 /// each mesh's room on one thread, then may fill the reserved rooms on many; a mesh with no room this frame draws in its bind pose.
 /// </summary>
 public sealed class SkinPalette
@@ -17,8 +17,10 @@ public sealed class SkinPalette
     private Vector4[] _joints = new Vector4[512];
     private Vector4[] _scales = new Vector4[64];
     private Bounds[] _bounds = new Bounds[64];
+    private float[] _morphs = new float[64];
     private int _jointCount;
     private int _scaleCount;
+    private int _morphCount;
     private int _poseCount;
 
     /// <summary>Counts the frames begun, so a renderer can tell a new frame's palette from one it has uploaded.</summary>
@@ -32,21 +34,25 @@ public sealed class SkinPalette
     /// <summary>Every reserved scale, a float4 each, in order.</summary>
     public ReadOnlySpan<Vector4> Scales => _scales.AsSpan(0, _scaleCount);
 
+    /// <summary>Every reserved morph weight, in order.</summary>
+    public ReadOnlySpan<float> Morphs => _morphs.AsSpan(0, _morphCount);
+
     /// <summary>Starts a frame: no mesh is posed yet.</summary>
     public void Begin()
     {
         _poses.Clear();
         _jointCount = 0;
         _scaleCount = 0;
+        _morphCount = 0;
         _poseCount = 0;
         Frame++;
     }
 
     /// <summary>
-    /// Reserves room for a mesh's joints, and their scales when it has scaled joints. Reserve every mesh before filling any:
-    /// a reservation may move the joints already reserved.
+    /// Reserves room for a mesh's joints, their scales when it has scaled joints, and the weights of its model's morphs, cleared.
+    /// Reserve every mesh before filling any: a reservation may move the joints already reserved.
     /// </summary>
-    public SkinPose Reserve(int entity, int jointCount, bool scaled, bool changed)
+    public SkinPose Reserve(int entity, int jointCount, bool scaled, bool changed, int morphCount = 0)
     {
         int needed = (_jointCount + jointCount) * 2;
         if (needed > _joints.Length)
@@ -74,7 +80,22 @@ public sealed class SkinPalette
             Array.Resize(ref _bounds, _poseCount * 2);
         }
 
-        SkinPose pose = new(_jointCount, jointCount, scaleOffset, changed, _poseCount);
+        int morphOffset = -1;
+        if (morphCount > 0)
+        {
+            morphOffset = _morphCount;
+            int morphs = _morphCount + morphCount;
+            if (morphs > _morphs.Length)
+            {
+                int size = (int)BitOperations.RoundUpToPowerOf2((uint)morphs);
+                Array.Resize(ref _morphs, size);
+            }
+
+            _morphs.AsSpan(morphOffset, morphCount).Clear();
+            _morphCount = morphs;
+        }
+
+        SkinPose pose = new(_jointCount, jointCount, scaleOffset, changed, _poseCount) { MorphOffset = morphOffset, MorphCount = morphCount };
         _bounds[_poseCount] = Bounds.Empty;
         _poseCount++;
         _jointCount += jointCount;
@@ -94,6 +115,17 @@ public sealed class SkinPalette
         }
 
         return _scales.AsSpan(pose.ScaleOffset, pose.JointCount);
+    }
+
+    /// <summary>The reserved morph weights of a pose; empty for one without morphs.</summary>
+    public Span<float> GetMorphs(in SkinPose pose)
+    {
+        if (pose.MorphOffset < 0)
+        {
+            return [];
+        }
+
+        return _morphs.AsSpan(pose.MorphOffset, pose.MorphCount);
     }
 
     public bool TryGet(int entity, out SkinPose pose) => _poses.TryGetValue(entity, out pose);

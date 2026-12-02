@@ -42,6 +42,8 @@ internal sealed class GltfImporterTestsBuilder
     private ModelImportSettings? _settings;
     private string _jointNamespace = "";
     private float _weightScale = 1;
+    private readonly List<(string? Name, Vector3 Corner, Vector3 Delta)> _morphTargets = [];
+    private readonly List<(float Time, float[] Weights)> _morphKeys = [];
 
     public GltfImporterTestsBuilder WithTriangle()
     {
@@ -162,6 +164,23 @@ internal sealed class GltfImporterTestsBuilder
     }
 
     /// <summary>Hangs the mesh's node, named <paramref name="child"/>, under a node named <paramref name="parent"/>, with an <c>fv_part</c> property when one is given.</summary>
+    /// <summary>
+    /// Adds a morph target to the skinned mesh moving the corner at <paramref name="corner"/> by <paramref name="delta"/>, named
+    /// in the mesh's <c>targetNames</c>, as Blender names shape keys, unless every target's name is null.
+    /// </summary>
+    public GltfImporterTestsBuilder WithMorphTarget(string? name, Vector3 corner, Vector3 delta)
+    {
+        _morphTargets.Add((name, corner, delta));
+        return this;
+    }
+
+    /// <summary>Keys the skinned mesh's morph weights, one a target, in the Move animation at the time.</summary>
+    public GltfImporterTestsBuilder WithMorphKey(float time, params float[] weights)
+    {
+        _morphKeys.Add((time, weights));
+        return this;
+    }
+
     public GltfImporterTestsBuilder WithNodes(string parent, string child, string? part = null)
     {
         _nodes = (parent, child, part);
@@ -214,7 +233,9 @@ internal sealed class GltfImporterTestsBuilder
 
             MeshBuilder<VertexPositionNormal, VertexTexture1, VertexJoints4> skinnedMesh = BuildMesh(material, skin);
             SetSkinning(skinnedMesh);
-            scene.AddSkinnedMesh(skinnedMesh, Matrix4x4.Identity, joints);
+            AddMorphTargets(skinnedMesh);
+            InstanceBuilder instance = scene.AddSkinnedMesh(skinnedMesh, Matrix4x4.Identity, joints);
+            AddMorphKeys(instance);
         }
         else
         {
@@ -298,6 +319,57 @@ internal sealed class GltfImporterTestsBuilder
         if (_skinning is not null)
         {
             mesh.Extras = new JsonObject { [GltfImporter.SkinningProperty] = _skinning };
+        }
+    }
+
+    private void AddMorphTargets<TSkin>(MeshBuilder<VertexPositionNormal, VertexTexture1, TSkin> mesh)
+        where TSkin : struct, IVertexSkinning
+    {
+        for (int target = 0; target < _morphTargets.Count; target++)
+        {
+            (_, Vector3 corner, Vector3 delta) = _morphTargets[target];
+            MorphTargetBuilder<MaterialBuilder, VertexPositionNormal, TSkin, VertexTexture1> morph = mesh.UseMorphTarget(target);
+            VertexGeometryDelta moved = new(delta, Vector3.Zero, Vector3.Zero);
+            morph.SetVertexDelta(corner, moved);
+        }
+
+        if (_morphTargets.All(static target => target.Name is null))
+        {
+            return;
+        }
+
+        JsonArray names = [.. _morphTargets.Select(static target => JsonValue.Create(target.Name))];
+        JsonObject extras = mesh.Extras as JsonObject ?? [];
+        extras["targetNames"] = names;
+        mesh.Extras = extras;
+    }
+
+    private void AddMorphKeys(InstanceBuilder instance)
+    {
+        if (_morphKeys.Count == 0)
+        {
+            return;
+        }
+
+        float[] rest = new float[_morphTargets.Count];
+        instance.Content.UseMorphing().SetValue(rest);
+        CurveBuilder<ArraySegment<float>> curve = instance.Content.UseMorphing("Move");
+        foreach ((float time, float[] weights) in _morphKeys)
+        {
+            curve.SetPoint(time, new ArraySegment<float>(weights));
+        }
+    }
+
+    /// <summary>The morph entries of every vertex of the part at the position, one run a vertex.</summary>
+    public static IEnumerable<MorphDelta[]> MorphsAt(MeshPart part, Vector3 position)
+    {
+        MorphData morphs = part.Morphs!;
+        for (int vertex = 0; vertex < part.Vertices.Length; vertex++)
+        {
+            if (part.Vertices[vertex].Position == position)
+            {
+                yield return morphs.Deltas[morphs.Starts[vertex]..morphs.Starts[vertex + 1]];
+            }
         }
     }
 

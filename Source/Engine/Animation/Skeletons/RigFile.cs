@@ -5,11 +5,11 @@ using FlickerVoid.Engine.Animation.Clips;
 
 namespace FlickerVoid.Engine.Animation.Skeletons;
 
-/// <summary>Reads and writes a rig as the content build bakes it (<c>Name.fvrig</c>): its joints, their reach, then its takes, little-endian.</summary>
+/// <summary>Reads and writes a rig as the content build bakes it (<c>Name.fvrig</c>): its joints, their reach, its morphs, then its takes, little-endian.</summary>
 public static class RigFile
 {
     private const uint Magic = 0x47495246;
-    private const int Version = 2;
+    private const int Version = 3;
 
     public static void Write(Rig rig, Stream stream)
     {
@@ -29,6 +29,12 @@ public static class RigFile
         {
             float radius = joint < rig.Radii.Length ? rig.Radii[joint] : 0;
             writer.Write(radius);
+        }
+
+        writer.Write(rig.Morphs.Length);
+        foreach (string morph in rig.Morphs)
+        {
+            writer.Write(morph);
         }
 
         writer.Write(rig.Takes.Length);
@@ -70,6 +76,12 @@ public static class RigFile
             radii[joint] = reader.ReadSingle();
         }
 
+        string[] morphs = new string[reader.ReadInt32()];
+        for (int morph = 0; morph < morphs.Length; morph++)
+        {
+            morphs[morph] = reader.ReadString();
+        }
+
         int takeCount = reader.ReadInt32();
         Clip[] takes = new Clip[takeCount];
         for (int take = 0; take < takeCount; take++)
@@ -77,7 +89,7 @@ public static class RigFile
             takes[take] = ClipBinary.Read(stream);
         }
 
-        return new Rig { Names = names, Parents = parents, Rest = rest, InverseBinds = inverseBinds, Radii = radii, Takes = takes };
+        return new Rig { Names = names, Parents = parents, Rest = rest, InverseBinds = inverseBinds, Radii = radii, Morphs = morphs, Takes = takes };
     }
 
     private static void WriteTransforms(BinaryWriter writer, JointTransform[] transforms)

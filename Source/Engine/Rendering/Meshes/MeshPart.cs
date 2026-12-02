@@ -11,6 +11,9 @@ public sealed record MeshPart(MeshVertex[] Vertices, uint[] Indices, MaterialDat
     /// <summary>The joints and weights of every vertex, or null for a rigid part.</summary>
     public SkinData? Skin { get; init; }
 
+    /// <summary>How the model's morphs move the vertices of a skinned part, or null for a part none moves.</summary>
+    public MorphData? Morphs { get; init; }
+
     /// <summary>
     /// The name of the glTF node the part was read from, then of each node it hangs under, innermost first; a node's <c>fv_part</c>
     /// property stands for its name. Empty for parts not read from glTF.
