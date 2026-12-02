@@ -1,0 +1,115 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:refs="using:FlickerVoid.Editor.Assets.References"
+             xmlns:assets="using:FlickerVoid.Editor.Assets"
+             xmlns:shell="using:FlickerVoid.Editor"
+             xmlns:controls="using:FlickerVoid.Editor.Controls"
+             x:Class="FlickerVoid.Editor.References.ReferenceSideView"
+             x:DataType="refs:ReferenceGraphViewModel">
+  <!-- The references' side column: the chosen card's file, where it is named and what it names (or a group's files by kind), over
+       the list of every card. A double click on a file puts it in the middle. -->
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="refs:ReferenceEntry">
+      <Grid ColumnDefinitions="Auto,Auto,*,Auto" Background="Transparent" DoubleTapped="HandleEntryDoubleTapped" ToolTip.Tip="{Binding Path}">
+        <PathIcon Classes="small" Margin="0,0,7,0"
+                  Data="{Binding Type, Converter={x:Static assets:AssetTypeLooks.Icon}}"
+                  Foreground="{Binding Type, Converter={x:Static assets:AssetTypeLooks.Brush}}" />
+        <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" Margin="0,0,6,0" />
+        <TextBlock Grid.Column="2" Text="{Binding Where}" Classes="muted" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                   ToolTip.Tip="{Binding Where}" />
+        <TextBlock Grid.Column="3" Text="{Binding Folder}" Classes="small muted" VerticalAlignment="Center" Margin="8,0,0,0" />
+      </Grid>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+  <Border Classes="well">
+    <Grid RowDefinitions="*,1,Auto">
+      <DockPanel>
+        <Border DockPanel.Dock="Top" Classes="entityHeader" IsVisible="{Binding HasSelection}">
+          <DockPanel>
+            <Border DockPanel.Dock="Left" Classes="iconTile">
+              <PathIcon Data="{Binding Selected.Type, Converter={x:Static assets:AssetTypeLooks.Icon}, FallbackValue={x:Null}}"
+                        Foreground="{Binding Selected.Type, Converter={x:Static assets:AssetTypeLooks.Brush}, FallbackValue={x:Null}}" />
+            </Border>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding IsFileSelected}">
+              <Button Classes="icon" Command="{Binding OpenCommand}" CommandParameter="{Binding Selected.Path, FallbackValue={x:Null}}" ToolTip.Tip="Open (Enter)">
+                <PathIcon Data="{x:Static shell:LucideIcons.OpenExternal}" />
+              </Button>
+              <Button Classes="icon" Command="{Binding RevealCommand}" CommandParameter="{Binding Selected.Path, FallbackValue={x:Null}}" ToolTip.Tip="Show in Content">
+                <PathIcon Data="{x:Static shell:LucideIcons.ShowInFolder}" />
+              </Button>
+              <Button Classes="icon" Command="{Binding CenterCommand}" CommandParameter="{Binding Selected.Path, FallbackValue={x:Null}}"
+                      IsEnabled="{Binding !Selected.IsFocus, FallbackValue=False}" ToolTip.Tip="References (double click)">
+                <PathIcon Data="{x:Static shell:LucideIcons.Center}" />
+              </Button>
+            </StackPanel>
+            <StackPanel VerticalAlignment="Center" Margin="8,0,0,0">
+              <TextBlock Text="{Binding Selected.Name, FallbackValue={x:Null}}" Classes="title" TextTrimming="CharacterEllipsis" />
+              <TextBlock Text="{Binding SelectedNote}" Classes="hint small" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+        <ScrollViewer>
+          <StackPanel>
+            <!-- A file: where it is, where it is named and what it names. -->
+            <StackPanel IsVisible="{Binding IsFileSelected}">
+              <controls:PanelCard Header="File" Icon="{x:Static shell:LucideIcons.Info}">
+                <StackPanel>
+                  <controls:PanelRow Label="Id" IsVisible="{Binding SelectedId, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <SelectableTextBlock Text="{Binding SelectedId}" />
+                  </controls:PanelRow>
+                  <controls:PanelRow Label="Folder">
+                    <TextBlock Text="{Binding SelectedFolder}" TextTrimming="CharacterEllipsis" />
+                  </controls:PanelRow>
+                  <controls:PanelRow Label="Size" IsVisible="{Binding SelectedSize, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <TextBlock Text="{Binding SelectedSize}" />
+                  </controls:PanelRow>
+                  <controls:PanelRow Label="Changed" IsVisible="{Binding SelectedChanged, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <TextBlock Text="{Binding SelectedChanged}" />
+                  </controls:PanelRow>
+                </StackPanel>
+              </controls:PanelCard>
+              <controls:PanelCard Header="Named by" Icon="{x:Static shell:LucideIcons.UsedBy}" Note="{Binding NamedBy.Count}" Padding="0">
+                <ItemsControl ItemsSource="{Binding NamedBy}" Classes="referenceEntries" />
+              </controls:PanelCard>
+              <controls:PanelCard Header="Names" Icon="{x:Static shell:LucideIcons.Uses}" Note="{Binding Names.Count}" Padding="0">
+                <ItemsControl ItemsSource="{Binding Names}" Classes="referenceEntries" />
+              </controls:PanelCard>
+            </StackPanel>
+            <!-- A group: its files by kind, each kind a card. -->
+            <ItemsControl ItemsSource="{Binding Sections}" IsVisible="{Binding IsGroupSelected}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="refs:ReferenceSection">
+                  <controls:PanelCard Header="{Binding Title}" Icon="{Binding Type, Converter={x:Static assets:AssetTypeLooks.Icon}}"
+                                      Note="{Binding Note}" IsExpanded="{Binding IsExpanded}" Padding="0">
+                    <ItemsControl ItemsSource="{Binding Entries}" Classes="referenceEntries" />
+                  </controls:PanelCard>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
+      <Border Grid.Row="1" Background="{DynamicResource EditorLineBrush}" />
+      <!-- Every card on the canvas: a click chooses it. -->
+      <controls:PanelCard Grid.Row="2" Header="Files" Icon="{x:Static shell:LucideIcons.List}" Note="{Binding Nodes.Count}" Padding="0" MaxHeight="244">
+        <ListBox x:Name="FileList" Classes="nodeList" ItemsSource="{Binding Nodes}" SelectedItem="{Binding Selected, Mode=OneWay}"
+                 SelectionChanged="HandleFileListSelected">
+          <ListBox.ItemTemplate>
+            <DataTemplate DataType="refs:ReferenceNodeViewModel">
+              <DockPanel>
+                <PathIcon DockPanel.Dock="Left" Classes="small" Margin="0,0,7,0"
+                          Data="{Binding Type, Converter={x:Static assets:AssetTypeLooks.Icon}}"
+                          Foreground="{Binding Type, Converter={x:Static assets:AssetTypeLooks.Brush}}" />
+                <TextBlock DockPanel.Dock="Right" Text="{Binding SideText}" Classes="small muted" VerticalAlignment="Center" Margin="8,0,0,0" />
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding Kind}" Classes="muted" VerticalAlignment="Center" />
+                </StackPanel>
+              </DockPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </controls:PanelCard>
+    </Grid>
+  </Border>
+</UserControl>

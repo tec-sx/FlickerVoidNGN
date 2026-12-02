@@ -1,4 +1,3 @@
-using System.Collections.Specialized;
 using System.ComponentModel;
 
 using Avalonia;
@@ -10,11 +9,11 @@ using FlickerVoid.Editor.Core.Flows;
 
 namespace FlickerVoid.Editor.Flows;
 
-/// <summary>The whole graph in a corner: its nodes as boxes and the part the window shows as a frame; a click or drag moves the view there.</summary>
+/// <summary>The whole graph in a corner (a flow's or the references'): its nodes as boxes and the part the window shows as a frame; a click or drag moves the view there.</summary>
 public sealed class FlowMinimap : Control
 {
-    public static readonly StyledProperty<FlowGraphViewModel?> GraphProperty =
-        AvaloniaProperty.Register<FlowMinimap, FlowGraphViewModel?>(nameof(Graph));
+    public static readonly StyledProperty<ICanvasGraph?> GraphProperty =
+        AvaloniaProperty.Register<FlowMinimap, ICanvasGraph?>(nameof(Graph));
 
     public static readonly StyledProperty<Size> ViewSizeProperty =
         AvaloniaProperty.Register<FlowMinimap, Size>(nameof(ViewSize));
@@ -27,7 +26,7 @@ public sealed class FlowMinimap : Control
     /// <summary>Canvas units kept round everything shown.</summary>
     private const double Room = 120;
 
-    private FlowGraphViewModel? _watched;
+    private ICanvasGraph? _watched;
     private bool _dragging;
 
     static FlowMinimap()
@@ -35,7 +34,7 @@ public sealed class FlowMinimap : Control
         AffectsRender<FlowMinimap>(GraphProperty, ViewSizeProperty);
     }
 
-    public FlowGraphViewModel? Graph
+    public ICanvasGraph? Graph
     {
         get => GetValue(GraphProperty);
         set => SetValue(GraphProperty, value);
@@ -55,15 +54,17 @@ public sealed class FlowMinimap : Control
             return;
         }
 
-        foreach (FlowNodeViewModel node in graph.Nodes)
+        foreach (CanvasBox node in graph.Boxes)
         {
             IBrush brush = node.IsSelected ? SelectedBrush : NodeBrush;
-            Rect box = ToMap(new Rect(node.X, node.Y, FlowNodeViewModel.Width, node.Height), world, scale, origin);
+            Rect box = ToMap(new Rect(node.X, node.Y, node.Width, node.Height), world, scale, origin);
             context.DrawRectangle(brush, null, box, 1.5, 1.5);
         }
 
         Rect shown = GetShown(graph);
-        Rect frame = ToMap(shown, world, scale, origin);
+        Rect mapped = ToMap(shown, world, scale, origin);
+        // The view can show more than every node: its frame stops at the map's edge.
+        Rect frame = mapped.Intersect(new Rect(Bounds.Size));
         context.DrawRectangle(FrameFill, FramePen, frame);
     }
 
@@ -119,7 +120,7 @@ public sealed class FlowMinimap : Control
         view.Pan(wantedX - view.OffsetX, wantedY - view.OffsetY);
     }
 
-    private Rect GetShown(FlowGraphViewModel graph)
+    private Rect GetShown(ICanvasGraph graph)
     {
         FlowCanvasView view = graph.View;
         FlowPoint topLeft = view.ToCanvas(0, 0);
@@ -127,20 +128,21 @@ public sealed class FlowMinimap : Control
         return new Rect(topLeft.X, topLeft.Y, bottomRight.X - topLeft.X, bottomRight.Y - topLeft.Y);
     }
 
-    private bool TryGetMap(FlowGraphViewModel graph, out Rect world, out double scale, out Point origin)
+    private bool TryGetMap(ICanvasGraph graph, out Rect world, out double scale, out Point origin)
     {
         world = default;
         scale = 1;
         origin = default;
-        if (graph.Nodes.Count == 0 || Bounds.Width < 4 || Bounds.Height < 4)
+        List<CanvasBox> boxes = [.. graph.Boxes];
+        if (boxes.Count == 0 || Bounds.Width < 4 || Bounds.Height < 4)
         {
             return false;
         }
 
-        double minX = graph.Nodes.Min(node => node.X);
-        double minY = graph.Nodes.Min(node => node.Y);
-        double maxX = graph.Nodes.Max(node => node.X + FlowNodeViewModel.Width);
-        double maxY = graph.Nodes.Max(node => node.Y + node.Height);
+        double minX = boxes.Min(node => node.X);
+        double minY = boxes.Min(node => node.Y);
+        double maxX = boxes.Max(node => node.X + node.Width);
+        double maxY = boxes.Max(node => node.Y + node.Height);
         world = new Rect(minX - Room, minY - Room, maxX - minX + (2 * Room), maxY - minY + (2 * Room));
         scale = Math.Min(Bounds.Width / world.Width, Bounds.Height / world.Height);
         origin = new Point((Bounds.Width - (world.Width * scale)) / 2, (Bounds.Height - (world.Height * scale)) / 2);
@@ -152,47 +154,20 @@ public sealed class FlowMinimap : Control
         return new Rect(origin.X + ((box.X - world.X) * scale), origin.Y + ((box.Y - world.Y) * scale), box.Width * scale, box.Height * scale);
     }
 
-    private void Watch(FlowGraphViewModel? graph)
+    private void Watch(ICanvasGraph? graph)
     {
         if (_watched is not null)
         {
-            _watched.Nodes.CollectionChanged -= HandleNodesChanged;
-            foreach (FlowNodeViewModel node in _watched.Nodes)
-            {
-                node.PropertyChanged -= HandleChanged;
-            }
-
+            _watched.BoxesChanged -= InvalidateVisual;
             _watched.View.PropertyChanged -= HandleChanged;
-            _watched.PropertyChanged -= HandleChanged;
         }
 
         _watched = graph;
         if (graph is not null)
         {
-            graph.Nodes.CollectionChanged += HandleNodesChanged;
-            foreach (FlowNodeViewModel node in graph.Nodes)
-            {
-                node.PropertyChanged += HandleChanged;
-            }
-
+            graph.BoxesChanged += InvalidateVisual;
             graph.View.PropertyChanged += HandleChanged;
-            graph.PropertyChanged += HandleChanged;
         }
-    }
-
-    private void HandleNodesChanged(object? sender, NotifyCollectionChangedEventArgs e)
-    {
-        foreach (FlowNodeViewModel node in e.OldItems?.OfType<FlowNodeViewModel>() ?? [])
-        {
-            node.PropertyChanged -= HandleChanged;
-        }
-
-        foreach (FlowNodeViewModel node in e.NewItems?.OfType<FlowNodeViewModel>() ?? [])
-        {
-            node.PropertyChanged += HandleChanged;
-        }
-
-        InvalidateVisual();
     }
 
     private void HandleChanged(object? sender, PropertyChangedEventArgs e) => InvalidateVisual();

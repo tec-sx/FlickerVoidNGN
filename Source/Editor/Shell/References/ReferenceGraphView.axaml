@@ -1,0 +1,244 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:refs="using:FlickerVoid.Editor.Assets.References"
+             xmlns:assets="using:FlickerVoid.Editor.Assets"
+             xmlns:flowcore="using:FlickerVoid.Editor.Core.Flows"
+             xmlns:shellflows="using:FlickerVoid.Editor.Flows"
+             xmlns:shellrefs="using:FlickerVoid.Editor.References"
+             xmlns:shell="using:FlickerVoid.Editor"
+             xmlns:controls="using:FlickerVoid.Editor.Controls"
+             xmlns:timelines="using:FlickerVoid.Editor.Controls.Timelines"
+             x:Class="FlickerVoid.Editor.References.ReferenceGraphView"
+             x:DataType="refs:ReferenceGraphViewModel">
+  <!-- The references of a file on the flow canvas: what uses it on the left, the file in the middle, what it uses on the right. A click
+       selects a card, a double click puts its file in the middle (or folds a group), Enter opens it, F frames every card, the wheel
+       zooms and the right or middle button pans; a right-click offers Open, References and Show in Content. -->
+  <Border Classes="well viewport">
+    <Panel>
+      <Panel x:Name="Surface" ClipToBounds="True" Background="Transparent" Focusable="True">
+        <shellflows:FlowGrid View="{Binding View}" IsHitTestVisible="False" />
+        <Panel x:Name="Canvas" HorizontalAlignment="Left" VerticalAlignment="Top" Width="1" Height="1" RenderTransformOrigin="0,0">
+          <ItemsControl ItemsSource="{Binding Headings}" ClipToBounds="False" IsHitTestVisible="False">
+            <ItemsControl.Template>
+              <ControlTemplate>
+                <ItemsPresenter ItemsPanel="{TemplateBinding ItemsPanel}" ClipToBounds="False" />
+              </ControlTemplate>
+            </ItemsControl.Template>
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <Canvas />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemContainerTheme>
+              <ControlTheme TargetType="ContentPresenter" x:DataType="refs:ReferenceHeading">
+                <Setter Property="Canvas.Left" Value="{Binding X}" />
+                <Setter Property="Canvas.Top" Value="{Binding Y}" />
+              </ControlTheme>
+            </ItemsControl.ItemContainerTheme>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="refs:ReferenceHeading">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Classes="caps" FontWeight="SemiBold" Text="{Binding Title, Converter={x:Static controls:MenuConverters.Upper}}" />
+                  <TextBlock Classes="caps" Text="{Binding Note}" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <shellrefs:ReferenceWires x:Name="Wires" Graph="{Binding}" IsHitTestVisible="False" />
+          <ItemsControl ItemsSource="{Binding Nodes}" ClipToBounds="False">
+            <ItemsControl.Template>
+              <ControlTemplate>
+                <ItemsPresenter ItemsPanel="{TemplateBinding ItemsPanel}" ClipToBounds="False" />
+              </ControlTemplate>
+            </ItemsControl.Template>
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <Canvas />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemContainerTheme>
+              <ControlTheme TargetType="ContentPresenter" x:DataType="refs:ReferenceNodeViewModel">
+                <Setter Property="Canvas.Left" Value="{Binding X}" />
+                <Setter Property="Canvas.Top" Value="{Binding Y}" />
+              </ControlTheme>
+            </ItemsControl.ItemContainerTheme>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="refs:ReferenceNodeViewModel">
+                <Border Classes="flowNode" Classes.selected="{Binding IsSelected}" Classes.focus="{Binding IsFocus}"
+                        Classes.missing="{Binding IsMissing}" Width="{Binding Width}" Height="{Binding Height}" ToolTip.Tip="{Binding Path}">
+                  <DockPanel>
+                    <!-- The header: the type's icon and colour, the name, and the kind (or a group's count and its fold). -->
+                    <Border DockPanel.Dock="Top" Classes="flowHeader" Height="26" Background="{Binding Type, Converter={x:Static shellrefs:ReferenceLooks.Header}}">
+                      <DockPanel>
+                        <PathIcon DockPanel.Dock="Left" Classes="small" Margin="0,0,7,0"
+                                  Data="{Binding Type, Converter={x:Static assets:AssetTypeLooks.Icon}}"
+                                  Foreground="{Binding Type, Converter={x:Static assets:AssetTypeLooks.Brush}}" />
+                        <Button DockPanel.Dock="Right" Classes="icon small" Margin="4,0,-4,0" IsVisible="{Binding IsGroup}"
+                                Command="{Binding $parent[UserControl].((refs:ReferenceGraphViewModel)DataContext).ToggleGroupCommand, FallbackValue={x:Null}}"
+                                CommandParameter="{Binding}" ToolTip.Tip="Show every file, or count them by kind">
+                          <Panel>
+                            <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Expand}" IsVisible="{Binding !IsExpanded}" />
+                            <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Collapse}" IsVisible="{Binding IsExpanded}" />
+                          </Panel>
+                        </Button>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Kind}" Classes="small muted" FontWeight="Normal" Margin="8,0,0,0" />
+                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                      </DockPanel>
+                    </Border>
+                    <Panel>
+                      <!-- A file: its picture or outline in the middle, its folder, and its id or how much it names and is named. -->
+                      <StackPanel Margin="10,6,10,0" IsVisible="{Binding !IsGroup}">
+                        <Border Classes="referencePreview" Height="64" Margin="0,0,0,6" IsVisible="{Binding HasPreview}">
+                          <Panel>
+                            <Image Stretch="UniformToFill" Source="{Binding Thumbnail, Converter={x:Static assets:AssetThumbnails.Image}}"
+                                   IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            <ItemsControl ItemsSource="{Binding PreviewBoxes}" Margin="8" IsVisible="{Binding HasOutline}">
+                              <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                  <Canvas />
+                                </ItemsPanelTemplate>
+                              </ItemsControl.ItemsPanel>
+                              <ItemsControl.ItemContainerTheme>
+                                <ControlTheme TargetType="ContentPresenter" x:DataType="flowcore:CanvasBox">
+                                  <Setter Property="Canvas.Left" Value="{Binding X}" />
+                                  <Setter Property="Canvas.Top" Value="{Binding Y}" />
+                                </ControlTheme>
+                              </ItemsControl.ItemContainerTheme>
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="flowcore:CanvasBox">
+                                  <Border Width="{Binding Width}" Height="{Binding Height}" CornerRadius="1" Background="{StaticResource EditorLineBrush}" />
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <PathIcon Classes="tileIcon thin" Data="{Binding Type, Converter={x:Static assets:AssetTypeLooks.Icon}}"
+                                      Foreground="{Binding Type, Converter={x:Static assets:AssetTypeLooks.Brush}}" IsVisible="{Binding ShowsTypeIcon}" />
+                          </Panel>
+                        </Border>
+                        <StackPanel Orientation="Horizontal" Spacing="6" Height="18" IsVisible="{Binding HasFolder}">
+                          <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Folder}" Foreground="{StaticResource EditorHintBrush}" />
+                          <TextBlock Text="{Binding Folder}" Classes="muted" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding Line}" Classes="muted" Height="18" IsVisible="{Binding HasLine}" TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                      <!-- An open group: a row a file, each with its folder, where the wires meet it. -->
+                      <ItemsControl ItemsSource="{Binding Rows}" Margin="0,2" IsVisible="{Binding ShowsRows}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate DataType="refs:ReferenceRowViewModel">
+                            <DockPanel Height="22" Background="Transparent" Margin="10,0">
+                              <PathIcon DockPanel.Dock="Left" Classes="small" Margin="0,0,7,0"
+                                        Data="{Binding Type, Converter={x:Static assets:AssetTypeLooks.Icon}}"
+                                        Foreground="{Binding Type, Converter={x:Static assets:AssetTypeLooks.Brush}}" />
+                              <TextBlock DockPanel.Dock="Right" Text="{Binding Folder}" Classes="small muted" VerticalAlignment="Center" Margin="8,0,0,0" />
+                              <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <!-- A folded group: a chip a kind with how many. -->
+                      <ItemsControl ItemsSource="{Binding Chips}" Margin="8,7" IsVisible="{Binding ShowsChips}">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <WrapPanel ItemSpacing="4" LineSpacing="4" />
+                          </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate DataType="refs:ReferenceChip">
+                            <Border Classes="referenceChip">
+                              <StackPanel Orientation="Horizontal" Spacing="5">
+                                <PathIcon Classes="small" Data="{Binding Type, Converter={x:Static assets:AssetTypeLooks.Icon}}"
+                                          Foreground="{Binding Type, Converter={x:Static assets:AssetTypeLooks.Brush}}" />
+                                <TextBlock Text="{Binding Text}" Classes="small" VerticalAlignment="Center" />
+                              </StackPanel>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </Panel>
+                  </DockPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <shellrefs:ReferenceWires x:Name="Marks" Graph="{Binding}" DrawsMarks="True" IsHitTestVisible="False" />
+        </Panel>
+      </Panel>
+      <!-- History, how far each side goes, which names show, and framing. -->
+      <Border Classes="viewportBar" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12">
+        <StackPanel Orientation="Horizontal">
+          <Button Classes="viewportIcon" Command="{Binding BackCommand}" IsEnabled="{Binding CanGoBack}" ToolTip.Tip="Back (Alt+Left)">
+            <PathIcon Data="{x:Static shell:LucideIcons.GoBack}" />
+          </Button>
+          <Button Classes="viewportIcon" Command="{Binding ForwardCommand}" IsEnabled="{Binding CanGoForward}" ToolTip.Tip="Forward (Alt+Right)">
+            <PathIcon Data="{x:Static shell:LucideIcons.GoForward}" />
+          </Button>
+          <Border Classes="vsep" Margin="4,0" />
+          <TextBlock Text="Used by" Classes="muted" VerticalAlignment="Center" Margin="6,0" />
+          <Button Classes="viewportIcon" Command="{Binding ShowFewerUsedByCommand}" IsEnabled="{Binding CanShowFewerUsedBy}" ToolTip.Tip="One step fewer">
+            <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Minus}" />
+          </Button>
+          <TextBlock Text="{Binding UsedByDepth}" VerticalAlignment="Center" MinWidth="14" TextAlignment="Center" />
+          <Button Classes="viewportIcon" Command="{Binding ShowMoreUsedByCommand}" IsEnabled="{Binding CanShowMoreUsedBy}" ToolTip.Tip="One step more">
+            <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" />
+          </Button>
+          <TextBlock Text="Uses" Classes="muted" VerticalAlignment="Center" Margin="10,0,6,0" />
+          <Button Classes="viewportIcon" Command="{Binding ShowFewerUsesCommand}" IsEnabled="{Binding CanShowFewerUses}" ToolTip.Tip="One step fewer">
+            <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Minus}" />
+          </Button>
+          <TextBlock Text="{Binding UsesDepth}" VerticalAlignment="Center" MinWidth="14" TextAlignment="Center" />
+          <Button Classes="viewportIcon" Command="{Binding ShowMoreUsesCommand}" IsEnabled="{Binding CanShowMoreUses}" ToolTip.Tip="One step more">
+            <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" />
+          </Button>
+          <Border Classes="vsep" Margin="4,0" />
+          <ToggleButton Classes="viewportIcon text" IsChecked="{Binding ShowsIds}" ToolTip.Tip="Data assets named by their id">
+            <StackPanel Orientation="Horizontal" Spacing="5">
+              <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Id}" />
+              <TextBlock Text="By id" VerticalAlignment="Center" />
+            </StackPanel>
+          </ToggleButton>
+          <ToggleButton Classes="viewportIcon text" IsChecked="{Binding ShowsCode}" ToolTip.Tip="Code naming files in its text">
+            <StackPanel Orientation="Horizontal" Spacing="5">
+              <PathIcon Classes="small" Data="{Binding Source={x:Static assets:AssetTypes.Code}, Converter={x:Static assets:AssetTypeLooks.Icon}}" />
+              <TextBlock Text="Code" VerticalAlignment="Center" />
+            </StackPanel>
+          </ToggleButton>
+          <ToggleButton Classes="viewportIcon text" IsChecked="{Binding ShowsEngine}" ToolTip.Tip="The engine's own content">
+            <StackPanel Orientation="Horizontal" Spacing="5">
+              <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Engine}" />
+              <TextBlock Text="Engine" VerticalAlignment="Center" />
+            </StackPanel>
+          </ToggleButton>
+          <Border Classes="vsep" Margin="4,0" />
+          <Button Classes="viewportIcon" Click="HandleFitClick" ToolTip.Tip="Frame every card (F)">
+            <PathIcon Data="{x:Static shell:LucideIcons.Fit}" />
+          </Button>
+          <TextBlock Text="{Binding View.ZoomText}" Classes="muted" VerticalAlignment="Center" Margin="2,0,8,0" MinWidth="34" />
+        </StackPanel>
+      </Border>
+      <!-- Which kinds of file show, and finding a card by name. -->
+      <Border Classes="viewportBar" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12">
+        <StackPanel Orientation="Horizontal">
+          <timelines:ButtonGroup ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" Classes="chips" VerticalAlignment="Center">
+            <timelines:ButtonGroup.ItemTemplate>
+              <DataTemplate DataType="assets:AssetFilter">
+                <StackPanel Orientation="Horizontal" Spacing="5">
+                  <Border Width="7" Height="7" CornerRadius="2" VerticalAlignment="Center" IsVisible="{Binding !IsAll}"
+                          Background="{Binding Color, Converter={x:Static assets:AssetTypeLooks.HexBrush}}" />
+                  <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                </StackPanel>
+              </DataTemplate>
+            </timelines:ButtonGroup.ItemTemplate>
+          </timelines:ButtonGroup>
+          <Border Classes="vsep" Margin="4,0" />
+          <controls:SearchBox x:Name="FindBox" Width="150" Height="22" PlaceholderText="Find a card" VerticalAlignment="Center"
+                              IsVisible="{Binding #FindToggle.IsChecked}" KeyDown="HandleFindKeyDown" />
+          <ToggleButton x:Name="FindToggle" Classes="viewportIcon" ToolTip.Tip="Find a card (Ctrl+F)" IsCheckedChanged="HandleFindToggled">
+            <PathIcon Data="{x:Static shell:LucideIcons.Search}" />
+          </ToggleButton>
+        </StackPanel>
+      </Border>
+      <Border Classes="minimap" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="12">
+        <shellflows:FlowMinimap x:Name="Map" Graph="{Binding}" />
+      </Border>
+    </Panel>
+  </Border>
+</UserControl>

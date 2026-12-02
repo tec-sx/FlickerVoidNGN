@@ -59,6 +59,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private readonly HashSet<string> _openMusic = new(ContentManager.PathComparer);
     private readonly Dictionary<string, Core.Environments.EnvironmentEditorViewModel> _openEnvironments = new(ContentManager.PathComparer);
     private Dictionary<AssetType, Action<AssetEntry>>? _openers;
+    private readonly string? _codeFolder;
 
     /// <summary>
     /// Shows the scene over <paramref name="content"/>, the scene's content with its unsaved edits; <paramref name="player"/>
@@ -78,6 +79,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         EditorLayout? layout = null)
     {
         _layout = layout;
+        _codeFolder = codeFolder;
         RestoreLayout();
         _player = player;
         _compiler = compiler;
@@ -95,6 +97,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ViewSettings = new ViewSettingsViewModel(viewport.Mood, files.Find);
         Assets = new AssetBrowserViewModel(viewport.Scene.Content, viewport.Scene.Game.Data, codeFolder);
         Assets.Opened += OpenAsset;
+        Assets.ReferencesRequested += ShowReferences;
         Assets.Sounds = GetSoundPreview;
         viewport.Scene.Opened += HandleSceneOpened;
         viewport.Scene.UnsavedChanged += HandleUnsavedChanged;
