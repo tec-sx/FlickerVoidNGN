@@ -1,6 +1,6 @@
 namespace FlickerVoid.Engine.Characters.Movement;
 
-/// <summary>A character that walks where it is sent, point and click: how fast it walks and turns, and how close counts as there.</summary>
+/// <summary>A character that walks or runs where it is sent, point and click: how fast it walks, runs and turns, and how close counts as there.</summary>
 public struct CharacterMover
 {
     public CharacterMover()
@@ -9,6 +9,9 @@ public struct CharacterMover
 
     /// <summary>Metres per second.</summary>
     public float Speed { get; set; } = 1.8f;
+
+    /// <summary>Metres per second when sent or steered running.</summary>
+    public float RunSpeed { get; set; } = 3.6f;
 
     /// <summary>Degrees per second the character turns to face where it walks.</summary>
     public float TurnSpeed { get; set; } = 540;

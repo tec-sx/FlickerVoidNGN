@@ -67,7 +67,8 @@ public sealed class CharacterMovementSystem : BaseSystem<World, GameTime>
         World.Query(in Walking, (Entity entity, ref CharacterMover mover, ref Destination destination, ref Transform transform) =>
         {
             Vector3 corner = destination.Corners[destination.Corner];
-            if (!Walk(entity, mover, corner, ref transform, seconds))
+            float speed = SpeedOf(mover, destination.Run);
+            if (!Walk(entity, mover, corner, speed, ref transform, seconds))
             {
                 return;
             }
@@ -83,7 +84,10 @@ public sealed class CharacterMovementSystem : BaseSystem<World, GameTime>
         });
 
         World.Query(in Steered, (Entity entity, ref CharacterMover mover, ref Heading heading, ref Transform transform) =>
-            Step(entity, mover, heading.Direction, ref transform, seconds));
+        {
+            float speed = SpeedOf(mover, heading.Run);
+            Step(entity, mover, heading.Direction, speed, ref transform, seconds);
+        });
         World.Query(in Standing, (Entity entity, ref Transform transform) =>
         {
             Vector3 position = transform.Position;
@@ -115,8 +119,10 @@ public sealed class CharacterMovementSystem : BaseSystem<World, GameTime>
         }
     }
 
-    /// <summary>Moves one step toward the point; true once there.</summary>
-    private bool Walk(Entity entity, in CharacterMover mover, Vector3 point, ref Transform transform, float seconds)
+    private static float SpeedOf(in CharacterMover mover, bool run) => run ? mover.RunSpeed : mover.Speed;
+
+    /// <summary>Moves one step toward the point at the speed; true once there.</summary>
+    private bool Walk(Entity entity, in CharacterMover mover, Vector3 point, float speed, ref Transform transform, float seconds)
     {
         Vector3 position = transform.Position;
         Vector3 toPoint = point - position;
@@ -128,18 +134,18 @@ public sealed class CharacterMovementSystem : BaseSystem<World, GameTime>
         }
 
         Vector3 direction = toPoint / distance;
-        float step = MathF.Min(mover.Speed * seconds, distance);
+        float step = MathF.Min(speed * seconds, distance);
         Advance(entity, mover, direction, step, ref transform, seconds);
         return distance - step <= mover.ArriveDistance;
     }
 
     /// <summary>Moves one step along a steered direction, at the speed scaled by its length.</summary>
-    private void Step(Entity entity, in CharacterMover mover, Vector3 direction, ref Transform transform, float seconds)
+    private void Step(Entity entity, in CharacterMover mover, Vector3 direction, float speed, ref Transform transform, float seconds)
     {
         float length = direction.Length();
         float scale = MathF.Min(length, 1);
         Vector3 unit = direction / length;
-        float step = mover.Speed * scale * seconds;
+        float step = speed * scale * seconds;
         Vector3 position = transform.Position;
         Vector3 wanted = position + (unit * step);
         if (PathFinder is not null)
@@ -281,7 +287,7 @@ public sealed class CharacterMovementSystem : BaseSystem<World, GameTime>
         }
 
         RemoveHeading(character);
-        Destination destination = new() { Point = command.Point, Corners = corners };
+        Destination destination = new() { Point = command.Point, Corners = corners, Run = command.Run };
         if (World.Has<Destination>(character))
         {
             World.Set(character, destination);
@@ -321,7 +327,7 @@ public sealed class CharacterMovementSystem : BaseSystem<World, GameTime>
             World.Remove<Facing>(character);
         }
 
-        Heading heading = new() { Direction = direction };
+        Heading heading = new() { Direction = direction, Run = command.Run };
         if (World.Has<Heading>(character))
         {
             World.Set(character, heading);

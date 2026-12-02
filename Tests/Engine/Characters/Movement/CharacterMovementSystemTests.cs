@@ -14,6 +14,7 @@ namespace FlickerVoid.Engine.Characters.Tests.Movement;
 public sealed class CharacterMovementSystemTests : IDisposable
 {
     private const string Walker = """{ "name": "Hero", "components": { "transform": {}, "characterMover": { "speed": 2 } } }""";
+    private const string Runner = """{ "name": "Hero", "components": { "transform": {}, "characterMover": { "speed": 2, "runSpeed": 5 } } }""";
 
     private readonly CharacterMovementSystemTestsBuilder _builder = new();
 
@@ -39,6 +40,34 @@ public sealed class CharacterMovementSystemTests : IDisposable
         transform.Position.X.Should().BeApproximately(4, 0.06f);
         arrived.Should().ContainSingle().Which.Character.Should().Be(hero);
         _builder.Game.World.Has<Destination>(hero).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(false, 2)]
+    [InlineData(true, 5)]
+    public void RunsToTheDestinationAtItsRunSpeedWhenSentRunning(bool run, float reached)
+    {
+        _builder.Build();
+        Entity hero = _builder.Spawn(Runner)[0];
+        _builder.Game.Events.Send(new MoveCommand(hero, new Vector3(10, 0, 0), Run: run));
+
+        _builder.Run(1);
+
+        _builder.Game.World.Get<Transform>(hero).Position.X.Should().BeApproximately(reached, 0.1f);
+    }
+
+    [Theory]
+    [InlineData(false, 2)]
+    [InlineData(true, 5)]
+    public void RunsAlongASteeredDirectionAtItsRunSpeedWhenSteeredRunning(bool run, float reached)
+    {
+        _builder.Build();
+        Entity hero = _builder.Spawn(Runner)[0];
+        _builder.Game.Events.Send(new SteerCommand(hero, new Vector3(1, 0, 0), run));
+
+        _builder.Run(1);
+
+        _builder.Game.World.Get<Transform>(hero).Position.X.Should().BeApproximately(reached, 0.1f);
     }
 
     [Fact]

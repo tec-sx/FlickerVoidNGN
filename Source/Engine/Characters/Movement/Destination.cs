@@ -13,4 +13,7 @@ public struct Destination
 
     /// <summary>The corner it walks to now.</summary>
     public int Corner { get; set; }
+
+    /// <summary>Whether it runs there, at the mover's run speed.</summary>
+    public bool Run { get; set; }
 }

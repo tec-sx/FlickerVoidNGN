@@ -25,7 +25,10 @@ public sealed class ClipFile
 
     public RootMotionMode RootMotion { get; set; } = RootMotionMode.Mover;
 
-    /// <summary>The speed in metres a second to use in place of the one measured from root motion, for clips made in place.</summary>
+    /// <summary>
+    /// The speed to use in place of the one measured from root motion, for clips made in place: the model's units a second, metres
+    /// for a model made in metres, as a character's measured <c>Speed</c> reads it.
+    /// </summary>
     public float? Speed { get; set; }
 
     public List<ClipFileEvent> Events { get; set; } = [];

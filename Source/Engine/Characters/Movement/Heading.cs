@@ -6,4 +6,7 @@ namespace FlickerVoid.Engine.Characters.Movement;
 public struct Heading
 {
     public Vector3 Direction { get; set; }
+
+    /// <summary>Whether it runs along it, at the mover's run speed.</summary>
+    public bool Run { get; set; }
 }
