@@ -33,6 +33,10 @@ jobs:
           install_runtime: true
           install_lavapipe: true
           cache: true
+      - name: Put Mesa 26.3.1's lavapipe in place of the action's 25.2.5, which hangs a ray traced test
+        if: runner.os == 'Windows'
+        shell: bash
+        run: bash .github/scripts/install-newer-lavapipe.sh
       # Beside the tests and samples, NGX finds no DLSS on these GPUs, so the devices turn it off as on every GPU without it.
       - name: Build the engine's DLSS library
         shell: bash
@@ -53,17 +57,34 @@ jobs:
           dotnet build FlickerVoidNGN.slnx -c Release
           dotnet build Samples/FlickerVoid.Samples.slnx -c Release
           dotnet pack FlickerVoidNGN.slnx -c Release --no-build
+      # The slowest green Windows run takes about 20 minutes. A test program that reports no test for 10 minutes is dumped
+      # and stopped, and xUnit names the tests running for over 2 minutes in its diagnostics, so a hang fails with its stacks.
       - name: Test
         shell: bash
+        timeout-minutes: 40
         # Linux opens the swapchain tests' windows on a virtual X server.
         run: |
           display=""
           if [ "$RUNNER_OS" = "Linux" ]; then display="xvfb-run -a"; fi
-          $display dotnet test --solution FlickerVoidNGN.slnx -c Release --no-build
+          $display dotnet test --solution FlickerVoidNGN.slnx -c Release --no-build \
+            --results-directory "$RUNNER_TEMP/test-results" --hangdump --hangdump-timeout 10m --hangdump-type Full \
+            --long-running 120 --xunit-diagnostics on --diagnostic --diagnostic-synchronous-write \
+            --diagnostic-verbosity Information --diagnostic-output-directory "$RUNNER_TEMP/test-diagnostics"
         env:
           # llvmpipe's linear rasterizer reads push constants past the first 16 bytes as zero on full-rectangle draws.
           LP_PERF: no_rast_linear
           FLICKERVOID_REQUIRE_MANIFOLD: "1"
+      - name: Report a stalled test run
+        if: failure()
+        shell: bash
+        run: bash .github/scripts/report-test-hang.sh "$RUNNER_TEMP/test-diagnostics" "$RUNNER_TEMP/test-results"
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: test-hang-dumps-${{ runner.os }}
+          path: ${{ runner.temp }}/test-results/**/*.dmp
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Create a project from the template, build it and run it on lavapipe (under Xvfb on Linux)
         shell: bash
         env:

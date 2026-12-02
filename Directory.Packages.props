@@ -76,5 +76,7 @@
     <PackageVersion Include="NSubstitute" Version="6.2.0" />
     <PackageVersion Include="NSubstitute.Analyzers.CSharp" Version="1.0.17" />
     <PackageVersion Include="xunit.v3" Version="4.0.2" />
+    <!-- The version of Microsoft.Testing.Platform that xunit.v3 runs on. -->
+    <PackageVersion Include="Microsoft.Testing.Extensions.HangDump" Version="2.5.1" />
   </ItemGroup>
 </Project>
