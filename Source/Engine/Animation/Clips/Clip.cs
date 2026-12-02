@@ -1,0 +1,105 @@
+using FlickerVoid.Engine.Animation.Skeletons;
+
+namespace FlickerVoid.Engine.Animation.Clips;
+
+/// <summary>
+/// A compressed clip: tracks that never leave the rest pose are left out, still ones kept as one value, and the rest
+/// quantised per segment of <see cref="SegmentFrames"/> frames at the fewest bits that keep every joint within the
+/// compression's tolerance. Made by <see cref="Compression.ClipCompressor"/>, read and written by <see cref="ClipBinary"/>,
+/// played through a <see cref="ClipBinding"/>.
+/// </summary>
+public sealed class Clip
+{
+    public const int SegmentFrames = 16;
+
+    public required string Name { get; init; }
+
+    public required float FrameRate { get; init; }
+
+    public required int FrameCount { get; init; }
+
+    public bool Loop { get; init; }
+
+    public RootMotionMode RootMotion { get; init; }
+
+    /// <summary>The joints of the rig the clip was made on, each after its parent, matched to a character's skeleton by name.</summary>
+    public required string[] Joints { get; init; }
+
+    public required int[] Parents { get; init; }
+
+    /// <summary>The source rig's rest pose, which the clip's rest tracks stand for.</summary>
+    public required JointTransform[] SourceRest { get; init; }
+
+    /// <summary>The height of the source rig's hips at rest, which scales translations onto taller or shorter bodies.</summary>
+    public required float ReferenceHeight { get; init; }
+
+    /// <summary>How each joint's rotation, translation and scale are kept: three entries per joint.</summary>
+    public required TrackKind[] Kinds { get; init; }
+
+    /// <summary>The still values: per joint, the rotation's x, y, z, w, the translation and the scale, ten floats.</summary>
+    public required float[] Constants { get; init; }
+
+    public required ClipTrack[] Tracks { get; init; }
+
+    /// <summary>The lowest value of each animated track's three components over the clip.</summary>
+    public required float[] RangeMinimum { get; init; }
+
+    /// <summary>How far each animated track's three components reach above their lowest value over the clip.</summary>
+    public required float[] RangeExtent { get; init; }
+
+    public required ClipSegment[] Segments { get; init; }
+
+    /// <summary>Every segment's packed values, followed by 8 bytes of padding so reads never pass the end.</summary>
+    public required byte[] Data { get; init; }
+
+    /// <summary>The root joint's place at each frame, taken out of the pose; null when the root stays in it.</summary>
+    public JointTransform[]? RootFrames { get; init; }
+
+    /// <summary>Metres per second the clip moves forward: measured from its root motion, or set by its file.</summary>
+    public float Speed { get; init; }
+
+    /// <summary>Radians per second the root turns about the up axis, positive to the left.</summary>
+    public float TurnRate { get; init; }
+
+    /// <summary>How much the root climbs per metre forward.</summary>
+    public float Slope { get; init; }
+
+    public ClipEvent[] Events { get; init; } = [];
+
+    public ClipCurve[] Curves { get; init; } = [];
+
+    public string[] Tags { get; init; } = [];
+
+    public float Duration => (FrameCount - 1) / FrameRate;
+
+    /// <summary>The bytes the clip's tracks take, for budgets and the debug panel.</summary>
+    public int Size => Data.Length + (Constants.Length * sizeof(float)) + (RangeMinimum.Length * 2 * sizeof(float)) + Segments.Sum(static segment => segment.Bits.Length + segment.Ranges.Length + (segment.TrackOffsets.Length * sizeof(int)));
+
+    public TrackKind GetKind(int joint, TrackPart part) => Kinds[(joint * 3) + (int)part];
+
+    /// <summary>The frame position of a time: wrapped into the clip when it loops, held at its ends when it doesn't.</summary>
+    public float GetFramePosition(float time)
+    {
+        float duration = Duration;
+        if (duration <= 0)
+        {
+            return 0;
+        }
+
+        float local;
+        if (Loop)
+        {
+            local = time % duration;
+            if (local < 0)
+            {
+                local += duration;
+            }
+        }
+        else
+        {
+            local = Math.Clamp(time, 0, duration);
+        }
+
+        return MathF.Min(local * FrameRate, FrameCount - 1);
+    }
+}

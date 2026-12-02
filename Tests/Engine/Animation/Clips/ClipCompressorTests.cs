@@ -1,0 +1,198 @@
+using System.Numerics;
+
+using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.Engine.Animation.Poses;
+using FlickerVoid.Engine.Animation.Skeletons;
+
+namespace FlickerVoid.Engine.Animation.Tests.Clips;
+
+public class ClipCompressorTests
+{
+    private readonly ClipCompressorTestsBuilder _builder = new();
+
+    [Theory]
+    [InlineData(0.001f)]
+    [InlineData(0.0002f)]
+    public void KeepsEveryJointWithinTheToleranceAtEveryFrame(float tolerance)
+    {
+        _builder.WithSwing("spine", Vector3.UnitX, 0.6f, 0.8f)
+            .WithSwing("arm_l", Vector3.UnitZ, 1.2f, 1.1f)
+            .WithSwing("hand_l", Vector3.UnitY, 0.9f, 2.3f)
+            .WithSwing("arm_r", Vector3.UnitX, 0.4f, 0.5f)
+            .WithBob("pelvis", 0.05f)
+            .WithFrames(91)
+            .WithOptions(new ClipOptions { Loop = false, RootMotion = RootMotionMode.None, Compression = ClipCompressorTestsBuilder.Tolerance(tolerance) });
+        RawClip raw = _builder.BuildRaw();
+        Clip clip = _builder.Build();
+        ClipBinding binding = new(clip, _builder.CreateBody());
+
+        float worst = 0;
+        for (int frame = 0; frame < raw.FrameCount; frame++)
+        {
+            JointTransform[] sampled = ClipCompressorTestsBuilder.SampleModel(binding, frame / _builder.FrameRate);
+            JointTransform[] exact = _builder.RawModel(raw, frame);
+            for (int joint = 0; joint < exact.Length; joint++)
+            {
+                worst = MathF.Max(worst, Vector3.Distance(sampled[joint].Translation, exact[joint].Translation));
+            }
+        }
+
+        worst.Should().BeLessThanOrEqualTo(tolerance * 1.01f);
+    }
+
+    [Fact]
+    public void FoldsAwayJointsThatNeverMoveAndKeepsStillOnesAsOneValue()
+    {
+        Clip clip = _builder.WithSwing("arm_l", Vector3.UnitZ, 1, 1).WithHeld("leg_r", Vector3.UnitX, 0.5f).Build();
+
+        int arm = Array.IndexOf(clip.Joints, "arm_l");
+        int leg = Array.IndexOf(clip.Joints, "leg_r");
+        int spine = Array.IndexOf(clip.Joints, "spine");
+        clip.GetKind(arm, TrackPart.Rotation).Should().Be(TrackKind.Animated);
+        clip.GetKind(arm, TrackPart.Translation).Should().Be(TrackKind.Rest);
+        clip.GetKind(leg, TrackPart.Rotation).Should().Be(TrackKind.Constant);
+        clip.GetKind(spine, TrackPart.Rotation).Should().Be(TrackKind.Rest);
+        clip.Tracks.Should().ContainSingle();
+    }
+
+    [Fact]
+    public void TakesFarFewerBytesThanItsFrames()
+    {
+        RawClip raw = _builder.WithSwing("spine", Vector3.UnitX, 0.6f, 0.8f).WithSwing("arm_l", Vector3.UnitZ, 1.2f, 1.1f).WithSwing("arm_r", Vector3.UnitZ, 1.2f, 1.1f).WithBob("pelvis", 0.05f).BuildRaw();
+        Clip clip = _builder.Build();
+
+        int rawBytes = raw.Frames.Length * 40;
+
+        clip.Size.Should().BeLessThan(rawBytes / 10);
+    }
+
+    [Fact]
+    public void BlendsTheTwoFramesAroundATime()
+    {
+        RawClip raw = _builder.WithSwing("arm_l", Vector3.UnitZ, 1, 1).BuildRaw();
+        Clip clip = _builder.Build();
+        ClipBinding binding = new(clip, _builder.CreateBody());
+        int arm = Array.IndexOf(clip.Joints, "arm_l");
+
+        PoseBuffer pose = binding.Body.CreatePose();
+        ClipSampler.Sample(binding, 10.5f / _builder.FrameRate, pose);
+
+        Quaternion before = raw.GetFrame(10)[arm].Rotation;
+        Quaternion after = raw.GetFrame(11)[arm].Rotation;
+        Quaternion expected = Quaternion.Lerp(before, after, 0.5f);
+        pose.GetJoint(arm).Rotation.Should().BeApproximately(expected, 1e-4f);
+    }
+
+    [Fact]
+    public void WrapsALoopingClipAndHoldsTheEndsOfOneThatDoesNotLoop()
+    {
+        Clip looping = _builder.WithSwing("arm_l", Vector3.UnitZ, 1, 0.7f).WithOptions(new ClipOptions { Loop = true, RootMotion = RootMotionMode.None }).Build();
+        Clip held = _builder.WithOptions(new ClipOptions { Loop = false, RootMotion = RootMotionMode.None }).Build();
+
+        looping.GetFramePosition(looping.Duration + 0.1f).Should().BeApproximately(0.1f * 30, 1e-3f);
+        held.GetFramePosition(held.Duration + 0.1f).Should().Be(held.FrameCount - 1);
+        held.GetFramePosition(-1).Should().Be(0);
+    }
+
+    [Fact]
+    public void TakesTheRootsMotionOutOfThePoseAndMeasuresIt()
+    {
+        Clip clip = _builder.WithRootWalk(1.5f, 0.3f).WithSwing("arm_l", Vector3.UnitZ, 1, 1).WithOptions(new ClipOptions { RootMotion = RootMotionMode.Mover }).Build();
+
+        clip.RootMotion.Should().Be(RootMotionMode.Mover);
+        clip.GetKind(0, TrackPart.Translation).Should().Be(TrackKind.Rest);
+        clip.GetKind(0, TrackPart.Rotation).Should().Be(TrackKind.Rest);
+        clip.RootFrames.Should().HaveCount(clip.FrameCount);
+        clip.Speed.Should().BeApproximately(1.5f, 0.05f);
+        clip.TurnRate.Should().BeApproximately(0.3f, 1e-3f);
+    }
+
+    [Fact]
+    public void LeavesTheRootInThePoseWhenItsMotionStays()
+    {
+        Clip clip = _builder.WithRootWalk(1.5f, 0).WithOptions(new ClipOptions { RootMotion = RootMotionMode.None }).Build();
+
+        clip.RootFrames.Should().BeNull();
+        clip.GetKind(0, TrackPart.Translation).Should().Be(TrackKind.Animated);
+        clip.Speed.Should().Be(0);
+    }
+
+    [Fact]
+    public void TakesTheSpeedItsFileGivesForAClipMadeInPlace()
+    {
+        Clip clip = _builder.WithSwing("leg_l", Vector3.UnitX, 0.5f, 1).WithOptions(new ClipOptions { Speed = 1.2f }).Build();
+
+        clip.Speed.Should().Be(1.2f);
+    }
+
+    [Fact]
+    public void ReadsBackWhatItWrote()
+    {
+        Clip clip = _builder.WithSwing("arm_l", Vector3.UnitZ, 1, 1).WithBob("pelvis", 0.05f).WithRootWalk(1, 0).WithCurve("Blink", static time => time).WithOptions(new ClipOptions { Tags = ["Walk"], Events = [new ClipEvent("Step", 0.5f)] }).Build();
+        using MemoryStream stream = new();
+
+        ClipBinary.Write(clip, stream);
+        stream.Position = 0;
+        Clip read = ClipBinary.Read(stream);
+
+        Body body = _builder.CreateBody("Blink");
+        PoseBuffer written = body.CreatePose();
+        PoseBuffer readPose = body.CreatePose();
+        ClipSampler.Sample(new ClipBinding(clip, body), 0.77f, written);
+        ClipSampler.Sample(new ClipBinding(read, body), 0.77f, readPose);
+        readPose.Data.ToArray().Should().Equal(written.Data.ToArray());
+        read.Tags.Should().Equal("Walk");
+        read.Events.Should().Equal(new ClipEvent("Step", 0.5f));
+        read.RootFrames.Should().Equal(clip.RootFrames);
+        read.Speed.Should().Be(clip.Speed);
+    }
+
+    [Fact]
+    public void WritesACurveIntoTheBodysChannelOfItsName()
+    {
+        Clip clip = _builder.WithCurve("Blink", static time => time * 2).Build();
+        Body body = _builder.CreateBody("Smile", "Blink");
+        PoseBuffer pose = body.CreatePose();
+
+        ClipSampler.Sample(new ClipBinding(clip, body), 0.5f, pose);
+
+        pose.Channels[1].Should().BeApproximately(1, 1e-5f);
+        pose.Channels[0].Should().Be(0);
+    }
+
+    [Fact]
+    public void LeavesAtRestTheJointsAMaskWeighsAtNothing()
+    {
+        Clip clip = _builder.WithSwing("arm_l", Vector3.UnitZ, 1, 1).WithSwing("leg_l", Vector3.UnitX, 1, 1).Build();
+        Body body = _builder.CreateBody();
+        int arm = body.Skeleton.Find("arm_l");
+        int leg = body.Skeleton.Find("leg_l");
+        float[] mask = new float[PoseBuffer.Pad(body.Skeleton.JointCount)];
+        mask[arm] = 1;
+        PoseBuffer pose = body.CreatePose();
+
+        ClipSampler.Sample(new ClipBinding(clip, body), 0.2f, pose, mask);
+
+        pose.GetJoint(leg).Should().Be(body.Rest[leg]);
+        pose.GetJoint(arm).Should().NotBe(body.Rest[arm]);
+    }
+
+    [Fact]
+    public void KeepsTheBodysOwnBoneLengthsWhereItsSkeletonDoesNotTranslate()
+    {
+        Clip clip = _builder.WithBob("pelvis", 0.05f).WithBob("arm_l", 0.05f).Build();
+        Skeleton skeleton = new Skeletons.SkeletonTestsBuilder().WithBody().WithTranslated("pelvis").Build();
+        JointTransform[] rest = skeleton.RestPose.ToArray();
+        int pelvis = skeleton.Find("pelvis");
+        int arm = skeleton.Find("arm_l");
+        rest[pelvis] = rest[pelvis] with { Translation = new Vector3(0, 2, 0) };
+        rest[arm] = rest[arm] with { Translation = new Vector3(0.4f, 0.2f, 0) };
+        Body tall = new(skeleton, rest);
+        PoseBuffer pose = tall.CreatePose();
+
+        ClipSampler.Sample(new ClipBinding(clip, tall), 0.125f, pose);
+
+        pose.GetJoint(arm).Translation.Should().BeApproximately(new Vector3(0.4f, 0.2f, 0), 1e-6f);
+        pose.GetJoint(pelvis).Translation.Y.Should().BeApproximately(2 * 1.05f, 2 * 0.001f);
+    }
+}
