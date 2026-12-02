@@ -1,3 +1,5 @@
+using FlickerVoid.Engine.Animation.Poses;
+
 namespace FlickerVoid.Engine.Animation.Skeletons;
 
 /// <summary>
@@ -243,6 +245,7 @@ public sealed class Skeleton
     {
         float[] branches = new float[_names.Length];
         bool[] named = new bool[_names.Length];
+        int padded = PoseBuffer.Pad(_names.Length);
         foreach ((string joint, float weight) in entry.Branches)
         {
             int index = RequireJoint(joint, $"mask {mask}");
@@ -250,7 +253,7 @@ public sealed class Skeleton
             named[index] = true;
         }
 
-        float[] weights = new float[_names.Length];
+        float[] weights = new float[padded];
         for (int joint = 0; joint < _names.Length; joint++)
         {
             int parent = _parents[joint];
