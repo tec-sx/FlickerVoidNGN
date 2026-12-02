@@ -1,3 +1,5 @@
+using FlickerVoid.Engine.Ui.Xaml;
+
 namespace FlickerVoid.Engine.Ui.Tests.Xaml;
 
 public sealed class AssemblyResourcesTests : IDisposable
@@ -27,5 +29,15 @@ public sealed class AssemblyResourcesTests : IDisposable
 
         before.Should().Be((3f, 2f));
         after.Should().Be((5f, 4f));
+    }
+
+    [Fact]
+    public void ReadsADrivesPathWithAQueryAsTheFileWithoutIt()
+    {
+        Uri picture = new("C:/Users/Player/Saves/Picture.png?2", UriKind.RelativeOrAbsolute);
+
+        string path = AssemblyResources.FilePathOf(picture);
+
+        path.Should().Be(@"C:\Users\Player\Saves\Picture.png");
     }
 }

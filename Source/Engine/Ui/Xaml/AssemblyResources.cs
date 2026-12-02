@@ -35,6 +35,24 @@ public static class AssemblyResources
     }
 
     /// <summary>
+    /// The path of the file a URI names, without the query that tells a picture written again from the last. Noesis hands a file URI
+    /// on as it is on Linux (<c>file:///tmp/Picture.png?2</c>) but as a drive's path on Windows (<c>C:/Saves/Picture.png?2</c>), which
+    /// <see cref="Uri"/> reads as a file whose name holds the query.
+    /// </summary>
+    internal static string FilePathOf(Uri file)
+    {
+        string path = file.LocalPath;
+        bool drivePath = !file.OriginalString.StartsWith(Uri.UriSchemeFile, StringComparison.OrdinalIgnoreCase);
+        int query = path.IndexOf('?', StringComparison.Ordinal);
+        if (!drivePath || query < 0)
+        {
+            return path;
+        }
+
+        return path[..query];
+    }
+
+    /// <summary>
     /// An assembly's resources by path with forward slashes: MSBuild names them with the build machine's separator, so a resource
     /// embedded on Windows is <c>Views\Shapes.xaml</c>.
     /// </summary>
@@ -116,7 +134,8 @@ public static class AssemblyResources
         {
             if (filename.IsAbsoluteUri && filename.IsFile)
             {
-                return OpenFile(filename.LocalPath)!;
+                string path = FilePathOf(filename);
+                return OpenFile(path)!;
             }
 
             string name = ToName(filename);
