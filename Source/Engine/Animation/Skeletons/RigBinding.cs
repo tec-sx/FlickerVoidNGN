@@ -58,6 +58,64 @@ public sealed class RigBinding
     }
 
     /// <summary>
+    /// The skeleton's rest pose in the rig's proportions, in parent space: each joint the rig has rests where the rig's own rest
+    /// puts it in the model, and each it lacks where the skeleton's rest puts it from its parent, so a body at rest keeps the
+    /// mesh as it was bound and clips keep the mesh's own bone lengths.
+    /// </summary>
+    public JointTransform[] FitRest()
+    {
+        JointTransform[] rigModel = new JointTransform[Rig.JointCount];
+        int[] sources = new int[Skeleton.JointCount];
+        Array.Fill(sources, -1);
+        for (int joint = 0; joint < rigModel.Length; joint++)
+        {
+            int parent = Rig.Parents[joint];
+            rigModel[joint] = Rig.Rest[joint];
+            if (parent >= 0)
+            {
+                rigModel[joint] = JointTransform.Combine(rigModel[parent], Rig.Rest[joint]);
+            }
+
+            int target = _joints[joint];
+            if (target >= 0)
+            {
+                sources[target] = joint;
+            }
+        }
+
+        ReadOnlySpan<int> parents = Skeleton.Parents;
+        ReadOnlySpan<JointTransform> skeletonRest = Skeleton.RestPose;
+        JointTransform[] model = new JointTransform[Skeleton.JointCount];
+        JointTransform[] rest = new JointTransform[model.Length];
+        for (int joint = 0; joint < model.Length; joint++)
+        {
+            int parent = parents[joint];
+            int source = sources[joint];
+            if (source >= 0)
+            {
+                model[joint] = rigModel[source];
+            }
+            else if (parent >= 0)
+            {
+                model[joint] = JointTransform.Combine(model[parent], skeletonRest[joint]);
+            }
+            else
+            {
+                model[joint] = skeletonRest[joint];
+            }
+
+            rest[joint] = model[joint];
+            if (parent >= 0)
+            {
+                JointTransform inverse = model[parent].Inverse();
+                rest[joint] = JointTransform.Combine(inverse, model[joint]);
+            }
+        }
+
+        return rest;
+    }
+
+    /// <summary>
     /// Writes each rig joint's skin transform: in <paramref name="joints"/> two float4s, the rotation, then half the translation
     /// times it; in <paramref name="scales"/>, when it is not empty, the scale.
     /// </summary>

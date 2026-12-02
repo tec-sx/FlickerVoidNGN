@@ -7,6 +7,7 @@ using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Animation.Graphs.Nodes;
 using FlickerVoid.Engine.Animation.Skeletons;
+using FlickerVoid.Engine.Animation.Sockets;
 using FlickerVoid.Engine.Runtime.Serialization;
 
 namespace FlickerVoid.Engine.Animation.Serialization;
@@ -24,6 +25,9 @@ namespace FlickerVoid.Engine.Animation.Serialization;
 [JsonSerializable(typeof(ClipFile))]
 [JsonSerializable(typeof(BlendSpaceFile))]
 [JsonSerializable(typeof(MeshAnimator))]
+[JsonSerializable(typeof(Animator))]
+[JsonSerializable(typeof(AnimationParameters))]
+[JsonSerializable(typeof(SocketAttachment))]
 [JsonSerializable(typeof(PoseGraphFile))]
 [JsonSerializable(typeof(OutputNode))]
 [JsonSerializable(typeof(ScopeNode))]

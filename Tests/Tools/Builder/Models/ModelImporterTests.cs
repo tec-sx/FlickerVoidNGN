@@ -32,6 +32,7 @@ public sealed class ModelImporterTests : IDisposable
         Rig rig = _files.ReadRig("Props/Crate.fvrig");
         rig.Names.Should().Equal("Root", "Moving");
         rig.Takes.Should().ContainSingle().Which.Name.Should().Be("Move");
+        rig.Radii.Should().Equal([0, MathF.Sqrt(2)], static (radius, expected) => MathF.Abs(radius - expected) < 1e-5f, "only the moving joint weighs the quad, whose corners lie a diagonal from it");
     }
 
     [Fact]

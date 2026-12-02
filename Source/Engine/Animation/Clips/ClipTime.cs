@@ -10,7 +10,7 @@ internal static class ClipTime
     /// The time <paramref name="seconds"/> later at the rate, adding the events passed and giving how often a loop passed its end;
     /// going backwards passes no events.
     /// </summary>
-    public static float Step(Clip clip, bool loop, float time, float seconds, float rate, List<AnimationEvent> events, out int wraps)
+    public static float Step(Clip clip, bool loop, float time, float seconds, float rate, List<PassedClipEvent> events, out int wraps)
     {
         wraps = 0;
         float duration = clip.Duration;
@@ -39,7 +39,7 @@ internal static class ClipTime
         return StepOnce(clip, time, advance, rate, events);
     }
 
-    private static float StepOnce(Clip clip, float time, float advance, float rate, List<AnimationEvent> events)
+    private static float StepOnce(Clip clip, float time, float advance, float rate, List<PassedClipEvent> events)
     {
         float duration = clip.Duration;
         if (time >= duration)
@@ -58,7 +58,7 @@ internal static class ClipTime
         return duration;
     }
 
-    private static float StepLooping(Clip clip, float time, float advance, float rate, List<AnimationEvent> events, out int wraps)
+    private static float StepLooping(Clip clip, float time, float advance, float rate, List<PassedClipEvent> events, out int wraps)
     {
         wraps = 0;
         float duration = clip.Duration;
@@ -85,7 +85,7 @@ internal static class ClipTime
     }
 
     /// <summary>Adds the events from <paramref name="from"/> up to <paramref name="to"/>, and at it when <paramref name="inclusive"/>.</summary>
-    private static void AddEvents(Clip clip, float from, float to, bool inclusive, float delay, float rate, List<AnimationEvent> events)
+    private static void AddEvents(Clip clip, float from, float to, bool inclusive, float delay, float rate, List<PassedClipEvent> events)
     {
         foreach (ClipEvent clipEvent in clip.Events)
         {
@@ -94,7 +94,7 @@ internal static class ClipTime
             if (passed)
             {
                 float reached = delay + ((time - from) / rate);
-                events.Add(new AnimationEvent(clipEvent.Name, clip.Name, reached));
+                events.Add(new PassedClipEvent(clipEvent.Name, clip.Name, reached));
             }
         }
     }

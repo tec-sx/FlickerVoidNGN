@@ -71,6 +71,9 @@ public sealed class PoseGraph
 
     internal Dictionary<string, int> Ids { get; init; } = [];
 
+    /// <summary>Whether a clip the graph plays itself scales a joint, so its characters' skins need their scales.</summary>
+    internal bool ScalesJoints { get; init; }
+
     internal int NodeCount => Nodes.Length;
 
     /// <summary>

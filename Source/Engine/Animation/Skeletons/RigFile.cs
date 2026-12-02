@@ -5,11 +5,11 @@ using FlickerVoid.Engine.Animation.Clips;
 
 namespace FlickerVoid.Engine.Animation.Skeletons;
 
-/// <summary>Reads and writes a rig as the content build bakes it (<c>Name.fvrig</c>): its joints, then its takes, little-endian.</summary>
+/// <summary>Reads and writes a rig as the content build bakes it (<c>Name.fvrig</c>): its joints, their reach, then its takes, little-endian.</summary>
 public static class RigFile
 {
     private const uint Magic = 0x47495246;
-    private const int Version = 1;
+    private const int Version = 2;
 
     public static void Write(Rig rig, Stream stream)
     {
@@ -25,6 +25,12 @@ public static class RigFile
 
         WriteTransforms(writer, rig.Rest);
         WriteTransforms(writer, rig.InverseBinds);
+        for (int joint = 0; joint < rig.JointCount; joint++)
+        {
+            float radius = joint < rig.Radii.Length ? rig.Radii[joint] : 0;
+            writer.Write(radius);
+        }
+
         writer.Write(rig.Takes.Length);
         writer.Flush();
         foreach (Clip take in rig.Takes)
@@ -58,6 +64,12 @@ public static class RigFile
 
         JointTransform[] rest = ReadTransforms(reader, jointCount);
         JointTransform[] inverseBinds = ReadTransforms(reader, jointCount);
+        float[] radii = new float[jointCount];
+        for (int joint = 0; joint < jointCount; joint++)
+        {
+            radii[joint] = reader.ReadSingle();
+        }
+
         int takeCount = reader.ReadInt32();
         Clip[] takes = new Clip[takeCount];
         for (int take = 0; take < takeCount; take++)
@@ -65,7 +77,7 @@ public static class RigFile
             takes[take] = ClipBinary.Read(stream);
         }
 
-        return new Rig { Names = names, Parents = parents, Rest = rest, InverseBinds = inverseBinds, Takes = takes };
+        return new Rig { Names = names, Parents = parents, Rest = rest, InverseBinds = inverseBinds, Radii = radii, Takes = takes };
     }
 
     private static void WriteTransforms(BinaryWriter writer, JointTransform[] transforms)

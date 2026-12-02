@@ -27,7 +27,7 @@ public sealed class PoseGraphInstance
     private readonly Dictionary<string, float> _extra = new(StringComparer.Ordinal);
     private readonly ScopeState[] _scopes;
     private readonly List<Tag> _tags = [];
-    private readonly List<AnimationEvent> _events = new(8);
+    private readonly List<PassedClipEvent> _events = new(8);
     private int _lod;
     private int _frameLod;
     private Quaternion _turn;
@@ -83,7 +83,7 @@ public sealed class PoseGraphInstance
     public JointTransform RootMotion { get; private set; } = JointTransform.Identity;
 
     /// <summary>The clips' events the last update passed, in the order it passed them.</summary>
-    public IReadOnlyList<AnimationEvent> Events => _events;
+    public IReadOnlyList<PassedClipEvent> Events => _events;
 
     /// <summary>The level of detail of this frame, fixed by its update.</summary>
     internal int FrameLod => _frameLod;
@@ -92,7 +92,7 @@ public sealed class PoseGraphInstance
 
     internal PoseBuffer PlayableScratch { get; }
 
-    internal List<AnimationEvent> EventList => _events;
+    internal List<PassedClipEvent> EventList => _events;
 
     private PoseBuffer FadeScratch { get; }
 
@@ -139,6 +139,16 @@ public sealed class PoseGraphInstance
     public void RemoveTag(Tag tag)
     {
         _tags.Remove(tag);
+    }
+
+    /// <summary>Holds these tags and no others.</summary>
+    public void SetTags(IReadOnlyList<Tag> tags)
+    {
+        _tags.Clear();
+        for (int index = 0; index < tags.Count; index++)
+        {
+            AddTag(tags[index]);
+        }
     }
 
     /// <summary>Whether the character holds the tag or one below it.</summary>

@@ -11,14 +11,14 @@ namespace FlickerVoid.Tools.Builder.Models;
 
 /// <summary>
 /// Bakes a glTF model (.glb, or .gltf with the buffers and images it names) into <c>Name.fvmodel</c>, which the game loads
-/// without parsing glTF or decoding images, and a skinned one's rig and takes into <c>Name.fvrig</c>, as its
+/// without parsing glTF or decoding images, and a skinned one's rig, its skin's reach and takes into <c>Name.fvrig</c>, as its
 /// <c>Name.glb.fvimport</c> settings say when it has them.
 /// </summary>
 public sealed class ModelImporter : IAssetImporter
 {
     public string Name => "Model";
 
-    public int Version => 5;
+    public int Version => 6;
 
     public IReadOnlyList<string> Extensions { get; } = [".glb", ".gltf"];
 
@@ -40,12 +40,14 @@ public sealed class ModelImporter : IAssetImporter
             ModelFile.Write(model, output);
         }
 
-        Rig? rig = GltfImporter.ImportRig(root);
-        if (rig is null)
+        Rig? imported = GltfImporter.ImportRig(root);
+        if (imported is null)
         {
             return;
         }
 
+        float[] radii = RigRadii.Measure(imported, model);
+        Rig rig = imported.WithRadii(radii);
         string rigPath = Rig.GetPath(context.SourcePath);
         string fullRigPath = context.GetOutputPath(rigPath);
         using FileStream rigOutput = File.Create(fullRigPath);

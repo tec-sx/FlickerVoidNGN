@@ -20,12 +20,12 @@ public readonly struct PlayableContext
     /// <summary>A pose buffer the playable may use while it samples, kept by nothing else.</summary>
     public PoseBuffer Scratch => _instance.PlayableScratch;
 
-    internal List<AnimationEvent> Events => _instance.EventList;
+    internal List<PassedClipEvent> Events => _instance.EventList;
 
     /// <summary>The value game code set for the parameter, 0 when it set none.</summary>
     public float Parameter(string name) => _instance.GetParameter(name);
 
-    public void AddEvent(AnimationEvent passed) => _instance.EventList.Add(passed);
+    public void AddEvent(PassedClipEvent passed) => _instance.EventList.Add(passed);
 
     /// <summary>Adds a step's move of the character, weighed by the playable's share of its scope's cross-fade.</summary>
     public void AddRootMotion(in JointTransform motion) => _instance.AddRootMotion(motion);

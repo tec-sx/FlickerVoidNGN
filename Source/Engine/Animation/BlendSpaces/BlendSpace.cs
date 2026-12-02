@@ -65,6 +65,9 @@ public sealed class BlendSpace
         return builder.Build();
     }
 
+    /// <summary>Whether any of its clips scales a joint away from its rest.</summary>
+    public bool ScalesJoints() => Array.Exists(_clips, static clip => clip.ScalesJoints());
+
     /// <summary>The index in <see cref="Clips"/> of the example's clip.</summary>
     public int GetClipIndex(int example) => _exampleClips[example];
 

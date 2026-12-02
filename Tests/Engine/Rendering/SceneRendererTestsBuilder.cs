@@ -18,6 +18,7 @@ using FlickerVoid.Engine.Rendering.Pipeline;
 using FlickerVoid.Engine.Rendering.Tests.Upscaling;
 using FlickerVoid.Engine.Runtime.Components;
 using FlickerVoid.Engine.Runtime.Content;
+using FlickerVoid.Engine.Runtime.Geometry;
 using FlickerVoid.Engine.Runtime.Loop;
 using FlickerVoid.Engine.Runtime.Scenes;
 using FlickerVoid.Engine.Runtime.Serialization;
@@ -43,6 +44,7 @@ internal sealed class SceneRendererTestsBuilder : IDisposable
     private readonly SkinPalette _skins = new();
     private readonly Dictionary<string, PosedJoint[]> _poses = [];
     private readonly Dictionary<string, PosedJoint[]> _posed = [];
+    private readonly Dictionary<string, Bounds> _skinBounds = [];
     private IGraphicsDevice? _device;
     private SceneRenderer? _renderer;
     // One command list for every frame, as a window's are reused, so each frame can read the GPU timers of the one before.
@@ -184,7 +186,7 @@ internal sealed class SceneRendererTestsBuilder : IDisposable
 
     /// <summary>
     /// Poses the scene's entity of that name in every frame from now on, as the animation module would: its model's joints, in
-    /// order, changed in the palette when they differ from the frame before's.
+    /// order, changed in the palette when they differ from the frame before's, in the box <see cref="WithSkinBounds"/> gave, if any.
     /// </summary>
     public SceneRendererTestsBuilder WithPose(string name, params PosedJoint[] joints)
     {
@@ -197,6 +199,13 @@ internal sealed class SceneRendererTestsBuilder : IDisposable
     {
         PosedJoint moved = PosedJoint.Moved(offset);
         return WithPose(name, PosedJoint.Still, moved);
+    }
+
+    /// <summary>Gives the posed entity's skin the box it stays in, in its own space, as the animation module measures it.</summary>
+    public SceneRendererTestsBuilder WithSkinBounds(string name, Bounds bounds)
+    {
+        _skinBounds[name] = bounds;
+        return this;
     }
 
     /// <summary>Stops posing the entity, so it draws in its bind pose, as one the animation module did not gather.</summary>
@@ -533,6 +542,11 @@ internal sealed class SceneRendererTestsBuilder : IDisposable
             bool changed = !_posed.TryGetValue(name, out PosedJoint[]? before) || !before.SequenceEqual(joints);
             bool scaled = joints.Any(static joint => joint.Scale != Vector3.One);
             SkinPose pose = _skins.Reserve(entity.Id, joints.Length, scaled, changed);
+            if (_skinBounds.TryGetValue(name, out Bounds bounds))
+            {
+                _skins.SetBounds(pose, bounds);
+            }
+
             rooms.Add((joints, pose));
             _posed[name] = joints;
         }

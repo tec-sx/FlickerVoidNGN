@@ -79,6 +79,20 @@ public sealed class Clip
 
     public TrackKind GetKind(int joint, TrackPart part) => Kinds[(joint * 3) + (int)part];
 
+    /// <summary>Whether the clip scales any joint away from its rest, so a skin playing it needs its scales.</summary>
+    public bool ScalesJoints()
+    {
+        for (int joint = 0; joint < Joints.Length; joint++)
+        {
+            if (GetKind(joint, TrackPart.Scale) != TrackKind.Rest)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>The root's place at a time within the clip, between the frames around it; the identity for a clip whose root stays in the pose.</summary>
     public JointTransform GetRoot(float time)
     {

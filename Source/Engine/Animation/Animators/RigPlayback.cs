@@ -1,11 +1,12 @@
 using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.Engine.Animation.Frames;
 using FlickerVoid.Engine.Animation.Skeletons;
 
 namespace FlickerVoid.Engine.Animation.Animators;
 
 /// <summary>
-/// What every mesh playing a rig's own takes shares: the rig as its own skeleton and body, the binding that skins it, and each
-/// take bound to the body, made the first time it is played, with whether it scales a joint.
+/// What every mesh playing a rig's own takes shares: the rig as its own skeleton and body, the binding that skins it, where its
+/// skin reaches, and each take bound to the body, made the first time it is played, with whether it scales a joint.
 /// </summary>
 internal sealed class RigPlayback
 {
@@ -18,6 +19,7 @@ internal sealed class RigPlayback
         Skeleton = Skeleton.FromRig(rig.Names, rig.Parents, rig.Rest);
         Body = new Body(Skeleton, rig.Rest);
         Binding = new RigBinding(rig, Skeleton);
+        Reach = new SkinReach(rig);
     }
 
     public Rig Rig { get; }
@@ -27,6 +29,8 @@ internal sealed class RigPlayback
     public Body Body { get; }
 
     public RigBinding Binding { get; }
+
+    public SkinReach Reach { get; }
 
     /// <summary>The take of that name bound to the body, the first take for none, or null when there is no such take.</summary>
     public PlayedTake? FindTake(string? name)
@@ -54,20 +58,7 @@ internal sealed class RigPlayback
         }
 
         ClipBinding binding = new(clip, Body);
-        bool scaled = Binding.IsScaled || ScalesJoints(clip);
+        bool scaled = Binding.IsScaled || clip.ScalesJoints();
         return new PlayedTake(binding, scaled);
-    }
-
-    private static bool ScalesJoints(Clip clip)
-    {
-        for (int joint = 0; joint < clip.Joints.Length; joint++)
-        {
-            if (clip.GetKind(joint, TrackPart.Scale) != TrackKind.Rest)
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

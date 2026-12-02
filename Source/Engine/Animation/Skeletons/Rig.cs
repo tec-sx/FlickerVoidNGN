@@ -5,7 +5,8 @@ namespace FlickerVoid.Engine.Animation.Skeletons;
 /// <summary>
 /// A skinned model's rig, as the content build bakes it beside the model (<c>Name.fvrig</c>): its joints, each after its parent,
 /// in the order its skin names them; their rest pose in parent space; the inverse of each joint's place in the model's bind pose,
-/// which takes a vertex from the bind pose into the joint's space; and the model's own takes, compressed.
+/// which takes a vertex from the bind pose into the joint's space; how far each joint's skin reaches; and the model's own takes,
+/// compressed.
 /// </summary>
 public sealed class Rig
 {
@@ -20,12 +21,24 @@ public sealed class Rig
 
     public required JointTransform[] InverseBinds { get; init; }
 
+    /// <summary>
+    /// How far each joint's skin reaches in the bind pose: the distance from the joint to the farthest vertex it weighs, 0 for a
+    /// joint that weighs none, so a posed skin is bounded by a sphere about each joint. Empty when it was never measured.
+    /// </summary>
+    public float[] Radii { get; init; } = [];
+
     public Clip[] Takes { get; init; } = [];
 
     public int JointCount => Names.Length;
 
     /// <summary>The rig's file beside a model: <c>Fox.glb</c>'s is <c>Fox.fvrig</c>.</summary>
     public static string GetPath(string model) => Path.ChangeExtension(model, Extension);
+
+    /// <summary>The same rig with the skin's reach measured.</summary>
+    public Rig WithRadii(float[] radii)
+    {
+        return new Rig { Names = Names, Parents = Parents, Rest = Rest, InverseBinds = InverseBinds, Radii = radii, Takes = Takes };
+    }
 
     /// <summary>The take of that name, or the first take for none; null when there is no such take.</summary>
     public Clip? FindTake(string? name)

@@ -79,6 +79,7 @@ internal sealed class PoseGraphCompiler(PoseGraphFile file, Body body, IAnimatio
             Root = _root,
             ParameterValues = [.. context.ParameterValues],
             Ids = _ids,
+            ScalesJoints = context.ScalesJoints,
         };
     }
 

@@ -556,11 +556,11 @@ public class PoseGraphTests
         instance.Play("FullBody", new ClipPlayable(_builder.Bind("Steps.fvclip")));
 
         instance.Update(0.5f);
-        AnimationEvent[] first = [.. instance.Events];
+        PassedClipEvent[] first = [.. instance.Events];
         instance.Update(1);
-        AnimationEvent[] second = [.. instance.Events];
+        PassedClipEvent[] second = [.. instance.Events];
         instance.Update(1);
-        AnimationEvent[] third = [.. instance.Events];
+        PassedClipEvent[] third = [.. instance.Events];
 
         first.Select(passed => passed.Name).Should().Equal("Left");
         first[0].Delay.Should().BeApproximately(0.25f, 1e-5f);

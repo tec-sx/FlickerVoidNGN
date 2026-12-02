@@ -1,21 +1,25 @@
 using System.Numerics;
 
+using FlickerVoid.Engine.Runtime.Geometry;
+
 namespace FlickerVoid.Engine.Rendering.Meshes;
 
 /// <summary>
 /// The frame's posed skins: for each posed mesh, by its entity, the transform of every joint of its model's rig, as a dual
 /// quaternion (two float4s: the rotation, then half the translation times it), all in one array the renderer uploads once a
-/// frame, with a float4 scale per joint beside them for meshes whose joints scale, and whether the pose changed since the frame
-/// before. Whatever animates meshes, such as the animation module, reserves each mesh's room on one thread, then may fill the
-/// reserved rooms on many; a mesh with no room this frame draws in its bind pose.
+/// frame, with a float4 scale per joint beside them for meshes whose joints scale, whether the pose changed since the frame
+/// before, and the box the posed skin stays in, which culls it. Whatever animates meshes, such as the animation module, reserves
+/// each mesh's room on one thread, then may fill the reserved rooms on many; a mesh with no room this frame draws in its bind pose.
 /// </summary>
 public sealed class SkinPalette
 {
     private readonly Dictionary<int, SkinPose> _poses = [];
     private Vector4[] _joints = new Vector4[512];
     private Vector4[] _scales = new Vector4[64];
+    private Bounds[] _bounds = new Bounds[64];
     private int _jointCount;
     private int _scaleCount;
+    private int _poseCount;
 
     /// <summary>Counts the frames begun, so a renderer can tell a new frame's palette from one it has uploaded.</summary>
     public int Frame { get; private set; }
@@ -34,6 +38,7 @@ public sealed class SkinPalette
         _poses.Clear();
         _jointCount = 0;
         _scaleCount = 0;
+        _poseCount = 0;
         Frame++;
     }
 
@@ -64,7 +69,14 @@ public sealed class SkinPalette
             _scaleCount = scales;
         }
 
-        SkinPose pose = new(_jointCount, jointCount, scaleOffset, changed);
+        if (_poseCount == _bounds.Length)
+        {
+            Array.Resize(ref _bounds, _poseCount * 2);
+        }
+
+        SkinPose pose = new(_jointCount, jointCount, scaleOffset, changed, _poseCount);
+        _bounds[_poseCount] = Bounds.Empty;
+        _poseCount++;
         _jointCount += jointCount;
         _poses[entity] = pose;
         return pose;
@@ -85,4 +97,23 @@ public sealed class SkinPalette
     }
 
     public bool TryGet(int entity, out SkinPose pose) => _poses.TryGetValue(entity, out pose);
+
+    /// <summary>Sets the box, in the mesh's own space, its posed skin stays in; a reserved room may be filled on any thread.</summary>
+    public void SetBounds(in SkinPose pose, in Bounds bounds)
+    {
+        _bounds[pose.Index] = bounds;
+    }
+
+    /// <summary>The box, in the mesh's own space, its posed skin stays in this frame; false when it has no room or no box.</summary>
+    public bool TryGetBounds(int entity, out Bounds bounds)
+    {
+        bounds = Bounds.Empty;
+        if (!_poses.TryGetValue(entity, out SkinPose pose))
+        {
+            return false;
+        }
+
+        bounds = _bounds[pose.Index];
+        return !bounds.IsEmpty;
+    }
 }

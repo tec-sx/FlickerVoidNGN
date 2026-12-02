@@ -1,44 +1,25 @@
-using System.Numerics;
+using Arch.Core;
 
 using FlickerVoid.Engine.Animation.Animators;
 using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Poses;
-using FlickerVoid.Engine.Animation.Skeletons;
-using FlickerVoid.Engine.Rendering.Meshes;
 
 namespace FlickerVoid.Engine.Animation.Frames;
 
-/// <summary>
-/// One mesh playing a take of its own rig: the rig's shared playback, the take, the time, its pose, and the skins it last wrote,
-/// which a frame whose pose did not change copies into the palette again in place of posing it.
-/// </summary>
-internal sealed class MeshCharacter
+/// <summary>One mesh playing a take of its own rig, as a <see cref="MeshAnimator"/> asks: the rig's shared playback, the take and the time.</summary>
+internal sealed class MeshCharacter : Character
 {
-    private readonly JointTransform[] _skins;
-    private readonly Vector4[] _joints;
-    private readonly Vector4[] _scales;
+    private readonly PoseBuffer _pose;
     private bool _posed;
 
-    public MeshCharacter(string mesh, RigPlayback playback)
+    public MeshCharacter(Entity entity, string mesh, RigPlayback playback, int version)
+        : base(entity, mesh, playback.Binding, playback.Reach, version)
     {
-        Mesh = mesh;
         Playback = playback;
-        Pose = playback.Body.CreatePose();
-        Model = new JointTransform[playback.Skeleton.JointCount];
-        int joints = playback.Rig.JointCount;
-        _skins = new JointTransform[joints];
-        _joints = new Vector4[joints * 2];
-        _scales = new Vector4[joints];
+        _pose = playback.Body.CreatePose();
     }
 
-    public string Mesh { get; }
-
     public RigPlayback Playback { get; }
-
-    public PoseBuffer Pose { get; }
-
-    /// <summary>The pose in the skeleton's space, as last evaluated.</summary>
-    public JointTransform[] Model { get; }
 
     /// <summary>The take's name as the animator named it, and the take it found.</summary>
     public string? TakeName { get; private set; }
@@ -47,14 +28,9 @@ internal sealed class MeshCharacter
 
     public float Time { get; private set; }
 
-    /// <summary>Whether the pose must be evaluated again this frame.</summary>
-    public bool Changed { get; private set; }
+    public override bool Scaled => Take?.Scaled ?? Binding.IsScaled;
 
-    /// <summary>Where its skins go in this frame's palette.</summary>
-    public SkinPose Room { get; set; }
-
-    /// <summary>The frame it was last gathered in; one gathered in no frame since the last is forgotten.</summary>
-    public int Frame { get; set; }
+    protected override PoseBuffer Pose => _pose;
 
     /// <summary>
     /// Plays the named take from <paramref name="time"/> on by <paramref name="step"/> seconds and returns where it got to: a
@@ -76,39 +52,23 @@ internal sealed class MeshCharacter
         return advanced;
     }
 
-    /// <summary>Poses the mesh when it changed, then writes its skins into the room reserved in the palette.</summary>
-    public void Evaluate(SkinPalette palette)
+    public override void Update()
     {
-        bool scaled = Room.ScaleOffset >= 0;
-        if (Changed || !_posed)
+        if (!Changed && _posed)
         {
-            if (Take is { } take)
-            {
-                ClipSampler.Sample(take.Binding, Time, Pose);
-            }
-            else
-            {
-                Pose.CopyFrom(Playback.Body.RestPose);
-            }
-
-            PoseMath.ToModel(Pose, Playback.Skeleton.Parents, Model);
-            Span<Vector4> scales = default;
-            if (scaled)
-            {
-                scales = _scales;
-            }
-
-            Playback.Binding.ToSkin(Model, _skins, _joints, scales);
-            _posed = true;
+            return;
         }
 
-        Span<Vector4> joints = palette.GetJoints(Room);
-        _joints.CopyTo(joints);
-        if (scaled)
+        if (Take is { } take)
         {
-            Span<Vector4> roomScales = palette.GetScales(Room);
-            _scales.CopyTo(roomScales);
+            ClipSampler.Sample(take.Binding, Time, _pose);
         }
+        else
+        {
+            _pose.CopyFrom(Playback.Body.RestPose);
+        }
+
+        _posed = true;
     }
 
     private float Advance(float time, float step)

@@ -42,6 +42,9 @@ public sealed class GraphCompileContext
 
     internal IReadOnlyList<string> StoredPoses => _storedPoses;
 
+    /// <summary>Whether a clip bound so far scales a joint.</summary>
+    internal bool ScalesJoints { get; private set; }
+
     /// <summary>The clip at the path bound to the body, shared by every node playing it.</summary>
     public ClipBinding BindClip(string path)
     {
@@ -53,6 +56,7 @@ public sealed class GraphCompileContext
         Clip clip = _assets.FindClip(path) ?? throw Error($"plays {path}, which can't be found.");
         binding = new ClipBinding(clip, Body);
         _bindings.Add(path, binding);
+        ScalesJoints |= clip.ScalesJoints();
         return binding;
     }
 
@@ -67,6 +71,7 @@ public sealed class GraphCompileContext
         BlendSpace space = _assets.FindBlendSpace(path) ?? throw Error($"plays {path}, which can't be found.");
         binding = new BlendSpaceBinding(space, Body);
         _blendSpaces.Add(path, binding);
+        ScalesJoints |= space.ScalesJoints();
         return binding;
     }
 

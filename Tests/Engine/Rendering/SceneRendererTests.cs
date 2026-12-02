@@ -11,6 +11,7 @@ using FlickerVoid.Engine.Rendering.GlobalIllumination;
 using FlickerVoid.Engine.Rendering.Outlines;
 using FlickerVoid.Engine.Rendering.Pipeline;
 using FlickerVoid.Engine.Rendering.PostProcessing;
+using FlickerVoid.Engine.Runtime.Geometry;
 
 namespace FlickerVoid.Engine.Rendering.Tests;
 
@@ -231,6 +232,23 @@ public sealed class SceneRendererTests : IDisposable
         uint[] pixels = _builder.WithPose("Walker", PosedJoint.Still, doubled).Render();
 
         pixels.Should().AllBeEquivalentTo(RedPixel, "the walker grew to fill the view");
+    }
+
+    [Fact]
+    public void CullsAPosedSkinnedMeshByTheBoxItsSkinStaysIn()
+    {
+        _builder.WithModel("Walker.glb", static model => model.WithQuad(0.5f).WithBaseColor(Red).WithSecondJoint());
+        _builder.WithScene(Camera, Walker);
+        _builder.WithSecondJointAt("Walker", new Vector3(100, 0, 0));
+        Bounds away = new(new Vector3(99.5f, -0.5f, 0), new Vector3(100.5f, 0.5f, 0));
+
+        _builder.Render();
+        int drawnWithoutBox = _builder.Statistics.Drawn;
+        _builder.WithSkinBounds("Walker", away).Render();
+
+        drawnWithoutBox.Should().Be(1, "nothing tells where a posed skin without a box went, so it is never culled");
+        _builder.Statistics.Drawn.Should().Be(0);
+        _builder.Statistics.Culled.Should().Be(1, "its box says the skin moved out of the view");
     }
 
     [Fact]

@@ -17,6 +17,7 @@ internal sealed class RigTestsBuilder
     private readonly List<JointTransform> _rest = [];
     private readonly Dictionary<int, JointTransform> _binds = [];
     private readonly List<Clip> _takes = [];
+    private readonly Dictionary<int, float> _radii = [];
 
     public RigTestsBuilder WithJoint(string name, string? parent, Vector3 translation)
     {
@@ -42,6 +43,14 @@ internal sealed class RigTestsBuilder
     {
         int joint = _names.IndexOf(name);
         _binds[joint] = bind;
+        return this;
+    }
+
+    /// <summary>Has the joint's skin reach <paramref name="radius"/> from where it is bound, as a mesh's farthest vertex on it would.</summary>
+    public RigTestsBuilder WithRadius(string name, float radius)
+    {
+        int joint = _names.IndexOf(name);
+        _radii[joint] = radius;
         return this;
     }
 
@@ -109,6 +118,12 @@ internal sealed class RigTestsBuilder
             inverseBinds[joint] = bind.Inverse();
         }
 
-        return new Rig { Names = [.. _names], Parents = [.. _parents], Rest = [.. _rest], InverseBinds = inverseBinds, Takes = [.. _takes] };
+        float[] radii = new float[_names.Count];
+        foreach ((int joint, float radius) in _radii)
+        {
+            radii[joint] = radius;
+        }
+
+        return new Rig { Names = [.. _names], Parents = [.. _parents], Rest = [.. _rest], InverseBinds = inverseBinds, Takes = [.. _takes], Radii = radii };
     }
 }

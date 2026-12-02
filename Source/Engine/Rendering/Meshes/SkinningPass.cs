@@ -14,8 +14,8 @@ namespace FlickerVoid.Engine.Rendering.Meshes;
 
 /// <summary>
 /// Turns the scene's meshes into draws, posing skinned ones as the frame's <see cref="SkinPalette"/> holds them and culling those
-/// wholly outside the view, with where each mesh stood and how it was posed in the frame before, then runs the skinning compute
-/// work that writes their posed vertex buffers.
+/// wholly outside the view (a posed one by the box the palette gives its skin, never without one), with where each mesh stood and
+/// how it was posed in the frame before, then runs the skinning compute work that writes their posed vertex buffers.
 /// </summary>
 internal sealed class SkinningPass : IRenderPass
 {
@@ -110,6 +110,10 @@ internal sealed class SkinningPass : IRenderPass
             if (posed is null)
             {
                 bounds = part.Bounds.Transform(mesh.World);
+            }
+            else if (context.Skins is { } skins && skins.TryGetBounds(mesh.Id, out Bounds reach))
+            {
+                bounds = reach.Transform(mesh.World);
             }
 
             bool inView = IsInView(context.Statistics, mesh.Flags, bounds, view);

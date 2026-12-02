@@ -44,7 +44,7 @@ public sealed class BlendSpaceBinding
     /// weighing most passes and giving the move of the clips whose root motion moves the character, blended by weight with the
     /// rest standing still; <paramref name="moves"/> is false when none weighs.
     /// </summary>
-    internal float Step(ReadOnlySpan<float> point, float phase, float seconds, float rate, bool loop, List<AnimationEvent> events, out JointTransform motion, out bool moves)
+    internal float Step(ReadOnlySpan<float> point, float phase, float seconds, float rate, bool loop, List<PassedClipEvent> events, out JointTransform motion, out bool moves)
     {
         motion = JointTransform.Identity;
         moves = false;

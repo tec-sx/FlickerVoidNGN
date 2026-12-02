@@ -1,6 +1,7 @@
 using System.Numerics;
 
 using FlickerVoid.Engine.Rendering.Meshes;
+using FlickerVoid.Engine.Runtime.Geometry;
 
 namespace FlickerVoid.Engine.Rendering.Tests.Meshes;
 
@@ -16,8 +17,8 @@ public sealed class SkinPaletteTests
         SkinPose first = _palette.Reserve(entity: 4, jointCount: 3, scaled: false, changed: true);
         SkinPose second = _palette.Reserve(entity: 9, jointCount: 2, scaled: false, changed: false);
 
-        first.Should().Be(new SkinPose(0, 3, -1, true));
-        second.Should().Be(new SkinPose(3, 2, -1, false));
+        first.Should().Be(new SkinPose(0, 3, -1, true, 0));
+        second.Should().Be(new SkinPose(3, 2, -1, false, 1));
         _palette.Joints.Length.Should().Be(10, "every joint takes two float4s");
         _palette.Scales.IsEmpty.Should().BeTrue();
         _palette.TryGet(9, out SkinPose found).Should().BeTrue();
@@ -47,6 +48,24 @@ public sealed class SkinPaletteTests
         _palette.Reserve(entity: 2, jointCount: 1000, scaled: false, changed: true);
 
         _palette.GetJoints(first)[0].Should().Be(new Vector4(1, 2, 3, 4));
+    }
+
+    [Fact]
+    public void GivesEachPoseTheBoxSetForItsSkinAndNoneWhereNoneWasSet()
+    {
+        _palette.Begin();
+        SkinPose boxed = _palette.Reserve(entity: 3, jointCount: 2, scaled: false, changed: true);
+        _palette.Reserve(entity: 5, jointCount: 2, scaled: false, changed: true);
+        Bounds reach = new(new Vector3(-1, 0, -1), new Vector3(1, 2, 1));
+
+        _palette.SetBounds(boxed, reach);
+
+        _palette.TryGetBounds(3, out Bounds found).Should().BeTrue();
+        found.Should().Be(reach);
+        _palette.TryGetBounds(5, out _).Should().BeFalse("a skin without a box is never culled");
+        _palette.TryGetBounds(7, out _).Should().BeFalse();
+        _palette.Begin();
+        _palette.TryGetBounds(3, out _).Should().BeFalse();
     }
 
     [Fact]

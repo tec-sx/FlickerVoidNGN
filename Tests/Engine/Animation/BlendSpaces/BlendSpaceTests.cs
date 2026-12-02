@@ -239,7 +239,7 @@ public class BlendSpaceTests
             .WithWalk(Run, new Vector3(0, 0, 4), frames: 16)
             .WithExample(Walk).WithExample(Run);
         BlendSpaceBinding binding = _builder.Bind();
-        List<AnimationEvent> events = [];
+        List<PassedClipEvent> events = [];
         PoseBuffer output = _builder.Body.CreatePose();
         PoseBuffer scratch = _builder.Body.CreatePose();
 
@@ -260,7 +260,7 @@ public class BlendSpaceTests
             .WithWalk(Run, new Vector3(0, 0, 4), frames: 16)
             .WithExample(Idle).WithExample(Run);
         BlendSpaceBinding binding = _builder.Bind();
-        List<AnimationEvent> events = [];
+        List<PassedClipEvent> events = [];
 
         float beyond = binding.Step([8], 0, 0.125f, 1, true, events, out _, out _);
         float between = binding.Step([2], 0, 0.15f, 1, true, events, out _, out _);
@@ -279,8 +279,8 @@ public class BlendSpaceTests
             .WithWalk(Run, new Vector3(0, 0, 3), frames: 31, events: [new ClipEvent("RunStep", 0.5f)])
             .WithExample(Walk).WithExample(Run);
         BlendSpaceBinding binding = _builder.Bind();
-        List<AnimationEvent> walking = [];
-        List<AnimationEvent> running = [];
+        List<PassedClipEvent> walking = [];
+        List<PassedClipEvent> running = [];
 
         binding.Step([1.5f], 0.4f, 0.2f, 1, true, walking, out _, out _);
         binding.Step([2.5f], 0.4f, 0.2f, 1, true, running, out _, out _);
