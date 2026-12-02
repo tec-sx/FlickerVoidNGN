@@ -207,6 +207,17 @@ public static class LucideIcons
     public static Geometry Minus { get; } = Parse("M5 12h14");
     public static Geometry CornerDownRight { get; } = Parse("M15 10l5 5-5 5 M4 4v7a4 4 0 0 0 4 4h12");
     public static Geometry Dot { get; } = Parse("M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0z");
+    public static Geometry References { get; } = Parse("M9 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z M3 6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z M15 6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z M18 9v2c0 .6-.4 1-1 1H7c-.6 0-1-.4-1-1V9 M12 12v3");
+    public static Geometry GoBack { get; } = Parse("M12 19l-7-7 7-7 M19 12H5");
+    public static Geometry GoForward { get; } = Parse("M5 12h14 M12 5l7 7-7 7");
+    public static Geometry Id { get; } = Parse("M4 9h16 M4 15h16 M10 3L8 21 M16 3l-2 18");
+    public static Geometry Engine { get; } = Parse("M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2z M10 9h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1z M15 2v2 M15 20v2 M2 15h2 M2 9h2 M20 15h2 M20 9h2 M9 2v2 M9 20v2");
+    public static Geometry Center { get; } = Parse("M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0z M22 12h-4 M6 12H2 M12 6V2 M12 22v-4");
+    public static Geometry ShowInFolder { get; } = Parse("M10.7 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v4.1 M21 21l-1.9-1.9 M14 17a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z");
+    public static Geometry OpenExternal { get; } = Parse("M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6 M21 3l-9 9 M15 3h6v6");
+    public static Geometry Info { get; } = Parse("M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0z M12 16v-4 M12 8h.01");
+    public static Geometry UsedBy { get; } = Parse("M3 19V5 M13 6l-6 6 6 6 M7 12h14");
+    public static Geometry Uses { get; } = Parse("M17 12H3 M11 18l6-6-6-6 M21 5v14");
 
     private static readonly FrozenDictionary<string, Geometry> s_byName = new Dictionary<string, Geometry>
     {
@@ -393,6 +404,17 @@ public static class LucideIcons
         [nameof(Minus)] = Minus,
         [nameof(CornerDownRight)] = CornerDownRight,
         [nameof(Dot)] = Dot,
+        [nameof(References)] = References,
+        [nameof(GoBack)] = GoBack,
+        [nameof(GoForward)] = GoForward,
+        [nameof(Id)] = Id,
+        [nameof(Engine)] = Engine,
+        [nameof(Center)] = Center,
+        [nameof(ShowInFolder)] = ShowInFolder,
+        [nameof(OpenExternal)] = OpenExternal,
+        [nameof(Info)] = Info,
+        [nameof(UsedBy)] = UsedBy,
+        [nameof(Uses)] = Uses,
     }.ToFrozenDictionary();
 
     /// <summary>Icons by name, for view models that name theirs without seeing Avalonia (menu choices, scene items).</summary>

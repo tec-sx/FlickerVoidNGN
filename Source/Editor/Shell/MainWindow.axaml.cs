@@ -6,6 +6,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.VisualTree;
 
 using FlickerVoid.Editor.Assets.Materials;
+using FlickerVoid.Editor.Assets.References;
 using FlickerVoid.Editor.Assets.Textures;
 using FlickerVoid.Editor.Controls;
 using FlickerVoid.Editor.Core.Menus;
@@ -22,6 +23,7 @@ using FlickerVoid.Editor.Inspector;
 using FlickerVoid.Editor.Materials;
 using FlickerVoid.Editor.Persistence.Projects;
 using FlickerVoid.Editor.Projects;
+using FlickerVoid.Editor.References;
 using FlickerVoid.Editor.Scenes;
 using FlickerVoid.Editor.Settings;
 using FlickerVoid.Editor.Textures;
@@ -153,6 +155,7 @@ public sealed partial class MainWindow : Window
         {
             main.MaterialRequested += ShowMaterial;
             main.FlowRequested += ShowFlow;
+            main.ReferencesRequested += ShowReferences;
             main.MusicRequested += ShowMusic;
             main.EnvironmentRequested += ShowEnvironment;
             EnvironmentEditorView dayDock = this.GetControl<EnvironmentEditorView>("DayDock");
@@ -351,6 +354,38 @@ public sealed partial class MainWindow : Window
         FlowEditorView view = new() { DataContext = graph, History = main.GetFlowHistory(path) };
         FlowSideView side = new() { DataContext = graph };
         EditorDocument created = new(path, graph.Title, view, () => main.CloseFlow(path), icon: "Flow") { Side = side };
+        main.Documents.Show(created);
+    }
+
+    /// <summary>The references' tab: one tab shows one file's references at a time.</summary>
+    private const string ReferencesKey = "References";
+
+    /// <summary>Shows the file's references in their tab, opening it once; an open tab puts the file in the middle.</summary>
+    private void ShowReferences(string path, Func<ReferenceGraphViewModel> create)
+    {
+        if (DataContext is not MainWindowViewModel main)
+        {
+            return;
+        }
+
+        if (main.Documents.Find(ReferencesKey) is { Content: ReferenceGraphView { DataContext: ReferenceGraphViewModel shown } } open)
+        {
+            shown.Center(path);
+            main.Documents.Show(open);
+            return;
+        }
+
+        ReferenceGraphViewModel graph = create();
+        ReferenceGraphView view = new() { DataContext = graph };
+        ReferenceSideView side = new() { DataContext = graph };
+        EditorDocument created = new(ReferencesKey, $"References: {graph.Title}", view, graph.Close, icon: "References") { Side = side };
+        graph.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(ReferenceGraphViewModel.Title))
+            {
+                created.Title = $"References: {graph.Title}";
+            }
+        };
         main.Documents.Show(created);
     }
 

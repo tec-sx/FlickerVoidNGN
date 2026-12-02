@@ -100,6 +100,9 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
     /// <summary>Raised when a file is opened, by double-click or Enter.</summary>
     public event Action<AssetEntry>? Opened;
 
+    /// <summary>Raised with a file's path to show what it names and what names it.</summary>
+    public event Action<string>? ReferencesRequested;
+
     public IReadOnlyList<AssetFilter> Filters { get; }
 
     /// <summary>
@@ -208,6 +211,19 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
         }
 
         Opened?.Invoke(asset);
+    }
+
+    /// <summary>Asks for the references of the file, or of the selected one (Alt+Shift+R); a folder has none.</summary>
+    [RelayCommand]
+    public void ShowReferences(AssetEntry? asset)
+    {
+        AssetEntry? shown = asset ?? SelectedAsset;
+        if (shown is null || shown.Type == AssetTypes.Folder)
+        {
+            return;
+        }
+
+        ReferencesRequested?.Invoke(shown.Path);
     }
 
     /// <summary>Shows the file's folder with the file selected, as Unreal's Browse to Asset does; null when there is no such file.</summary>
