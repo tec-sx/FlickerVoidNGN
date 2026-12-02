@@ -340,6 +340,31 @@ public sealed class AssetBrowserViewModelTests : IDisposable
     }
 
     [Fact]
+    public void TakesAModelsSettingsAlongWhenItIsRenamedOrDeleted()
+    {
+        AssetBrowserViewModel browser = _builder.WithFile("Fox.glb").WithFile("Fox.glb.fvimport").Build();
+        browser.SelectedAsset = browser.Assets[0];
+
+        browser.RenameCommand.Execute("Wolf");
+
+        _builder.Exists("Wolf.glb.fvimport").Should().BeTrue();
+        _builder.Exists("Fox.glb.fvimport").Should().BeFalse();
+        browser.DeleteCommand.Execute(null);
+        _builder.Exists("Wolf.glb.fvimport").Should().BeFalse();
+    }
+
+    [Fact]
+    public void NeverListsSettingsFilesEvenInAnOpenGroup()
+    {
+        AssetBrowserViewModel browser = _builder.WithFile("Van.fvvehicle").WithFile("Van.blend").WithFile("Van.png.fvtexture").WithFile("Fox.glb").WithFile("Fox.glb.fvimport").Build();
+        AssetEntry van = browser.Items.Single(static item => item.Path == "Van.fvvehicle");
+
+        browser.ToggleExpandedCommand.Execute(van);
+
+        browser.Items.Select(static item => item.Path).Should().Equal("Fox.glb", "Van.fvvehicle", "Van.blend");
+    }
+
+    [Fact]
     public void ExpandsAGroupToListItsFilesAfterIt()
     {
         AssetBrowserViewModel browser = _builder.WithFile("Van.fvvehicle").WithFile("Van.blend").WithFile("Wall.fvmat").Build();

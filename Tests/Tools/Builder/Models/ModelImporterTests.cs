@@ -47,6 +47,32 @@ public sealed class ModelImporterTests : IDisposable
     }
 
     [Fact]
+    public void ImportsAModelAsTheSettingsFileBesideItSays()
+    {
+        _files.WithGlb("Props/Roof.glb", static model => model.WithRoof());
+        _files.WithSettings("Props/Roof.glb", """{ "normals": "Flat" }""");
+        AssetBuilder builder = _files.Build();
+
+        _files.BuildAll(builder);
+
+        ModelData model = _files.ReadOutput("Props/Roof.fvmodel");
+        model.Parts[0].Vertices.Should().HaveCount(6, "flat normals split the ridge the file's normals shared");
+    }
+
+    [Fact]
+    public void RebuildsAModelWhenItsSettingsChange()
+    {
+        _files.WithGlb("Props/Roof.glb", static model => model.WithRoof());
+        AssetBuilder builder = _files.Build();
+        _files.BuildAll(builder);
+        _files.WithSettings("Props/Roof.glb", """{ "normals": "Flat" }""");
+
+        BuildReport report = _files.BuildAll(builder);
+
+        report.Built.Should().Contain("Props/Roof.glb");
+    }
+
+    [Fact]
     public void RebuildsAGltfWhenAnImageItNamesChanges()
     {
         _files.WithGltf("Quad.gltf", static model => model.WithQuad(1).WithRedBlueTexture());

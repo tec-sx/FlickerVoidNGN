@@ -6,6 +6,8 @@ using FlickerVoid.Engine.Audio.Music;
 using FlickerVoid.Engine.Audio.Serialization;
 using FlickerVoid.Engine.Audio.Sounds;
 using FlickerVoid.Engine.Flow.Graphs;
+using FlickerVoid.Engine.Rendering.Materials;
+using FlickerVoid.Engine.Rendering.Meshes;
 using FlickerVoid.Engine.Rendering.Moods;
 using FlickerVoid.Engine.Runtime.Data;
 using FlickerVoid.Editor.Core.Buildings;
@@ -155,6 +157,16 @@ public static class AssetTypes
         new("Data", [Data, Table, Flow], Flow.Color),
         new("Code", [Code], Code.Color),
     ];
+
+    /// <summary>
+    /// Whether the file holds the settings of the file it is named after (an image's <c>.fvtexture</c>, a model's
+    /// <c>.fvimport</c>), which that file's editor changes and the browser never lists.
+    /// </summary>
+    public static bool IsSettings(string path)
+    {
+        return path.EndsWith(TextureSettings.Extension, StringComparison.OrdinalIgnoreCase)
+            || path.EndsWith(ModelImportSettings.Extension, StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>The type of the file at the path, by its extension; <see cref="Other"/> for none the editor knows.</summary>
     public static AssetType Find(string path)

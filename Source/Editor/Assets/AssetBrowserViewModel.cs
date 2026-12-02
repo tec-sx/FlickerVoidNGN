@@ -409,7 +409,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
 
         if (SelectedAsset is { } asset)
         {
-            List<AssetEntry> files = [asset, .. asset.Owned];
+            List<AssetEntry> files = asset.GroupFiles;
             foreach (AssetEntry file in files)
             {
                 _content.Delete(file.Path);
@@ -776,7 +776,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
     /// </summary>
     private string? MoveGroup(AssetEntry group, string folder, string name, bool copy)
     {
-        List<AssetEntry> files = [group, .. group.Owned];
+        List<AssetEntry> files = group.GroupFiles;
         List<string> newPaths = [];
         foreach (AssetEntry file in files)
         {
@@ -817,7 +817,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
     /// <summary>The group's name numbered from 2, the first that none of its files takes in the folder.</summary>
     private string FindFreeName(AssetEntry group, string folder)
     {
-        List<AssetEntry> files = [group, .. group.Owned];
+        List<AssetEntry> files = group.GroupFiles;
         int number = 2;
         while (true)
         {

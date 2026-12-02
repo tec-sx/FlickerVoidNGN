@@ -64,8 +64,10 @@ public static class GltfImporter
         return files;
     }
 
-    public static ModelData Import(ModelRoot model)
+    /// <summary>The model's meshes as <paramref name="settings"/> ask, its file's normals kept without them.</summary>
+    public static ModelData Import(ModelRoot model, ModelImportSettings? settings = null)
     {
+        settings ??= new ModelImportSettings();
         if (model.LogicalSkins.Count > 1)
         {
             throw new NotSupportedException($"The model has {model.LogicalSkins.Count} skins; only one is supported.");
@@ -100,7 +102,7 @@ public static class GltfImporter
             IReadOnlyList<string> names = GetNames(node);
             foreach (MeshPrimitive primitive in node.Mesh.Primitives)
             {
-                MeshPart? part = ImportPrimitive(primitive, world, skin, method);
+                MeshPart? part = ImportPrimitive(primitive, world, skin, method, settings);
                 if (part is not null)
                 {
                     parts.Add(part with { Nodes = names });
@@ -172,7 +174,7 @@ public static class GltfImporter
     }
 
     /// <summary>Returns null for primitives without triangles, such as lines and points.</summary>
-    private static MeshPart? ImportPrimitive(MeshPrimitive primitive, Matrix4x4 world, int[]? remap, SkinMethod method)
+    private static MeshPart? ImportPrimitive(MeshPrimitive primitive, Matrix4x4 world, int[]? remap, SkinMethod method, ModelImportSettings settings)
     {
         uint[] indices = ImportIndices(primitive, world);
         if (indices.Length == 0)
@@ -181,18 +183,38 @@ public static class GltfImporter
         }
 
         MeshVertex[] vertices = ImportVertices(primitive, world);
+        bool hasNormals = primitive.GetVertexAccessor("NORMAL") is not null;
+
+        // Normals made anew give vertices of their own, so each records the vertex it came from, whose skin it takes.
+        int[]? sources = null;
+        switch (settings.Normals)
+        {
+            case ModelNormals.Import when hasNormals:
+                break;
+            case ModelNormals.Smooth:
+                (vertices, indices, sources) = MeshNormals.Smooth(vertices, indices, settings.SmoothingAngle);
+                break;
+            default:
+                // glTF asks for flat normals where a primitive has none.
+                (vertices, indices, sources) = MeshNormals.Flatten(vertices, indices);
+                break;
+        }
+
         MaterialData material = ImportMaterial(primitive.Material);
         SkinData? skin = null;
         if (remap is not null)
         {
-            skin = ImportSkin(primitive, remap, method);
+            skin = ImportSkin(primitive, remap, method, sources);
         }
 
         return new MeshPart(vertices, indices, material) { Skin = skin };
     }
 
-    /// <summary>The primitive's joints, numbered as the rig orders them, and weights: 8 a vertex with a second set, 4 without.</summary>
-    private static SkinData ImportSkin(MeshPrimitive primitive, int[] remap, SkinMethod method)
+    /// <summary>
+    /// The primitive's joints, numbered as the rig orders them, and weights: 8 a vertex with a second set, 4 without; with
+    /// <paramref name="sources"/>, those of the vertex each vertex was made from.
+    /// </summary>
+    private static SkinData ImportSkin(MeshPrimitive primitive, int[] remap, SkinMethod method, int[]? sources)
     {
         IAccessorArray<Vector4> firstJoints = primitive.GetVertexAccessor("JOINTS_0").AsVector4Array();
         IAccessorArray<Vector4> firstWeights = primitive.GetVertexAccessor("WEIGHTS_0").AsVector4Array();
@@ -206,18 +228,19 @@ public static class GltfImporter
             influences = 8;
         }
 
-        int vertexCount = firstJoints.Count;
+        int vertexCount = sources?.Length ?? firstJoints.Count;
         int[] joints = new int[vertexCount * influences];
         float[] weights = new float[vertexCount * influences];
         for (int vertex = 0; vertex < vertexCount; vertex++)
         {
+            int source = sources is null ? vertex : sources[vertex];
             int start = vertex * influences;
             Span<int> vertexJoints = joints.AsSpan(start, influences);
             Span<float> vertexWeights = weights.AsSpan(start, influences);
-            Write(firstJoints[vertex], firstWeights[vertex], remap, vertexJoints, vertexWeights);
+            Write(firstJoints[source], firstWeights[source], remap, vertexJoints, vertexWeights);
             if (influences == 8)
             {
-                Write(secondJoints![vertex], secondWeights![vertex], remap, vertexJoints[4..], vertexWeights[4..]);
+                Write(secondJoints![source], secondWeights![source], remap, vertexJoints[4..], vertexWeights[4..]);
             }
         }
 
@@ -237,7 +260,8 @@ public static class GltfImporter
         byte[] bytes = new byte[vertexCount];
         for (int vertex = 0; vertex < vertexCount; vertex++)
         {
-            float blend = Math.Clamp(blends[vertex], 0, 1);
+            int source = sources is null ? vertex : sources[vertex];
+            float blend = Math.Clamp(blends[source], 0, 1);
             bytes[vertex] = (byte)MathF.Round(blend * 255);
         }
 

@@ -28,6 +28,98 @@ public sealed class GltfImporterTests
     }
 
     [Fact]
+    public void GivesEachTriangleOfAModelWithoutNormalsItsOwnFlatNormal()
+    {
+        IReadOnlyList<MeshPart> parts = _builder.WithRoof().WithoutNormals().Build();
+
+        MeshPart part = parts[0];
+        part.Vertices.Should().HaveCount(6, "the ridge's corners split, one for each side, as glTF asks for flat normals when a model has none");
+        Vector3 left = Vector3.Normalize(new Vector3(-1, 0, 1));
+        Vector3 right = Vector3.Normalize(new Vector3(1, 0, 1));
+        for (int corner = 0; corner < 3; corner++)
+        {
+            Vector3 leftNormal = part.Vertices[part.Indices[corner]].Normal;
+            Vector3 rightNormal = part.Vertices[part.Indices[3 + corner]].Normal;
+            Vector3.Distance(leftNormal, left).Should().BeLessThan(1e-5f, "the left slope faces up and left");
+            Vector3.Distance(rightNormal, right).Should().BeLessThan(1e-5f, "the right slope faces up and right");
+        }
+    }
+
+    [Fact]
+    public void KeepsTheSkinOfEveryCornerOfAModelWithoutNormals()
+    {
+        ModelData data = _builder.WithRoof().WithoutNormals().WithMovingJoint(Vector3.Zero, Vector3.UnitX, 1).BuildData();
+
+        MeshPart part = data.Parts[0];
+        SkinData skin = part.Skin!;
+        skin.VertexCount.Should().Be(part.Vertices.Length);
+        int[] joints = [.. Enumerable.Range(0, skin.VertexCount).Select(vertex => skin.GetJoint(vertex, 0))];
+        float[] weights = [.. Enumerable.Range(0, skin.VertexCount).Select(vertex => skin.GetWeight(vertex, 0))];
+        joints.Should().AllBeEquivalentTo(1, "every corner follows the moving joint wholly, as the vertex it was split from did");
+        weights.Should().AllBeEquivalentTo(1f);
+    }
+
+    [Fact]
+    public void FlattensTheNormalsAModelHasWhenItsSettingsAskForFlat()
+    {
+        ModelImportSettings flat = new() { Normals = ModelNormals.Flat };
+
+        IReadOnlyList<MeshPart> parts = _builder.WithRoof().WithSettings(flat).Build();
+
+        MeshPart part = parts[0];
+        part.Vertices.Should().HaveCount(6);
+        Vector3 left = Vector3.Normalize(new Vector3(-1, 0, 1));
+        Vector3.Distance(part.Vertices[part.Indices[0]].Normal, left).Should().BeLessThan(1e-5f, "the file's upward normals give way to the slope's own");
+    }
+
+    [Fact]
+    public void SmoothsNormalsAcrossEdgesGentlerThanTheSmoothingAngle()
+    {
+        ModelImportSettings smooth = new() { Normals = ModelNormals.Smooth, SmoothingAngle = 100 };
+
+        IReadOnlyList<MeshPart> parts = _builder.WithRoof().WithoutNormals().WithSettings(smooth).Build();
+
+        MeshPart part = parts[0];
+        part.Vertices.Should().HaveCount(4, "the slopes meet at 90 degrees, gentler than 100, so they share the ridge's corners");
+        Vector3 ridge = part.Vertices.Single(static vertex => vertex.Position == new Vector3(0, 0, 1)).Normal;
+        Vector3 eave = part.Vertices.Single(static vertex => vertex.Position == new Vector3(-1, 0, 0)).Normal;
+        Vector3.Distance(ridge, Vector3.UnitZ).Should().BeLessThan(1e-5f, "the ridge faces between the slopes");
+        Vector3.Distance(eave, Vector3.Normalize(new Vector3(-1, 0, 1))).Should().BeLessThan(1e-5f, "an eave lies on its slope alone");
+    }
+
+    [Fact]
+    public void KeepsEdgesSharperThanTheSmoothingAngleHard()
+    {
+        ModelImportSettings smooth = new() { Normals = ModelNormals.Smooth, SmoothingAngle = 60 };
+
+        IReadOnlyList<MeshPart> parts = _builder.WithRoof().WithSettings(smooth).Build();
+
+        MeshPart part = parts[0];
+        part.Vertices.Should().HaveCount(6, "the slopes meet at 90 degrees, sharper than 60, so the ridge splits");
+        Vector3 left = Vector3.Normalize(new Vector3(-1, 0, 1));
+        Vector3 right = Vector3.Normalize(new Vector3(1, 0, 1));
+        for (int corner = 0; corner < 3; corner++)
+        {
+            Vector3.Distance(part.Vertices[part.Indices[corner]].Normal, left).Should().BeLessThan(1e-5f);
+            Vector3.Distance(part.Vertices[part.Indices[3 + corner]].Normal, right).Should().BeLessThan(1e-5f);
+        }
+    }
+
+    [Fact]
+    public void KeepsTheSkinOfEveryVertexItSmooths()
+    {
+        ModelImportSettings smooth = new() { Normals = ModelNormals.Smooth, SmoothingAngle = 60 };
+
+        ModelData data = _builder.WithRoof().WithSettings(smooth).WithMovingJoint(Vector3.Zero, Vector3.UnitX, 1).BuildData();
+
+        MeshPart part = data.Parts[0];
+        SkinData skin = part.Skin!;
+        skin.VertexCount.Should().Be(part.Vertices.Length);
+        int[] joints = [.. Enumerable.Range(0, skin.VertexCount).Select(vertex => skin.GetJoint(vertex, 0))];
+        joints.Should().AllBeEquivalentTo(1);
+    }
+
+    [Fact]
     public void WindsTrianglesClockwise()
     {
         IReadOnlyList<MeshPart> parts = _builder.WithTriangle().Build();

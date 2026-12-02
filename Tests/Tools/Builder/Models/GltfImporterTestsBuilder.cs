@@ -38,6 +38,8 @@ internal sealed class GltfImporterTestsBuilder
     private string? _skinning;
     private Matrix4x4? _armature;
     private (string Parent, string Child, string? Part)? _nodes;
+    private bool _withoutNormals;
+    private ModelImportSettings? _settings;
 
     public GltfImporterTestsBuilder WithTriangle()
     {
@@ -54,6 +56,33 @@ internal sealed class GltfImporterTestsBuilder
         (Vector3, Vector2) topLeft = (new Vector3(-size, size, 0), new Vector2(0, 0));
         _triangles.Add([bottomLeft, bottomRight, topRight]);
         _triangles.Add([bottomLeft, topRight, topLeft]);
+        return this;
+    }
+
+    /// <summary>
+    /// Adds a roof of two triangles meeting at a ridge along Y a unit up, one sloping down to -X and facing up and left, the
+    /// other to +X facing up and right; the ridge's corners are shared, as the glTF welds vertices that agree.
+    /// </summary>
+    public GltfImporterTestsBuilder WithRoof()
+    {
+        (Vector3, Vector2) ridgeFront = (new Vector3(0, 0, 1), Vector2.Zero);
+        (Vector3, Vector2) ridgeBack = (new Vector3(0, 1, 1), Vector2.Zero);
+        _triangles.Add([(new Vector3(-1, 0, 0), Vector2.Zero), ridgeFront, ridgeBack]);
+        _triangles.Add([(new Vector3(1, 0, 0), Vector2.Zero), ridgeBack, ridgeFront]);
+        return this;
+    }
+
+    /// <summary>Leaves the normals out of the model's primitives, as some exporters do.</summary>
+    public GltfImporterTestsBuilder WithoutNormals()
+    {
+        _withoutNormals = true;
+        return this;
+    }
+
+    /// <summary>Imports with these settings, as a model's <c>.fvimport</c> file gives them.</summary>
+    public GltfImporterTestsBuilder WithSettings(ModelImportSettings settings)
+    {
+        _settings = settings;
         return this;
     }
 
@@ -191,13 +220,22 @@ internal sealed class GltfImporterTestsBuilder
             }
         }
 
-        return scene.ToGltf2();
+        ModelRoot model = scene.ToGltf2();
+        if (_withoutNormals)
+        {
+            foreach (MeshPrimitive primitive in model.LogicalMeshes.SelectMany(static mesh => mesh.Primitives))
+            {
+                primitive.SetVertexAccessor("NORMAL", null);
+            }
+        }
+
+        return model;
     }
 
     public ModelData BuildData()
     {
         ModelRoot model = BuildModel();
-        return GltfImporter.Import(model);
+        return GltfImporter.Import(model, _settings);
     }
 
     public IReadOnlyList<MeshPart> Build()

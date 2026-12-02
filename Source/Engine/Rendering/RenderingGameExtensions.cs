@@ -45,6 +45,7 @@ public static class RenderingGameExtensions
         game.Schemas.AddFile("canvas", CanvasFile.Extension, static () => RenderingJsonContext.Default.CanvasFile);
         game.Schemas.AddFile("flare", FlareFile.Extension, static () => RenderingJsonContext.Default.FlareFile);
         game.Schemas.AddFile("texture", TextureSettings.Extension, static () => RenderingJsonContext.Default.TextureSettings);
+        game.Schemas.AddFile("import", ModelImportSettings.Extension, static () => RenderingJsonContext.Default.ModelImportSettings);
         MeshSources meshes = new();
         game.Services.AddService(meshes);
         SceneRendererSetup setup = new();

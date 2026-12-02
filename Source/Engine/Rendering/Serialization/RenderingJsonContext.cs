@@ -34,6 +34,7 @@ namespace FlickerVoid.Engine.Rendering.Serialization;
 [JsonSerializable(typeof(LightingEnvironment))]
 [JsonSerializable(typeof(CameraLens))]
 [JsonSerializable(typeof(TextureSettings))]
+[JsonSerializable(typeof(ModelImportSettings))]
 [JsonSerializable(typeof(SceneMood))]
 [JsonSerializable(typeof(SceneEnvironment))]
 [JsonSerializable(typeof(IndoorVolume))]

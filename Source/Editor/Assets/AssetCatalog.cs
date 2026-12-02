@@ -171,7 +171,7 @@ public sealed class AssetCatalog(string root, string prefix = "", string? name =
         return entry.Name.Contains(text, StringComparison.OrdinalIgnoreCase) && (types.Count == 0 || types.Contains(entry.Type));
     }
 
-    /// <summary>The folder's visible files that no other file owns, each with the files it owns, sorted by name.</summary>
+    /// <summary>The folder's visible files that no other file owns, each with the files it owns and its settings, sorted by name.</summary>
     private List<AssetEntry> ReadGroups(string fullFolder)
     {
         List<string> fileNames = [];
@@ -204,16 +204,26 @@ public sealed class AssetCatalog(string root, string prefix = "", string? name =
 
             AssetEntry entry = CreateEntry(fullFolder, fileName);
             List<AssetEntry> owned = [];
+            List<AssetEntry> settings = [];
             foreach (string ownedName in fileNames)
             {
-                if (owners.GetValueOrDefault(ownedName) == fileName)
+                if (owners.GetValueOrDefault(ownedName) != fileName)
                 {
-                    AssetEntry file = CreateEntry(fullFolder, ownedName);
+                    continue;
+                }
+
+                AssetEntry file = CreateEntry(fullFolder, ownedName);
+                if (AssetTypes.IsSettings(ownedName))
+                {
+                    settings.Add(file with { Owner = entry.Path });
+                }
+                else
+                {
                     owned.Add(file with { Owner = entry.Path });
                 }
             }
 
-            groups.Add(entry with { Owned = owned });
+            groups.Add(entry with { Owned = owned, Settings = settings });
         }
 
         return groups;
