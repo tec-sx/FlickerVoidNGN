@@ -1,0 +1,166 @@
+using System.Collections.ObjectModel;
+
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace FlickerVoid.Editor.Assets.Models;
+
+/// <summary>
+/// The import popup (board 14): the models of one import or reimport, one shown at a time with its settings and preview, then
+/// Import (or Reimport) or Cancel. The import wrote its files before the popup opened, so the content build makes the models for
+/// the preview; cancelling puts every file back as it was, deleting the new ones and their settings, and removing a model from
+/// the popup does the same for it alone.
+/// </summary>
+public sealed partial class ModelImportViewModel : ObservableObject
+{
+    private readonly ModelImportContext _context;
+    private readonly List<ImportedFile> _files;
+    private readonly string _folderName;
+
+    internal ModelImportViewModel(ModelImportContext context, IReadOnlyList<ImportedFile> files, IReadOnlyList<string> models, string folderName, bool isReimport)
+    {
+        _context = context;
+        _files = [.. files];
+        _folderName = folderName;
+        IsReimport = isReimport;
+        Items = [.. models.Select(model => new ModelImportItemViewModel(context, model))];
+        Selected = Items[0];
+    }
+
+    /// <summary>Raised once as the popup closes: true when its models were imported, false when they were cancelled.</summary>
+    public event Action<bool>? Closed;
+
+    public bool IsReimport { get; }
+
+    public string Title => IsReimport ? "Reimport" : "Import";
+
+    /// <summary>How many models go where: 3 models into Characters.</summary>
+    public string Summary
+    {
+        get
+        {
+            string models = Items.Count == 1 ? "1 model" : $"{Items.Count} models";
+            string where = IsReimport ? "in" : "into";
+            return $"{models} {where} {_folderName}";
+        }
+    }
+
+    /// <summary>What the status bar says while the popup is open: Characters: 3 models to import.</summary>
+    public string Status
+    {
+        get
+        {
+            string models = Items.Count == 1 ? "1 model" : $"{Items.Count} models";
+            string action = IsReimport ? "reimport" : "import";
+            return $"{_folderName}: {models} to {action}";
+        }
+    }
+
+    /// <summary>What the status bar says once the models are in.</summary>
+    public string Done
+    {
+        get
+        {
+            if (IsReimport)
+            {
+                return $"Reimported {Items[0].FileName}.";
+            }
+
+            string models = Items.Count == 1 ? "1 model" : $"{Items.Count} models";
+            return $"Imported {models} into {_folderName}.";
+        }
+    }
+
+    public string ConfirmLabel => IsReimport ? "Reimport" : $"Import {Items.Count}";
+
+    public ObservableCollection<ModelImportItemViewModel> Items { get; }
+
+    /// <summary>The model whose settings and preview show.</summary>
+    [ObservableProperty]
+    public partial ModelImportItemViewModel? Selected { get; set; }
+
+    /// <summary>The content's folders, by path, which the clips folder may be chosen from.</summary>
+    public IReadOnlyList<string> Folders { get; init; } = [];
+
+    /// <summary>Keeps the models with their settings, writes the kept takes' clips and closes.</summary>
+    [RelayCommand]
+    public void Confirm()
+    {
+        foreach (ModelImportItemViewModel item in Items)
+        {
+            item.Confirm();
+        }
+
+        Closed?.Invoke(true);
+    }
+
+    /// <summary>Puts back every file the import wrote and every setting the popup changed, and closes.</summary>
+    [RelayCommand]
+    public void Cancel()
+    {
+        foreach (ModelImportItemViewModel item in Items)
+        {
+            item.Revert();
+        }
+
+        foreach (ImportedFile file in _files)
+        {
+            Revert(file);
+        }
+
+        Closed?.Invoke(false);
+    }
+
+    /// <summary>Leaves the model out of the import, putting its file and settings back; leaving out the last cancels.</summary>
+    [RelayCommand]
+    public void Remove(ModelImportItemViewModel item)
+    {
+        if (Items.Count == 1)
+        {
+            Cancel();
+            return;
+        }
+
+        item.Revert();
+        ImportedFile? file = _files.Find(imported => imported.Path == item.Path);
+        if (file is not null)
+        {
+            Revert(file);
+            _files.Remove(file);
+        }
+
+        int index = Items.IndexOf(item);
+        Items.Remove(item);
+        if (Selected == item)
+        {
+            Selected = Items[Math.Min(index, Items.Count - 1)];
+        }
+
+        OnPropertyChanged(nameof(Summary));
+        OnPropertyChanged(nameof(ConfirmLabel));
+        OnPropertyChanged(nameof(Status));
+    }
+
+    [RelayCommand]
+    private void Select(ModelImportItemViewModel item) => Selected = item;
+
+    /// <summary>Puts the file back as it was before the import: its earlier bytes and source, or nothing.</summary>
+    private void Revert(ImportedFile file)
+    {
+        if (file.Previous is null)
+        {
+            _context.Content.Delete(file.Path);
+            _context.Imports.Remove(file.Path);
+            return;
+        }
+
+        _context.Content.Write(file.Path, file.Previous);
+        if (file.PreviousSource is null)
+        {
+            _context.Imports.Remove(file.Path);
+            return;
+        }
+
+        _context.Imports.Set(file.Path, file.PreviousSource);
+    }
+}

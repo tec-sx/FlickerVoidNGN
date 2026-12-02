@@ -28,6 +28,9 @@ public sealed record AssetEntry(string Path, string Name, AssetType Type)
     /// <summary>Whether the browser lists the owned files after this one; left out of equality, so expanding keeps the selection.</summary>
     public bool IsExpanded { get; init; }
 
+    /// <summary>Whether the file is a model the open import popup is importing, so its tile is marked; left out of equality.</summary>
+    public bool IsImporting { get; init; }
+
     /// <summary>Whether the file owns files or is owned, so its tile is framed.</summary>
     public bool IsGrouped => Owned.Count > 0 || Owner is not null;
 

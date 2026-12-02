@@ -1,7 +1,7 @@
 namespace FlickerVoid.Engine.Rendering.Meshes;
 
 /// <summary>A model's levels of detail (<see cref="MeshLods"/>): how many there are and the parts each draws, by their place in the model.</summary>
-internal sealed class MeshLevels
+public sealed class MeshLevels
 {
     private readonly int[][] _levels;
 

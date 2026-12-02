@@ -1,0 +1,116 @@
+using System.Text.Json;
+
+using FlickerVoid.Editor.Assets.Models;
+using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.Engine.Animation.Serialization;
+using FlickerVoid.Engine.Rendering.Meshes;
+using FlickerVoid.Engine.Rendering.Serialization;
+using FlickerVoid.Engine.Runtime.Content;
+
+namespace FlickerVoid.Editor.Assets.Tests.Models;
+
+/// <summary>
+/// Builds the asset browser over a temporary content folder, with test models outside it to import, and opens the import
+/// popup by importing them.
+/// </summary>
+internal sealed class ModelImportViewModelTestsBuilder : IDisposable
+{
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+    private readonly string _content;
+    private readonly string _outside;
+
+    public ModelImportViewModelTestsBuilder()
+    {
+        _content = Path.Combine(_folder, "Content");
+        _outside = Path.Combine(_folder, "Outside");
+        Directory.CreateDirectory(_content);
+        Directory.CreateDirectory(_outside);
+    }
+
+    public ModelImportViewModelTestsBuilder WithFolder(string path)
+    {
+        Directory.CreateDirectory(Path.Combine(_content, path));
+        return this;
+    }
+
+    public ModelImportViewModelTestsBuilder WithFile(string path, string text)
+    {
+        string fullPath = Path.Combine(_content, path);
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        File.WriteAllText(fullPath, text);
+        return this;
+    }
+
+    /// <summary>A model in the content folder that was never imported from outside it.</summary>
+    public ModelImportViewModelTestsBuilder WithModel(string path, Action<TestModel> make)
+    {
+        string fullPath = Path.Combine(_content, path);
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        TestModel model = new();
+        make(model);
+        model.Write(fullPath);
+        return this;
+    }
+
+    /// <summary>A skeleton file of the joints, by name, each under the one before.</summary>
+    public ModelImportViewModelTestsBuilder WithSkeleton(string path, params string[] joints)
+    {
+        List<string> entries = [];
+        for (int joint = 0; joint < joints.Length; joint++)
+        {
+            string parent = joint == 0 ? "" : $", \"parent\": \"{joints[joint - 1]}\"";
+            entries.Add($"{{\"name\": \"{joints[joint]}\"{parent}}}");
+        }
+
+        return WithFile(path, $"{{\"joints\": [{string.Join(", ", entries)}]}}");
+    }
+
+    /// <summary>A model outside the content folder, answering its full path.</summary>
+    public string WriteOutside(string name, Action<TestModel> make)
+    {
+        string fullPath = Path.Combine(_outside, name);
+        TestModel model = new();
+        make(model);
+        model.Write(fullPath);
+        return fullPath;
+    }
+
+    public string WriteOutside(string name, string text)
+    {
+        string fullPath = Path.Combine(_outside, name);
+        File.WriteAllText(fullPath, text);
+        return fullPath;
+    }
+
+    public AssetBrowserViewModel Build() => new(new ContentManager(_content));
+
+    /// <summary>Imports the files into the folder and answers the popup the import opens.</summary>
+    public static ModelImportViewModel Import(AssetBrowserViewModel browser, string folder, params string[] fullPaths)
+    {
+        browser.Import(fullPaths, folder);
+        return browser.ModelImport ?? throw new InvalidOperationException("The import opened no popup.");
+    }
+
+    public bool Exists(string path) => File.Exists(Path.Combine(_content, path));
+
+    public byte[] ReadBytes(string path) => File.ReadAllBytes(Path.Combine(_content, path));
+
+    public ModelImportSettings ReadSettings(string modelPath)
+    {
+        string text = File.ReadAllText(Path.Combine(_content, ModelImportSettings.GetPath(modelPath)));
+        return JsonSerializer.Deserialize(text, RenderingJsonContext.Default.ModelImportSettings)!;
+    }
+
+    public ClipFile ReadClip(string path)
+    {
+        string text = File.ReadAllText(Path.Combine(_content, path));
+        return JsonSerializer.Deserialize(text, AnimationJsonContext.Default.ClipFile)!;
+    }
+
+    public string ReadText(string path) => File.ReadAllText(Path.Combine(_content, path));
+
+    public void Dispose()
+    {
+        Directory.Delete(_folder, recursive: true);
+    }
+}

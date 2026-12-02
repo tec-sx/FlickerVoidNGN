@@ -13,14 +13,14 @@ namespace FlickerVoid.Engine.Rendering.Meshes;
 /// the first two levels and each next threshold half the one before, with a margin either side kept so a mesh at a threshold
 /// does not flicker between them; each level from the second halves the most joints a vertex blends (8, 4, 2, 1).
 /// </summary>
-internal static class MeshLods
+public static class MeshLods
 {
     private const string Suffix = "_LOD";
     private const float FirstThreshold = 0.5f;
     private const float Margin = 0.1f;
 
     /// <summary>The level the first node named with a level gives, innermost first, and that name without it; level 0 and the innermost name without one.</summary>
-    public static int ReadLevel(IReadOnlyList<string> nodes, out string name)
+    internal static int ReadLevel(IReadOnlyList<string> nodes, out string name)
     {
         foreach (string node in nodes)
         {
@@ -78,7 +78,7 @@ internal static class MeshLods
     /// at before (-1 for none): it moves to a coarser level once it is a margin below that level's threshold, and back once it is
     /// a margin above it.
     /// </summary>
-    public static int Pick(float size, int current, int count)
+    internal static int Pick(float size, int current, int count)
     {
         if (current < 0 || current >= count)
         {
@@ -101,14 +101,14 @@ internal static class MeshLods
     }
 
     /// <summary>The most joints a vertex blends at the level: the setting's, halved at each level from the second, at least one.</summary>
-    public static int MaxWeights(int level, int setting)
+    internal static int MaxWeights(int level, int setting)
     {
         int halved = SkinData.MostInfluences >> Math.Min(level, 3);
         return Math.Max(1, Math.Min(setting, halved));
     }
 
     /// <summary>How high the box looks in the view, as a share of its height: the box's diagonal over the height the view shows at its centre.</summary>
-    public static float SizeOnScreen(in Bounds box, in CameraView view)
+    internal static float SizeOnScreen(in Bounds box, in CameraView view)
     {
         float radius = (box.Max - box.Min).Length() / 2;
         Vector4 centre = new(box.Center, 1);

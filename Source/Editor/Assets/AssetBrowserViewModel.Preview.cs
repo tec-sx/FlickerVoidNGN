@@ -90,5 +90,6 @@ public sealed partial class AssetBrowserViewModel
     {
         StopPreview();
         OnPropertyChanged(nameof(CanPreview));
+        FollowSelectionInImport(value);
     }
 }

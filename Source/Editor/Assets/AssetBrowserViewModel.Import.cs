@@ -1,0 +1,268 @@
+using System.ComponentModel;
+
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+using FlickerVoid.Editor.Assets.Models;
+using FlickerVoid.Engine.Runtime.Content;
+
+namespace FlickerVoid.Editor.Assets;
+
+/// <summary>Importing files from outside the content folder and importing them again, through the import popup for models.</summary>
+public sealed partial class AssetBrowserViewModel
+{
+    /// <summary>The import popup while models are imported or reimported; null otherwise.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanReimport))]
+    public partial ModelImportViewModel? ModelImport { get; private set; }
+
+    /// <summary>
+    /// Whether the selected file can be imported again: a glTF model, whose import settings the popup shows (copied again first
+    /// when it came from outside), or any file imported from outside the content folder; never while the popup is open.
+    /// </summary>
+    public bool CanReimport => ModelImport is null && SelectedAsset is { } asset && (IsModel(asset.Path) || _imports.Find(asset.Path) is not null);
+
+    /// <summary>
+    /// Copies files from outside the content folder into the selected folder and remembers where they came from; a file
+    /// imported again from the same place replaces its copy, and another file with a taken name gets a free one. Models open
+    /// the import popup, which keeps them or puts everything back.
+    /// </summary>
+    public void Import(IReadOnlyList<string> fullPaths) => Import(fullPaths, SelectedFolder?.Path ?? "");
+
+    /// <summary>Copies files from outside the content folder into the given folder, as <see cref="Import(IReadOnlyList{string})"/>.</summary>
+    public void Import(IReadOnlyList<string> fullPaths, string folder)
+    {
+        Status = "";
+        if (RefuseCode(folder))
+        {
+            return;
+        }
+
+        if (ModelImport is not null)
+        {
+            Status = "Import or cancel the models first.";
+            return;
+        }
+
+        List<ImportedFile> files = [];
+        List<string> models = [];
+        string? imported = null;
+        foreach (string fullPath in fullPaths)
+        {
+            string fileName = Path.GetFileName(fullPath);
+            string path = Combine(folder, fileName);
+            string? source = _imports.Find(path);
+            bool sameSource = source is not null && ContentManager.PathComparer.Equals(source, fullPath);
+            byte[]? previous = null;
+            if (Exists(path) && !sameSource)
+            {
+                string name = Path.GetFileNameWithoutExtension(fileName);
+                string extension = Path.GetExtension(fileName);
+                path = FindFreePath(folder, name, extension);
+            }
+            else if (sameSource)
+            {
+                previous = ReadContent(path);
+            }
+
+            byte[] bytes = File.ReadAllBytes(fullPath);
+            _content.Write(path, bytes);
+            _imports.Set(path, fullPath);
+            string? previousSource = previous is null ? null : source;
+            files.Add(new ImportedFile(path, previous, previousSource));
+            if (IsModel(path))
+            {
+                models.Add(path);
+            }
+
+            imported = path;
+        }
+
+        SearchText = "";
+        if (models.Count > 0)
+        {
+            OpenModelImport(files, models, folder, isReimport: false);
+            return;
+        }
+
+        FindAssets();
+        SelectedAsset = Assets.FirstOrDefault(entry => entry.Path == imported);
+    }
+
+    /// <summary>
+    /// Imports the selected file again: copies it again from where it was imported, after it changed there, and for a model opens
+    /// the import popup with the settings chosen before, which keeps the new copy or puts the old one back.
+    /// </summary>
+    [RelayCommand]
+    public void Reimport()
+    {
+        Status = "";
+        if (!CanReimport || SelectedAsset is not { } asset)
+        {
+            return;
+        }
+
+        string? source = _imports.Find(asset.Path);
+        List<ImportedFile> files = [];
+        string gone = "";
+        if (source is not null && File.Exists(source))
+        {
+            byte[]? previous = ReadContent(asset.Path);
+            byte[] bytes = File.ReadAllBytes(source);
+            _content.Write(asset.Path, bytes);
+            files.Add(new ImportedFile(asset.Path, previous, source));
+        }
+        else if (source is not null)
+        {
+            gone = $"{asset.Name} can't be imported again: {source} is gone.";
+        }
+
+        if (!IsModel(asset.Path))
+        {
+            Status = gone.Length > 0 ? gone : $"Imported {asset.Name} again from {source}.";
+            return;
+        }
+
+        string folder = GetFolder(asset.Path);
+        OpenModelImport(files, [asset.Path], folder, isReimport: true);
+        if (gone.Length > 0)
+        {
+            Status = gone;
+        }
+    }
+
+    /// <summary>Whether the file is a glTF model, which the import popup reads.</summary>
+    private static bool IsModel(string path)
+    {
+        return path.EndsWith(".glb", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".gltf", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void CollectContentFolders(AssetFolder folder, List<string> paths)
+    {
+        foreach (AssetFolder child in folder.Children)
+        {
+            paths.Add(child.Path);
+            CollectContentFolders(child, paths);
+        }
+    }
+
+    /// <summary>The file's bytes in the content as they are, from its source in a development build; null when there is none.</summary>
+    private byte[]? ReadContent(string path)
+    {
+        string fullPath = _content.GetSourcePath(path);
+        if (!File.Exists(fullPath))
+        {
+            return null;
+        }
+
+        return File.ReadAllBytes(fullPath);
+    }
+
+    /// <summary>Shows the folder with the first model selected under the popup on the models.</summary>
+    private void OpenModelImport(List<ImportedFile> files, List<string> models, string folder, bool isReimport)
+    {
+        ModelImportContext context = new(_content, _imports);
+        AssetFolder? shown = null;
+        List<string> folders = [];
+        foreach (AssetFolder root in Folders)
+        {
+            shown ??= FindFolder(root, folder);
+            if (!FindCatalog(root.Path).IsCode)
+            {
+                folders.Add(root.Path);
+                CollectContentFolders(root, folders);
+            }
+        }
+
+        string folderName = shown?.Name ?? folder[(folder.LastIndexOf('/') + 1)..];
+        ModelImportViewModel popup = new(context, files, models, folderName, isReimport) { Folders = [.. folders.Where(static path => path.Length > 0)] };
+        popup.Closed += HandleModelImportClosed;
+        popup.PropertyChanged += HandleModelImportChanged;
+        ModelImport = popup;
+        Status = popup.Status;
+        SelectFolder(folder);
+        SelectedAsset = Assets.FirstOrDefault(entry => entry.Path == models[0]);
+    }
+
+    /// <summary>The selected tile's model shows in the popup while it is importing.</summary>
+    private void FollowSelectionInImport(AssetEntry? selected)
+    {
+        if (ModelImport is not { } popup || selected is null)
+        {
+            return;
+        }
+
+        ModelImportItemViewModel? item = popup.Items.FirstOrDefault(item => item.Path == selected.Path);
+        if (item is not null)
+        {
+            popup.Selected = item;
+        }
+    }
+
+    /// <summary>Marks the tiles of the models the popup imports.</summary>
+    private IReadOnlyList<AssetEntry> MarkImporting(IReadOnlyList<AssetEntry> entries)
+    {
+        if (ModelImport is not { } popup)
+        {
+            return entries;
+        }
+
+        HashSet<string> paths = [.. popup.Items.Select(static item => item.Path)];
+        List<AssetEntry> marked = [];
+        foreach (AssetEntry entry in entries)
+        {
+            if (paths.Contains(entry.Path))
+            {
+                marked.Add(entry with { IsImporting = true });
+            }
+            else
+            {
+                marked.Add(entry);
+            }
+        }
+
+        return marked;
+    }
+
+    private void HandleModelImportChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (ModelImport is not { } popup)
+        {
+            return;
+        }
+
+        if (args.PropertyName == nameof(ModelImportViewModel.Status))
+        {
+            Status = popup.Status;
+            FindAssets();
+            return;
+        }
+
+        if (args.PropertyName == nameof(ModelImportViewModel.Selected) && popup.Selected is { } item && SelectedAsset?.Path != item.Path)
+        {
+            AssetEntry? tile = Assets.FirstOrDefault(entry => entry.Path == item.Path);
+            if (tile is not null)
+            {
+                SelectedAsset = tile;
+            }
+        }
+    }
+
+    private void HandleModelImportClosed(bool confirmed)
+    {
+        if (ModelImport is not { } popup)
+        {
+            return;
+        }
+
+        popup.Closed -= HandleModelImportClosed;
+        popup.PropertyChanged -= HandleModelImportChanged;
+        string? selected = popup.Selected?.Path;
+        ModelImport = null;
+
+        // The clips may be in a new folder, and a cancelled import's files are gone.
+        Refresh();
+        Status = confirmed ? popup.Done : "";
+        SelectedAsset = Assets.FirstOrDefault(entry => entry.Path == selected);
+    }
+}
