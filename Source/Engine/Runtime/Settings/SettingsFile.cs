@@ -38,6 +38,13 @@ public static class SettingsFile
             variable.Reset();
         }
 
+        return ApplyOver(json, console);
+    }
+
+    /// <summary>Sets the console's saved variables the JSON names, leaving the rest as they are; returns what it skipped and why.</summary>
+    public static IReadOnlyList<string> ApplyOver(string json, IDebugConsole console)
+    {
+        List<ConsoleVariable> variables = FindSaved(console);
         List<string> problems = [];
         JsonDocument document;
         try
@@ -93,27 +100,17 @@ public static class SettingsFile
     /// <summary>Applies the file, or only puts the saved variables back to their defaults when there is no file.</summary>
     public static IReadOnlyList<string> Load(string path, IDebugConsole console)
     {
-        string json = "{}";
-        string? unread = null;
-        try
-        {
-            if (File.Exists(path))
-            {
-                json = File.ReadAllText(path);
-            }
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            unread = $"The settings could not be read: {exception.Message}";
-        }
-
+        string json = Read(path, out string? unread);
         IReadOnlyList<string> problems = Apply(json, console);
-        if (unread is null)
-        {
-            return problems;
-        }
+        return WithUnread(unread, problems);
+    }
 
-        return [unread, .. problems];
+    /// <summary>Applies the file over the variables as they are, such as the player's settings over the project's; no file sets nothing.</summary>
+    public static IReadOnlyList<string> LoadOver(string path, IDebugConsole console)
+    {
+        string json = Read(path, out string? unread);
+        IReadOnlyList<string> problems = ApplyOver(json, console);
+        return WithUnread(unread, problems);
     }
 
     /// <summary>The console's saved variables that differ from their defaults, by name, after the schema the file names.</summary>
@@ -121,12 +118,22 @@ public static class SettingsFile
     {
         List<ConsoleVariable> variables = FindSaved(console);
         IEnumerable<ConsoleVariable> changed = variables.Where(variable => !variable.IsDefault);
-        IOrderedEnumerable<ConsoleVariable> sorted = changed.OrderBy(variable => variable.Name, StringComparer.OrdinalIgnoreCase);
+        return Write(changed, schema);
+    }
+
+    /// <summary>The variables' values by name, after the schema the file names when there is one.</summary>
+    public static string Write(IEnumerable<ConsoleVariable> variables, string? schema)
+    {
+        IOrderedEnumerable<ConsoleVariable> sorted = variables.OrderBy(variable => variable.Name, StringComparer.OrdinalIgnoreCase);
         using MemoryStream stream = new();
         using (Utf8JsonWriter writer = new(stream, WriteOptions))
         {
             writer.WriteStartObject();
-            writer.WriteString(JsonSchemas.SchemaProperty, schema);
+            if (schema is not null)
+            {
+                writer.WriteString(JsonSchemas.SchemaProperty, schema);
+            }
+
             foreach (ConsoleVariable variable in sorted)
             {
                 writer.WritePropertyName(variable.Name);
@@ -188,10 +195,40 @@ public static class SettingsFile
         };
     }
 
-    private static List<ConsoleVariable> FindSaved(IDebugConsole console)
+    /// <summary>The console's variables that settings files keep.</summary>
+    public static List<ConsoleVariable> FindSaved(IDebugConsole console)
     {
         IEnumerable<ConsoleVariable> variables = console.Entries.OfType<ConsoleVariable>();
         return [.. variables.Where(variable => variable.Saved)];
+    }
+
+    /// <summary>The file's text, or an empty object when there is no file or it can't be read, saying why in <paramref name="unread"/>.</summary>
+    private static string Read(string path, out string? unread)
+    {
+        unread = null;
+        try
+        {
+            if (File.Exists(path))
+            {
+                return File.ReadAllText(path);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            unread = $"The settings could not be read: {exception.Message}";
+        }
+
+        return "{}";
+    }
+
+    private static IReadOnlyList<string> WithUnread(string? unread, IReadOnlyList<string> problems)
+    {
+        if (unread is null)
+        {
+            return problems;
+        }
+
+        return [unread, .. problems];
     }
 
     private static string? ReadText(JsonElement value)

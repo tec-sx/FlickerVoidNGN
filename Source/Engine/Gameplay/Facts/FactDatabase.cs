@@ -2,7 +2,7 @@ using FlickerVoid.Engine.Gameplay.Tags;
 
 namespace FlickerVoid.Engine.Gameplay.Facts;
 
-/// <summary>Facts kept in memory, defaulted and clamped by their definitions in the settings.</summary>
+/// <summary>Facts kept in memory, defaulted and clamped by their definitions in the settings; resets, restores and clears keep the <see cref="AppFacts"/>.</summary>
 public sealed class FactDatabase : IFactDatabase
 {
     private readonly Dictionary<Tag, int> _facts = [];
@@ -25,7 +25,7 @@ public sealed class FactDatabase : IFactDatabase
 
     public void ResetToDefaults()
     {
-        _facts.Clear();
+        KeepAppFactsOnly();
         foreach (FactDefinition definition in Settings.Definitions)
         {
             if (!definition.Tag.IsValid)
@@ -102,20 +102,38 @@ public sealed class FactDatabase : IFactDatabase
         Tag[] tags = [.. _facts.Keys];
         foreach (Tag tag in tags)
         {
-            RemoveFact(tag);
+            if (!AppFacts.Contains(tag))
+            {
+                RemoveFact(tag);
+            }
         }
     }
 
     public void RestoreFacts(IReadOnlyDictionary<Tag, int> facts)
     {
-        _facts.Clear();
+        KeepAppFactsOnly();
         foreach ((Tag tag, int value) in facts)
         {
-            _facts[tag] = value;
+            if (!AppFacts.Contains(tag))
+            {
+                _facts[tag] = value;
+            }
         }
 
         LastChangedTag = Tag.None;
         FactsChanged?.Invoke();
+    }
+
+    private void KeepAppFactsOnly()
+    {
+        Tag[] tags = [.. _facts.Keys];
+        foreach (Tag tag in tags)
+        {
+            if (!AppFacts.Contains(tag))
+            {
+                _facts.Remove(tag);
+            }
+        }
     }
 
     private void WriteFact(Tag tag, int value)

@@ -1,5 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Logging" />
+    <PackageReference Include="StbImageSharp" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../../../Source/Engine/Hosting/FlickerVoid.Engine.Hosting.csproj" />
   </ItemGroup>
 </Project>

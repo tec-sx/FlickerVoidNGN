@@ -10,14 +10,14 @@ public sealed class EngineDebugWindowsTests : IDisposable
     public void Dispose() => _builder.Dispose();
 
     [Fact]
-    public void AddsStatsAndConsoleToTheEngineMenu()
+    public void AddsStatsConsoleAndFactsToTheEngineMenu()
     {
         _builder.WithEngineWindows();
 
         _builder.RenderFrame(visible: true);
 
         DebugCategory engine = _builder.Ui.Windows.Categories.Single(category => category.Name == "Engine");
-        engine.Windows.Select(window => window.Title).Should().Equal("Stats", "Console");
+        engine.Windows.Select(window => window.Title).Should().Equal("Stats", "Console", "Facts");
     }
 
     [Fact]

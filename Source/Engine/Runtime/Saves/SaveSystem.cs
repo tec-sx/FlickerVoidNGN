@@ -14,15 +14,18 @@ using Microsoft.Extensions.Logging;
 namespace FlickerVoid.Engine.Runtime.Saves;
 
 /// <summary>
-/// Writes the game to save slots and reads it back: the facts, which hold quests, knowledge and standing, the <see cref="SaveStates"/>
+/// Writes the game to save slots and reads it back: the facts, which hold quests, knowledge and standing (but not the app facts), the <see cref="SaveStates"/>
 /// of every <see cref="Saveable"/> entity (those gone when saving are destroyed when loading) and of the game as a whole; modules
 /// that need to follow a load handle <see cref="Loading"/> and <see cref="Loaded"/>. With <see cref="SceneTravel"/> it also keeps the
 /// scenes the game left as they were left, carries travellers' state to the next scene, and loads by travelling to the save's scene,
-/// so the world is spawned anew before the save is read back. Each slot is a <c>.fvsave</c> JSON file in the settings' folder.
+/// so the world is spawned anew before the save is read back. Each slot is a <c>.fvsave</c> JSON file in the settings' folder, with
+/// its picture beside it (<see cref="GetPicturePath"/>), which the host takes of the scene once the save is written.
 /// </summary>
 public sealed partial class SaveSystem
 {
     public const string Extension = ".fvsave";
+
+    public const string PictureExtension = ".jpg";
 
     private static readonly QueryDescription Saveables = new QueryDescription().WithAll<Saveable>();
     private static readonly QueryDescription Travellers = new QueryDescription().WithAll<Saveable, Traveller>();
@@ -32,6 +35,7 @@ public sealed partial class SaveSystem
     private readonly SaveStates _states;
     private readonly HashSet<string> _started = [];
     private readonly IFactDatabase _facts;
+    private readonly WorldClock _clock;
     private readonly SaveSettings _settings;
     private readonly ILogger<SaveSystem> _logger;
     private readonly HashSet<Tag> _blocks = [];
@@ -49,6 +53,7 @@ public sealed partial class SaveSystem
         _lifecycle = game.Lifecycle;
         _states = game.SaveStates;
         _facts = game.Facts;
+        _clock = game.Clock;
         game.Lifecycle.OnActivate((Entity _, ref Saveable saveable) => _started.Add(saveable.Id));
         _settings = settings;
         _logger = game.LoggerFactory.CreateLogger<SaveSystem>();
@@ -66,6 +71,12 @@ public sealed partial class SaveSystem
     /// <summary>Raised after a save is read and the facts and states are back.</summary>
     public event Action<SaveGame>? Loaded;
 
+    /// <summary>Raised as a save is written, before it reaches the disk, so the game can tell what it is about (its title and line).</summary>
+    public event Action<SaveMetadata>? Describing;
+
+    /// <summary>Raised once a save is on the disk.</summary>
+    public event Action<SaveMetadata>? Saved;
+
     /// <summary>How long the game has been played, over every load.</summary>
     public TimeSpan PlayTime => _loadedPlayTime + (_total - _totalAtLoad);
 
@@ -74,13 +85,28 @@ public sealed partial class SaveSystem
 
     public SaveGame? LastLoaded { get; private set; }
 
-    public void AddBlock(Tag reason) => _blocks.Add(reason);
+    /// <summary>
+    /// The save this game was last written to or loaded from, whose play time tells how much play a step back to it would lose; null
+    /// for a game never saved since it started.
+    /// </summary>
+    public SaveMetadata? LastSaved { get; private set; }
 
-    public void RemoveBlock(Tag reason) => _blocks.Remove(reason);
+    /// <summary>Blocks saving for a reason until it is removed; each reason shows as an app fact (<c>App.Save.Block.Dialogue</c>).</summary>
+    public void AddBlock(Tag reason)
+    {
+        _blocks.Add(reason);
+        AppFacts.Hold(_facts, reason, held: true);
+    }
 
-    public bool Save(string slot) => Write(slot, checkpoint: false);
+    public void RemoveBlock(Tag reason)
+    {
+        _blocks.Remove(reason);
+        AppFacts.Hold(_facts, reason, held: false);
+    }
 
-    public bool SaveCheckpoint() => Write(_settings.CheckpointSlot, checkpoint: true);
+    public bool Save(string slot, SaveKind kind = SaveKind.Manual) => Write(slot, kind);
+
+    public bool SaveCheckpoint() => Write(_settings.CheckpointSlot, SaveKind.Automatic);
 
     public bool LoadCheckpoint() => Load(_settings.CheckpointSlot);
 
@@ -117,27 +143,23 @@ public sealed partial class SaveSystem
             return false;
         }
 
-        Loading?.Invoke(save);
-        TravelTo(save);
-        Dictionary<Tag, int> facts = [];
-        foreach ((string name, int value) in save.Facts)
-        {
-            Tag tag = new(name);
-            facts[tag] = value;
-        }
-
-        _facts.RestoreFacts(facts);
-        _visited = new Dictionary<string, SavedScene>(save.Scenes);
-        _carried = [];
-        ReadEntities(save.Entities, save.Destroyed);
-        ReadGlobals(save);
-        _loadedPlayTime = save.Metadata.PlayTime;
-        _totalAtLoad = _total;
-        LastLoaded = save;
-        Loaded?.Invoke(save);
+        Restore(save, anew: false);
         return true;
     }
 
+    /// <summary>
+    /// Starts the game anew in a scene, as New game does, read in as a load of a save that holds nothing (<see cref="Loading"/> and
+    /// <see cref="Loaded"/> are raised): the scenes left and the travellers carried are forgotten, the facts go back to their defaults
+    /// (and the clock with them), the play time starts at nothing, and the scene starts as it is.
+    /// </summary>
+    public void StartNew(string scene)
+    {
+        SaveGame blank = new() { Scene = scene };
+        blank.Metadata.Version = SaveGame.CurrentVersion;
+        Restore(blank, anew: true);
+    }
+
+    /// <summary>Deletes the slot and its picture; false when there is no such slot.</summary>
     public bool Delete(string slot)
     {
         if (!TryGetPath(slot, out string path) || !File.Exists(path))
@@ -146,7 +168,19 @@ public sealed partial class SaveSystem
         }
 
         File.Delete(path);
+        DeletePicture(slot);
         return true;
+    }
+
+    /// <summary>Where the slot's picture lies, beside it, whether it has one yet or not; null for a slot name that isn't a plain file name.</summary>
+    public string? GetPicturePath(string slot)
+    {
+        if (!TryGetPath(slot, out string path))
+        {
+            return null;
+        }
+
+        return Path.ChangeExtension(path, PictureExtension);
     }
 
     /// <summary>The metadata of every readable slot, newest first.</summary>
@@ -180,7 +214,7 @@ public sealed partial class SaveSystem
         return slots;
     }
 
-    private bool Write(string slot, bool checkpoint)
+    private bool Write(string slot, SaveKind kind)
     {
         if (!CanSave || !TryGetPath(slot, out string path))
         {
@@ -192,10 +226,16 @@ public sealed partial class SaveSystem
         save.Metadata.Slot = slot;
         save.Metadata.Timestamp = DateTimeOffset.Now;
         save.Metadata.PlayTime = PlayTime;
-        save.Metadata.IsCheckpoint = checkpoint;
+        save.Metadata.Kind = kind;
+        save.Metadata.Day = _clock.Day;
+        save.Metadata.Hour = _clock.Hour;
+        Describing?.Invoke(save.Metadata);
         foreach ((Tag tag, int value) in _facts.AllFacts)
         {
-            save.Facts[tag.Name] = value;
+            if (!AppFacts.Contains(tag))
+            {
+                save.Facts[tag.Name] = value;
+            }
         }
 
         save.Scene = _travel?.Current ?? string.Empty;
@@ -211,7 +251,61 @@ public sealed partial class SaveSystem
         byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(save, SavesJsonContext.Default.SaveGame);
         File.WriteAllBytes(temporary, bytes);
         File.Move(temporary, path, overwrite: true);
+        DeletePicture(slot);
+        LastSaved = save.Metadata;
+        Saved?.Invoke(save.Metadata);
         return true;
+    }
+
+    /// <summary>Deletes the picture of the slot's last save, if it has one; a picture that can't be deleted is logged and left.</summary>
+    private void DeletePicture(string slot)
+    {
+        string? picture = GetPicturePath(slot);
+        if (picture is null || !File.Exists(picture))
+        {
+            return;
+        }
+
+        try
+        {
+            File.Delete(picture);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            LogPictureKept(picture, exception.Message);
+        }
+    }
+
+    /// <summary>Puts the game back as the save holds it, or as a new game starts with <paramref name="anew"/>: the facts at their defaults.</summary>
+    private void Restore(SaveGame save, bool anew)
+    {
+        Loading?.Invoke(save);
+        TravelTo(save);
+        if (anew)
+        {
+            _facts.ResetToDefaults();
+        }
+        else
+        {
+            Dictionary<Tag, int> facts = [];
+            foreach ((string name, int value) in save.Facts)
+            {
+                Tag tag = new(name);
+                facts[tag] = value;
+            }
+
+            _facts.RestoreFacts(facts);
+        }
+
+        _visited = new Dictionary<string, SavedScene>(save.Scenes);
+        _carried = [];
+        ReadEntities(save.Entities, save.Destroyed);
+        ReadGlobals(save);
+        _loadedPlayTime = save.Metadata.PlayTime;
+        _totalAtLoad = _total;
+        LastLoaded = anew ? null : save;
+        LastSaved = anew ? null : save.Metadata;
+        Loaded?.Invoke(save);
     }
 
     /// <summary>Respawns the save's scene, or the scene loaded when the save names none, so nothing from before the load lingers.</summary>
@@ -403,4 +497,7 @@ public sealed partial class SaveSystem
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The save {Slot} is from version {Version}, newer than this game's.")]
     private partial void LogNewer(string slot, int version);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The picture {Path} can't be deleted: {Reason}")]
+    private partial void LogPictureKept(string path, string reason);
 }

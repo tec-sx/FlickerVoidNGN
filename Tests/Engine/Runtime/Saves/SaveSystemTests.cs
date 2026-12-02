@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 
 using Arch.Core;
 
+using FlickerVoid.Engine.Gameplay.Localization;
 using FlickerVoid.Engine.Gameplay.Tags;
 using FlickerVoid.Engine.Runtime.Components;
 using FlickerVoid.Engine.Runtime.Loop;
@@ -50,6 +51,38 @@ public sealed class SaveSystemTests : IDisposable
         loaded.Should().BeTrue();
         _builder.Game.Facts.AllFacts.Should().BeEquivalentTo(new Dictionary<Tag, int> { [Quest] = 1, [Fame] = 40 });
         weather.Should().Be("Rain");
+    }
+
+    [Fact]
+    public void NeverWritesAppFactsAndKeepsThemThroughALoad()
+    {
+        Tag screen = new("App.Screen");
+        _builder.Build();
+        _builder.Game.Facts.SetFact(Quest, 1);
+        _builder.Game.Facts.SetFact(screen, 2);
+
+        _builder.Saves.Save("Slot1");
+        _builder.Game.Facts.SetFact(screen, 3);
+        _builder.Saves.Load("Slot1");
+
+        string written = File.ReadAllText(Path.Combine(_builder.Folder, "Slot1" + SaveSystem.Extension));
+        written.Should().NotContain("App.");
+        _builder.Game.Facts.GetFact(screen).Should().Be(3, "app facts belong to the running game, not to the story");
+        _builder.Game.Facts.GetFact(Quest).Should().Be(1);
+    }
+
+    [Fact]
+    public void ShowsWhatBlocksSavingAsAppFacts()
+    {
+        Tag blocked = new("App.Save.Block.Dialogue");
+        _builder.Build();
+
+        _builder.Saves.AddBlock(Dialogue);
+        int whileBlocked = _builder.Game.Facts.GetFact(blocked);
+        _builder.Saves.RemoveBlock(Dialogue);
+
+        whileBlocked.Should().Be(1);
+        _builder.Game.Facts.IsFactDefined(blocked).Should().BeFalse();
     }
 
     [Fact]
@@ -159,7 +192,8 @@ public sealed class SaveSystemTests : IDisposable
         IReadOnlyList<SaveMetadata> slots = _builder.Saves.GetSlots();
 
         slots.Select(slot => slot.Slot).Should().Equal("Checkpoint", "First");
-        slots[0].IsCheckpoint.Should().BeTrue();
+        slots[0].Kind.Should().Be(SaveKind.Automatic);
+        slots[1].Kind.Should().Be(SaveKind.Manual);
         slots[0].Version.Should().Be(SaveGame.CurrentVersion);
         slots[0].PlayTime.Should().BeCloseTo(TimeSpan.FromSeconds(2), TimeSpan.FromMilliseconds(100));
         slots[1].PlayTime.Should().BeCloseTo(TimeSpan.FromSeconds(1), TimeSpan.FromMilliseconds(100));
@@ -238,5 +272,89 @@ public sealed class SaveSystemTests : IDisposable
         deleted.Should().BeTrue();
         again.Should().BeFalse();
         _builder.Saves.GetSlots().Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ASaveKeepsWhoWroteItTheClockAndWhatTheGameTellsOfIt()
+    {
+        _builder.Build();
+        _builder.Game.Clock.Set(3, 14.5);
+        LocalizedText quest = new("Quest.Cellar.Name", "The cellar key");
+        LocalizedText place = new("Place.Inn", "The inn");
+        _builder.Saves.Describing += metadata =>
+        {
+            metadata.Title = quest;
+            metadata.Line = place;
+        };
+
+        _builder.Saves.Save("Quick", SaveKind.Quick);
+        _builder.StartAgain();
+        SaveMetadata slot = _builder.Saves.GetSlots().Single();
+
+        slot.Kind.Should().Be(SaveKind.Quick);
+        slot.Title.Should().Be(quest);
+        slot.Line.Should().Be(place);
+        slot.Day.Should().Be(3);
+        slot.Hour.Should().BeApproximately(14.5, 1e-9);
+    }
+
+    [Fact]
+    public void SavedIsRaisedOnceTheSaveIsWritten()
+    {
+        _builder.Build();
+        List<string> written = [];
+        _builder.Saves.Saved += metadata =>
+        {
+            int onDisk = _builder.Saves.GetSlots().Count(slot => slot.Slot == metadata.Slot);
+            written.Add($"{metadata.Slot} {onDisk}");
+        };
+        _builder.Saves.AddBlock(Dialogue);
+        _builder.Saves.Save("Blocked");
+        _builder.Saves.RemoveBlock(Dialogue);
+
+        _builder.Saves.Save("Slot1");
+
+        written.Should().Equal("Slot1 1");
+    }
+
+    [Fact]
+    public void ASlotsPictureLiesBesideItAndGoesWithIt()
+    {
+        _builder.Build();
+        _builder.Saves.Save("Slot1");
+        string picture = _builder.Saves.GetPicturePath("Slot1")!;
+        File.WriteAllText(picture, "The first save's picture");
+
+        _builder.Saves.Save("Slot1");
+        bool keptOverTheNewSave = File.Exists(picture);
+        File.WriteAllText(picture, "The second save's picture");
+        _builder.Saves.Delete("Slot1");
+
+        picture.Should().Be(Path.Combine(_builder.Folder, "Slot1" + SaveSystem.PictureExtension));
+        keptOverTheNewSave.Should().BeFalse("a save written anew waits for a picture of its own");
+        File.Exists(picture).Should().BeFalse();
+        _builder.Saves.GetPicturePath("../Escape").Should().BeNull();
+    }
+
+    [Fact]
+    public void KnowsTheSaveThisGameWasLastWrittenToOrLoadedFrom()
+    {
+        _builder.Build();
+        SaveMetadata? before = _builder.Saves.LastSaved;
+        _builder.Saves.Save("Slot1");
+        _builder.Play(1);
+        _builder.Saves.Save("Slot2");
+        string? written = _builder.Saves.LastSaved?.Slot;
+        TimeSpan writtenAt = _builder.Saves.LastSaved!.PlayTime;
+
+        _builder.Saves.Load("Slot1");
+        string? loaded = _builder.Saves.LastSaved?.Slot;
+        _builder.Saves.StartNew("Scenes/Street.fvscene");
+
+        before.Should().BeNull();
+        written.Should().Be("Slot2");
+        writtenAt.Should().BeGreaterThan(TimeSpan.Zero);
+        loaded.Should().Be("Slot1");
+        _builder.Saves.LastSaved.Should().BeNull("a new game has never been saved");
     }
 }

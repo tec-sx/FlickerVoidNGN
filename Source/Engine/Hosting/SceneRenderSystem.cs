@@ -19,9 +19,10 @@ namespace FlickerVoid.Engine.Hosting;
 
 /// <summary>
 /// Draws the world to the window each frame with a scene renderer and an optional overlay, following the window's size, and times the frames;
-/// the frame limit closes the window, and so does Escape unless the game takes it (<see cref="CloseOnEscape"/>).
+/// the frame limit closes the window, and so does Escape unless the game takes it (<see cref="CloseOnEscape"/>). It takes pictures of
+/// the scene as drawn, before the overlay, for whoever asks.
 /// </summary>
-public sealed class SceneRenderSystem : ISystem<GameTime>
+public sealed class SceneRenderSystem : ISystem<GameTime>, IScenePictures
 {
     private const int FramesInFlight = SceneRenderer.MaxFramesInFlight;
 
@@ -34,6 +35,8 @@ public sealed class SceneRenderSystem : ISystem<GameTime>
     private readonly ICommandList[] _commandLists = new ICommandList[FramesInFlight];
     private readonly Stopwatch _clock = new();
     private readonly IFrameOverlay? _overlay;
+    private readonly FrameReadback _readback;
+    private Action<ScenePicture>? _pictureAsked;
     private LightingMood? _sourceMood;
     private bool _presented;
     private bool _disposed;
@@ -49,6 +52,7 @@ public sealed class SceneRenderSystem : ISystem<GameTime>
         _swapchain = device.CreateSwapchain(swapchainDescription);
         _renderer = createRenderer(_swapchain.Format);
         _overlay = createOverlay(_swapchain.Format, _renderer);
+        _readback = new FrameReadback(device, FramesInFlight);
 
         for (int index = 0; index < FramesInFlight; index++)
         {
@@ -97,6 +101,9 @@ public sealed class SceneRenderSystem : ISystem<GameTime>
             return _clock.Elapsed / (Frames - 1);
         }
     }
+
+    /// <summary>Asks for a picture of the next frame's scene, without the overlay, handed over once the GPU has drawn it.</summary>
+    public void TakePicture(Action<ScenePicture> taken) => _pictureAsked += taken;
 
     public void Initialize()
     {
@@ -151,6 +158,8 @@ public sealed class SceneRenderSystem : ISystem<GameTime>
 
         _disposed = true;
         _device.WaitIdle();
+        _readback.FinishAll();
+        _readback.Dispose();
         foreach (ICommandList commands in _commandLists)
         {
             commands.Dispose();
@@ -180,11 +189,19 @@ public sealed class SceneRenderSystem : ISystem<GameTime>
     {
         long start = Stopwatch.GetTimestamp();
         ITexture backBuffer = _swapchain.AcquireNextTexture();
-        ICommandList commands = _commandLists[Frames % FramesInFlight];
+        int slot = Frames % FramesInFlight;
+        ICommandList commands = _commandLists[slot];
         commands.Begin();
+        _readback.Finish(slot);
         long drawing = Stopwatch.GetTimestamp();
         Times?.AddWaiting(Stopwatch.GetElapsedTime(start, drawing).TotalMilliseconds);
         _renderer.Render(commands, _world, backBuffer);
+        if (_pictureAsked is { } taken)
+        {
+            _pictureAsked = null;
+            _readback.Copy(commands, backBuffer, slot, taken);
+        }
+
         if (_overlay is not null)
         {
             long overlay = Stopwatch.GetTimestamp();

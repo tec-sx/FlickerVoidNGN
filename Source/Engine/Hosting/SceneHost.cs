@@ -26,9 +26,11 @@ namespace FlickerVoid.Engine.Hosting;
 
 /// <summary>
 /// Runs a game in a window: a Vulkan device, a game with rendering, its built content (reloaded when it changes) and its settings
-/// (<see cref="SettingsFile.FileName"/>, read as it starts, so the renderer follows the <see cref="RenderingSettings"/>: DLSS
-/// Quality where the GPU has it unless they say otherwise), the options' scene and lighting mood, and a <see cref="SceneRenderSystem"/> that draws after every
-/// other frame system. When the game added audio, its mixer plays through the default output device.
+/// (<see cref="SettingsFile.FileName"/>, read as it starts with the player's over them, <see cref="UserSettings"/>, so the renderer
+/// follows the <see cref="RenderingSettings"/>, DLSS Quality where the GPU has it unless they say otherwise, and the window its
+/// <see cref="WindowSettings"/>), the options' scene and lighting mood, and a <see cref="SceneRenderSystem"/> that draws after every
+/// other frame system and takes the pictures kept beside the saves (<see cref="SavePictures"/>). When the game added audio, its mixer
+/// plays through the default output device.
 /// </summary>
 public sealed partial class SceneHost : IDisposable
 {
@@ -37,6 +39,7 @@ public sealed partial class SceneHost : IDisposable
     private readonly HostOptions _options;
     private readonly ILogger<SceneHost> _logger;
     private SdlAudioDevice? _audioDevice;
+    private SavePictures? _savePictures;
     private bool _disposed;
 
     /// <summary>Creates the device, game and window; add modules and frame systems, then <see cref="Run"/>.</summary>
@@ -64,7 +67,14 @@ public sealed partial class SceneHost : IDisposable
         Flows = new FlowGraphs(Content, Game.Data);
         Game.Services.AddService(Flows);
         string localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        string saveFolder = options.SaveFolder ?? Path.Combine(localData, "FlickerVoid", title, "Saves");
+        string gameFolder = Path.Combine(localData, "FlickerVoid", title);
+        string saveFolder = options.SaveFolder ?? Path.Combine(gameFolder, "Saves");
+        string playerSettings = Path.Combine(gameFolder, SettingsFile.FileName);
+        UserSettings = new UserSettings(Game.DebugConsole, playerSettings);
+        Game.Services.AddService(UserSettings);
+        string playerBindings = Path.Combine(gameFolder, UserBindings.FileName);
+        Bindings = new UserBindings(Input, Game.Data, playerBindings);
+        Game.Services.AddService(Bindings);
         SaveSettings saveSettings = new() { Folder = saveFolder };
         Saves = Game.AddSaves(saveSettings);
         Travel = Game.AddSceneTravel(Scenes);
@@ -95,6 +105,15 @@ public sealed partial class SceneHost : IDisposable
 
     /// <summary>Writes the game to save slots and reads it back.</summary>
     public SaveSystem Saves { get; }
+
+    /// <summary>The player's settings, read over the project's as the host starts; whoever changes a setting for the player saves them.</summary>
+    public UserSettings UserSettings { get; }
+
+    /// <summary>
+    /// The player's key bindings: <see cref="UseInputMap"/> gives the input actions the game's map with them in place; whoever binds a
+    /// key for the player saves them.
+    /// </summary>
+    public UserBindings Bindings { get; }
 
     /// <summary>Moves the game from scene to scene; <see cref="Start"/> travels to the options' scene.</summary>
     public SceneTravel Travel { get; }
@@ -129,12 +148,6 @@ public sealed partial class SceneHost : IDisposable
         GameTime beforeTheFirstFrame = default;
         Moods.Update(in beforeTheFirstFrame);
 
-        int cameras = Game.World.CountEntities(in Cameras);
-        if (cameras == 0)
-        {
-            LogNoCamera(_options.Scene ?? "The world");
-        }
-
         LoadSettings();
         OpenAudioDevice();
         createOverlay ??= static (_, _) => null;
@@ -147,6 +160,15 @@ public sealed partial class SceneHost : IDisposable
             renderer.FirstFramePresented += ReportReady;
         }
 
+        // A scene with no camera is a menu's, such as a title, when an overlay draws over it; with none the window stays empty.
+        int cameras = Game.World.CountEntities(in Cameras);
+        if (cameras == 0 && renderer.Overlay is null)
+        {
+            LogNoCamera(_options.Scene ?? "The world");
+        }
+
+        ILogger<SavePictures> picturesLogger = Game.LoggerFactory.CreateLogger<SavePictures>();
+        _savePictures = new SavePictures(Saves, renderer, picturesLogger);
         Renderer = renderer;
         return renderer;
     }
@@ -174,6 +196,7 @@ public sealed partial class SceneHost : IDisposable
 
         _disposed = true;
         Renderer?.Dispose();
+        _savePictures?.Dispose();
         _audioDevice?.Dispose();
         Scenes.Dispose();
         Data.Dispose();
@@ -182,6 +205,18 @@ public sealed partial class SceneHost : IDisposable
         Device.Dispose();
     }
 
+    /// <summary>Reads the game's input map and gives the input actions it with the player's bindings over it, logging what it skips.</summary>
+    public void UseInputMap(string path)
+    {
+        InputMap map = Data.Load<InputMap>(path);
+        IReadOnlyList<string> problems = Bindings.Load(map);
+        foreach (string problem in problems)
+        {
+            LogSettingsProblem(Bindings.Path, problem);
+        }
+    }
+
+    /// <summary>Reads the project's settings, then the player's over them.</summary>
     private void LoadSettings()
     {
         string path = Path.Combine(_options.ContentFolder, SettingsFile.FileName);
@@ -189,6 +224,12 @@ public sealed partial class SceneHost : IDisposable
         foreach (string problem in problems)
         {
             LogSettingsProblem(path, problem);
+        }
+
+        IReadOnlyList<string> players = UserSettings.Load();
+        foreach (string problem in players)
+        {
+            LogSettingsProblem(UserSettings.Path, problem);
         }
     }
 

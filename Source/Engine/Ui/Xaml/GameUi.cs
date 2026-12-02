@@ -14,10 +14,13 @@ namespace FlickerVoid.Engine.Ui.Xaml;
 
 /// <summary>
 /// The game's interface, XAML controls drawn by NoesisGUI over the scene each frame at the window's size, with the window's mouse and
-/// keys handed to them; while the pointer is over a control it keeps the mouse's buttons from the game. The shown stages of
-/// <see cref="Stages"/> are rendered in the same frame and drawn over the controls at their views. Start <see cref="NoesisRuntime"/> first.
+/// the view's navigation handed to them; while the pointer is over a control it keeps the mouse's buttons from the game, and while a
+/// text box has the focus, the keys. The shown stages of <see cref="Stages"/> are rendered in the same frame and drawn over the controls
+/// at their views. The GPU times its drawing as Interface and the stages' as Stages, inside the timer open around it, and the XAML
+/// files saved in development are made again before each update (<see cref="AssemblyResources.ReloadSaved"/>). Start
+/// <see cref="NoesisRuntime"/> first.
 /// </summary>
-public sealed class GameUi : IFrameOverlay, IPointerCapture
+public sealed class GameUi : IFrameOverlay, IPointerCapture, IKeyboardCapture
 {
     private readonly IGameWindow _window;
     private readonly UiRenderer _renderer;
@@ -44,8 +47,11 @@ public sealed class GameUi : IFrameOverlay, IPointerCapture
 
     public bool CapturesPointer => Visible && View.CapturesPointer;
 
+    public bool CapturesKeyboard => Visible && View.CapturesKeyboard;
+
     public void Update(float deltaSeconds)
     {
+        AssemblyResources.ReloadSaved();
         if (!Visible)
         {
             return;
@@ -67,19 +73,13 @@ public sealed class GameUi : IFrameOverlay, IPointerCapture
             return;
         }
 
+        commands.BeginTimer("Interface");
         ITexture drawing = Surface.Draw(commands);
         _renderer.DrawLayer(commands, target, drawing, 0, 0);
-        if (Stages is null)
+        commands.EndTimer();
+        if (Stages is not null)
         {
-            return;
-        }
-
-        foreach (Stage stage in Stages.Stages)
-        {
-            if (stage.Draw(commands))
-            {
-                _renderer.DrawLayer(commands, target, stage.Texture!, stage.Area.X, stage.Area.Y);
-            }
+            DrawStages(commands, target, Stages);
         }
     }
 
@@ -88,5 +88,20 @@ public sealed class GameUi : IFrameOverlay, IPointerCapture
         _renderer.Dispose();
         Surface.Dispose();
         View.Dispose();
+    }
+
+    /// <summary>Renders the shown stages and draws each over the controls at its view, timed apart from them.</summary>
+    private void DrawStages(ICommandList commands, ITexture target, StageSystem stages)
+    {
+        commands.BeginTimer("Stages");
+        foreach (Stage stage in stages.Stages)
+        {
+            if (stage.Draw(commands))
+            {
+                _renderer.DrawLayer(commands, target, stage.Texture!, stage.Area.X, stage.Area.Y);
+            }
+        }
+
+        commands.EndTimer();
     }
 }
