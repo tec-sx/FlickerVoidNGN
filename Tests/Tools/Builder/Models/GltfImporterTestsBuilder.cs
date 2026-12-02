@@ -1,6 +1,8 @@
 using System.Numerics;
 using System.Text.Json.Nodes;
 
+using SharpGLTF;
+using SharpGLTF.Animations;
 using SharpGLTF.Geometry;
 using SharpGLTF.Geometry.VertexTypes;
 using SharpGLTF.Materials;
@@ -15,7 +17,8 @@ namespace FlickerVoid.Tools.Builder.Tests.Models;
 
 /// <summary>
 /// Builds glTF models in memory and imports them: triangles facing +Z, wound counter-clockwise as glTF requires. A moving
-/// joint makes the model skinned: a root joint at the origin and a child joint that every vertex follows fully.
+/// joint makes the model skinned: a root joint at the origin and a child joint that every vertex follows fully, which an
+/// animation called Move slides; eight joints make a chain from the root, every vertex weighted to all of them.
 /// </summary>
 internal sealed class GltfImporterTestsBuilder
 {
@@ -29,7 +32,11 @@ internal sealed class GltfImporterTestsBuilder
     private Matrix4x4 _nodeTransform = Matrix4x4.Identity;
     private Vector4 _baseColor = Vector4.One;
     private bool _textured;
-    private (Vector3 From, Vector3 To, float Seconds)? _movingJoint;
+    private (float Step, Vector3[] Offsets)? _movingJoint;
+    private bool _childFirst;
+    private bool _eightJoints;
+    private string? _skinning;
+    private Matrix4x4? _armature;
     private (string Parent, string Child, string? Part)? _nodes;
 
     public GltfImporterTestsBuilder WithTriangle()
@@ -71,7 +78,41 @@ internal sealed class GltfImporterTestsBuilder
     /// <summary>Skins the model to a joint that an animation called Move slides from one offset to another.</summary>
     public GltfImporterTestsBuilder WithMovingJoint(Vector3 from, Vector3 to, float seconds)
     {
-        _movingJoint = (from, to, seconds);
+        return WithMovingJoint(seconds, from, to);
+    }
+
+    /// <summary>Skins the model to a joint that an animation called Move slides through the offsets, a key every step.</summary>
+    public GltfImporterTestsBuilder WithMovingJoint(float step, params Vector3[] offsets)
+    {
+        _movingJoint = (step, offsets);
+        return this;
+    }
+
+    /// <summary>Lists the skin's joints child first, as some exporters do, so the importer has to put the root before it.</summary>
+    public GltfImporterTestsBuilder WithJointsChildFirst()
+    {
+        _childFirst = true;
+        return this;
+    }
+
+    /// <summary>Skins every vertex to a chain of eight joints, weighted 8, 7 and so on down to 1 along it.</summary>
+    public GltfImporterTestsBuilder WithEightJoints()
+    {
+        _eightJoints = true;
+        return this;
+    }
+
+    /// <summary>Hangs the moving joint's root under a node that is not a joint, as Blender's armature object.</summary>
+    public GltfImporterTestsBuilder WithArmature(Matrix4x4 transform)
+    {
+        _armature = transform;
+        return this;
+    }
+
+    /// <summary>Gives the skinned mesh an <c>fv_skinning</c> property.</summary>
+    public GltfImporterTestsBuilder WithSkinning(string method)
+    {
+        _skinning = method;
         return this;
     }
 
@@ -98,14 +139,37 @@ internal sealed class GltfImporterTestsBuilder
         }
 
         SceneBuilder scene = new();
-        if (_movingJoint is { } joint)
+        if (_eightJoints)
+        {
+            AddEightJointMesh(scene, material);
+        }
+        else if (_movingJoint is { } joint)
         {
             NodeBuilder root = new("Root");
+            if (_armature is { } armatureTransform)
+            {
+                NodeBuilder armature = new("Armature") { LocalMatrix = armatureTransform };
+                root = armature.CreateNode("Root");
+            }
+
             NodeBuilder moving = root.CreateNode("Moving");
-            moving.UseTranslation("Move").WithPoint(0, joint.From).WithPoint(joint.Seconds, joint.To);
+            CurveBuilder<Vector3> curve = moving.UseTranslation("Move");
+            for (int key = 0; key < joint.Offsets.Length; key++)
+            {
+                curve.SetPoint(key * joint.Step, joint.Offsets[key]);
+            }
+
             VertexJoints4 skin = new(1);
+            NodeBuilder[] joints = [root, moving];
+            if (_childFirst)
+            {
+                skin = new VertexJoints4(0);
+                joints = [moving, root];
+            }
+
             MeshBuilder<VertexPositionNormal, VertexTexture1, VertexJoints4> skinnedMesh = BuildMesh(material, skin);
-            scene.AddSkinnedMesh(skinnedMesh, Matrix4x4.Identity, root, moving);
+            SetSkinning(skinnedMesh);
+            scene.AddSkinnedMesh(skinnedMesh, Matrix4x4.Identity, joints);
         }
         else
         {
@@ -140,6 +204,30 @@ internal sealed class GltfImporterTestsBuilder
     {
         ModelData data = BuildData();
         return data.Parts;
+    }
+
+    private void AddEightJointMesh(SceneBuilder scene, MaterialBuilder material)
+    {
+        NodeBuilder[] joints = new NodeBuilder[8];
+        joints[0] = new NodeBuilder("Joint0");
+        for (int joint = 1; joint < joints.Length; joint++)
+        {
+            joints[joint] = joints[joint - 1].CreateNode($"Joint{joint}");
+        }
+
+        (int Joint, float Weight)[] bindings = [.. Enumerable.Range(0, 8).Select(static joint => (joint, 8f - joint))];
+        VertexJoints8 skin = new(bindings);
+        MeshBuilder<VertexPositionNormal, VertexTexture1, VertexJoints8> mesh = BuildMesh(material, skin);
+        SetSkinning(mesh);
+        scene.AddSkinnedMesh(mesh, Matrix4x4.Identity, joints);
+    }
+
+    private void SetSkinning(BaseBuilder mesh)
+    {
+        if (_skinning is not null)
+        {
+            mesh.Extras = new JsonObject { [GltfImporter.SkinningProperty] = _skinning };
+        }
     }
 
     /// <summary>The first triangle's corners in index order.</summary>

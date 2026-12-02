@@ -1,6 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
+using FlickerVoid.Engine.Animation.Animators;
+using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Skeletons;
 using FlickerVoid.Engine.Runtime.Serialization;
 
@@ -16,4 +18,6 @@ namespace FlickerVoid.Engine.Animation.Serialization;
     UseStringEnumConverter = true,
     Converters = [typeof(Vector3JsonConverter), typeof(QuaternionJsonConverter)])]
 [JsonSerializable(typeof(SkeletonFile))]
+[JsonSerializable(typeof(ClipFile))]
+[JsonSerializable(typeof(MeshAnimator))]
 public sealed partial class AnimationJsonContext : JsonSerializerContext;

@@ -69,7 +69,7 @@ internal sealed class MeshLibrary : IDisposable
         }
 
         GpuMeshPart[] uploaded = [.. made.Model.Parts.Select(part => Upload(part, mesh))];
-        GpuModel model = new(uploaded, made.Model.Animations);
+        GpuModel model = new(uploaded);
         _models.Add(mesh, new Made(model, files));
         return model;
     }
@@ -131,12 +131,10 @@ internal sealed class MeshLibrary : IDisposable
         IBuffer vertices = _device.CreateBuffer(vertexDescription, vertexData);
         IBuffer indices = _device.CreateBuffer(indexDescription, indexData);
 
-        IBuffer? skin = null;
-        if (part.Skin is not null)
+        GpuSkin? skin = null;
+        if (part.Skin is { } skinData)
         {
-            byte[] skinData = MemoryMarshal.AsBytes(part.Skin.AsSpan()).ToArray();
-            BufferDescription skinDescription = new(skinData.Length, BufferUsage.ShaderRead) { Name = $"{name} skin" };
-            skin = _device.CreateBuffer(skinDescription, skinData);
+            skin = UploadSkin(skinData, name);
         }
 
         ITexture? texture = null;
@@ -154,5 +152,24 @@ internal sealed class MeshLibrary : IDisposable
         }
 
         return new GpuMeshPart(vertices, part.Vertices.Length, indices, part.Indices.Length, skin, texture, part.Material.BaseColor, bounds);
+    }
+
+    /// <summary>The skin's bytes, then a mixed part's blend bytes from the next four-byte boundary, in one buffer.</summary>
+    private GpuSkin UploadSkin(SkinData skin, string name)
+    {
+        int blendsOffset = (skin.Data.Length + 3) / 4 * 4;
+        int blendsLength = 0;
+        if (skin.Blends is not null)
+        {
+            blendsLength = (skin.Blends.Length + 3) / 4 * 4;
+        }
+
+        byte[] data = new byte[Math.Max(blendsOffset + blendsLength, 4)];
+        skin.Data.CopyTo(data, 0);
+        skin.Blends?.CopyTo(data, blendsOffset);
+        BufferDescription description = new(data.Length, BufferUsage.ShaderRead) { Name = $"{name} skin" };
+        IBuffer buffer = _device.CreateBuffer(description, data);
+        int jointCount = skin.CountJoints();
+        return new GpuSkin(buffer, skin.Influences, skin.Method, (uint)blendsOffset, jointCount);
     }
 }

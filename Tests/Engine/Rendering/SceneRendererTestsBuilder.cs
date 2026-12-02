@@ -40,6 +40,9 @@ internal sealed class SceneRendererTestsBuilder : IDisposable
     private readonly string _contentFolder;
     private readonly ContentManager _content;
     private readonly Game _game;
+    private readonly SkinPalette _skins = new();
+    private readonly Dictionary<string, PosedJoint[]> _poses = [];
+    private readonly Dictionary<string, PosedJoint[]> _posed = [];
     private IGraphicsDevice? _device;
     private SceneRenderer? _renderer;
     // One command list for every frame, as a window's are reused, so each frame can read the GPU timers of the one before.
@@ -179,11 +182,27 @@ internal sealed class SceneRendererTestsBuilder : IDisposable
         return this;
     }
 
-    /// <summary>Moves every animated mesh's animation to the given time, as the animation system would between frames.</summary>
-    public SceneRendererTestsBuilder WithAnimationTime(float time)
+    /// <summary>
+    /// Poses the scene's entity of that name in every frame from now on, as the animation module would: its model's joints, in
+    /// order, changed in the palette when they differ from the frame before's.
+    /// </summary>
+    public SceneRendererTestsBuilder WithPose(string name, params PosedJoint[] joints)
     {
-        QueryDescription animated = new QueryDescription().WithAll<MeshAnimator>();
-        _game.World.Query(in animated, (ref MeshAnimator animator) => animator.Time = time);
+        _poses[name] = joints;
+        return this;
+    }
+
+    /// <summary>Poses the entity with its model's first joint still and its second moved by <paramref name="offset"/>.</summary>
+    public SceneRendererTestsBuilder WithSecondJointAt(string name, Vector3 offset)
+    {
+        PosedJoint moved = PosedJoint.Moved(offset);
+        return WithPose(name, PosedJoint.Still, moved);
+    }
+
+    /// <summary>Stops posing the entity, so it draws in its bind pose, as one the animation module did not gather.</summary>
+    public SceneRendererTestsBuilder WithoutPose(string name)
+    {
+        _poses.Remove(name);
         return this;
     }
 
@@ -269,6 +288,7 @@ internal sealed class SceneRendererTestsBuilder : IDisposable
         using IBuffer readback = device.CreateBuffer(readbackDescription);
         _commands ??= device.CreateCommandList();
         ICommandList commands = _commands;
+        PoseSkins();
 
         commands.Begin();
         renderer.Render(commands, _game.World, color);
@@ -465,6 +485,7 @@ internal sealed class SceneRendererTestsBuilder : IDisposable
             _renderer = new SceneRenderer(device, _content, PixelFormat.Rgba8UNorm);
             SceneRendererSetup setup = _game.Services.GetService<SceneRendererSetup>()!;
             setup.Apply(_renderer);
+            _renderer.Skins = _skins;
         }
 
         return _renderer;
@@ -499,6 +520,40 @@ internal sealed class SceneRendererTestsBuilder : IDisposable
         }
 
         return bytes;
+    }
+
+    // Reserves every posed entity's room in the palette, then fills each joint as a dual quaternion beside its scale.
+    private void PoseSkins()
+    {
+        _skins.Begin();
+        List<(PosedJoint[] Joints, SkinPose Pose)> rooms = [];
+        foreach ((string name, PosedJoint[] joints) in _poses)
+        {
+            Entity entity = FindNamed(name);
+            bool changed = !_posed.TryGetValue(name, out PosedJoint[]? before) || !before.SequenceEqual(joints);
+            bool scaled = joints.Any(static joint => joint.Scale != Vector3.One);
+            SkinPose pose = _skins.Reserve(entity.Id, joints.Length, scaled, changed);
+            rooms.Add((joints, pose));
+            _posed[name] = joints;
+        }
+
+        foreach ((PosedJoint[] joints, SkinPose pose) in rooms)
+        {
+            Span<Vector4> room = _skins.GetJoints(pose);
+            Span<Vector4> scales = _skins.GetScales(pose);
+            for (int joint = 0; joint < joints.Length; joint++)
+            {
+                PosedJoint posed = joints[joint];
+                Quaternion moved = new(posed.Translation, 0);
+                Quaternion dual = moved * posed.Rotation * 0.5f;
+                room[joint * 2] = new Vector4(posed.Rotation.X, posed.Rotation.Y, posed.Rotation.Z, posed.Rotation.W);
+                room[(joint * 2) + 1] = new Vector4(dual.X, dual.Y, dual.Z, dual.W);
+                if (!scales.IsEmpty)
+                {
+                    scales[joint] = new Vector4(posed.Scale, 0);
+                }
+            }
+        }
     }
 
     private Entity FindNamed(string name)

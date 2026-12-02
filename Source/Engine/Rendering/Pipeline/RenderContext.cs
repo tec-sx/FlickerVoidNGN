@@ -116,6 +116,12 @@ public sealed class RenderContext
     /// <summary>Turns the scene's mesh names into models.</summary>
     public MeshSources Meshes { get; internal set; } = null!;
 
+    /// <summary>The frame's posed skins; null draws skinned meshes in their bind pose.</summary>
+    public SkinPalette? Skins { get; internal set; }
+
+    /// <summary>The most joints that move a skinned vertex: 1, 2, 4 or 8.</summary>
+    public int MaxSkinWeights { get; internal set; } = SkinData.MostInfluences;
+
     /// <summary>What the frame drew and culled so far.</summary>
     public RenderStatistics Statistics { get; } = new();
 

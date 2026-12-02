@@ -1,0 +1,40 @@
+using FlickerVoid.Engine.Animation.Clips;
+
+namespace FlickerVoid.Engine.Animation.Skeletons;
+
+/// <summary>
+/// A skinned model's rig, as the content build bakes it beside the model (<c>Name.fvrig</c>): its joints, each after its parent,
+/// in the order its skin names them; their rest pose in parent space; the inverse of each joint's place in the model's bind pose,
+/// which takes a vertex from the bind pose into the joint's space; and the model's own takes, compressed.
+/// </summary>
+public sealed class Rig
+{
+    public const string Extension = ".fvrig";
+
+    public required string[] Names { get; init; }
+
+    /// <summary>Each joint's parent, -1 for a root, always before it.</summary>
+    public required int[] Parents { get; init; }
+
+    public required JointTransform[] Rest { get; init; }
+
+    public required JointTransform[] InverseBinds { get; init; }
+
+    public Clip[] Takes { get; init; } = [];
+
+    public int JointCount => Names.Length;
+
+    /// <summary>The rig's file beside a model: <c>Fox.glb</c>'s is <c>Fox.fvrig</c>.</summary>
+    public static string GetPath(string model) => Path.ChangeExtension(model, Extension);
+
+    /// <summary>The take of that name, or the first take for none; null when there is no such take.</summary>
+    public Clip? FindTake(string? name)
+    {
+        if (name is null)
+        {
+            return Takes.FirstOrDefault();
+        }
+
+        return Array.Find(Takes, take => take.Name == name);
+    }
+}

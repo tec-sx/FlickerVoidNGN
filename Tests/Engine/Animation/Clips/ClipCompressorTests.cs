@@ -1,6 +1,7 @@
 using System.Numerics;
 
 using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.Engine.Animation.Compression;
 using FlickerVoid.Engine.Animation.Poses;
 using FlickerVoid.Engine.Animation.Skeletons;
 
@@ -105,6 +106,17 @@ public class ClipCompressorTests
         clip.RootFrames.Should().HaveCount(clip.FrameCount);
         clip.Speed.Should().BeApproximately(1.5f, 0.05f);
         clip.TurnRate.Should().BeApproximately(0.3f, 1e-3f);
+    }
+
+    [Fact]
+    public void LeavesTheMotionOfARigRootedAtItsHipsInThePose()
+    {
+        RawClip raw = ClipCompressorTestsBuilder.HipsRootedWalk(speed: 1.5f);
+
+        Clip clip = ClipCompressor.Compress(raw, new ClipOptions { RootMotion = RootMotionMode.Mover });
+
+        clip.RootFrames.Should().BeNull("a root at the hips carries the whole body, so taking its motion out would leave the body behind");
+        clip.GetKind(0, TrackPart.Translation).Should().Be(TrackKind.Animated);
     }
 
     [Fact]

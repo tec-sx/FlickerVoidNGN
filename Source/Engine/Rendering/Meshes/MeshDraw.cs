@@ -28,4 +28,8 @@ internal readonly record struct MeshDraw(
     MeshFlags Flags,
     Bounds? Bounds,
     bool InView,
-    InstancedDraw? Instanced = null);
+    InstancedDraw? Instanced = null)
+{
+    /// <summary>Whether skinning writes the part's vertices this frame; a posed part whose pose did not change keeps them.</summary>
+    public bool Skinned { get; init; }
+}

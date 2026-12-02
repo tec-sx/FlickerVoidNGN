@@ -66,7 +66,7 @@ public sealed partial class VehicleLook
             list.Add(moved);
         }
 
-        Dictionary<string, ModelData> bound = meshes.ToDictionary(pair => pair.Key, pair => new ModelData(pair.Value, []));
+        Dictionary<string, ModelData> bound = meshes.ToDictionary(pair => pair.Key, pair => new ModelData(pair.Value));
         List<string> greyboxed = [.. parts.Select(part => part.Id).Where(id => !bound.ContainsKey(id))];
         return new VehicleLook(bound, unmatched, greyboxed);
     }

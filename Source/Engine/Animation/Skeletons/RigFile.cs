@@ -1,0 +1,84 @@
+using System.Runtime.InteropServices;
+using System.Text;
+
+using FlickerVoid.Engine.Animation.Clips;
+
+namespace FlickerVoid.Engine.Animation.Skeletons;
+
+/// <summary>Reads and writes a rig as the content build bakes it (<c>Name.fvrig</c>): its joints, then its takes, little-endian.</summary>
+public static class RigFile
+{
+    private const uint Magic = 0x47495246;
+    private const int Version = 1;
+
+    public static void Write(Rig rig, Stream stream)
+    {
+        using BinaryWriter writer = new(stream, Encoding.UTF8, leaveOpen: true);
+        writer.Write(Magic);
+        writer.Write(Version);
+        writer.Write(rig.JointCount);
+        for (int joint = 0; joint < rig.JointCount; joint++)
+        {
+            writer.Write(rig.Names[joint]);
+            writer.Write(rig.Parents[joint]);
+        }
+
+        WriteTransforms(writer, rig.Rest);
+        WriteTransforms(writer, rig.InverseBinds);
+        writer.Write(rig.Takes.Length);
+        writer.Flush();
+        foreach (Clip take in rig.Takes)
+        {
+            ClipBinary.Write(take, stream);
+        }
+    }
+
+    public static Rig Read(Stream stream)
+    {
+        using BinaryReader reader = new(stream, Encoding.UTF8, leaveOpen: true);
+        if (reader.ReadUInt32() != Magic)
+        {
+            throw new InvalidDataException("Not a rig.");
+        }
+
+        int version = reader.ReadInt32();
+        if (version != Version)
+        {
+            throw new InvalidDataException($"The rig is version {version}; this engine reads version {Version}. Build the content again.");
+        }
+
+        int jointCount = reader.ReadInt32();
+        string[] names = new string[jointCount];
+        int[] parents = new int[jointCount];
+        for (int joint = 0; joint < jointCount; joint++)
+        {
+            names[joint] = reader.ReadString();
+            parents[joint] = reader.ReadInt32();
+        }
+
+        JointTransform[] rest = ReadTransforms(reader, jointCount);
+        JointTransform[] inverseBinds = ReadTransforms(reader, jointCount);
+        int takeCount = reader.ReadInt32();
+        Clip[] takes = new Clip[takeCount];
+        for (int take = 0; take < takeCount; take++)
+        {
+            takes[take] = ClipBinary.Read(stream);
+        }
+
+        return new Rig { Names = names, Parents = parents, Rest = rest, InverseBinds = inverseBinds, Takes = takes };
+    }
+
+    private static void WriteTransforms(BinaryWriter writer, JointTransform[] transforms)
+    {
+        ReadOnlySpan<byte> bytes = MemoryMarshal.AsBytes(transforms.AsSpan());
+        writer.Write(bytes);
+    }
+
+    private static JointTransform[] ReadTransforms(BinaryReader reader, int count)
+    {
+        JointTransform[] transforms = new JointTransform[count];
+        Span<byte> bytes = MemoryMarshal.AsBytes(transforms.AsSpan());
+        reader.BaseStream.ReadExactly(bytes);
+        return transforms;
+    }
+}

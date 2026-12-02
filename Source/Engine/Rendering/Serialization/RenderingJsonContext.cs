@@ -26,7 +26,6 @@ namespace FlickerVoid.Engine.Rendering.Serialization;
 [JsonSerializable(typeof(Camera))]
 [JsonSerializable(typeof(MainCamera))]
 [JsonSerializable(typeof(MeshRenderer))]
-[JsonSerializable(typeof(MeshAnimator))]
 [JsonSerializable(typeof(PointLight))]
 [JsonSerializable(typeof(SpotLight))]
 [JsonSerializable(typeof(IrradianceVolume))]

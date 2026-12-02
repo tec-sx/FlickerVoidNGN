@@ -8,16 +8,16 @@ namespace FlickerVoid.Engine.Rendering.Tests;
 
 /// <summary>
 /// Builds models as the content build bakes them: a quad facing +Z, wound clockwise, with a base color and an optional
-/// texture. A moving joint skins every vertex fully to a second joint that an animation called Move slides.
+/// texture, and optionally skinned, every vertex to the same joints, which a test poses through the palette.
 /// </summary>
 internal sealed class TestModelBuilder
 {
-    private const string AnimationName = "Move";
-
     private float _size = 1;
     private Vector4 _baseColor = Vector4.One;
     private DdsImage? _texture;
-    private (Vector3 From, Vector3 To, float Seconds)? _movingJoint;
+    private int[]? _joints;
+    private float[] _weights = [];
+    private SkinMethod _method;
 
     /// <summary>Covers the square from -size to size in X and Y, with uvs from the top left.</summary>
     public TestModelBuilder WithQuad(float size)
@@ -40,9 +40,21 @@ internal sealed class TestModelBuilder
         return this;
     }
 
-    public TestModelBuilder WithMovingJoint(Vector3 from, Vector3 to, float seconds)
+    /// <summary>Skins every vertex fully to the second of two joints.</summary>
+    public TestModelBuilder WithSecondJoint()
     {
-        _movingJoint = (from, to, seconds);
+        return WithJoints([1, 0, 0, 0], [1, 0, 0, 0], SkinMethod.DualQuaternion);
+    }
+
+    /// <summary>
+    /// Skins every vertex to the same joints by the same weights, 4 or 8 of them, blended by the method; a mixed part blends
+    /// half and half.
+    /// </summary>
+    public TestModelBuilder WithJoints(int[] joints, float[] weights, SkinMethod method)
+    {
+        _joints = joints;
+        _weights = weights;
+        _method = method;
         return this;
     }
 
@@ -58,31 +70,29 @@ internal sealed class TestModelBuilder
         uint[] indices = [0, 2, 1, 0, 3, 2];
         MaterialData material = new(_baseColor, _texture);
         MeshPart part = new(vertices, indices, material);
-        if (_movingJoint is not { } joint)
+        if (_joints is null)
         {
-            return new ModelData([part], []);
+            return new ModelData([part]);
         }
 
-        SkinVertex followsSecondJoint = new(1, 0, 0, 0, new Vector4(1, 0, 0, 0));
-        SkinVertex[] skin = [.. Enumerable.Repeat(followsSecondJoint, vertices.Length)];
+        int influences = _joints.Length;
+        int[] joints = new int[vertices.Length * influences];
+        float[] weights = new float[vertices.Length * influences];
+        for (int vertex = 0; vertex < vertices.Length; vertex++)
+        {
+            _joints.CopyTo(joints, vertex * influences);
+            _weights.CopyTo(weights, vertex * influences);
+        }
+
+        SkinData packed = SkinData.Pack(influences, joints, weights);
+        byte[]? blends = null;
+        if (_method == SkinMethod.Mixed)
+        {
+            blends = [.. Enumerable.Repeat((byte)128, vertices.Length)];
+        }
+
+        SkinData skin = packed with { Method = _method, Blends = blends };
         MeshPart skinned = part with { Skin = skin };
-        AnimationClip clip = BakeMove(joint.From, joint.To, joint.Seconds);
-        return new ModelData([skinned], [clip]);
-    }
-
-    private static AnimationClip BakeMove(Vector3 from, Vector3 to, float seconds)
-    {
-        const int jointCount = 2;
-        int frameCount = (int)MathF.Ceiling(seconds * AnimationClip.FrameRate) + 1;
-        Matrix4x4[] frames = new Matrix4x4[frameCount * jointCount];
-        for (int frame = 0; frame < frameCount; frame++)
-        {
-            float time = MathF.Min(frame / AnimationClip.FrameRate, seconds);
-            Vector3 offset = Vector3.Lerp(from, to, time / seconds);
-            frames[frame * jointCount] = Matrix4x4.Identity;
-            frames[(frame * jointCount) + 1] = Matrix4x4.CreateTranslation(offset);
-        }
-
-        return new AnimationClip(AnimationName, seconds, jointCount, frames);
+        return new ModelData([skinned]);
     }
 }

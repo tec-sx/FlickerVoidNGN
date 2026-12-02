@@ -40,7 +40,7 @@ internal sealed class VehiclePanelViewModelTestsBuilder : IDisposable
         }
 
         VehicleFile car = VehicleFile.Create(VehicleType.Car);
-        ModelData model = new(parts, []);
+        ModelData model = new(parts);
         VehicleLook look = VehicleLook.Bind(car, model);
         Looks.FindLook(VehicleDocumentTestsBuilder.Van).Returns(look);
     }

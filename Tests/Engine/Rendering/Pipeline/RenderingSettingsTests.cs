@@ -86,6 +86,21 @@ public sealed class RenderingSettingsTests : IDisposable
         renderer.DebugView.Should().Be(DebugView.Depth);
     }
 
+    [Theory]
+    [InlineData(4, 4)]
+    [InlineData(0, 1)]
+    [InlineData(12, 8)]
+    public void SkinsWithAsManyWeightsAsItsVariableAllowsFromOneToEight(int value, int weights)
+    {
+        RenderingSettings settings = _builder.BuildSettings();
+        SceneRenderer renderer = _builder.BuildRenderer();
+        settings.SkinWeights.Value = value;
+
+        settings.Apply(renderer);
+
+        renderer.MaxSkinWeights.Should().Be(weights);
+    }
+
     [Fact]
     public void TheViewportTakesItsOwnUpscaling()
     {

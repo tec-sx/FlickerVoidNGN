@@ -77,7 +77,7 @@ public static class ClipCompressor
 
         public void ExtractRootMotion()
         {
-            if (_options.RootMotion == RootMotionMode.None || _joints == 0 || _raw.Parents[0] >= 0)
+            if (_options.RootMotion == RootMotionMode.None || _joints == 0 || _raw.Parents[0] >= 0 || !HasGroundRoot())
             {
                 return;
             }
@@ -284,6 +284,24 @@ public static class ClipCompressor
                 Curves = MakeCurves(),
                 Tags = [.. _options.Tags],
             };
+        }
+
+        /// <summary>
+        /// Whether the first joint is a root on the ground, such as the Mannequin's root between the feet, whose motion is the
+        /// character's: no higher than a quarter of the hips. A rig whose first joint is the hips leaves its motion in the pose.
+        /// </summary>
+        private bool HasGroundRoot()
+        {
+            int height = Skeleton.FindHeightJoint(_raw.Joints, _raw.Parents);
+            if (height == 0)
+            {
+                return false;
+            }
+
+            JointTransform[] modelRest = ToModel(_raw.Rest, _raw.Parents);
+            float hips = MathF.Abs(modelRest[height].Translation.Y);
+            float root = MathF.Abs(modelRest[0].Translation.Y);
+            return root <= hips * 0.25f;
         }
 
         /// <summary>How far out each joint's points are measured: 3 cm, or as far as its farthest child joint at rest.</summary>

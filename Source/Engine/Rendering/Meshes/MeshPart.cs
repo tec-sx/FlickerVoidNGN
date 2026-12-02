@@ -8,8 +8,8 @@ namespace FlickerVoid.Engine.Rendering.Meshes;
 /// </summary>
 public sealed record MeshPart(MeshVertex[] Vertices, uint[] Indices, MaterialData Material)
 {
-    /// <summary>One entry per vertex, or null for a rigid part.</summary>
-    public SkinVertex[]? Skin { get; init; }
+    /// <summary>The joints and weights of every vertex, or null for a rigid part.</summary>
+    public SkinData? Skin { get; init; }
 
     /// <summary>
     /// The name of the glTF node the part was read from, then of each node it hangs under, innermost first; a node's <c>fv_part</c>

@@ -25,6 +25,6 @@ public static class SolidModel
 
         MaterialData material = new(color, null);
         MeshPart part = new(vertices, triangles.Indices, material);
-        return new ModelData([part], []);
+        return new ModelData([part]);
     }
 }

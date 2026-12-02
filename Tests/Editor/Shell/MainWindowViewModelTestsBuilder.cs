@@ -181,7 +181,7 @@ internal sealed class MainWindowViewModelTestsBuilder : IDisposable
         MeshVertex[] vertices = [new(Vector3.Zero, Vector3.UnitZ, Vector2.Zero), new(Vector3.UnitX, Vector3.UnitZ, Vector2.UnitX), new(Vector3.UnitY, Vector3.UnitZ, Vector2.UnitY)];
         MaterialData material = new(Vector4.One, null);
         MeshPart part = new(vertices, [0, 2, 1], material) { Nodes = [node] };
-        ModelData look = new([part], []);
+        ModelData look = new([part]);
         string path = VehicleLook.GetBuiltPath(vehiclePath);
         string fullPath = _scene.Content.GetFullPath(path);
         using (FileStream stream = File.Create(fullPath))

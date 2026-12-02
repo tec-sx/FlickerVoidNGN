@@ -2,6 +2,7 @@ using System.Drawing;
 
 using Arch.Core;
 
+using FlickerVoid.Engine.Animation.Frames;
 using FlickerVoid.Engine.Graphics.Commands;
 using FlickerVoid.Engine.Graphics.Devices;
 using FlickerVoid.Engine.Graphics.Textures;
@@ -11,7 +12,7 @@ using FlickerVoid.Engine.Rendering.Meshes;
 using FlickerVoid.Engine.Rendering.Moods;
 using FlickerVoid.Engine.Rendering.Serialization;
 using FlickerVoid.Engine.Runtime.Content;
-using FlickerVoid.Engine.Runtime.Loop;
+using FlickerVoid.Engine.Runtime.Jobs;
 using FlickerVoid.Engine.Runtime.Scenes;
 
 using Microsoft.Extensions.Logging;
@@ -32,7 +33,7 @@ public sealed class Stage : IDisposable
     private readonly IGraphicsDevice _device;
     private readonly SceneLoader _loader;
     private readonly SceneRenderer _renderer;
-    private readonly MeshAnimationSystem _animation;
+    private readonly AnimationSystem _animation;
 
     public Stage(IGraphicsDevice device, IContentManager content, ISceneSpawner spawner, string scene, ILoggerFactory loggerFactory)
     {
@@ -48,7 +49,9 @@ public sealed class Stage : IDisposable
             _renderer.Mood = file.ToMood();
         }
 
-        _animation = new MeshAnimationSystem(World);
+        SkinPalette skins = new();
+        _renderer.Skins = skins;
+        _animation = new AnimationSystem(World, skins, () => content, () => Jobs.Inline);
     }
 
     public World World { get; } = World.Create();
@@ -68,8 +71,7 @@ public sealed class Stage : IDisposable
     public void Update(float seconds)
     {
         TurntableSystem.Spin(World, seconds);
-        TimeSpan elapsed = TimeSpan.FromSeconds(seconds);
-        _animation.Update(new GameTime(elapsed, elapsed, 1));
+        _animation.Play(seconds);
     }
 
     /// <summary>Renders the stage into <see cref="Texture"/> with the frame's commands while it is shown; false when hidden or empty.</summary>
@@ -91,6 +93,7 @@ public sealed class Stage : IDisposable
         _device.WaitIdle();
         Texture?.Dispose();
         _renderer.Dispose();
+        _animation.Dispose();
         _loader.Dispose();
         World.Destroy(World);
     }

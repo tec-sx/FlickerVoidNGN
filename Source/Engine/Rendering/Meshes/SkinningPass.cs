@@ -13,8 +13,9 @@ using FlickerVoid.Engine.Runtime.Geometry;
 namespace FlickerVoid.Engine.Rendering.Meshes;
 
 /// <summary>
-/// Turns the scene's meshes into draws, posing animated ones and culling those wholly outside the view, with where each mesh
-/// stood and how it was posed in the frame before, then runs the skinning compute work that writes their posed vertex buffers.
+/// Turns the scene's meshes into draws, posing skinned ones as the frame's <see cref="SkinPalette"/> holds them and culling those
+/// wholly outside the view, with where each mesh stood and how it was posed in the frame before, then runs the skinning compute
+/// work that writes their posed vertex buffers.
 /// </summary>
 internal sealed class SkinningPass : IRenderPass
 {
@@ -39,9 +40,9 @@ internal sealed class SkinningPass : IRenderPass
         {
             GpuModel model = _meshes.Get(mesh.Mesh, context.Meshes);
             PosedVertices? posed = null;
-            if (mesh.Animator is MeshAnimator animator)
+            if (model.IsSkinned && context.Skins is { } skins)
             {
-                posed = _skinner.Pose(mesh.Id, model, animator);
+                posed = _skinner.Pose(mesh.Id, model, skins);
             }
 
             Matrix4x4 previousWorld = _previousWorlds.Remember(mesh.Id, mesh.World);
@@ -51,7 +52,7 @@ internal sealed class SkinningPass : IRenderPass
 
     public void Execute(RenderContext context)
     {
-        _skinner.Dispatch(context.Commands, context.FrameSlot);
+        _skinner.Dispatch(context.Commands, context.FrameSlot, context.Skins, context.MaxSkinWeights);
     }
 
     public void Dispose()
@@ -84,10 +85,12 @@ internal sealed class SkinningPass : IRenderPass
             GpuMeshPart part = model.Parts[index];
             IBuffer vertices = part.Vertices;
             IBuffer previousVertices = part.Vertices;
+            bool skinned = false;
             if (posed is { } pose)
             {
                 vertices = pose.Current[index];
                 previousVertices = pose.Previous[index];
+                skinned = pose.Skinned && part.Skin is not null;
             }
 
             string? materialPath = null;
@@ -110,7 +113,7 @@ internal sealed class SkinningPass : IRenderPass
             }
 
             bool inView = IsInView(context.Statistics, mesh.Flags, bounds, view);
-            context.Draws.Add(new MeshDraw(mesh.Id, mesh.World, previousWorld, part, vertices, previousVertices, material, outline, mesh.Flags, bounds, inView));
+            context.Draws.Add(new MeshDraw(mesh.Id, mesh.World, previousWorld, part, vertices, previousVertices, material, outline, mesh.Flags, bounds, inView) { Skinned = skinned });
         }
     }
 }

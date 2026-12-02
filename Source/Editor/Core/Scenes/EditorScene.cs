@@ -2,6 +2,7 @@ using Arch.Core;
 
 using FlickerVoid.Editor.Core.Selection;
 using FlickerVoid.Editor.Core.Undo;
+using FlickerVoid.Engine.Animation;
 using FlickerVoid.Engine.Flow;
 using FlickerVoid.Engine.Platform.Input;
 using FlickerVoid.Engine.Rendering;
@@ -62,6 +63,9 @@ public sealed partial class EditorScene : IDisposable
 
     /// <summary>Turns the world's mesh names into models with the sources the game's modules added; replaced with the game.</summary>
     public MeshSources Meshes => Game.Services.GetService<MeshSources>()!;
+
+    /// <summary>The posed skins of the edited world's characters, which the viewport's renderers draw.</summary>
+    public SkinPalette Skins => Game.Services.GetService<SkinPalette>()!;
 
     /// <summary>The entity the viewport and the inspector work on.</summary>
     public EditorSelection Selection { get; } = new();
@@ -214,7 +218,7 @@ public sealed partial class EditorScene : IDisposable
         Picker.Dispose();
     }
 
-    /// <summary>A game over the content with what the editor shows (rendering, flows, input, vehicles, buildings and foliage), then the project's modules.</summary>
+    /// <summary>A game over the content with what the editor shows (rendering, animation, flows, input, vehicles, buildings and foliage), then the project's modules.</summary>
     private static Game CreateGame(ILoggerFactory loggerFactory, IContentManager content, IReadOnlyList<IGameModule> modules)
     {
         Game game = new(loggerFactory);
@@ -222,6 +226,7 @@ public sealed partial class EditorScene : IDisposable
         {
             game.Services.AddService(content);
             game.AddRendering();
+            game.AddAnimation();
             game.AddFlow();
             game.AddInput();
             game.AddVehicles();

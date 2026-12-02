@@ -1,5 +1,6 @@
 using System.Numerics;
 
+using FlickerVoid.Engine.Animation.Skeletons;
 using FlickerVoid.Engine.Rendering.Meshes;
 
 namespace FlickerVoid.Tools.Builder.Tests.Models;
@@ -26,9 +27,23 @@ public sealed class ModelImporterTests : IDisposable
         ModelData model = _files.ReadOutput("Props/Crate.fvmodel");
         MeshPart part = model.Parts.Should().ContainSingle().Subject;
         part.Indices.Should().HaveCount(6);
-        part.Skin.Should().HaveCount(part.Vertices.Length);
+        part.Skin!.VertexCount.Should().Be(part.Vertices.Length);
         part.Material.BaseColor.Should().Be(orange);
-        model.Animations.Should().ContainSingle().Which.Name.Should().Be("Move");
+        Rig rig = _files.ReadRig("Props/Crate.fvrig");
+        rig.Names.Should().Equal("Root", "Moving");
+        rig.Takes.Should().ContainSingle().Which.Name.Should().Be("Move");
+    }
+
+    [Fact]
+    public void LeavesNoRigBesideARigidModel()
+    {
+        _files.WithGlb("Props/Crate.glb", static model => model.WithQuad(1));
+        AssetBuilder builder = _files.Build();
+
+        _files.BuildAll(builder);
+
+        _files.HasOutput("Props/Crate.fvmodel").Should().BeTrue();
+        _files.HasOutput("Props/Crate.fvrig").Should().BeFalse();
     }
 
     [Fact]

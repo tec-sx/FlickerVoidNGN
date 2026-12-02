@@ -91,6 +91,32 @@ public sealed class ClipCompressorTestsBuilder
         return this;
     }
 
+    /// <summary>A rig rooted at its hips a metre up, as some exporters leave one, walking forward at the speed for a second.</summary>
+    public static RawClip HipsRootedWalk(float speed)
+    {
+        const int frameCount = 31;
+        JointTransform hips = new(Quaternion.Identity, new Vector3(0, 1, 0), Vector3.One);
+        JointTransform spine = new(Quaternion.Identity, new Vector3(0, 0.3f, 0), Vector3.One);
+        JointTransform[] frames = new JointTransform[frameCount * 2];
+        for (int frame = 0; frame < frameCount; frame++)
+        {
+            float time = frame / 30f;
+            frames[frame * 2] = hips with { Translation = new Vector3(0, 1, speed * time) };
+            frames[(frame * 2) + 1] = spine;
+        }
+
+        return new RawClip
+        {
+            Name = "Walk",
+            FrameRate = 30,
+            FrameCount = frameCount,
+            Joints = ["Hips", "Spine"],
+            Parents = [-1, 0],
+            Rest = [hips, spine],
+            Frames = frames,
+        };
+    }
+
     public ClipCompressorTestsBuilder WithCurve(string name, Func<float, float> value)
     {
         float[] values = new float[_frameCount];

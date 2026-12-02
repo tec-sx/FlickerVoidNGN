@@ -3,7 +3,7 @@
     Builds content for a game: each FlickerVoidContent item is a source folder, built by the engine's builder into
     obj/Content/<OutputFolder> and copied to the output and publish folders under Content/<OutputFolder>.
     Example: <FlickerVoidContent Include="Content" />, or <FlickerVoidContent Include="../Shared" OutputFolder="Shared" />.
-    The shaders of the engine modules the project references are added as Content/Engine/<module>.
+    The shaders and content of the engine modules the project references are added as Content/Engine/<module>.
     The output folder also gets the build caches and a manifest (.content-build) naming the builder and the source folders,
     so the running game keeps them built (ContentBuildProcess); publish folders get neither.
   -->
@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <FlickerVoidEngineContent Include="$(MSBuildThisFileDirectory)../../Engine/Rendering/Shaders" Assembly="FlickerVoid.Engine.Rendering" OutputFolder="Engine/Rendering" />
+    <FlickerVoidEngineContent Include="$(MSBuildThisFileDirectory)../../Engine/Animation/Content" Assembly="FlickerVoid.Engine.Animation" OutputFolder="Engine/Animation" />
     <FlickerVoidEngineContent Include="$(MSBuildThisFileDirectory)../../Engine/Cameras/Shaders" Assembly="FlickerVoid.Engine.Cameras" OutputFolder="Engine/Cameras" />
     <FlickerVoidEngineContent Include="$(MSBuildThisFileDirectory)../../Engine/Debug/Shaders" Assembly="FlickerVoid.Engine.Debug" OutputFolder="Engine/Debug" />
     <FlickerVoidEngineContent Include="$(MSBuildThisFileDirectory)../../Engine/Ui/Shaders" Assembly="FlickerVoid.Engine.Ui" OutputFolder="Engine/Ui" />

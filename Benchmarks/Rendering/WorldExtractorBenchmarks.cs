@@ -12,7 +12,7 @@ using FlickerVoid.Engine.Runtime.Components;
 
 namespace FlickerVoid.Engine.Benchmarks.Rendering;
 
-/// <summary>Copies a world of meshes, animated meshes and point lights into a render scene, as every frame does before drawing.</summary>
+/// <summary>Copies a world of meshes and point lights into a render scene, as every frame does before drawing.</summary>
 [MemoryDiagnoser]
 public class WorldExtractorBenchmarks
 {
@@ -33,11 +33,7 @@ public class WorldExtractorBenchmarks
         {
             Transform transform = new() { Position = new Vector3(index % 100, 0, index / 100) };
             MeshRenderer renderer = new() { Mesh = "Room.glb", Materials = materials };
-            if (index % 10 == 0)
-            {
-                _world.Create(renderer, transform, new MeshAnimator());
-            }
-            else if (index % 10 == 1)
+            if (index % 10 == 1)
             {
                 _world.Create(transform, new PointLight());
             }

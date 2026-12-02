@@ -23,8 +23,7 @@ public sealed class WorldExtractor : IRenderExtractor
 {
     private static readonly QueryDescription ActiveCameras = new QueryDescription().WithAll<ActiveCamera>();
     private static readonly QueryDescription Cameras = new QueryDescription().WithAll<Camera, Transform>().WithNone<ActiveCamera>();
-    private static readonly QueryDescription Meshes = new QueryDescription().WithAll<MeshRenderer, Transform>().WithNone<MeshAnimator, Hidden, Undrawn>();
-    private static readonly QueryDescription AnimatedMeshes = new QueryDescription().WithAll<MeshRenderer, Transform, MeshAnimator>().WithNone<Hidden, Undrawn>();
+    private static readonly QueryDescription Meshes = new QueryDescription().WithAll<MeshRenderer, Transform>().WithNone<Hidden, Undrawn>();
     private static readonly QueryDescription Batches = new QueryDescription().WithAll<InstancedMesh>().WithNone<Hidden, Undrawn>();
     private static readonly QueryDescription Greyboxes = new QueryDescription().WithAll<Greybox, Transform>().WithNone<MeshRenderer, Hidden, Undrawn>();
     private static readonly QueryDescription PointLights = new QueryDescription().WithAll<PointLight, Transform>().WithNone<Hidden, Undrawn>();
@@ -68,19 +67,7 @@ public sealed class WorldExtractor : IRenderExtractor
             Matrix4x4 meshWorld = transform.ToMatrix();
             Outline? outline = FindOutline(world, entity);
             MeshFlags flags = GetFlags(world, entity);
-            scene.Meshes.Add(new RenderMesh(entity.Id, meshWorld, renderer.Mesh, null, renderer.Materials, outline, flags));
-        });
-        world.Query(in AnimatedMeshes, (Entity entity, ref MeshRenderer renderer, ref Transform transform, ref MeshAnimator animator) =>
-        {
-            if (renderer.Mesh.Length == 0)
-            {
-                return;
-            }
-
-            Matrix4x4 meshWorld = transform.ToMatrix();
-            Outline? outline = FindOutline(world, entity);
-            MeshFlags flags = GetFlags(world, entity);
-            scene.Meshes.Add(new RenderMesh(entity.Id, meshWorld, renderer.Mesh, animator, renderer.Materials, outline, flags));
+            scene.Meshes.Add(new RenderMesh(entity.Id, meshWorld, renderer.Mesh, renderer.Materials, outline, flags));
         });
         world.Query(in Batches, (Entity entity, ref InstancedMesh instanced) =>
         {
@@ -100,14 +87,14 @@ public sealed class WorldExtractor : IRenderExtractor
             }
 
             MeshFlags flags = GetFlags(world, entity);
-            scene.Meshes.Add(new RenderMesh(entity.Id, meshWorld, mesh, null, materials, outline, flags));
+            scene.Meshes.Add(new RenderMesh(entity.Id, meshWorld, mesh, materials, outline, flags));
         });
         world.Query(in Doorways, (Entity entity, ref Doorway doorway, ref Transform transform) =>
         {
             Matrix4x4 meshWorld = transform.ToMatrix();
             Outline outline = new() { Color = doorway.Color };
             string mesh = GreyboxMesh.GetName(doorway.Size);
-            scene.Meshes.Add(new RenderMesh(entity.Id, meshWorld, mesh, null, null, outline, MeshFlags.OutlineOnly));
+            scene.Meshes.Add(new RenderMesh(entity.Id, meshWorld, mesh, null, outline, MeshFlags.OutlineOnly));
         });
         world.Query(in PointLights, (ref PointLight light, ref Transform transform) =>
         {

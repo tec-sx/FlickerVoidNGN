@@ -1,4 +1,5 @@
 using FlickerVoid.Tools.Builder.Models;
+using FlickerVoid.Engine.Animation.Skeletons;
 using FlickerVoid.Engine.Rendering.Meshes;
 
 using SharpGLTF.Schema2;
@@ -51,6 +52,19 @@ internal sealed class ModelImporterTestsBuilder : IDisposable
         string fullPath = Path.Combine(_files.OutputDirectory, path);
         using FileStream stream = File.OpenRead(fullPath);
         return ModelFile.Read(stream);
+    }
+
+    public Rig ReadRig(string path)
+    {
+        string fullPath = Path.Combine(_files.OutputDirectory, path);
+        using FileStream stream = File.OpenRead(fullPath);
+        return RigFile.Read(stream);
+    }
+
+    public bool HasOutput(string path)
+    {
+        string fullPath = Path.Combine(_files.OutputDirectory, path);
+        return File.Exists(fullPath);
     }
 
     public void Dispose()

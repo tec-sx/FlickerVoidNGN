@@ -17,7 +17,7 @@ internal sealed class RenderSceneTestsBuilder
         Transform cameraTransform = new() { Position = new Vector3(1, 2, 3) };
         RenderCamera camera = new(new Camera { OrthographicHeight = 6 }, cameraTransform);
         scene.Cameras.Add(camera);
-        scene.Meshes.Add(new RenderMesh(4, Matrix4x4.CreateTranslation(1, 0, 0), "Room.glb", null));
+        scene.Meshes.Add(new RenderMesh(4, Matrix4x4.CreateTranslation(1, 0, 0), "Room.glb"));
         scene.PointLights.Add(new RenderPointLight(new PointLight { Intensity = 2 }, new Vector3(0, 2, 0)));
         scene.SpotLights.Add(new RenderSpotLight(new SpotLight { Intensity = 3 }, new Vector3(0, 3, 0), Quaternion.Identity));
         scene.ProbeVolumes.Add(new RenderProbeVolume(new IrradianceVolume(), new Vector3(0, 1, 0)));

@@ -3,6 +3,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using FlickerVoid.Tools.Builder.Textures;
+using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.Engine.Animation.Skeletons;
 using FlickerVoid.Engine.Graphics.Textures;
 using FlickerVoid.Engine.Rendering.Materials;
 using FlickerVoid.Engine.Rendering.Meshes;
@@ -10,17 +12,29 @@ using FlickerVoid.Engine.Rendering.Meshes;
 using SharpGLTF.Memory;
 using SharpGLTF.Schema2;
 
+using GltfAnimation = SharpGLTF.Schema2.Animation;
+
 namespace FlickerVoid.Tools.Builder.Models;
 
 /// <summary>
-/// Reads glTF models into mesh parts, one per primitive, with each node's transform baked in and the names of the nodes it hangs from. Skinned meshes stay in their
-/// bind pose with their joints and weights, and the animations of the model's skin are baked into <see cref="AnimationClip"/>s;
-/// a model has at most one skin. Textures are compressed to BC7.
+/// Reads glTF models into mesh parts, one per primitive, with each node's transform baked in and the names of the nodes it hangs
+/// from. Skinned meshes stay in their bind pose with up to 8 joints and weights a vertex (<c>JOINTS_0</c> and <c>JOINTS_1</c>),
+/// their joints numbered as the model's rig orders them, each after its parent; the rig and the model's animations, as takes,
+/// are read apart (<see cref="ImportRig"/>). A model has at most one skin. Textures are compressed to BC7.
 /// </summary>
 public static class GltfImporter
 {
     /// <summary>The custom property naming the creation part a node belongs to, written by the editor's export and kept by Blender.</summary>
     public const string PartProperty = "fv_part";
+
+    /// <summary>
+    /// The custom property of a skinned mesh's node or mesh choosing how its joints blend: <c>dualQuaternion</c> (the default),
+    /// <c>linear</c>, or <c>mixed</c>, which takes each vertex's choice from <see cref="SkinBlendAttribute"/>.
+    /// </summary>
+    public const string SkinningProperty = "fv_skinning";
+
+    /// <summary>The vertex attribute of a mixed skin: 1 blends the vertex as dual quaternions, 0 linearly, between them both.</summary>
+    public const string SkinBlendAttribute = "_SKIN_BLEND";
 
     public static ModelData Load(string path)
     {
@@ -57,6 +71,13 @@ public static class GltfImporter
             throw new NotSupportedException($"The model has {model.LogicalSkins.Count} skins; only one is supported.");
         }
 
+        int[]? remap = null;
+        if (model.LogicalSkins.Count == 1)
+        {
+            GltfRig rig = new(model.LogicalSkins[0]);
+            remap = rig.Remap;
+        }
+
         List<MeshPart> parts = [];
         IEnumerable<Node> nodes = Node.Flatten(model.DefaultScene);
         foreach (Node node in nodes)
@@ -67,17 +88,19 @@ public static class GltfImporter
             }
 
             // glTF places skinned meshes by their joints alone, ignoring the node's own transform.
-            bool skinned = node.Skin is not null;
+            int[]? skin = null;
             Matrix4x4 world = node.WorldMatrix;
-            if (skinned)
+            if (node.Skin is not null)
             {
+                skin = remap;
                 world = Matrix4x4.Identity;
             }
 
+            SkinMethod method = ReadSkinMethod(node);
             IReadOnlyList<string> names = GetNames(node);
             foreach (MeshPrimitive primitive in node.Mesh.Primitives)
             {
-                MeshPart? part = ImportPrimitive(primitive, world, skinned);
+                MeshPart? part = ImportPrimitive(primitive, world, skin, method);
                 if (part is not null)
                 {
                     parts.Add(part with { Nodes = names });
@@ -85,18 +108,54 @@ public static class GltfImporter
             }
         }
 
-        List<AnimationClip> animations = [];
-        if (model.LogicalSkins.Count == 1)
+        return new ModelData(parts);
+    }
+
+    /// <summary>
+    /// The model's rig, with its animations as takes compressed with <paramref name="options"/> (the defaults without), or null
+    /// for a model without a skin.
+    /// </summary>
+    public static Rig? ImportRig(ModelRoot model, ClipOptions? options = null)
+    {
+        if (model.LogicalSkins.Count == 0)
         {
-            Skin skin = model.LogicalSkins[0];
-            foreach (Animation animation in model.LogicalAnimations)
-            {
-                AnimationClip clip = BakeAnimation(skin, animation);
-                animations.Add(clip);
-            }
+            return null;
         }
 
-        return new ModelData(parts, animations);
+        GltfRig rig = new(model.LogicalSkins[0]);
+        options ??= new ClipOptions();
+        return rig.ToRig(model.LogicalAnimations, options);
+    }
+
+    /// <summary>
+    /// The named animation of a skinned model, or its first for none, sampled at the rate its keys were made at; throws
+    /// <see cref="InvalidDataException"/> when the model has no skin or no such animation.
+    /// </summary>
+    public static RawClip ImportTake(ModelRoot model, string? take)
+    {
+        if (model.LogicalSkins.Count == 0)
+        {
+            throw new InvalidDataException("The model has no skin to animate.");
+        }
+
+        GltfAnimation? animation = null;
+        if (take is null)
+        {
+            animation = model.LogicalAnimations.FirstOrDefault();
+        }
+        else
+        {
+            animation = model.LogicalAnimations.FirstOrDefault(candidate => candidate.Name == take);
+        }
+
+        if (animation is null)
+        {
+            string named = take ?? "any";
+            throw new InvalidDataException($"The model has no {named} animation.");
+        }
+
+        GltfRig rig = new(model.LogicalSkins[0]);
+        return rig.Sample(animation);
     }
 
     /// <summary>The node's name and those of the nodes it hangs under, innermost first, each node's <c>fv_part</c> property standing for its name.</summary>
@@ -105,12 +164,7 @@ public static class GltfImporter
         List<string> names = [];
         for (Node? current = node; current is not null; current = current.VisualParent)
         {
-            string name = current.Name ?? string.Empty;
-            if (current.Extras is JsonObject extras && extras[PartProperty] is JsonValue value && value.TryGetValue(out string? part))
-            {
-                name = part;
-            }
-
+            string name = ReadString(current.Extras, PartProperty) ?? current.Name ?? string.Empty;
             names.Add(name);
         }
 
@@ -118,7 +172,7 @@ public static class GltfImporter
     }
 
     /// <summary>Returns null for primitives without triangles, such as lines and points.</summary>
-    private static MeshPart? ImportPrimitive(MeshPrimitive primitive, Matrix4x4 world, bool skinned)
+    private static MeshPart? ImportPrimitive(MeshPrimitive primitive, Matrix4x4 world, int[]? remap, SkinMethod method)
     {
         uint[] indices = ImportIndices(primitive, world);
         if (indices.Length == 0)
@@ -128,54 +182,116 @@ public static class GltfImporter
 
         MeshVertex[] vertices = ImportVertices(primitive, world);
         MaterialData material = ImportMaterial(primitive.Material);
-        SkinVertex[]? skin = null;
-        if (skinned)
+        SkinData? skin = null;
+        if (remap is not null)
         {
-            skin = ImportSkin(primitive);
+            skin = ImportSkin(primitive, remap, method);
         }
 
         return new MeshPart(vertices, indices, material) { Skin = skin };
     }
 
-    private static SkinVertex[] ImportSkin(MeshPrimitive primitive)
+    /// <summary>The primitive's joints, numbered as the rig orders them, and weights: 8 a vertex with a second set, 4 without.</summary>
+    private static SkinData ImportSkin(MeshPrimitive primitive, int[] remap, SkinMethod method)
     {
-        IAccessorArray<Vector4> joints = primitive.GetVertexAccessor("JOINTS_0").AsVector4Array();
-        IAccessorArray<Vector4> weights = primitive.GetVertexAccessor("WEIGHTS_0").AsVector4Array();
-        SkinVertex[] skin = new SkinVertex[joints.Count];
-        for (int index = 0; index < skin.Length; index++)
+        IAccessorArray<Vector4> firstJoints = primitive.GetVertexAccessor("JOINTS_0").AsVector4Array();
+        IAccessorArray<Vector4> firstWeights = primitive.GetVertexAccessor("WEIGHTS_0").AsVector4Array();
+        Accessor? secondJointAccessor = primitive.GetVertexAccessor("JOINTS_1");
+        Accessor? secondWeightAccessor = primitive.GetVertexAccessor("WEIGHTS_1");
+        IAccessorArray<Vector4>? secondJoints = secondJointAccessor?.AsVector4Array();
+        IAccessorArray<Vector4>? secondWeights = secondWeightAccessor?.AsVector4Array();
+        int influences = 4;
+        if (secondJoints is not null && secondWeights is not null)
         {
-            Vector4 joint = joints[index];
-            Vector4 weight = weights[index];
-            float total = weight.X + weight.Y + weight.Z + weight.W;
-            if (total > 0)
-            {
-                weight /= total;
-            }
-
-            skin[index] = new SkinVertex((uint)joint.X, (uint)joint.Y, (uint)joint.Z, (uint)joint.W, weight);
+            influences = 8;
         }
 
-        return skin;
+        int vertexCount = firstJoints.Count;
+        int[] joints = new int[vertexCount * influences];
+        float[] weights = new float[vertexCount * influences];
+        for (int vertex = 0; vertex < vertexCount; vertex++)
+        {
+            int start = vertex * influences;
+            Span<int> vertexJoints = joints.AsSpan(start, influences);
+            Span<float> vertexWeights = weights.AsSpan(start, influences);
+            Write(firstJoints[vertex], firstWeights[vertex], remap, vertexJoints, vertexWeights);
+            if (influences == 8)
+            {
+                Write(secondJoints![vertex], secondWeights![vertex], remap, vertexJoints[4..], vertexWeights[4..]);
+            }
+        }
+
+        SkinData skin = SkinData.Pack(influences, joints, weights);
+        if (method != SkinMethod.Mixed)
+        {
+            return skin with { Method = method };
+        }
+
+        Accessor? blendAccessor = primitive.GetVertexAccessor(SkinBlendAttribute);
+        if (blendAccessor is null)
+        {
+            return skin;
+        }
+
+        IAccessorArray<float> blends = blendAccessor.AsScalarArray();
+        byte[] bytes = new byte[vertexCount];
+        for (int vertex = 0; vertex < vertexCount; vertex++)
+        {
+            float blend = Math.Clamp(blends[vertex], 0, 1);
+            bytes[vertex] = (byte)MathF.Round(blend * 255);
+        }
+
+        return skin with { Method = SkinMethod.Mixed, Blends = bytes };
     }
 
-    // Each joint's matrix takes a vertex from the bind pose, through the joint's inverse bind matrix, to where the joint is now.
-    private static AnimationClip BakeAnimation(Skin skin, Animation animation)
+    private static void Write(Vector4 sourceJoints, Vector4 sourceWeights, int[] remap, Span<int> joints, Span<float> weights)
     {
-        int jointCount = skin.JointsCount;
-        int frameCount = (int)MathF.Ceiling(animation.Duration * AnimationClip.FrameRate) + 1;
-        Matrix4x4[] frames = new Matrix4x4[frameCount * jointCount];
-        for (int frame = 0; frame < frameCount; frame++)
+        joints[0] = RemapJoint(sourceJoints.X, remap);
+        joints[1] = RemapJoint(sourceJoints.Y, remap);
+        joints[2] = RemapJoint(sourceJoints.Z, remap);
+        joints[3] = RemapJoint(sourceJoints.W, remap);
+        weights[0] = sourceWeights.X;
+        weights[1] = sourceWeights.Y;
+        weights[2] = sourceWeights.Z;
+        weights[3] = sourceWeights.W;
+    }
+
+    private static int RemapJoint(float joint, int[] remap)
+    {
+        int index = (int)joint;
+        if (index < 0 || index >= remap.Length)
         {
-            float time = MathF.Min(frame / AnimationClip.FrameRate, animation.Duration);
-            for (int joint = 0; joint < jointCount; joint++)
-            {
-                Node node = skin.Joints[joint];
-                Matrix4x4 jointWorld = node.GetWorldMatrix(animation, time);
-                frames[(frame * jointCount) + joint] = skin.InverseBindMatrices[joint] * jointWorld;
-            }
+            return 0;
         }
 
-        return new AnimationClip(animation.Name, animation.Duration, jointCount, frames);
+        return remap[index];
+    }
+
+    /// <summary>How the node's skin blends, from its <see cref="SkinningProperty"/> or its mesh's; dual quaternions without one.</summary>
+    private static SkinMethod ReadSkinMethod(Node node)
+    {
+        string? value = ReadString(node.Extras, SkinningProperty) ?? ReadString(node.Mesh?.Extras, SkinningProperty);
+        if (value is null)
+        {
+            return SkinMethod.DualQuaternion;
+        }
+
+        if (!Enum.TryParse(value, ignoreCase: true, out SkinMethod method))
+        {
+            throw new InvalidDataException($"The node {node.Name} asks for {value} skinning; it takes dualQuaternion, linear or mixed.");
+        }
+
+        return method;
+    }
+
+    private static string? ReadString(JsonNode? extras, string property)
+    {
+        if (extras is JsonObject values && values[property] is JsonValue value && value.TryGetValue(out string? text))
+        {
+            return text;
+        }
+
+        return null;
     }
 
     private static MeshVertex[] ImportVertices(MeshPrimitive primitive, Matrix4x4 world)

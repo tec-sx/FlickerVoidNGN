@@ -16,7 +16,7 @@ public sealed class ProjectSettingsViewModelTests : IDisposable
         IEnumerable<string> labels = settings.Graphics.Select(setting => setting.Label);
 
         labels.Should().Equal(
-            "Local lights", "Gpu light clusters", "Probes", "Ray tracing", "Live probes", "Upscaling", "Viewport upscaling", "Ray reconstruction", "Depth fades", "VSync");
+            "Local lights", "Gpu light clusters", "Probes", "Ray tracing", "Live probes", "Upscaling", "Viewport upscaling", "Ray reconstruction", "Depth fades", "Skin weights", "VSync");
         settings.Graphics[3].Should().BeOfType<SwitchSettingViewModel>();
         settings.Graphics[5].Should().BeOfType<ChoiceSettingViewModel>().Which.Choices.Should().Equal("Off", "Quality", "Dlaa");
         settings.Graphics[3].Help.Should().EndWith("(r.RayTracing, true by default)");

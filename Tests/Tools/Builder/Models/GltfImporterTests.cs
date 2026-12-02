@@ -4,8 +4,12 @@ using BCnEncoder.Decoder;
 using BCnEncoder.Shared;
 
 using FlickerVoid.Tools.Builder.Models;
+using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.Engine.Animation.Skeletons;
 using FlickerVoid.Engine.Graphics.Textures;
 using FlickerVoid.Engine.Rendering.Meshes;
+
+using SharpGLTF.Schema2;
 
 namespace FlickerVoid.Tools.Builder.Tests.Models;
 
@@ -91,12 +95,15 @@ public sealed class GltfImporterTests
     }
 
     [Fact]
-    public void LeavesRigidModelsUnskinned()
+    public void LeavesRigidModelsUnskinnedAndWithoutARig()
     {
-        ModelData data = _builder.WithTriangle().BuildData();
+        ModelRoot model = _builder.WithTriangle().BuildModel();
+
+        ModelData data = GltfImporter.Import(model);
+        Rig? rig = GltfImporter.ImportRig(model);
 
         data.Parts[0].Skin.Should().BeNull();
-        data.Animations.Should().BeEmpty();
+        rig.Should().BeNull();
     }
 
     [Fact]
@@ -104,40 +111,112 @@ public sealed class GltfImporterTests
     {
         ModelData data = _builder.WithTriangle().WithMovingJoint(Vector3.Zero, Vector3.UnitX, 1).BuildData();
 
-        SkinVertex[] skin = data.Parts[0].Skin!;
-        skin.Should().HaveCount(data.Parts[0].Vertices.Length);
-        skin[0].Joint0.Should().Be(1);
-        skin[0].Weights.X.Should().Be(1);
+        SkinData skin = data.Parts[0].Skin!;
+        skin.Influences.Should().Be(4);
+        skin.VertexCount.Should().Be(data.Parts[0].Vertices.Length);
+        skin.GetJoint(0, 0).Should().Be(1);
+        skin.GetWeight(0, 0).Should().Be(1);
+        skin.Method.Should().Be(SkinMethod.DualQuaternion);
     }
 
     [Fact]
-    public void BakesEachAnimationIntoSkinMatricesForEveryJoint()
+    public void ImportsEightJointsAVertexStrongestFirst()
     {
-        ModelData data = _builder.WithTriangle().WithMovingJoint(Vector3.Zero, new Vector3(2, 0, 0), 1).BuildData();
-        AnimationClip clip = data.Animations.Single();
-        Matrix4x4[] skin = new Matrix4x4[clip.JointCount];
+        ModelData data = _builder.WithTriangle().WithEightJoints().BuildData();
 
-        clip.Sample(0.5f, skin);
+        SkinData skin = data.Parts[0].Skin!;
+        skin.Influences.Should().Be(8);
+        int[] joints = [.. Enumerable.Range(0, 8).Select(slot => skin.GetJoint(0, slot))];
+        float[] weights = [.. Enumerable.Range(0, 8).Select(slot => skin.GetWeight(0, slot))];
+        joints.Should().Equal(0, 1, 2, 3, 4, 5, 6, 7);
+        weights.Should().BeInDescendingOrder();
+        weights[0].Should().BeApproximately(8 / 36f, 1 / 255f);
+        weights.Sum().Should().BeApproximately(1, 1e-5f);
+    }
 
-        clip.Name.Should().Be("Move");
-        clip.Duration.Should().BeApproximately(1, 1e-5f);
-        clip.JointCount.Should().Be(2);
-        skin[1].Translation.X.Should().BeApproximately(1, 1e-4f);
-        skin[0].Should().Be(Matrix4x4.Identity);
+    [Theory]
+    [InlineData("linear", SkinMethod.Linear)]
+    [InlineData("dualQuaternion", SkinMethod.DualQuaternion)]
+    public void BlendsASkinAsItsMeshAsks(string property, SkinMethod method)
+    {
+        ModelData data = _builder.WithTriangle().WithMovingJoint(Vector3.Zero, Vector3.UnitX, 1).WithSkinning(property).BuildData();
+
+        data.Parts[0].Skin!.Method.Should().Be(method);
     }
 
     [Fact]
-    public void LoopsAnimationsPastTheirEnd()
+    public void ASkinningPropertyItDoesNotKnowThrows()
     {
-        ModelData data = _builder.WithTriangle().WithMovingJoint(Vector3.Zero, new Vector3(2, 0, 0), 1).BuildData();
-        AnimationClip clip = data.Animations.Single();
-        Matrix4x4[] early = new Matrix4x4[clip.JointCount];
-        Matrix4x4[] looped = new Matrix4x4[clip.JointCount];
+        GltfImporterTestsBuilder builder = _builder.WithTriangle().WithMovingJoint(Vector3.Zero, Vector3.UnitX, 1).WithSkinning("smooth");
 
-        clip.Sample(0.25f, early);
-        clip.Sample(1.25f, looped);
+        Action import = () => builder.BuildData();
 
-        looped[1].Translation.X.Should().BeApproximately(early[1].Translation.X, 1e-4f);
+        import.Should().Throw<InvalidDataException>().WithMessage("*smooth*");
+    }
+
+    [Fact]
+    public void NumbersTheJointsSoEachComesAfterItsParent()
+    {
+        ModelRoot model = _builder.WithTriangle().WithMovingJoint(Vector3.Zero, Vector3.UnitX, 1).WithJointsChildFirst().BuildModel();
+
+        ModelData data = GltfImporter.Import(model);
+        Rig rig = GltfImporter.ImportRig(model)!;
+
+        rig.Names.Should().Equal("Root", "Moving");
+        rig.Parents.Should().Equal(-1, 0);
+        data.Parts[0].Skin!.GetJoint(0, 0).Should().Be(1, "the vertex follows the moving joint, second in the rig though first in the skin");
+    }
+
+    [Fact]
+    public void ImportsTheRigWithItsRestPoseInverseBindsAndTakes()
+    {
+        ModelRoot model = _builder.WithTriangle().WithMovingJoint(Vector3.Zero, new Vector3(2, 0, 0), 1).BuildModel();
+
+        Rig rig = GltfImporter.ImportRig(model)!;
+
+        rig.Rest[1].Translation.Should().Be(Vector3.Zero);
+        rig.InverseBinds[1].Translation.Should().Be(Vector3.Zero);
+        Clip take = rig.Takes.Should().ContainSingle().Subject;
+        take.Name.Should().Be("Move");
+        take.Duration.Should().BeApproximately(1, 1e-5f);
+    }
+
+    [Fact]
+    public void PlacesTheRootJointByTheNodesAboveIt()
+    {
+        Matrix4x4 armature = Matrix4x4.CreateScale(0.01f) * Matrix4x4.CreateTranslation(0, 0, 5);
+        ModelRoot model = _builder.WithTriangle().WithMovingJoint(Vector3.Zero, Vector3.UnitX, 1).WithArmature(armature).BuildModel();
+
+        Rig rig = GltfImporter.ImportRig(model)!;
+
+        rig.Parents.Should().Equal(-1, 0);
+        rig.Rest[0].Translation.Should().Be(new Vector3(0, 0, 5));
+        rig.Rest[0].Scale.X.Should().BeApproximately(0.01f, 1e-6f);
+        rig.Rest[1].Translation.Should().Be(Vector3.Zero, "the moving joint hangs straight from the root");
+    }
+
+    [Fact]
+    public void SamplesATakeAtTheRateItsKeysWereMadeAt()
+    {
+        Vector3[] offsets = [.. Enumerable.Range(0, 25).Select(static key => new Vector3(key / 24f, 0, 0))];
+        ModelRoot model = _builder.WithTriangle().WithMovingJoint(1 / 24f, offsets).BuildModel();
+
+        RawClip take = GltfImporter.ImportTake(model, "Move");
+
+        take.FrameRate.Should().Be(24);
+        take.FrameCount.Should().Be(25);
+        take.Joints.Should().Equal("Root", "Moving");
+        take.Frames[(12 * 2) + 1].Translation.X.Should().BeApproximately(0.5f, 1e-5f);
+    }
+
+    [Fact]
+    public void ATakeTheModelLacksThrows()
+    {
+        ModelRoot model = _builder.WithTriangle().WithMovingJoint(Vector3.Zero, Vector3.UnitX, 1).BuildModel();
+
+        Action import = () => GltfImporter.ImportTake(model, "Jump");
+
+        import.Should().Throw<InvalidDataException>().WithMessage("*Jump*");
     }
 
     [Fact]

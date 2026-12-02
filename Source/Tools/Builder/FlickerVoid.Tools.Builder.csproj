@@ -15,6 +15,7 @@
     <AssemblyMetadata Include="EngineShaders" Value="$(MSBuildThisFileDirectory)../../Engine/Rendering/Shaders" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="../../Engine/Animation/FlickerVoid.Engine.Animation.csproj" />
     <ProjectReference Include="../../Engine/Rendering/FlickerVoid.Engine.Rendering.csproj" />
     <ProjectReference Include="../ShaderCompiler/FlickerVoid.Tools.ShaderCompiler.csproj" />
   </ItemGroup>

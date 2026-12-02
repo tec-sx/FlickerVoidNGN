@@ -248,7 +248,6 @@ public sealed class WorldExtractorTests : IDisposable
         scene.Meshes.Should().ContainSingle();
         scene.Meshes[0].Mesh.Should().Be("Cube.glb");
         scene.Meshes[0].World.Should().Be(expected);
-        scene.Meshes[0].Animator.Should().BeNull();
     }
 
     [Fact]
@@ -268,29 +267,18 @@ public sealed class WorldExtractorTests : IDisposable
     [Fact]
     public void LeavesOutMeshesWithoutAFile()
     {
-        RenderScene scene = _builder.WithMesh("", new Transform()).WithAnimatedMesh("", new MeshAnimator(), out _).Extract();
+        RenderScene scene = _builder.WithMesh("", new Transform()).WithMesh("", out _).Extract();
 
         scene.Meshes.Should().BeEmpty();
     }
 
     [Fact]
-    public void CopiesAnimatedMeshesWithTheirAnimatorAndEntityId()
+    public void CopiesMeshesWithTheirEntitysId()
     {
-        MeshAnimator animator = new() { Animation = "Walk", Time = 0.5f };
-
-        RenderScene scene = _builder.WithAnimatedMesh("Character.glb", animator, out int id).Extract();
+        RenderScene scene = _builder.WithMesh("Character.glb", out int id).Extract();
 
         scene.Meshes.Should().ContainSingle();
-        scene.Meshes[0].Id.Should().Be(id);
-        scene.Meshes[0].Animator!.Value.Animation.Should().Be("Walk");
-    }
-
-    [Fact]
-    public void PutsStaticMeshesBeforeAnimatedOnes()
-    {
-        RenderScene scene = _builder.WithAnimatedMesh("Character.glb", new MeshAnimator(), out _).WithMesh("Cube.glb", new Transform()).Extract();
-
-        scene.Meshes.Select(mesh => mesh.Mesh).Should().Equal("Cube.glb", "Character.glb");
+        scene.Meshes[0].Id.Should().Be(id, "a skinned mesh's pose is found in the frame's palette by it");
     }
 
     [Fact]

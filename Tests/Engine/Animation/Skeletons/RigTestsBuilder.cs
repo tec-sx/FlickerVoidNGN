@@ -1,0 +1,114 @@
+using System.Numerics;
+
+using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.Engine.Animation.Compression;
+using FlickerVoid.Engine.Animation.Skeletons;
+
+namespace FlickerVoid.Engine.Animation.Tests.Skeletons;
+
+/// <summary>
+/// Builds rigs as the content build bakes them: joints in their parents' space, each bound where it rests unless told
+/// otherwise, with takes made frame by frame and compressed.
+/// </summary>
+internal sealed class RigTestsBuilder
+{
+    private readonly List<string> _names = [];
+    private readonly List<int> _parents = [];
+    private readonly List<JointTransform> _rest = [];
+    private readonly Dictionary<int, JointTransform> _binds = [];
+    private readonly List<Clip> _takes = [];
+
+    public RigTestsBuilder WithJoint(string name, string? parent, Vector3 translation)
+    {
+        return WithJoint(name, parent, new JointTransform(Quaternion.Identity, translation, Vector3.One));
+    }
+
+    public RigTestsBuilder WithJoint(string name, string? parent, JointTransform rest)
+    {
+        int parentIndex = -1;
+        if (parent is not null)
+        {
+            parentIndex = _names.IndexOf(parent);
+        }
+
+        _names.Add(name);
+        _parents.Add(parentIndex);
+        _rest.Add(rest);
+        return this;
+    }
+
+    /// <summary>Binds the joint where it stands in the model at <paramref name="bind"/>, in place of where it rests.</summary>
+    public RigTestsBuilder WithBind(string name, JointTransform bind)
+    {
+        int joint = _names.IndexOf(name);
+        _binds[joint] = bind;
+        return this;
+    }
+
+    /// <summary>
+    /// A take moving the joint from where it rests by <paramref name="offset"/> and scaling it to <paramref name="scale"/> over a
+    /// second, at 30 frames a second.
+    /// </summary>
+    public RigTestsBuilder WithTake(string name, string joint, Vector3 offset, bool loop = true, float scale = 1)
+    {
+        int moving = _names.IndexOf(joint);
+        const int frameCount = 31;
+        JointTransform[] frames = new JointTransform[frameCount * _names.Count];
+        for (int frame = 0; frame < frameCount; frame++)
+        {
+            float progress = frame / 30f;
+            for (int index = 0; index < _names.Count; index++)
+            {
+                JointTransform rest = _rest[index];
+                if (index == moving)
+                {
+                    Vector3 translation = rest.Translation + (offset * progress);
+                    Vector3 scaled = Vector3.Lerp(Vector3.One, new Vector3(scale), progress);
+                    rest = rest with { Translation = translation, Scale = scaled };
+                }
+
+                frames[(frame * _names.Count) + index] = rest;
+            }
+        }
+
+        RawClip raw = new()
+        {
+            Name = name,
+            FrameRate = 30,
+            FrameCount = frameCount,
+            Joints = [.. _names],
+            Parents = [.. _parents],
+            Rest = [.. _rest],
+            Frames = frames,
+        };
+        ClipOptions options = new() { Loop = loop, RootMotion = RootMotionMode.None, Compression = CompressionSettings.Fine };
+        Clip take = ClipCompressor.Compress(raw, options);
+        _takes.Add(take);
+        return this;
+    }
+
+    public Rig Build()
+    {
+        JointTransform[] model = new JointTransform[_names.Count];
+        JointTransform[] inverseBinds = new JointTransform[_names.Count];
+        for (int joint = 0; joint < model.Length; joint++)
+        {
+            int parent = _parents[joint];
+            model[joint] = _rest[joint];
+            if (parent >= 0)
+            {
+                model[joint] = JointTransform.Combine(model[parent], _rest[joint]);
+            }
+
+            JointTransform bind = model[joint];
+            if (_binds.TryGetValue(joint, out JointTransform placed))
+            {
+                bind = placed;
+            }
+
+            inverseBinds[joint] = bind.Inverse();
+        }
+
+        return new Rig { Names = [.. _names], Parents = [.. _parents], Rest = [.. _rest], InverseBinds = inverseBinds, Takes = [.. _takes] };
+    }
+}

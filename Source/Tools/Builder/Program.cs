@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 
 using FlickerVoid.Tools.Builder;
+using FlickerVoid.Tools.Builder.Animation;
 using FlickerVoid.Tools.Builder.Importing;
 using FlickerVoid.Tools.Builder.Models;
 using FlickerVoid.Tools.Builder.Paintings;
@@ -28,7 +29,8 @@ SkipImporter shaderSources = new(".hlsl", ".hlsli");
 TextureImporter textures = new();
 PaintingImporter paintings = new();
 ModelImporter models = new();
-IAssetImporter[] importers = [shaders, masters, shaderSources, textures, paintings, models];
+ClipImporter clips = new();
+IAssetImporter[] importers = [shaders, masters, shaderSources, textures, paintings, models, clips];
 AssetBuilder builder = new(importers);
 if (watch)
 {

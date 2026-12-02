@@ -5,10 +5,10 @@ namespace FlickerVoid.Engine.Animation.Tests;
 /// <summary>Approximate comparisons of the vector types the animation code works in.</summary>
 internal static class Approximately
 {
-    public static void BeApproximately(this AwesomeAssertions.Primitives.ObjectAssertions assertions, Vector3 expected, float precision)
+    public static void BeApproximately(this AwesomeAssertions.Primitives.ObjectAssertions assertions, Vector3 expected, float precision, string because = "")
     {
         Vector3 actual = (Vector3)assertions.Subject!;
-        Vector3.Distance(actual, expected).Should().BeLessThanOrEqualTo(precision, $"{actual} should be near {expected}");
+        Vector3.Distance(actual, expected).Should().BeLessThanOrEqualTo(precision, $"{actual} should be near {expected} {because}");
     }
 
     public static void BeApproximately(this AwesomeAssertions.Primitives.ObjectAssertions assertions, Matrix4x4 expected, float precision)

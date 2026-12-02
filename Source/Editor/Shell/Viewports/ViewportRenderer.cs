@@ -100,6 +100,13 @@ internal sealed class ViewportRenderer : IDisposable
         set => _scene.Meshes = value;
     }
 
+    /// <summary>The posed skins of the world's characters; give it the edited game's, so they are drawn as they move.</summary>
+    public SkinPalette? Skins
+    {
+        get => _scene.Skins;
+        set => _scene.Skins = value;
+    }
+
     public bool ShowGrid
     {
         get => _grid.Visible;
@@ -190,6 +197,8 @@ internal sealed class ViewportRenderer : IDisposable
         _previewScene ??= new SceneRenderer(_device, _content, ViewFormat) { Sky = true };
         _previewScene.Mood = _scene.Mood;
         _previewScene.Meshes = _scene.Meshes;
+        _previewScene.Skins = _scene.Skins;
+        _previewScene.MaxSkinWeights = _scene.MaxSkinWeights;
         _previewScene.DepthFade = depthFade.Preview;
         _previewScene.Focus = depthFade.Focus;
         _previewScene.Render(commands, world, _preview, preview.Camera, preview.Transform);

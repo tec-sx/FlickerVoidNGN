@@ -6,6 +6,7 @@ using FlickerVoid.Engine.Graphics.Upscaling;
 using FlickerVoid.Engine.Rendering.Extraction;
 using FlickerVoid.Engine.Rendering.Instancing;
 using FlickerVoid.Engine.Rendering.Lighting;
+using FlickerVoid.Engine.Rendering.Meshes;
 using FlickerVoid.Engine.Rendering.GlobalIllumination;
 using FlickerVoid.Engine.Rendering.Outlines;
 using FlickerVoid.Engine.Rendering.Pipeline;
@@ -20,6 +21,8 @@ public sealed class SceneRendererTests : IDisposable
         """;
 
     private const string Quad = """{ "name": "Quad", "components": { "transform": {}, "meshRenderer": { "mesh": "Quad.glb" } } }""";
+
+    private const string Walker = """{ "name": "Walker", "components": { "transform": {}, "meshRenderer": { "mesh": "Walker.glb" } } }""";
 
     /// <summary>A part a module's mesh source makes, standing two metres below the view's centre, so a box four high covers the view.</summary>
     private const string VanBody = """{ "name": "Van", "components": { "transform": { "position": [0, -2, 0] }, "meshRenderer": { "mesh": "Van.fvtest#body" } } }""";
@@ -41,6 +44,23 @@ public sealed class SceneRendererTests : IDisposable
 
     /// <summary>Where nothing was drawn: transparent, so a stage's image shows over the interface there.</summary>
     private static readonly uint EmptyPixel = SceneRendererTestsBuilder.Rgba(0, 0, 0, 0);
+
+    // The walker's square of half a unit seen in the 4x4 view: at the middle, or moved half a unit up and right.
+    private static readonly uint[] CenteredWalker =
+    [
+        EmptyPixel, EmptyPixel, EmptyPixel, EmptyPixel,
+        EmptyPixel, RedPixel, RedPixel, EmptyPixel,
+        EmptyPixel, RedPixel, RedPixel, EmptyPixel,
+        EmptyPixel, EmptyPixel, EmptyPixel, EmptyPixel,
+    ];
+
+    private static readonly uint[] MovedWalker =
+    [
+        EmptyPixel, EmptyPixel, RedPixel, RedPixel,
+        EmptyPixel, EmptyPixel, RedPixel, RedPixel,
+        EmptyPixel, EmptyPixel, EmptyPixel, EmptyPixel,
+        EmptyPixel, EmptyPixel, EmptyPixel, EmptyPixel,
+    ];
 
     private readonly SceneRendererTestsBuilder _builder = new();
 
@@ -103,65 +123,114 @@ public sealed class SceneRendererTests : IDisposable
 
     [Theory]
     [InlineData(0)]
-    [InlineData(1)]
-    public void MovesSkinnedMeshesWithTheirAnimatedJoints(float time)
+    [InlineData(0.5f)]
+    public void MovesSkinnedMeshesWithTheirPosedJoints(float offset)
     {
-        _builder.WithModel("Walker.glb", static model => model.WithQuad(0.5f).WithBaseColor(Red).WithMovingJoint(Vector3.Zero, new Vector3(1, 1, 0), 2));
-        string walker = $$"""{ "name": "Walker", "components": { "transform": {}, "meshRenderer": { "mesh": "Walker.glb" }, "meshAnimator": { "time": {{time}} } } }""";
-        _builder.WithScene(Camera, walker);
+        _builder.WithModel("Walker.glb", static model => model.WithQuad(0.5f).WithBaseColor(Red).WithSecondJoint());
+        _builder.WithScene(Camera, Walker);
+        _builder.WithSecondJointAt("Walker", new Vector3(offset, offset, 0));
 
         uint[] pixels = _builder.Render();
 
-        uint[] centered =
-        [
-            EmptyPixel, EmptyPixel, EmptyPixel, EmptyPixel,
-            EmptyPixel, RedPixel, RedPixel, EmptyPixel,
-            EmptyPixel, RedPixel, RedPixel, EmptyPixel,
-            EmptyPixel, EmptyPixel, EmptyPixel, EmptyPixel,
-        ];
-        uint[] moved =
-        [
-            EmptyPixel, EmptyPixel, RedPixel, RedPixel,
-            EmptyPixel, EmptyPixel, RedPixel, RedPixel,
-            EmptyPixel, EmptyPixel, EmptyPixel, EmptyPixel,
-            EmptyPixel, EmptyPixel, EmptyPixel, EmptyPixel,
-        ];
-        if (time == 0)
+        if (offset == 0)
         {
-            pixels.Should().Equal(centered);
+            pixels.Should().Equal(CenteredWalker);
         }
         else
         {
-            pixels.Should().Equal(moved);
+            pixels.Should().Equal(MovedWalker);
         }
+    }
+
+    [Fact]
+    public void DrawsASkinnedMeshThePaletteDidNotPoseInItsBindPose()
+    {
+        _builder.WithModel("Walker.glb", static model => model.WithQuad(0.5f).WithBaseColor(Red).WithSecondJoint());
+        _builder.WithScene(Camera, Walker);
+        _builder.WithSecondJointAt("Walker", new Vector3(0.5f, 0.5f, 0)).Render();
+
+        uint[] pixels = _builder.WithoutPose("Walker").Render();
+
+        pixels.Should().Equal(CenteredWalker);
     }
 
     [Fact]
     public void PosesSkinnedMeshesAnewInEveryFrame()
     {
-        _builder.WithModel("Walker.glb", static model => model.WithQuad(0.5f).WithBaseColor(Red).WithMovingJoint(Vector3.Zero, new Vector3(1, 1, 0), 2));
-        _builder.WithScene(Camera, """{ "name": "Walker", "components": { "transform": {}, "meshRenderer": { "mesh": "Walker.glb" }, "meshAnimator": { "time": 0 } } }""");
-        _builder.Render();
+        _builder.WithModel("Walker.glb", static model => model.WithQuad(0.5f).WithBaseColor(Red).WithSecondJoint());
+        _builder.WithScene(Camera, Walker);
+        _builder.WithSecondJointAt("Walker", Vector3.Zero).Render();
 
-        uint[] moved = _builder.WithAnimationTime(1).Render();
-        uint[] back = _builder.WithAnimationTime(0).Render();
+        uint[] moved = _builder.WithSecondJointAt("Walker", new Vector3(0.5f, 0.5f, 0)).Render();
+        uint[] held = _builder.Render();
+        uint[] back = _builder.WithSecondJointAt("Walker", Vector3.Zero).Render();
 
-        uint[] movedWalker =
+        moved.Should().Equal(MovedWalker);
+        held.Should().Equal(MovedWalker, "a pose that did not change is drawn as it was");
+        back.Should().Equal(CenteredWalker);
+    }
+
+    [Theory]
+    [InlineData(SkinMethod.DualQuaternion)]
+    [InlineData(SkinMethod.Linear)]
+    [InlineData(SkinMethod.Mixed)]
+    public void BlendsUpToEightJointsAVertex(SkinMethod method)
+    {
+        int[] joints = [0, 1, 2, 3, 4, 5, 6, 7];
+        float[] weights = [1, 1, 1, 1, 1, 1, 1, 1];
+        _builder.WithModel("Walker.glb", model => model.WithQuad(0.5f).WithBaseColor(Red).WithJoints(joints, weights, method));
+        _builder.WithScene(Camera, Walker);
+        PosedJoint[] pose = [.. joints.Select(static joint => PosedJoint.Moved(new Vector3(joint / 7f, joint / 7f, 0)))];
+
+        uint[] pixels = _builder.WithPose("Walker", pose).Render();
+
+        pixels.Should().Equal(MovedWalker, "the eight joints moved from nothing to a whole unit, half a unit on average");
+    }
+
+    [Fact]
+    public void BlendsOnlyAsManyJointsAsTheRendererAllows()
+    {
+        int[] joints = [1, 0, 0, 0];
+        float[] weights = [0.6f, 0.4f, 0, 0];
+        _builder.WithModel("Walker.glb", model => model.WithQuad(0.5f).WithBaseColor(Red).WithJoints(joints, weights, SkinMethod.DualQuaternion));
+        _builder.WithScene(Camera, Walker);
+        _builder.WithRenderer(static renderer => renderer.MaxSkinWeights = 1);
+
+        uint[] pixels = _builder.WithSecondJointAt("Walker", new Vector3(1, 1, 0)).Render();
+
+        uint[] corner =
         [
-            EmptyPixel, EmptyPixel, RedPixel, RedPixel,
-            EmptyPixel, EmptyPixel, RedPixel, RedPixel,
+            EmptyPixel, EmptyPixel, EmptyPixel, RedPixel,
+            EmptyPixel, EmptyPixel, EmptyPixel, EmptyPixel,
             EmptyPixel, EmptyPixel, EmptyPixel, EmptyPixel,
             EmptyPixel, EmptyPixel, EmptyPixel, EmptyPixel,
         ];
-        uint[] centeredWalker =
-        [
-            EmptyPixel, EmptyPixel, EmptyPixel, EmptyPixel,
-            EmptyPixel, RedPixel, RedPixel, EmptyPixel,
-            EmptyPixel, RedPixel, RedPixel, EmptyPixel,
-            EmptyPixel, EmptyPixel, EmptyPixel, EmptyPixel,
-        ];
-        moved.Should().Equal(movedWalker);
-        back.Should().Equal(centeredWalker);
+        pixels.Should().Equal(corner, "only the strongest joint counts, wholly, so the square moved a whole unit, not six tenths");
+    }
+
+    [Fact]
+    public void TurnsSkinnedMeshesWithTheirJointsBeforeMovingThem()
+    {
+        _builder.WithModel("Walker.glb", static model => model.WithQuad(0.5f).WithBaseColor(Red).WithSecondJoint());
+        _builder.WithScene(Camera, Walker);
+        Quaternion quarterTurn = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 2);
+        PosedJoint turned = new(quarterTurn, new Vector3(0.5f, 0.5f, 0), Vector3.One);
+
+        uint[] pixels = _builder.WithPose("Walker", PosedJoint.Still, turned).Render();
+
+        pixels.Should().Equal(MovedWalker, "the square turned in place, then moved up and right, not along a turned way");
+    }
+
+    [Fact]
+    public void ScalesSkinnedMeshesByTheirJointsScales()
+    {
+        _builder.WithModel("Walker.glb", static model => model.WithQuad(0.5f).WithBaseColor(Red).WithSecondJoint());
+        _builder.WithScene(Camera, Walker);
+        PosedJoint doubled = new(Quaternion.Identity, Vector3.Zero, new Vector3(2));
+
+        uint[] pixels = _builder.WithPose("Walker", PosedJoint.Still, doubled).Render();
+
+        pixels.Should().AllBeEquivalentTo(RedPixel, "the walker grew to fill the view");
     }
 
     [Fact]
@@ -731,13 +800,14 @@ public sealed class SceneRendererTests : IDisposable
     public void DrawsAPosedCastersShadowAnewOverTheKeptTile()
     {
         _builder.WithModel("Quad.glb", static model => model.WithQuad(1).WithBaseColor(Red));
-        _builder.WithModel("Walker.glb", static model => model.WithQuad(0.25f).WithBaseColor(Red).WithMovingJoint(Vector3.Zero, new Vector3(1, 1, 0), 2));
-        string walker = """{ "name": "Walker", "components": { "transform": { "position": [0.25, -0.25, 1] }, "meshRenderer": { "mesh": "Walker.glb" }, "meshAnimator": { "time": 0 } } }""";
+        _builder.WithModel("Walker.glb", static model => model.WithQuad(0.25f).WithBaseColor(Red).WithSecondJoint());
+        string walker = """{ "name": "Walker", "components": { "transform": { "position": [0.25, -0.25, 1] }, "meshRenderer": { "mesh": "Walker.glb" } } }""";
         _builder.WithScene(Camera, Quad, walker);
+        _builder.WithSecondJointAt("Walker", Vector3.Zero);
         _builder.WithLight(sunDirection: new Vector3(-1, 0, -1), ambient: 0.25f);
         uint[] standing = _builder.RenderFrames(2);
 
-        uint[] moved = _builder.WithAnimationTime(1).Render();
+        uint[] moved = _builder.WithSecondJointAt("Walker", new Vector3(0.5f, 0.5f, 0)).Render();
         (byte before, _, _) = SceneRendererTestsBuilder.Channels(standing[8]);
         (byte left, _, _) = SceneRendererTestsBuilder.Channels(moved[8]);
         (byte fallen, _, _) = SceneRendererTestsBuilder.Channels(moved[5]);
@@ -2326,8 +2396,9 @@ public sealed class SceneRendererTests : IDisposable
     [Fact]
     public void TakesTheDepthOfPosedMeshesAtTheirRestPosesCentre()
     {
-        _builder.WithModel("Walker.glb", static model => model.WithQuad(0.5f).WithBaseColor(Red).WithMovingJoint(Vector3.Zero, new Vector3(0, 0, -2), 2));
-        _builder.WithScene(Camera, """{ "name": "Walker", "components": { "transform": {}, "meshRenderer": { "mesh": "Walker.glb" }, "meshAnimator": { "time": 1 } } }""");
+        _builder.WithModel("Walker.glb", static model => model.WithQuad(0.5f).WithBaseColor(Red).WithSecondJoint());
+        _builder.WithScene(Camera, Walker);
+        _builder.WithSecondJointAt("Walker", new Vector3(0, 0, -1));
 
         float[] depths = _builder.RenderHalfs(static gBuffer => gBuffer.ObjectDepth);
 
@@ -2375,14 +2446,27 @@ public sealed class SceneRendererTests : IDisposable
     [Fact]
     public void CountsAPosedMeshsNewPoseInItsMotion()
     {
-        _builder.WithModel("Walker.glb", static model => model.WithQuad(0.5f).WithBaseColor(Red).WithMovingJoint(Vector3.Zero, new Vector3(1, 1, 0), 2));
-        _builder.WithScene(Camera, """{ "name": "Walker", "components": { "transform": {}, "meshRenderer": { "mesh": "Walker.glb" }, "meshAnimator": { "time": 0 } } }""");
-        _builder.Render();
+        _builder.WithModel("Walker.glb", static model => model.WithQuad(0.5f).WithBaseColor(Red).WithSecondJoint());
+        _builder.WithScene(Camera, Walker);
+        _builder.WithSecondJointAt("Walker", Vector3.Zero).Render();
 
-        Vector2[] motion = _builder.WithAnimationTime(1).RenderHalfPairs(static gBuffer => gBuffer.Motion);
+        Vector2[] motion = _builder.WithSecondJointAt("Walker", new Vector3(0.5f, 0.5f, 0)).RenderHalfPairs(static gBuffer => gBuffer.Motion);
 
         motion[6].X.Should().BeApproximately(-1, 0.01f, "the walker stood a pixel to the left and a pixel lower in the frame before");
         motion[6].Y.Should().BeApproximately(1, 0.01f);
+    }
+
+    [Fact]
+    public void LeavesNoMotionWhereAPosedMeshHeldItsPose()
+    {
+        _builder.WithModel("Walker.glb", static model => model.WithQuad(0.5f).WithBaseColor(Red).WithSecondJoint());
+        _builder.WithScene(Camera, Walker);
+        _builder.WithSecondJointAt("Walker", Vector3.Zero).Render();
+        _builder.WithSecondJointAt("Walker", new Vector3(0.5f, 0.5f, 0)).Render();
+
+        Vector2[] motion = _builder.RenderHalfPairs(static gBuffer => gBuffer.Motion);
+
+        motion.Should().AllBeEquivalentTo(Vector2.Zero, "the walker held the pose it moved to a frame before");
     }
 
     [Fact]
@@ -2571,15 +2655,15 @@ public sealed class SceneRendererTests : IDisposable
     public void FollowsPosedMeshesInTheScenesAccelerationStructure()
     {
         _builder.WithRayQueries();
-        _builder.WithModel("Walker.glb", static model => model.WithQuad(0.5f).WithBaseColor(Red).WithMovingJoint(Vector3.Zero, new Vector3(1, 1, 0), 2));
-        _builder.WithScene(Camera, """{ "name": "Walker", "components": { "transform": {}, "meshRenderer": { "mesh": "Walker.glb" }, "meshAnimator": { "time": 0 } } }""");
+        _builder.WithModel("Walker.glb", static model => model.WithQuad(0.5f).WithBaseColor(Red).WithSecondJoint());
+        _builder.WithScene(Camera, Walker);
         _builder.WithRenderer(static renderer => renderer.RayTracing = true);
         (Vector3, Vector3) start = (new Vector3(0.1f, 0.1f, 5), Down);
         (Vector3, Vector3) end = (new Vector3(0.75f, 0.75f, 5), Down);
 
-        RayHit[] before = _builder.TraceRays(start, end);
-        RayHit[] after = _builder.WithAnimationTime(1).TraceRays(start, end);
-        RayHit[] later = _builder.WithAnimationTime(1.5f).TraceRays(start, end);
+        RayHit[] before = _builder.WithSecondJointAt("Walker", Vector3.Zero).TraceRays(start, end);
+        RayHit[] after = _builder.WithSecondJointAt("Walker", new Vector3(0.5f, 0.5f, 0)).TraceRays(start, end);
+        RayHit[] later = _builder.WithSecondJointAt("Walker", new Vector3(0.75f, 0.75f, 0)).TraceRays(start, end);
 
         before[0].Missed.Should().BeFalse("the walker starts at the origin");
         before[1].Missed.Should().BeTrue();

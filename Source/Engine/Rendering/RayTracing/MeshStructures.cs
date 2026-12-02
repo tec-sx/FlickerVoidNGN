@@ -9,8 +9,8 @@ namespace FlickerVoid.Engine.Rendering.RayTracing;
 
 /// <summary>
 /// The bottom-level acceleration structures of the mesh parts a view draws: one for each part as it was loaded, shared by every
-/// mesh drawing it and built once, and one for each posed part of each animated mesh, refitted every frame to the pose skinning
-/// wrote. The structures no draw used in a frame are released.
+/// mesh drawing it and built once, and one for each posed part of each animated mesh, refitted in every frame skinning wrote a
+/// new pose. The structures no draw used in a frame are released.
 /// </summary>
 internal sealed class MeshStructures(IGraphicsDevice device) : IDisposable
 {
@@ -42,7 +42,7 @@ internal sealed class MeshStructures(IGraphicsDevice device) : IDisposable
         BottomLevelGeometry geometry = new(draw.Vertices, part.VertexCount, VertexStride, part.Indices, part.IndexCount);
         if (_structures.TryGetValue(key, out IAccelerationStructure? structure))
         {
-            if (posed && firstUse)
+            if (posed && firstUse && draw.Skinned)
             {
                 builds.Add(new BottomLevelBuild(structure, geometry, Refit: true));
             }
