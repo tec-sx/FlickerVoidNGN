@@ -9,6 +9,7 @@ using FlickerVoid.Engine.Graphics.Commands;
 using FlickerVoid.Engine.Graphics.Devices;
 using FlickerVoid.Engine.Graphics.Textures;
 using FlickerVoid.Engine.Graphics.Vulkan.Devices;
+using FlickerVoid.Engine.Rendering.Cameras;
 using FlickerVoid.Engine.Rendering.GlobalIllumination;
 using FlickerVoid.Engine.Rendering.Instancing;
 using FlickerVoid.Engine.Rendering.Lighting;
@@ -76,9 +77,22 @@ internal sealed class SceneRendererTestsBuilder : IDisposable
     /// <summary>Writes a model as the content build leaves one named <paramref name="path"/>: baked, with the .fvmodel extension.</summary>
     public SceneRendererTestsBuilder WithModel(string path, Action<TestModelBuilder> build)
     {
-        TestModelBuilder model = new();
-        build(model);
-        ModelData data = model.Build();
+        return WithModelParts(path, build);
+    }
+
+    /// <summary>Writes a model of several parts, in order, each built as <see cref="WithModel"/> builds a model of one.</summary>
+    public SceneRendererTestsBuilder WithModelParts(string path, params Action<TestModelBuilder>[] builds)
+    {
+        List<MeshPart> parts = [];
+        foreach (Action<TestModelBuilder> build in builds)
+        {
+            TestModelBuilder model = new();
+            build(model);
+            ModelData built = model.Build();
+            parts.AddRange(built.Parts);
+        }
+
+        ModelData data = new(parts);
         string builtPath = Path.ChangeExtension(path, ".fvmodel");
         string fullPath = Path.Combine(_contentFolder, builtPath);
         using FileStream stream = File.Create(fullPath);
@@ -176,6 +190,15 @@ internal sealed class SceneRendererTestsBuilder : IDisposable
     }
 
     /// <summary>Moves the scene's entity of that name, as a system would between frames.</summary>
+    /// <summary>Sets how many world units the scene's camera shows from bottom to top, as a zoom would.</summary>
+    public SceneRendererTestsBuilder WithViewHeight(float height)
+    {
+        Entity entity = FindNamed("Camera");
+        ref Camera camera = ref _game.World.Get<Camera>(entity);
+        camera.OrthographicHeight = height;
+        return this;
+    }
+
     public SceneRendererTestsBuilder WithPosition(string name, Vector3 position)
     {
         Entity entity = FindNamed(name);

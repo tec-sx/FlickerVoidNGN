@@ -13,7 +13,7 @@ namespace FlickerVoid.Engine.Rendering.Meshes;
 
 /// <summary>
 /// The frame's instanced skins (<see cref="InstancedSkin"/>): every skinned part drawn that way, gathered by part, material,
-/// outline and flags, each gathering a draw whose copies (<see cref="GpuSkinnedCopy"/>) are laid out in one buffer for the frame,
+/// outline, flags and the most joints its vertices blend, each gathering a draw whose copies (<see cref="GpuSkinnedCopy"/>) are laid out in one buffer for the frame,
 /// those the view sees first, so the view draws only them and shadows draw them all.
 /// </summary>
 internal sealed class SkinnedCopies(IGraphicsDevice device) : IDisposable
@@ -36,14 +36,17 @@ internal sealed class SkinnedCopies(IGraphicsDevice device) : IDisposable
         _order.Clear();
     }
 
-    /// <summary>Adds a copy of the part, whose skin stays in <paramref name="bounds"/> in the world, seen by the view or not.</summary>
-    public void Add(GpuMeshPart part, GpuMaterial material, Outline? outline, MeshFlags flags, in GpuSkinnedCopy copy, in Bounds bounds, bool inView)
+    /// <summary>
+    /// Adds a copy of the part, its vertices blending at most <paramref name="maxWeights"/> joints, whose skin stays in
+    /// <paramref name="bounds"/> in the world, seen by the view or not.
+    /// </summary>
+    public void Add(GpuMeshPart part, GpuMaterial material, Outline? outline, MeshFlags flags, int maxWeights, in GpuSkinnedCopy copy, in Bounds bounds, bool inView)
     {
         Vector3? color = outline?.Color;
-        Key key = new(part, material, color, flags);
+        Key key = new(part, material, color, flags, maxWeights);
         if (!_gatherings.TryGetValue(key, out Gathering? gathering))
         {
-            gathering = new Gathering(part, material, outline, flags);
+            gathering = new Gathering(part, material, outline, flags, maxWeights);
             _gatherings.Add(key, gathering);
         }
 
@@ -78,7 +81,7 @@ internal sealed class SkinnedCopies(IGraphicsDevice device) : IDisposable
         foreach (Gathering gathering in _order)
         {
             int count = gathering.Seen.Count + gathering.Unseen.Count;
-            SkinnedCopyDraw drawn = new(buffer, gathering.First, count, gathering.Seen.Count);
+            SkinnedCopyDraw drawn = new(buffer, gathering.First, count, gathering.Seen.Count, gathering.MaxWeights);
             IBuffer vertices = gathering.Part.Vertices;
             MeshDraw draw = new(-1, Matrix4x4.Identity, Matrix4x4.Identity, gathering.Part, vertices, vertices, gathering.Material, gathering.Outline, gathering.Flags, gathering.Bounds, gathering.Seen.Count > 0)
             {
@@ -108,7 +111,7 @@ internal sealed class SkinnedCopies(IGraphicsDevice device) : IDisposable
         _gatherings.Clear();
         foreach (Gathering gathering in _order)
         {
-            Key key = new(gathering.Part, gathering.Material, gathering.Outline?.Color, gathering.Flags);
+            Key key = new(gathering.Part, gathering.Material, gathering.Outline?.Color, gathering.Flags, gathering.MaxWeights);
             _gatherings.Add(key, gathering);
         }
     }
@@ -129,11 +132,16 @@ internal sealed class SkinnedCopies(IGraphicsDevice device) : IDisposable
         return buffer;
     }
 
-    private readonly record struct Key(GpuMeshPart Part, GpuMaterial Material, Vector3? Outline, MeshFlags Flags);
+    private readonly record struct Key(GpuMeshPart Part, GpuMaterial Material, Vector3? Outline, MeshFlags Flags, int MaxWeights);
 
-    /// <summary>The copies of one part in one material, outline and flags this frame: those seen, those not, and the box round all.</summary>
-    private sealed class Gathering(GpuMeshPart part, GpuMaterial material, Outline? outline, MeshFlags flags)
+    /// <summary>
+    /// The copies of one part in one material, outline, flags and most weights this frame: those seen, those not, and the box
+    /// round all.
+    /// </summary>
+    private sealed class Gathering(GpuMeshPart part, GpuMaterial material, Outline? outline, MeshFlags flags, int maxWeights)
     {
+        public int MaxWeights { get; } = maxWeights;
+
         public GpuMeshPart Part { get; } = part;
 
         public GpuMaterial Material { get; } = material;

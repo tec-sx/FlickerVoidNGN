@@ -19,6 +19,8 @@ namespace FlickerVoid.Engine.Rendering.Meshes;
 /// how it was posed in the frame before, then runs the skinning compute work that writes their posed vertex buffers. It uploads
 /// the palette's joints once a frame (<see cref="JointBuffers"/>), which skinning reads and the vertex shaders of instanced skins
 /// (<see cref="InstancedSkin"/>) read as they draw, their skinned parts gathered into one draw each (<see cref="SkinnedCopies"/>).
+/// Each mesh draws the parts of the level of detail its size on screen picks (<see cref="MeshLods"/>), its vertices blending as
+/// many joints as that level allows.
 /// </summary>
 internal sealed class SkinningPass : IRenderPass
 {
@@ -28,6 +30,7 @@ internal sealed class SkinningPass : IRenderPass
     private readonly SkinnedCopies _copies;
     private readonly MaterialLibrary _materials;
     private readonly PreviousWorlds _previousWorlds = new();
+    private readonly LevelChoices _levels = new();
 
     public SkinningPass(IGraphicsDevice device, ShaderLibrary shaders, MeshLibrary meshes, MaterialLibrary materials)
     {
@@ -43,6 +46,7 @@ internal sealed class SkinningPass : IRenderPass
         _skinner.Begin();
         _copies.Begin();
         _previousWorlds.Begin();
+        _levels.Begin();
         SkinPalette? skins = context.Skins;
         if (skins is not null)
         {
@@ -56,7 +60,9 @@ internal sealed class SkinningPass : IRenderPass
         {
             GpuModel model = _meshes.Get(mesh.Mesh, context.Meshes);
             Matrix4x4 previousWorld = _previousWorlds.Remember(mesh.Id, mesh.World);
-            if (skins is not null && model.IsSkinned && (mesh.Flags & MeshFlags.InstancedSkin) != 0 && TryAddCopies(context, mesh, previousWorld, model, skins, view))
+            int level = ChooseLevel(context, mesh, model);
+            int maxWeights = MeshLods.MaxWeights(level, context.MaxSkinWeights);
+            if (skins is not null && model.IsSkinned && (mesh.Flags & MeshFlags.InstancedSkin) != 0 && TryAddCopies(context, mesh, previousWorld, model, level, maxWeights, skins, view))
             {
                 continue;
             }
@@ -64,7 +70,7 @@ internal sealed class SkinningPass : IRenderPass
             PosedVertices? posed = null;
             if (model.IsSkinned && skins is not null)
             {
-                posed = _skinner.Pose(mesh.Id, model, skins, _joints);
+                posed = _skinner.Pose(mesh.Id, model, skins, _joints, level, maxWeights);
             }
 
             if (posed is { Skinned: true })
@@ -72,7 +78,7 @@ internal sealed class SkinningPass : IRenderPass
                 context.Statistics.Skinned++;
             }
 
-            AddDraws(context, mesh, previousWorld, model, posed, view);
+            AddDraws(context, mesh, previousWorld, model, level, posed, view);
         }
 
         _copies.AddDraws(context);
@@ -80,7 +86,7 @@ internal sealed class SkinningPass : IRenderPass
 
     public void Execute(RenderContext context)
     {
-        _skinner.Dispatch(context.Commands, _joints.Current, context.MaxSkinWeights);
+        _skinner.Dispatch(context.Commands, _joints.Current);
     }
 
     public void Dispose()
@@ -113,7 +119,7 @@ internal sealed class SkinningPass : IRenderPass
     /// stays in, and draws its rigid parts as any mesh's; false, drawing nothing, when the palette holds no pose for it or the
     /// frame has no joints.
     /// </summary>
-    private bool TryAddCopies(RenderContext context, RenderMesh mesh, in Matrix4x4 previousWorld, GpuModel model, SkinPalette skins, in Frustum view)
+    private bool TryAddCopies(RenderContext context, RenderMesh mesh, in Matrix4x4 previousWorld, GpuModel model, int level, int maxWeights, SkinPalette skins, in Frustum view)
     {
         if (_joints.Current is null || !skins.TryGet(mesh.Id, out SkinPose pose) || pose.JointCount < model.JointCount)
         {
@@ -130,7 +136,7 @@ internal sealed class SkinningPass : IRenderPass
         context.Statistics.InstancedSkins++;
         GpuSkinnedCopy copy = GpuSkinnedCopy.Create(mesh.World, previousWorld, now, before);
         bool boxed = skins.TryGetBounds(mesh.Id, out Bounds reach);
-        for (int index = 0; index < model.Parts.Count; index++)
+        foreach (int index in model.Levels.PartsAt(level))
         {
             GpuMeshPart part = model.Parts[index];
             if (part.Skin is null)
@@ -153,18 +159,32 @@ internal sealed class SkinningPass : IRenderPass
             GpuMaterial material = FindMaterial(context, mesh, index);
             Outline? outline = FindOutline(mesh);
             bool inView = IsInView(context.Statistics, mesh.Flags, bounds, view);
-            _copies.Add(part, material, outline, mesh.Flags, copy, bounds, inView);
+            _copies.Add(part, material, outline, mesh.Flags, maxWeights, copy, bounds, inView);
         }
 
         return true;
     }
 
-    private void AddDraws(RenderContext context, RenderMesh mesh, in Matrix4x4 previousWorld, GpuModel model, PosedVertices? posed, in Frustum view)
+    private void AddDraws(RenderContext context, RenderMesh mesh, in Matrix4x4 previousWorld, GpuModel model, int level, PosedVertices? posed, in Frustum view)
     {
-        for (int index = 0; index < model.Parts.Count; index++)
+        foreach (int index in model.Levels.PartsAt(level))
         {
             AddDraw(context, mesh, previousWorld, model, index, posed, view);
         }
+    }
+
+    /// <summary>The level of detail the mesh draws at, by the size its model's box has on screen; 0 for a model of one level.</summary>
+    private int ChooseLevel(RenderContext context, RenderMesh mesh, GpuModel model)
+    {
+        int count = model.Levels.Count;
+        if (count == 1)
+        {
+            return 0;
+        }
+
+        Bounds placed = model.Bounds.Transform(mesh.World);
+        float size = MeshLods.SizeOnScreen(placed, context.View);
+        return _levels.Choose(mesh.Id, size, count);
     }
 
     private void AddDraw(RenderContext context, RenderMesh mesh, in Matrix4x4 previousWorld, GpuModel model, int index, PosedVertices? posed, in Frustum view)

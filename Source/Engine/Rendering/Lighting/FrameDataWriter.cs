@@ -359,7 +359,7 @@ internal sealed class FrameDataWriter : IDisposable
                 // Each copy places the part's own box, as a batch's do.
                 box = part.Bounds;
                 skin = partSkin.Buffer.BindlessIndex;
-                skinShape = PackSkinShape(partSkin, context.MaxSkinWeights);
+                skinShape = PackSkinShape(partSkin, skinnedCopies.MaxWeights);
                 blendsOffset = partSkin.BlendsOffset;
                 firstCopy = (uint)skinnedCopies.First;
             }

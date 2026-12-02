@@ -69,7 +69,9 @@ internal sealed class MeshLibrary : IDisposable
         }
 
         GpuMeshPart[] uploaded = [.. made.Model.Parts.Select(part => Upload(part, mesh))];
-        GpuModel model = new(uploaded);
+        IReadOnlyList<string>[] nodes = [.. made.Model.Parts.Select(static part => part.Nodes)];
+        MeshLevels levels = MeshLods.Plan(nodes);
+        GpuModel model = new(uploaded) { Levels = levels };
         _models.Add(mesh, new Made(model, files));
         return model;
     }

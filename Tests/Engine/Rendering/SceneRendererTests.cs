@@ -23,6 +23,9 @@ public sealed class SceneRendererTests : IDisposable
 
     private const string Quad = """{ "name": "Quad", "components": { "transform": {}, "meshRenderer": { "mesh": "Quad.glb" } } }""";
 
+    /// <summary>A sign of two levels of detail, red near and blue far, 1.2 wide at the view's middle.</summary>
+    private const string Sign = """{ "name": "Sign", "components": { "transform": {}, "meshRenderer": { "mesh": "Sign.glb" } } }""";
+
     private const string Walker = """{ "name": "Walker", "components": { "transform": {}, "meshRenderer": { "mesh": "Walker.glb" } } }""";
 
     /// <summary>A part a module's mesh source makes, standing two metres below the view's centre, so a box four high covers the view.</summary>
@@ -39,6 +42,7 @@ public sealed class SceneRendererTests : IDisposable
 
     private static readonly Vector3 Down = -Vector3.UnitZ;
     private static readonly Vector4 Red = new(1, 0, 0, 1);
+    private static readonly Vector4 Blue = new(0, 0, 1, 1);
     private static readonly uint RedPixel = SceneRendererTestsBuilder.Rgba(255, 0, 0, 255);
     private static readonly uint BlackPixel = SceneRendererTestsBuilder.Rgba(0, 0, 0, 255);
     private static readonly uint BluePixel = SceneRendererTestsBuilder.Rgba(0, 0, 255, 255);
@@ -331,6 +335,61 @@ public sealed class SceneRendererTests : IDisposable
         moved[6].Y.Should().BeApproximately(1, 0.01f);
         held.Should().AllBeEquivalentTo(Vector2.Zero, "the walker held the pose it moved to a frame before");
         _builder.Statistics.InstancedSkins.Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData(2, false)]
+    [InlineData(3.6f, true)]
+    public void DrawsTheLevelOfDetailAMeshsSizeOnScreenPicks(float viewHeight, bool far)
+    {
+        WithSign();
+        _builder.WithScene(Camera, Sign).WithViewHeight(viewHeight);
+
+        uint[] pixels = _builder.Render();
+
+        uint color = far ? BluePixel : RedPixel;
+        pixels.Should().Equal(Centered(color), "the sign is 0.85 of a view 2 high, past the first threshold, half the view, and 0.47 of one 3.6 high, below it");
+    }
+
+    [Fact]
+    public void KeepsAMeshsLevelOfDetailWithinTheMarginRoundItsThreshold()
+    {
+        WithSign();
+        _builder.WithScene(Camera, Sign).Render();
+
+        uint[] kept = _builder.WithViewHeight(3.6f).Render();
+        uint[] passed = _builder.WithViewHeight(4).Render();
+        uint[] keptFar = _builder.WithViewHeight(3.2f).Render();
+
+        kept.Should().Equal(Centered(RedPixel), "0.47 of the view is below the threshold but within its margin of a tenth");
+        passed.Should().Equal(Centered(BluePixel), "0.42 of the view is past the margin");
+        keptFar.Should().Equal(Centered(BluePixel), "0.53 of the view is above the threshold but within its margin");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BlendsFewerJointsAtAFarLevelOfDetail(bool instanced)
+    {
+        int[] joints = [0, 1, 2, 3, 4, 5, 6, 7];
+        float[] weights = [8, 7, 6, 5, 4, 3, 2, 1];
+        _builder.WithModelParts(
+            "Walker.glb",
+            model => model.WithQuad(0.6f).WithBaseColor(Red).WithJoints(joints, weights, SkinMethod.Linear).WithNode("Body"),
+            model => model.WithQuad(0.6f).WithBaseColor(Blue).WithJoints(joints, weights, SkinMethod.Linear).WithNode("Body_LOD1"));
+        _builder.WithScene(Camera, Walker).WithViewHeight(3.6f);
+        if (instanced)
+        {
+            _builder.WithComponent("Walker", new InstancedSkin());
+        }
+
+        // The four lightest joints lift the walker out of the view; only a vertex blending all eight follows them.
+        PosedJoint[] pose = [.. joints.Select(static joint => joint < 4 ? PosedJoint.Still : PosedJoint.Moved(new Vector3(0, 10, 0)))];
+        uint[] far = _builder.WithPose("Walker", pose).Render();
+        uint[] near = _builder.WithViewHeight(2).Render();
+
+        far.Should().Equal(Centered(BluePixel), "the second level blends only the four heaviest joints, which hold still");
+        near.Should().OnlyContain(static pixel => pixel == EmptyPixel, "the first blends all eight, which lift it 2.8 up, out of the view");
     }
 
     [Fact]
@@ -3209,6 +3268,26 @@ public sealed class SceneRendererTests : IDisposable
     }
 
     // A joint of the eight the instanced skin test blends: each turned about the view's horizontal and moved a little more.
+    private void WithSign()
+    {
+        _builder.WithModelParts(
+            "Sign.glb",
+            static model => model.WithQuad(0.6f).WithBaseColor(Red).WithNode("Sign"),
+            static model => model.WithQuad(0.6f).WithBaseColor(Blue).WithNode("Sign_LOD1"));
+    }
+
+    // The 4x4 view with its middle four pixels in the color: what a quad 1.2 wide at the middle covers in views 2 to 4 high.
+    private static uint[] Centered(uint color)
+    {
+        return
+        [
+            EmptyPixel, EmptyPixel, EmptyPixel, EmptyPixel,
+            EmptyPixel, color, color, EmptyPixel,
+            EmptyPixel, color, color, EmptyPixel,
+            EmptyPixel, EmptyPixel, EmptyPixel, EmptyPixel,
+        ];
+    }
+
     private static PosedJoint Bent(int joint)
     {
         Quaternion turn = Quaternion.CreateFromAxisAngle(Vector3.UnitX, joint * 0.1f);

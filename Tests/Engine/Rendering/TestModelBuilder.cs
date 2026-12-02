@@ -18,6 +18,7 @@ internal sealed class TestModelBuilder
     private int[]? _joints;
     private float[] _weights = [];
     private SkinMethod _method;
+    private string[] _nodes = [];
 
     /// <summary>Covers the square from -size to size in X and Y, with uvs from the top left.</summary>
     public TestModelBuilder WithQuad(float size)
@@ -58,6 +59,13 @@ internal sealed class TestModelBuilder
         return this;
     }
 
+    /// <summary>Names the glTF node the part was read from, as a level of detail's is named (<c>Sign_LOD1</c>).</summary>
+    public TestModelBuilder WithNode(string name)
+    {
+        _nodes = [name];
+        return this;
+    }
+
     public ModelData Build()
     {
         MeshVertex[] vertices =
@@ -69,7 +77,7 @@ internal sealed class TestModelBuilder
         ];
         uint[] indices = [0, 2, 1, 0, 3, 2];
         MaterialData material = new(_baseColor, _texture);
-        MeshPart part = new(vertices, indices, material);
+        MeshPart part = new(vertices, indices, material) { Nodes = _nodes };
         if (_joints is null)
         {
             return new ModelData([part]);
