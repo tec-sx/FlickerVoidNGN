@@ -130,7 +130,7 @@ public sealed partial class AnimationLibrary : IAnimationAssets, IDisposable
 
     /// <summary>
     /// What every character of the setup on the mesh shares, posed on <paramref name="skeleton"/>, else the setup's skeleton,
-    /// else the mesh's own rig, with a channel for each of the mesh's morphs; null for a mesh without a rig, or a setup or
+    /// else the skeleton the mesh's rig names, else the mesh's own rig, with a channel for each of the mesh's morphs; null for a mesh without a rig, or a setup or
     /// skeleton that can't be read.
     /// </summary>
     internal CharacterSetup? FindSetup(string setup, string skeleton, string mesh)
@@ -170,6 +170,11 @@ public sealed partial class AnimationLibrary : IAnimationAssets, IDisposable
         }
 
         string bodySkeleton = skeletonPath.Length > 0 ? skeletonPath : file.Skeleton;
+        if (bodySkeleton.Length == 0)
+        {
+            bodySkeleton = rig.Skeleton;
+        }
+
         Body body;
         RigBinding binding;
         if (bodySkeleton.Length == 0)

@@ -3,6 +3,7 @@ using System.Text.Json;
 using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Compression;
 using FlickerVoid.Engine.Animation.Serialization;
+using FlickerVoid.Engine.Rendering.Meshes;
 using FlickerVoid.Tools.Builder.Importing;
 using FlickerVoid.Tools.Builder.Models;
 
@@ -12,13 +13,14 @@ namespace FlickerVoid.Tools.Builder.Animation;
 
 /// <summary>
 /// Bakes a clip file (<c>Walk.fvclip</c>) into <c>Walk.fvclip.bin</c>: the take it names, sampled from its model at the rate the
-/// take was made at and compressed as the file says. Built again when the model changes.
+/// take was made at, sized as the model's import settings say and compressed as the file says. Built again when the model or its
+/// settings change.
 /// </summary>
 public sealed class ClipImporter : IAssetImporter
 {
     public string Name => "Clip";
 
-    public int Version => 1;
+    public int Version => 2;
 
     public IReadOnlyList<string> Extensions { get; } = [ClipFile.Extension];
 
@@ -44,8 +46,11 @@ public sealed class ClipImporter : IAssetImporter
             context.AddDependency(source);
         }
 
+        string settingsPath = ModelImportSettings.GetPath(modelPath);
+        context.AddDependency(settingsPath);
+        ModelImportSettings settings = ModelImporter.ReadSettings(settingsPath);
         ModelRoot root = GltfImporter.Open(modelPath);
-        RawClip raw = GltfImporter.ImportTake(root, take);
+        RawClip raw = GltfImporter.ImportTake(root, take, settings.Scale);
         ClipOptions options = file.ToOptions();
         Clip clip = ClipCompressor.Compress(raw, options);
         string outputPath = context.SourcePath + ClipBinary.BuiltSuffix;

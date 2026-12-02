@@ -48,6 +48,23 @@ public sealed class ClipImporterTests : IDisposable
     }
 
     [Fact]
+    public void ScalesTheTakeAsItsModelsSettingsSayAndBuildsAgainWhenTheyChange()
+    {
+        _builder.WithModel("Walker.glb", static model => model.WithTriangle().WithMovingJoint(1 / 24f, Slide));
+        _builder.WithClip("Slide.fvclip", """{ "source": "Walker.glb#Move", "rootMotion": "None" }""");
+        AssetBuilder builder = _builder.Build();
+        _builder.BuildAll(builder);
+        float plain = _builder.SampleJoint("Slide.fvclip", "Moving", 0.5f).X;
+        _builder.WithModelSettings("Walker.glb", """{ "scale": 2 }""");
+
+        BuildReport report = _builder.BuildAll(builder);
+
+        report.Built.Should().Contain("Slide.fvclip");
+        plain.Should().BeApproximately(0.5f, 1e-3f);
+        _builder.SampleJoint("Slide.fvclip", "Moving", 0.5f).X.Should().BeApproximately(1, 2e-3f);
+    }
+
+    [Fact]
     public void BuildsAgainWhenItsModelChanges()
     {
         _builder.WithModel("Walker.glb", static model => model.WithTriangle().WithMovingJoint(1 / 24f, Slide));

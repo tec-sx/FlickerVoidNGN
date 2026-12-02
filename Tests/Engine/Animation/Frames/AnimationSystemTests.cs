@@ -471,6 +471,21 @@ public sealed class AnimationSystemTests : IDisposable
     }
 
     [Fact]
+    public void PosesAMeshOnTheSkeletonItsRigNamesWhenItsAnimatorAndSetupNameNone()
+    {
+        PoseGraphFile layered = AnimationSystemTestsBuilder.LayeredSetup();
+        layered.Skeleton = "";
+        Rig body = AnimationSystemTestsBuilder.BodyRig();
+        Rig named = body.WithSkeleton(AnimationSystemTestsBuilder.BodySkeleton);
+        _builder.WithRig("Named.glb", named).WithSetup("Layered.fvanim", layered).WithAnimator("Named.glb", new Animator { Setup = "Layered.fvanim" }, out Entity hero);
+        AnimationSystem system = _builder.Build();
+
+        system.Play(0.1f);
+
+        _builder.Palette.TryGet(hero.Id, out _).Should().BeTrue("the setup's UpperBody mask is the named skeleton's, which the mesh's own joints lack");
+    }
+
+    [Fact]
     public void LeavesOutACharacterWhoseSetupCannotBeFound()
     {
         Animator animator = Plays(Wave) with { Setup = "Missing.fvanim" };

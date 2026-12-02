@@ -80,7 +80,7 @@ public static class GltfImporter
         return files;
     }
 
-    /// <summary>The model's meshes as <paramref name="settings"/> ask, its file's normals kept without them.</summary>
+    /// <summary>The model's meshes as <paramref name="settings"/> ask (their normals and size), its file's normals kept without them.</summary>
     public static ModelData Import(ModelRoot model, ModelImportSettings? settings = null)
     {
         settings ??= new ModelImportSettings();
@@ -98,6 +98,7 @@ public static class GltfImporter
 
         List<string> morphs = GltfMorphs.Collect(model);
         List<MeshPart> parts = [];
+        Matrix4x4 scale = Matrix4x4.CreateScale(settings.Scale);
         IEnumerable<Node> nodes = Node.Flatten(model.DefaultScene);
         foreach (Node node in nodes)
         {
@@ -109,11 +110,11 @@ public static class GltfImporter
             // glTF places skinned meshes by their joints alone, ignoring the node's own transform.
             int[]? skin = null;
             int[] targets = [];
-            Matrix4x4 world = node.WorldMatrix;
+            Matrix4x4 world = node.WorldMatrix * scale;
             if (node.Skin is not null)
             {
                 skin = remap;
-                world = Matrix4x4.Identity;
+                world = scale;
                 string[] targetNames = GltfMorphs.Name(node.Mesh);
                 targets = [.. targetNames.Select(name => morphs.IndexOf(name))];
             }
@@ -134,26 +135,30 @@ public static class GltfImporter
     }
 
     /// <summary>
-    /// The model's rig, with its animations as takes compressed with <paramref name="options"/> (the defaults without), or null
-    /// for a model without a skin.
+    /// The model's rig, sized and posed on the skeleton <paramref name="settings"/> name, with its animations but those they skip as
+    /// takes compressed with <paramref name="options"/> (the defaults without), or null for a model without a skin.
     /// </summary>
-    public static Rig? ImportRig(ModelRoot model, ClipOptions? options = null)
+    public static Rig? ImportRig(ModelRoot model, ClipOptions? options = null, ModelImportSettings? settings = null)
     {
         if (model.LogicalSkins.Count == 0)
         {
             return null;
         }
 
-        GltfRig rig = new(model.LogicalSkins[0]);
+        settings ??= new ModelImportSettings();
+        GltfRig rig = new(model.LogicalSkins[0]) { Scale = settings.Scale };
         options ??= new ClipOptions();
-        return rig.ToRig(model.LogicalAnimations, options);
+        HashSet<string> skipped = new(settings.SkippedTakes, StringComparer.Ordinal);
+        List<GltfAnimation> kept = [.. model.LogicalAnimations.Where(animation => !skipped.Contains(GltfRig.NameOf(animation)))];
+        Rig made = rig.ToRig(kept, options);
+        return made.WithSkeleton(settings.Skeleton);
     }
 
     /// <summary>
-    /// The named animation of a skinned model, or its first for none, sampled at the rate its keys were made at; throws
-    /// <see cref="InvalidDataException"/> when the model has no skin or no such animation.
+    /// The named animation of a skinned model, or its first for none, sampled at the rate its keys were made at and sized by
+    /// <paramref name="scale"/>; throws <see cref="InvalidDataException"/> when the model has no skin or no such animation.
     /// </summary>
-    public static RawClip ImportTake(ModelRoot model, string? take)
+    public static RawClip ImportTake(ModelRoot model, string? take, float scale = 1)
     {
         if (model.LogicalSkins.Count == 0)
         {
@@ -176,7 +181,7 @@ public static class GltfImporter
             throw new InvalidDataException($"The model has no {named} animation.");
         }
 
-        GltfRig rig = new(model.LogicalSkins[0]);
+        GltfRig rig = new(model.LogicalSkins[0]) { Scale = scale };
         return rig.Sample(animation);
     }
 
@@ -229,7 +234,7 @@ public static class GltfImporter
         if (remap is not null)
         {
             skin = ImportSkin(primitive, remap, method, sources);
-            morphs = ImportMorphs(primitive, targets, vertices.Length, sources);
+            morphs = ImportMorphs(primitive, targets, vertices.Length, sources, settings.Scale);
         }
 
         return new MeshPart(vertices, indices, material) { Skin = skin, Morphs = morphs };
@@ -240,7 +245,7 @@ public static class GltfImporter
     /// vertices a target doesn't move; with <paramref name="sources"/>, those of the vertex each vertex was made from. Null when
     /// no target moves a vertex.
     /// </summary>
-    private static MorphData? ImportMorphs(MeshPrimitive primitive, int[] targets, int vertexCount, int[]? sources)
+    private static MorphData? ImportMorphs(MeshPrimitive primitive, int[] targets, int vertexCount, int[]? sources, float scale)
     {
         int targetCount = Math.Min(primitive.MorphTargetsCount, targets.Length);
         if (targetCount == 0)
@@ -272,7 +277,7 @@ public static class GltfImporter
                     continue;
                 }
 
-                deltas.Add(new MorphDelta(targets[target], position, normal));
+                deltas.Add(new MorphDelta(targets[target], position * scale, normal));
             }
         }
 

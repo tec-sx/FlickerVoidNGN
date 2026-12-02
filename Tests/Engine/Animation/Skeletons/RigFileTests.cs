@@ -11,7 +11,7 @@ public sealed class RigFileTests
     {
         Quaternion turned = Quaternion.CreateFromAxisAngle(Vector3.UnitY, 0.5f);
         JointTransform bone = new(turned, new Vector3(0, 1, 0), new Vector3(0.01f));
-        Rig rig = new RigTestsBuilder().WithJoint("root", null, Vector3.Zero).WithJoint("bone", "root", bone).WithTake("Slide", "bone", Vector3.UnitX).WithTake("Still", "bone", Vector3.Zero, loop: false).WithRadius("bone", 0.4f).WithMorph("Blink").WithMorph("Smile").Build();
+        Rig rig = new RigTestsBuilder().WithJoint("root", null, Vector3.Zero).WithJoint("bone", "root", bone).WithTake("Slide", "bone", Vector3.UnitX).WithTake("Still", "bone", Vector3.Zero, loop: false).WithRadius("bone", 0.4f).WithMorph("Blink").WithMorph("Smile").Build().WithSkeleton("Engine/Animation/Humanoid.fvskeleton");
         using MemoryStream stream = new();
 
         RigFile.Write(rig, stream);
@@ -24,6 +24,7 @@ public sealed class RigFileTests
         read.InverseBinds.Should().Equal(rig.InverseBinds);
         read.Radii.Should().Equal(0, 0.4f);
         read.Morphs.Should().Equal("Blink", "Smile");
+        read.Skeleton.Should().Be("Engine/Animation/Humanoid.fvskeleton");
         read.Takes.Select(static take => take.Name).Should().Equal("Slide", "Still");
         read.Takes[1].Loop.Should().BeFalse();
         read.Takes[0].Data.Should().Equal(rig.Takes[0].Data);

@@ -364,6 +364,40 @@ public sealed class GltfImporterTests
     }
 
     [Fact]
+    public void ScalesTheMeshTheRigAndTheTakesAsTheSettingsSay()
+    {
+        ModelImportSettings half = new() { Scale = 0.5f };
+        Matrix4x4 armature = Matrix4x4.CreateTranslation(0, 0, 4);
+        ModelRoot model = _builder.WithQuad(1).WithMovingJoint(Vector3.Zero, new Vector3(2, 0, 0), 1).WithArmature(armature).WithMorphTarget("Smile", new Vector3(1, 1, 0), new Vector3(0, 1, 0)).BuildModel();
+        ModelData plain = GltfImporter.Import(model);
+
+        ModelData data = GltfImporter.Import(model, half);
+        Rig rig = GltfImporter.ImportRig(model, settings: half)!;
+        RawClip take = GltfImporter.ImportTake(model, "Move", half.Scale);
+
+        Vector3 corner = plain.Parts[0].Vertices[0].Position;
+        data.Parts[0].Vertices[0].Position.Should().Be(corner * 0.5f);
+        data.Parts[0].Morphs!.Deltas.Should().ContainSingle().Which.Position.Should().Be(new Vector3(0, 0.5f, 0));
+        rig.Rest[0].Translation.Should().Be(new Vector3(0, 0, 2));
+        rig.InverseBinds[0].Translation.Should().Be(new Vector3(0, 0, -2));
+        int last = (take.FrameCount - 1) * take.Joints.Length;
+        take.Frames[last + 1].Translation.X.Should().BeApproximately(1, 1e-5f, "the joint slides 2 in the file and half that in the game");
+        take.Rest[0].Translation.Should().Be(new Vector3(0, 0, 2));
+    }
+
+    [Fact]
+    public void LeavesOutOfTheRigTheTakesTheSettingsSkipAndNamesTheirSkeleton()
+    {
+        ModelImportSettings settings = new() { SkippedTakes = ["Move"], Skeleton = "Engine/Animation/Humanoid.fvskeleton" };
+        ModelRoot model = _builder.WithTriangle().WithMovingJoint(Vector3.Zero, Vector3.UnitX, 1).BuildModel();
+
+        Rig rig = GltfImporter.ImportRig(model, settings: settings)!;
+
+        rig.Takes.Should().BeEmpty();
+        rig.Skeleton.Should().Be("Engine/Animation/Humanoid.fvskeleton");
+    }
+
+    [Fact]
     public void ATakeTheModelLacksThrows()
     {
         ModelRoot model = _builder.WithTriangle().WithMovingJoint(Vector3.Zero, Vector3.UnitX, 1).BuildModel();

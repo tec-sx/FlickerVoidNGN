@@ -88,6 +88,23 @@ public sealed class ModelImporterTests : IDisposable
     }
 
     [Fact]
+    public void ScalesTheModelSkipsTakesAndNamesTheSkeletonAsTheSettingsSay()
+    {
+        _files.WithGlb("Worker.glb", static model => model.WithQuad(1).WithMovingJoint(Vector3.Zero, Vector3.UnitX, 1));
+        _files.WithSettings("Worker.glb", """{ "scale": 0.5, "skeleton": "Engine/Animation/Humanoid.fvskeleton", "skippedTakes": ["Move"] }""");
+        AssetBuilder builder = _files.Build();
+
+        _files.BuildAll(builder);
+
+        ModelData model = _files.ReadOutput("Worker.fvmodel");
+        float widest = model.Parts[0].Vertices.Max(static vertex => MathF.Abs(vertex.Position.X));
+        widest.Should().BeApproximately(0.5f, 1e-5f, "the quad is 2 wide in the file and half that in the game");
+        Rig rig = _files.ReadRig("Worker.fvrig");
+        rig.Takes.Should().BeEmpty();
+        rig.Skeleton.Should().Be("Engine/Animation/Humanoid.fvskeleton");
+    }
+
+    [Fact]
     public void RebuildsAModelWhenItsSettingsChange()
     {
         _files.WithGlb("Props/Roof.glb", static model => model.WithRoof());

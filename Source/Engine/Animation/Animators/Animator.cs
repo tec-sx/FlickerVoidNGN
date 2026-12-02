@@ -23,7 +23,7 @@ public struct Animator
     [ContentFile(PoseGraphFile.Extension)]
     public string Setup { get; set; } = "";
 
-    /// <summary>The skeleton the character is posed on (<c>.fvskeleton</c>); empty takes the setup's, or the mesh's own rig.</summary>
+    /// <summary>The skeleton the character is posed on (<c>.fvskeleton</c>); empty takes the setup's, else the one the mesh's import settings name, else the mesh's own rig.</summary>
     [ContentFile(SkeletonFile.Extension)]
     public string Skeleton { get; set; } = "";
 

@@ -18,7 +18,7 @@ public sealed class ModelImporter : IAssetImporter
 {
     public string Name => "Model";
 
-    public int Version => 7;
+    public int Version => 8;
 
     public IReadOnlyList<string> Extensions { get; } = [".glb", ".gltf"];
 
@@ -30,7 +30,9 @@ public sealed class ModelImporter : IAssetImporter
             context.AddDependency(file);
         }
 
-        ModelImportSettings settings = ReadSettings(context);
+        string settingsPath = ModelImportSettings.GetPath(context.SourceFullPath);
+        context.AddDependency(settingsPath);
+        ModelImportSettings settings = ReadSettings(settingsPath);
         ModelRoot root = GltfImporter.Open(context.SourceFullPath);
         ModelData model = GltfImporter.Import(root, settings);
         string outputPath = Path.ChangeExtension(context.SourcePath, ".fvmodel");
@@ -40,7 +42,7 @@ public sealed class ModelImporter : IAssetImporter
             ModelFile.Write(model, output);
         }
 
-        Rig? imported = GltfImporter.ImportRig(root);
+        Rig? imported = GltfImporter.ImportRig(root, settings: settings);
         if (imported is null)
         {
             return;
@@ -54,11 +56,12 @@ public sealed class ModelImporter : IAssetImporter
         RigFile.Write(rig, rigOutput);
     }
 
-    /// <summary>The model's import settings, recorded as a dependency whether or not they exist, so adding them builds it again.</summary>
-    private static ModelImportSettings ReadSettings(AssetImportContext context)
+    /// <summary>
+    /// The import settings in the file, the defaults when there is none; importers record the file as a dependency whether or not
+    /// it exists, so adding it builds them again.
+    /// </summary>
+    internal static ModelImportSettings ReadSettings(string fullPath)
     {
-        string fullPath = ModelImportSettings.GetPath(context.SourceFullPath);
-        context.AddDependency(fullPath);
         if (!File.Exists(fullPath))
         {
             return new ModelImportSettings();

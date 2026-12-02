@@ -17,7 +17,7 @@ namespace FlickerVoid.Tools.Builder.Models;
 /// namespace (Mixamo's <c>mixamorig:</c>), with the
 /// nearest joint above each as its parent; a joint with none is placed in the model by every node above it. Samples the model's
 /// animations into raw clips of those joints at the rate their keys were made at, with the morph weights they key as curves
-/// named after the morphs (<see cref="GltfMorphs"/>).
+/// named after the morphs (<see cref="GltfMorphs"/>), all sized by <see cref="Scale"/>.
 /// </summary>
 internal sealed class GltfRig
 {
@@ -67,6 +67,12 @@ internal sealed class GltfRig
 
     public int JointCount => _nodes.Length;
 
+    /// <summary>How much larger the rig and its takes are made than the file has them: every joint's place, as a uniform scale of the whole model moves it.</summary>
+    public float Scale { get; init; } = 1;
+
+    /// <summary>The take an animation becomes is named after it, or after its place in the file when it has no name.</summary>
+    public static string NameOf(GltfAnimation animation) => animation.Name ?? $"Take {animation.LogicalIndex}";
+
     /// <summary>
     /// The rig with its rest pose and inverse bind poses, the model's morphs, and its animations as takes compressed with
     /// <paramref name="options"/>.
@@ -85,7 +91,8 @@ internal sealed class GltfRig
                 inverseBind = skinInverseBinds[Order[joint]];
             }
 
-            inverseBinds[joint] = JointTransform.FromMatrix(inverseBind);
+            JointTransform bind = JointTransform.FromMatrix(inverseBind);
+            inverseBinds[joint] = bind with { Translation = bind.Translation * Scale };
         }
 
         Clip[] takes = new Clip[animations.Count];
@@ -124,7 +131,7 @@ internal sealed class GltfRig
             }
         }
 
-        string name = animation.Name ?? $"Take {animation.LogicalIndex}";
+        string name = NameOf(animation);
         Dictionary<string, float[]> curves = SampleMorphs(animation, frameRate, frameCount);
         return new RawClip { Name = name, FrameRate = frameRate, FrameCount = frameCount, Joints = Names, Parents = Parents, Rest = rest, Frames = frames, Curves = curves };
     }
@@ -320,7 +327,14 @@ internal sealed class GltfRig
 
     // The joint in its parent's space at the time (the node's own transform when its parent joint is the node above it), or for
     // a joint without one, in the model's space; without an animation, at rest.
+    /// <summary>The joint's place in its parent's at the time, sized by <see cref="Scale"/>.</summary>
     private JointTransform GetLocal(int joint, GltfAnimation? animation, float time)
+    {
+        JointTransform local = GetFileLocal(joint, animation, time);
+        return local with { Translation = local.Translation * Scale };
+    }
+
+    private JointTransform GetFileLocal(int joint, GltfAnimation? animation, float time)
     {
         Node node = _nodes[joint];
         int parent = Parents[joint];
