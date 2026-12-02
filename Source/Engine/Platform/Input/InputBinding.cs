@@ -34,6 +34,34 @@ public sealed class InputBinding
         return false;
     }
 
+    /// <summary>Whether the same key or mouse button drives both; the mouse's movement never counts.</summary>
+    public bool SharesInput(InputBinding other)
+    {
+        if (Key is { } key)
+        {
+            return other.Key == key;
+        }
+
+        if (Button is { } button)
+        {
+            return other.Button == button;
+        }
+
+        return false;
+    }
+
+    /// <summary>A binding of the same input and value, to change apart from this one.</summary>
+    public InputBinding Copy()
+    {
+        return new InputBinding { Key = Key, Button = Button, MouseMovement = MouseMovement, Value = Value };
+    }
+
+    /// <summary>Whether both bind the same input with the same value.</summary>
+    public bool IsSameAs(InputBinding other)
+    {
+        return Key == other.Key && Button == other.Button && MouseMovement == other.MouseMovement && Value == other.Value;
+    }
+
     public Vector2 Read(IInputState input)
     {
         if (MouseMovement)

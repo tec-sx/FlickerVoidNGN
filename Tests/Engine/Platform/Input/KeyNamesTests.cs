@@ -17,7 +17,7 @@ public sealed class KeyNamesTests
         KeyNames.Of(Key.W).Text.Should().Be("W");
         KeyNames.Of(Key.Number1).Text.Should().Be("1");
         KeyNames.Of(Key.F5).Text.Should().Be("F5");
-        KeyNames.Of(MouseButton.Left).Text.Should().Be("LMB");
+        KeyNames.Of(MouseButton.Left).Text.Should().Be("Mouse left");
     }
 
     [Fact]
@@ -38,7 +38,7 @@ public sealed class KeyNamesTests
         InputBinding movement = new() { MouseMovement = true };
 
         KeyNames.Of(key)!.Text.Should().Be("Q");
-        KeyNames.Of(button)!.Text.Should().Be("RMB");
+        KeyNames.Of(button)!.Text.Should().Be("Mouse right");
         KeyNames.Of(movement).Should().BeNull();
     }
 

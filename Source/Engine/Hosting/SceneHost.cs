@@ -72,6 +72,9 @@ public sealed partial class SceneHost : IDisposable
         string playerSettings = Path.Combine(gameFolder, SettingsFile.FileName);
         UserSettings = new UserSettings(Game.DebugConsole, playerSettings);
         Game.Services.AddService(UserSettings);
+        string playerBindings = Path.Combine(gameFolder, UserBindings.FileName);
+        Bindings = new UserBindings(Input, Game.Data, playerBindings);
+        Game.Services.AddService(Bindings);
         SaveSettings saveSettings = new() { Folder = saveFolder };
         Saves = Game.AddSaves(saveSettings);
         Travel = Game.AddSceneTravel(Scenes);
@@ -105,6 +108,12 @@ public sealed partial class SceneHost : IDisposable
 
     /// <summary>The player's settings, read over the project's as the host starts; whoever changes a setting for the player saves them.</summary>
     public UserSettings UserSettings { get; }
+
+    /// <summary>
+    /// The player's key bindings: <see cref="UseInputMap"/> gives the input actions the game's map with them in place; whoever binds a
+    /// key for the player saves them.
+    /// </summary>
+    public UserBindings Bindings { get; }
 
     /// <summary>Moves the game from scene to scene; <see cref="Start"/> travels to the options' scene.</summary>
     public SceneTravel Travel { get; }
@@ -194,6 +203,17 @@ public sealed partial class SceneHost : IDisposable
         Window.Dispose();
         Game.Dispose();
         Device.Dispose();
+    }
+
+    /// <summary>Reads the game's input map and gives the input actions it with the player's bindings over it, logging what it skips.</summary>
+    public void UseInputMap(string path)
+    {
+        InputMap map = Data.Load<InputMap>(path);
+        IReadOnlyList<string> problems = Bindings.Load(map);
+        foreach (string problem in problems)
+        {
+            LogSettingsProblem(Bindings.Path, problem);
+        }
     }
 
     /// <summary>Reads the project's settings, then the player's over them.</summary>

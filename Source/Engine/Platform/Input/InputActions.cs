@@ -7,31 +7,52 @@ using FlickerVoid.Engine.Gameplay.Tags;
 using FlickerVoid.Engine.Runtime.Events;
 using FlickerVoid.Engine.Runtime.Loop;
 
+using Silk.NET.Input;
+
 namespace FlickerVoid.Engine.Platform.Input;
 
 /// <summary>
 /// Reads the input map's actions from the keyboard and mouse once a frame, like Enhanced Input: each action's value, whether it is
 /// held, and an <see cref="InputActionEvent"/> when it is pressed or released. Systems read actions by tag, never keys. While the game
-/// holds contexts (<see cref="Enter"/>), only the innermost one's actions are read; the rest read as up, so a held one is released.
+/// holds contexts (<see cref="Enter"/>), only the innermost one's actions are read, and outside them only the map's world's; the rest
+/// read as up, so a held one is released. While it listens for a key to bind (<see cref="Listen"/>), it reads no action, and the keys
+/// and buttons held as it stops drive none until they are let go.
 /// </summary>
 public sealed class InputActions : ISystem<GameTime>
 {
+    private static readonly Key[] Keys = [.. Enum.GetValues<Key>().Where(static key => key != Key.Unknown).Distinct()];
+    private static readonly MouseButton[] Buttons = [.. Enum.GetValues<MouseButton>().Where(static button => button != MouseButton.Unknown)];
+
     private readonly IInputState _input;
     private readonly EventBus _events;
     private readonly Dictionary<Tag, ActionState> _actions = [];
     private readonly List<Tag> _contexts = [];
     private readonly HashSet<Tag> _read = [];
     private readonly List<Tag> _stale = [];
+    private readonly HashSet<Key> _keysToLetGo = [];
+    private readonly HashSet<MouseButton> _buttonsToLetGo = [];
+    private InputMap _map;
 
     public InputActions(IInputState input, EventBus events, InputMap map)
     {
         _input = input;
         _events = events;
-        Map = map;
+        _map = map;
     }
 
+    /// <summary>Raised when <see cref="Map"/> changes, such as when the player binds a key, so hints can show the keys anew.</summary>
+    public event Action? MapChanged;
+
     /// <summary>The actions read; changing it, such as after the map's file changed, takes effect on the next frame.</summary>
-    public InputMap Map { get; set; }
+    public InputMap Map
+    {
+        get => _map;
+        set
+        {
+            _map = value;
+            MapChanged?.Invoke();
+        }
+    }
 
     /// <summary>Where the contexts held show as app facts (<c>App.Input.Context.Hub</c>); none keeps them nowhere.</summary>
     public IFactDatabase? Facts { get; set; }
@@ -58,6 +79,12 @@ public sealed class InputActions : ISystem<GameTime>
 
     /// <summary>The contexts the game holds, outermost first.</summary>
     public IReadOnlyList<Tag> Contexts => _contexts;
+
+    /// <summary>Whether it listens for the next key or mouse button pressed, as a bindings screen does; every action reads as up meanwhile.</summary>
+    public bool IsListening { get; private set; }
+
+    /// <summary>The first key or mouse button pressed since listening began, as a binding; null until one is.</summary>
+    public InputBinding? Heard { get; private set; }
 
     public bool IsDown(Tag action) => _actions.TryGetValue(action, out ActionState state) && state.Down;
 
@@ -96,16 +123,57 @@ public sealed class InputActions : ISystem<GameTime>
 
     public bool IsInContext(Tag context) => _contexts.Contains(context);
 
-    /// <summary>Whether the innermost context reads the action; every action is read outside all contexts.</summary>
+    /// <summary>
+    /// Whether the innermost context reads the action, or outside all contexts the map's world; every action is read outside
+    /// them when the map names no world.
+    /// </summary>
     public bool IsAllowed(Tag action)
     {
-        if (_contexts.Count == 0)
+        Tag situation = Context;
+        if (situation == Tag.None)
+        {
+            situation = Map.World;
+        }
+
+        if (situation == Tag.None)
         {
             return true;
         }
 
-        InputContext? context = Map.FindContext(Context);
+        InputContext? context = Map.FindContext(situation);
         return context is not null && context.Actions.Contains(action);
+    }
+
+    /// <summary>
+    /// Listens for the next key or mouse button pressed, from the next frame on, whatever captures the keyboard or the pointer; a
+    /// key already down is not heard. Listening again forgets what was heard.
+    /// </summary>
+    public void Listen()
+    {
+        IsListening = true;
+        Heard = null;
+    }
+
+    /// <summary>Reads the actions again from the next frame, but not by the keys and buttons down now, such as the one heard, until they are let go.</summary>
+    public void StopListening()
+    {
+        IsListening = false;
+        Heard = null;
+        foreach (Key key in Keys)
+        {
+            if (_input.IsDown(key))
+            {
+                _keysToLetGo.Add(key);
+            }
+        }
+
+        foreach (MouseButton button in Buttons)
+        {
+            if (_input.IsDown(button))
+            {
+                _buttonsToLetGo.Add(button);
+            }
+        }
     }
 
     /// <summary>Ends every held action as cancelled, such as when the window loses focus or the game pauses.</summary>
@@ -134,6 +202,12 @@ public sealed class InputActions : ISystem<GameTime>
 
     public void Update(in GameTime t)
     {
+        if (IsListening && Heard is null)
+        {
+            Heard = FindPressed();
+        }
+
+        ForgetLetGo();
         bool pointerCaptured = IsPointerCaptured();
         bool keyboardCaptured = IsKeyboardCaptured();
         _read.Clear();
@@ -171,6 +245,50 @@ public sealed class InputActions : ISystem<GameTime>
     {
     }
 
+    private InputBinding? FindPressed()
+    {
+        foreach (Key key in Keys)
+        {
+            if (_input.WasPressed(key))
+            {
+                return new InputBinding { Key = key };
+            }
+        }
+
+        foreach (MouseButton button in Buttons)
+        {
+            if (_input.WasPressed(button))
+            {
+                return new InputBinding { Button = button };
+            }
+        }
+
+        return null;
+    }
+
+    private void ForgetLetGo()
+    {
+        if (_keysToLetGo.Count > 0)
+        {
+            _keysToLetGo.RemoveWhere(key => !_input.IsDown(key));
+        }
+
+        if (_buttonsToLetGo.Count > 0)
+        {
+            _buttonsToLetGo.RemoveWhere(button => !_input.IsDown(button));
+        }
+    }
+
+    private bool WaitsToBeLetGo(InputBinding binding)
+    {
+        if (binding.Key is { } key)
+        {
+            return _keysToLetGo.Contains(key);
+        }
+
+        return binding.Button is { } button && _buttonsToLetGo.Contains(button);
+    }
+
     private bool IsPointerCaptured()
     {
         foreach (IPointerCapture capture in PointerCaptures)
@@ -201,12 +319,12 @@ public sealed class InputActions : ISystem<GameTime>
     {
         bool down = false;
         Vector2 value = Vector2.Zero;
-        if (IsAllowed(definition.Id))
+        if (!IsListening && IsAllowed(definition.Id))
         {
             foreach (InputBinding binding in definition.Bindings)
             {
                 bool captured = (pointerCaptured && binding.Button is not null) || (keyboardCaptured && binding.Key is not null);
-                if (captured)
+                if (captured || WaitsToBeLetGo(binding))
                 {
                     continue;
                 }

@@ -5,7 +5,7 @@ using Silk.NET.Input;
 namespace FlickerVoid.Engine.Platform.Input;
 
 /// <summary>
-/// The names of keys and mouse buttons as the player reads them, as keyed texts (<c>Key.Escape</c>: "Esc", <c>Mouse.Left</c>: "LMB"),
+/// The names of keys and mouse buttons as the player reads them, as keyed texts (<c>Key.Escape</c>: "Esc", <c>Mouse.Left</c>: "Mouse left"),
 /// for key hints and the bindings screen; <see cref="All"/> declares them to the localizer.
 /// </summary>
 public static class KeyNames
@@ -117,9 +117,9 @@ public static class KeyNames
         const string Note = "A mouse button's name on a key hint or binding.";
         return new Dictionary<MouseButton, LocalizedText>
         {
-            [MouseButton.Left] = new("Mouse.Left", "LMB", Note),
-            [MouseButton.Right] = new("Mouse.Right", "RMB", Note),
-            [MouseButton.Middle] = new("Mouse.Middle", "MMB", Note),
+            [MouseButton.Left] = new("Mouse.Left", "Mouse left", Note),
+            [MouseButton.Right] = new("Mouse.Right", "Mouse right", Note),
+            [MouseButton.Middle] = new("Mouse.Middle", "Mouse middle", Note),
         };
     }
 

@@ -29,6 +29,21 @@ public sealed class InputActionsTests : IDisposable
         }
         """;
 
+    private const string MapWithAWorld = """
+        {
+          "type": "inputMap",
+          "actions": [
+            { "id": "Input.Move", "bindings": [ { "key": "W", "value": [0, 1] } ] },
+            { "id": "Input.Interact", "bindings": [ { "key": "E" } ] }
+          ],
+          "contexts": [
+            { "id": "Input.Context.World", "actions": [ "Input.Move" ] },
+            { "id": "Input.Context.Menu", "actions": [ "Input.Interact" ] }
+          ],
+          "world": "Input.Context.World"
+        }
+        """;
+
     private static readonly Tag MenuContext = new("Input.Context.Menu");
     private static readonly Tag UnknownContext = new("Input.Context.Unknown");
 
@@ -197,6 +212,97 @@ public sealed class InputActionsTests : IDisposable
         actions.Context.IsValid.Should().BeFalse();
         actions.IsDown(Move).Should().BeTrue();
         actions.IsInContext(MenuContext).Should().BeFalse();
+    }
+
+    [Fact]
+    public void OutsideEveryContextReadsOnlyTheWorldsActions()
+    {
+        InputActions actions = _builder.Build(MapWithAWorld);
+        _builder.Input.PressKey(Key.W);
+        _builder.Input.PressKey(Key.E);
+        _builder.Frame(actions);
+        bool inTheWorld = actions.IsDown(Move) && !actions.IsDown(Interact);
+
+        actions.Enter(MenuContext);
+        _builder.Frame(actions);
+
+        inTheWorld.Should().BeTrue("the map's world reads only its own actions while no context is held");
+        actions.IsDown(Move).Should().BeFalse();
+        actions.IsDown(Interact).Should().BeTrue();
+    }
+
+    [Fact]
+    public void HearsTheNextKeyPressedWhileListeningAndDrivesNoActionWithIt()
+    {
+        InputActions actions = _builder.Build(Map);
+        actions.Listen();
+        _builder.Input.PressKey(Key.E);
+
+        _builder.Frame(actions);
+
+        actions.IsListening.Should().BeTrue();
+        actions.Heard.Should().BeEquivalentTo(new InputBinding { Key = Key.E });
+        actions.IsDown(Interact).Should().BeFalse();
+        _builder.Events.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void HearsAMouseButtonPressedAfterListeningBeganButNotAKeyHeldFromBefore()
+    {
+        InputActions actions = _builder.Build(Map);
+        _builder.Input.PressKey(Key.W);
+        _builder.Frame(actions);
+        _builder.Input.EndFrame();
+        actions.Listen();
+        _builder.Frame(actions);
+        InputBinding? whileHeld = actions.Heard;
+        bool released = actions.WasReleased(Move);
+        _builder.Input.EndFrame();
+        _builder.Input.PressButton(MouseButton.Right);
+
+        _builder.Frame(actions);
+
+        whileHeld.Should().BeNull("W was down before listening began");
+        released.Should().BeTrue("every action reads as up while it listens");
+        actions.Heard.Should().BeEquivalentTo(new InputBinding { Button = MouseButton.Right });
+    }
+
+    [Fact]
+    public void ReadsTheActionsAgainOnceItStopsListeningButNotAKeyHeldThenUntilItIsLetGo()
+    {
+        InputActions actions = _builder.Build(Map);
+        actions.Listen();
+        _builder.Input.PressKey(Key.E);
+        _builder.Frame(actions);
+        actions.StopListening();
+        _builder.Input.EndFrame();
+        _builder.Input.PressKey(Key.W);
+        _builder.Frame(actions);
+        bool heldDrives = actions.IsDown(Interact);
+        _builder.Input.ReleaseKey(Key.E);
+        _builder.Frame(actions);
+        _builder.Input.EndFrame();
+        _builder.Input.PressKey(Key.E);
+
+        _builder.Frame(actions);
+
+        actions.IsListening.Should().BeFalse();
+        actions.Heard.Should().BeNull();
+        actions.IsDown(Move).Should().BeTrue();
+        heldDrives.Should().BeFalse("the key just heard, such as one bound or Escape keeping the old key, must not act at once");
+        actions.WasPressed(Interact).Should().BeTrue();
+    }
+
+    [Fact]
+    public void TellsWhenItsMapChanges()
+    {
+        InputActions actions = _builder.Build(Map);
+        int changes = 0;
+        actions.MapChanged += () => changes++;
+
+        actions.Map = new InputMap();
+
+        changes.Should().Be(1);
     }
 
     [Fact]
