@@ -1,3 +1,4 @@
+using FlickerVoid.Engine.Animation.BlendSpaces;
 using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Frames;
 using FlickerVoid.Engine.Animation.Graphs;
@@ -15,7 +16,7 @@ namespace FlickerVoid.Engine.Animation;
 public static class AnimationGameExtensions
 {
     /// <summary>
-    /// Adds the <c>meshAnimator</c> component, the skeleton, clip and pose graph file kinds with their schemas, the pose graph's
+    /// Adds the <c>meshAnimator</c> component, the skeleton, clip, blend space and pose graph file kinds with their schemas, the pose graph's
     /// node types as data types, the frame's <see cref="SkinPalette"/> (a
     /// service the game's renderers are set up with, after <c>AddRendering</c>) and the <see cref="AnimationSystem"/> (a frame
     /// system and service) that fills it, finding rigs through the <see cref="IContentManager"/> service once there is one.
@@ -31,6 +32,7 @@ public static class AnimationGameExtensions
         game.Spawner.Register("meshAnimator", AnimationJsonContext.Default.MeshAnimator);
         game.Schemas.AddFile("skeleton", SkeletonFile.Extension, static () => AnimationJsonContext.Default.SkeletonFile);
         game.Schemas.AddFile("clip", ClipFile.Extension, static () => AnimationJsonContext.Default.ClipFile);
+        game.Schemas.AddFile("blend", BlendSpaceFile.Extension, static () => AnimationJsonContext.Default.BlendSpaceFile);
         AddPoseGraphs(game);
         SkinPalette palette = new();
         game.Services.AddService(palette);
@@ -47,6 +49,7 @@ public static class AnimationGameExtensions
         game.Data.RegisterDerived<GraphNode, OutputNode>("output");
         game.Data.RegisterDerived<GraphNode, ScopeNode>("scope");
         game.Data.RegisterDerived<GraphNode, ClipNode>("clip");
+        game.Data.RegisterDerived<GraphNode, BlendSpaceNode>("blendSpace");
         game.Data.RegisterDerived<GraphNode, BlendNode>("blend");
         game.Data.RegisterDerived<GraphNode, BlendByMaskNode>("blendByMask");
         game.Data.RegisterDerived<GraphNode, AdditiveNode>("additive");

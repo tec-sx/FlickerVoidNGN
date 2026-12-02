@@ -96,7 +96,8 @@ internal sealed class PoseGraphCompiler(PoseGraphFile file, Body body, IAnimatio
                 throw new InvalidDataException($"The pose graph names the node {node.Id} twice.");
             }
 
-            GraphPin[] pins = [.. node.Inputs];
+            IReadOnlyList<GraphPin> inputs = node.GetInputs(assets);
+            GraphPin[] pins = [.. inputs];
             if (pins.Length > MostPins)
             {
                 throw new InvalidDataException($"The pose graph's node {node.Id} has {pins.Length} pins; a node takes at most {MostPins}.");
@@ -308,7 +309,8 @@ internal sealed class PoseGraphCompiler(PoseGraphFile file, Body body, IAnimatio
 
         FusedBlendNode fused = new(_nodes[head].Id, weights);
         _nodes[head] = fused;
-        _pins[head] = [.. fused.Inputs];
+        IReadOnlyList<GraphPin> pins = fused.GetInputs(assets);
+        _pins[head] = [.. pins];
         _sources[head] = [.. sources, .. weightSources];
     }
 

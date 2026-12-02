@@ -1,3 +1,4 @@
+using FlickerVoid.Engine.Animation.BlendSpaces;
 using FlickerVoid.Engine.Animation.Clips;
 
 namespace FlickerVoid.Engine.Animation.Graphs;
@@ -7,4 +8,7 @@ public interface IAnimationAssets
 {
     /// <summary>The clip at the path, or null when there is none.</summary>
     Clip? FindClip(string path);
+
+    /// <summary>The blend space at the path, built, or null when there is none.</summary>
+    BlendSpace? FindBlendSpace(string path);
 }

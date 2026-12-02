@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 
 using FlickerVoid.Engine.Animation.Animators;
+using FlickerVoid.Engine.Animation.BlendSpaces;
 using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Animation.Graphs.Nodes;
@@ -21,11 +22,13 @@ namespace FlickerVoid.Engine.Animation.Serialization;
     Converters = [typeof(Vector2JsonConverter), typeof(Vector3JsonConverter), typeof(QuaternionJsonConverter), typeof(TagJsonConverter)])]
 [JsonSerializable(typeof(SkeletonFile))]
 [JsonSerializable(typeof(ClipFile))]
+[JsonSerializable(typeof(BlendSpaceFile))]
 [JsonSerializable(typeof(MeshAnimator))]
 [JsonSerializable(typeof(PoseGraphFile))]
 [JsonSerializable(typeof(OutputNode))]
 [JsonSerializable(typeof(ScopeNode))]
 [JsonSerializable(typeof(ClipNode))]
+[JsonSerializable(typeof(BlendSpaceNode))]
 [JsonSerializable(typeof(BlendNode))]
 [JsonSerializable(typeof(BlendByMaskNode))]
 [JsonSerializable(typeof(AdditiveNode))]

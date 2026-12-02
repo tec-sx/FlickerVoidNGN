@@ -1,5 +1,6 @@
 using System.Numerics;
 
+using FlickerVoid.Engine.Animation.BlendSpaces;
 using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Animation.Graphs.Nodes;
@@ -186,6 +187,8 @@ internal sealed class PoseGraphTestsBuilder : IAnimationAssets
     }
 
     Clip? IAnimationAssets.FindClip(string path) => _clips.GetValueOrDefault(path);
+
+    BlendSpace? IAnimationAssets.FindBlendSpace(string path) => null;
 
     /// <summary>Asserts two poses turn, move and scale every joint alike and hold the same channels.</summary>
     public static void ShouldMatch(PoseBuffer actual, PoseBuffer expected, float precision = 1e-5f)

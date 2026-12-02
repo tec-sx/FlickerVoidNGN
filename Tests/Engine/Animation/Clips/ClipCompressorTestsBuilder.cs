@@ -91,7 +91,13 @@ public sealed class ClipCompressorTestsBuilder
         return this;
     }
 
-    /// <summary>A rig rooted at its hips a metre up, as some exporters leave one, walking forward at the speed for a second.</summary>
+    /// <summary>Moves the root at the velocity, in metres a second, without turning it.</summary>
+    public ClipCompressorTestsBuilder WithRootTravel(Vector3 velocity)
+    {
+        _motions.Add((target, time, value) => target == 0 ? new JointTransform(Quaternion.Identity, velocity * time, Vector3.One) : value);
+        return this;
+    }
+
     /// <summary>
     /// A second's walk of a rig whose first joint is its hips, a metre up, as Mixamo's is: the hips go forward at the speed and
     /// sway from side to side by <paramref name="sway"/> once a second.

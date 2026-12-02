@@ -1,3 +1,4 @@
+using FlickerVoid.Engine.Animation.BlendSpaces;
 using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Poses;
 using FlickerVoid.Engine.Animation.Skeletons;
@@ -13,6 +14,7 @@ public sealed class GraphCompileContext
     private readonly IAnimationAssets _assets;
     private readonly IReadOnlyList<string> _scopes;
     private readonly Dictionary<string, ClipBinding> _bindings = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, BlendSpaceBinding> _blendSpaces = new(StringComparer.Ordinal);
     private readonly List<string> _parameters = [];
     private readonly List<float> _parameterValues = [];
     private readonly List<string> _storedPoses = [];
@@ -51,6 +53,20 @@ public sealed class GraphCompileContext
         Clip clip = _assets.FindClip(path) ?? throw Error($"plays {path}, which can't be found.");
         binding = new ClipBinding(clip, Body);
         _bindings.Add(path, binding);
+        return binding;
+    }
+
+    /// <summary>The blend space at the path bound to the body, shared by every node playing it.</summary>
+    public BlendSpaceBinding BindBlendSpace(string path)
+    {
+        if (_blendSpaces.TryGetValue(path, out BlendSpaceBinding? binding))
+        {
+            return binding;
+        }
+
+        BlendSpace space = _assets.FindBlendSpace(path) ?? throw Error($"plays {path}, which can't be found.");
+        binding = new BlendSpaceBinding(space, Body);
+        _blendSpaces.Add(path, binding);
         return binding;
     }
 

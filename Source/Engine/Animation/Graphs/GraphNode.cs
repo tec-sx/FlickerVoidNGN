@@ -17,10 +17,6 @@ public abstract class GraphNode
 
     public float Y { get; set; }
 
-    /// <summary>The input pins, in the order the node's code reads them by index.</summary>
-    [JsonIgnore]
-    public IReadOnlyList<GraphPin> Inputs => Pins;
-
     [JsonIgnore]
     public PinKind Output => Kind;
 
@@ -31,6 +27,9 @@ public abstract class GraphNode
     protected abstract IReadOnlyList<GraphPin> Pins { get; }
 
     private protected abstract PinKind Kind { get; }
+
+    /// <summary>The input pins, in the order the node's code reads them by index, found with the assets the node plays, such as a blend space's axes.</summary>
+    public virtual IReadOnlyList<GraphPin> GetInputs(IAnimationAssets assets) => Pins;
 
     /// <summary>
     /// Finds what the node reads from its graph's body and assets, such as a clip's binding or a mask's weights, as the data its

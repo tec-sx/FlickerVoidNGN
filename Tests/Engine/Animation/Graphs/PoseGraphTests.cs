@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Text.Json.Nodes;
 
+using FlickerVoid.Engine.Animation.BlendSpaces;
 using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Animation.Graphs.Nodes;
@@ -696,5 +697,7 @@ public class PoseGraphTests
     private sealed class TestAssets(PoseGraphTestsBuilder builder) : IAnimationAssets
     {
         public Clip? FindClip(string path) => ((IAnimationAssets)builder).FindClip(path);
+
+        public BlendSpace? FindBlendSpace(string path) => null;
     }
 }
