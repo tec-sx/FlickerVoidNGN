@@ -181,17 +181,37 @@ public sealed class ReferenceIndex : IDisposable
         return catalogs;
     }
 
-    /// <summary>The project file beside the content folder, as a project keeps it, or null.</summary>
+    /// <summary>The project file beside the content's source folder (the built content's, by its manifest), or beside the content; null for none.</summary>
     private string? FindProjectFile()
     {
-        string root = Path.TrimEndingDirectorySeparator(_content.RootDirectory);
-        string? folder = Path.GetDirectoryName(root);
-        if (folder is null || !Directory.Exists(folder))
+        List<string> sources = [];
+        ContentBuildManifest? manifest = ContentBuildManifest.Find(_content.RootDirectory);
+        foreach (ContentBuildFolder folder in manifest?.Folders ?? [])
         {
-            return null;
+            if (!folder.Engine)
+            {
+                sources.Add(folder.Source);
+            }
         }
 
-        return Directory.EnumerateFiles(folder, "*" + ProjectExtension).FirstOrDefault();
+        sources.Add(_content.RootDirectory);
+        foreach (string source in sources)
+        {
+            string trimmed = Path.TrimEndingDirectorySeparator(source);
+            string? folder = Path.GetDirectoryName(trimmed);
+            if (folder is null || !Directory.Exists(folder))
+            {
+                continue;
+            }
+
+            string? found = Directory.EnumerateFiles(folder, "*" + ProjectExtension).FirstOrDefault();
+            if (found is not null)
+            {
+                return found;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>The content files a project file names at its top, such as its startup scene, by the property naming each.</summary>
