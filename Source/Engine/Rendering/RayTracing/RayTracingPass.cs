@@ -67,8 +67,8 @@ internal sealed class RayTracingPass : IRenderPass
         for (int index = 0; index < context.Draws.Count; index++)
         {
             MeshDraw draw = context.Draws[index];
-            // Rays pass through glass, and see a batch's model rather than its shadow mesh.
-            if ((draw.Flags & (MeshFlags.OutlineOnly | MeshFlags.ShadowMap)) != 0 || draw.Material.Transparent || draw.Part.IndexCount == 0)
+            // Rays pass through glass, see a batch's model rather than its shadow mesh, and don't see instanced skins.
+            if ((draw.Flags & (MeshFlags.OutlineOnly | MeshFlags.ShadowMap)) != 0 || draw.Material.Transparent || draw.Part.IndexCount == 0 || draw.SkinnedCopies is not null)
             {
                 continue;
             }

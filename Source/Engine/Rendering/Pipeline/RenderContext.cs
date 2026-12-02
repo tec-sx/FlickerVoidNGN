@@ -119,6 +119,12 @@ public sealed class RenderContext
     /// <summary>The frame's posed skins; null draws skinned meshes in their bind pose.</summary>
     public SkinPalette? Skins { get; internal set; }
 
+    /// <summary>The frame's joints on the GPU (<see cref="JointBuffers"/>), which instanced skins read; null when nothing is posed.</summary>
+    internal IBuffer? Joints { get; set; }
+
+    /// <summary>The joints of the frame before, which instanced skins' motion reads; null when there were none.</summary>
+    internal IBuffer? PreviousJoints { get; set; }
+
     /// <summary>The most joints that move a skinned vertex: 1, 2, 4 or 8.</summary>
     public int MaxSkinWeights { get; internal set; } = SkinData.MostInfluences;
 

@@ -42,16 +42,7 @@ void ComputeMain(uint3 id : SV_DispatchThreadID)
     float3 normal = source.Load<float3>(offset + 12);
     float2 uv = source.Load<float2>(offset + 24);
 
-    float blend = 1;
-    if (Skinning.Method == SkinLinear)
-    {
-        blend = 0;
-    }
-    else if (Skinning.Method == SkinMixed)
-    {
-        uint word = skins.Load(Skinning.BlendsOffset + ((id.x / 4) * 4));
-        blend = ((word >> ((id.x % 4) * 8)) & 0xFF) / 255.0;
-    }
+    float blend = SkinMethodBlend(skins, id.x, Skinning.Method, Skinning.BlendsOffset);
 
     SkinInput input;
     input.Influences = Skinning.Influences;

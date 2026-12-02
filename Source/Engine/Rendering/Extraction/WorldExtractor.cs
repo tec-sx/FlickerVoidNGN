@@ -142,6 +142,11 @@ public sealed class WorldExtractor : IRenderExtractor
             flags |= MeshFlags.Greyed;
         }
 
+        if (world.Has<InstancedSkin>(entity))
+        {
+            flags |= MeshFlags.InstancedSkin;
+        }
+
         return flags;
     }
 

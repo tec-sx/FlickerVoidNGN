@@ -110,9 +110,12 @@ struct FrameData
     // The colour light in the sun's shadow is multiplied by, and how much of the sun's light the shadow takes away.
     float3 ShadowColor;
     float ShadowDarkness;
+    // The frame's joints and those of the frame before (JointBuffers.cs), which instanced skins are posed from, None for none.
+    uint Joints;
+    uint PreviousJoints;
 };
 
-static const uint FrameDataSize = 624;
+static const uint FrameDataSize = 640;
 static const uint None = 0xFFFFFFFF;
 
 // PCG's output hash (Jarzynski and Olano 2020, "Hash Functions for GPU Rendering").
@@ -211,6 +214,8 @@ FrameData LoadFrame(uint index)
     frame.ReflectionIntensity = buffer.Load<float>(604);
     frame.ShadowColor = buffer.Load<float3>(608);
     frame.ShadowDarkness = buffer.Load<float>(620);
+    frame.Joints = buffer.Load<uint>(624);
+    frame.PreviousJoints = buffer.Load<uint>(628);
     frame.Buffer = index;
     return frame;
 }

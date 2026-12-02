@@ -234,6 +234,105 @@ public sealed class SceneRendererTests : IDisposable
         pixels.Should().AllBeEquivalentTo(RedPixel, "the walker grew to fill the view");
     }
 
+    [Theory]
+    [InlineData(SkinMethod.DualQuaternion)]
+    [InlineData(SkinMethod.Linear)]
+    [InlineData(SkinMethod.Mixed)]
+    public void DrawsAnInstancedSkinAsSkinningPosesIt(SkinMethod method)
+    {
+        int[] joints = [0, 1, 2, 3, 4, 5, 6, 7];
+        float[] weights = [8, 7, 6, 5, 4, 3, 2, 1];
+        _builder.WithModel("Walker.glb", model => model.WithQuad(0.5f).WithBaseColor(Red).WithJoints(joints, weights, method));
+        _builder.WithScene(Camera, Walker);
+        _builder.WithTargetSize(16).WithLight(sunDirection: new Vector3(-1, -1, -2), ambient: 0.25f);
+        _builder.WithPose("Walker", [.. joints.Select(Bent)]);
+        uint[] skinned = _builder.Render();
+        int skinnedBefore = _builder.Statistics.Skinned;
+
+        uint[] instanced = _builder.WithComponent("Walker", new InstancedSkin()).Render();
+
+        instanced.Should().Equal(skinned, "the vertex shader blends the same joints the same way, so the walker is posed and lit the same");
+        skinned.Should().Contain(static pixel => pixel != EmptyPixel);
+        skinnedBefore.Should().Be(1);
+        _builder.Statistics.Skinned.Should().Be(0, "an instanced skin has no skinning work of its own");
+        _builder.Statistics.InstancedSkins.Should().Be(1);
+    }
+
+    [Fact]
+    public void DrawsEachInstancedSkinOfAModelWhereItStandsInItsOwnPose()
+    {
+        _builder.WithModel("Walker.glb", static model => model.WithQuad(0.25f).WithBaseColor(Red).WithSecondJoint());
+        string left = """{ "name": "Left", "components": { "transform": { "position": [-0.75, -0.75, 0] }, "meshRenderer": { "mesh": "Walker.glb" }, "instancedSkin": {} } }""";
+        string right = """{ "name": "Right", "components": { "transform": { "position": [0.75, -0.75, 0] }, "meshRenderer": { "mesh": "Walker.glb" }, "instancedSkin": {} } }""";
+        _builder.WithScene(Camera, left, right);
+        _builder.WithSecondJointAt("Left", Vector3.Zero).WithSecondJointAt("Right", new Vector3(0, 1, 0));
+
+        uint[] pixels = _builder.Render();
+
+        uint[] expected =
+        [
+            EmptyPixel, EmptyPixel, EmptyPixel, EmptyPixel,
+            EmptyPixel, EmptyPixel, EmptyPixel, RedPixel,
+            EmptyPixel, EmptyPixel, EmptyPixel, EmptyPixel,
+            RedPixel, EmptyPixel, EmptyPixel, EmptyPixel,
+        ];
+        pixels.Should().Equal(expected, "the left walker stands where it was put, the right one was lifted a unit by its joint");
+        _builder.Statistics.Drawn.Should().Be(2);
+        _builder.Statistics.InstancedSkins.Should().Be(2);
+    }
+
+    [Fact]
+    public void CullsAnInstancedSkinOutsideTheViewByTheBoxItsSkinStaysIn()
+    {
+        _builder.WithModel("Walker.glb", static model => model.WithQuad(0.5f).WithBaseColor(Red).WithSecondJoint());
+        string away = """{ "name": "Away", "components": { "transform": {}, "meshRenderer": { "mesh": "Walker.glb" }, "instancedSkin": {} } }""";
+        string near = """{ "name": "Near", "components": { "transform": {}, "meshRenderer": { "mesh": "Walker.glb" }, "instancedSkin": {} } }""";
+        _builder.WithScene(Camera, away, near);
+        _builder.WithSecondJointAt("Away", new Vector3(100, 0, 0)).WithSecondJointAt("Near", Vector3.Zero);
+        _builder.WithSkinBounds("Away", new Bounds(new Vector3(99.5f, -0.5f, 0), new Vector3(100.5f, 0.5f, 0)));
+
+        uint[] pixels = _builder.Render();
+
+        pixels.Should().Equal(CenteredWalker);
+        _builder.Statistics.Drawn.Should().Be(1);
+        _builder.Statistics.Culled.Should().Be(1, "the away walker's skin moved out of the view");
+    }
+
+    [Fact]
+    public void CastsAnInstancedSkinsShadowAsSkinningDoes()
+    {
+        _builder.WithModel("Quad.glb", static model => model.WithQuad(1).WithBaseColor(Red));
+        _builder.WithModel("Walker.glb", static model => model.WithQuad(0.25f).WithBaseColor(Red).WithSecondJoint());
+        string walker = """{ "name": "Walker", "components": { "transform": { "position": [0.25, -0.25, 1] }, "meshRenderer": { "mesh": "Walker.glb" } } }""";
+        _builder.WithScene(Camera, Quad, walker);
+        _builder.WithTargetSize(16).WithLight(sunDirection: new Vector3(-1, 0, -1), ambient: 0.25f);
+        _builder.WithSecondJointAt("Walker", new Vector3(0.25f, 0.25f, 0));
+        uint[] skinned = _builder.RenderFrames(2);
+
+        uint[] instanced = _builder.WithComponent("Walker", new InstancedSkin()).RenderFrames(2);
+
+        instanced.Should().Equal(skinned);
+        int shadowed = skinned.Count(static pixel => SceneRendererTestsBuilder.Channels(pixel).Red is > 60 and < 68);
+        shadowed.Should().BePositive("the walker casts a shadow onto the floor");
+    }
+
+    [Fact]
+    public void CountsAnInstancedSkinsNewPoseInItsMotion()
+    {
+        _builder.WithModel("Walker.glb", static model => model.WithQuad(0.5f).WithBaseColor(Red).WithSecondJoint());
+        _builder.WithScene(Camera, Walker);
+        _builder.WithComponent("Walker", new InstancedSkin());
+        _builder.WithSecondJointAt("Walker", Vector3.Zero).Render();
+
+        Vector2[] moved = _builder.WithSecondJointAt("Walker", new Vector3(0.5f, 0.5f, 0)).RenderHalfPairs(static gBuffer => gBuffer.Motion);
+        Vector2[] held = _builder.RenderHalfPairs(static gBuffer => gBuffer.Motion);
+
+        moved[6].X.Should().BeApproximately(-1, 0.01f, "the walker stood a pixel to the left and a pixel lower in the frame before");
+        moved[6].Y.Should().BeApproximately(1, 0.01f);
+        held.Should().AllBeEquivalentTo(Vector2.Zero, "the walker held the pose it moved to a frame before");
+        _builder.Statistics.InstancedSkins.Should().Be(1);
+    }
+
     [Fact]
     public void CullsAPosedSkinnedMeshByTheBoxItsSkinStaysIn()
     {
@@ -3107,5 +3206,13 @@ public sealed class SceneRendererTests : IDisposable
     {
         byte[] reds = pixels.Select(pixel => (byte)(pixel & 0xFF)).ToArray();
         return (reds.Min(), reds.Max());
+    }
+
+    // A joint of the eight the instanced skin test blends: each turned about the view's horizontal and moved a little more.
+    private static PosedJoint Bent(int joint)
+    {
+        Quaternion turn = Quaternion.CreateFromAxisAngle(Vector3.UnitX, joint * 0.1f);
+        Vector3 move = new(joint * 0.03f, joint * 0.02f, 0);
+        return new PosedJoint(turn, move, Vector3.One);
     }
 }

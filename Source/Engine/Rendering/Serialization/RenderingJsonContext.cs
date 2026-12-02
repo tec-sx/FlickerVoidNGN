@@ -40,6 +40,7 @@ namespace FlickerVoid.Engine.Rendering.Serialization;
 [JsonSerializable(typeof(IndoorVolume))]
 [JsonSerializable(typeof(FogVolume))]
 [JsonSerializable(typeof(Uncut))]
+[JsonSerializable(typeof(InstancedSkin))]
 [JsonSerializable(typeof(Doorway))]
 [JsonSerializable(typeof(Outline))]
 [JsonSerializable(typeof(ShaderParameters))]

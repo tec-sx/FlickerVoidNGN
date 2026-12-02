@@ -9,21 +9,17 @@ using FlickerVoid.Engine.Graphics.Pipelines;
 namespace FlickerVoid.Engine.Rendering.Meshes;
 
 /// <summary>
-/// Poses the skinned parts of animated meshes on the GPU: it uploads the frame's <see cref="SkinPalette"/> once and runs
-/// Shaders/Skinning.hlsl for every mesh the palette posed into vertex buffers that belong to the entity, which every pass then
-/// draws. Each entity has two sets, used in turn, so the pose of the frame before stays readable. A pose that did not change
+/// Poses the skinned parts of animated meshes on the GPU: it runs Shaders/Skinning.hlsl over the frame's joints
+/// (<see cref="JointBuffers"/>) for every mesh the palette posed, into vertex buffers that belong to the entity, which every pass
+/// then draws. Each entity has two sets, used in turn, so the pose of the frame before stays readable. A pose that did not change
 /// since the frame before is neither skinned again nor swapped.
 /// </summary>
 internal sealed class MeshSkinner : IDisposable
 {
     private const int GroupSize = 64;
-    private const int JointSize = 32;
-    private const int ScaleSize = 16;
-    private const uint NoScales = 0xFFFFFFFF;
 
     private readonly IGraphicsDevice _device;
     private readonly IPipeline _pipeline;
-    private readonly IBuffer?[] _joints = new IBuffer?[SceneRenderer.MaxFramesInFlight];
     private readonly List<SkinningWork> _work = [];
     private readonly Dictionary<int, PosedMesh> _posed = [];
     private readonly HashSet<int> _seen = [];
@@ -53,7 +49,7 @@ internal sealed class MeshSkinner : IDisposable
     /// its own for the rest. A mesh posed for the first time, or again after frames unseen, was in this pose before too. Returns
     /// null when the pose is missing or has fewer joints than the model's skins name, so the mesh draws in its bind pose.
     /// </summary>
-    public PosedVertices? Pose(int entity, GpuModel model, SkinPalette palette)
+    public PosedVertices? Pose(int entity, GpuModel model, SkinPalette palette, JointBuffers joints)
     {
         if (!palette.TryGet(entity, out SkinPose pose) || pose.JointCount < model.JointCount)
         {
@@ -73,52 +69,33 @@ internal sealed class MeshSkinner : IDisposable
         PosedVertices vertices = posed.Advance(palette.Frame, pose.Changed);
         if (vertices.Skinned)
         {
-            Queue(model, vertices.Current, pose);
+            SkinOffsets offsets = joints.Place(entity, pose);
+            Queue(model, vertices.Current, offsets);
         }
 
         return vertices;
     }
 
-    /// <summary>
-    /// Uploads the palette into this frame's buffer, joints then scales, and poses every queued part; releases the buffers of
-    /// entities not seen this frame.
-    /// </summary>
-    public void Dispatch(ICommandList commands, int frameSlot, SkinPalette? palette, int maxWeights)
+    /// <summary>Poses every queued part from the frame's joints; releases the buffers of entities not seen this frame.</summary>
+    public void Dispatch(ICommandList commands, IBuffer? joints, int maxWeights)
     {
         ReleaseUnseen();
-        if (_work.Count == 0 || palette is null)
+        if (_work.Count == 0 || joints is null)
         {
             return;
-        }
-
-        ReadOnlySpan<Vector4> joints = palette.Joints;
-        ReadOnlySpan<Vector4> scales = palette.Scales;
-        int jointBytes = joints.Length * 16;
-        int scaleBytes = scales.Length * 16;
-        IBuffer buffer = GetJointBuffer(frameSlot, jointBytes + scaleBytes);
-        buffer.Write(MemoryMarshal.AsBytes(joints));
-        if (scaleBytes > 0)
-        {
-            buffer.Write(MemoryMarshal.AsBytes(scales), jointBytes);
         }
 
         commands.SetPipeline(_pipeline);
         foreach (SkinningWork work in _work)
         {
             GpuSkin skin = work.Part.Skin!;
-            uint scalesOffset = NoScales;
-            if (work.Pose.ScaleOffset >= 0)
-            {
-                scalesOffset = (uint)(jointBytes + (work.Pose.ScaleOffset * ScaleSize));
-            }
-
             commands.Barrier(work.Output, ResourceState.ShaderWrite);
             SkinningConstants constants = new(
                 work.Part.Vertices.BindlessIndex,
                 skin.Buffer.BindlessIndex,
-                buffer.BindlessIndex,
-                (uint)(work.Pose.JointOffset * JointSize),
-                scalesOffset,
+                joints.BindlessIndex,
+                work.Offsets.Joints,
+                work.Offsets.Scales,
                 work.Output.BindlessIndex,
                 (uint)work.Part.VertexCount,
                 (uint)skin.Influences,
@@ -133,11 +110,6 @@ internal sealed class MeshSkinner : IDisposable
 
     public void Dispose()
     {
-        foreach (IBuffer? joints in _joints)
-        {
-            joints?.Dispose();
-        }
-
         foreach (PosedMesh posed in _posed.Values)
         {
             posed.Dispose();
@@ -147,14 +119,14 @@ internal sealed class MeshSkinner : IDisposable
         _pipeline.Dispose();
     }
 
-    private void Queue(GpuModel model, IBuffer[] buffers, in SkinPose pose)
+    private void Queue(GpuModel model, IBuffer[] buffers, SkinOffsets offsets)
     {
         for (int index = 0; index < model.Parts.Count; index++)
         {
             GpuMeshPart part = model.Parts[index];
             if (part.Skin is not null)
             {
-                _work.Add(new SkinningWork(part, buffers[index], pose));
+                _work.Add(new SkinningWork(part, buffers[index], offsets));
             }
         }
     }
@@ -197,24 +169,8 @@ internal sealed class MeshSkinner : IDisposable
         }
     }
 
-    private IBuffer GetJointBuffer(int slot, int size)
-    {
-        IBuffer? joints = _joints[slot];
-        if (joints is not null && joints.Description.Size >= size)
-        {
-            return joints;
-        }
-
-        joints?.Dispose();
-        long capacity = (long)BitOperations.RoundUpToPowerOf2((uint)Math.Max(size, 16));
-        BufferDescription description = new(capacity, BufferUsage.ShaderRead, MemoryLocation.Upload) { Name = $"Joints {slot}" };
-        joints = _device.CreateBuffer(description);
-        _joints[slot] = joints;
-        return joints;
-    }
-
-    /// <summary>A skinned part to pose this frame, the buffer it is posed into, and where its joints sit in the palette.</summary>
-    private readonly record struct SkinningWork(GpuMeshPart Part, IBuffer Output, SkinPose Pose);
+    /// <summary>A skinned part to pose this frame, the buffer it is posed into, and where its joints sit in the frame's joints.</summary>
+    private readonly record struct SkinningWork(GpuMeshPart Part, IBuffer Output, SkinOffsets Offsets);
 
     /// <summary>An entity's two sets of posed buffers for its model: the one posed most lately and the one posed before it.</summary>
     private sealed class PosedMesh : IDisposable

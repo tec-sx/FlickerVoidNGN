@@ -119,10 +119,18 @@ public sealed class OutlinePass : IRenderPass
             }
 
             GpuMeshPart part = draw.Part;
-            SceneConstants constants = new(context.FrameBuffer, (uint)index);
+            uint copies = SceneConstants.None;
+            int instances = 1;
+            if (draw.SkinnedCopies is { } skinnedCopies)
+            {
+                copies = skinnedCopies.Copies.BindlessIndex;
+                instances = skinnedCopies.Count;
+            }
+
+            SceneConstants constants = new(context.FrameBuffer, (uint)index, copies);
             commands.SetIndexBuffer(part.Indices, IndexFormat.UInt32);
             commands.PushConstants(constants);
-            commands.DrawIndexed(part.IndexCount);
+            commands.DrawIndexed(part.IndexCount, instances);
         }
     }
 

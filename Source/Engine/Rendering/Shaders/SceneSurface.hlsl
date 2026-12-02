@@ -1,6 +1,7 @@
 // Draws a mesh part whose vertices (float3 position, float3 normal, float2 uv) are pulled from a bindless buffer, as its record
 // among the frame buffer's draws says (pushed by its number). A batch's part draws an instance a copy, placed as the copy says
-// (Instance.hlsl): the instance's number reads the copy's own through the list of those the view sees, when there is one. The geometry pass leaves its surface in the G-buffer (GBuffer.cs)
+// (Instance.hlsl): the instance's number reads the copy's own through the list of those the view sees, when there is one. A
+// part's instanced skins draw an instance a copy too, placed and posed as the copy says (SkinnedCopy.hlsl), now and before. The geometry pass leaves its surface in the G-buffer (GBuffer.cs)
 // for Lighting.hlsl: its base color times its texture and its material's tint, its normal tilted by a painting's relief, its
 // material, its object's depth and its motion, without the jitter. While the camera looks into an indoor volume (the cutaway),
 // whatever stands in front of its box is cut away. The outline pass draws outlined meshes' silhouettes in their outline's color
@@ -14,12 +15,14 @@
 #include "Draw.hlsl"
 #include "GBuffer.hlsl"
 #include "Instance.hlsl"
+#include "SkinnedCopy.hlsl"
 
 struct SceneConstants
 {
     uint Frame;
     uint Draw;
-    // A batch's copies and the list of those the view sees; None for a single mesh, and for the list when every copy draws.
+    // A batch's copies, or the frame's skinned copies for a part's instanced skins, and the list of those the view sees; None for
+    // a single mesh, and for the list when every copy draws.
     uint Copies;
     uint Visible;
 };
@@ -61,7 +64,16 @@ VertexOutput Project(FrameData frame, uint vertexId, uint instanceId)
     float4x4 placement = draw.World;
     float4x4 previousPlacement = draw.PreviousWorld;
     float3 center = draw.Center;
-    if (Scene.Copies != None)
+    bool skinned = (draw.Flags & FlagInstancedSkin) != 0;
+    SkinnedCopy copy = (SkinnedCopy)0;
+    if (skinned)
+    {
+        copy = LoadSkinnedCopy(Buffers[Scene.Copies], draw.FirstCopy + instanceId);
+        placement = copy.World;
+        previousPlacement = copy.PreviousWorld;
+        center = mul(float4(center, 1), placement).xyz;
+    }
+    else if (Scene.Copies != None)
     {
         placement = CopyWorld(draw, instanceId, center);
         previousPlacement = placement;
@@ -71,6 +83,19 @@ VertexOutput Project(FrameData frame, uint vertexId, uint instanceId)
     uint offset = vertexId * VertexStride;
     float3 position = vertices.Load<float3>(offset);
     float3 normal = vertices.Load<float3>(offset + 12);
+    float3 previousPosition;
+    if (skinned)
+    {
+        float3 bindPosition = position;
+        float3 bindNormal = normal;
+        SkinCopyVertex(frame, draw, copy, vertexId, position, normal);
+        previousPosition = SkinCopyPreviousPosition(frame, draw, copy, vertexId, bindPosition, bindNormal, position);
+    }
+    else
+    {
+        previousPosition = Buffers[draw.PreviousVertices].Load<float3>(offset);
+    }
+
     float4 world = mul(float4(position, 1), placement);
 
     // The cofactor matrix keeps normals at right angles to surfaces under non-uniform scale; mirroring flips its sign.
@@ -83,7 +108,6 @@ VertexOutput Project(FrameData frame, uint vertexId, uint instanceId)
     output.WorldPosition = world.xyz;
     output.Normal = mul(normal, cofactor) * mirror;
     output.Uv = vertices.Load<float2>(offset + VertexUv);
-    float3 previousPosition = Buffers[draw.PreviousVertices].Load<float3>(offset);
     float4 previousWorld = mul(float4(previousPosition, 1), previousPlacement);
     output.PreviousClip = mul(previousWorld, frame.PreviousViewProjection);
     output.Center = center;

@@ -23,4 +23,7 @@ public enum MeshFlags
     /// model, never seen and never traced.
     /// </summary>
     ShadowMap = 16,
+
+    /// <summary>Skinned as it is drawn, in one instanced draw with others of its part (<see cref="Extraction.InstancedSkin"/>).</summary>
+    InstancedSkin = 32,
 }

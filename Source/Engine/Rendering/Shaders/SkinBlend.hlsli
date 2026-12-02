@@ -70,6 +70,24 @@ void SkinRead(ByteAddressBuffer skins, uint vertex, uint influences, out uint jo
     }
 }
 
+// How much of the vertex blends as dual quaternions: 1 for that method, 0 for linear, and for a mixed part its own byte, four
+// to a word from blendsOffset in the skin.
+float SkinMethodBlend(ByteAddressBuffer skins, uint vertex, uint method, uint blendsOffset)
+{
+    if (method == SkinLinear)
+    {
+        return 0;
+    }
+
+    if (method == SkinMixed)
+    {
+        uint word = skins.Load(blendsOffset + ((vertex / 4) * 4));
+        return ((word >> ((vertex % 4) * 8)) & 0xFF) / 255.0;
+    }
+
+    return 1;
+}
+
 // Poses a vertex's position and normal; blend is 1 for dual quaternions, 0 for linear, between them for a mixed part.
 void SkinVertex(ByteAddressBuffer joints, ByteAddressBuffer skins, uint vertex, SkinInput input, float blend, inout float3 position, inout float3 normal)
 {

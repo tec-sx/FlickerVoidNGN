@@ -95,7 +95,7 @@ internal sealed class TransparentPass : IRenderPass
         {
             // Batches' copies are never glass.
             MeshDraw draw = context.Draws[index];
-            if (!draw.InView || !draw.Material.Transparent || draw.Instanced is not null)
+            if (!draw.InView || !draw.Material.Transparent || draw.Instanced is not null || draw.SkinnedCopies is not null)
             {
                 continue;
             }
