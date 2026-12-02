@@ -141,8 +141,11 @@ public static class AssetTypes
 
     public static AssetType Code { get; } = new("Code", "Code", "#6FC2B0", ".cs");
 
+    /// <summary>The project file beside the content, which names the startup scene; only the references show it.</summary>
+    public static AssetType Project { get; } = new("Project", "Logo", "#E0A458", ".fvproject");
+
     /// <summary>Every type a file can have, in the order the browser's filter and New menu list them.</summary>
-    public static IReadOnlyList<AssetType> Files { get; } = [Other, Scene, Vehicle, Building, Prop, Foliage, Model, Material, Texture, Mood, Environment, Lens, Canvas, Shader, Data, Table, Flow, Music, Ambience, Sound, Audio, Mix, Code];
+    public static IReadOnlyList<AssetType> Files { get; } = [Other, Scene, Vehicle, Building, Prop, Foliage, Model, Material, Texture, Mood, Environment, Lens, Canvas, Shader, Data, Table, Flow, Music, Ambience, Sound, Audio, Mix, Code, Project];
 
     /// <summary>The content drawer's filter chips (rule R11, categories before long lists): everything, then five kinds of work.</summary>
     public static IReadOnlyList<AssetFilter> Filters { get; } =

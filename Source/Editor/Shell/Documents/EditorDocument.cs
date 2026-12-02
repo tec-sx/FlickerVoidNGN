@@ -1,17 +1,21 @@
 using System.Windows.Input;
 
+using CommunityToolkit.Mvvm.ComponentModel;
+
 namespace FlickerVoid.Editor.Documents;
 
 /// <summary>
 /// An editor opened in place as a tab over the viewport: its file (the key), its title, its icon, its view, what closing it does and, when it
 /// saves on its own, what Ctrl+S runs while it is shown.
 /// </summary>
-public sealed class EditorDocument(string key, string title, object content, Action closed, ICommand? save = null, string? icon = null)
+public sealed partial class EditorDocument(string key, string title, object content, Action closed, ICommand? save = null, string? icon = null) : ObservableObject
 {
     /// <summary>What makes it one tab: the file it edits, or the editor's name when it edits many.</summary>
     public string Key { get; } = key;
 
-    public string Title { get; } = title;
+    /// <summary>The tab's name; a tab that shows another file in place, as the references do, renames itself.</summary>
+    [ObservableProperty]
+    public partial string Title { get; set; } = title;
 
     /// <summary>The name of the tab's icon (<c>LucideIcons</c>), or null for the plain file icon.</summary>
     public string Icon { get; } = icon ?? "File";

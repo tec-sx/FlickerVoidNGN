@@ -37,6 +37,7 @@ public sealed class ContentCheck
     private readonly List<ContentProblem> _problems = [];
     private readonly Dictionary<string, KeyedText> _texts = new(StringComparer.Ordinal);
     private readonly List<(string Path, StringTable Table)> _translations = [];
+    private readonly ContentWalker _walker;
     private string _path = "";
 
     private ContentCheck(Game game, string folder)
@@ -46,6 +47,8 @@ public sealed class ContentCheck
         _root = _folder + Path.DirectorySeparatorChar;
         ContentManager content = new(_folder);
         _templates = new EntityTemplates(content, game.Spawner);
+        Visitor visitor = new(this);
+        _walker = new ContentWalker(visitor);
     }
 
     /// <summary>The problems of the folder's scenes, templates, data assets, tables and the kinds of files modules add to <see cref="Game.Schemas"/>, in path order; hidden files and folders are skipped.</summary>
@@ -446,151 +449,7 @@ public sealed class ContentCheck
     }
 
     /// <summary>Checks every content file and text the value names, at any depth, through the properties marked <see cref="ContentFileAttribute"/>.</summary>
-    private void CheckFiles(JsonTypeInfo typeInfo, JsonElement value, string at)
-    {
-        if (typeInfo.Type == typeof(LocalizedText))
-        {
-            if (value.ValueKind == JsonValueKind.Object && value.Deserialize(typeInfo) is LocalizedText text)
-            {
-                CheckText(text.Key, text.Text, at);
-            }
-
-            return;
-        }
-
-        switch (typeInfo.Kind)
-        {
-            case JsonTypeInfoKind.Object when value.ValueKind == JsonValueKind.Object:
-                CheckProperties(typeInfo, value, at);
-                break;
-            case JsonTypeInfoKind.Enumerable when value.ValueKind == JsonValueKind.Array:
-                if (FindTypeInfo(typeInfo.Options, typeInfo.ElementType) is { } item)
-                {
-                    int index = 0;
-                    foreach (JsonElement element in value.EnumerateArray())
-                    {
-                        CheckFiles(item, element, $"{at}[{index}]");
-                        index++;
-                    }
-                }
-
-                break;
-            case JsonTypeInfoKind.Dictionary when value.ValueKind == JsonValueKind.Object:
-                if (FindTypeInfo(typeInfo.Options, typeInfo.ElementType) is { } entry)
-                {
-                    foreach (JsonProperty element in value.EnumerateObject())
-                    {
-                        CheckFiles(entry, element.Value, Join(at, element.Name));
-                    }
-                }
-
-                break;
-        }
-    }
-
-    private void CheckProperties(JsonTypeInfo typeInfo, JsonElement value, string at)
-    {
-        JsonTypeInfo shape = GetShape(typeInfo, value);
-        foreach (JsonPropertyInfo property in shape.Properties)
-        {
-            if (!value.TryGetProperty(property.Name, out JsonElement member))
-            {
-                continue;
-            }
-
-            string where = Join(at, property.Name);
-            if (GetContentFile(property) is { } file)
-            {
-                CheckNamedFiles(member, where, file);
-            }
-            else if (FindTypeInfo(shape.Options, property.PropertyType) is { } memberType)
-            {
-                CheckFiles(memberType, member, where);
-            }
-        }
-    }
-
-    /// <summary>The type info of the derived type the value names with its type discriminator, or else the type's own.</summary>
-    private static JsonTypeInfo GetShape(JsonTypeInfo typeInfo, JsonElement value)
-    {
-        if (typeInfo.PolymorphismOptions is not { } polymorphism)
-        {
-            return typeInfo;
-        }
-
-        string property = polymorphism.TypeDiscriminatorPropertyName;
-        if (!value.TryGetProperty(property, out JsonElement discriminator) || discriminator.ValueKind != JsonValueKind.String)
-        {
-            return typeInfo;
-        }
-
-        string? name = discriminator.GetString();
-        foreach (JsonDerivedType derived in polymorphism.DerivedTypes)
-        {
-            if (derived.TypeDiscriminator is string named && named == name && FindTypeInfo(typeInfo.Options, derived.DerivedType) is { } shape)
-            {
-                return shape;
-            }
-        }
-
-        return typeInfo;
-    }
-
-    /// <summary>The type info of the type, or of the value type a nullable one holds; null when the options know none.</summary>
-    private static JsonTypeInfo? FindTypeInfo(JsonSerializerOptions options, Type? type)
-    {
-        if (type is null)
-        {
-            return null;
-        }
-
-        Type held = Nullable.GetUnderlyingType(type) ?? type;
-        options.TryGetTypeInfo(held, out JsonTypeInfo? typeInfo);
-        return typeInfo;
-    }
-
-    private static ContentFileAttribute? GetContentFile(JsonPropertyInfo property)
-    {
-        if (property.AttributeProvider is not { } provider)
-        {
-            return null;
-        }
-
-        object[] attributes = provider.GetCustomAttributes(typeof(ContentFileAttribute), inherit: true);
-        if (attributes is [ContentFileAttribute attribute, ..])
-        {
-            return attribute;
-        }
-
-        return null;
-    }
-
-    private void CheckNamedFiles(JsonElement value, string at, ContentFileAttribute wanted)
-    {
-        if (value.ValueKind == JsonValueKind.String)
-        {
-            string file = value.GetString()!;
-            CheckNamedFile(file, at, wanted);
-            return;
-        }
-
-        if (value.ValueKind != JsonValueKind.Array)
-        {
-            return;
-        }
-
-        int index = 0;
-        foreach (JsonElement item in value.EnumerateArray())
-        {
-            if (item.ValueKind == JsonValueKind.String)
-            {
-                string file = item.GetString()!;
-                CheckNamedFile(file, $"{at}[{index}]", wanted);
-            }
-
-            index++;
-        }
-    }
+    private void CheckFiles(JsonTypeInfo typeInfo, JsonElement value, string at) => _walker.Walk(typeInfo, value, at);
 
     /// <summary>Checks a file a value names as <see cref="CheckNamedFile(string, string, IReadOnlyList{string})"/> does, and that a data file holds the type the value takes.</summary>
     private void CheckNamedFile(string file, string at, ContentFileAttribute wanted)
@@ -672,20 +531,22 @@ public sealed class ContentCheck
         return Directory.EnumerateFiles(folder, pattern).Any();
     }
 
-    private static string Join(string at, string name)
-    {
-        if (at.Length == 0)
-        {
-            return name;
-        }
-
-        return $"{at}.{name}";
-    }
-
     private void Report(string message)
     {
         ContentProblem problem = new(_path, message);
         _problems.Add(problem);
+    }
+
+    /// <summary>Checks what the walker finds: the files named and the texts' keys.</summary>
+    private sealed class Visitor(ContentCheck check) : IContentVisitor
+    {
+        public void VisitFile(string file, string at, ContentFileAttribute wanted) => check.CheckNamedFile(file, at, wanted);
+
+        public void VisitTag(string tag, string at)
+        {
+        }
+
+        public void VisitText(LocalizedText text, string at) => check.CheckText(text.Key, text.Text, at);
     }
 
     /// <summary>The first text given a key, and the file that gives it.</summary>

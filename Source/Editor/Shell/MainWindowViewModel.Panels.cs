@@ -188,6 +188,7 @@ public sealed partial class MainWindowViewModel
                 new("Redo", Redo, "Commands", "Redo", "Ctrl+Y"),
                 new("Edit the day's light", ToggleDayDock, "Commands", "Sun", Detail: "opens the Day dock"),
                 new("Bake light probes", () => Viewport.BakeProbesCommand.Execute(null), "Commands", "Bake"),
+                new("References", ShowSelectedReferences, "Commands", "References", "Alt+Shift+R"),
                 new("Open or close the content drawer", ToggleContent, "View", "Folder", "Ctrl+Space"),
                 new("Swap the outliner and the context panel", SwapPanels, "View", "Swap"),
             ];

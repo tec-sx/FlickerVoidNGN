@@ -152,6 +152,10 @@ public sealed partial class AssetBrowserView : UserControl
                 Browser?.UpCommand.Execute(null);
                 e.Handled = true;
                 break;
+            case Key.R when e.KeyModifiers == (KeyModifiers.Alt | KeyModifiers.Shift):
+                Browser?.ShowReferencesCommand.Execute(null);
+                e.Handled = true;
+                break;
             case Key.D when e.KeyModifiers == KeyModifiers.Control:
                 Browser?.DuplicateCommand.Execute(null);
                 e.Handled = true;

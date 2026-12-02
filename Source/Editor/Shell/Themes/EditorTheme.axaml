@@ -1491,6 +1491,33 @@
     <Setter Property="BorderThickness" Value="2" />
     <Setter Property="BoxShadow" Value="0 0 14 0 #66F5A639" />
   </Style>
+  <!-- The references' cards: the file in the middle drawn as selected, a missing file's edge red, the chips of a folded group. -->
+  <Style Selector="Border.flowNode.focus">
+    <Setter Property="BorderBrush" Value="{StaticResource EditorAccentBrush}" />
+    <Setter Property="BorderThickness" Value="2" />
+  </Style>
+  <Style Selector="Border.flowNode.missing">
+    <Setter Property="BorderBrush" Value="{StaticResource EditorDeleteBrush}" />
+  </Style>
+  <Style Selector="Border.referenceChip">
+    <Setter Property="Background" Value="{StaticResource EditorFillBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource EditorLineBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="Height" Value="18" />
+    <Setter Property="Padding" Value="5,0" />
+  </Style>
+  <Style Selector="Border.referencePreview">
+    <Setter Property="Background" Value="{StaticResource EditorDeepBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource EditorLineBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+  <Style Selector="ItemsControl.referenceEntries > ContentPresenter">
+    <Setter Property="Height" Value="22" />
+    <Setter Property="Padding" Value="10,0" />
+  </Style>
   <Style Selector="Border.flowHeader">
     <Setter Property="Height" Value="24" />
     <Setter Property="CornerRadius" Value="4,4,0,0" />

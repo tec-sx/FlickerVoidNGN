@@ -16,7 +16,7 @@ namespace FlickerVoid.Editor.Core.Flows;
 /// A flow graph on the canvas, edited in place: nodes added by every type registered for <see cref="FlowNode"/>, moved, removed
 /// and wired output to input, and the selected node's values in a form; <paramref name="edited"/> follows each change.
 /// </summary>
-public sealed partial class FlowGraphViewModel : ObservableObject
+public sealed partial class FlowGraphViewModel : ObservableObject, ICanvasGraph
 {
     /// <summary>What the canvas sets rather than the form: the id links name and the node's place.</summary>
     private static readonly string[] CanvasProperties = ["id", "x", "y"];
@@ -68,7 +68,13 @@ public sealed partial class FlowGraphViewModel : ObservableObject
                 Links.Add(created);
             }
         }
+
+        WatchBoxes();
     }
+
+    public event Action? BoxesChanged;
+
+    public IEnumerable<CanvasBox> Boxes => Nodes.Select(static node => new CanvasBox(node.X, node.Y, FlowNodeViewModel.Width, node.Height, node.IsSelected));
 
     public string Title { get; }
 
@@ -425,4 +431,30 @@ public sealed partial class FlowGraphViewModel : ObservableObject
 
         return $"{type}{number}";
     }
+
+    /// <summary>Tells the minimap when a node comes, goes, moves or is selected.</summary>
+    private void WatchBoxes()
+    {
+        foreach (FlowNodeViewModel node in Nodes)
+        {
+            node.PropertyChanged += HandleNodeChanged;
+        }
+
+        Nodes.CollectionChanged += (_, args) =>
+        {
+            foreach (FlowNodeViewModel node in args.OldItems?.OfType<FlowNodeViewModel>() ?? [])
+            {
+                node.PropertyChanged -= HandleNodeChanged;
+            }
+
+            foreach (FlowNodeViewModel node in args.NewItems?.OfType<FlowNodeViewModel>() ?? [])
+            {
+                node.PropertyChanged += HandleNodeChanged;
+            }
+
+            BoxesChanged?.Invoke();
+        };
+    }
+
+    private void HandleNodeChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => BoxesChanged?.Invoke();
 }
