@@ -1,3 +1,5 @@
+using System.Numerics;
+
 using FlickerVoid.Engine.Animation.Skeletons;
 
 namespace FlickerVoid.Engine.Animation.Clips;
@@ -77,6 +79,52 @@ public sealed class Clip
 
     public TrackKind GetKind(int joint, TrackPart part) => Kinds[(joint * 3) + (int)part];
 
+    /// <summary>The root's place at a time within the clip, between the frames around it; the identity for a clip whose root stays in the pose.</summary>
+    public JointTransform GetRoot(float time)
+    {
+        if (RootFrames is null)
+        {
+            return JointTransform.Identity;
+        }
+
+        float position = Math.Clamp(time * FrameRate, 0, FrameCount - 1);
+        int first = (int)position;
+        int second = Math.Min(first + 1, FrameCount - 1);
+        float amount = position - first;
+        JointTransform from = RootFrames[first];
+        JointTransform to = RootFrames[second];
+        Quaternion rotation = Quaternion.Lerp(from.Rotation, to.Rotation, amount);
+        Vector3 translation = Vector3.Lerp(from.Translation, to.Translation, amount);
+        return new JointTransform(rotation, translation, Vector3.One);
+    }
+
+    /// <summary>
+    /// How the root moved from one time within the clip to another, passing its end <paramref name="wraps"/> times on the way, in
+    /// the root's own space at the start: the move a character makes playing that stretch.
+    /// </summary>
+    public JointTransform GetRootMotion(float from, float to, int wraps)
+    {
+        if (RootFrames is null)
+        {
+            return JointTransform.Identity;
+        }
+
+        if (wraps <= 0)
+        {
+            return GetRootMotion(from, to);
+        }
+
+        JointTransform motion = GetRootMotion(from, Duration);
+        JointTransform loop = GetRootMotion(0, Duration);
+        for (int wrap = 1; wrap < wraps; wrap++)
+        {
+            motion = JointTransform.Combine(motion, loop);
+        }
+
+        JointTransform last = GetRootMotion(0, to);
+        return JointTransform.Combine(motion, last);
+    }
+
     /// <summary>The frame position of a time: wrapped into the clip when it loops, held at its ends when it doesn't.</summary>
     public float GetFramePosition(float time)
     {
@@ -101,5 +149,13 @@ public sealed class Clip
         }
 
         return MathF.Min(local * FrameRate, FrameCount - 1);
+    }
+
+    private JointTransform GetRootMotion(float from, float to)
+    {
+        JointTransform start = GetRoot(from);
+        JointTransform end = GetRoot(to);
+        JointTransform back = start.Inverse();
+        return JointTransform.Combine(back, end);
     }
 }

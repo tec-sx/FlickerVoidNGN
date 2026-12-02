@@ -1,5 +1,7 @@
 using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Frames;
+using FlickerVoid.Engine.Animation.Graphs;
+using FlickerVoid.Engine.Animation.Graphs.Nodes;
 using FlickerVoid.Engine.Animation.Serialization;
 using FlickerVoid.Engine.Animation.Skeletons;
 using FlickerVoid.Engine.Rendering.Meshes;
@@ -13,7 +15,8 @@ namespace FlickerVoid.Engine.Animation;
 public static class AnimationGameExtensions
 {
     /// <summary>
-    /// Adds the <c>meshAnimator</c> component, the skeleton and clip file kinds with their schemas, the frame's <see cref="SkinPalette"/> (a
+    /// Adds the <c>meshAnimator</c> component, the skeleton, clip and pose graph file kinds with their schemas, the pose graph's
+    /// node types as data types, the frame's <see cref="SkinPalette"/> (a
     /// service the game's renderers are set up with, after <c>AddRendering</c>) and the <see cref="AnimationSystem"/> (a frame
     /// system and service) that fills it, finding rigs through the <see cref="IContentManager"/> service once there is one.
     /// Adding it again does nothing.
@@ -28,6 +31,7 @@ public static class AnimationGameExtensions
         game.Spawner.Register("meshAnimator", AnimationJsonContext.Default.MeshAnimator);
         game.Schemas.AddFile("skeleton", SkeletonFile.Extension, static () => AnimationJsonContext.Default.SkeletonFile);
         game.Schemas.AddFile("clip", ClipFile.Extension, static () => AnimationJsonContext.Default.ClipFile);
+        AddPoseGraphs(game);
         SkinPalette palette = new();
         game.Services.AddService(palette);
         AnimationSystem animation = new(game.World, palette, () => game.Services.GetService<IContentManager>(), () => game.Jobs);
@@ -35,5 +39,30 @@ public static class AnimationGameExtensions
         game.Services.AddService(animation);
         game.Services.GetService<SceneRendererSetup>()?.Add(renderer => renderer.Skins = palette);
         return animation;
+    }
+
+    private static void AddPoseGraphs(Game game)
+    {
+        game.Data.AddResolver(AnimationJsonContext.Default);
+        game.Data.RegisterDerived<GraphNode, OutputNode>("output");
+        game.Data.RegisterDerived<GraphNode, ScopeNode>("scope");
+        game.Data.RegisterDerived<GraphNode, ClipNode>("clip");
+        game.Data.RegisterDerived<GraphNode, BlendNode>("blend");
+        game.Data.RegisterDerived<GraphNode, BlendByMaskNode>("blendByMask");
+        game.Data.RegisterDerived<GraphNode, AdditiveNode>("additive");
+        game.Data.RegisterDerived<GraphNode, OverrideNode>("override");
+        game.Data.RegisterDerived<GraphNode, SmoothBlendNode>("smoothBlend");
+        game.Data.RegisterDerived<GraphNode, BlendByValueNode>("blendByValue");
+        game.Data.RegisterDerived<GraphNode, MirrorNode>("mirror");
+        game.Data.RegisterDerived<GraphNode, StoredPoseNode>("storedPose");
+        game.Data.RegisterDerived<GraphNode, LodMaskNode>("lodMask");
+        game.Data.RegisterDerived<GraphNode, SwitchByLodNode>("switchByLod");
+        game.Data.RegisterDerived<GraphNode, SwitchByTagNode>("switchByTag");
+        game.Data.RegisterDerived<GraphNode, ParameterNode>("parameter");
+        game.Data.RegisterDerived<GraphNode, RemapNode>("remap");
+        game.Data.RegisterDerived<GraphNode, CurveNode>("curve");
+        game.Data.RegisterDerived<GraphNode, SpringNode>("spring");
+        game.Data.RegisterDerived<GraphNode, SelectNode>("select");
+        game.Schemas.AddFile("anim", PoseGraphFile.Extension, () => game.Data.Options.GetTypeInfo(typeof(PoseGraphFile)));
     }
 }

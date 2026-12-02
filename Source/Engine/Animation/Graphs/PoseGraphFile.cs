@@ -1,0 +1,61 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
+
+using FlickerVoid.Engine.Runtime.Data;
+using FlickerVoid.Engine.Runtime.Serialization;
+
+namespace FlickerVoid.Engine.Animation.Graphs;
+
+/// <summary>
+/// A pose graph file (<c>.fvanim</c>): the skeleton its poses are of, the scopes game code plays clips and blend spaces into, the
+/// nodes, each named by <c>$type</c>, and the links between them. Read with the node types registered in <see cref="DataTypes"/>
+/// and compiled for a body by <see cref="PoseGraph.Compile"/>.
+/// </summary>
+public sealed class PoseGraphFile
+{
+    public const string Extension = ".fvanim";
+
+    [JsonPropertyName(JsonSchemas.SchemaProperty)]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Schema { get; set; }
+
+    /// <summary>The content path of the skeleton file the graph's poses are of.</summary>
+    public string Skeleton { get; set; } = "";
+
+    /// <summary>The names game code plays into, such as FullBody and UpperBody.</summary>
+    public List<string> Scopes { get; set; } = [];
+
+    public List<GraphNode> Nodes { get; set; } = [];
+
+    public List<GraphLink> Links { get; set; } = [];
+
+    /// <summary>The graph in the file read as JSON; throws <see cref="InvalidDataException"/> when it can't be read.</summary>
+    public static PoseGraphFile Read(string path, JsonObject file, DataTypes types)
+    {
+        JsonTypeInfo<PoseGraphFile> typeInfo = (JsonTypeInfo<PoseGraphFile>)types.Options.GetTypeInfo(typeof(PoseGraphFile));
+        try
+        {
+            return file.Deserialize(typeInfo) ?? throw new InvalidDataException($"{path} holds no pose graph.");
+        }
+        catch (Exception exception) when (exception is JsonException or NotSupportedException)
+        {
+            throw new InvalidDataException($"{path} can't be read: {exception.Message}", exception);
+        }
+    }
+
+    /// <summary>The graph as the indented JSON of a <c>.fvanim</c> file, each node naming its <c>$type</c>.</summary>
+    public static byte[] Write(PoseGraphFile graph, DataTypes types)
+    {
+        JsonTypeInfo typeInfo = types.Options.GetTypeInfo(typeof(PoseGraphFile));
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter writer = new(stream, new JsonWriterOptions { Indented = true }))
+        {
+            JsonSerializer.Serialize(writer, graph, typeInfo);
+        }
+
+        stream.WriteByte((byte)'\n');
+        return stream.ToArray();
+    }
+}

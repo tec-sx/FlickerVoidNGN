@@ -3,12 +3,14 @@ using System.Text.Json.Serialization;
 
 using FlickerVoid.Engine.Animation.Animators;
 using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.Engine.Animation.Graphs;
+using FlickerVoid.Engine.Animation.Graphs.Nodes;
 using FlickerVoid.Engine.Animation.Skeletons;
 using FlickerVoid.Engine.Runtime.Serialization;
 
 namespace FlickerVoid.Engine.Animation.Serialization;
 
-/// <summary>Source-generated JSON for the animation files and components: comments and trailing commas allowed, unknown properties rejected.</summary>
+/// <summary>Source-generated JSON for the animation files, the pose graph nodes and the components: comments and trailing commas allowed, unknown properties rejected.</summary>
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     ReadCommentHandling = JsonCommentHandling.Skip,
@@ -16,8 +18,28 @@ namespace FlickerVoid.Engine.Animation.Serialization;
     UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
     RespectNullableAnnotations = true,
     UseStringEnumConverter = true,
-    Converters = [typeof(Vector3JsonConverter), typeof(QuaternionJsonConverter)])]
+    Converters = [typeof(Vector2JsonConverter), typeof(Vector3JsonConverter), typeof(QuaternionJsonConverter), typeof(TagJsonConverter)])]
 [JsonSerializable(typeof(SkeletonFile))]
 [JsonSerializable(typeof(ClipFile))]
 [JsonSerializable(typeof(MeshAnimator))]
+[JsonSerializable(typeof(PoseGraphFile))]
+[JsonSerializable(typeof(OutputNode))]
+[JsonSerializable(typeof(ScopeNode))]
+[JsonSerializable(typeof(ClipNode))]
+[JsonSerializable(typeof(BlendNode))]
+[JsonSerializable(typeof(BlendByMaskNode))]
+[JsonSerializable(typeof(AdditiveNode))]
+[JsonSerializable(typeof(OverrideNode))]
+[JsonSerializable(typeof(SmoothBlendNode))]
+[JsonSerializable(typeof(BlendByValueNode))]
+[JsonSerializable(typeof(MirrorNode))]
+[JsonSerializable(typeof(StoredPoseNode))]
+[JsonSerializable(typeof(LodMaskNode))]
+[JsonSerializable(typeof(SwitchByLodNode))]
+[JsonSerializable(typeof(SwitchByTagNode))]
+[JsonSerializable(typeof(ParameterNode))]
+[JsonSerializable(typeof(RemapNode))]
+[JsonSerializable(typeof(CurveNode))]
+[JsonSerializable(typeof(SpringNode))]
+[JsonSerializable(typeof(SelectNode))]
 public sealed partial class AnimationJsonContext : JsonSerializerContext;

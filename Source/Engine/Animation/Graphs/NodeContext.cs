@@ -1,0 +1,84 @@
+using FlickerVoid.Engine.Animation.Poses;
+using FlickerVoid.Engine.Animation.Skeletons;
+using FlickerVoid.Engine.Gameplay.Tags;
+
+namespace FlickerVoid.Engine.Animation.Graphs;
+
+/// <summary>
+/// What a node sees while a character runs it: its inputs' values and poses, its output, its memory and compiled data, and the
+/// character's frame, level of detail and tags. Inputs are by pin index, in the order of the node's pins.
+/// </summary>
+public readonly struct NodeContext
+{
+    private readonly PoseGraphInstance _instance;
+    private readonly int _node;
+
+    internal NodeContext(PoseGraphInstance instance, int node, int part)
+    {
+        _instance = instance;
+        _node = node;
+        Part = part;
+    }
+
+    public Body Body => _instance.Graph.Body;
+
+    /// <summary>The seconds of this frame's update.</summary>
+    public float DeltaTime => _instance.DeltaTime;
+
+    /// <summary>The level of detail of this frame.</summary>
+    public int Lod => _instance.FrameLod;
+
+    /// <summary>The buffer the node writes its pose into; it may be the buffer of an input read for the last time here.</summary>
+    public PoseBuffer Output => _instance.GetOutput(_node);
+
+    /// <summary>A pose buffer the node may use while it runs, kept by nothing else.</summary>
+    public PoseBuffer Scratch => _instance.Scratch;
+
+    /// <summary>1 for each joint the node's pose is needed at, 0 for the rest; empty when every joint is.</summary>
+    public ReadOnlySpan<float> Need => _instance.Graph.GetNeed(_instance.FrameLod, _node);
+
+    /// <summary>The node's own floats, kept by the character from frame to frame.</summary>
+    public Span<float> Memory => _instance.GetMemory(_node);
+
+    /// <summary>For a node run once per pose input, the input it runs after; otherwise -1.</summary>
+    internal int Part { get; }
+
+    internal PoseGraphInstance Instance => _instance;
+
+    /// <summary>The data the node's <see cref="GraphNode.Compile"/> gave.</summary>
+    public T Data<T>() => (T)_instance.Graph.GetData(_node)!;
+
+    public bool IsLinked(int pin) => _instance.Graph.GetSource(_node, pin) >= 0;
+
+    /// <summary>The value at a value pin: its link's, or the pin's own while unlinked.</summary>
+    public float Value(int pin) => _instance.GetPinValue(_node, pin);
+
+    /// <summary>The pose at a pose pin the node read this frame; an unlinked pin gives the rest pose, which is never written.</summary>
+    public PoseBuffer Pose(int pin) => _instance.GetPinPose(_node, pin);
+
+    /// <summary>Whether the node read the pose pin in this frame's update.</summary>
+    public bool IsRead(int pin) => _instance.IsRead(_node, pin);
+
+    /// <summary>Reads the pose pin this frame, so the nodes before it run.</summary>
+    public void Read(int pin) => _instance.Read(_node, pin);
+
+    /// <summary>Reads every pose pin this frame.</summary>
+    public void ReadAll() => _instance.ReadAll(_node);
+
+    /// <summary>Whether the character holds the tag or one below it.</summary>
+    public bool HasTag(Tag tag) => _instance.HasTag(tag);
+
+    /// <summary>The value of the parameter in the slot <see cref="GraphCompileContext.AddParameter"/> gave.</summary>
+    public float Parameter(int slot) => _instance.GetParameter(slot);
+
+    /// <summary>Writes the pose at the pin into the output, unless the output is already its buffer.</summary>
+    public void CopyToOutput(int pin)
+    {
+        PoseBuffer input = Pose(pin);
+        PoseBuffer output = Output;
+        if (!ReferenceEquals(input, output))
+        {
+            output.CopyFrom(input);
+        }
+    }
+}

@@ -99,6 +99,74 @@ public static class PoseMath
         AddScaled(pose.Channels, additive.Channels, weight, [], output.Channels);
     }
 
+    /// <summary>Writes the pose times <paramref name="weight"/> into <paramref name="output"/>, every run, as the start of a weighted sum.</summary>
+    public static void Weigh(PoseBuffer pose, float weight, PoseBuffer output)
+    {
+        Span<Vector<float>> values = Vectors(pose.Data);
+        Span<Vector<float>> o = Vectors(output.Data);
+        Vector<float> amount = new(weight);
+        for (int index = 0; index < o.Length; index++)
+        {
+            o[index] = values[index] * amount;
+        }
+    }
+
+    /// <summary>
+    /// Adds the pose times <paramref name="weight"/> to a weighted sum begun by <see cref="Weigh"/>, each rotation turned the short
+    /// way round to the sum so far; <see cref="NormalizeRotations"/> finishes the sum.
+    /// </summary>
+    public static void Accumulate(PoseBuffer sum, PoseBuffer pose, float weight)
+    {
+        Span<Vector<float>> sx = Vectors(sum.RotationX);
+        Span<Vector<float>> sy = Vectors(sum.RotationY);
+        Span<Vector<float>> sz = Vectors(sum.RotationZ);
+        Span<Vector<float>> sw = Vectors(sum.RotationW);
+        Span<Vector<float>> px = Vectors(pose.RotationX);
+        Span<Vector<float>> py = Vectors(pose.RotationY);
+        Span<Vector<float>> pz = Vectors(pose.RotationZ);
+        Span<Vector<float>> pw = Vectors(pose.RotationW);
+        Vector<float> amount = new(weight);
+        for (int index = 0; index < sx.Length; index++)
+        {
+            Vector<float> dot = (sx[index] * px[index]) + (sy[index] * py[index]) + (sz[index] * pz[index]) + (sw[index] * pw[index]);
+            Vector<int> flipped = Vector.LessThan(dot, Vector<float>.Zero);
+            Vector<float> signed = Vector.ConditionalSelect(flipped, -amount, amount);
+            sx[index] += px[index] * signed;
+            sy[index] += py[index] * signed;
+            sz[index] += pz[index] * signed;
+            sw[index] += pw[index] * signed;
+        }
+
+        AddScaled(sum.TranslationX, pose.TranslationX, weight, [], sum.TranslationX);
+        AddScaled(sum.TranslationY, pose.TranslationY, weight, [], sum.TranslationY);
+        AddScaled(sum.TranslationZ, pose.TranslationZ, weight, [], sum.TranslationZ);
+        AddScaled(sum.ScaleX, pose.ScaleX, weight, [], sum.ScaleX);
+        AddScaled(sum.ScaleY, pose.ScaleY, weight, [], sum.ScaleY);
+        AddScaled(sum.ScaleZ, pose.ScaleZ, weight, [], sum.ScaleZ);
+        AddScaled(sum.Channels, pose.Channels, weight, [], sum.Channels);
+    }
+
+    /// <summary>Makes every rotation of the pose whole again; one that summed to nothing becomes the identity.</summary>
+    public static void NormalizeRotations(PoseBuffer pose)
+    {
+        Span<Vector<float>> x = Vectors(pose.RotationX);
+        Span<Vector<float>> y = Vectors(pose.RotationY);
+        Span<Vector<float>> z = Vectors(pose.RotationZ);
+        Span<Vector<float>> w = Vectors(pose.RotationW);
+        Vector<float> tiny = new(1e-12f);
+        for (int index = 0; index < x.Length; index++)
+        {
+            Vector<float> squared = (x[index] * x[index]) + (y[index] * y[index]) + (z[index] * z[index]) + (w[index] * w[index]);
+            Vector<int> empty = Vector.LessThan(squared, tiny);
+            Vector<float> safe = Vector.ConditionalSelect(empty, Vector<float>.One, squared);
+            Vector<float> inverse = Vector<float>.One / Vector.SquareRoot(safe);
+            x[index] = Vector.ConditionalSelect(empty, Vector<float>.Zero, x[index] * inverse);
+            y[index] = Vector.ConditionalSelect(empty, Vector<float>.Zero, y[index] * inverse);
+            z[index] = Vector.ConditionalSelect(empty, Vector<float>.Zero, z[index] * inverse);
+            w[index] = Vector.ConditionalSelect(empty, Vector<float>.One, w[index] * inverse);
+        }
+    }
+
     /// <summary>Places every joint in the skeleton's space through its parents, parents first.</summary>
     public static void ToModel(PoseBuffer local, ReadOnlySpan<int> parents, Span<JointTransform> model)
     {

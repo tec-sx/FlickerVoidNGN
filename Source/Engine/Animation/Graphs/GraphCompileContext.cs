@@ -1,0 +1,119 @@
+using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.Engine.Animation.Poses;
+using FlickerVoid.Engine.Animation.Skeletons;
+
+namespace FlickerVoid.Engine.Animation.Graphs;
+
+/// <summary>
+/// What a node sees while its graph is compiled for a body: the body, the assets, the skeleton's masks, the graph's scopes, and
+/// the parameters and stored poses the graph's characters keep.
+/// </summary>
+public sealed class GraphCompileContext
+{
+    private readonly IAnimationAssets _assets;
+    private readonly IReadOnlyList<string> _scopes;
+    private readonly Dictionary<string, ClipBinding> _bindings = new(StringComparer.Ordinal);
+    private readonly List<string> _parameters = [];
+    private readonly List<float> _parameterValues = [];
+    private readonly List<string> _storedPoses = [];
+    private PoseMirror? _mirror;
+
+    internal GraphCompileContext(Body body, IAnimationAssets assets, IReadOnlyList<string> scopes)
+    {
+        Body = body;
+        _assets = assets;
+        _scopes = scopes;
+    }
+
+    public Body Body { get; }
+
+    public Skeleton Skeleton => Body.Skeleton;
+
+    /// <summary>The mirror of the body's skeleton, made once for the graph.</summary>
+    public PoseMirror Mirror => _mirror ??= new PoseMirror(Skeleton);
+
+    internal string NodeId { get; set; } = "";
+
+    internal IReadOnlyList<string> Parameters => _parameters;
+
+    internal IReadOnlyList<float> ParameterValues => _parameterValues;
+
+    internal IReadOnlyList<string> StoredPoses => _storedPoses;
+
+    /// <summary>The clip at the path bound to the body, shared by every node playing it.</summary>
+    public ClipBinding BindClip(string path)
+    {
+        if (_bindings.TryGetValue(path, out ClipBinding? binding))
+        {
+            return binding;
+        }
+
+        Clip clip = _assets.FindClip(path) ?? throw Error($"plays {path}, which can't be found.");
+        binding = new ClipBinding(clip, Body);
+        _bindings.Add(path, binding);
+        return binding;
+    }
+
+    /// <summary>The weights of the skeleton's mask of that name, padded to a pose's stride.</summary>
+    public float[] FindMask(string name)
+    {
+        JointMask mask = Skeleton.FindMask(name) ?? throw Error($"names the mask {name}, which the skeleton hasn't.");
+        return mask.Weights.ToArray();
+    }
+
+    /// <summary>The skeleton's mask of that name as whole joints: 1 for each joint it weighs above 0, 0 for the rest.</summary>
+    public float[] FindMaskJoints(string name)
+    {
+        float[] weights = FindMask(name);
+        for (int joint = 0; joint < weights.Length; joint++)
+        {
+            weights[joint] = weights[joint] > 0 ? 1 : 0;
+        }
+
+        return weights;
+    }
+
+    /// <summary>The index of the graph's scope of that name.</summary>
+    public int FindScope(string name)
+    {
+        for (int scope = 0; scope < _scopes.Count; scope++)
+        {
+            if (_scopes[scope] == name)
+            {
+                return scope;
+            }
+        }
+
+        throw Error($"names the scope {name}, which the graph doesn't list.");
+    }
+
+    /// <summary>The slot of the parameter of that name, added with <paramref name="initial"/> as its first value when new.</summary>
+    public int AddParameter(string name, float initial)
+    {
+        int slot = _parameters.IndexOf(name);
+        if (slot >= 0)
+        {
+            return slot;
+        }
+
+        _parameters.Add(name);
+        _parameterValues.Add(initial);
+        return _parameters.Count - 1;
+    }
+
+    /// <summary>The slot of the stored pose of that name, added when new.</summary>
+    public int AddStoredPose(string name)
+    {
+        int slot = _storedPoses.IndexOf(name);
+        if (slot >= 0)
+        {
+            return slot;
+        }
+
+        _storedPoses.Add(name);
+        return _storedPoses.Count - 1;
+    }
+
+    /// <summary>An error about the node being compiled, its message going on from the node's name.</summary>
+    public InvalidDataException Error(string message) => new($"The pose graph's node {NodeId} {message}");
+}

@@ -33,6 +33,9 @@ public sealed class PoseMirror
         }
     }
 
+    /// <summary>Each joint's counterpart, whose motion it takes in the mirror image.</summary>
+    public ReadOnlySpan<int> Counterparts => _counterparts;
+
     /// <summary>Writes the mirror image of <paramref name="pose"/> into <paramref name="output"/>, which must be another buffer.</summary>
     public void Mirror(PoseBuffer pose, PoseBuffer output)
     {

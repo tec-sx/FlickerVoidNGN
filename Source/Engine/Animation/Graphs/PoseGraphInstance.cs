@@ -1,0 +1,473 @@
+using System.Numerics;
+
+using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.Engine.Animation.Playables;
+using FlickerVoid.Engine.Animation.Poses;
+using FlickerVoid.Engine.Animation.Skeletons;
+using FlickerVoid.Engine.Gameplay.Tags;
+
+namespace FlickerVoid.Engine.Animation.Graphs;
+
+/// <summary>
+/// One character's play of a pose graph: its parameters, tags and level of detail, what plays in each scope, the nodes' memory and
+/// the pose buffers. <see cref="Update"/> steps it on a frame and <see cref="Evaluate"/> works out its pose; neither allocates, and
+/// characters of one graph run on any threads at once. Nodes a frame doesn't read are neither stepped nor evaluated, and keep
+/// their memory until they are read again.
+/// </summary>
+public sealed class PoseGraphInstance
+{
+    private readonly PoseGraph _graph;
+    private readonly PoseBuffer[] _buffers;
+    private readonly PoseBuffer[] _storedPoses;
+    private readonly float[] _memory;
+    private readonly float[] _values;
+    private readonly bool[] _active;
+    private readonly ulong[] _reads;
+    private readonly float[] _parameters;
+    private readonly Dictionary<string, float> _extra = new(StringComparer.Ordinal);
+    private readonly ScopeState[] _scopes;
+    private readonly List<Tag> _tags = [];
+    private readonly List<AnimationEvent> _events = new(8);
+    private int _lod;
+    private int _frameLod;
+    private Quaternion _turn;
+    private Vector3 _move;
+    private float _moveShare;
+    private float _moveTotal;
+
+    public PoseGraphInstance(PoseGraph graph)
+    {
+        _graph = graph;
+        _buffers = new PoseBuffer[graph.BufferCount];
+        for (int buffer = 0; buffer < _buffers.Length; buffer++)
+        {
+            _buffers[buffer] = graph.Body.CreatePose();
+        }
+
+        _storedPoses = new PoseBuffer[graph.StoredPoses.Count];
+        for (int stored = 0; stored < _storedPoses.Length; stored++)
+        {
+            _storedPoses[stored] = graph.Body.CreatePose();
+        }
+
+        Scratch = graph.Body.CreatePose();
+        PlayableScratch = graph.Body.CreatePose();
+        FadeScratch = graph.Body.CreatePose();
+        _memory = new float[graph.MemorySize];
+        _values = new float[graph.NodeCount];
+        _active = new bool[graph.NodeCount];
+        _reads = new ulong[graph.NodeCount];
+        _parameters = [.. graph.ParameterValues];
+        _scopes = new ScopeState[graph.Scopes.Count];
+    }
+
+    public PoseGraph Graph => _graph;
+
+    /// <summary>The level of detail from the next update on, from 0 (nearest) to <see cref="PoseGraph.LodCount"/> less one.</summary>
+    public int Lod
+    {
+        get => _lod;
+        set => _lod = Math.Clamp(value, 0, PoseGraph.LodCount - 1);
+    }
+
+    /// <summary>The seconds of the last update.</summary>
+    public float DeltaTime { get; private set; }
+
+    /// <summary>The pose the last <see cref="Evaluate"/> gave, owned by the instance; the rest pose before the first.</summary>
+    public PoseBuffer Pose => _graph.Root < 0 ? _buffers[0] : _buffers[_graph.Buffers[_graph.Root]];
+
+    /// <summary>
+    /// How the last update moved the character, in its own space: the scopes' clips whose root motion moves the character, weighed
+    /// by their cross-fades; the identity when none played.
+    /// </summary>
+    public JointTransform RootMotion { get; private set; } = JointTransform.Identity;
+
+    /// <summary>The clips' events the last update passed, in the order it passed them.</summary>
+    public IReadOnlyList<AnimationEvent> Events => _events;
+
+    /// <summary>The level of detail of this frame, fixed by its update.</summary>
+    internal int FrameLod => _frameLod;
+
+    internal PoseBuffer Scratch { get; }
+
+    internal PoseBuffer PlayableScratch { get; }
+
+    internal List<AnimationEvent> EventList => _events;
+
+    private PoseBuffer FadeScratch { get; }
+
+    /// <summary>Sets a parameter, by name; one the graph doesn't read is kept for the scopes' playables.</summary>
+    public void SetParameter(string name, float value)
+    {
+        int slot = _graph.FindParameter(name);
+        if (slot >= 0)
+        {
+            _parameters[slot] = value;
+        }
+        else
+        {
+            _extra[name] = value;
+        }
+    }
+
+    /// <summary>Sets the parameter in the slot <see cref="PoseGraph.FindParameter"/> gave.</summary>
+    public void SetParameter(int slot, float value)
+    {
+        _parameters[slot] = value;
+    }
+
+    /// <summary>A parameter's value, 0 for one never set.</summary>
+    public float GetParameter(string name)
+    {
+        int slot = _graph.FindParameter(name);
+        if (slot >= 0)
+        {
+            return _parameters[slot];
+        }
+
+        return _extra.GetValueOrDefault(name);
+    }
+
+    public void AddTag(Tag tag)
+    {
+        if (!_tags.Contains(tag))
+        {
+            _tags.Add(tag);
+        }
+    }
+
+    public void RemoveTag(Tag tag)
+    {
+        _tags.Remove(tag);
+    }
+
+    /// <summary>Whether the character holds the tag or one below it.</summary>
+    public bool HasTag(Tag tag)
+    {
+        foreach (Tag held in _tags)
+        {
+            if (held.MatchesTag(tag))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Plays the playable in the scope from its start, cross-fading over <paramref name="fade"/> seconds from what played there.</summary>
+    public void Play(string scope, Playable playable, float fade = 0)
+    {
+        ref ScopeState state = ref FindScope(scope);
+        Change(ref state, playable, fade);
+    }
+
+    /// <summary>Stops what plays in the scope, fading over <paramref name="fade"/> seconds to the rest pose.</summary>
+    public void Stop(string scope, float fade = 0)
+    {
+        ref ScopeState state = ref FindScope(scope);
+        Change(ref state, null, fade);
+    }
+
+    /// <summary>Steps the graph on by <paramref name="seconds"/>: the scopes, the values, and the nodes the output reads this frame.</summary>
+    public void Update(float seconds)
+    {
+        DeltaTime = seconds;
+        _frameLod = _lod;
+        _events.Clear();
+        _turn = default;
+        _move = Vector3.Zero;
+        _moveTotal = 0;
+        PlayableContext playables = new(this);
+        for (int scope = 0; scope < _scopes.Length; scope++)
+        {
+            StepScope(ref _scopes[scope], seconds, playables);
+        }
+
+        RootMotion = FinishRootMotion();
+
+        foreach (int node in _graph.ValueOrder)
+        {
+            NodeContext context = new(this, node, -1);
+            _values[node] = _graph.ValueNodes[node]!.Evaluate(context);
+        }
+
+        Array.Clear(_active);
+        Array.Clear(_reads);
+        int root = _graph.Root;
+        if (root < 0)
+        {
+            return;
+        }
+
+        _active[root] = true;
+        int[] order = _graph.Order;
+        for (int index = order.Length - 1; index >= 0; index--)
+        {
+            int node = order[index];
+            if (_active[node])
+            {
+                NodeContext context = new(this, node, -1);
+                _graph.PoseNodes[node]!.Update(context);
+            }
+        }
+    }
+
+    /// <summary>Works out the pose from the nodes the last update read, inputs first, and gives it.</summary>
+    public PoseBuffer Evaluate()
+    {
+        foreach (GraphStep step in _graph.Steps)
+        {
+            if (_active[step.Node])
+            {
+                NodeContext context = new(this, step.Node, step.Part);
+                _graph.PoseNodes[step.Node]!.Evaluate(context);
+            }
+        }
+
+        return Pose;
+    }
+
+    /// <summary>Keeps the last pose under a name the graph's stored pose nodes give.</summary>
+    public void StorePose(string name)
+    {
+        int slot = -1;
+        for (int stored = 0; stored < _graph.StoredPoses.Count; stored++)
+        {
+            if (_graph.StoredPoses[stored] == name)
+            {
+                slot = stored;
+            }
+        }
+
+        if (slot < 0)
+        {
+            throw new ArgumentException($"The pose graph stores no pose named {name}.", nameof(name));
+        }
+
+        _storedPoses[slot].CopyFrom(Pose);
+    }
+
+    public PoseGraphSnapshot Snapshot()
+    {
+        float[][] stored = new float[_storedPoses.Length][];
+        for (int slot = 0; slot < stored.Length; slot++)
+        {
+            stored[slot] = _storedPoses[slot].Data.ToArray();
+        }
+
+        return new PoseGraphSnapshot
+        {
+            Graph = _graph,
+            Memory = [.. _memory],
+            Values = [.. _values],
+            Active = [.. _active],
+            Reads = [.. _reads],
+            Parameters = [.. _parameters],
+            Extra = new Dictionary<string, float>(_extra, StringComparer.Ordinal),
+            Scopes = [.. _scopes],
+            Tags = [.. _tags],
+            StoredPoses = stored,
+            Lod = _lod,
+            FrameLod = _frameLod,
+            DeltaTime = DeltaTime,
+        };
+    }
+
+    /// <summary>Puts back a snapshot of this graph, so the next updates play on exactly as they did after it was taken.</summary>
+    public void Restore(PoseGraphSnapshot snapshot)
+    {
+        if (!ReferenceEquals(snapshot.Graph, _graph))
+        {
+            throw new ArgumentException("The snapshot is of another pose graph.", nameof(snapshot));
+        }
+
+        snapshot.Memory.CopyTo(_memory, 0);
+        snapshot.Values.CopyTo(_values, 0);
+        snapshot.Active.CopyTo(_active, 0);
+        snapshot.Reads.CopyTo(_reads, 0);
+        snapshot.Parameters.CopyTo(_parameters, 0);
+        snapshot.Scopes.CopyTo(_scopes, 0);
+        _extra.Clear();
+        foreach ((string name, float value) in snapshot.Extra)
+        {
+            _extra.Add(name, value);
+        }
+
+        _tags.Clear();
+        _tags.AddRange(snapshot.Tags);
+        for (int slot = 0; slot < _storedPoses.Length; slot++)
+        {
+            snapshot.StoredPoses[slot].CopyTo(_storedPoses[slot].Data);
+        }
+
+        _lod = snapshot.Lod;
+        _frameLod = snapshot.FrameLod;
+        DeltaTime = snapshot.DeltaTime;
+    }
+
+    /// <summary>The value the node of that id gave in the last update.</summary>
+    internal float GetValue(string id) => _values[_graph.Ids[id]];
+
+    internal PoseBuffer GetOutput(int node) => _buffers[_graph.Buffers[node]];
+
+    internal PoseBuffer GetPinPose(int node, int pin)
+    {
+        int source = _graph.GetSource(node, pin);
+        if (source < 0)
+        {
+            return _graph.Body.RestPose;
+        }
+
+        return _buffers[_graph.Buffers[source]];
+    }
+
+    internal float GetPinValue(int node, int pin)
+    {
+        int source = _graph.GetSource(node, pin);
+        if (source < 0)
+        {
+            return _graph.GetDefault(node, pin);
+        }
+
+        return _values[source];
+    }
+
+    internal Span<float> GetMemory(int node) => _memory.AsSpan(_graph.MemoryOffsets[node], _graph.Nodes[node].MemorySize);
+
+    internal float GetParameter(int slot) => _parameters[slot];
+
+    internal PoseBuffer GetStoredPose(int slot) => _storedPoses[slot];
+
+    internal bool IsRead(int node, int pin) => (_reads[node] & (1UL << pin)) != 0;
+
+    internal void Read(int node, int pin)
+    {
+        _reads[node] |= 1UL << pin;
+        int source = _graph.GetSource(node, pin);
+        if (source >= 0)
+        {
+            _active[source] = true;
+        }
+    }
+
+    internal void ReadAll(int node)
+    {
+        GraphPin[] pins = _graph.Pins[node];
+        for (int pin = 0; pin < pins.Length; pin++)
+        {
+            if (pins[pin].Kind == PinKind.Pose)
+            {
+                Read(node, pin);
+            }
+        }
+    }
+
+    /// <summary>Writes what plays in the scope, cross-faded from what played before while the fade lasts; the rest pose when nothing does.</summary>
+    internal void SampleScope(int index, PoseBuffer output, ReadOnlySpan<float> need)
+    {
+        ref ScopeState scope = ref _scopes[index];
+        PlayableContext context = new(this);
+        if (scope.Current is null)
+        {
+            output.CopyFrom(_graph.Body.RestPose);
+        }
+        else
+        {
+            scope.Current.Sample(in scope.CurrentState, output, need, context);
+        }
+
+        if (scope.Previous is null)
+        {
+            return;
+        }
+
+        float weight = Ease.InOut(scope.Faded / scope.Fade);
+        scope.Previous.Sample(in scope.PreviousState, FadeScratch, need, context);
+        PoseMath.Blend(FadeScratch, output, weight, output);
+    }
+
+    private static void Change(ref ScopeState state, Playable? playable, float fade)
+    {
+        if (fade > 0 && state.Current is not null)
+        {
+            state.Previous = state.Current;
+            state.PreviousState = state.CurrentState;
+            state.Fade = fade;
+            state.Faded = 0;
+        }
+        else
+        {
+            state.Previous = null;
+        }
+
+        state.Current = playable;
+        state.CurrentState = default;
+    }
+
+    /// <summary>Steps what plays in the scope and, while a cross-fade lasts, what played before, each moving the character by its share.</summary>
+    private void StepScope(ref ScopeState scope, float seconds, PlayableContext context)
+    {
+        float share = 1;
+        if (scope.Previous is not null)
+        {
+            scope.Faded += seconds;
+            share = Ease.InOut(scope.Faded / scope.Fade);
+        }
+
+        _moveShare = share;
+        scope.Current?.Step(ref scope.CurrentState, seconds, context);
+        if (scope.Previous is null)
+        {
+            return;
+        }
+
+        _moveShare = 1 - share;
+        scope.Previous.Step(ref scope.PreviousState, seconds, context);
+        if (scope.Faded >= scope.Fade)
+        {
+            scope.Previous = null;
+            scope.PreviousState = default;
+        }
+    }
+
+    internal void AddRootMotion(in JointTransform motion)
+    {
+        Quaternion turn = motion.Rotation;
+        if (turn.W < 0)
+        {
+            turn = -turn;
+        }
+
+        _turn += turn * _moveShare;
+        _move += motion.Translation * _moveShare;
+        _moveTotal += _moveShare;
+    }
+
+    /// <summary>The moves added this update as one, the share no clip moved standing still.</summary>
+    private JointTransform FinishRootMotion()
+    {
+        if (_moveTotal <= 0)
+        {
+            return JointTransform.Identity;
+        }
+
+        float still = MathF.Max(0, 1 - _moveTotal);
+        Quaternion turn = _turn + (Quaternion.Identity * still);
+        Quaternion whole = Quaternion.Normalize(turn);
+        return new JointTransform(whole, _move, Vector3.One);
+    }
+
+    private ref ScopeState FindScope(string name)
+    {
+        for (int scope = 0; scope < _scopes.Length; scope++)
+        {
+            if (_graph.Scopes[scope] == name)
+            {
+                return ref _scopes[scope];
+            }
+        }
+
+        throw new ArgumentException($"The pose graph has no scope named {name}.", nameof(name));
+    }
+}

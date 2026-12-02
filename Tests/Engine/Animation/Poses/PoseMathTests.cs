@@ -27,6 +27,44 @@ public class PoseMathTests
     }
 
     [Fact]
+    public void WeighingAccumulatingAndNormalisingGiveTheWeightedSumTheShortWayRound()
+    {
+        PoseBuffer first = _builder.Random();
+        PoseBuffer second = _builder.Random();
+        PoseBuffer third = _builder.Random();
+        PoseBuffer sum = _builder.Empty();
+
+        PoseMath.Weigh(first, 0.5f, sum);
+        PoseMath.Accumulate(sum, second, 0.3f);
+        PoseMath.Accumulate(sum, third, 0.2f);
+        PoseMath.NormalizeRotations(sum);
+
+        (PoseBuffer Pose, float Weight)[] parts = [(first, 0.5f), (second, 0.3f), (third, 0.2f)];
+        for (int joint = 0; joint < sum.JointCount; joint++)
+        {
+            Quaternion rotation = default;
+            Vector3 translation = Vector3.Zero;
+            Vector3 scale = Vector3.Zero;
+            foreach ((PoseBuffer pose, float weight) in parts)
+            {
+                JointTransform transform = pose.GetJoint(joint);
+                Quaternion turn = Quaternion.Dot(rotation, transform.Rotation) < 0 ? -transform.Rotation : transform.Rotation;
+                rotation += turn * weight;
+                translation += transform.Translation * weight;
+                scale += transform.Scale * weight;
+            }
+
+            JointTransform summed = sum.GetJoint(joint);
+            summed.Rotation.Should().BeApproximately(Quaternion.Normalize(rotation), 1e-6f);
+            summed.Translation.Should().BeApproximately(translation, 1e-6f);
+            summed.Scale.Should().BeApproximately(scale, 1e-6f);
+        }
+
+        float channel = (first.Channels[1] * 0.5f) + (second.Channels[1] * 0.3f) + (third.Channels[1] * 0.2f);
+        sum.Channels[1].Should().BeApproximately(channel, 1e-6f);
+    }
+
+    [Fact]
     public void BlendsEveryJointAsQuaternionLerpDoesTheShortWayRound()
     {
         PoseBuffer first = _builder.Random();
