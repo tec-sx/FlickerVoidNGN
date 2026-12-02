@@ -8,6 +8,8 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <UseArtifactsOutput>true</UseArtifactsOutput>
     <RootNamespace>$(MSBuildProjectName)</RootNamespace>
+    <!-- Noesis.GUI's package also carries assets for Windows 10 RIDs, which .NET no longer looks for; its win-x64 ones are used. -->
+    <NoWarn>$(NoWarn);NETSDK1206</NoWarn>
   </PropertyGroup>
   <!-- Test projects (named *.Tests) share their runner, assertion and mocking libraries. -->
   <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.Tests'))">
