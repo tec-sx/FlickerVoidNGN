@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 
 using Arch.Core;
@@ -171,6 +172,24 @@ public sealed class AnimationSystem : ISystem<GameTime>
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// The skeleton the entity's character is posed on and the pose it was last skinned in, each joint in the model's space (its
+    /// rig's size), whose parents draw its bones; false for an entity no animator poses.
+    /// </summary>
+    public bool TryGetPose(Entity entity, [NotNullWhen(true)] out Skeleton? skeleton, out ReadOnlySpan<JointTransform> pose)
+    {
+        if (_characters.TryGetValue(entity.Id, out Character? character) && character.Entity == entity)
+        {
+            skeleton = character.Binding.Skeleton;
+            pose = character.Model;
+            return true;
+        }
+
+        skeleton = null;
+        pose = default;
+        return false;
     }
 
     private AnimationLibrary? FindLibrary()

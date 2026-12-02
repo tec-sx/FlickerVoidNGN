@@ -117,11 +117,12 @@
         </ListBox.ItemsPanel>
         <ListBox.ItemTemplate>
           <!-- A tile: the thumbnail (the picture of an image, else the kind's icon) over the kind's colour, the name and the kind.
+               A model the import popup holds is dashed with an import badge.
                The selected sound shows a play button, which a second click on the tile presses.
                A file with files named after it has an arrow that lists them after it, each marked as owned. -->
           <DataTemplate DataType="assets:AssetEntry">
             <StackPanel Width="104" ToolTip.Tip="{Binding Path}">
-              <Border Classes="thumb" Classes.folder="{Binding Type, Converter={x:Static assets:AssetTypeLooks.IsFolder}}">
+              <Border Classes="thumb" Classes.folder="{Binding Type, Converter={x:Static assets:AssetTypeLooks.IsFolder}}" Classes.importing="{Binding IsImporting}">
                 <Panel>
                   <Rectangle Classes="folderFrame" IsVisible="{Binding Type, Converter={x:Static assets:AssetTypeLooks.IsFolder}}" />
                   <PathIcon Classes="tileIcon thin" Data="{Binding Type, Converter={x:Static assets:AssetTypeLooks.Icon}}"
@@ -129,7 +130,7 @@
                             IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNull}}" />
                   <Image Stretch="UniformToFill" Source="{Binding Thumbnail, Converter={x:Static assets:AssetThumbnails.Image}}"
                          IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                  <Border Height="3" VerticalAlignment="Bottom" Background="{Binding Type, Converter={x:Static assets:AssetTypeLooks.Brush}}"
+                  <Border Classes="typeBar" Classes.importing="{Binding IsImporting}" Height="3" VerticalAlignment="Bottom" Background="{Binding Type, Converter={x:Static assets:AssetTypeLooks.Brush}}"
                           IsVisible="{Binding Type, Converter={x:Static assets:AssetTypeLooks.IsFile}}" />
                   <Button Classes="icon small" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="2" Click="HandleExpandClick"
                           IsVisible="{Binding !!Owned.Count}" ToolTip.Tip="Show or hide the files named after it.">
@@ -138,6 +139,10 @@
                       <PathIcon Data="{x:Static shell:LucideIcons.Back}" IsVisible="{Binding IsExpanded}" />
                     </Panel>
                   </Button>
+                  <Rectangle Classes="importFrame" Classes.importing="{Binding IsImporting}" />
+                  <Border Classes="importBadge" IsVisible="{Binding IsImporting}" ToolTip.Tip="Being imported: Import keeps it, Cancel takes it away.">
+                    <PathIcon Data="{x:Static shell:LucideIcons.Import}" />
+                  </Border>
                   <PathIcon Classes="small faint" Data="{x:Static shell:LucideIcons.Nested}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="4"
                             IsVisible="{Binding Owner, Converter={x:Static ObjectConverters.IsNotNull}}" ToolTip.Tip="Named after the file before it." />
                   <!-- On the selected sound: play, or stop while it plays; a second click on the tile does it. -->

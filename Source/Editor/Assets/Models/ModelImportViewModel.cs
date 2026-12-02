@@ -13,9 +13,20 @@ namespace FlickerVoid.Editor.Assets.Models;
 /// </summary>
 public sealed partial class ModelImportViewModel : ObservableObject
 {
+    /// <summary>How fast the preview turns the model while turning, in radians a second.</summary>
+    public const float TurnSpeed = 0.6f;
+
+    // The preview first looks from the model's front right, a little above it; dragging keeps it between straight down and level.
+    private const float StartYaw = 0.6f;
+    private const float StartPitch = -0.2f;
+    private const float LowestPitch = -1.5f;
+    private const float HighestPitch = 0;
+
     private readonly ModelImportContext _context;
     private readonly List<ImportedFile> _files;
     private readonly string _folderName;
+    private float _yaw = StartYaw;
+    private float _pitch = StartPitch;
 
     internal ModelImportViewModel(ModelImportContext context, IReadOnlyList<ImportedFile> files, IReadOnlyList<string> models, string folderName, bool isReimport)
     {
@@ -79,8 +90,49 @@ public sealed partial class ModelImportViewModel : ObservableObject
     [ObservableProperty]
     public partial ModelImportItemViewModel? Selected { get; set; }
 
-    /// <summary>The content's folders, by path, which the clips folder may be chosen from.</summary>
-    public IReadOnlyList<string> Folders { get; init; } = [];
+    /// <summary>What draws the preview; null where there is no GPU, and the preview stays empty.</summary>
+    public IModelPreview? Preview { get; init; }
+
+    /// <summary>The preview as Rgba8 pixels, top row first, as <see cref="Tick"/> last drew it; null before.</summary>
+    [ObservableProperty]
+    public partial byte[]? PreviewPixels { get; private set; }
+
+    /// <summary>The preview's size in pixels as last drawn.</summary>
+    public (int Width, int Height) PreviewSize { get; private set; }
+
+    /// <summary>
+    /// Plays the preview on by the seconds and draws it at the size: the chosen model posed by its take while it plays, turned
+    /// about while it turns.
+    /// </summary>
+    public void Tick(float seconds, int width, int height)
+    {
+        if (Preview is null || Selected is not { } item || item.Problem.Length > 0 || width <= 0 || height <= 0)
+        {
+            return;
+        }
+
+        float played = 0;
+        if (item.IsPlaying)
+        {
+            played = seconds;
+        }
+
+        if (item.Turns)
+        {
+            _yaw += seconds * TurnSpeed;
+        }
+
+        ModelPreviewView view = new(item.Path, item.PreviewTake?.Name, item.ShowsSkeleton, item.ShowsMesh, _yaw, _pitch);
+        PreviewSize = (width, height);
+        PreviewPixels = Preview.Render(view, played, width, height);
+    }
+
+    /// <summary>Turns the preview's camera about the model by a drag, in radians, from no higher than straight down to level.</summary>
+    public void Orbit(float yaw, float pitch)
+    {
+        _yaw += yaw;
+        _pitch = Math.Clamp(_pitch + pitch, LowestPitch, HighestPitch);
+    }
 
     /// <summary>Keeps the models with their settings, writes the kept takes' clips and closes.</summary>
     [RelayCommand]

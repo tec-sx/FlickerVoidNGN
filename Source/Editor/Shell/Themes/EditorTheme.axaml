@@ -113,6 +113,17 @@
     <SolidColorBrush x:Key="EditorCodeBrush" Color="#B48EC9" />
     <Color x:Key="EditorSplashTrack">#26FFFFFF</Color>
     <Color x:Key="EditorNodeShadow">#E0000000</Color>
+    <!-- A model's preview: a soft light behind the model fading to the deep ground at its edges, and the shadow it stands on. -->
+    <RadialGradientBrush x:Key="EditorPreviewBrush" Center="50%,45%" GradientOrigin="50%,45%" RadiusX="70%" RadiusY="80%">
+      <GradientStop Color="#1D1915" Offset="0" />
+      <GradientStop Color="#0B0908" Offset="1" />
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="EditorPreviewShadowBrush">
+      <GradientStop Color="#8C000000" Offset="0" />
+      <GradientStop Color="#00000000" Offset="1" />
+    </RadialGradientBrush>
+    <!-- A key hint's edge on the accent: its ink at 45%. -->
+    <SolidColorBrush x:Key="EditorAccentInkLineBrush" Color="#73211201" />
     <BoxShadows x:Key="EditorFloatShadow">0 2 10 0 #59000000</BoxShadows>
     <BoxShadows x:Key="EditorPopupShadow">0 8 28 0 #99000000</BoxShadows>
     <BoxShadows x:Key="EditorDrawerShadow">0 -12 32 0 #73000000</BoxShadows>
@@ -404,7 +415,8 @@
       </Style>
     </ControlTheme>
 
-    <!-- A choice: the field's look, the chosen item and a chevron, over a popup of rows. -->
+    <!-- A choice: the field's look, the chosen item (by its selection box template, else its item template) and a chevron, over a
+         popup of rows. -->
     <ControlTheme x:Key="{x:Type ComboBox}" TargetType="ComboBox">
       <Setter Property="Background" Value="{StaticResource EditorDeepBrush}" />
       <Setter Property="Foreground" Value="{StaticResource EditorTextBrush}" />
@@ -424,7 +436,7 @@
             <TextBlock x:Name="PlaceholderTextBlock" Text="{TemplateBinding PlaceholderText}" Margin="{TemplateBinding Padding}"
                        Foreground="{StaticResource EditorHintBrush}" VerticalAlignment="Center"
                        IsVisible="{TemplateBinding SelectionBoxItem, Converter={x:Static ObjectConverters.IsNull}}" />
-            <ContentControl x:Name="ContentPresenter" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding ItemTemplate}"
+            <ContentControl x:Name="ContentPresenter" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
                             Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                             VerticalAlignment="{TemplateBinding VerticalContentAlignment}" ClipToBounds="True" />
             <PathIcon Grid.Column="1" Data="{x:Static shell:LucideIcons.Expand}" Width="11" Height="11" Margin="2,0,5,0"
@@ -850,7 +862,8 @@
       </Style>
     </ControlTheme>
     <!-- A row of a panel card: the label in a column 96 px wide or as wide as the card's longest label, the value beside it, or
-         under it, indented, when it holds rows of its own. The row cuts its label before its value runs out of room. -->
+         under it, indented, when it holds rows of its own. The row cuts its label before its value runs out of room; a dot before
+         the label marks a value changed from its default. -->
     <ControlTheme x:Key="{x:Type controls:PanelRow}" TargetType="controls:PanelRow">
       <Setter Property="Margin" Value="0,1" />
       <Setter Property="MinHeight" Value="20" />
@@ -862,7 +875,11 @@
               <ColumnDefinition Width="Auto" MinWidth="{x:Static controls:PanelRow.LabelColumn}" SharedSizeGroup="FieldLabel" />
               <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <TextBlock x:Name="PART_Label" Classes="fieldLabel" Text="{TemplateBinding Label}" />
+            <StackPanel Orientation="Horizontal">
+              <Ellipse x:Name="PART_Changed" Width="5" Height="5" Margin="0,0,5,0" VerticalAlignment="Center"
+                       Fill="{StaticResource EditorAccentBrush}" IsVisible="False" />
+              <TextBlock x:Name="PART_Label" Classes="fieldLabel" Text="{TemplateBinding Label}" />
+            </StackPanel>
             <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
                               ContentTemplate="{TemplateBinding ContentTemplate}" />
           </Grid>
@@ -871,6 +888,9 @@
       <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Grid.Column" Value="1" />
         <Setter Property="VerticalAlignment" Value="Center" />
+      </Style>
+      <Style Selector="^:changed /template/ Ellipse#PART_Changed">
+        <Setter Property="IsVisible" Value="True" />
       </Style>
       <Style Selector="^:nested /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Grid.Row" Value="1" />
@@ -2115,12 +2135,48 @@
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderBrush" Value="Transparent" />
   </Style>
+  <!-- A model the import popup holds: a dashed edge in place of the solid one, its colour faded, and an import badge. -->
+  <Style Selector="Border.thumb.importing">
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+  <Style Selector="Rectangle.importFrame">
+    <Setter Property="IsVisible" Value="False" />
+    <Setter Property="Stroke" Value="{StaticResource EditorAccentLineBrush}" />
+    <Setter Property="StrokeThickness" Value="1" />
+    <Setter Property="StrokeDashArray" Value="3,3" />
+    <Setter Property="RadiusX" Value="4" />
+    <Setter Property="RadiusY" Value="4" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+  </Style>
+  <Style Selector="Rectangle.importFrame.importing">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+  <Style Selector="Border.typeBar.importing">
+    <Setter Property="Opacity" Value="0.45" />
+  </Style>
+  <Style Selector="Border.importBadge">
+    <Setter Property="Width" Value="16" />
+    <Setter Property="Height" Value="16" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Margin" Value="4" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Background" Value="{StaticResource EditorAccentBrush}" />
+  </Style>
+  <Style Selector="Border.importBadge PathIcon">
+    <Setter Property="Width" Value="11" />
+    <Setter Property="Height" Value="11" />
+    <Setter Property="Foreground" Value="{StaticResource EditorAccentInkBrush}" />
+  </Style>
   <Style Selector="ListBox.tiles ListBoxItem:pointerover Border.thumb">
     <Setter Property="BorderBrush" Value="{StaticResource EditorHintBrush}" />
   </Style>
   <Style Selector="ListBox.tiles ListBoxItem:selected Border.thumb">
     <Setter Property="BorderBrush" Value="{StaticResource EditorAccentBrush}" />
     <Setter Property="BoxShadow" Value="0 0 0 1 #F5A639" />
+  </Style>
+  <Style Selector="ListBox.tiles ListBoxItem:selected Rectangle.importFrame, ListBox.tiles ListBoxItem:pointerover Rectangle.importFrame">
+    <Setter Property="IsVisible" Value="False" />
   </Style>
   <!-- The selected sound's play button, over its thumbnail as the viewport's overlay buttons are drawn. -->
   <Style Selector="Border.tilePlay">
@@ -2137,6 +2193,107 @@
     <Setter Property="Width" Value="14" />
     <Setter Property="Height" Value="14" />
     <Setter Property="Foreground" Value="{StaticResource EditorPlayBrush}" />
+  </Style>
+
+  <!-- The import popup (board 14): a 380 px card over the viewport, a 28 px header, the files as chips, a 176 px preview with its
+       overlay buttons, the panel cards, and a 38 px bar on the base colour with Cancel and Import; its notch points at the tile. -->
+  <Style Selector="Border.importPopup">
+    <Setter Property="Width" Value="380" />
+    <Setter Property="Background" Value="{StaticResource EditorPanelBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource EditorLineBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="BoxShadow" Value="{StaticResource EditorPopupShadow}" />
+  </Style>
+  <Style Selector="Border.importHeader">
+    <Setter Property="Height" Value="28" />
+    <Setter Property="Padding" Value="10,0,8,0" />
+    <Setter Property="BorderBrush" Value="{StaticResource EditorLineBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+  <Style Selector="Border.importFiles">
+    <Setter Property="Padding" Value="8,6" />
+    <Setter Property="BorderBrush" Value="{StaticResource EditorLineBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+  <Style Selector="Border.modelPreview">
+    <Setter Property="Height" Value="176" />
+    <Setter Property="Background" Value="{StaticResource EditorPreviewBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource EditorLineBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+  <Style Selector="Ellipse.previewShadow">
+    <Setter Property="Width" Value="150" />
+    <Setter Property="Height" Value="16" />
+    <Setter Property="Margin" Value="0,150,0,0" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Fill" Value="{StaticResource EditorPreviewShadowBrush}" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+  </Style>
+  <Style Selector="Border.viewportBar.previewBar">
+    <Setter Property="Height" Value="26" />
+    <Setter Property="Padding" Value="2" />
+    <Setter Property="Margin" Value="8" />
+  </Style>
+  <Style Selector="Border.previewBar :is(Button).viewportIcon">
+    <Setter Property="Height" Value="20" />
+    <Setter Property="MinWidth" Value="20" />
+  </Style>
+  <Style Selector="Border.previewBar ComboBox.viewportSnap">
+    <Setter Property="Height" Value="20" />
+  </Style>
+  <Style Selector="TextBlock.previewCaption">
+    <Setter Property="Margin" Value="0,0,9,7" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="VerticalAlignment" Value="Bottom" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+  </Style>
+  <Style Selector="TextBlock.previewProblem">
+    <Setter Property="Margin" Value="16,0" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="TextAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{StaticResource EditorDeleteBrush}" />
+  </Style>
+  <Style Selector="TextBlock.numberUnit">
+    <Setter Property="Margin" Value="0,0,6,0" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+  </Style>
+  <Style Selector="Grid.takeRow">
+    <Setter Property="Height" Value="22" />
+  </Style>
+  <Style Selector="Border.importBar">
+    <Setter Property="Height" Value="38" />
+    <Setter Property="Padding" Value="8,0,6,0" />
+    <Setter Property="Background" Value="{StaticResource EditorFrameBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource EditorLineBrush}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="CornerRadius" Value="0,0,6,6" />
+  </Style>
+  <Style Selector="Border.importBar :is(Button).viewportIcon">
+    <Setter Property="Height" Value="26" />
+    <Setter Property="Padding" Value="9,0" />
+  </Style>
+  <Style Selector="Button.viewportIcon.accent Border.kbd">
+    <Setter Property="BorderBrush" Value="{StaticResource EditorAccentInkLineBrush}" />
+  </Style>
+  <Style Selector="Button.viewportIcon.accent Border.kbd > TextBlock">
+    <Setter Property="Foreground" Value="{StaticResource EditorAccentInkBrush}" />
+  </Style>
+  <!-- The popup's notch: a square on its corner in the bar's colour, its two lower edges drawn, over the popup's lower edge. -->
+  <Style Selector="Border.importNotch">
+    <Setter Property="Width" Value="12" />
+    <Setter Property="Height" Value="12" />
+    <Setter Property="Background" Value="{StaticResource EditorFrameBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource EditorLineBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,1,1" />
+    <Setter Property="RenderTransform" Value="rotate(45deg)" />
+    <Setter Property="IsHitTestVisible" Value="False" />
   </Style>
 
   <!-- The building creator's Tool tab (rule R3: hairlines, warm colours): segmented choices, row actions, list rows. -->

@@ -10,6 +10,7 @@ using FlickerVoid.Editor.Assets;
 using FlickerVoid.Editor.Assets.Data;
 using FlickerVoid.Editor.Assets.Environments;
 using FlickerVoid.Editor.Assets.Flows;
+using FlickerVoid.Editor.Assets.Models;
 using FlickerVoid.Editor.Assets.Moods;
 using FlickerVoid.Editor.Assets.Textures;
 using FlickerVoid.Editor.Core.Data;
@@ -83,6 +84,20 @@ public sealed partial class MainWindowViewModel
         }
 
         return editor;
+    }
+
+    /// <summary>What draws the import popup's preview over the scene's content; null without a GPU, and the preview stays empty.</summary>
+    private ModelPreview? CreateModelPreview()
+    {
+        EditorScene scene = Viewport.Scene;
+        try
+        {
+            return new ModelPreview(scene.Game.LoggerFactory, scene.Content);
+        }
+        catch (GraphicsUnavailableException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Shows the content file in the asset browser and opens it as a double-click would; a missing file is reported.</summary>

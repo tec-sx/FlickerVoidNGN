@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 using FlickerVoid.Editor.Assets.Buildings.Rows;
 using FlickerVoid.Engine.Animation.Clips;
@@ -25,6 +26,8 @@ public sealed partial class ModelImportItemViewModel : ObservableObject
     private static readonly JsonWriterOptions WriterOptions = new() { Indented = true };
 
     private static readonly char[] UnsafeInNames = ['/', '\\', ':', '*', '?', '"', '<', '>', '|'];
+
+    private static readonly ModelImportSettings Defaults = new();
 
     private readonly ModelImportContext _context;
     private readonly string _settingsPath;
@@ -109,10 +112,16 @@ public sealed partial class ModelImportItemViewModel : ObservableObject
     public bool IsSmoothing => Normals == ModelNormals.Smooth;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSmoothingAngleChanged))]
     public partial float SmoothingAngle { get; set; }
 
+    public bool IsSmoothingAngleChanged => SmoothingAngle != Defaults.SmoothingAngle;
+
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsScaleChanged))]
     public partial float Scale { get; set; }
+
+    public bool IsScaleChanged => Scale != Defaults.Scale;
 
     /// <summary>Whether the file's parts carry normals: None, Yes, or how many of them do.</summary>
     public string NormalsInFile
@@ -140,7 +149,11 @@ public sealed partial class ModelImportItemViewModel : ObservableObject
     public IReadOnlyList<SkeletonChoice> Skeletons { get; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSkeletonChanged))]
     public partial SkeletonChoice Skeleton { get; set; }
+
+    /// <summary>Whether the model's characters are posed on a skeleton file rather than its own rig.</summary>
+    public bool IsSkeletonChanged => Skeleton.Path.Length > 0;
 
     /// <summary>How many joints the model has and its root: 24, from b_Root_00.</summary>
     public string JointsText => HasSkeleton ? $"{Facts.Joints.Count}, from {Facts.Joints[0]}" : "";
@@ -155,6 +168,9 @@ public sealed partial class ModelImportItemViewModel : ObservableObject
     /// <summary>The folder a clip is written into for each kept take without one, by content path; empty for none.</summary>
     [ObservableProperty]
     public partial string ClipsFolder { get; set; }
+
+    /// <summary>The content's folders, which the clips folder may be chosen from.</summary>
+    public IReadOnlyList<string> Folders => _context.Folders;
 
     public IReadOnlyList<ModelDetailRow> Materials { get; }
 
@@ -233,6 +249,25 @@ public sealed partial class ModelImportItemViewModel : ObservableObject
             _context.Content.Write(clipPath, clip);
         }
     }
+
+    /// <summary>Puts the mesh's settings back to their defaults: the file's own normals, at the file's size.</summary>
+    [RelayCommand]
+    private void ResetMesh()
+    {
+        Normals = Defaults.Normals;
+        SmoothingAngle = Defaults.SmoothingAngle;
+        Scale = Defaults.Scale;
+    }
+
+    /// <summary>Poses the model's characters on its own rig again.</summary>
+    [RelayCommand]
+    private void UseOwnRig() => Skeleton = Skeletons[0];
+
+    [RelayCommand]
+    private void KeepAllTakes() => KeepTakes(true);
+
+    [RelayCommand]
+    private void LeaveAllTakesOut() => KeepTakes(false);
 
     /// <summary>Puts the settings file back as it was before the popup opened, deleting one the popup made.</summary>
     internal void Revert()
@@ -389,6 +424,14 @@ public sealed partial class ModelImportItemViewModel : ObservableObject
         }
 
         return choices;
+    }
+
+    private void KeepTakes(bool kept)
+    {
+        foreach (ModelTakeRow take in Takes)
+        {
+            take.IsKept = kept;
+        }
     }
 
     private void ShowNormals()

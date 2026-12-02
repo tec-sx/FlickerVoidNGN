@@ -277,7 +277,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
     public void MoveTo(AssetEntry item, string folder)
     {
         Status = "";
-        if (RefuseCode(item.Path) || RefuseCode(folder))
+        if (RefuseCode(item.Path) || RefuseCode(folder) || RefuseWhileImporting())
         {
             return;
         }
@@ -355,7 +355,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
     {
         Status = "";
         string? path = SelectedAsset?.Path ?? SelectedFolder?.Path;
-        if (RefuseCode(path))
+        if (RefuseCode(path) || RefuseWhileImporting())
         {
             return;
         }
@@ -417,7 +417,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
     {
         Status = "";
         string? path = SelectedAsset?.Path ?? SelectedFolder?.Path;
-        if (RefuseCode(path))
+        if (RefuseCode(path) || RefuseWhileImporting())
         {
             return;
         }

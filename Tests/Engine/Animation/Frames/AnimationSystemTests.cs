@@ -108,6 +108,22 @@ public sealed class AnimationSystemTests : IDisposable
     }
 
     [Fact]
+    public void TellsTheSkeletonACharacterIsPosedOnAndItsLastPoseInTheModelsSpace()
+    {
+        _builder.WithCharacter(Slider, new MeshAnimator { Animation = "Slide", Time = 0.25f }, out Entity character);
+        _builder.WithCharacter("Crate.glb", new MeshAnimator(), out Entity crate);
+        AnimationSystem system = _builder.Build();
+
+        system.Play(0.25f);
+
+        system.TryGetPose(character, out Skeleton? skeleton, out ReadOnlySpan<JointTransform> pose).Should().BeTrue();
+        skeleton!.Names.Should().Equal("root", "bone");
+        skeleton.Parents[1].Should().Be(0);
+        pose[1].Translation.Should().BeApproximately(new Vector3(0.5f, 1, 0), 0.001f);
+        system.TryGetPose(crate, out _, out _).Should().BeFalse("a mesh without a rig is posed by nothing");
+    }
+
+    [Fact]
     public void WrapsALoopingTakesTimeAndHoldsAnotherAtItsEnd()
     {
         _builder.WithCharacter(Slider, new MeshAnimator { Animation = "Slide", Time = 0.9f }, out Entity looping);

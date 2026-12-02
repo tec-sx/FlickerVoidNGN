@@ -82,7 +82,19 @@ internal sealed class ModelImportViewModelTestsBuilder : IDisposable
         return fullPath;
     }
 
+    /// <summary>What the preview's fake draws every time.</summary>
+    public static byte[] PreviewPixels { get; } = [1, 2, 3, 4];
+
     public AssetBrowserViewModel Build() => new(new ContentManager(_content));
+
+    /// <summary>Gives the browser a fake preview for its popups, which draws <see cref="PreviewPixels"/>.</summary>
+    public IModelPreview WithPreview(AssetBrowserViewModel browser)
+    {
+        IModelPreview preview = Substitute.For<IModelPreview, IDisposable>();
+        preview.Render(Arg.Any<ModelPreviewView>(), Arg.Any<float>(), Arg.Any<int>(), Arg.Any<int>()).Returns(PreviewPixels);
+        browser.ModelPreviews = () => preview;
+        return preview;
+    }
 
     /// <summary>Imports the files into the folder and answers the popup the import opens.</summary>
     public static ModelImportViewModel Import(AssetBrowserViewModel browser, string folder, params string[] fullPaths)

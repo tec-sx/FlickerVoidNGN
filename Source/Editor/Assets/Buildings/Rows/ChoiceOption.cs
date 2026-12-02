@@ -11,6 +11,11 @@ public sealed partial class ChoiceOption(string name, Action choose) : Observabl
     [ObservableProperty]
     public partial bool IsChosen { get; set; }
 
+    /// <summary>Chooses the option and tells its toggle again that it is chosen, as a click on a lit toggle unlights it.</summary>
     [RelayCommand]
-    private void Choose() => choose();
+    private void Choose()
+    {
+        choose();
+        OnPropertyChanged(nameof(IsChosen));
+    }
 }

@@ -1,0 +1,255 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="using:FlickerVoid.Editor"
+             xmlns:assets="using:FlickerVoid.Editor.Assets"
+             xmlns:models="using:FlickerVoid.Editor.Assets.Models"
+             xmlns:rows="using:FlickerVoid.Editor.Assets.Buildings.Rows"
+             xmlns:inspector="using:FlickerVoid.Editor.Inspector"
+             xmlns:controls="using:FlickerVoid.Editor.Controls"
+             xmlns:timelines="using:FlickerVoid.Editor.Controls.Timelines"
+             x:Class="FlickerVoid.Editor.Assets.Models.ModelImportView"
+             x:DataType="models:ModelImportViewModel">
+  <!-- The import popup (board 14): the models of one import as chips, the chosen one's preview (posed by its take, turning, its
+       bones over it; dragged to turn) and its settings as panel cards, then Cancel (Escape) and Import (Enter). -->
+  <Border Classes="importPopup">
+    <DockPanel>
+      <Border DockPanel.Dock="Top" Classes="importHeader">
+        <StackPanel Orientation="Horizontal" Spacing="7">
+          <PathIcon Classes="accent" Data="{x:Static shell:LucideIcons.Import}" IsVisible="{Binding !IsReimport}" />
+          <PathIcon Classes="accent" Data="{x:Static shell:LucideIcons.Reimport}" IsVisible="{Binding IsReimport}" />
+          <TextBlock Text="{Binding Title}" FontWeight="SemiBold" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding Summary}" Classes="faint" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+      </Border>
+      <Border DockPanel.Dock="Top" Classes="importFiles">
+        <timelines:ButtonGroup Classes="chips" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}"
+                               ToolTip.Tip="The models of the import; the chosen one's settings show below.">
+          <timelines:ButtonGroup.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel />
+            </ItemsPanelTemplate>
+          </timelines:ButtonGroup.ItemsPanel>
+          <timelines:ButtonGroup.ItemTemplate>
+            <DataTemplate DataType="models:ModelImportItemViewModel">
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <Border Width="7" Height="7" CornerRadius="2" VerticalAlignment="Center"
+                        Background="{Binding Path, Converter={x:Static assets:AssetTypeLooks.PathBrush}}" />
+                <TextBlock Text="{Binding FileName}" VerticalAlignment="Center" />
+                <Button Classes="icon small" Command="{Binding $parent[UserControl].((models:ModelImportViewModel)DataContext).RemoveCommand}"
+                        CommandParameter="{Binding}" ToolTip.Tip="Leave the model out: its file goes back as it was.">
+                  <PathIcon Data="{x:Static shell:LucideIcons.Close}" />
+                </Button>
+              </StackPanel>
+            </DataTemplate>
+          </timelines:ButtonGroup.ItemTemplate>
+        </timelines:ButtonGroup>
+      </Border>
+      <!-- The preview: drawn by the game's renderer at its size, the overlay buttons in its corners. -->
+      <Border DockPanel.Dock="Top" Classes="modelPreview">
+        <Panel x:Name="PreviewArea" Background="Transparent">
+          <Ellipse Classes="previewShadow" />
+          <Image x:Name="Preview" Stretch="Fill" IsHitTestVisible="False" />
+          <Border Classes="viewportBar previewBar" HorizontalAlignment="Left" VerticalAlignment="Top">
+            <StackPanel Orientation="Horizontal" Spacing="2">
+              <ToggleButton Classes="viewportIcon" IsChecked="{Binding Selected.ShowsSkeleton, FallbackValue=False}"
+                            IsEnabled="{Binding Selected.HasSkeleton, FallbackValue=False}" ToolTip.Tip="Show the skeleton's bones">
+                <PathIcon Data="{x:Static shell:LucideIcons.Bone}" />
+              </ToggleButton>
+              <ToggleButton Classes="viewportIcon" IsChecked="{Binding Selected.ShowsMesh, FallbackValue=False}" ToolTip.Tip="Show the mesh">
+                <PathIcon Data="{x:Static shell:LucideIcons.Model}" />
+              </ToggleButton>
+              <ToggleButton Classes="viewportIcon" IsChecked="{Binding Selected.Turns, FallbackValue=False}"
+                            ToolTip.Tip="Turn the model about; a drag on the preview turns it by hand">
+                <PathIcon Data="{x:Static shell:LucideIcons.Turntable}" />
+              </ToggleButton>
+            </StackPanel>
+          </Border>
+          <Border Classes="viewportBar previewBar" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                  IsVisible="{Binding Selected.HasTakes, FallbackValue=False}">
+            <StackPanel Orientation="Horizontal" Spacing="2">
+              <ToggleButton Classes="viewportIcon" IsChecked="{Binding Selected.IsPlaying, FallbackValue=False}" ToolTip.Tip="Play or pause the take">
+                <Panel>
+                  <PathIcon Data="{x:Static shell:LucideIcons.Pause}" IsVisible="{Binding Selected.IsPlaying, FallbackValue=False}" />
+                  <PathIcon Data="{x:Static shell:LucideIcons.Play}" IsVisible="{Binding !Selected.IsPlaying, FallbackValue=False}" />
+                </Panel>
+              </ToggleButton>
+              <ComboBox Classes="viewportSnap" ItemsSource="{Binding Selected.Takes, FallbackValue={x:Null}}"
+                        SelectedItem="{Binding Selected.PreviewTake, FallbackValue={x:Null}}" ToolTip.Tip="The take the preview plays">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate DataType="models:ModelTakeRow">
+                    <TextBlock Text="{Binding Name}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </StackPanel>
+          </Border>
+          <TextBlock Classes="faint small previewCaption" Text="{Binding Selected.Caption, FallbackValue={x:Null}}" />
+          <TextBlock Classes="previewProblem" Text="{Binding Selected.Problem, FallbackValue={x:Null}}"
+                     IsVisible="{Binding Selected.Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}" />
+        </Panel>
+      </Border>
+      <Border DockPanel.Dock="Bottom" Classes="importBar">
+        <DockPanel>
+          <Button Classes="viewportIcon text" Command="{Binding CancelCommand}" ToolTip.Tip="Cancel: every file the import wrote goes back as it was (Escape)">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Text="Cancel" VerticalAlignment="Center" />
+              <Border Classes="kbd"><TextBlock Text="Esc" /></Border>
+            </StackPanel>
+          </Button>
+          <Button x:Name="ConfirmButton" DockPanel.Dock="Right" Classes="viewportIcon text accent" Command="{Binding ConfirmCommand}"
+                  ToolTip.Tip="Keep the models with these settings and write a clip for each kept take (Enter)">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{x:Static shell:LucideIcons.Import}" />
+              <TextBlock Text="{Binding ConfirmLabel}" VerticalAlignment="Center" />
+              <Border Classes="kbd"><TextBlock Text="Enter" /></Border>
+            </StackPanel>
+          </Button>
+          <Panel />
+        </DockPanel>
+      </Border>
+      <ScrollViewer x:DataType="models:ModelImportItemViewModel" DataContext="{Binding Selected}">
+        <StackPanel>
+          <controls:PanelCard Header="Mesh" Icon="{x:Static shell:LucideIcons.Model}">
+            <controls:PanelCard.Menu>
+              <MenuFlyout Placement="BottomEdgeAlignedRight">
+                <MenuItem Header="Reset" Command="{Binding ResetMeshCommand}">
+                  <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Undo}" /></MenuItem.Icon>
+                </MenuItem>
+              </MenuFlyout>
+            </controls:PanelCard.Menu>
+            <StackPanel>
+              <controls:PanelRow Label="Normals" IsChanged="{Binding IsNormalsChanged}">
+                <ItemsControl ItemsSource="{Binding NormalsOptions}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="rows:ChoiceOption">
+                      <ToggleButton Classes="segment" Content="{Binding Name}" IsChecked="{Binding IsChosen, Mode=OneWay}" Command="{Binding ChooseCommand}"
+                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Smoothing angle" IsChanged="{Binding IsSmoothingAngleChanged}" IsEnabled="{Binding IsSmoothing}"
+                                 ToolTip.Tip="Faces meeting at less than this angle share their normals; only for smooth normals.">
+                <Panel>
+                  <inspector:DragNumberBox Value="{Binding SmoothingAngle}" Minimum="0" Maximum="180" Step="1" />
+                  <TextBlock Text="°" Classes="faint small numberUnit" />
+                </Panel>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Scale" IsChanged="{Binding IsScaleChanged}" ToolTip.Tip="How much larger the model, its rig and takes are made than the file has them.">
+                <Panel>
+                  <inspector:DragNumberBox Value="{Binding Scale}" Minimum="0.0001" Step="0.01" />
+                  <TextBlock Text="×" Classes="faint small numberUnit" />
+                </Panel>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Normals in file">
+                <TextBlock Text="{Binding NormalsInFile}" VerticalAlignment="Center" />
+              </controls:PanelRow>
+            </StackPanel>
+          </controls:PanelCard>
+          <controls:PanelCard Header="Skeleton" Icon="{x:Static shell:LucideIcons.Bone}" IsVisible="{Binding HasSkeleton}">
+            <controls:PanelCard.Menu>
+              <MenuFlyout Placement="BottomEdgeAlignedRight">
+                <MenuItem Header="Use own rig" Command="{Binding UseOwnRigCommand}">
+                  <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Undo}" /></MenuItem.Icon>
+                </MenuItem>
+              </MenuFlyout>
+            </controls:PanelCard.Menu>
+            <StackPanel>
+              <controls:PanelRow Label="Skeleton" IsChanged="{Binding IsSkeletonChanged}"
+                                 ToolTip.Tip="What the model's characters are posed on: its own rig, or a skeleton of the content by matching joint names.">
+                <ComboBox ItemsSource="{Binding Skeletons}" SelectedItem="{Binding Skeleton}" HorizontalAlignment="Stretch">
+                  <ComboBox.SelectionBoxItemTemplate>
+                    <DataTemplate DataType="models:SkeletonChoice">
+                      <DockPanel>
+                        <PathIcon DockPanel.Dock="Left" Classes="small muted" Data="{x:Static shell:LucideIcons.Bone}" Margin="0,0,6,0" />
+                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                      </DockPanel>
+                    </DataTemplate>
+                  </ComboBox.SelectionBoxItemTemplate>
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate DataType="models:SkeletonChoice">
+                      <DockPanel>
+                        <PathIcon DockPanel.Dock="Left" Classes="small muted" Data="{x:Static shell:LucideIcons.Bone}" Margin="0,0,6,0" />
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" Classes="faint small" VerticalAlignment="Center" Margin="8,0,0,0" />
+                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                      </DockPanel>
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Joints">
+                <TextBlock Text="{Binding JointsText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              </controls:PanelRow>
+            </StackPanel>
+          </controls:PanelCard>
+          <controls:PanelCard Header="Takes" Note="{Binding TakesNote}" Icon="{x:Static shell:LucideIcons.Takes}" IsVisible="{Binding HasTakes}">
+            <controls:PanelCard.Menu>
+              <MenuFlyout Placement="BottomEdgeAlignedRight">
+                <MenuItem Header="Keep all" Command="{Binding KeepAllTakesCommand}">
+                  <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Check}" /></MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="Leave all out" Command="{Binding LeaveAllTakesOutCommand}">
+                  <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Minus}" /></MenuItem.Icon>
+                </MenuItem>
+              </MenuFlyout>
+            </controls:PanelCard.Menu>
+            <StackPanel>
+              <ItemsControl ItemsSource="{Binding Takes}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="models:ModelTakeRow">
+                    <Grid Classes="takeRow" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6"
+                          ToolTip.Tip="Kept: a clip is written for it. Left out: its rig leaves it out.">
+                      <CheckBox IsChecked="{Binding IsKept}" MinWidth="0" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Grid.Column="2" Text="{Binding Length}" Classes="muted" VerticalAlignment="Center" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <controls:PanelRow Label="Clips in" ToolTip.Tip="The folder a clip is written into for each kept take that has none; empty writes none.">
+                <TextBox Text="{Binding ClipsFolder}">
+                  <TextBox.InnerRightContent>
+                    <Button x:Name="ClipsFolderButton" Classes="icon" Margin="0,0,1,0" ToolTip.Tip="Choose a folder of the content">
+                      <PathIcon Data="{x:Static shell:LucideIcons.FolderOpen}" />
+                      <Button.Flyout>
+                        <Flyout Placement="BottomEdgeAlignedRight">
+                          <ListBox ItemsSource="{Binding Folders}" SelectedItem="{Binding ClipsFolder}" MaxHeight="264" MinWidth="200"
+                                   Tapped="HandleClipsFolderTapped" KeyDown="HandleClipsFolderKeyDown" />
+                        </Flyout>
+                      </Button.Flyout>
+                    </Button>
+                  </TextBox.InnerRightContent>
+                </TextBox>
+              </controls:PanelRow>
+            </StackPanel>
+          </controls:PanelCard>
+          <controls:PanelCard Header="Materials" Icon="{x:Static shell:LucideIcons.Materials}" Summary="{Binding MaterialsSummary}" IsExpanded="False">
+            <ItemsControl ItemsSource="{Binding Materials}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="models:ModelDetailRow">
+                  <controls:PanelRow Label="{Binding Name}">
+                    <TextBlock Text="{Binding Detail}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  </controls:PanelRow>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </controls:PanelCard>
+          <controls:PanelCard Header="LODs" Icon="{x:Static shell:LucideIcons.Layers}" Summary="{Binding LevelsSummary}" IsExpanded="False">
+            <ItemsControl ItemsSource="{Binding Levels}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="models:ModelDetailRow">
+                  <controls:PanelRow Label="{Binding Name}">
+                    <TextBlock Text="{Binding Detail}" VerticalAlignment="Center" />
+                  </controls:PanelRow>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </controls:PanelCard>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </Border>
+</UserControl>

@@ -34,6 +34,9 @@ internal sealed class ModelImportContext
     /// <summary>The clip files by the source they name (<c>Fox.glb#Walk</c>).</summary>
     public IReadOnlyDictionary<string, string> Clips { get; }
 
+    /// <summary>The content's folders by path, but for code folders, which a clips folder may be chosen from.</summary>
+    public IReadOnlyList<string> Folders { get; init; } = [];
+
     /// <summary>The schema a new file at the content path names, relative to its folder.</summary>
     public string GetSchemaPath(string path, string schema)
     {

@@ -8,6 +8,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
+using FlickerVoid.Editor.Assets.Models;
 using FlickerVoid.Editor.Controls;
 using FlickerVoid.Editor.Core.Menus;
 
@@ -19,6 +20,7 @@ namespace FlickerVoid.Editor.Assets;
 /// dropped on a folder (a tile or in the tree) to move it there, or a model on the viewport.
 /// Files dropped from outside the editor, or picked with Import, are imported into the folder they land on or the selected one.
 /// A click on the selected sound plays it once, or stops it, when no second click follows within the double-click time.
+/// While models import, Escape and Enter on the tiles cancel or keep them, as in the import popup.
 /// </summary>
 public sealed partial class AssetBrowserView : UserControl
 {
@@ -132,8 +134,27 @@ public sealed partial class AssetBrowserView : UserControl
         }
     }
 
+    /// <summary>The tile of the file at the path, while the drawer lists it; null otherwise.</summary>
+    public Control? FindTile(string path)
+    {
+        AssetEntry? entry = Browser?.Items.FirstOrDefault(item => item.Path == path);
+        if (entry is null)
+        {
+            return null;
+        }
+
+        return _list.ContainerFromItem(entry);
+    }
+
     private void HandleKeyDown(object? sender, KeyEventArgs e)
     {
+        // While models import, Escape and Enter on their tiles answer the popup, as they do in it.
+        if (Browser?.ModelImport is { } import && ModelImportView.HandleKey(import, e.Key))
+        {
+            e.Handled = true;
+            return;
+        }
+
         switch (e.Key)
         {
             case Key.Enter:

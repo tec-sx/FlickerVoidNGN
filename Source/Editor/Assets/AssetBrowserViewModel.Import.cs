@@ -16,6 +16,9 @@ public sealed partial class AssetBrowserViewModel
     [NotifyPropertyChangedFor(nameof(CanReimport))]
     public partial ModelImportViewModel? ModelImport { get; private set; }
 
+    /// <summary>Makes what draws the import popup's preview, or null where it can't be drawn; the popup lets it go as it closes.</summary>
+    public Func<IModelPreview?>? ModelPreviews { get; set; }
+
     /// <summary>
     /// Whether the selected file can be imported again: a glTF model, whose import settings the popup shows (copied again first
     /// when it came from outside), or any file imported from outside the content folder; never while the popup is open.
@@ -38,9 +41,8 @@ public sealed partial class AssetBrowserViewModel
             return;
         }
 
-        if (ModelImport is not null)
+        if (RefuseWhileImporting())
         {
-            Status = "Import or cancel the models first.";
             return;
         }
 
@@ -131,6 +133,18 @@ public sealed partial class AssetBrowserViewModel
         }
     }
 
+    /// <summary>Refuses to change the files while the popup holds the models it imports, which it may still put back.</summary>
+    private bool RefuseWhileImporting()
+    {
+        if (ModelImport is null)
+        {
+            return false;
+        }
+
+        Status = "Import or cancel the models first.";
+        return true;
+    }
+
     /// <summary>Whether the file is a glTF model, which the import popup reads.</summary>
     private static bool IsModel(string path)
     {
@@ -161,7 +175,6 @@ public sealed partial class AssetBrowserViewModel
     /// <summary>Shows the folder with the first model selected under the popup on the models.</summary>
     private void OpenModelImport(List<ImportedFile> files, List<string> models, string folder, bool isReimport)
     {
-        ModelImportContext context = new(_content, _imports);
         AssetFolder? shown = null;
         List<string> folders = [];
         foreach (AssetFolder root in Folders)
@@ -175,11 +188,11 @@ public sealed partial class AssetBrowserViewModel
         }
 
         string folderName = shown?.Name ?? folder[(folder.LastIndexOf('/') + 1)..];
-        ModelImportViewModel popup = new(context, files, models, folderName, isReimport) { Folders = [.. folders.Where(static path => path.Length > 0)] };
+        ModelImportContext context = new(_content, _imports) { Folders = [.. folders.Where(static path => path.Length > 0)] };
+        ModelImportViewModel popup = new(context, files, models, folderName, isReimport) { Preview = ModelPreviews?.Invoke() };
         popup.Closed += HandleModelImportClosed;
         popup.PropertyChanged += HandleModelImportChanged;
         ModelImport = popup;
-        Status = popup.Status;
         SelectFolder(folder);
         SelectedAsset = Assets.FirstOrDefault(entry => entry.Path == models[0]);
     }
@@ -231,9 +244,9 @@ public sealed partial class AssetBrowserViewModel
             return;
         }
 
+        // A model left out of the import is taken off its tile.
         if (args.PropertyName == nameof(ModelImportViewModel.Status))
         {
-            Status = popup.Status;
             FindAssets();
             return;
         }
@@ -257,6 +270,11 @@ public sealed partial class AssetBrowserViewModel
 
         popup.Closed -= HandleModelImportClosed;
         popup.PropertyChanged -= HandleModelImportChanged;
+        if (popup.Preview is IDisposable preview)
+        {
+            preview.Dispose();
+        }
+
         string? selected = popup.Selected?.Path;
         ModelImport = null;
 

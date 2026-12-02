@@ -1,3 +1,4 @@
+using FlickerVoid.Editor.Assets.Buildings.Rows;
 using FlickerVoid.Editor.Assets.Models;
 using FlickerVoid.Engine.Rendering.Meshes;
 
@@ -26,7 +27,8 @@ public sealed class ModelImportViewModelTests : IDisposable
         popup.ConfirmLabel.Should().Be("Import 2");
         popup.Items.Select(static item => item.FileName).Should().Equal("Fox.glb", "Shovel.glb");
         popup.Selected.Should().BeSameAs(popup.Items[0]);
-        browser.Status.Should().Be("Characters: 2 models to import");
+        popup.Status.Should().Be("Characters: 2 models to import");
+        browser.Status.Should().BeEmpty();
     }
 
     [Fact]
@@ -103,10 +105,117 @@ public sealed class ModelImportViewModelTests : IDisposable
 
         item.Normals.Should().Be(ModelNormals.Smooth);
         item.IsNormalsChanged.Should().BeTrue();
+        item.IsSmoothingAngleChanged.Should().BeTrue();
+        item.IsScaleChanged.Should().BeTrue();
         ModelImportSettings settings = _builder.ReadSettings("Fox.glb");
         settings.Normals.Should().Be(ModelNormals.Smooth);
         settings.SmoothingAngle.Should().Be(45);
         settings.Scale.Should().Be(0.01f);
+    }
+
+    [Fact]
+    public void ChoosingTheChosenNormalsAgainTellsTheirToggleTheyAreStillChosen()
+    {
+        AssetBrowserViewModel browser = _builder.Build();
+        string fox = _builder.WriteOutside("Fox.glb", static model => model.WithJoints());
+        ModelImportViewModel popup = ModelImportViewModelTestsBuilder.Import(browser, "", fox);
+        ChoiceOption chosen = popup.Selected!.NormalsOptions[0];
+        List<string?> told = [];
+        chosen.PropertyChanged += (_, args) => told.Add(args.PropertyName);
+
+        chosen.ChooseCommand.Execute(null);
+
+        chosen.IsChosen.Should().BeTrue();
+        told.Should().Contain(nameof(ChoiceOption.IsChosen));
+    }
+
+    [Fact]
+    public void ResettingTheMeshPutsTheFilesNormalsAndSizeBack()
+    {
+        AssetBrowserViewModel browser = _builder.Build();
+        string fox = _builder.WriteOutside("Fox.glb", static model => model.WithJoints());
+        ModelImportViewModel popup = ModelImportViewModelTestsBuilder.Import(browser, "", fox);
+        ModelImportItemViewModel item = popup.Selected!;
+        item.NormalsOptions[2].ChooseCommand.Execute(null);
+        item.SmoothingAngle = 45;
+        item.Scale = 0.01f;
+
+        item.ResetMeshCommand.Execute(null);
+
+        item.Normals.Should().Be(ModelNormals.Import);
+        item.IsNormalsChanged.Should().BeFalse();
+        item.IsSmoothingAngleChanged.Should().BeFalse();
+        item.IsScaleChanged.Should().BeFalse();
+        item.NormalsOptions.Select(static option => option.IsChosen).Should().Equal(true, false, false);
+        ModelImportSettings settings = _builder.ReadSettings("Fox.glb");
+        settings.SmoothingAngle.Should().Be(60);
+        settings.Scale.Should().Be(1);
+    }
+
+    [Fact]
+    public void ChoosesTheModelsOwnRigAgain()
+    {
+        AssetBrowserViewModel browser = _builder.WithSkeleton("Engine/Animation/Humanoid.fvskeleton", "Hips", "Spine").Build();
+        string fox = _builder.WriteOutside("Fox.glb", static model => model.WithJoints());
+        ModelImportViewModel popup = ModelImportViewModelTestsBuilder.Import(browser, "", fox);
+        ModelImportItemViewModel item = popup.Selected!;
+        item.Skeleton = item.Skeletons[1];
+        item.IsSkeletonChanged.Should().BeTrue();
+
+        item.UseOwnRigCommand.Execute(null);
+
+        item.Skeleton.Should().BeSameAs(item.Skeletons[0]);
+        item.IsSkeletonChanged.Should().BeFalse();
+        _builder.ReadSettings("Fox.glb").Skeleton.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void KeepsOrLeavesOutEveryTakeAtOnce()
+    {
+        AssetBrowserViewModel browser = _builder.Build();
+        string fox = _builder.WriteOutside("Fox.glb", static model => model.WithJoints().WithTake("Survey", 1).WithTake("Walk", 1));
+        ModelImportViewModel popup = ModelImportViewModelTestsBuilder.Import(browser, "", fox);
+        ModelImportItemViewModel item = popup.Selected!;
+
+        item.LeaveAllTakesOutCommand.Execute(null);
+
+        item.Takes.Select(static take => take.IsKept).Should().Equal(false, false);
+        _builder.ReadSettings("Fox.glb").SkippedTakes.Should().Equal("Survey", "Walk");
+
+        item.KeepAllTakesCommand.Execute(null);
+
+        item.Takes.Select(static take => take.IsKept).Should().Equal(true, true);
+        _builder.ReadSettings("Fox.glb").SkippedTakes.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void OffersTheContentsFoldersForTheClips()
+    {
+        AssetBrowserViewModel browser = _builder.WithFolder("Characters").WithFolder("Animations/Fox").Build();
+        string fox = _builder.WriteOutside("Fox.glb", static model => model.WithJoints().WithTake("Walk", 1));
+
+        ModelImportViewModel popup = ModelImportViewModelTestsBuilder.Import(browser, "Characters", fox);
+
+        popup.Selected!.Folders.Should().Contain(["Characters", "Animations", "Animations/Fox"]);
+    }
+
+    [Fact]
+    public void FilesCanNotBeMovedRenamedOrDeletedWhileModelsAreImporting()
+    {
+        AssetBrowserViewModel browser = _builder.WithFolder("Characters").WithFile("Notes.txt", "notes").Build();
+        string fox = _builder.WriteOutside("Fox.glb", static model => model.WithJoints());
+        ModelImportViewModel popup = ModelImportViewModelTestsBuilder.Import(browser, "", fox);
+        AssetEntry model = browser.Assets.Single(static asset => asset.Path == "Fox.glb");
+
+        browser.Delete();
+        browser.Rename("Wolf.glb");
+        browser.MoveTo(model, "Characters");
+
+        _builder.Exists("Fox.glb").Should().BeTrue();
+        _builder.Exists("Wolf.glb").Should().BeFalse();
+        _builder.Exists("Characters/Fox.glb").Should().BeFalse();
+        browser.Status.Should().Be("Import or cancel the models first.");
+        popup.Items.Should().ContainSingle();
     }
 
     [Fact]
@@ -248,7 +357,8 @@ public sealed class ModelImportViewModelTests : IDisposable
         item.NormalsOptions.Select(static option => option.IsChosen).Should().Equal(false, true, false);
         item.Takes.Select(static take => take.IsKept).Should().Equal(true, false);
         item.ClipsFolder.Should().Be("Clips");
-        browser.Status.Should().Be("Content: 1 model to reimport");
+        popup.Status.Should().Be("Content: 1 model to reimport");
+        browser.Status.Should().BeEmpty();
     }
 
     [Fact]
@@ -343,5 +453,60 @@ public sealed class ModelImportViewModelTests : IDisposable
         popup.Selected = popup.Items[0];
 
         browser.SelectedAsset!.Path.Should().Be("Fox.glb");
+    }
+
+    [Fact]
+    public void DrawsTheChosenModelPosedByItsTakeAsTheTakePlays()
+    {
+        AssetBrowserViewModel browser = _builder.Build();
+        IModelPreview preview = _builder.WithPreview(browser);
+        string fox = _builder.WriteOutside("Fox.glb", static model => model.WithJoints().WithTake("Survey", 1).WithTake("Walk", 1));
+        ModelImportViewModel popup = ModelImportViewModelTestsBuilder.Import(browser, "", fox);
+        ModelImportItemViewModel item = popup.Selected!;
+        item.PreviewTake = item.Takes[1];
+
+        popup.Tick(0.1f, 40, 20);
+        item.IsPlaying = false;
+        item.ShowsSkeleton = false;
+        popup.Tick(0.1f, 40, 20);
+
+        preview.Received(1).Render(Arg.Is<ModelPreviewView>(static view => view.Model == "Fox.glb" && view.Take == "Walk" && view.ShowsSkeleton && view.ShowsMesh), 0.1f, 40, 20);
+        preview.Received(1).Render(Arg.Is<ModelPreviewView>(static view => !view.ShowsSkeleton), 0, 40, 20);
+        popup.PreviewPixels.Should().Equal(ModelImportViewModelTestsBuilder.PreviewPixels);
+    }
+
+    [Fact]
+    public void TurnsTheModelWhileTurningAndAsDragged()
+    {
+        AssetBrowserViewModel browser = _builder.Build();
+        IModelPreview preview = _builder.WithPreview(browser);
+        List<ModelPreviewView> views = [];
+        preview.Render(Arg.Do<ModelPreviewView>(views.Add), Arg.Any<float>(), Arg.Any<int>(), Arg.Any<int>());
+        string fox = _builder.WriteOutside("Fox.glb", static model => model.WithJoints());
+        ModelImportViewModel popup = ModelImportViewModelTestsBuilder.Import(browser, "", fox);
+
+        popup.Tick(1, 40, 20);
+        popup.Selected!.Turns = true;
+        popup.Tick(1, 40, 20);
+        popup.Selected.Turns = false;
+        popup.Orbit(0.5f, -0.25f);
+        popup.Tick(1, 40, 20);
+
+        views[1].Yaw.Should().BeApproximately(views[0].Yaw + ModelImportViewModel.TurnSpeed, 1e-5f);
+        views[2].Yaw.Should().BeApproximately(views[1].Yaw + 0.5f, 1e-5f);
+        views[2].Pitch.Should().BeApproximately(views[1].Pitch - 0.25f, 1e-5f);
+    }
+
+    [Fact]
+    public void LetsThePreviewGoAsThePopupCloses()
+    {
+        AssetBrowserViewModel browser = _builder.Build();
+        IModelPreview preview = _builder.WithPreview(browser);
+        string fox = _builder.WriteOutside("Fox.glb", static model => model.WithJoints());
+        ModelImportViewModel popup = ModelImportViewModelTestsBuilder.Import(browser, "", fox);
+
+        popup.Cancel();
+
+        ((IDisposable)preview).Received(1).Dispose();
     }
 }
