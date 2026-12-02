@@ -11,6 +11,7 @@ using FlickerVoid.Engine.Runtime.Data;
 using FlickerVoid.Engine.Runtime.Debugging;
 using FlickerVoid.Engine.Runtime.Entities;
 using FlickerVoid.Engine.Runtime.Events;
+using FlickerVoid.Engine.Runtime.Jobs;
 using FlickerVoid.Engine.Runtime.Localization;
 using FlickerVoid.Engine.Runtime.Saves;
 using FlickerVoid.Engine.Runtime.Scenes;
@@ -28,6 +29,7 @@ public sealed partial class Game : IDisposable
     private readonly ILogger _logger;
     private readonly HashSet<Tag> _pauses = [];
     private readonly List<Action> _deferred = [];
+    private Jobs.Jobs? _jobs;
     private bool _initialized;
 
     /// <summary>Creates the world and registers it, the logger factory, the scene spawner (with the transform, saveable, greybox and traveller components), the debug console, the text localizer, the events, the facts, the world clock and the transform hierarchy as services, and saves the transforms, the random source and the clock.</summary>
@@ -118,6 +120,9 @@ public sealed partial class Game : IDisposable
 
     public GameLoop Loop { get; } = new();
 
+    /// <summary>The worker threads systems spread their work over, started the first time a system asks for them (all cores but two).</summary>
+    public IJobs Jobs => _jobs ??= new Jobs.Jobs(Runtime.Jobs.Jobs.DefaultWorkerCount(Environment.ProcessorCount));
+
     /// <summary>The game's one source of chance, saved with it; modules roll from it unless a test gives them a random of its own.</summary>
     public GameRandom Random { get; } = new();
 
@@ -184,6 +189,7 @@ public sealed partial class Game : IDisposable
         Lifecycle.StopAll(World);
         FrameSystems.Dispose();
         FixedSystems.Dispose();
+        _jobs?.Dispose();
         World.Destroy(World);
     }
 
