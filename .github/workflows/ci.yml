@@ -96,7 +96,7 @@ jobs:
           dotnet new install ./Templates/Project
           dotnet new flickervoid -n TemplateCheck -o "$RUNNER_TEMP/TemplateCheck" --engine "$FLICKERVOID_ENGINE"
           cd "$RUNNER_TEMP/TemplateCheck"
-          dotnet build TemplateCheck.slnx -c Release
+          bash build.sh --release
           $display dotnet run --project Source/Launcher -c Release --no-build -- --validation --frames 60
       - name: Publish the samples with NativeAOT
         shell: bash
