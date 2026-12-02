@@ -119,6 +119,18 @@ public sealed class GltfImporterTests
         joints.Should().AllBeEquivalentTo(1);
     }
 
+    [Theory]
+    [InlineData("mixamorig:")]
+    [InlineData("mixamorig1:")]
+    public void TakesTheNamespaceOffJointNames(string prefix)
+    {
+        ModelRoot model = _builder.WithTriangle().WithMovingJoint(Vector3.Zero, Vector3.UnitX, 1).WithJointNamespace(prefix).BuildModel();
+
+        Rig rig = GltfImporter.ImportRig(model)!;
+
+        rig.Names.Should().Equal(["Root", "Moving"], "Mixamo writes its joints as mixamorig:Hips, numbered when one account rigs several, and skeletons name them bare");
+    }
+
     [Fact]
     public void WindsTrianglesClockwise()
     {

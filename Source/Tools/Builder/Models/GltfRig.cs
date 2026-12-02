@@ -12,7 +12,8 @@ using GltfAnimation = SharpGLTF.Schema2.Animation;
 namespace FlickerVoid.Tools.Builder.Models;
 
 /// <summary>
-/// A glTF skin's joints as a rig: each after its parent, keeping the skin's order where it already is, named uniquely, with the
+/// A glTF skin's joints as a rig: each after its parent, keeping the skin's order where it already is, named uniquely without a
+/// namespace (Mixamo's <c>mixamorig:</c>), with the
 /// nearest joint above each as its parent; a joint with none is placed in the model by every node above it. Samples the model's
 /// animations into raw clips of those joints at the rate their keys were made at.
 /// </summary>
@@ -241,9 +242,17 @@ internal sealed class GltfRig
         return order;
     }
 
+    // The joint's name without the namespace before its last colon (mixamorig:Hips is Hips), made unique by its index.
     private static string NameUniquely(string? name, int joint, HashSet<string> used)
     {
-        string unique = string.IsNullOrEmpty(name) ? $"joint{joint}" : name;
+        string bare = name ?? "";
+        int colon = bare.LastIndexOf(':');
+        if (colon >= 0)
+        {
+            bare = bare[(colon + 1)..];
+        }
+
+        string unique = bare.Length == 0 ? $"joint{joint}" : bare;
         if (!used.Add(unique))
         {
             unique = $"{unique}_{joint}";

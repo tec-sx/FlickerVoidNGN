@@ -92,7 +92,11 @@ public sealed class ClipCompressorTestsBuilder
     }
 
     /// <summary>A rig rooted at its hips a metre up, as some exporters leave one, walking forward at the speed for a second.</summary>
-    public static RawClip HipsRootedWalk(float speed)
+    /// <summary>
+    /// A second's walk of a rig whose first joint is its hips, a metre up, as Mixamo's is: the hips go forward at the speed and
+    /// sway from side to side by <paramref name="sway"/> once a second.
+    /// </summary>
+    public static RawClip HipsRootedWalk(float speed, float sway = 0)
     {
         const int frameCount = 31;
         JointTransform hips = new(Quaternion.Identity, new Vector3(0, 1, 0), Vector3.One);
@@ -101,7 +105,8 @@ public sealed class ClipCompressorTestsBuilder
         for (int frame = 0; frame < frameCount; frame++)
         {
             float time = frame / 30f;
-            frames[frame * 2] = hips with { Translation = new Vector3(0, 1, speed * time) };
+            float side = sway * MathF.Sin(2 * MathF.PI * time);
+            frames[frame * 2] = hips with { Translation = new Vector3(side, 1, speed * time) };
             frames[(frame * 2) + 1] = spine;
         }
 

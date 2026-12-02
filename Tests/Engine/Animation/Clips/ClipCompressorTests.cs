@@ -109,14 +109,31 @@ public class ClipCompressorTests
     }
 
     [Fact]
-    public void LeavesTheMotionOfARigRootedAtItsHipsInThePose()
+    public void TakesOnlyTheStraightTravelOutOfARigRootedAtItsHips()
     {
-        RawClip raw = ClipCompressorTestsBuilder.HipsRootedWalk(speed: 1.5f);
+        RawClip raw = ClipCompressorTestsBuilder.HipsRootedWalk(speed: 1.5f, sway: 0.05f);
 
         Clip clip = ClipCompressor.Compress(raw, new ClipOptions { RootMotion = RootMotionMode.Mover });
 
-        clip.RootFrames.Should().BeNull("a root at the hips carries the whole body, so taking its motion out would leave the body behind");
-        clip.GetKind(0, TrackPart.Translation).Should().Be(TrackKind.Animated);
+        clip.RootFrames.Should().HaveCount(clip.FrameCount, "a rig with no root on the ground, such as Mixamo's, moves by its hips");
+        clip.RootFrames![15].Translation.Should().BeApproximately(new Vector3(0, 0, 0.75f), 1e-4f);
+        clip.Speed.Should().BeApproximately(1.5f, 1e-3f);
+        Skeleton skeleton = Skeleton.FromRig(raw.Joints, raw.Parents, raw.Rest);
+        ClipBinding binding = new(clip, new Body(skeleton, raw.Rest));
+        PoseBuffer pose = binding.Body.CreatePose();
+        ClipSampler.Sample(binding, 0.25f, pose);
+        pose.GetJoint(0).Translation.Should().BeApproximately(new Vector3(0.05f, 1, 0), 2e-3f, "the hips keep their height and their sway, so the body is not left behind");
+    }
+
+    [Fact]
+    public void LeavesAClipMadeInPlaceOnItsHipsWithoutRootMotion()
+    {
+        RawClip raw = ClipCompressorTestsBuilder.HipsRootedWalk(speed: 0, sway: 0.05f);
+
+        Clip clip = ClipCompressor.Compress(raw, new ClipOptions { RootMotion = RootMotionMode.Mover });
+
+        clip.RootFrames.Should().BeNull();
+        clip.RootMotion.Should().Be(RootMotionMode.None);
     }
 
     [Fact]

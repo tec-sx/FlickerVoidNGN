@@ -61,9 +61,14 @@ public sealed class SkeletonTestsBuilder
     public Skeleton Build() => Skeleton.FromFile(_file);
 
     /// <summary>The engine's default humanoid, as the content build copies it beside the tests.</summary>
-    public static Skeleton LoadHumanoid()
+    public static Skeleton LoadHumanoid() => Load("Humanoid.fvskeleton");
+
+    /// <summary>The engine's Mixamo skeleton, as the content build copies it beside the tests.</summary>
+    public static Skeleton LoadMixamo() => Load("Mixamo.fvskeleton");
+
+    private static Skeleton Load(string name)
     {
-        string path = Path.Combine(AppContext.BaseDirectory, "Content", "Engine", "Animation", "Humanoid.fvskeleton");
+        string path = Path.Combine(AppContext.BaseDirectory, "Content", "Engine", "Animation", name);
         using FileStream stream = File.OpenRead(path);
         SkeletonFile file = JsonSerializer.Deserialize(stream, AnimationJsonContext.Default.SkeletonFile)!;
         return Skeleton.FromFile(file);

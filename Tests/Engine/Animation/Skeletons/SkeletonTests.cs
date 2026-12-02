@@ -190,4 +190,59 @@ public class SkeletonTests
         humanoid.IsTranslated(humanoid.Find("ik_foot_l_weight")).Should().BeTrue();
         humanoid.IsTranslated(humanoid.Find("spine_03")).Should().BeFalse();
     }
+
+    [Fact]
+    public void TheMixamoSkeletonHasMixamosJointsInParentFirstOrder()
+    {
+        Skeleton mixamo = SkeletonTestsBuilder.LoadMixamo();
+
+        string[] spine = ["Hips", "Spine", "Spine1", "Spine2", "Neck", "Head", "HeadTop_End"];
+        string[] leftArm = ["LeftShoulder", "LeftArm", "LeftForeArm", "LeftHand"];
+        string[] fingers = ["Thumb", "Index", "Middle", "Ring", "Pinky"];
+        string[] leftHand = [.. fingers.SelectMany(static finger => Enumerable.Range(1, 4).Select(joint => $"LeftHand{finger}{joint}"))];
+        string[] leftLeg = ["LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToeBase", "LeftToe_End"];
+        mixamo.Names.Should().StartWith(spine);
+        mixamo.Names.Should().Contain([.. leftArm, .. leftHand, .. leftLeg]);
+        mixamo.Names.Should().Contain(static name => name.StartsWith("Right", StringComparison.Ordinal));
+        mixamo.JointCount.Should().Be(65, "Mixamo's standard skeleton, fingers included");
+        mixamo.Parents[mixamo.Find("LeftShoulder")].Should().Be(mixamo.Find("Spine2"));
+        mixamo.Parents[mixamo.Find("LeftHandThumb1")].Should().Be(mixamo.Find("LeftHand"));
+        mixamo.Parents[mixamo.Find("LeftUpLeg")].Should().Be(mixamo.Find("Hips"));
+        mixamo.Parents[mixamo.Find("RightToe_End")].Should().Be(mixamo.Find("RightToeBase"));
+    }
+
+    [Fact]
+    public void TheMixamoSkeletonStandsInATPoseFacingForward()
+    {
+        Skeleton mixamo = SkeletonTestsBuilder.LoadMixamo();
+
+        Vector3 toe = mixamo.ModelRestPose[mixamo.Find("LeftToeBase")].Translation;
+        Vector3 head = mixamo.ModelRestPose[mixamo.Find("Head")].Translation;
+        Vector3 shoulder = mixamo.ModelRestPose[mixamo.Find("LeftArm")].Translation;
+        Vector3 hand = mixamo.ModelRestPose[mixamo.Find("LeftHand")].Translation;
+
+        toe.Y.Should().BeInRange(0, 0.05f);
+        toe.Z.Should().BeGreaterThan(0.05f);
+        head.Y.Should().BeInRange(1.5f, 1.7f);
+        hand.X.Should().BeGreaterThan(0.6f);
+        hand.Y.Should().BeApproximately(shoulder.Y, 1e-4f, "the arms are held straight out");
+        mixamo.Parents[0].Should().Be(-1);
+        Skeleton.FindHeightJoint(mixamo.Names, mixamo.Parents).Should().Be(0, "the hips are the root and measure the body");
+    }
+
+    [Fact]
+    public void TheMixamoSkeletonMirrorsItsSidesAndHasItsMasks()
+    {
+        Skeleton mixamo = SkeletonTestsBuilder.LoadMixamo();
+
+        mixamo.Mirror[mixamo.Find("LeftHandPinky2")].Should().Be(mixamo.Find("RightHandPinky2"));
+        mixamo.Mirror[mixamo.Find("RightUpLeg")].Should().Be(mixamo.Find("LeftUpLeg"));
+        mixamo.Mirror[mixamo.Find("Spine1")].Should().Be(mixamo.Find("Spine1"));
+        mixamo.Masks.Keys.Should().BeEquivalentTo(["Spine", "Arms", "Legs", "Fingers", "UpperBody"]);
+        mixamo.FindMask("UpperBody")![mixamo.Find("RightHand")].Should().Be(1);
+        mixamo.FindMask("Fingers")![mixamo.Find("LeftHandThumb3")].Should().Be(1);
+        mixamo.FindMask("Legs")![mixamo.Find("RightToe_End")].Should().Be(1);
+        mixamo.IsTranslated(mixamo.Find("Hips")).Should().BeTrue();
+        mixamo.IsTranslated(mixamo.Find("Spine")).Should().BeFalse();
+    }
 }

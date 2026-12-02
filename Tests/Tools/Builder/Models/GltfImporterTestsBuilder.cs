@@ -40,6 +40,8 @@ internal sealed class GltfImporterTestsBuilder
     private (string Parent, string Child, string? Part)? _nodes;
     private bool _withoutNormals;
     private ModelImportSettings? _settings;
+    private string _jointNamespace = "";
+    private float _weightScale = 1;
 
     public GltfImporterTestsBuilder WithTriangle()
     {
@@ -76,6 +78,20 @@ internal sealed class GltfImporterTestsBuilder
     public GltfImporterTestsBuilder WithoutNormals()
     {
         _withoutNormals = true;
+        return this;
+    }
+
+    /// <summary>Names the moving joint's rig with a namespace before each name, as Mixamo's <c>mixamorig:</c>.</summary>
+    public GltfImporterTestsBuilder WithJointNamespace(string prefix)
+    {
+        _jointNamespace = prefix;
+        return this;
+    }
+
+    /// <summary>Scales every vertex's weights after they are written, so they no longer add up to one, as some exporters leave them.</summary>
+    public GltfImporterTestsBuilder WithWeightsScaledBy(float scale)
+    {
+        _weightScale = scale;
         return this;
     }
 
@@ -174,14 +190,14 @@ internal sealed class GltfImporterTestsBuilder
         }
         else if (_movingJoint is { } joint)
         {
-            NodeBuilder root = new("Root");
+            NodeBuilder root = new(_jointNamespace + "Root");
             if (_armature is { } armatureTransform)
             {
                 NodeBuilder armature = new("Armature") { LocalMatrix = armatureTransform };
-                root = armature.CreateNode("Root");
+                root = armature.CreateNode(_jointNamespace + "Root");
             }
 
-            NodeBuilder moving = root.CreateNode("Moving");
+            NodeBuilder moving = root.CreateNode(_jointNamespace + "Moving");
             CurveBuilder<Vector3> curve = moving.UseTranslation("Move");
             for (int key = 0; key < joint.Offsets.Length; key++)
             {
@@ -221,6 +237,11 @@ internal sealed class GltfImporterTestsBuilder
         }
 
         ModelRoot model = scene.ToGltf2();
+        if (_weightScale != 1)
+        {
+            ScaleWeights(model, _weightScale);
+        }
+
         if (_withoutNormals)
         {
             foreach (MeshPrimitive primitive in model.LogicalMeshes.SelectMany(static mesh => mesh.Primitives))
@@ -258,6 +279,18 @@ internal sealed class GltfImporterTestsBuilder
         MeshBuilder<VertexPositionNormal, VertexTexture1, VertexJoints8> mesh = BuildMesh(material, skin);
         SetSkinning(mesh);
         scene.AddSkinnedMesh(mesh, Matrix4x4.Identity, joints);
+    }
+
+    private static void ScaleWeights(ModelRoot model, float scale)
+    {
+        foreach (MeshPrimitive primitive in model.LogicalMeshes.SelectMany(static mesh => mesh.Primitives))
+        {
+            IAccessorArray<Vector4> weights = primitive.GetVertexAccessor("WEIGHTS_0").AsVector4Array();
+            for (int vertex = 0; vertex < weights.Count; vertex++)
+            {
+                weights[vertex] *= scale;
+            }
+        }
     }
 
     private void SetSkinning(BaseBuilder mesh)

@@ -44,7 +44,7 @@ public sealed class ClipImporter : IAssetImporter
             context.AddDependency(source);
         }
 
-        ModelRoot root = ModelRoot.Load(modelPath);
+        ModelRoot root = GltfImporter.Open(modelPath);
         RawClip raw = GltfImporter.ImportTake(root, take);
         ClipOptions options = file.ToOptions();
         Clip clip = ClipCompressor.Compress(raw, options);

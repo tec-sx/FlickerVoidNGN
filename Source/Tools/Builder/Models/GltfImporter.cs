@@ -11,6 +11,7 @@ using FlickerVoid.Engine.Rendering.Meshes;
 
 using SharpGLTF.Memory;
 using SharpGLTF.Schema2;
+using SharpGLTF.Validation;
 
 using GltfAnimation = SharpGLTF.Schema2.Animation;
 
@@ -38,8 +39,18 @@ public static class GltfImporter
 
     public static ModelData Load(string path)
     {
-        ModelRoot model = ModelRoot.Load(path);
+        ModelRoot model = Open(path);
         return Import(model);
+    }
+
+    /// <summary>
+    /// Reads a model, putting right what exporters often get a little wrong rather than refusing it, such as weights that don't
+    /// add up to one, which the skin scales back anyway.
+    /// </summary>
+    public static ModelRoot Open(string path)
+    {
+        ReadSettings settings = new() { Validation = ValidationMode.TryFix };
+        return ModelRoot.Load(path, settings);
     }
 
     /// <summary>

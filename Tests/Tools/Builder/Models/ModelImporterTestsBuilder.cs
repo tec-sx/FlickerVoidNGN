@@ -3,6 +3,7 @@ using FlickerVoid.Engine.Animation.Skeletons;
 using FlickerVoid.Engine.Rendering.Meshes;
 
 using SharpGLTF.Schema2;
+using SharpGLTF.Validation;
 
 namespace FlickerVoid.Tools.Builder.Tests.Models;
 
@@ -14,12 +15,13 @@ internal sealed class ModelImporterTestsBuilder : IDisposable
 {
     private readonly AssetBuilderTestsBuilder _files = new();
 
-    /// <summary>Writes a binary .glb.</summary>
+    /// <summary>Writes a binary .glb, as it is, even when it breaks glTF's rules.</summary>
     public ModelImporterTestsBuilder WithGlb(string path, Action<GltfImporterTestsBuilder> build)
     {
         ModelRoot model = BuildModel(build);
         string fullPath = CreateFolderFor(path);
-        model.SaveGLB(fullPath);
+        WriteSettings settings = new() { Validation = ValidationMode.Skip };
+        model.SaveGLB(fullPath, settings);
         return this;
     }
 

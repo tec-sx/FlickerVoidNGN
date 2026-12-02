@@ -77,8 +77,14 @@ public static class ClipCompressor
 
         public void ExtractRootMotion()
         {
-            if (_options.RootMotion == RootMotionMode.None || _joints == 0 || _raw.Parents[0] >= 0 || !HasGroundRoot())
+            if (_options.RootMotion == RootMotionMode.None || _joints == 0 || _raw.Parents[0] >= 0)
             {
+                return;
+            }
+
+            if (!HasGroundRoot())
+            {
+                ExtractHipsTravel();
                 return;
             }
 
@@ -87,6 +93,32 @@ public static class ClipCompressor
             {
                 _rootFrames[frame] = _frames[frame * _joints];
                 _frames[frame * _joints] = _raw.Rest[0];
+            }
+        }
+
+        /// <summary>
+        /// For a rig whose first joint is its hips, such as Mixamo's: the straight line the hips travel over the ground from the
+        /// first frame to the last is the root's motion, and the hips keep the rest, their height, bob and sway, so the body is
+        /// not left behind. A clip made in place has none.
+        /// </summary>
+        private void ExtractHipsTravel()
+        {
+            Vector3 first = _frames[0].Translation;
+            Vector3 last = _frames[(_raw.FrameCount - 1) * _joints].Translation;
+            Vector3 travel = new(last.X - first.X, 0, last.Z - first.Z);
+            if (travel.Length() <= _tolerances[0])
+            {
+                return;
+            }
+
+            _rootFrames = new JointTransform[_raw.FrameCount];
+            float lastFrame = MathF.Max(1, _raw.FrameCount - 1);
+            for (int frame = 0; frame < _raw.FrameCount; frame++)
+            {
+                Vector3 travelled = travel * (frame / lastFrame);
+                _rootFrames[frame] = new JointTransform(Quaternion.Identity, travelled, Vector3.One);
+                JointTransform hips = _frames[frame * _joints];
+                _frames[frame * _joints] = hips with { Translation = hips.Translation - travelled };
             }
         }
 
@@ -288,7 +320,7 @@ public static class ClipCompressor
 
         /// <summary>
         /// Whether the first joint is a root on the ground, such as the Mannequin's root between the feet, whose motion is the
-        /// character's: no higher than a quarter of the hips. A rig whose first joint is the hips leaves its motion in the pose.
+        /// character's: no higher than a quarter of the hips. A rig whose first joint is the hips gives only its travel.
         /// </summary>
         private bool HasGroundRoot()
         {

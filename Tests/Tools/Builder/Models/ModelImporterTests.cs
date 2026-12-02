@@ -35,6 +35,19 @@ public sealed class ModelImporterTests : IDisposable
     }
 
     [Fact]
+    public void ImportsAModelWhoseWeightsDoNotAddUpToOne()
+    {
+        _files.WithGlb("Worker.glb", static model => model.WithQuad(1).WithMovingJoint(Vector3.Zero, Vector3.UnitX, 1).WithWeightsScaledBy(0.9f));
+        AssetBuilder builder = _files.Build();
+
+        BuildReport report = _files.BuildAll(builder);
+
+        report.Failed.Should().BeEmpty("exporters often leave weights a little off one, which the skin scales back");
+        ModelData model = _files.ReadOutput("Worker.fvmodel");
+        model.Parts[0].Skin!.GetWeight(0, 0).Should().Be(1);
+    }
+
+    [Fact]
     public void LeavesNoRigBesideARigidModel()
     {
         _files.WithGlb("Props/Crate.glb", static model => model.WithQuad(1));

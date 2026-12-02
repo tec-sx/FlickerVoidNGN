@@ -76,14 +76,14 @@ public sealed class Skeleton
     public JointMask? FindMask(string name) => _masks.GetValueOrDefault(name);
 
     /// <summary>
-    /// The joint whose rest height measures a body, so clips scale onto taller or shorter ones: <c>pelvis</c> when there is
-    /// one, else the root's first child, else the root.
+    /// The joint whose rest height measures a body, so clips scale onto taller or shorter ones: the hips (the Mannequin's
+    /// <c>pelvis</c>, Mixamo's <c>Hips</c>) when there are some, else the root's first child, else the root.
     /// </summary>
     public static int FindHeightJoint(IReadOnlyList<string> names, ReadOnlySpan<int> parents)
     {
         for (int joint = 0; joint < names.Count; joint++)
         {
-            if (names[joint] == "pelvis")
+            if (names[joint] is "pelvis" or "Hips")
             {
                 return joint;
             }
