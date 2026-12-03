@@ -1979,6 +1979,9 @@
   <Style Selector="Border.laneHeader.selected">
     <Setter Property="Background" Value="{StaticResource EditorAccentSoftBrush}" />
   </Style>
+  <Style Selector="Border.stripCell TextBlock.failed">
+    <Setter Property="Foreground" Value="{StaticResource EditorDeleteBrush}" />
+  </Style>
   <Style Selector="Border.stripCell">
     <Setter Property="BorderBrush" Value="{StaticResource EditorLineBrush}" />
     <Setter Property="BorderThickness" Value="1,0,0,0" />
@@ -2249,6 +2252,19 @@
     <Setter Property="HorizontalAlignment" Value="Right" />
     <Setter Property="VerticalAlignment" Value="Bottom" />
     <Setter Property="IsHitTestVisible" Value="False" />
+  </Style>
+  <!-- What the preview says while its model builds or waits to: a pill at its middle. -->
+  <Style Selector="Border.previewNote">
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Padding" Value="10,4" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Background" Value="{StaticResource EditorOverlayBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource EditorOverlayLineBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Border.previewNote > TextBlock">
+    <Setter Property="Foreground" Value="{StaticResource EditorMutedTextBrush}" />
   </Style>
   <Style Selector="TextBlock.previewProblem">
     <Setter Property="Margin" Value="16,0" />

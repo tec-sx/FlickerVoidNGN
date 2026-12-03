@@ -46,6 +46,8 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
         _data = data;
         ListDataTypes(data);
         ImportChoices = ListImports();
+        Build = new ContentBuildViewModel(content);
+        Build.PropertyChanged += HandleBuildChanged;
         _catalogs = AssetCatalog.ForContent(content);
         if (codeFolder is not null)
         {

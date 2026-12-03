@@ -49,7 +49,9 @@ if (watch)
     }
 
     ContentBuildManifest manifest = ContentBuildManifest.Read(args[1]);
-    using ContentWatchBuilder watcher = new(builder, manifest.Folders);
+    string manifestPath = Path.GetFullPath(args[1]);
+    string contentRoot = Path.GetDirectoryName(manifestPath)!;
+    using ContentWatchBuilder watcher = new(builder, manifest.Folders, contentRoot);
     Console.WriteLine($"Watching {manifest.Folders.Count} content folders.");
     while (parent is null || !parent.HasExited)
     {

@@ -8,6 +8,7 @@ using FlickerVoid.Editor.Assets.Buildings.Rows;
 using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Rendering.Meshes;
 using FlickerVoid.Engine.Rendering.Serialization;
+using FlickerVoid.Engine.Runtime.Content;
 
 using SharpGLTF.Validation;
 
@@ -34,6 +35,8 @@ public sealed partial class ModelImportItemViewModel : ObservableObject
     private readonly byte[]? _saved;
     private readonly bool _loading;
     private bool _written;
+    private string _readProblem = "";
+    private string _buildProblem = "";
 
     internal ModelImportItemViewModel(ModelImportContext context, string path)
     {
@@ -79,8 +82,57 @@ public sealed partial class ModelImportItemViewModel : ObservableObject
 
     public ModelFacts Facts { get; }
 
-    /// <summary>Why the file can't be read, if it can't; else empty.</summary>
-    public string Problem { get; private set; } = "";
+    /// <summary>Why the file can't be read, or why its last build failed; else empty.</summary>
+    public string Problem
+    {
+        get
+        {
+            if (_readProblem.Length > 0)
+            {
+                return _readProblem;
+            }
+
+            return _buildProblem;
+        }
+    }
+
+    /// <summary>What the preview says while the model has no build to draw: how far the build is, or that it has none yet.</summary>
+    [ObservableProperty]
+    public partial string BuildNote { get; private set; } = "";
+
+    /// <summary>Follows the content build: the preview's note while this model builds or waits to, and why its build failed.</summary>
+    public void ShowBuild(ContentBuildStatus status)
+    {
+        string problem = "";
+        if (status.FindProblem(Path) is { } failure)
+        {
+            problem = $"{FileName} failed to build: {failure.Message}";
+        }
+
+        if (problem != _buildProblem)
+        {
+            _buildProblem = problem;
+            OnPropertyChanged(nameof(Problem));
+        }
+
+        if (problem.Length > 0)
+        {
+            BuildNote = "";
+        }
+        else if (string.Equals(status.Building, Path, StringComparison.OrdinalIgnoreCase))
+        {
+            int number = status.Done + 1;
+            BuildNote = $"Building · {number} of {status.Total}";
+        }
+        else if (!IsBuilt())
+        {
+            BuildNote = "Not built yet";
+        }
+        else
+        {
+            BuildNote = "";
+        }
+    }
 
     /// <summary>What the preview's corner says: the triangles drawn close up and the joints.</summary>
     public string Caption
@@ -388,9 +440,16 @@ public sealed partial class ModelImportItemViewModel : ObservableObject
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or ModelException
             or JsonException or NotSupportedException or ArgumentException or InvalidOperationException)
         {
-            Problem = $"{FileName} can't be read: {exception.Message}";
+            _readProblem = $"{FileName} can't be read: {exception.Message}";
             return ModelFacts.Empty;
         }
+    }
+
+    private bool IsBuilt()
+    {
+        string built = System.IO.Path.ChangeExtension(Path, ".fvmodel");
+        string fullPath = _context.Content.GetFullPath(built);
+        return File.Exists(fullPath);
     }
 
     /// <summary>The settings file's bytes as they are before the popup changes it; null without one.</summary>

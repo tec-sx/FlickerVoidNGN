@@ -3,6 +3,8 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
+using FlickerVoid.Engine.Runtime.Content;
+
 namespace FlickerVoid.Editor.Assets.Models;
 
 /// <summary>
@@ -36,6 +38,15 @@ public sealed partial class ModelImportViewModel : ObservableObject
         IsReimport = isReimport;
         Items = [.. models.Select(model => new ModelImportItemViewModel(context, model))];
         Selected = Items[0];
+    }
+
+    /// <summary>Follows the content build in each model: its preview's note and why its build failed.</summary>
+    public void ShowBuild(ContentBuildStatus status)
+    {
+        foreach (ModelImportItemViewModel item in Items)
+        {
+            item.ShowBuild(status);
+        }
     }
 
     /// <summary>Raised once as the popup closes: true when its models were imported, false when they were cancelled.</summary>

@@ -18,6 +18,7 @@ internal sealed class ModelImportViewModelTestsBuilder : IDisposable
     private readonly string _folder = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
     private readonly string _content;
     private readonly string _outside;
+    private ContentManager? _manager;
 
     public ModelImportViewModelTestsBuilder()
     {
@@ -85,7 +86,25 @@ internal sealed class ModelImportViewModelTestsBuilder : IDisposable
     /// <summary>What the preview's fake draws every time.</summary>
     public static byte[] PreviewPixels { get; } = [1, 2, 3, 4];
 
-    public AssetBrowserViewModel Build() => new(new ContentManager(_content));
+    public AssetBrowserViewModel Build()
+    {
+        _manager = new ContentManager(_content);
+        return new AssetBrowserViewModel(_manager);
+    }
+
+    /// <summary>Writes the watching builder's status and reports it changed, as the content watcher would.</summary>
+    public void WriteBuildStatus(ContentBuildStatus status)
+    {
+        status.Write(_content);
+        _manager!.NotifyChanged(ContentBuildStatus.FileName);
+    }
+
+    /// <summary>Leaves the model built, as the content build does.</summary>
+    public void WriteBuilt(string modelPath)
+    {
+        string built = Path.ChangeExtension(modelPath, ".fvmodel");
+        File.WriteAllText(Path.Combine(_content, built), "");
+    }
 
     /// <summary>Gives the browser a fake preview for its popups, which draws <see cref="PreviewPixels"/>.</summary>
     public IModelPreview WithPreview(AssetBrowserViewModel browser)

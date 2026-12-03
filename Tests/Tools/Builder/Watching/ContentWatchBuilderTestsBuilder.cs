@@ -28,7 +28,7 @@ internal sealed class ContentWatchBuilderTestsBuilder : IDisposable
         AssetBuilder builder = _files.Build();
         _files.BuildAll(builder);
         ContentBuildFolder folder = new(_files.SourceDirectory, _files.OutputDirectory);
-        _watcher = new ContentWatchBuilder(builder, [folder]);
+        _watcher = new ContentWatchBuilder(builder, [folder], _files.OutputDirectory);
         return _watcher;
     }
 
@@ -39,9 +39,13 @@ internal sealed class ContentWatchBuilderTestsBuilder : IDisposable
 
     public string ReadOutput(string path) => _files.ReadOutput(path);
 
+    /// <summary>The status the watch builder wrote into the content folder.</summary>
+    public ContentBuildStatus ReadStatus() => ContentBuildStatus.Read(_files.OutputDirectory);
+
     /// <summary>Updates the watch builder as its loop does until it builds a folder or the time is up.</summary>
     public bool UpdateUntilBuilt(TimeSpan limit)
     {
+        _reports.Clear();
         Stopwatch elapsed = Stopwatch.StartNew();
         while (_reports.Count == 0 && elapsed.Elapsed < limit)
         {

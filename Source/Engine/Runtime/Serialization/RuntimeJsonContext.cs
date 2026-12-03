@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 using FlickerVoid.Engine.Runtime.Components;
+using FlickerVoid.Engine.Runtime.Content;
 using FlickerVoid.Engine.Runtime.Curves;
 using FlickerVoid.Engine.Runtime.Greyboxes;
 using FlickerVoid.Engine.Runtime.Localization;
@@ -31,4 +32,5 @@ namespace FlickerVoid.Engine.Runtime.Serialization;
 [JsonSerializable(typeof(ColorCurve))]
 [JsonSerializable(typeof(StringTable))]
 [JsonSerializable(typeof(JsonObject))]
+[JsonSerializable(typeof(ContentBuildStatus))]
 public sealed partial class RuntimeJsonContext : JsonSerializerContext;

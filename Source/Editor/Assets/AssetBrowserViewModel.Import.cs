@@ -190,6 +190,17 @@ public sealed partial class AssetBrowserViewModel
         return File.ReadAllBytes(fullPath);
     }
 
+    /// <summary>What the watching content builder is doing, which the bottom strip and the import popup show.</summary>
+    public ContentBuildViewModel Build { get; }
+
+    private void HandleBuildChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(ContentBuildViewModel.Status))
+        {
+            ModelImport?.ShowBuild(Build.Status);
+        }
+    }
+
     /// <summary>Shows the folder with the first model selected under the popup on the models.</summary>
     private void OpenModelImport(List<ImportedFile> files, List<string> models, string folder, bool isReimport)
     {
@@ -210,6 +221,7 @@ public sealed partial class AssetBrowserViewModel
         ModelImportViewModel popup = new(context, files, models, folderName, isReimport) { Preview = ModelPreviews?.Invoke() };
         popup.Closed += HandleModelImportClosed;
         popup.PropertyChanged += HandleModelImportChanged;
+        popup.ShowBuild(Build.Status);
         ModelImport = popup;
         SelectFolder(folder);
         SelectedAsset = Assets.FirstOrDefault(entry => entry.Path == models[0]);

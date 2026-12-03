@@ -192,6 +192,12 @@
             <TextBlock Text="{Binding Viewport.SelectionText}" />
           </StackPanel>
         </Border>
+        <Border DockPanel.Dock="Right" Classes="stripCell" IsVisible="{Binding Assets.Build.HasLine}" ToolTip.Tip="{Binding Assets.Build.Details}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Model}" />
+            <TextBlock Text="{Binding Assets.Build.Line}" Classes.failed="{Binding Assets.Build.HasFailed}" />
+          </StackPanel>
+        </Border>
         <Border DockPanel.Dock="Right" Classes="stripCell" IsVisible="{Binding HasMusic}"
                 ToolTip.Tip="The music's master volume in the editor; the game's own is set in its settings.">
           <StackPanel Orientation="Horizontal" Spacing="6">

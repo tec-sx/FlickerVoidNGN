@@ -84,6 +84,9 @@
             </StackPanel>
           </Border>
           <TextBlock Classes="faint small previewCaption" Text="{Binding Selected.Caption, FallbackValue={x:Null}}" />
+          <Border Classes="previewNote" IsVisible="{Binding Selected.BuildNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}">
+            <TextBlock Text="{Binding Selected.BuildNote, FallbackValue={x:Null}}" />
+          </Border>
           <TextBlock Classes="previewProblem" Text="{Binding Selected.Problem, FallbackValue={x:Null}}"
                      IsVisible="{Binding Selected.Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}" />
         </Panel>

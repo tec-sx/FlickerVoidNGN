@@ -23,6 +23,21 @@ public sealed class AssetBuilderTests : IDisposable
     }
 
     [Fact]
+    public void TellsEachFileItBuildsAmongTheFilesToBuild()
+    {
+        _files.WithSource("A.txt", "a").WithSource("B.txt", "b").WithSource("C.txt", "c");
+        AssetBuilder builder = _files.Build();
+        _files.BuildAll(builder);
+        _files.WriteSource("A.txt", "a again");
+        _files.WriteSource("C.txt", "c again");
+        List<string> heard = [];
+
+        builder.Build(_files.SourceDirectory, _files.OutputDirectory, (path, done, total) => heard.Add($"{path} {done}/{total}"));
+
+        heard.Should().Equal("A.txt 0/2", "C.txt 1/2");
+    }
+
+    [Fact]
     public void LeavesHiddenFilesAndFoldersOut()
     {
         _files.WithSource(".schemas/scene.schema.json", "{}").WithSource(".imports", "A.txt|C:/a.txt").WithSource("A.txt", "a");

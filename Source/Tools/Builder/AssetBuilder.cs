@@ -13,7 +13,8 @@ public sealed class AssetBuilder(IReadOnlyList<IAssetImporter> importers)
 
     private readonly CopyImporter _copy = new();
 
-    public BuildReport Build(string sourceDirectory, string outputDirectory)
+    /// <summary>Builds the folder; <paramref name="building"/> hears each file before it is built, with how many of the files to build came before it and how many there are.</summary>
+    public BuildReport Build(string sourceDirectory, string outputDirectory, BuildProgress? building = null)
     {
         string source = Path.GetFullPath(sourceDirectory);
         string output = Path.GetFullPath(outputDirectory);
@@ -30,6 +31,7 @@ public sealed class AssetBuilder(IReadOnlyList<IAssetImporter> importers)
         List<BuildFailure> failed = [];
 
         List<string> sourcePaths = FindSources(source);
+        List<(string Path, IAssetImporter Importer, BuildCacheEntry? Previous)> stale = [];
         foreach (string path in sourcePaths)
         {
             IAssetImporter importer = FindImporter(path);
@@ -37,9 +39,17 @@ public sealed class AssetBuilder(IReadOnlyList<IAssetImporter> importers)
             if (IsUpToDate(previous, importer, source, output, path))
             {
                 skipped.Add(path);
-                continue;
             }
+            else
+            {
+                stale.Add((path, importer, previous));
+            }
+        }
 
+        for (int index = 0; index < stale.Count; index++)
+        {
+            (string path, IAssetImporter importer, BuildCacheEntry? previous) = stale[index];
+            building?.Invoke(path, index, stale.Count);
             BuildFailure? failure = BuildFile(importer, previous, source, output, path, cache);
             if (failure is null)
             {

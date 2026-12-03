@@ -1,6 +1,7 @@
 using FlickerVoid.Editor.Assets.Buildings.Rows;
 using FlickerVoid.Editor.Assets.Models;
 using FlickerVoid.Engine.Rendering.Meshes;
+using FlickerVoid.Engine.Runtime.Content;
 
 namespace FlickerVoid.Editor.Assets.Tests.Models;
 
@@ -29,6 +30,39 @@ public sealed class ModelImportViewModelTests : IDisposable
         popup.Selected.Should().BeSameAs(popup.Items[0]);
         popup.Status.Should().Be("Characters: 2 models to import");
         browser.Status.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ShowsTheModelBuildingUntilItIsBuilt()
+    {
+        AssetBrowserViewModel browser = _builder.Build();
+        string fox = _builder.WriteOutside("Fox.glb", static model => model.WithJoints());
+        ModelImportViewModel popup = ModelImportViewModelTestsBuilder.Import(browser, "", fox);
+        ModelImportItemViewModel item = popup.Items[0];
+        string waiting = item.BuildNote;
+
+        _builder.WriteBuildStatus(new ContentBuildStatus("Fox.glb", 0, 2, []));
+        string building = item.BuildNote;
+        _builder.WriteBuilt("Fox.glb");
+        _builder.WriteBuildStatus(ContentBuildStatus.Idle);
+
+        waiting.Should().Be("Not built yet");
+        building.Should().Be("Building · 1 of 2");
+        item.BuildNote.Should().BeEmpty();
+        item.Problem.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ShowsWhyTheModelFailedToBuild()
+    {
+        AssetBrowserViewModel browser = _builder.Build();
+        string fox = _builder.WriteOutside("Fox.glb", static model => model.WithJoints());
+        ModelImportViewModel popup = ModelImportViewModelTestsBuilder.Import(browser, "", fox);
+
+        _builder.WriteBuildStatus(new ContentBuildStatus(null, 0, 0, [new ContentBuildProblem("Fox.glb", "Out of memory.")]));
+
+        popup.Items[0].Problem.Should().Be("Fox.glb failed to build: Out of memory.");
+        popup.Items[0].BuildNote.Should().BeEmpty();
     }
 
     [Fact]

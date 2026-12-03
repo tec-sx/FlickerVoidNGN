@@ -1,3 +1,5 @@
+using FlickerVoid.Engine.Runtime.Content;
+
 namespace FlickerVoid.Tools.Builder.Tests.Watching;
 
 public sealed class ContentWatchBuilderTests : IDisposable
@@ -19,6 +21,23 @@ public sealed class ContentWatchBuilderTests : IDisposable
 
         built.Should().BeTrue();
         _builder.ReadOutput("Notes/Hello.upper").Should().Be("HELLO AGAIN");
+    }
+
+    [Fact]
+    public void WritesWhatFailedToTheStatusUntilTheFileBuilds()
+    {
+        _builder.WithSource("Notes/Hello.txt", "hello").Build();
+
+        _builder.WriteSource("Notes/Hello.txt", "fail");
+        _builder.UpdateUntilBuilt(TimeSpan.FromSeconds(5));
+        ContentBuildStatus failed = _builder.ReadStatus();
+        _builder.WriteSource("Notes/Hello.txt", "hello again");
+        _builder.UpdateUntilBuilt(TimeSpan.FromSeconds(5));
+        ContentBuildStatus fixedStatus = _builder.ReadStatus();
+
+        failed.IsBuilding.Should().BeFalse();
+        failed.FindProblem("Notes/Hello.txt")!.Message.Should().Be("The file asks to fail.");
+        fixedStatus.Failed.Should().BeEmpty();
     }
 
     [Fact]
