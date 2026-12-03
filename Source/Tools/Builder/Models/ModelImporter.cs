@@ -34,7 +34,7 @@ public sealed class ModelImporter : IAssetImporter
         context.AddDependency(settingsPath);
         ModelImportSettings settings = ReadSettings(settingsPath);
         ModelRoot root = GltfImporter.Open(context.SourceFullPath);
-        ModelData model = GltfImporter.Import(root, settings);
+        ModelData model = GltfImporter.Import(root, settings, context.Textures);
         string outputPath = Path.ChangeExtension(context.SourcePath, ".fvmodel");
         string fullOutputPath = context.GetOutputPath(outputPath);
         using (FileStream output = File.Create(fullOutputPath))

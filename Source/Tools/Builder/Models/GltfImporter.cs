@@ -80,8 +80,11 @@ public static class GltfImporter
         return files;
     }
 
-    /// <summary>The model's meshes as <paramref name="settings"/> ask (their normals and size), its file's normals kept without them.</summary>
-    public static ModelData Import(ModelRoot model, ModelImportSettings? settings = null)
+    /// <summary>
+    /// The model's meshes as <paramref name="settings"/> ask (their normals and size), its file's normals kept without them; their
+    /// base colour images compressed through <paramref name="textures"/> when given, else anew.
+    /// </summary>
+    public static ModelData Import(ModelRoot model, ModelImportSettings? settings = null, TextureCache? textures = null)
     {
         settings ??= new ModelImportSettings();
         if (model.LogicalSkins.Count > 1)
@@ -123,7 +126,7 @@ public static class GltfImporter
             IReadOnlyList<string> names = GetNames(node);
             foreach (MeshPrimitive primitive in node.Mesh.Primitives)
             {
-                MeshPart? part = ImportPrimitive(primitive, world, skin, targets, method, settings);
+                MeshPart? part = ImportPrimitive(primitive, world, skin, targets, method, settings, textures);
                 if (part is not null)
                 {
                     parts.Add(part with { Nodes = names });
@@ -202,7 +205,7 @@ public static class GltfImporter
     /// Returns null for primitives without triangles, such as lines and points. A skinned primitive's targets are the model's
     /// morphs <paramref name="targets"/> names.
     /// </summary>
-    private static MeshPart? ImportPrimitive(MeshPrimitive primitive, Matrix4x4 world, int[]? remap, int[] targets, SkinMethod method, ModelImportSettings settings)
+    private static MeshPart? ImportPrimitive(MeshPrimitive primitive, Matrix4x4 world, int[]? remap, int[] targets, SkinMethod method, ModelImportSettings settings, TextureCache? textures)
     {
         uint[] indices = ImportIndices(primitive, world);
         if (indices.Length == 0)
@@ -228,7 +231,7 @@ public static class GltfImporter
                 break;
         }
 
-        MaterialData material = ImportMaterial(primitive.Material);
+        MaterialData material = ImportMaterial(primitive.Material, textures);
         SkinData? skin = null;
         MorphData? morphs = null;
         if (remap is not null)
@@ -452,7 +455,7 @@ public static class GltfImporter
         return [.. indices];
     }
 
-    private static MaterialData ImportMaterial(Material? material)
+    private static MaterialData ImportMaterial(Material? material, TextureCache? textures)
     {
         MaterialChannel? channel = material?.FindChannel("BaseColor");
         if (channel is null)
@@ -466,7 +469,14 @@ public static class GltfImporter
         {
             MemoryImage content = image.Content;
             byte[] encoded = content.Content.ToArray();
-            texture = TextureCompressor.Compress(encoded);
+            if (textures is null)
+            {
+                texture = TextureCompressor.Compress(encoded);
+            }
+            else
+            {
+                texture = textures.Compress(encoded);
+            }
         }
 
         return new MaterialData(channel.Value.Color, texture);
