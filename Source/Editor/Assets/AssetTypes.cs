@@ -149,6 +149,14 @@ public static class AssetTypes
     /// <summary>Every type a file can have, in the order the browser's filter and New menu list them.</summary>
     public static IReadOnlyList<AssetType> Files { get; } = [Other, Scene, Vehicle, Building, Prop, Foliage, Model, Material, Texture, Mood, Environment, Lens, Canvas, Shader, Data, Table, Flow, Music, Ambience, Sound, Audio, Mix, Code, Project];
 
+    /// <summary>What Import offers, each kind with the extensions its importer in the content build reads.</summary>
+    public static IReadOnlyList<AssetImport> Imports { get; } =
+    [
+        new("Model", Model, [".glb", ".gltf"]),
+        new("Texture", Texture, [".png", ".jpg", ".jpeg", ".tga", ".bmp"]),
+        new("Sound", Audio, [".wav", ".ogg"]),
+    ];
+
     /// <summary>The content drawer's filter chips (rule R11, categories before long lists): everything, then five kinds of work.</summary>
     public static IReadOnlyList<AssetFilter> Filters { get; } =
     [

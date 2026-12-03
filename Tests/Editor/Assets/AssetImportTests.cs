@@ -17,6 +17,22 @@ public sealed class AssetImportTests : IDisposable
     }
 
     [Fact]
+    public void OffersToImportEachKindTheBuilderTakesWithItsExtensions()
+    {
+        AssetBrowserViewModel browser = _builder.Build();
+        List<AssetImport> asked = [];
+        browser.ImportRequested += asked.Add;
+
+        browser.ImportChoices.Select(static choice => choice.Name).Should().Equal("Model", "Texture", "Sound");
+        browser.ImportChoices[0].Run();
+
+        asked.Should().ContainSingle().Which.Extensions.Should().Equal(".glb", ".gltf");
+        AssetTypes.Imports[1].Extensions.Should().Equal(".png", ".jpg", ".jpeg", ".tga", ".bmp");
+        AssetTypes.Imports[2].Extensions.Should().Equal(".wav", ".ogg");
+        AssetTypes.Imports[2].Patterns.Should().Equal("*.wav", "*.ogg");
+    }
+
+    [Fact]
     public void ImportsFilesFromOutsideIntoTheSelectedFolder()
     {
         string wall = WriteOutside("Wall.reb", "first");

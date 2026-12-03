@@ -45,6 +45,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
         _hasCode = codeFolder is not null;
         _data = data;
         ListDataTypes(data);
+        ImportChoices = ListImports();
         _catalogs = AssetCatalog.ForContent(content);
         if (codeFolder is not null)
         {

@@ -90,7 +90,8 @@
               <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Add}" /></MenuItem.Icon>
             </MenuItem>
             <Separator />
-            <MenuItem Header="Import..." Click="HandleImportClick">
+            <MenuItem Header="Import" ItemsSource="{Binding ImportChoices, Converter={x:Static controls:MenuConverters.Separators}}"
+                      ItemContainerTheme="{StaticResource ChoiceMenuItem}">
               <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Import}" /></MenuItem.Icon>
             </MenuItem>
             <MenuItem Header="Rename Folder" Click="HandleRenameFolderClick" InputGesture="F2">
@@ -193,7 +194,8 @@
                       ItemContainerTheme="{StaticResource ChoiceMenuItem}" InputGesture="Shift+A">
               <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Add}" /></MenuItem.Icon>
             </MenuItem>
-            <MenuItem Header="Import..." Click="HandleImportClick">
+            <MenuItem Header="Import" ItemsSource="{Binding ImportChoices, Converter={x:Static controls:MenuConverters.Separators}}"
+                      ItemContainerTheme="{StaticResource ChoiceMenuItem}">
               <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Import}" /></MenuItem.Icon>
             </MenuItem>
             <MenuItem Header="Up" Command="{Binding UpCommand}" InputGesture="Back">

@@ -66,8 +66,10 @@ public sealed partial class AssetBrowserView : UserControl
         base.OnDataContextChanged(e);
         // Each browser is listened to once: a new data context drops the old one's handler rather than stacking another.
         _listened?.PropertyChanged -= HandleBrowserChanged;
+        _listened?.ImportRequested -= HandleImportRequested;
         _listened = Browser;
         _listened?.PropertyChanged += HandleBrowserChanged;
+        _listened?.ImportRequested += HandleImportRequested;
     }
 
     private void HandleBrowserChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -217,16 +219,26 @@ public sealed partial class AssetBrowserView : UserControl
         }
     }
 
-    private async void HandleImportClick(object? sender, RoutedEventArgs e)
+    /// <summary>The header's Import: the kinds of file to import, each opening a picker of its own files.</summary>
+    private void HandleImportClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control button && Browser is { } browser)
+        {
+            EditorMenus.ShowOptions(button, browser.ImportChoices, MenuGrouping.None);
+        }
+    }
+
+    private async void HandleImportRequested(AssetImport import)
     {
         if (Browser is not { } browser || TopLevel.GetTopLevel(this) is not { } top)
         {
             return;
         }
 
-        FilePickerOpenOptions options = new() { Title = "Import", AllowMultiple = true };
-        IReadOnlyList<IStorageFile> files = await top.StorageProvider.OpenFilePickerAsync(options);
-        List<string> paths = GetLocalPaths(files);
+        FilePickerFileType files = new(import.Name) { Patterns = import.Patterns };
+        FilePickerOpenOptions options = new() { Title = $"Import {import.Name}", AllowMultiple = true, FileTypeFilter = [files] };
+        IReadOnlyList<IStorageFile> picked = await top.StorageProvider.OpenFilePickerAsync(options);
+        List<string> paths = GetLocalPaths(picked);
         if (paths.Count > 0)
         {
             browser.Import(paths);

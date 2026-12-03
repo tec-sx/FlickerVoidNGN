@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 using FlickerVoid.Editor.Assets.Models;
+using FlickerVoid.Editor.Core.Menus;
 using FlickerVoid.Engine.Runtime.Content;
 
 namespace FlickerVoid.Editor.Assets;
@@ -15,6 +16,12 @@ public sealed partial class AssetBrowserViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanReimport))]
     public partial ModelImportViewModel? ModelImport { get; private set; }
+
+    /// <summary>Raised with the kind of file to import, for the view to let the person pick files of that kind.</summary>
+    public event Action<AssetImport>? ImportRequested;
+
+    /// <summary>Import's submenu: a choice for each kind of file the content build takes from outside.</summary>
+    public IReadOnlyList<MenuChoice> ImportChoices { get; }
 
     /// <summary>Makes what draws the import popup's preview, or null where it can't be drawn; the popup lets it go as it closes.</summary>
     public Func<IModelPreview?>? ModelPreviews { get; set; }
@@ -131,6 +138,17 @@ public sealed partial class AssetBrowserViewModel
         {
             Status = gone;
         }
+    }
+
+    private List<MenuChoice> ListImports()
+    {
+        List<MenuChoice> choices = [];
+        foreach (AssetImport import in AssetTypes.Imports)
+        {
+            choices.Add(new MenuChoice(import.Name, () => ImportRequested?.Invoke(import), Icon: import.Type.Icon));
+        }
+
+        return choices;
     }
 
     /// <summary>Refuses to change the files while the popup holds the models it imports, which it may still put back.</summary>
