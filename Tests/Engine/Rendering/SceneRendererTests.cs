@@ -1468,6 +1468,33 @@ public sealed class SceneRendererTests : IDisposable
     }
 
     [Fact]
+    public void StartsTheHazeNoNearerThanItsStartWhenTheFocusIsBehindTheCamera()
+    {
+        _builder.WithModel("Quad.glb", static model => model.WithQuad(0.5f).WithBaseColor(Red));
+        _builder.WithScene(Camera, Quad);
+        _builder.WithMood(static mood => mood with { HazeDensity = 100, HazeStart = 6, HazeMax = 1, HazeFromSky = 0, HazeColor = Vector3.Zero });
+        _builder.WithRenderer(static renderer => renderer.Focus = new Vector3(0, 0, 10));
+
+        uint[] pixels = _builder.Render();
+
+        pixels[5].Should().Be(RedPixel, "the quad lies five units from the camera, short of the haze's start, wherever the focus is");
+    }
+
+    [Fact]
+    public void ThickensTheHazeSoftlyPastItsStart()
+    {
+        _builder.WithModel("Quad.glb", static model => model.WithQuad(0.5f).WithBaseColor(Red));
+        _builder.WithScene(Camera, Quad);
+        _builder.WithMood(static mood => mood with { HazeDensity = 1, HazeStart = 2, HazeMax = 1, HazeFromSky = 0, HazeColor = Vector3.Zero });
+        _builder.WithRenderer(static renderer => renderer.Focus = new Vector3(0, 0, 3));
+
+        uint[] pixels = _builder.Render();
+
+        (byte red, _, _) = SceneRendererTestsBuilder.Channels(pixels[5]);
+        red.Should().BeInRange(190, 210, "a unit past its start, half way through its onset, the haze takes a fifth of the light, not two thirds");
+    }
+
+    [Fact]
     public void ThinsTheHazeWithHeight()
     {
         _builder.WithModel("Quad.glb", static model => model.WithQuad(0.5f).WithBaseColor(Red));

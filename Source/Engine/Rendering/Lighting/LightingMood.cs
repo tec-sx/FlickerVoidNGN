@@ -178,12 +178,17 @@ public sealed record LightingMood
     public float Dust { get; set; }
 
     /// <summary>
-    /// How fast the haze thickens with the distance beyond its start, as a share of the light it takes per world unit; 0 leaves no haze.
-    /// The haze melts what lies far from the view's focus into <see cref="HazeColor"/>, cheaply, and the sky takes it at the horizon.
+    /// How fast the haze thickens with the distance beyond its start, as a share of the light it takes per world unit once it has
+    /// set in; 0 leaves no haze. The haze melts what lies far from the view's focus into <see cref="HazeColor"/>, cheaply, and the
+    /// sky takes it at the horizon.
     /// </summary>
+    [Range(0, 1)]
     public float HazeDensity { get; set; }
 
-    /// <summary>How far behind the focus the haze begins, along the view.</summary>
+    /// <summary>
+    /// How far behind the focus the haze begins, along the view, and never nearer the camera than this; it sets in over as long
+    /// again (at least a unit).
+    /// </summary>
     public float HazeStart { get; set; } = 2;
 
     /// <summary>The most the haze melts anything into its colour, from 0 to 1.</summary>
