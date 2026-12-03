@@ -1139,6 +1139,37 @@ public sealed class SceneRendererTests : IDisposable
     }
 
     [Fact]
+    public void LightsNoAirAtTheCamera()
+    {
+        const string near = """{ "name": "Near Wall", "components": { "transform": { "position": [0, -6, 3.5] }, "greybox": { "size": [24, 12, 0.1] } } }""";
+        WithBeamScene(roofHeight: 2.5f, gap: true);
+        _builder.WithScene(near);
+
+        uint[] row = BeamRow(_builder.Render(), 32);
+
+        row[32].Should().BeLessThan(3, "a beam is seen from outside it, so the lit air within a unit and a half of the camera shows none");
+    }
+
+    [Fact]
+    public void TakesTheGroundForNoShelterUnderALowSun()
+    {
+        WithBeamScene(roofHeight: 2.5f, gap: true);
+        _builder.WithPosition("Roof", new Vector3(-100, 2.5f, 0));
+        _builder.WithPosition("Roof East", new Vector3(100, 2.5f, 0));
+        Vector3 lowSun = Vector3.Normalize(new Vector3(1, -0.2f, 0));
+        _builder.WithLight(sunDirection: lowSun, ambient: 0);
+        uint[] beams = BeamRow(_builder.Render(), 40);
+        _builder.WithMood(static mood => mood with { BeamIntensity = 0 });
+
+        uint[] row = BeamRow(_builder.Render(), 40);
+
+        for (int column = 0; column < row.Length; column++)
+        {
+            (beams[column] - row[column]).Should().BeLessThan(15, "the floor under the air is shade but no shelter, so an open place under a low sun keeps only the open air's faint veil");
+        }
+    }
+
+    [Fact]
     public void LightsTheAirOnlyUpToTheBeamsHeight()
     {
         WithBeamScene(roofHeight: 3.5f, gap: true);

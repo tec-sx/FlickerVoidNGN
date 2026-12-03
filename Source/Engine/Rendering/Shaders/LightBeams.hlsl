@@ -1,7 +1,7 @@
 // The sun's beams: the air round the focus scatters the sun's light toward the camera wherever the sun reaches it, so whatever
 // casts a shadow (leaves, an eave, a window's frame) cuts shafts out of the lit air, as in haze or dust. The air is thick where
-// it is sheltered and thin in the open, so light that comes through a gap or into a room shows as a shaft while a sunlit
-// street keeps only a faint veil. MarchMain walks each view ray through that air at half the frame's size, a thread a texel:
+// it is sheltered, with shade on both sides of the light, and thin in the open, so light that comes through a gap or a
+// window shows as a shaft while a sunlit street or a room the sun floods keeps only a faint veil. MarchMain walks each view ray through that air at half the frame's size, a thread a texel:
 // from where the ray enters the air (its top lies Pass.Height above Pass.Base, the focus's height, and it thins toward the
 // top) to the scene's depth, it asks the sun's shadow map at each step whether the sun reaches the point and how sheltered
 // the point is, and adds up the lit air, each texel starting its steps at its own offset of a 4 by 4 pattern. BlendMain lays
@@ -33,11 +33,15 @@ static const float MaxLength = 64;
 static const float Thickness = 0.5;
 // The share of sheltered air's thickness that air in the open has.
 static const float OpenAir = 0.1;
-// The least share of it that air inside an indoor volume has.
-static const float IndoorAir = 0.15;
-// How far round a point, across the sun's light, shade is looked for, and at how many points of the ring.
+// How far to each side of a point, across the sun's light, shade is looked for.
 static const float ShelterReach = 2;
-static const uint ShelterTaps = 6;
+// The sun's height, as its direction's fall, from which the second way across the light begins to count and counts in full.
+static const float SteepStart = 0.7;
+static const float SteepEnd = 0.95;
+// Lit air counts from nothing at the first distance from the camera to in full at the second: a beam is seen from outside it,
+// and a camera standing in one would otherwise see all else through a veil.
+static const float NearStart = 1.5;
+static const float NearEnd = 6;
 // The distance written where a ray meets nothing.
 static const float Nowhere = 10000;
 // How fast a texel's weight falls with the difference between its distance and the pixel's, per world unit.
@@ -80,27 +84,33 @@ float SunAt(FrameData frame, Shadow shadow, float3 position)
     return ShadowTap(frame, atlas.xy, atlas.z - DepthBias);
 }
 
-// How sheltered a sunlit point is, from 0 in the open to 1, by the share of a ring round it, across the sun's light, that lies
-// in shade. Up to half of it in shade, as beside the straight edge of an open shadow, is still the open; nearly all of it, as
-// in a gap between leaves, under a broken roof or behind a window, is shelter. Inside an indoor volume the air is never
-// thinner than IndoorAir, so sun flooding a room through a wide opening still shows.
-float ShelterAt(FrameData frame, Shadow shadow, float3 position, float3 across, float3 along, float turn)
+// The share of shade on one side of a point, at half the reach and at all of it.
+float ShadeBeside(FrameData frame, Shadow shadow, float3 position, float3 offset)
 {
-    float lit = 0;
-    for (uint tap = 0; tap < ShelterTaps; tap++)
+    float lit = SunAt(frame, shadow, position + offset * 0.5) + SunAt(frame, shadow, position + offset);
+    return 1 - lit / 2;
+}
+
+// How sheltered a sunlit point is, from 0 in the open to 1: a beam is light with shade on both sides of it, so it is the
+// lesser of the shade to the left and to the right, across the sun's light and level with the point. Beside the straight
+// edge of an open shadow, under an eave or in a room the sun floods through a wide front there is shade on one side at
+// most, and that is the open; in a gap between leaves, under a broken roof or behind a window there is shade on both. The
+// other way across the light counts too, the more the steeper the sun, so a slit between two roofs under a high sun shows
+// its curtain of light; under a low sun that way runs into the ground, which is shade but no shelter.
+float ShelterAt(FrameData frame, Shadow shadow, float3 position, float3 across, float3 along, float steep, float turn)
+{
+    float reach = ShelterReach * (0.75 + 0.5 * turn);
+    float left = ShadeBeside(frame, shadow, position, -across * reach);
+    float right = ShadeBeside(frame, shadow, position, across * reach);
+    float shade = min(left, right);
+    if (steep > 0)
     {
-        float angle = (tap + turn) * 6.28318531 / ShelterTaps;
-        float3 offset = (across * cos(angle) + along * sin(angle)) * ShelterReach;
-        lit += SunAt(frame, shadow, position + offset);
+        float before = ShadeBeside(frame, shadow, position, -along * reach);
+        float after = ShadeBeside(frame, shadow, position, along * reach);
+        shade = max(shade, min(before, after) * steep);
     }
 
-    float shelter = smoothstep(0.5, 0.9, 1 - lit / ShelterTaps);
-    if (IsIndoors(frame, position))
-    {
-        shelter = max(shelter, IndoorAir);
-    }
-
-    return shelter;
+    return smoothstep(0.25, 0.75, shade);
 }
 
 [numthreads(8, 8, 1)]
@@ -162,11 +172,13 @@ void MarchMain(uint3 id : SV_DispatchThreadID)
     float3 side = abs(toSun.y) < 0.99 ? float3(0, 1, 0) : float3(1, 0, 0);
     float3 across = normalize(cross(toSun, side));
     float3 along = cross(toSun, across);
+    float steep = smoothstep(SteepStart, SteepEnd, abs(toSun.y));
     float lit = 0;
     for (uint step = 0; step < Steps; step++)
     {
-        float3 position = origin + direction * (start + (step + offset) * stride);
-        float air = AirAt(position.y);
+        float distance = start + (step + offset) * stride;
+        float3 position = origin + direction * distance;
+        float air = AirAt(position.y) * smoothstep(NearStart, NearEnd, distance);
         if (air <= 0)
         {
             continue;
@@ -178,7 +190,7 @@ void MarchMain(uint3 id : SV_DispatchThreadID)
             continue;
         }
 
-        float shelter = ShelterAt(frame, shadow, position, across, along, offset);
+        float shelter = ShelterAt(frame, shadow, position, across, along, steep, offset);
         lit += air * sun * max(OpenAir, shelter);
     }
 
