@@ -12,7 +12,8 @@ namespace FlickerVoid.Engine.Rendering.Meshes;
 
 /// <summary>
 /// Makes each mesh the first time it is drawn, through the renderer's <see cref="MeshSources"/>, and keeps it on the GPU until the
-/// file it was made from changes on disk and the next draw makes it again.
+/// file it was made from changes on disk and the next draw makes it again; a model the content build has not written yet has no
+/// parts until it does.
 /// </summary>
 internal sealed class MeshLibrary : IDisposable
 {
@@ -51,9 +52,12 @@ internal sealed class MeshLibrary : IDisposable
         MadeMesh? made = sources.Make(mesh, _content);
         if (made is null)
         {
+            // Not built yet: nothing is drawn until the content build writes the model, which makes it then.
             string builtPath = Path.ChangeExtension(mesh, ".fvmodel");
             string fullPath = _content.GetFullPath(builtPath);
-            throw new FileNotFoundException($"No mesh source makes {mesh}, and the content build baked no model of it.", fullPath);
+            GpuModel unbuilt = new([]);
+            _models.Add(mesh, new Made(unbuilt, [fullPath]));
+            return unbuilt;
         }
 
         List<string> files = [];

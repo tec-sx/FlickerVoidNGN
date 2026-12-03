@@ -725,6 +725,18 @@ public sealed class SceneRendererTests : IDisposable
     }
 
     [Fact]
+    public void DrawsNothingOfABatchWhoseModelIsNotBuiltYet()
+    {
+        _builder.WithScene(Camera);
+        _builder.WithBatch(Batch(new Instance(Vector3.Zero, 0, 0, 0, 0)));
+
+        uint[] pixels = _builder.Render();
+
+        pixels.Should().AllBeEquivalentTo(EmptyPixel);
+        _builder.Statistics.BatchesDrawn.Should().Be(0);
+    }
+
+    [Fact]
     public void CullsBatchesWhollyOutsideTheView()
     {
         _builder.WithModel("Quad.glb", static model => model.WithQuad(1).WithBaseColor(Red));
@@ -2344,6 +2356,20 @@ public sealed class SceneRendererTests : IDisposable
 
         uint bluePixel = SceneRendererTestsBuilder.Rgba(0, 0, 255, 255);
         pixels.Should().AllBeEquivalentTo(bluePixel);
+    }
+
+    [Fact]
+    public void DrawsNothingOfAModelNotBuiltYetAndDrawsItOnceItIs()
+    {
+        _builder.WithScene(Camera, Quad);
+        uint[] before = _builder.Render();
+
+        _builder.WithModel("Quad.glb", static model => model.WithQuad(1).WithBaseColor(Red));
+        _builder.NotifyChanged("Quad.fvmodel");
+        uint[] pixels = _builder.Render();
+
+        before.Should().AllBeEquivalentTo(EmptyPixel);
+        pixels.Should().AllBeEquivalentTo(RedPixel);
     }
 
     [Fact]

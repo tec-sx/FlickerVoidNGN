@@ -153,6 +153,12 @@ internal sealed class InstancingPass : IRenderPass
             sphere = ModelSphere.Of(model);
         }
 
+        // A model the content build has not written yet.
+        if (model.Parts.Count == 0)
+        {
+            return;
+        }
+
         RenderStatistics statistics = context.Statistics;
         bool inView = view.Intersects(bounds);
         if (inView)
