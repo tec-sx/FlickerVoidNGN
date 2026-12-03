@@ -674,6 +674,24 @@ public sealed unsafe class VulkanGraphicsDevice : IGraphicsDevice
         return [KhrExternalMemoryFd.ExtensionName, KhrExternalSemaphoreFd.ExtensionName];
     }
 
+    /// <summary>
+    /// Whether the driver can export a semaphore as the OS's handle: a driver may have the extension and still not export its kind
+    /// (lavapipe 26.2 exports sync files only).
+    /// </summary>
+    private bool ExportsSemaphores()
+    {
+        ExternalSemaphoreHandleTypeFlags handleType = ExternalSemaphoreHandleTypeFlags.OpaqueFDBit;
+        if (OperatingSystem.IsWindows())
+        {
+            handleType = ExternalSemaphoreHandleTypeFlags.OpaqueWin32Bit;
+        }
+
+        PhysicalDeviceExternalSemaphoreInfo info = new() { SType = StructureType.PhysicalDeviceExternalSemaphoreInfo, HandleType = handleType };
+        ExternalSemaphoreProperties properties = new() { SType = StructureType.ExternalSemaphoreProperties };
+        Vk.GetPhysicalDeviceExternalSemaphoreProperties(PhysicalDevice, &info, &properties);
+        return (properties.ExternalSemaphoreFeatures & ExternalSemaphoreFeatureFlags.ExportableBit) != 0;
+    }
+
     private DebugUtilsMessengerEXT CreateMessenger(ExtDebugUtils debugUtils)
     {
         DebugUtilsMessengerCreateInfoEXT info = new()
@@ -893,7 +911,7 @@ public sealed unsafe class VulkanGraphicsDevice : IGraphicsDevice
         }
 
         string[] sharing = GetSharingExtensions();
-        CanShare = Array.TrueForAll(sharing, extension => Vk.IsDeviceExtensionPresent(PhysicalDevice, extension));
+        CanShare = Array.TrueForAll(sharing, extension => Vk.IsDeviceExtensionPresent(PhysicalDevice, extension)) && ExportsSemaphores();
         if (CanShare)
         {
             extensions.AddRange(sharing);
