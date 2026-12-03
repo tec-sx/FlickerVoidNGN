@@ -3,18 +3,9 @@ using System.Runtime.InteropServices;
 
 namespace FlickerVoid.Engine.Rendering.Lighting;
 
-/// <summary>The push constants of Shaders/LightBeams.hlsl.</summary>
+/// <summary>
+/// The push constants of Shaders/LightBeams.hlsl: the beams' light as a share of the sun's, how high above the base the lit air
+/// reaches, the base's height, the frame's buffer, the half size texture the lit air is marched into and the HDR target.
+/// </summary>
 [StructLayout(LayoutKind.Sequential)]
-internal readonly record struct LightBeamConstants(
-    Vector3 Center,
-    float Spacing,
-    Vector3 Color,
-    float HalfWidth,
-    int CellX,
-    int CellZ,
-    float Blend,
-    float Lift,
-    uint Frame,
-    uint Beams,
-    uint Output,
-    uint Padding);
+internal readonly record struct LightBeamConstants(Vector3 Color, float Height, float Base, uint Frame, uint Shafts, uint Output);

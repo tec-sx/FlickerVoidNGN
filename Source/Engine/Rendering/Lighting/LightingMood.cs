@@ -151,19 +151,16 @@ public sealed record LightingMood
     public float FogWindSpeed { get; set; } = 0.4f;
 
     /// <summary>
-    /// How bright the light beams are that the renderer stands where sunlight breaks through a gap (between leaves, past an eave,
-    /// through a window), as a share of the sun's light; 0 draws none. Beams need the ray traced tier.
+    /// How bright the sun's beams are: the air round the focus scatters the sun's light toward the camera wherever the sun reaches
+    /// it, so shade cuts shafts out of it (between leaves, past an eave, through a window), up to this share of the sun's light
+    /// through thick lit air; 0 draws none.
     /// </summary>
     [Range(0, 4)]
     public float BeamIntensity { get; set; }
 
-    /// <summary>How wide a light beam is, in world units.</summary>
-    [Range(0.05f, 4)]
-    public float BeamWidth { get; set; } = 0.5f;
-
-    /// <summary>How far from the focus, in world units, light beams are looked for.</summary>
-    [Range(1, 60)]
-    public float BeamReach { get; set; } = 12;
+    /// <summary>How far above the focus, in world units, the air that shows the beams reaches, thinning to nothing at the top.</summary>
+    [Range(0.5f, 60)]
+    public float BeamHeight { get; set; } = 6;
 
     /// <summary>Tints the light beams, times the sun's colour; white leaves the sun's.</summary>
     [Color]
@@ -181,12 +178,17 @@ public sealed record LightingMood
     public float Dust { get; set; }
 
     /// <summary>
-    /// How fast the haze thickens with the distance beyond its start, as a share of the light it takes per world unit; 0 leaves no haze.
-    /// The haze melts what lies far from the view's focus into <see cref="HazeColor"/>, cheaply, and the sky takes it at the horizon.
+    /// How fast the haze thickens with the distance beyond its start, as a share of the light it takes per world unit once it has
+    /// set in; 0 leaves no haze. The haze melts what lies far from the view's focus into <see cref="HazeColor"/>, cheaply, and the
+    /// sky takes it at the horizon.
     /// </summary>
+    [Range(0, 1)]
     public float HazeDensity { get; set; }
 
-    /// <summary>How far behind the focus the haze begins, along the view.</summary>
+    /// <summary>
+    /// How far behind the focus the haze begins, along the view, and never nearer the camera than this; it sets in over as long
+    /// again (at least a unit).
+    /// </summary>
     public float HazeStart { get; set; } = 2;
 
     /// <summary>The most the haze melts anything into its colour, from 0 to 1.</summary>
