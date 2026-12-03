@@ -1,1 +1,1 @@
-{ "entryPoints": { "UpdateMain": "Compute", "DrawMain": "Compute" } }
+{ "entryPoints": { "MarchMain": "Compute", "BlendMain": "Compute" } }

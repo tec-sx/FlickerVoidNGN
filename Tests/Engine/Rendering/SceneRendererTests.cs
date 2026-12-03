@@ -1113,51 +1113,98 @@ public sealed class SceneRendererTests : IDisposable
     }
 
     [Fact]
-    public void DrawsABeamWhereTheSunComesThroughAGap()
+    public void LightsTheAirWhereTheSunComesThroughAGap()
     {
         WithBeamScene(roofHeight: 2.5f, gap: true);
 
         uint[] pixels = _builder.Render();
 
-        uint[] row = BeamRow(pixels, 8);
-        row.Max().Should().BeGreaterThan(10, "the seeds under the gap are lit with shade all round them");
-        Array.IndexOf(row, row.Max()).Should().BeInRange(5, 10, "the beam stands under the gap");
-        row[1].Should().BeLessThan(3, "under the roof the seeds are in full shade");
-        row[14].Should().BeLessThan(3, "under the roof the seeds are in full shade");
+        uint[] row = BeamRow(pixels, 32);
+        row[32].Should().BeGreaterThan(20, "the sun lights the air under the gap");
+        row[6].Should().BeLessThan(3, "the roof shades the air under it");
+        row[57].Should().BeLessThan(3, "the roof shades the air under it");
     }
 
     [Fact]
-    public void DrawsNoBeamAlongTheEdgeOfAnOpenShadow()
+    public void LightsTheOpenAirOnlyFaintly()
     {
-        WithBeamScene(roofHeight: 2.5f);
+        WithBeamScene(roofHeight: 2.5f, gap: true);
+        uint shaft = BeamRow(_builder.Render(), 32)[32];
+        _builder.WithPosition("Roof East", new Vector3(100, 2.5f, 0));
+
+        uint[] row = BeamRow(_builder.Render(), 32);
+
+        row[6].Should().BeLessThan(3, "the roof shades the air under it");
+        row[56].Should().BeLessThan(shaft / 2, "air in the open is thin beside the sheltered air under a gap");
+    }
+
+    [Fact]
+    public void LightsNoAirAtTheCamera()
+    {
+        const string near = """{ "name": "Near Wall", "components": { "transform": { "position": [0, -6, 3.5] }, "greybox": { "size": [24, 12, 0.1] } } }""";
+        WithBeamScene(roofHeight: 2.5f, gap: true);
+        _builder.WithScene(near);
+
+        uint[] row = BeamRow(_builder.Render(), 32);
+
+        row[32].Should().BeLessThan(3, "a beam is seen from outside it, so the lit air within a unit and a half of the camera shows none");
+    }
+
+    [Fact]
+    public void TakesTheGroundForNoShelterUnderALowSun()
+    {
+        WithBeamScene(roofHeight: 2.5f, gap: true);
+        _builder.WithPosition("Roof", new Vector3(-100, 2.5f, 0));
+        _builder.WithPosition("Roof East", new Vector3(100, 2.5f, 0));
+        Vector3 lowSun = Vector3.Normalize(new Vector3(1, -0.2f, 0));
+        _builder.WithLight(sunDirection: lowSun, ambient: 0);
+        uint[] beams = BeamRow(_builder.Render(), 40);
+        _builder.WithMood(static mood => mood with { BeamIntensity = 0 });
+
+        uint[] row = BeamRow(_builder.Render(), 40);
+
+        for (int column = 0; column < row.Length; column++)
+        {
+            (beams[column] - row[column]).Should().BeLessThan(15, "the floor under the air is shade but no shelter, so an open place under a low sun keeps only the open air's faint veil");
+        }
+    }
+
+    [Fact]
+    public void LightsTheAirOnlyUpToTheBeamsHeight()
+    {
+        WithBeamScene(roofHeight: 3.5f, gap: true);
+        _builder.WithMood(static mood => mood with { BeamHeight = 1 });
 
         uint[] pixels = _builder.Render();
 
-        BeamRow(pixels, 8).Max().Should().BeLessThan(3, "a seed half in shade beside open sun is no gap");
+        BeamRow(pixels, 44)[32].Should().BeGreaterThan(20, "the air below the focus is lit in full");
+        BeamRow(pixels, 10)[32].Should().BeLessThan(3, "the air thins to nothing a unit above the focus");
     }
 
     [Fact]
-    public void ReachesUpToWhatCastsTheBeam()
+    public void LightsOnlyTheAirInFrontOfTheScene()
     {
-        WithBeamScene(roofHeight: 0, gap: true);
+        const string pillar = """{ "name": "Pillar", "components": { "transform": { "position": [0.25, -3, 4.5] }, "greybox": { "size": [0.5, 5, 0.1] } } }""";
+        WithBeamScene(roofHeight: 2.5f, gap: true);
+        _builder.WithScene(pillar);
 
         uint[] pixels = _builder.Render();
 
-        uint[] below = BeamRow(pixels, 12);
-        int column = Array.IndexOf(below, below.Max());
-        below[column].Should().BeGreaterThan(10, "the beam rises from the floor");
-        BeamRow(pixels, 3)[column].Should().BeLessThan(3, "it ends at the roof that casts it");
+        uint[] row = BeamRow(pixels, 32);
+        row[34].Should().BeLessThan(row[29] / 2, "little lit air lies between the camera and the pillar");
     }
 
     [Fact]
-    public void DrawsNoBeamsWithoutRayTracing()
+    public void DrawsBeamsWithoutRayTracing()
     {
         WithBeamScene(roofHeight: 2.5f, gap: true);
         _builder.WithRenderer(static renderer => renderer.RayTracing = false);
 
         uint[] pixels = _builder.Render();
 
-        BeamRow(pixels, 8).Max().Should().BeLessThan(3, "beams need the ray traced tier");
+        uint[] row = BeamRow(pixels, 32);
+        row[32].Should().BeGreaterThan(20, "the sun's shadow map is all the beams need");
+        row[6].Should().BeLessThan(3, "the roof shades the air under it");
     }
 
     [Fact]
@@ -1168,22 +1215,20 @@ public sealed class SceneRendererTests : IDisposable
 
         uint[] pixels = _builder.Render();
 
-        BeamRow(pixels, 8).Max().Should().BeLessThan(3, "the mood turns beams off");
+        BeamRow(pixels, 32).Max().Should().BeLessThan(3, "the mood turns beams off");
     }
 
     [Fact]
-    public void EasesABeamOutWhenWhatCastsItGoes()
+    public void TintsTheBeamsWithTheirColour()
     {
         WithBeamScene(roofHeight: 2.5f, gap: true);
-        uint[] before = BeamRow(_builder.Render(), 8);
-        _builder.WithPosition("Roof", new Vector3(-100, 2.5f, 0));
-        _builder.WithPosition("Roof East", new Vector3(100, 2.5f, 0));
+        _builder.WithMood(static mood => mood with { BeamColor = new Vector3(1, 0.5f, 0) });
 
-        uint[] after = BeamRow(_builder.Render(), 8);
+        uint[] pixels = _builder.Render();
 
-        int column = Array.IndexOf(before, before.Max());
-        after[column].Should().BeGreaterThan(3, "the beam fades rather than vanishing");
-        after[column].Should().BeLessThan(before[column], "with the roof gone the seeds are in full sun");
+        (byte red, byte green, byte blue) = SceneRendererTestsBuilder.Channels(pixels[(32 * 64) + 32]);
+        red.Should().BeGreaterThan(green, "the beam's colour halves its green");
+        blue.Should().BeLessThan(3, "the beam's colour has no blue");
     }
 
     [Fact]
@@ -1420,6 +1465,33 @@ public sealed class SceneRendererTests : IDisposable
         uint[] pixels = _builder.Render();
 
         pixels[5].Should().Be(RedPixel, "the quad lies three units behind the focus, short of the haze's start");
+    }
+
+    [Fact]
+    public void StartsTheHazeNoNearerThanItsStartWhenTheFocusIsBehindTheCamera()
+    {
+        _builder.WithModel("Quad.glb", static model => model.WithQuad(0.5f).WithBaseColor(Red));
+        _builder.WithScene(Camera, Quad);
+        _builder.WithMood(static mood => mood with { HazeDensity = 100, HazeStart = 6, HazeMax = 1, HazeFromSky = 0, HazeColor = Vector3.Zero });
+        _builder.WithRenderer(static renderer => renderer.Focus = new Vector3(0, 0, 10));
+
+        uint[] pixels = _builder.Render();
+
+        pixels[5].Should().Be(RedPixel, "the quad lies five units from the camera, short of the haze's start, wherever the focus is");
+    }
+
+    [Fact]
+    public void ThickensTheHazeSoftlyPastItsStart()
+    {
+        _builder.WithModel("Quad.glb", static model => model.WithQuad(0.5f).WithBaseColor(Red));
+        _builder.WithScene(Camera, Quad);
+        _builder.WithMood(static mood => mood with { HazeDensity = 1, HazeStart = 2, HazeMax = 1, HazeFromSky = 0, HazeColor = Vector3.Zero });
+        _builder.WithRenderer(static renderer => renderer.Focus = new Vector3(0, 0, 3));
+
+        uint[] pixels = _builder.Render();
+
+        (byte red, _, _) = SceneRendererTestsBuilder.Channels(pixels[5]);
+        red.Should().BeInRange(190, 210, "a unit past its start, half way through its onset, the haze takes a fifth of the light, not two thirds");
     }
 
     [Fact]
@@ -2912,34 +2984,35 @@ public sealed class SceneRendererTests : IDisposable
     }
 
     /// <summary>
-    /// A floor seen edge on under a sun straight overhead, with a roof over its left half at the given height (and over its right
-    /// half too but for a gap two units wide in the middle), before a camera eight units high, and beams a unit wide.
+    /// A floor seen edge on before a back wall, under a sun straight overhead, with a roof over its left half at the given height
+    /// (and over its right half too but for a gap a unit wide in the middle), drawn 64 pixels across by a camera eight units
+    /// high standing at the focus's height, in air lit far above it.
     /// </summary>
     private void WithBeamScene(float roofHeight, bool gap = false)
     {
         const string wideCamera = """{ "name": "Camera", "components": { "transform": { "position": [0, 0, 5] }, "camera": { "orthographicHeight": 8 } } }""";
         const string floor = """{ "name": "Floor", "components": { "transform": { "position": [0, -3, 0] }, "greybox": { "size": [20, 0.1, 4] } } }""";
+        const string wall = """{ "name": "Back Wall", "components": { "transform": { "position": [0, -6, -3] }, "greybox": { "size": [24, 12, 0.1] } } }""";
         string height = System.FormattableString.Invariant($"{roofHeight}");
-        string roof = $$"""{ "name": "Roof", "components": { "transform": { "position": [-6, {{height}}, 0] }, "greybox": { "size": [10, 0.1, 12] } } }""";
-        _builder.WithRayQueries();
-        _builder.WithTargetSize(16);
-        _builder.WithScene(wideCamera, floor, roof);
+        string roof = $$"""{ "name": "Roof", "components": { "transform": { "position": [-5.5, {{height}}, 0] }, "greybox": { "size": [10, 0.1, 12] } } }""";
+        _builder.WithTargetSize(64);
+        _builder.WithScene(wideCamera, floor, wall, roof);
         if (gap)
         {
-            string east = $$"""{ "name": "Roof East", "components": { "transform": { "position": [6, {{height}}, 0] }, "greybox": { "size": [10, 0.1, 12] } } }""";
+            string east = $$"""{ "name": "Roof East", "components": { "transform": { "position": [5.5, {{height}}, 0] }, "greybox": { "size": [10, 0.1, 12] } } }""";
             _builder.WithScene(east);
         }
+
         _builder.WithLight(sunDirection: -Vector3.UnitY, ambient: 0);
-        _builder.WithMood(static mood => mood with { BeamIntensity = 0.3f, BeamWidth = 1, BeamReach = 8 });
-        _builder.WithRenderer(static renderer => renderer.RayTracing = true);
+        _builder.WithMood(static mood => mood with { BeamIntensity = 0.3f, BeamHeight = 40 });
     }
 
     private static uint[] BeamRow(uint[] pixels, int row)
     {
-        uint[] reds = new uint[16];
-        for (int column = 0; column < 16; column++)
+        uint[] reds = new uint[64];
+        for (int column = 0; column < 64; column++)
         {
-            reds[column] = SceneRendererTestsBuilder.Channels(pixels[(row * 16) + column]).Red;
+            reds[column] = SceneRendererTestsBuilder.Channels(pixels[(row * 64) + column]).Red;
         }
 
         return reds;

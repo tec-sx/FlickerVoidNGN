@@ -1,239 +1,206 @@
-// Beams of sunlight the renderer places by itself where light breaks through a gap, while the frame traces rays. UpdateMain
-// keeps a beam on each seed of a 16 by 16 grid laid on the world around the focus, a thread a seed: the seed's slot follows its
-// cell round the grid, so a seed keeps its beam while it stays in reach and the beams stand still as the focus moves. Each seed
-// finds the ground with a ray straight down from a little above the focus, so it lands on the floor under a roof, not on the
-// roof. A beam stands only where light comes through a gap: the seed itself must see the sun while most of a ring of points two
-// seeds out round it doesn't (a patch of sun on a floor under a window, a broken roof or leaves), so the edge of an open
-// shadow, half lit, draws none. The share of the ring in shade sets the beam's strength and the distance to what shades it
-// how tall the beam is, both eased toward over the frames. DrawMain adds the beams to the lit scene, a thread a pixel: each beam is a soft column from the ground toward
-// the sun, brightest along its axis and thinning to nothing at its edge and its top, fading where it passes behind the scene,
-// in the sun's light times the mood's beam colour and intensity. Each 8 by 8 tile first gathers the beams near it.
+// The sun's beams: the air round the focus scatters the sun's light toward the camera wherever the sun reaches it, so whatever
+// casts a shadow (leaves, an eave, a window's frame) cuts shafts out of the lit air, as in haze or dust. The air is thick where
+// it is sheltered, with shade on both sides of the light, and thin in the open, so light that comes through a gap or a
+// window shows as a shaft while a sunlit street or a room the sun floods keeps only a faint veil. MarchMain walks each view ray through that air at half the frame's size, a thread a texel:
+// from where the ray enters the air (its top lies Pass.Height above Pass.Base, the focus's height, and it thins toward the
+// top) to the scene's depth, it asks the sun's shadow map at each step whether the sun reaches the point and how sheltered
+// the point is, and adds up the lit air, each texel starting its steps at its own offset of a 4 by 4 pattern. BlendMain lays
+// the result on the lit scene, a thread a pixel: it averages the 4 by 4 texels round the pixel, which evens the pattern out,
+// weighing each by how near its depth is to the pixel's so beams keep the edges of what stands in front of them, and adds the
+// sun's light times the mood's beam colour and intensity for the lit air seen.
 
-#include "Frame.hlsl"
-#include "RayTracing.hlsl"
-
-RWByteAddressBuffer RWBuffers[] : register(u0, space2);
+#include "Shading.hlsl"
 
 struct LightBeamConstants
 {
-    // The focus beams gather round, and the distance between two seeds.
-    float3 Center;
-    float Spacing;
     // The beams' light, as a share of the sun's.
     float3 Color;
-    float HalfWidth;
-    // The grid cell holding the focus.
-    int2 Cell;
-    // How far this frame moves each beam toward its seed's strength and height; 1 sets them outright.
-    float Blend;
-    float Lift;
+    // How high above the base the air reaches, and the base's height: the focus's.
+    float Height;
+    float Base;
     uint Frame;
-    uint Beams;
+    // The half size texture MarchMain writes: the length of lit air along the ray, and the distance to the scene.
+    uint Shafts;
     uint Output;
-    uint Padding;
 };
 
 [[vk::push_constant]] ConstantBuffer<LightBeamConstants> Pass : register(b0, space0);
 
-static const int GridSize = 16;
-static const uint BeamCount = GridSize * GridSize;
-static const uint BeamSize = 32;
-static const uint SunRays = 16;
-// How far below the lift the ground ray looks, and how far toward the sun a blocker can stand.
-static const float GroundReach = 20;
-static const float SunReach = 40;
-static const float TwoPi = 6.28318531;
-// How far out the ring round a seed lies, in seeds.
-static const float RingSeeds = 2;
+static const uint Steps = 24;
+// The longest stretch of air a ray is walked through, so its steps stay short.
+static const float MaxLength = 64;
+// How much of the beams' light a unit of lit air scatters; the rest builds up toward all of it over longer stretches.
+static const float Thickness = 0.5;
+// The share of sheltered air's thickness that air in the open has.
+static const float OpenAir = 0.1;
+// How far to each side of a point, across the sun's light, shade is looked for.
+static const float ShelterReach = 2;
+// The sun's height, as its direction's fall, from which the second way across the light begins to count and counts in full.
+static const float SteepStart = 0.7;
+static const float SteepEnd = 0.95;
+// Lit air counts from nothing at the first distance from the camera to in full at the second: a beam is seen from outside it,
+// and a camera standing in one would otherwise see all else through a veil.
+static const float NearStart = 1.5;
+static const float NearEnd = 6;
+// The distance written where a ray meets nothing.
+static const float Nowhere = 10000;
+// How fast a texel's weight falls with the difference between its distance and the pixel's, per world unit.
+static const float DepthSharpness = 2;
+// The least and the most the angle between the view and the sun changes the beams' light by.
+static const float LeastPhase = 0.5;
+static const float MostPhase = 2;
 
-// The cell a slot holds: the one within half the grid of the focus's cell that the slot's place round the grid falls on.
-int SlotCell(int slot, int focusCell)
+// Offsets of a 4 by 4 ordered pattern, in sixteenths.
+static const float Pattern[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
+
+// The view ray through a pixel: where it starts on the near plane, which way it goes and how far the far plane lies.
+float3 ViewRay(FrameData frame, float2 pixel, out float3 direction, out float reach)
 {
-    int first = focusCell - GridSize / 2;
-    return first + ((slot - first) % GridSize + GridSize) % GridSize;
+    float3 nearPoint = WorldAtPixel(frame, pixel, 0);
+    float3 farPoint = WorldAtPixel(frame, pixel, 1);
+    reach = length(farPoint - nearPoint);
+    direction = (farPoint - nearPoint) / reach;
+    return nearPoint;
 }
 
-// How much of a beam stands on a lit seed where the given share of the ring round it is in shade: none up to half, which the
-// straight edge of an open shadow gives, full once nearly all of it is.
-float BeamStrength(float shaded)
+// How thick the air is at a height: whole at the base and below, thinning to nothing at its top.
+float AirAt(float height)
 {
-    return smoothstep(0.5, 0.9, shaded);
+    float thin = saturate(1 - (height - Pass.Base) / Pass.Height);
+    return thin * thin;
 }
 
-[numthreads(64, 1, 1)]
-void UpdateMain(uint3 id : SV_DispatchThreadID)
+// 1 where the sun reaches the point, 0 where its shadow map holds something nearer the sun; lit outside the map.
+float SunAt(FrameData frame, Shadow shadow, float3 position)
 {
-    if (id.x >= BeamCount)
+    float4 clip = mul(float4(position, 1), shadow.WorldToAtlas);
+    float3 atlas = clip.xyz / clip.w;
+    bool insideTile = all(atlas.xy >= shadow.Rect.xy) && all(atlas.xy <= shadow.Rect.zw);
+    if (!insideTile || atlas.z > 1)
+    {
+        return 1;
+    }
+
+    return ShadowTap(frame, atlas.xy, atlas.z - DepthBias);
+}
+
+// The share of shade on one side of a point, at half the reach and at all of it.
+float ShadeBeside(FrameData frame, Shadow shadow, float3 position, float3 offset)
+{
+    float lit = SunAt(frame, shadow, position + offset * 0.5) + SunAt(frame, shadow, position + offset);
+    return 1 - lit / 2;
+}
+
+// How sheltered a sunlit point is, from 0 in the open to 1: a beam is light with shade on both sides of it, so it is the
+// lesser of the shade to the left and to the right, across the sun's light and level with the point. Beside the straight
+// edge of an open shadow, under an eave or in a room the sun floods through a wide front there is shade on one side at
+// most, and that is the open; in a gap between leaves, under a broken roof or behind a window there is shade on both. The
+// other way across the light counts too, the more the steeper the sun, so a slit between two roofs under a high sun shows
+// its curtain of light; under a low sun that way runs into the ground, which is shade but no shelter.
+float ShelterAt(FrameData frame, Shadow shadow, float3 position, float3 across, float3 along, float steep, float turn)
+{
+    float reach = ShelterReach * (0.75 + 0.5 * turn);
+    float left = ShadeBeside(frame, shadow, position, -across * reach);
+    float right = ShadeBeside(frame, shadow, position, across * reach);
+    float shade = min(left, right);
+    if (steep > 0)
+    {
+        float before = ShadeBeside(frame, shadow, position, -along * reach);
+        float after = ShadeBeside(frame, shadow, position, along * reach);
+        shade = max(shade, min(before, after) * steep);
+    }
+
+    return smoothstep(0.25, 0.75, shade);
+}
+
+[numthreads(8, 8, 1)]
+void MarchMain(uint3 id : SV_DispatchThreadID)
+{
+    FrameData frame = LoadFrame(Pass.Frame);
+    RWTexture2D<float4> shafts = RWTextures[Pass.Shafts];
+    uint2 size = (uint2(frame.TargetSize) + 1) / 2;
+    if (any(id.xy >= size))
     {
         return;
     }
 
-    FrameData frame = LoadFrame(Pass.Frame);
-    int2 slot = int2(id.x % GridSize, id.x / GridSize);
-    int2 cell = int2(SlotCell(slot.x, Pass.Cell.x), SlotCell(slot.y, Pass.Cell.y));
-    uint seed = Hash(asuint(cell.x) + Hash(asuint(cell.y)));
-    float2 jitter = float2(HashToUnit(seed), HashToUnit(Hash(seed))) - 0.5;
-    float2 place = (float2(cell) + 0.5 + jitter * 0.6) * Pass.Spacing;
-    float3 above = float3(place.x, Pass.Center.y + Pass.Lift, place.y);
-    RayHit ground = TraceClosest(frame, above, float3(0, -1, 0), Pass.Lift + GroundReach);
-    float3 toSun = -normalize(frame.SunDirection);
-    float target = 0;
-    float height = 0;
-    float3 groundPoint = above;
-    if (ground.Hit && toSun.y > 0.02)
+    uint2 texel = min(id.xy * 2, uint2(frame.TargetSize) - 1);
+    float2 pixel = float2(texel) + 0.5;
+    float3 direction;
+    float reach;
+    float3 origin = ViewRay(frame, pixel, direction, reach);
+    float depth = Textures[frame.Depth].Load(int3(texel, 0)).r;
+    float sceneDistance = Nowhere;
+    float end = reach;
+    if (depth < 1)
     {
-        groundPoint = above - float3(0, ground.Distance - 0.02, 0);
-        RayHit seedHit = TraceClosest(frame, groundPoint, toSun, SunReach);
-        float radius = Pass.Spacing * RingSeeds;
-        uint blocked = 0;
-        float blockerDistance = 0;
-        for (uint ray = 0; ray < SunRays && !seedHit.Hit; ray++)
-        {
-            float angle = (ray + 0.5) * TwoPi / SunRays;
-            float3 origin = groundPoint + float3(cos(angle), 0, sin(angle)) * radius;
-            RayHit hit = TraceClosest(frame, origin, toSun, SunReach);
-            if (hit.Hit)
-            {
-                blocked++;
-                blockerDistance += hit.Distance;
-            }
-        }
-
-        if (!seedHit.Hit)
-        {
-            float share = float(blocked) / SunRays;
-            target = BeamStrength(share);
-        }
-
-        if (blocked > 0)
-        {
-            height = blockerDistance / blocked;
-        }
+        sceneDistance = length(WorldAtPixel(frame, pixel, depth) - origin);
+        end = sceneDistance;
     }
 
-    uint offset = id.x * BeamSize;
-    RWByteAddressBuffer beams = RWBuffers[Pass.Beams];
-    float4 last = beams.Load<float4>(offset);
-    float4 lastShape = beams.Load<float4>(offset + 16);
-    bool sameSeed = all(asint(lastShape.yz) == cell);
-    float strength = target;
-    if (Pass.Blend < 1)
+    // The ray is in the air only below its top.
+    float start = 0;
+    float top = Pass.Base + Pass.Height;
+    if (abs(direction.y) > 1e-5)
     {
-        float from = 0;
-        float fromHeight = height;
-        if (sameSeed)
+        float atTop = (top - origin.y) / direction.y;
+        if (direction.y < 0)
         {
-            from = last.w;
-            fromHeight = lastShape.x;
-        }
-
-        strength = lerp(from, target, Pass.Blend);
-        if (target > 0)
-        {
-            height = lerp(fromHeight, height, Pass.Blend);
+            start = max(start, atTop);
         }
         else
         {
-            height = fromHeight;
+            end = min(end, atTop);
         }
     }
-
-    beams.Store<float4>(offset, float4(groundPoint, strength));
-    beams.Store<float4>(offset + 16, float4(height, asfloat(cell.x), asfloat(cell.y), 0));
-}
-
-// A beam as DrawMain reads it: where it stands, which way it rises and how far, and how strong it is.
-struct Beam
-{
-    float3 Ground;
-    float Strength;
-    float Height;
-};
-
-Beam LoadBeam(uint index)
-{
-    ByteAddressBuffer beams = Buffers[Pass.Beams];
-    float4 ground = beams.Load<float4>(index * BeamSize);
-    float4 shape = beams.Load<float4>(index * BeamSize + 16);
-    Beam beam;
-    beam.Ground = ground.xyz;
-    beam.Strength = ground.w;
-    beam.Height = shape.x;
-    return beam;
-}
-
-// The nearest the view ray from the origin along the unit direction comes to the beam's axis: how far from the axis (x), how far
-// along the ray (y) and how far up the beam (z).
-float3 ClosestApproach(float3 origin, float3 direction, Beam beam, float3 toSun)
-{
-    float3 fromGround = origin - beam.Ground;
-    float alongSun = dot(direction, toSun);
-    float rayOffset = dot(direction, fromGround);
-    float sunOffset = dot(toSun, fromGround);
-    float denominator = 1 - alongSun * alongSun;
-    float up = 0;
-    if (denominator > 1e-5)
+    else if (origin.y >= top)
     {
-        float t = (alongSun * sunOffset - rayOffset) / denominator;
-        up = sunOffset + t * alongSun;
+        end = start;
     }
 
-    up = clamp(up, 0, beam.Height);
-    float along = max(up * alongSun - rayOffset, 0);
-    float3 onRay = origin + direction * along;
-    float3 onBeam = beam.Ground + toSun * up;
-    return float3(length(onRay - onBeam), along, up);
-}
+    end = min(end, start + MaxLength);
+    if (end <= start || frame.SunShadow == None)
+    {
+        shafts[id.xy] = float4(0, sceneDistance, 0, 0);
+        return;
+    }
 
-// The view ray through a pixel: where it starts on the near plane and which way it goes.
-float3 ViewRay(FrameData frame, float2 pixel, out float3 direction)
-{
-    float3 nearPoint = WorldAtPixel(frame, pixel, 0);
-    float3 farPoint = WorldAtPixel(frame, pixel, 1);
-    direction = normalize(farPoint - nearPoint);
-    return nearPoint;
-}
-
-groupshared uint TileBeams[BeamCount];
-groupshared uint TileBeamCount;
-
-[numthreads(8, 8, 1)]
-void DrawMain(uint3 id : SV_DispatchThreadID, uint3 group : SV_GroupID, uint index : SV_GroupIndex)
-{
-    FrameData frame = LoadFrame(Pass.Frame);
+    Shadow shadow = LoadShadow(frame, frame.SunShadow);
+    float stride = (end - start) / Steps;
+    float offset = (Pattern[(id.y & 3) * 4 + (id.x & 3)] + 0.5) / 16;
     float3 toSun = -normalize(frame.SunDirection);
-    if (index == 0)
+    float3 side = abs(toSun.y) < 0.99 ? float3(0, 1, 0) : float3(1, 0, 0);
+    float3 across = normalize(cross(toSun, side));
+    float3 along = cross(toSun, across);
+    float steep = smoothstep(SteepStart, SteepEnd, abs(toSun.y));
+    float lit = 0;
+    for (uint step = 0; step < Steps; step++)
     {
-        TileBeamCount = 0;
-    }
-
-    GroupMemoryBarrierWithGroupSync();
-    float2 tileCorner = float2(group.xy * 8);
-    float3 centerDirection;
-    float3 centerOrigin = ViewRay(frame, tileCorner + 4, centerDirection);
-    float3 cornerDirection;
-    float3 cornerOrigin = ViewRay(frame, tileCorner, cornerDirection);
-    for (uint candidate = index; candidate < BeamCount; candidate += 64)
-    {
-        Beam beam = LoadBeam(candidate);
-        if (beam.Strength <= 1e-3 || beam.Height <= 0)
+        float distance = start + (step + offset) * stride;
+        float3 position = origin + direction * distance;
+        float air = AirAt(position.y) * smoothstep(NearStart, NearEnd, distance);
+        if (air <= 0)
         {
             continue;
         }
 
-        float3 approach = ClosestApproach(centerOrigin, centerDirection, beam, toSun);
-        float3 cornerPoint = cornerOrigin + cornerDirection * approach.y;
-        float3 centerPoint = centerOrigin + centerDirection * approach.y;
-        float tileRadius = length(cornerPoint - centerPoint);
-        if (approach.x < Pass.HalfWidth + tileRadius)
+        float sun = SunAt(frame, shadow, position);
+        if (sun <= 0)
         {
-            uint slot;
-            InterlockedAdd(TileBeamCount, 1, slot);
-            TileBeams[slot] = candidate;
+            continue;
         }
+
+        float shelter = ShelterAt(frame, shadow, position, across, along, steep, offset);
+        lit += air * sun * max(OpenAir, shelter);
     }
 
-    GroupMemoryBarrierWithGroupSync();
+    shafts[id.xy] = float4(lit * stride, sceneDistance, 0, 0);
+}
+
+[numthreads(8, 8, 1)]
+void BlendMain(uint3 id : SV_DispatchThreadID)
+{
+    FrameData frame = LoadFrame(Pass.Frame);
     if (any(id.xy >= uint2(frame.TargetSize)))
     {
         return;
@@ -241,32 +208,47 @@ void DrawMain(uint3 id : SV_DispatchThreadID, uint3 group : SV_GroupID, uint ind
 
     float2 pixel = float2(id.xy) + 0.5;
     float3 direction;
-    float3 origin = ViewRay(frame, pixel, direction);
+    float reach;
+    float3 origin = ViewRay(frame, pixel, direction, reach);
     float depth = Textures[frame.Depth].Load(int3(id.xy, 0)).r;
-    float sceneDistance = 1e9;
+    float sceneDistance = Nowhere;
     if (depth < 1)
     {
         sceneDistance = length(WorldAtPixel(frame, pixel, depth) - origin);
     }
 
-    float light = 0;
-    for (uint entry = 0; entry < TileBeamCount; entry++)
+    Texture2D shafts = Textures[Pass.Shafts];
+    int2 size = (int2(frame.TargetSize) + 1) / 2;
+    int2 first = (int2(id.xy) + 1) / 2 - 2;
+    float lit = 0;
+    float weights = 0;
+    for (int y = 0; y < 4; y++)
     {
-        Beam beam = LoadBeam(TileBeams[entry]);
-        float3 approach = ClosestApproach(origin, direction, beam, toSun);
-        float across = saturate(1 - approach.x * approach.x / (Pass.HalfWidth * Pass.HalfWidth));
-        float rise = approach.z / beam.Height;
-        float ends = smoothstep(0, 0.1, rise) * (1 - smoothstep(0.5, 1, rise));
-        float inFront = saturate((sceneDistance - approach.y) / (Pass.HalfWidth * 2));
-        light += beam.Strength * across * across * ends * inFront;
+        for (int x = 0; x < 4; x++)
+        {
+            int2 texel = first + int2(x, y);
+            if (any(texel < 0) || any(texel >= size))
+            {
+                continue;
+            }
+
+            float2 shaft = shafts.Load(int3(texel, 0)).rg;
+            float weight = max(exp(-abs(shaft.g - sceneDistance) * DepthSharpness), 1e-4);
+            lit += shaft.r * weight;
+            weights += weight;
+        }
     }
 
-    if (light <= 0)
+    if (weights <= 0 || lit <= 0)
     {
         return;
     }
 
+    float seen = 1 - exp(-lit / weights * Thickness);
+    float3 sunDirection = normalize(frame.SunDirection);
+    float phase = clamp(Phase(dot(sunDirection, -direction), frame.FogAnisotropy), LeastPhase, MostPhase);
+    float3 light = Pass.Color * (1 - frame.Ambient) * frame.SunLight * phase * seen;
     RWTexture2D<float4> output = RWTextures[Pass.Output];
     float4 color = output[id.xy];
-    output[id.xy] = float4(color.rgb + light * Pass.Color * frame.SunLight, color.a);
+    output[id.xy] = float4(color.rgb + light, color.a);
 }
