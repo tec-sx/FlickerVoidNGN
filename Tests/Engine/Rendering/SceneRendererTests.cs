@@ -1126,16 +1126,31 @@ public sealed class SceneRendererTests : IDisposable
     }
 
     [Fact]
-    public void LightsTheOpenAirOnlyFaintly()
+    public void LeavesTheOpenAirClear()
     {
         WithBeamScene(roofHeight: 2.5f, gap: true);
-        uint shaft = BeamRow(_builder.Render(), 32)[32];
         _builder.WithPosition("Roof East", new Vector3(100, 2.5f, 0));
 
         uint[] row = BeamRow(_builder.Render(), 32);
 
         row[6].Should().BeLessThan(3, "the roof shades the air under it");
-        row[56].Should().BeLessThan(shaft / 2, "air in the open is thin beside the sheltered air under a gap");
+        row[56].Should().BeLessThan(3, "sunlit air in the open is no shaft, however far the view reaches through it");
+    }
+
+    [Fact]
+    public void LightsNoAirPastTheSunsShadowMap()
+    {
+        const string indoors = """{ "name": "Inside", "components": { "transform": { "position": [0, -3, -3] }, "indoorVolume": { "size": [20, 5.5, 8] } } }""";
+        WithBeamScene(roofHeight: 2.5f, gap: true);
+        _builder.WithScene(indoors);
+        _builder.WithMood(static mood => mood with { SunShadowDistance = 1 });
+        uint[] beams = BeamRow(_builder.Render(), 32);
+        _builder.WithMood(static mood => mood with { BeamIntensity = 0 });
+
+        uint[] row = BeamRow(_builder.Render(), 32);
+
+        beams[6].Should().Be(row[6], "the room's air under the roof beyond the shadow distance is not known to be lit");
+        beams[57].Should().Be(row[57], "the room's air under the roof beyond the shadow distance is not known to be lit");
     }
 
     [Fact]
