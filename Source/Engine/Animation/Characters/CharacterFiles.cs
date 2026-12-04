@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using FlickerVoid.Engine.Animation.Serialization;
+using FlickerVoid.Engine.Runtime.Content;
 using FlickerVoid.Engine.Runtime.Serialization;
 
 namespace FlickerVoid.Engine.Animation.Characters;
@@ -22,6 +23,12 @@ public sealed class CharacterFiles
     public CharacterFiles(Func<string, JsonObject?> read)
     {
         _read = read;
+    }
+
+    /// <summary>Reads character files from the content folder.</summary>
+    public CharacterFiles(IContentManager content)
+        : this(path => ReadContent(content, path))
+    {
     }
 
     /// <summary>The character at <paramref name="path"/> with everything it extends beneath it.</summary>
@@ -154,6 +161,21 @@ public sealed class CharacterFiles
         }
 
         return own;
+    }
+
+    private static JsonObject? ReadContent(IContentManager content, string path)
+    {
+        string fullPath = content.GetFullPath(path);
+        if (!File.Exists(fullPath))
+        {
+            return null;
+        }
+
+        string text = File.ReadAllText(fullPath);
+        JsonNodeOptions nodes = new();
+        JsonDocumentOptions document = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
+        JsonNode? node = JsonNode.Parse(text, nodes, document);
+        return node as JsonObject;
     }
 
     private static string? GetExtends(JsonObject own)
