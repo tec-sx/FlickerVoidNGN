@@ -79,11 +79,12 @@ public sealed partial class ViewportViewModel
         }
     }
 
-    /// <summary>Runs the frame's own work: the toasts' time, and the building creator's walk, storeys shown and labels.</summary>
+    /// <summary>Runs the frame's own work: the toasts' time, the building creator's walk, storeys shown and labels, and the character's labels.</summary>
     public void UpdateBuilding(float seconds, int width, int height, double scaling)
     {
         Toasts.Update(seconds);
         Building?.Update(seconds, width, height, scaling);
+        PlaceCharacterLabels(width, height, scaling);
     }
 
     /// <summary>The world the viewport draws: the one Walk plays while walking, else the scene's.</summary>

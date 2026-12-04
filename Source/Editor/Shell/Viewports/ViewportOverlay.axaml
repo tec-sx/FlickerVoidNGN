@@ -7,6 +7,7 @@
              xmlns:buildings="using:FlickerVoid.Editor.Buildings"
              xmlns:toasts="using:FlickerVoid.Editor.Core.Toasts"
              xmlns:buildingModels="using:FlickerVoid.Editor.Assets.Buildings"
+             xmlns:characters="using:FlickerVoid.Editor.Core.Characters"
              x:Class="FlickerVoid.Editor.Viewports.ViewportOverlay"
              x:DataType="viewports:ViewportViewModel">
   <Panel>
@@ -61,7 +62,60 @@
         </ComboBox>
       </StackPanel>
     </Border>
-    <Border Classes="viewportBar" Margin="12" HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="{Binding Building, Converter={x:Static ObjectConverters.IsNull}}">
+    <!-- The character's overlay buttons (board 1): what is drawn over it. -->
+    <Border Classes="viewportBar" Margin="12" HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="{Binding IsCharacter}">
+      <StackPanel Orientation="Horizontal" DataContext="{Binding CharacterOverlay}" x:DataType="characters:CharacterOverlay">
+        <ToggleButton Classes="viewportIcon" IsChecked="{Binding ShowsJoints}" ToolTip.Tip="Joints">
+          <PathIcon Data="{x:Static shell:LucideIcons.Bone}" />
+        </ToggleButton>
+        <ToggleButton Classes="viewportIcon" IsChecked="{Binding ShowsNames}" ToolTip.Tip="Joint names">
+          <PathIcon Data="{x:Static shell:LucideIcons.Tag}" />
+        </ToggleButton>
+        <ToggleButton Classes="viewportIcon" IsChecked="{Binding ShowsSockets}" ToolTip.Tip="Sockets">
+          <PathIcon Data="{x:Static shell:LucideIcons.Pin}" />
+        </ToggleButton>
+        <ToggleButton Classes="viewportIcon" IsChecked="{Binding ShowsFootprints}" ToolTip.Tip="Footprints">
+          <PathIcon Data="{x:Static shell:LucideIcons.Walk}" />
+        </ToggleButton>
+        <ToggleButton Classes="viewportIcon" IsChecked="{Binding ShowsIkTargets}" ToolTip.Tip="IK targets">
+          <PathIcon Data="{x:Static shell:LucideIcons.Where}" />
+        </ToggleButton>
+        <ToggleButton Classes="viewportIcon" IsChecked="{Binding ShowsJiggle}" ToolTip.Tip="Jiggle cones and proxies">
+          <PathIcon Data="{x:Static shell:LucideIcons.Wind}" />
+        </ToggleButton>
+        <ToggleButton Classes="viewportIcon" IsChecked="{Binding ShowsBounds}" ToolTip.Tip="Bounds">
+          <PathIcon Data="{x:Static shell:LucideIcons.Fit}" />
+        </ToggleButton>
+      </StackPanel>
+    </Border>
+    <!-- The character's names over the view: joints, sockets and IK targets. -->
+    <ItemsControl ItemsSource="{Binding CharacterLabels}" IsHitTestVisible="False" IsVisible="{Binding IsCharacter}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate><Canvas /></ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.Styles>
+        <Style Selector="ContentPresenter" x:DataType="buildings:PlanLabelView">
+          <Setter Property="Canvas.Left" Value="{Binding Left}" />
+          <Setter Property="Canvas.Top" Value="{Binding Top}" />
+        </Style>
+      </ItemsControl.Styles>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="buildings:PlanLabelView">
+          <Panel Width="320" Height="80">
+            <Border Classes="planTag" Classes.drag="{Binding IsDrag}" HorizontalAlignment="Center" VerticalAlignment="Center">
+              <TextBlock Classes="title small" Text="{Binding Title}" />
+            </Border>
+          </Panel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <Border Classes="viewportBar" Margin="12" HorizontalAlignment="Left" VerticalAlignment="Top" >
+      <Border.IsVisible>
+        <MultiBinding Converter="{x:Static BoolConverters.And}">
+          <Binding Path="Building" Converter="{x:Static ObjectConverters.IsNull}" />
+          <Binding Path="!IsCharacter" />
+        </MultiBinding>
+      </Border.IsVisible>
       <StackPanel Orientation="Horizontal">
         <!-- A creator's object or mesh, and in the mesh the kind of element a click selects. -->
         <StackPanel Orientation="Horizontal" IsVisible="{Binding IsCreating}" DataContext="{Binding MeshTools}" x:DataType="viewports:MeshToolsViewModel">

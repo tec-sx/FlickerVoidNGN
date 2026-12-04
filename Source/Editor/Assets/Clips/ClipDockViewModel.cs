@@ -270,6 +270,20 @@ public sealed partial class ClipDockViewModel : ObservableObject, ITransport, IT
         OnPropertyChanged(nameof(FrameText));
     }
 
+    /// <summary>Whether the foot on the side ("Left" or "Right") is on the ground at the dock's time, as the built clip's footsteps measure it.</summary>
+    public bool IsPlanted(string side)
+    {
+        foreach (ClipFootstep step in _footsteps)
+        {
+            if (step.Side == side && Time >= step.Start && Time <= step.End)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>The feet's times on the ground, the left foot's above the right's, measured again only when the clip is built again.</summary>
     private TimelineLane MakeFootstepsLane(Clip built)
     {

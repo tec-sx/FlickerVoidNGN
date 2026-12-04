@@ -126,6 +126,9 @@ public sealed class ClipDockViewModelTests : IDisposable
         dock.Duration.Should().BeApproximately(1, 1e-6);
         dock.MoveTo(0.5);
         dock.FrameText.Should().Be("frame 15 of 31");
+        ClipFootstep left = ClipFootsteps.Measure(clip.Document.Built!).First(static step => step.Side == "Left");
+        dock.MoveTo((left.Start + left.End) / 2);
+        dock.IsPlanted("Left").Should().BeTrue();
     }
 
     public void Dispose() => _builder.Dispose();

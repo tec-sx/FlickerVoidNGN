@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 using FlickerVoid.Editor.Assets.Characters;
 using FlickerVoid.Editor.Assets.Clips;
+using FlickerVoid.Editor.Core.Characters;
 using FlickerVoid.Editor.Core.Creators;
 using FlickerVoid.Editor.Core.Undo;
 using FlickerVoid.Engine.Animation.Animators;
@@ -70,6 +71,7 @@ public sealed partial class MainWindowViewModel
         world.Add(creator.Root, new MeshAnimator());
         Viewport.EnterCreator(creator, path);
         Character = tool;
+        Viewport.ShowCharacter(() => tool.Document.File, ReadPlantedFeet);
         ShowContext(CharacterTab);
         OutlinerTab = PartsTab;
         Viewport.Status = $"Making {path}. Escape goes back to the level.";
@@ -89,6 +91,17 @@ public sealed partial class MainWindowViewModel
         return "";
     }
 
+    /// <summary>The feet the clip in the dock has planted at its time; none without a clip.</summary>
+    private CharacterFeetPlanted ReadPlantedFeet()
+    {
+        if (ClipDock is not { } dock)
+        {
+            return default;
+        }
+
+        return new CharacterFeetPlanted(dock.IsPlanted("Left"), dock.IsPlanted("Right"));
+    }
+
     private void LeaveCharacter()
     {
         if (Character is null)
@@ -97,6 +110,7 @@ public sealed partial class MainWindowViewModel
         }
 
         Character = null;
+        Viewport.HideCharacter();
         WatchClipDock();
         HideContext(ClipTab);
         HideContext(CharacterTab);
