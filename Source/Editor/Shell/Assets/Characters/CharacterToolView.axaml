@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:shell="using:FlickerVoid.Editor"
              xmlns:characters="using:FlickerVoid.Editor.Assets.Characters"
+             xmlns:animationCharacters="using:FlickerVoid.Engine.Animation.Characters"
              xmlns:meshes="using:FlickerVoid.Engine.Rendering.Meshes"
              xmlns:controls="using:FlickerVoid.Editor.Controls"
              xmlns:inspector="using:FlickerVoid.Editor.Inspector"
@@ -20,6 +21,104 @@
     </Border>
     <ScrollViewer>
       <StackPanel>
+        <!-- Part or socket (board 5) -->
+        <Panel IsVisible="{Binding ShowsPart}">
+        <StackPanel DataContext="{Binding Parts}" x:DataType="characters:CharacterPartsViewModel">
+          <controls:PanelCard Header="{Binding Selected.Name, FallbackValue={x:Null}}" Note="{Binding Detail}" Icon="{x:Static shell:LucideIcons.Cube}">
+            <StackPanel>
+              <controls:PanelRow Label="Name">
+                <TextBox x:Name="PartName" Text="{Binding Selected.Name, Mode=OneWay, FallbackValue={x:Null}}" KeyDown="HandlePartNameKeyDown" LostFocus="HandlePartNameLostFocus" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Kind" IsVisible="{Binding IsPart}">
+                <UniformGrid Rows="1">
+                  <ToggleButton Classes="segment" Content="Skin" IsChecked="{Binding IsSkin, Mode=OneWay}" Command="{Binding ChooseKindCommand}"
+                                CommandParameter="{x:Static animationCharacters:CharacterPartKind.Skin}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" />
+                  <ToggleButton Classes="segment" Content="Joint" IsChecked="{Binding IsJoint, Mode=OneWay}" Command="{Binding ChooseKindCommand}"
+                                CommandParameter="{x:Static animationCharacters:CharacterPartKind.Joint}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" />
+                  <ToggleButton Classes="segment" Content="Proxy" IsChecked="{Binding IsProxy, Mode=OneWay}" Command="{Binding ChooseKindCommand}"
+                                CommandParameter="{x:Static animationCharacters:CharacterPartKind.Proxy}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" />
+                </UniformGrid>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Shape" IsVisible="{Binding IsProxy}">
+                <UniformGrid Rows="1">
+                  <ToggleButton Classes="segment" Content="Capsule" IsChecked="{Binding !IsSphere, Mode=OneWay}" Command="{Binding ChooseShapeCommand}"
+                                CommandParameter="{x:Static animationCharacters:ProxyShape.Capsule}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" />
+                  <ToggleButton Classes="segment" Content="Sphere" IsChecked="{Binding IsSphere, Mode=OneWay}" Command="{Binding ChooseShapeCommand}"
+                                CommandParameter="{x:Static animationCharacters:ProxyShape.Sphere}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" />
+                </UniformGrid>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Mesh" IsVisible="{Binding HasMesh}">
+                <TextBox Text="{Binding Mesh}" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Hides" IsVisible="{Binding IsSkin}">
+                <WrapPanel>
+                  <ItemsControl ItemsSource="{Binding Hides}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <Border Classes="chip" Margin="0,0,4,4">
+                          <StackPanel Orientation="Horizontal" Spacing="3">
+                            <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+                            <Button Classes="icon small" Command="{Binding $parent[ItemsControl].((characters:CharacterPartsViewModel)DataContext).RemoveHideCommand}"
+                                    CommandParameter="{Binding}" ToolTip.Tip="Remove">
+                              <PathIcon Data="{x:Static shell:LucideIcons.Close}" />
+                            </Button>
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <Button x:Name="AddHide" Classes="icon small" ToolTip.Tip="Add region">
+                    <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
+                    <Button.Flyout>
+                      <Flyout Placement="BottomEdgeAlignedLeft">
+                        <TextBox x:Name="HideRegion" MinWidth="160" KeyDown="HandleHideRegionKeyDown" />
+                      </Flyout>
+                    </Button.Flyout>
+                  </Button>
+                </WrapPanel>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Joint" IsVisible="{Binding !IsSkin}">
+                <ComboBox ItemsSource="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointNames}" SelectedItem="{Binding Joint}" HorizontalAlignment="Stretch" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Radius" IsVisible="{Binding IsProxy}">
+                <Panel>
+                  <inspector:DragNumberBox Value="{Binding Radius}" Minimum="0" Step="0.01" />
+                  <TextBlock Text="m" Classes="faint small numberUnit" />
+                </Panel>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Length" IsVisible="{Binding IsProxy}">
+                <Panel>
+                  <inspector:DragNumberBox Value="{Binding Length}" Minimum="0" Step="0.01" />
+                  <TextBlock Text="m" Classes="faint small numberUnit" />
+                </Panel>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Offset" IsVisible="{Binding !IsSkin}">
+                <UniformGrid Rows="1" ColumnSpacing="4">
+                  <inspector:DragNumberBox Axis="X" Value="{Binding OffsetX}" Step="0.01" />
+                  <inspector:DragNumberBox Axis="Y" Value="{Binding OffsetY}" Step="0.01" />
+                  <inspector:DragNumberBox Axis="Z" Value="{Binding OffsetZ}" Step="0.01" />
+                </UniformGrid>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Rotation" IsVisible="{Binding !IsSkin}">
+                <UniformGrid Rows="1" ColumnSpacing="4">
+                  <inspector:DragNumberBox Axis="X" Value="{Binding RotationX}" Step="1" />
+                  <inspector:DragNumberBox Axis="Y" Value="{Binding RotationY}" Step="1" />
+                  <inspector:DragNumberBox Axis="Z" Value="{Binding RotationZ}" Step="1" />
+                </UniformGrid>
+              </controls:PanelRow>
+              <Button Classes="addRow" Command="{Binding RemoveCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Delete}" />
+                  <TextBlock Text="Remove" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </controls:PanelCard>
+        </StackPanel>
+        </Panel>
         <!-- Files -->
         <Panel IsVisible="{Binding IsFiles}">
         <StackPanel DataContext="{Binding Files}" x:DataType="characters:CharacterFilesViewModel">

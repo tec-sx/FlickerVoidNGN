@@ -467,7 +467,7 @@
                   </ListBox.IsVisible>
                 </ListBox>
                 <Panel IsVisible="{Binding ShowsCharacterExplorer}">
-                  <characters:CharacterExplorerView DataContext="{Binding Character.Explorer, FallbackValue={x:Null}}" />
+                  <characters:CharacterExplorerView DataContext="{Binding Character, FallbackValue={x:Null}}" />
                 </Panel>
                 <!-- A building's parts as its tree: storeys with their floor, walls, rooms, openings, pillars, stairs, elevators and shots, then the roof. -->
                 <ListBox Classes="partsTree" ItemsSource="{Binding CreatorNodes}" SelectedItem="{Binding CreatorNode}" IsVisible="{Binding ShowsBuildingParts}">

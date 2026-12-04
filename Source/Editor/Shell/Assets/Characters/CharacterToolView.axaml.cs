@@ -15,6 +15,8 @@ public sealed partial class CharacterToolView : UserControl
     private readonly Button _addKeepJoint;
     private readonly Button _addLookJoint;
     private readonly Button _addJiggleJoint;
+    private readonly TextBox _partName;
+    private readonly Button _addHide;
 
     public CharacterToolView()
     {
@@ -26,6 +28,8 @@ public sealed partial class CharacterToolView : UserControl
         _addKeepJoint = this.GetControl<Button>("AddKeepJoint");
         _addLookJoint = this.GetControl<Button>("AddLookJoint");
         _addJiggleJoint = this.GetControl<Button>("AddJiggleJoint");
+        _partName = this.GetControl<TextBox>("PartName");
+        _addHide = this.GetControl<Button>("AddHide");
     }
 
     private CharacterToolViewModel? Tool => DataContext as CharacterToolViewModel;
@@ -113,5 +117,37 @@ public sealed partial class CharacterToolView : UserControl
         {
             tool.Impulses.Rename(name);
         }
+    }
+
+    private void HandlePartNameKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            RenamePart();
+            e.Handled = true;
+        }
+    }
+
+    private void HandlePartNameLostFocus(object? sender, RoutedEventArgs e) => RenamePart();
+
+    private void RenamePart()
+    {
+        if (Tool is { } tool && _partName.Text is { } name && name != tool.Parts.Selected?.Name)
+        {
+            tool.Parts.Rename(name);
+        }
+    }
+
+    private void HandleHideRegionKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || Tool is not { } tool || sender is not TextBox { Text: { } region } box)
+        {
+            return;
+        }
+
+        tool.Parts.AddHide(region.Trim());
+        box.Text = "";
+        _addHide.Flyout?.Hide();
+        e.Handled = true;
     }
 }

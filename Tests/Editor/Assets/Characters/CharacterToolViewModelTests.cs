@@ -73,5 +73,36 @@ public sealed class CharacterToolViewModelTests : IDisposable
         tool.PlayingClip.Should().Be("Animations/Hero/Run.fvclip");
     }
 
+    [Fact]
+    public void TheExplorersFoldersCountTheirClipsAndTheFilterKeepsTheMatchesWithTheirFolders()
+    {
+        CharacterToolViewModel tool = _builder.WithHumanoidAndHero().WithHeroClips().OpenTool(Hero);
+
+        tool.Explorer.Items[0].Detail.Should().Be("1");
+
+        tool.Explorer.Filter = "ju";
+
+        tool.Explorer.Items.Select(static item => item.Name).Should().Equal("Actions", "Jump");
+    }
+
+    [Fact]
+    public void TheExplorersRailShowsTheAnimationsTheSkeletonsJointsAsATreeOrTheParts()
+    {
+        CharacterToolViewModel tool = _builder.WithHumanoidAndHero().OpenTool(Hero);
+
+        tool.ExplorerSections.Should().Equal(CharacterExplorerSection.Animations, CharacterExplorerSection.Skeleton, CharacterExplorerSection.Parts);
+        tool.ExplorerSection.Should().Be(CharacterExplorerSection.Animations);
+        tool.IsAnimationsShown.Should().BeTrue();
+
+        tool.ExplorerSection = CharacterExplorerSection.Skeleton;
+
+        tool.IsSkeletonShown.Should().BeTrue();
+        tool.Joints[0].Name.Should().Be("root");
+        tool.Joints[0].Depth.Should().Be(0);
+        CharacterExplorerItem pelvis = tool.Joints.Single(static joint => joint.Name == "pelvis");
+        pelvis.Depth.Should().Be(1);
+        tool.Joints.Should().HaveCount(tool.JointNames.Count);
+    }
+
     public void Dispose() => _builder.Dispose();
 }

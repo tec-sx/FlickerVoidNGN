@@ -31,6 +31,8 @@ public sealed partial class CharacterToolViewModel : ObservableObject
         Lods = new CharacterLodsViewModel(document, () => _skeleton);
         Ik = new CharacterIkViewModel(document);
         Jiggle = new CharacterJiggleViewModel(document);
+        Parts = new CharacterPartsViewModel(document);
+        Parts.PropertyChanged += HandlePartsChanged;
         string clips = document.File.Prototype?.Clips ?? "";
         if (clips.Length == 0)
         {
@@ -50,10 +52,13 @@ public sealed partial class CharacterToolViewModel : ObservableObject
 
     public IReadOnlyList<CharacterCategory> Categories { get; } = Enum.GetValues<CharacterCategory>();
 
-    /// <summary>The category whose cards the tab shows.</summary>
+    /// <summary>The category whose cards the tab shows; null while a part's card shows in their place.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsFiles), nameof(IsSkinning), nameof(IsImpulses), nameof(IsBounds), nameof(IsLods), nameof(IsIk), nameof(IsJiggle))]
-    public partial CharacterCategory Category { get; set; } = CharacterCategory.Files;
+    public partial CharacterCategory? Category { get; set; } = CharacterCategory.Files;
+
+    /// <summary>Whether the tab shows the chosen part's or socket's card in place of a category's.</summary>
+    public bool ShowsPart => Parts.Selected is not null;
 
     public bool IsFiles => Category == CharacterCategory.Files;
 
@@ -83,7 +88,26 @@ public sealed partial class CharacterToolViewModel : ObservableObject
 
     public CharacterJiggleViewModel Jiggle { get; }
 
+    public CharacterPartsViewModel Parts { get; }
+
     public CharacterExplorerViewModel Explorer { get; }
+
+    public IReadOnlyList<CharacterExplorerSection> ExplorerSections { get; } = Enum.GetValues<CharacterExplorerSection>();
+
+    /// <summary>What the explorer lists.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAnimationsShown), nameof(IsSkeletonShown), nameof(IsPartsShown))]
+    public partial CharacterExplorerSection ExplorerSection { get; set; }
+
+    public bool IsAnimationsShown => ExplorerSection == CharacterExplorerSection.Animations;
+
+    public bool IsSkeletonShown => ExplorerSection == CharacterExplorerSection.Skeleton;
+
+    public bool IsPartsShown => ExplorerSection == CharacterExplorerSection.Parts;
+
+    /// <summary>The skeleton's joints as a tree, each under its parent, for the explorer's Skeleton.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<CharacterExplorerItem> Joints { get; private set; } = [];
 
     /// <summary>The joints of the character's skeleton, which the joint lists offer; empty when it can't be read.</summary>
     [ObservableProperty]
@@ -104,6 +128,7 @@ public sealed partial class CharacterToolViewModel : ObservableObject
     {
         _skeleton = ReadSkeleton(Document.File.Skeleton);
         JointNames = [.. _skeleton?.Joints.Select(static joint => joint.Name) ?? []];
+        Joints = ListJoints(_skeleton);
         Files.Refresh();
         Skinning.Refresh();
         Impulses.Refresh();
@@ -111,6 +136,34 @@ public sealed partial class CharacterToolViewModel : ObservableObject
         Lods.Refresh();
         Ik.Refresh();
         Jiggle.Refresh();
+        Parts.Refresh();
+    }
+
+    partial void OnCategoryChanged(CharacterCategory? value)
+    {
+        if (value is not null)
+        {
+            Parts.Selected = null;
+        }
+    }
+
+    private void HandlePartsChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(CharacterPartsViewModel.Selected))
+        {
+            return;
+        }
+
+        if (Parts.Selected is not null)
+        {
+            Category = null;
+        }
+        else if (Category is null)
+        {
+            Category = CharacterCategory.Files;
+        }
+
+        OnPropertyChanged(nameof(ShowsPart));
     }
 
     private void HandleExplorerChanged(object? sender, PropertyChangedEventArgs e)
@@ -127,6 +180,30 @@ public sealed partial class CharacterToolViewModel : ObservableObject
 
         PlayingClip = item.Path;
         PlayingTake = ReadTake(item.Path);
+    }
+
+    private static List<CharacterExplorerItem> ListJoints(SkeletonFile? skeleton)
+    {
+        List<CharacterExplorerItem> joints = [];
+        if (skeleton is null)
+        {
+            return joints;
+        }
+
+        Dictionary<string, int> depths = [];
+        foreach (SkeletonFileJoint joint in skeleton.Joints)
+        {
+            int depth = 0;
+            if (joint.Parent is { } parent && depths.TryGetValue(parent, out int parentDepth))
+            {
+                depth = parentDepth + 1;
+            }
+
+            depths[joint.Name] = depth;
+            joints.Add(new CharacterExplorerItem(joint.Name, joint.Name, IsFolder: false, depth, "Bone", ""));
+        }
+
+        return joints;
     }
 
     private SkeletonFile? ReadSkeleton(string skeleton)
