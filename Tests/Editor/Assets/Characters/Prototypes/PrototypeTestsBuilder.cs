@@ -22,7 +22,7 @@ internal sealed class PrototypeTestsBuilder
         return this;
     }
 
-    public PrototypeTestsBuilder Quadruped(float size = 0.6f, float height = 0.6f, bool tail = true, int segments = 6)
+    public PrototypeTestsBuilder Quadruped(float size = 1, float height = 0.6f, bool tail = true, int segments = 6)
     {
         _settings.Kind = PrototypeKind.Quadruped;
         _settings.Size = size;
@@ -32,7 +32,7 @@ internal sealed class PrototypeTestsBuilder
         return this;
     }
 
-    public PrototypeTestsBuilder Volant(float size = 0.35f, float wingSpan = 2, int legs = 2)
+    public PrototypeTestsBuilder Volant(float size = 1, float wingSpan = 2, int legs = 2)
     {
         _settings.Kind = PrototypeKind.Volant;
         _settings.Size = size;

@@ -213,9 +213,7 @@ public sealed class PrototypeBody
 
     private static void ProportionQuadruped(CharacterPrototype settings, List<string> names, List<int> parents, List<Vector3> rest)
     {
-        float length = SpineLength(names, rest);
-        float scale = settings.Size / length;
-        Scale(rest, scale);
+        Scale(rest, settings.Size);
         float chest = ModelY(names.IndexOf("spine_03"), parents, rest);
         RaiseHips(names, parents, rest, settings.Height - chest);
         FitFrontLegs(names, parents, rest);
@@ -223,9 +221,7 @@ public sealed class PrototypeBody
 
     private static void ProportionVolant(CharacterPrototype settings, List<string> names, List<int> parents, List<Vector3> rest)
     {
-        float length = SpineLength(names, rest);
-        float scale = settings.Size / length;
-        Scale(rest, scale);
+        Scale(rest, settings.Size);
         float halfSpan = ModelX(names.IndexOf("wing_tip_l"), parents, rest);
         float shoulder = ModelX(names.IndexOf("wing_01_l"), parents, rest);
         float wingScale = ((settings.WingSpan / 2) - shoulder) / (halfSpan - shoulder);
@@ -298,17 +294,6 @@ public sealed class PrototypeBody
                 }
             }
         }
-    }
-
-    private static float SpineLength(List<string> names, List<Vector3> rest)
-    {
-        float length = 0;
-        foreach (string spine in (string[])["spine_01", "spine_02", "spine_03"])
-        {
-            length += rest[names.IndexOf(spine)].Length();
-        }
-
-        return length;
     }
 
     private static void Scale(List<Vector3> rest, float scale)

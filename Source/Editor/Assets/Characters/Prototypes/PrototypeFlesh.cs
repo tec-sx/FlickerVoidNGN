@@ -31,7 +31,7 @@ internal static class PrototypeFlesh
             return share * settings.Height * stoutness;
         }
 
-        float radius = share * settings.Size;
+        float radius = share * settings.Size * KindSpine(settings.Kind);
         if (name.StartsWith("tail_", StringComparison.Ordinal))
         {
             int segment = int.Parse(name.AsSpan(5), System.Globalization.CultureInfo.InvariantCulture);
@@ -40,6 +40,17 @@ internal static class PrototypeFlesh
         }
 
         return radius;
+    }
+
+    // The spine's length from hips to chest of the kind's skeleton at a size of one, which the shares below are of.
+    private static float KindSpine(PrototypeKind kind)
+    {
+        if (kind == PrototypeKind.Quadruped)
+        {
+            return 0.58f;
+        }
+
+        return 0.32f;
     }
 
     // Shares of a humanoid's height, or of a quadruped's or volant's spine length.

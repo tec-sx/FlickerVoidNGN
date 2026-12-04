@@ -23,7 +23,8 @@ public static class PrototypeCharacter
 {
     public const string MoveFile = "Move" + BlendSpaceFile.Extension;
 
-    public const string ClipsFolder = "Clips";
+    /// <summary>Where a character's clips go when its settings name no folder: <c>Animations/</c> and its name.</summary>
+    public const string ClipsRoot = "Animations";
 
     private const string EngineSkeletons = "Engine/Animation/";
 
@@ -32,11 +33,18 @@ public static class PrototypeCharacter
     /// <summary>The engine's skeleton a prototype of the kind is posed on.</summary>
     public static string GetSkeleton(PrototypeKind kind) => EngineSkeletons + kind + SkeletonFile.Extension;
 
+    /// <summary>The folder a character's clips go in when its settings name none.</summary>
+    public static string GetDefaultClips(string name) => Combine(ClipsRoot, name);
+
     /// <summary>Makes a new character named <paramref name="name"/> in <paramref name="folder"/>, and returns its character file's path.</summary>
     public static string Create(IContentManager content, string folder, string name, CharacterPrototype settings)
     {
-        string home = Combine(folder, name);
-        content.CreateFolder(home);
+        if (settings.Clips.Length == 0)
+        {
+            settings.Clips = GetDefaultClips(name);
+        }
+
+        string home = folder.TrimEnd('/');
         string model = Combine(home, name + ".glb");
         JsonObject own = new()
         {
@@ -63,7 +71,7 @@ public static class PrototypeCharacter
         CharacterPrototype settings = character.Prototype ?? throw new InvalidOperationException($"{path} has no prototype settings to make it from.");
         SkeletonFile skeleton = content.Load(GetSkeleton(settings.Kind), AnimationJsonContext.Default.SkeletonFile);
         PrototypeBody body = PrototypeBody.Build(settings, skeleton);
-        IReadOnlyList<PrototypeTake> takes = PrototypeGait.Make(body);
+        List<PrototypeTake> takes = [.. PrototypeGait.Make(body).Where(take => !settings.Skipped.Contains(take.Name))];
         string home = GetFolder(path);
         string name = Path.GetFileNameWithoutExtension(path);
         string model = Combine(home, name + ".glb");
@@ -71,8 +79,13 @@ public static class PrototypeCharacter
         Write(content, ModelImportSettings.GetPath(model), import, RenderingJsonContext.Default.ModelImportSettings);
         byte[] glb = PrototypeModel.ToGlb(body, takes);
         content.Write(model, glb);
-        string clips = Combine(home, ClipsFolder);
-        content.CreateFolder(clips);
+        string clips = settings.Clips;
+        if (clips.Length == 0)
+        {
+            clips = GetDefaultClips(name);
+        }
+
+        CreateFolders(content, clips);
         foreach (PrototypeTake take in takes)
         {
             ClipFile clip = new() { Source = model + "#" + take.Name, Loop = take.Loop };
@@ -84,17 +97,23 @@ public static class PrototypeCharacter
             Write(content, Combine(clips, take.Name + ClipFile.Extension), clip, AnimationJsonContext.Default.ClipFile);
         }
 
-        BlendSpaceFile move = new()
+        BlendSpaceFile move = new() { Axes = [new BlendSpaceAxis { Name = "Speed", Measure = BlendSpaceMeasure.Speed }] };
+        foreach (PrototypeTake take in takes)
         {
-            Axes = [new BlendSpaceAxis { Name = "Speed", Measure = BlendSpaceMeasure.Speed }],
-            Examples =
-            [
-                new BlendSpaceExample { Clip = Combine(clips, "Idle" + ClipFile.Extension), Position = [0] },
-                new BlendSpaceExample { Clip = Combine(clips, "Walk" + ClipFile.Extension) },
-                new BlendSpaceExample { Clip = Combine(clips, "Run" + ClipFile.Extension) },
-            ],
-        };
-        Write(content, Combine(home, MoveFile), move, AnimationJsonContext.Default.BlendSpaceFile);
+            if (take.Name == "Idle")
+            {
+                move.Examples.Add(new BlendSpaceExample { Clip = Combine(clips, take.Name + ClipFile.Extension), Position = [0] });
+            }
+            else if (take.Name is "Walk" or "Run")
+            {
+                move.Examples.Add(new BlendSpaceExample { Clip = Combine(clips, take.Name + ClipFile.Extension) });
+            }
+        }
+
+        if (move.Examples.Count > 0)
+        {
+            Write(content, Combine(clips, MoveFile), move, AnimationJsonContext.Default.BlendSpaceFile);
+        }
     }
 
     private static void Write<T>(IContentManager content, string path, T value, JsonTypeInfo<T> typeInfo)
@@ -117,6 +136,20 @@ public static class PrototypeCharacter
         }
 
         content.Write(path, stream.ToArray());
+    }
+
+    // Makes each folder of the path that is not there yet, so a clips folder can be named several levels deep.
+    private static void CreateFolders(IContentManager content, string path)
+    {
+        string made = "";
+        foreach (string part in path.Split('/', StringSplitOptions.RemoveEmptyEntries))
+        {
+            made = Combine(made, part);
+            if (!Directory.Exists(content.GetFullPath(made)))
+            {
+                content.CreateFolder(made);
+            }
+        }
     }
 
     private static string GetFolder(string path)

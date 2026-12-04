@@ -18,8 +18,8 @@ public sealed class CharacterPrototype
     /// <summary>A humanoid's weight in kilograms, which makes its body thinner or stouter.</summary>
     public float Weight { get; set; } = 75;
 
-    /// <summary>A quadruped's or a volant's length from hips to chest, in metres.</summary>
-    public float Size { get; set; } = 0.7f;
+    /// <summary>How much larger a quadruped or a volant is than its kind's skeleton, which stands 0.6 m at the shoulder or spans 2 m.</summary>
+    public float Size { get; set; } = 1;
 
     /// <summary>Whether a quadruped or a volant has a tail.</summary>
     public bool Tail { get; set; } = true;
@@ -32,4 +32,10 @@ public sealed class CharacterPrototype
 
     /// <summary>A volant's legs: two, or four.</summary>
     public int Legs { get; set; } = 2;
+
+    /// <summary>The takes left out of the generated model and its clips, by name, such as <c>Run</c>.</summary>
+    public List<string> Skipped { get; set; } = [];
+
+    /// <summary>The folder the takes' clip files and the blend space are written into.</summary>
+    public string Clips { get; set; } = "";
 }

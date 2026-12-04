@@ -12,38 +12,38 @@ public sealed class PrototypeCharacterTests : IDisposable
     [Fact]
     public void MakesACharacterWithItsModelClipsAndBlendSpaceInAFolderOfItsOwn()
     {
-        CharacterPrototype settings = new() { Kind = PrototypeKind.Quadruped, Size = 0.5f, Height = 0.45f };
+        CharacterPrototype settings = new() { Kind = PrototypeKind.Quadruped, Size = 0.8f, Height = 0.45f };
 
         string path = PrototypeCharacter.Create(_builder.Content, "Characters", "Hound", settings);
         CharacterFile character = _builder.Read(path);
 
-        path.Should().Be("Characters/Hound/Hound.fvcharacter");
+        path.Should().Be("Characters/Hound.fvcharacter");
         character.Prototype!.Height.Should().Be(0.45f);
         character.Skeleton.Should().Be("Engine/Animation/Quadruped.fvskeleton");
-        character.Parts["Body"].Mesh.Should().Be("Characters/Hound/Hound.glb");
-        _builder.Exists("Characters/Hound/Hound.glb").Should().BeTrue();
-        _builder.ReadJson("Characters/Hound/Hound.glb.fvimport")["skeleton"]!.GetValue<string>().Should().Be("Engine/Animation/Quadruped.fvskeleton");
-        _builder.ReadJson("Characters/Hound/Clips/Walk.fvclip")["speed"]!.GetValue<float>().Should().BeGreaterThan(0.5f);
-        _builder.ReadJson("Characters/Hound/Move.fvblend")["examples"]!.AsArray().Should().HaveCount(3);
+        character.Parts["Body"].Mesh.Should().Be("Characters/Hound.glb");
+        _builder.Exists("Characters/Hound.glb").Should().BeTrue();
+        _builder.ReadJson("Characters/Hound.glb.fvimport")["skeleton"]!.GetValue<string>().Should().Be("Engine/Animation/Quadruped.fvskeleton");
+        _builder.ReadJson("Animations/Hound/Walk.fvclip")["speed"]!.GetValue<float>().Should().BeGreaterThan(0.5f);
+        _builder.ReadJson("Animations/Hound/Move.fvblend")["examples"]!.AsArray().Should().HaveCount(3);
     }
 
     [Fact]
     public void AVolantsTakeOffAndLandingPlayOnce()
     {
-        CharacterPrototype settings = new() { Kind = PrototypeKind.Volant, Size = 0.4f, WingSpan = 2.5f };
+        CharacterPrototype settings = new() { Kind = PrototypeKind.Volant, Size = 1.2f, WingSpan = 2.5f };
 
         PrototypeCharacter.Create(_builder.Content, "", "Drake", settings);
 
-        _builder.ReadJson("Drake/Clips/TakeOff.fvclip")["loop"]!.GetValue<bool>().Should().BeFalse();
-        _builder.ReadJson("Drake/Clips/Land.fvclip")["loop"]!.GetValue<bool>().Should().BeFalse();
-        _builder.ReadJson("Drake/Clips/Fly.fvclip")["loop"]!.GetValue<bool>().Should().BeTrue();
+        _builder.ReadJson("Animations/Drake/TakeOff.fvclip")["loop"]!.GetValue<bool>().Should().BeFalse();
+        _builder.ReadJson("Animations/Drake/Land.fvclip")["loop"]!.GetValue<bool>().Should().BeFalse();
+        _builder.ReadJson("Animations/Drake/Fly.fvclip")["loop"]!.GetValue<bool>().Should().BeTrue();
     }
 
     [Fact]
     public void MakingItAgainFollowsChangedSettingsAndKeepsWhatElseTheFileSays()
     {
         string path = PrototypeCharacter.Create(_builder.Content, "", "Walker", new CharacterPrototype { Height = 1.7f });
-        byte[] before = _builder.ReadBytes("Walker/Walker.glb");
+        byte[] before = _builder.ReadBytes("Walker.glb");
         _builder.Edit(path, static json =>
         {
             json["prototype"]!["height"] = 2.1f;
@@ -53,9 +53,21 @@ public sealed class PrototypeCharacterTests : IDisposable
         PrototypeCharacter.Make(_builder.Content, path);
         CharacterFile character = _builder.Read(path);
 
-        _builder.ReadBytes("Walker/Walker.glb").Should().NotEqual(before);
+        _builder.ReadBytes("Walker.glb").Should().NotEqual(before);
         character.Sockets["Hand.Right"].Joint.Should().Be("hand_r");
         character.Prototype!.Height.Should().Be(2.1f);
+    }
+
+    [Fact]
+    public void LeavesOutTheTakesSkippedAndWritesClipsWhereAsked()
+    {
+        CharacterPrototype settings = new() { Skipped = ["Run"], Clips = "Motion/Hero" };
+
+        PrototypeCharacter.Create(_builder.Content, "", "Hero", settings);
+
+        _builder.Exists("Motion/Hero/Walk.fvclip").Should().BeTrue();
+        _builder.Exists("Motion/Hero/Run.fvclip").Should().BeFalse();
+        _builder.ReadJson("Motion/Hero/Move.fvblend")["examples"]!.AsArray().Should().HaveCount(2);
     }
 
     public void Dispose()
