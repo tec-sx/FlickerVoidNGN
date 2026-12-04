@@ -1,0 +1,255 @@
+using System.Globalization;
+using System.Text.Json;
+
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.Engine.Animation.Compression;
+using FlickerVoid.Engine.Animation.Serialization;
+
+namespace FlickerVoid.Editor.Assets.Clips;
+
+/// <summary>
+/// The Compression dock beside the clip's playback (board 7): the clip's source take compressed with the engine's presets and the
+/// project's preset files, each with its size, ratio, largest error and the clips using it; the chosen preset's error per joint
+/// over time, largest first; and Use, which gives the clip the chosen preset.
+/// </summary>
+public sealed partial class ClipCompressionViewModel : ObservableObject
+{
+    /// <summary>How many joints' lanes the dock shows under the largest error's.</summary>
+    public const int ShownJoints = 7;
+
+    /// <summary>An error past this, in metres, is shown as too far: the default preset's millimetre.</summary>
+    private const float Allowed = 0.001f;
+
+    private static readonly CompressionSettings[] EnginePresets = [CompressionSettings.Body, CompressionSettings.Fine, CompressionSettings.Crowd];
+
+    private readonly UnsavedContent _content;
+    private readonly ClipToolViewModel _clip;
+    private readonly Func<RawClip?> _readSource;
+    private readonly Dictionary<string, ClipCompressionMeasure> _measures = new(StringComparer.Ordinal);
+
+    public ClipCompressionViewModel(UnsavedContent content, ClipToolViewModel clip, Func<RawClip?> readSource)
+    {
+        _content = content;
+        _clip = clip;
+        _readSource = readSource;
+        Refresh();
+    }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<ClipPresetRow> Rows { get; private set; } = [];
+
+    /// <summary>The preset whose errors the lanes show and which Use gives the clip.</summary>
+    [ObservableProperty]
+    public partial ClipPresetRow? Selected { get; set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<ClipJointError> Joints { get; private set; } = [];
+
+    /// <summary>The largest error of any joint at each frame.</summary>
+    [ObservableProperty]
+    public partial float[] Largest { get; private set; } = [];
+
+    /// <summary>The largest error of the chosen preset, as the lanes' heading shows it.</summary>
+    [ObservableProperty]
+    public partial string LargestText { get; private set; } = "";
+
+    /// <summary>Why the source can't be compressed here, such as a model that is missing; empty when it can.</summary>
+    [ObservableProperty]
+    public partial string Problem { get; private set; } = "";
+
+    /// <summary>The length of the source take, in seconds, which the lanes span.</summary>
+    public double Duration { get; private set; }
+
+    /// <summary>The source's frames a second, which place the lanes' errors in time.</summary>
+    public double FrameRate { get; private set; } = 30;
+
+    /// <summary>Compresses the source again with every preset and lists them, keeping the one chosen.</summary>
+    public void Refresh()
+    {
+        _measures.Clear();
+        RawClip? raw = _readSource();
+        if (raw is null)
+        {
+            Problem = "Source take not found";
+            Rows = [];
+            Selected = null;
+            return;
+        }
+
+        Problem = "";
+        Duration = raw.Duration;
+        FrameRate = raw.FrameRate;
+        ClipFile file = _clip.Document.File;
+        List<(string Name, string Preset, CompressionSettings Settings, CompressionPresetFile? File)> presets = FindPresets();
+        List<ClipFile> clips = ReadClips();
+        int sourceSize = raw.FrameCount * raw.Joints.Length * ClipCompressionMeasure.SourceJointBytes;
+        List<ClipPresetRow> rows = [new ClipPresetRow("Source", "", FormatKilobytes(sourceSize), "1.0 ×", "", false, 0)];
+        foreach ((string name, string preset, CompressionSettings settings, CompressionPresetFile? presetFile) in presets)
+        {
+            ClipOptions options = file.ToOptions(settings);
+            ClipCompressionMeasure measure = ClipCompressionMeasure.Measure(raw, options);
+            _measures[preset] = measure;
+            float ratio = sourceSize / (float)Math.Max(measure.Size, 1);
+            string error = $"{FormatMillimetres(measure.LargestError)} at {measure.LargestJoint}";
+            int users = CountClips(clips, preset, presetFile);
+            rows.Add(new ClipPresetRow(name, preset, FormatKilobytes(measure.Size), string.Create(CultureInfo.InvariantCulture, $"{ratio:0.0} ×"), error, measure.LargestError > Allowed, users));
+        }
+
+        string? chosen = Selected?.Preset;
+        string own = file.Compression.Length == 0 ? CompressionSettings.Body.Name : file.Compression;
+        Rows = rows;
+        Selected = rows.FirstOrDefault(row => row.Preset == chosen && !row.IsSource) ?? rows.FirstOrDefault(row => row.Preset == own);
+    }
+
+    /// <summary>The error in millimetres, as the dock shows it: "0.8 mm".</summary>
+    public static string FormatMillimetres(float metres) => string.Create(CultureInfo.InvariantCulture, $"{metres * 1000:0.0} mm");
+
+    partial void OnSelectedChanged(ClipPresetRow? value)
+    {
+        if (value is null || !_measures.TryGetValue(value.Preset, out ClipCompressionMeasure? measure))
+        {
+            Joints = [];
+            Largest = [];
+            LargestText = "";
+            return;
+        }
+
+        List<ClipJointError> joints = [];
+        float[] largest = [];
+        foreach ((string joint, float[] errors) in measure.JointErrors)
+        {
+            if (largest.Length == 0)
+            {
+                largest = new float[errors.Length];
+            }
+
+            float most = 0;
+            for (int frame = 0; frame < errors.Length; frame++)
+            {
+                most = MathF.Max(most, errors[frame]);
+                largest[frame] = MathF.Max(largest[frame], errors[frame]);
+            }
+
+            joints.Add(new ClipJointError(joint, most, errors));
+        }
+
+        joints.Sort(static (first, second) => second.Largest.CompareTo(first.Largest));
+        Joints = [.. joints.Take(ShownJoints)];
+        Largest = largest;
+        LargestText = FormatMillimetres(measure.LargestError);
+    }
+
+    /// <summary>Gives the clip the chosen preset.</summary>
+    [RelayCommand]
+    private void Use()
+    {
+        if (Selected is not { IsSource: false } row)
+        {
+            return;
+        }
+
+        _clip.Compression = row.Preset;
+        Refresh();
+    }
+
+    /// <summary>The engine's presets, then the project's preset files by path, each with its settings.</summary>
+    private List<(string Name, string Preset, CompressionSettings Settings, CompressionPresetFile? File)> FindPresets()
+    {
+        List<(string, string, CompressionSettings, CompressionPresetFile?)> presets = [];
+        foreach (CompressionSettings preset in EnginePresets)
+        {
+            presets.Add((preset.Name, preset.Name, preset, null));
+        }
+
+        foreach (string path in FindFiles(CompressionPresetFile.Extension))
+        {
+            CompressionPresetFile? file = Read(path, AnimationJsonContext.Default.CompressionPresetFile);
+            if (file is null)
+            {
+                continue;
+            }
+
+            string name = Path.GetFileNameWithoutExtension(path);
+            CompressionSettings settings = file.ToSettings(name, static _ => []);
+            presets.Add((name, path, settings, file));
+        }
+
+        return presets;
+    }
+
+    private List<ClipFile> ReadClips()
+    {
+        List<ClipFile> clips = [];
+        foreach (string path in FindFiles(ClipFile.Extension))
+        {
+            if (Read(path, AnimationJsonContext.Default.ClipFile) is { } clip)
+            {
+                clips.Add(clip);
+            }
+        }
+
+        return clips;
+    }
+
+    /// <summary>The clips naming the preset, an engine preset counting those naming none as Body, a file the clips it applies to that name none.</summary>
+    private int CountClips(List<ClipFile> clips, string preset, CompressionPresetFile? file)
+    {
+        int count = 0;
+        foreach (ClipFile clip in clips)
+        {
+            string named = clip.Compression;
+            if (string.Equals(named, preset, StringComparison.OrdinalIgnoreCase))
+            {
+                count++;
+            }
+            else if (named.Length == 0 && file is null && preset == CompressionSettings.Body.Name)
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    private IEnumerable<string> FindFiles(string extension)
+    {
+        string root = _content.GetFullPath("");
+        if (!Directory.Exists(root))
+        {
+            return [];
+        }
+
+        string[] files = Directory.GetFiles(root, "*" + extension, SearchOption.AllDirectories);
+        List<string> paths = [.. files.Select(file => Path.GetRelativePath(root, file).Replace('\\', '/'))];
+        paths.Sort(StringComparer.Ordinal);
+        return paths;
+    }
+
+    private T? Read<T>(string path, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type)
+        where T : class
+    {
+        try
+        {
+            byte[] bytes = _content.Read(path);
+            return JsonSerializer.Deserialize(bytes, type);
+        }
+        catch (Exception exception) when (exception is IOException or JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static string FormatKilobytes(int bytes)
+    {
+        float kilobytes = bytes / 1024f;
+        if (kilobytes < 100)
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"{kilobytes:0.0} KB");
+        }
+
+        return string.Create(CultureInfo.InvariantCulture, $"{kilobytes:0} KB");
+    }
+}

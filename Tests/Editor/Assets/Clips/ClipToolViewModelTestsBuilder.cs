@@ -48,7 +48,19 @@ internal sealed class ClipToolViewModelTestsBuilder : IDisposable
         return this;
     }
 
+    /// <summary>Writes a compression preset file into the content folder.</summary>
+    public ClipToolViewModelTestsBuilder WithPreset(string path, string json)
+    {
+        string fullPath = Path.Combine(_folder, path);
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        File.WriteAllText(fullPath, json);
+        return this;
+    }
+
     public ClipToolViewModel Open() => new(Content, OpenDoor);
+
+    /// <summary>The Compression dock over the door opening, its source take being the swing of <see cref="ClipCompressionMeasureTestsBuilder"/>.</summary>
+    public ClipCompressionViewModel OpenCompression(ClipToolViewModel clip) => new(Content, clip, static () => ClipCompressionMeasureTestsBuilder.MakeSwing());
 
     public void Dispose()
     {
