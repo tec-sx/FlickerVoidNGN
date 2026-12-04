@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
+using Avalonia.Platform.Storage;
 
 namespace FlickerVoid.Editor.Assets.Characters;
 
@@ -162,5 +163,24 @@ public sealed partial class CharacterToolView : UserControl
         box.Text = "";
         _addHide.Flyout?.Hide();
         e.Handled = true;
+    }
+
+    /// <summary>Asks where to export the character's body as a <c>.glb</c>, and copies it there.</summary>
+    private async void HandleExportClicked(object? sender, RoutedEventArgs e)
+    {
+        if (Tool is not { Files.Body: { Length: > 0 } body } || TopLevel.GetTopLevel(this) is not { DataContext: MainWindowViewModel window } top)
+        {
+            return;
+        }
+
+        FilePickerFileType models = new("glTF binary") { Patterns = ["*.glb"] };
+        FilePickerSaveOptions options = new() { SuggestedFileName = System.IO.Path.GetFileName(body), FileTypeChoices = [models] };
+        IStorageFile? file = await top.StorageProvider.SaveFilePickerAsync(options);
+        if (file?.TryGetLocalPath() is not { } target)
+        {
+            return;
+        }
+
+        window.ExportCharacter(target);
     }
 }

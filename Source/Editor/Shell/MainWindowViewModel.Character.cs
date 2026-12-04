@@ -5,6 +5,7 @@ using Arch.Core;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 using FlickerVoid.Editor.Assets.BlendSpaces;
+using FlickerVoid.Editor.Assets.Blender;
 using FlickerVoid.Editor.Assets.Characters;
 using FlickerVoid.Editor.Assets.Clips;
 using FlickerVoid.Editor.Core.Characters;
@@ -82,17 +83,40 @@ public sealed partial class MainWindowViewModel
     }
 
     /// <summary>The mesh of the character's first skin, which the viewport draws; empty when it has none.</summary>
-    private static string FindBody(CharacterFile file)
+    private static string FindBody(CharacterFile file) => CharacterFilesViewModel.FindBody(file);
+
+    /// <summary>Opens the character's body in Blender, whose saves come back over it, and says what happened.</summary>
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void OpenCharacterInBlender()
     {
-        foreach (CharacterPart part in file.Parts.Values)
+        if (Character?.Files.Body is not { Length: > 0 } body)
         {
-            if (part.Kind == CharacterPartKind.Skin && part.Mesh.Length > 0)
-            {
-                return part.Mesh;
-            }
+            return;
         }
 
-        return "";
+        BlenderLauncher launcher = new();
+        BlenderRoundTrip blender = new(_content, launcher, BlenderLocator.Find);
+        Viewport.Status = blender.OpenModel(body);
+    }
+
+    /// <summary>Copies the character's body, its skin, rig and takes, to the file chosen, and says so.</summary>
+    public void ExportCharacter(string target)
+    {
+        if (Character?.Files.Body is not { Length: > 0 } body)
+        {
+            return;
+        }
+
+        string source = _content.GetSourcePath(body);
+        try
+        {
+            File.Copy(source, target, overwrite: true);
+            Viewport.Status = $"Exported {body} to {target}";
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Viewport.Status = $"Can't export {body}: {exception.Message}";
+        }
     }
 
     /// <summary>The feet the clip in the dock has planted at its time; none without a clip.</summary>

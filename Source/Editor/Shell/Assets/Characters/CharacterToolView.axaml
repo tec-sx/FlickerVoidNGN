@@ -133,6 +133,23 @@
               <controls:PanelRow Label="Setup">
                 <TextBlock Text="{Binding Setup}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
               </controls:PanelRow>
+              <controls:PanelRow Label="Body" IsVisible="{Binding HasBody}">
+                <TextBlock Text="{Binding Body}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              </controls:PanelRow>
+              <UniformGrid Rows="1" ColumnSpacing="6" Margin="10,4" IsVisible="{Binding HasBody}">
+                <Button Classes="addRow" Click="HandleExportClicked">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.OpenExternal}" />
+                    <TextBlock Text="Export" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="addRow" Command="{Binding $parent[Window].((shell:MainWindowViewModel)DataContext).OpenCharacterInBlenderCommand, FallbackValue={x:Null}}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Open}" />
+                    <TextBlock Text="Open in Blender" />
+                  </StackPanel>
+                </Button>
+              </UniformGrid>
             </StackPanel>
           </controls:PanelCard>
           <controls:PanelCard Header="Motion maps" Note="{Binding Motions.Count}" Icon="{x:Static shell:LucideIcons.Table}">

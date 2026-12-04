@@ -19,13 +19,30 @@ public sealed class BlenderRoundTrip(IContentManager content, IBlenderLauncher l
     /// <summary>Opens the vehicle at the content path in Blender, and says what happened.</summary>
     public string Open(string vehiclePath, VehicleFile vehicle)
     {
+        string lookPath = VehicleLook.GetPath(vehiclePath);
+        return Launch(lookPath, () =>
+        {
+            string name = Path.GetFileNameWithoutExtension(vehiclePath);
+            byte[] exported = VehicleExport.ToGlb(vehicle, name);
+            content.Write(lookPath, exported);
+        });
+    }
+
+    /// <summary>
+    /// Opens a model of the content (a character's body) in Blender, its <c>.blend</c> beside it; each save there exports the model
+    /// again over itself, which the content build imports anew. Says what happened.
+    /// </summary>
+    public string OpenModel(string modelPath) => Launch(modelPath, static () => { });
+
+    /// <summary>Starts Blender on the look's <c>.blend</c>, or on the look itself the first time, writing it first when it is missing.</summary>
+    private string Launch(string lookPath, Action writeLook)
+    {
         string? blender = findBlender();
         if (blender is null)
         {
             return $"Blender was not found. Install it, or name its program in the {BlenderLocator.Variable} environment variable.";
         }
 
-        string lookPath = VehicleLook.GetPath(vehiclePath);
         string look = content.GetSourcePath(lookPath);
         string blend = Path.ChangeExtension(look, ".blend");
         List<string> arguments = [];
@@ -35,9 +52,7 @@ public sealed class BlenderRoundTrip(IContentManager content, IBlenderLauncher l
         }
         else if (!File.Exists(look))
         {
-            string name = Path.GetFileNameWithoutExtension(vehiclePath);
-            byte[] exported = VehicleExport.ToGlb(vehicle, name);
-            content.Write(lookPath, exported);
+            writeLook();
         }
 
         string script = WriteScript();
