@@ -67,7 +67,13 @@ public sealed class WorldExtractor : IRenderExtractor
             Matrix4x4 meshWorld = transform.ToMatrix();
             Outline? outline = FindOutline(world, entity);
             MeshFlags flags = GetFlags(world, entity);
-            scene.Meshes.Add(new RenderMesh(entity.Id, meshWorld, renderer.Mesh, renderer.Materials, outline, flags));
+            RenderMesh drawn = new(entity.Id, meshWorld, renderer.Mesh, renderer.Materials, outline, flags);
+            if (world.TryGet(entity, out MeshPreview preview))
+            {
+                drawn = drawn with { Level = preview.Level, Method = preview.Method };
+            }
+
+            scene.Meshes.Add(drawn);
         });
         world.Query(in Batches, (Entity entity, ref InstancedMesh instanced) =>
         {

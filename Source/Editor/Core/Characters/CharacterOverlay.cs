@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Numerics;
 
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -5,13 +6,15 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using FlickerVoid.Editor.Core.Overlays;
 using FlickerVoid.Engine.Animation.Characters;
 using FlickerVoid.Engine.Animation.Skeletons;
+using FlickerVoid.Engine.Rendering.Meshes;
 using FlickerVoid.Engine.Runtime.Components;
 
 namespace FlickerVoid.Editor.Core.Characters;
 
 /// <summary>
 /// What the Character Tool draws over its character in the viewport (board 1's overlay buttons): the joints and their names, the
-/// sockets, the footprints, the IK targets, the jiggle chains' cones and the proxies, and the bounds, each shown or not.
+/// sockets, the footprints, the IK targets, the jiggle chains' cones and the proxies, and the bounds, each shown or not, and the
+/// level of detail and skinning it is drawn with.
 /// </summary>
 public sealed partial class CharacterOverlay : ObservableObject
 {
@@ -51,6 +54,54 @@ public sealed partial class CharacterOverlay : ObservableObject
 
     [ObservableProperty]
     public partial bool ShowsBounds { get; set; }
+
+    /// <summary>The levels of detail the viewport can force, Auto first (by size on screen).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Preview))]
+    public partial IReadOnlyList<string> Levels { get; private set; } = ["Auto"];
+
+    /// <summary>The level shown, as its place in <see cref="Levels"/>: 0 is Auto, 1 the model itself.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Preview))]
+    public partial int LevelIndex { get; set; }
+
+    /// <summary>The skinning methods, in <see cref="SkinMethod"/>'s order.</summary>
+    public static IReadOnlyList<string> Methods { get; } = ["Dual quaternion", "Linear", "Mixed"];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Preview))]
+    public partial int MethodIndex { get; set; }
+
+    /// <summary>The level of detail and skinning the character is drawn with.</summary>
+    public MeshPreview Preview
+    {
+        get
+        {
+            int method = Math.Clamp(MethodIndex, 0, Methods.Count - 1);
+            return new MeshPreview(LevelIndex - 1, (SkinMethod)method);
+        }
+    }
+
+    /// <summary>Offers the file's levels of detail and shows its own skinning.</summary>
+    public void Choose(CharacterFile file)
+    {
+        OfferLevels(file);
+        MethodIndex = (int)file.Skinning.Method;
+    }
+
+    /// <summary>Offers the file's levels of detail, keeping the one shown while it still is.</summary>
+    public void OfferLevels(CharacterFile file)
+    {
+        List<string> levels = ["Auto"];
+        for (int level = 0; level <= file.Lods.Count; level++)
+        {
+            levels.Add(level.ToString(CultureInfo.InvariantCulture));
+        }
+
+        int shown = LevelIndex;
+        Levels = levels;
+        LevelIndex = shown < levels.Count ? shown : 0;
+    }
 
     /// <summary>The names the last draw placed, for the viewport to show over it.</summary>
     public IReadOnlyList<CharacterLabel> Labels => _labels;

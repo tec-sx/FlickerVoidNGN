@@ -2,6 +2,7 @@ using System.Numerics;
 
 using FlickerVoid.Editor.Core.Characters;
 using FlickerVoid.Engine.Animation.Characters;
+using FlickerVoid.Engine.Rendering.Meshes;
 using FlickerVoid.Engine.Runtime.Components;
 
 namespace FlickerVoid.Editor.Core.Tests.Characters;
@@ -88,5 +89,21 @@ public sealed class CharacterOverlayTests
 
         jiggle.Should().BeGreaterThan(0);
         bounds.Should().Be(12 * 6, "twelve edges");
+    }
+
+    [Fact]
+    public void TheLevelAndSkinningChosenAreTheMeshPreviewAndTheFileGivesTheirChoices()
+    {
+        _builder.File.Lods.Add(new CharacterLod());
+        _builder.File.Lods.Add(new CharacterLod());
+        _builder.File.Skinning.Method = SkinMethod.Linear;
+
+        _builder.Overlay.Choose(_builder.File);
+
+        _builder.Overlay.Levels.Should().Equal("Auto", "0", "1", "2");
+        _builder.Overlay.Preview.Should().Be(new MeshPreview(-1, SkinMethod.Linear));
+        _builder.Overlay.LevelIndex = 2;
+        _builder.Overlay.MethodIndex = 0;
+        _builder.Overlay.Preview.Should().Be(new MeshPreview(1, SkinMethod.DualQuaternion));
     }
 }

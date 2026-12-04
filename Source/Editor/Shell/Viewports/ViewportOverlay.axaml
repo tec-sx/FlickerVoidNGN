@@ -86,6 +86,11 @@
         <ToggleButton Classes="viewportIcon" IsChecked="{Binding ShowsBounds}" ToolTip.Tip="Bounds">
           <PathIcon Data="{x:Static shell:LucideIcons.Fit}" />
         </ToggleButton>
+        <Border Classes="vsep" />
+        <TextBlock Text="LOD" Classes="faint" VerticalAlignment="Center" Margin="6,0,0,0" />
+        <ComboBox Classes="viewportSnap" ItemsSource="{Binding Levels}" SelectedIndex="{Binding LevelIndex}" ToolTip.Tip="Level of detail" />
+        <Border Classes="vsep" />
+        <ComboBox Classes="viewportSnap" ItemsSource="{x:Static characters:CharacterOverlay.Methods}" SelectedIndex="{Binding MethodIndex}" ToolTip.Tip="Skinning" />
       </StackPanel>
     </Border>
     <!-- The character's names over the view: joints, sockets and IK targets. -->

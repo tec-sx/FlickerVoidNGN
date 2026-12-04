@@ -11,6 +11,7 @@ using FlickerVoid.Engine.Animation.Characters;
 using FlickerVoid.Engine.Animation.Frames;
 using FlickerVoid.Engine.Animation.Skeletons;
 using FlickerVoid.Engine.Rendering.Cameras;
+using FlickerVoid.Engine.Rendering.Meshes;
 using FlickerVoid.Engine.Runtime.Components;
 
 namespace FlickerVoid.Editor.Viewports;
@@ -36,6 +37,11 @@ public sealed partial class ViewportViewModel
     {
         _characterFile = file;
         _characterFeet = feet;
+        CharacterFile shown = file();
+        CharacterOverlay.Choose(shown);
+        CharacterOverlay.PropertyChanged -= HandleCharacterOverlayChanged;
+        CharacterOverlay.PropertyChanged += HandleCharacterOverlayChanged;
+        PreviewCharacter();
         OnPropertyChanged(nameof(IsCharacter));
     }
 
@@ -43,6 +49,7 @@ public sealed partial class ViewportViewModel
     {
         _characterFile = null;
         _characterFeet = null;
+        CharacterOverlay.PropertyChanged -= HandleCharacterOverlayChanged;
         CharacterLabels.Clear();
         OnPropertyChanged(nameof(IsCharacter));
     }
@@ -67,8 +74,40 @@ public sealed partial class ViewportViewModel
         }
 
         CharacterFile shown = file();
+        if (CharacterOverlay.Levels.Count != shown.Lods.Count + 2)
+        {
+            CharacterOverlay.OfferLevels(shown);
+        }
+
         CharacterFeetPlanted planted = feet();
         CharacterOverlay.Draw(overlay, shown, skeleton, pose, place, planted);
+    }
+
+    private void HandleCharacterOverlayChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(CharacterOverlay.Preview))
+        {
+            PreviewCharacter();
+        }
+    }
+
+    /// <summary>Draws the character at the level of detail and with the skinning the character bar chose.</summary>
+    private void PreviewCharacter()
+    {
+        if (Creator is not { } creator)
+        {
+            return;
+        }
+
+        World world = Scene.Game.World;
+        MeshPreview preview = CharacterOverlay.Preview;
+        if (world.Has<MeshPreview>(creator.Root))
+        {
+            world.Set(creator.Root, preview);
+            return;
+        }
+
+        world.Add(creator.Root, preview);
     }
 
     /// <summary>Places the names the last draw gave beside their points, the ones behind the camera left out.</summary>
