@@ -1,0 +1,66 @@
+using System.Text.Json.Nodes;
+
+using FlickerVoid.Editor.Assets.Characters;
+using FlickerVoid.Engine.Runtime.Content;
+
+namespace FlickerVoid.Editor.Assets.Tests.Characters;
+
+/// <summary>Builds character files in a temporary content folder, edited through the editor's unsaved content; deleted when disposed.</summary>
+internal sealed class CharacterDocumentTestsBuilder : IDisposable
+{
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "fv-character-" + Guid.NewGuid().ToString("N"));
+
+    public CharacterDocumentTestsBuilder()
+    {
+        Directory.CreateDirectory(_folder);
+        Disk = new ContentManager(_folder);
+        Content = new UnsavedContent(Disk);
+    }
+
+    public ContentManager Disk { get; }
+
+    public UnsavedContent Content { get; }
+
+    /// <summary>A humanoid on dual quaternions with up to eight weights, and a hero extending it with a coat.</summary>
+    public CharacterDocumentTestsBuilder WithHumanoidAndHero()
+    {
+        WithFile("Characters/Humanoid.fvcharacter", """
+            {
+              "$format": 1,
+              "skeleton": "Engine/Animation/Humanoid.fvskeleton",
+              "parts": { "Body": { "kind": "Skin", "mesh": "Characters/Body.glb" } },
+              "skinning": { "method": "DualQuaternion", "maxWeights": 8 }
+            }
+            """);
+        WithFile("Characters/Hero.fvcharacter", """
+            {
+              "$format": 1,
+              "extends": "Characters/Humanoid.fvcharacter",
+              "parts": { "Coat": { "kind": "Skin", "mesh": "Characters/Coat.glb" } }
+            }
+            """);
+        return this;
+    }
+
+    public CharacterDocumentTestsBuilder WithFile(string path, string text)
+    {
+        string fullPath = Path.Combine(_folder, path);
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        File.WriteAllText(fullPath, text);
+        return this;
+    }
+
+    public CharacterDocument Open(string path) => new(Content, path);
+
+    /// <summary>The file's own JSON as the editor holds it, unsaved edits included.</summary>
+    public JsonObject ReadHeld(string path)
+    {
+        byte[] bytes = Content.Read(path);
+        return JsonNode.Parse(bytes)!.AsObject();
+    }
+
+    public void Dispose()
+    {
+        Directory.Delete(_folder, recursive: true);
+    }
+}
