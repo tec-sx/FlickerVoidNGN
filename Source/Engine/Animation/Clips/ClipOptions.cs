@@ -18,6 +18,6 @@ public sealed record ClipOptions
 
     public IReadOnlyList<ClipEvent> Events { get; init; } = [];
 
-    /// <summary>Curves from the clip's file, as keys of time and value, sampled at the clip's frames.</summary>
-    public IReadOnlyDictionary<string, IReadOnlyList<(float Time, float Value)>> Curves { get; init; } = new Dictionary<string, IReadOnlyList<(float Time, float Value)>>();
+    /// <summary>Curves from the clip's file, as keys, sampled at the clip's frames.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<CurveKey>> Curves { get; init; } = new Dictionary<string, IReadOnlyList<CurveKey>>();
 }

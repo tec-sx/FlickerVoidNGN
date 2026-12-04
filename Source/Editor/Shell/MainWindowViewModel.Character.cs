@@ -5,6 +5,7 @@ using Arch.Core;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 using FlickerVoid.Editor.Assets.Characters;
+using FlickerVoid.Editor.Assets.Clips;
 using FlickerVoid.Editor.Core.Creators;
 using FlickerVoid.Editor.Core.Undo;
 using FlickerVoid.Engine.Animation.Animators;
@@ -94,13 +95,25 @@ public sealed partial class MainWindowViewModel
         }
 
         Character = null;
+        HideContext(ClipTab);
         HideContext(CharacterTab);
     }
 
     /// <summary>Shows the character again when an undo, a discard or a change on disk put other contents in its file.</summary>
     private void ShowCharacter(string fullPath)
     {
-        if (Character is not { } tool || !IsPath(tool.Document.Path, fullPath))
+        if (Character is not { } tool)
+        {
+            return;
+        }
+
+        if (tool.Clip is { } clip && IsPath(clip.Path, fullPath))
+        {
+            ReloadClip(clip);
+            return;
+        }
+
+        if (!IsPath(tool.Document.Path, fullPath))
         {
             return;
         }
@@ -115,9 +128,38 @@ public sealed partial class MainWindowViewModel
         }
     }
 
-    /// <summary>Plays the clip chosen in the explorer on the character in the viewport.</summary>
+    private void ShowClip()
+    {
+        if (Character?.Clip is null)
+        {
+            HideContext(ClipTab);
+            return;
+        }
+
+        ShowContext(ClipTab);
+    }
+
+    private void ReloadClip(ClipToolViewModel clip)
+    {
+        try
+        {
+            clip.Document.Reload();
+        }
+        catch (InvalidDataException exception)
+        {
+            Viewport.Status = $"Can't read {clip.Path}: {exception.Message}";
+        }
+    }
+
+    /// <summary>Plays the clip chosen in the explorer on the character in the viewport, and shows its Clip tab.</summary>
     private void HandleCharacterChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(CharacterToolViewModel.Clip))
+        {
+            ShowClip();
+            return;
+        }
+
         if (e.PropertyName != nameof(CharacterToolViewModel.PlayingTake) || Character is not { } tool || Viewport.Creator is not { } creator)
         {
             return;

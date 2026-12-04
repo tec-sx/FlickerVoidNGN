@@ -38,6 +38,9 @@ public sealed class ClipFile
 
     public List<string> Tags { get; set; } = [];
 
+    /// <summary>The windows in which a joint is bent toward a target.</summary>
+    public List<ClipFileWarp> Warps { get; set; } = [];
+
     /// <summary>The compression preset: <c>Body</c> (1 mm, the default), <c>Fine</c> (0.25 mm) or <c>Crowd</c> (4 mm).</summary>
     public string Compression { get; set; } = CompressionSettings.Body.Name;
 
@@ -64,10 +67,10 @@ public sealed class ClipFile
         Dictionary<string, float> joints = new(Joints, StringComparer.Ordinal);
         CompressionSettings compression = preset with { Joints = joints };
         List<ClipEvent> events = [.. Events.Select(static entry => new ClipEvent(entry.Name, entry.Time))];
-        Dictionary<string, IReadOnlyList<(float Time, float Value)>> curves = new(StringComparer.Ordinal);
+        Dictionary<string, IReadOnlyList<CurveKey>> curves = new(StringComparer.Ordinal);
         foreach ((string name, List<ClipFileKey> keys) in Curves)
         {
-            List<(float Time, float Value)> values = [.. keys.Select(static key => (key.Time, key.Value))];
+            List<CurveKey> values = [.. keys.Select(static key => new CurveKey(key.Time, key.Value, key.Shape))];
             curves.Add(name, values);
         }
 

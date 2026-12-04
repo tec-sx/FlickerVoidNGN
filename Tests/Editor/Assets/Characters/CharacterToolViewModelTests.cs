@@ -71,6 +71,8 @@ public sealed class CharacterToolViewModelTests : IDisposable
 
         tool.PlayingTake.Should().Be("Run");
         tool.PlayingClip.Should().Be("Animations/Hero/Run.fvclip");
+        tool.Clip!.Name.Should().Be("Run");
+        tool.Clip.Loop.Should().BeTrue();
     }
 
     [Fact]

@@ -1,0 +1,46 @@
+using FlickerVoid.Editor.Assets.Clips;
+using FlickerVoid.Engine.Runtime.Content;
+
+namespace FlickerVoid.Editor.Assets.Tests.Clips;
+
+/// <summary>Builds clip files in a temporary content folder, edited through the editor's unsaved content; deleted when disposed.</summary>
+internal sealed class ClipToolViewModelTestsBuilder : IDisposable
+{
+    public const string OpenDoor = "Animations/Hero/OpenDoor.fvclip";
+
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "fv-clip-" + Guid.NewGuid().ToString("N"));
+
+    public ClipToolViewModelTestsBuilder()
+    {
+        Directory.CreateDirectory(_folder);
+        Disk = new ContentManager(_folder);
+        Content = new UnsavedContent(Disk);
+    }
+
+    public ContentManager Disk { get; }
+
+    public UnsavedContent Content { get; }
+
+    /// <summary>A door opening, from a take of the hero's model, not looping, with a footstep and a curve.</summary>
+    public ClipToolViewModelTestsBuilder WithOpenDoor()
+    {
+        string fullPath = Path.Combine(_folder, OpenDoor);
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        File.WriteAllText(fullPath, """
+            {
+              "source": "Characters/Hero.glb#OpenDoor",
+              "loop": false,
+              "events": [ { "name": "Footstep.Left", "time": 1.5 }, { "name": "Footstep.Right", "time": 0.2 } ],
+              "curves": { "IK.Arm.Right": [ { "time": 0, "value": 0 }, { "time": 1.05, "value": 1 } ] }
+            }
+            """);
+        return this;
+    }
+
+    public ClipToolViewModel Open() => new(Content, OpenDoor);
+
+    public void Dispose()
+    {
+        Directory.Delete(_folder, recursive: true);
+    }
+}

@@ -189,6 +189,23 @@ public class ClipCompressorTests
         pose.Channels[0].Should().Be(0);
     }
 
+    [Theory]
+    [InlineData(KeyShape.Linear, 0.2f)]
+    [InlineData(KeyShape.Smooth, 0.104f)]
+    [InlineData(KeyShape.Step, 0)]
+    public void RunsAFilesCurveFromAKeyToTheNextByTheKeysShape(KeyShape shape, float expected)
+    {
+        CurveKey[] keys = [new CurveKey(0, 0, shape), new CurveKey(1, 1, KeyShape.Linear)];
+        Dictionary<string, IReadOnlyList<CurveKey>> curves = new() { ["Look.Weight"] = keys };
+        Clip clip = _builder.WithBob("pelvis", 0.05f).WithOptions(new ClipOptions { Curves = curves }).Build();
+        Body body = _builder.CreateBody("Look.Weight");
+        PoseBuffer pose = body.CreatePose();
+
+        ClipSampler.Sample(new ClipBinding(clip, body), 0.2f, pose);
+
+        pose.Channels[0].Should().BeApproximately(expected, 1e-3f);
+    }
+
     [Fact]
     public void LeavesAtRestTheJointsAMaskWeighsAtNothing()
     {

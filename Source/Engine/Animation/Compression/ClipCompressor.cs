@@ -680,7 +680,7 @@ public static class ClipCompressor
                 curves.Add(new ClipCurve(name, values));
             }
 
-            foreach ((string name, IReadOnlyList<(float Time, float Value)> keys) in _options.Curves)
+            foreach ((string name, IReadOnlyList<CurveKey> keys) in _options.Curves)
             {
                 float[] values = new float[_raw.FrameCount];
                 for (int frame = 0; frame < values.Length; frame++)
@@ -695,7 +695,7 @@ public static class ClipCompressor
             return [.. curves];
         }
 
-        private static float Evaluate(IReadOnlyList<(float Time, float Value)> keys, float time)
+        private static float Evaluate(IReadOnlyList<CurveKey> keys, float time)
         {
             if (keys.Count == 0)
             {
@@ -711,15 +711,30 @@ public static class ClipCompressor
             {
                 if (time <= keys[key].Time)
                 {
-                    (float startTime, float startValue) = keys[key - 1];
-                    (float endTime, float endValue) = keys[key];
-                    float span = endTime - startTime;
-                    float amount = span > 0 ? (time - startTime) / span : 1;
-                    return startValue + ((endValue - startValue) * amount);
+                    CurveKey start = keys[key - 1];
+                    CurveKey end = keys[key];
+                    float span = end.Time - start.Time;
+                    float amount = span > 0 ? (time - start.Time) / span : 1;
+                    float shaped = Shape(start.Shape, amount);
+                    return start.Value + ((end.Value - start.Value) * shaped);
                 }
             }
 
             return keys[^1].Value;
+        }
+
+        /// <summary>How far along the way from a key to the next the value is, by the key's shape.</summary>
+        private static float Shape(KeyShape shape, float amount)
+        {
+            switch (shape)
+            {
+                case KeyShape.Smooth:
+                    return amount * amount * (3 - (2 * amount));
+                case KeyShape.Step:
+                    return amount >= 1 ? 1 : 0;
+                default:
+                    return amount;
+            }
         }
     }
 }

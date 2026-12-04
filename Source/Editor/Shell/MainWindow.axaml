@@ -8,6 +8,7 @@
         xmlns:inspectorCore="using:FlickerVoid.Editor.Core.Inspector"
         xmlns:assets="using:FlickerVoid.Editor.Assets"
         xmlns:models="using:FlickerVoid.Editor.Assets.Models"
+        xmlns:clipViews="using:FlickerVoid.Editor.Assets.Clips"
         xmlns:characters="using:FlickerVoid.Editor.Assets.Characters"
         xmlns:viewports="using:FlickerVoid.Editor.Viewports"
         xmlns:music="using:FlickerVoid.Editor.Music"
@@ -395,6 +396,17 @@
                 </StackPanel>
               </TabItem.Header>
               <characters:CharacterToolView DataContext="{Binding Character}" />
+            </TabItem>
+            <TabItem IsVisible="{Binding ShowsClip}">
+              <TabItem.Header>
+                <StackPanel Classes="tabHeader">
+                  <PathIcon Data="{x:Static shell:LucideIcons.Film}" />
+                  <TextBlock Text="Clip" />
+                </StackPanel>
+              </TabItem.Header>
+              <Panel>
+                <clipViews:ClipToolView DataContext="{Binding Character.Clip, FallbackValue={x:Null}}" Joints="{Binding $parent[Panel].((shell:MainWindowViewModel)DataContext).Character.JointNames, FallbackValue={x:Null}}" />
+              </Panel>
             </TabItem>
           </TabControl>
         </Panel>

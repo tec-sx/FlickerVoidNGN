@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 using FlickerVoid.Editor.Assets.Characters.Prototypes;
+using FlickerVoid.Editor.Assets.Clips;
 using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Serialization;
 using FlickerVoid.Engine.Animation.Skeletons;
@@ -113,6 +114,14 @@ public sealed partial class CharacterToolViewModel : ObservableObject
     [ObservableProperty]
     public partial IReadOnlyList<string> JointNames { get; private set; } = [];
 
+    /// <summary>The Clip tab over the clip chosen in the explorer, or null.</summary>
+    [ObservableProperty]
+    public partial ClipToolViewModel? Clip { get; private set; }
+
+    /// <summary>Why the chosen clip can't be shown, or empty.</summary>
+    [ObservableProperty]
+    public partial string ClipProblem { get; private set; } = "";
+
     /// <summary>The clip the viewport plays, or null.</summary>
     [ObservableProperty]
     public partial string? PlayingClip { get; private set; }
@@ -180,6 +189,16 @@ public sealed partial class CharacterToolViewModel : ObservableObject
 
         PlayingClip = item.Path;
         PlayingTake = ReadTake(item.Path);
+        try
+        {
+            Clip = new ClipToolViewModel(_content, item.Path);
+            ClipProblem = "";
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException)
+        {
+            Clip = null;
+            ClipProblem = exception.Message;
+        }
     }
 
     private static List<CharacterExplorerItem> ListJoints(SkeletonFile? skeleton)
