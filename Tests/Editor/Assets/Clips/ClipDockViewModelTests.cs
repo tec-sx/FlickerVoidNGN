@@ -131,5 +131,26 @@ public sealed class ClipDockViewModelTests : IDisposable
         dock.IsPlanted("Left").Should().BeTrue();
     }
 
+    [Fact]
+    public void TheCompressionTabIsMadeTheFirstTimeItShows()
+    {
+        ClipToolViewModel clip = _builder.WithOpenDoor().Open();
+        int made = 0;
+        ClipDockViewModel dock = new(clip, () =>
+        {
+            made++;
+            return _builder.OpenCompression(clip);
+        });
+
+        dock.Compression.Should().BeNull();
+        dock.ShowsCompression = true;
+        dock.ShowsCompression = false;
+        dock.ShowsCompression = true;
+
+        made.Should().Be(1);
+        dock.Compression.Should().NotBeNull();
+        dock.ShowsLanes.Should().BeFalse();
+    }
+
     public void Dispose() => _builder.Dispose();
 }

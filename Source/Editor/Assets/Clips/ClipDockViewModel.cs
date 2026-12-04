@@ -28,10 +28,12 @@ public sealed partial class ClipDockViewModel : ObservableObject, ITransport, IT
     private bool _showing;
     private Clip? _measured;
     private IReadOnlyList<ClipFootstep> _footsteps = [];
+    private readonly Func<ClipCompressionViewModel>? _makeCompression;
 
-    public ClipDockViewModel(ClipToolViewModel clip)
+    public ClipDockViewModel(ClipToolViewModel clip, Func<ClipCompressionViewModel>? makeCompression = null)
     {
         _clip = clip;
+        _makeCompression = makeCompression;
         _history = clip.Document.History;
         Timeline = new TimelineViewModel(new SecondScale()) { Editor = this, FitInset = 8 };
         Timeline.SelectionChanged += HandleTimelineSelectionChanged;
@@ -45,13 +47,27 @@ public sealed partial class ClipDockViewModel : ObservableObject, ITransport, IT
 
     public TimelineViewModel Timeline { get; }
 
+    /// <summary>Whether the dock shows the Compression tab in place of the clip's lanes.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsLanes))]
+    public partial bool ShowsCompression { get; set; }
+
+    public bool ShowsLanes => !ShowsCompression;
+
+    /// <summary>The Compression tab, made the first time it shows, as it compresses the source with every preset.</summary>
+    [ObservableProperty]
+    public partial ClipCompressionViewModel? Compression { get; private set; }
+
+    /// <summary>Where the playhead stands across the clip, from 0 to 1, for the Compression tab's lanes.</summary>
+    public double Progress => Duration > 0 ? Time / Duration : 0;
+
     public string Name => _clip.Name;
 
     /// <summary>The clip's length: the built clip's, else the latest event, window or key, at least a second.</summary>
     public double Duration { get; private set; } = 1;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PositionText), nameof(TimeText), nameof(FrameText))]
+    [NotifyPropertyChangedFor(nameof(PositionText), nameof(TimeText), nameof(FrameText), nameof(Progress))]
     public partial double Time { get; private set; }
 
     [ObservableProperty]
@@ -268,6 +284,14 @@ public sealed partial class ClipDockViewModel : ObservableObject, ITransport, IT
         Timeline.Invalidate();
         OnPropertyChanged(nameof(Duration));
         OnPropertyChanged(nameof(FrameText));
+    }
+
+    partial void OnShowsCompressionChanged(bool value)
+    {
+        if (value && Compression is null && _makeCompression is not null)
+        {
+            Compression = _makeCompression();
+        }
     }
 
     /// <summary>Whether the foot on the side ("Left" or "Right") is on the ground at the dock's time, as the built clip's footsteps measure it.</summary>

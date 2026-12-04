@@ -209,7 +209,7 @@ public sealed partial class CharacterToolViewModel : ObservableObject
         {
             ClipToolViewModel clip = new(_content, item.Path);
             Clip = clip;
-            ClipDock = new ClipDockViewModel(clip) { IsLooping = clip.Loop };
+            ClipDock = new ClipDockViewModel(clip, () => MakeCompression(clip)) { IsLooping = clip.Loop };
             ClipProblem = "";
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException)
@@ -276,6 +276,12 @@ public sealed partial class CharacterToolViewModel : ObservableObject
         }
 
         PlayingTake = _chosenTake;
+    }
+
+    /// <summary>The Compression tab over the clip, compressing its source take as the builder reads it.</summary>
+    private ClipCompressionViewModel MakeCompression(ClipToolViewModel clip)
+    {
+        return new ClipCompressionViewModel(_content, clip, () => ClipSource.Read(_content, clip.Document.File));
     }
 
     private string? ReadTake(string clip)
