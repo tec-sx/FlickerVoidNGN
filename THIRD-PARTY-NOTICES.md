@@ -98,6 +98,12 @@ https://github.com/elalish/manifold (v3.5.5)
 
 Used in: `Source/Native/Manifold` and `Source/Editor/Core/Meshes/Booleans` (the editor's mesh Booleans call its C binding). Nothing of it is in this repository: the build scripts fetch and build it. Licensed under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0), Copyright The Manifold Authors.
 
+## meshoptimizer
+
+https://github.com/zeux/meshoptimizer (v1.2)
+
+Used in: `Source/Native/MeshOptimizer` and `Source/Tools/Builder/Models` (the builder's simplified levels of detail call its C interface). Nothing of it is in this repository: the build scripts fetch and build it. Licensed under the [MIT License](https://opensource.org/licenses/MIT), Copyright (c) Arseny Kapoulkine.
+
 ## NVorbis
 
 `Source/Engine/Audio` decodes Ogg Vorbis files through the NVorbis package.

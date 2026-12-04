@@ -12,13 +12,13 @@ namespace FlickerVoid.Tools.Builder.Models;
 /// <summary>
 /// Bakes a glTF model (.glb, or .gltf with the buffers and images it names) into <c>Name.fvmodel</c>, which the game loads
 /// without parsing glTF or decoding images, and a skinned one's rig, its skin's reach and takes into <c>Name.fvrig</c>, as its
-/// <c>Name.glb.fvimport</c> settings say when it has them.
+/// <c>Name.glb.fvimport</c> settings say when it has them, with simplified levels of detail when they ask for them.
 /// </summary>
 public sealed class ModelImporter : IAssetImporter
 {
     public string Name => "Model";
 
-    public int Version => 8;
+    public int Version => 9;
 
     public IReadOnlyList<string> Extensions { get; } = [".glb", ".gltf"];
 
@@ -34,7 +34,8 @@ public sealed class ModelImporter : IAssetImporter
         context.AddDependency(settingsPath);
         ModelImportSettings settings = ReadSettings(settingsPath);
         ModelRoot root = GltfImporter.Open(context.SourceFullPath);
-        ModelData model = GltfImporter.Import(root, settings, context.Textures);
+        ModelData baked = GltfImporter.Import(root, settings, context.Textures);
+        ModelData model = AddSimplifiedLevels(baked, settings.Lods);
         string outputPath = Path.ChangeExtension(context.SourcePath, ".fvmodel");
         string fullOutputPath = context.GetOutputPath(outputPath);
         using (FileStream output = File.Create(fullOutputPath))
@@ -54,6 +55,40 @@ public sealed class ModelImporter : IAssetImporter
         string fullRigPath = context.GetOutputPath(rigPath);
         using FileStream rigOutput = File.Create(fullRigPath);
         RigFile.Write(rig, rigOutput);
+    }
+
+    /// <summary>A simplified copy of each part without levels of its own for each share kept, after the parts.</summary>
+    internal static ModelData AddSimplifiedLevels(ModelData model, IReadOnlyList<float> lods)
+    {
+        if (lods.Count == 0)
+        {
+            return model;
+        }
+
+        HashSet<string> authored = [];
+        foreach (MeshPart part in model.Parts)
+        {
+            if (MeshLods.ReadLevel(part.Nodes, out string name) > 0)
+            {
+                authored.Add(name);
+            }
+        }
+
+        List<MeshPart> parts = [.. model.Parts];
+        for (int level = 1; level <= lods.Count; level++)
+        {
+            foreach (MeshPart part in model.Parts)
+            {
+                int partLevel = MeshLods.ReadLevel(part.Nodes, out string name);
+                if (partLevel == 0 && !authored.Contains(name))
+                {
+                    MeshPart simplified = MeshSimplifier.Simplify(part, lods[level - 1], level);
+                    parts.Add(simplified);
+                }
+            }
+        }
+
+        return model with { Parts = parts };
     }
 
     /// <summary>

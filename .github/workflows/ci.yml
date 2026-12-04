@@ -51,6 +51,11 @@ jobs:
         shell: bash
         run: |
           if [ "$RUNNER_OS" = "Windows" ]; then pwsh -File Source/Native/Manifold/build.ps1; else bash Source/Native/Manifold/build.sh; fi
+      # The builder's simplified levels of detail: its tests need the library.
+      - name: Build meshoptimizer, the mesh simplifier
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then pwsh -File Source/Native/MeshOptimizer/build.ps1; else bash Source/Native/MeshOptimizer/build.sh; fi
       - name: Build the engine and the samples, and pack the engine
         shell: bash
         run: |
