@@ -42,6 +42,7 @@ public sealed partial class CharacterToolViewModel : ObservableObject
         }
 
         Explorer = new CharacterExplorerViewModel(content, clips);
+        ClipPicker = new ClipPickerViewModel(content, clips);
         Explorer.PropertyChanged += HandleExplorerChanged;
         document.Changed += Refresh;
         Refresh();
@@ -91,6 +92,9 @@ public sealed partial class CharacterToolViewModel : ObservableObject
     public CharacterJiggleViewModel Jiggle { get; }
 
     public CharacterPartsViewModel Parts { get; }
+
+    /// <summary>The clip picker every clip field of the tool opens.</summary>
+    public ClipPickerViewModel ClipPicker { get; }
 
     /// <summary>The joint picker every joint list of the tool opens.</summary>
     public JointPickerViewModel JointPicker { get; }

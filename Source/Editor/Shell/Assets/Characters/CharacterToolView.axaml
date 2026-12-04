@@ -241,7 +241,17 @@
                 </Panel>
               </controls:PanelRow>
               <controls:PanelRow Label="Poses">
-                <TextBox Text="{Binding Poses}" />
+                <Button x:Name="LookPosesButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <PathIcon Classes="small muted" Data="{x:Static shell:LucideIcons.Grid}" />
+                    <TextBlock Text="{Binding PosesName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <Button.Flyout>
+                    <Flyout Placement="BottomEdgeAlignedLeft">
+                      <characters:ClipPickerView DataContext="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).ClipPicker}" Tapped="HandleLookPosesTapped" />
+                    </Flyout>
+                  </Button.Flyout>
+                </Button>
               </controls:PanelRow>
               <ItemsControl ItemsSource="{Binding LookJoints}">
                 <ItemsControl.ItemTemplate>

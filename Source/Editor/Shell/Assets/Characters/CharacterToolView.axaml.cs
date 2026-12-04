@@ -14,6 +14,7 @@ public sealed partial class CharacterToolView : UserControl
     private readonly Button _addDropMask;
     private readonly Button _addKeepJoint;
     private readonly Button _addLookJoint;
+    private readonly Button _lookPoses;
     private readonly Button _addJiggleJoint;
     private readonly TextBox _partName;
     private readonly Button _addHide;
@@ -27,6 +28,7 @@ public sealed partial class CharacterToolView : UserControl
         _addDropMask = this.GetControl<Button>("AddDropMask");
         _addKeepJoint = this.GetControl<Button>("AddKeepJoint");
         _addLookJoint = this.GetControl<Button>("AddLookJoint");
+        _lookPoses = this.GetControl<Button>("LookPosesButton");
         _addJiggleJoint = this.GetControl<Button>("AddJiggleJoint");
         _partName = this.GetControl<TextBox>("PartName");
         _addHide = this.GetControl<Button>("AddHide");
@@ -87,6 +89,17 @@ public sealed partial class CharacterToolView : UserControl
 
         tool.Ik.AddLookJoint(joint);
         _addLookJoint.Flyout?.Hide();
+    }
+
+    private void HandleLookPosesTapped(object? sender, TappedEventArgs e)
+    {
+        if (Tool is not { } tool || sender is not ClipPickerView { Picked: string path })
+        {
+            return;
+        }
+
+        tool.Ik.Poses = path;
+        _lookPoses.Flyout?.Hide();
     }
 
     private void HandleJiggleJointTapped(object? sender, TappedEventArgs e)

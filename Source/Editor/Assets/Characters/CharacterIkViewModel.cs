@@ -92,6 +92,9 @@ public sealed partial class CharacterIkViewModel(CharacterDocument document) : O
         set => SetIk(value, value == Poses, "look", "poses");
     }
 
+    /// <summary>The name of the blend space or clip the look poses come from.</summary>
+    public string PosesName => Path.GetFileNameWithoutExtension(Poses);
+
     public ObservableCollection<CharacterShareRow> LookJoints { get; } = [];
 
     /// <summary>The limbs the feet are, which the Left and Right lists offer.</summary>

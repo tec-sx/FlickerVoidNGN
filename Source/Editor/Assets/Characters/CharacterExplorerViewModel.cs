@@ -54,8 +54,8 @@ public sealed partial class CharacterExplorerViewModel : ObservableObject
 
     partial void OnFilterChanged(string value) => Refresh();
 
-    /// <summary>Adds the folder's folders and clips matching the filter, and gives how many clips it added.</summary>
-    private static int AddFolder(List<CharacterExplorerItem> items, string fullPath, string path, int depth, string filter)
+    /// <summary>Adds the folder's folders and clips matching the filter, each clip with its length, and gives how many clips it added.</summary>
+    private int AddFolder(List<CharacterExplorerItem> items, string fullPath, string path, int depth, string filter)
     {
         int count = 0;
         string[] folders = Directory.GetDirectories(fullPath);
@@ -93,12 +93,14 @@ public sealed partial class CharacterExplorerViewModel : ObservableObject
 
             if (name.EndsWith(ClipFile.Extension, StringComparison.OrdinalIgnoreCase))
             {
-                items.Add(new CharacterExplorerItem(shown, inner, IsFolder: false, depth, "Film", ""));
+                ClipSummary summary = ClipSummary.Read(_content, inner);
+                items.Add(new CharacterExplorerItem(shown, inner, IsFolder: false, depth, "Film", summary.Detail));
                 count++;
             }
             else if (name.EndsWith(BlendSpaceFile.Extension, StringComparison.OrdinalIgnoreCase))
             {
-                items.Add(new CharacterExplorerItem(shown, inner, IsFolder: false, depth, "Grid", ""));
+                ClipSummary summary = ClipSummary.Read(_content, inner);
+                items.Add(new CharacterExplorerItem(shown, inner, IsFolder: false, depth, "Grid", summary.Detail));
                 count++;
             }
         }
