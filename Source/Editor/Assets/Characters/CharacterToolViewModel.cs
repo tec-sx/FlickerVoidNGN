@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using FlickerVoid.Editor.Assets.Characters.Prototypes;
 using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Serialization;
+using FlickerVoid.Engine.Animation.Skeletons;
 
 namespace FlickerVoid.Editor.Assets.Characters;
 
@@ -24,6 +25,8 @@ public sealed partial class CharacterToolViewModel : ObservableObject
         Name = Path.GetFileNameWithoutExtension(document.Path);
         Files = new CharacterFilesViewModel(document);
         Skinning = new CharacterSkinningViewModel(document);
+        Impulses = new CharacterImpulsesViewModel(document);
+        Bounds = new CharacterBoundsViewModel(document);
         string clips = document.File.Prototype?.Clips ?? "";
         if (clips.Length == 0)
         {
@@ -45,18 +48,30 @@ public sealed partial class CharacterToolViewModel : ObservableObject
 
     /// <summary>The category whose cards the tab shows.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsFiles), nameof(IsSkinning))]
+    [NotifyPropertyChangedFor(nameof(IsFiles), nameof(IsSkinning), nameof(IsImpulses), nameof(IsBounds))]
     public partial CharacterCategory Category { get; set; } = CharacterCategory.Files;
 
     public bool IsFiles => Category == CharacterCategory.Files;
 
     public bool IsSkinning => Category == CharacterCategory.Skinning;
 
+    public bool IsImpulses => Category == CharacterCategory.Impulses;
+
+    public bool IsBounds => Category == CharacterCategory.Bounds;
+
     public CharacterFilesViewModel Files { get; }
 
     public CharacterSkinningViewModel Skinning { get; }
 
+    public CharacterImpulsesViewModel Impulses { get; }
+
+    public CharacterBoundsViewModel Bounds { get; }
+
     public CharacterExplorerViewModel Explorer { get; }
+
+    /// <summary>The joints of the character's skeleton, which the joint lists offer; empty when it can't be read.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<string> JointNames { get; private set; } = [];
 
     /// <summary>The clip the viewport plays, or null.</summary>
     [ObservableProperty]
@@ -71,8 +86,11 @@ public sealed partial class CharacterToolViewModel : ObservableObject
 
     private void Refresh()
     {
+        JointNames = ReadJoints(Document.File.Skeleton);
         Files.Refresh();
         Skinning.Refresh();
+        Impulses.Refresh();
+        Bounds.Refresh();
     }
 
     private void HandleExplorerChanged(object? sender, PropertyChangedEventArgs e)
@@ -89,6 +107,24 @@ public sealed partial class CharacterToolViewModel : ObservableObject
 
         PlayingClip = item.Path;
         PlayingTake = ReadTake(item.Path);
+    }
+
+    private IReadOnlyList<string> ReadJoints(string skeleton)
+    {
+        if (skeleton.Length == 0)
+        {
+            return [];
+        }
+
+        try
+        {
+            SkeletonFile file = _content.Load(skeleton, AnimationJsonContext.Default.SkeletonFile);
+            return [.. file.Joints.Select(static joint => joint.Name)];
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or System.Text.Json.JsonException)
+        {
+            return [];
+        }
     }
 
     private string? ReadTake(string clip)

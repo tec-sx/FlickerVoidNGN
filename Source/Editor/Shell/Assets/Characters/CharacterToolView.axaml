@@ -4,6 +4,7 @@
              xmlns:characters="using:FlickerVoid.Editor.Assets.Characters"
              xmlns:meshes="using:FlickerVoid.Engine.Rendering.Meshes"
              xmlns:controls="using:FlickerVoid.Editor.Controls"
+             xmlns:inspector="using:FlickerVoid.Editor.Inspector"
              x:Class="FlickerVoid.Editor.Assets.Characters.CharacterToolView"
              x:DataType="characters:CharacterToolViewModel">
   <!-- The Character tab (boards 1 and 5): the categories on the rail, the chosen one's cards beside it. -->
@@ -95,6 +96,117 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
+          </controls:PanelCard>
+        </StackPanel>
+        </Panel>
+        <!-- Impulses -->
+        <Panel IsVisible="{Binding IsImpulses}">
+        <StackPanel DataContext="{Binding Impulses}" x:DataType="characters:CharacterImpulsesViewModel">
+          <controls:PanelCard Header="Impulses" Note="{Binding Rows.Count}" Icon="{x:Static shell:LucideIcons.Zap}">
+            <StackPanel>
+              <ListBox Classes="partsTree" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="characters:CharacterImpulseRow">
+                    <DockPanel>
+                      <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Classes="faint small" VerticalAlignment="Center" />
+                      <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+              <Button Classes="addRow" Command="{Binding AddImpulseCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" />
+                  <TextBlock Text="Add impulse" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </controls:PanelCard>
+          <controls:PanelCard Header="{Binding Selected.Name, FallbackValue={x:Null}}" Icon="{x:Static shell:LucideIcons.Zap}"
+                              IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <StackPanel>
+              <controls:PanelRow Label="Name">
+                <TextBox x:Name="ImpulseName" Text="{Binding Selected.Name, Mode=OneWay, FallbackValue={x:Null}}" KeyDown="HandleImpulseNameKeyDown" LostFocus="HandleImpulseNameLostFocus" />
+              </controls:PanelRow>
+              <Grid ColumnDefinitions="*,70,70" ColumnSpacing="6" Margin="10,4,10,2">
+                <TextBlock Text="Joint" Classes="faint small" />
+                <TextBlock Grid.Column="1" Text="Weight" Classes="faint small" />
+                <TextBlock Grid.Column="2" Text="Delay" Classes="faint small" />
+              </Grid>
+              <ItemsControl ItemsSource="{Binding Joints}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="characters:CharacterImpulseJointRow">
+                    <Grid ColumnDefinitions="*,70,70" ColumnSpacing="6" Margin="10,1">
+                      <TextBlock Text="{Binding Joint}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                      <inspector:DragNumberBox Grid.Column="1" Value="{Binding Weight}" Minimum="0" Maximum="1" Step="0.01" />
+                      <Panel Grid.Column="2">
+                        <inspector:DragNumberBox Value="{Binding DelayMs}" Minimum="0" Maximum="1000" Step="5" />
+                        <TextBlock Text="ms" Classes="faint small numberUnit" />
+                      </Panel>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Button x:Name="AddImpulseJoint" Classes="addRow">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" />
+                  <TextBlock Text="Add joint" />
+                </StackPanel>
+                <Button.Flyout>
+                  <Flyout Placement="BottomEdgeAlignedLeft">
+                    <ListBox ItemsSource="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointNames}"
+                             MaxHeight="264" MinWidth="200" Tapped="HandleImpulseJointTapped" />
+                  </Flyout>
+                </Button.Flyout>
+              </Button>
+            </StackPanel>
+          </controls:PanelCard>
+        </StackPanel>
+        </Panel>
+        <!-- Bounds -->
+        <Panel IsVisible="{Binding IsBounds}">
+        <StackPanel DataContext="{Binding Bounds}" x:DataType="characters:CharacterBoundsViewModel">
+          <controls:PanelCard Header="Bounds" Icon="{x:Static shell:LucideIcons.Fit}">
+            <StackPanel>
+              <controls:PanelRow Label="Include">
+                <WrapPanel>
+                  <ItemsControl ItemsSource="{Binding Include}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <Border Classes="chip" Margin="0,0,4,4">
+                          <StackPanel Orientation="Horizontal" Spacing="3">
+                            <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+                            <Button Classes="icon small" Command="{Binding $parent[ItemsControl].((characters:CharacterBoundsViewModel)DataContext).RemoveJointCommand}"
+                                    CommandParameter="{Binding}" ToolTip.Tip="Remove">
+                              <PathIcon Data="{x:Static shell:LucideIcons.Close}" />
+                            </Button>
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <Button x:Name="AddBoundsJoint" Classes="icon small" ToolTip.Tip="Add joint">
+                    <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
+                    <Button.Flyout>
+                      <Flyout Placement="BottomEdgeAlignedLeft">
+                        <ListBox ItemsSource="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointNames}"
+                                 MaxHeight="264" MinWidth="200" Tapped="HandleBoundsJointTapped" />
+                      </Flyout>
+                    </Button.Flyout>
+                  </Button>
+                </WrapPanel>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Extend">
+                <UniformGrid Rows="1" ColumnSpacing="4">
+                  <inspector:DragNumberBox Axis="X" Value="{Binding ExtendX}" Step="0.01" />
+                  <inspector:DragNumberBox Axis="Y" Value="{Binding ExtendY}" Step="0.01" />
+                  <inspector:DragNumberBox Axis="Z" Value="{Binding ExtendZ}" Step="0.01" />
+                </UniformGrid>
+              </controls:PanelRow>
+            </StackPanel>
           </controls:PanelCard>
         </StackPanel>
         </Panel>
