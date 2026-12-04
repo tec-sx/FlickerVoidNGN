@@ -1,0 +1,104 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="using:FlickerVoid.Editor"
+             xmlns:characters="using:FlickerVoid.Editor.Assets.Characters"
+             xmlns:meshes="using:FlickerVoid.Engine.Rendering.Meshes"
+             xmlns:controls="using:FlickerVoid.Editor.Controls"
+             x:Class="FlickerVoid.Editor.Assets.Characters.CharacterToolView"
+             x:DataType="characters:CharacterToolViewModel">
+  <!-- The Character tab (boards 1 and 5): the categories on the rail, the chosen one's cards beside it. -->
+  <DockPanel>
+    <Border DockPanel.Dock="Left" Classes="rail">
+      <ListBox Classes="rail" ItemsSource="{Binding Categories}" SelectedItem="{Binding Category}" ScrollViewer.VerticalScrollBarVisibility="Hidden">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="characters:CharacterCategory">
+            <PathIcon Data="{Binding Converter={x:Static characters:CharacterCategoryIcons.Icon}}" ToolTip.Tip="{Binding}" />
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Border>
+    <ScrollViewer>
+      <StackPanel>
+        <!-- Files -->
+        <Panel IsVisible="{Binding IsFiles}">
+        <StackPanel DataContext="{Binding Files}" x:DataType="characters:CharacterFilesViewModel">
+          <controls:PanelCard Header="Files" Icon="{x:Static shell:LucideIcons.File}">
+            <StackPanel>
+              <controls:PanelRow Label="Extends" IsVisible="{Binding HasExtends}">
+                <TextBlock Text="{Binding Extends}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Skeleton">
+                <TextBlock Text="{Binding Skeleton}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Setup">
+                <TextBlock Text="{Binding Setup}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              </controls:PanelRow>
+            </StackPanel>
+          </controls:PanelCard>
+          <controls:PanelCard Header="Motion maps" Note="{Binding Motions.Count}" Icon="{x:Static shell:LucideIcons.Table}">
+            <ItemsControl ItemsSource="{Binding Motions}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <TextBlock Text="{Binding}" Margin="10,3" TextTrimming="CharacterEllipsis" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </controls:PanelCard>
+          <controls:PanelCard Header="{Binding ChangesHeading}" Note="{Binding Changes.Count}" Icon="{x:Static shell:LucideIcons.Undo}" IsVisible="{Binding HasExtends}">
+            <ItemsControl ItemsSource="{Binding Changes}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="characters:CharacterChangeRow">
+                  <DockPanel Margin="10,1,6,1">
+                    <Button DockPanel.Dock="Right" Classes="icon small" Command="{Binding ResetCommand}" ToolTip.Tip="Reset">
+                      <PathIcon Data="{x:Static shell:LucideIcons.Undo}" />
+                    </Button>
+                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  </DockPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </controls:PanelCard>
+        </StackPanel>
+        <!-- Skinning -->
+        </Panel>
+        <Panel IsVisible="{Binding IsSkinning}">
+        <StackPanel DataContext="{Binding Skinning}" x:DataType="characters:CharacterSkinningViewModel">
+          <controls:PanelCard Header="Skinning" Icon="{x:Static shell:LucideIcons.Mixer}">
+            <StackPanel>
+              <controls:PanelRow Label="Method">
+                <ComboBox ItemsSource="{x:Static characters:CharacterSkinningViewModel.Methods}" SelectedItem="{Binding Method}" HorizontalAlignment="Stretch" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Max weights">
+                <ItemsControl ItemsSource="{Binding WeightChoices}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="characters:CharacterWeightChoice">
+                      <ToggleButton Classes="segment" Content="{Binding Weights}" IsChecked="{Binding IsChosen, Mode=OneWay}"
+                                    Command="{Binding $parent[ItemsControl].((characters:CharacterSkinningViewModel)DataContext).ChooseMaxWeightsCommand}"
+                                    CommandParameter="{Binding Weights}"
+                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </controls:PanelRow>
+            </StackPanel>
+          </controls:PanelCard>
+          <controls:PanelCard Header="Parts" Note="{Binding Parts.Count}" Icon="{x:Static shell:LucideIcons.Cube}">
+            <ItemsControl ItemsSource="{Binding Parts}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="characters:CharacterPartRow">
+                  <controls:PanelRow Label="{Binding Name}">
+                    <TextBlock Text="{Binding Kind}" Classes="muted" VerticalAlignment="Center" />
+                  </controls:PanelRow>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </controls:PanelCard>
+        </StackPanel>
+        </Panel>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

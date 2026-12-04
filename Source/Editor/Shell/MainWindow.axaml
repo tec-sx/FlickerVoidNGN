@@ -387,6 +387,15 @@
                 </ContentControl.DataTemplates>
               </ContentControl>
             </TabItem>
+            <TabItem IsVisible="{Binding ShowsCharacter}">
+              <TabItem.Header>
+                <StackPanel Classes="tabHeader">
+                  <PathIcon Data="{x:Static shell:LucideIcons.Character}" />
+                  <TextBlock Text="Character" ToolTip.Tip="{Binding CreatorHeading}" />
+                </StackPanel>
+              </TabItem.Header>
+              <characters:CharacterToolView DataContext="{Binding Character}" />
+            </TabItem>
           </TabControl>
         </Panel>
         <GridSplitter Grid.Row="1" ResizeDirection="Rows" />
@@ -445,11 +454,21 @@
               <TabItem.Header>
                 <StackPanel Classes="tabHeader">
                   <PathIcon Data="{x:Static shell:LucideIcons.Layers}" />
-                  <TextBlock Text="Parts" />
+                  <TextBlock Text="{Binding PartsTitle}" />
                 </StackPanel>
               </TabItem.Header>
               <Panel>
-                <ListBox ItemsSource="{Binding CreatorParts}" SelectedItem="{Binding CreatorPart}" IsVisible="{Binding !ShowsBuildingParts}" />
+                <ListBox ItemsSource="{Binding CreatorParts}" SelectedItem="{Binding CreatorPart}">
+                  <ListBox.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                      <Binding Path="!ShowsBuildingParts" />
+                      <Binding Path="!ShowsCharacterExplorer" />
+                    </MultiBinding>
+                  </ListBox.IsVisible>
+                </ListBox>
+                <Panel IsVisible="{Binding ShowsCharacterExplorer}">
+                  <characters:CharacterExplorerView DataContext="{Binding Character.Explorer, FallbackValue={x:Null}}" />
+                </Panel>
                 <!-- A building's parts as its tree: storeys with their floor, walls, rooms, openings, pillars, stairs, elevators and shots, then the roof. -->
                 <ListBox Classes="partsTree" ItemsSource="{Binding CreatorNodes}" SelectedItem="{Binding CreatorNode}" IsVisible="{Binding ShowsBuildingParts}">
                   <ListBox.ItemTemplate>

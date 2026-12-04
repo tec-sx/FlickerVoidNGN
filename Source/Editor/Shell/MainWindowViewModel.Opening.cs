@@ -145,6 +145,7 @@ public sealed partial class MainWindowViewModel
             [AssetTypes.Building] = asset => OpenCreation(asset.Path),
             [AssetTypes.Prop] = asset => OpenCreation(asset.Path),
             [AssetTypes.Foliage] = asset => OpenCreation(asset.Path),
+            [AssetTypes.Character] = asset => OpenCharacter(asset.Path),
         };
     }
 

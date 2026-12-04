@@ -1,0 +1,130 @@
+using System.ComponentModel;
+
+using Arch.Core;
+
+using CommunityToolkit.Mvvm.ComponentModel;
+
+using FlickerVoid.Editor.Assets.Characters;
+using FlickerVoid.Editor.Core.Creators;
+using FlickerVoid.Editor.Core.Undo;
+using FlickerVoid.Engine.Animation.Animators;
+using FlickerVoid.Engine.Animation.Characters;
+using FlickerVoid.Engine.Rendering.Meshes;
+
+namespace FlickerVoid.Editor;
+
+public sealed partial class MainWindowViewModel
+{
+    /// <summary>The Character Tool while a character is made, else null.</summary>
+    [ObservableProperty]
+    public partial CharacterToolViewModel? Character { get; private set; }
+
+    /// <summary>Whether the outliner's creator tab shows the character's explorer rather than a creation's parts.</summary>
+    public bool ShowsCharacterExplorer => Character is not null;
+
+    /// <summary>The outliner's creator tab's title: the character's name in the Character Tool, else Parts.</summary>
+    public string PartsTitle => Character?.Name ?? "Parts";
+
+    partial void OnCharacterChanged(CharacterToolViewModel? oldValue, CharacterToolViewModel? newValue)
+    {
+        if (oldValue is not null)
+        {
+            oldValue.PropertyChanged -= HandleCharacterChanged;
+        }
+
+        if (newValue is not null)
+        {
+            newValue.PropertyChanged += HandleCharacterChanged;
+        }
+
+        OnPropertyChanged(nameof(ShowsCharacterExplorer));
+        OnPropertyChanged(nameof(PartsTitle));
+        OnPropertyChanged(nameof(CreatorIcon));
+    }
+
+    /// <summary>
+    /// Makes the character opened in the content drawer alone in the viewport (board 1): its body at the origin, the level set aside,
+    /// the Character tab in the context panel and its explorer in the outliner's place.
+    /// </summary>
+    private void OpenCharacter(string path)
+    {
+        CharacterDocument document;
+        try
+        {
+            document = new CharacterDocument(_content, path);
+        }
+        catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            Viewport.Status = $"Can't open {path}: {exception.Message}";
+            return;
+        }
+
+        CharacterToolViewModel tool = new(_content, document);
+        MeshRenderer body = new() { Mesh = FindBody(document.File) };
+        UndoHistory history = _content.GetHistory(path);
+        CreatorMode creator = CreatorMode.Alone(Viewport.Scene, Viewport.Camera, body, history, () => SaveCreation(path));
+        World world = Viewport.Scene.Game.World;
+        world.Add(creator.Root, new MeshAnimator());
+        Viewport.EnterCreator(creator, path);
+        Character = tool;
+        ShowContext(CharacterTab);
+        OutlinerTab = PartsTab;
+        Viewport.Status = $"Making {path}. Escape goes back to the level.";
+    }
+
+    /// <summary>The mesh of the character's first skin, which the viewport draws; empty when it has none.</summary>
+    private static string FindBody(CharacterFile file)
+    {
+        foreach (CharacterPart part in file.Parts.Values)
+        {
+            if (part.Kind == CharacterPartKind.Skin && part.Mesh.Length > 0)
+            {
+                return part.Mesh;
+            }
+        }
+
+        return "";
+    }
+
+    private void LeaveCharacter()
+    {
+        if (Character is null)
+        {
+            return;
+        }
+
+        Character = null;
+        HideContext(CharacterTab);
+    }
+
+    /// <summary>Shows the character again when an undo, a discard or a change on disk put other contents in its file.</summary>
+    private void ShowCharacter(string fullPath)
+    {
+        if (Character is not { } tool || !IsPath(tool.Document.Path, fullPath))
+        {
+            return;
+        }
+
+        try
+        {
+            tool.Document.Reload();
+        }
+        catch (InvalidDataException exception)
+        {
+            Viewport.Status = $"Can't read {tool.Document.Path}: {exception.Message}";
+        }
+    }
+
+    /// <summary>Plays the clip chosen in the explorer on the character in the viewport.</summary>
+    private void HandleCharacterChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(CharacterToolViewModel.PlayingTake) || Character is not { } tool || Viewport.Creator is not { } creator)
+        {
+            return;
+        }
+
+        World world = Viewport.Scene.Game.World;
+        MeshAnimator animator = new() { Animation = tool.PlayingTake };
+        world.Set(creator.Root, animator);
+    }
+}

@@ -43,6 +43,11 @@ public sealed partial class MainWindowViewModel
     {
         get
         {
+            if (Character is not null)
+            {
+                return LucideIcons.Character;
+            }
+
             if (CreatorPanel is BuildingPanelViewModel)
             {
                 return LucideIcons.Building;
@@ -419,6 +424,7 @@ public sealed partial class MainWindowViewModel
     /// <summary>Shows the creation's file again when an undo, a discard or a change on disk put other contents in it.</summary>
     private void ShowCreation(string fullPath)
     {
+        ShowCharacter(fullPath);
         if (CreatorPanel is null || Viewport.CreatorFile is not { } file || !IsPath(file, fullPath))
         {
             return;
@@ -457,6 +463,7 @@ public sealed partial class MainWindowViewModel
             }
 
             CreatorPanel = null;
+            LeaveCharacter();
             HideContext(CreatorTab);
             HideContext(ToolTab);
             if (OutlinerTab == PartsTab)

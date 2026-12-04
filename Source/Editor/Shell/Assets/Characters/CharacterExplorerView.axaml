@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="using:FlickerVoid.Editor"
+             xmlns:characters="using:FlickerVoid.Editor.Assets.Characters"
+             x:Class="FlickerVoid.Editor.Assets.Characters.CharacterExplorerView"
+             x:DataType="characters:CharacterExplorerViewModel">
+  <!-- The character's explorer (board 1): its animations by folder; choosing a clip plays it. -->
+  <ListBox Classes="partsTree" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}">
+    <ListBox.ItemTemplate>
+      <DataTemplate x:DataType="characters:CharacterExplorerItem">
+        <DockPanel Margin="{Binding Depth, Converter={x:Static shell:TreeIndent.FromLevel}}">
+          <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Classes="faint small" VerticalAlignment="Center" />
+          <StackPanel Orientation="Horizontal" Spacing="7">
+            <PathIcon Classes="small muted" Data="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" />
+            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+        </DockPanel>
+      </DataTemplate>
+    </ListBox.ItemTemplate>
+  </ListBox>
+</UserControl>

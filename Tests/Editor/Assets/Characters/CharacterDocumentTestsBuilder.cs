@@ -50,7 +50,23 @@ internal sealed class CharacterDocumentTestsBuilder : IDisposable
         return this;
     }
 
+    /// <summary>A hero's clips beside it: a walk and a run looping, and a jump in a folder of actions.</summary>
+    public CharacterDocumentTestsBuilder WithHeroClips()
+    {
+        WithFile("Animations/Hero/Walk.fvclip", """{ "source": "Characters/Hero.glb#Walk", "loop": true }""");
+        WithFile("Animations/Hero/Run.fvclip", """{ "source": "Characters/Hero.glb#Run", "loop": true }""");
+        WithFile("Animations/Hero/Move.fvblend", """{ "examples": [] }""");
+        WithFile("Animations/Hero/Actions/Jump.fvclip", """{ "source": "Characters/Hero.glb#Jump", "loop": false }""");
+        return this;
+    }
+
     public CharacterDocument Open(string path) => new(Content, path);
+
+    public CharacterToolViewModel OpenTool(string path)
+    {
+        CharacterDocument document = Open(path);
+        return new CharacterToolViewModel(Content, document);
+    }
 
     /// <summary>The file's own JSON as the editor holds it, unsaved edits included.</summary>
     public JsonObject ReadHeld(string path)
