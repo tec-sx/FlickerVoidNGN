@@ -17,6 +17,7 @@ namespace FlickerVoid.Editor.Assets.Characters;
 public sealed partial class CharacterToolViewModel : ObservableObject
 {
     private readonly UnsavedContent _content;
+    private SkeletonFile? _skeleton;
 
     public CharacterToolViewModel(UnsavedContent content, CharacterDocument document)
     {
@@ -27,6 +28,7 @@ public sealed partial class CharacterToolViewModel : ObservableObject
         Skinning = new CharacterSkinningViewModel(document);
         Impulses = new CharacterImpulsesViewModel(document);
         Bounds = new CharacterBoundsViewModel(document);
+        Lods = new CharacterLodsViewModel(document, () => _skeleton);
         string clips = document.File.Prototype?.Clips ?? "";
         if (clips.Length == 0)
         {
@@ -48,7 +50,7 @@ public sealed partial class CharacterToolViewModel : ObservableObject
 
     /// <summary>The category whose cards the tab shows.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsFiles), nameof(IsSkinning), nameof(IsImpulses), nameof(IsBounds))]
+    [NotifyPropertyChangedFor(nameof(IsFiles), nameof(IsSkinning), nameof(IsImpulses), nameof(IsBounds), nameof(IsLods))]
     public partial CharacterCategory Category { get; set; } = CharacterCategory.Files;
 
     public bool IsFiles => Category == CharacterCategory.Files;
@@ -59,6 +61,8 @@ public sealed partial class CharacterToolViewModel : ObservableObject
 
     public bool IsBounds => Category == CharacterCategory.Bounds;
 
+    public bool IsLods => Category == CharacterCategory.Lods;
+
     public CharacterFilesViewModel Files { get; }
 
     public CharacterSkinningViewModel Skinning { get; }
@@ -66,6 +70,8 @@ public sealed partial class CharacterToolViewModel : ObservableObject
     public CharacterImpulsesViewModel Impulses { get; }
 
     public CharacterBoundsViewModel Bounds { get; }
+
+    public CharacterLodsViewModel Lods { get; }
 
     public CharacterExplorerViewModel Explorer { get; }
 
@@ -86,11 +92,13 @@ public sealed partial class CharacterToolViewModel : ObservableObject
 
     private void Refresh()
     {
-        JointNames = ReadJoints(Document.File.Skeleton);
+        _skeleton = ReadSkeleton(Document.File.Skeleton);
+        JointNames = [.. _skeleton?.Joints.Select(static joint => joint.Name) ?? []];
         Files.Refresh();
         Skinning.Refresh();
         Impulses.Refresh();
         Bounds.Refresh();
+        Lods.Refresh();
     }
 
     private void HandleExplorerChanged(object? sender, PropertyChangedEventArgs e)
@@ -109,21 +117,20 @@ public sealed partial class CharacterToolViewModel : ObservableObject
         PlayingTake = ReadTake(item.Path);
     }
 
-    private IReadOnlyList<string> ReadJoints(string skeleton)
+    private SkeletonFile? ReadSkeleton(string skeleton)
     {
         if (skeleton.Length == 0)
         {
-            return [];
+            return null;
         }
 
         try
         {
-            SkeletonFile file = _content.Load(skeleton, AnimationJsonContext.Default.SkeletonFile);
-            return [.. file.Joints.Select(static joint => joint.Name)];
+            return _content.Load(skeleton, AnimationJsonContext.Default.SkeletonFile);
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or System.Text.Json.JsonException)
         {
-            return [];
+            return null;
         }
     }
 

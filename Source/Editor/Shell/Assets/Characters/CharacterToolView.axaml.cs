@@ -11,6 +11,8 @@ public sealed partial class CharacterToolView : UserControl
     private readonly Button _addImpulseJoint;
     private readonly Button _addBoundsJoint;
     private readonly TextBox _impulseName;
+    private readonly Button _addDropMask;
+    private readonly Button _addKeepJoint;
 
     public CharacterToolView()
     {
@@ -18,6 +20,8 @@ public sealed partial class CharacterToolView : UserControl
         _addImpulseJoint = this.GetControl<Button>("AddImpulseJoint");
         _addBoundsJoint = this.GetControl<Button>("AddBoundsJoint");
         _impulseName = this.GetControl<TextBox>("ImpulseName");
+        _addDropMask = this.GetControl<Button>("AddDropMask");
+        _addKeepJoint = this.GetControl<Button>("AddKeepJoint");
     }
 
     private CharacterToolViewModel? Tool => DataContext as CharacterToolViewModel;
@@ -42,6 +46,28 @@ public sealed partial class CharacterToolView : UserControl
 
         tool.Bounds.AddJoint(joint);
         _addBoundsJoint.Flyout?.Hide();
+    }
+
+    private void HandleDropMaskTapped(object? sender, TappedEventArgs e)
+    {
+        if (Tool is not { } tool || sender is not ListBox { SelectedItem: string mask })
+        {
+            return;
+        }
+
+        tool.Lods.DropMask(mask);
+        _addDropMask.Flyout?.Hide();
+    }
+
+    private void HandleKeepJointTapped(object? sender, TappedEventArgs e)
+    {
+        if (Tool is not { } tool || sender is not ListBox { SelectedItem: string joint })
+        {
+            return;
+        }
+
+        tool.Lods.KeepJoint(joint);
+        _addKeepJoint.Flyout?.Hide();
     }
 
     private void HandleImpulseNameKeyDown(object? sender, KeyEventArgs e)

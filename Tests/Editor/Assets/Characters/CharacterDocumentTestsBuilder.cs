@@ -5,14 +5,21 @@ using FlickerVoid.Engine.Runtime.Content;
 
 namespace FlickerVoid.Editor.Assets.Tests.Characters;
 
-/// <summary>Builds character files in a temporary content folder, edited through the editor's unsaved content; deleted when disposed.</summary>
+/// <summary>Builds character files in a temporary content folder holding the engine's skeletons, edited through the editor's unsaved content; deleted when disposed.</summary>
 internal sealed class CharacterDocumentTestsBuilder : IDisposable
 {
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "fv-character-" + Guid.NewGuid().ToString("N"));
 
     public CharacterDocumentTestsBuilder()
     {
-        Directory.CreateDirectory(_folder);
+        string skeletons = Path.Combine(_folder, "Engine", "Animation");
+        Directory.CreateDirectory(skeletons);
+        string source = Path.Combine(AppContext.BaseDirectory, "Content", "Engine", "Animation");
+        foreach (string file in Directory.GetFiles(source, "*.fvskeleton"))
+        {
+            File.Copy(file, Path.Combine(skeletons, Path.GetFileName(file)));
+        }
+
         Disk = new ContentManager(_folder);
         Content = new UnsavedContent(Disk);
     }

@@ -60,8 +60,141 @@
             </ItemsControl>
           </controls:PanelCard>
         </StackPanel>
-        <!-- Skinning -->
         </Panel>
+        <!-- LODs -->
+        <Panel IsVisible="{Binding IsLods}">
+        <StackPanel DataContext="{Binding Lods}" x:DataType="characters:CharacterLodsViewModel">
+          <controls:PanelCard Header="Levels" Note="{Binding Rows.Count}" Icon="{x:Static shell:LucideIcons.Layers}">
+            <StackPanel>
+              <Grid ColumnDefinitions="*,50,50,60" ColumnSpacing="6" Margin="10,4,10,2">
+                <TextBlock Text="Level" Classes="faint small" />
+                <TextBlock Grid.Column="1" Text="Joints" Classes="faint small" />
+                <TextBlock Grid.Column="2" Text="Weights" Classes="faint small" />
+                <TextBlock Grid.Column="3" Text="Screen" Classes="faint small" HorizontalAlignment="Right" />
+              </Grid>
+              <ListBox Classes="partsTree" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="characters:CharacterLodRow">
+                    <Grid ColumnDefinitions="*,50,50,60" ColumnSpacing="6">
+                      <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="1" Text="{Binding Joints}" Classes="muted" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="2" Text="{Binding Weights}" Classes="muted" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="3" Text="{Binding Screen}" Classes="muted" VerticalAlignment="Center" HorizontalAlignment="Right" />
+                    </Grid>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+              <Button Classes="addRow" Command="{Binding AddLevelCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" />
+                  <TextBlock Text="Add level" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </controls:PanelCard>
+          <controls:PanelCard Header="{Binding Selected.Name, FallbackValue={x:Null}}" Icon="{x:Static shell:LucideIcons.Layers}" IsVisible="{Binding HasLevel}">
+            <StackPanel>
+              <controls:PanelRow Label="Switch below">
+                <Panel>
+                  <inspector:DragNumberBox Value="{Binding SwitchBelowPercent}" Minimum="0" Maximum="100" Step="1" />
+                  <TextBlock Text="% of screen" Classes="faint small numberUnit" />
+                </Panel>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Drop masks">
+                <WrapPanel>
+                  <ItemsControl ItemsSource="{Binding Drop}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <Border Classes="chip" Margin="0,0,4,4">
+                          <StackPanel Orientation="Horizontal" Spacing="3">
+                            <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+                            <Button Classes="icon small" Command="{Binding $parent[ItemsControl].((characters:CharacterLodsViewModel)DataContext).RemoveDropCommand}" CommandParameter="{Binding}" ToolTip.Tip="Remove">
+                              <PathIcon Data="{x:Static shell:LucideIcons.Close}" />
+                            </Button>
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <Button x:Name="AddDropMask" Classes="icon small" ToolTip.Tip="Add mask">
+                    <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
+                    <Button.Flyout>
+                      <Flyout Placement="BottomEdgeAlignedLeft">
+                        <ListBox ItemsSource="{Binding MaskNames}" MaxHeight="264" MinWidth="160" Tapped="HandleDropMaskTapped" />
+                      </Flyout>
+                    </Button.Flyout>
+                  </Button>
+                </WrapPanel>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Keep joints">
+                <WrapPanel>
+                  <ItemsControl ItemsSource="{Binding Keep}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <Border Classes="chip" Margin="0,0,4,4">
+                          <StackPanel Orientation="Horizontal" Spacing="3">
+                            <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+                            <Button Classes="icon small" Command="{Binding $parent[ItemsControl].((characters:CharacterLodsViewModel)DataContext).RemoveKeepCommand}" CommandParameter="{Binding}" ToolTip.Tip="Remove">
+                              <PathIcon Data="{x:Static shell:LucideIcons.Close}" />
+                            </Button>
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <Button x:Name="AddKeepJoint" Classes="icon small" ToolTip.Tip="Add joint">
+                    <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
+                    <Button.Flyout>
+                      <Flyout Placement="BottomEdgeAlignedLeft">
+                        <ListBox ItemsSource="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointNames}"
+                                 MaxHeight="264" MinWidth="200" Tapped="HandleKeepJointTapped" />
+                      </Flyout>
+                    </Button.Flyout>
+                  </Button>
+                </WrapPanel>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Max weights">
+                <ItemsControl ItemsSource="{Binding WeightChoices}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="characters:CharacterWeightChoice">
+                      <ToggleButton Classes="segment" Content="{Binding Weights}" IsChecked="{Binding IsChosen, Mode=OneWay}"
+                                    Command="{Binding $parent[ItemsControl].((characters:CharacterLodsViewModel)DataContext).ChooseMaxWeightsCommand}"
+                                    CommandParameter="{Binding Weights}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </controls:PanelRow>
+            </StackPanel>
+          </controls:PanelCard>
+          <controls:PanelCard Header="Meshes" Note="{Binding Meshes.Count}" Icon="{x:Static shell:LucideIcons.Cube}" IsVisible="{Binding HasLevel}">
+            <ItemsControl ItemsSource="{Binding Meshes}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="characters:CharacterLodMeshRow">
+                  <controls:PanelRow Label="{Binding Part}">
+                    <Grid ColumnDefinitions="88,*" ColumnSpacing="4">
+                      <UniformGrid Rows="1">
+                        <ToggleButton Classes="segment" Content="Auto" IsChecked="{Binding IsAuto, Mode=OneWay}" Command="{Binding ChooseAutoCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" />
+                        <ToggleButton Classes="segment" Content="File" IsChecked="{Binding !IsAuto, Mode=OneWay}" Command="{Binding ChooseFileCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" />
+                      </UniformGrid>
+                    <Panel Grid.Column="1">
+                      <Panel IsVisible="{Binding IsAuto}">
+                        <inspector:DragNumberBox Value="{Binding KeepPercent}" Minimum="1" Maximum="100" Step="1" />
+                        <TextBlock Text="%" Classes="faint small numberUnit" />
+                      </Panel>
+                      <TextBox Text="{Binding File}" IsVisible="{Binding !IsAuto}" />
+                    </Panel>
+                    </Grid>
+                  </controls:PanelRow>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </controls:PanelCard>
+        </StackPanel>
+        </Panel>
+        <!-- Skinning -->
         <Panel IsVisible="{Binding IsSkinning}">
         <StackPanel DataContext="{Binding Skinning}" x:DataType="characters:CharacterSkinningViewModel">
           <controls:PanelCard Header="Skinning" Icon="{x:Static shell:LucideIcons.Mixer}">
