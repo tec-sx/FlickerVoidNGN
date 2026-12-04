@@ -27,6 +27,31 @@ public sealed partial class ClipPickerView : UserControl
         this.GetControl<TextBox>("Search").Focus();
     }
 
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        if (DataContext is ClipPickerViewModel picker)
+        {
+            picker.Hovered = null;
+        }
+    }
+
+    private void HandleRowEntered(object? sender, PointerEventArgs e)
+    {
+        if (DataContext is ClipPickerViewModel picker && sender is Control { DataContext: ClipPickerRow row })
+        {
+            picker.Hovered = row;
+        }
+    }
+
+    private void HandleListExited(object? sender, PointerEventArgs e)
+    {
+        if (DataContext is ClipPickerViewModel picker)
+        {
+            picker.Hovered = null;
+        }
+    }
+
     private void HandleClipTapped(object? sender, TappedEventArgs e)
     {
         ClipPickerRow? row = (sender as ListBox)?.SelectedItem as ClipPickerRow;

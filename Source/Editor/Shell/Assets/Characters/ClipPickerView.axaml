@@ -15,10 +15,10 @@
       <TextBlock Text="Preview" Classes="muted" VerticalAlignment="Center" />
       <ToggleSwitch Grid.Column="1" IsChecked="{Binding Preview}" OnContent="" OffContent="" />
     </Grid>
-    <ListBox x:Name="Clips" ItemsSource="{Binding Rows}" MaxHeight="264" Tapped="HandleClipTapped">
+    <ListBox x:Name="Clips" PointerExited="HandleListExited" ItemsSource="{Binding Rows}" MaxHeight="264" Tapped="HandleClipTapped">
       <ListBox.ItemTemplate>
         <DataTemplate x:DataType="characters:ClipPickerRow">
-          <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="7">
+          <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="7" Background="Transparent" PointerEntered="HandleRowEntered">
             <PathIcon Classes="small muted" Data="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" />
             <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             <PathIcon Grid.Column="2" Classes="small muted" Data="{x:Static shell:LucideIcons.Repeat}" IsVisible="{Binding IsLoop}" />

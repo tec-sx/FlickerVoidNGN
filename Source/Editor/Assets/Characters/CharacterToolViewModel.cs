@@ -19,6 +19,7 @@ public sealed partial class CharacterToolViewModel : ObservableObject
 {
     private readonly UnsavedContent _content;
     private SkeletonFile? _skeleton;
+    private string? _chosenTake;
 
     public CharacterToolViewModel(UnsavedContent content, CharacterDocument document)
     {
@@ -43,6 +44,7 @@ public sealed partial class CharacterToolViewModel : ObservableObject
 
         Explorer = new CharacterExplorerViewModel(content, clips);
         ClipPicker = new ClipPickerViewModel(content, clips);
+        ClipPicker.PropertyChanged += HandleClipPickerChanged;
         Explorer.PropertyChanged += HandleExplorerChanged;
         document.Changed += Refresh;
         Refresh();
@@ -201,7 +203,8 @@ public sealed partial class CharacterToolViewModel : ObservableObject
         }
 
         PlayingClip = item.Path;
-        PlayingTake = ReadTake(item.Path);
+        _chosenTake = ReadTake(item.Path);
+        PlayingTake = _chosenTake;
         try
         {
             ClipToolViewModel clip = new(_content, item.Path);
@@ -256,6 +259,23 @@ public sealed partial class CharacterToolViewModel : ObservableObject
         {
             return null;
         }
+    }
+
+    /// <summary>Plays the clip under the clip picker's pointer while its preview is on, and the explorer's clip again after.</summary>
+    private void HandleClipPickerChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is not (nameof(ClipPickerViewModel.Hovered) or nameof(ClipPickerViewModel.Preview)))
+        {
+            return;
+        }
+
+        if (ClipPicker is { Preview: true, Hovered: { IsBlend: false } row })
+        {
+            PlayingTake = ReadTake(row.Path);
+            return;
+        }
+
+        PlayingTake = _chosenTake;
     }
 
     private string? ReadTake(string clip)

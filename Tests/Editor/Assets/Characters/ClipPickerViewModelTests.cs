@@ -51,5 +51,23 @@ public sealed class ClipPickerViewModelTests : IDisposable
         reopened.Explorer.Items.Single(static item => item.Name == "Move").Detail.Should().Be("0 clips");
     }
 
+    [Fact]
+    public void TheClipUnderThePointerPlaysWhilePreviewIsOnThenTheChosenOneAgain()
+    {
+        CharacterToolViewModel tool = _builder.WithHumanoidAndHero().WithHeroClips().OpenTool(Hero);
+        tool.Explorer.Selected = tool.Explorer.Items.Single(static item => item.Name == "Walk");
+        ClipPickerViewModel picker = tool.ClipPicker;
+
+        picker.Hovered = picker.Rows.Single(static row => row.Name == "Run");
+        tool.PlayingTake.Should().Be("Run");
+
+        picker.Hovered = null;
+        tool.PlayingTake.Should().Be("Walk");
+
+        picker.Preview = false;
+        picker.Hovered = picker.Rows.Single(static row => row.Name == "Jump");
+        tool.PlayingTake.Should().Be("Walk");
+    }
+
     public void Dispose() => _builder.Dispose();
 }

@@ -42,6 +42,10 @@ public sealed partial class ClipPickerViewModel : ObservableObject
     [ObservableProperty]
     public partial bool Preview { get; set; } = true;
 
+    /// <summary>The row under the pointer, which plays on the character while <see cref="Preview"/> is on.</summary>
+    [ObservableProperty]
+    public partial ClipPickerRow? Hovered { get; set; }
+
     /// <summary>Lists the clips folder again, keeping the pill chosen where it still is.</summary>
     public void Refresh()
     {
@@ -87,6 +91,7 @@ public sealed partial class ClipPickerViewModel : ObservableObject
     {
         Search = "";
         Pill = Pills.FirstOrDefault();
+        Hovered = null;
     }
 
     partial void OnPillChanged(FilterPill? value) => Narrow();
