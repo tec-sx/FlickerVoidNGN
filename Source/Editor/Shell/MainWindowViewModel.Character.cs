@@ -16,6 +16,8 @@ namespace FlickerVoid.Editor;
 
 public sealed partial class MainWindowViewModel
 {
+    private ClipDockViewModel? _watchedClipDock;
+
     /// <summary>The Character Tool while a character is made, else null.</summary>
     [ObservableProperty]
     public partial CharacterToolViewModel? Character { get; private set; }
@@ -95,6 +97,7 @@ public sealed partial class MainWindowViewModel
         }
 
         Character = null;
+        WatchClipDock();
         HideContext(ClipTab);
         HideContext(CharacterTab);
     }
@@ -128,6 +131,66 @@ public sealed partial class MainWindowViewModel
         }
     }
 
+    /// <summary>The playback dock under the viewport while the Character Tool has a clip chosen, or null.</summary>
+    public ClipDockViewModel? ClipDock => Character?.ClipDock;
+
+    public bool HasClipDock => ClipDock is not null;
+
+    /// <summary>Whether the window's frames are wanted: the music editor's preview runs, or the clip dock plays.</summary>
+    public bool NeedsFrames => HasMusic || ClipDock is { IsPlaying: true };
+
+    /// <summary>The playback dock's height, until its top line is dragged.</summary>
+    [ObservableProperty]
+    public partial double ClipDockHeight { get; set; } = 236;
+
+    /// <summary>Plays the clip dock a frame and poses the character in the viewport at its time.</summary>
+    public void TickClip(TimeSpan elapsed) => ClipDock?.Tick(elapsed);
+
+    private void WatchClipDock()
+    {
+        if (_watchedClipDock is { } old)
+        {
+            old.PropertyChanged -= HandleClipDockChanged;
+        }
+
+        _watchedClipDock = ClipDock;
+        if (_watchedClipDock is { } dock)
+        {
+            dock.PropertyChanged += HandleClipDockChanged;
+            dock.TogglePlay();
+        }
+
+        OnPropertyChanged(nameof(ClipDock));
+        OnPropertyChanged(nameof(HasClipDock));
+        OnPropertyChanged(nameof(NeedsFrames));
+        PoseAtClipTime();
+    }
+
+    private void HandleClipDockChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ClipDockViewModel.Time))
+        {
+            PoseAtClipTime();
+        }
+        else if (e.PropertyName == nameof(ClipDockViewModel.IsPlaying))
+        {
+            OnPropertyChanged(nameof(NeedsFrames));
+        }
+    }
+
+    /// <summary>Holds the character in the viewport at the dock's time of the clip's take.</summary>
+    private void PoseAtClipTime()
+    {
+        if (Character is not { } tool || ClipDock is not { } dock || Viewport.Creator is not { } creator)
+        {
+            return;
+        }
+
+        World world = Viewport.Scene.Game.World;
+        MeshAnimator animator = new() { Animation = tool.PlayingTake, Time = (float)dock.Time, Speed = 0 };
+        world.Set(creator.Root, animator);
+    }
+
     private void ShowClip()
     {
         if (Character?.Clip is null)
@@ -157,6 +220,12 @@ public sealed partial class MainWindowViewModel
         if (e.PropertyName == nameof(CharacterToolViewModel.Clip))
         {
             ShowClip();
+            return;
+        }
+
+        if (e.PropertyName == nameof(CharacterToolViewModel.ClipDock))
+        {
+            WatchClipDock();
             return;
         }
 

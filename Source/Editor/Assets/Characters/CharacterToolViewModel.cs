@@ -118,6 +118,10 @@ public sealed partial class CharacterToolViewModel : ObservableObject
     [ObservableProperty]
     public partial ClipToolViewModel? Clip { get; private set; }
 
+    /// <summary>The playback dock over the chosen clip, or null.</summary>
+    [ObservableProperty]
+    public partial ClipDockViewModel? ClipDock { get; private set; }
+
     /// <summary>Why the chosen clip can't be shown, or empty.</summary>
     [ObservableProperty]
     public partial string ClipProblem { get; private set; } = "";
@@ -191,12 +195,15 @@ public sealed partial class CharacterToolViewModel : ObservableObject
         PlayingTake = ReadTake(item.Path);
         try
         {
-            Clip = new ClipToolViewModel(_content, item.Path);
+            ClipToolViewModel clip = new(_content, item.Path);
+            Clip = clip;
+            ClipDock = new ClipDockViewModel(clip) { IsLooping = clip.Loop };
             ClipProblem = "";
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException)
         {
             Clip = null;
+            ClipDock = null;
             ClipProblem = exception.Message;
         }
     }

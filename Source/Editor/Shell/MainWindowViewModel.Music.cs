@@ -17,7 +17,7 @@ public sealed partial class MainWindowViewModel
     /// bar's Music tab, line and master volume, and the dock under the level follow it.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasMusic), nameof(IsMusicShown), nameof(IsMusicDockShown))]
+    [NotifyPropertyChangedFor(nameof(HasMusic), nameof(IsMusicShown), nameof(IsMusicDockShown), nameof(NeedsFrames))]
     public partial MusicEditorViewModel? Music { get; private set; }
 
     public bool HasMusic => Music is not null;

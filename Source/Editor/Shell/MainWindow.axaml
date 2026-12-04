@@ -244,7 +244,7 @@
         <ColumnDefinition Width="1" />
         <ColumnDefinition Width="{Binding SideWidth, Mode=TwoWay}" MinWidth="240" MaxWidth="900" />
       </Grid.ColumnDefinitions>
-      <Grid RowDefinitions="*,Auto,Auto,Auto">
+      <Grid RowDefinitions="*,Auto,Auto,Auto,Auto">
         <Panel>
         <ContentControl Content="{Binding Documents.Selected.Content}" IsVisible="{Binding !Documents.IsLevelShown}" />
         <Border Classes="well viewport" IsVisible="{Binding Documents.IsLevelShown}">
@@ -305,17 +305,24 @@
           </Border>
           <controls:HeightGrip Value="{Binding Music.DockHeight, FallbackValue=236}" Minimum="160"><Border /></controls:HeightGrip>
         </Panel>
-        <Panel Grid.Row="3" IsVisible="{Binding IsContentOpen}">
+        <!-- The playback dock under the character while the Character Tool has a clip chosen (board 1). -->
+        <Panel Grid.Row="3" IsVisible="{Binding HasClipDock}">
+          <Border Height="{Binding ClipDockHeight}" Background="{DynamicResource EditorPanelBrush}">
+            <clipViews:ClipDockView DataContext="{Binding ClipDock}" />
+          </Border>
+          <controls:HeightGrip Value="{Binding ClipDockHeight}" Minimum="120"><Border /></controls:HeightGrip>
+        </Panel>
+        <Panel Grid.Row="4" IsVisible="{Binding IsContentOpen}">
           <assets:AssetBrowserView x:Name="ContentDrawer" DataContext="{Binding Assets}" Height="{Binding $parent[Window].((shell:MainWindowViewModel)DataContext).ContentHeight}" />
           <controls:HeightGrip Value="{Binding ContentHeight}"><Border /></controls:HeightGrip>
         </Panel>
         <!-- The import popup over the viewport (board 14), its notch on the chosen model's tile in the drawer under it. -->
-        <Canvas x:Name="ImportLayer" Grid.RowSpan="4" IsVisible="{Binding Assets.ModelImport, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <Canvas x:Name="ImportLayer" Grid.RowSpan="5" IsVisible="{Binding Assets.ModelImport, Converter={x:Static ObjectConverters.IsNotNull}}">
           <models:ModelImportView x:Name="ModelImport" DataContext="{Binding Assets.ModelImport}" />
           <Border x:Name="ImportNotch" Classes="importNotch" />
         </Canvas>
         <!-- The New character popover over the viewport (board 16). -->
-        <Canvas x:Name="NewCharacterLayer" Grid.RowSpan="4" IsVisible="{Binding Assets.NewCharacter, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <Canvas x:Name="NewCharacterLayer" Grid.RowSpan="5" IsVisible="{Binding Assets.NewCharacter, Converter={x:Static ObjectConverters.IsNotNull}}">
           <characters:NewCharacterView x:Name="NewCharacter" DataContext="{Binding Assets.NewCharacter}" />
         </Canvas>
       </Grid>

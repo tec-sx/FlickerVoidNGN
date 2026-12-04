@@ -64,8 +64,7 @@ public sealed partial class ClipToolView : UserControl
             return;
         }
 
-        float time = clip.KeyTime + 0.1f;
-        clip.AddKey(time, clip.KeyValue);
+        clip.AddKey(clip.NewTime, clip.KeyValue);
     }
 
     private void HandleCurveNameKeyDown(object? sender, KeyEventArgs e)

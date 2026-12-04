@@ -184,7 +184,7 @@ public sealed partial class MainWindow : Window
                     ShowGameSplash(main.GameSplash);
                 }
 
-                if (args.PropertyName == nameof(MainWindowViewModel.Music))
+                if (args.PropertyName is nameof(MainWindowViewModel.Music) or nameof(MainWindowViewModel.NeedsFrames))
                 {
                     RequestMusicFrame();
                 }
@@ -198,7 +198,7 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private void RequestMusicFrame()
     {
-        if (_musicFrameRequested || DataContext is not MainWindowViewModel { HasMusic: true })
+        if (_musicFrameRequested || DataContext is not MainWindowViewModel { NeedsFrames: true })
         {
             _lastMusicFrame = null;
             return;
@@ -213,7 +213,9 @@ public sealed partial class MainWindow : Window
         _musicFrameRequested = false;
         if (_lastMusicFrame is { } last && DataContext is MainWindowViewModel main)
         {
-            main.TickMusic(time - last);
+            TimeSpan elapsed = time - last;
+            main.TickMusic(elapsed);
+            main.TickClip(elapsed);
         }
 
         _lastMusicFrame = time;

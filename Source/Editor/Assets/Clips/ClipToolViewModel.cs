@@ -99,6 +99,9 @@ public sealed partial class ClipToolViewModel : ObservableObject
 
     public ObservableCollection<ClipJointOverrideRow> JointOverrides { get; } = [];
 
+    /// <summary>Where a new event or key goes: the playback dock's time.</summary>
+    public float NewTime { get; set; }
+
     [ObservableProperty]
     public partial IReadOnlyList<ClipEventRow> Events { get; private set; } = [];
 
@@ -357,7 +360,7 @@ public sealed partial class ClipToolViewModel : ObservableObject
     [RelayCommand]
     private void AddEvent()
     {
-        ClipFileEvent added = new() { Name = "Event", Time = 0 };
+        ClipFileEvent added = new() { Name = "Event", Time = NewTime };
         List<ClipFileEvent> events = [.. Document.File.Events, added];
         WriteEvents(events, added);
     }
@@ -402,6 +405,21 @@ public sealed partial class ClipToolViewModel : ObservableObject
                 curves.Remove(row.Name);
             }
         });
+    }
+
+    [RelayCommand]
+    private void RemoveKey()
+    {
+        if (SelectedCurve is not { } row || Keys is not { } keys || Key is not { } found)
+        {
+            return;
+        }
+
+        List<ClipFileKey> edited = [.. keys];
+        edited.Remove(found);
+        int chosen = Math.Min(SelectedKey, edited.Count - 1);
+        WriteCurve(row.Name, edited);
+        SelectedKey = chosen;
     }
 
     [RelayCommand]

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
+using FlickerVoid.Editor.Core.Undo;
 using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Serialization;
 
@@ -25,6 +26,9 @@ public sealed class ClipDocument
     }
 
     public string Path { get; }
+
+    /// <summary>The file's undo history, which groups a drag's edits into one step.</summary>
+    public UndoHistory History => _content.GetHistory(Path);
 
     public ClipFile File { get; private set; }
 
