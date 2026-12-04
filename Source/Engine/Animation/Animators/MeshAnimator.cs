@@ -1,3 +1,7 @@
+using System.Text.Json.Serialization;
+
+using FlickerVoid.Engine.Animation.Clips;
+
 namespace FlickerVoid.Engine.Animation.Animators;
 
 /// <summary>
@@ -12,6 +16,10 @@ public struct MeshAnimator
 
     /// <summary>The take's name in the model; null plays the first one.</summary>
     public string? Animation { get; set; }
+
+    /// <summary>A clip in memory played in place of the named take, such as the editor's compare plays compressed with a preset; never saved.</summary>
+    [JsonIgnore]
+    public Clip? Clip { get; set; }
 
     /// <summary>How far into the take the mesh is, in seconds.</summary>
     public float Time { get; set; }

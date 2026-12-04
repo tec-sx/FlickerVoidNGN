@@ -124,6 +124,24 @@ public sealed class AnimationSystemTests : IDisposable
     }
 
     [Fact]
+    public void PlaysAClipInMemoryInPlaceOfTheTakeItNames()
+    {
+        Rig rig = AnimationSystemTestsBuilder.SliderRig();
+        Clip slide = rig.FindTake("Slide")!;
+        Clip stand = rig.FindTake("Stand")!;
+        _builder.WithCharacter(Slider, new MeshAnimator { Animation = "Stand", Clip = slide, Time = 0.25f, Speed = 0 }, out Entity character);
+        AnimationSystem system = _builder.Build();
+
+        system.Play(0.1f);
+        Vector3 sliding = _builder.Skin(character, 1, Tip);
+        _builder.World.Set(character, new MeshAnimator { Animation = "Slide", Clip = stand, Time = 0.25f, Speed = 0 });
+        system.Play(0.1f);
+
+        sliding.Should().BeApproximately(new Vector3(0.25f, 2, 0), 0.001f);
+        _builder.Skin(character, 1, Tip).Should().BeApproximately(Tip, 0.001f, "another clip in memory plays at once, whatever the take's name");
+    }
+
+    [Fact]
     public void WrapsALoopingTakesTimeAndHoldsAnotherAtItsEnd()
     {
         _builder.WithCharacter(Slider, new MeshAnimator { Animation = "Slide", Time = 0.9f }, out Entity looping);
