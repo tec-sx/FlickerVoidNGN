@@ -1,0 +1,202 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="using:FlickerVoid.Editor"
+             xmlns:characters="using:FlickerVoid.Editor.Assets.Characters"
+             xmlns:prototypes="using:FlickerVoid.Engine.Animation.Characters"
+             xmlns:inspector="using:FlickerVoid.Editor.Inspector"
+             xmlns:controls="using:FlickerVoid.Editor.Controls"
+             x:Class="FlickerVoid.Editor.Assets.Characters.NewCharacterView"
+             x:DataType="characters:NewCharacterViewModel">
+  <!-- The New character popover (board 16): the kind as tabs, the generated body's preview playing a take, the kind's settings,
+       the takes to make and where their clips go, then Cancel (Escape) and Create (Enter). -->
+  <Border Classes="importPopup">
+    <DockPanel>
+      <Border DockPanel.Dock="Top" Classes="importHeader">
+        <StackPanel Orientation="Horizontal" Spacing="7">
+          <PathIcon Classes="accent" Data="{x:Static shell:LucideIcons.Add}" />
+          <TextBlock Text="New character" FontWeight="SemiBold" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding FolderName, StringFormat='in {0}'}" Classes="faint" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+      </Border>
+      <Border DockPanel.Dock="Top" Classes="importFiles">
+        <UniformGrid Rows="1">
+          <ToggleButton Classes="segment" IsChecked="{Binding IsHumanoid, Mode=OneWay}" Command="{Binding ChooseKindCommand}"
+                        CommandParameter="{x:Static prototypes:PrototypeKind.Humanoid}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Person}" />
+              <TextBlock Text="Humanoid" VerticalAlignment="Center" />
+            </StackPanel>
+          </ToggleButton>
+          <ToggleButton Classes="segment" IsChecked="{Binding IsQuadruped, Mode=OneWay}" Command="{Binding ChooseKindCommand}"
+                        CommandParameter="{x:Static prototypes:PrototypeKind.Quadruped}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Quadruped}" />
+              <TextBlock Text="Quadruped" VerticalAlignment="Center" />
+            </StackPanel>
+          </ToggleButton>
+          <ToggleButton Classes="segment" IsChecked="{Binding IsVolant, Mode=OneWay}" Command="{Binding ChooseKindCommand}"
+                        CommandParameter="{x:Static prototypes:PrototypeKind.Volant}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Volant}" />
+              <TextBlock Text="Volant" VerticalAlignment="Center" />
+            </StackPanel>
+          </ToggleButton>
+        </UniformGrid>
+      </Border>
+      <Border DockPanel.Dock="Top" Classes="modelPreview">
+        <Panel>
+          <Ellipse Classes="previewShadow" />
+          <characters:CharacterSketch x:Name="Sketch" Bones="{Binding Sketch}" ShowsMesh="{Binding ShowsMesh}" ShowsSkeleton="{Binding ShowsSkeleton}" Margin="0,8" />
+          <Border Classes="viewportBar previewBar" HorizontalAlignment="Left" VerticalAlignment="Top">
+            <StackPanel Orientation="Horizontal" Spacing="2">
+              <ToggleButton Classes="viewportIcon" IsChecked="{Binding ShowsSkeleton}" ToolTip.Tip="Bones">
+                <PathIcon Data="{x:Static shell:LucideIcons.Bone}" />
+              </ToggleButton>
+              <ToggleButton Classes="viewportIcon" IsChecked="{Binding ShowsMesh}" ToolTip.Tip="Mesh">
+                <PathIcon Data="{x:Static shell:LucideIcons.Model}" />
+              </ToggleButton>
+              <ToggleButton Classes="viewportIcon" IsChecked="{Binding Turns}" ToolTip.Tip="Turn">
+                <PathIcon Data="{x:Static shell:LucideIcons.Turntable}" />
+              </ToggleButton>
+            </StackPanel>
+          </Border>
+          <Border Classes="viewportBar previewBar" HorizontalAlignment="Left" VerticalAlignment="Bottom">
+            <StackPanel Orientation="Horizontal" Spacing="2">
+              <ToggleButton Classes="viewportIcon" IsChecked="{Binding IsPlaying}" ToolTip.Tip="Play or pause">
+                <Panel>
+                  <PathIcon Data="{x:Static shell:LucideIcons.Pause}" IsVisible="{Binding IsPlaying}" />
+                  <PathIcon Data="{x:Static shell:LucideIcons.Play}" IsVisible="{Binding !IsPlaying}" />
+                </Panel>
+              </ToggleButton>
+              <ComboBox Classes="viewportSnap" ItemsSource="{Binding Takes}" SelectedItem="{Binding PreviewTake}" ToolTip.Tip="Take">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate DataType="characters:NewCharacterTakeRow">
+                    <TextBlock Text="{Binding Label}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </StackPanel>
+          </Border>
+          <TextBlock Classes="faint small previewCaption" Text="{Binding JointCount}" />
+          <TextBlock Classes="previewProblem" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </Panel>
+      </Border>
+      <Border DockPanel.Dock="Bottom" Classes="importBar">
+        <DockPanel>
+          <Button Classes="viewportIcon text" Command="{Binding CancelCommand}" ToolTip.Tip="Cancel (Escape)">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Text="Cancel" VerticalAlignment="Center" />
+              <Border Classes="kbd"><TextBlock Text="Esc" /></Border>
+            </StackPanel>
+          </Button>
+          <Button x:Name="CreateButton" DockPanel.Dock="Right" Classes="viewportIcon text accent" Command="{Binding CreateCommand}"
+                  ToolTip.Tip="Create (Enter)">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
+              <TextBlock Text="Create" VerticalAlignment="Center" />
+              <Border Classes="kbd"><TextBlock Text="Enter" /></Border>
+            </StackPanel>
+          </Button>
+          <Panel />
+        </DockPanel>
+      </Border>
+      <ScrollViewer>
+        <StackPanel>
+          <controls:PanelCard Header="{Binding KindName}" Icon="{Binding Kind, Converter={x:Static characters:CharacterKindIcons.Icon}}">
+            <StackPanel>
+              <controls:PanelRow Label="Name">
+                <TextBox x:Name="NameBox" Text="{Binding Name}" />
+              </controls:PanelRow>
+              <!-- Humanoid -->
+              <controls:PanelRow Label="Gender" IsVisible="{Binding IsHumanoid}">
+                <UniformGrid Rows="1">
+                  <ToggleButton Classes="segment" Content="Male" IsChecked="{Binding !IsFemale, Mode=OneWay}" Click="HandleMaleClick"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" />
+                  <ToggleButton Classes="segment" Content="Female" IsChecked="{Binding IsFemale, Mode=OneWay}" Click="HandleFemaleClick"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" />
+                </UniformGrid>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Height" IsVisible="{Binding IsHumanoid}">
+                <Panel>
+                  <inspector:DragNumberBox Value="{Binding Height}" Minimum="0.5" Maximum="2.5" Step="0.01" />
+                  <TextBlock Text="m" Classes="faint small numberUnit" />
+                </Panel>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Weight" IsVisible="{Binding IsHumanoid}">
+                <Panel>
+                  <inspector:DragNumberBox Value="{Binding Weight}" Minimum="20" Maximum="200" Step="1" />
+                  <TextBlock Text="kg" Classes="faint small numberUnit" />
+                </Panel>
+              </controls:PanelRow>
+              <!-- Quadruped and volant -->
+              <controls:PanelRow Label="Size" IsVisible="{Binding !IsHumanoid}">
+                <Panel>
+                  <inspector:DragNumberBox Value="{Binding Size}" Minimum="0.1" Maximum="3" Step="0.01" />
+                  <TextBlock Text="×" Classes="faint small numberUnit" />
+                </Panel>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Height" IsVisible="{Binding IsQuadruped}">
+                <Panel>
+                  <inspector:DragNumberBox Value="{Binding Height}" Minimum="0.1" Maximum="2" Step="0.01" />
+                  <TextBlock Text="m" Classes="faint small numberUnit" />
+                </Panel>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Tail" IsVisible="{Binding IsQuadruped}">
+                <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding Tail}" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Tail segments" IsVisible="{Binding IsQuadruped}" IsEnabled="{Binding Tail}">
+                <inspector:DragNumberBox Value="{Binding TailSegments}" Minimum="1" Maximum="12" Step="1" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Wing span" IsVisible="{Binding IsVolant}">
+                <Panel>
+                  <inspector:DragNumberBox Value="{Binding WingSpan}" Minimum="0.2" Maximum="12" Step="0.01" />
+                  <TextBlock Text="m" Classes="faint small numberUnit" />
+                </Panel>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Legs" IsVisible="{Binding IsVolant}">
+                <UniformGrid Rows="1">
+                  <ToggleButton Classes="segment" Content="Two" IsChecked="{Binding !HasFourLegs, Mode=OneWay}" Click="HandleTwoLegsClick"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" />
+                  <ToggleButton Classes="segment" Content="Four" IsChecked="{Binding HasFourLegs, Mode=OneWay}" Click="HandleFourLegsClick"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" />
+                </UniformGrid>
+              </controls:PanelRow>
+            </StackPanel>
+          </controls:PanelCard>
+          <controls:PanelCard Header="Animations" Note="{Binding TakeCount}" Icon="{x:Static shell:LucideIcons.Takes}">
+            <StackPanel>
+              <ItemsControl ItemsSource="{Binding Takes}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="characters:NewCharacterTakeRow">
+                    <Grid Classes="takeRow" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                      <CheckBox IsChecked="{Binding IsIncluded}" MinWidth="0" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="1" Text="{Binding Label}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Grid.Column="2" Text="{Binding Detail}" Classes="muted" VerticalAlignment="Center" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <controls:PanelRow Label="Clips in">
+                <TextBox Text="{Binding ClipsIn}">
+                  <TextBox.InnerRightContent>
+                    <PathIcon Classes="small muted" Data="{x:Static shell:LucideIcons.FolderOpen}" Margin="0,0,7,0" />
+                  </TextBox.InnerRightContent>
+                </TextBox>
+              </controls:PanelRow>
+            </StackPanel>
+          </controls:PanelCard>
+          <controls:PanelCard Header="Skeleton" Summary="{Binding SkeletonSummary}" Icon="{x:Static shell:LucideIcons.Bone}" IsExpanded="False">
+            <controls:PanelRow Label="Joints">
+              <TextBlock Text="{Binding JointCount}" VerticalAlignment="Center" />
+            </controls:PanelRow>
+          </controls:PanelCard>
+          <controls:PanelCard Header="Material" Summary="Prototype" Icon="{x:Static shell:LucideIcons.Materials}" IsExpanded="False">
+            <controls:PanelRow Label="Material">
+              <TextBlock Text="Prototype" VerticalAlignment="Center" />
+            </controls:PanelRow>
+          </controls:PanelCard>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </Border>
+</UserControl>

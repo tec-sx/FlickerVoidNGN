@@ -4,9 +4,9 @@ using Avalonia.Controls;
 namespace FlickerVoid.Editor.Assets.Models;
 
 /// <summary>
-/// Keeps the import popup over the viewport, just above the content drawer and centred on the chosen model's tile within the
-/// column, its notch on the popup's lower edge over the tile; it places them again after each layout, as the popup grows, the
-/// drawer moves and the tiles scroll.
+/// Keeps a popup of the content drawer (the import popup, the New character popover) over the viewport, just above the drawer and
+/// centred on its asset's tile within the column, its notch on the popup's lower edge over the tile; without a tile it stands in
+/// the column's middle, or at its left when it has no notch. It places them again after each layout, as the popup grows, the drawer moves and the tiles scroll.
 /// </summary>
 public sealed class ImportPopupPlacement
 {
@@ -17,21 +17,24 @@ public sealed class ImportPopupPlacement
 
     private readonly Canvas _layer;
     private readonly Control _popup;
-    private readonly Control _notch;
+    private readonly Control? _notch;
     private readonly AssetBrowserView _drawer;
+    private readonly Func<string?> _findAsset;
 
-    public ImportPopupPlacement(Canvas layer, Control popup, Control notch, AssetBrowserView drawer)
+    /// <summary>Places the popup over the tile of the asset found, its notch on it when there is a notch.</summary>
+    public ImportPopupPlacement(Canvas layer, Control popup, Control? notch, AssetBrowserView drawer, Func<string?> findAsset)
     {
         _layer = layer;
         _popup = popup;
         _notch = notch;
         _drawer = drawer;
+        _findAsset = findAsset;
         layer.LayoutUpdated += (_, _) => Place();
     }
 
     private void Place()
     {
-        if (!_layer.IsVisible || _popup.DataContext is not ModelImportViewModel popup)
+        if (!_layer.IsVisible || _popup.DataContext is null)
         {
             return;
         }
@@ -42,7 +45,8 @@ public sealed class ImportPopupPlacement
         if (_drawer.IsEffectivelyVisible && _drawer.TranslatePoint(default, _layer) is { } drawer)
         {
             bottom = drawer.Y - Gap;
-            tileCentre = FindTileCentre(popup.Selected?.Path);
+            string? asset = _findAsset();
+            tileCentre = FindTileCentre(asset);
         }
 
         double maxHeight = Math.Max(bottom - Margin, 0);
@@ -53,9 +57,18 @@ public sealed class ImportPopupPlacement
 
         Size size = _popup.DesiredSize;
         double centre = tileCentre ?? (layer.Width / 2);
+        if (_notch is null && tileCentre is null)
+        {
+            centre = Margin + (size.Width / 2);
+        }
+
         double rightmost = Math.Max(Margin, layer.Width - size.Width - Margin);
         double left = Math.Clamp(centre - (size.Width / 2), Margin, rightmost);
         Move(_popup, left, bottom - size.Height);
+        if (_notch is null)
+        {
+            return;
+        }
 
         // The notch stays over the popup's straight edge, away from its rounded corners.
         bool notched = tileCentre is not null && centre >= left + Margin && centre <= left + size.Width - Margin;

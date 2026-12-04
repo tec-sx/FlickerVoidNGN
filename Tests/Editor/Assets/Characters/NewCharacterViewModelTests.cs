@@ -88,6 +88,73 @@ public sealed class NewCharacterViewModelTests : IDisposable
     }
 
     [Fact]
+    public void TurningTurnsTheBodyAndKeepsItInsideAWidePreview()
+    {
+        NewCharacterViewModel popover = Open();
+        popover.ChooseKind(PrototypeKind.Quadruped);
+        popover.Aspect = 2.2f;
+        popover.IsPlaying = false;
+        popover.Tick(0);
+        IReadOnlyList<SketchBone> side = popover.Sketch;
+        popover.Turns = true;
+
+        for (int step = 0; step < 60; step++)
+        {
+            popover.Tick(0.1f);
+            foreach (SketchBone bone in popover.Sketch)
+            {
+                bone.From.X.Should().BeInRange(0, 1);
+                bone.From.Y.Should().BeInRange(0, 1);
+                bone.To.X.Should().BeInRange(0, 1);
+                bone.To.Y.Should().BeInRange(0, 1);
+            }
+        }
+
+        popover.Sketch.Should().NotEqual(side);
+    }
+
+    [Fact]
+    public void AKindWithoutItsSkeletonSaysSoAndCannotBeCreated()
+    {
+        NewCharacterViewModel popover = Open();
+        File.Delete(_builder.Content.GetFullPath("Engine/Animation/Quadruped.fvskeleton"));
+
+        popover.ChooseKind(PrototypeKind.Quadruped);
+
+        popover.Problem.Should().Contain("Engine/Animation/Quadruped.fvskeleton");
+        popover.Takes.Should().BeEmpty();
+        popover.Sketch.Should().BeEmpty();
+        popover.CreateCommand.CanExecute(null).Should().BeFalse();
+        popover.ChooseKind(PrototypeKind.Humanoid);
+        popover.Problem.Should().BeEmpty();
+        popover.CreateCommand.CanExecute(null).Should().BeTrue();
+    }
+
+    [Fact]
+    public void ChoosingAKindShowsItsSettings()
+    {
+        NewCharacterViewModel popover = Open();
+        List<string?> changed = [];
+        popover.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        popover.ChooseKind(PrototypeKind.Quadruped);
+
+        popover.Height.Should().BeApproximately(0.55f, 1e-4f);
+        changed.Should().Contain(name => string.IsNullOrEmpty(name) || name == nameof(NewCharacterViewModel.Height));
+    }
+
+    [Fact]
+    public void AVolantPreviewsItsFlightAndNamesItsTakesInWords()
+    {
+        NewCharacterViewModel popover = Open();
+
+        popover.ChooseKind(PrototypeKind.Volant);
+
+        popover.PreviewTake!.Name.Should().Be("Fly");
+        popover.Takes.Single(static take => take.Name == "TakeOff").Label.Should().Be("Take off");
+    }
+
+    [Fact]
     public void PausedThePreviewHoldsStill()
     {
         NewCharacterViewModel popover = Open();

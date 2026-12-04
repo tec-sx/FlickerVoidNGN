@@ -8,6 +8,7 @@
         xmlns:inspectorCore="using:FlickerVoid.Editor.Core.Inspector"
         xmlns:assets="using:FlickerVoid.Editor.Assets"
         xmlns:models="using:FlickerVoid.Editor.Assets.Models"
+        xmlns:characters="using:FlickerVoid.Editor.Assets.Characters"
         xmlns:viewports="using:FlickerVoid.Editor.Viewports"
         xmlns:music="using:FlickerVoid.Editor.Music"
         xmlns:mix="using:FlickerVoid.Editor.Controls.Mix"
@@ -210,11 +211,14 @@
         <!-- While models import, the strip says what the popup holds in place of the viewport's or the music's line. -->
         <TextBlock Text="{Binding Assets.ModelImport.Status, FallbackValue={x:Null}}" Classes="muted" TextTrimming="CharacterEllipsis" Margin="12,0"
                    IsVisible="{Binding Assets.ModelImport, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Text="{Binding Assets.NewCharacter.Status, FallbackValue={x:Null}}" Classes="muted" TextTrimming="CharacterEllipsis" Margin="12,0"
+                   IsVisible="{Binding Assets.NewCharacter, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <TextBlock Text="{Binding Music.StatusLine, FallbackValue={x:Null}}" Classes="muted" TextTrimming="CharacterEllipsis" Margin="12,0">
           <TextBlock.IsVisible>
             <MultiBinding Converter="{x:Static BoolConverters.And}">
               <Binding Path="IsMusicShown" />
               <Binding Path="Assets.ModelImport" Converter="{x:Static ObjectConverters.IsNull}" />
+              <Binding Path="Assets.NewCharacter" Converter="{x:Static ObjectConverters.IsNull}" />
             </MultiBinding>
           </TextBlock.IsVisible>
         </TextBlock>
@@ -224,6 +228,7 @@
             <MultiBinding Converter="{x:Static BoolConverters.And}">
               <Binding Path="!IsMusicShown" />
               <Binding Path="Assets.ModelImport" Converter="{x:Static ObjectConverters.IsNull}" />
+              <Binding Path="Assets.NewCharacter" Converter="{x:Static ObjectConverters.IsNull}" />
             </MultiBinding>
           </TextBlock.IsVisible>
         </TextBlock>
@@ -307,6 +312,10 @@
         <Canvas x:Name="ImportLayer" Grid.RowSpan="4" IsVisible="{Binding Assets.ModelImport, Converter={x:Static ObjectConverters.IsNotNull}}">
           <models:ModelImportView x:Name="ModelImport" DataContext="{Binding Assets.ModelImport}" />
           <Border x:Name="ImportNotch" Classes="importNotch" />
+        </Canvas>
+        <!-- The New character popover over the viewport (board 16). -->
+        <Canvas x:Name="NewCharacterLayer" Grid.RowSpan="4" IsVisible="{Binding Assets.NewCharacter, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <characters:NewCharacterView x:Name="NewCharacter" DataContext="{Binding Assets.NewCharacter}" />
         </Canvas>
       </Grid>
       <GridSplitter Grid.Column="1" ResizeDirection="Columns" />

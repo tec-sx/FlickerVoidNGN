@@ -6,6 +6,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.VisualTree;
 
 using FlickerVoid.Editor.Assets;
+using FlickerVoid.Editor.Assets.Characters;
 using FlickerVoid.Editor.Assets.Materials;
 using FlickerVoid.Editor.Assets.Models;
 using FlickerVoid.Editor.Assets.References;
@@ -47,6 +48,7 @@ public sealed partial class MainWindow : Window
     private SplashWindow? _gameSplash;
 
     private readonly ImportPopupPlacement _importPlacement;
+    private readonly ImportPopupPlacement _newCharacterPlacement;
 
     /// <summary>Ctrl+K opens the command palette in the middle of the window.</summary>
     private void HandlePaletteKeyDown(object? sender, KeyEventArgs e)
@@ -91,7 +93,10 @@ public sealed partial class MainWindow : Window
         ModelImportView import = this.GetControl<ModelImportView>("ModelImport");
         Border notch = this.GetControl<Border>("ImportNotch");
         AssetBrowserView drawer = this.GetControl<AssetBrowserView>("ContentDrawer");
-        _importPlacement = new ImportPopupPlacement(importLayer, import, notch, drawer);
+        _importPlacement = new ImportPopupPlacement(importLayer, import, notch, drawer, () => (import.DataContext as ModelImportViewModel)?.Selected?.Path);
+        Canvas newCharacterLayer = this.GetControl<Canvas>("NewCharacterLayer");
+        NewCharacterView newCharacter = this.GetControl<NewCharacterView>("NewCharacter");
+        _newCharacterPlacement = new ImportPopupPlacement(newCharacterLayer, newCharacter, null, drawer, static () => null);
     }
 
     /// <summary>The history of what the keyboard is in: the View or Data tab's file, else the viewport's.</summary>

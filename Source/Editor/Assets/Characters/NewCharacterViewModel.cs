@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Numerics;
+using System.Text.Json;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -21,6 +22,9 @@ public sealed partial class NewCharacterViewModel : ObservableObject
 {
     private const float Margin = 0.08f;
 
+    /// <summary>How fast the preview turns the body while it turns, in radians a second.</summary>
+    private const float TurnSpeed = 0.6f;
+
     private readonly IContentManager _content;
     private readonly string _folder;
     private readonly Dictionary<PrototypeKind, CharacterPrototype> _settings = new()
@@ -37,13 +41,16 @@ public sealed partial class NewCharacterViewModel : ObservableObject
         [PrototypeKind.Volant] = [],
     };
 
-    private PrototypeBody _body = null!;
+    private PrototypeBody? _body;
     private IReadOnlyList<PrototypeTake> _takes = [];
     private bool _nameEdited;
     private bool _clipsEdited;
     private bool _naming = true;
     private float _time;
-    private Vector2 _low;
+    private float _yaw;
+    private PrototypeKind? _kindShown;
+    private Vector2 _centre;
+    private float _middle;
     private float _scale = 1;
 
     public NewCharacterViewModel(IContentManager content, string folder)
@@ -64,7 +71,7 @@ public sealed partial class NewCharacterViewModel : ObservableObject
     public string FolderName { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsHumanoid), nameof(IsQuadruped), nameof(IsVolant), nameof(KindName))]
+    [NotifyPropertyChangedFor(nameof(IsHumanoid), nameof(IsQuadruped), nameof(IsVolant), nameof(KindName), nameof(Status))]
     public partial PrototypeKind Kind { get; private set; }
 
     public bool IsHumanoid => Kind == PrototypeKind.Humanoid;
@@ -74,6 +81,9 @@ public sealed partial class NewCharacterViewModel : ObservableObject
     public bool IsVolant => Kind == PrototypeKind.Volant;
 
     public string KindName => Kind.ToString();
+
+    /// <summary>What the status bar says while the popover is open: Characters: new Humanoid.</summary>
+    public string Status => $"{FolderName}: new {Kind}";
 
     [ObservableProperty]
     public partial string Name { get; set; }
@@ -137,9 +147,9 @@ public sealed partial class NewCharacterViewModel : ObservableObject
     public int TakeCount => Takes.Count(static take => take.IsIncluded);
 
     /// <summary>The skeleton the character is posed on and how many joints its body has: Humanoid, 89 joints.</summary>
-    public string SkeletonSummary => $"{Kind}, {_body.JointCount} joints";
+    public string SkeletonSummary => $"{Kind}, {CountJoints()} joints";
 
-    public string JointCount => $"{_body.JointCount} joints";
+    public string JointCount => $"{CountJoints()} joints";
 
     /// <summary>The take the preview plays.</summary>
     [ObservableProperty]
@@ -148,7 +158,34 @@ public sealed partial class NewCharacterViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsPlaying { get; set; } = true;
 
-    /// <summary>The body as the preview draws it now, its bones from 0 to 1 across and down, framed to the whole take.</summary>
+    /// <summary>The preview's width over its height, which the sketch fills.</summary>
+    public float Aspect
+    {
+        get;
+        set
+        {
+            if (value <= 0 || MathF.Abs(field - value) < 1e-3f)
+            {
+                return;
+            }
+
+            field = value;
+            Frame();
+            Draw();
+        }
+    } = 1;
+
+    /// <summary>Whether the preview turns the body about its upright.</summary>
+    [ObservableProperty]
+    public partial bool Turns { get; set; }
+
+    [ObservableProperty]
+    public partial bool ShowsSkeleton { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ShowsMesh { get; set; } = true;
+
+    /// <summary>The body as the preview draws it now, its bones from 0 to 1 across and down the preview, their radii in its heights, framed to the whole take.</summary>
     [ObservableProperty]
     public partial IReadOnlyList<SketchBone> Sketch { get; private set; } = [];
 
@@ -167,7 +204,8 @@ public sealed partial class NewCharacterViewModel : ObservableObject
             SetName($"New {kind}");
         }
 
-        OnPropertyChanged(nameof(Settings));
+        // Every setting shown is the new kind's.
+        OnPropertyChanged(string.Empty);
         Make();
     }
 
@@ -179,14 +217,24 @@ public sealed partial class NewCharacterViewModel : ObservableObject
             _time += seconds;
         }
 
+        if (Turns)
+        {
+            _yaw += seconds * TurnSpeed;
+        }
+
         Draw();
     }
 
     [RelayCommand]
     public void TogglePlaying() => IsPlaying = !IsPlaying;
 
+    /// <summary>Why the kind can't be made, such as its skeleton missing from the content; empty when it can.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
+    public partial string Problem { get; private set; } = "";
+
     /// <summary>Writes the character with the takes chosen and closes, telling <see cref="Closed"/> its file's path.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanCreate))]
     public void Create()
     {
         CharacterPrototype settings = Settings;
@@ -199,6 +247,8 @@ public sealed partial class NewCharacterViewModel : ObservableObject
 
     [RelayCommand]
     public void Cancel() => Closed?.Invoke(null);
+
+    private bool CanCreate() => Problem.Length == 0;
 
     partial void OnNameChanged(string value)
     {
@@ -255,13 +305,36 @@ public sealed partial class NewCharacterViewModel : ObservableObject
         Make();
     }
 
-    // Makes the body and its takes again from the kind's settings, keeping the take the preview plays where it can.
+    // Makes the body and its takes again from the kind's settings, keeping the take the preview plays while the kind stays (a kind
+    // first plays its walk, a volant its flight); without the kind's skeleton there is nothing to show or create.
     private void Make()
     {
         CharacterPrototype settings = Settings;
-        SkeletonFile skeleton = _content.Load(PrototypeCharacter.GetSkeleton(settings.Kind), AnimationJsonContext.Default.SkeletonFile);
-        _body = PrototypeBody.Build(settings, skeleton);
-        _takes = PrototypeGait.Make(_body);
+        string skeletonPath = PrototypeCharacter.GetSkeleton(settings.Kind);
+        SkeletonFile skeleton;
+        try
+        {
+            skeleton = _content.Load(skeletonPath, AnimationJsonContext.Default.SkeletonFile);
+            Problem = "";
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or JsonException)
+        {
+            Problem = $"No skeleton: {skeletonPath}";
+            _body = null;
+            _takes = [];
+            Takes.Clear();
+            PreviewTake = null;
+            Sketch = [];
+            OnPropertyChanged(nameof(TakeCount));
+            OnPropertyChanged(nameof(SkeletonSummary));
+            OnPropertyChanged(nameof(JointCount));
+            return;
+        }
+
+        PrototypeBody body = PrototypeBody.Build(settings, skeleton);
+        _body = body;
+        _takes = PrototypeGait.Make(body);
+
         string? shown = PreviewTake?.Name;
         Takes.Clear();
         foreach (PrototypeTake take in _takes)
@@ -273,7 +346,19 @@ public sealed partial class NewCharacterViewModel : ObservableObject
             Takes.Add(row);
         }
 
-        NewCharacterTakeRow? preview = Takes.FirstOrDefault(row => row.Name == shown) ?? Takes.FirstOrDefault(static row => row.Name == "Walk");
+        string first = "Walk";
+        if (settings.Kind == PrototypeKind.Volant)
+        {
+            first = "Fly";
+        }
+
+        if (_kindShown != settings.Kind)
+        {
+            shown = first;
+            _kindShown = settings.Kind;
+        }
+
+        NewCharacterTakeRow? preview = Takes.FirstOrDefault(row => row.Name == shown) ?? Takes.FirstOrDefault(row => row.Name == first);
         if (preview == PreviewTake)
         {
             Frame();
@@ -310,32 +395,60 @@ public sealed partial class NewCharacterViewModel : ObservableObject
         return _takes.FirstOrDefault(take => take.Name == row.Name);
     }
 
-    // Frames the preview to everything the take does, so the body never leaves it and the frame holds still as it plays.
+    // Frames the preview to everything the take does at any turn about the upright through its middle, so the body never leaves it
+    // and the frame holds still as it plays and turns; the body fills the preview's height, or its width when wider.
     private void Frame()
     {
-        Vector2 low = new(float.MaxValue);
-        Vector2 high = new(float.MinValue);
-        foreach (JointTransform[] frame in FramesShown())
+        if (_body is null)
         {
-            Vector3[] places = Place(frame);
-            for (int joint = 0; joint < places.Length; joint++)
-            {
-                float radius = _body.Radii[joint];
-                Vector2 point = Project(places[joint]);
-                low = Vector2.Min(low, point - new Vector2(radius));
-                high = Vector2.Max(high, point + new Vector2(radius));
-            }
+            return;
         }
 
-        Vector2 size = high - low;
-        float largest = MathF.Max(MathF.Max(size.X, size.Y), 1e-3f);
+        Vector3 low = new(float.MaxValue);
+        Vector3 high = new(float.MinValue);
+        List<Segment> segments = [];
+        foreach (JointTransform[] frame in FramesShown())
+        {
+            segments.AddRange(Segments(frame));
+        }
+
+        foreach (Segment segment in segments)
+        {
+            Vector3 radius = new(segment.Radius);
+            low = Vector3.Min(low, Vector3.Min(segment.From, segment.To) - radius);
+            high = Vector3.Max(high, Vector3.Max(segment.From, segment.To) + radius);
+        }
+
+        if (segments.Count == 0)
+        {
+            low = Vector3.Zero;
+            high = Vector3.One;
+        }
+
+        _centre = new Vector2(low.X + high.X, low.Z + high.Z) / 2;
+        float reach = 0;
+        foreach (Segment segment in segments)
+        {
+            Vector2 from = new Vector2(segment.From.X, segment.From.Z) - _centre;
+            Vector2 to = new Vector2(segment.To.X, segment.To.Z) - _centre;
+            float across = MathF.Max(from.Length(), to.Length()) + segment.Radius;
+            reach = MathF.Max(reach, across);
+        }
+
+        float tall = high.Y - low.Y;
+        float wide = 2 * reach / Aspect;
+        float largest = MathF.Max(MathF.Max(wide, tall), 1e-3f);
         _scale = (1 - (2 * Margin)) / largest;
-        Vector2 centre = (low + high) / 2;
-        _low = centre - new Vector2(0.5f / _scale);
+        _middle = -(low.Y + high.Y) / 2;
     }
 
     private IEnumerable<JointTransform[]> FramesShown()
     {
+        if (_body is null)
+        {
+            return [];
+        }
+
         if (FindShownTake() is { } take)
         {
             return take.Frames;
@@ -352,6 +465,11 @@ public sealed partial class NewCharacterViewModel : ObservableObject
 
     private void Draw()
     {
+        if (_body is null)
+        {
+            return;
+        }
+
         JointTransform[] frame = FramesShown().First();
         if (FindShownTake() is { } take)
         {
@@ -370,32 +488,71 @@ public sealed partial class NewCharacterViewModel : ObservableObject
             frame = take.Frames[index];
         }
 
-        Vector3[] places = Place(frame);
         List<SketchBone> bones = [];
-        for (int joint = 0; joint < _body.JointCount; joint++)
+        foreach (Segment segment in Segments(frame))
         {
-            float radius = _body.Radii[joint];
-            int child = _body.FindMainChild(joint);
-            if (radius <= 0 || child < 0)
-            {
-                continue;
-            }
-
-            Vector2 from = ToPreview(Project(places[joint]));
-            Vector2 to = ToPreview(Project(places[child]));
-            bones.Add(new SketchBone(from, to, radius * _scale));
+            Vector2 from = ToPreview(Project(segment.From));
+            Vector2 to = ToPreview(Project(segment.To));
+            bones.Add(new SketchBone(from, to, segment.Radius * _scale));
         }
 
         Sketch = bones;
     }
 
+    // The flesh of each joint with some: to its main child, or past a leaf along the way it points (a wing's tip along its bone).
+    private List<Segment> Segments(JointTransform[] frame)
+    {
+        PrototypeBody body = _body!;
+        Vector3[] places = Place(frame);
+        List<Segment> segments = [];
+        for (int joint = 0; joint < body.JointCount; joint++)
+        {
+            float radius = body.Radii[joint];
+            int parent = body.Parents[joint];
+            if (radius <= 0)
+            {
+                continue;
+            }
+
+            int child = body.FindMainChild(joint);
+            if (child >= 0)
+            {
+                segments.Add(new Segment(places[joint], places[child], radius));
+                continue;
+            }
+
+            if (parent < 0)
+            {
+                continue;
+            }
+
+            Vector3 bone = places[joint] - places[parent];
+            if (bone.LengthSquared() < 1e-10f)
+            {
+                continue;
+            }
+
+            Vector3 along = Vector3.Normalize(bone);
+            float length = radius * 1.5f;
+            if (body.Names[joint].StartsWith("wing_tip", StringComparison.Ordinal))
+            {
+                length = body.Rest[joint].Length() * 0.8f;
+            }
+
+            segments.Add(new Segment(places[joint], places[joint] + (along * length), radius));
+        }
+
+        return segments;
+    }
+
     private Vector3[] Place(JointTransform[] frame)
     {
+        PrototypeBody body = _body!;
         JointTransform[] model = new JointTransform[frame.Length];
         Vector3[] places = new Vector3[frame.Length];
         for (int joint = 0; joint < frame.Length; joint++)
         {
-            int parent = _body.Parents[joint];
+            int parent = body.Parents[joint];
             model[joint] = frame[joint];
             if (parent >= 0)
             {
@@ -408,18 +565,35 @@ public sealed partial class NewCharacterViewModel : ObservableObject
         return places;
     }
 
-    // Humanoids and volants are seen from the front, their left on the right; quadrupeds from their left side, head to the right.
+    // Humanoids and volants are first seen from the front, their left on the right; quadrupeds from their left side, head to the
+    // right; turning turns the view about the upright through the body's middle.
     private Vector2 Project(Vector3 place)
     {
+        float yaw = _yaw;
         if (Kind == PrototypeKind.Quadruped)
         {
-            return new Vector2(place.Z, -place.Y);
+            yaw += MathF.PI / 2;
         }
 
-        return new Vector2(place.X, -place.Y);
+        float x = place.X - _centre.X;
+        float z = place.Z - _centre.Y;
+        float across = (x * MathF.Cos(yaw)) + (z * MathF.Sin(yaw));
+        return new Vector2(across, -place.Y);
     }
 
-    private Vector2 ToPreview(Vector2 point) => (point - _low) * _scale;
+    private int CountJoints()
+    {
+        if (_body is null)
+        {
+            return 0;
+        }
+
+        return _body.JointCount;
+    }
+
+    private Vector2 ToPreview(Vector2 point) => new((point.X * _scale / Aspect) + 0.5f, ((point.Y - _middle) * _scale) + 0.5f);
+
+    private readonly record struct Segment(Vector3 From, Vector3 To, float Radius);
 
     private string FindFreeName(string name)
     {
