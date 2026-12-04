@@ -20,8 +20,9 @@ public static class ClipCompressor
     // Folding a track away may use this share of a joint's tolerance; the rest is left for quantisation.
     private const float FoldShare = 0.1f;
 
-    public static Clip Compress(RawClip raw, ClipOptions options)
+    public static Clip Compress(RawClip source, ClipOptions options)
     {
+        RawClip raw = RawClipResampler.Resample(source, options.Compression.Rate);
         Work work = new(raw, options);
         work.ExtractRootMotion();
         work.Classify();
@@ -62,11 +63,18 @@ public static class ClipCompressor
             _options = options;
             _joints = raw.Joints.Length;
             _frames = (JointTransform[])raw.Frames.Clone();
-            _reach = MeasureReach(raw.Parents, raw.Rest);
+            CompressionSettings compression = options.Compression;
+            _reach = MeasureReach(raw.Parents, raw.Rest, compression.PointDistance);
             _tolerances = new float[_joints];
             for (int joint = 0; joint < _joints; joint++)
             {
-                _tolerances[joint] = options.Compression.GetTolerance(raw.Joints[joint]);
+                float tolerance = compression.GetTolerance(raw.Joints[joint]);
+                if (compression.Rotation > 0)
+                {
+                    tolerance = MathF.Min(tolerance, compression.Rotation * _reach[joint]);
+                }
+
+                _tolerances[joint] = tolerance;
             }
 
             _kinds = new TrackKind[_joints * 3];
@@ -146,6 +154,13 @@ public static class ClipCompressor
                     scaleStill &= LargestDifference(value.Scale, first.Scale) * _reach[joint] <= fold;
                 }
 
+                CompressionSettings compression = _options.Compression;
+                rotationRests &= compression.FoldRest;
+                translationRests &= compression.FoldRest;
+                scaleRests &= compression.FoldRest;
+                rotationStill &= compression.KeepStill;
+                translationStill &= compression.KeepStill;
+                scaleStill &= compression.KeepStill;
                 SetKind(joint, TrackPart.Rotation, rotationRests, rotationStill);
                 SetKind(joint, TrackPart.Translation, translationRests, translationStill);
                 SetKind(joint, TrackPart.Scale, scaleRests, scaleStill);
@@ -336,18 +351,18 @@ public static class ClipCompressor
             return root <= hips * 0.25f;
         }
 
-        /// <summary>How far out each joint's points are measured: 3 cm, or as far as its farthest child joint at rest.</summary>
-        private static float[] MeasureReach(int[] parents, JointTransform[] rest)
+        /// <summary>How far out each joint's points are measured: the point distance, or as far as its farthest child joint at rest.</summary>
+        private static float[] MeasureReach(int[] parents, JointTransform[] rest, float pointDistance)
         {
             JointTransform[] model = ToModel(rest, parents);
             float[] reach = new float[parents.Length];
-            Array.Fill(reach, PointDistance);
+            Array.Fill(reach, pointDistance);
             for (int joint = 0; joint < parents.Length; joint++)
             {
                 for (int ancestor = parents[joint]; ancestor >= 0; ancestor = parents[ancestor])
                 {
                     float distance = Vector3.Distance(model[joint].Translation, model[ancestor].Translation);
-                    reach[ancestor] = MathF.Max(reach[ancestor], distance + PointDistance);
+                    reach[ancestor] = MathF.Max(reach[ancestor], distance + pointDistance);
                 }
             }
 

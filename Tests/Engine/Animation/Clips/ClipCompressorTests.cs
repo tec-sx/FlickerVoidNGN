@@ -57,6 +57,45 @@ public class ClipCompressorTests
     }
 
     [Fact]
+    public void KeepsRestingAndStillJointsAsTracksWhenThePresetKeepsTheirKeys()
+    {
+        CompressionSettings keeps = CompressionSettings.Body with { FoldRest = false, KeepStill = false };
+        ClipOptions options = new() { RootMotion = RootMotionMode.None, Compression = keeps };
+
+        Clip clip = _builder.WithSwing("arm_l", Vector3.UnitZ, 1, 1).WithHeld("leg_r", Vector3.UnitX, 0.5f).WithOptions(options).Build();
+
+        int leg = Array.IndexOf(clip.Joints, "leg_r");
+        int spine = Array.IndexOf(clip.Joints, "spine");
+        clip.GetKind(leg, TrackPart.Rotation).Should().Be(TrackKind.Animated);
+        clip.GetKind(spine, TrackPart.Rotation).Should().Be(TrackKind.Animated);
+    }
+
+    [Fact]
+    public void ResamplesTheClipAtThePresetsRateKeepingItsLength()
+    {
+        ClipOptions options = new() { RootMotion = RootMotionMode.None, Compression = CompressionSettings.Body with { Rate = 15 } };
+
+        Clip clip = _builder.WithSwing("arm_l", Vector3.UnitZ, 1, 1).WithOptions(options).Build();
+
+        clip.FrameRate.Should().Be(15);
+        clip.FrameCount.Should().Be(31);
+        clip.Duration.Should().BeApproximately(2, 1e-5f);
+    }
+
+    [Fact]
+    public void ARotationLimitTightensTheToleranceOfJointsThatReachFar()
+    {
+        RawClip raw = _builder.WithSwing("spine", Vector3.UnitX, 0.6f, 0.8f).WithSwing("arm_l", Vector3.UnitZ, 1.2f, 1.1f).BuildRaw();
+        ClipOptions loose = new() { RootMotion = RootMotionMode.None, Compression = CompressionSettings.Crowd };
+        ClipOptions tight = loose with { Compression = CompressionSettings.Crowd with { Rotation = float.DegreesToRadians(0.01f) } };
+
+        Clip looseClip = ClipCompressor.Compress(raw, loose);
+        Clip tightClip = ClipCompressor.Compress(raw, tight);
+
+        tightClip.Size.Should().BeGreaterThan(looseClip.Size);
+    }
+
+    [Fact]
     public void TakesFarFewerBytesThanItsFrames()
     {
         RawClip raw = _builder.WithSwing("spine", Vector3.UnitX, 0.6f, 0.8f).WithSwing("arm_l", Vector3.UnitZ, 1.2f, 1.1f).WithSwing("arm_r", Vector3.UnitZ, 1.2f, 1.1f).WithBob("pelvis", 0.05f).BuildRaw();

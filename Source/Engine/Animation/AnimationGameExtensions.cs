@@ -2,6 +2,7 @@ using FlickerVoid.Engine.Animation.Animators;
 using FlickerVoid.Engine.Animation.BlendSpaces;
 using FlickerVoid.Engine.Animation.Characters;
 using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.Engine.Animation.Compression;
 using FlickerVoid.Engine.Animation.Frames;
 using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Animation.Graphs.Nodes;
@@ -42,6 +43,7 @@ public static class AnimationGameExtensions
         game.Schemas.AddFile("clip", ClipFile.Extension, static () => AnimationJsonContext.Default.ClipFile);
         game.Schemas.AddFile("blend", BlendSpaceFile.Extension, static () => AnimationJsonContext.Default.BlendSpaceFile);
         game.Schemas.AddFile("character", CharacterFile.Extension, static () => AnimationJsonContext.Default.CharacterFile);
+        game.Schemas.AddFile("compression", CompressionPresetFile.Extension, static () => AnimationJsonContext.Default.CompressionPresetFile);
         AddPoseGraphs(game);
         SkinPalette palette = new();
         game.Services.AddService(palette);

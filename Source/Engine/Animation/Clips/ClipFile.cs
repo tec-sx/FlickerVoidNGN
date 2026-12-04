@@ -59,13 +59,26 @@ public sealed class ClipFile
         return (Source[..mark], Source[(mark + 1)..]);
     }
 
-    /// <summary>The options the clip is built with; an unknown compression preset throws <see cref="InvalidDataException"/>.</summary>
-    public ClipOptions ToOptions()
+    /// <summary>Whether the clip names a preset file (<c>.fvcompression</c>) rather than one of the engine's own.</summary>
+    public bool NamesPresetFile => Compression.EndsWith(CompressionPresetFile.Extension, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The options the clip is built with, compressed as <paramref name="preset"/> says (a preset file's, read by the builder) or
+    /// else as the engine's preset it names (none naming Body), its own joint multipliers over the preset's; an unknown preset
+    /// throws <see cref="InvalidDataException"/>.
+    /// </summary>
+    public ClipOptions ToOptions(CompressionSettings? preset = null)
     {
-        CompressionSettings preset = CompressionSettings.FindPreset(Compression)
-            ?? throw new InvalidDataException($"No compression preset is called {Compression}; there are Body, Fine and Crowd.");
-        Dictionary<string, float> joints = new(Joints, StringComparer.Ordinal);
-        CompressionSettings compression = preset with { Joints = joints };
+        string presetName = Compression.Length == 0 ? CompressionSettings.Body.Name : Compression;
+        CompressionSettings chosen = preset ?? CompressionSettings.FindPreset(presetName)
+            ?? throw new InvalidDataException($"No compression preset is called {Compression}; there are Body, Fine and Crowd and the project's .fvcompression files.");
+        Dictionary<string, float> joints = new(chosen.Joints, StringComparer.Ordinal);
+        foreach ((string joint, float multiplier) in Joints)
+        {
+            joints[joint] = multiplier;
+        }
+
+        CompressionSettings compression = chosen with { Joints = joints };
         List<ClipEvent> events = [.. Events.Select(static entry => new ClipEvent(entry.Name, entry.Time))];
         Dictionary<string, IReadOnlyList<CurveKey>> curves = new(StringComparer.Ordinal);
         foreach ((string name, List<ClipFileKey> keys) in Curves)
