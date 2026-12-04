@@ -17,6 +17,7 @@ using FlickerVoid.Engine.Props;
 using FlickerVoid.Engine.Props.Serialization;
 using FlickerVoid.Engine.Foliage;
 using FlickerVoid.Engine.Foliage.Serialization;
+using FlickerVoid.Engine.Animation.Characters;
 using FlickerVoid.Engine.Vehicles;
 using FlickerVoid.Engine.Vehicles.Serialization;
 
@@ -69,6 +70,13 @@ public static class AssetTypes
     public static AssetType Foliage { get; } = new("Foliage", "Tree", "#7FB069", FoliageFile.Extension)
     {
         New = new AssetNew("Tree", "New Tree", "foliage", WriteFoliage),
+        IsCreation = true,
+    };
+
+    /// <summary>A character: New opens the New character popover, which makes a prototype to play with before it has a model.</summary>
+    public static AssetType Character { get; } = new("Character", "Person", "#E0A458", CharacterFile.Extension)
+    {
+        New = new AssetNew("Character", "New Character", "character", AssetNew.Json(null)),
         IsCreation = true,
     };
 
@@ -147,7 +155,7 @@ public static class AssetTypes
     public static AssetType Project { get; } = new("Project", "Logo", "#E0A458", ".fvproject");
 
     /// <summary>Every type a file can have, in the order the browser's filter and New menu list them.</summary>
-    public static IReadOnlyList<AssetType> Files { get; } = [Other, Scene, Vehicle, Building, Prop, Foliage, Model, Material, Texture, Mood, Environment, Lens, Canvas, Shader, Data, Table, Flow, Music, Ambience, Sound, Audio, Mix, Code, Project];
+    public static IReadOnlyList<AssetType> Files { get; } = [Other, Scene, Character, Vehicle, Building, Prop, Foliage, Model, Material, Texture, Mood, Environment, Lens, Canvas, Shader, Data, Table, Flow, Music, Ambience, Sound, Audio, Mix, Code, Project];
 
     /// <summary>What Import offers, each kind with the extensions its importer in the content build reads.</summary>
     public static IReadOnlyList<AssetImport> Imports { get; } =
@@ -161,7 +169,7 @@ public static class AssetTypes
     public static IReadOnlyList<AssetFilter> Filters { get; } =
     [
         new("All", []),
-        new("Scenes", [Scene, Vehicle, Building, Prop, Foliage], Scene.Color),
+        new("Scenes", [Scene, Character, Vehicle, Building, Prop, Foliage], Scene.Color),
         new("Art", [Model, Material, Texture, Canvas, Shader], Model.Color),
         new("Light", [Mood, Environment, Lens], Mood.Color),
         new("Sound", [Music, Ambience, Sound, Audio, Mix], Music.Color),
