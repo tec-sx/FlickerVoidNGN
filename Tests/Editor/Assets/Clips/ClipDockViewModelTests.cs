@@ -112,5 +112,21 @@ public sealed class ClipDockViewModelTests : IDisposable
         added.Start.Should().BeApproximately(0.75, 1e-6);
     }
 
+    [Fact]
+    public void ABuiltClipShowsItsFootstepsAndFrames()
+    {
+        ClipToolViewModel clip = _builder.WithOpenDoor().WithBuilt().Open();
+        ClipDockViewModel dock = new(clip);
+
+        TimelineLane footsteps = dock.Timeline.Lanes.Single(static lane => lane.Name == "Footsteps");
+        footsteps.Detail.Should().Be("planted");
+        footsteps.Items.Select(static item => item.Label).Should().Equal("Left", "Right");
+        footsteps.Items.Select(static item => item.Row).Should().Equal(0, 1);
+        footsteps.Items.Should().OnlyContain(static item => !item.CanMove && item.Rows == 2);
+        dock.Duration.Should().BeApproximately(1, 1e-6);
+        dock.MoveTo(0.5);
+        dock.FrameText.Should().Be("frame 15 of 31");
+    }
+
     public void Dispose() => _builder.Dispose();
 }

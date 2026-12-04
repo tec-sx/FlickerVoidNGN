@@ -26,6 +26,8 @@ public sealed partial class ClipDockViewModel : ObservableObject, ITransport, IT
     private readonly UndoHistory _history;
     private bool _dragging;
     private bool _showing;
+    private Clip? _measured;
+    private IReadOnlyList<ClipFootstep> _footsteps = [];
 
     public ClipDockViewModel(ClipToolViewModel clip)
     {
@@ -243,6 +245,11 @@ public sealed partial class ClipDockViewModel : ObservableObject, ITransport, IT
         }
 
         Timeline.Lanes.Add(events);
+        if (_clip.Document.Built is { } built)
+        {
+            Timeline.Lanes.Add(MakeFootstepsLane(built));
+        }
+
         Timeline.Lanes.Add(warps);
         foreach (ClipListRow row in _clip.Curves)
         {
@@ -261,6 +268,25 @@ public sealed partial class ClipDockViewModel : ObservableObject, ITransport, IT
         Timeline.Invalidate();
         OnPropertyChanged(nameof(Duration));
         OnPropertyChanged(nameof(FrameText));
+    }
+
+    /// <summary>The feet's times on the ground, the left foot's above the right's, measured again only when the clip is built again.</summary>
+    private TimelineLane MakeFootstepsLane(Clip built)
+    {
+        if (!ReferenceEquals(built, _measured))
+        {
+            _measured = built;
+            _footsteps = ClipFootsteps.Measure(built);
+        }
+
+        TimelineLane lane = new() { Name = "Footsteps", Icon = "Walk", Tint = "EditorTrack4", Height = LaneHeight * 1.2, Detail = "planted" };
+        foreach (ClipFootstep step in _footsteps)
+        {
+            int row = step.Side == "Left" ? 0 : 1;
+            lane.Items.Add(new TimelineItem { Kind = TimelineKinds.Shot, Start = step.Start, Length = step.End - step.Start, Label = step.Side, Row = row, Rows = 2, CanMove = false });
+        }
+
+        return lane;
     }
 
     private TimelineLane MakeCurveLane(ClipListRow row, List<ClipFileKey> keys)

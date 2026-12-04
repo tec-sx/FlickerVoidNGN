@@ -1,4 +1,5 @@
 using FlickerVoid.Editor.Assets.Clips;
+using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Runtime.Content;
 
 namespace FlickerVoid.Editor.Assets.Tests.Clips;
@@ -34,6 +35,16 @@ internal sealed class ClipToolViewModelTestsBuilder : IDisposable
               "curves": { "IK.Arm.Right": [ { "time": 0, "value": 0 }, { "time": 1.05, "value": 1 } ] }
             }
             """);
+        return this;
+    }
+
+    /// <summary>The door opening as the builder baked it: a second of the feet stepping, left then right.</summary>
+    public ClipToolViewModelTestsBuilder WithBuilt()
+    {
+        Clip clip = new ClipFootstepsTestsBuilder().WithStep().Build();
+        string fullPath = Path.Combine(_folder, OpenDoor + ".bin");
+        using FileStream stream = File.Create(fullPath);
+        ClipBinary.Write(clip, stream);
         return this;
     }
 
