@@ -91,6 +91,8 @@ public class BlendSpaceTests
         Weigh(space, 1.2f, -90).Should().Equal([0.7f, 0.3f, 0, 0, 0], Near);
         Weigh(space, 1, -45).Should().Equal([0.5f, 0, 0, 0, 0.5f], Near);
         Weigh(space, 3, 45).Should().Equal([0, 0, 0, 0.5f, 0.5f], Near);
+        space.Faces.Should().HaveCount(4 * 3, "the centre joins each side of the square in a triangle");
+        space.Faces.Should().AllSatisfy(static example => example.Should().BeInRange(0, 4));
     }
 
     [Theory]

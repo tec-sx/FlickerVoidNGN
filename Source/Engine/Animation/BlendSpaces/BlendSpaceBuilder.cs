@@ -40,7 +40,7 @@ internal sealed class BlendSpaceBuilder(string path, BlendSpaceFile file, IAnima
         float[][] lines = MakeLines();
         (int[] gridExamples, float[] gridWeights) = MakeGrid(faces, lines);
         float[] positions = [.. _positions.SelectMany(static position => position)];
-        return new BlendSpace(path, _axes, [.. _clips], [.. _exampleClips], positions, _minimum, _extent, lines, gridExamples, gridWeights);
+        return new BlendSpace(path, _axes, [.. _clips], [.. _exampleClips], positions, faces, _minimum, _extent, lines, gridExamples, gridWeights);
     }
 
     private void CheckAxes()

@@ -19,15 +19,17 @@ public sealed class BlendSpace
     private readonly Clip[] _clips;
     private readonly int[] _exampleClips;
     private readonly float[] _positions;
+    private readonly int[] _faces;
     private readonly float[] _minimum;
     private readonly float[] _extent;
     private readonly float[][] _lines;
     private readonly int[] _gridExamples;
     private readonly float[] _gridWeights;
 
-    internal BlendSpace(string path, BlendSpaceAxis[] axes, Clip[] clips, int[] exampleClips, float[] positions, float[] minimum, float[] extent, float[][] lines, int[] gridExamples, float[] gridWeights)
+    internal BlendSpace(string path, BlendSpaceAxis[] axes, Clip[] clips, int[] exampleClips, float[] positions, int[] faces, float[] minimum, float[] extent, float[][] lines, int[] gridExamples, float[] gridWeights)
     {
         Path = path;
+        _faces = faces;
         _axes = axes;
         _clips = clips;
         _exampleClips = exampleClips;
@@ -51,6 +53,9 @@ public sealed class BlendSpace
 
     /// <summary>The file's examples in its order, then the copies of examples at the back of a direction axis at its other end.</summary>
     public int ExampleCount => _exampleClips.Length;
+
+    /// <summary>The examples joined: one more example per face than the axes, segments along one, triangles across two, tetrahedra through three.</summary>
+    public IReadOnlyList<int> Faces => _faces;
 
     /// <summary>Whether every clip loops, so a play of the blend space loops too unless told otherwise.</summary>
     public bool Loop { get; }
