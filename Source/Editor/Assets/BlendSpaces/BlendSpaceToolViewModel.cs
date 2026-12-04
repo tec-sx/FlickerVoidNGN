@@ -1,0 +1,298 @@
+using System.Globalization;
+using System.Numerics;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+using CommunityToolkit.Mvvm.ComponentModel;
+
+using FlickerVoid.Engine.Animation.Animators;
+using FlickerVoid.Engine.Animation.BlendSpaces;
+using FlickerVoid.Engine.Animation.Serialization;
+
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace FlickerVoid.Editor.Assets.BlendSpaces;
+
+/// <summary>
+/// The blend space view (board 6) over a <c>.fvblend</c> file: its axes and where their examples reach, the examples as the build
+/// places them, the faces joining them, a cursor weighing them, and the edits of the graph (move, add and remove an example, faces
+/// by hand or by triangulation), each one undo step of the file kept unsaved.
+/// </summary>
+public sealed partial class BlendSpaceToolViewModel : ObservableObject
+{
+    private static readonly JsonDocumentOptions ReadOptions = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
+    private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true };
+
+    private readonly UnsavedContent _content;
+    private BlendSpaceFile _file = new();
+    private BlendSpace? _built;
+
+    /// <summary>Throws <see cref="InvalidDataException"/> when the file can't be read.</summary>
+    public BlendSpaceToolViewModel(UnsavedContent content, string path)
+    {
+        _content = content;
+        Path = path;
+        Name = System.IO.Path.GetFileNameWithoutExtension(path);
+        Reload();
+    }
+
+    public string Path { get; }
+
+    public string Name { get; }
+
+    /// <summary>Why the blend space can't be built, or empty.</summary>
+    [ObservableProperty]
+    public partial string Problem { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial IReadOnlyList<BlendSpaceAxisRow> Axes { get; private set; } = [];
+
+    /// <summary>The built examples: the file's, then the copies at the back of a direction axis.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<BlendSpaceExampleRow> Examples { get; private set; } = [];
+
+    /// <summary>The faces joining the examples, by their index, one more to a face than the axes.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<int> Faces { get; private set; } = [];
+
+    /// <summary>The example chosen in the graph or the list, which the tab shows.</summary>
+    [ObservableProperty]
+    public partial BlendSpaceExampleRow? Selected { get; set; }
+
+    /// <summary>Where the cursor weighs the examples, a value on each of the first two axes.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CursorText))]
+    public partial Vector2 Cursor { get; set; }
+
+    /// <summary>Each built example's weight at the cursor; they sum to 1.</summary>
+    [ObservableProperty]
+    public partial float[] Weights { get; private set; } = [];
+
+    /// <summary>Counts the edits and reloads, so the graph draws again.</summary>
+    [ObservableProperty]
+    public partial int Revision { get; private set; }
+
+    public int FaceCount => Faces.Count / Math.Max(Axes.Count + 1, 1);
+
+    /// <summary>The cursor's values by axis: "2.20 Move.Speed · 30 Turn.Speed".</summary>
+    public string CursorText
+    {
+        get
+        {
+            List<string> parts = [];
+            for (int axis = 0; axis < Math.Min(Axes.Count, 2); axis++)
+            {
+                float value = axis == 0 ? Cursor.X : Cursor.Y;
+                string format = Math.Abs(value) >= 10 || value == 0 ? "0" : "0.00";
+                parts.Add($"{value.ToString(format, CultureInfo.InvariantCulture)} {Axes[axis].Name}");
+            }
+
+            return string.Join(" · ", parts);
+        }
+    }
+
+    /// <summary>Whether the file names its faces; turning it on writes the faces built now, off lets the build triangulate.</summary>
+    public bool IsManualFaces
+    {
+        get => _file.Faces is not null;
+        set
+        {
+            if (value == IsManualFaces)
+            {
+                return;
+            }
+
+            if (!value)
+            {
+                Edit(static json => json.Remove("faces"));
+                return;
+            }
+
+            int size = Axes.Count + 1;
+            JsonArray faces = [];
+            for (int start = 0; start + size <= Faces.Count; start += size)
+            {
+                JsonArray face = [];
+                for (int corner = 0; corner < size; corner++)
+                {
+                    face.Add(Faces[start + corner]);
+                }
+
+                faces.Add(face);
+            }
+
+            Edit(json => json["faces"] = faces);
+        }
+    }
+
+    /// <summary>Moves the file's example to the place on the first two axes; a copy can't be moved.</summary>
+    public void MoveExample(int index, Vector2 place)
+    {
+        if (index >= _file.Examples.Count)
+        {
+            return;
+        }
+
+        Edit(json =>
+        {
+            JsonArray examples = ExampleList(json);
+            if (examples[index] is JsonObject example)
+            {
+                example["position"] = MakePosition(place);
+            }
+        });
+    }
+
+    /// <summary>Adds the clip as an example at the place, as a drop of a clip on the graph does, and chooses it.</summary>
+    public void AddExample(string clip, Vector2 place)
+    {
+        Edit(json => ExampleList(json).Add(new JsonObject { ["clip"] = clip, ["position"] = MakePosition(place) }));
+        Selected = Examples.LastOrDefault(row => !row.IsCopy);
+    }
+
+    public void RemoveExample(int index)
+    {
+        if (index >= _file.Examples.Count)
+        {
+            return;
+        }
+
+        Edit(json => ExampleList(json).RemoveAt(index));
+    }
+
+    /// <summary>Reads the file again and builds it, after an edit, an undo, a discard or a change on disk.</summary>
+    public void Reload()
+    {
+        JsonObject json = ReadJson();
+        _file = json.Deserialize(AnimationJsonContext.Default.BlendSpaceFile) ?? new BlendSpaceFile();
+        Build();
+        string? chosen = Selected?.Clip;
+        Selected = Examples.FirstOrDefault(row => !row.IsCopy && row.Clip == chosen);
+        Weigh();
+        OnPropertyChanged(nameof(IsManualFaces));
+        OnPropertyChanged(nameof(FaceCount));
+        Revision++;
+    }
+
+    partial void OnCursorChanged(Vector2 value) => Weigh();
+
+    private void Build()
+    {
+        try
+        {
+            using AnimationLibrary library = new(_content, null, NullLogger.Instance);
+            _built = BlendSpace.Build(Path, _file, library);
+            Problem = "";
+        }
+        catch (InvalidDataException exception)
+        {
+            _built = null;
+            Problem = exception.Message;
+        }
+
+        if (_built is not { } space)
+        {
+            Axes = [.. _file.Axes.Select(static axis => new BlendSpaceAxisRow(axis.Name, axis.Measure, 0, 0))];
+            Examples = [];
+            Faces = [];
+            return;
+        }
+
+        List<BlendSpaceAxisRow> axes = [];
+        for (int axis = 0; axis < space.Axes.Count; axis++)
+        {
+            axes.Add(new BlendSpaceAxisRow(space.Axes[axis].Name, space.Axes[axis].Measure, space.GetMinimum(axis), space.GetMaximum(axis)));
+        }
+
+        List<BlendSpaceExampleRow> examples = [];
+        for (int example = 0; example < space.ExampleCount; example++)
+        {
+            bool isCopy = example >= _file.Examples.Count;
+            int fileIndex = isCopy ? FindOriginal(space, example) : example;
+            string clip = fileIndex < _file.Examples.Count ? _file.Examples[fileIndex].Clip : "";
+            string name = System.IO.Path.GetFileNameWithoutExtension(clip);
+            float x = space.GetPosition(example, 0);
+            float y = space.Axes.Count > 1 ? space.GetPosition(example, 1) : 0;
+            examples.Add(new BlendSpaceExampleRow(example, name, clip, new Vector2(x, y), isCopy));
+        }
+
+        Axes = axes;
+        Examples = examples;
+        Faces = space.Faces;
+    }
+
+    /// <summary>The file's example a copy at the back of a direction axis was made of: the first playing the same clip.</summary>
+    private int FindOriginal(BlendSpace space, int copy)
+    {
+        int clip = space.GetClipIndex(copy);
+        for (int example = 0; example < _file.Examples.Count; example++)
+        {
+            if (space.GetClipIndex(example) == clip)
+            {
+                return example;
+            }
+        }
+
+        return 0;
+    }
+
+    private void Weigh()
+    {
+        if (_built is not { } space)
+        {
+            Weights = [];
+            return;
+        }
+
+        float[] weights = new float[space.ExampleCount];
+        float[] point = [Cursor.X, Cursor.Y];
+        space.Weigh(point.AsSpan(0, space.Axes.Count), weights);
+        Weights = weights;
+    }
+
+    private JsonArray MakePosition(Vector2 place)
+    {
+        JsonArray position = [place.X];
+        if (Axes.Count > 1)
+        {
+            position.Add(place.Y);
+        }
+
+        return position;
+    }
+
+    private static JsonArray ExampleList(JsonObject json)
+    {
+        if (json["examples"] is JsonArray examples)
+        {
+            return examples;
+        }
+
+        JsonArray made = [];
+        json["examples"] = made;
+        return made;
+    }
+
+    private void Edit(Action<JsonObject> change)
+    {
+        JsonObject json = ReadJson();
+        change(json);
+        string text = json.ToJsonString(WriteOptions);
+        byte[] bytes = System.Text.Encoding.UTF8.GetBytes(text);
+        _content.Edit(Path, bytes);
+        Reload();
+    }
+
+    private JsonObject ReadJson()
+    {
+        byte[] bytes = _content.Read(Path);
+        try
+        {
+            return JsonNode.Parse(bytes, documentOptions: ReadOptions)?.AsObject() ?? [];
+        }
+        catch (JsonException exception)
+        {
+            throw new InvalidDataException($"{Path} is not valid JSON: {exception.Message}", exception);
+        }
+    }
+}
