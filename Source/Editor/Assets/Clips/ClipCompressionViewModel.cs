@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Compression;
 using FlickerVoid.Engine.Animation.Serialization;
+using FlickerVoid.Engine.Animation.Skeletons;
 
 namespace FlickerVoid.Editor.Assets.Clips;
 
@@ -68,6 +69,29 @@ public sealed partial class ClipCompressionViewModel : ObservableObject
     [ObservableProperty]
     public partial string Problem { get; private set; } = "";
 
+    /// <summary>The clip's name, heading its figures in the Preset tab.</summary>
+    public string ClipName => _clip.Name;
+
+    /// <summary>The chosen preset's tab, or null on the source.</summary>
+    [ObservableProperty]
+    public partial CompressionPresetViewModel? Preset { get; private set; }
+
+    /// <summary>The clip's bytes compressed with the chosen preset beside the source's: "18.4 KB of 212 KB".</summary>
+    [ObservableProperty]
+    public partial string SizeText { get; private set; } = "";
+
+    /// <summary>Where the chosen preset's largest error is: "0.8 mm at hand_r, 1.05 s".</summary>
+    [ObservableProperty]
+    public partial string ErrorText { get; private set; } = "";
+
+    /// <summary>The keys the chosen preset keeps, a value of each moving part at each frame, beside the source's: "612 of 4,806".</summary>
+    [ObservableProperty]
+    public partial string KeysText { get; private set; } = "";
+
+    /// <summary>The joints whose parts never move, kept as one value each or the rest pose: "31 of 89 joints".</summary>
+    [ObservableProperty]
+    public partial string StillText { get; private set; } = "";
+
     /// <summary>The length of the source take, in seconds, which the lanes span.</summary>
     public double Duration { get; private set; }
 
@@ -117,13 +141,20 @@ public sealed partial class ClipCompressionViewModel : ObservableObject
 
     partial void OnSelectedChanged(ClipPresetRow? value)
     {
+        ShowPreset(value);
         if (value is null || !_measures.TryGetValue(value.Preset, out ClipCompressionMeasure? measure))
         {
             Joints = [];
             Largest = [];
             LargestText = "";
+            SizeText = "";
+            ErrorText = "";
+            KeysText = "";
+            StillText = "";
             return;
         }
+
+        ShowFigures(measure);
 
         List<ClipJointError> joints = [];
         float[] largest = [];
@@ -148,6 +179,86 @@ public sealed partial class ClipCompressionViewModel : ObservableObject
         Joints = [.. joints.Take(ShownJoints)];
         Largest = largest;
         LargestText = FormatMillimetres(measure.LargestError);
+    }
+
+    /// <summary>Opens the chosen preset's tab, keeping the one open when the same preset is chosen again after a measure.</summary>
+    private void ShowPreset(ClipPresetRow? row)
+    {
+        if (row is not null && Preset is { } open && (open.Path.Length > 0 ? open.Path : open.Name) == row.Preset)
+        {
+            return;
+        }
+
+        if (Preset is { } old)
+        {
+            old.Changed -= Refresh;
+        }
+
+        Preset = MakePreset(row);
+        if (Preset is { } made)
+        {
+            made.Changed += Refresh;
+        }
+    }
+
+    private CompressionPresetViewModel? MakePreset(ClipPresetRow? row)
+    {
+        if (row is null || row.IsSource)
+        {
+            return null;
+        }
+
+        if (CompressionSettings.FindPreset(row.Preset) is { } engine)
+        {
+            return CompressionPresetViewModel.ForEngine(engine);
+        }
+
+        try
+        {
+            return new CompressionPresetViewModel(_content, row.Preset, FindMasks());
+        }
+        catch (InvalidDataException)
+        {
+            return null;
+        }
+    }
+
+    private void ShowFigures(ClipCompressionMeasure measure)
+    {
+        Clip clip = measure.Clip;
+        int sourceFrames = measure.JointErrors.Values.FirstOrDefault()?.Length ?? clip.FrameCount;
+        int moving = clip.Kinds.Count(static kind => kind == TrackKind.Animated);
+        int still = 0;
+        for (int joint = 0; joint < clip.Joints.Length; joint++)
+        {
+            bool moves = clip.GetKind(joint, TrackPart.Rotation) == TrackKind.Animated
+                || clip.GetKind(joint, TrackPart.Translation) == TrackKind.Animated
+                || clip.GetKind(joint, TrackPart.Scale) == TrackKind.Animated;
+            if (!moves)
+            {
+                still++;
+            }
+        }
+
+        SizeText = $"{FormatKilobytes(measure.Size)} of {FormatKilobytes(measure.SourceSize)}";
+        ErrorText = string.Create(CultureInfo.InvariantCulture, $"{FormatMillimetres(measure.LargestError)} at {measure.LargestJoint}, {measure.LargestTime:0.00} s");
+        KeysText = string.Create(CultureInfo.InvariantCulture, $"{moving * clip.FrameCount:N0} of {clip.Kinds.Length * sourceFrames:N0}");
+        StillText = string.Create(CultureInfo.InvariantCulture, $"{still} of {clip.Joints.Length} joints");
+    }
+
+    /// <summary>The masks the project's skeletons name, which a preset's Add mask offers.</summary>
+    private List<string> FindMasks()
+    {
+        SortedSet<string> masks = new(StringComparer.Ordinal);
+        foreach (string path in FindFiles(SkeletonFile.Extension))
+        {
+            if (Read(path, AnimationJsonContext.Default.SkeletonFile) is { } skeleton)
+            {
+                masks.UnionWith(skeleton.Masks.Keys);
+            }
+        }
+
+        return [.. masks];
     }
 
     /// <summary>Gives the clip the chosen preset.</summary>

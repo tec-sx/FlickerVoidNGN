@@ -404,6 +404,15 @@
               </TabItem.Header>
               <characters:CharacterToolView DataContext="{Binding Character}" />
             </TabItem>
+            <TabItem IsVisible="{Binding ShowsPreset}">
+              <TabItem.Header>
+                <StackPanel Classes="tabHeader">
+                  <PathIcon Data="{x:Static shell:LucideIcons.Gauge}" />
+                  <TextBlock Text="Preset" />
+                </StackPanel>
+              </TabItem.Header>
+              <clipViews:CompressionPresetView DataContext="{Binding Compression}" />
+            </TabItem>
             <TabItem IsVisible="{Binding ShowsClip}">
               <TabItem.Header>
                 <StackPanel Classes="tabHeader">

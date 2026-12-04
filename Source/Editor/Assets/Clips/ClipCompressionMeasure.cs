@@ -19,7 +19,7 @@ public sealed class ClipCompressionMeasure
     /// <summary>How far into the clip its last frame is sampled, so a looping clip does not come round to its first.</summary>
     private const float LastFrameShare = 0.99999f;
 
-    private ClipCompressionMeasure(Clip clip, int sourceSize, Dictionary<string, float[]> errors)
+    private ClipCompressionMeasure(Clip clip, int sourceSize, float sourceRate, Dictionary<string, float[]> errors)
     {
         Clip = clip;
         SourceSize = sourceSize;
@@ -32,7 +32,7 @@ public sealed class ClipCompressionMeasure
                 {
                     LargestError = frames[frame];
                     LargestJoint = joint;
-                    LargestTime = frame / clip.FrameRate;
+                    LargestTime = frame / sourceRate;
                 }
             }
         }
@@ -89,7 +89,7 @@ public sealed class ClipCompressionMeasure
             }
         }
 
-        return new ClipCompressionMeasure(clip, sourceSize, errors);
+        return new ClipCompressionMeasure(clip, sourceSize, raw.FrameRate, errors);
     }
 
     private static void ToModel(ReadOnlySpan<JointTransform> local, int[] parents, JointTransform[] model)

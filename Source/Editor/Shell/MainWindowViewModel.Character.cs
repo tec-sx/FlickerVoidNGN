@@ -18,6 +18,7 @@ namespace FlickerVoid.Editor;
 public sealed partial class MainWindowViewModel
 {
     private ClipDockViewModel? _watchedClipDock;
+    private ClipCompressionViewModel? _watchedCompression;
 
     /// <summary>The Character Tool while a character is made, else null.</summary>
     [ObservableProperty]
@@ -112,6 +113,7 @@ public sealed partial class MainWindowViewModel
         Character = null;
         Viewport.HideCharacter();
         WatchClipDock();
+        HideContext(PresetTab);
         HideContext(ClipTab);
         HideContext(CharacterTab);
     }
@@ -127,6 +129,12 @@ public sealed partial class MainWindowViewModel
         if (tool.Clip is { } clip && IsPath(clip.Path, fullPath))
         {
             ReloadClip(clip);
+            return;
+        }
+
+        if (ClipDock?.Compression?.Preset is { Path.Length: > 0 } preset && IsPath(preset.Path, fullPath))
+        {
+            ReloadPreset(preset);
             return;
         }
 
@@ -178,6 +186,64 @@ public sealed partial class MainWindowViewModel
         OnPropertyChanged(nameof(HasClipDock));
         OnPropertyChanged(nameof(NeedsFrames));
         PoseAtClipTime();
+        WatchCompression();
+    }
+
+    /// <summary>Follows the dock's Compression tab, whose chosen preset the Preset tab shows.</summary>
+    private void WatchCompression()
+    {
+        if (_watchedCompression is { } old)
+        {
+            old.PropertyChanged -= HandleCompressionChanged;
+        }
+
+        _watchedCompression = ClipDock?.Compression;
+        if (_watchedCompression is { } compression)
+        {
+            compression.PropertyChanged += HandleCompressionChanged;
+        }
+
+        ShowPreset();
+    }
+
+    private void HandleCompressionChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ClipCompressionViewModel.Preset))
+        {
+            ShowPreset();
+        }
+    }
+
+    /// <summary>Shows the Preset tab in front while the dock's Compression tab shows a preset, and takes it away otherwise.</summary>
+    private void ShowPreset()
+    {
+        OnPropertyChanged(nameof(Compression));
+        bool shows = ClipDock is { ShowsCompression: true, Compression.Preset: not null };
+        if (!shows)
+        {
+            HideContext(PresetTab);
+            return;
+        }
+
+        if (!ShowsPreset)
+        {
+            ShowContext(PresetTab);
+        }
+    }
+
+    /// <summary>The clip dock's Compression tab, which the Preset tab shows the chosen preset of; null before it shows.</summary>
+    public ClipCompressionViewModel? Compression => ClipDock?.Compression;
+
+    private void ReloadPreset(CompressionPresetViewModel preset)
+    {
+        try
+        {
+            preset.Reload();
+        }
+        catch (InvalidDataException exception)
+        {
+            Viewport.Status = $"Can't read {preset.Path}: {exception.Message}";
+        }
     }
 
     private void HandleClipDockChanged(object? sender, PropertyChangedEventArgs e)
@@ -189,6 +255,10 @@ public sealed partial class MainWindowViewModel
         else if (e.PropertyName == nameof(ClipDockViewModel.IsPlaying))
         {
             OnPropertyChanged(nameof(NeedsFrames));
+        }
+        else if (e.PropertyName is nameof(ClipDockViewModel.ShowsCompression) or nameof(ClipDockViewModel.Compression))
+        {
+            WatchCompression();
         }
     }
 

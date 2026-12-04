@@ -5,6 +5,7 @@ using FlickerVoid.Editor.Core.Undo;
 using FlickerVoid.Engine.Runtime.Content;
 using FlickerVoid.Engine.Animation.Characters;
 using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.Engine.Animation.Compression;
 using FlickerVoid.Engine.Rendering.Meshes;
 using FlickerVoid.Engine.Buildings;
 using FlickerVoid.Engine.Props;
@@ -19,7 +20,7 @@ namespace FlickerVoid.Editor.Assets;
 /// </summary>
 public sealed class UnsavedContent : IContentManager
 {
-    private static readonly string[] TrackedExtensions = [".fvmat", ".fvmood", ".fvenv", ".fvlens", ".fvcanvas", ".fvtexture", ".fvdata", ".fvmusic", ".fvsound", ".fvmix", ".fvtable", ".fvflow", VehicleFile.Extension, BuildingFile.Extension, PropFile.Extension, FoliageFile.Extension, CharacterFile.Extension, ClipFile.Extension, ModelImportSettings.Extension];
+    private static readonly string[] TrackedExtensions = [".fvmat", ".fvmood", ".fvenv", ".fvlens", ".fvcanvas", ".fvtexture", ".fvdata", ".fvmusic", ".fvsound", ".fvmix", ".fvtable", ".fvflow", VehicleFile.Extension, BuildingFile.Extension, PropFile.Extension, FoliageFile.Extension, CharacterFile.Extension, ClipFile.Extension, CompressionPresetFile.Extension, ModelImportSettings.Extension];
 
     private readonly IContentManager _disk;
     private readonly Dictionary<string, byte[]> _unsaved = new(ContentManager.PathComparer);

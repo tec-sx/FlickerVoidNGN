@@ -37,8 +37,11 @@ public sealed partial class MainWindowViewModel
     /// <summary>The context panel's Character tab, shown while the Character Tool makes a character.</summary>
     public const int CharacterTab = 4;
 
+    /// <summary>The context panel's Preset tab, shown while the clip dock's Compression tab has a preset chosen.</summary>
+    public const int PresetTab = 5;
+
     /// <summary>The context panel's Clip tab, shown while the Character Tool's explorer has a clip chosen.</summary>
-    public const int ClipTab = 5;
+    public const int ClipTab = 6;
 
     /// <summary>The outliner's Scene tab, hidden in the creator.</summary>
     public const int SceneTab = 0;
@@ -89,6 +92,8 @@ public sealed partial class MainWindowViewModel
     public bool ShowsCharacter => _contextTabs.Contains(CharacterTab);
 
     public bool ShowsClip => _contextTabs.Contains(ClipTab);
+
+    public bool ShowsPreset => _contextTabs.Contains(PresetTab);
 
     /// <summary>Whether the context panel shows anything; when not, it says how to fill it.</summary>
     public bool HasContext => _contextTabs.Count > 0;
@@ -315,6 +320,7 @@ public sealed partial class MainWindowViewModel
         OnPropertyChanged(nameof(ShowsTool));
         OnPropertyChanged(nameof(ShowsCharacter));
         OnPropertyChanged(nameof(ShowsClip));
+        OnPropertyChanged(nameof(ShowsPreset));
         OnPropertyChanged(nameof(HasContext));
     }
 
