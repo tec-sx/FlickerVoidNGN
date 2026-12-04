@@ -29,6 +29,8 @@ public sealed partial class CharacterToolViewModel : ObservableObject
         Impulses = new CharacterImpulsesViewModel(document);
         Bounds = new CharacterBoundsViewModel(document);
         Lods = new CharacterLodsViewModel(document, () => _skeleton);
+        Ik = new CharacterIkViewModel(document);
+        Jiggle = new CharacterJiggleViewModel(document);
         string clips = document.File.Prototype?.Clips ?? "";
         if (clips.Length == 0)
         {
@@ -50,7 +52,7 @@ public sealed partial class CharacterToolViewModel : ObservableObject
 
     /// <summary>The category whose cards the tab shows.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsFiles), nameof(IsSkinning), nameof(IsImpulses), nameof(IsBounds), nameof(IsLods))]
+    [NotifyPropertyChangedFor(nameof(IsFiles), nameof(IsSkinning), nameof(IsImpulses), nameof(IsBounds), nameof(IsLods), nameof(IsIk), nameof(IsJiggle))]
     public partial CharacterCategory Category { get; set; } = CharacterCategory.Files;
 
     public bool IsFiles => Category == CharacterCategory.Files;
@@ -63,6 +65,10 @@ public sealed partial class CharacterToolViewModel : ObservableObject
 
     public bool IsLods => Category == CharacterCategory.Lods;
 
+    public bool IsIk => Category == CharacterCategory.Ik;
+
+    public bool IsJiggle => Category == CharacterCategory.Jiggle;
+
     public CharacterFilesViewModel Files { get; }
 
     public CharacterSkinningViewModel Skinning { get; }
@@ -72,6 +78,10 @@ public sealed partial class CharacterToolViewModel : ObservableObject
     public CharacterBoundsViewModel Bounds { get; }
 
     public CharacterLodsViewModel Lods { get; }
+
+    public CharacterIkViewModel Ik { get; }
+
+    public CharacterJiggleViewModel Jiggle { get; }
 
     public CharacterExplorerViewModel Explorer { get; }
 
@@ -99,6 +109,8 @@ public sealed partial class CharacterToolViewModel : ObservableObject
         Impulses.Refresh();
         Bounds.Refresh();
         Lods.Refresh();
+        Ik.Refresh();
+        Jiggle.Refresh();
     }
 
     private void HandleExplorerChanged(object? sender, PropertyChangedEventArgs e)
