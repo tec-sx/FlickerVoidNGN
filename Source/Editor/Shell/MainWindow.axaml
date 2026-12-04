@@ -412,7 +412,7 @@
                 </StackPanel>
               </TabItem.Header>
               <Panel>
-                <clipViews:ClipToolView DataContext="{Binding Character.Clip, FallbackValue={x:Null}}" Joints="{Binding $parent[Panel].((shell:MainWindowViewModel)DataContext).Character.JointNames, FallbackValue={x:Null}}" />
+                <clipViews:ClipToolView DataContext="{Binding Character.Clip, FallbackValue={x:Null}}" JointPicker="{Binding $parent[Panel].((shell:MainWindowViewModel)DataContext).Character.JointPicker, FallbackValue={x:Null}}" />
               </Panel>
             </TabItem>
           </TabControl>

@@ -32,6 +32,7 @@ public sealed partial class CharacterToolViewModel : ObservableObject
         Lods = new CharacterLodsViewModel(document, () => _skeleton);
         Ik = new CharacterIkViewModel(document);
         Jiggle = new CharacterJiggleViewModel(document);
+        JointPicker = new JointPickerViewModel(() => _skeleton);
         Parts = new CharacterPartsViewModel(document);
         Parts.PropertyChanged += HandlePartsChanged;
         string clips = document.File.Prototype?.Clips ?? "";
@@ -91,6 +92,9 @@ public sealed partial class CharacterToolViewModel : ObservableObject
 
     public CharacterPartsViewModel Parts { get; }
 
+    /// <summary>The joint picker every joint list of the tool opens.</summary>
+    public JointPickerViewModel JointPicker { get; }
+
     public CharacterExplorerViewModel Explorer { get; }
 
     public IReadOnlyList<CharacterExplorerSection> ExplorerSections { get; } = Enum.GetValues<CharacterExplorerSection>();
@@ -142,6 +146,7 @@ public sealed partial class CharacterToolViewModel : ObservableObject
         _skeleton = ReadSkeleton(Document.File.Skeleton);
         JointNames = [.. _skeleton?.Joints.Select(static joint => joint.Name) ?? []];
         Joints = ListJoints(_skeleton);
+        JointPicker.Refresh();
         Files.Refresh();
         Skinning.Refresh();
         Impulses.Refresh();

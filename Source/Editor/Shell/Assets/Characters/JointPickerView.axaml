@@ -1,0 +1,25 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="using:FlickerVoid.Editor"
+             xmlns:characters="using:FlickerVoid.Editor.Assets.Characters"
+             xmlns:controls="using:FlickerVoid.Editor.Controls"
+             xmlns:lists="using:FlickerVoid.Editor.Controls.Lists"
+             x:Class="FlickerVoid.Editor.Assets.Characters.JointPickerView"
+             x:DataType="characters:JointPickerViewModel"
+             Width="240">
+  <!-- The shared joint picker (board 5): a search, the masks as pills, and the joints they leave. -->
+  <DockPanel>
+    <controls:SearchBox x:Name="Search" DockPanel.Dock="Top" Classes="row" Text="{Binding Search}" PlaceholderText="Search joints" />
+    <lists:PillFilter DockPanel.Dock="Top" ItemsSource="{Binding Pills}" SelectedItem="{Binding Pill}" />
+    <ListBox x:Name="Joints" ItemsSource="{Binding Joints}" MaxHeight="264" Tapped="HandleJointTapped">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="x:String">
+          <StackPanel Orientation="Horizontal" Spacing="7">
+            <PathIcon Classes="small muted" Data="{x:Static shell:LucideIcons.Bone}" />
+            <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+          </StackPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </DockPanel>
+</UserControl>

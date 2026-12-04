@@ -282,6 +282,13 @@ public sealed partial class ClipToolViewModel : ObservableObject
         WriteList(tags, AnimationJsonContext.Default.ListString, "tags");
     }
 
+    /// <summary>Gives the clip these tags in place of its own, as the tag picker picks them.</summary>
+    public void SetTags(IReadOnlyList<string> tags)
+    {
+        List<string> list = [.. tags];
+        WriteList(list, AnimationJsonContext.Default.ListString, "tags");
+    }
+
     /// <summary>Gives the joint a tolerance of its own, at the preset's to begin with.</summary>
     public void AddJointOverride(string joint)
     {

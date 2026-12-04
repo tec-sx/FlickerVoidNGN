@@ -260,8 +260,7 @@
                 </StackPanel>
                 <Button.Flyout>
                   <Flyout Placement="BottomEdgeAlignedLeft">
-                    <ListBox ItemsSource="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointNames}"
-                             MaxHeight="264" MinWidth="200" Tapped="HandleLookJointTapped" />
+                    <characters:JointPickerView DataContext="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointPicker}" Tapped="HandleLookJointTapped" />
                   </Flyout>
                 </Button.Flyout>
               </Button>
@@ -338,8 +337,7 @@
                     <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
                     <Button.Flyout>
                       <Flyout Placement="BottomEdgeAlignedLeft">
-                        <ListBox ItemsSource="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointNames}"
-                                 MaxHeight="264" MinWidth="200" Tapped="HandleJiggleJointTapped" />
+                        <characters:JointPickerView DataContext="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointPicker}" Tapped="HandleJiggleJointTapped" />
                       </Flyout>
                     </Button.Flyout>
                   </Button>
@@ -460,8 +458,7 @@
                     <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
                     <Button.Flyout>
                       <Flyout Placement="BottomEdgeAlignedLeft">
-                        <ListBox ItemsSource="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointNames}"
-                                 MaxHeight="264" MinWidth="200" Tapped="HandleKeepJointTapped" />
+                        <characters:JointPickerView DataContext="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointPicker}" Tapped="HandleKeepJointTapped" />
                       </Flyout>
                     </Button.Flyout>
                   </Button>
@@ -599,8 +596,7 @@
                 </StackPanel>
                 <Button.Flyout>
                   <Flyout Placement="BottomEdgeAlignedLeft">
-                    <ListBox ItemsSource="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointNames}"
-                             MaxHeight="264" MinWidth="200" Tapped="HandleImpulseJointTapped" />
+                    <characters:JointPickerView DataContext="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointPicker}" Tapped="HandleImpulseJointTapped" />
                   </Flyout>
                 </Button.Flyout>
               </Button>
@@ -637,8 +633,7 @@
                     <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
                     <Button.Flyout>
                       <Flyout Placement="BottomEdgeAlignedLeft">
-                        <ListBox ItemsSource="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointNames}"
-                                 MaxHeight="264" MinWidth="200" Tapped="HandleBoundsJointTapped" />
+                        <characters:JointPickerView DataContext="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointPicker}" Tapped="HandleBoundsJointTapped" />
                       </Flyout>
                     </Button.Flyout>
                   </Button>

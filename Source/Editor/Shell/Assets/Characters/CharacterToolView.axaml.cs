@@ -36,7 +36,7 @@ public sealed partial class CharacterToolView : UserControl
 
     private void HandleImpulseJointTapped(object? sender, TappedEventArgs e)
     {
-        if (Tool is not { } tool || sender is not ListBox { SelectedItem: string joint })
+        if (Tool is not { } tool || sender is not JointPickerView { Picked: string joint })
         {
             return;
         }
@@ -47,7 +47,7 @@ public sealed partial class CharacterToolView : UserControl
 
     private void HandleBoundsJointTapped(object? sender, TappedEventArgs e)
     {
-        if (Tool is not { } tool || sender is not ListBox { SelectedItem: string joint })
+        if (Tool is not { } tool || sender is not JointPickerView { Picked: string joint })
         {
             return;
         }
@@ -69,7 +69,7 @@ public sealed partial class CharacterToolView : UserControl
 
     private void HandleKeepJointTapped(object? sender, TappedEventArgs e)
     {
-        if (Tool is not { } tool || sender is not ListBox { SelectedItem: string joint })
+        if (Tool is not { } tool || sender is not JointPickerView { Picked: string joint })
         {
             return;
         }
@@ -80,7 +80,7 @@ public sealed partial class CharacterToolView : UserControl
 
     private void HandleLookJointTapped(object? sender, TappedEventArgs e)
     {
-        if (Tool is not { } tool || sender is not ListBox { SelectedItem: string joint })
+        if (Tool is not { } tool || sender is not JointPickerView { Picked: string joint })
         {
             return;
         }
@@ -91,7 +91,7 @@ public sealed partial class CharacterToolView : UserControl
 
     private void HandleJiggleJointTapped(object? sender, TappedEventArgs e)
     {
-        if (Tool is not { } tool || sender is not ListBox { SelectedItem: string joint })
+        if (Tool is not { } tool || sender is not JointPickerView { Picked: string joint })
         {
             return;
         }

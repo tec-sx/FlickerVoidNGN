@@ -3,6 +3,8 @@
              xmlns:shell="using:FlickerVoid.Editor"
              xmlns:assetClips="using:FlickerVoid.Editor.Assets.Clips"
              xmlns:clips="using:FlickerVoid.Engine.Animation.Clips"
+             xmlns:characters="using:FlickerVoid.Editor.Assets.Characters"
+             xmlns:tags="using:FlickerVoid.Editor.Tags"
              xmlns:controls="using:FlickerVoid.Editor.Controls"
              xmlns:inspector="using:FlickerVoid.Editor.Inspector"
              x:Class="FlickerVoid.Editor.Assets.Clips.ClipToolView"
@@ -60,10 +62,11 @@
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="x:String">
-                  <Border Classes="chip" Margin="0,0,4,4">
-                    <StackPanel Orientation="Horizontal" Spacing="3">
+                  <Border Classes="tagChip" Margin="0,0,4,4">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                      <PathIcon Classes="tag" Data="{x:Static shell:LucideIcons.Tag}" />
                       <TextBlock Text="{Binding}" VerticalAlignment="Center" />
-                      <Button Classes="icon small" Command="{Binding $parent[ItemsControl].((assetClips:ClipToolViewModel)DataContext).RemoveTagCommand}"
+                      <Button Classes="icon tagRemove" Command="{Binding $parent[ItemsControl].((assetClips:ClipToolViewModel)DataContext).RemoveTagCommand}"
                               CommandParameter="{Binding}" ToolTip.Tip="Remove">
                         <PathIcon Data="{x:Static shell:LucideIcons.Close}" />
                       </Button>
@@ -72,13 +75,16 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <Button x:Name="AddTag" Classes="icon small" ToolTip.Tip="Add tag">
-              <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
+            <Button x:Name="AddTag" Classes="tagAdd">
               <Button.Flyout>
-                <Flyout Placement="BottomEdgeAlignedLeft">
-                  <TextBox MinWidth="180" KeyDown="HandleTagKeyDown" />
+                <Flyout Placement="BottomEdgeAlignedLeft" FlyoutPresenterClasses="bare" Opening="HandleTagPickerOpening">
+                  <tags:TagPickerView />
                 </Flyout>
               </Button.Flyout>
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
+                <TextBlock Text="Tag" VerticalAlignment="Center" />
+              </StackPanel>
             </Button>
           </WrapPanel>
         </controls:PanelCard>
@@ -114,7 +120,7 @@
                 </StackPanel>
               <Button.Flyout>
                 <Flyout Placement="BottomEdgeAlignedLeft">
-                  <ListBox ItemsSource="{Binding $parent[assetClips:ClipToolView].Joints}" MaxHeight="264" MinWidth="200" Tapped="HandleJointOverrideTapped" />
+                  <characters:JointPickerView DataContext="{Binding $parent[assetClips:ClipToolView].JointPicker}" Tapped="HandleJointOverrideTapped" />
                 </Flyout>
               </Button.Flyout>
             </Button>
@@ -238,7 +244,17 @@
             </Button>
             <StackPanel IsVisible="{Binding HasWarp}">
               <controls:PanelRow Label="Joint">
-                <ComboBox ItemsSource="{Binding $parent[assetClips:ClipToolView].Joints}" SelectedItem="{Binding WarpJoint}" HorizontalAlignment="Stretch" />
+                <Button x:Name="WarpJointButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <PathIcon Classes="small muted" Data="{x:Static shell:LucideIcons.Bone}" />
+                    <TextBlock Text="{Binding WarpJoint}" VerticalAlignment="Center" />
+                  </StackPanel>
+                  <Button.Flyout>
+                    <Flyout Placement="BottomEdgeAlignedLeft">
+                      <characters:JointPickerView DataContext="{Binding $parent[assetClips:ClipToolView].JointPicker}" Tapped="HandleWarpJointTapped" />
+                    </Flyout>
+                  </Button.Flyout>
+                </Button>
               </controls:PanelRow>
               <controls:PanelRow Label="Target">
                 <TextBox Text="{Binding WarpTarget}" />

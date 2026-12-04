@@ -210,7 +210,7 @@ public sealed partial class CharacterLodsViewModel : ObservableObject
             {
                 if (skeleton.Masks.TryGetValue(mask, out SkeletonFileMask? found))
                 {
-                    AddMask(skeleton, found, dropped);
+                    SkeletonMasks.AddJoints(skeleton, found, dropped);
                 }
             }
         }
@@ -221,21 +221,6 @@ public sealed partial class CharacterLodsViewModel : ObservableObject
         }
 
         return skeleton.Joints.Count(joint => !dropped.Contains(joint.Name));
-    }
-
-    private static void AddMask(SkeletonFile skeleton, SkeletonFileMask mask, HashSet<string> dropped)
-    {
-        dropped.UnionWith(mask.Joints.Keys);
-        HashSet<string> branches = [.. mask.Branches.Keys];
-        foreach (SkeletonFileJoint joint in skeleton.Joints)
-        {
-            // Joints come after their parents, so a branch's joints are found in one pass.
-            if (branches.Contains(joint.Name) || (joint.Parent is { } parent && branches.Contains(parent)))
-            {
-                branches.Add(joint.Name);
-                dropped.Add(joint.Name);
-            }
-        }
     }
 
     private static void AddOnce(List<string> list, string value)
