@@ -51,6 +51,26 @@ public sealed class CharacterDocument
         Write(own);
     }
 
+    /// <summary>
+    /// Changes another JSON file the character's edits reach, such as a model's import settings, and keeps it unsaved; a change
+    /// that leaves it as it was writes nothing.
+    /// </summary>
+    public void EditBeside(string path, Action<JsonObject> change)
+    {
+        JsonObject? found = ReadOwn(path);
+        JsonObject own = found ?? new JsonObject();
+        string before = own.ToJsonString(WriteOptions);
+        change(own);
+        string text = own.ToJsonString(WriteOptions);
+        if (found is not null && text == before)
+        {
+            return;
+        }
+
+        byte[] bytes = System.Text.Encoding.UTF8.GetBytes(text);
+        _content.Edit(path, bytes);
+    }
+
     /// <summary>Takes the change out of the file, so it has what it extends there again.</summary>
     public void Reset(CharacterChange change)
     {

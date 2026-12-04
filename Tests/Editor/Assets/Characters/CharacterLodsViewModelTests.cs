@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+
 using FlickerVoid.Editor.Assets.Characters;
 using FlickerVoid.Engine.Animation.Characters;
 
@@ -51,6 +53,20 @@ public sealed class CharacterLodsViewModelTests : IDisposable
         lod.MaxWeights.Should().Be(2);
         dropped.Should().BeLessThan(joints - 16);
         reopened.Lods.Rows[1].Joints.Should().Be(dropped + 1);
+    }
+
+    [Fact]
+    public void ASkinsSharesAreWrittenToItsModelsImportSettingsForTheBuilderToSimplify()
+    {
+        CharacterToolViewModel tool = _builder.WithHumanoidAndHero().OpenTool(Hero);
+        tool.Lods.AddLevelCommand.Execute(null);
+        tool.Lods.AddLevelCommand.Execute(null);
+
+        tool.Lods.Meshes.Single(static row => row.Part == "Body").KeepPercent = 25;
+
+        JsonObject settings = _builder.ReadHeld("Characters/Body.glb.fvimport");
+        settings["lods"]!.AsArray().Select(static share => share!.GetValue<float>()).Should().Equal(0.5f, 0.25f);
+        _builder.ReadHeld("Characters/Coat.glb.fvimport")["lods"]!.AsArray().Should().HaveCount(2);
     }
 
     [Fact]

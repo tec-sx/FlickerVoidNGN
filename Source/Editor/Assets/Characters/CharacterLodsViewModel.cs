@@ -8,6 +8,7 @@ using CommunityToolkit.Mvvm.Input;
 using FlickerVoid.Engine.Animation.Characters;
 using FlickerVoid.Engine.Animation.Serialization;
 using FlickerVoid.Engine.Animation.Skeletons;
+using FlickerVoid.Engine.Rendering.Meshes;
 
 namespace FlickerVoid.Editor.Assets.Characters;
 
@@ -186,6 +187,32 @@ public sealed partial class CharacterLodsViewModel : ObservableObject
     {
         System.Text.Json.Nodes.JsonNode? json = JsonSerializer.SerializeToNode(lods, AnimationJsonContext.Default.ListCharacterLod);
         _document.Edit(own => own["lods"] = json);
+        WriteSimplified(lods);
+    }
+
+    /// <summary>
+    /// Writes each skin's shares into its model's import settings, level by level, so the builder simplifies the model into the
+    /// levels; a model whose shares are already there is left as it is.
+    /// </summary>
+    private void WriteSimplified(List<CharacterLod> lods)
+    {
+        foreach ((string name, CharacterPart part) in _document.File.Parts)
+        {
+            if (part.Kind != CharacterPartKind.Skin || part.Mesh.Length == 0)
+            {
+                continue;
+            }
+
+            System.Text.Json.Nodes.JsonArray shares = [];
+            foreach (CharacterLod lod in lods)
+            {
+                CharacterLodMesh mesh = lod.Meshes.GetValueOrDefault(name) ?? new CharacterLodMesh();
+                shares.Add(mesh.Keep);
+            }
+
+            string settings = ModelImportSettings.GetPath(part.Mesh);
+            _document.EditBeside(settings, own => own["lods"] = shares);
+        }
     }
 
     // The levels as plain copies, so an edit never changes the document's own until it is written.
