@@ -8,6 +8,7 @@
              xmlns:toasts="using:FlickerVoid.Editor.Core.Toasts"
              xmlns:buildingModels="using:FlickerVoid.Editor.Assets.Buildings"
              xmlns:characters="using:FlickerVoid.Editor.Core.Characters"
+             xmlns:assetClips="using:FlickerVoid.Editor.Assets.Clips"
              x:Class="FlickerVoid.Editor.Viewports.ViewportOverlay"
              x:DataType="viewports:ViewportViewModel">
   <Panel>
@@ -91,6 +92,34 @@
         <ComboBox Classes="viewportSnap" ItemsSource="{Binding Levels}" SelectedIndex="{Binding LevelIndex}" ToolTip.Tip="Level of detail" />
         <Border Classes="vsep" />
         <ComboBox Classes="viewportSnap" ItemsSource="{x:Static characters:CharacterOverlay.Methods}" SelectedIndex="{Binding MethodIndex}" ToolTip.Tip="Skinning" />
+      </StackPanel>
+    </Border>
+    <!-- The compare's buttons (board 7): the right's errors as heat, the left's skeleton as a ghost, how much larger errors draw. -->
+    <Border Classes="viewportBar" Margin="12" HorizontalAlignment="Right" VerticalAlignment="Bottom" IsVisible="{Binding Compare, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <StackPanel Orientation="Horizontal" DataContext="{Binding Compare}" x:DataType="assetClips:ClipCompareViewModel">
+        <ToggleButton Classes="viewportIcon text" IsChecked="{Binding ShowsHeat}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{x:Static shell:LucideIcons.Flame}" />
+            <TextBlock Text="Heat" VerticalAlignment="Center" />
+          </StackPanel>
+        </ToggleButton>
+        <ToggleButton Classes="viewportIcon text" IsChecked="{Binding ShowsGhost}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{x:Static shell:LucideIcons.Ghost}" />
+            <TextBlock Text="Ghost" VerticalAlignment="Center" />
+          </StackPanel>
+        </ToggleButton>
+        <Border Classes="vsep" />
+        <TextBlock Text="Exaggerate" Classes="faint" VerticalAlignment="Center" Margin="6,0,0,0" />
+        <ComboBox Classes="viewportSnap" ItemsSource="{x:Static assetClips:ClipCompareViewModel.Exaggerations}" SelectedItem="{Binding Exaggerate}">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="x:Int32"><TextBlock Text="{Binding StringFormat='{}{0} ×'}" /></DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <Border Classes="vsep" />
+        <TextBlock Text="0" Classes="faint small" VerticalAlignment="Center" Margin="6,0,4,0" />
+        <Border Width="110" Height="6" CornerRadius="3" VerticalAlignment="Center" Background="{DynamicResource EditorHeatBrush}" />
+        <TextBlock Text="1.0 mm" Classes="faint small" VerticalAlignment="Center" Margin="4,0,6,0" />
       </StackPanel>
     </Border>
     <!-- The character's names over the view: joints, sockets and IK targets. -->

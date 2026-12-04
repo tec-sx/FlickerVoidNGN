@@ -11,6 +11,7 @@ using FlickerVoid.Editor.Core.Creators;
 using FlickerVoid.Editor.Core.Undo;
 using FlickerVoid.Engine.Animation.Animators;
 using FlickerVoid.Engine.Animation.Characters;
+using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Rendering.Meshes;
 
 namespace FlickerVoid.Editor;
@@ -19,6 +20,7 @@ public sealed partial class MainWindowViewModel
 {
     private ClipDockViewModel? _watchedClipDock;
     private ClipCompressionViewModel? _watchedCompression;
+    private ClipCompareViewModel? _watchedCompare;
 
     /// <summary>The Character Tool while a character is made, else null.</summary>
     [ObservableProperty]
@@ -72,7 +74,7 @@ public sealed partial class MainWindowViewModel
         world.Add(creator.Root, new MeshAnimator());
         Viewport.EnterCreator(creator, path);
         Character = tool;
-        Viewport.ShowCharacter(() => tool.Document.File, ReadPlantedFeet);
+        Viewport.ShowCharacter(() => tool.Document.File, ReadPlantedFeet, () => ClipDock?.Time ?? 0);
         ShowContext(CharacterTab);
         OutlinerTab = PartsTab;
         Viewport.Status = $"Making {path}. Escape goes back to the level.";
@@ -203,7 +205,36 @@ public sealed partial class MainWindowViewModel
             compression.PropertyChanged += HandleCompressionChanged;
         }
 
+        if (_watchedCompare is { } oldCompare)
+        {
+            oldCompare.PropertyChanged -= HandleCompareChanged;
+        }
+
+        _watchedCompare = _watchedCompression?.Compare;
+        if (_watchedCompare is { } compare)
+        {
+            compare.PropertyChanged += HandleCompareChanged;
+        }
+
         ShowPreset();
+        ShowCompare();
+    }
+
+    private void HandleCompareChanged(object? sender, PropertyChangedEventArgs e) => ShowCompare();
+
+    /// <summary>Shows the twin beside the character while the Compression tab compares two presets, each side posed at the dock's time.</summary>
+    private void ShowCompare()
+    {
+        if (ClipDock is { ShowsCompression: true, Compression.Compare: { IsOn: true } compare })
+        {
+            Viewport.ShowCompare(compare);
+        }
+        else
+        {
+            Viewport.HideCompare();
+        }
+
+        PoseAtClipTime();
     }
 
     private void HandleCompressionChanged(object? sender, PropertyChangedEventArgs e)
@@ -271,8 +302,10 @@ public sealed partial class MainWindowViewModel
         }
 
         World world = Viewport.Scene.Game.World;
-        MeshAnimator animator = new() { Animation = tool.PlayingTake, Time = (float)dock.Time, Speed = 0 };
+        Clip? left = Viewport.Compare?.LeftClip;
+        MeshAnimator animator = new() { Animation = tool.PlayingTake, Clip = left, Time = (float)dock.Time, Speed = 0 };
         world.Set(creator.Root, animator);
+        Viewport.PoseTwin(tool.PlayingTake, (float)dock.Time);
     }
 
     private void ShowClip()

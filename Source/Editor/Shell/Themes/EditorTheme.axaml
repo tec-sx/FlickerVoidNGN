@@ -45,6 +45,12 @@
     <SolidColorBrush x:Key="EditorMeterBrush" Color="#9BCB3C" />
     <SolidColorBrush x:Key="EditorMeterWarnBrush" Color="#E0C02C" />
     <SolidColorBrush x:Key="EditorMeterPeakBrush" Color="#E0553D" />
+    <!-- A compressed clip's error, from none to the tolerance: the compare's heat legend. -->
+    <LinearGradientBrush x:Key="EditorHeatBrush" StartPoint="0%,0%" EndPoint="100%,0%">
+      <GradientStop Offset="0" Color="#73BF73" />
+      <GradientStop Offset="0.5" Color="#E6B340" />
+      <GradientStop Offset="1" Color="#E0553D" />
+    </LinearGradientBrush>
     <SolidColorBrush x:Key="EditorAccentInkBrush" Color="#211201" />
     <SolidColorBrush x:Key="EditorAccentSoftBrush" Color="#422F17" />
     <SolidColorBrush x:Key="EditorAccentLineBrush" Color="#946527" />

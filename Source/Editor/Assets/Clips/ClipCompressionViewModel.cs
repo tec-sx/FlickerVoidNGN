@@ -38,6 +38,7 @@ public sealed partial class ClipCompressionViewModel : ObservableObject
         _content = content;
         _clip = clip;
         _readSource = readSource;
+        Compare = new ClipCompareViewModel(this);
         Refresh();
     }
 
@@ -68,6 +69,9 @@ public sealed partial class ClipCompressionViewModel : ObservableObject
     /// <summary>Why the source can't be compressed here, such as a model that is missing; empty when it can.</summary>
     [ObservableProperty]
     public partial string Problem { get; private set; } = "";
+
+    /// <summary>The side-by-side view of two presets in the viewport.</summary>
+    public ClipCompareViewModel Compare { get; }
 
     /// <summary>The clip's name, heading its figures in the Preset tab.</summary>
     public string ClipName => _clip.Name;
@@ -134,7 +138,11 @@ public sealed partial class ClipCompressionViewModel : ObservableObject
         string own = file.Compression.Length == 0 ? CompressionSettings.Body.Name : file.Compression;
         Rows = rows;
         Selected = rows.FirstOrDefault(row => row.Preset == chosen && !row.IsSource) ?? rows.FirstOrDefault(row => row.Preset == own);
+        Compare.Refresh();
     }
+
+    /// <summary>The clip compressed with the preset and measured, or null for the source or a preset not measured.</summary>
+    internal ClipCompressionMeasure? FindMeasure(string preset) => _measures.GetValueOrDefault(preset);
 
     /// <summary>The error in millimetres, as the dock shows it: "0.8 mm".</summary>
     public static string FormatMillimetres(float metres) => string.Create(CultureInfo.InvariantCulture, $"{metres * 1000:0.0} mm");

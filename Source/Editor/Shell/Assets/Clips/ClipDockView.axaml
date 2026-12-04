@@ -38,6 +38,20 @@
             <inspector:DragNumberBox Value="{Binding Speed}" Minimum="0" Maximum="4" Step="0.05" Width="64" />
             <TextBlock Text="×" Classes="hint" VerticalAlignment="Center" />
           </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="6" Margin="16,0,0,0" IsVisible="{Binding ShowsCompression}">
+            <TextBlock Text="Left" Classes="hint" VerticalAlignment="Center" />
+            <ComboBox ItemsSource="{Binding Compression.Rows, FallbackValue={x:Null}}" SelectedItem="{Binding Compression.Compare.Left, FallbackValue={x:Null}}" MinWidth="90">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="assetClips:ClipPresetRow"><TextBlock Text="{Binding Name}" /></DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <TextBlock Text="Right" Classes="hint" VerticalAlignment="Center" />
+            <ComboBox ItemsSource="{Binding Compression.Rows, FallbackValue={x:Null}}" SelectedItem="{Binding Compression.Compare.Right, FallbackValue={x:Null}}" MinWidth="90">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="assetClips:ClipPresetRow"><TextBlock Text="{Binding Name}" /></DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
           <Button Classes="addRow" Command="{Binding Compression.UseCommand, FallbackValue={x:Null}}" Margin="16,0,0,0"
                   IsVisible="{Binding Compression.CanUse, FallbackValue=False}">
             <StackPanel Orientation="Horizontal" Spacing="6">
@@ -45,6 +59,9 @@
               <TextBlock Text="{Binding Compression.UseText, FallbackValue=''}" />
             </StackPanel>
           </Button>
+          <ToggleButton Classes="icon" IsChecked="{Binding Compression.Compare.IsOn, FallbackValue=False}" IsVisible="{Binding ShowsCompression}" ToolTip.Tip="Side by side">
+            <PathIcon Data="{x:Static shell:LucideIcons.Columns}" />
+          </ToggleButton>
         </StackPanel>
       </timelines:Transport.Fields>
     </timelines:Transport>

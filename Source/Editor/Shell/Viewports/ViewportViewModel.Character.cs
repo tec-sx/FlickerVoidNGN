@@ -22,6 +22,7 @@ public sealed partial class ViewportViewModel
 
     private Func<CharacterFile>? _characterFile;
     private Func<CharacterFeetPlanted>? _characterFeet;
+    private Func<double>? _characterTime;
 
     /// <summary>What the Character Tool draws over its character, which the viewport's character bar turns on and off.</summary>
     public CharacterOverlay CharacterOverlay { get; } = new();
@@ -33,10 +34,11 @@ public sealed partial class ViewportViewModel
     public bool IsCharacter => _characterFile is not null;
 
     /// <summary>Draws the character being made with its file's sockets, targets and chains, and its feet planted as given.</summary>
-    public void ShowCharacter(Func<CharacterFile> file, Func<CharacterFeetPlanted> feet)
+    public void ShowCharacter(Func<CharacterFile> file, Func<CharacterFeetPlanted> feet, Func<double> time)
     {
         _characterFile = file;
         _characterFeet = feet;
+        _characterTime = time;
         CharacterFile shown = file();
         CharacterOverlay.Choose(shown);
         CharacterOverlay.PropertyChanged -= HandleCharacterOverlayChanged;
@@ -47,8 +49,10 @@ public sealed partial class ViewportViewModel
 
     public void HideCharacter()
     {
+        HideCompare();
         _characterFile = null;
         _characterFeet = null;
+        _characterTime = null;
         CharacterOverlay.PropertyChanged -= HandleCharacterOverlayChanged;
         CharacterLabels.Clear();
         OnPropertyChanged(nameof(IsCharacter));
@@ -81,6 +85,8 @@ public sealed partial class ViewportViewModel
 
         CharacterFeetPlanted planted = feet();
         CharacterOverlay.Draw(overlay, shown, skeleton, pose, place, planted);
+        double time = _characterTime?.Invoke() ?? 0;
+        DrawCompare(overlay, creator, time);
     }
 
     private void HandleCharacterOverlayChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -120,7 +126,8 @@ public sealed partial class ViewportViewModel
 
         int shown = 0;
         Vector3 eye = Camera.Forward;
-        foreach (CharacterLabel label in CharacterOverlay.Labels)
+        IEnumerable<CharacterLabel> labels = CharacterOverlay.Labels.Concat(_compareLabels);
+        foreach (CharacterLabel label in labels)
         {
             Vector3 toLabel = label.Point - Camera.Position;
             if (Camera.Projection == CameraProjection.Perspective && Vector3.Dot(toLabel, eye) <= 0)
