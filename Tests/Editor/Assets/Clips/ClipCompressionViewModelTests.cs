@@ -53,5 +53,20 @@ public sealed class ClipCompressionViewModelTests : IDisposable
         dock.Rows.Single(static row => row.Name == "Hands").Clips.Should().Be(1);
     }
 
+    [Fact]
+    public void AddingAPresetWritesANewPresetFileBesideTheClipAndChoosesIt()
+    {
+        ClipToolViewModel clip = _builder.WithOpenDoor().Open();
+        ClipCompressionViewModel dock = _builder.OpenCompression(clip);
+        string folder = clip.Path[..clip.Path.LastIndexOf('/')];
+
+        dock.AddPresetCommand.Execute(null);
+        dock.AddPresetCommand.Execute(null);
+
+        dock.Rows.Select(static row => row.Preset).Should().Contain([$"{folder}/Preset.fvcompression", $"{folder}/Preset 2.fvcompression"]);
+        dock.Selected!.Name.Should().Be("Preset 2");
+        File.ReadAllText(_builder.Disk.GetFullPath($"{folder}/Preset 2.fvcompression")).Should().Contain("\"largestError\": 1");
+    }
+
     public void Dispose() => _builder.Dispose();
 }

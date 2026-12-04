@@ -49,8 +49,15 @@ public sealed partial class ClipDockViewModel : ObservableObject, ITransport, IT
 
     /// <summary>Whether the dock shows the Compression tab in place of the clip's lanes.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsLanes))]
+    [NotifyPropertyChangedFor(nameof(ShowsLanes), nameof(Tab))]
     public partial bool ShowsCompression { get; set; }
+
+    /// <summary>The dock's tab by index, as its tab row picks it: 0 the clip's lanes, 1 Compression.</summary>
+    public int Tab
+    {
+        get => ShowsCompression ? 1 : 0;
+        set => ShowsCompression = value == 1;
+    }
 
     public bool ShowsLanes => !ShowsCompression;
 

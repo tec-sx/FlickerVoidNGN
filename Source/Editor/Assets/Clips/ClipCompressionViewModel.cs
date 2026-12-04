@@ -21,7 +21,9 @@ public sealed partial class ClipCompressionViewModel : ObservableObject
     public const int ShownJoints = 7;
 
     /// <summary>An error past this, in metres, is shown as too far: the default preset's millimetre.</summary>
-    private const float Allowed = 0.001f;
+    public const float Allowed = 0.001f;
+
+    private static readonly JsonWriterOptions WriterOptions = new() { Indented = true };
 
     private static readonly CompressionSettings[] EnginePresets = [CompressionSettings.Body, CompressionSettings.Fine, CompressionSettings.Crowd];
 
@@ -43,7 +45,13 @@ public sealed partial class ClipCompressionViewModel : ObservableObject
 
     /// <summary>The preset whose errors the lanes show and which Use gives the clip.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(UseText), nameof(CanUse))]
     public partial ClipPresetRow? Selected { get; set; }
+
+    /// <summary>Use's label, naming the chosen preset; empty on the source.</summary>
+    public bool CanUse => Selected is { IsSource: false };
+
+    public string UseText => Selected is { IsSource: false } row ? $"Use {row.Name} for this clip" : "";
 
     [ObservableProperty]
     public partial IReadOnlyList<ClipJointError> Joints { get; private set; } = [];
@@ -153,6 +161,34 @@ public sealed partial class ClipCompressionViewModel : ObservableObject
 
         _clip.Compression = row.Preset;
         Refresh();
+    }
+
+    /// <summary>Writes a new preset file of the default tolerance beside the clip, named Preset (then Preset 2 and on), and chooses it.</summary>
+    [RelayCommand]
+    private void AddPreset()
+    {
+        string clipPath = _clip.Path;
+        int slash = clipPath.LastIndexOf('/');
+        string folder = slash < 0 ? "" : clipPath[..(slash + 1)];
+        string path = folder + "Preset" + CompressionPresetFile.Extension;
+        for (int number = 2; File.Exists(_content.GetFullPath(path)); number++)
+        {
+            path = string.Create(CultureInfo.InvariantCulture, $"{folder}Preset {number}{CompressionPresetFile.Extension}");
+        }
+
+        int depth = folder.Count(static character => character == '/');
+        string up = string.Concat(Enumerable.Repeat("../", depth));
+        CompressionPresetFile preset = new() { Schema = $"{up}.schemas/compression.schema.json" };
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter writer = new(stream, WriterOptions))
+        {
+            JsonSerializer.Serialize(writer, preset, AnimationJsonContext.Default.CompressionPresetFile);
+        }
+
+        byte[] bytes = stream.ToArray();
+        _content.Write(path, bytes);
+        Refresh();
+        Selected = Rows.FirstOrDefault(row => row.Preset == path);
     }
 
     /// <summary>The engine's presets, then the project's preset files by path, each with its settings.</summary>
