@@ -34,6 +34,10 @@ public sealed class CharacterFile
     [ContentFile(Extension)]
     public string Extends { get; set; } = "";
 
+    /// <summary>The settings the character's body and clips were generated from; null for a character with a model of its own.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CharacterPrototype? Prototype { get; set; }
+
     /// <summary>The skeleton the character is posed on (<c>.fvskeleton</c>).</summary>
     [ContentFile(SkeletonFile.Extension)]
     public string Skeleton { get; set; } = "";
