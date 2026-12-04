@@ -4,6 +4,7 @@ using Arch.Core;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
+using FlickerVoid.Editor.Assets.BlendSpaces;
 using FlickerVoid.Editor.Assets.Characters;
 using FlickerVoid.Editor.Assets.Clips;
 using FlickerVoid.Editor.Core.Characters;
@@ -117,6 +118,8 @@ public sealed partial class MainWindowViewModel
         WatchClipDock();
         HideContext(PresetTab);
         HideContext(ClipTab);
+        HideContext(BlendSpaceTab);
+        OnPropertyChanged(nameof(HasBlendSpace));
         HideContext(CharacterTab);
     }
 
@@ -153,6 +156,80 @@ public sealed partial class MainWindowViewModel
         {
             Viewport.Status = $"Can't read {tool.Document.Path}: {exception.Message}";
         }
+    }
+
+    /// <summary>Whether the viewport's left half shows the blend space chosen in the Character Tool's explorer.</summary>
+    public bool HasBlendSpace => Character?.BlendSpace is not null;
+
+    private BlendSpaceToolViewModel? _watchedBlendSpace;
+
+    /// <summary>Shows the blend space's graph and tab, and has the character play it at the cursor; or takes them away.</summary>
+    private void ShowBlendSpace()
+    {
+        if (_watchedBlendSpace is { } old)
+        {
+            old.PropertyChanged -= HandleBlendSpaceChanged;
+        }
+
+        _watchedBlendSpace = Character?.BlendSpace;
+        OnPropertyChanged(nameof(HasBlendSpace));
+        if (_watchedBlendSpace is not { } space)
+        {
+            HideContext(BlendSpaceTab);
+            PlayBlendSpace(null);
+            return;
+        }
+
+        space.PropertyChanged += HandleBlendSpaceChanged;
+        HideContext(ClipTab);
+        ShowContext(BlendSpaceTab);
+        PlayBlendSpace(space);
+    }
+
+    private void HandleBlendSpaceChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(BlendSpaceToolViewModel.Cursor) or nameof(BlendSpaceToolViewModel.Revision))
+        {
+            PlayBlendSpace(_watchedBlendSpace);
+        }
+    }
+
+    /// <summary>Plays the blend space on the character with the cursor's values as its parameters; null goes back to its take.</summary>
+    private void PlayBlendSpace(BlendSpaceToolViewModel? space)
+    {
+        if (Viewport.Creator is not { } creator)
+        {
+            return;
+        }
+
+        World world = Viewport.Scene.Game.World;
+        Entity root = creator.Root;
+        if (space is null || space.Problem.Length > 0)
+        {
+            if (world.Has<Animator>(root))
+            {
+                world.Remove<Animator>(root);
+            }
+
+            return;
+        }
+
+        AnimationParameters parameters = new();
+        for (int axis = 0; axis < Math.Min(space.Axes.Count, 2); axis++)
+        {
+            float value = axis == 0 ? space.Cursor.X : space.Cursor.Y;
+            parameters.Values[space.Axes[axis].Name] = value;
+        }
+
+        if (world.Has<Animator>(root))
+        {
+            world.Set(root, parameters);
+            return;
+        }
+
+        Animator animator = new() { MeasureMotion = false };
+        animator.Plays[Animator.FullBody] = space.Path;
+        world.Add(root, animator, parameters);
     }
 
     /// <summary>The playback dock under the viewport while the Character Tool has a clip chosen, or null.</summary>
@@ -343,6 +420,12 @@ public sealed partial class MainWindowViewModel
         if (e.PropertyName == nameof(CharacterToolViewModel.ClipDock))
         {
             WatchClipDock();
+            return;
+        }
+
+        if (e.PropertyName == nameof(CharacterToolViewModel.BlendSpace))
+        {
+            ShowBlendSpace();
             return;
         }
 

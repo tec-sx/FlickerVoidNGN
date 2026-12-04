@@ -4,7 +4,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 using FlickerVoid.Editor.Assets.Characters.Prototypes;
+using FlickerVoid.Editor.Assets.BlendSpaces;
 using FlickerVoid.Editor.Assets.Clips;
+using FlickerVoid.Engine.Animation.BlendSpaces;
 using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Serialization;
 using FlickerVoid.Engine.Animation.Skeletons;
@@ -128,6 +130,10 @@ public sealed partial class CharacterToolViewModel : ObservableObject
     [ObservableProperty]
     public partial ClipToolViewModel? Clip { get; private set; }
 
+    /// <summary>The blend space view over the blend space chosen in the explorer, or null.</summary>
+    [ObservableProperty]
+    public partial BlendSpaceToolViewModel? BlendSpace { get; private set; }
+
     /// <summary>The playback dock over the chosen clip, or null.</summary>
     [ObservableProperty]
     public partial ClipDockViewModel? ClipDock { get; private set; }
@@ -197,11 +203,23 @@ public sealed partial class CharacterToolViewModel : ObservableObject
             return;
         }
 
-        if (Explorer.Selected is not { IsFolder: false } item || !item.Path.EndsWith(ClipFile.Extension, StringComparison.OrdinalIgnoreCase))
+        if (Explorer.Selected is not { IsFolder: false } item)
         {
             return;
         }
 
+        if (item.Path.EndsWith(BlendSpaceFile.Extension, StringComparison.OrdinalIgnoreCase))
+        {
+            OpenBlendSpace(item.Path);
+            return;
+        }
+
+        if (!item.Path.EndsWith(ClipFile.Extension, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        BlendSpace = null;
         PlayingClip = item.Path;
         _chosenTake = ReadTake(item.Path);
         PlayingTake = _chosenTake;
@@ -216,6 +234,23 @@ public sealed partial class CharacterToolViewModel : ObservableObject
         {
             Clip = null;
             ClipDock = null;
+            ClipProblem = exception.Message;
+        }
+    }
+
+    /// <summary>Opens the blend space's view in place of the clip's tab and dock.</summary>
+    private void OpenBlendSpace(string path)
+    {
+        Clip = null;
+        ClipDock = null;
+        try
+        {
+            BlendSpace = new BlendSpaceToolViewModel(_content, path);
+            ClipProblem = "";
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException)
+        {
+            BlendSpace = null;
             ClipProblem = exception.Message;
         }
     }

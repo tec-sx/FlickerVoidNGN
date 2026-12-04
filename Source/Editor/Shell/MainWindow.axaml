@@ -9,6 +9,7 @@
         xmlns:assets="using:FlickerVoid.Editor.Assets"
         xmlns:models="using:FlickerVoid.Editor.Assets.Models"
         xmlns:clipViews="using:FlickerVoid.Editor.Assets.Clips"
+        xmlns:blendSpaceViews="using:FlickerVoid.Editor.Assets.BlendSpaces"
         xmlns:characters="using:FlickerVoid.Editor.Assets.Characters"
         xmlns:viewports="using:FlickerVoid.Editor.Viewports"
         xmlns:music="using:FlickerVoid.Editor.Music"
@@ -252,6 +253,12 @@
           <viewports:ViewportControl DataContext="{Binding Viewport}"
                                      controls:EditorMenus.AddChoices="{Binding $parent[Window].((shell:MainWindowViewModel)DataContext).AddChoices}" />
           <viewports:ViewportOverlay DataContext="{Binding Viewport}" />
+          <!-- The blend space's graph over the viewport's left half (board 6), the character playing it at the cursor on the right. -->
+          <Grid ColumnDefinitions="*,*" IsVisible="{Binding HasBlendSpace}">
+            <Border Margin="0,56,0,0" BorderBrush="{DynamicResource EditorLineBrush}" BorderThickness="0,1,1,0">
+              <blendSpaceViews:BlendSpaceGraph Space="{Binding Character.BlendSpace, FallbackValue={x:Null}}" />
+            </Border>
+          </Grid>
           <!-- While a creation is made: its file, carrying on in a copy of it, and the way back to the level. -->
           <Border Classes="viewportBar" Margin="12" HorizontalAlignment="Center" VerticalAlignment="Top" IsVisible="{Binding Viewport.IsCreating}" IsEnabled="True">
             <Panel>
@@ -423,6 +430,15 @@
               <Panel>
                 <clipViews:ClipToolView DataContext="{Binding Character.Clip, FallbackValue={x:Null}}" JointPicker="{Binding $parent[Panel].((shell:MainWindowViewModel)DataContext).Character.JointPicker, FallbackValue={x:Null}}" />
               </Panel>
+            </TabItem>
+            <TabItem IsVisible="{Binding ShowsBlendSpace}">
+              <TabItem.Header>
+                <StackPanel Classes="tabHeader">
+                  <PathIcon Data="{x:Static shell:LucideIcons.Tiles}" />
+                  <TextBlock Text="Blend space" />
+                </StackPanel>
+              </TabItem.Header>
+              <blendSpaceViews:BlendSpaceToolView DataContext="{Binding Character}" />
             </TabItem>
           </TabControl>
         </Panel>

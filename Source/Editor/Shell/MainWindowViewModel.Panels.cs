@@ -43,6 +43,9 @@ public sealed partial class MainWindowViewModel
     /// <summary>The context panel's Clip tab, shown while the Character Tool's explorer has a clip chosen.</summary>
     public const int ClipTab = 6;
 
+    /// <summary>The context panel's Blend space tab, shown while the Character Tool's explorer has a blend space chosen.</summary>
+    public const int BlendSpaceTab = 7;
+
     /// <summary>The outliner's Scene tab, hidden in the creator.</summary>
     public const int SceneTab = 0;
 
@@ -94,6 +97,8 @@ public sealed partial class MainWindowViewModel
     public bool ShowsClip => _contextTabs.Contains(ClipTab);
 
     public bool ShowsPreset => _contextTabs.Contains(PresetTab);
+
+    public bool ShowsBlendSpace => _contextTabs.Contains(BlendSpaceTab);
 
     /// <summary>Whether the context panel shows anything; when not, it says how to fill it.</summary>
     public bool HasContext => _contextTabs.Count > 0;
@@ -321,6 +326,7 @@ public sealed partial class MainWindowViewModel
         OnPropertyChanged(nameof(ShowsCharacter));
         OnPropertyChanged(nameof(ShowsClip));
         OnPropertyChanged(nameof(ShowsPreset));
+        OnPropertyChanged(nameof(ShowsBlendSpace));
         OnPropertyChanged(nameof(HasContext));
     }
 

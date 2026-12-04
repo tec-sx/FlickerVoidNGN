@@ -57,7 +57,43 @@ public sealed partial class BlendSpaceToolViewModel : ObservableObject
 
     /// <summary>The example chosen in the graph or the list, which the tab shows.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedX), nameof(SelectedY), nameof(HasSelected))]
     public partial BlendSpaceExampleRow? Selected { get; set; }
+
+    public bool HasSelected => Selected is { IsCopy: false };
+
+    /// <summary>The chosen example's place on the first axis; setting it moves the example.</summary>
+    public double SelectedX
+    {
+        get => Selected?.Position.X ?? 0;
+        set
+        {
+            if (Selected is { IsCopy: false } row)
+            {
+                MoveExample(row.Index, row.Position with { X = (float)value });
+            }
+        }
+    }
+
+    /// <summary>The chosen example's place on the second axis.</summary>
+    public double SelectedY
+    {
+        get => Selected?.Position.Y ?? 0;
+        set
+        {
+            if (Selected is { IsCopy: false } row)
+            {
+                MoveExample(row.Index, row.Position with { Y = (float)value });
+            }
+        }
+    }
+
+    /// <summary>Faces as the tab's choice picks them: 0 triangulated by the build, 1 by hand.</summary>
+    public int FacesIndex
+    {
+        get => IsManualFaces ? 1 : 0;
+        set => IsManualFaces = value == 1;
+    }
 
     /// <summary>Where the cursor weighs the examples, a value on each of the first two axes.</summary>
     [ObservableProperty]
@@ -150,6 +186,19 @@ public sealed partial class BlendSpaceToolViewModel : ObservableObject
         Selected = Examples.LastOrDefault(row => !row.IsCopy);
     }
 
+    /// <summary>Adds the clip as an example at the cursor, as Add example does.</summary>
+    public void AddExampleAtCursor(string clip) => AddExample(clip, Cursor);
+
+    /// <summary>Removes the chosen example.</summary>
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void RemoveSelected()
+    {
+        if (Selected is { IsCopy: false } row)
+        {
+            RemoveExample(row.Index);
+        }
+    }
+
     public void RemoveExample(int index)
     {
         if (index >= _file.Examples.Count)
@@ -170,6 +219,7 @@ public sealed partial class BlendSpaceToolViewModel : ObservableObject
         Selected = Examples.FirstOrDefault(row => !row.IsCopy && row.Clip == chosen);
         Weigh();
         OnPropertyChanged(nameof(IsManualFaces));
+        OnPropertyChanged(nameof(FacesIndex));
         OnPropertyChanged(nameof(FaceCount));
         Revision++;
     }

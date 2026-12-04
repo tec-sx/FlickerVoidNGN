@@ -1,0 +1,391 @@
+using System.ComponentModel;
+using System.Globalization;
+using System.Numerics;
+
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
+
+namespace FlickerVoid.Editor.Assets.BlendSpaces;
+
+/// <summary>
+/// The blend space's graph (board 6): its first two axes with their ticks, the faces joining the examples, each example named with
+/// its weight at the cursor, the face around the cursor filled, and the cursor with its values. Dragging the cursor weighs the
+/// examples; dragging an example moves it in the file, one undo step when it is let go.
+/// </summary>
+public sealed class BlendSpaceGraph : Control
+{
+    public static readonly StyledProperty<BlendSpaceToolViewModel?> SpaceProperty = AvaloniaProperty.Register<BlendSpaceGraph, BlendSpaceToolViewModel?>(nameof(Space));
+
+    private const double Left = 64;
+    private const double Right = 40;
+    private const double Top = 48;
+    private const double Bottom = 56;
+    private const double ExampleRadius = 6;
+    private const double PickRadius = 10;
+
+    private static readonly IBrush Ink = new SolidColorBrush(Color.FromRgb(0xC8, 0xBC, 0xA8));
+    private static readonly IBrush Faint = new SolidColorBrush(Color.FromRgb(0x8A, 0x80, 0x70));
+    private static readonly IBrush Accent = new SolidColorBrush(Color.FromRgb(0xF5, 0xA6, 0x39));
+    private static readonly IBrush AccentFill = new SolidColorBrush(Color.FromArgb(0x30, 0xF5, 0xA6, 0x39));
+    private static readonly IBrush Ground = new SolidColorBrush(Color.FromRgb(0x12, 0x0D, 0x09));
+    private static readonly IBrush TagBack = new SolidColorBrush(Color.FromArgb(0xE0, 0x1A, 0x12, 0x0A));
+    private static readonly Pen GridPen = new(new SolidColorBrush(Color.FromArgb(0x30, 0xC8, 0xBC, 0xA8)), 1);
+    private static readonly Pen AxisPen = new(new SolidColorBrush(Color.FromArgb(0x70, 0xC8, 0xBC, 0xA8)), 1);
+    private static readonly Pen FacePen = new(new SolidColorBrush(Color.FromArgb(0x80, 0xC8, 0xBC, 0xA8)), 1);
+    private static readonly Pen AccentPen = new(Accent, 1.5);
+    private static readonly Pen ExamplePen = new(Ink, 1.5);
+    private static readonly Pen CopyPen = new(Faint, 1, new DashStyle([3, 3], 0));
+
+    private int _dragged = -1;
+    private Vector2 _dragPlace;
+    private bool _movingCursor;
+
+    static BlendSpaceGraph()
+    {
+        AffectsRender<BlendSpaceGraph>(SpaceProperty);
+        FocusableProperty.OverrideDefaultValue<BlendSpaceGraph>(true);
+    }
+
+    public BlendSpaceToolViewModel? Space
+    {
+        get => GetValue(SpaceProperty);
+        set => SetValue(SpaceProperty, value);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property != SpaceProperty)
+        {
+            return;
+        }
+
+        if (change.OldValue is BlendSpaceToolViewModel old)
+        {
+            old.PropertyChanged -= HandleSpaceChanged;
+        }
+
+        if (change.NewValue is BlendSpaceToolViewModel space)
+        {
+            space.PropertyChanged += HandleSpaceChanged;
+        }
+    }
+
+    public override void Render(DrawingContext context)
+    {
+        Rect bounds = new(Bounds.Size);
+        context.FillRectangle(Ground, bounds);
+        if (Space is not { } space || space.Axes.Count == 0)
+        {
+            return;
+        }
+
+        if (space.Problem.Length > 0)
+        {
+            DrawText(context, space.Problem, new Point(Left, Top), Faint, 12);
+        }
+
+        (Vector2 low, Vector2 high) = FindRange(space);
+        DrawAxes(context, space, low, high);
+        if (space.Examples.Count == 0)
+        {
+            return;
+        }
+
+        DrawFaces(context, space, low, high);
+        DrawExamples(context, space, low, high);
+        DrawCursor(context, space, low, high);
+    }
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        if (Space is not { } space || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        (Vector2 low, Vector2 high) = FindRange(space);
+        Point at = e.GetPosition(this);
+        int picked = Pick(space, at, low, high);
+        if (picked >= 0)
+        {
+            space.Selected = space.Examples[picked];
+            _dragged = space.Examples[picked].IsCopy ? -1 : picked;
+            _dragPlace = space.Examples[picked].Position;
+        }
+        else
+        {
+            _movingCursor = true;
+            space.Cursor = ToValue(at, low, high);
+        }
+
+        e.Pointer.Capture(this);
+        e.Handled = true;
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        if (Space is not { } space || (_dragged < 0 && !_movingCursor))
+        {
+            return;
+        }
+
+        (Vector2 low, Vector2 high) = FindRange(space);
+        Vector2 value = ToValue(e.GetPosition(this), low, high);
+        if (_movingCursor)
+        {
+            space.Cursor = value;
+            return;
+        }
+
+        _dragPlace = value;
+        InvalidateVisual();
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        if (Space is { } space && _dragged >= 0 && _dragPlace != space.Examples[_dragged].Position)
+        {
+            space.MoveExample(_dragged, Round(_dragPlace));
+        }
+
+        _dragged = -1;
+        _movingCursor = false;
+        e.Pointer.Capture(null);
+    }
+
+    private void HandleSpaceChanged(object? sender, PropertyChangedEventArgs e) => InvalidateVisual();
+
+    /// <summary>The values the plot spans: the axes' reach with a little room, and nice ends.</summary>
+    private static (Vector2 Low, Vector2 High) FindRange(BlendSpaceToolViewModel space)
+    {
+        BlendSpaceAxisRow x = space.Axes[0];
+        float lowY = 0;
+        float highY = 1;
+        if (space.Axes.Count > 1)
+        {
+            lowY = space.Axes[1].Minimum;
+            highY = space.Axes[1].Maximum;
+        }
+
+        Vector2 low = new(x.Minimum, lowY);
+        Vector2 high = new(x.Maximum, highY);
+        Vector2 room = Vector2.Max((high - low) * 0.05f, new Vector2(0.5f));
+        return (low - room, high + room);
+    }
+
+    private Point ToPoint(Vector2 value, Vector2 low, Vector2 high)
+    {
+        double width = Math.Max(Bounds.Width - Left - Right, 1);
+        double height = Math.Max(Bounds.Height - Top - Bottom, 1);
+        double x = Left + ((value.X - low.X) / (high.X - low.X) * width);
+        double y = Top + height - ((value.Y - low.Y) / (high.Y - low.Y) * height);
+        return new Point(x, y);
+    }
+
+    private Vector2 ToValue(Point point, Vector2 low, Vector2 high)
+    {
+        double width = Math.Max(Bounds.Width - Left - Right, 1);
+        double height = Math.Max(Bounds.Height - Top - Bottom, 1);
+        float x = (float)(low.X + ((point.X - Left) / width * (high.X - low.X)));
+        float y = (float)(low.Y + ((Top + height - point.Y) / height * (high.Y - low.Y)));
+        if (Space is { Axes.Count: < 2 })
+        {
+            y = 0;
+        }
+
+        return new Vector2(x, y);
+    }
+
+    private int Pick(BlendSpaceToolViewModel space, Point at, Vector2 low, Vector2 high)
+    {
+        for (int example = 0; example < space.Examples.Count; example++)
+        {
+            Point point = ToPoint(space.Examples[example].Position, low, high);
+            Avalonia.Vector distance = at - point;
+            if (Math.Sqrt((distance.X * distance.X) + (distance.Y * distance.Y)) <= PickRadius)
+            {
+                return example;
+            }
+        }
+
+        return -1;
+    }
+
+    private void DrawAxes(DrawingContext context, BlendSpaceToolViewModel space, Vector2 low, Vector2 high)
+    {
+        double bottom = Bounds.Height - Bottom;
+        foreach (float tick in Ticks(low.X, high.X))
+        {
+            Point foot = ToPoint(new Vector2(tick, low.Y), low, high);
+            context.DrawLine(GridPen, new Point(foot.X, Top), new Point(foot.X, bottom));
+            string label = (tick + 0f).ToString("0.##", CultureInfo.InvariantCulture);
+            FormattedText text = MakeText(label, Faint, 11);
+            context.DrawText(text, new Point(foot.X - (text.Width / 2), bottom + 6));
+        }
+
+        if (space.Axes.Count > 1)
+        {
+            foreach (float tick in Ticks(low.Y, high.Y))
+            {
+                Point side = ToPoint(new Vector2(low.X, tick), low, high);
+                context.DrawLine(GridPen, new Point(Left, side.Y), new Point(Bounds.Width - Right, side.Y));
+                string label = (tick + 0f).ToString("0.##", CultureInfo.InvariantCulture);
+                FormattedText text = MakeText(label, Faint, 11);
+                context.DrawText(text, new Point(Left - text.Width - 8, side.Y - (text.Height / 2)));
+            }
+
+            BlendSpaceAxisRow y = space.Axes[1];
+            DrawText(context, $"{y.Name} {y.Unit}".Trim(), new Point(Left - 40, Top - 30), Faint, 11);
+        }
+
+        context.DrawLine(AxisPen, new Point(Left, bottom), new Point(Bounds.Width - Right, bottom));
+        BlendSpaceAxisRow x = space.Axes[0];
+        FormattedText title = MakeText($"{x.Name} {x.Unit}".Trim(), Faint, 11);
+        double middle = Left + ((Bounds.Width - Left - Right - title.Width) / 2);
+        context.DrawText(title, new Point(middle, bottom + 26));
+    }
+
+    private void DrawFaces(DrawingContext context, BlendSpaceToolViewModel space, Vector2 low, Vector2 high)
+    {
+        int size = space.Axes.Count + 1;
+        IReadOnlyList<int> faces = space.Faces;
+        float[] weights = space.Weights;
+        for (int start = 0; start + size <= faces.Count; start += size)
+        {
+            StreamGeometry geometry = new();
+            using (StreamGeometryContext outline = geometry.Open())
+            {
+                for (int corner = 0; corner < size; corner++)
+                {
+                    int example = faces[start + corner];
+                    Point point = ToPoint(PlaceOf(space, example), low, high);
+                    if (corner == 0)
+                    {
+                        outline.BeginFigure(point, isFilled: true);
+                    }
+                    else
+                    {
+                        outline.LineTo(point);
+                    }
+                }
+
+                outline.EndFigure(isClosed: size > 2);
+            }
+
+            float shared = 0;
+            for (int corner = 0; corner < size; corner++)
+            {
+                int example = faces[start + corner];
+                shared += example < weights.Length ? weights[example] : 0;
+            }
+
+            bool holdsCursor = shared > 0.999f;
+            context.DrawGeometry(holdsCursor ? AccentFill : null, holdsCursor ? AccentPen : FacePen, geometry);
+        }
+    }
+
+    private void DrawExamples(DrawingContext context, BlendSpaceToolViewModel space, Vector2 low, Vector2 high)
+    {
+        float[] weights = space.Weights;
+        for (int example = 0; example < space.Examples.Count; example++)
+        {
+            BlendSpaceExampleRow row = space.Examples[example];
+            Point point = ToPoint(PlaceOf(space, example), low, high);
+            float weight = example < weights.Length ? weights[example] : 0;
+            bool weighs = weight > 0.005f;
+            bool chosen = ReferenceEquals(row, space.Selected);
+            double radius = chosen ? ExampleRadius + 3 : ExampleRadius;
+            Pen pen = row.IsCopy ? CopyPen : ExamplePen;
+            context.DrawEllipse(weighs ? Accent : Ground, weighs ? AccentPen : pen, point, radius, radius);
+            if (chosen)
+            {
+                context.DrawEllipse(null, AccentPen, point, radius + 4, radius + 4);
+            }
+
+            string name = row.IsCopy ? $"{row.Name}, wrapped" : row.Name;
+            FormattedText text = MakeText(name, row.IsCopy ? Faint : Ink, 12);
+            Point at = new(point.X - text.Width - radius - 4, point.Y - text.Height);
+            context.DrawText(text, at);
+            if (weighs)
+            {
+                FormattedText share = MakeText(weight.ToString("0.00", CultureInfo.InvariantCulture), Accent, 12);
+                context.DrawText(share, new Point(at.X, point.Y));
+            }
+        }
+    }
+
+    private void DrawCursor(DrawingContext context, BlendSpaceToolViewModel space, Vector2 low, Vector2 high)
+    {
+        Point point = ToPoint(space.Cursor, low, high);
+        context.DrawEllipse(null, AccentPen, point, 9, 9);
+        context.DrawLine(AccentPen, new Point(point.X - 13, point.Y), new Point(point.X + 13, point.Y));
+        context.DrawLine(AccentPen, new Point(point.X, point.Y - 13), new Point(point.X, point.Y + 13));
+        FormattedText text = MakeText(space.CursorText, Accent, 12);
+        Rect tag = new(point.X + 18, point.Y - 22, text.Width + 12, text.Height + 6);
+        context.DrawRectangle(TagBack, AccentPen, tag, 3, 3);
+        context.DrawText(text, new Point(tag.X + 6, tag.Y + 3));
+    }
+
+    /// <summary>An example's place, or where it is being dragged to.</summary>
+    private Vector2 PlaceOf(BlendSpaceToolViewModel space, int example)
+    {
+        if (example == _dragged)
+        {
+            return _dragPlace;
+        }
+
+        return example < space.Examples.Count ? space.Examples[example].Position : Vector2.Zero;
+    }
+
+    /// <summary>Round values a little, so a drag writes 1.3 rather than 1.29871.</summary>
+    private static Vector2 Round(Vector2 value)
+    {
+        float x = MathF.Round(value.X, 2);
+        float y = MathF.Round(value.Y, 2);
+        return new Vector2(x, y);
+    }
+
+    /// <summary>Ticks at a round step, four to eight of them across the range.</summary>
+    private static List<float> Ticks(float low, float high)
+    {
+        double span = Math.Max(high - low, 1e-3);
+        double rough = span / 5;
+        double power = Math.Pow(10, Math.Floor(Math.Log10(rough)));
+        double[] steps = [1, 2, 2.5, 5, 10];
+        double step = power;
+        foreach (double factor in steps)
+        {
+            if (factor * power >= rough)
+            {
+                step = factor * power;
+                break;
+            }
+        }
+
+        List<float> ticks = [];
+        double first = Math.Ceiling(low / step) * step;
+        for (double tick = first; tick <= high + 1e-6; tick += step)
+        {
+            ticks.Add((float)tick);
+        }
+
+        return ticks;
+    }
+
+    private static void DrawText(DrawingContext context, string text, Point at, IBrush brush, double size)
+    {
+        FormattedText formatted = MakeText(text, brush, size);
+        context.DrawText(formatted, at);
+    }
+
+    private static FormattedText MakeText(string text, IBrush brush, double size)
+    {
+        return new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Typeface.Default, size, brush);
+    }
+}

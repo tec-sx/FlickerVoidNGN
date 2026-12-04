@@ -59,6 +59,20 @@ public sealed class BlendSpaceToolViewModelTests : IDisposable
     }
 
     [Fact]
+    public void TheChosenExamplesPlaceIsEditedAndItIsRemovedFromTheTab()
+    {
+        BlendSpaceToolViewModel space = _builder.WithLocomotion().Open();
+        space.Selected = space.Examples[4];
+
+        space.SelectedY = 5;
+
+        Read().Examples[4].Position.Should().Equal(0, 5);
+        space.Selected!.Name.Should().Be("Run");
+        space.RemoveSelectedCommand.Execute(null);
+        Read().Examples.Should().HaveCount(4);
+    }
+
+    [Fact]
     public void ManualFacesWriteTheTrianglesAndAutoTakesThemAway()
     {
         BlendSpaceToolViewModel space = _builder.WithLocomotion().Open();

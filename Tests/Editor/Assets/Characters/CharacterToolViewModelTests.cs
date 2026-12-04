@@ -76,6 +76,22 @@ public sealed class CharacterToolViewModelTests : IDisposable
     }
 
     [Fact]
+    public void ChoosingABlendSpaceOpensItsViewInPlaceOfTheClipsAndAClipClosesIt()
+    {
+        CharacterToolViewModel tool = _builder.WithHumanoidAndHero().WithHeroClips().OpenTool(Hero);
+        tool.Explorer.Selected = tool.Explorer.Items.Single(static item => item.Name == "Run");
+
+        tool.Explorer.Selected = tool.Explorer.Items.Single(static item => item.Name == "Move");
+
+        tool.BlendSpace!.Path.Should().Be("Animations/Hero/Move.fvblend");
+        tool.Clip.Should().BeNull();
+        tool.ClipDock.Should().BeNull();
+        tool.Explorer.Selected = tool.Explorer.Items.Single(static item => item.Name == "Walk");
+        tool.BlendSpace.Should().BeNull();
+        tool.Clip!.Name.Should().Be("Walk");
+    }
+
+    [Fact]
     public void TheExplorersFoldersCountTheirClipsAndTheFilterKeepsTheMatchesWithTheirFolders()
     {
         CharacterToolViewModel tool = _builder.WithHumanoidAndHero().WithHeroClips().OpenTool(Hero);
