@@ -111,7 +111,7 @@
             <TextBlock Text="{Binding Compression.Selected.Name, FallbackValue=''}" FontWeight="SemiBold" VerticalAlignment="Center" />
             <TextBlock Text="error" Classes="faint" VerticalAlignment="Center" />
           </StackPanel>
-          <assetClips:ClipErrorRuler Grid.Column="1" Duration="{Binding Duration}" Progress="{Binding Progress}" />
+          <timelines:TimeRuler Grid.Column="1" Timeline="{Binding ErrorTimeline}" ShowsRegions="False" />
           <DockPanel Grid.Row="1" Margin="10,0">
             <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Activity}" Foreground="{DynamicResource EditorDeleteBrush}" Margin="0,0,8,0" />
             <TextBlock DockPanel.Dock="Right" Text="{Binding Compression.LargestText, FallbackValue=''}" VerticalAlignment="Center" />

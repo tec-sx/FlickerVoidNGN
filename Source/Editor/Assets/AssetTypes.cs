@@ -74,7 +74,7 @@ public static class AssetTypes
     };
 
     /// <summary>A character: New opens the New character popover, which makes a prototype to play with before it has a model.</summary>
-    public static AssetType Character { get; } = new("Character", "Person", "#E0A458", CharacterFile.Extension)
+    public static AssetType Character { get; } = new("Character", "Person", "#E8B04A", CharacterFile.Extension)
     {
         New = new AssetNew("Character", "New Character", "character", AssetNew.Json(null)),
         IsCreation = true,

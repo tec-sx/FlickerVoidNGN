@@ -41,11 +41,17 @@ public sealed partial class ClipDockViewModel : ObservableObject, ITransport, IT
         clip.Document.Changed += Refresh;
         clip.PropertyChanged += HandleClipChanged;
         Timeline.Range.PropertyChanged += HandleRangeChanged;
+        ErrorTimeline = new TimelineViewModel(new SecondScale()) { KeepsFit = true };
+        ErrorTimeline.PropertyChanged += HandleTimelineChanged;
+        ErrorTimeline.Range.PropertyChanged += HandleRangeChanged;
         Refresh();
         Frame();
     }
 
     public TimelineViewModel Timeline { get; }
+
+    /// <summary>The Compression tab's ruler over the error lanes, which fill its width with the whole clip.</summary>
+    public TimelineViewModel ErrorTimeline { get; }
 
     /// <summary>Whether the dock shows the Compression tab in place of the clip's lanes.</summary>
     [ObservableProperty]
@@ -161,6 +167,8 @@ public sealed partial class ClipDockViewModel : ObservableObject, ITransport, IT
         _clip.NewTime = (float)clamped;
         Timeline.Playhead = clamped;
         Timeline.Cursor = clamped;
+        ErrorTimeline.Playhead = clamped;
+        ErrorTimeline.Cursor = clamped;
     }
 
     public void Apply(TimelineChange change)
@@ -399,7 +407,11 @@ public sealed partial class ClipDockViewModel : ObservableObject, ITransport, IT
     }
 
     /// <summary>Shows the clip's whole length across the lanes.</summary>
-    public void Frame() => Timeline.Range.Frame(0, Duration, inset: Timeline.FitInset);
+    public void Frame()
+    {
+        Timeline.Range.Frame(0, Duration, inset: Timeline.FitInset);
+        ErrorTimeline.Range.Frame(0, Duration, inset: 0);
+    }
 
     private void HandleRangeChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -412,12 +424,12 @@ public sealed partial class ClipDockViewModel : ObservableObject, ITransport, IT
     /// <summary>The ruler scrubbed: the time follows the cursor while nothing plays.</summary>
     private void HandleTimelineChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName != nameof(TimelineViewModel.Cursor) || IsPlaying || Timeline.Cursor == Time)
+        if (e.PropertyName != nameof(TimelineViewModel.Cursor) || IsPlaying || sender is not TimelineViewModel { Cursor: var cursor } || cursor == Time)
         {
             return;
         }
 
-        MoveTo(Timeline.Cursor);
+        MoveTo(cursor);
     }
 
     private void HandleTimelineSelectionChanged()
