@@ -31,7 +31,8 @@ public readonly record struct ClipSummary(bool IsLoop, string Detail)
         }
     }
 
-    private static string ReadLength(IContentManager content, string path)
+    /// <summary>The clip's length from the built clip beside it in the content, or empty when it isn't built there.</summary>
+    public static string ReadLength(IContentManager content, string path)
     {
         string built = content.GetFullPath(path + ".bin");
         if (!File.Exists(built))

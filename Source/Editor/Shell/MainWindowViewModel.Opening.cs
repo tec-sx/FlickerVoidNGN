@@ -658,13 +658,15 @@ public sealed partial class MainWindowViewModel
             }
         }
 
-        foreach (string setup in _openSetups.ToList())
+        foreach (string setup in _openSetups.Keys.ToList())
         {
             if (IsPath(setup, fullPath))
             {
                 OpenSetup(setup);
             }
         }
+
+        ReopenSetupsOf(fullPath);
     }
 
     private bool IsPath(string path, string fullPath)

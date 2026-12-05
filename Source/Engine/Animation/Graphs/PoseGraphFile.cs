@@ -43,6 +43,9 @@ public sealed class PoseGraphFile
     /// <summary>The setup's timelines, by name (<c>Use.Door</c>, the dots grouping them).</summary>
     public Dictionary<string, TimelineFile> Timelines { get; set; } = [];
 
+    /// <summary>The motion maps (<c>.fvmotions</c>) the setup editor shows and previews the machines' motions with, the top first; characters play by their own.</summary>
+    public List<string> PreviewMotions { get; set; } = [];
+
     /// <summary>The graph in the file read as JSON; throws <see cref="InvalidDataException"/> when it can't be read.</summary>
     public static PoseGraphFile Read(string path, JsonObject file, DataTypes types)
     {

@@ -1,7 +1,10 @@
 using System.Diagnostics;
 
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 
 using FlickerVoid.Editor.Core.Setups;
@@ -79,5 +82,30 @@ public partial class SetupEditorView : UserControl
         bool large = !Preview.Classes.Contains("large");
         Preview.Classes.Set("large", large);
         PreviewSizeIcon.Data = large ? LucideIcons.Shrink : LucideIcons.Maximize;
+    }
+
+    private void HandleRemovePreviewTagClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: string tag })
+        {
+            Editor?.MotionMap.RemovePreviewTag(tag);
+        }
+    }
+
+    private void HandleNewPreviewTagKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || sender is not TextBox box)
+        {
+            return;
+        }
+
+        Editor?.MotionMap.AddPreviewTag(box.Text ?? "");
+        box.Text = "";
+        if (box.FindLogicalAncestorOfType<Popup>() is { } popup)
+        {
+            popup.IsOpen = false;
+        }
+
+        e.Handled = true;
     }
 }

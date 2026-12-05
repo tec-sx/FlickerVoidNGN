@@ -3,6 +3,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 
 using FlickerVoid.Editor.Core.Setups;
+using FlickerVoid.Editor.Core.Setups.Motions;
 
 namespace FlickerVoid.Editor.Setups;
 
@@ -17,6 +18,8 @@ public partial class SetupSideView : UserControl
     private SetupEditorViewModel? Editor => DataContext as SetupEditorViewModel;
 
     private SetupStatesViewModel? States => Editor?.States;
+
+    private SetupMotionMapViewModel? MotionMap => Editor?.MotionMap;
 
     private void HandleStartHereClick(object? sender, RoutedEventArgs e)
     {
@@ -148,6 +151,80 @@ public partial class SetupSideView : UserControl
             Editor?.Parameters.AddTag(text);
             box.Text = "";
             e.Handled = true;
+        }
+    }
+
+    private void HandleDeleteEntryClick(object? sender, RoutedEventArgs e)
+    {
+        if (MotionMap is { SelectedEntry: { } row } map)
+        {
+            map.RemoveEntry(row);
+        }
+    }
+
+    private void HandleRemoveEntryTagClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: string tag })
+        {
+            MotionMap?.RemoveEntryTag(tag);
+        }
+    }
+
+    private void HandleNewEntryTagKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && sender is TextBox box)
+        {
+            MotionMap?.AddEntryTag(box.Text ?? "");
+            box.Text = "";
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>A rival picked is selected in the table, as the entry the side column shows.</summary>
+    private void HandleCandidateChosen(object? sender, SelectionChangedEventArgs e)
+    {
+        if (sender is ListBox { SelectedItem: MotionCandidateRow candidate } list && MotionMap is { SelectedEntry: { } row } map)
+        {
+            list.SelectedItem = null;
+            map.Select(row.Motion, candidate.Name);
+        }
+    }
+
+    private void HandleMapUpClick(object? sender, RoutedEventArgs e) => MoveMap(sender, -1);
+
+    private void HandleMapDownClick(object? sender, RoutedEventArgs e) => MoveMap(sender, 1);
+
+    private void MoveMap(object? sender, int step)
+    {
+        if (sender is Control { DataContext: MotionMapRow row } && MotionMap is { } map)
+        {
+            int index = map.Maps.IndexOf(row);
+            map.MoveMap(row, index + step);
+        }
+    }
+
+    private void HandleRemoveMapClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: MotionMapRow row })
+        {
+            MotionMap?.RemoveMap(row);
+        }
+    }
+
+    private void HandleAddMapClick(object? sender, RoutedEventArgs e)
+    {
+        if (MotionMap is { } map)
+        {
+            map.MapPicker.IsOpen = true;
+        }
+    }
+
+    private void HandleMapChosen(object? sender, SelectionChangedEventArgs e)
+    {
+        if (sender is ListBox { SelectedItem: string path } list && MotionMap is { } map)
+        {
+            list.SelectedItem = null;
+            map.MapPicker.Choose(path);
         }
     }
 }

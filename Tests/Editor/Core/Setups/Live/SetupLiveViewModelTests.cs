@@ -172,6 +172,32 @@ public sealed class SetupLiveViewModelTests
     }
 
     [Fact]
+    public void PreviewsAPlayedFileOnTheSetupsSkeletonUntilLive()
+    {
+        SetupLiveViewModel live = _builder.Build();
+
+        live.PreviewPlayed("Idle_Wary", "Characters/Idle/Idle_Wary.fvclip", "Characters/Humanoid.fvskeleton");
+        live.Tick(0.25f);
+        live.Tick(0.25f);
+
+        live.ShowsPose.Should().BeTrue();
+        live.PreviewTitle.Should().Be("Idle_Wary");
+        live.Pose.Should().NotBeNull();
+        _builder.Characters.Sampled.Select(static sample => sample.Time).Should().Equal(0, 0.25f, 0.5f);
+        _builder.Characters.Sampled.Should().OnlyContain(static sample => sample.Skeleton == "Characters/Humanoid.fvskeleton");
+
+        live.IsLive = true;
+        live.Tick(0.1f);
+        live.PreviewTitle.Should().Be("Protagonist");
+        _builder.Characters.Sampled.Should().HaveCount(3);
+
+        live.IsLive = false;
+        live.PreviewPlayed("", "", "");
+        live.ShowsPose.Should().BeFalse();
+        live.Pose.Should().BeNull();
+    }
+
+    [Fact]
     public void SavesTheKeptFramesAsJson()
     {
         SetupLiveViewModel live = _builder.Build();

@@ -1,14 +1,16 @@
 using FlickerVoid.Editor.Assets;
+using FlickerVoid.Editor.Assets.Characters;
 using FlickerVoid.Editor.Assets.Setups;
 using FlickerVoid.Editor.Core.Setups;
 using FlickerVoid.Editor.Core.Setups.Live;
 using FlickerVoid.Editor.Core.Undo;
+using FlickerVoid.Engine.Animation.Clips;
 
 namespace FlickerVoid.Editor;
 
 public sealed partial class MainWindowViewModel
 {
-    private readonly HashSet<string> _openSetups = new(Engine.Runtime.Content.ContentManager.PathComparer);
+    private readonly Dictionary<string, SetupEditorViewModel> _openSetups = new(Engine.Runtime.Content.ContentManager.PathComparer);
 
     /// <summary>Raised to show an animation setup opened in the content browser in the setup editor.</summary>
     public event Action<string, SetupEditorViewModel>? SetupRequested;
@@ -45,14 +47,52 @@ public sealed partial class MainWindowViewModel
 
         ContentFileFinder files = new(_content);
         SceneLiveCharacters characters = new(Viewport.Scene);
-        SetupEditorViewModel editor = new(path, document.Setup, document.Hold, null, extensions => files.Find(extensions), characters, ShowStatus)
+        SetupMotionMaps maps = new(_content);
+        CodeMentions code = new(_codeFolder);
+        SetupEditorViewModel editor = new(path, document.Setup, document.Hold, maps, extensions => files.Find(extensions), characters, ShowStatus, code.Find, DescribePlayed)
         {
             Place = Path.GetFileNameWithoutExtension(Viewport.Scene.ScenePath ?? ""),
         };
 
-        _openSetups.Add(path);
+        _openSetups[path] = editor;
         SetupRequested?.Invoke(path, editor);
     }
 
     private void ShowStatus(string text) => Viewport.Status = text;
+
+    /// <summary>A played file's length and looping as the motion map's Entry tab shows it (<c>4.20 s, loop</c>).</summary>
+    private string DescribePlayed(string path)
+    {
+        if (path.Length == 0)
+        {
+            return "";
+        }
+
+        ClipSummary summary = ClipSummary.Read(_content, path);
+        string detail = summary.Detail;
+        if (detail.Length == 0 && path.EndsWith(ClipFile.Extension, StringComparison.OrdinalIgnoreCase))
+        {
+            // The source folder has no built clips; the level's content, which the editor builds, has them.
+            detail = ClipSummary.ReadLength(Viewport.Scene.Content, path);
+        }
+
+        if (!summary.IsLoop)
+        {
+            return detail;
+        }
+
+        return detail.Length == 0 ? "loop" : $"{detail}, loop";
+    }
+
+    /// <summary>Reopens the setups previewing with the motion map an undo or redo restored, so they show it as it now is.</summary>
+    private void ReopenSetupsOf(string fullPath)
+    {
+        foreach ((string setup, SetupEditorViewModel editor) in _openSetups.ToList())
+        {
+            if (editor.Setup.PreviewMotions.Any(map => IsPath(map, fullPath)))
+            {
+                OpenSetup(setup);
+            }
+        }
+    }
 }

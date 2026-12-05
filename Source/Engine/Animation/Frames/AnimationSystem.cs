@@ -374,6 +374,9 @@ public sealed class AnimationSystem : ISystem<GameTime>
         return null;
     }
 
+    /// <summary>The files the characters play, read and kept as the content gives them; null until there is content.</summary>
+    public AnimationLibrary? Library => FindLibrary();
+
     private AnimationLibrary? FindLibrary()
     {
         if (_library is null)

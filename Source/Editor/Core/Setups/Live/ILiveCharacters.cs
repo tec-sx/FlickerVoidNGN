@@ -20,4 +20,10 @@ public interface ILiveCharacters
     void MockTags(LiveCharacter character, IReadOnlyList<string> tags);
 
     void ClearMocks(LiveCharacter character);
+
+    /// <summary>
+    /// The pose of a played file (a clip, a model's take or a blend space's first clip) <paramref name="time"/> seconds in, looping,
+    /// on the skeleton file, or the clip's own when it names none; null when it can't be read.
+    /// </summary>
+    LivePose? Sample(string played, string skeleton, float time);
 }

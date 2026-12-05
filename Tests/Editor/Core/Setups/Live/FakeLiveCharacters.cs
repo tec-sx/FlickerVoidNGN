@@ -18,6 +18,9 @@ internal sealed class FakeLiveCharacters : ILiveCharacters
 
     public int Cleared { get; private set; }
 
+    /// <summary>Each file sampled for the preview, on which skeleton and when.</summary>
+    public List<(string Played, string Skeleton, float Time)> Sampled { get; } = [];
+
     public IReadOnlyList<LiveCharacter> Find(string setup) => Characters;
 
     public void Play(float seconds) => Played += seconds;
@@ -39,5 +42,11 @@ internal sealed class FakeLiveCharacters : ILiveCharacters
         Mocked.Clear();
         MockedTags.Clear();
         Cleared++;
+    }
+
+    public LivePose? Sample(string played, string skeleton, float time)
+    {
+        Sampled.Add((played, skeleton, time));
+        return new LivePose([System.Numerics.Vector3.Zero], [-1]);
     }
 }

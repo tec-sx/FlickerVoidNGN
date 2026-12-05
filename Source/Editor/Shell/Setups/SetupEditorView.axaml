@@ -2,6 +2,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:setups="using:FlickerVoid.Editor.Core.Setups"
              xmlns:live="using:FlickerVoid.Editor.Core.Setups.Live"
+             xmlns:motions="using:FlickerVoid.Editor.Core.Setups.Motions"
+             xmlns:controls="using:FlickerVoid.Editor.Controls"
              xmlns:shellsetups="using:FlickerVoid.Editor.Setups"
              xmlns:shell="using:FlickerVoid.Editor"
              x:Class="FlickerVoid.Editor.Setups.SetupEditorView"
@@ -29,6 +31,7 @@
   <Grid RowDefinitions="*,Auto">
     <Panel>
       <shellsetups:SetupStatesCanvas x:Name="StatesCanvas" DataContext="{Binding States}" IsVisible="{Binding $parent[UserControl].((setups:SetupEditorViewModel)DataContext).IsStates}" />
+      <shellsetups:SetupMotionMapView DataContext="{Binding MotionMap}" IsVisible="{Binding $parent[UserControl].((setups:SetupEditorViewModel)DataContext).IsMotionMap}" />
 
       <!-- The views, and the machine the States view shows. -->
       <Border Classes="viewportBar" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12">
@@ -52,8 +55,52 @@
         </StackPanel>
       </Border>
 
+      <!-- The Motion map view's filter, and its preview: the live character's tags or the chosen ones, and the winners marked. -->
+      <controls:SearchBox HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,14,0,0" Width="300" PlaceholderText="Filter motions, tags and files"
+                          DataContext="{Binding MotionMap}" x:DataType="motions:SetupMotionMapViewModel" Text="{Binding Filter}"
+                          IsVisible="{Binding $parent[UserControl].((setups:SetupEditorViewModel)DataContext).IsMotionMap}" />
+      <Border Classes="viewportBar" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12" DataContext="{Binding MotionMap}" x:DataType="motions:SetupMotionMapViewModel"
+              IsVisible="{Binding $parent[UserControl].((setups:SetupEditorViewModel)DataContext).IsMotionMap}">
+        <StackPanel Orientation="Horizontal" Spacing="4">
+          <ToggleButton Classes="viewportIcon text live" IsChecked="{Binding UsesLiveTags}" IsEnabled="{Binding $parent[UserControl].((setups:SetupEditorViewModel)DataContext).Live.IsLive}"
+                        ToolTip.Tip="Preview with the live character's tags">
+            <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="{x:Static shell:LucideIcons.Live}" /><TextBlock Text="Live" VerticalAlignment="Center" /></StackPanel>
+          </ToggleButton>
+          <Border Classes="vsep" />
+          <TextBlock Text="Preview as" Classes="faint" VerticalAlignment="Center" Margin="4,0,2,0" />
+          <ItemsControl ItemsSource="{Binding PreviewTags}" VerticalAlignment="Center">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <Border Classes="tagChip held">
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Text="{Binding}" />
+                    <Button Classes="tagRemove" Click="HandleRemovePreviewTagClick" ToolTip.Tip="Remove">
+                      <PathIcon Width="8" Height="8" Data="{x:Static shell:LucideIcons.Close}" />
+                    </Button>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button Classes="viewportIcon" ToolTip.Tip="Preview with another tag">
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedRight">
+                <TextBox Width="180" PlaceholderText="Tag" KeyDown="HandleNewPreviewTagKeyDown" />
+              </Flyout>
+            </Button.Flyout>
+            <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" />
+          </Button>
+          <Border Classes="vsep" />
+          <ToggleButton Classes="viewportIcon text" IsChecked="{Binding MarksWinners}" ToolTip.Tip="Mark the entries the preview's tags play">
+            <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="{x:Static shell:LucideIcons.Check}" /><TextBlock Text="Winners" VerticalAlignment="Center" /></StackPanel>
+          </ToggleButton>
+        </StackPanel>
+      </Border>
+
       <!-- Live: the character of the level shown, held still, the replay, and the editor's whole window. -->
-      <Border Classes="viewportBar" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12" DataContext="{Binding Live}" x:DataType="live:SetupLiveViewModel">
+      <Border Classes="viewportBar" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12" DataContext="{Binding Live}" x:DataType="live:SetupLiveViewModel"
+              IsVisible="{Binding $parent[UserControl].((setups:SetupEditorViewModel)DataContext).ShowsLiveBar}">
         <StackPanel Orientation="Horizontal" Spacing="2">
           <ToggleButton Classes="viewportIcon text live" IsChecked="{Binding IsLive}" IsEnabled="{Binding CanGoLive}"
                         ToolTip.Tip="Play the character of the level live, its state, parameters and pose shown on the views">
@@ -82,7 +129,7 @@
 
       <!-- The live character's pose. -->
       <Border x:Name="Preview" Classes="posePreview" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="12"
-              DataContext="{Binding Live}" x:DataType="live:SetupLiveViewModel" IsVisible="{Binding IsLive}">
+              DataContext="{Binding Live}" x:DataType="live:SetupLiveViewModel" IsVisible="{Binding ShowsPose}">
         <DockPanel>
           <Border DockPanel.Dock="Top" Height="26" Padding="10,0,4,0" BorderBrush="{StaticResource EditorLineBrush}" BorderThickness="0,0,0,1">
             <DockPanel>

@@ -14,6 +14,9 @@ public sealed class MotionEntry
 
     public string Plays { get; set; } = "";
 
+    /// <summary>A timeline of the character's setup played in place of <see cref="Plays"/>, by name (<c>Use.Door</c>), Mannequin's fragment.</summary>
+    public string Timeline { get; set; } = "";
+
     /// <summary>The seconds it blends in over when a change of tags picks it while its state plays; none takes the state's.</summary>
     public float? BlendIn { get; set; }
 }

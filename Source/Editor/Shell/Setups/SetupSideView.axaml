@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:setups="using:FlickerVoid.Editor.Core.Setups"
+             xmlns:motions="using:FlickerVoid.Editor.Core.Setups.Motions"
              xmlns:logic="using:FlickerVoid.Engine.Animation.Logic"
              xmlns:graphs="using:FlickerVoid.Engine.Animation.Graphs"
              xmlns:shellsetups="using:FlickerVoid.Editor.Setups"
@@ -68,7 +69,7 @@
         <Panel>
           <!-- The selected state: where it is, its values, its variations, the transitions leaving it and the chosen one's rules. -->
           <DockPanel DataContext="{Binding States}" x:DataType="setups:SetupStatesViewModel"
-                     IsVisible="{Binding $parent[UserControl].((setups:SetupEditorViewModel)DataContext).ShowsSelection}">
+                     IsVisible="{Binding $parent[UserControl].((setups:SetupEditorViewModel)DataContext).ShowsState}">
             <Border DockPanel.Dock="Top" Classes="entityHeader" IsVisible="{Binding HasState}">
               <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                 <Border Classes="iconTile">
@@ -258,6 +259,151 @@
                       <inspector:DragNumberBox Value="{Binding TransitionPriority}" Minimum="-100" Maximum="100" Step="1" />
                     </controls:PanelRow>
                   </StackPanel>
+                </controls:PanelCard>
+              </StackPanel>
+            </ScrollViewer>
+          </DockPanel>
+
+          <!-- The motion map's selected entry: its values, the entries it competes with, the stack of maps and what asks for its motion. -->
+          <DockPanel DataContext="{Binding MotionMap}" x:DataType="motions:SetupMotionMapViewModel"
+                     IsVisible="{Binding $parent[UserControl].((setups:SetupEditorViewModel)DataContext).ShowsEntry}">
+            <Border DockPanel.Dock="Top" Classes="entityHeader" IsVisible="{Binding HasEntry}">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                <Border Classes="iconTile">
+                  <PathIcon Data="{x:Static shell:LucideIcons.Data}" />
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding EntryTitle}" Classes="title" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding EntrySubtitle}" Classes="faint small" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <Border Grid.Column="2" Classes="chip" VerticalAlignment="Top" IsVisible="{Binding EntryWins}">
+                  <TextBlock Text="wins" Classes="small" Foreground="{StaticResource EditorPlayBrush}" />
+                </Border>
+              </Grid>
+            </Border>
+            <TextBlock DockPanel.Dock="Top" Classes="hint" Margin="12,10" Text="Select an entry." IsVisible="{Binding !HasEntry}" />
+            <ScrollViewer>
+              <StackPanel>
+                <controls:PanelCard Header="Entry" Icon="{x:Static shell:LucideIcons.Data}" IsVisible="{Binding HasEntry}">
+                  <controls:PanelCard.Menu>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                      <MenuItem Header="Delete entry" Classes="warning" Click="HandleDeleteEntryClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon></MenuItem>
+                    </MenuFlyout>
+                  </controls:PanelCard.Menu>
+                  <StackPanel>
+                    <controls:PanelRow Label="Name">
+                      <TextBox Text="{Binding EntryName, UpdateSourceTrigger=LostFocus}" />
+                    </controls:PanelRow>
+                    <controls:PanelRow Label="Motion">
+                      <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding MotionNames}" SelectedItem="{Binding EntryMotion}" />
+                    </controls:PanelRow>
+                    <controls:PanelRow Label="Tags">
+                      <WrapPanel>
+                        <ItemsControl ItemsSource="{Binding EntryTags}">
+                          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                              <Border Classes="tagChip" Margin="0,0,4,4">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                  <TextBlock Text="{Binding}" Classes="small" VerticalAlignment="Center" />
+                                  <Button Classes="tagRemove" Click="HandleRemoveEntryTagClick" ToolTip.Tip="Remove">
+                                    <PathIcon Width="8" Height="8" Data="{x:Static shell:LucideIcons.Close}" />
+                                  </Button>
+                                </StackPanel>
+                              </Border>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBox Width="90" Margin="0,0,0,4" PlaceholderText="Add tag" KeyDown="HandleNewEntryTagKeyDown" />
+                      </WrapPanel>
+                    </controls:PanelRow>
+                    <controls:PanelRow Label="Plays">
+                      <inspector:AssetPickerView DataContext="{Binding PlaysPicker}" />
+                    </controls:PanelRow>
+                    <controls:PanelRow Label="Kind">
+                      <TextBlock Text="{Binding EntryKind}" Classes="faint" VerticalAlignment="Center" />
+                    </controls:PanelRow>
+                    <controls:PanelRow Label="Blend in">
+                      <Panel>
+                        <TextBox Text="{Binding EntryBlendIn, UpdateSourceTrigger=LostFocus}" PlaceholderText="state" />
+                        <TextBlock Classes="unit faint small" Text="s" />
+                      </Panel>
+                    </controls:PanelRow>
+                  </StackPanel>
+                </controls:PanelCard>
+
+                <controls:PanelCard Header="{Binding CandidatesTitle}" Icon="{x:Static shell:LucideIcons.List}" Note="{Binding Candidates.Count}" Padding="0,2,0,6"
+                                    IsVisible="{Binding HasEntry}">
+                  <ListBox Classes="sideRows" ItemsSource="{Binding Candidates}" SelectionMode="Single" SelectionChanged="HandleCandidateChosen">
+                    <ListBox.ItemTemplate>
+                      <DataTemplate DataType="motions:MotionCandidateRow">
+                        <DockPanel>
+                          <Panel DockPanel.Dock="Left" Width="20">
+                            <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Check}" Foreground="{StaticResource EditorPlayBrush}" IsVisible="{Binding IsWinner}" />
+                          </Panel>
+                          <TextBlock DockPanel.Dock="Right" Text="{Binding Note}" Classes="faint small" VerticalAlignment="Center" />
+                          <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                     Classes.faint="{Binding !IsCandidate}" />
+                        </DockPanel>
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
+                </controls:PanelCard>
+
+                <controls:PanelCard Header="Map stack" Icon="{x:Static shell:LucideIcons.Layers}" Note="{Binding Maps.Count}" Padding="0,2,0,6">
+                  <StackPanel>
+                    <ItemsControl ItemsSource="{Binding Maps}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="motions:MotionMapRow">
+                          <DockPanel Margin="10,0" Height="22" Background="Transparent">
+                            <DockPanel.ContextFlyout>
+                              <MenuFlyout>
+                                <MenuItem Header="Move up" Click="HandleMapUpClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.ArrowUp}" /></MenuItem.Icon></MenuItem>
+                                <MenuItem Header="Move down" Click="HandleMapDownClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.ArrowDown}" /></MenuItem.Icon></MenuItem>
+                                <Separator />
+                                <MenuItem Header="Remove from the stack" Classes="warning" Click="HandleRemoveMapClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon></MenuItem>
+                              </MenuFlyout>
+                            </DockPanel.ContextFlyout>
+                            <PathIcon DockPanel.Dock="Left" Classes="small faint" Margin="0,0,8,0" Data="{x:Static shell:LucideIcons.Grip}" />
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" Classes="faint small" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Path}" />
+                          </DockPanel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Panel>
+                      <Button x:Name="AddMapButton" Classes="addRow" Click="HandleAddMapClick">
+                        <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" /><TextBlock Text="Add motion map" /></StackPanel>
+                      </Button>
+                      <Popup IsOpen="{Binding MapPicker.IsOpen}" PlacementTarget="{Binding #AddMapButton}" Placement="BottomEdgeAlignedLeft" IsLightDismissEnabled="True">
+                        <Border Classes="pickerPopup" MinWidth="260">
+                          <DockPanel>
+                            <controls:SearchBox DockPanel.Dock="Top" Margin="4" Text="{Binding MapPicker.Search}" />
+                            <ListBox Classes="menuRows" ItemsSource="{Binding MapPicker.Matches}" SelectionChanged="HandleMapChosen"
+                                     MaxHeight="{StaticResource EditorMenuMaxHeight}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+                          </DockPanel>
+                        </Border>
+                      </Popup>
+                    </Panel>
+                  </StackPanel>
+                </controls:PanelCard>
+
+                <controls:PanelCard Header="Asked for by" Icon="{x:Static shell:LucideIcons.UsedBy}" Note="{Binding AskedFor.Count}" Padding="0,2,0,6"
+                                    IsVisible="{Binding HasEntry}">
+                  <ItemsControl ItemsSource="{Binding AskedFor}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="motions:MotionAskerRow">
+                        <DockPanel Margin="10,0" Height="22">
+                          <Panel DockPanel.Dock="Left" Width="20">
+                            <PathIcon Classes="small faint" Data="{x:Static shell:LucideIcons.Play}" IsVisible="{Binding Kind, Converter={x:Static shellsetups:SetupConverters.Is}, ConverterParameter=state}" />
+                            <PathIcon Classes="small faint" Data="{x:Static shell:LucideIcons.Code}" IsVisible="{Binding Kind, Converter={x:Static shellsetups:SetupConverters.Is}, ConverterParameter=C#}" />
+                          </Panel>
+                          <TextBlock DockPanel.Dock="Right" Text="{Binding Kind}" Classes="faint small" VerticalAlignment="Center" />
+                          <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
                 </controls:PanelCard>
               </StackPanel>
             </ScrollViewer>

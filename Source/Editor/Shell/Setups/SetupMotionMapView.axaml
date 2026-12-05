@@ -1,0 +1,136 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:motions="using:FlickerVoid.Editor.Core.Setups.Motions"
+             xmlns:shell="using:FlickerVoid.Editor"
+             x:Class="FlickerVoid.Editor.Setups.SetupMotionMapView"
+             x:DataType="motions:SetupMotionMapViewModel">
+  <!-- The Motion map view (board 13): every motion of the preview's maps folded under its name, each entry with its tags, what it
+       plays, its kind and the map it is from; the winners for the preview's tags checked, entries needing other tags dimmed. -->
+  <UserControl.Styles>
+    <Style Selector="TextBlock.columnTitle">
+      <Setter Property="FontSize" Value="10.5" />
+      <Setter Property="LetterSpacing" Value="0.6" />
+      <Setter Property="Foreground" Value="{StaticResource EditorHintBrush}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.motionHeader">
+      <Setter Property="Height" Value="26" />
+      <Setter Property="Background" Value="{StaticResource EditorFrameBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource EditorLineBrush}" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Border.entryRow">
+      <Setter Property="Height" Value="24" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{StaticResource EditorLineBrush}" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+    </Style>
+    <Style Selector="Border.entryRow:pointerover">
+      <Setter Property="Background" Value="{StaticResource EditorHoverBrush}" />
+    </Style>
+    <Style Selector="Border.entryRow.selected">
+      <Setter Property="Background" Value="{StaticResource EditorAccentSoftBrush}" />
+    </Style>
+    <Style Selector="Border.entryRow.dim TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource EditorHintBrush}" />
+    </Style>
+    <Style Selector="Border.entryRow TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="Border.winStripe">
+      <Setter Property="Width" Value="2" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="Background" Value="{StaticResource EditorPlayBrush}" />
+    </Style>
+    <Style Selector="Border.tagChip.held">
+      <Setter Property="BorderBrush" Value="{StaticResource EditorAccentBrush}" />
+      <Setter Property="Background" Value="{StaticResource EditorAccentSoftBrush}" />
+    </Style>
+  </UserControl.Styles>
+  <DockPanel Margin="0,66,0,0">
+    <!-- The columns' titles. -->
+    <Border DockPanel.Dock="Top" Height="26" BorderBrush="{StaticResource EditorLineBrush}" BorderThickness="0,1,0,1" Padding="0,0,12,0">
+      <Grid ColumnDefinitions="290,*,340,110,180">
+        <TextBlock Classes="columnTitle" Text="MOTION" Margin="28,0,0,0" />
+        <TextBlock Grid.Column="1" Classes="columnTitle" Text="TAGS" Margin="12,0,0,0" />
+        <TextBlock Grid.Column="2" Classes="columnTitle" Text="PLAYS" />
+        <TextBlock Grid.Column="3" Classes="columnTitle" Text="KIND" />
+        <TextBlock Grid.Column="4" Classes="columnTitle" Text="FROM" />
+      </Grid>
+    </Border>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+      <StackPanel>
+        <ItemsControl ItemsSource="{Binding Motions}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="motions:MotionGroupRow">
+              <StackPanel>
+                <Border Classes="motionHeader" PointerPressed="HandleMotionPressed">
+                  <StackPanel Orientation="Horizontal" Spacing="6" Margin="10,0,0,0">
+                    <PathIcon Classes="small faint" Data="{x:Static shell:LucideIcons.Expand}" IsVisible="{Binding IsExpanded}" />
+                    <PathIcon Classes="small faint" Data="{x:Static shell:LucideIcons.Next}" IsVisible="{Binding !IsExpanded}" />
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Count}" Classes="faint small" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Border>
+                <ItemsControl ItemsSource="{Binding Entries}" IsVisible="{Binding IsExpanded}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="motions:MotionEntryRow">
+                      <Border Classes="entryRow" Classes.selected="{Binding IsSelected}" Classes.dim="{Binding !IsCandidate}"
+                              PointerPressed="HandleEntryPressed">
+                        <Border.ContextFlyout>
+                          <MenuFlyout>
+                            <MenuItem Header="Delete entry" Classes="warning" Click="HandleDeleteEntryClick">
+                              <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon>
+                            </MenuItem>
+                          </MenuFlyout>
+                        </Border.ContextFlyout>
+                        <Panel>
+                          <Border Classes="winStripe" IsVisible="{Binding IsWinner}" />
+                          <Grid ColumnDefinitions="290,*,340,110,180" Margin="0,0,12,0">
+                            <StackPanel Orientation="Horizontal">
+                              <Panel Width="42">
+                                <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Check}" Foreground="{StaticResource EditorPlayBrush}"
+                                          HorizontalAlignment="Left" Margin="12,0,0,0" IsVisible="{Binding IsWinner}" />
+                              </Panel>
+                              <TextBlock Text="{Binding Name}" />
+                            </StackPanel>
+                            <Panel Grid.Column="1" Margin="12,0,8,0">
+                              <ItemsControl ItemsSource="{Binding Chips}" VerticalAlignment="Center" IsVisible="{Binding !IsDefault}">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                  <DataTemplate x:DataType="motions:MotionTagChip">
+                                    <Border Classes="tagChip" Classes.held="{Binding IsHeld}" Height="18" Padding="6,0">
+                                      <TextBlock Text="{Binding Name}" />
+                                    </Border>
+                                  </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                              </ItemsControl>
+                              <TextBlock Text="default" Classes="faint" IsVisible="{Binding IsDefault}" />
+                            </Panel>
+                            <TextBlock Grid.Column="2" Text="{Binding Plays}" Foreground="{StaticResource EditorMutedTextBrush}" ToolTip.Tip="{Binding Plays}" />
+                            <TextBlock Grid.Column="3" Text="{Binding Kind}" Foreground="{StaticResource EditorMutedTextBrush}" />
+                            <TextBlock Grid.Column="4" Text="{Binding From}" Classes="faint" ToolTip.Tip="{Binding Map}" />
+                          </Grid>
+                        </Panel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button Classes="addRow" Margin="0,4,0,0">
+          <Button.Flyout>
+            <Flyout Placement="BottomEdgeAlignedLeft">
+              <TextBox x:Name="NewMotion" Width="200" PlaceholderText="Motion" KeyDown="HandleNewMotionKeyDown" />
+            </Flyout>
+          </Button.Flyout>
+          <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" /><TextBlock Text="Add motion" /></StackPanel>
+        </Button>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

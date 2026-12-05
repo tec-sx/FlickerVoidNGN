@@ -23,6 +23,10 @@ public sealed partial class SetupLiveViewModel : ObservableObject
     private readonly Dictionary<string, (string State, string Left)> _machines = new(StringComparer.Ordinal);
     private string _shownStatus = "";
     private float _time;
+    private string _previewTitle = "";
+    private string _previewPlayed = "";
+    private string _previewSkeleton = "";
+    private float _previewTime;
 
     public SetupLiveViewModel(string setup, SetupStatesViewModel states, SetupParametersViewModel parameters, ILiveCharacters? characters, Action<string> status)
     {
@@ -50,6 +54,7 @@ public sealed partial class SetupLiveViewModel : ObservableObject
     public bool CanGoLive => Characters.Count > 0;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PreviewTitle), nameof(ShowsPose))]
     public partial bool IsLive { get; set; }
 
     /// <summary>Whether the character is held where it is, neither played nor recorded.</summary>
@@ -60,7 +65,11 @@ public sealed partial class SetupLiveViewModel : ObservableObject
     [ObservableProperty]
     public partial LivePose? Pose { get; private set; }
 
-    public string PreviewTitle => Character?.Name ?? "";
+    /// <summary>What the pose preview shows: the live character, else the file previewed.</summary>
+    public string PreviewTitle => IsLive ? Character?.Name ?? "" : _previewTitle;
+
+    /// <summary>Whether the pose preview shows: while live, or while a file is previewed.</summary>
+    public bool ShowsPose => IsLive || _previewPlayed.Length > 0;
 
     public SetupReplay Replay { get; } = new();
 
@@ -128,6 +137,13 @@ public sealed partial class SetupLiveViewModel : ObservableObject
     /// </summary>
     public void Tick(float seconds)
     {
+        if (!IsLive && _previewPlayed.Length > 0)
+        {
+            _previewTime += seconds;
+            ShowPreview();
+            return;
+        }
+
         if (!IsLive || _characters is null || Character is not { } character)
         {
             return;
@@ -162,6 +178,24 @@ public sealed partial class SetupLiveViewModel : ObservableObject
         Show(frame);
         OnPropertyChanged(nameof(FrameText));
         Recorded?.Invoke();
+    }
+
+    /// <summary>
+    /// Shows a played file's pose in the preview while not live, looping from its start, as the Motion map's selected entry plays;
+    /// an empty file shows none.
+    /// </summary>
+    public void PreviewPlayed(string title, string played, string skeleton)
+    {
+        _previewTitle = title;
+        _previewPlayed = played;
+        _previewSkeleton = skeleton;
+        _previewTime = 0;
+        OnPropertyChanged(nameof(PreviewTitle));
+        OnPropertyChanged(nameof(ShowsPose));
+        if (!IsLive)
+        {
+            ShowPreview();
+        }
     }
 
     [RelayCommand]
@@ -241,6 +275,7 @@ public sealed partial class SetupLiveViewModel : ObservableObject
         Shown = null;
         Pose = null;
         Show(null);
+        ShowPreview();
     }
 
     partial void OnCharacterChanged(LiveCharacter? oldValue, LiveCharacter? newValue)
@@ -274,6 +309,11 @@ public sealed partial class SetupLiveViewModel : ObservableObject
         }
 
         Recorded?.Invoke();
+    }
+
+    private void ShowPreview()
+    {
+        Pose = _previewPlayed.Length == 0 ? null : _characters?.Sample(_previewPlayed, _previewSkeleton, _previewTime);
     }
 
     private void StepTo(int index)

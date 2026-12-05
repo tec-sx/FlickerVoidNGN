@@ -3,8 +3,10 @@ using CommunityToolkit.Mvvm.Input;
 
 using FlickerVoid.Editor.Core.Inspector;
 using FlickerVoid.Editor.Core.Setups.Live;
+using FlickerVoid.Editor.Core.Setups.Motions;
 using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Animation.Logic;
+using FlickerVoid.Engine.Animation.Timelines;
 
 namespace FlickerVoid.Editor.Core.Setups;
 
@@ -19,32 +21,49 @@ public sealed partial class SetupEditorViewModel : ObservableObject
 
     private readonly PoseGraphFile _setup;
     private readonly Action _edited;
+    private readonly Action<string> _status = static _ => { };
 
     /// <param name="path">The setup file's path in the content.</param>
     /// <param name="setup">The setup file, edited in place.</param>
     /// <param name="edited">Told after each edit.</param>
-    /// <param name="motions">The motion maps the variations are read from.</param>
+    /// <param name="maps">The motion maps the setup previews with, edited in place and kept unsaved.</param>
     /// <param name="files">The content's files of the given extensions, for the file pickers.</param>
     /// <param name="characters">The level's characters, which play the setup live; none in tests of the views alone.</param>
     /// <param name="status">Shows a line in the editor's status bar.</param>
+    /// <param name="askedInCode">The code files naming a motion.</param>
+    /// <param name="describe">A played file's length and looping.</param>
     public SetupEditorViewModel(
         string path,
         PoseGraphFile setup,
         Action edited,
-        Func<MotionStack>? motions = null,
+        ISetupMotionMaps? maps = null,
         Func<IReadOnlyList<string>, IReadOnlyList<string>>? files = null,
         ILiveCharacters? characters = null,
-        Action<string>? status = null)
+        Action<string>? status = null,
+        Func<string, IReadOnlyList<string>>? askedInCode = null,
+        Func<string, string>? describe = null)
     {
         Path = path;
         Title = System.IO.Path.GetFileName(path);
         _setup = setup;
         _edited = edited;
-        States = new SetupStatesViewModel(setup, edited, motions, files);
+        Action<string> show = status ?? (static _ => { });
+        MotionMap = new SetupMotionMapViewModel(path, setup, edited, maps, files, askedInCode, describe, ShowMotionStatus);
+        States = new SetupStatesViewModel(setup, edited, () => MotionMap.Stack, files);
         Parameters = new SetupParametersViewModel(setup, edited);
-        Live = new SetupLiveViewModel(path, States, Parameters, characters, status ?? (static _ => { }));
+        Live = new SetupLiveViewModel(path, States, Parameters, characters, show);
+        Live.Recorded += () => MotionMap.ShowLive(Live.Shown?.Tags);
+        MotionMap.Changed += States.Reload;
+        MotionMap.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(SetupMotionMapViewModel.SelectedEntry))
+            {
+                PreviewEntry();
+            }
+        };
         Func<IReadOnlyList<string>, IReadOnlyList<string>> find = files ?? (static _ => []);
         SkeletonPicker = new AssetPickerViewModel(() => find(s_skeletons), false, ChooseSkeleton) { Current = setup.Skeleton };
+        _status = show;
     }
 
     public string Path { get; }
@@ -61,6 +80,7 @@ public sealed partial class SetupEditorViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsStates), nameof(IsPoseGraph), nameof(IsTimelines), nameof(IsMotionMap), nameof(SelectionTab), nameof(SelectionIcon))]
+    [NotifyPropertyChangedFor(nameof(ShowsState), nameof(ShowsEntry), nameof(ShowsLiveBar))]
     public partial SetupView View { get; set; }
 
     public bool IsStates
@@ -89,12 +109,21 @@ public sealed partial class SetupEditorViewModel : ObservableObject
 
     /// <summary>The side column's tab: 0 what is selected in the view shown, 1 the Setup tab of the file's own values.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsSetup), nameof(ShowsSelection))]
+    [NotifyPropertyChangedFor(nameof(ShowsSetup), nameof(ShowsSelection), nameof(ShowsState), nameof(ShowsEntry))]
     public partial int SideTab { get; set; }
 
     public bool ShowsSetup => SideTab == 1;
 
     public bool ShowsSelection => SideTab == 0;
+
+    /// <summary>Whether the side column shows the state selected in the States view.</summary>
+    public bool ShowsState => ShowsSelection && IsStates;
+
+    /// <summary>Whether the side column shows the entry selected in the Motion map view.</summary>
+    public bool ShowsEntry => ShowsSelection && IsMotionMap;
+
+    /// <summary>Whether the live character's bar shows at the top right; the Motion map view has its own preview bar there.</summary>
+    public bool ShowsLiveBar => !IsMotionMap;
 
     /// <summary>The name of the side column's first tab, for what the view shown selects.</summary>
     public string SelectionTab => View switch
@@ -120,6 +149,8 @@ public sealed partial class SetupEditorViewModel : ObservableObject
     public SetupStatesViewModel States { get; }
 
     public SetupParametersViewModel Parameters { get; }
+
+    public SetupMotionMapViewModel MotionMap { get; }
 
     /// <summary>The skeleton file the setup's poses are of.</summary>
     public string Skeleton
@@ -164,6 +195,7 @@ public sealed partial class SetupEditorViewModel : ObservableObject
     /// <summary>Reads the file again after a change made elsewhere, such as an undo.</summary>
     public void Reload()
     {
+        MotionMap.Reload();
         States.Reload();
         Parameters.Reload();
         OnPropertyChanged(nameof(Skeleton));
@@ -177,13 +209,68 @@ public sealed partial class SetupEditorViewModel : ObservableObject
     public void ShowVariation(string name)
     {
         View = SetupView.MotionMap;
-        _ = name;
+        MotionMap.Select(SelectedMotion, name);
     }
 
     /// <summary>Adds a variation of the selected state's motion in the motion map, and opens it there.</summary>
     public void AddVariation()
     {
         View = SetupView.MotionMap;
+        MotionMap.AddEntry(SelectedMotion);
+    }
+
+    /// <summary>The motion of the state selected in the States view; empty when none is or it plays a file straight.</summary>
+    private string SelectedMotion
+    {
+        get
+        {
+            if (States.SelectedState is not { } state || state.State.Plays.Length > 0)
+            {
+                return "";
+            }
+
+            return state.State.Motion.Length == 0 ? state.Name : state.State.Motion;
+        }
+    }
+
+    partial void OnViewChanged(SetupView value) => PreviewEntry();
+
+    /// <summary>Previews the Motion map's selected entry in the pose preview while that view shows; else previews nothing.</summary>
+    private void PreviewEntry()
+    {
+        if (!IsMotionMap || MotionMap.SelectedEntry is not { } row)
+        {
+            Live.PreviewPlayed("", "", "");
+            return;
+        }
+
+        string played = FindPlayed(row.Entry);
+        Live.PreviewPlayed(row.Name, played, _setup.Skeleton);
+    }
+
+    /// <summary>The file an entry plays, or the first clip its timeline plays.</summary>
+    private string FindPlayed(MotionEntry entry)
+    {
+        if (entry.Timeline.Length == 0)
+        {
+            return entry.Plays;
+        }
+
+        if (!_setup.Timelines.TryGetValue(entry.Timeline, out TimelineFile? timeline))
+        {
+            return "";
+        }
+
+        IEnumerable<PlayClip> clips = timeline.Lanes.SelectMany(static lane => lane.Clips).OfType<PlayClip>();
+        return clips.FirstOrDefault()?.Plays ?? "";
+    }
+
+    private void ShowMotionStatus(string text)
+    {
+        if (IsMotionMap)
+        {
+            _status(text);
+        }
     }
 
     private void ChooseSkeleton(string? path) => Skeleton = path ?? "";
