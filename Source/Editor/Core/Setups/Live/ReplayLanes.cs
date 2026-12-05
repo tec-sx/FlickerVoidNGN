@@ -21,7 +21,7 @@ public static class ReplayLanes
         List<ReplayLane> lanes = [];
         foreach (LiveMachine machine in newest.Machines)
         {
-            List<ReplaySegment> segments = Spans(replay, now, frame => frame.Find(machine.Name) is { } found ? $"{found.State} · {found.Playing}" : "");
+            List<ReplaySegment> segments = Spans(replay, now, frame => frame.Find(machine.Name)?.Describe() ?? "");
             string note = shown?.Find(machine.Name)?.State ?? machine.State;
             lanes.Add(new ReplayLane(ReplayLaneKind.Machine, machine.Name, note, segments, []));
         }

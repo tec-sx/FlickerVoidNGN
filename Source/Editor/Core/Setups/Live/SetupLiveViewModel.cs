@@ -160,6 +160,7 @@ public sealed partial class SetupLiveViewModel : ObservableObject
         LiveFrame frame = Follow(read);
         Replay.Add(frame);
         Show(frame);
+        OnPropertyChanged(nameof(FrameText));
         Recorded?.Invoke();
     }
 
@@ -385,7 +386,12 @@ public sealed partial class SetupLiveViewModel : ObservableObject
         }
 
         _parameters.ShowLive(frame.Parameters, frame.Tags);
-        string where = machine is null ? "" : $" in {machine.State}, {machine.Playing}";
+        string where = "";
+        if (machine is not null)
+        {
+            where = machine.Shown.Length == 0 ? $" in {machine.State}" : $" in {machine.State}, {machine.Shown}";
+        }
+
         string who = Character?.Name ?? "";
         if (ReplayAgo < 0)
         {

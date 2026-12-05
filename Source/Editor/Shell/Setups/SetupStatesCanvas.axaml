@@ -209,26 +209,26 @@
         </Panel>
       </Panel>
       <!-- The tool rail: select and move, pan, add a state, draw a transition, group, add a note. -->
-      <Border Classes="viewportBar" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12,56,12,12" Padding="2">
+      <Border Classes="viewportBar" Height="NaN" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12,56,12,12" Padding="3">
         <StackPanel Spacing="2">
-          <RadioButton Classes="railButton" GroupName="SetupTool" x:Name="SelectTool" IsChecked="True" ToolTip.Tip="Select and move (V)">
-            <PathIcon Data="{x:Static shell:LucideIcons.Select}" />
-          </RadioButton>
-          <RadioButton Classes="railButton" GroupName="SetupTool" x:Name="PanTool" ToolTip.Tip="Pan (H)">
-            <PathIcon Data="{x:Static shell:LucideIcons.Hand}" />
-          </RadioButton>
-          <RadioButton Classes="railButton" GroupName="SetupTool" x:Name="AddTool" ToolTip.Tip="Add a state (Shift+A)">
-            <PathIcon Data="{x:Static shell:LucideIcons.CirclePlus}" />
-          </RadioButton>
-          <RadioButton Classes="railButton" GroupName="SetupTool" x:Name="ConnectTool" ToolTip.Tip="Draw a transition (T)">
-            <PathIcon Data="{x:Static shell:LucideIcons.CornerDownRight}" />
-          </RadioButton>
-          <RadioButton Classes="railButton" GroupName="SetupTool" x:Name="GroupTool" ToolTip.Tip="Group the states inside a box (G)">
-            <PathIcon Data="{x:Static shell:LucideIcons.Group}" />
-          </RadioButton>
-          <RadioButton Classes="railButton" GroupName="SetupTool" x:Name="CommentTool" ToolTip.Tip="Add a note (C)">
-            <PathIcon Data="{x:Static shell:LucideIcons.Comment}" />
-          </RadioButton>
+          <ToggleButton Classes="viewportIcon rail" Width="26" Height="26" x:Name="SelectTool" IsChecked="True" Click="HandleToolClick" ToolTip.Tip="Select and move (V)">
+            <PathIcon Data="{x:Static shell:LucideIcons.Select}" Width="15" Height="15" />
+          </ToggleButton>
+          <ToggleButton Classes="viewportIcon rail" Width="26" Height="26" x:Name="PanTool" Click="HandleToolClick" ToolTip.Tip="Pan (H)">
+            <PathIcon Data="{x:Static shell:LucideIcons.Hand}" Width="15" Height="15" />
+          </ToggleButton>
+          <ToggleButton Classes="viewportIcon rail" Width="26" Height="26" x:Name="AddTool" Click="HandleToolClick" ToolTip.Tip="Add a state (Shift+A)">
+            <PathIcon Data="{x:Static shell:LucideIcons.CirclePlus}" Width="15" Height="15" />
+          </ToggleButton>
+          <ToggleButton Classes="viewportIcon rail" Width="26" Height="26" x:Name="ConnectTool" Click="HandleToolClick" ToolTip.Tip="Draw a transition (T)">
+            <PathIcon Data="{x:Static shell:LucideIcons.CornerDownRight}" Width="15" Height="15" />
+          </ToggleButton>
+          <ToggleButton Classes="viewportIcon rail" Width="26" Height="26" x:Name="GroupTool" Click="HandleToolClick" ToolTip.Tip="Group the states inside a box (G)">
+            <PathIcon Data="{x:Static shell:LucideIcons.Group}" Width="15" Height="15" />
+          </ToggleButton>
+          <ToggleButton Classes="viewportIcon rail" Width="26" Height="26" x:Name="CommentTool" Click="HandleToolClick" ToolTip.Tip="Add a note (C)">
+            <PathIcon Data="{x:Static shell:LucideIcons.Comment}" Width="15" Height="15" />
+          </ToggleButton>
         </StackPanel>
       </Border>
       <!-- Zoom out and in, and frame everything. -->

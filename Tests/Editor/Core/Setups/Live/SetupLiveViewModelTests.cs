@@ -155,6 +155,23 @@ public sealed class SetupLiveViewModelTests
     }
 
     [Fact]
+    public void NamesAFilePlayedStraightByItsNameAndLeavesOutWhatNothingPlays()
+    {
+        SetupLiveViewModel live = _builder.Build();
+        live.IsLive = true;
+        _builder.Show("Protagonist", "Move", "Animations/Fox/Move.fvblend", 0.1f, 1.5f);
+        live.Tick(0.25f);
+        _builder.Statuses[^1].Should().Be("Live: Protagonist in Move, Move");
+
+        _builder.Show("Protagonist", "Idle", "", 0.1f, 0);
+        live.Tick(0.25f);
+
+        _builder.Statuses[^1].Should().Be("Live: Protagonist in Idle");
+        IReadOnlyList<ReplayLane> lanes = ReplayLanes.Build(live.Replay, live.Shown);
+        lanes[0].Segments.Select(static segment => segment.Text).Should().Equal("Move · Move", "Idle");
+    }
+
+    [Fact]
     public void SavesTheKeptFramesAsJson()
     {
         SetupLiveViewModel live = _builder.Build();

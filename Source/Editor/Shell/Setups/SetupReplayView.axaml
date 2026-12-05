@@ -46,6 +46,8 @@
             <Button Classes="viewportIcon" Command="{Binding ToEndCommand}" ToolTip.Tip="Newest frame"><PathIcon Classes="small" Data="{x:Static shell:LucideIcons.SkipForward}" /></Button>
             <TextBlock Text="{Binding ReplayText}" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" Margin="10,0,0,0" MinWidth="64" />
             <TextBlock Text="{Binding FrameText}" Classes="faint small" VerticalAlignment="Center" Margin="4,0,12,0" />
+            <Border BorderBrush="{StaticResource EditorLineBrush}" BorderThickness="1" CornerRadius="4" Padding="8,0,0,0" Height="24" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="2">
             <TextBlock Text="Keeps" Classes="faint small" VerticalAlignment="Center" />
             <ComboBox Classes="viewportSnap" ItemsSource="{Binding KeepChoices}" SelectedItem="{Binding Keeps}">
               <ComboBox.ItemTemplate>
@@ -54,6 +56,8 @@
                 </DataTemplate>
               </ComboBox.ItemTemplate>
             </ComboBox>
+              </StackPanel>
+            </Border>
           </StackPanel>
         </DockPanel>
       </Border>

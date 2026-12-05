@@ -481,27 +481,40 @@ public partial class SetupStatesCanvas : UserControl
 
     private void SetTool(SetupTool tool)
     {
-        switch (tool)
+        SelectTool.IsChecked = tool == SetupTool.Select;
+        PanTool.IsChecked = tool == SetupTool.Pan;
+        AddTool.IsChecked = tool == SetupTool.Add;
+        ConnectTool.IsChecked = tool == SetupTool.Connect;
+        GroupTool.IsChecked = tool == SetupTool.Group;
+        CommentTool.IsChecked = tool == SetupTool.Comment;
+    }
+
+    /// <summary>Keeps one tool lit: the one pressed, even when it was lit already.</summary>
+    private void HandleToolClick(object? sender, RoutedEventArgs e)
+    {
+        SetupTool tool = SetupTool.Select;
+        if (sender == PanTool)
         {
-            case SetupTool.Pan:
-                PanTool.IsChecked = true;
-                break;
-            case SetupTool.Add:
-                AddTool.IsChecked = true;
-                break;
-            case SetupTool.Connect:
-                ConnectTool.IsChecked = true;
-                break;
-            case SetupTool.Group:
-                GroupTool.IsChecked = true;
-                break;
-            case SetupTool.Comment:
-                CommentTool.IsChecked = true;
-                break;
-            default:
-                SelectTool.IsChecked = true;
-                break;
+            tool = SetupTool.Pan;
         }
+        else if (sender == AddTool)
+        {
+            tool = SetupTool.Add;
+        }
+        else if (sender == ConnectTool)
+        {
+            tool = SetupTool.Connect;
+        }
+        else if (sender == GroupTool)
+        {
+            tool = SetupTool.Group;
+        }
+        else if (sender == CommentTool)
+        {
+            tool = SetupTool.Comment;
+        }
+
+        SetTool(tool);
     }
 
     private void DeleteSelected()

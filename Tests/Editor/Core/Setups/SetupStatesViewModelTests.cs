@@ -72,6 +72,20 @@ public sealed class SetupStatesViewModelTests
     }
 
     [Fact]
+    public void ArrowsFromOutsideAGroupMeetItsEdgeAndPairWithThoseLeavingIt()
+    {
+        SetupStatesViewModel states = _builder.Build();
+        SetupGroupBox ground = states.Groups.Single();
+
+        SetupArrow toTalk = states.Arrows[4];
+        SetupArrow backToIdle = states.Arrows[5];
+
+        backToIdle.End.X.Should().Be(ground.X + ground.Width);
+        toTalk.Start.X.Should().Be(ground.X + ground.Width);
+        backToIdle.End.Y.Should().BeGreaterThan(toTalk.Start.Y);
+    }
+
+    [Fact]
     public void ListsTheTransitionsLeavingTheSelectedStateAndItsGroup()
     {
         SetupStatesViewModel states = _builder.Build();

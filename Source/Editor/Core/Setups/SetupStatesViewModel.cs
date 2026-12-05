@@ -732,14 +732,16 @@ public sealed partial class SetupStatesViewModel : ObservableObject, ICanvasGrap
 
     private SetupArrow? CreateArrow(SetupMachine machine, SetupTransition transition)
     {
-        if (FindBox(transition.From) is not { } from || FindBox(transition.To) is not { } to)
+        string fromName = Outer(machine, transition.From, transition.To);
+        string toName = Outer(machine, transition.To, transition.From);
+        if (FindBox(fromName) is not { } from || FindBox(toName) is not { } to)
         {
             return null;
         }
 
         bool rightward = to.X + (to.Width / 2) >= from.X + (from.Width / 2);
         double offset = 0;
-        if (GoesBothWays(machine, transition))
+        if (GoesBothWays(machine, fromName, toName))
         {
             offset = rightward ? -PairGap / 2 : PairGap / 2;
         }
@@ -752,6 +754,20 @@ public sealed partial class SetupStatesViewModel : ObservableObject, ICanvasGrap
         return new SetupArrow(transition, label, new FlowPoint(startX, startY), new FlowPoint(endX, endY));
     }
 
+    /// <summary>Where an arrow's end is drawn: a grouped state's group, when the other end is outside it, so arrows meet the group's edge.</summary>
+    private static string Outer(SetupMachine machine, string end, string other)
+    {
+        foreach ((string group, List<string> members) in machine.Groups)
+        {
+            if (members.Contains(end) && other != group && !members.Contains(other))
+            {
+                return group;
+            }
+        }
+
+        return end;
+    }
+
     /// <summary>The height on a box's side an arrow to another box leaves from: level with the other box's middle where it can be.</summary>
     private static double Facing(CanvasBox box, CanvasBox other)
     {
@@ -761,9 +777,9 @@ public sealed partial class SetupStatesViewModel : ObservableObject, ICanvasGrap
         return Math.Clamp(wanted, top, bottom);
     }
 
-    private static bool GoesBothWays(SetupMachine machine, SetupTransition transition)
+    private static bool GoesBothWays(SetupMachine machine, string from, string to)
     {
-        return machine.Transitions.Any(other => other.From == transition.To && other.To == transition.From);
+        return machine.Transitions.Any(other => Outer(machine, other.From, other.To) == to && Outer(machine, other.To, other.From) == from);
     }
 
     private CanvasBox? FindBox(string name)

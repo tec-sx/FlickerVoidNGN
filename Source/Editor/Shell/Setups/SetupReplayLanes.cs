@@ -197,6 +197,7 @@ public sealed class SetupReplayLanes : Control
 
     private void DrawRuler(DrawingContext context)
     {
+        DrawIcon(context, LucideIcons.Person, new Point(9, 4), _muted);
         DrawText(context, Character, new Point(28, 4), _text, 12, FontWeight.SemiBold);
         FormattedText seconds = Text("seconds", _muted, 11, FontWeight.Normal);
         context.DrawText(seconds, new Point(28 + Measure(Character, 12) + 8, 5));
@@ -214,6 +215,14 @@ public sealed class SetupReplayLanes : Control
     private void DrawTitle(DrawingContext context, ReplayLane lane, double y, double height)
     {
         double middle = y + (height / 2) - 8;
+        (Geometry icon, IBrush ink) = lane.Kind switch
+        {
+            ReplayLaneKind.Machine => (LucideIcons.Play, _machineLine.Brush!),
+            ReplayLaneKind.Tags => (LucideIcons.Tag, _tagLine.Brush!),
+            _ => (LucideIcons.Activity, _curve.Brush!),
+        };
+        context.FillRectangle(ink, new Rect(0, y + 1, 2, height - 1));
+        DrawIcon(context, icon, new Point(9, middle + 1), ink);
         DrawText(context, lane.Title, new Point(28, middle), _text, 12, FontWeight.SemiBold);
         FormattedText note = Text(lane.Note, _muted, 11, FontWeight.Normal);
         context.DrawText(note, new Point(TitleWidth - 10 - note.Width, middle + 1));
@@ -281,7 +290,9 @@ public sealed class SetupReplayLanes : Control
         context.DrawLine(new Pen(_cursor, 1), new Point(x, RulerHeight), new Point(x, Bounds.Height));
         string label = Ago.ToString("0.0", CultureInfo.InvariantCulture);
         FormattedText text = Text(label, _cursorInk, 11, FontWeight.SemiBold);
-        Rect box = new(x - (text.Width / 2) - 5, 3, text.Width + 10, 16);
+        double width = text.Width + 10;
+        double left = Math.Clamp(x - (width / 2), TitleWidth, Math.Max(TitleWidth, Bounds.Width - width));
+        Rect box = new(left, 3, width, 16);
         context.DrawRectangle(_cursor, null, box, 3, 3);
         context.DrawText(text, new Point(box.X + 5, box.Y + 1));
     }
@@ -307,6 +318,18 @@ public sealed class SetupReplayLanes : Control
         using (context.PushClip(bar))
         {
             context.DrawText(formatted, new Point(bar.X + 6, bar.Y + ((bar.Height - formatted.Height) / 2)));
+        }
+    }
+
+    /// <summary>Strokes a 24 by 24 outline icon at 13 pixels, its top left at the point.</summary>
+    private static void DrawIcon(DrawingContext context, Geometry icon, Point at, IBrush brush)
+    {
+        const double Size = 13;
+        Matrix place = Matrix.CreateScale(Size / 24, Size / 24) * Matrix.CreateTranslation(at.X, at.Y);
+        using (context.PushTransform(place))
+        {
+            Pen pen = new(brush, 2, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+            context.DrawGeometry(null, pen, icon);
         }
     }
 
