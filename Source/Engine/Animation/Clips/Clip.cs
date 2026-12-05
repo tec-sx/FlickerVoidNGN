@@ -113,8 +113,9 @@ public sealed class Clip
     }
 
     /// <summary>
-    /// How the root moved from one time within the clip to another, passing its end <paramref name="wraps"/> times on the way, in
-    /// the root's own space at the start: the move a character makes playing that stretch.
+    /// How the root moved from one time within the clip to another, passing its end <paramref name="wraps"/> times on the way (its
+    /// start, for a negative count, played backwards), in the root's own space at the start: the move a character makes playing
+    /// that stretch.
     /// </summary>
     public JointTransform GetRootMotion(float from, float to, int wraps)
     {
@@ -123,9 +124,14 @@ public sealed class Clip
             return JointTransform.Identity;
         }
 
-        if (wraps <= 0)
+        if (wraps == 0)
         {
             return GetRootMotion(from, to);
+        }
+
+        if (wraps < 0)
+        {
+            return GetBackwardRootMotion(from, to, -wraps);
         }
 
         JointTransform motion = GetRootMotion(from, Duration);
@@ -140,7 +146,10 @@ public sealed class Clip
     }
 
     /// <summary>The frame position of a time: wrapped into the clip when it loops, held at its ends when it doesn't.</summary>
-    public float GetFramePosition(float time)
+    public float GetFramePosition(float time) => GetFramePosition(time, Loop);
+
+    /// <summary>The frame position of a time, wrapped into the clip when <paramref name="loop"/> is set, else held at its ends.</summary>
+    public float GetFramePosition(float time, bool loop)
     {
         float duration = Duration;
         if (duration <= 0)
@@ -149,7 +158,7 @@ public sealed class Clip
         }
 
         float local;
-        if (Loop)
+        if (loop)
         {
             local = time % duration;
             if (local < 0)
@@ -163,6 +172,19 @@ public sealed class Clip
         }
 
         return MathF.Min(local * FrameRate, FrameCount - 1);
+    }
+
+    private JointTransform GetBackwardRootMotion(float from, float to, int wraps)
+    {
+        JointTransform motion = GetRootMotion(from, 0);
+        JointTransform loop = GetRootMotion(Duration, 0);
+        for (int wrap = 1; wrap < wraps; wrap++)
+        {
+            motion = JointTransform.Combine(motion, loop);
+        }
+
+        JointTransform last = GetRootMotion(Duration, to);
+        return JointTransform.Combine(motion, last);
     }
 
     private JointTransform GetRootMotion(float from, float to)

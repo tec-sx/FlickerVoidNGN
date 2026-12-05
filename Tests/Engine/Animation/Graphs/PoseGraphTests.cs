@@ -545,6 +545,40 @@ public class PoseGraphTests
     }
 
     [Fact]
+    public void AChangeDuringAFadeFadesFromThePoseShownThen()
+    {
+        _builder.With(new ScopeNode { Id = "body", Scope = "FullBody" }).WithOutput("body");
+        PoseGraphInstance instance = _builder.BuildInstance();
+        instance.Play("FullBody", new ClipPlayable(_builder.Bind(Wave)));
+        instance.Update(0.5f);
+        instance.Play("FullBody", new ClipPlayable(_builder.Bind(Nod)), 1);
+        instance.Update(0.5f);
+        PoseBuffer shown = _builder.Copy(instance.Evaluate());
+
+        instance.Play("FullBody", new ClipPlayable(_builder.Bind(Kick)), 1);
+        instance.Update(0.5f);
+        PoseBuffer fading = _builder.Copy(instance.Evaluate());
+        instance.Update(0.5f);
+        PoseBuffer faded = instance.Evaluate();
+
+        ShouldMatch(fading, _builder.Blend(shown, _builder.Sample(Kick, 0.5f), 0.5f));
+        ShouldMatch(faded, _builder.Sample(Kick, 1));
+    }
+
+    [Fact]
+    public void PlayingIntoAnEmptyScopeFadesInFromRest()
+    {
+        _builder.With(new ScopeNode { Id = "body", Scope = "FullBody" }).WithOutput("body");
+        PoseGraphInstance instance = _builder.BuildInstance();
+
+        instance.Play("FullBody", new ClipPlayable(_builder.Bind(Wave)), 1);
+        instance.Update(0.5f);
+        PoseBuffer fading = instance.Evaluate();
+
+        ShouldMatch(fading, _builder.Blend(_builder.Body.RestPose, _builder.Sample(Wave, 0.5f), 0.5f));
+    }
+
+    [Fact]
     public void AScopeSendsEachEventItsClipPassesOnceALoopWithHowFarIntoTheUpdateItCame()
     {
         ClipEvent[] events = [new ClipEvent("Left", 0.25f), new ClipEvent("Right", 1.25f)];
@@ -589,6 +623,27 @@ public class PoseGraphTests
         first.Rotation.Should().BeApproximately(Quaternion.CreateFromAxisAngle(Vector3.UnitY, 0.2f), 1e-6f);
         Vector3 ahead = Vector3.Transform(new Vector3(0, 0, 0.75f), Quaternion.CreateFromAxisAngle(Vector3.UnitY, -0.2f));
         second.Translation.Should().BeApproximately(ahead, 1e-3f);
+    }
+
+    [Fact]
+    public void TwoScopesMovingTheCharacterAtOnceMoveItAsOne()
+    {
+        ClipOptions options = new() { RootMotion = RootMotionMode.Animation };
+        _builder.WithClip("Walk.fvclip", clip => clip.WithRootWalk(1.5f, 0.4f).WithOptions(options))
+            .With(new ScopeNode { Id = "body", Scope = "FullBody" })
+            .With(new ScopeNode { Id = "arms", Scope = "UpperBody" })
+            .With(new BlendByMaskNode { Id = "upper", Mask = "Upper" })
+            .Link("body", "upper", "Base")
+            .Link("arms", "upper", "Layer")
+            .WithOutput("upper");
+        PoseGraphInstance instance = _builder.BuildInstance();
+        instance.Play("FullBody", new ClipPlayable(_builder.Bind("Walk.fvclip")));
+        instance.Play("UpperBody", new ClipPlayable(_builder.Bind("Walk.fvclip")));
+
+        instance.Update(0.5f);
+
+        instance.RootMotion.Translation.Should().BeApproximately(new Vector3(0, 0, 0.75f), 1e-3f);
+        instance.RootMotion.Rotation.Should().BeApproximately(Quaternion.CreateFromAxisAngle(Vector3.UnitY, 0.2f), 1e-6f);
     }
 
     [Fact]

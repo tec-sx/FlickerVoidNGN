@@ -18,9 +18,19 @@ public static class ClipSampler
     /// </summary>
     public static void Sample(ClipBinding binding, float time, PoseBuffer output, ReadOnlySpan<float> mask = default)
     {
+        Sample(binding, time, binding.Clip.Loop, output, mask);
+    }
+
+    /// <summary>
+    /// Writes the clip at <paramref name="time"/> as <see cref="Sample(ClipBinding, float, PoseBuffer, ReadOnlySpan{float})"/>
+    /// does, wrapping the time into the clip when <paramref name="loop"/> is set and holding it at its ends when not, whatever the
+    /// clip says, as a play told to loop or not does.
+    /// </summary>
+    public static void Sample(ClipBinding binding, float time, bool loop, PoseBuffer output, ReadOnlySpan<float> mask = default)
+    {
         output.CopyFrom(binding.Body.RestPose);
         Clip clip = binding.Clip;
-        float position = clip.GetFramePosition(time);
+        float position = clip.GetFramePosition(time, loop);
         int first = (int)position;
         int second = Math.Min(first + 1, clip.FrameCount - 1);
         float amount = position - first;

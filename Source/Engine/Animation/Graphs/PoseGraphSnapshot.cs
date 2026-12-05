@@ -32,6 +32,9 @@ public sealed class PoseGraphSnapshot
 
     internal float[][] StoredPoses { get; init; } = [];
 
+    /// <summary>The poses the scopes' cross-fades start from, null where a scope holds none.</summary>
+    internal float[]?[] HeldPoses { get; init; } = [];
+
     internal int Lod { get; init; }
 
     internal int FrameLod { get; init; }

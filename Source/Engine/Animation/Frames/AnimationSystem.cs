@@ -287,13 +287,14 @@ public sealed class AnimationSystem : ISystem<GameTime>
         return made;
     }
 
-    // Characters not gathered this frame are forgotten.
+    // Characters not gathered this frame are forgotten once their entity is gone or nothing poses it; a hidden one keeps its play,
+    // so it plays on where it stopped when it shows again.
     private void Forget()
     {
         _gone.Clear();
         foreach ((int entity, Character character) in _characters)
         {
-            if (character.Frame != _frame)
+            if (character.Frame != _frame && !IsKept(character))
             {
                 _gone.Add(entity);
             }
@@ -303,6 +304,23 @@ public sealed class AnimationSystem : ISystem<GameTime>
         {
             _characters.Remove(entity);
         }
+    }
+
+    private bool IsKept(Character character)
+    {
+        Entity entity = character.Entity;
+        if (!_world.IsAlive(entity) || !_world.Has<MeshRenderer>(entity))
+        {
+            return false;
+        }
+
+        bool animated = _world.Has<Animator>(entity);
+        if (character is GraphCharacter)
+        {
+            return animated;
+        }
+
+        return !animated && _world.Has<MeshAnimator>(entity);
     }
 
     private void Run(IRangeJob job)

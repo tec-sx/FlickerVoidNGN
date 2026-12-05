@@ -159,7 +159,10 @@ public sealed class BlendSpaceBinding
         return MathF.Max(0, asked) / blended;
     }
 
-    /// <summary>The phase moved on by the share, wrapping when it loops (at most two loops a step, as a clip's time) and held at its ends when not.</summary>
+    /// <summary>
+    /// The phase moved on by the share, wrapping when it loops (at most two loops a step either way, as a clip's time, counted
+    /// negative backwards) and held at its ends when not.
+    /// </summary>
     private static float Advance(float phase, float share, bool loop, out int wraps)
     {
         wraps = 0;
@@ -171,11 +174,7 @@ public sealed class BlendSpaceBinding
 
         float turns = MathF.Floor(moved);
         float next = moved - turns;
-        if (share > 0)
-        {
-            wraps = Math.Min((int)turns, 2);
-        }
-
+        wraps = Math.Clamp((int)turns, -2, 2);
         return next;
     }
 

@@ -176,6 +176,16 @@ public class SkeletonTests
     }
 
     [Fact]
+    public void APairByHandLeavesTheCounterpartsByNameMirroringThemselves()
+    {
+        Skeleton skeleton = _builder.WithBody().WithJoint("ear_a", "spine", Vector3.One).WithMirrorPair("hand_l", "ear_a").Build();
+
+        skeleton.Mirror[skeleton.Find("hand_l")].Should().Be(skeleton.Find("ear_a"));
+        skeleton.Mirror[skeleton.Find("ear_a")].Should().Be(skeleton.Find("hand_l"));
+        skeleton.Mirror[skeleton.Find("hand_r")].Should().Be(skeleton.Find("hand_r"), "every joint's mirror's mirror is the joint itself");
+    }
+
+    [Fact]
     public void TheHumanoidMirrorsItsSidesAndHasItsMasks()
     {
         Skeleton humanoid = SkeletonTestsBuilder.LoadHumanoid();

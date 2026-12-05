@@ -178,6 +178,20 @@ public sealed class ClipCompressorTestsBuilder
         };
     }
 
+    /// <summary>The clip with its root's rest turned and scaled, as a rig made Z up in Blender comes, its motion on top of that rest.</summary>
+    public static RawClip WithRootRest(RawClip raw, JointTransform rest)
+    {
+        int joints = raw.Joints.Length;
+        for (int frame = 0; frame < raw.FrameCount; frame++)
+        {
+            JointTransform moved = raw.Frames[frame * joints];
+            raw.Frames[frame * joints] = JointTransform.Combine(moved, rest);
+        }
+
+        raw.Rest[0] = rest;
+        return raw;
+    }
+
     public Clip Build()
     {
         RawClip raw = BuildRaw();
@@ -213,6 +227,24 @@ public sealed class ClipCompressorTestsBuilder
         }
 
         return model;
+    }
+
+    /// <summary>
+    /// The farthest the joint and points 3 cm out from it along its axes are apart, so a leaf joint's turn, which moves no child,
+    /// is measured as the compressor measures it.
+    /// </summary>
+    public static float PointsError(JointTransform sampled, JointTransform exact)
+    {
+        float worst = Vector3.Distance(sampled.Translation, exact.Translation);
+        Vector3[] points = [new(0.03f, 0, 0), new(0, 0.03f, 0), new(0, 0, 0.03f)];
+        foreach (Vector3 point in points)
+        {
+            Vector3 placed = sampled.TransformPoint(point);
+            Vector3 source = exact.TransformPoint(point);
+            worst = MathF.Max(worst, Vector3.Distance(placed, source));
+        }
+
+        return worst;
     }
 
     public static CompressionSettings Tolerance(float metres) => new("Test", metres);

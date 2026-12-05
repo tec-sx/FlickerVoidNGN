@@ -92,6 +92,21 @@ public sealed class AnimationSystemTests : IDisposable
     }
 
     [Fact]
+    public void HoldsASetupStoppedByItsSpeedUntilWhatItReadsChanges()
+    {
+        _builder.WithAnimator(Slider, Plays("Slider.glb#Slide") with { Speed = 0 }, out Entity character);
+        AnimationSystem system = _builder.Build();
+        system.Play(0.1f);
+
+        system.Play(0.1f);
+
+        system.Statistics.Held.Should().Be(1, "a stopped animator's time does not move and nothing it plays changed");
+        _builder.World.Get<Animator>(character).Plays.Clear();
+        system.Play(0.1f);
+        system.Statistics.Changed.Should().Be(1, "stopping what plays changes the pose");
+    }
+
+    [Fact]
     public void FillsThePaletteWithEachCharactersSkinAtItsTime()
     {
         _builder.WithCharacter(Slider, new MeshAnimator { Animation = "Slide", Time = 0.25f }, out Entity character);
@@ -316,6 +331,36 @@ public sealed class AnimationSystemTests : IDisposable
 
         halfway.Should().BeApproximately(new Vector3(0.5f, 2, 0), 0.001f);
         _builder.Skin(hero, 1, Tip).Should().BeApproximately(Tip, 1e-4f);
+    }
+
+    [Fact]
+    public void AHiddenCharacterKeepsItsPlayAndPlaysOnWhenShownAgain()
+    {
+        _builder.WithAnimator(Slider, Plays("Slider.glb#Slide Once"), out Entity hero);
+        AnimationSystem system = _builder.Build();
+        system.Play(1);
+        PoseGraphInstance played = system.FindInstance(hero)!;
+
+        _builder.World.Add(hero, new Hidden());
+        system.Play(0.1f);
+        _builder.World.Remove<Hidden>(hero);
+        system.Play(0.1f);
+
+        system.FindInstance(hero).Should().BeSameAs(played);
+        _builder.Skin(hero, 1, Tip).Should().BeApproximately(new Vector3(1, 2, 0), 0.001f, "the clip held at its end, not played again");
+    }
+
+    [Fact]
+    public void ForgetsACharacterOnceNothingPosesIt()
+    {
+        _builder.WithAnimator(Slider, Plays("Slider.glb#Slide Once"), out Entity hero);
+        AnimationSystem system = _builder.Build();
+        system.Play(0.1f);
+
+        _builder.World.Remove<Animator>(hero);
+        system.Play(0.1f);
+
+        system.FindInstance(hero).Should().BeNull();
     }
 
     [Fact]

@@ -89,10 +89,13 @@ public static class ClipCompressor
             }
 
             _rootFrames = new JointTransform[_raw.FrameCount];
+            JointTransform rest = _raw.Rest[0];
+            JointTransform fromRest = rest.Inverse();
             for (int frame = 0; frame < _raw.FrameCount; frame++)
             {
-                _rootFrames[frame] = _frames[frame * _joints];
-                _frames[frame * _joints] = _raw.Rest[0];
+                JointTransform root = _frames[frame * _joints];
+                _rootFrames[frame] = JointTransform.Combine(root, fromRest);
+                _frames[frame * _joints] = rest;
             }
         }
 
@@ -289,6 +292,12 @@ public static class ClipCompressor
             JointTransform[] modelRest = ToModel(_raw.Rest, _raw.Parents);
             (float speed, float turn, float slope) = MeasureRootMotion();
             List<ClipEvent> events = [.. _raw.Events, .. _options.Events];
+            for (int index = 0; index < events.Count; index++)
+            {
+                float time = Math.Clamp(events[index].Time, 0, _raw.Duration);
+                events[index] = events[index] with { Time = time };
+            }
+
             events.Sort(static (first, second) => first.Time.CompareTo(second.Time));
             return new Clip
             {
@@ -366,11 +375,16 @@ public static class ClipCompressor
             return model;
         }
 
+        /// <summary>
+        /// The angle between two turns, from the sine of half of it (the length of the turn between them's axis part), which is
+        /// exact near zero where the arc cosine of their dot product reads a thousandth of a radian for two equal turns.
+        /// </summary>
         private static float Angle(Quaternion first, Quaternion second)
         {
-            float dot = MathF.Abs(Quaternion.Dot(first, second));
-            float clamped = MathF.Min(1, dot);
-            return 2 * MathF.Acos(clamped);
+            Quaternion between = Quaternion.Conjugate(first) * second;
+            Vector3 axis = new(between.X, between.Y, between.Z);
+            float sine = MathF.Min(1, axis.Length());
+            return 2 * MathF.Asin(sine);
         }
 
         private static float LargestDifference(Vector3 first, Vector3 second)
@@ -660,9 +674,24 @@ public static class ClipCompressor
             Vector3 moved = last.Translation - first.Translation;
             float flat = MathF.Sqrt((moved.X * moved.X) + (moved.Z * moved.Z));
             float speed = flat / _raw.Duration;
-            float turn = (Yaw(last.Rotation) - Yaw(first.Rotation)) / _raw.Duration;
+            float turn = MeasureTurn() / _raw.Duration;
             float slope = flat > 1e-4f ? moved.Y / flat : 0;
             return (speed, turn, slope);
+        }
+
+        /// <summary>How far the root turns about the up axis over the clip, frame by frame, so a turn past half a circle counts whole.</summary>
+        private float MeasureTurn()
+        {
+            float turned = 0;
+            float previous = Yaw(_rootFrames![0].Rotation);
+            for (int frame = 1; frame < _rootFrames.Length; frame++)
+            {
+                float yaw = Yaw(_rootFrames[frame].Rotation);
+                turned += MathF.IEEERemainder(yaw - previous, MathF.Tau);
+                previous = yaw;
+            }
+
+            return turned;
         }
 
         /// <summary>The rotation's turn about the up axis, from where it points the forward axis, between -π and π.</summary>
