@@ -284,6 +284,8 @@ public sealed class PoseGraphInstance
         return _scopes[index].CurrentState.Phase;
     }
 
+    internal float GetPhase(int scope) => _scopes[scope].CurrentState.Phase;
+
     /// <summary>Puts what plays in the scope at the phase, as a scrub of a blend space's phases does, so the next update shows it.</summary>
     public void SetPhase(string scope, float phase)
     {

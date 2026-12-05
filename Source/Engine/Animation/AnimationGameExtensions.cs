@@ -108,6 +108,7 @@ public static class AnimationGameExtensions
         game.Data.RegisterDerived<GraphNode, StrideWarpNode>("strideWarp");
         game.Data.RegisterDerived<GraphNode, OrientationWarpNode>("orientationWarp");
         game.Data.RegisterDerived<GraphNode, LeanNode>("lean");
+        game.Data.RegisterDerived<GraphNode, LocomotionStyleNode>("locomotionStyle");
         game.Data.RegisterDerived<Condition, ParameterCondition>("parameter");
         game.Data.RegisterDerived<Condition, AnimationTagCondition>("animationTag");
         game.Data.RegisterDerived<Condition, StateDoneCondition>("stateDone");

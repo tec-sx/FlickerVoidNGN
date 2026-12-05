@@ -86,6 +86,9 @@ public readonly struct NodeContext
     /// <summary>Reads every pose pin this frame.</summary>
     public void ReadAll() => _instance.ReadAll(_node);
 
+    /// <summary>The phase of what plays in the scope of that index (<see cref="GraphCompileContext.FindScope"/>): a share of a cycle, or a clip's.</summary>
+    public float ScopePhase(int scope) => _instance.GetPhase(scope);
+
     /// <summary>Whether the character holds the tag or one below it.</summary>
     public bool HasTag(Tag tag) => _instance.HasTag(tag);
 

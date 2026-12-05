@@ -37,6 +37,9 @@ public sealed class CharacterRig
 
     public IReadOnlyDictionary<string, RigImpulse> Impulses => _impulses;
 
+    /// <summary>How the character walks when no tag it holds asks for another style.</summary>
+    public LocomotionStyle Style { get; private set; } = new();
+
     public IReadOnlyList<string> Problems => _problems;
 
     public static CharacterRig Build(CharacterFile file, Body body)
@@ -48,6 +51,7 @@ public sealed class CharacterRig
         rig.AddFeet(file.Ik.Feet);
         rig.AddJiggle(file);
         rig.AddImpulses(file.Impulses);
+        rig.Style = file.Style?.Resolve() ?? new LocomotionStyle();
         return rig;
     }
 

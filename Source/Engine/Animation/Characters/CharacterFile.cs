@@ -49,6 +49,9 @@ public sealed class CharacterFile
     /// <summary>The motion maps (<c>.fvmotions</c>), the first one asked first.</summary>
     public List<string> Motions { get; set; } = [];
 
+    /// <summary>How the character walks, which a setup's locomotion style node lays over its clips; none walks as animated.</summary>
+    public StyleChoice? Style { get; set; }
+
     /// <summary>The meshes and shapes the character is made of, by name: skins, things hung on joints and proxies.</summary>
     public Dictionary<string, CharacterPart> Parts { get; set; } = [];
 

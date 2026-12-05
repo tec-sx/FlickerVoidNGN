@@ -66,6 +66,7 @@ namespace FlickerVoid.Engine.Animation.Serialization;
 [JsonSerializable(typeof(StrideWarpNode))]
 [JsonSerializable(typeof(OrientationWarpNode))]
 [JsonSerializable(typeof(LeanNode))]
+[JsonSerializable(typeof(LocomotionStyleNode))]
 [JsonSerializable(typeof(MotionMapFile))]
 [JsonSerializable(typeof(SavedAnimation))]
 [JsonSerializable(typeof(ParameterCondition))]
