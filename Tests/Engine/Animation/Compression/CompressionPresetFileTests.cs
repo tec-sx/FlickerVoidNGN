@@ -16,6 +16,7 @@ public sealed class CompressionPresetFileTests
             Rate = 30,
             RemoveKeys = false,
             DropConstant = false,
+            Curves = CurveKeeping.Reduce,
         };
         string[] hands = ["hand_l", "hand_r"];
 
@@ -30,6 +31,7 @@ public sealed class CompressionPresetFileTests
         settings.Rate.Should().Be(30);
         settings.FoldRest.Should().BeFalse();
         settings.KeepStill.Should().BeFalse();
+        settings.ReduceCurves.Should().BeTrue();
     }
 
     [Theory]

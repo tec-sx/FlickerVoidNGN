@@ -53,6 +53,7 @@ public sealed partial class CompressionPresetViewModel : ObservableObject
             Rate = settings.Rate,
             RemoveKeys = settings.FoldRest,
             DropConstant = settings.KeepStill,
+            Curves = settings.ReduceCurves ? CurveKeeping.Reduce : CurveKeeping.Keep,
         };
     }
 
@@ -116,11 +117,19 @@ public sealed partial class CompressionPresetViewModel : ObservableObject
         set => Write("dropConstant", JsonValue.Create(value));
     }
 
+    /// <summary>How curves are kept, as an index: 0 keeps every frame as recorded, 1 reduces them to the keys within the tolerance.</summary>
+    public int CurvesIndex
+    {
+        get => (int)_file.Curves;
+        set
+        {
+            CurveKeeping keeping = value == 1 ? CurveKeeping.Reduce : CurveKeeping.Keep;
+            Write("curves", JsonValue.Create(keeping.ToString()));
+        }
+    }
+
     /// <summary>The preset of one of the engine's, shown as a preset file would write it.</summary>
     public static CompressionPresetViewModel ForEngine(CompressionSettings settings) => new(settings);
-
-    /// <summary>The settings the dock compresses with, the masks left out as the dock measures without the skeleton's.</summary>
-    public CompressionSettings ToSettings() => _file.ToSettings(Name, static _ => []);
 
     /// <summary>Reads the file again, after an undo, a discard or a change on disk.</summary>
     public void Reload()

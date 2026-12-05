@@ -13,7 +13,7 @@ public static class ClipBinary
     public const string BuiltSuffix = ".bin";
 
     private const uint Magic = 0x504C4346;
-    private const int Version = 1;
+    private const int Version = 2;
 
     public static void Write(Clip clip, Stream stream)
     {
@@ -73,6 +73,7 @@ public static class ClipBinary
         {
             writer.Write(curve.Name);
             WriteArray<float>(writer, curve.Values);
+            WriteArray<int>(writer, curve.Frames);
         }
 
         writer.Write(clip.Tags.Length);
@@ -155,7 +156,8 @@ public static class ClipBinary
         {
             string curveName = reader.ReadString();
             float[] values = ReadArray<float>(reader);
-            curves[index] = new ClipCurve(curveName, values);
+            int[] frames = ReadArray<int>(reader);
+            curves[index] = new ClipCurve(curveName, values) { Frames = frames };
         }
 
         string[] tags = new string[reader.ReadInt32()];

@@ -137,8 +137,10 @@ public static class ClipSampler
                 continue;
             }
 
-            float[] frames = clip.Curves[curve].Values;
-            values[channel] = frames[first] + ((frames[second] - frames[first]) * amount);
+            ClipCurve read = clip.Curves[curve];
+            float from = read.ValueAt(first);
+            float to = read.ValueAt(second);
+            values[channel] = from + ((to - from) * amount);
         }
     }
 

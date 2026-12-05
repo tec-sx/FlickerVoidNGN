@@ -68,5 +68,17 @@ public sealed class ClipCompressionViewModelTests : IDisposable
         File.ReadAllText(_builder.Disk.GetFullPath($"{folder}/Preset 2.fvcompression")).Should().Contain("\"largestError\": 1");
     }
 
+    [Fact]
+    public void APresetsMasksLoosenTheToleranceOnTheirSkeletonsJoints()
+    {
+        ClipToolViewModel clip = _builder.WithOpenDoor().WithPreset("Presets/Tight.fvcompression", "{}").WithPreset("Presets/Loose.fvcompression", """{ "masks": { "Arm": 50 } }""").Open();
+        ClipCompressionViewModel dock = _builder.OpenCompression(clip, static mask => mask == "Arm" ? ["arm", "hand"] : []);
+
+        ClipPresetRow tight = dock.Rows.Single(static row => row.Name == "Tight");
+        ClipPresetRow loose = dock.Rows.Single(static row => row.Name == "Loose");
+
+        dock.FindMeasure(loose.Preset)!.Size.Should().BeLessThan(dock.FindMeasure(tight.Preset)!.Size);
+    }
+
     public void Dispose() => _builder.Dispose();
 }

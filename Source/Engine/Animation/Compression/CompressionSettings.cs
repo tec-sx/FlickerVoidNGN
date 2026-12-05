@@ -30,6 +30,12 @@ public sealed record CompressionSettings(string Name, float Tolerance)
     /// <summary>Whether tracks that never move are kept as one value.</summary>
     public bool KeepStill { get; init; } = true;
 
+    /// <summary>Whether a curve keeps only the frames that hold it within <see cref="CurveTolerance"/>, rather than every frame.</summary>
+    public bool ReduceCurves { get; init; }
+
+    /// <summary>How far a reduced curve may stray from its source's value at any frame.</summary>
+    public float CurveTolerance { get; init; } = 0.001f;
+
     /// <summary>Multipliers of the tolerance by joint name.</summary>
     public IReadOnlyDictionary<string, float> Joints { get; init; } = new Dictionary<string, float>(StringComparer.Ordinal);
 

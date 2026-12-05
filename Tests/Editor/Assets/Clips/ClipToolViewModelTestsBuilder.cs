@@ -62,6 +62,9 @@ internal sealed class ClipToolViewModelTestsBuilder : IDisposable
     /// <summary>The Compression dock over the door opening, its source take being the swing of <see cref="ClipCompressionMeasureTestsBuilder"/>.</summary>
     public ClipCompressionViewModel OpenCompression(ClipToolViewModel clip) => new(Content, clip, static () => ClipCompressionMeasureTestsBuilder.MakeSwing());
 
+    /// <summary>The Compression dock over the door opening, its presets' masks naming the joints given.</summary>
+    public ClipCompressionViewModel OpenCompression(ClipToolViewModel clip, Func<string, IReadOnlyCollection<string>> maskJoints) => new(Content, clip, static () => ClipCompressionMeasureTestsBuilder.MakeSwing(), maskJoints);
+
     /// <summary>The Preset tab over a preset file of the content folder, offering the Hands and Feet masks.</summary>
     public CompressionPresetViewModel OpenPreset(string path) => new(Content, path, ["Hands", "Feet"]);
 

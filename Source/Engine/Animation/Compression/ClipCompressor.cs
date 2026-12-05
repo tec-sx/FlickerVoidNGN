@@ -707,6 +707,15 @@ public static class ClipCompressor
                 curves.Add(new ClipCurve(name, values));
             }
 
+            CompressionSettings compression = _options.Compression;
+            if (compression.ReduceCurves)
+            {
+                for (int curve = 0; curve < curves.Count; curve++)
+                {
+                    curves[curve] = curves[curve].Reduce(compression.CurveTolerance);
+                }
+            }
+
             return [.. curves];
         }
 

@@ -1,6 +1,8 @@
 using System.Text.Json;
 
 using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.Engine.Animation.Serialization;
+using FlickerVoid.Engine.Animation.Skeletons;
 using FlickerVoid.Engine.Rendering.Meshes;
 using FlickerVoid.Engine.Rendering.Serialization;
 using FlickerVoid.Engine.Runtime.Content;
@@ -40,15 +42,68 @@ public static class ClipSource
         }
     }
 
+    /// <summary>
+    /// The joints each mask names on the skeleton the clip's model is posed on, as the builder gives a preset's masks their joints;
+    /// none for every mask when the model names no skeleton or it can't be read.
+    /// </summary>
+    public static Func<string, IReadOnlyCollection<string>> ReadMasks(IContentManager content, ClipFile file)
+    {
+        (string model, _) = file.SplitSource();
+        Skeleton? skeleton = null;
+        if (model.Length > 0)
+        {
+            string modelPath = content.GetFullPath(model);
+            ModelImportSettings? settings = ReadSettings(ModelImportSettings.GetPath(modelPath));
+            skeleton = ReadSkeleton(content, settings?.Skeleton ?? "");
+        }
+
+        if (skeleton is null)
+        {
+            return static _ => [];
+        }
+
+        return skeleton.FindMaskJoints;
+    }
+
+    private static Skeleton? ReadSkeleton(IContentManager content, string path)
+    {
+        if (path.Length == 0)
+        {
+            return null;
+        }
+
+        string fullPath = content.GetFullPath(path);
+        if (!File.Exists(fullPath))
+        {
+            return null;
+        }
+
+        try
+        {
+            using FileStream stream = File.OpenRead(fullPath);
+            SkeletonFile? file = JsonSerializer.Deserialize(stream, AnimationJsonContext.Default.SkeletonFile);
+            return file is null ? null : Skeleton.FromFile(file);
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or JsonException)
+        {
+            return null;
+        }
+    }
+
     private static float ReadScale(string settingsPath)
+    {
+        ModelImportSettings? settings = ReadSettings(settingsPath);
+        return settings?.Scale ?? 1;
+    }
+
+    private static ModelImportSettings? ReadSettings(string settingsPath)
     {
         if (!File.Exists(settingsPath))
         {
-            return 1;
+            return null;
         }
 
         using FileStream stream = File.OpenRead(settingsPath);
-        ModelImportSettings? settings = JsonSerializer.Deserialize(stream, RenderingJsonContext.Default.ModelImportSettings);
-        return settings?.Scale ?? 1;
+        return JsonSerializer.Deserialize(stream, RenderingJsonContext.Default.ModelImportSettings);
     }
 }

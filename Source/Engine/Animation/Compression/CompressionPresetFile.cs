@@ -47,6 +47,9 @@ public sealed class CompressionPresetFile
     /// <summary>Whether tracks that never move are kept as one value.</summary>
     public bool DropConstant { get; set; } = true;
 
+    /// <summary>Whether curves keep every frame as recorded or only the keys that hold them within the tolerance.</summary>
+    public CurveKeeping Curves { get; set; }
+
     /// <summary>The folders whose clips, and the tags whose clips, use this preset unless they name another.</summary>
     public List<string> AppliesTo { get; set; } = [];
 
@@ -69,6 +72,7 @@ public sealed class CompressionPresetFile
             Rate = Rate,
             FoldRest = RemoveKeys,
             KeepStill = DropConstant,
+            ReduceCurves = Curves == CurveKeeping.Reduce,
             Joints = joints,
         };
     }

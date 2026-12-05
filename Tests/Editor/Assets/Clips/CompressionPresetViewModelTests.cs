@@ -32,6 +32,7 @@ public sealed class CompressionPresetViewModelTests : IDisposable
         preset.RemoveAppliesToCommand.Execute("Animations/Hero");
         preset.AddAppliesToCommand.Execute("Locomotion");
         preset.DropConstant = false;
+        preset.CurvesIndex = 1;
 
         CompressionPresetFile file = Read(Hands);
         file.LargestError.Should().Be(2);
@@ -39,6 +40,8 @@ public sealed class CompressionPresetViewModelTests : IDisposable
         file.Masks.Should().BeEquivalentTo(new Dictionary<string, float> { ["Hands"] = 0.5f, ["Feet"] = 1 });
         file.AppliesTo.Should().Equal("Locomotion");
         file.DropConstant.Should().BeFalse();
+        file.Curves.Should().Be(CurveKeeping.Reduce);
+        preset.CurvesIndex.Should().Be(1);
         preset.Masks.Select(static mask => mask.Name).Should().Equal("Hands", "Feet");
     }
 

@@ -108,6 +108,12 @@
                   <TextBlock Text="{Binding $parent[UserControl].((assetClips:ClipCompressionViewModel)DataContext).StillText, FallbackValue=''}" Classes="faint" VerticalAlignment="Center" />
                 </StackPanel>
               </controls:PanelRow>
+              <controls:PanelRow Label="Curves">
+                <timelines:ButtonGroup SelectedIndex="{Binding CurvesIndex, Mode=TwoWay}" HorizontalAlignment="Stretch">
+                  <ListBoxItem Content="Keep" />
+                  <ListBoxItem Content="Reduce" />
+                </timelines:ButtonGroup>
+              </controls:PanelRow>
             </StackPanel>
           </controls:PanelCard>
           <controls:PanelCard Header="Applies to" Note="{Binding AppliesTo.Count}" Icon="{x:Static shell:LucideIcons.Filter}">

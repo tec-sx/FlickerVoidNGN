@@ -319,7 +319,8 @@ public sealed partial class CharacterToolViewModel : ObservableObject
     /// <summary>The Compression tab over the clip, compressing its source take as the builder reads it.</summary>
     private ClipCompressionViewModel MakeCompression(ClipToolViewModel clip)
     {
-        return new ClipCompressionViewModel(_content, clip, () => ClipSource.Read(_content, clip.Document.File));
+        Func<string, IReadOnlyCollection<string>> masks = ClipSource.ReadMasks(_content, clip.Document.File);
+        return new ClipCompressionViewModel(_content, clip, () => ClipSource.Read(_content, clip.Document.File), masks);
     }
 
     private string? ReadTake(string clip)

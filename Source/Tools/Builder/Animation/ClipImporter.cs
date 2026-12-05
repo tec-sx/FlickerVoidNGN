@@ -21,7 +21,7 @@ public sealed class ClipImporter : IAssetImporter
 {
     public string Name => "Clip";
 
-    public int Version => 3;
+    public int Version => 4;
 
     public IReadOnlyList<string> Extensions { get; } = [ClipFile.Extension];
 
@@ -87,7 +87,7 @@ public sealed class ClipImporter : IAssetImporter
         CompressionPresetFile preset = ReadJson(fullPath, AnimationJsonContext.Default.CompressionPresetFile);
         Skeleton? skeleton = ReadSkeleton(context, skeletonPath);
         string name = Path.GetFileNameWithoutExtension(presetPath);
-        return preset.ToSettings(name, mask => FindMaskJoints(skeleton, mask));
+        return preset.ToSettings(name, mask => skeleton?.FindMaskJoints(mask) ?? []);
     }
 
     private static string? FindApplying(AssetImportContext context, ClipFile file)
@@ -125,25 +125,6 @@ public sealed class ClipImporter : IAssetImporter
         context.AddDependency(fullPath);
         SkeletonFile skeleton = ReadJson(fullPath, AnimationJsonContext.Default.SkeletonFile);
         return Skeleton.FromFile(skeleton);
-    }
-
-    private static IReadOnlyCollection<string> FindMaskJoints(Skeleton? skeleton, string mask)
-    {
-        if (skeleton?.FindMask(mask) is not { } found)
-        {
-            return [];
-        }
-
-        List<string> joints = [];
-        for (int joint = 0; joint < skeleton.JointCount; joint++)
-        {
-            if (found[joint] > 0)
-            {
-                joints.Add(skeleton.Names[joint]);
-            }
-        }
-
-        return joints;
     }
 
     private static T ReadJson<T>(string fullPath, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type)

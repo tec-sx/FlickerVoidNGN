@@ -196,19 +196,21 @@ public class ClipCompressorTests
     [Fact]
     public void ReadsBackWhatItWrote()
     {
-        Clip clip = _builder.WithSwing("arm_l", Vector3.UnitZ, 1, 1).WithBob("pelvis", 0.05f).WithRootWalk(1, 0).WithCurve("Blink", static time => time).WithOptions(new ClipOptions { Tags = ["Walk"], Events = [new ClipEvent("Step", 0.5f)] }).Build();
+        Clip clip = _builder.WithSwing("arm_l", Vector3.UnitZ, 1, 1).WithBob("pelvis", 0.05f).WithRootWalk(1, 0).WithCurve("Blink", static time => time).WithCurve("Look", static time => time * time).WithOptions(new ClipOptions { Tags = ["Walk"], Events = [new ClipEvent("Step", 0.5f)], Compression = CompressionSettings.Body with { ReduceCurves = true } }).Build();
         using MemoryStream stream = new();
 
         ClipBinary.Write(clip, stream);
         stream.Position = 0;
         Clip read = ClipBinary.Read(stream);
 
-        Body body = _builder.CreateBody("Blink");
+        Body body = _builder.CreateBody("Blink", "Look");
         PoseBuffer written = body.CreatePose();
         PoseBuffer readPose = body.CreatePose();
         ClipSampler.Sample(new ClipBinding(clip, body), 0.77f, written);
         ClipSampler.Sample(new ClipBinding(read, body), 0.77f, readPose);
         readPose.Data.ToArray().Should().Equal(written.Data.ToArray());
+        readPose.Channels.ToArray().Should().Equal(written.Channels.ToArray());
+        read.Curves[1].Frames.Should().Equal(clip.Curves[1].Frames);
         read.Tags.Should().Equal("Walk");
         read.Events.Should().Equal(new ClipEvent("Step", 0.5f));
         read.RootFrames.Should().Equal(clip.RootFrames);
@@ -226,6 +228,54 @@ public class ClipCompressorTests
 
         pose.Channels[1].Should().BeApproximately(1, 1e-5f);
         pose.Channels[0].Should().Be(0);
+    }
+
+    [Fact]
+    public void KeepsACurvesEveryFrameUnlessItsSettingsReduceIt()
+    {
+        Clip clip = _builder.WithCurve("Blink", static time => time).Build();
+
+        clip.Curves[0].Frames.Should().BeEmpty();
+        clip.Curves[0].Values.Should().HaveCount(61);
+    }
+
+    [Fact]
+    public void ReducesACurveToTheKeysThatHoldItWithinTheCurvesTolerance()
+    {
+        CompressionSettings reduce = CompressionSettings.Body with { ReduceCurves = true };
+        Clip clip = _builder.WithCurve("Blink", static time => time).WithCurve("Look", static time => time < 1 ? time : 2 - time).WithOptions(new ClipOptions { Compression = reduce }).Build();
+        Body body = _builder.CreateBody("Blink", "Look");
+        PoseBuffer pose = body.CreatePose();
+
+        ClipSampler.Sample(new ClipBinding(clip, body), 0.5f, pose);
+
+        Clip kept = _builder.WithOptions(new ClipOptions()).Build();
+        clip.Curves[0].Frames.Should().Equal(0, 60);
+        clip.Curves[1].Frames.Should().Equal(0, 30, 60);
+        pose.Channels[0].Should().BeApproximately(0.5f, 1e-5f);
+        pose.Channels[1].Should().BeApproximately(0.5f, 1e-5f);
+        clip.Size.Should().BeLessThan(kept.Size);
+    }
+
+    [Fact]
+    public void KeepsAReducedCurveWithinItsToleranceAtEveryFrame()
+    {
+        CompressionSettings reduce = CompressionSettings.Body with { ReduceCurves = true, CurveTolerance = 0.02f };
+        Clip clip = _builder.WithCurve("Blink", static time => MathF.Sin(time * 3)).WithOptions(new ClipOptions { Compression = reduce }).Build();
+        Clip kept = _builder.WithOptions(new ClipOptions()).Build();
+        Body body = _builder.CreateBody("Blink");
+        PoseBuffer reduced = body.CreatePose();
+        PoseBuffer exact = body.CreatePose();
+
+        for (int frame = 0; frame < 61; frame++)
+        {
+            float time = frame / 30f;
+            ClipSampler.Sample(new ClipBinding(clip, body), time, reduced);
+            ClipSampler.Sample(new ClipBinding(kept, body), time, exact);
+            reduced.Channels[0].Should().BeApproximately(exact.Channels[0], reduce.CurveTolerance + 1e-5f);
+        }
+
+        clip.Curves[0].Frames.Should().NotBeEmpty();
     }
 
     [Theory]

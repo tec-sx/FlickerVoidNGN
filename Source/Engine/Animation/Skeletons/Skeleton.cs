@@ -75,6 +75,26 @@ public sealed class Skeleton
     /// <summary>The mask of that name, or null.</summary>
     public JointMask? FindMask(string name) => _masks.GetValueOrDefault(name);
 
+    /// <summary>The names of the joints the mask of that name weighs at all, as a compression preset's masks give their joints; none for an unknown mask.</summary>
+    public IReadOnlyCollection<string> FindMaskJoints(string mask)
+    {
+        if (FindMask(mask) is not { } found)
+        {
+            return [];
+        }
+
+        List<string> joints = [];
+        for (int joint = 0; joint < JointCount; joint++)
+        {
+            if (found[joint] > 0)
+            {
+                joints.Add(Names[joint]);
+            }
+        }
+
+        return joints;
+    }
+
     /// <summary>
     /// The joint whose rest height measures a body, so clips scale onto taller or shorter ones: the hips (the Mannequin's
     /// <c>pelvis</c>, Mixamo's <c>Hips</c>) when there are some, else the root's first child, else the root.

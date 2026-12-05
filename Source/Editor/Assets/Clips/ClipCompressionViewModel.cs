@@ -31,13 +31,16 @@ public sealed partial class ClipCompressionViewModel : ObservableObject
     private readonly UnsavedContent _content;
     private readonly ClipToolViewModel _clip;
     private readonly Func<RawClip?> _readSource;
+    private readonly Func<string, IReadOnlyCollection<string>> _maskJoints;
     private readonly Dictionary<string, ClipCompressionMeasure> _measures = new(StringComparer.Ordinal);
 
-    public ClipCompressionViewModel(UnsavedContent content, ClipToolViewModel clip, Func<RawClip?> readSource)
+    /// <summary>The dock over the clip, measuring its source take with each preset, the presets' masks naming the joints <paramref name="maskJoints"/> gives.</summary>
+    public ClipCompressionViewModel(UnsavedContent content, ClipToolViewModel clip, Func<RawClip?> readSource, Func<string, IReadOnlyCollection<string>>? maskJoints = null)
     {
         _content = content;
         _clip = clip;
         _readSource = readSource;
+        _maskJoints = maskJoints ?? (static _ => []);
         Compare = new ClipCompareViewModel(this);
         Refresh();
     }
@@ -328,7 +331,7 @@ public sealed partial class ClipCompressionViewModel : ObservableObject
             }
 
             string name = Path.GetFileNameWithoutExtension(path);
-            CompressionSettings settings = file.ToSettings(name, static _ => []);
+            CompressionSettings settings = file.ToSettings(name, _maskJoints);
             presets.Add((name, path, settings, file));
         }
 
