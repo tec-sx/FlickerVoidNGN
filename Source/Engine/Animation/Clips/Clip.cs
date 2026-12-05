@@ -74,8 +74,8 @@ public sealed class Clip
 
     public float Duration => (FrameCount - 1) / FrameRate;
 
-    /// <summary>The bytes the clip's tracks take, for budgets and the debug panel.</summary>
-    public int Size => Data.Length + (Constants.Length * sizeof(float)) + (RangeMinimum.Length * 2 * sizeof(float)) + Segments.Sum(static segment => segment.Bits.Length + segment.Ranges.Length + (segment.TrackOffsets.Length * sizeof(int)));
+    /// <summary>The bytes the clip's tracks and curves take, for budgets and the debug panel.</summary>
+    public int Size => Data.Length + (Constants.Length * sizeof(float)) + (RangeMinimum.Length * 2 * sizeof(float)) + Segments.Sum(static segment => segment.Bits.Length + segment.Ranges.Length + (segment.TrackOffsets.Length * sizeof(int))) + Curves.Sum(static curve => curve.Size);
 
     public TrackKind GetKind(int joint, TrackPart part) => Kinds[(joint * 3) + (int)part];
 

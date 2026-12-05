@@ -45,7 +45,7 @@ public sealed partial class RotationFieldViewModel(IEditableValue property) : Fi
     partial void OnZChanged(double value) => WriteRotation();
 
     /// <summary>The pitch, yaw and roll in degrees that <see cref="Quaternion.CreateFromYawPitchRoll"/> turns into the rotation.</summary>
-    private static Vector3 ToAngles(Quaternion rotation)
+    public static Vector3 ToAngles(Quaternion rotation)
     {
         float sinPitch = 2 * ((rotation.W * rotation.X) - (rotation.Y * rotation.Z));
         float clampedSinPitch = Math.Clamp(sinPitch, -1, 1);
@@ -59,12 +59,19 @@ public sealed partial class RotationFieldViewModel(IEditableValue property) : Fi
         return new Vector3(float.RadiansToDegrees(pitch), float.RadiansToDegrees(yaw), float.RadiansToDegrees(roll));
     }
 
+    /// <summary>The rotation of the pitch, yaw and roll in degrees, as <see cref="ToAngles"/> gives them.</summary>
+    public static Quaternion FromAngles(Vector3 angles)
+    {
+        float yaw = float.DegreesToRadians(angles.Y);
+        float pitch = float.DegreesToRadians(angles.X);
+        float roll = float.DegreesToRadians(angles.Z);
+        return Quaternion.CreateFromYawPitchRoll(yaw, pitch, roll);
+    }
+
     private Quaternion ToQuaternion()
     {
-        float yaw = float.DegreesToRadians((float)Y);
-        float pitch = float.DegreesToRadians((float)X);
-        float roll = float.DegreesToRadians((float)Z);
-        return Quaternion.CreateFromYawPitchRoll(yaw, pitch, roll);
+        Vector3 angles = new((float)X, (float)Y, (float)Z);
+        return FromAngles(angles);
     }
 
     private void WriteRotation()

@@ -1,0 +1,50 @@
+// The engine's four-legged skeleton for prototype characters: hips, a spine of three to the chest, a neck and head, hind legs
+// (thigh, calf, foot, toe), front legs (upperarm, lowerarm, hand, finger) and a tail of up to twelve, in a pose of our own:
+// Y up, facing +Z, +X the character's left, every rotation identity, shoulders 0.6 m high.
+{
+  "joints": [
+    {"name": "root"},
+    {"name": "pelvis", "parent": "root", "translation": [0.000, 0.600, -0.300]},
+    {"name": "spine_01", "parent": "pelvis", "translation": [0.000, 0.020, 0.180]},
+    {"name": "spine_02", "parent": "spine_01", "translation": [0.000, 0.010, 0.200]},
+    {"name": "spine_03", "parent": "spine_02", "translation": [0.000, -0.010, 0.200]},
+    {"name": "neck_01", "parent": "spine_03", "translation": [0.000, 0.100, 0.120]},
+    {"name": "neck_02", "parent": "neck_01", "translation": [0.000, 0.090, 0.060]},
+    {"name": "head", "parent": "neck_02", "translation": [0.000, 0.050, 0.050]},
+    {"name": "thigh_l", "parent": "pelvis", "translation": [0.090, -0.040, 0.020]},
+    {"name": "calf_l", "parent": "thigh_l", "translation": [0.000, -0.220, 0.070]},
+    {"name": "foot_l", "parent": "calf_l", "translation": [0.000, -0.220, -0.090]},
+    {"name": "toe_l", "parent": "foot_l", "translation": [0.000, -0.120, 0.020]},
+    {"name": "thigh_r", "parent": "pelvis", "translation": [-0.090, -0.040, 0.020]},
+    {"name": "calf_r", "parent": "thigh_r", "translation": [0.000, -0.220, 0.070]},
+    {"name": "foot_r", "parent": "calf_r", "translation": [0.000, -0.220, -0.090]},
+    {"name": "toe_r", "parent": "foot_r", "translation": [0.000, -0.120, 0.020]},
+    {"name": "upperarm_l", "parent": "spine_03", "translation": [0.090, -0.080, 0.020]},
+    {"name": "lowerarm_l", "parent": "upperarm_l", "translation": [0.000, -0.220, -0.040]},
+    {"name": "hand_l", "parent": "lowerarm_l", "translation": [0.000, -0.200, 0.010]},
+    {"name": "finger_l", "parent": "hand_l", "translation": [0.000, -0.100, 0.030]},
+    {"name": "upperarm_r", "parent": "spine_03", "translation": [-0.090, -0.080, 0.020]},
+    {"name": "lowerarm_r", "parent": "upperarm_r", "translation": [0.000, -0.220, -0.040]},
+    {"name": "hand_r", "parent": "lowerarm_r", "translation": [0.000, -0.200, 0.010]},
+    {"name": "finger_r", "parent": "hand_r", "translation": [0.000, -0.100, 0.030]},
+    {"name": "tail_01", "parent": "pelvis", "translation": [0.000, 0.030, -0.100]},
+    {"name": "tail_02", "parent": "tail_01", "translation": [0.000, -0.010, -0.090]},
+    {"name": "tail_03", "parent": "tail_02", "translation": [0.000, -0.010, -0.090]},
+    {"name": "tail_04", "parent": "tail_03", "translation": [0.000, -0.010, -0.090]},
+    {"name": "tail_05", "parent": "tail_04", "translation": [0.000, -0.010, -0.090]},
+    {"name": "tail_06", "parent": "tail_05", "translation": [0.000, -0.010, -0.090]},
+    {"name": "tail_07", "parent": "tail_06", "translation": [0.000, -0.010, -0.090]},
+    {"name": "tail_08", "parent": "tail_07", "translation": [0.000, -0.010, -0.090]},
+    {"name": "tail_09", "parent": "tail_08", "translation": [0.000, -0.010, -0.090]},
+    {"name": "tail_10", "parent": "tail_09", "translation": [0.000, -0.010, -0.090]},
+    {"name": "tail_11", "parent": "tail_10", "translation": [0.000, -0.010, -0.090]},
+    {"name": "tail_12", "parent": "tail_11", "translation": [0.000, -0.010, -0.090]}
+  ],
+  "masks": {
+    "Spine": {"joints": {"spine_01": 1, "spine_02": 1, "spine_03": 1}},
+    "Legs": {"branches": {"thigh_l": 1, "thigh_r": 1, "upperarm_l": 1, "upperarm_r": 1}},
+    "Tail": {"branches": {"tail_01": 1}},
+    "Head": {"branches": {"neck_01": 1}}
+  },
+  "translated": ["root", "pelvis"]
+}

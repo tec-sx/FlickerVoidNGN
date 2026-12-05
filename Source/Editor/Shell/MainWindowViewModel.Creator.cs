@@ -43,6 +43,11 @@ public sealed partial class MainWindowViewModel
     {
         get
         {
+            if (Character is not null)
+            {
+                return LucideIcons.Character;
+            }
+
             if (CreatorPanel is BuildingPanelViewModel)
             {
                 return LucideIcons.Building;
@@ -144,7 +149,7 @@ public sealed partial class MainWindowViewModel
     public string CreatorFileName => Path.GetFileName(Viewport.CreatorFile ?? "");
 
     /// <summary>Whether the creation's file has unsaved edits, as the breadcrumb's dot shows.</summary>
-    public bool IsCreatorUnsaved => Viewport.CreatorFile is { } file && _content.IsUnsaved(file);
+    public bool IsCreatorUnsaved => (Viewport.CreatorFile is { } file && _content.IsUnsaved(file)) || IsCharacterUnsaved();
 
     private void HandleBuildingPicked() => OnPropertyChanged(nameof(CreatorNode));
 
@@ -251,6 +256,7 @@ public sealed partial class MainWindowViewModel
             name = named.Value;
         }
 
+        Viewport.LeaveCreator();
         CreatorMode creator = CreatorMode.Piece(scene, Viewport.Camera, piece);
         Viewport.EnterCreator(creator, name);
         creator.EnterMesh();
@@ -271,6 +277,7 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
+        Viewport.LeaveCreator();
         EditorScene scene = Viewport.Scene;
         UndoHistory history = _content.GetHistory(file);
         CreatorMode creator = CreatorMode.InPlace(scene, Viewport.Camera, placed, history, () => SaveCreation(file), FindCreatorMesh, ApplyCreatorMesh, IsCreatorMirrored, SetCreatorMirror);
@@ -285,6 +292,7 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
+        Viewport.LeaveCreator();
         EditorScene scene = Viewport.Scene;
         UndoHistory history = _content.GetHistory(path);
         CreatorMode creator;
@@ -419,6 +427,7 @@ public sealed partial class MainWindowViewModel
     /// <summary>Shows the creation's file again when an undo, a discard or a change on disk put other contents in it.</summary>
     private void ShowCreation(string fullPath)
     {
+        ShowCharacter(fullPath);
         if (CreatorPanel is null || Viewport.CreatorFile is not { } file || !IsPath(file, fullPath))
         {
             return;
@@ -457,6 +466,7 @@ public sealed partial class MainWindowViewModel
             }
 
             CreatorPanel = null;
+            LeaveCharacter();
             HideContext(CreatorTab);
             HideContext(ToolTab);
             if (OutlinerTab == PartsTab)

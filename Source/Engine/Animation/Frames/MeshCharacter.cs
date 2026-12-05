@@ -24,6 +24,9 @@ internal sealed class MeshCharacter : Character
     /// <summary>The take's name as the animator named it, and the take it found.</summary>
     public string? TakeName { get; private set; }
 
+    /// <summary>The clip in memory the animator played in place of the take, or null.</summary>
+    public Clip? Clip { get; private set; }
+
     public PlayedTake? Take { get; private set; }
 
     public float Time { get; private set; }
@@ -34,16 +37,17 @@ internal sealed class MeshCharacter : Character
 
     /// <summary>
     /// Plays the named take from <paramref name="time"/> on by <paramref name="step"/> seconds and returns where it got to: a
-    /// looping take's time wraps at its end, so it never grows past what a float holds well, and any other holds at its end. The
-    /// pose changes when the take or the time did, or it was never posed.
+    /// looping take's time wraps at its end, so it never grows past what a float holds well, and any other holds at its end. A
+    /// <paramref name="clip"/> in memory plays in place of the take. The pose changes when the take or the time did, or it was never posed.
     /// </summary>
-    public float Play(string? takeName, float time, float step)
+    public float Play(string? takeName, Clip? clip, float time, float step)
     {
-        bool sameTake = _posed && string.Equals(takeName, TakeName, StringComparison.Ordinal);
+        bool sameTake = _posed && string.Equals(takeName, TakeName, StringComparison.Ordinal) && ReferenceEquals(clip, Clip);
         if (!sameTake)
         {
             TakeName = takeName;
-            Take = Playback.FindTake(takeName);
+            Clip = clip;
+            Take = clip is null ? Playback.FindTake(takeName) : Playback.Bind(clip);
         }
 
         float advanced = Advance(time, step);

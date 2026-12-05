@@ -92,6 +92,53 @@ public sealed class ClipImporterTests : IDisposable
         _builder.ReadClip("Slide.fvclip").Duration.Should().BeApproximately(2, 1e-5f);
     }
 
+    [Fact]
+    public void CompressesWithThePresetFileItNamesAndBuildsAgainWhenItChanges()
+    {
+        _builder.WithModel("Walker.glb", static model => model.WithTriangle().WithMovingJoint(1 / 24f, Slide));
+        _builder.WithClip("Presets/Twelve.fvcompression", """{ "rate": 12 }""");
+        _builder.WithClip("Slide.fvclip", """{ "source": "Walker.glb#Move", "compression": "Presets/Twelve.fvcompression" }""");
+        AssetBuilder builder = _builder.Build();
+        _builder.BuildAll(builder);
+        _builder.ReadClip("Slide.fvclip").FrameRate.Should().Be(12);
+        _builder.WithClip("Presets/Twelve.fvcompression", """{ "rate": 6 }""");
+
+        BuildReport report = _builder.BuildAll(builder);
+
+        report.Built.Should().Contain("Slide.fvclip");
+        _builder.ReadClip("Slide.fvclip").FrameRate.Should().Be(6);
+    }
+
+    [Fact]
+    public void AClipNamingNoPresetTakesTheOneThatAppliesToItsFolder()
+    {
+        _builder.WithModel("Walker.glb", static model => model.WithTriangle().WithMovingJoint(1 / 24f, Slide));
+        _builder.WithClip("Presets/Actions.fvcompression", """{ "rate": 12, "appliesTo": ["Actions"] }""");
+        _builder.WithClip("Actions/Slide.fvclip", """{ "source": "Walker.glb#Move" }""");
+        _builder.WithClip("Slide.fvclip", """{ "source": "Walker.glb#Move" }""");
+        AssetBuilder builder = _builder.Build();
+
+        _builder.BuildAll(builder);
+
+        _builder.ReadClip("Actions/Slide.fvclip").FrameRate.Should().Be(12, "a clip naming no compression takes the preset that applies");
+        _builder.ReadClip("Slide.fvclip").FrameRate.Should().Be(24, "no preset applies, so it is built as Body");
+    }
+
+    [Fact]
+    public void BuildsAClipAgainWhenAPresetThatAppliesToItIsAdded()
+    {
+        _builder.WithModel("Walker.glb", static model => model.WithTriangle().WithMovingJoint(1 / 24f, Slide));
+        _builder.WithClip("Actions/Slide.fvclip", """{ "source": "Walker.glb#Move" }""");
+        AssetBuilder builder = _builder.Build();
+        _builder.BuildAll(builder);
+
+        _builder.WithClip("Presets/Actions.fvcompression", """{ "rate": 12, "appliesTo": ["Actions"] }""");
+        BuildReport report = _builder.BuildAll(builder);
+
+        report.Built.Should().Contain("Actions/Slide.fvclip");
+        _builder.ReadClip("Actions/Slide.fvclip").FrameRate.Should().Be(12);
+    }
+
     [Theory]
     [InlineData("""{ "source": "" }""")]
     [InlineData("""{ "source": "Walker.glb#Jump" }""")]

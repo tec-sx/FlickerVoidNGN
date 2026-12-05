@@ -62,7 +62,8 @@ internal sealed class SkinningPass : IRenderPass
             Matrix4x4 previousWorld = _previousWorlds.Remember(mesh.Id, mesh.World);
             int level = ChooseLevel(context, mesh, model);
             int maxWeights = MeshLods.MaxWeights(level, context.MaxSkinWeights);
-            if (skins is not null && model.IsSkinned && (mesh.Flags & MeshFlags.InstancedSkin) != 0 && TryAddCopies(context, mesh, previousWorld, model, level, maxWeights, skins, view))
+            bool instanced = (mesh.Flags & MeshFlags.InstancedSkin) != 0 && mesh.Method is null;
+            if (skins is not null && model.IsSkinned && instanced && TryAddCopies(context, mesh, previousWorld, model, level, maxWeights, skins, view))
             {
                 continue;
             }
@@ -70,7 +71,8 @@ internal sealed class SkinningPass : IRenderPass
             PosedVertices? posed = null;
             if (model.IsSkinned && skins is not null)
             {
-                posed = _skinner.Pose(mesh.Id, model, skins, _joints, level, maxWeights);
+                SkinLevel skinned = new(level, maxWeights, mesh.Method);
+                posed = _skinner.Pose(mesh.Id, model, skins, _joints, skinned);
             }
 
             if (posed is { } drawnPosed)
@@ -184,13 +186,18 @@ internal sealed class SkinningPass : IRenderPass
         }
     }
 
-    /// <summary>The level of detail the mesh draws at, by the size its model's box has on screen; 0 for a model of one level.</summary>
+    /// <summary>The level of detail the mesh draws at, by the size its model's box has on screen unless it forces one; 0 for a model of one level.</summary>
     private int ChooseLevel(RenderContext context, RenderMesh mesh, GpuModel model)
     {
         int count = model.Levels.Count;
         if (count == 1)
         {
             return 0;
+        }
+
+        if (mesh.Level >= 0)
+        {
+            return Math.Min(mesh.Level, count - 1);
         }
 
         Bounds placed = model.Bounds.Transform(mesh.World);

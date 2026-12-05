@@ -45,6 +45,32 @@ public sealed class BlenderRoundTripTests : IDisposable
     }
 
     [Fact]
+    public void AModelOpensInBlenderFromItsOwnFileAndIsExportedBackOverIt()
+    {
+        BlenderRoundTrip trip = _builder.WithFile("Vans/Body.glb").Build();
+        IReadOnlyList<string>? arguments = null;
+        _builder.Launcher.Launch(Arg.Any<string>(), Arg.Do<IReadOnlyList<string>>(given => arguments = given)).Returns(true);
+
+        string said = trip.OpenModel("Vans/Body.glb");
+
+        arguments![0].Should().Be("--python");
+        arguments.Skip(2).Should().Equal("--", _builder.FullPath("Vans/Body.glb"), _builder.FullPath("Vans/Body.blend"));
+        File.ReadAllText(_builder.FullPath("Vans/Body.glb")).Should().Be("made in Blender", "the model is the look, never written over");
+        said.Should().Contain("Body.blend");
+    }
+
+    [Fact]
+    public void AModelOtherThanAGlbIsNotOpenedAsBlenderWouldExportOverIt()
+    {
+        BlenderRoundTrip trip = _builder.WithFile("Vans/Body.fbx").Build();
+
+        string said = trip.OpenModel("Vans/Body.fbx");
+
+        said.Should().Contain("Body.fbx");
+        _builder.Launcher.DidNotReceiveWithAnyArgs().Launch(default!, default!);
+    }
+
+    [Fact]
     public void WithoutBlenderItSaysHowToNameItAndStartsNothing()
     {
         BlenderRoundTrip trip = _builder.WithoutBlender().Build();

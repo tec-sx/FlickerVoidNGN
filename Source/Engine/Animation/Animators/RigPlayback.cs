@@ -57,7 +57,8 @@ internal sealed class RigPlayback
         return take;
     }
 
-    private PlayedTake? Bind(Clip? clip)
+    /// <summary>The clip bound to the body, for a clip in memory played in place of a take.</summary>
+    public PlayedTake? Bind(Clip? clip)
     {
         if (clip is null)
         {

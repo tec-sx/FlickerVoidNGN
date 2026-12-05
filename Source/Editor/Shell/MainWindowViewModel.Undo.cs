@@ -8,7 +8,8 @@ public sealed partial class MainWindowViewModel
 {
     /// <summary>
     /// The history Ctrl+Z works on: the mood's when the keyboard is in the outliner's View tab, the data asset's when it is in the
-    /// context panel's Data tab, else the viewport's: the scene's, or in the creator the creation file's.
+    /// context panel's Data tab, in the Character Tool the file edited last (the character, a clip, a blend space or a preset), else
+    /// the viewport's: the scene's, or in the creator the creation file's.
     /// </summary>
     public UndoHistory? GetHistory()
     {
@@ -30,6 +31,11 @@ public sealed partial class MainWindowViewModel
             }
 
             return _content.GetHistory(_dataPath);
+        }
+
+        if (Character is not null && _characterEdited is { } edited)
+        {
+            return _content.GetHistory(edited);
         }
 
         return Viewport.Mode.History;

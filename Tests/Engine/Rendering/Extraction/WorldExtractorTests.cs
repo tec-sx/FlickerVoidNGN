@@ -136,6 +136,18 @@ public sealed class WorldExtractorTests : IDisposable
     }
 
     [Fact]
+    public void CopiesTheLevelAndSkinningAMeshPreviewForces()
+    {
+        RenderMesh plain = _builder.WithMesh("Fox.glb", new Transform()).Extract().Meshes.Single();
+        RenderMesh previewed = _builder.MarkAll(new MeshPreview(2, SkinMethod.Linear)).Extract().Meshes.Single();
+
+        plain.Level.Should().Be(-1);
+        plain.Method.Should().BeNull();
+        previewed.Level.Should().Be(2);
+        previewed.Method.Should().Be(SkinMethod.Linear);
+    }
+
+    [Fact]
     public void FlagsTheMeshesAndGreyboxesOfGreyedEntities()
     {
         Greybox greybox = new();

@@ -15,6 +15,7 @@ using FlickerVoid.Editor.Core.Scenes;
 using FlickerVoid.Editor.Core.Selection;
 using FlickerVoid.Editor.Core.Shots;
 using FlickerVoid.Editor.Core.Viewports;
+using FlickerVoid.Engine.Animation.Characters;
 using FlickerVoid.Engine.Cameras.Shots;
 using FlickerVoid.Engine.Graphics.Devices;
 using FlickerVoid.Engine.Graphics.Vulkan.Devices;
@@ -39,6 +40,8 @@ namespace FlickerVoid.Editor.Viewports;
 /// </summary>
 public sealed partial class ViewportViewModel : ObservableObject
 {
+    private const double GridStep = 10;
+    private const double MostGridCentimetres = 500;
     private const float SelectionLineWidth = OverlayLines.Thin;
 
     private const float ReachLineWidth = OverlayLines.Thin;
@@ -142,6 +145,24 @@ public sealed partial class ViewportViewModel : ObservableObject
     public partial bool IsGameView { get; set; }
 
     public bool IsGridVisible => ShowGrid && !IsGameView;
+
+    /// <summary>The grid's cell in centimetres, in steps of ten; every tenth line is drawn stronger.</summary>
+    public double GridCentimetres
+    {
+        get;
+        set
+        {
+            double tens = Math.Round(value / GridStep);
+            double snapped = Math.Clamp(tens * GridStep, GridStep, MostGridCentimetres);
+            // Told even when the snap leaves it as it was, so the field shows the snapped size and not what was dragged.
+            field = snapped;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(GridSize));
+        }
+    } = 100;
+
+    /// <summary>The grid's cell in metres.</summary>
+    public float GridSize => (float)(GridCentimetres / 100);
 
     partial void OnIsGameViewChanged(bool value) => SceneMode.IsGameView = value;
 
@@ -259,11 +280,21 @@ public sealed partial class ViewportViewModel : ObservableObject
         }
     }
 
-    /// <summary>Moves the camera by one frame of input over a viewport the given number of pixels high.</summary>
+    /// <summary>
+    /// Moves the camera by one frame of input over a viewport the given number of pixels high, and poses the scene's characters: the
+    /// Character Tool's plays on by the frame's seconds, the level's are held.
+    /// </summary>
     public void Update(in ViewportInput input, float seconds, int viewportHeight)
     {
         _controller.Apply(input, seconds, viewportHeight);
         Mode.Update();
+        float played = 0;
+        if (IsCharacter)
+        {
+            played = seconds;
+        }
+
+        Scene.Animate(played);
     }
 
     /// <summary>
@@ -425,14 +456,14 @@ public sealed partial class ViewportViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Adds an entity for a file where it is dropped, a vehicle, a building or foliage for its file (a tree as one plant, a bush as a scatter) and else a mesh entity drawing a model: on the mesh
+    /// Adds an entity for a file where it is dropped, a vehicle, a building, a prop, a character or foliage for its file (a tree as one plant, a bush as a scatter) and else a mesh entity drawing a model: on the mesh
     /// under the mouse, else on the ground, else where the mouse's ray crosses the plane of the camera's pivot; then selects it.
     /// </summary>
     public void DropAsset(string path, Vector2 pixel, int width, int height)
     {
         if (Scene.ScenePath is null)
         {
-            Warn("Open a scene before adding models, vehicles, buildings or foliage: double-click one in the content browser.");
+            Warn("Open a scene before adding models, vehicles, buildings, characters or foliage: double-click one in the content browser.");
             return;
         }
 
@@ -464,6 +495,10 @@ public sealed partial class ViewportViewModel : ObservableObject
         else if (path.EndsWith(PropFile.Extension, StringComparison.OrdinalIgnoreCase))
         {
             preset = EntityPreset.ForProp(path);
+        }
+        else if (path.EndsWith(CharacterFile.Extension, StringComparison.OrdinalIgnoreCase))
+        {
+            preset = EntityPreset.ForCharacter(path);
         }
         else if (path.EndsWith(FoliageFile.Extension, StringComparison.OrdinalIgnoreCase))
         {

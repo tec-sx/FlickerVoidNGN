@@ -1,0 +1,296 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="using:FlickerVoid.Editor"
+             xmlns:assetClips="using:FlickerVoid.Editor.Assets.Clips"
+             xmlns:clips="using:FlickerVoid.Engine.Animation.Clips"
+             xmlns:characters="using:FlickerVoid.Editor.Assets.Characters"
+             xmlns:tags="using:FlickerVoid.Editor.Tags"
+             xmlns:controls="using:FlickerVoid.Editor.Controls"
+             xmlns:inspector="using:FlickerVoid.Editor.Inspector"
+             x:Class="FlickerVoid.Editor.Assets.Clips.ClipToolView"
+             x:DataType="assetClips:ClipToolViewModel">
+  <!-- The Clip tab (boards 1 and 5): the clip's source, playback, tags, compression, events, curves and warp windows. -->
+  <DockPanel>
+    <DockPanel DockPanel.Dock="Top" Margin="10,8">
+      <TextBlock DockPanel.Dock="Right" Text="{Binding Length}" Classes="faint small" VerticalAlignment="Center" />
+      <PathIcon DockPanel.Dock="Left" Data="{x:Static shell:LucideIcons.Film}" Margin="0,0,8,0" />
+      <StackPanel>
+        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+        <TextBlock Text="{Binding Path}" Classes="faint small" TextTrimming="CharacterEllipsis" />
+      </StackPanel>
+    </DockPanel>
+    <ScrollViewer>
+      <StackPanel>
+        <controls:PanelCard Header="Source" Icon="{x:Static shell:LucideIcons.File}">
+          <StackPanel>
+            <controls:PanelRow Label="File">
+              <TextBlock Text="{Binding Model}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Take">
+              <TextBlock Text="{Binding Take}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Rate">
+              <TextBlock Text="{Binding Rate}" VerticalAlignment="Center" />
+            </controls:PanelRow>
+          </StackPanel>
+        </controls:PanelCard>
+        <controls:PanelCard Header="Playback" Icon="{x:Static shell:LucideIcons.Play}">
+          <StackPanel>
+            <controls:PanelRow Label="Loop">
+              <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding Loop}" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Root motion">
+              <UniformGrid Rows="1">
+                <ToggleButton Classes="segment" Content="Mover" IsChecked="{Binding IsMover, Mode=OneWay}" Command="{Binding ChooseRootMotionCommand}"
+                                CommandParameter="{x:Static clips:RootMotionMode.Mover}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" />
+                <ToggleButton Classes="segment" Content="Animation" IsChecked="{Binding IsAnimation, Mode=OneWay}" Command="{Binding ChooseRootMotionCommand}"
+                                CommandParameter="{x:Static clips:RootMotionMode.Animation}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" />
+                <ToggleButton Classes="segment" Content="None" IsChecked="{Binding IsNone, Mode=OneWay}" Command="{Binding ChooseRootMotionCommand}"
+                                CommandParameter="{x:Static clips:RootMotionMode.None}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" />
+              </UniformGrid>
+            </controls:PanelRow>
+            <controls:PanelRow Label="Travels">
+              <TextBlock Text="{Binding Travels}" VerticalAlignment="Center" />
+            </controls:PanelRow>
+          </StackPanel>
+        </controls:PanelCard>
+        <controls:PanelCard Header="Tags" Icon="{x:Static shell:LucideIcons.Tag}">
+          <WrapPanel Margin="10,4">
+            <ItemsControl ItemsSource="{Binding Tags}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <Border Classes="tagChip" Margin="0,0,4,4">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                      <PathIcon Classes="tag" Data="{x:Static shell:LucideIcons.Tag}" />
+                      <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+                      <Button Classes="icon tagRemove" Command="{Binding $parent[ItemsControl].((assetClips:ClipToolViewModel)DataContext).RemoveTagCommand}"
+                              CommandParameter="{Binding}" ToolTip.Tip="Remove">
+                        <PathIcon Data="{x:Static shell:LucideIcons.Close}" />
+                      </Button>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button x:Name="AddTag" Classes="tagAdd">
+              <Button.Flyout>
+                <Flyout Placement="BottomEdgeAlignedLeft" FlyoutPresenterClasses="bare" Opening="HandleTagPickerOpening">
+                  <tags:TagPickerView />
+                </Flyout>
+              </Button.Flyout>
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
+                <TextBlock Text="Tag" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </WrapPanel>
+        </controls:PanelCard>
+        <controls:PanelCard Header="Compression" Icon="{x:Static shell:LucideIcons.Minimize}">
+          <StackPanel>
+            <controls:PanelRow Label="Preset">
+              <ComboBox ItemsSource="{Binding Presets}" SelectedItem="{Binding Compression}" HorizontalAlignment="Stretch" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Size">
+              <TextBlock Text="{Binding Size}" VerticalAlignment="Center" />
+            </controls:PanelRow>
+            <ItemsControl ItemsSource="{Binding JointOverrides}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="assetClips:ClipJointOverrideRow">
+                  <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="6" Margin="10,1">
+                    <TextBlock Text="{Binding Joint}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <Panel Grid.Column="1">
+                      <inspector:DragNumberBox Value="{Binding Multiplier}" Minimum="0" Step="0.05" />
+                      <TextBlock Text="× tolerance" Classes="faint small numberUnit" />
+                    </Panel>
+                    <Button Grid.Column="2" Classes="icon small" Command="{Binding $parent[ItemsControl].((assetClips:ClipToolViewModel)DataContext).RemoveJointOverrideCommand}"
+                            CommandParameter="{Binding Joint}" ToolTip.Tip="Remove">
+                      <PathIcon Data="{x:Static shell:LucideIcons.Close}" />
+                    </Button>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Classes="addRow" x:Name="AddJointOverride">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" />
+                  <TextBlock Text="Add joint override" />
+                </StackPanel>
+              <Button.Flyout>
+                <Flyout Placement="BottomEdgeAlignedLeft">
+                  <characters:JointPickerView DataContext="{Binding $parent[assetClips:ClipToolView].JointPicker}" Tapped="HandleJointOverrideTapped" />
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+          </StackPanel>
+        </controls:PanelCard>
+        <controls:PanelCard Header="Events" Note="{Binding Events.Count}" Icon="{x:Static shell:LucideIcons.Flag}">
+          <StackPanel>
+            <ListBox Classes="partsTree" ItemsSource="{Binding Events}" SelectedItem="{Binding SelectedEvent}">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="assetClips:ClipEventRow">
+                  <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Classes="faint small" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  </DockPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <Button Classes="addRow" Command="{Binding AddEventCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" />
+                  <TextBlock Text="Add event" />
+                </StackPanel>
+            </Button>
+            <StackPanel IsVisible="{Binding HasEvent}">
+              <controls:PanelRow Label="Tag">
+                <TextBox Text="{Binding EventName}" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Time">
+                <Panel>
+                  <inspector:DragNumberBox Value="{Binding EventTime}" Minimum="0" Step="0.01" />
+                  <TextBlock Text="s" Classes="faint small numberUnit" />
+                </Panel>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Frame">
+                <TextBlock Text="{Binding EventFrame}" VerticalAlignment="Center" />
+              </controls:PanelRow>
+              <Button Classes="addRow" Command="{Binding RemoveEventCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Delete}" />
+                  <TextBlock Text="Remove" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </StackPanel>
+        </controls:PanelCard>
+        <controls:PanelCard Header="Curves" Note="{Binding Curves.Count}" Icon="{x:Static shell:LucideIcons.Activity}">
+          <StackPanel>
+            <ListBox Classes="partsTree" ItemsSource="{Binding Curves}" SelectedItem="{Binding SelectedCurve}">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="assetClips:ClipListRow">
+                  <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Classes="faint small" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  </DockPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <Button Classes="addRow" Command="{Binding AddCurveCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" />
+                  <TextBlock Text="Add curve" />
+                </StackPanel>
+            </Button>
+            <StackPanel IsVisible="{Binding HasCurve}">
+              <controls:PanelRow Label="Name">
+                <TextBox x:Name="CurveName" Text="{Binding SelectedCurve.Name, Mode=OneWay, FallbackValue={x:Null}}" KeyDown="HandleCurveNameKeyDown" LostFocus="HandleCurveNameLostFocus" />
+              </controls:PanelRow>
+              <DockPanel Margin="10,6,10,2">
+                <Button DockPanel.Dock="Right" Classes="icon small" Click="HandleAddKeyClick" ToolTip.Tip="Add key">
+                  <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
+                </Button>
+                <TextBlock Text="{Binding KeyHeading}" Classes="muted small" VerticalAlignment="Center" />
+              </DockPanel>
+              <StackPanel IsVisible="{Binding HasKey}">
+                <controls:PanelRow Label="Time">
+                  <Panel>
+                    <inspector:DragNumberBox Value="{Binding KeyTime}" Minimum="0" Step="0.01" />
+                    <TextBlock Text="s" Classes="faint small numberUnit" />
+                  </Panel>
+                </controls:PanelRow>
+                <controls:PanelRow Label="Value">
+                  <inspector:DragNumberBox Value="{Binding KeyValue}" Step="0.01" />
+                </controls:PanelRow>
+                <controls:PanelRow Label="Shape">
+                  <UniformGrid Rows="1">
+                    <ToggleButton Classes="segment" Content="Linear" IsChecked="{Binding IsLinear, Mode=OneWay}" Command="{Binding ChooseShapeCommand}"
+                                CommandParameter="{x:Static clips:KeyShape.Linear}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" />
+                    <ToggleButton Classes="segment" Content="Smooth" IsChecked="{Binding IsSmooth, Mode=OneWay}" Command="{Binding ChooseShapeCommand}"
+                                CommandParameter="{x:Static clips:KeyShape.Smooth}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" />
+                    <ToggleButton Classes="segment" Content="Step" IsChecked="{Binding IsStep, Mode=OneWay}" Command="{Binding ChooseShapeCommand}"
+                                CommandParameter="{x:Static clips:KeyShape.Step}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" />
+                  </UniformGrid>
+                </controls:PanelRow>
+              </StackPanel>
+              <Button Classes="addRow" Command="{Binding RemoveCurveCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Delete}" />
+                  <TextBlock Text="Remove curve" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </StackPanel>
+        </controls:PanelCard>
+        <controls:PanelCard Header="Warp windows" Note="{Binding Warps.Count}" Icon="{x:Static shell:LucideIcons.Where}">
+          <StackPanel>
+            <ListBox Classes="partsTree" ItemsSource="{Binding Warps}" SelectedItem="{Binding SelectedWarp}">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="assetClips:ClipListRow">
+                  <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Classes="faint small" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  </DockPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <Button Classes="addRow" Command="{Binding AddWarpCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" />
+                  <TextBlock Text="Add warp window" />
+                </StackPanel>
+            </Button>
+            <StackPanel IsVisible="{Binding HasWarp}">
+              <controls:PanelRow Label="Joint">
+                <Button x:Name="WarpJointButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <PathIcon Classes="small muted" Data="{x:Static shell:LucideIcons.Bone}" />
+                    <TextBlock Text="{Binding WarpJoint}" VerticalAlignment="Center" />
+                  </StackPanel>
+                  <Button.Flyout>
+                    <Flyout Placement="BottomEdgeAlignedLeft">
+                      <characters:JointPickerView DataContext="{Binding $parent[assetClips:ClipToolView].JointPicker}" Tapped="HandleWarpJointTapped" />
+                    </Flyout>
+                  </Button.Flyout>
+                </Button>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Target">
+                <TextBox Text="{Binding WarpTarget}" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="From">
+                <Panel>
+                  <inspector:DragNumberBox Value="{Binding WarpFrom}" Minimum="0" Step="0.01" />
+                  <TextBlock Text="s" Classes="faint small numberUnit" />
+                </Panel>
+              </controls:PanelRow>
+              <controls:PanelRow Label="To">
+                <Panel>
+                  <inspector:DragNumberBox Value="{Binding WarpTo}" Minimum="0" Step="0.01" />
+                  <TextBlock Text="s" Classes="faint small numberUnit" />
+                </Panel>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Warps">
+                <UniformGrid Rows="1">
+                  <ToggleButton Classes="segment" Content="Position" IsChecked="{Binding IsPosition, Mode=OneWay}" Command="{Binding ChooseWarpsCommand}"
+                                CommandParameter="{x:Static clips:WarpChannels.Position}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" />
+                  <ToggleButton Classes="segment" Content="Both" IsChecked="{Binding IsBoth, Mode=OneWay}" Command="{Binding ChooseWarpsCommand}"
+                                CommandParameter="{x:Static clips:WarpChannels.Both}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" />
+                  <ToggleButton Classes="segment" Content="Rotation" IsChecked="{Binding IsRotation, Mode=OneWay}" Command="{Binding ChooseWarpsCommand}"
+                                CommandParameter="{x:Static clips:WarpChannels.Rotation}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" />
+                </UniformGrid>
+              </controls:PanelRow>
+              <Button Classes="addRow" Command="{Binding RemoveWarpCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Delete}" />
+                  <TextBlock Text="Remove" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </StackPanel>
+        </controls:PanelCard>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

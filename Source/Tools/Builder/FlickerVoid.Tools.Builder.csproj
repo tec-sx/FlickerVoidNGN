@@ -19,4 +19,10 @@
     <ProjectReference Include="../../Engine/Rendering/FlickerVoid.Engine.Rendering.csproj" />
     <ProjectReference Include="../ShaderCompiler/FlickerVoid.Tools.ShaderCompiler.csproj" />
   </ItemGroup>
+  <!-- meshoptimizer, whose simplifier makes levels of detail, built on the first build; MeshOptimizerNative finds it in artifacts/native. -->
+  <PropertyGroup>
+    <NativeLibraryName>MeshOptimizer</NativeLibraryName>
+    <NativeLibraryFile>meshoptimizer</NativeLibraryFile>
+  </PropertyGroup>
+  <Import Project="../../Native/Native.targets" />
 </Project>

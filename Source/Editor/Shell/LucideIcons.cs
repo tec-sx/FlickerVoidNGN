@@ -39,6 +39,14 @@ public static class LucideIcons
     public static Geometry Materials { get; } = Parse("M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z M13 6.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0z M17 10.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0z M6 12.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0z M8 7.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0z");
     public static Geometry GameView { get; } = Parse("M6 11L10 11 M8 9L8 13 M15 12L15.01 12 M18 10L18.01 10 M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z");
     public static Geometry Add { get; } = Parse("M5 12h14 M12 5v14");
+
+    public static Geometry Triangle { get; } = Parse("M13.73 4a2 2 0 0 0-3.46 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z");
+
+    public static Geometry Percent { get; } = Parse("M19 5 5 19 M4 6.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0 M15 17.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0");
+
+    public static Geometry Crosshair { get; } = Parse("M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0 M22 12h-4 M6 12H2 M12 6V2 M12 22v-4");
+
+    public static Geometry CirclePlus { get; } = Parse("M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0 M8 12h8 M12 8v8");
     public static Geometry Remove { get; } = Parse("M5 12h14");
     public static Geometry Swap { get; } = Parse("M21 16l-4 4-4-4 M17 20V4 M3 8l4-4 4 4 M7 4v16");
     public static Geometry Close { get; } = Parse("M18 6 6 18 M6 6l12 12");
@@ -218,7 +226,17 @@ public static class LucideIcons
     public static Geometry Info { get; } = Parse("M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0z M12 16v-4 M12 8h.01");
     public static Geometry UsedBy { get; } = Parse("M3 19V5 M13 6l-6 6 6 6 M7 12h14");
     public static Geometry Uses { get; } = Parse("M17 12H3 M11 18l6-6-6-6 M21 5v14");
+    public static Geometry Person { get; } = Parse("M11 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0z M9 20l3-6 3 6 M6 8l6 2 6-2 M12 10v4");
+    public static Geometry Quadruped { get; } = Parse("M9 4a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z M16 8a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z M18 16a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z");
+    public static Geometry Volant { get; } = Parse("M16 7h.01 M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20 M20 7l2 .5-2 .5 M10 18v3 M14 17.75V21 M7 18a6 6 0 0 0 3.84-10.61");
+    public static Geometry Film { get; } = Parse("M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z M7 3v18 M3 7.5h4 M3 12h18 M3 16.5h4 M17 3v18 M17 7.5h4 M17 16.5h4");
+    public static Geometry ChartScatter { get; } = Parse("M7.5 6.5a1 1 0 1 0 0 2a1 1 0 1 0 0 -2z M18.5 4.5a1 1 0 1 0 0 2a1 1 0 1 0 0 -2z M11.5 10.5a1 1 0 1 0 0 2a1 1 0 1 0 0 -2z M7.5 15.5a1 1 0 1 0 0 2a1 1 0 1 0 0 -2z M17.5 13.5a1 1 0 1 0 0 2a1 1 0 1 0 0 -2z M3 3v16a2 2 0 0 0 2 2h16");
+    public static Geometry Shrink { get; } = Parse("M15 15L21 21 M15 15V19.8 M15 15H19.8 M9 19.8V15 M9 15H4.2 M9 15L3 21 M15 4.2V9 M15 9H19.8 M15 9L21 3 M9 4.2V9 M9 9H4.2 M9 9L3 3");
     public static Geometry Bone { get; } = Parse("M17 10c.7-.7 1.69 0 2.5 0a2.5 2.5 0 1 0 0-5 .5.5 0 0 1-.5-.5 2.5 2.5 0 1 0-5 0c0 .81.7 1.8 0 2.5l-7 7c-.7.7-1.69 0-2.5 0a2.5 2.5 0 0 0 0 5c.28 0 .5.22.5.5a2.5 2.5 0 1 0 5 0c0-.81-.7-1.8 0-2.5Z");
+    public static Geometry Gauge { get; } = Parse("m12 14 4-4 M3.34 19a10 10 0 1 1 17.32 0");
+    public static Geometry Columns { get; } = Parse("M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M12 3v18");
+    public static Geometry Ghost { get; } = Parse("M9 10h.01 M15 10h.01 M12 2a8 8 0 0 0-8 8v12l3-3 2.5 2.5L12 19l2.5 2.5L17 19l3 3V10a8 8 0 0 0-8-8z");
+    public static Geometry Flame { get; } = Parse("M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z");
     public static Geometry Turntable { get; } = Parse("M16.466 7.5C15.643 4.237 13.952 2 12 2 9.239 2 7 6.477 7 12s2.239 10 5 10c.342 0 .677-.069 1-.2 M15.194 13.707l3.814 1.86-1.86 3.814 M19 15.57c-1.804.885-4.274 1.43-7 1.43-5.523 0-10-2.239-10-5s4.477-5 10-5c4.838 0 8.873 1.718 9.8 4");
     public static Geometry Takes { get; } = Parse("M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M7 3v18 M3 7.5h4 M3 12h18 M3 16.5h4 M17 3v18 M17 7.5h4 M17 16.5h4");
 
@@ -419,6 +437,16 @@ public static class LucideIcons
         [nameof(UsedBy)] = UsedBy,
         [nameof(Uses)] = Uses,
         [nameof(Bone)] = Bone,
+        [nameof(ChartScatter)] = ChartScatter,
+        [nameof(Shrink)] = Shrink,
+        [nameof(Gauge)] = Gauge,
+        [nameof(Columns)] = Columns,
+        [nameof(Ghost)] = Ghost,
+        [nameof(Flame)] = Flame,
+        [nameof(Person)] = Person,
+        [nameof(Quadruped)] = Quadruped,
+        [nameof(Volant)] = Volant,
+        [nameof(Film)] = Film,
         [nameof(Turntable)] = Turntable,
         [nameof(Takes)] = Takes,
     }.ToFrozenDictionary();

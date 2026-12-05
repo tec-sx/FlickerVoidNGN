@@ -13,7 +13,7 @@ public static class ClipBinary
     public const string BuiltSuffix = ".bin";
 
     private const uint Magic = 0x504C4346;
-    private const int Version = 1;
+    private const int Version = 2;
 
     public static void Write(Clip clip, Stream stream)
     {
@@ -73,6 +73,7 @@ public static class ClipBinary
         {
             writer.Write(curve.Name);
             WriteArray<float>(writer, curve.Values);
+            WriteArray<int>(writer, curve.Frames);
         }
 
         writer.Write(clip.Tags.Length);
@@ -82,20 +83,21 @@ public static class ClipBinary
         }
     }
 
+    /// <summary>The clip's length in seconds, read from its header alone, as a list of clips shows it.</summary>
+    public static float ReadDuration(Stream stream)
+    {
+        using BinaryReader reader = new(stream, Encoding.UTF8, leaveOpen: true);
+        ReadHeader(reader);
+        reader.ReadString();
+        float frameRate = reader.ReadSingle();
+        int frameCount = reader.ReadInt32();
+        return (frameCount - 1) / frameRate;
+    }
+
     public static Clip Read(Stream stream)
     {
         using BinaryReader reader = new(stream, Encoding.UTF8, leaveOpen: true);
-        if (reader.ReadUInt32() != Magic)
-        {
-            throw new InvalidDataException("Not a clip.");
-        }
-
-        int version = reader.ReadInt32();
-        if (version != Version)
-        {
-            throw new InvalidDataException($"The clip is version {version}; this engine reads version {Version}. Build the content again.");
-        }
-
+        ReadHeader(reader);
         string name = reader.ReadString();
         float frameRate = reader.ReadSingle();
         int frameCount = reader.ReadInt32();
@@ -155,7 +157,8 @@ public static class ClipBinary
         {
             string curveName = reader.ReadString();
             float[] values = ReadArray<float>(reader);
-            curves[index] = new ClipCurve(curveName, values);
+            int[] frames = ReadArray<int>(reader);
+            curves[index] = new ClipCurve(curveName, values) { Frames = frames };
         }
 
         string[] tags = new string[reader.ReadInt32()];
@@ -208,5 +211,19 @@ public static class ClipBinary
         Span<byte> bytes = MemoryMarshal.AsBytes(items.AsSpan());
         reader.BaseStream.ReadExactly(bytes);
         return items;
+    }
+
+    private static void ReadHeader(BinaryReader reader)
+    {
+        if (reader.ReadUInt32() != Magic)
+        {
+            throw new InvalidDataException("Not a clip.");
+        }
+
+        int version = reader.ReadInt32();
+        if (version != Version)
+        {
+            throw new InvalidDataException($"The clip is version {version}; this engine reads version {Version}. Build the content again.");
+        }
     }
 }

@@ -88,6 +88,37 @@ public sealed class ModelImporterTests : IDisposable
     }
 
     [Fact]
+    public void AddsASimplifiedLevelOfEachPartForEachShareTheSettingsKeep()
+    {
+        _files.WithGlb("Hero.glb", static model => model.WithRoof().WithNodes("Hero", "Body"));
+        _files.WithSettings("Hero.glb", """{ "lods": [0.5, 0.25] }""");
+        AssetBuilder builder = _files.Build();
+
+        _files.BuildAll(builder);
+
+        ModelData model = _files.ReadOutput("Hero.fvmodel");
+        model.Parts.Select(static part => part.Nodes[0]).Should().Equal("Body", "Body_LOD1", "Body_LOD2");
+        IReadOnlyList<IReadOnlyList<string>> nodes = [.. model.Parts.Select(static part => part.Nodes)];
+        MeshLods.Plan(nodes).Count.Should().Be(3);
+    }
+
+    [Fact]
+    public void NamesAnUnnamedPartSoItsSimplifiedLevelTakesItsPlace()
+    {
+        _files.WithGlb("Crate.glb", static model => model.WithRoof());
+        _files.WithSettings("Crate.glb", """{ "lods": [0.5] }""");
+        AssetBuilder builder = _files.Build();
+
+        _files.BuildAll(builder);
+
+        ModelData model = _files.ReadOutput("Crate.fvmodel");
+        IReadOnlyList<IReadOnlyList<string>> nodes = [.. model.Parts.Select(static part => part.Nodes)];
+        MeshLevels levels = MeshLods.Plan(nodes);
+        levels.PartsAt(0).ToArray().Should().Equal(0);
+        levels.PartsAt(1).ToArray().Should().Equal(1);
+    }
+
+    [Fact]
     public void ScalesTheModelSkipsTakesAndNamesTheSkeletonAsTheSettingsSay()
     {
         _files.WithGlb("Worker.glb", static model => model.WithQuad(1).WithMovingJoint(Vector3.Zero, Vector3.UnitX, 1));

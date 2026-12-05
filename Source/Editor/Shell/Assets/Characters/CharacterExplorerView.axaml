@@ -1,0 +1,82 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="using:FlickerVoid.Editor"
+             xmlns:characters="using:FlickerVoid.Editor.Assets.Characters"
+             xmlns:controls="using:FlickerVoid.Editor.Controls"
+             xmlns:assets="using:FlickerVoid.Editor.Assets"
+             x:Class="FlickerVoid.Editor.Assets.Characters.CharacterExplorerView"
+             x:DataType="characters:CharacterToolViewModel">
+  <!-- The character's explorer (board 1): its animations by folder, its skeleton's joints or its parts and sockets, chosen on the rail. -->
+  <DockPanel>
+    <Border DockPanel.Dock="Left" Classes="rail">
+      <ListBox Classes="rail" ItemsSource="{Binding ExplorerSections}" SelectedItem="{Binding ExplorerSection}" ScrollViewer.VerticalScrollBarVisibility="Hidden">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="characters:CharacterExplorerSection">
+            <PathIcon Data="{Binding Converter={x:Static characters:CharacterExplorerSectionIcons.Icon}}" ToolTip.Tip="{Binding}" />
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Border>
+    <Panel>
+      <DockPanel IsVisible="{Binding IsAnimationsShown}">
+        <controls:SearchBox DockPanel.Dock="Top" Classes="row" Text="{Binding Explorer.Filter}" PlaceholderText="Filter animations" />
+        <ListBox Classes="partsTree" ItemsSource="{Binding Explorer.Items}" SelectedItem="{Binding Explorer.Selected}">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="characters:CharacterExplorerItem">
+              <DockPanel Margin="{Binding Depth, Converter={x:Static shell:TreeIndent.FromLevel}}">
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Classes="faint small" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                  <Panel>
+                    <PathIcon Classes="small muted" Data="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" IsVisible="{Binding IsFolder}" />
+                    <PathIcon Classes="small" Data="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" IsVisible="{Binding !IsFolder}"
+                              Foreground="{Binding Path, Converter={x:Static assets:AssetTypeLooks.PathBrush}}" />
+                  </Panel>
+                  <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+              </DockPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+      <ListBox Classes="partsTree" ItemsSource="{Binding Joints}" IsVisible="{Binding IsSkeletonShown}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="characters:CharacterExplorerItem">
+            <StackPanel Orientation="Horizontal" Spacing="7" Margin="{Binding Depth, Converter={x:Static shell:TreeIndent.FromLevel}}">
+              <PathIcon Classes="small muted" Data="{x:Static shell:LucideIcons.Bone}" />
+              <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <DockPanel IsVisible="{Binding IsPartsShown}">
+        <StackPanel DockPanel.Dock="Bottom">
+          <Button Classes="addRow" Command="{Binding Parts.AddPartCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" />
+              <TextBlock Text="Add part" />
+            </StackPanel>
+          </Button>
+          <Button Classes="addRow" Command="{Binding Parts.AddSocketCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" />
+              <TextBlock Text="Add socket" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+        <ListBox Classes="partsTree" ItemsSource="{Binding Parts.Rows}" SelectedItem="{Binding Parts.Selected}">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="characters:CharacterPartItem">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Classes="faint small" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                  <PathIcon Classes="small muted" Data="{x:Static shell:LucideIcons.Cube}" />
+                  <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+              </DockPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+    </Panel>
+  </DockPanel>
+</UserControl>

@@ -37,7 +37,7 @@ public sealed class AssetBrowserViewModelTests : IDisposable
 
         browser.SelectedFilter = browser.Filters.Single(static filter => filter.Label == "Art");
 
-        browser.Filters.Select(static filter => filter.Label).Should().Equal("All", "Scenes", "Art", "Light", "Sound", "Data", "Code");
+        browser.Filters.Select(static filter => filter.Label).Should().Equal("All", "Scenes", "Art", "Animation", "Light", "Sound", "Data", "Code");
         browser.Assets.Select(static asset => asset.Path).Should().Equal("Room.glb", "Wall.fvmat");
         browser.Filters[0].IsAll.Should().BeTrue();
         browser.Filters[1].Color.Should().Be(AssetTypes.Scene.Color);
@@ -256,7 +256,21 @@ public sealed class AssetBrowserViewModelTests : IDisposable
         AssetBrowserViewModel browser = _builder.Build();
 
         browser.NewChoices.Select(static choice => $"{choice.Group}/{choice.Name}").Should()
-            .Equal("/Folder", "/Scene", "/Vehicle", "/Building", "/Prop", "/Tree", "Look/Material", "Look/Mood", "Look/Environment", "Look/Lens", "Look/Canvas", "Flow/Flow Graph", "Sound/Music", "Sound/Ambience", "Sound/Mix");
+            .Equal("/Folder", "/Scene", "/Character", "/Vehicle", "/Building", "/Prop", "/Tree", "Look/Material", "Look/Mood", "Look/Environment", "Look/Lens", "Look/Canvas", "Flow/Flow Graph", "Sound/Music", "Sound/Ambience", "Sound/Mix");
+    }
+
+    [Fact]
+    public void NewCharacterOpensThePopoverAndSelectsTheCharacterItMakes()
+    {
+        AssetBrowserViewModel browser = _builder.WithEngineSkeletons().WithFile("Characters/Note.txt", "").Build();
+        browser.SelectedFolder = browser.Folders[0].Children.First(static folder => folder.Name == "Characters");
+
+        browser.NewChoices.Single(static choice => choice.Name == "Character").Run();
+        browser.NewCharacter!.Create();
+
+        browser.NewCharacter.Should().BeNull();
+        browser.SelectedAsset!.Path.Should().Be("Characters/New Humanoid.fvcharacter");
+        browser.SelectedAsset.Type.Should().Be(AssetTypes.Character);
     }
 
     [Fact]

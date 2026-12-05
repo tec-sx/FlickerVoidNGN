@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:assets="using:FlickerVoid.Editor.Assets"
              xmlns:scenes="using:FlickerVoid.Editor.Core.Scenes"
              xmlns:shell="using:FlickerVoid.Editor"
              x:Class="FlickerVoid.Editor.Scenes.SceneTreeRow"
@@ -8,7 +9,7 @@
        far right, under the pointer or on the selected row, the button that reveals what is nested under the entity and the eye
        that hides it in the editor's views (a hidden entity keeps its struck eye). -->
   <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" Background="Transparent">
-    <PathIcon Data="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" Margin="0,0,6,0"
+    <PathIcon Data="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" Foreground="{Binding Icon, Converter={x:Static assets:IconTint.ByName}}" Margin="0,0,6,0"
               Classes="outlineIcon" Classes.folder="{Binding IsFolder}" Classes.hidden="{Binding IsHidden}" />
     <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                Classes="outlineName" Classes.folder="{Binding IsFolder}" Classes.nested="{Binding IsNested}" Classes.hidden="{Binding IsHidden}" />

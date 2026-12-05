@@ -1,6 +1,11 @@
+using System.Numerics;
+
 using Arch.Core;
 
 using FlickerVoid.Editor.Core.Scenes;
+using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.Engine.Animation.Compression;
+using FlickerVoid.Engine.Animation.Skeletons;
 
 using FlickerVoid.Engine.Runtime.Content;
 using FlickerVoid.Engine.Runtime.Loop;
@@ -13,6 +18,9 @@ namespace FlickerVoid.Editor.Core.Tests.Scenes;
 /// <summary>Builds the edited scene over scene files in a temporary content folder.</summary>
 internal sealed class EditorSceneTestsBuilder : IDisposable
 {
+    /// <summary>A model whose rig has a root and a bone a metre above it, which its Slide take moves a metre along X over a second.</summary>
+    public const string Slider = "Slider.glb";
+
     private readonly string _contentFolder;
 
     public EditorSceneTestsBuilder()
@@ -42,6 +50,32 @@ internal sealed class EditorSceneTestsBuilder : IDisposable
         string folder = Path.GetDirectoryName(fullPath)!;
         Directory.CreateDirectory(folder);
         File.WriteAllText(fullPath, text);
+        return this;
+    }
+
+    /// <summary>Writes <see cref="Slider"/>'s rig, as the content build would.</summary>
+    public EditorSceneTestsBuilder WithSlider()
+    {
+        string[] joints = ["root", "bone"];
+        int[] parents = [-1, 0];
+        JointTransform[] rest = [JointTransform.Identity, JointTransform.Identity with { Translation = Vector3.UnitY }];
+        const int frameCount = 31;
+        JointTransform[] frames = new JointTransform[frameCount * joints.Length];
+        for (int frame = 0; frame < frameCount; frame++)
+        {
+            Vector3 moved = new(frame / 30f, 1, 0);
+            frames[frame * joints.Length] = rest[0];
+            frames[(frame * joints.Length) + 1] = rest[1] with { Translation = moved };
+        }
+
+        RawClip raw = new() { Name = "Slide", FrameRate = 30, FrameCount = frameCount, Joints = joints, Parents = parents, Rest = rest, Frames = frames };
+        ClipOptions options = new() { RootMotion = RootMotionMode.None, Compression = CompressionSettings.Fine };
+        Clip slide = ClipCompressor.Compress(raw, options);
+        JointTransform[] inverseBinds = [JointTransform.Identity, rest[1].Inverse()];
+        Rig rig = new() { Names = joints, Parents = parents, Rest = rest, InverseBinds = inverseBinds, Takes = [slide], Radii = [0, 0.5f] };
+        string path = Path.Combine(_contentFolder, Rig.GetPath(Slider));
+        using FileStream stream = File.Create(path);
+        RigFile.Write(rig, stream);
         return this;
     }
 

@@ -1,0 +1,158 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="using:FlickerVoid.Editor"
+             xmlns:assetClips="using:FlickerVoid.Editor.Assets.Clips"
+             xmlns:controls="using:FlickerVoid.Editor.Controls"
+             xmlns:timelines="using:FlickerVoid.Editor.Controls.Timelines"
+             xmlns:inspector="using:FlickerVoid.Editor.Inspector"
+             x:Class="FlickerVoid.Editor.Assets.Clips.CompressionPresetView"
+             x:DataType="assetClips:ClipCompressionViewModel">
+  <!-- The Preset tab (board 7): the chosen preset's tolerance, joint masks, keys and the clips it applies to, then the clip's
+       figures with it. The engine's presets show theirs without edits. -->
+  <DockPanel>
+    <DockPanel DockPanel.Dock="Top" Margin="10,8">
+      <Border DockPanel.Dock="Right" Classes="tagChip" VerticalAlignment="Center">
+        <TextBlock Text="{Binding Selected.Clips, StringFormat='{}{0} clips', FallbackValue=''}" Classes="small" />
+      </Border>
+      <PathIcon DockPanel.Dock="Left" Data="{x:Static shell:LucideIcons.Gauge}" Margin="0,0,8,0" />
+      <StackPanel>
+        <TextBlock Text="{Binding Preset.Name, FallbackValue=''}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+        <TextBlock Text="compression preset" Classes="faint small" />
+      </StackPanel>
+    </DockPanel>
+    <ScrollViewer>
+      <StackPanel>
+        <StackPanel DataContext="{Binding Preset}" x:DataType="assetClips:CompressionPresetViewModel" IsEnabled="{Binding IsEditable}">
+          <controls:PanelCard Header="Tolerance" Icon="{x:Static shell:LucideIcons.Ruler}">
+            <StackPanel>
+              <controls:PanelRow Label="Largest error">
+                <Panel>
+                  <inspector:DragNumberBox Value="{Binding LargestError}" Minimum="0.01" Step="0.05" />
+                  <TextBlock Text="mm" Classes="faint small numberUnit" />
+                </Panel>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Measured at">
+                <Panel>
+                  <inspector:DragNumberBox Value="{Binding MeasuredAt}" Minimum="0.1" Step="0.5" />
+                  <TextBlock Text="cm from the joint" Classes="faint small numberUnit" />
+                </Panel>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Rotation">
+                <Panel>
+                  <inspector:DragNumberBox Value="{Binding Rotation}" Minimum="0" Step="0.01" />
+                  <TextBlock Text="°" Classes="faint small numberUnit" />
+                </Panel>
+              </controls:PanelRow>
+            </StackPanel>
+          </controls:PanelCard>
+          <controls:PanelCard Header="Joint masks" Note="{Binding Masks.Count}" Icon="{x:Static shell:LucideIcons.Bone}">
+            <StackPanel>
+              <Grid ColumnDefinitions="*,*,Auto" Margin="10,2">
+                <TextBlock Text="Mask" Classes="faint small" />
+                <TextBlock Grid.Column="1" Text="Tolerance" Classes="faint small" />
+              </Grid>
+              <ItemsControl ItemsSource="{Binding Masks}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="assetClips:PresetMaskViewModel">
+                    <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="6" Margin="10,1">
+                      <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                      <Panel Grid.Column="1">
+                        <inspector:DragNumberBox Value="{Binding Multiplier}" Minimum="0" Step="0.05" />
+                        <TextBlock Text="×" Classes="faint small numberUnit" />
+                      </Panel>
+                      <Button Grid.Column="2" Classes="icon small" Command="{Binding $parent[ItemsControl].((assetClips:CompressionPresetViewModel)DataContext).RemoveMaskCommand}"
+                              CommandParameter="{Binding Name}" ToolTip.Tip="Remove">
+                        <PathIcon Data="{x:Static shell:LucideIcons.Close}" />
+                      </Button>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Button Classes="addRow" x:Name="AddMask">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" />
+                  <TextBlock Text="Add mask" />
+                </StackPanel>
+                <Button.Flyout>
+                  <Flyout Placement="BottomEdgeAlignedLeft">
+                    <StackPanel Width="200" Spacing="2">
+                      <ItemsControl ItemsSource="{Binding MaskChoices}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="x:String">
+                            <Button Classes="listRow" Content="{Binding}" HorizontalAlignment="Stretch" Click="HandleMaskChosen" />
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <TextBox x:Name="MaskName" Watermark="Mask" KeyDown="HandleMaskKeyDown" />
+                    </StackPanel>
+                  </Flyout>
+                </Button.Flyout>
+              </Button>
+            </StackPanel>
+          </controls:PanelCard>
+          <controls:PanelCard Header="Keys" Icon="{x:Static shell:LucideIcons.Key}">
+            <StackPanel>
+              <controls:PanelRow Label="Rate">
+                <timelines:ButtonGroup SelectedIndex="{Binding RateIndex, Mode=TwoWay}" HorizontalAlignment="Stretch">
+                  <ListBoxItem Content="Source" />
+                  <ListBoxItem Content="30" />
+                  <ListBoxItem Content="15" />
+                </timelines:ButtonGroup>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Remove keys">
+                <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding RemoveKeys}" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Drop constant">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding DropConstant}" />
+                  <TextBlock Text="{Binding $parent[UserControl].((assetClips:ClipCompressionViewModel)DataContext).StillText, FallbackValue=''}" Classes="faint" VerticalAlignment="Center" />
+                </StackPanel>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Curves">
+                <timelines:ButtonGroup SelectedIndex="{Binding CurvesIndex, Mode=TwoWay}" HorizontalAlignment="Stretch">
+                  <ListBoxItem Content="Keep" />
+                  <ListBoxItem Content="Reduce" />
+                </timelines:ButtonGroup>
+              </controls:PanelRow>
+            </StackPanel>
+          </controls:PanelCard>
+          <controls:PanelCard Header="Applies to" Note="{Binding AppliesTo.Count}" Icon="{x:Static shell:LucideIcons.Filter}">
+            <StackPanel>
+              <ItemsControl ItemsSource="{Binding AppliesTo}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <DockPanel Margin="10,1">
+                      <Button DockPanel.Dock="Right" Classes="icon small" Command="{Binding $parent[ItemsControl].((assetClips:CompressionPresetViewModel)DataContext).RemoveAppliesToCommand}"
+                              CommandParameter="{Binding}" ToolTip.Tip="Remove">
+                        <PathIcon Data="{x:Static shell:LucideIcons.Close}" />
+                      </Button>
+                      <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Folder}" Margin="0,0,8,0" />
+                      <TextBlock Text="{Binding}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <DockPanel Margin="10,2">
+                <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" Margin="0,0,8,0" />
+                <TextBox Watermark="Add folder or tag" KeyDown="HandleAppliesToKeyDown" />
+              </DockPanel>
+            </StackPanel>
+          </controls:PanelCard>
+        </StackPanel>
+        <controls:PanelCard Header="{Binding ClipName}" Icon="{x:Static shell:LucideIcons.Film}">
+          <StackPanel>
+            <controls:PanelRow Label="Size">
+              <TextBlock Text="{Binding SizeText}" VerticalAlignment="Center" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Largest error">
+              <TextBlock Text="{Binding ErrorText}" VerticalAlignment="Center" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Keys kept">
+              <TextBlock Text="{Binding KeysText}" VerticalAlignment="Center" />
+            </controls:PanelRow>
+          </StackPanel>
+        </controls:PanelCard>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

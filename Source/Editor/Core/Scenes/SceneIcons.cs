@@ -13,6 +13,7 @@ public static class SceneIcons
         ("camera", "Camera"),
         ("protagonist", "Character"),
         ("characterMover", "Character"),
+        ("character", "Character"),
         ("pointLight", "PointLight"),
         ("spotLight", "SpotLight"),
         ("irradianceVolume", "Probe"),

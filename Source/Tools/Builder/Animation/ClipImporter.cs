@@ -3,6 +3,7 @@ using System.Text.Json;
 using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Compression;
 using FlickerVoid.Engine.Animation.Serialization;
+using FlickerVoid.Engine.Animation.Skeletons;
 using FlickerVoid.Engine.Rendering.Meshes;
 using FlickerVoid.Tools.Builder.Importing;
 using FlickerVoid.Tools.Builder.Models;
@@ -20,7 +21,7 @@ public sealed class ClipImporter : IAssetImporter
 {
     public string Name => "Clip";
 
-    public int Version => 2;
+    public int Version => 4;
 
     public IReadOnlyList<string> Extensions { get; } = [ClipFile.Extension];
 
@@ -51,11 +52,84 @@ public sealed class ClipImporter : IAssetImporter
         ModelImportSettings settings = ModelImporter.ReadSettings(settingsPath);
         ModelRoot root = GltfImporter.Open(modelPath);
         RawClip raw = GltfImporter.ImportTake(root, take, settings.Scale);
-        ClipOptions options = file.ToOptions();
+        CompressionSettings? preset = ReadPreset(context, file, settings.Skeleton);
+        ClipOptions options = file.ToOptions(preset);
         Clip clip = ClipCompressor.Compress(raw, options);
         string outputPath = context.SourcePath + ClipBinary.BuiltSuffix;
         string fullOutputPath = context.GetOutputPath(outputPath);
         using FileStream output = File.Create(fullOutputPath);
         ClipBinary.Write(clip, output);
+    }
+
+    /// <summary>
+    /// The preset file the clip names, or for a clip naming none the first preset file in the content (by path) that applies to
+    /// it, with its masks' joints from the skeleton; null for one of the engine's presets.
+    /// </summary>
+    private static CompressionSettings? ReadPreset(AssetImportContext context, ClipFile file, string skeletonPath)
+    {
+        string? presetPath = null;
+        if (file.NamesPresetFile)
+        {
+            presetPath = file.Compression;
+        }
+        else if (file.Compression.Length == 0)
+        {
+            presetPath = FindApplying(context, file);
+        }
+
+        if (presetPath is null)
+        {
+            return null;
+        }
+
+        string fullPath = context.GetSourceFullPath(presetPath);
+        context.AddDependency(fullPath);
+        CompressionPresetFile preset = ReadJson(fullPath, AnimationJsonContext.Default.CompressionPresetFile);
+        Skeleton? skeleton = ReadSkeleton(context, skeletonPath);
+        string name = Path.GetFileNameWithoutExtension(presetPath);
+        return preset.ToSettings(name, mask => skeleton?.FindMaskJoints(mask) ?? []);
+    }
+
+    private static string? FindApplying(AssetImportContext context, ClipFile file)
+    {
+        string root = context.GetSourceFullPath("");
+        string[] presets = Directory.GetFiles(root, "*" + CompressionPresetFile.Extension, SearchOption.AllDirectories);
+        Array.Sort(presets, StringComparer.Ordinal);
+        context.AddDependencyOnEvery(CompressionPresetFile.Extension);
+        foreach (string fullPath in presets)
+        {
+            CompressionPresetFile preset = ReadJson(fullPath, AnimationJsonContext.Default.CompressionPresetFile);
+            if (preset.AppliesToClip(context.SourcePath, file.Tags))
+            {
+                string relative = Path.GetRelativePath(root, fullPath);
+                return relative.Replace('\\', '/');
+            }
+        }
+
+        return null;
+    }
+
+    private static Skeleton? ReadSkeleton(AssetImportContext context, string path)
+    {
+        if (path.Length == 0)
+        {
+            return null;
+        }
+
+        string fullPath = context.GetSourceFullPath(path);
+        if (!File.Exists(fullPath))
+        {
+            return null;
+        }
+
+        context.AddDependency(fullPath);
+        SkeletonFile skeleton = ReadJson(fullPath, AnimationJsonContext.Default.SkeletonFile);
+        return Skeleton.FromFile(skeleton);
+    }
+
+    private static T ReadJson<T>(string fullPath, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type)
+    {
+        using FileStream input = File.OpenRead(fullPath);
+        return JsonSerializer.Deserialize(input, type) ?? throw new InvalidDataException($"{fullPath} is empty.");
     }
 }

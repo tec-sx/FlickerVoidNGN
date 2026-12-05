@@ -1,0 +1,46 @@
+using System.Globalization;
+using System.Text.Json;
+
+using FlickerVoid.Engine.Animation.BlendSpaces;
+using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.Engine.Animation.Serialization;
+using FlickerVoid.Engine.Runtime.Content;
+
+namespace FlickerVoid.Editor.Assets.Characters;
+
+/// <summary>What a list of animations shows of a clip or blend space: whether it loops, and its length or how many clips it blends.</summary>
+public readonly record struct ClipSummary(bool IsLoop, string Detail)
+{
+    /// <summary>Reads the file, and the built clip's header beside it for its length; a file that can't be read shows nothing.</summary>
+    public static ClipSummary Read(IContentManager content, string path)
+    {
+        try
+        {
+            if (path.EndsWith(BlendSpaceFile.Extension, StringComparison.OrdinalIgnoreCase))
+            {
+                BlendSpaceFile blend = content.Load(path, AnimationJsonContext.Default.BlendSpaceFile);
+                return new ClipSummary(true, $"{blend.Examples.Count} clips");
+            }
+
+            ClipFile clip = content.Load(path, AnimationJsonContext.Default.ClipFile);
+            return new ClipSummary(clip.Loop, ReadLength(content, path));
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or JsonException)
+        {
+            return new ClipSummary(false, "");
+        }
+    }
+
+    private static string ReadLength(IContentManager content, string path)
+    {
+        string built = content.GetFullPath(path + ".bin");
+        if (!File.Exists(built))
+        {
+            return "";
+        }
+
+        using FileStream stream = File.OpenRead(built);
+        float duration = ClipBinary.ReadDuration(stream);
+        return string.Create(CultureInfo.InvariantCulture, $"{duration:0.00} s");
+    }
+}

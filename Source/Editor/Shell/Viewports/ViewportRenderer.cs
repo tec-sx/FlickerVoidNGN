@@ -113,6 +113,17 @@ internal sealed class ViewportRenderer : IDisposable
         set => _grid.Visible = value;
     }
 
+    /// <summary>The grid's cell in metres; every tenth line is drawn stronger.</summary>
+    public float GridSize
+    {
+        get => _grid.CellSize;
+        set
+        {
+            _grid.CellSize = value;
+            _grid.MajorCellSize = value * 10;
+        }
+    }
+
     /// <summary>Whether the scene is drawn flat, each face in one tone with a thin line round it, as a plan is.</summary>
     public bool FlatLook
     {

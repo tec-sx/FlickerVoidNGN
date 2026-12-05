@@ -347,23 +347,36 @@ public sealed partial class AnimationLibrary : IAnimationAssets, IDisposable
 
     private void HandleChanged(string fullPath)
     {
-        bool animation = fullPath.EndsWith(Rig.Extension, StringComparison.OrdinalIgnoreCase)
-            || fullPath.EndsWith(SkeletonFile.Extension, StringComparison.OrdinalIgnoreCase)
-            || fullPath.EndsWith(ClipFile.Extension, StringComparison.OrdinalIgnoreCase)
-            || fullPath.EndsWith(ClipFile.Extension + BuiltClipSuffix, StringComparison.OrdinalIgnoreCase)
-            || fullPath.EndsWith(BlendSpaceFile.Extension, StringComparison.OrdinalIgnoreCase)
-            || fullPath.EndsWith(PoseGraphFile.Extension, StringComparison.OrdinalIgnoreCase);
-        if (!animation)
+        bool clip = fullPath.EndsWith(ClipFile.Extension, StringComparison.OrdinalIgnoreCase)
+            || fullPath.EndsWith(ClipFile.Extension + BuiltClipSuffix, StringComparison.OrdinalIgnoreCase);
+        bool body = fullPath.EndsWith(Rig.Extension, StringComparison.OrdinalIgnoreCase)
+            || fullPath.EndsWith(SkeletonFile.Extension, StringComparison.OrdinalIgnoreCase);
+        bool blendSpace = fullPath.EndsWith(BlendSpaceFile.Extension, StringComparison.OrdinalIgnoreCase);
+        bool setup = fullPath.EndsWith(PoseGraphFile.Extension, StringComparison.OrdinalIgnoreCase);
+        if (!clip && !body && !blendSpace && !setup)
         {
             return;
         }
 
-        _rigs.Clear();
-        _playbacks.Clear();
-        _skeletons.Clear();
-        _clips.Clear();
+        // What was read from a file of another kind stays: an edited blend space reads none of its clips again.
+        if (body)
+        {
+            _rigs.Clear();
+            _playbacks.Clear();
+            _skeletons.Clear();
+        }
+
+        if (body || clip)
+        {
+            _clips.Clear();
+        }
+
+        if (setup)
+        {
+            _setupFiles.Clear();
+        }
+
         _blendSpaces.Clear();
-        _setupFiles.Clear();
         _setups.Clear();
         Version++;
     }

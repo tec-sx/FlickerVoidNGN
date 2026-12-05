@@ -44,6 +44,15 @@ public sealed class AssetImportContext
         _dependencies.Add(path);
     }
 
+    /// <summary>Marks a dependency on every source file of a kind, by its extension after the mark.</summary>
+    public const string EveryMarker = "*";
+
+    /// <summary>Records that the import reads every source file of the kind, such as the compression presets, so one added or removed builds it again.</summary>
+    public void AddDependencyOnEvery(string extension)
+    {
+        _dependencies.Add(EveryMarker + extension);
+    }
+
     /// <summary>Records a file outside the source folder that the import reads, such as an engine shader a game's master includes.</summary>
     public void AddEngineDependency(string fullPath)
     {

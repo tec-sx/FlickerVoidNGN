@@ -7,9 +7,9 @@ using FlickerVoid.Engine.Animation.Skeletons;
 namespace FlickerVoid.Engine.Animation.BlendSpaces;
 
 /// <summary>
-/// Builds a blend space from its file: finds the clips, places the examples (measuring from each clip's root motion where the
-/// file gives no place), copies an example at the back of a direction axis to its other end, joins the examples into faces, and
-/// works out the weights at every point of a grid over the axes.
+/// Builds a blend space from its file: finds the clips, places the examples (measuring from each clip's root motion at its rate
+/// where the file gives no place), copies an example at the back of a direction axis to its other end, joins the examples into
+/// faces, works out the weights at every point of a grid over the axes' ranges, and finds each clip's phase markers.
 /// </summary>
 internal sealed class BlendSpaceBuilder(string path, BlendSpaceFile file, IAnimationAssets assets)
 {
@@ -18,11 +18,14 @@ internal sealed class BlendSpaceBuilder(string path, BlendSpaceFile file, IAnima
 
     private readonly List<Clip> _clips = [];
     private readonly List<string> _clipPaths = [];
+    private readonly List<float> _clipRates = [];
     private readonly List<int> _exampleClips = [];
     private readonly List<float[]> _positions = [];
     private BlendSpaceAxis[] _axes = [];
     private float[] _minimum = [];
     private float[] _extent = [];
+    private float[] _exampleMinimum = [];
+    private float[] _exampleMaximum = [];
     private Vector3[] _places = [];
 
     public BlendSpace Build()
@@ -39,8 +42,26 @@ internal sealed class BlendSpaceBuilder(string path, BlendSpaceFile file, IAnima
         int[] faces = file.Faces is null ? MakeFaces() : CheckFaces(file.Faces);
         float[][] lines = MakeLines();
         (int[] gridExamples, float[] gridWeights) = MakeGrid(faces, lines);
-        float[] positions = [.. _positions.SelectMany(static position => position)];
-        return new BlendSpace(path, _axes, [.. _clips], [.. _exampleClips], positions, _minimum, _extent, lines, gridExamples, gridWeights);
+        BlendSpaceParts parts = new()
+        {
+            Axes = _axes,
+            Clips = [.. _clips],
+            ClipRates = [.. _clipRates],
+            Markers = FindMarkers(),
+            ExampleClips = [.. _exampleClips],
+            Positions = [.. _positions.SelectMany(static position => position)],
+            Faces = faces,
+            Minimum = _minimum,
+            Extent = _extent,
+            ExampleMinimum = _exampleMinimum,
+            ExampleMaximum = _exampleMaximum,
+            Lines = lines,
+            GridExamples = gridExamples,
+            GridWeights = gridWeights,
+            Sync = file.Sync,
+            RootMotion = file.RootMotion,
+        };
+        return new BlendSpace(path, parts);
     }
 
     private void CheckAxes()
@@ -70,7 +91,12 @@ internal sealed class BlendSpaceBuilder(string path, BlendSpaceFile file, IAnima
             }
         }
 
-        _axes = [.. file.Axes.Select(static axis => new BlendSpaceAxis { Name = axis.Name, Measure = axis.Measure })];
+        _axes = [.. file.Axes.Select(static axis => new BlendSpaceAxis { Name = axis.Name, Measure = axis.Measure, Minimum = axis.Minimum, Maximum = axis.Maximum })];
+        if (file.Grid is { } grid && grid.Exists(static divisions => divisions < 1))
+        {
+            throw Error("divides an axis of its grid into fewer than one part.");
+        }
+
         if (file.Examples.Count == 0)
         {
             throw Error("has no examples.");
@@ -86,7 +112,12 @@ internal sealed class BlendSpaceBuilder(string path, BlendSpaceFile file, IAnima
     {
         foreach (BlendSpaceExample example in file.Examples)
         {
-            int clipIndex = FindClip(example.Clip);
+            if (!(example.Rate > 0))
+            {
+                throw Error($"plays {example.Clip} at the rate {example.Rate}; a rate is above 0.");
+            }
+
+            int clipIndex = FindClip(example.Clip, example.Rate);
             Clip clip = _clips[clipIndex];
             if (example.Position.Count > _axes.Length)
             {
@@ -97,7 +128,7 @@ internal sealed class BlendSpaceBuilder(string path, BlendSpaceFile file, IAnima
             for (int axis = 0; axis < _axes.Length; axis++)
             {
                 float? given = axis < example.Position.Count ? example.Position[axis] : null;
-                float place = given ?? Measure(clip, _axes[axis], example.Clip);
+                float place = given ?? Measure(clip, example.Rate, _axes[axis], example.Clip);
                 if (_axes[axis].Measure == BlendSpaceMeasure.Direction)
                 {
                     place = PlaceDirection(place);
@@ -111,30 +142,40 @@ internal sealed class BlendSpaceBuilder(string path, BlendSpaceFile file, IAnima
         }
     }
 
-    private int FindClip(string clipPath)
+    /// <summary>The clip at the rate, found once for each rate it plays at.</summary>
+    private int FindClip(string clipPath, float rate)
     {
-        int index = _clipPaths.IndexOf(clipPath);
-        if (index >= 0)
+        for (int index = 0; index < _clipPaths.Count; index++)
         {
-            return index;
+            if (_clipPaths[index] == clipPath && _clipRates[index] == rate)
+            {
+                return index;
+            }
         }
 
-        Clip clip = assets.FindClip(clipPath) ?? throw Error($"plays {clipPath}, which can't be found.");
+        int known = _clipPaths.IndexOf(clipPath);
+        Clip? clip = known >= 0 ? _clips[known] : assets.FindClip(clipPath);
+        if (clip is null)
+        {
+            throw Error($"plays {clipPath}, which can't be found.");
+        }
+
         _clips.Add(clip);
         _clipPaths.Add(clipPath);
+        _clipRates.Add(rate);
         return _clips.Count - 1;
     }
 
-    private float Measure(Clip clip, BlendSpaceAxis axis, string clipPath)
+    private float Measure(Clip clip, float rate, BlendSpaceAxis axis, string clipPath)
     {
         switch (axis.Measure)
         {
             case BlendSpaceMeasure.Speed:
-                return clip.Speed;
+                return clip.Speed * rate;
             case BlendSpaceMeasure.Direction:
                 return MeasureDirection(clip);
             case BlendSpaceMeasure.Turn:
-                return float.RadiansToDegrees(clip.TurnRate);
+                return float.RadiansToDegrees(clip.TurnRate) * rate;
             case BlendSpaceMeasure.Slope:
                 return clip.Slope;
             default:
@@ -203,10 +244,13 @@ internal sealed class BlendSpaceBuilder(string path, BlendSpaceFile file, IAnima
         }
     }
 
+    /// <summary>Each axis's range: the file's, widened to hold the examples.</summary>
     private void FindRanges()
     {
         _minimum = new float[_axes.Length];
         _extent = new float[_axes.Length];
+        _exampleMinimum = new float[_axes.Length];
+        _exampleMaximum = new float[_axes.Length];
         for (int axis = 0; axis < _axes.Length; axis++)
         {
             float lowest = float.MaxValue;
@@ -225,8 +269,12 @@ internal sealed class BlendSpaceBuilder(string path, BlendSpaceFile file, IAnima
                 throw Error($"puts every example at the same place on the axis {_axes[axis].Name}.");
             }
 
-            _minimum[axis] = lowest;
-            _extent[axis] = extent;
+            _exampleMinimum[axis] = lowest;
+            _exampleMaximum[axis] = highest;
+            float minimum = MathF.Min(lowest, _axes[axis].Minimum ?? lowest);
+            float maximum = MathF.Max(highest, _axes[axis].Maximum ?? highest);
+            _minimum[axis] = minimum;
+            _extent[axis] = maximum - minimum;
         }
 
         _places = new Vector3[_positions.Count];
@@ -340,29 +388,23 @@ internal sealed class BlendSpaceBuilder(string path, BlendSpaceFile file, IAnima
     }
 
     /// <summary>
-    /// The grid's lines on each axis, from 0 to 1: one at every example's place, and between them as many as keep the lines no
-    /// further apart than a 64th of the axis for one axis, a 24th for two and a 10th for three.
+    /// The grid's lines on each axis, from 0 to 1: one at each end, one at every example's place, and between them as many as keep
+    /// the lines no further apart than the file's division of the axis, by default <see cref="BlendSpace.GetDefaultGrid"/>'s.
     /// </summary>
     private float[][] MakeLines()
     {
-        int parts;
-        switch (_axes.Length)
-        {
-            case 1:
-                parts = 64;
-                break;
-            case 2:
-                parts = 24;
-                break;
-            default:
-                parts = 10;
-                break;
-        }
-
+        int fallback = BlendSpace.GetDefaultGrid(_axes.Length);
         float[][] lines = new float[_axes.Length][];
         for (int axis = 0; axis < _axes.Length; axis++)
         {
-            List<float> places = [.. _places.Select(place => Component(place, axis)).Order()];
+            int parts = fallback;
+            if (file.Grid is { } grid && axis < grid.Count)
+            {
+                parts = grid[axis];
+            }
+
+            List<float> places = [0, .. _places.Select(place => Component(place, axis)), 1];
+            places.Sort();
             List<float> axisLines = [places[0]];
             foreach (float place in places)
             {
@@ -547,6 +589,152 @@ internal sealed class BlendSpaceBuilder(string path, BlendSpaceFile file, IAnima
         }
 
         return [.. facets];
+    }
+
+    /// <summary>Each clip's phase markers when the blend space keeps in step by phase and every clip loops; null for a clip with none.</summary>
+    private float[]?[] FindMarkers()
+    {
+        float[]?[] markers = new float[]?[_clips.Count];
+        if (file.Sync != BlendSpaceSync.Phase || !_clips.TrueForAll(static clip => clip.Loop))
+        {
+            return markers;
+        }
+
+        Dictionary<Clip, float[]?> found = [];
+        for (int clip = 0; clip < _clips.Count; clip++)
+        {
+            if (!found.TryGetValue(_clips[clip], out float[]? clipMarkers))
+            {
+                clipMarkers = MakeMarkers(_clips[clip]);
+                found[_clips[clip]] = clipMarkers;
+            }
+
+            markers[clip] = clipMarkers;
+        }
+
+        KeepCommonMarkers(markers);
+        return markers;
+    }
+
+    /// <summary>
+    /// Leaves the markers only of the clips with as many as most clips have (the fewer on a tie), so a phase falls on the same
+    /// plant in each; the others keep in step by time, as a clip without markers does.
+    /// </summary>
+    private static void KeepCommonMarkers(float[]?[] markers)
+    {
+        Dictionary<int, int> counts = [];
+        foreach (float[]? clipMarkers in markers)
+        {
+            if (clipMarkers is not null)
+            {
+                counts[clipMarkers.Length] = counts.GetValueOrDefault(clipMarkers.Length) + 1;
+            }
+        }
+
+        int common = 0;
+        int most = 0;
+        foreach ((int length, int clips) in counts)
+        {
+            if (clips > most || (clips == most && length < common))
+            {
+                common = length;
+                most = clips;
+            }
+        }
+
+        for (int clip = 0; clip < markers.Length; clip++)
+        {
+            if (markers[clip] is { } clipMarkers && clipMarkers.Length != common)
+            {
+                markers[clip] = null;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The clip's phase markers in its seconds: its foot plants' starts (not one at its start that goes on from its end) or its
+    /// events named starting with the file's phases, in time order from the one of the least name, those after it put a length
+    /// on, ending with the first a length on; null when it has none.
+    /// </summary>
+    private float[]? MakeMarkers(Clip clip)
+    {
+        List<(string Name, float Time)> found = [];
+        if (file.Phases == BlendSpaceFile.Footsteps)
+        {
+            AddFootsteps(clip, found);
+        }
+        else
+        {
+            foreach (ClipEvent clipEvent in clip.Events)
+            {
+                if (clipEvent.Name.StartsWith(file.Phases, StringComparison.Ordinal))
+                {
+                    found.Add((clipEvent.Name, Math.Clamp(clipEvent.Time, 0, clip.Duration)));
+                }
+            }
+        }
+
+        found.Sort(static (first, second) => first.Time != second.Time ? first.Time.CompareTo(second.Time) : string.CompareOrdinal(first.Name, second.Name));
+        found.RemoveAll(marker => marker.Time >= clip.Duration);
+        for (int marker = found.Count - 1; marker > 0; marker--)
+        {
+            if (found[marker].Time - found[marker - 1].Time < 1e-5f)
+            {
+                found.RemoveAt(marker);
+            }
+        }
+
+        if (found.Count == 0 || clip.Duration <= 0)
+        {
+            return null;
+        }
+
+        int first = 0;
+        for (int marker = 1; marker < found.Count; marker++)
+        {
+            if (string.CompareOrdinal(found[marker].Name, found[first].Name) < 0)
+            {
+                first = marker;
+            }
+        }
+
+        float[] markers = new float[found.Count + 1];
+        for (int marker = 0; marker < found.Count; marker++)
+        {
+            int at = (first + marker) % found.Count;
+            float time = found[at].Time;
+            if (at < first)
+            {
+                time += clip.Duration;
+            }
+
+            markers[marker] = time;
+        }
+
+        markers[^1] = markers[0] + clip.Duration;
+        return markers;
+    }
+
+    private static void AddFootsteps(Clip clip, List<(string Name, float Time)> found)
+    {
+        IReadOnlyList<ClipFootstep> steps = ClipFootsteps.Measure(clip);
+        double nearEnd = clip.Duration - (0.5 / clip.FrameRate);
+        foreach (ClipFootstep step in steps)
+        {
+            bool goesOn = false;
+            if (step.Start <= 0)
+            {
+                foreach (ClipFootstep other in steps)
+                {
+                    goesOn |= other != step && other.Side == step.Side && other.End >= nearEnd;
+                }
+            }
+
+            if (!goesOn)
+            {
+                found.Add((step.Side, (float)step.Start));
+            }
+        }
     }
 
     private static float Component(Vector3 place, int axis)

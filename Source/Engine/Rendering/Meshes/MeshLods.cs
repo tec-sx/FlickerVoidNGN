@@ -20,7 +20,7 @@ public static class MeshLods
     private const float Margin = 0.1f;
 
     /// <summary>The level the first node named with a level gives, innermost first, and that name without it; level 0 and the innermost name without one.</summary>
-    internal static int ReadLevel(IReadOnlyList<string> nodes, out string name)
+    public static int ReadLevel(IReadOnlyList<string> nodes, out string name)
     {
         foreach (string node in nodes)
         {

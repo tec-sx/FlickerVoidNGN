@@ -88,6 +88,15 @@ public sealed record EntityPreset(string Name, IReadOnlyList<string> Components,
         return new EntityPreset(name, ["transform", "prop"]) { Values = values, Icon = "Prop" };
     }
 
+    /// <summary>A character entity named after a character file in the content folder, drawing its body.</summary>
+    public static EntityPreset ForCharacter(string path)
+    {
+        string name = Path.GetFileNameWithoutExtension(path);
+        JsonEncodedText file = JsonEncodedText.Encode(path);
+        Dictionary<string, string> values = new() { ["character"] = $$"""{ "file": "{{file}}" }""" };
+        return new EntityPreset(name, ["transform", "character"]) { Values = values, Icon = "Character" };
+    }
+
     /// <summary>A building entity named after a building file in the content folder, whose parts it spawns.</summary>
     public static EntityPreset ForBuilding(string path)
     {

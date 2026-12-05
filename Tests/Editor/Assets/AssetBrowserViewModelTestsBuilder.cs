@@ -45,6 +45,18 @@ internal sealed class AssetBrowserViewModelTestsBuilder : IDisposable
     }
 
     /// <summary>A file in the project's code folder, which the browser shows as its Code root.</summary>
+    /// <summary>The engine's skeletons where a project finds them, as New character reads them.</summary>
+    public AssetBrowserViewModelTestsBuilder WithEngineSkeletons()
+    {
+        string source = Path.Combine(AppContext.BaseDirectory, "Content", "Engine", "Animation");
+        foreach (string file in Directory.GetFiles(source, "*.fvskeleton"))
+        {
+            WithFile("Engine/Animation/" + Path.GetFileName(file), File.ReadAllText(file));
+        }
+
+        return this;
+    }
+
     public AssetBrowserViewModelTestsBuilder WithCodeFile(string path, string text = "")
     {
         return WithFile(Path.Combine(CodeFolderName, path), text);

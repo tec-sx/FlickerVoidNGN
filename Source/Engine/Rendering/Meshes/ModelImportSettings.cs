@@ -37,6 +37,12 @@ public sealed record ModelImportSettings
     /// <summary>The folder the editor's import writes a clip file into for each take it keeps; empty for none.</summary>
     public string Clips { get; set; } = "";
 
+    /// <summary>
+    /// The share of each part's triangles each simplified level of detail keeps, level 1 first, made by the builder; a part with
+    /// levels of its own (<c>_LOD</c> nodes) keeps those.
+    /// </summary>
+    public List<float> Lods { get; set; } = [];
+
     /// <summary>The settings file of a model.</summary>
     public static string GetPath(string modelPath) => modelPath + Extension;
 }

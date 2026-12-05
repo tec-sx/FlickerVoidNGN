@@ -1,0 +1,32 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:assets="using:FlickerVoid.Editor.Assets"
+             xmlns:shell="using:FlickerVoid.Editor"
+             xmlns:characters="using:FlickerVoid.Editor.Assets.Characters"
+             xmlns:controls="using:FlickerVoid.Editor.Controls"
+             xmlns:lists="using:FlickerVoid.Editor.Controls.Lists"
+             x:Class="FlickerVoid.Editor.Assets.Characters.ClipPickerView"
+             x:DataType="characters:ClipPickerViewModel"
+             Width="280">
+  <!-- The shared clip picker (board 5): a search, the clips folder's folders as pills, the clips with their loop and length, and Preview. -->
+  <DockPanel>
+    <controls:SearchBox x:Name="Search" DockPanel.Dock="Top" Classes="row" Text="{Binding Search}" PlaceholderText="Search clips" />
+    <lists:PillFilter DockPanel.Dock="Top" ItemsSource="{Binding Pills}" SelectedItem="{Binding Pill}" />
+    <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="10,4">
+      <TextBlock Text="Preview" Classes="muted" VerticalAlignment="Center" />
+      <ToggleSwitch Grid.Column="1" IsChecked="{Binding Preview}" OnContent="" OffContent="" />
+    </Grid>
+    <ListBox x:Name="Clips" PointerExited="HandleListExited" ItemsSource="{Binding Rows}" MaxHeight="264" Tapped="HandleClipTapped">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="characters:ClipPickerRow">
+          <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="7" Background="Transparent" PointerEntered="HandleRowEntered">
+            <PathIcon Classes="small muted" Data="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" Foreground="{Binding Icon, Converter={x:Static assets:IconTint.ByName}}" />
+            <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            <PathIcon Grid.Column="2" Classes="small muted" Data="{x:Static shell:LucideIcons.Repeat}" IsVisible="{Binding IsLoop}" />
+            <TextBlock Grid.Column="3" Text="{Binding Detail}" Classes="faint small" VerticalAlignment="Center" />
+          </Grid>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </DockPanel>
+</UserControl>

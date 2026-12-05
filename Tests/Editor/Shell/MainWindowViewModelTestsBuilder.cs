@@ -285,6 +285,22 @@ internal sealed class MainWindowViewModelTestsBuilder : IDisposable
         _content.NotifyChanged(path);
     }
 
+    /// <summary>The editor's content, unsaved edits over the folder.</summary>
+    public UnsavedContent Content => _content;
+
+    /// <summary>Copies the engine's skeletons into the content, as a project's Engine folder holds them.</summary>
+    public void WriteSkeletons()
+    {
+        string skeletons = Path.Combine(_contentFolder, "Engine", "Animation");
+        Directory.CreateDirectory(skeletons);
+        string source = Path.Combine(AppContext.BaseDirectory, "Content", "Engine", "Animation");
+        foreach (string file in Directory.GetFiles(source, "*.fvskeleton"))
+        {
+            string target = Path.Combine(skeletons, Path.GetFileName(file));
+            File.Copy(file, target);
+        }
+    }
+
     public string ReadFile(string path)
     {
         string fullPath = Path.Combine(_contentFolder, path);
@@ -311,6 +327,8 @@ internal sealed class MainWindowViewModelTestsBuilder : IDisposable
     public void WriteFile(string path, string contents)
     {
         string fullPath = Path.Combine(_contentFolder, path);
+        string folder = Path.GetDirectoryName(fullPath)!;
+        Directory.CreateDirectory(folder);
         File.WriteAllText(fullPath, contents);
     }
 }

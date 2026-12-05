@@ -50,7 +50,7 @@ internal sealed class MeshSkinner : IDisposable
     /// null when the pose is missing or has fewer joints or morph weights than the model's skins name, so the mesh draws in its
     /// bind pose.
     /// </summary>
-    public PosedVertices? Pose(int entity, GpuModel model, SkinPalette palette, JointBuffers joints, int level, int maxWeights)
+    public PosedVertices? Pose(int entity, GpuModel model, SkinPalette palette, JointBuffers joints, SkinLevel skinned)
     {
         if (!palette.TryGet(entity, out SkinPose pose) || !Fits(pose, model))
         {
@@ -65,11 +65,11 @@ internal sealed class MeshSkinner : IDisposable
             _posed[entity] = posed;
         }
 
-        PosedVertices vertices = posed.Advance(palette.Frame, pose.Changed, level, maxWeights);
+        PosedVertices vertices = posed.Advance(palette.Frame, pose.Changed, skinned);
         if (vertices.Skinned)
         {
             SkinOffsets offsets = joints.Place(entity, pose);
-            Queue(model, level, vertices.Current, offsets, maxWeights);
+            Queue(model, skinned, vertices.Current, offsets);
         }
 
         return vertices;
@@ -102,7 +102,7 @@ internal sealed class MeshSkinner : IDisposable
                 (uint)work.Part.VertexCount,
                 (uint)skin.Influences,
                 (uint)work.MaxWeights,
-                (uint)skin.Method,
+                (uint)(work.Method ?? skin.Method),
                 skin.BlendsOffset,
                 skin.MorphsOffset,
                 work.Offsets.Morphs);
@@ -123,14 +123,14 @@ internal sealed class MeshSkinner : IDisposable
         _pipeline.Dispose();
     }
 
-    private void Queue(GpuModel model, int level, IBuffer[] buffers, SkinOffsets offsets, int maxWeights)
+    private void Queue(GpuModel model, SkinLevel skinned, IBuffer[] buffers, SkinOffsets offsets)
     {
-        foreach (int index in model.Levels.PartsAt(level))
+        foreach (int index in model.Levels.PartsAt(skinned.Level))
         {
             GpuMeshPart part = model.Parts[index];
             if (part.Skin is not null)
             {
-                _work.Add(new SkinningWork(part, buffers[index], offsets, maxWeights));
+                _work.Add(new SkinningWork(part, buffers[index], offsets, skinned.MaxWeights, skinned.Method));
             }
         }
     }
@@ -154,7 +154,7 @@ internal sealed class MeshSkinner : IDisposable
     }
 
     /// <summary>A skinned part to pose this frame, the buffer it is posed into, where its joints sit in the frame's joints, and how many a vertex blends.</summary>
-    private readonly record struct SkinningWork(GpuMeshPart Part, IBuffer Output, SkinOffsets Offsets, int MaxWeights);
+    private readonly record struct SkinningWork(GpuMeshPart Part, IBuffer Output, SkinOffsets Offsets, int MaxWeights, SkinMethod? Method);
 
     /// <summary>
     /// An entity's two sets of posed buffers for its model: the one posed most lately and the one posed before it. A skinned part
@@ -168,8 +168,7 @@ internal sealed class MeshSkinner : IDisposable
         private IBuffer[] _previous;
         private PosedVertices _vertices;
         private int _frame;
-        private int _level;
-        private int _maxWeights;
+        private SkinLevel _skinned;
         private bool _posed;
 
         public PosedMesh(IGraphicsDevice device, GpuModel model)
@@ -185,24 +184,25 @@ internal sealed class MeshSkinner : IDisposable
         /// <summary>
         /// Moves to the palette's frame: a changed pose, or one after frames unseen, swaps the sets and is skinned into the
         /// current one; a pose unchanged since the frame just before stays where it is and was there before too; a second view
-        /// of the same frame draws what the first did, unless it draws another level of detail or weighs fewer joints, which is
-        /// skinned for it. A new level of detail is skinned as a pose after frames unseen is, as its parts' buffers hold no pose of
-        /// the frame before, and a held pose is skinned again when the joints weighed change.
+        /// of the same frame draws what the first did, unless it draws another level of detail, weighs fewer joints or forces
+        /// another method, which is skinned for it. A new level of detail is skinned as a pose after frames unseen is, as its
+        /// parts' buffers hold no pose of the frame before, and a held pose is skinned again when the joints weighed or the method
+        /// change.
         /// </summary>
-        public PosedVertices Advance(int frame, bool changed, int level, int maxWeights)
+        public PosedVertices Advance(int frame, bool changed, SkinLevel skinned)
         {
-            bool sameLevel = _level == level;
-            bool sameWeights = _maxWeights == maxWeights;
+            int level = skinned.Level;
+            bool sameLevel = _skinned.Level == level;
+            bool sameSkinning = _skinned == skinned;
             if (_posed && _frame == frame)
             {
-                if (sameLevel && sameWeights)
+                if (sameSkinning)
                 {
                     return _vertices with { Skinned = false };
                 }
 
                 MakeLevel(level);
-                _level = level;
-                _maxWeights = maxWeights;
+                _skinned = skinned;
                 _vertices = new PosedVertices(_current, _current, true);
                 return _vertices;
             }
@@ -213,9 +213,8 @@ internal sealed class MeshSkinner : IDisposable
             }
 
             bool followsOn = _posed && _frame == frame - 1 && sameLevel;
-            changed |= !sameLevel || !sameWeights;
-            _level = level;
-            _maxWeights = maxWeights;
+            changed |= !sameSkinning;
+            _skinned = skinned;
             _frame = frame;
             if (!_posed)
             {

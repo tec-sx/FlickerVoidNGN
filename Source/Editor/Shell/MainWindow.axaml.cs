@@ -6,6 +6,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.VisualTree;
 
 using FlickerVoid.Editor.Assets;
+using FlickerVoid.Editor.Assets.Characters;
 using FlickerVoid.Editor.Assets.Materials;
 using FlickerVoid.Editor.Assets.Models;
 using FlickerVoid.Editor.Assets.References;
@@ -47,6 +48,7 @@ public sealed partial class MainWindow : Window
     private SplashWindow? _gameSplash;
 
     private readonly ImportPopupPlacement _importPlacement;
+    private readonly ImportPopupPlacement _newCharacterPlacement;
 
     /// <summary>Ctrl+K opens the command palette in the middle of the window.</summary>
     private void HandlePaletteKeyDown(object? sender, KeyEventArgs e)
@@ -91,7 +93,21 @@ public sealed partial class MainWindow : Window
         ModelImportView import = this.GetControl<ModelImportView>("ModelImport");
         Border notch = this.GetControl<Border>("ImportNotch");
         AssetBrowserView drawer = this.GetControl<AssetBrowserView>("ContentDrawer");
-        _importPlacement = new ImportPopupPlacement(importLayer, import, notch, drawer);
+        _importPlacement = new ImportPopupPlacement(importLayer, import, notch, drawer, () => (import.DataContext as ModelImportViewModel)?.Selected?.Path);
+        Canvas newCharacterLayer = this.GetControl<Canvas>("NewCharacterLayer");
+        NewCharacterView newCharacter = this.GetControl<NewCharacterView>("NewCharacter");
+        _newCharacterPlacement = new ImportPopupPlacement(newCharacterLayer, newCharacter, null, drawer, static () => null);
+        Border blendSpacePane = this.GetControl<Border>("BlendSpacePane");
+        blendSpacePane.SizeChanged += HandleBlendSpacePaneResized;
+    }
+
+    /// <summary>Tells the viewport how wide the blend space's graph is, so the character stands beside it.</summary>
+    private void HandleBlendSpacePaneResized(object? sender, SizeChangedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel main)
+        {
+            main.Viewport.GraphWidth = e.NewSize.Width;
+        }
     }
 
     /// <summary>The history of what the keyboard is in: the View or Data tab's file, else the viewport's.</summary>
@@ -179,7 +195,7 @@ public sealed partial class MainWindow : Window
                     ShowGameSplash(main.GameSplash);
                 }
 
-                if (args.PropertyName == nameof(MainWindowViewModel.Music))
+                if (args.PropertyName is nameof(MainWindowViewModel.Music) or nameof(MainWindowViewModel.NeedsFrames))
                 {
                     RequestMusicFrame();
                 }
@@ -193,7 +209,7 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private void RequestMusicFrame()
     {
-        if (_musicFrameRequested || DataContext is not MainWindowViewModel { HasMusic: true })
+        if (_musicFrameRequested || DataContext is not MainWindowViewModel { NeedsFrames: true })
         {
             _lastMusicFrame = null;
             return;
@@ -208,7 +224,9 @@ public sealed partial class MainWindow : Window
         _musicFrameRequested = false;
         if (_lastMusicFrame is { } last && DataContext is MainWindowViewModel main)
         {
-            main.TickMusic(time - last);
+            TimeSpan elapsed = time - last;
+            main.TickMusic(elapsed);
+            main.TickClip(elapsed);
         }
 
         _lastMusicFrame = time;

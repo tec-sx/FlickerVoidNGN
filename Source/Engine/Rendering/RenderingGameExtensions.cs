@@ -58,6 +58,7 @@ public static class RenderingGameExtensions
         ArrayRegistry.Add<Hidden>();
         ArrayRegistry.Add<ShadowOnly>();
         ArrayRegistry.Add<Greyed>();
+        ArrayRegistry.Add<MeshPreview>();
         ArrayRegistry.Add<Undrawn>();
         ArrayRegistry.Add<Cutaway>();
         ArrayRegistry.Add<RequestedOutlines>();

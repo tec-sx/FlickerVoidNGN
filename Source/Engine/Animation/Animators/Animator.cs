@@ -15,6 +15,12 @@ public struct Animator
     /// <summary>The scope an animator without a setup plays into, and the usual name of the whole body's.</summary>
     public const string FullBody = "FullBody";
 
+    /// <summary>The parameter <see cref="MeasureMotion"/> sets to how fast the character goes.</summary>
+    public const string SpeedParameter = "Speed";
+
+    /// <summary>The parameter <see cref="MeasureMotion"/> sets to the degrees from straight ahead it goes.</summary>
+    public const string DirectionParameter = "Direction";
+
     public Animator()
     {
     }

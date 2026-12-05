@@ -1,0 +1,162 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="using:FlickerVoid.Editor"
+             xmlns:assetClips="using:FlickerVoid.Editor.Assets.Clips"
+             xmlns:coretimelines="using:FlickerVoid.Editor.Core.Timelines"
+             xmlns:timelines="using:FlickerVoid.Editor.Controls.Timelines"
+             xmlns:music="using:FlickerVoid.Editor.Music"
+             xmlns:inspector="using:FlickerVoid.Editor.Inspector"
+             x:Class="FlickerVoid.Editor.Assets.Clips.ClipDockView"
+             x:DataType="assetClips:ClipDockViewModel">
+  <!-- The playback dock (boards 1 and 7): the Clip and Compression tabs, the transport, then either the clip's lanes under a ruler
+       in seconds, or the presets' table beside the chosen preset's largest error and its worst joints' errors over the clip. -->
+  <UserControl.Styles>
+    <Style Selector="TextBlock.over">
+      <Setter Property="Foreground" Value="{DynamicResource EditorMeterWarnBrush}" />
+    </Style>
+    <Style Selector="Grid.presetHeader > TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="ListBox.presets > ListBoxItem">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="MinHeight" Value="24" />
+    </Style>
+  </UserControl.Styles>
+  <DockPanel Background="{DynamicResource EditorDeepBrush}">
+    <Border DockPanel.Dock="Top" Classes="dockTabs">
+      <timelines:ButtonGroup SelectedIndex="{Binding Tab, Mode=TwoWay}">
+        <ListBoxItem><StackPanel Classes="tabHeader"><PathIcon Data="{x:Static shell:LucideIcons.Takes}" /><TextBlock Text="Clip" /></StackPanel></ListBoxItem>
+        <ListBoxItem><StackPanel Classes="tabHeader"><PathIcon Data="{x:Static shell:LucideIcons.Gauge}" /><TextBlock Text="Compression" /></StackPanel></ListBoxItem>
+      </timelines:ButtonGroup>
+    </Border>
+    <timelines:Transport DockPanel.Dock="Top" Source="{Binding}">
+      <timelines:Transport.Fields>
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <TextBlock Text="{Binding FrameText}" Classes="hint" VerticalAlignment="Center" FontFeatures="+tnum" />
+          <StackPanel Orientation="Horizontal" Spacing="4">
+            <TextBlock Text="Speed" Classes="hint" VerticalAlignment="Center" />
+            <inspector:DragNumberBox Value="{Binding Speed}" Minimum="0" Maximum="4" Step="0.05" Width="64" />
+            <TextBlock Text="×" Classes="hint" VerticalAlignment="Center" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="6" Margin="16,0,0,0" IsVisible="{Binding ShowsCompression}">
+            <TextBlock Text="Left" Classes="hint" VerticalAlignment="Center" />
+            <ComboBox ItemsSource="{Binding Compression.Rows, FallbackValue={x:Null}}" SelectedItem="{Binding Compression.Compare.Left, FallbackValue={x:Null}}" MinWidth="90">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="assetClips:ClipPresetRow"><TextBlock Text="{Binding Name}" /></DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <TextBlock Text="Right" Classes="hint" VerticalAlignment="Center" />
+            <ComboBox ItemsSource="{Binding Compression.Rows, FallbackValue={x:Null}}" SelectedItem="{Binding Compression.Compare.Right, FallbackValue={x:Null}}" MinWidth="90">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="assetClips:ClipPresetRow"><TextBlock Text="{Binding Name}" /></DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+          <Button Classes="addRow" Command="{Binding Compression.UseCommand, FallbackValue={x:Null}}" Margin="16,0,0,0"
+                  IsVisible="{Binding Compression.CanUse, FallbackValue=False}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Check}" />
+              <TextBlock Text="{Binding Compression.UseText, FallbackValue=''}" />
+            </StackPanel>
+          </Button>
+          <ToggleButton Classes="icon" IsChecked="{Binding Compression.Compare.IsOn, FallbackValue=False}" IsVisible="{Binding ShowsCompression}" ToolTip.Tip="Side by side">
+            <PathIcon Data="{x:Static shell:LucideIcons.Columns}" />
+          </ToggleButton>
+        </StackPanel>
+      </timelines:Transport.Fields>
+    </timelines:Transport>
+
+    <Panel>
+      <Grid RowDefinitions="Auto,*" ColumnDefinitions="200,*" IsVisible="{Binding ShowsLanes}">
+        <DockPanel Background="{DynamicResource EditorPanelBrush}">
+          <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Film}" Margin="10,0,6,0" />
+          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
+          <TextBlock Text="seconds" Classes="faint small" VerticalAlignment="Center" Margin="6,0,0,0" />
+        </DockPanel>
+        <timelines:TimeRuler Grid.Column="1" Timeline="{Binding Timeline}" />
+        <ScrollViewer Grid.Row="1" Grid.ColumnSpan="2" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+          <Grid ColumnDefinitions="200,*">
+            <ItemsControl ItemsSource="{Binding Timeline.Lanes}" Background="{DynamicResource EditorPanelBrush}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="coretimelines:TimelineLane">
+                  <timelines:LaneHeader Height="{Binding Height}" Title="{Binding Name}" Note="{Binding Detail}"
+                                        Icon="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" Tint="{Binding Tint, Converter={x:Static music:LayerTint.BrushByKey}}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <timelines:TimelineLanes Grid.Column="1" Timeline="{Binding Timeline}" VerticalAlignment="Top" />
+          </Grid>
+        </ScrollViewer>
+        <timelines:TimelineOverlay Grid.Row="1" Grid.Column="1" Timeline="{Binding Timeline}" />
+      </Grid>
+
+      <Grid ColumnDefinitions="560,1,*" IsVisible="{Binding ShowsCompression}">
+        <DockPanel Background="{DynamicResource EditorPanelBrush}">
+          <Grid DockPanel.Dock="Top" Classes="presetHeader" ColumnDefinitions="170,80,70,*,50" Height="24" Margin="12,0">
+            <TextBlock Text="Preset" Classes="caps" />
+            <TextBlock Grid.Column="1" Text="Size" Classes="caps" />
+            <TextBlock Grid.Column="2" Text="Ratio" Classes="caps" />
+            <TextBlock Grid.Column="3" Text="Largest error" Classes="caps" />
+            <TextBlock Grid.Column="4" Text="Clips" Classes="caps" />
+          </Grid>
+          <Button DockPanel.Dock="Bottom" Classes="addRow" HorizontalAlignment="Left" Margin="8,2" Command="{Binding Compression.AddPresetCommand, FallbackValue={x:Null}}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" />
+              <TextBlock Text="Add preset" />
+            </StackPanel>
+          </Button>
+          <TextBlock DockPanel.Dock="Bottom" Text="{Binding Compression.Problem, FallbackValue=''}" Classes="hint" Margin="12,4" />
+          <ListBox Classes="presets" ItemsSource="{Binding Compression.Rows, FallbackValue={x:Null}}" SelectedItem="{Binding Compression.Selected, FallbackValue={x:Null}}"
+                   Background="Transparent">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="assetClips:ClipPresetRow">
+                <Grid ColumnDefinitions="170,80,70,*,50" Margin="12,0" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Name}" Classes.muted="{Binding IsSource}" />
+                  <TextBlock Grid.Column="1" Text="{Binding Size}" />
+                  <TextBlock Grid.Column="2" Text="{Binding Ratio}" />
+                  <TextBlock Grid.Column="3" Text="{Binding Error}" Classes.over="{Binding IsOver}" />
+                  <TextBlock Grid.Column="4" Text="{Binding Clips}" IsVisible="{Binding !IsSource}" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+        <Border Grid.Column="1" Background="{DynamicResource EditorLineBrush}" />
+        <Grid Grid.Column="2" RowDefinitions="24,32,*" ColumnDefinitions="210,*">
+          <StackPanel Orientation="Horizontal" Spacing="6" Margin="10,0" Background="{DynamicResource EditorPanelBrush}">
+            <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Gauge}" />
+            <TextBlock Text="{Binding Compression.Selected.Name, FallbackValue=''}" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <TextBlock Text="error" Classes="faint" VerticalAlignment="Center" />
+          </StackPanel>
+          <timelines:TimeRuler Grid.Column="1" Timeline="{Binding ErrorTimeline}" ShowsRegions="False" />
+          <DockPanel Grid.Row="1" Margin="10,0">
+            <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Activity}" Foreground="{DynamicResource EditorDeleteBrush}" Margin="0,0,8,0" />
+            <TextBlock DockPanel.Dock="Right" Text="{Binding Compression.LargestText, FallbackValue=''}" VerticalAlignment="Center" />
+            <TextBlock Text="Largest" FontWeight="SemiBold" VerticalAlignment="Center" />
+          </DockPanel>
+          <assetClips:ClipErrorLane Grid.Row="1" Grid.Column="1" IsCurve="True" Errors="{Binding Compression.Largest, FallbackValue={x:Null}}"
+                                    Progress="{Binding Progress}" Range="{Binding ErrorTimeline.Range}" Duration="{Binding Duration}" />
+          <ScrollViewer Grid.Row="2" Grid.ColumnSpan="2" VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding Compression.Joints, FallbackValue={x:Null}}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="assetClips:ClipJointError">
+                  <Grid ColumnDefinitions="210,*" Height="24">
+                    <DockPanel Margin="10,0">
+                      <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Bone}" Margin="0,0,8,0" />
+                      <TextBlock DockPanel.Dock="Right" Text="{Binding LargestText}" VerticalAlignment="Center" />
+                      <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                    <assetClips:ClipErrorLane Grid.Column="1" Errors="{Binding Errors}"
+                                              Progress="{Binding $parent[UserControl].((assetClips:ClipDockViewModel)DataContext).Progress}"
+                                              Range="{Binding $parent[UserControl].((assetClips:ClipDockViewModel)DataContext).ErrorTimeline.Range}"
+                                              Duration="{Binding $parent[UserControl].((assetClips:ClipDockViewModel)DataContext).Duration}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Grid>
+      </Grid>
+    </Panel>
+  </DockPanel>
+</UserControl>

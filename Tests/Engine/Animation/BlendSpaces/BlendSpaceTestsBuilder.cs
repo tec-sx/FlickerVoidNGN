@@ -33,9 +33,15 @@ internal sealed class BlendSpaceTestsBuilder : IAnimationAssets
 
     public BlendSpaceFile File => _file;
 
-    public BlendSpaceTestsBuilder WithAxis(string name, BlendSpaceMeasure measure = BlendSpaceMeasure.None)
+    public BlendSpaceTestsBuilder WithAxis(string name, BlendSpaceMeasure measure = BlendSpaceMeasure.None, float? minimum = null, float? maximum = null)
     {
-        _file.Axes.Add(new BlendSpaceAxis { Name = name, Measure = measure });
+        _file.Axes.Add(new BlendSpaceAxis { Name = name, Measure = measure, Minimum = minimum, Maximum = maximum });
+        return this;
+    }
+
+    public BlendSpaceTestsBuilder WithClip(string path, Clip clip)
+    {
+        _clips[path] = clip;
         return this;
     }
 
@@ -66,6 +72,14 @@ internal sealed class BlendSpaceTestsBuilder : IAnimationAssets
         }
 
         _file.Examples.Add(new BlendSpaceExample { Clip = clip, Position = [.. position] });
+        return this;
+    }
+
+    /// <summary>An example of the clip played at the rate, at the position as <see cref="WithExample"/> places it.</summary>
+    public BlendSpaceTestsBuilder WithExampleAtRate(string clip, float rate, params float?[] position)
+    {
+        WithExample(clip, position);
+        _file.Examples[^1].Rate = rate;
         return this;
     }
 

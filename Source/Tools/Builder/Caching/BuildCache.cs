@@ -51,14 +51,33 @@ public sealed class BuildCache
     }
 
     /// <summary>Hashes the importer's name and version, then the source and each dependency's path and content.</summary>
-    public static string ComputeHash(IAssetImporter importer, string sourceDirectory, string sourcePath, IEnumerable<string> dependencies)
+    /// <summary>
+    /// Hashes the importer, the source and the files it read; a dependency on every file of a kind
+    /// (<see cref="AssetImportContext.AddDependencyOnEvery"/>) hashes each of <paramref name="sources"/> of that kind, so a new one
+    /// builds the source again.
+    /// </summary>
+    public static string ComputeHash(IAssetImporter importer, string sourceDirectory, string sourcePath, IEnumerable<string> dependencies, IReadOnlyList<string> sources)
     {
         using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         AppendText(hash, $"{importer.Name}@{importer.Version}");
         AppendFile(hash, sourceDirectory, sourcePath);
         foreach (string dependency in dependencies)
         {
-            AppendFile(hash, sourceDirectory, dependency);
+            if (!dependency.StartsWith(AssetImportContext.EveryMarker, StringComparison.Ordinal))
+            {
+                AppendFile(hash, sourceDirectory, dependency);
+                continue;
+            }
+
+            AppendText(hash, dependency);
+            string extension = dependency[AssetImportContext.EveryMarker.Length..];
+            foreach (string source in sources)
+            {
+                if (source.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
+                {
+                    AppendFile(hash, sourceDirectory, source);
+                }
+            }
         }
 
         byte[] digest = hash.GetHashAndReset();

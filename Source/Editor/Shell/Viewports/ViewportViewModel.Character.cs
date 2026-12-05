@@ -1,0 +1,228 @@
+using System.Numerics;
+
+using Arch.Core;
+
+using FlickerVoid.Editor.Buildings;
+using FlickerVoid.Editor.Core.Buildings;
+using FlickerVoid.Editor.Core.Characters;
+using FlickerVoid.Editor.Core.Creators;
+using FlickerVoid.Editor.Core.Overlays;
+using FlickerVoid.Engine.Animation.Characters;
+using FlickerVoid.Engine.Animation.Frames;
+using FlickerVoid.Engine.Animation.Skeletons;
+using FlickerVoid.Engine.Rendering.Cameras;
+using FlickerVoid.Engine.Rendering.Meshes;
+using FlickerVoid.Engine.Runtime.Components;
+
+namespace FlickerVoid.Editor.Viewports;
+
+public sealed partial class ViewportViewModel
+{
+    private const float CharacterLabelGap = 10;
+
+    private Func<CharacterFile>? _characterFile;
+    private Func<CharacterFeetPlanted>? _characterFeet;
+    private Func<double>? _characterTime;
+
+    /// <summary>How far the view is moved, in pixels, to keep the character clear of the blend space's graph.</summary>
+    private float _graphShift;
+
+    /// <summary>What the Character Tool draws over its character, which the viewport's character bar turns on and off.</summary>
+    public CharacterOverlay CharacterOverlay { get; } = new();
+
+    /// <summary>The names of the character's joints, sockets and IK targets over the view, beside each.</summary>
+    public PlanLabels CharacterLabels { get; } = [];
+
+    /// <summary>Whether the blend space's graph covers the view's left side, so the character stands in the middle of the rest.</summary>
+    public bool IsBesideGraph
+    {
+        get;
+        set
+        {
+            field = value;
+            OnPropertyChanged(nameof(CharacterBarMargin));
+        }
+    }
+
+    /// <summary>How wide the blend space's graph is, in the view's units, as its splitter leaves it.</summary>
+    public double GraphWidth
+    {
+        get;
+        set
+        {
+            field = value;
+            OnPropertyChanged(nameof(CharacterBarMargin));
+        }
+    }
+
+    /// <summary>How wide the character's bones are drawn, in centimetres.</summary>
+    public double BoneCentimetres
+    {
+        get => Math.Round(CharacterOverlay.BoneSize * 100, 1);
+        set
+        {
+            CharacterOverlay.BoneSize = (float)(value / 100);
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>Where the character bar stands: the view's top left, or beside the blend space's graph.</summary>
+    public Avalonia.Thickness CharacterBarMargin
+    {
+        get
+        {
+            double left = 12;
+            if (IsBesideGraph)
+            {
+                left += GraphWidth;
+            }
+
+            return new Avalonia.Thickness(left, 12, 12, 12);
+        }
+    }
+
+    /// <summary>Whether the creator is making a character, which shows the character bar in the toolbar's place.</summary>
+    public bool IsCharacter => _characterFile is not null;
+
+    /// <summary>Draws the character being made with its file's sockets, targets and chains, and its feet planted as given.</summary>
+    public void ShowCharacter(Func<CharacterFile> file, Func<CharacterFeetPlanted> feet, Func<double> time)
+    {
+        _characterFile = file;
+        _characterFeet = feet;
+        _characterTime = time;
+        CharacterFile shown = file();
+        CharacterOverlay.Choose(shown);
+        CharacterOverlay.PropertyChanged -= HandleCharacterOverlayChanged;
+        CharacterOverlay.PropertyChanged += HandleCharacterOverlayChanged;
+        PreviewCharacter();
+        OnPropertyChanged(nameof(IsCharacter));
+    }
+
+    public void HideCharacter()
+    {
+        HideCompare();
+        _characterFile = null;
+        _characterFeet = null;
+        _characterTime = null;
+        CharacterOverlay.PropertyChanged -= HandleCharacterOverlayChanged;
+        CharacterLabels.Clear();
+        OnPropertyChanged(nameof(IsCharacter));
+    }
+
+    private void DrawCharacter(OverlayBuilder overlay, CreatorMode creator)
+    {
+        if (_characterFile is not { } file || _characterFeet is not { } feet)
+        {
+            return;
+        }
+
+        World world = Scene.Game.World;
+        AnimationSystem? animation = Scene.Game.Services.GetService<AnimationSystem>();
+        if (animation is null || !world.TryGet(creator.Root, out Transform place))
+        {
+            return;
+        }
+
+        if (!animation.TryGetPose(creator.Root, out Skeleton? skeleton, out ReadOnlySpan<JointTransform> pose))
+        {
+            return;
+        }
+
+        CharacterFile shown = file();
+        if (CharacterOverlay.Levels.Count != shown.Lods.Count + 2)
+        {
+            CharacterOverlay.OfferLevels(shown);
+        }
+
+        CharacterFeetPlanted planted = feet();
+        CharacterOverlay.Draw(overlay, shown, skeleton, pose, place, planted);
+        double time = _characterTime?.Invoke() ?? 0;
+        DrawCompare(overlay, creator, time);
+    }
+
+    private void HandleCharacterOverlayChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(CharacterOverlay.Preview))
+        {
+            PreviewCharacter();
+        }
+    }
+
+    /// <summary>Draws the character at the level of detail and with the skinning the character bar chose.</summary>
+    private void PreviewCharacter()
+    {
+        if (Creator is not { } creator)
+        {
+            return;
+        }
+
+        World world = Scene.Game.World;
+        MeshPreview preview = CharacterOverlay.Preview;
+        if (world.Has<MeshPreview>(creator.Root))
+        {
+            world.Set(creator.Root, preview);
+            return;
+        }
+
+        world.Add(creator.Root, preview);
+    }
+
+    /// <summary>Moves the view half the graph's width as the graph comes, goes or is resized, so what it looked at stays in sight.</summary>
+    private void KeepBesideGraph(int height, double scaling)
+    {
+        float wanted = 0;
+        if (IsBesideGraph)
+        {
+            wanted = (float)(GraphWidth * scaling / 2);
+        }
+
+        if (wanted == _graphShift)
+        {
+            return;
+        }
+
+        Vector2 pixels = new(wanted - _graphShift, 0);
+        Camera.Pan(pixels, Math.Max(height, 1));
+        _graphShift = wanted;
+    }
+
+    /// <summary>Places the names the last draw gave beside their points, the ones behind the camera left out.</summary>
+    private void PlaceCharacterLabels(int width, int height, double scaling)
+    {
+        if (!IsCharacter)
+        {
+            return;
+        }
+
+        int shown = 0;
+        Vector3 eye = Camera.Forward;
+        int wide = Math.Max(width, 1);
+        int high = Math.Max(height, 1);
+        shown = PlaceLabels(CharacterOverlay.Labels, shown, eye, wide, high, scaling);
+        shown = PlaceLabels(_compareLabels, shown, eye, wide, high, scaling);
+        CharacterLabels.Trim(shown);
+    }
+
+    /// <summary>Places the labels in front of the camera after the ones shown already, and gives how many are shown now.</summary>
+    private int PlaceLabels(IReadOnlyList<CharacterLabel> labels, int shown, Vector3 eye, int width, int height, double scaling)
+    {
+        for (int index = 0; index < labels.Count; index++)
+        {
+            CharacterLabel label = labels[index];
+            Vector3 toLabel = label.Point - Camera.Position;
+            if (Camera.Projection == CameraProjection.Perspective && Vector3.Dot(toLabel, eye) <= 0)
+            {
+                continue;
+            }
+
+            Vector2 pixel = Camera.Project(label.Point, width, height);
+            Vector2 size = PlanTagLayout.Measure(label.Text, "");
+            Vector2 centre = (pixel / (float)scaling) + new Vector2((size.X / 2) + CharacterLabelGap, 0);
+            PlanLabelKind kind = label.Kind == CharacterLabelKind.Target ? PlanLabelKind.Drag : PlanLabelKind.Dimension;
+            CharacterLabels.Place(shown, centre.X, centre.Y, label.Text, "", kind);
+            shown++;
+        }
+
+        return shown;
+    }
+}

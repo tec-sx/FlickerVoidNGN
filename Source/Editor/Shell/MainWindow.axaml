@@ -8,6 +8,10 @@
         xmlns:inspectorCore="using:FlickerVoid.Editor.Core.Inspector"
         xmlns:assets="using:FlickerVoid.Editor.Assets"
         xmlns:models="using:FlickerVoid.Editor.Assets.Models"
+        xmlns:clipViews="using:FlickerVoid.Editor.Assets.Clips"
+        xmlns:blendSpaceViews="using:FlickerVoid.Editor.Assets.BlendSpaces"
+        xmlns:timelines="using:FlickerVoid.Editor.Controls.Timelines"
+        xmlns:characters="using:FlickerVoid.Editor.Assets.Characters"
         xmlns:viewports="using:FlickerVoid.Editor.Viewports"
         xmlns:music="using:FlickerVoid.Editor.Music"
         xmlns:mix="using:FlickerVoid.Editor.Controls.Mix"
@@ -103,7 +107,7 @@
             <ListBox.ItemTemplate>
               <DataTemplate DataType="documents:EditorDocument">
                 <StackPanel Orientation="Horizontal" Spacing="6">
-                  <PathIcon Data="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" />
+                  <PathIcon Data="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" Foreground="{Binding Icon, Converter={x:Static assets:IconTint.ByName}}" />
                   <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
                   <Button Classes="icon small" Margin="2,0,-4,0" Focusable="False"
                           Command="{Binding $parent[Window].((shell:MainWindowViewModel)DataContext).Documents.CloseCommand}" CommandParameter="{Binding}"
@@ -210,11 +214,14 @@
         <!-- While models import, the strip says what the popup holds in place of the viewport's or the music's line. -->
         <TextBlock Text="{Binding Assets.ModelImport.Status, FallbackValue={x:Null}}" Classes="muted" TextTrimming="CharacterEllipsis" Margin="12,0"
                    IsVisible="{Binding Assets.ModelImport, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Text="{Binding Assets.NewCharacter.Status, FallbackValue={x:Null}}" Classes="muted" TextTrimming="CharacterEllipsis" Margin="12,0"
+                   IsVisible="{Binding Assets.NewCharacter, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <TextBlock Text="{Binding Music.StatusLine, FallbackValue={x:Null}}" Classes="muted" TextTrimming="CharacterEllipsis" Margin="12,0">
           <TextBlock.IsVisible>
             <MultiBinding Converter="{x:Static BoolConverters.And}">
               <Binding Path="IsMusicShown" />
               <Binding Path="Assets.ModelImport" Converter="{x:Static ObjectConverters.IsNull}" />
+              <Binding Path="Assets.NewCharacter" Converter="{x:Static ObjectConverters.IsNull}" />
             </MultiBinding>
           </TextBlock.IsVisible>
         </TextBlock>
@@ -224,6 +231,7 @@
             <MultiBinding Converter="{x:Static BoolConverters.And}">
               <Binding Path="!IsMusicShown" />
               <Binding Path="Assets.ModelImport" Converter="{x:Static ObjectConverters.IsNull}" />
+              <Binding Path="Assets.NewCharacter" Converter="{x:Static ObjectConverters.IsNull}" />
             </MultiBinding>
           </TextBlock.IsVisible>
         </TextBlock>
@@ -238,7 +246,7 @@
         <ColumnDefinition Width="1" />
         <ColumnDefinition Width="{Binding SideWidth, Mode=TwoWay}" MinWidth="240" MaxWidth="900" />
       </Grid.ColumnDefinitions>
-      <Grid RowDefinitions="*,Auto,Auto,Auto">
+      <Grid RowDefinitions="*,Auto,Auto,Auto,Auto">
         <Panel>
         <ContentControl Content="{Binding Documents.Selected.Content}" IsVisible="{Binding !Documents.IsLevelShown}" />
         <Border Classes="well viewport" IsVisible="{Binding Documents.IsLevelShown}">
@@ -246,6 +254,44 @@
           <viewports:ViewportControl DataContext="{Binding Viewport}"
                                      controls:EditorMenus.AddChoices="{Binding $parent[Window].((shell:MainWindowViewModel)DataContext).AddChoices}" />
           <viewports:ViewportOverlay DataContext="{Binding Viewport}" />
+          <!-- The blend space's graph over the viewport's left side (board 6), the character playing it at the cursor beside it, the
+               splitter between them; what the graph shows and Triangulate and Measure all along its top. -->
+          <Grid ColumnDefinitions="*,Auto,*" IsVisible="{Binding HasBlendSpace}">
+            <Border x:Name="BlendSpacePane" Background="{DynamicResource EditorDeepBrush}" MinWidth="240">
+              <DockPanel>
+                <Border DockPanel.Dock="Top" Classes="viewportBar" Margin="12,12,12,8" HorizontalAlignment="Left">
+                  <StackPanel Orientation="Horizontal" Spacing="2">
+                    <ToggleButton Classes="viewportIcon" IsChecked="{Binding #BlendGraph.ShowFaces}" ToolTip.Tip="Faces">
+                      <PathIcon Data="{x:Static shell:LucideIcons.Triangle}" />
+                    </ToggleButton>
+                    <ToggleButton Classes="viewportIcon" IsChecked="{Binding #BlendGraph.ShowGrid}" ToolTip.Tip="Grid">
+                      <PathIcon Data="{x:Static shell:LucideIcons.Grid}" />
+                    </ToggleButton>
+                    <ToggleButton Classes="viewportIcon" IsChecked="{Binding #BlendGraph.ShowWeights}" ToolTip.Tip="Weights">
+                      <PathIcon Data="{x:Static shell:LucideIcons.Percent}" />
+                    </ToggleButton>
+                    <Border Classes="vsep" />
+                    <Button Classes="viewportIcon text" Command="{Binding Character.BlendSpace.TriangulateCommand, FallbackValue={x:Null}}">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <PathIcon Data="{x:Static shell:LucideIcons.Refresh}" />
+                        <TextBlock Text="Triangulate" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="viewportIcon text" Command="{Binding Character.BlendSpace.MeasureAllCommand, FallbackValue={x:Null}}"
+                            IsEnabled="{Binding Character.BlendSpace.CanMeasure, FallbackValue=False}">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <PathIcon Data="{x:Static shell:LucideIcons.Ruler}" />
+                        <TextBlock Text="Measure all" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </Button>
+                  </StackPanel>
+                </Border>
+                <blendSpaceViews:BlendSpaceGraph x:Name="BlendGraph" Space="{Binding Character.BlendSpace, FallbackValue={x:Null}}"
+                                                 Picker="{Binding Character.ClipPicker, FallbackValue={x:Null}}" />
+              </DockPanel>
+            </Border>
+            <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
+          </Grid>
           <!-- While a creation is made: its file, carrying on in a copy of it, and the way back to the level. -->
           <Border Classes="viewportBar" Margin="12" HorizontalAlignment="Center" VerticalAlignment="Top" IsVisible="{Binding Viewport.IsCreating}" IsEnabled="True">
             <Panel>
@@ -299,14 +345,32 @@
           </Border>
           <controls:HeightGrip Value="{Binding Music.DockHeight, FallbackValue=236}" Minimum="160"><Border /></controls:HeightGrip>
         </Panel>
-        <Panel Grid.Row="3" IsVisible="{Binding IsContentOpen}">
+        <!-- The playback dock under the character while the Character Tool has a clip chosen (board 1). -->
+        <Panel Grid.Row="3" IsVisible="{Binding HasClipDock}">
+          <Border Height="{Binding ClipDockHeight}" Background="{DynamicResource EditorPanelBrush}">
+            <clipViews:ClipDockView DataContext="{Binding ClipDock}" />
+          </Border>
+          <controls:HeightGrip Value="{Binding ClipDockHeight}" Minimum="120"><Border /></controls:HeightGrip>
+        </Panel>
+        <!-- The Phases dock under the blend space while the Character Tool has one chosen (board 6). -->
+        <Panel Grid.Row="3" IsVisible="{Binding HasBlendSpace}">
+          <Border Height="{Binding ClipDockHeight}" Background="{DynamicResource EditorPanelBrush}">
+            <blendSpaceViews:BlendSpacePhasesView DataContext="{Binding PhaseDock}" />
+          </Border>
+          <controls:HeightGrip Value="{Binding ClipDockHeight}" Minimum="120"><Border /></controls:HeightGrip>
+        </Panel>
+        <Panel Grid.Row="4" IsVisible="{Binding IsContentOpen}">
           <assets:AssetBrowserView x:Name="ContentDrawer" DataContext="{Binding Assets}" Height="{Binding $parent[Window].((shell:MainWindowViewModel)DataContext).ContentHeight}" />
           <controls:HeightGrip Value="{Binding ContentHeight}"><Border /></controls:HeightGrip>
         </Panel>
         <!-- The import popup over the viewport (board 14), its notch on the chosen model's tile in the drawer under it. -->
-        <Canvas x:Name="ImportLayer" Grid.RowSpan="4" IsVisible="{Binding Assets.ModelImport, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <Canvas x:Name="ImportLayer" Grid.RowSpan="5" IsVisible="{Binding Assets.ModelImport, Converter={x:Static ObjectConverters.IsNotNull}}">
           <models:ModelImportView x:Name="ModelImport" DataContext="{Binding Assets.ModelImport}" />
           <Border x:Name="ImportNotch" Classes="importNotch" />
+        </Canvas>
+        <!-- The New character popover over the viewport (board 16). -->
+        <Canvas x:Name="NewCharacterLayer" Grid.RowSpan="5" IsVisible="{Binding Assets.NewCharacter, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <characters:NewCharacterView x:Name="NewCharacter" DataContext="{Binding Assets.NewCharacter}" />
         </Canvas>
       </Grid>
       <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
@@ -378,6 +442,44 @@
                 </ContentControl.DataTemplates>
               </ContentControl>
             </TabItem>
+            <TabItem IsVisible="{Binding ShowsCharacter}">
+              <TabItem.Header>
+                <StackPanel Classes="tabHeader">
+                  <PathIcon Data="{x:Static shell:LucideIcons.Character}" />
+                  <TextBlock Text="Character" ToolTip.Tip="{Binding CreatorHeading}" />
+                </StackPanel>
+              </TabItem.Header>
+              <characters:CharacterToolView DataContext="{Binding Character}" />
+            </TabItem>
+            <TabItem IsVisible="{Binding ShowsPreset}">
+              <TabItem.Header>
+                <StackPanel Classes="tabHeader">
+                  <PathIcon Data="{x:Static shell:LucideIcons.Gauge}" />
+                  <TextBlock Text="Preset" />
+                </StackPanel>
+              </TabItem.Header>
+              <clipViews:CompressionPresetView DataContext="{Binding Compression}" />
+            </TabItem>
+            <TabItem IsVisible="{Binding ShowsClip}">
+              <TabItem.Header>
+                <StackPanel Classes="tabHeader">
+                  <PathIcon Data="{x:Static shell:LucideIcons.Film}" />
+                  <TextBlock Text="Clip" />
+                </StackPanel>
+              </TabItem.Header>
+              <Panel>
+                <clipViews:ClipToolView DataContext="{Binding Character.Clip, FallbackValue={x:Null}}" JointPicker="{Binding $parent[Panel].((shell:MainWindowViewModel)DataContext).Character.JointPicker, FallbackValue={x:Null}}" />
+              </Panel>
+            </TabItem>
+            <TabItem IsVisible="{Binding ShowsBlendSpace}">
+              <TabItem.Header>
+                <StackPanel Classes="tabHeader">
+                  <PathIcon Data="{x:Static shell:LucideIcons.Tiles}" />
+                  <TextBlock Text="Blend space" />
+                </StackPanel>
+              </TabItem.Header>
+              <blendSpaceViews:BlendSpaceToolView DataContext="{Binding Character}" />
+            </TabItem>
           </TabControl>
         </Panel>
         <GridSplitter Grid.Row="1" ResizeDirection="Rows" />
@@ -436,11 +538,21 @@
               <TabItem.Header>
                 <StackPanel Classes="tabHeader">
                   <PathIcon Data="{x:Static shell:LucideIcons.Layers}" />
-                  <TextBlock Text="Parts" />
+                  <TextBlock Text="{Binding PartsTitle}" />
                 </StackPanel>
               </TabItem.Header>
               <Panel>
-                <ListBox ItemsSource="{Binding CreatorParts}" SelectedItem="{Binding CreatorPart}" IsVisible="{Binding !ShowsBuildingParts}" />
+                <ListBox ItemsSource="{Binding CreatorParts}" SelectedItem="{Binding CreatorPart}">
+                  <ListBox.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                      <Binding Path="!ShowsBuildingParts" />
+                      <Binding Path="!ShowsCharacterExplorer" />
+                    </MultiBinding>
+                  </ListBox.IsVisible>
+                </ListBox>
+                <Panel IsVisible="{Binding ShowsCharacterExplorer}">
+                  <characters:CharacterExplorerView DataContext="{Binding Character, FallbackValue={x:Null}}" />
+                </Panel>
                 <!-- A building's parts as its tree: storeys with their floor, walls, rooms, openings, pillars, stairs, elevators and shots, then the roof. -->
                 <ListBox Classes="partsTree" ItemsSource="{Binding CreatorNodes}" SelectedItem="{Binding CreatorNode}" IsVisible="{Binding ShowsBuildingParts}">
                   <ListBox.ItemTemplate>

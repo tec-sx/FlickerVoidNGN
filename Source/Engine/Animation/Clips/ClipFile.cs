@@ -38,8 +38,14 @@ public sealed class ClipFile
 
     public List<string> Tags { get; set; } = [];
 
-    /// <summary>The compression preset: <c>Body</c> (1 mm, the default), <c>Fine</c> (0.25 mm) or <c>Crowd</c> (4 mm).</summary>
-    public string Compression { get; set; } = CompressionSettings.Body.Name;
+    /// <summary>The windows in which a joint is bent toward a target.</summary>
+    public List<ClipFileWarp> Warps { get; set; } = [];
+
+    /// <summary>
+    /// The compression preset: <c>Body</c> (1 mm), <c>Fine</c> (0.25 mm), <c>Crowd</c> (4 mm) or a preset file; none, the default,
+    /// takes the first preset file that applies to the clip, else <c>Body</c>.
+    /// </summary>
+    public string Compression { get; set; } = "";
 
     /// <summary>Multipliers of the preset's tolerance by joint name, such as 0.5 for the head.</summary>
     public Dictionary<string, float> Joints { get; set; } = [];
@@ -56,18 +62,31 @@ public sealed class ClipFile
         return (Source[..mark], Source[(mark + 1)..]);
     }
 
-    /// <summary>The options the clip is built with; an unknown compression preset throws <see cref="InvalidDataException"/>.</summary>
-    public ClipOptions ToOptions()
+    /// <summary>Whether the clip names a preset file (<c>.fvcompression</c>) rather than one of the engine's own.</summary>
+    public bool NamesPresetFile => Compression.EndsWith(CompressionPresetFile.Extension, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The options the clip is built with, compressed as <paramref name="preset"/> says (a preset file's, read by the builder) or
+    /// else as the engine's preset it names (none naming Body), its own joint multipliers over the preset's; an unknown preset
+    /// throws <see cref="InvalidDataException"/>.
+    /// </summary>
+    public ClipOptions ToOptions(CompressionSettings? preset = null)
     {
-        CompressionSettings preset = CompressionSettings.FindPreset(Compression)
-            ?? throw new InvalidDataException($"No compression preset is called {Compression}; there are Body, Fine and Crowd.");
-        Dictionary<string, float> joints = new(Joints, StringComparer.Ordinal);
-        CompressionSettings compression = preset with { Joints = joints };
+        string presetName = Compression.Length == 0 ? CompressionSettings.Body.Name : Compression;
+        CompressionSettings chosen = preset ?? CompressionSettings.FindPreset(presetName)
+            ?? throw new InvalidDataException($"No compression preset is called {Compression}; there are Body, Fine and Crowd and the project's .fvcompression files.");
+        Dictionary<string, float> joints = new(chosen.Joints, StringComparer.Ordinal);
+        foreach ((string joint, float multiplier) in Joints)
+        {
+            joints[joint] = multiplier;
+        }
+
+        CompressionSettings compression = chosen with { Joints = joints };
         List<ClipEvent> events = [.. Events.Select(static entry => new ClipEvent(entry.Name, entry.Time))];
-        Dictionary<string, IReadOnlyList<(float Time, float Value)>> curves = new(StringComparer.Ordinal);
+        Dictionary<string, IReadOnlyList<CurveKey>> curves = new(StringComparer.Ordinal);
         foreach ((string name, List<ClipFileKey> keys) in Curves)
         {
-            List<(float Time, float Value)> values = [.. keys.Select(static key => (key.Time, key.Value))];
+            List<CurveKey> values = [.. keys.Select(static key => new CurveKey(key.Time, key.Value, key.Shape))];
             curves.Add(name, values);
         }
 

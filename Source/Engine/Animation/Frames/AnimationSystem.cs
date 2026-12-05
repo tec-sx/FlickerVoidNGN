@@ -217,7 +217,7 @@ public sealed class AnimationSystem : ISystem<GameTime>
             return;
         }
 
-        animator.Time = character.Play(animator.Animation, animator.Time, seconds * animator.Speed);
+        animator.Time = character.Play(animator.Animation, animator.Clip, animator.Time, seconds * animator.Speed);
         Reserve(character);
     }
 
