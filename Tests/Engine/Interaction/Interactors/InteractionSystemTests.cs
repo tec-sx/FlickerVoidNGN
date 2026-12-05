@@ -1,5 +1,6 @@
 using Arch.Core;
 
+using FlickerVoid.Engine.Abilities.Activation;
 using FlickerVoid.Engine.Gameplay.Tags;
 using FlickerVoid.Engine.Interaction.Interactables;
 using FlickerVoid.Engine.Interaction.Interactors;
@@ -75,6 +76,35 @@ public sealed class InteractionSystemTests : IDisposable
         offers[0].Available.Should().BeFalse();
         offers[0].LockedReason.Text.Should().Be("Needs a key");
         offers[1].CanExecute.Should().BeTrue();
+    }
+
+    [Fact]
+    public void AnOffersGameplayEventStartsTheInteractorsAbilityOnTheInteractable()
+    {
+        _builder.WithAbilities()
+            .WithFile("Pull.fvdata", """{ "type": "ability", "id": "Ability.Pull", "triggers": [ "Event.Interact.Pull" ] }""")
+            .WithFile("Hero.fvdata", """{ "type": "abilitySet", "abilities": [ { "ability": "Pull.fvdata" } ] }""")
+            .WithFile("Lever.fvdata", """
+                { "type": "interactable", "offers": [ { "input": "Input.Use", "action": "Interaction.Action.Pull",
+                  "effects": { "effects": [ { "$type": "gameplayEvent", "event": "Event.Interact.Pull" } ] } } ] }
+                """)
+            .Build();
+        string json = """
+            { "name": "Hero", "components": { "transform": {}, "interactor": { "reach": 2 }, "abilities": { "sets": [ "Hero.fvdata" ] } } },
+            { "name": "Lever", "components": { "transform": { "position": [1, 0, 0] }, "interactable": { "definition": "Lever.fvdata" } } }
+            """;
+        IReadOnlyList<Entity> spawned = _builder.Spawn(json);
+        Entity hero = spawned[0];
+        Entity lever = spawned[1];
+        List<AbilityActivatedEvent> activated = _builder.Collect<AbilityActivatedEvent>();
+
+        _builder.Send(new FocusCommand(hero, lever));
+        _builder.Send(new InteractionInput(hero, Use, InputPhase.Pressed));
+
+        AbilityActivatedEvent pull = activated.Should().ContainSingle().Subject;
+        pull.Owner.Should().Be(hero, "the interactor is the ability's owner");
+        pull.Target.Should().Be(lever, "the interactable is what it acts on");
+        pull.Event.Should().Be(new GameplayEvent(new Tag("Event.Interact.Pull"), hero, lever));
     }
 
     [Fact]
