@@ -62,10 +62,11 @@ public sealed class MainWindowViewModelCharacterTests : IDisposable
     }
 
     [Fact]
-    public void TheViewMovesTheCharacterIntoTheRightHalfWhileTheBlendSpacesGraphCoversTheLeft()
+    public void TheViewMovesTheCharacterBesideTheBlendSpacesGraphAsWideAsItIs()
     {
         ViewportViewModel viewport = ViewModel.Viewport;
         Vector3 looked = viewport.Camera.Pivot;
+        viewport.GraphWidth = Width / 2f;
 
         Tool.Explorer.Selected = Tool.Explorer.Items.Single(static item => item.Name == "Move");
         viewport.UpdateBuilding(0, Width, Height, 1);
@@ -74,8 +75,31 @@ public sealed class MainWindowViewModelCharacterTests : IDisposable
         viewport.UpdateBuilding(0, Width, Height, 1);
         Vector2 back = viewport.Camera.Project(looked, Width, Height);
 
-        beside.X.Should().BeApproximately(Width * 3 / 4f, 0.5f, "the graph covers the left half");
+        beside.X.Should().BeApproximately(Width * 3 / 4f, 0.5f, "the graph covers the left half, so the middle of the right is half its width over");
         back.X.Should().BeApproximately(Width / 2f, 0.5f);
+    }
+
+    [Fact]
+    public void OpeningAClipOrBlendSpaceOpensItsCharacterWithItChosen()
+    {
+        ViewModel.Viewport.LeaveCreator();
+
+        _builder.OpenInBrowser(Move, AssetTypes.BlendSpace);
+
+        ViewModel.Character!.Document.Path.Should().Be(Hero);
+        ViewModel.Character.BlendSpace!.Path.Should().Be(Move);
+        ViewModel.HasBlendSpace.Should().BeTrue();
+    }
+
+    [Fact]
+    public void AClipNoCharacterPlaysSaysSo()
+    {
+        _builder.WriteFile("Animations/Other/Jump.fvclip", """{ "source": "Other.glb#Jump" }""");
+
+        _builder.OpenInBrowser("Animations/Other/Jump.fvclip", AssetTypes.Clip);
+
+        ViewModel.Viewport.Status.Should().Contain("Animations/Other/Jump.fvclip");
+        ViewModel.Character!.Document.Path.Should().Be(Hero, "the open character stays");
     }
 
     public void Dispose() => _builder.Dispose();

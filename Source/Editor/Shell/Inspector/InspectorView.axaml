@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:assets="using:FlickerVoid.Editor.Assets"
              xmlns:inspector="using:FlickerVoid.Editor.Core.Inspector"
              xmlns:shell="using:FlickerVoid.Editor"
              xmlns:controls="using:FlickerVoid.Editor.Controls"
@@ -11,7 +12,7 @@
     <Border DockPanel.Dock="Top" Classes="entityHeader">
       <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
         <Border Classes="iconTile">
-          <PathIcon Data="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" />
+          <PathIcon Data="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" Foreground="{Binding Icon, Converter={x:Static assets:IconTint.ByName}}" />
         </Border>
         <StackPanel Grid.Column="1" VerticalAlignment="Center">
           <TextBlock Text="{Binding Title}" Classes="title" TextTrimming="CharacterEllipsis" />

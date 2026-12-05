@@ -7,7 +7,11 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 
+using Avalonia.Controls.Primitives;
+
+using FlickerVoid.Editor.Assets.Characters;
 using FlickerVoid.Editor.Controls;
+using FlickerVoid.Editor.Music;
 using FlickerVoid.Engine.Animation.Clips;
 
 namespace FlickerVoid.Editor.Assets.BlendSpaces;
@@ -15,9 +19,9 @@ namespace FlickerVoid.Editor.Assets.BlendSpaces;
 /// <summary>
 /// The blend space's graph (board 6): its first two axes with their ticks, the weight grid, the faces joining the examples, each
 /// example named with its weight at the cursor, the face around the cursor filled, the fastest example played on to the top of
-/// the speed range, and the cursor with its values. With the Select tool dragging an example moves it in the file, one undo step
-/// when it is let go, and dragging elsewhere moves the cursor; the Cursor tool only moves the cursor; the Add tool places the
-/// chosen example's clip again where it is clicked. A clip dropped from the drawer is added where it lands.
+/// the speed range, and the cursor with its values. Dragging an example moves it in the file, one undo step when it is let go, and
+/// dragging elsewhere moves the cursor; a double click on the graph picks a clip to add there, and a double click on an example asks
+/// to remove it. A clip dropped from the drawer is added where it lands.
 /// </summary>
 public sealed class BlendSpaceGraph : Control
 {
@@ -29,11 +33,11 @@ public sealed class BlendSpaceGraph : Control
 
     public static readonly StyledProperty<bool> ShowWeightsProperty = AvaloniaProperty.Register<BlendSpaceGraph, bool>(nameof(ShowWeights), true);
 
-    /// <summary>The tool a press uses: 0 select, 1 cursor, 2 add.</summary>
-    public static readonly StyledProperty<int> ToolProperty = AvaloniaProperty.Register<BlendSpaceGraph, int>(nameof(Tool));
+    /// <summary>The character's clips, which a double click on the graph offers to add.</summary>
+    public static readonly StyledProperty<ClipPickerViewModel?> PickerProperty = AvaloniaProperty.Register<BlendSpaceGraph, ClipPickerViewModel?>(nameof(Picker));
 
-    private const int CursorTool = 1;
-    private const int AddTool = 2;
+    private Vector2 _addAt;
+    private Flyout? _addFlyout;
 
     private const double Left = 64;
     private const double Right = 40;
@@ -101,10 +105,10 @@ public sealed class BlendSpaceGraph : Control
         set => SetValue(ShowWeightsProperty, value);
     }
 
-    public int Tool
+    public ClipPickerViewModel? Picker
     {
-        get => GetValue(ToolProperty);
-        set => SetValue(ToolProperty, value);
+        get => GetValue(PickerProperty);
+        set => SetValue(PickerProperty, value);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -179,20 +183,23 @@ public sealed class BlendSpaceGraph : Control
 
         (Vector2 low, Vector2 high) = FindRange(space);
         Point at = e.GetPosition(this);
-        if (Tool == AddTool)
+        int picked = Pick(space, at, low, high);
+        if (e.ClickCount == 2)
         {
-            if (space.Selected is { IsCopy: false } chosen)
+            _dragged = -1;
+            _movingCursor = false;
+            e.Handled = true;
+            if (picked >= 0)
             {
-                Vector2 place = ToValue(at, low, high);
-                Vector2 rounded = Round(place);
-                space.AddExample(chosen.Clip, rounded);
+                _ = AskRemove(space, space.Examples[picked]);
+                return;
             }
 
-            e.Handled = true;
+            Vector2 place = ToValue(at, low, high);
+            OfferClips(place);
             return;
         }
 
-        int picked = Tool == CursorTool ? -1 : Pick(space, at, low, high);
         if (picked >= 0)
         {
             space.Selected = space.Examples[picked];
@@ -245,6 +252,62 @@ public sealed class BlendSpaceGraph : Control
     }
 
     private void HandleSpaceChanged(object? sender, PropertyChangedEventArgs e) => InvalidateVisual();
+
+    /// <summary>Opens the character's clips at the pointer; the one clicked is added as an example at the place.</summary>
+    private void OfferClips(Vector2 place)
+    {
+        if (Picker is not { } picker)
+        {
+            return;
+        }
+
+        _addAt = Round(place);
+        if (_addFlyout is null)
+        {
+            ClipPickerView view = new();
+            view.Tapped += HandleClipTapped;
+            _addFlyout = new Flyout { Content = view, Placement = PlacementMode.Pointer };
+        }
+
+        if (_addFlyout.Content is ClipPickerView shown)
+        {
+            shown.DataContext = picker;
+        }
+
+        _addFlyout.ShowAt(this, showAtPointer: true);
+    }
+
+    private void HandleClipTapped(object? sender, TappedEventArgs e)
+    {
+        if (Space is not { } space || sender is not ClipPickerView { Picked: string path })
+        {
+            return;
+        }
+
+        // An example plays a clip; a blend space is not one.
+        if (!path.EndsWith(ClipFile.Extension, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        space.AddExample(path, _addAt);
+        _addFlyout?.Hide();
+    }
+
+    /// <summary>Asks before taking the example out of the blend space; a copy at the back is the example it copies.</summary>
+    private async Task AskRemove(BlendSpaceToolViewModel space, BlendSpaceExampleRow example)
+    {
+        if (TopLevel.GetTopLevel(this) is not Window window)
+        {
+            return;
+        }
+
+        bool remove = await ConfirmPrompt.Ask(window, "Remove example?", example.Name, "Remove");
+        if (remove && example.Index < space.Examples.Count(static row => !row.IsCopy))
+        {
+            space.RemoveExample(example.Index);
+        }
+    }
 
     private void HandleDragOver(object? sender, DragEventArgs e)
     {

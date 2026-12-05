@@ -230,6 +230,8 @@ public static class LucideIcons
     public static Geometry Quadruped { get; } = Parse("M9 4a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z M16 8a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z M18 16a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z");
     public static Geometry Volant { get; } = Parse("M16 7h.01 M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20 M20 7l2 .5-2 .5 M10 18v3 M14 17.75V21 M7 18a6 6 0 0 0 3.84-10.61");
     public static Geometry Film { get; } = Parse("M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z M7 3v18 M3 7.5h4 M3 12h18 M3 16.5h4 M17 3v18 M17 7.5h4 M17 16.5h4");
+    public static Geometry ChartScatter { get; } = Parse("M7.5 6.5a1 1 0 1 0 0 2a1 1 0 1 0 0 -2z M18.5 4.5a1 1 0 1 0 0 2a1 1 0 1 0 0 -2z M11.5 10.5a1 1 0 1 0 0 2a1 1 0 1 0 0 -2z M7.5 15.5a1 1 0 1 0 0 2a1 1 0 1 0 0 -2z M17.5 13.5a1 1 0 1 0 0 2a1 1 0 1 0 0 -2z M3 3v16a2 2 0 0 0 2 2h16");
+    public static Geometry Shrink { get; } = Parse("M15 15L21 21 M15 15V19.8 M15 15H19.8 M9 19.8V15 M9 15H4.2 M9 15L3 21 M15 4.2V9 M15 9H19.8 M15 9L21 3 M9 4.2V9 M9 9H4.2 M9 9L3 3");
     public static Geometry Bone { get; } = Parse("M17 10c.7-.7 1.69 0 2.5 0a2.5 2.5 0 1 0 0-5 .5.5 0 0 1-.5-.5 2.5 2.5 0 1 0-5 0c0 .81.7 1.8 0 2.5l-7 7c-.7.7-1.69 0-2.5 0a2.5 2.5 0 0 0 0 5c.28 0 .5.22.5.5a2.5 2.5 0 1 0 5 0c0-.81-.7-1.8 0-2.5Z");
     public static Geometry Gauge { get; } = Parse("m12 14 4-4 M3.34 19a10 10 0 1 1 17.32 0");
     public static Geometry Columns { get; } = Parse("M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M12 3v18");
@@ -435,6 +437,8 @@ public static class LucideIcons
         [nameof(UsedBy)] = UsedBy,
         [nameof(Uses)] = Uses,
         [nameof(Bone)] = Bone,
+        [nameof(ChartScatter)] = ChartScatter,
+        [nameof(Shrink)] = Shrink,
         [nameof(Gauge)] = Gauge,
         [nameof(Columns)] = Columns,
         [nameof(Ghost)] = Ghost,

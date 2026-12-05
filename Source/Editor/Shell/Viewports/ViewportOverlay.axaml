@@ -64,7 +64,7 @@
       </StackPanel>
     </Border>
     <!-- The character's overlay buttons (board 1): what is drawn over it. -->
-    <Border Classes="viewportBar" Margin="12" HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="{Binding IsCharacter}">
+    <Border Classes="viewportBar" Margin="{Binding CharacterBarMargin}" HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="{Binding IsCharacter}">
       <StackPanel Orientation="Horizontal" DataContext="{Binding CharacterOverlay}" x:DataType="characters:CharacterOverlay">
         <ToggleButton Classes="viewportIcon" IsChecked="{Binding ShowsJoints}" ToolTip.Tip="Joints">
           <PathIcon Data="{x:Static shell:LucideIcons.Bone}" />
@@ -471,9 +471,20 @@
             </StackPanel>
             <Button.Flyout>
               <MenuFlyout Placement="BottomEdgeAlignedRight">
-                <MenuItem Header="Grid" ToggleType="CheckBox" IsChecked="{Binding ShowGrid}" />
-                <MenuItem Header="Depth fade" ToggleType="CheckBox" IsChecked="{Binding ShowDepthFade}" ToolTip.Tip="The main camera's depth fade." />
-                <MenuItem Header="Canvas" ToggleType="CheckBox" IsChecked="{Binding ShowCanvas}"
+                <MenuItem Header="Grid" ToggleType="CheckBox" IsChecked="{Binding ShowGrid, Mode=TwoWay}" />
+                <MenuItem Header="Bones" ToggleType="CheckBox" IsChecked="{Binding CharacterOverlay.ShowsJoints, Mode=TwoWay}" IsVisible="{Binding IsCharacter}" />
+                <MenuItem StaysOpenOnClick="True" IsVisible="{Binding IsCharacter}" ToolTip.Tip="Bone size">
+                  <MenuItem.Header>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <PathIcon Classes="small muted" Data="{x:Static shell:LucideIcons.Bone}" />
+                      <Slider Width="110" Minimum="0.002" Maximum="0.06"
+                              Value="{Binding CharacterOverlay.BoneSize, Mode=TwoWay}" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </MenuItem.Header>
+                </MenuItem>
+                <MenuItem Header="Depth fade" ToggleType="CheckBox" IsChecked="{Binding ShowDepthFade, Mode=TwoWay}" IsVisible="{Binding !IsCharacter}"
+                          ToolTip.Tip="The main camera's depth fade." />
+                <MenuItem Header="Canvas" ToggleType="CheckBox" IsChecked="{Binding ShowCanvas, Mode=TwoWay}" IsVisible="{Binding !IsCharacter}"
                           ToolTip.Tip="The canvas the scene is painted on. Off hides it in the viewport only." />
               </MenuFlyout>
             </Button.Flyout>

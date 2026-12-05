@@ -80,6 +80,20 @@ public static class AssetTypes
         IsCreation = true,
     };
 
+    /// <summary>An animation clip: a take of a model, its events, curves and compression.</summary>
+    public static AssetType Clip { get; } = new("Clip", "Film", "#F0868C", ".fvclip");
+
+    /// <summary>A blend space: clips placed on axes of parameters, blended by where the parameters are.</summary>
+    public static AssetType BlendSpace { get; } = new("Blend Space", "ChartScatter", "#9A8CF0", ".fvblend");
+
+    public static AssetType Skeleton { get; } = new("Skeleton", "Bone", "#D3E07A", ".fvskeleton");
+
+    /// <summary>A compression preset: how closely clips keep their takes, and which clips it applies to.</summary>
+    public static AssetType Compression { get; } = new("Compression", "Shrink", "#E77BD6", ".fvcompression");
+
+    /// <summary>An animation setup: a character's states, pose graph and parameters.</summary>
+    public static AssetType AnimationSetup { get; } = new("Animation", "Network", "#4FD67C", ".fvanim");
+
     public static AssetType Model { get; } = new("Model", "Model", "#4A9BBF", ".glb", ".gltf", ".fvmodel");
 
     public static AssetType Material { get; } = new("Material", "Materials", "#D8955A", ".fvmat")
@@ -155,7 +169,7 @@ public static class AssetTypes
     public static AssetType Project { get; } = new("Project", "Logo", "#E0A458", ".fvproject");
 
     /// <summary>Every type a file can have, in the order the browser's filter and New menu list them.</summary>
-    public static IReadOnlyList<AssetType> Files { get; } = [Other, Scene, Character, Vehicle, Building, Prop, Foliage, Model, Material, Texture, Mood, Environment, Lens, Canvas, Shader, Data, Table, Flow, Music, Ambience, Sound, Audio, Mix, Code, Project];
+    public static IReadOnlyList<AssetType> Files { get; } = [Other, Scene, Character, Vehicle, Building, Prop, Foliage, Clip, BlendSpace, Skeleton, Compression, AnimationSetup, Model, Material, Texture, Mood, Environment, Lens, Canvas, Shader, Data, Table, Flow, Music, Ambience, Sound, Audio, Mix, Code, Project];
 
     /// <summary>What Import offers, each kind with the extensions its importer in the content build reads.</summary>
     public static IReadOnlyList<AssetImport> Imports { get; } =
@@ -165,12 +179,13 @@ public static class AssetTypes
         new("Sound", Audio, [".wav", ".ogg"]),
     ];
 
-    /// <summary>The content drawer's filter chips (rule R11, categories before long lists): everything, then five kinds of work.</summary>
+    /// <summary>The content drawer's filter chips (rule R11, categories before long lists): everything, then six kinds of work.</summary>
     public static IReadOnlyList<AssetFilter> Filters { get; } =
     [
         new("All", []),
         new("Scenes", [Scene, Character, Vehicle, Building, Prop, Foliage], Scene.Color),
         new("Art", [Model, Material, Texture, Canvas, Shader], Model.Color),
+        new("Animation", [Clip, BlendSpace, Skeleton, Compression, AnimationSetup], Clip.Color),
         new("Light", [Mood, Environment, Lens], Mood.Color),
         new("Sound", [Music, Ambience, Sound, Audio, Mix], Music.Color),
         new("Data", [Data, Table, Flow], Flow.Color),

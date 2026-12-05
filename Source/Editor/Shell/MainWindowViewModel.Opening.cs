@@ -146,6 +146,8 @@ public sealed partial class MainWindowViewModel
             [AssetTypes.Prop] = asset => OpenCreation(asset.Path),
             [AssetTypes.Foliage] = asset => OpenCreation(asset.Path),
             [AssetTypes.Character] = asset => OpenCharacter(asset.Path),
+            [AssetTypes.Clip] = asset => OpenAnimation(asset.Path),
+            [AssetTypes.BlendSpace] = asset => OpenAnimation(asset.Path),
         };
     }
 

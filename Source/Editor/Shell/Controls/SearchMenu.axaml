@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:assets="using:FlickerVoid.Editor.Assets"
              xmlns:menus="using:FlickerVoid.Editor.Core.Menus"
              xmlns:controls="using:FlickerVoid.Editor.Controls"
              xmlns:shell="using:FlickerVoid.Editor"
@@ -88,7 +89,7 @@
             <TextBlock Classes="menuHeading" Text="{Binding Text, Converter={x:Static controls:MenuConverters.Upper}}" IsVisible="{Binding IsHeading}" />
             <Grid ColumnDefinitions="18,Auto,*,Auto" ColumnSpacing="6" IsVisible="{Binding !IsHeading}" Background="Transparent">
               <Panel Width="14" Height="14">
-                <PathIcon Width="14" Height="14" Classes="muted" Data="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}"
+                <PathIcon Width="14" Height="14" Classes="muted" Data="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" Foreground="{Binding Icon, Converter={x:Static assets:IconTint.ByName}}"
                           IsVisible="{Binding Icon, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 <PathIcon Width="14" Height="14" Classes="muted" Data="{x:Static shell:LucideIcons.Back}" IsVisible="{Binding IsBack}" />
                 <PathIcon Width="14" Height="14" Classes="muted" Data="{x:Static shell:LucideIcons.Folder}" IsVisible="{Binding IsGroup}" />

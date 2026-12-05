@@ -87,7 +87,7 @@ public sealed partial class ViewportViewModel
     {
         Toasts.Update(seconds);
         Building?.Update(seconds, width, height, scaling);
-        KeepBesideGraph(width, height);
+        KeepBesideGraph(height, scaling);
         PlaceCharacterLabels(width, height, scaling);
     }
 

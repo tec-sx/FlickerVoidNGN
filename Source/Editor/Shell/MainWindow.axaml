@@ -107,7 +107,7 @@
             <ListBox.ItemTemplate>
               <DataTemplate DataType="documents:EditorDocument">
                 <StackPanel Orientation="Horizontal" Spacing="6">
-                  <PathIcon Data="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" />
+                  <PathIcon Data="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" Foreground="{Binding Icon, Converter={x:Static assets:IconTint.ByName}}" />
                   <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
                   <Button Classes="icon small" Margin="2,0,-4,0" Focusable="False"
                           Command="{Binding $parent[Window].((shell:MainWindowViewModel)DataContext).Documents.CloseCommand}" CommandParameter="{Binding}"
@@ -254,10 +254,10 @@
           <viewports:ViewportControl DataContext="{Binding Viewport}"
                                      controls:EditorMenus.AddChoices="{Binding $parent[Window].((shell:MainWindowViewModel)DataContext).AddChoices}" />
           <viewports:ViewportOverlay DataContext="{Binding Viewport}" />
-          <!-- The blend space's graph over the viewport's left half (board 6), the character playing it at the cursor on the right:
-               what the graph shows and Triangulate and Measure all along its top, its tools down its left. -->
-          <Grid ColumnDefinitions="*,*" IsVisible="{Binding HasBlendSpace}">
-            <Border BorderBrush="{DynamicResource EditorLineBrush}" BorderThickness="0,0,1,0" Background="{DynamicResource EditorDeepBrush}">
+          <!-- The blend space's graph over the viewport's left side (board 6), the character playing it at the cursor beside it, the
+               splitter between them; what the graph shows and Triangulate and Measure all along its top. -->
+          <Grid ColumnDefinitions="*,Auto,*" IsVisible="{Binding HasBlendSpace}">
+            <Border x:Name="BlendSpacePane" Background="{DynamicResource EditorDeepBrush}" MinWidth="240">
               <DockPanel>
                 <Border DockPanel.Dock="Top" Classes="viewportBar" Margin="12,12,12,8" HorizontalAlignment="Left">
                   <StackPanel Orientation="Horizontal" Spacing="2">
@@ -286,16 +286,11 @@
                     </Button>
                   </StackPanel>
                 </Border>
-                <Border DockPanel.Dock="Left" Classes="viewportBar" Margin="12,0,0,0" VerticalAlignment="Top" Height="NaN" Padding="2">
-                  <timelines:ButtonGroup SelectedIndex="{Binding #BlendGraph.Tool, Mode=TwoWay}" Classes="tools">
-                    <ListBoxItem ToolTip.Tip="Select"><PathIcon Data="{x:Static shell:LucideIcons.Select}" /></ListBoxItem>
-                    <ListBoxItem ToolTip.Tip="Cursor"><PathIcon Data="{x:Static shell:LucideIcons.Crosshair}" /></ListBoxItem>
-                    <ListBoxItem ToolTip.Tip="Add"><PathIcon Data="{x:Static shell:LucideIcons.CirclePlus}" /></ListBoxItem>
-                  </timelines:ButtonGroup>
-                </Border>
-                <blendSpaceViews:BlendSpaceGraph x:Name="BlendGraph" Space="{Binding Character.BlendSpace, FallbackValue={x:Null}}" />
+                <blendSpaceViews:BlendSpaceGraph x:Name="BlendGraph" Space="{Binding Character.BlendSpace, FallbackValue={x:Null}}"
+                                                 Picker="{Binding Character.ClipPicker, FallbackValue={x:Null}}" />
               </DockPanel>
             </Border>
+            <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
           </Grid>
           <!-- While a creation is made: its file, carrying on in a copy of it, and the way back to the level. -->
           <Border Classes="viewportBar" Margin="12" HorizontalAlignment="Center" VerticalAlignment="Top" IsVisible="{Binding Viewport.IsCreating}" IsEnabled="True">

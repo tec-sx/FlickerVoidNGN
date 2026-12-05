@@ -89,6 +89,32 @@ public sealed partial class MainWindowViewModel
         Viewport.Status = $"Making {path}. Escape goes back to the level.";
     }
 
+    /// <summary>
+    /// Opens a clip or blend space in the Character Tool of the character whose clips folder holds it, chosen and playing; the tool
+    /// already open keeps its character when the file is among its clips.
+    /// </summary>
+    private void OpenAnimation(string path)
+    {
+        if (Character is { } open && open.Show(path))
+        {
+            return;
+        }
+
+        if (CharacterFinder.FindFor(_content, path) is not { } character)
+        {
+            Viewport.Status = $"No character's clips folder holds {path}.";
+            return;
+        }
+
+        if (Viewport.Creator is not null)
+        {
+            Viewport.LeaveCreator();
+        }
+
+        OpenCharacter(character);
+        Character?.Show(path);
+    }
+
     /// <summary>Draws the character's body as its file names it now, after an edit, undo or change on disk of its parts.</summary>
     private void ShowCharacterBody()
     {

@@ -33,8 +33,42 @@ public sealed partial class ViewportViewModel
     /// <summary>The names of the character's joints, sockets and IK targets over the view, beside each.</summary>
     public PlanLabels CharacterLabels { get; } = [];
 
-    /// <summary>Whether the blend space's graph covers the view's left half, so the character stands in the middle of the right half.</summary>
-    public bool IsBesideGraph { get; set; }
+    /// <summary>Whether the blend space's graph covers the view's left side, so the character stands in the middle of the rest.</summary>
+    public bool IsBesideGraph
+    {
+        get;
+        set
+        {
+            field = value;
+            OnPropertyChanged(nameof(CharacterBarMargin));
+        }
+    }
+
+    /// <summary>How wide the blend space's graph is, in the view's units, as its splitter leaves it.</summary>
+    public double GraphWidth
+    {
+        get;
+        set
+        {
+            field = value;
+            OnPropertyChanged(nameof(CharacterBarMargin));
+        }
+    }
+
+    /// <summary>Where the character bar stands: the view's top left, or beside the blend space's graph.</summary>
+    public Avalonia.Thickness CharacterBarMargin
+    {
+        get
+        {
+            double left = 12;
+            if (IsBesideGraph)
+            {
+                left += GraphWidth;
+            }
+
+            return new Avalonia.Thickness(left, 12, 12, 12);
+        }
+    }
 
     /// <summary>Whether the creator is making a character, which shows the character bar in the toolbar's place.</summary>
     public bool IsCharacter => _characterFile is not null;
@@ -122,13 +156,13 @@ public sealed partial class ViewportViewModel
         world.Add(creator.Root, preview);
     }
 
-    /// <summary>Moves the view a quarter of its width as the graph comes, goes or the view is resized, so what it looked at stays in sight.</summary>
-    private void KeepBesideGraph(int width, int height)
+    /// <summary>Moves the view half the graph's width as the graph comes, goes or is resized, so what it looked at stays in sight.</summary>
+    private void KeepBesideGraph(int height, double scaling)
     {
         float wanted = 0;
         if (IsBesideGraph)
         {
-            wanted = Math.Max(width, 1) / 4f;
+            wanted = (float)(GraphWidth * scaling / 2);
         }
 
         if (wanted == _graphShift)

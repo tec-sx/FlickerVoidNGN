@@ -79,8 +79,9 @@ public sealed partial class CharacterExplorerViewModel : ObservableObject
             count += inside;
         }
 
+        // Clips first, then blend spaces, each by name.
         string[] files = Directory.GetFiles(fullPath);
-        Array.Sort(files, StringComparer.OrdinalIgnoreCase);
+        Array.Sort(files, CompareFiles);
         foreach (string file in files)
         {
             string name = Path.GetFileName(file);
@@ -94,17 +95,29 @@ public sealed partial class CharacterExplorerViewModel : ObservableObject
             if (name.EndsWith(ClipFile.Extension, StringComparison.OrdinalIgnoreCase))
             {
                 ClipSummary summary = ClipSummary.Read(_content, inner);
-                items.Add(new CharacterExplorerItem(shown, inner, IsFolder: false, depth, "Film", summary.Detail));
+                items.Add(new CharacterExplorerItem(shown, inner, IsFolder: false, depth, AssetTypes.Clip.Icon, summary.Detail));
                 count++;
             }
             else if (name.EndsWith(BlendSpaceFile.Extension, StringComparison.OrdinalIgnoreCase))
             {
                 ClipSummary summary = ClipSummary.Read(_content, inner);
-                items.Add(new CharacterExplorerItem(shown, inner, IsFolder: false, depth, "Grid", summary.Detail));
+                items.Add(new CharacterExplorerItem(shown, inner, IsFolder: false, depth, AssetTypes.BlendSpace.Icon, summary.Detail));
                 count++;
             }
         }
 
         return count;
+    }
+
+    private static int CompareFiles(string left, string right)
+    {
+        bool leftBlend = left.EndsWith(BlendSpaceFile.Extension, StringComparison.OrdinalIgnoreCase);
+        bool rightBlend = right.EndsWith(BlendSpaceFile.Extension, StringComparison.OrdinalIgnoreCase);
+        if (leftBlend != rightBlend)
+        {
+            return leftBlend ? 1 : -1;
+        }
+
+        return StringComparer.OrdinalIgnoreCase.Compare(left, right);
     }
 }

@@ -37,7 +37,7 @@ public sealed class AssetBrowserViewModelTests : IDisposable
 
         browser.SelectedFilter = browser.Filters.Single(static filter => filter.Label == "Art");
 
-        browser.Filters.Select(static filter => filter.Label).Should().Equal("All", "Scenes", "Art", "Light", "Sound", "Data", "Code");
+        browser.Filters.Select(static filter => filter.Label).Should().Equal("All", "Scenes", "Art", "Animation", "Light", "Sound", "Data", "Code");
         browser.Assets.Select(static asset => asset.Path).Should().Equal("Room.glb", "Wall.fvmat");
         browser.Filters[0].IsAll.Should().BeTrue();
         browser.Filters[1].Color.Should().Be(AssetTypes.Scene.Color);

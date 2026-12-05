@@ -97,6 +97,17 @@ public sealed partial class MainWindow : Window
         Canvas newCharacterLayer = this.GetControl<Canvas>("NewCharacterLayer");
         NewCharacterView newCharacter = this.GetControl<NewCharacterView>("NewCharacter");
         _newCharacterPlacement = new ImportPopupPlacement(newCharacterLayer, newCharacter, null, drawer, static () => null);
+        Border blendSpacePane = this.GetControl<Border>("BlendSpacePane");
+        blendSpacePane.SizeChanged += HandleBlendSpacePaneResized;
+    }
+
+    /// <summary>Tells the viewport how wide the blend space's graph is, so the character stands beside it.</summary>
+    private void HandleBlendSpacePaneResized(object? sender, SizeChangedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel main)
+        {
+            main.Viewport.GraphWidth = e.NewSize.Width;
+        }
     }
 
     /// <summary>The history of what the keyboard is in: the View or Data tab's file, else the viewport's.</summary>

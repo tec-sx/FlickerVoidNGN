@@ -38,12 +38,7 @@ public sealed partial class CharacterToolViewModel : ObservableObject, IDisposab
         JointPicker = new JointPickerViewModel(() => _skeleton);
         Parts = new CharacterPartsViewModel(document);
         Parts.PropertyChanged += HandlePartsChanged;
-        string clips = document.File.Prototype?.Clips ?? "";
-        if (clips.Length == 0)
-        {
-            clips = PrototypeCharacter.GetDefaultClips(Name);
-        }
-
+        string clips = FindClips(document);
         Explorer = new CharacterExplorerViewModel(content, clips);
         ClipPicker = new ClipPickerViewModel(content, clips);
         ClipPicker.PropertyChanged += HandleClipPickerChanged;
@@ -53,6 +48,34 @@ public sealed partial class CharacterToolViewModel : ObservableObject, IDisposab
     }
 
     public CharacterDocument Document { get; }
+
+    /// <summary>The folder of the character's clips and blend spaces: its prototype's, else Animations/ and its name.</summary>
+    public static string FindClips(CharacterDocument document)
+    {
+        string clips = document.File.Prototype?.Clips ?? "";
+        if (clips.Length > 0)
+        {
+            return clips;
+        }
+
+        string name = Path.GetFileNameWithoutExtension(document.Path);
+        return PrototypeCharacter.GetDefaultClips(name);
+    }
+
+    /// <summary>Chooses the clip or blend space in the explorer, which plays it or opens its view; false when it isn't listed.</summary>
+    public bool Show(string path)
+    {
+        Explorer.Filter = "";
+        CharacterExplorerItem? item = Explorer.Items.FirstOrDefault(row => !row.IsFolder && row.Path == path);
+        if (item is null)
+        {
+            return false;
+        }
+
+        ExplorerSection = CharacterExplorerSection.Animations;
+        Explorer.Selected = item;
+        return true;
+    }
 
     /// <summary>The character's name, as the explorer's heading shows it: Protagonist.</summary>
     public string Name { get; }

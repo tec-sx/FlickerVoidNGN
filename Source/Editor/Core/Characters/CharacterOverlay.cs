@@ -25,7 +25,14 @@ public sealed partial class CharacterOverlay : ObservableObject
     private const float FootWidth = 0.1f;
     private const float FootLength = 0.26f;
 
+    public const float DefaultBoneSize = 0.012f;
+
+    /// <summary>Where along a bone it is widest, as a share of its length from its parent joint.</summary>
+    private const float BoneWaist = 0.15f;
+    private const float BoneLongest = 0.2f;
+
     private static readonly Vector4 BoneColor = new(0.9f, 0.85f, 0.75f, 0.85f);
+    private static readonly Vector4 BoneFill = new(0.9f, 0.85f, 0.75f, 0.22f);
     private static readonly Vector4 AccentColor = EditorIcons.SelectedColor;
     private static readonly Vector4 FootColor = new(0.45f, 0.75f, 0.7f, 0.9f);
     private static readonly Vector4 PlantedColor = new(0.45f, 0.75f, 0.7f, 0.35f);
@@ -36,6 +43,10 @@ public sealed partial class CharacterOverlay : ObservableObject
 
     [ObservableProperty]
     public partial bool ShowsJoints { get; set; } = true;
+
+    /// <summary>How wide a bone is drawn at its widest, in metres; a short bone is drawn no wider than a fifth of its length.</summary>
+    [ObservableProperty]
+    public partial float BoneSize { get; set; } = DefaultBoneSize;
 
     [ObservableProperty]
     public partial bool ShowsNames { get; set; }
@@ -121,7 +132,7 @@ public sealed partial class CharacterOverlay : ObservableObject
 
         if (ShowsJoints)
         {
-            DrawJoints(overlay, skeleton, points);
+            DrawBones(overlay, skeleton, points, BoneSize);
         }
 
         if (ShowsNames)
@@ -158,19 +169,64 @@ public sealed partial class CharacterOverlay : ObservableObject
         }
     }
 
-    private static void DrawJoints(OverlayBuilder overlay, Skeleton skeleton, Vector3[] points)
+    /// <summary>
+    /// Draws each bone as Maya and Unreal do: a slim double pyramid from its parent joint to its own, widest a little way from the
+    /// parent, filled faintly and outlined, with a dot at each joint.
+    /// </summary>
+    private static void DrawBones(OverlayBuilder overlay, Skeleton skeleton, Vector3[] points, float size)
     {
         ReadOnlySpan<int> parents = skeleton.Parents;
+        Span<Vector3> corners = stackalloc Vector3[4];
         for (int joint = 0; joint < points.Length; joint++)
         {
             int parent = parents[joint];
-            if (parent >= 0)
+            overlay.AddDot(points[joint], JointRadius, BoneColor);
+            if (parent < 0)
             {
-                overlay.AddLine(points[parent], points[joint], BoneColor, OverlayLines.Thin);
+                continue;
             }
 
-            overlay.AddDot(points[joint], JointRadius, BoneColor);
+            Vector3 from = points[parent];
+            Vector3 to = points[joint];
+            Vector3 along = to - from;
+            float length = along.Length();
+            if (length < 1e-5f)
+            {
+                continue;
+            }
+
+            Vector3 axis = along / length;
+            float width = MathF.Min(size, length * BoneLongest);
+            Vector3 side = FindSide(axis) * width;
+            Vector3 up = Vector3.Cross(axis, side);
+            Vector3 waist = from + (along * BoneWaist);
+            corners[0] = waist + side;
+            corners[1] = waist + up;
+            corners[2] = waist - side;
+            corners[3] = waist - up;
+            for (int corner = 0; corner < 4; corner++)
+            {
+                Vector3 next = corners[(corner + 1) % 4];
+                overlay.AddTriangle(from, corners[corner], next, BoneFill);
+                overlay.AddTriangle(to, next, corners[corner], BoneFill);
+                overlay.AddLine(from, corners[corner], BoneColor, OverlayLines.Thin);
+                overlay.AddLine(to, corners[corner], BoneColor, OverlayLines.Thin);
+                overlay.AddLine(corners[corner], next, BoneColor, OverlayLines.Thin);
+            }
         }
+    }
+
+    /// <summary>A unit direction across the axis, from whichever world axis lies least along it.</summary>
+    private static Vector3 FindSide(Vector3 axis)
+    {
+        Vector3 across = Vector3.UnitY;
+        if (MathF.Abs(axis.Y) > 0.9f)
+        {
+            across = Vector3.UnitX;
+        }
+
+        Vector3 side = Vector3.Cross(axis, across);
+        return Vector3.Normalize(side);
     }
 
     private void DrawSockets(OverlayBuilder overlay, CharacterFile file, Skeleton skeleton, Vector3[] points, Quaternion[] turns)

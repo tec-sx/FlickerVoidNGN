@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:assets="using:FlickerVoid.Editor.Assets"
              xmlns:shell="using:FlickerVoid.Editor"
              xmlns:characters="using:FlickerVoid.Editor.Assets.Characters"
              xmlns:controls="using:FlickerVoid.Editor.Controls"
@@ -19,7 +20,7 @@
       <ListBox.ItemTemplate>
         <DataTemplate x:DataType="characters:ClipPickerRow">
           <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="7" Background="Transparent" PointerEntered="HandleRowEntered">
-            <PathIcon Classes="small muted" Data="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" />
+            <PathIcon Classes="small muted" Data="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" Foreground="{Binding Icon, Converter={x:Static assets:IconTint.ByName}}" />
             <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             <PathIcon Grid.Column="2" Classes="small muted" Data="{x:Static shell:LucideIcons.Repeat}" IsVisible="{Binding IsLoop}" />
             <TextBlock Grid.Column="3" Text="{Binding Detail}" Classes="faint small" VerticalAlignment="Center" />

@@ -63,7 +63,7 @@ public sealed class CharacterToolViewModelTests : IDisposable
     {
         CharacterToolViewModel tool = _builder.WithHumanoidAndHero().WithHeroClips().OpenTool(Hero);
 
-        tool.Explorer.Items.Select(static item => item.Name).Should().Equal("Actions", "Jump", "Move", "Run", "Walk");
+        tool.Explorer.Items.Select(static item => item.Name).Should().Equal("Actions", "Jump", "Run", "Walk", "Move");
         tool.Explorer.Items[0].IsFolder.Should().BeTrue();
         tool.Explorer.Items[1].Depth.Should().Be(1);
 

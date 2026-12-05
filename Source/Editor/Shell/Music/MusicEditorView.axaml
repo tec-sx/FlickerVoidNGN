@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:assets="using:FlickerVoid.Editor.Assets"
              xmlns:music="using:FlickerVoid.Editor.Music"
              xmlns:mix="using:FlickerVoid.Editor.Controls.Mix"
              xmlns:timelines="using:FlickerVoid.Editor.Controls.Timelines"
@@ -143,7 +144,7 @@
               Padding="10,0" Background="{DynamicResource EditorPanelBrush}" BorderBrush="{DynamicResource EditorLineBrush}" BorderThickness="0,0,1,1"
               ToolTip.Tip="The arrangement's bus and gain">
         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-          <PathIcon Classes="small faint" Data="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" />
+          <PathIcon Classes="small faint" Data="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" Foreground="{Binding Icon, Converter={x:Static assets:IconTint.ByName}}" />
           <TextBlock Text="{Binding Title}" FontWeight="SemiBold" VerticalAlignment="Center" />
         </StackPanel>
         <Button.Flyout>
@@ -203,7 +204,7 @@
                           <StackPanel Orientation="Horizontal" Spacing="4">
                             <Border Classes="chip" ToolTip.Tip="When the layer plays">
                               <StackPanel Orientation="Horizontal" Spacing="4">
-                                <PathIcon Classes="small faint" Data="{Binding PlaysIcon, Converter={x:Static shell:LucideIcons.ByName}}" />
+                                <PathIcon Classes="small faint" Data="{Binding PlaysIcon, Converter={x:Static shell:LucideIcons.ByName}}" Foreground="{Binding PlaysIcon, Converter={x:Static assets:IconTint.ByName}}" />
                                 <TextBlock Classes="hint small" Text="{Binding PlaysText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="104" />
                               </StackPanel>
                             </Border>
