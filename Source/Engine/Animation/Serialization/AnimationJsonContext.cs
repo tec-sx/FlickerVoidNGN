@@ -55,4 +55,13 @@ namespace FlickerVoid.Engine.Animation.Serialization;
 [JsonSerializable(typeof(CurveNode))]
 [JsonSerializable(typeof(SpringNode))]
 [JsonSerializable(typeof(SelectNode))]
+[JsonSerializable(typeof(LimbIkNode))]
+[JsonSerializable(typeof(LookNode))]
+[JsonSerializable(typeof(FeetNode))]
+[JsonSerializable(typeof(JiggleNode))]
+[JsonSerializable(typeof(ImpulseNode))]
+[JsonSerializable(typeof(WarpNode))]
+[JsonSerializable(typeof(StrideWarpNode))]
+[JsonSerializable(typeof(OrientationWarpNode))]
+[JsonSerializable(typeof(LeanNode))]
 public sealed partial class AnimationJsonContext : JsonSerializerContext;

@@ -26,6 +26,7 @@ internal sealed class ProceduralNodeTestsBuilder : IAnimationAssets
 
     private readonly PoseGraphFile _file = new() { Skeleton = "Humanoid.fvskeleton", Scopes = [Scope] };
     private readonly Dictionary<string, Clip> _clips = new(StringComparer.Ordinal);
+    private readonly List<TurnJointNode> _turns = [];
     private float _drivenWeight = 1;
     private Vector3 _drivenTarget = new(0.6f, 1.3f, 0.2f);
     private Skeleton? _skeleton;
@@ -77,14 +78,29 @@ internal sealed class ProceduralNodeTestsBuilder : IAnimationAssets
         return this;
     }
 
-    /// <summary>The node between the FullBody scope and the output, its pose pin fed by the scope.</summary>
+    /// <summary>Turns a joint in its parent before the node, call it before <see cref="With"/>.</summary>
+    public ProceduralNodeTestsBuilder WithTurn(string joint, Quaternion rotation)
+    {
+        _turns.Add(new TurnJointNode { Id = $"turn{_turns.Count}", Joint = joint, Rotation = rotation });
+        return this;
+    }
+
+    /// <summary>The node between the FullBody scope, with the turns after it, and the output, its pose pin fed by the last.</summary>
     public ProceduralNodeTestsBuilder With(PoseNode node)
     {
         node.Id = "node";
         _file.Nodes.Add(new ScopeNode { Id = "body", Scope = Scope });
+        string from = "body";
+        foreach (TurnJointNode turn in _turns)
+        {
+            _file.Nodes.Add(turn);
+            _file.Links.Add(new GraphLink { From = from, To = turn.Id, Input = "Pose" });
+            from = turn.Id;
+        }
+
         _file.Nodes.Add(node);
         _file.Nodes.Add(new OutputNode { Id = "output" });
-        _file.Links.Add(new GraphLink { From = "body", To = "node", Input = "Pose" });
+        _file.Links.Add(new GraphLink { From = from, To = "node", Input = "Pose" });
         _file.Links.Add(new GraphLink { From = "node", To = "output", Input = "Pose" });
         return this;
     }

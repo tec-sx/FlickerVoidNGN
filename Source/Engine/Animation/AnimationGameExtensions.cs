@@ -90,6 +90,15 @@ public static class AnimationGameExtensions
         game.Data.RegisterDerived<GraphNode, CurveNode>("curve");
         game.Data.RegisterDerived<GraphNode, SpringNode>("spring");
         game.Data.RegisterDerived<GraphNode, SelectNode>("select");
+        game.Data.RegisterDerived<GraphNode, LimbIkNode>("limbIk");
+        game.Data.RegisterDerived<GraphNode, LookNode>("look");
+        game.Data.RegisterDerived<GraphNode, FeetNode>("feet");
+        game.Data.RegisterDerived<GraphNode, JiggleNode>("jiggle");
+        game.Data.RegisterDerived<GraphNode, ImpulseNode>("impulse");
+        game.Data.RegisterDerived<GraphNode, WarpNode>("warp");
+        game.Data.RegisterDerived<GraphNode, StrideWarpNode>("strideWarp");
+        game.Data.RegisterDerived<GraphNode, OrientationWarpNode>("orientationWarp");
+        game.Data.RegisterDerived<GraphNode, LeanNode>("lean");
         game.Schemas.AddFile("anim", PoseGraphFile.Extension, () => game.Data.Options.GetTypeInfo(typeof(PoseGraphFile)));
     }
 }
