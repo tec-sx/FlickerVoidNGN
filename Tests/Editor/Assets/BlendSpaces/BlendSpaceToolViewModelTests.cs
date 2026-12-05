@@ -3,6 +3,7 @@ using System.Text.Json;
 
 using FlickerVoid.Editor.Assets.BlendSpaces;
 using FlickerVoid.Engine.Animation.BlendSpaces;
+using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Serialization;
 
 namespace FlickerVoid.Editor.Assets.Tests.BlendSpaces;
@@ -83,6 +84,80 @@ public sealed class BlendSpaceToolViewModelTests : IDisposable
         Read().Faces.Should().HaveCount(faces);
         space.IsManualFaces = false;
         Read().Faces.Should().BeNull();
+    }
+
+    [Fact]
+    public void TheAxesParametersAndRangesAreEditedInTheFile()
+    {
+        BlendSpaceToolViewModel space = _builder.WithLocomotion().Open();
+
+        space.Axes[0].Name = "Turn.Rate";
+        space.Axes[1].Maximum = 6;
+        space.Axes[1].Minimum = -1;
+
+        BlendSpaceFile file = Read();
+        file.Axes.Select(static axis => axis.Name).Should().Equal("Turn.Rate", "Move.Speed");
+        file.Axes[1].Minimum.Should().Be(-1);
+        file.Axes[1].Maximum.Should().Be(6);
+        space.Axes[1].Maximum.Should().Be(6);
+        space.Axes.Select(static axis => axis.Label).Should().Equal("X", "Y");
+        space.ParameterNames.Should().Contain(["Turn.Rate", "Move.Speed", "Speed"]);
+    }
+
+    [Fact]
+    public void TheChosenExamplesRateAndMeasureAreEditedInTheFile()
+    {
+        BlendSpaceToolViewModel space = _builder.WithMeasuredLocomotion().Open();
+        space.Selected = space.Examples[1];
+
+        space.SelectedRate = 1.5;
+
+        Read().Examples[1].Rate.Should().Be(1.5f);
+        space.Selected!.Name.Should().Be("Walk");
+        space.SelectedRate.Should().Be(1.5);
+        space.CanMeasure.Should().BeTrue();
+        space.IsSelectedMeasured.Should().BeFalse();
+        space.IsSelectedMeasured = true;
+        Read().Examples[1].Position.Should().BeEmpty();
+        space.MeasureAllCommand.Execute(null);
+        Read().Examples.Should().OnlyContain(static example => example.Position.Count == 0);
+    }
+
+    [Fact]
+    public void TheBlendCardsGridSyncPhasesAndRootMotionAreEditedInTheFile()
+    {
+        BlendSpaceToolViewModel space = _builder.WithLocomotion().Open();
+
+        space.GridX.Should().Be(24);
+        space.SyncIndex.Should().Be(1, "time is the default sync");
+        space.PhasesSource.Should().Be("Footsteps");
+        space.RootMotionIndex.Should().Be(2, "every clip leaves its root motion in its pose");
+        space.GridX = 32;
+        space.GridY = 16;
+        space.SyncIndex = 0;
+        space.PhasesSource = "Foot.";
+        space.RootMotionIndex = 1;
+
+        BlendSpaceFile file = Read();
+        file.Grid.Should().Equal(32, 16);
+        file.Sync.Should().Be(BlendSpaceSync.Phase);
+        file.Phases.Should().Be("Foot.");
+        file.RootMotion.Should().Be(RootMotionMode.Animation);
+        space.PhaseChoices.Should().StartWith("Footsteps");
+        space.TriangulateCommand.Should().NotBeNull();
+    }
+
+    [Fact]
+    public void BeyondTheFastestExampleItShowsExtrapolatedAtTheTopOfTheSpeedRange()
+    {
+        using BlendSpaceToolViewModelTestsBuilder other = new();
+        BlendSpaceToolViewModel space = _builder.WithMeasuredLocomotion().Open();
+        BlendSpaceToolViewModel plain = other.WithLocomotion().Open();
+
+        space.Extrapolated.Should().NotBeNull();
+        space.Extrapolated!.Name.Should().Be("Run");
+        space.Extrapolated.Position.Should().Be(new Vector2(0, 6));
+        plain.Extrapolated.Should().BeNull();
     }
 
     public void Dispose() => _builder.Dispose();

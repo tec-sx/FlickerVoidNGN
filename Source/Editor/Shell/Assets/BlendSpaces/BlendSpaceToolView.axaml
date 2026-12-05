@@ -8,7 +8,8 @@
              xmlns:inspector="using:FlickerVoid.Editor.Inspector"
              x:Class="FlickerVoid.Editor.Assets.BlendSpaces.BlendSpaceToolView"
              x:DataType="characters:CharacterToolViewModel">
-  <!-- The Blend space tab (board 6): the axes and their reach, the examples with their places, the chosen one, and the faces. -->
+  <!-- The Blend space tab (board 6): the axes with their parameters and ranges, the examples with their places, the chosen one with
+       its rate, and how it blends: faces, grid, sync, phases and root motion. -->
   <DockPanel DataContext="{Binding BlendSpace}" x:DataType="blendSpaces:BlendSpaceToolViewModel">
     <DockPanel DockPanel.Dock="Top" Margin="10,8">
       <Border DockPanel.Dock="Right" Classes="tagChip" VerticalAlignment="Center">
@@ -28,16 +29,15 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="blendSpaces:BlendSpaceAxisRow">
                 <StackPanel>
-                  <controls:PanelRow Label="{Binding Measure}">
-                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                  <controls:PanelRow Label="{Binding Label}">
+                    <ComboBox HorizontalAlignment="Stretch" SelectedItem="{Binding Name}"
+                              ItemsSource="{Binding $parent[ItemsControl].((blendSpaces:BlendSpaceToolViewModel)DataContext).ParameterNames}" />
                   </controls:PanelRow>
                   <controls:PanelRow Label="Range">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                      <TextBlock Text="{Binding Minimum, StringFormat='{}{0:0.##}'}" VerticalAlignment="Center" />
-                      <TextBlock Text="to" Classes="faint" VerticalAlignment="Center" />
-                      <TextBlock Text="{Binding Maximum, StringFormat='{}{0:0.##}'}" VerticalAlignment="Center" />
-                      <TextBlock Text="{Binding Unit}" Classes="faint" VerticalAlignment="Center" />
-                    </StackPanel>
+                    <UniformGrid Rows="1" ColumnSpacing="6">
+                      <inspector:DragNumberBox Value="{Binding Minimum}" Step="0.1" Axis="{Binding Unit}" />
+                      <inspector:DragNumberBox Value="{Binding Maximum}" Step="0.1" Axis="{Binding Unit}" />
+                    </UniformGrid>
                   </controls:PanelRow>
                 </StackPanel>
               </DataTemplate>
@@ -46,13 +46,19 @@
         </controls:PanelCard>
         <controls:PanelCard Header="Examples" Note="{Binding Examples.Count}" Icon="{x:Static shell:LucideIcons.Takes}">
           <StackPanel>
+            <Grid ColumnDefinitions="*,60,60" Margin="8,0,8,2">
+              <TextBlock Text="Clip" Classes="faint small" />
+              <TextBlock Grid.Column="1" Text="{Binding Axes[0].Heading, FallbackValue=''}" Classes="faint small" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="2" Text="{Binding Axes[1].Heading, FallbackValue=''}" Classes="faint small" HorizontalAlignment="Right" IsVisible="{Binding HasSecondAxis}" />
+            </Grid>
             <ListBox Classes="partsTree" ItemsSource="{Binding Examples}" SelectedItem="{Binding Selected}">
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="blendSpaces:BlendSpaceExampleRow">
                   <Grid ColumnDefinitions="*,60,60">
                     <TextBlock Text="{Binding Name}" Classes.faint="{Binding IsCopy}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     <TextBlock Grid.Column="1" Text="{Binding XText}" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="2" Text="{Binding YText}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Text="{Binding YText}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                               IsVisible="{Binding $parent[ListBox].((blendSpaces:BlendSpaceToolViewModel)DataContext).HasSecondAxis}" />
                   </Grid>
                 </DataTemplate>
               </ListBox.ItemTemplate>
@@ -77,9 +83,15 @@
             </controls:PanelRow>
             <controls:PanelRow Label="Position">
               <UniformGrid Rows="1" ColumnSpacing="6">
-                <inspector:DragNumberBox Value="{Binding SelectedX}" Step="0.1" />
-                <inspector:DragNumberBox Value="{Binding SelectedY}" Step="0.05" />
+                <inspector:DragNumberBox Value="{Binding SelectedX}" Step="0.1" Axis="{Binding Axes[0].Unit, FallbackValue=''}" />
+                <inspector:DragNumberBox Value="{Binding SelectedY}" Step="0.05" Axis="{Binding Axes[1].Unit, FallbackValue=''}" IsVisible="{Binding HasSecondAxis}" />
               </UniformGrid>
+            </controls:PanelRow>
+            <controls:PanelRow Label="Measured" IsVisible="{Binding CanMeasure}">
+              <ToggleSwitch Classes="fill" IsChecked="{Binding IsSelectedMeasured}" OnContent="from root motion" OffContent="from root motion" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Rate">
+              <inspector:DragNumberBox Value="{Binding SelectedRate}" Minimum="0.05" Maximum="8" Step="0.05" Axis="×" />
             </controls:PanelRow>
             <Button Classes="addRow" Command="{Binding RemoveSelectedCommand}">
               <StackPanel Orientation="Horizontal" Spacing="6">
@@ -97,8 +109,28 @@
                 <ListBoxItem Content="Manual" />
               </timelines:ButtonGroup>
             </controls:PanelRow>
-            <controls:PanelRow Label="Faces made">
-              <TextBlock Text="{Binding FaceCount}" VerticalAlignment="Center" />
+            <controls:PanelRow Label="Grid">
+              <UniformGrid Rows="1" ColumnSpacing="6">
+                <inspector:DragNumberBox Value="{Binding GridX}" Minimum="1" Maximum="128" Step="1" />
+                <inspector:DragNumberBox Value="{Binding GridY}" Minimum="1" Maximum="128" Step="1" IsVisible="{Binding HasSecondAxis}" />
+              </UniformGrid>
+            </controls:PanelRow>
+            <controls:PanelRow Label="Sync">
+              <timelines:ButtonGroup SelectedIndex="{Binding SyncIndex, Mode=TwoWay}" HorizontalAlignment="Stretch">
+                <ListBoxItem Content="Phase" />
+                <ListBoxItem Content="Time" />
+                <ListBoxItem Content="None" />
+              </timelines:ButtonGroup>
+            </controls:PanelRow>
+            <controls:PanelRow Label="Phases">
+              <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding PhaseChoices}" SelectedItem="{Binding PhasesSource}" />
+            </controls:PanelRow>
+            <controls:PanelRow Label="Root motion">
+              <timelines:ButtonGroup SelectedIndex="{Binding RootMotionIndex, Mode=TwoWay}" HorizontalAlignment="Stretch">
+                <ListBoxItem Content="Mover" />
+                <ListBoxItem Content="Animation" />
+                <ListBoxItem Content="None" />
+              </timelines:ButtonGroup>
             </controls:PanelRow>
           </StackPanel>
         </controls:PanelCard>

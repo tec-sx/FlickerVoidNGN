@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 using FlickerVoid.Engine.Animation.Animators;
 using FlickerVoid.Engine.Animation.BlendSpaces;
+using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Serialization;
 
 using Microsoft.Extensions.Logging.Abstractions;
@@ -14,9 +15,10 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace FlickerVoid.Editor.Assets.BlendSpaces;
 
 /// <summary>
-/// The blend space view (board 6) over a <c>.fvblend</c> file: its axes and where their examples reach, the examples as the build
-/// places them, the faces joining them, a cursor weighing them, and the edits of the graph (move, add and remove an example, faces
-/// by hand or by triangulation), each one undo step of the file kept unsaved.
+/// The blend space view (board 6) over a <c>.fvblend</c> file: its axes with their parameters and ranges, the examples as the build
+/// places them with their rates, the faces joining them, the one played beyond the fastest, a cursor weighing them, how it blends
+/// (grid, sync, phases, root motion), the Phases dock, and the edits of the graph (move, add and remove an example, measure them,
+/// faces by hand or by triangulation), each one undo step of the file kept unsaved.
 /// </summary>
 public sealed partial class BlendSpaceToolViewModel : ObservableObject
 {
@@ -33,6 +35,7 @@ public sealed partial class BlendSpaceToolViewModel : ObservableObject
         _content = content;
         Path = path;
         Name = System.IO.Path.GetFileNameWithoutExtension(path);
+        PhaseDock = new BlendSpacePhasesViewModel(this);
         Reload();
     }
 
@@ -40,12 +43,33 @@ public sealed partial class BlendSpaceToolViewModel : ObservableObject
 
     public string Name { get; }
 
+    /// <summary>The blend space as built, or null while it can't be.</summary>
+    public BlendSpace? Built => _built;
+
+    /// <summary>The Phases dock under the graph.</summary>
+    public BlendSpacePhasesViewModel PhaseDock { get; }
+
+    /// <summary>The parameters an axis can be set by: the axes' own, and the speed the character's mover measures.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<string> ParameterNames { get; private set; } = [];
+
+    /// <summary>The fastest example played on to the top of its speed axis's range, or null when the range ends at it.</summary>
+    [ObservableProperty]
+    public partial BlendSpaceExampleRow? Extrapolated { get; private set; }
+
+    /// <summary>What Phases can be: Footsteps, and the starts of the clips' event names.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<string> PhaseChoices { get; private set; } = [BlendSpaceFile.Footsteps];
+
     /// <summary>Why the blend space can't be built, or empty.</summary>
     [ObservableProperty]
     public partial string Problem { get; private set; } = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSecondAxis))]
     public partial IReadOnlyList<BlendSpaceAxisRow> Axes { get; private set; } = [];
+
+    public bool HasSecondAxis => Axes.Count > 1;
 
     /// <summary>The built examples: the file's, then the copies at the back of a direction axis.</summary>
     [ObservableProperty]
@@ -57,7 +81,7 @@ public sealed partial class BlendSpaceToolViewModel : ObservableObject
 
     /// <summary>The example chosen in the graph or the list, which the tab shows.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SelectedX), nameof(SelectedY), nameof(HasSelected))]
+    [NotifyPropertyChangedFor(nameof(SelectedX), nameof(SelectedY), nameof(HasSelected), nameof(SelectedRate), nameof(IsSelectedMeasured))]
     public partial BlendSpaceExampleRow? Selected { get; set; }
 
     public bool HasSelected => Selected is { IsCopy: false };
@@ -84,6 +108,137 @@ public sealed partial class BlendSpaceToolViewModel : ObservableObject
             if (Selected is { IsCopy: false } row)
             {
                 MoveExample(row.Index, row.Position with { Y = (float)value });
+            }
+        }
+    }
+
+    /// <summary>The rate the chosen example's clip plays at; setting it writes the file's.</summary>
+    public double SelectedRate
+    {
+        get => FindSelected() is { } example ? example.Rate : 1;
+        set
+        {
+            if (Selected is { IsCopy: false } row && value > 0)
+            {
+                EditExample(row.Index, example => example["rate"] = (float)value);
+            }
+        }
+    }
+
+    /// <summary>Whether any axis measures its examples' clips.</summary>
+    public bool CanMeasure => _file.Axes.Exists(static axis => axis.Measure != BlendSpaceMeasure.None);
+
+    /// <summary>Whether the chosen example's place on the measuring axes is measured from its clip; off writes where it stands.</summary>
+    public bool IsSelectedMeasured
+    {
+        get
+        {
+            if (!CanMeasure || FindSelected() is not { } example)
+            {
+                return false;
+            }
+
+            for (int axis = 0; axis < _file.Axes.Count; axis++)
+            {
+                bool measures = _file.Axes[axis].Measure != BlendSpaceMeasure.None;
+                if (measures && axis < example.Position.Count && example.Position[axis] is not null)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        set
+        {
+            if (value == IsSelectedMeasured || Selected is not { IsCopy: false } row)
+            {
+                return;
+            }
+
+            Vector2 place = row.Position;
+            Edit(json => Place(json, row.Index, value, place));
+        }
+    }
+
+    /// <summary>The grid's divisions of the first axis, the file's or the default.</summary>
+    public int GridX
+    {
+        get => GetGrid(0);
+        set => SetGrid(0, value);
+    }
+
+    /// <summary>The grid's divisions of the second axis.</summary>
+    public int GridY
+    {
+        get => GetGrid(1);
+        set => SetGrid(1, value);
+    }
+
+    /// <summary>Sync as the tab's choice picks it: 0 phase, 1 time, 2 none.</summary>
+    public int SyncIndex
+    {
+        get => _file.Sync switch
+        {
+            BlendSpaceSync.Phase => 0,
+            BlendSpaceSync.None => 2,
+            _ => 1,
+        };
+        set
+        {
+            string sync = value switch
+            {
+                0 => "phase",
+                2 => "none",
+                _ => "time",
+            };
+            if (value != SyncIndex && value >= 0)
+            {
+                Edit(json => json["sync"] = sync);
+            }
+        }
+    }
+
+    /// <summary>The phase markers: Footsteps, or the start of the clips' event names.</summary>
+    public string PhasesSource
+    {
+        get => _file.Phases;
+        set
+        {
+            if (!string.IsNullOrEmpty(value) && value != _file.Phases)
+            {
+                Edit(json => json["phases"] = value);
+            }
+        }
+    }
+
+    /// <summary>Root motion as the tab's choice picks it: 0 mover, 1 animation, 2 none; the clips' own when the file sets none, -1 when they differ.</summary>
+    public int RootMotionIndex
+    {
+        get
+        {
+            RootMotionMode? mode = _file.RootMotion ?? FindClipsRootMotion();
+            return mode switch
+            {
+                RootMotionMode.Mover => 0,
+                RootMotionMode.Animation => 1,
+                RootMotionMode.None => 2,
+                _ => -1,
+            };
+        }
+
+        set
+        {
+            string mode = value switch
+            {
+                0 => "mover",
+                1 => "animation",
+                _ => "none",
+            };
+            if (value >= 0 && value != RootMotionIndex)
+            {
+                Edit(json => json["rootMotion"] = mode);
             }
         }
     }
@@ -189,6 +344,54 @@ public sealed partial class BlendSpaceToolViewModel : ObservableObject
     /// <summary>Adds the clip as an example at the cursor, as Add example does.</summary>
     public void AddExampleAtCursor(string clip) => AddExample(clip, Cursor);
 
+    /// <summary>Measures every example's place on the measuring axes from its clip.</summary>
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void MeasureAll()
+    {
+        if (!CanMeasure)
+        {
+            return;
+        }
+
+        int count = _file.Examples.Count;
+        Edit(json =>
+        {
+            for (int example = 0; example < count; example++)
+            {
+                Place(json, example, true, Vector2.Zero);
+            }
+        });
+    }
+
+    /// <summary>Lets the build join the examples by Delaunay's triangles again.</summary>
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void Triangulate() => IsManualFaces = false;
+
+    /// <summary>Renames the axis, the parameter that sets it.</summary>
+    internal void SetAxisName(int axis, string name) => Edit(json => EditAxis(json, axis, axisJson => axisJson["name"] = name));
+
+    /// <summary>Sets an end of the axis's range: <c>minimum</c> or <c>maximum</c>.</summary>
+    internal void SetAxisBound(int axis, string bound, float value) => Edit(json => EditAxis(json, axis, axisJson => axisJson[bound] = value));
+
+    /// <summary>The name of the clip, by its index in the built blend space: its file's name.</summary>
+    public string GetClipName(int clip)
+    {
+        if (_built is not { } space)
+        {
+            return "";
+        }
+
+        for (int example = 0; example < Math.Min(space.ExampleCount, _file.Examples.Count); example++)
+        {
+            if (space.GetClipIndex(example) == clip)
+            {
+                return System.IO.Path.GetFileNameWithoutExtension(_file.Examples[example].Clip);
+            }
+        }
+
+        return "";
+    }
+
     /// <summary>Removes the chosen example.</summary>
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private void RemoveSelected()
@@ -221,6 +424,15 @@ public sealed partial class BlendSpaceToolViewModel : ObservableObject
         OnPropertyChanged(nameof(IsManualFaces));
         OnPropertyChanged(nameof(FacesIndex));
         OnPropertyChanged(nameof(FaceCount));
+        OnPropertyChanged(nameof(SelectedRate));
+        OnPropertyChanged(nameof(IsSelectedMeasured));
+        OnPropertyChanged(nameof(CanMeasure));
+        OnPropertyChanged(nameof(GridX));
+        OnPropertyChanged(nameof(GridY));
+        OnPropertyChanged(nameof(SyncIndex));
+        OnPropertyChanged(nameof(PhasesSource));
+        OnPropertyChanged(nameof(RootMotionIndex));
+        OnPropertyChanged(nameof(Built));
         Revision++;
     }
 
@@ -240,18 +452,28 @@ public sealed partial class BlendSpaceToolViewModel : ObservableObject
             Problem = exception.Message;
         }
 
+        ParameterNames = FindParameterNames();
         if (_built is not { } space)
         {
-            Axes = [.. _file.Axes.Select(static axis => new BlendSpaceAxisRow(axis.Name, axis.Measure, 0, 0))];
+            List<BlendSpaceAxisRow> named = [];
+            for (int axis = 0; axis < _file.Axes.Count; axis++)
+            {
+                BlendSpaceAxis fileAxis = _file.Axes[axis];
+                named.Add(new BlendSpaceAxisRow(this, axis, fileAxis.Name, fileAxis.Measure, fileAxis.Minimum ?? 0, fileAxis.Maximum ?? 0));
+            }
+
+            Axes = named;
             Examples = [];
             Faces = [];
+            Extrapolated = null;
+            PhaseChoices = [BlendSpaceFile.Footsteps];
             return;
         }
 
         List<BlendSpaceAxisRow> axes = [];
         for (int axis = 0; axis < space.Axes.Count; axis++)
         {
-            axes.Add(new BlendSpaceAxisRow(space.Axes[axis].Name, space.Axes[axis].Measure, space.GetMinimum(axis), space.GetMaximum(axis)));
+            axes.Add(new BlendSpaceAxisRow(this, axis, space.Axes[axis].Name, space.Axes[axis].Measure, space.GetMinimum(axis), space.GetMaximum(axis)));
         }
 
         List<BlendSpaceExampleRow> examples = [];
@@ -269,6 +491,214 @@ public sealed partial class BlendSpaceToolViewModel : ObservableObject
         Axes = axes;
         Examples = examples;
         Faces = space.Faces;
+        Extrapolated = FindExtrapolated(space, examples);
+        PhaseChoices = FindPhaseChoices(space);
+    }
+
+    /// <summary>The fastest example's place moved to the top of the speed axis's range, while the range reaches past it and the play keeps pace.</summary>
+    private static BlendSpaceExampleRow? FindExtrapolated(BlendSpace space, List<BlendSpaceExampleRow> examples)
+    {
+        int axis = -1;
+        for (int index = 0; index < Math.Min(space.Axes.Count, 2); index++)
+        {
+            if (space.Axes[index].Measure == BlendSpaceMeasure.Speed)
+            {
+                axis = index;
+                break;
+            }
+        }
+
+        if (axis < 0 || space.RootMotion == RootMotionMode.None || space.GetMaximum(axis) <= space.GetExampleMaximum(axis) + 1e-4f)
+        {
+            return null;
+        }
+
+        BlendSpaceExampleRow? fastest = null;
+        foreach (BlendSpaceExampleRow row in examples)
+        {
+            float speed = axis == 0 ? row.Position.X : row.Position.Y;
+            if (!row.IsCopy && speed >= space.GetExampleMaximum(axis) - 1e-4f)
+            {
+                fastest = row;
+                break;
+            }
+        }
+
+        if (fastest is null)
+        {
+            return null;
+        }
+
+        float top = space.GetMaximum(axis);
+        Vector2 place = axis == 0 ? fastest.Position with { X = top } : fastest.Position with { Y = top };
+        return fastest with { Index = -1, Position = place, IsCopy = true };
+    }
+
+    /// <summary>Footsteps, the file's phases, and the start of each of the clips' event names up to its last dot.</summary>
+    private IReadOnlyList<string> FindPhaseChoices(BlendSpace space)
+    {
+        SortedSet<string> prefixes = new(StringComparer.Ordinal);
+        foreach (Clip clip in space.Clips)
+        {
+            foreach (ClipEvent clipEvent in clip.Events)
+            {
+                int dot = clipEvent.Name.LastIndexOf('.');
+                string prefix = dot > 0 ? clipEvent.Name[..(dot + 1)] : clipEvent.Name;
+                prefixes.Add(prefix);
+            }
+        }
+
+        if (_file.Phases != BlendSpaceFile.Footsteps)
+        {
+            prefixes.Add(_file.Phases);
+        }
+
+        return [BlendSpaceFile.Footsteps, .. prefixes];
+    }
+
+    private List<string> FindParameterNames()
+    {
+        SortedSet<string> names = new(StringComparer.Ordinal) { Animator.SpeedParameter, Animator.DirectionParameter };
+        foreach (BlendSpaceAxis axis in _file.Axes)
+        {
+            if (axis.Name.Length > 0)
+            {
+                names.Add(axis.Name);
+            }
+        }
+
+        return [.. names];
+    }
+
+    /// <summary>The clips' own root motion when they share one, else null.</summary>
+    private RootMotionMode? FindClipsRootMotion()
+    {
+        if (_built is not { Clips.Count: > 0 } space)
+        {
+            return null;
+        }
+
+        RootMotionMode first = space.Clips[0].RootMotion;
+        foreach (Clip clip in space.Clips)
+        {
+            if (clip.RootMotion != first)
+            {
+                return null;
+            }
+        }
+
+        return first;
+    }
+
+    private BlendSpaceExample? FindSelected()
+    {
+        if (Selected is { IsCopy: false } row && row.Index < _file.Examples.Count)
+        {
+            return _file.Examples[row.Index];
+        }
+
+        return null;
+    }
+
+    private int GetGrid(int axis)
+    {
+        if (_file.Grid is { } grid && axis < grid.Count)
+        {
+            return grid[axis];
+        }
+
+        return BlendSpace.GetDefaultGrid(Math.Max(_file.Axes.Count, 1));
+    }
+
+    private void SetGrid(int axis, int divisions)
+    {
+        if (divisions < 1 || axis >= _file.Axes.Count || divisions == GetGrid(axis))
+        {
+            return;
+        }
+
+        JsonArray grid = [];
+        for (int index = 0; index < _file.Axes.Count; index++)
+        {
+            grid.Add(index == axis ? divisions : GetGrid(index));
+        }
+
+        Edit(json => json["grid"] = grid);
+    }
+
+    /// <summary>Measures the example's place on the measuring axes from its clip, or writes the place it stands at.</summary>
+    private void Place(JsonObject json, int index, bool measured, Vector2 place)
+    {
+        JsonArray examples = ExampleList(json);
+        if (index >= examples.Count || examples[index] is not JsonObject example)
+        {
+            return;
+        }
+
+        JsonArray position = [];
+        for (int axis = 0; axis < _file.Axes.Count; axis++)
+        {
+            bool measures = _file.Axes[axis].Measure != BlendSpaceMeasure.None;
+            float? value = ReadPlace(example, axis);
+            if (measured && measures)
+            {
+                value = null;
+            }
+            else if (!measured)
+            {
+                value = axis switch
+                {
+                    0 => place.X,
+                    1 => place.Y,
+                    _ => value,
+                };
+            }
+
+            position.Add(value);
+        }
+
+        while (position.Count > 0 && position[^1] is null)
+        {
+            position.RemoveAt(position.Count - 1);
+        }
+
+        if (position.Count == 0)
+        {
+            example.Remove("position");
+            return;
+        }
+
+        example["position"] = position;
+    }
+
+    private static float? ReadPlace(JsonObject example, int axis)
+    {
+        if (example["position"] is JsonArray position && axis < position.Count && position[axis] is JsonValue value)
+        {
+            return value.GetValue<float>();
+        }
+
+        return null;
+    }
+
+    private void EditExample(int index, Action<JsonObject> change)
+    {
+        Edit(json =>
+        {
+            JsonArray examples = ExampleList(json);
+            if (index < examples.Count && examples[index] is JsonObject example)
+            {
+                change(example);
+            }
+        });
+    }
+
+    private static void EditAxis(JsonObject json, int axis, Action<JsonObject> change)
+    {
+        if (json["axes"] is JsonArray axes && axis < axes.Count && axes[axis] is JsonObject axisJson)
+        {
+            change(axisJson);
+        }
     }
 
     /// <summary>The file's example a copy at the back of a direction axis was made of: the first playing the same clip.</summary>
@@ -291,13 +721,15 @@ public sealed partial class BlendSpaceToolViewModel : ObservableObject
         if (_built is not { } space)
         {
             Weights = [];
+            PhaseDock.Refresh();
             return;
         }
 
         float[] weights = new float[space.ExampleCount];
-        float[] point = [Cursor.X, Cursor.Y];
+        float[] point = [Cursor.X, Cursor.Y, 0];
         space.Weigh(point.AsSpan(0, space.Axes.Count), weights);
         Weights = weights;
+        PhaseDock.Refresh();
     }
 
     private JsonArray MakePosition(Vector2 place)

@@ -16,9 +16,9 @@ namespace FlickerVoid.Engine.Animation.Frames;
 /// </summary>
 internal sealed class GraphCharacter : Character
 {
-    public const string SpeedParameter = "Speed";
+    public const string SpeedParameter = Animator.SpeedParameter;
 
-    public const string DirectionParameter = "Direction";
+    public const string DirectionParameter = Animator.DirectionParameter;
 
     /// <summary>The seconds measured motion takes to come most of the way to a new speed, so a frame's jitter does not show.</summary>
     private const float MotionTime = 0.1f;

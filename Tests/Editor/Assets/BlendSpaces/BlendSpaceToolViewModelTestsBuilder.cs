@@ -39,6 +39,17 @@ internal sealed class BlendSpaceToolViewModelTestsBuilder : IDisposable
     /// <summary>Turn and speed, with Idle, Walk, the two turns and Run placed by hand around them.</summary>
     public BlendSpaceToolViewModelTestsBuilder WithLocomotion()
     {
+        return WithLocomotion("""[ { "name": "Turn.Speed" }, { "name": "Move.Speed" } ]""");
+    }
+
+    /// <summary>The locomotion with its axes measuring turn and speed, the speed's range reaching 6.</summary>
+    public BlendSpaceToolViewModelTestsBuilder WithMeasuredLocomotion()
+    {
+        return WithLocomotion("""[ { "name": "Turn.Speed", "measure": "turn" }, { "name": "Move.Speed", "measure": "speed", "maximum": 6 } ]""");
+    }
+
+    private BlendSpaceToolViewModelTestsBuilder WithLocomotion(string axes)
+    {
         string[] clips = ["Idle", "Walk", "TurnLeft", "TurnRight", "Run"];
         foreach (string clip in clips)
         {
@@ -46,9 +57,9 @@ internal sealed class BlendSpaceToolViewModelTestsBuilder : IDisposable
         }
 
         string fullPath = Path.Combine(_folder, Locomotion);
-        File.WriteAllText(fullPath, """
+        File.WriteAllText(fullPath, $$"""
             {
-              "axes": [ { "name": "Turn.Speed" }, { "name": "Move.Speed" } ],
+              "axes": {{axes}},
               "examples": [
                 { "clip": "Animations/Idle.fvclip", "position": [0, 0] },
                 { "clip": "Animations/Walk.fvclip", "position": [0, 1.4] },

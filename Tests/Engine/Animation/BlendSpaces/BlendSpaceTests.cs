@@ -474,6 +474,31 @@ public class BlendSpaceTests
     }
 
     [Fact]
+    public void AScopesPhaseIsReadAndSetWhereItsBlendSpacePlays()
+    {
+        _builder.WithAxis("Speed", BlendSpaceMeasure.Speed)
+            .WithWalk(Walk, new Vector3(0, 0, 1.5f), frames: 31)
+            .WithWalk(Run, new Vector3(0, 0, 4), frames: 16)
+            .WithExample(Walk).WithExample(Run);
+        BlendSpaceBinding binding = _builder.Bind();
+        PoseGraphInstance instance = _builder.BuildScopeGraph();
+        PoseBuffer expected = _builder.Body.CreatePose();
+        PoseBuffer scratch = _builder.Body.CreatePose();
+        instance.Play("FullBody", new BlendSpacePlayable(binding));
+        instance.SetParameter("Speed", 2.75f);
+
+        instance.Update(0.375f);
+        float played = instance.GetPhase("FullBody");
+        instance.SetPhase("FullBody", 0.25f);
+        instance.Update(0);
+        binding.Sample([2.75f], 0.25f, expected, scratch, []);
+
+        played.Should().BeApproximately(0.5f, 1e-5f);
+        instance.GetPhase("FullBody").Should().Be(0.25f);
+        ShouldMatch(instance.Evaluate(), expected, 1e-5f);
+    }
+
+    [Fact]
     public void ABlendSpaceNodePlaysAsTheBlendSpacePlayedIntoAScope()
     {
         _builder.WithAxis("Speed", BlendSpaceMeasure.Speed)

@@ -179,6 +179,16 @@ public sealed class PoseGraphInstance
         Change(ref state, null, fade);
     }
 
+    /// <summary>The phase of what plays in the scope: the share of a blend space's cycle played, or an unsynced one's seconds.</summary>
+    public float GetPhase(string scope) => FindScope(scope).CurrentState.Phase;
+
+    /// <summary>Puts what plays in the scope at the phase, as a scrub of a blend space's phases does.</summary>
+    public void SetPhase(string scope, float phase)
+    {
+        ref ScopeState state = ref FindScope(scope);
+        state.CurrentState.Phase = phase;
+    }
+
     /// <summary>Steps the graph on by <paramref name="seconds"/>: the scopes, the values, and the nodes the output reads this frame.</summary>
     public void Update(float seconds)
     {

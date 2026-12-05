@@ -1635,6 +1635,28 @@
     <Setter Property="Background" Value="{StaticResource EditorPanelBrush}" />
     <Setter Property="BoxShadow" Value="{StaticResource EditorTabBottomBar}" />
   </Style>
+  <!-- With tools, a column of square icon buttons on a viewport bar, the chosen one washed in the accent. -->
+  <Style Selector="timelines|ButtonGroup.tools">
+    <Setter Property="ItemsPanel">
+      <ItemsPanelTemplate><StackPanel Orientation="Vertical" Spacing="2" /></ItemsPanelTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="timelines|ButtonGroup.tools ListBoxItem">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Width" Value="24" />
+    <Setter Property="Height" Value="24" />
+    <Setter Property="MinHeight" Value="24" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="timelines|ButtonGroup.tools ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource EditorAccentSoftBrush}" />
+    <Setter Property="BoxShadow" Value="none" />
+  </Style>
+  <Style Selector="timelines|ButtonGroup.tools ListBoxItem:selected PathIcon">
+    <Setter Property="Foreground" Value="{StaticResource EditorAccentBrush}" />
+  </Style>
   <Style Selector="timelines|ButtonGroup.chips ListBoxItem">
     <Setter Property="Padding" Value="8,0" />
     <Setter Property="Margin" Value="0,0,3,0" />

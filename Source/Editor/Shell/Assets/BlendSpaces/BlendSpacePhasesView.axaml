@@ -1,0 +1,57 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="using:FlickerVoid.Editor"
+             xmlns:blendSpaces="using:FlickerVoid.Editor.Assets.BlendSpaces"
+             xmlns:coretimelines="using:FlickerVoid.Editor.Core.Timelines"
+             xmlns:timelines="using:FlickerVoid.Editor.Controls.Timelines"
+             xmlns:music="using:FlickerVoid.Editor.Music"
+             xmlns:inspector="using:FlickerVoid.Editor.Inspector"
+             x:Class="FlickerVoid.Editor.Assets.BlendSpaces.BlendSpacePhasesView"
+             x:DataType="blendSpaces:BlendSpacePhasesViewModel">
+  <!-- The Phases dock (board 6): the transport over the blend space's phase, then a lane per example weighing at the cursor with its
+       footsteps where they fall in the phase, and the blended lane. -->
+  <DockPanel Background="{DynamicResource EditorDeepBrush}">
+    <Border DockPanel.Dock="Top" Classes="dockTabs">
+      <timelines:ButtonGroup SelectedIndex="0">
+        <ListBoxItem><StackPanel Classes="tabHeader"><PathIcon Data="{x:Static shell:LucideIcons.Walk}" /><TextBlock Text="Phases" /></StackPanel></ListBoxItem>
+      </timelines:ButtonGroup>
+    </Border>
+    <timelines:Transport DockPanel.Dock="Top" Source="{Binding}">
+      <timelines:Transport.Fields>
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" Margin="0,0,8,0">
+            <PathIcon Classes="small faint" Data="{x:Static shell:LucideIcons.Walk}" VerticalAlignment="Center" />
+            <ComboBox ItemsSource="{Binding Space.PhaseChoices}" SelectedItem="{Binding Space.PhasesSource}" MinWidth="110" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+            <TextBlock Text="Speed" Classes="hint" VerticalAlignment="Center" />
+            <inspector:DragNumberBox Value="{Binding Speed}" Minimum="0" Maximum="4" Step="0.05" Width="64" />
+            <TextBlock Text="×" Classes="hint" VerticalAlignment="Center" />
+          </StackPanel>
+        </DockPanel>
+      </timelines:Transport.Fields>
+    </timelines:Transport>
+    <Grid RowDefinitions="Auto,*" ColumnDefinitions="200,*">
+      <DockPanel Background="{DynamicResource EditorPanelBrush}">
+        <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Tiles}" Margin="10,0,6,0" />
+        <TextBlock Text="{Binding Space.Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
+        <TextBlock Text="{Binding Timeline.Scale.Unit}" Classes="faint small" VerticalAlignment="Center" Margin="6,0,0,0" />
+      </DockPanel>
+      <timelines:TimeRuler Grid.Column="1" Timeline="{Binding Timeline}" />
+      <ScrollViewer Grid.Row="1" Grid.ColumnSpan="2" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <Grid ColumnDefinitions="200,*">
+          <ItemsControl ItemsSource="{Binding Timeline.Lanes}" Background="{DynamicResource EditorPanelBrush}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="coretimelines:TimelineLane">
+                <timelines:LaneHeader Height="{Binding Height}" Title="{Binding Name}" Note="{Binding Detail}"
+                                      Icon="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" Tint="{Binding Tint, Converter={x:Static music:LayerTint.BrushByKey}}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <timelines:TimelineLanes Grid.Column="1" Timeline="{Binding Timeline}" VerticalAlignment="Top" />
+        </Grid>
+      </ScrollViewer>
+      <timelines:TimelineOverlay Grid.Row="1" Grid.Column="1" Timeline="{Binding Timeline}" />
+    </Grid>
+  </DockPanel>
+</UserControl>

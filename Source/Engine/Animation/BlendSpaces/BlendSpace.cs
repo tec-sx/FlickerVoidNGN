@@ -89,6 +89,20 @@ public sealed class BlendSpace
         return builder.Build();
     }
 
+    /// <summary>The divisions of each axis a grid has by default: 64 for one axis, 24 for two and 10 for three.</summary>
+    public static int GetDefaultGrid(int axes)
+    {
+        switch (axes)
+        {
+            case 1:
+                return 64;
+            case 2:
+                return 24;
+            default:
+                return 10;
+        }
+    }
+
     /// <summary>Whether any of its clips scales a joint away from its rest.</summary>
     public bool ScalesJoints() => Array.Exists(_clips, static clip => clip.ScalesJoints());
 

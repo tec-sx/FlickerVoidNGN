@@ -14,6 +14,7 @@ using FlickerVoid.Editor.Core.Undo;
 using FlickerVoid.Engine.Animation.Animators;
 using FlickerVoid.Engine.Animation.Characters;
 using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Rendering.Meshes;
 
 namespace FlickerVoid.Editor;
@@ -186,6 +187,7 @@ public sealed partial class MainWindowViewModel
     public bool HasBlendSpace => Character?.BlendSpace is not null;
 
     private BlendSpaceToolViewModel? _watchedBlendSpace;
+    private BlendSpacePhasesViewModel? _watchedPhases;
 
     /// <summary>Shows the blend space's graph and tab, and has the character play it at the cursor; or takes them away.</summary>
     private void ShowBlendSpace()
@@ -195,8 +197,16 @@ public sealed partial class MainWindowViewModel
             old.PropertyChanged -= HandleBlendSpaceChanged;
         }
 
+        if (_watchedPhases is { } oldPhases)
+        {
+            oldPhases.PropertyChanged -= HandlePhasesChanged;
+        }
+
         _watchedBlendSpace = Character?.BlendSpace;
+        _watchedPhases = _watchedBlendSpace?.PhaseDock;
         OnPropertyChanged(nameof(HasBlendSpace));
+        OnPropertyChanged(nameof(PhaseDock));
+        OnPropertyChanged(nameof(NeedsFrames));
         if (_watchedBlendSpace is not { } space)
         {
             HideContext(BlendSpaceTab);
@@ -205,6 +215,7 @@ public sealed partial class MainWindowViewModel
         }
 
         space.PropertyChanged += HandleBlendSpaceChanged;
+        space.PhaseDock.PropertyChanged += HandlePhasesChanged;
         HideContext(ClipTab);
         ShowContext(BlendSpaceTab);
         PlayBlendSpace(space);
@@ -218,7 +229,36 @@ public sealed partial class MainWindowViewModel
         }
     }
 
-    /// <summary>Plays the blend space on the character with the cursor's values as its parameters; null goes back to its take.</summary>
+    /// <summary>Holds the character at the Phases dock's phase, and asks for frames while the dock plays.</summary>
+    private void HandlePhasesChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(BlendSpacePhasesViewModel.IsPlaying))
+        {
+            OnPropertyChanged(nameof(NeedsFrames));
+        }
+
+        if (e.PropertyName == nameof(BlendSpacePhasesViewModel.Phase))
+        {
+            PoseAtPhase();
+        }
+    }
+
+    /// <summary>Puts the blend space playing on the character at the Phases dock's phase.</summary>
+    private void PoseAtPhase()
+    {
+        if (Viewport.Creator is not { } creator || PhaseDock is not { } dock)
+        {
+            return;
+        }
+
+        PoseGraphInstance? instance = Viewport.Scene.FindAnimation(creator.Root);
+        instance?.SetPhase(Animator.FullBody, (float)dock.Phase);
+    }
+
+    /// <summary>
+    /// Plays the blend space on the character with the cursor's values as its parameters, held still at the Phases dock's phase,
+    /// which moves it on; null goes back to its take.
+    /// </summary>
     private void PlayBlendSpace(BlendSpaceToolViewModel? space)
     {
         if (Viewport.Creator is not { } creator)
@@ -248,12 +288,14 @@ public sealed partial class MainWindowViewModel
         if (world.Has<Animator>(root))
         {
             world.Set(root, parameters);
+            PoseAtPhase();
             return;
         }
 
-        Animator animator = new() { MeasureMotion = false };
+        Animator animator = new() { MeasureMotion = false, Speed = 0 };
         animator.Plays[Animator.FullBody] = space.Path;
         world.Add(root, animator, parameters);
+        PoseAtPhase();
     }
 
     /// <summary>The playback dock under the viewport while the Character Tool has a clip chosen, or null.</summary>
@@ -262,14 +304,21 @@ public sealed partial class MainWindowViewModel
     public bool HasClipDock => ClipDock is not null;
 
     /// <summary>Whether the window's frames are wanted: the music editor's preview runs, or the clip dock plays.</summary>
-    public bool NeedsFrames => HasMusic || ClipDock is { IsPlaying: true };
+    public bool NeedsFrames => HasMusic || ClipDock is { IsPlaying: true } || PhaseDock is { IsPlaying: true };
+
+    /// <summary>The Phases dock under the blend space chosen in the Character Tool's explorer, or null.</summary>
+    public BlendSpacePhasesViewModel? PhaseDock => Character?.BlendSpace?.PhaseDock;
 
     /// <summary>The playback dock's height, until its top line is dragged.</summary>
     [ObservableProperty]
     public partial double ClipDockHeight { get; set; } = 236;
 
-    /// <summary>Plays the clip dock a frame and poses the character in the viewport at its time.</summary>
-    public void TickClip(TimeSpan elapsed) => ClipDock?.Tick(elapsed);
+    /// <summary>Plays the clip dock or the Phases dock a frame, and the character in the viewport with it.</summary>
+    public void TickClip(TimeSpan elapsed)
+    {
+        ClipDock?.Tick(elapsed);
+        PhaseDock?.Tick(elapsed);
+    }
 
     private void WatchClipDock()
     {

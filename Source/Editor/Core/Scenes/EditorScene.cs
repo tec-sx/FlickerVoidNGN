@@ -4,6 +4,7 @@ using FlickerVoid.Editor.Core.Selection;
 using FlickerVoid.Editor.Core.Undo;
 using FlickerVoid.Engine.Animation;
 using FlickerVoid.Engine.Animation.Frames;
+using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Flow;
 using FlickerVoid.Engine.Platform.Input;
 using FlickerVoid.Engine.Rendering;
@@ -156,6 +157,13 @@ public sealed partial class EditorScene : IDisposable
     {
         AnimationSystem? animation = Game.Services.GetService<AnimationSystem>();
         animation?.Play(seconds);
+    }
+
+    /// <summary>The pose graph playing the character, or null before it has been posed or when the game has no animation.</summary>
+    public PoseGraphInstance? FindAnimation(Entity entity)
+    {
+        AnimationSystem? animation = Game.Services.GetService<AnimationSystem>();
+        return animation?.FindInstance(entity);
     }
 
     /// <summary>Writes the world into the open scene file; false when the world has no scene file yet.</summary>

@@ -10,6 +10,7 @@
         xmlns:models="using:FlickerVoid.Editor.Assets.Models"
         xmlns:clipViews="using:FlickerVoid.Editor.Assets.Clips"
         xmlns:blendSpaceViews="using:FlickerVoid.Editor.Assets.BlendSpaces"
+        xmlns:timelines="using:FlickerVoid.Editor.Controls.Timelines"
         xmlns:characters="using:FlickerVoid.Editor.Assets.Characters"
         xmlns:viewports="using:FlickerVoid.Editor.Viewports"
         xmlns:music="using:FlickerVoid.Editor.Music"
@@ -253,10 +254,47 @@
           <viewports:ViewportControl DataContext="{Binding Viewport}"
                                      controls:EditorMenus.AddChoices="{Binding $parent[Window].((shell:MainWindowViewModel)DataContext).AddChoices}" />
           <viewports:ViewportOverlay DataContext="{Binding Viewport}" />
-          <!-- The blend space's graph over the viewport's left half (board 6), the character playing it at the cursor on the right. -->
+          <!-- The blend space's graph over the viewport's left half (board 6), the character playing it at the cursor on the right:
+               what the graph shows and Triangulate and Measure all along its top, its tools down its left. -->
           <Grid ColumnDefinitions="*,*" IsVisible="{Binding HasBlendSpace}">
-            <Border Margin="0,56,0,0" BorderBrush="{DynamicResource EditorLineBrush}" BorderThickness="0,1,1,0">
-              <blendSpaceViews:BlendSpaceGraph Space="{Binding Character.BlendSpace, FallbackValue={x:Null}}" />
+            <Border BorderBrush="{DynamicResource EditorLineBrush}" BorderThickness="0,0,1,0" Background="{DynamicResource EditorDeepBrush}">
+              <DockPanel>
+                <Border DockPanel.Dock="Top" Classes="viewportBar" Margin="12,12,12,8" HorizontalAlignment="Left">
+                  <StackPanel Orientation="Horizontal" Spacing="2">
+                    <ToggleButton Classes="viewportIcon" IsChecked="{Binding #BlendGraph.ShowFaces}" ToolTip.Tip="Faces">
+                      <PathIcon Data="{x:Static shell:LucideIcons.Triangle}" />
+                    </ToggleButton>
+                    <ToggleButton Classes="viewportIcon" IsChecked="{Binding #BlendGraph.ShowGrid}" ToolTip.Tip="Grid">
+                      <PathIcon Data="{x:Static shell:LucideIcons.Grid}" />
+                    </ToggleButton>
+                    <ToggleButton Classes="viewportIcon" IsChecked="{Binding #BlendGraph.ShowWeights}" ToolTip.Tip="Weights">
+                      <PathIcon Data="{x:Static shell:LucideIcons.Percent}" />
+                    </ToggleButton>
+                    <Border Classes="vsep" />
+                    <Button Classes="viewportIcon text" Command="{Binding Character.BlendSpace.TriangulateCommand, FallbackValue={x:Null}}">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <PathIcon Data="{x:Static shell:LucideIcons.Refresh}" />
+                        <TextBlock Text="Triangulate" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="viewportIcon text" Command="{Binding Character.BlendSpace.MeasureAllCommand, FallbackValue={x:Null}}"
+                            IsEnabled="{Binding Character.BlendSpace.CanMeasure, FallbackValue=False}">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <PathIcon Data="{x:Static shell:LucideIcons.Ruler}" />
+                        <TextBlock Text="Measure all" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </Button>
+                  </StackPanel>
+                </Border>
+                <Border DockPanel.Dock="Left" Classes="viewportBar" Margin="12,0,0,0" VerticalAlignment="Top" Height="NaN" Padding="2">
+                  <timelines:ButtonGroup SelectedIndex="{Binding #BlendGraph.Tool, Mode=TwoWay}" Classes="tools">
+                    <ListBoxItem ToolTip.Tip="Select"><PathIcon Data="{x:Static shell:LucideIcons.Select}" /></ListBoxItem>
+                    <ListBoxItem ToolTip.Tip="Cursor"><PathIcon Data="{x:Static shell:LucideIcons.Crosshair}" /></ListBoxItem>
+                    <ListBoxItem ToolTip.Tip="Add"><PathIcon Data="{x:Static shell:LucideIcons.CirclePlus}" /></ListBoxItem>
+                  </timelines:ButtonGroup>
+                </Border>
+                <blendSpaceViews:BlendSpaceGraph x:Name="BlendGraph" Space="{Binding Character.BlendSpace, FallbackValue={x:Null}}" />
+              </DockPanel>
             </Border>
           </Grid>
           <!-- While a creation is made: its file, carrying on in a copy of it, and the way back to the level. -->
@@ -316,6 +354,13 @@
         <Panel Grid.Row="3" IsVisible="{Binding HasClipDock}">
           <Border Height="{Binding ClipDockHeight}" Background="{DynamicResource EditorPanelBrush}">
             <clipViews:ClipDockView DataContext="{Binding ClipDock}" />
+          </Border>
+          <controls:HeightGrip Value="{Binding ClipDockHeight}" Minimum="120"><Border /></controls:HeightGrip>
+        </Panel>
+        <!-- The Phases dock under the blend space while the Character Tool has one chosen (board 6). -->
+        <Panel Grid.Row="3" IsVisible="{Binding HasBlendSpace}">
+          <Border Height="{Binding ClipDockHeight}" Background="{DynamicResource EditorPanelBrush}">
+            <blendSpaceViews:BlendSpacePhasesView DataContext="{Binding PhaseDock}" />
           </Border>
           <controls:HeightGrip Value="{Binding ClipDockHeight}" Minimum="120"><Border /></controls:HeightGrip>
         </Panel>

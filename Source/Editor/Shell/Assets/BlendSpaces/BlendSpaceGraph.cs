@@ -7,16 +7,32 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 
+using FlickerVoid.Engine.Animation.Clips;
+
 namespace FlickerVoid.Editor.Assets.BlendSpaces;
 
 /// <summary>
-/// The blend space's graph (board 6): its first two axes with their ticks, the faces joining the examples, each example named with
-/// its weight at the cursor, the face around the cursor filled, and the cursor with its values. Dragging the cursor weighs the
-/// examples; dragging an example moves it in the file, one undo step when it is let go.
+/// The blend space's graph (board 6): its first two axes with their ticks, the weight grid, the faces joining the examples, each
+/// example named with its weight at the cursor, the face around the cursor filled, the fastest example played on to the top of
+/// the speed range, and the cursor with its values. With the Select tool dragging an example moves it in the file, one undo step
+/// when it is let go, and dragging elsewhere moves the cursor; the Cursor tool only moves the cursor; the Add tool places the
+/// chosen example's clip again where it is clicked. A clip dropped from the drawer is added where it lands.
 /// </summary>
 public sealed class BlendSpaceGraph : Control
 {
     public static readonly StyledProperty<BlendSpaceToolViewModel?> SpaceProperty = AvaloniaProperty.Register<BlendSpaceGraph, BlendSpaceToolViewModel?>(nameof(Space));
+
+    public static readonly StyledProperty<bool> ShowFacesProperty = AvaloniaProperty.Register<BlendSpaceGraph, bool>(nameof(ShowFaces), true);
+
+    public static readonly StyledProperty<bool> ShowGridProperty = AvaloniaProperty.Register<BlendSpaceGraph, bool>(nameof(ShowGrid), true);
+
+    public static readonly StyledProperty<bool> ShowWeightsProperty = AvaloniaProperty.Register<BlendSpaceGraph, bool>(nameof(ShowWeights), true);
+
+    /// <summary>The tool a press uses: 0 select, 1 cursor, 2 add.</summary>
+    public static readonly StyledProperty<int> ToolProperty = AvaloniaProperty.Register<BlendSpaceGraph, int>(nameof(Tool));
+
+    private const int CursorTool = 1;
+    private const int AddTool = 2;
 
     private const double Left = 64;
     private const double Right = 40;
@@ -37,6 +53,7 @@ public sealed class BlendSpaceGraph : Control
     private static readonly Pen AccentPen = new(Accent, 1.5);
     private static readonly Pen ExamplePen = new(Ink, 1.5);
     private static readonly Pen CopyPen = new(Faint, 1, new DashStyle([3, 3], 0));
+    private static readonly Pen WeightGridPen = new(new SolidColorBrush(Color.FromArgb(0x18, 0xC8, 0xBC, 0xA8)), 1);
 
     private int _dragged = -1;
     private Vector2 _dragPlace;
@@ -44,14 +61,45 @@ public sealed class BlendSpaceGraph : Control
 
     static BlendSpaceGraph()
     {
-        AffectsRender<BlendSpaceGraph>(SpaceProperty);
+        AffectsRender<BlendSpaceGraph>(SpaceProperty, ShowFacesProperty, ShowGridProperty, ShowWeightsProperty);
         FocusableProperty.OverrideDefaultValue<BlendSpaceGraph>(true);
+        DragDrop.AllowDropProperty.OverrideDefaultValue<BlendSpaceGraph>(true);
+    }
+
+    public BlendSpaceGraph()
+    {
+        AddHandler(DragDrop.DragOverEvent, HandleDragOver);
+        AddHandler(DragDrop.DropEvent, HandleDrop);
     }
 
     public BlendSpaceToolViewModel? Space
     {
         get => GetValue(SpaceProperty);
         set => SetValue(SpaceProperty, value);
+    }
+
+    public bool ShowFaces
+    {
+        get => GetValue(ShowFacesProperty);
+        set => SetValue(ShowFacesProperty, value);
+    }
+
+    public bool ShowGrid
+    {
+        get => GetValue(ShowGridProperty);
+        set => SetValue(ShowGridProperty, value);
+    }
+
+    public bool ShowWeights
+    {
+        get => GetValue(ShowWeightsProperty);
+        set => SetValue(ShowWeightsProperty, value);
+    }
+
+    public int Tool
+    {
+        get => GetValue(ToolProperty);
+        set => SetValue(ToolProperty, value);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -89,12 +137,22 @@ public sealed class BlendSpaceGraph : Control
 
         (Vector2 low, Vector2 high) = FindRange(space);
         DrawAxes(context, space, low, high);
+        if (ShowGrid)
+        {
+            DrawWeightGrid(context, space, low, high);
+        }
+
         if (space.Examples.Count == 0)
         {
             return;
         }
 
-        DrawFaces(context, space, low, high);
+        if (ShowFaces)
+        {
+            DrawFaces(context, space, low, high);
+        }
+
+        DrawExtrapolated(context, space, low, high);
         DrawExamples(context, space, low, high);
         DrawCursor(context, space, low, high);
     }
@@ -109,7 +167,20 @@ public sealed class BlendSpaceGraph : Control
 
         (Vector2 low, Vector2 high) = FindRange(space);
         Point at = e.GetPosition(this);
-        int picked = Pick(space, at, low, high);
+        if (Tool == AddTool)
+        {
+            if (space.Selected is { IsCopy: false } chosen)
+            {
+                Vector2 place = ToValue(at, low, high);
+                Vector2 rounded = Round(place);
+                space.AddExample(chosen.Clip, rounded);
+            }
+
+            e.Handled = true;
+            return;
+        }
+
+        int picked = Tool == CursorTool ? -1 : Pick(space, at, low, high);
         if (picked >= 0)
         {
             space.Selected = space.Examples[picked];
@@ -160,6 +231,39 @@ public sealed class BlendSpaceGraph : Control
     }
 
     private void HandleSpaceChanged(object? sender, PropertyChangedEventArgs e) => InvalidateVisual();
+
+    private void HandleDragOver(object? sender, DragEventArgs e)
+    {
+        e.DragEffects = DroppedClip(e) is null ? DragDropEffects.None : DragDropEffects.Copy;
+        e.Handled = true;
+    }
+
+    /// <summary>Adds the clip dropped from the drawer as an example where it lands.</summary>
+    private void HandleDrop(object? sender, DragEventArgs e)
+    {
+        if (Space is not { } space || DroppedClip(e) is not { } clip)
+        {
+            return;
+        }
+
+        (Vector2 low, Vector2 high) = FindRange(space);
+        Point at = e.GetPosition(this);
+        Vector2 place = ToValue(at, low, high);
+        Vector2 rounded = Round(place);
+        space.AddExample(clip, rounded);
+        e.Handled = true;
+    }
+
+    private static string? DroppedClip(DragEventArgs e)
+    {
+        AssetEntry? asset = AssetDrag.GetEntry(e.DataTransfer);
+        if (asset is null || !asset.Path.EndsWith(ClipFile.Extension, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        return asset.Path;
+    }
 
     /// <summary>The values the plot spans: the axes' reach with a little room, and nice ends.</summary>
     private static (Vector2 Low, Vector2 High) FindRange(BlendSpaceToolViewModel space)
@@ -251,6 +355,54 @@ public sealed class BlendSpaceGraph : Control
         context.DrawText(title, new Point(middle, bottom + 26));
     }
 
+    /// <summary>The lines of the grid the weights are worked out on, faint.</summary>
+    private void DrawWeightGrid(DrawingContext context, BlendSpaceToolViewModel space, Vector2 low, Vector2 high)
+    {
+        if (space.Built is not { } built)
+        {
+            return;
+        }
+
+        double bottom = Bounds.Height - Bottom;
+        foreach (float line in built.GetGridLines(0))
+        {
+            Point foot = ToPoint(new Vector2(line, low.Y), low, high);
+            context.DrawLine(WeightGridPen, new Point(foot.X, Top), new Point(foot.X, bottom));
+        }
+
+        if (built.Axes.Count < 2)
+        {
+            return;
+        }
+
+        foreach (float line in built.GetGridLines(1))
+        {
+            Point side = ToPoint(new Vector2(low.X, line), low, high);
+            context.DrawLine(WeightGridPen, new Point(Left, side.Y), new Point(Bounds.Width - Right, side.Y));
+        }
+    }
+
+    /// <summary>The fastest example again at the top of the speed range, hollow and dashed, joined to it.</summary>
+    private void DrawExtrapolated(DrawingContext context, BlendSpaceToolViewModel space, Vector2 low, Vector2 high)
+    {
+        if (space.Extrapolated is not { } extrapolated)
+        {
+            return;
+        }
+
+        Point point = ToPoint(extrapolated.Position, low, high);
+        BlendSpaceExampleRow? fastest = space.Examples.FirstOrDefault(row => !row.IsCopy && row.Clip == extrapolated.Clip);
+        if (fastest is not null)
+        {
+            Point from = ToPoint(fastest.Position, low, high);
+            context.DrawLine(CopyPen, from, point);
+        }
+
+        context.DrawEllipse(Ground, CopyPen, point, ExampleRadius, ExampleRadius);
+        FormattedText text = MakeText($"{extrapolated.Name}, extrapolated", Faint, 12);
+        context.DrawText(text, new Point(point.X + ExampleRadius + 6, point.Y - (text.Height / 2)));
+    }
+
     private void DrawFaces(DrawingContext context, BlendSpaceToolViewModel space, Vector2 low, Vector2 high)
     {
         int size = space.Axes.Count + 1;
@@ -312,7 +464,7 @@ public sealed class BlendSpaceGraph : Control
             FormattedText text = MakeText(name, row.IsCopy ? Faint : Ink, 12);
             Point at = new(point.X - text.Width - radius - 4, point.Y - text.Height);
             context.DrawText(text, at);
-            if (weighs)
+            if (weighs && ShowWeights)
             {
                 FormattedText share = MakeText(weight.ToString("0.00", CultureInfo.InvariantCulture), Accent, 12);
                 context.DrawText(share, new Point(at.X, point.Y));

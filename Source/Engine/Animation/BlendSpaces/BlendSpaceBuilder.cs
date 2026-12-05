@@ -389,25 +389,11 @@ internal sealed class BlendSpaceBuilder(string path, BlendSpaceFile file, IAnima
 
     /// <summary>
     /// The grid's lines on each axis, from 0 to 1: one at each end, one at every example's place, and between them as many as keep
-    /// the lines no further apart than the file's division of the axis, by default a 64th of it for one axis, a 24th for two and a
-    /// 10th for three.
+    /// the lines no further apart than the file's division of the axis, by default <see cref="BlendSpace.GetDefaultGrid"/>'s.
     /// </summary>
     private float[][] MakeLines()
     {
-        int fallback;
-        switch (_axes.Length)
-        {
-            case 1:
-                fallback = 64;
-                break;
-            case 2:
-                fallback = 24;
-                break;
-            default:
-                fallback = 10;
-                break;
-        }
-
+        int fallback = BlendSpace.GetDefaultGrid(_axes.Length);
         float[][] lines = new float[_axes.Length][];
         for (int axis = 0; axis < _axes.Length; axis++)
         {
