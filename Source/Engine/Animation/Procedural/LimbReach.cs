@@ -72,4 +72,24 @@ public static class LimbReach
         float below = MathF.Sqrt((reach * reach) - (aside * aside));
         return MathF.Max(0, upper.Y - goal.Y - below);
     }
+
+    /// <summary>Lowers the pelvis by <paramref name="drop"/> (a negative height), and further, by the weight, where a leg would not reach its goal.</summary>
+    public static void LowerPelvis(ModelPose model, RigFeet feet, ReadOnlySpan<Vector3> goals, float drop, float weight)
+    {
+        Vector3 pelvis = model.GetPosition(feet.Pelvis);
+        if (drop != 0)
+        {
+            Vector3 lowered = pelvis + (Vector3.UnitY * drop);
+            model.SetPosition(feet.Pelvis, lowered);
+        }
+
+        float left = FindDrop(model, feet.Left, goals[0]);
+        float right = FindDrop(model, feet.Right, goals[1]);
+        float further = MathF.Max(left, right) * weight;
+        if (further > 0)
+        {
+            Vector3 lowered = pelvis + (Vector3.UnitY * (drop - further));
+            model.SetPosition(feet.Pelvis, lowered);
+        }
+    }
 }

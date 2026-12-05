@@ -87,7 +87,7 @@ public sealed class FeetNode : ProceduralNode
 
         if (feet.LowersPelvis)
         {
-            LowerPelvis(model, feet, goals, memory[PelvisSlot] * weight, weight);
+            LimbReach.LowerPelvis(model, feet, goals, memory[PelvisSlot] * weight, weight);
         }
         for (int foot = 0; foot < 2; foot++)
         {
@@ -106,26 +106,6 @@ public sealed class FeetNode : ProceduralNode
         }
 
         inputs.HasFeet = true;
-    }
-
-    /// <summary>Lowers the pelvis by <paramref name="drop"/> (a negative height), and further, by the weight, where a leg would not reach its goal.</summary>
-    private static void LowerPelvis(ModelPose model, RigFeet feet, ReadOnlySpan<Vector3> goals, float drop, float weight)
-    {
-        Vector3 pelvis = model.GetPosition(feet.Pelvis);
-        if (drop != 0)
-        {
-            Vector3 lowered = pelvis + (Vector3.UnitY * drop);
-            model.SetPosition(feet.Pelvis, lowered);
-        }
-
-        float left = LimbReach.FindDrop(model, feet.Left, goals[0]);
-        float right = LimbReach.FindDrop(model, feet.Right, goals[1]);
-        float further = MathF.Max(left, right) * weight;
-        if (further > 0)
-        {
-            Vector3 lowered = pelvis + (Vector3.UnitY * (drop - further));
-            model.SetPosition(feet.Pelvis, lowered);
-        }
     }
 
     private static RigLimb GetLeg(RigFeet feet, int foot) => foot == ProceduralInputs.Left ? feet.Left : feet.Right;

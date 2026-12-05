@@ -60,15 +60,7 @@ public sealed class StrideWarpNode : ProceduralNode
         Span<Vector3> goals = stackalloc Vector3[2];
         goals[0] = Stretch(model, feet.Left, pelvis, way, ratio, weight);
         goals[1] = Stretch(model, feet.Right, pelvis, way, ratio, weight);
-        float left = LimbReach.FindDrop(model, feet.Left, goals[0]);
-        float right = LimbReach.FindDrop(model, feet.Right, goals[1]);
-        float drop = MathF.Max(left, right);
-        if (drop > 0)
-        {
-            Vector3 lowered = pelvis - (Vector3.UnitY * drop);
-            model.SetPosition(feet.Pelvis, lowered);
-        }
-
+        LimbReach.LowerPelvis(model, feet, goals, 0, 1);
         ReadOnlySpan<JointTransform> rest = context.Body.Skeleton.ModelRestPose;
         LimbReach.Reach(model, feet.Left, goals[0], Quaternion.Identity, false, 1, rest);
         LimbReach.Reach(model, feet.Right, goals[1], Quaternion.Identity, false, 1, rest);
