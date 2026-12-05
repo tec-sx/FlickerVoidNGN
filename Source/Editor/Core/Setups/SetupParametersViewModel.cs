@@ -28,8 +28,17 @@ public sealed partial class SetupParametersViewModel : ObservableObject
     /// <summary>The tags the live character holds, or the ones previewed.</summary>
     public ObservableCollection<string> Tags { get; } = [];
 
+    /// <summary>The tags the dock holds on the live character on top of the game's.</summary>
+    public ObservableCollection<string> MockedTags { get; } = [];
+
     /// <summary>Raised when a row's live value is mocked: its name and the value held.</summary>
     public event Action<string, float>? Mocked;
+
+    /// <summary>Raised when a mocked row is let go: its name.</summary>
+    public event Action<string>? Freed;
+
+    /// <summary>Raised when the tags the dock holds change.</summary>
+    public event Action<IReadOnlyList<string>>? TagsMocked;
 
     /// <summary>Adds a parameter named <c>Parameter</c>, or the first free name after it.</summary>
     public void Add()
@@ -54,6 +63,62 @@ public sealed partial class SetupParametersViewModel : ObservableObject
         {
             Rows.Remove(row);
             _edited();
+        }
+    }
+
+    /// <summary>Lets the row's live value be its binding's and the game's again.</summary>
+    public void Free(SetupParameterRow row)
+    {
+        if (row.IsMocked)
+        {
+            row.IsMocked = false;
+            Freed?.Invoke(row.Name);
+        }
+    }
+
+    /// <summary>Holds the tag on the live character on top of the game's.</summary>
+    public void AddTag(string tag)
+    {
+        string trimmed = tag.Trim();
+        if (trimmed.Length > 0 && !MockedTags.Contains(trimmed))
+        {
+            MockedTags.Add(trimmed);
+            TagsMocked?.Invoke([.. MockedTags]);
+        }
+    }
+
+    public void RemoveTag(string tag)
+    {
+        if (MockedTags.Remove(tag))
+        {
+            TagsMocked?.Invoke([.. MockedTags]);
+        }
+    }
+
+    /// <summary>Shows the live character's values and tags, or none: rows without a value show their defaults, and nothing is held.</summary>
+    public void ShowLive(IReadOnlyDictionary<string, float>? values, IReadOnlyList<string> tags)
+    {
+        foreach (SetupParameterRow row in Rows)
+        {
+            row.LiveValue = values is not null && values.TryGetValue(row.Name, out float value) ? value : null;
+            if (values is null)
+            {
+                row.IsMocked = false;
+            }
+        }
+
+        if (values is null)
+        {
+            MockedTags.Clear();
+        }
+
+        if (!Tags.SequenceEqual(tags))
+        {
+            Tags.Clear();
+            foreach (string tag in tags)
+            {
+                Tags.Add(tag);
+            }
         }
     }
 

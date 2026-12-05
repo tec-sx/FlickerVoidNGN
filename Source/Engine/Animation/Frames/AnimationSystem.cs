@@ -298,6 +298,9 @@ public sealed class AnimationSystem : ISystem<GameTime>
         return null;
     }
 
+    /// <summary>The setup file the entity's character plays, its animator's or its character file's; null for one no setup poses.</summary>
+    public string? FindSetupPath(Entity entity) => FindGraph(entity)?.PlayedSetup;
+
     /// <summary>Holds the parameter of the entity's character at the value, against its binding and the game, until it is freed.</summary>
     public void Mock(Entity entity, string parameter, float value)
     {
@@ -554,7 +557,7 @@ public sealed class AnimationSystem : ISystem<GameTime>
 
         IReadOnlyList<string> motions = file?.Motions ?? [];
         _logic ??= new LogicSources(_world, FactsOrOwn, Bindings);
-        GraphCharacter made = new(entity, mesh, in animator, setup, rig, motions, _logic, library.Version);
+        GraphCharacter made = new(entity, mesh, in animator, setup, rig, motions, _logic, library.Version) { PlayedSetup = setupPath };
         _characters[entity.Id] = made;
         return made;
     }

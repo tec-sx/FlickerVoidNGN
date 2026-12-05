@@ -1,0 +1,23 @@
+namespace FlickerVoid.Editor.Core.Setups.Live;
+
+/// <summary>The level's characters as the setup editor plays and reads them live, and holds their parameters and tags.</summary>
+public interface ILiveCharacters
+{
+    /// <summary>The level's characters playing the setup file.</summary>
+    IReadOnlyList<LiveCharacter> Find(string setup);
+
+    /// <summary>Plays the level's characters on by <paramref name="seconds"/>.</summary>
+    void Play(float seconds);
+
+    /// <summary>The character as it is now, stamped with <paramref name="time"/>; null when it plays nothing yet.</summary>
+    LiveFrame? Read(LiveCharacter character, float time);
+
+    void Mock(LiveCharacter character, string parameter, float value);
+
+    void Unmock(LiveCharacter character, string parameter);
+
+    /// <summary>Holds these tags on the character on top of the game's, in place of those held before.</summary>
+    void MockTags(LiveCharacter character, IReadOnlyList<string> tags);
+
+    void ClearMocks(LiveCharacter character);
+}

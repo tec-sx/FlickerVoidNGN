@@ -99,6 +99,63 @@ public sealed partial class SetupStatesViewModel : ObservableObject, ICanvasGrap
     [ObservableProperty]
     public partial IReadOnlyList<SetupConditionRow> Conditions { get; private set; } = [];
 
+    /// <summary>The machine shown's name; a new name renames it, unless another machine has it.</summary>
+    public string MachineName
+    {
+        get => Machine;
+        set => RenameMachine(value);
+    }
+
+    /// <summary>The scope the machine shown plays into; empty is the scope of its own name.</summary>
+    public string MachineScope
+    {
+        get => Current?.Scope ?? "";
+        set
+        {
+            if (Current is { } machine && machine.Scope != value)
+            {
+                machine.Scope = value;
+                Edited();
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    /// <summary>The setup's scopes, which a machine plays into.</summary>
+    public IReadOnlyList<string> Scopes => _setup.Scopes;
+
+    /// <summary>Adds a machine named <c>Machine</c>, or the first free name after it, and shows it.</summary>
+    public void AddMachine()
+    {
+        string name = "Machine";
+        int number = 2;
+        while (_setup.Machines.ContainsKey(name))
+        {
+            name = $"Machine {number}";
+            number++;
+        }
+
+        _setup.Machines[name] = new SetupMachine();
+        Machines = [.. _setup.Machines.Keys];
+        OnPropertyChanged(nameof(Machines));
+        Machine = name;
+        _edited();
+    }
+
+    /// <summary>Removes the machine shown and shows the first left.</summary>
+    public void RemoveMachine()
+    {
+        if (!_setup.Machines.Remove(Machine))
+        {
+            return;
+        }
+
+        Machines = [.. _setup.Machines.Keys];
+        OnPropertyChanged(nameof(Machines));
+        Machine = Machines.FirstOrDefault() ?? "";
+        _edited();
+    }
+
     /// <summary>The setup's parameters, which parameter conditions compare.</summary>
     public IReadOnlyList<string> Parameters => [.. _setup.Parameters.Keys];
 
@@ -474,6 +531,12 @@ public sealed partial class SetupStatesViewModel : ObservableObject, ICanvasGrap
         View.Frame(minX - GroupMargin, minY - GroupMargin - GroupHeader, maxX + GroupMargin, maxY + GroupMargin, width, height);
     }
 
+    /// <summary>Whether the machine shown has a group of the name holding the state.</summary>
+    public bool IsInGroup(string state, string group)
+    {
+        return Current is { } machine && machine.Groups.TryGetValue(group, out List<string>? members) && members.Contains(state);
+    }
+
     /// <summary>The state whose box holds the canvas point, or null.</summary>
     public SetupStateNode? FindAt(double x, double y)
     {
@@ -503,8 +566,32 @@ public sealed partial class SetupStatesViewModel : ObservableObject, ICanvasGrap
         Rebuild();
     }
 
+    private void RenameMachine(string value)
+    {
+        string name = value.Trim();
+        if (name.Length == 0 || name == Machine || _setup.Machines.ContainsKey(name) || !_setup.Machines.ContainsKey(Machine))
+        {
+            OnPropertyChanged(nameof(MachineName));
+            return;
+        }
+
+        Dictionary<string, SetupMachine> renamed = [];
+        foreach ((string key, SetupMachine kept) in _setup.Machines)
+        {
+            renamed[key == Machine ? name : key] = kept;
+        }
+
+        _setup.Machines = renamed;
+        Machines = [.. renamed.Keys];
+        OnPropertyChanged(nameof(Machines));
+        Machine = name;
+        _edited();
+    }
+
     partial void OnMachineChanged(string value)
     {
+        OnPropertyChanged(nameof(MachineName));
+        OnPropertyChanged(nameof(MachineScope));
         SetSelectedState(null);
         ShowTransition(null);
         Rebuild();

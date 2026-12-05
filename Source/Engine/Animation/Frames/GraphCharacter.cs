@@ -76,6 +76,9 @@ internal sealed class GraphCharacter : Character
 
     public string SetupPath { get; }
 
+    /// <summary>The setup file it plays: the animator's, else its character file's.</summary>
+    public string PlayedSetup { get; init; } = "";
+
     public string CharacterPath { get; }
 
     public string SkeletonPath { get; }

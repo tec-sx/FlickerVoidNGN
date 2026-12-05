@@ -1,0 +1,65 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:live="using:FlickerVoid.Editor.Core.Setups.Live"
+             xmlns:shellsetups="using:FlickerVoid.Editor.Setups"
+             xmlns:timelines="using:FlickerVoid.Editor.Controls.Timelines"
+             xmlns:shell="using:FlickerVoid.Editor"
+             x:Class="FlickerVoid.Editor.Setups.SetupReplayView"
+             x:DataType="live:SetupLiveViewModel">
+  <!-- The replay of the live character's last seconds (board 11): the steps through the frames, how much is kept, whether it is
+       recording, and its rows, which a press or drag scrubs. -->
+  <Border x:Name="Frame" Background="{StaticResource EditorPanelBrush}" BorderBrush="{StaticResource EditorLineBrush}" BorderThickness="0,1,0,0">
+    <DockPanel>
+      <Border DockPanel.Dock="Top" Classes="dockTabs">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Classes="icon" ToolTip.Tip="Close" Command="{Binding ToggleReplayCommand}">
+            <PathIcon Data="{x:Static shell:LucideIcons.Close}" />
+          </Button>
+          <timelines:ButtonGroup SelectedIndex="0">
+            <ListBoxItem><StackPanel Classes="tabHeader"><PathIcon Data="{x:Static shell:LucideIcons.History}" /><TextBlock Text="Replay" /></StackPanel></ListBoxItem>
+          </timelines:ButtonGroup>
+        </DockPanel>
+      </Border>
+      <Border DockPanel.Dock="Top" Height="34" Padding="10,0" BorderBrush="{StaticResource EditorLineBrush}" BorderThickness="0,0,0,1">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4">
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,0,8,0" IsVisible="{Binding IsLive}">
+              <Ellipse Width="8" Height="8" Fill="{StaticResource EditorAccentBrush}" IsVisible="{Binding !IsPaused}" />
+              <Ellipse Width="8" Height="8" Stroke="{StaticResource EditorHintBrush}" StrokeThickness="1" IsVisible="{Binding IsPaused}" />
+              <TextBlock Text="Recording" Classes="small" Foreground="{StaticResource EditorAccentBrush}" IsVisible="{Binding !IsPaused}" />
+              <TextBlock Text="Paused" Classes="small faint" IsVisible="{Binding IsPaused}" />
+            </StackPanel>
+            <Button Classes="viewportIcon text" Click="HandleSaveClick" ToolTip.Tip="Save the kept frames as a file">
+              <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Save}" /><TextBlock Text="Save" VerticalAlignment="Center" /></StackPanel>
+            </Button>
+            <Button Classes="viewportIcon" Click="HandleTallClick" ToolTip.Tip="Taller or shorter">
+              <PathIcon x:Name="TallIcon" Classes="small" Data="{x:Static shell:LucideIcons.Maximize}" />
+            </Button>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="2">
+            <Button Classes="viewportIcon" Command="{Binding ToStartCommand}" ToolTip.Tip="First frame"><PathIcon Classes="small" Data="{x:Static shell:LucideIcons.SkipBack}" /></Button>
+            <Button Classes="viewportIcon" Command="{Binding StepBackCommand}" ToolTip.Tip="A frame back"><PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Back}" /></Button>
+            <ToggleButton Classes="viewportIcon live" IsChecked="{Binding IsReplayPlaying, Mode=OneWay}" Command="{Binding PlayReplayCommand}" ToolTip.Tip="Play on toward now">
+              <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Play}" />
+            </ToggleButton>
+            <Button Classes="viewportIcon" Command="{Binding StepForwardCommand}" ToolTip.Tip="A frame on"><PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Next}" /></Button>
+            <Button Classes="viewportIcon" Command="{Binding ToEndCommand}" ToolTip.Tip="Newest frame"><PathIcon Classes="small" Data="{x:Static shell:LucideIcons.SkipForward}" /></Button>
+            <TextBlock Text="{Binding ReplayText}" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" Margin="10,0,0,0" MinWidth="64" />
+            <TextBlock Text="{Binding FrameText}" Classes="faint small" VerticalAlignment="Center" Margin="4,0,12,0" />
+            <TextBlock Text="Keeps" Classes="faint small" VerticalAlignment="Center" />
+            <ComboBox Classes="viewportSnap" ItemsSource="{Binding KeepChoices}" SelectedItem="{Binding Keeps}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding StringFormat='{}{0} s'}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+        </DockPanel>
+      </Border>
+      <ScrollViewer x:Name="Rows" Height="150" VerticalScrollBarVisibility="Auto">
+        <shellsetups:SetupReplayLanes x:Name="Lanes" Keeps="{Binding Keeps}" Ago="{Binding ReplayAgo}" Character="{Binding PreviewTitle}" />
+      </ScrollViewer>
+    </DockPanel>
+  </Border>
+</UserControl>

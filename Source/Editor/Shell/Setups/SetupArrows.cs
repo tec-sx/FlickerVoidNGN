@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 
 using FlickerVoid.Editor.Core.Flows;
+using FlickerVoid.Editor.Controls;
 using FlickerVoid.Editor.Core.Setups;
 
 namespace FlickerVoid.Editor.Setups;
@@ -24,16 +25,6 @@ public sealed class SetupArrows : Control
 
     private const double HeadLength = 9;
     private const double HeadWidth = 4.5;
-
-    private static readonly IBrush WireBrush = new SolidColorBrush(Color.Parse("#8F8372"));
-    private static readonly IBrush AccentBrush = new SolidColorBrush(Color.Parse("#F5A639"));
-    private static readonly IBrush LiveBrush = new SolidColorBrush(Color.Parse("#A6C33F"));
-    private static readonly IBrush EntryBrush = new SolidColorBrush(Color.Parse("#B6AB99"));
-    private static readonly Pen WirePen = new(WireBrush, 1.5);
-    private static readonly Pen SelectedPen = new(AccentBrush, 2.25);
-    private static readonly Pen LivePen = new(LiveBrush, 2.25);
-    private static readonly Pen EntryPen = new(EntryBrush, 1.5);
-    private static readonly Pen PendingPen = new(AccentBrush, 2) { DashStyle = new DashStyle([4, 4], 0) };
 
     private SetupStatesViewModel? _watched;
     private (Point Start, Point End)? _pending;
@@ -63,17 +54,26 @@ public sealed class SetupArrows : Control
             return;
         }
 
+        IBrush wire = ThemeColors.Brush(this, "EditorHintBrush");
+        IBrush accent = ThemeColors.Brush(this, "EditorAccentBrush");
+        IBrush entryBrush = ThemeColors.Brush(this, "EditorMutedTextBrush");
+        Pen wirePen = new(wire, 1.5);
+        Pen selectedPen = new(accent, 2.25);
+        IBrush live = ThemeColors.Brush(this, "EditorPlayBrush");
+        Pen livePen = new(live, 2.25);
+        Pen entryPen = new(entryBrush, 1.5);
+        Pen pendingPen = new(accent, 2) { DashStyle = new DashStyle([4, 4], 0) };
         foreach (SetupArrow arrow in states.Arrows)
         {
-            Pen pen = WirePen;
+            Pen pen = wirePen;
             if (arrow.IsLive)
             {
-                pen = LivePen;
+                pen = livePen;
             }
 
             if (arrow.IsSelected)
             {
-                pen = SelectedPen;
+                pen = selectedPen;
             }
 
             DrawCurve(context, pen, arrow);
@@ -83,14 +83,14 @@ public sealed class SetupArrows : Control
         {
             Point end = new(entry.X, entry.CenterY);
             Point dot = new(entry.X - EntryReach, entry.CenterY);
-            context.DrawEllipse(EntryBrush, null, dot, 7, 7);
-            context.DrawLine(EntryPen, new Point(dot.X + 7, dot.Y), end);
-            DrawHead(context, EntryBrush, end, new Vector(1, 0));
+            context.DrawEllipse(entryBrush, null, dot, 7, 7);
+            context.DrawLine(entryPen, new Point(dot.X + 7, dot.Y), end);
+            DrawHead(context, entryBrush, end, new Vector(1, 0));
         }
 
         if (_pending is { } pending)
         {
-            context.DrawLine(PendingPen, pending.Start, pending.End);
+            context.DrawLine(pendingPen, pending.Start, pending.End);
         }
     }
 

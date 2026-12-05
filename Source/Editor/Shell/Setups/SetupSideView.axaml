@@ -1,0 +1,401 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:setups="using:FlickerVoid.Editor.Core.Setups"
+             xmlns:logic="using:FlickerVoid.Engine.Animation.Logic"
+             xmlns:graphs="using:FlickerVoid.Engine.Animation.Graphs"
+             xmlns:shellsetups="using:FlickerVoid.Editor.Setups"
+             xmlns:shellflows="using:FlickerVoid.Editor.Flows"
+             xmlns:inspector="using:FlickerVoid.Editor.Inspector"
+             xmlns:timelines="using:FlickerVoid.Editor.Controls.Timelines"
+             xmlns:controls="using:FlickerVoid.Editor.Controls"
+             xmlns:shell="using:FlickerVoid.Editor"
+             x:Class="FlickerVoid.Editor.Setups.SetupSideView"
+             x:DataType="setups:SetupEditorViewModel">
+  <!-- The setup editor's side column (board 10): what the view shown selects, or the Setup tab of the file's own values, over the
+       Parameters and Tags dock. -->
+  <UserControl.Styles>
+    <Style Selector="ListBox.sideRows > ListBoxItem">
+      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="MinHeight" Value="22" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="ListBox.sideRows > ListBoxItem.live">
+      <Setter Property="Background" Value="#1FA6C33F" />
+    </Style>
+    <Style Selector="TextBox.flat">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="MinHeight" Value="20" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBox.flat:focus /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="{StaticResource EditorDeepBrush}" />
+    </Style>
+    <Style Selector="Border.tagChip.mocked">
+      <Setter Property="BorderBrush" Value="{StaticResource EditorAccentBrush}" />
+      <Setter Property="Background" Value="{StaticResource EditorAccentSoftBrush}" />
+    </Style>
+    <Style Selector="inspector|DragNumberBox.mocked">
+      <Setter Property="Foreground" Value="{StaticResource EditorAccentBrush}" />
+    </Style>
+    <Style Selector="TextBlock.unit">
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="0,0,8,0" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+  </UserControl.Styles>
+  <Border Classes="well">
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="*" MinHeight="160" />
+        <RowDefinition Height="1" />
+        <RowDefinition Height="Auto" />
+      </Grid.RowDefinitions>
+      <DockPanel>
+        <Border DockPanel.Dock="Top" Classes="dockTabs">
+          <timelines:ButtonGroup SelectedIndex="{Binding SideTab, Mode=TwoWay}">
+            <ListBoxItem>
+              <StackPanel Classes="tabHeader">
+                <PathIcon Data="{Binding SelectionIcon, Converter={x:Static shell:LucideIcons.ByName}}" />
+                <TextBlock Text="{Binding SelectionTab}" />
+              </StackPanel>
+            </ListBoxItem>
+            <ListBoxItem><StackPanel Classes="tabHeader"><PathIcon Data="{x:Static shell:LucideIcons.Settings}" /><TextBlock Text="Setup" /></StackPanel></ListBoxItem>
+          </timelines:ButtonGroup>
+        </Border>
+        <Panel>
+          <!-- The selected state: where it is, its values, its variations, the transitions leaving it and the chosen one's rules. -->
+          <DockPanel DataContext="{Binding States}" x:DataType="setups:SetupStatesViewModel"
+                     IsVisible="{Binding $parent[UserControl].((setups:SetupEditorViewModel)DataContext).ShowsSelection}">
+            <Border DockPanel.Dock="Top" Classes="entityHeader" IsVisible="{Binding HasState}">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                <Border Classes="iconTile">
+                  <PathIcon Data="{x:Static shell:LucideIcons.Play}"
+                            Foreground="{Binding SelectedState.Kind, Converter={x:Static shellflows:FlowNodeBrushes.Icon}, FallbackValue={x:Null}}" />
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding StateName}" Classes="title" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding StatePlace}" Classes="faint small" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <Border Grid.Column="2" Classes="chip" VerticalAlignment="Top" IsVisible="{Binding SelectedState.IsLive, FallbackValue=False}">
+                  <TextBlock Text="live" Classes="small" Foreground="{StaticResource EditorPlayBrush}" />
+                </Border>
+              </Grid>
+            </Border>
+            <TextBlock DockPanel.Dock="Top" Classes="hint" Margin="12,10" Text="Select a state." IsVisible="{Binding !HasState}" />
+            <ScrollViewer>
+              <StackPanel IsVisible="{Binding HasState}">
+                <controls:PanelCard Header="State" Icon="{x:Static shell:LucideIcons.Play}">
+                  <controls:PanelCard.Menu>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                      <MenuItem Header="Start here" Click="HandleStartHereClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Flag}" /></MenuItem.Icon></MenuItem>
+                      <Separator />
+                      <MenuItem Header="Delete state" Classes="warning" Click="HandleDeleteStateClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon></MenuItem>
+                    </MenuFlyout>
+                  </controls:PanelCard.Menu>
+                  <StackPanel>
+                    <controls:PanelRow Label="Name">
+                      <TextBox Text="{Binding StateName, UpdateSourceTrigger=LostFocus}" />
+                    </controls:PanelRow>
+                    <controls:PanelRow Label="Motion">
+                      <AutoCompleteBox Text="{Binding StateMotion}" ItemsSource="{Binding MotionChoices}" FilterMode="StartsWith" />
+                    </controls:PanelRow>
+                    <controls:PanelRow Label="Plays">
+                      <inspector:AssetPickerView DataContext="{Binding PlaysPicker}" />
+                    </controls:PanelRow>
+                    <controls:PanelRow Label="Blend in">
+                      <Panel>
+                        <inspector:DragNumberBox Value="{Binding StateBlendIn}" Minimum="0" Maximum="5" Step="0.01" />
+                        <TextBlock Classes="unit faint small" Text="s" />
+                      </Panel>
+                    </controls:PanelRow>
+                    <controls:PanelRow Label="When busy">
+                      <UniformGrid Rows="1">
+                        <ToggleButton Classes="segment" Content="Queue" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3"
+                                      IsChecked="{Binding StateWhenBusy, Converter={x:Static shellsetups:SetupConverters.Is}, ConverterParameter={x:Static logic:WhenBusy.Queue}}" />
+                        <ToggleButton Classes="segment" Content="Interrupt" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3"
+                                      IsChecked="{Binding StateWhenBusy, Converter={x:Static shellsetups:SetupConverters.Is}, ConverterParameter={x:Static logic:WhenBusy.Interrupt}}" />
+                      </UniformGrid>
+                    </controls:PanelRow>
+                  </StackPanel>
+                </controls:PanelCard>
+
+                <controls:PanelCard Header="Variations" Icon="{x:Static shell:LucideIcons.Tag}" Note="{Binding StateVariations.Count}" Padding="0,2,0,6">
+                  <StackPanel>
+                    <ListBox Classes="sideRows" ItemsSource="{Binding StateVariations}" SelectionMode="Single" SelectionChanged="HandleVariationChosen">
+                      <ListBox.Styles>
+                        <Style Selector="ListBoxItem" x:DataType="setups:SetupStateRow">
+                          <Setter Property="Classes.live" Value="{Binding IsLive}" />
+                        </Style>
+                      </ListBox.Styles>
+                      <ListBox.ItemTemplate>
+                        <DataTemplate DataType="setups:SetupStateRow">
+                          <DockPanel>
+                            <PathIcon DockPanel.Dock="Left" Classes="small faint" Margin="0,0,8,0" Data="{x:Static shell:LucideIcons.Grip}" />
+                            <Border DockPanel.Dock="Right" Classes="tagChip" IsVisible="{Binding IsTagged}" VerticalAlignment="Center">
+                              <TextBlock Text="{Binding Note}" Classes="small" />
+                            </Border>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Note}" Classes="faint small" VerticalAlignment="Center" IsVisible="{Binding !IsTagged}" />
+                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                          </DockPanel>
+                        </DataTemplate>
+                      </ListBox.ItemTemplate>
+                    </ListBox>
+                    <Button Classes="addRow" Click="HandleAddVariationClick">
+                      <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" /><TextBlock Text="Add variation" /></StackPanel>
+                    </Button>
+                  </StackPanel>
+                </controls:PanelCard>
+
+                <controls:PanelCard Header="Transitions" Icon="{x:Static shell:LucideIcons.CornerDownRight}" Note="{Binding Transitions.Count}" Padding="0,2,0,6">
+                  <StackPanel>
+                    <ListBox Classes="sideRows" ItemsSource="{Binding Transitions}" SelectedItem="{Binding SelectedTransition, Mode=OneWay}"
+                             SelectionChanged="HandleTransitionChosen">
+                      <ListBox.ItemTemplate>
+                        <DataTemplate DataType="setups:SetupTransitionRow">
+                          <Grid ColumnDefinitions="Auto,64,*">
+                            <PathIcon Classes="small faint" Margin="0,0,8,0" Data="{x:Static shell:LucideIcons.Next}" />
+                            <TextBlock Grid.Column="1" Text="{Binding To}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="2" Text="{Binding Label}" Classes="muted small" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                          </Grid>
+                        </DataTemplate>
+                      </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock Text="{Binding GroupNote}" Classes="faint small" Margin="12,4,12,0" TextWrapping="Wrap"
+                               IsVisible="{Binding GroupNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  </StackPanel>
+                </controls:PanelCard>
+
+                <controls:PanelCard Header="{Binding TransitionTitle}" Icon="{x:Static shell:LucideIcons.Next}" IsVisible="{Binding HasTransition}">
+                  <controls:PanelCard.Menu>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                      <MenuItem Header="Delete transition" Classes="warning" Click="HandleDeleteTransitionClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon></MenuItem>
+                    </MenuFlyout>
+                  </controls:PanelCard.Menu>
+                  <StackPanel>
+                    <ItemsControl ItemsSource="{Binding Conditions}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="setups:SetupConditionRow">
+                          <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,4">
+                            <Grid ColumnDefinitions="*,44,64" ColumnSpacing="4" IsVisible="{Binding IsParameter}">
+                              <ComboBox HorizontalAlignment="Stretch" SelectedItem="{Binding Parameter}"
+                                        ItemsSource="{Binding $parent[UserControl].((setups:SetupEditorViewModel)DataContext).States.Parameters}">
+                                <ComboBox.ItemTemplate>
+                                  <DataTemplate x:DataType="x:String">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                      <PathIcon Classes="small faint" Data="{x:Static shell:LucideIcons.Variable}" />
+                                      <TextBlock Text="{Binding}" />
+                                    </StackPanel>
+                                  </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                              </ComboBox>
+                              <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" SelectedItem="{Binding Compare}" ItemsSource="{x:Static shellsetups:SetupConverters.Compares}">
+                                <ComboBox.ItemTemplate>
+                                  <DataTemplate>
+                                    <TextBlock Text="{Binding Converter={x:Static shellsetups:SetupConverters.CompareSymbol}}" />
+                                  </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                              </ComboBox>
+                              <inspector:DragNumberBox Grid.Column="2" Value="{Binding Value}" Step="0.01" />
+                            </Grid>
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="4" IsVisible="{Binding IsTag}">
+                              <ToggleButton Classes="segment" Content="not" IsChecked="{Binding Invert}" Padding="8,3" />
+                              <TextBox Grid.Column="1" Text="{Binding Tag, UpdateSourceTrigger=LostFocus}" />
+                            </Grid>
+                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"
+                                        IsVisible="{Binding Kind, Converter={x:Static shellsetups:SetupConverters.Is}, ConverterParameter={x:Static setups:SetupConditionKind.Done}}">
+                              <PathIcon Classes="small faint" Data="{x:Static shell:LucideIcons.Check}" />
+                              <TextBlock Text="{Binding Text}" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Classes="icon" Margin="4,0,0,0" ToolTip.Tip="Remove" Click="HandleRemoveConditionClick">
+                              <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Close}" />
+                            </Button>
+                          </Grid>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Classes="addRow" Margin="-10,0,0,4">
+                      <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" /><TextBlock Text="Add condition" /></StackPanel>
+                      <Button.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                          <MenuItem Header="Parameter" Click="HandleAddConditionClick" Tag="{x:Static setups:SetupConditionKind.Parameter}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Variable}" /></MenuItem.Icon></MenuItem>
+                          <MenuItem Header="Tag" Click="HandleAddConditionClick" Tag="{x:Static setups:SetupConditionKind.Tag}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Tag}" /></MenuItem.Icon></MenuItem>
+                          <MenuItem Header="Done" Click="HandleAddConditionClick" Tag="{x:Static setups:SetupConditionKind.Done}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Check}" /></MenuItem.Icon></MenuItem>
+                        </MenuFlyout>
+                      </Button.Flyout>
+                    </Button>
+                    <controls:PanelRow Label="Held for">
+                      <Panel>
+                        <inspector:DragNumberBox Value="{Binding TransitionHeldFor}" Minimum="0" Maximum="10" Step="0.01" />
+                        <TextBlock Classes="unit faint small" Text="s" />
+                      </Panel>
+                    </controls:PanelRow>
+                    <controls:PanelRow Label="Blend">
+                      <Panel>
+                        <inspector:DragNumberBox Value="{Binding TransitionBlend}" Minimum="0" Maximum="5" Step="0.01" />
+                        <TextBlock Classes="unit faint small" Text="s" />
+                      </Panel>
+                    </controls:PanelRow>
+                    <controls:PanelRow Label="Curve">
+                      <UniformGrid Rows="1">
+                        <ToggleButton Classes="segment" Content="Linear" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3"
+                                      IsChecked="{Binding TransitionCurve, Converter={x:Static shellsetups:SetupConverters.Is}, ConverterParameter={x:Static graphs:FadeCurve.Linear}}" />
+                        <ToggleButton Classes="segment" Content="Ease" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3"
+                                      IsChecked="{Binding TransitionCurve, Converter={x:Static shellsetups:SetupConverters.Is}, ConverterParameter={x:Static graphs:FadeCurve.Ease}}" />
+                      </UniformGrid>
+                    </controls:PanelRow>
+                    <controls:PanelRow Label="Sync">
+                      <UniformGrid Rows="1">
+                        <ToggleButton Classes="segment" Content="None" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3"
+                                      IsChecked="{Binding TransitionSync, Converter={x:Static shellsetups:SetupConverters.Is}, ConverterParameter={x:Static logic:TransitionSync.None}}" />
+                        <ToggleButton Classes="segment" Content="Phase" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3"
+                                      IsChecked="{Binding TransitionSync, Converter={x:Static shellsetups:SetupConverters.Is}, ConverterParameter={x:Static logic:TransitionSync.Phase}}" />
+                      </UniformGrid>
+                    </controls:PanelRow>
+                    <controls:PanelRow Label="Priority">
+                      <inspector:DragNumberBox Value="{Binding TransitionPriority}" Minimum="-100" Maximum="100" Step="1" />
+                    </controls:PanelRow>
+                  </StackPanel>
+                </controls:PanelCard>
+              </StackPanel>
+            </ScrollViewer>
+          </DockPanel>
+
+          <!-- The file's own values: its skeleton, its scopes and the machine shown. -->
+          <ScrollViewer IsVisible="{Binding ShowsSetup}">
+            <StackPanel>
+              <controls:PanelCard Header="Setup" Icon="{x:Static shell:LucideIcons.Network}">
+                <StackPanel>
+                  <controls:PanelRow Label="Skeleton">
+                    <inspector:AssetPickerView DataContext="{Binding SkeletonPicker}" />
+                  </controls:PanelRow>
+                  <controls:PanelRow Label="Scopes">
+                    <WrapPanel>
+                      <ItemsControl ItemsSource="{Binding Scopes}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="x:String">
+                            <Border Classes="tagChip" Margin="0,0,4,4">
+                              <StackPanel Orientation="Horizontal" Spacing="4">
+                                <TextBlock Text="{Binding}" Classes="small" VerticalAlignment="Center" />
+                                <Button Classes="icon" Padding="0" Width="14" Height="14" MinHeight="14" Click="HandleRemoveScopeClick" ToolTip.Tip="Remove">
+                                  <PathIcon Width="8" Height="8" Data="{x:Static shell:LucideIcons.Close}" />
+                                </Button>
+                              </StackPanel>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <TextBox x:Name="NewScope" Width="90" PlaceholderText="Add scope" KeyDown="HandleNewScopeKeyDown" />
+                    </WrapPanel>
+                  </controls:PanelRow>
+                </StackPanel>
+              </controls:PanelCard>
+              <controls:PanelCard Header="Machine" Icon="{x:Static shell:LucideIcons.Play}" DataContext="{Binding States}" x:DataType="setups:SetupStatesViewModel">
+                <controls:PanelCard.Menu>
+                  <MenuFlyout Placement="BottomEdgeAlignedRight">
+                    <MenuItem Header="Add machine" Click="HandleAddMachineClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Add}" /></MenuItem.Icon></MenuItem>
+                    <Separator />
+                    <MenuItem Header="Delete machine" Classes="warning" Click="HandleDeleteMachineClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon></MenuItem>
+                  </MenuFlyout>
+                </controls:PanelCard.Menu>
+                <StackPanel>
+                  <controls:PanelRow Label="Name">
+                    <TextBox Text="{Binding MachineName, UpdateSourceTrigger=LostFocus}" />
+                  </controls:PanelRow>
+                  <controls:PanelRow Label="Scope">
+                    <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Scopes}" SelectedItem="{Binding MachineScope}" />
+                  </controls:PanelRow>
+                </StackPanel>
+              </controls:PanelCard>
+            </StackPanel>
+          </ScrollViewer>
+        </Panel>
+      </DockPanel>
+      <Border Grid.Row="1" Background="{DynamicResource EditorLineBrush}" />
+
+      <!-- The setup's parameters with what fills them and their values, live ones held when set, and the tags the character holds. -->
+      <DockPanel Grid.Row="2" DataContext="{Binding Parameters}" x:DataType="setups:SetupParametersViewModel">
+        <Border DockPanel.Dock="Top" Classes="dockTabs">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Classes="icon" Margin="0,0,4,0" ToolTip.Tip="Add" Click="HandleDockAddClick">
+              <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
+            </Button>
+            <timelines:ButtonGroup x:Name="DockTabs" SelectedIndex="0">
+              <ListBoxItem><StackPanel Classes="tabHeader"><PathIcon Data="{x:Static shell:LucideIcons.Variable}" /><TextBlock Text="Parameters" /></StackPanel></ListBoxItem>
+              <ListBoxItem><StackPanel Classes="tabHeader"><PathIcon Data="{x:Static shell:LucideIcons.Tag}" /><TextBlock Text="Tags" /></StackPanel></ListBoxItem>
+            </timelines:ButtonGroup>
+          </DockPanel>
+        </Border>
+        <Panel>
+          <StackPanel Margin="0,4,0,6" IsVisible="{Binding #DockTabs.SelectedIndex, Converter={x:Static shellsetups:SetupConverters.Is}, ConverterParameter=0}">
+            <ItemsControl ItemsSource="{Binding Rows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="setups:SetupParameterRow">
+                  <Grid ColumnDefinitions="*,*,76" ColumnSpacing="6" Margin="10,1" Background="Transparent">
+                    <Grid.ContextFlyout>
+                      <MenuFlyout>
+                        <MenuItem Header="Let go" IsEnabled="{Binding IsMocked}" Click="HandleFreeClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Refresh}" /></MenuItem.Icon></MenuItem>
+                        <Separator />
+                        <MenuItem Header="Delete parameter" Classes="warning" Click="HandleDeleteParameterClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon></MenuItem>
+                      </MenuFlyout>
+                    </Grid.ContextFlyout>
+                    <TextBox Classes="flat" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" FontWeight="Medium" />
+                    <TextBox Grid.Column="1" Classes="flat" Text="{Binding Source, UpdateSourceTrigger=LostFocus}" Foreground="{StaticResource EditorHintBrush}" />
+                    <inspector:DragNumberBox Grid.Column="2" Classes.mocked="{Binding IsMocked}" Value="{Binding Value}" Step="0.01" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Classes="addRow" Click="HandleAddParameterClick">
+              <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" /><TextBlock Text="Add parameter" /></StackPanel>
+            </Button>
+            <DockPanel Margin="10,6,10,0">
+              <TextBlock DockPanel.Dock="Left" Text="Tags" Classes="faint small" Width="44" VerticalAlignment="Center" />
+              <ItemsControl ItemsSource="{Binding Tags}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <Border Classes="tagChip" Margin="0,0,4,4">
+                      <TextBlock Text="{Binding}" Classes="small" />
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </DockPanel>
+          </StackPanel>
+          <StackPanel Margin="10,6" Spacing="6" IsVisible="{Binding #DockTabs.SelectedIndex, Converter={x:Static shellsetups:SetupConverters.Is}, ConverterParameter=1}">
+            <ItemsControl ItemsSource="{Binding Tags}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <Border Classes="tagChip" Margin="0,0,4,4">
+                    <TextBlock Text="{Binding}" Classes="small" />
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ItemsControl ItemsSource="{Binding MockedTags}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <Border Classes="tagChip mocked" Margin="0,0,4,4">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                      <TextBlock Text="{Binding}" Classes="small" VerticalAlignment="Center" />
+                      <Button Classes="icon" Padding="0" Width="14" Height="14" MinHeight="14" Click="HandleRemoveTagClick" ToolTip.Tip="Let go">
+                        <PathIcon Width="8" Height="8" Data="{x:Static shell:LucideIcons.Close}" />
+                      </Button>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBox x:Name="NewTag" PlaceholderText="Hold a tag" KeyDown="HandleNewTagKeyDown" />
+          </StackPanel>
+        </Panel>
+      </DockPanel>
+    </Grid>
+  </Border>
+</UserControl>

@@ -348,4 +348,23 @@ public sealed class SetupStatesViewModelTests
         states.PlaysPicker.IsOpen = true;
         states.PlaysPicker.Matches.Should().Equal("Animations/Swim.fvclip", "Animations/Run.fvblend");
     }
+
+    [Fact]
+    public void AddsRenamesScopesAndRemovesMachines()
+    {
+        SetupStatesViewModel states = _builder.Build();
+
+        states.AddMachine();
+        states.Machine.Should().Be("Machine");
+        states.MachineName = "Face";
+        states.MachineScope = "UpperBody";
+
+        _builder.Setup.Machines.Keys.Should().Equal("FullBody", "UpperBody", "Face");
+        _builder.Setup.Machines["Face"].Scope.Should().Be("UpperBody");
+        states.Machines.Should().Equal("FullBody", "UpperBody", "Face");
+        states.RemoveMachine();
+        _builder.Setup.Machines.Keys.Should().Equal("FullBody", "UpperBody");
+        states.Machine.Should().Be("FullBody");
+        _builder.Edits.Should().Be(4);
+    }
 }

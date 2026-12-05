@@ -250,6 +250,10 @@ public static class LucideIcons
 
     public static Geometry Variable { get; } = Parse("M8 21s-4-3-4-9 4-9 4-9 M16 3s4 3 4 9-4 9-4 9 M15 9l-6 6 M9 9l6 6");
 
+    public static Geometry SkipBack { get; } = Parse("M19 20L9 12l10-8v16z M5 19V5");
+
+    public static Geometry SkipForward { get; } = Parse("M5 4l10 8-10 8V4z M19 5v14");
+
     private static readonly FrozenDictionary<string, Geometry> s_byName = new Dictionary<string, Geometry>
     {
         [nameof(Select)] = Select,
@@ -464,6 +468,8 @@ public static class LucideIcons
         [nameof(History)] = History,
         [nameof(Live)] = Live,
         [nameof(Variable)] = Variable,
+        [nameof(SkipBack)] = SkipBack,
+        [nameof(SkipForward)] = SkipForward,
     }.ToFrozenDictionary();
 
     /// <summary>Icons by name, for view models that name theirs without seeing Avalonia (menu choices, scene items).</summary>

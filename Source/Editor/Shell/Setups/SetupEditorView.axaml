@@ -1,0 +1,105 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:setups="using:FlickerVoid.Editor.Core.Setups"
+             xmlns:live="using:FlickerVoid.Editor.Core.Setups.Live"
+             xmlns:shellsetups="using:FlickerVoid.Editor.Setups"
+             xmlns:shell="using:FlickerVoid.Editor"
+             x:Class="FlickerVoid.Editor.Setups.SetupEditorView"
+             x:DataType="setups:SetupEditorViewModel">
+  <!-- The setup editor (boards 10 to 13) in the level's place while its tab is shown: the view chosen at the top left over the whole
+       area, the live character's controls at the top right, its pose in a corner, and the replay of its last seconds along the bottom. -->
+  <UserControl.Styles>
+    <Style Selector="Border.posePreview">
+      <Setter Property="Width" Value="300" />
+      <Setter Property="Height" Value="212" />
+      <Setter Property="Background" Value="{StaticResource EditorPreviewBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource EditorLineBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="{StaticResource EditorFloatCornerRadius}" />
+      <Setter Property="ClipToBounds" Value="True" />
+    </Style>
+    <Style Selector="Border.posePreview.large">
+      <Setter Property="Width" Value="460" />
+      <Setter Property="Height" Value="360" />
+    </Style>
+    <Style Selector="ToggleButton.viewportIcon.live:checked">
+      <Setter Property="Foreground" Value="{StaticResource EditorAccentInkBrush}" />
+    </Style>
+  </UserControl.Styles>
+  <Grid RowDefinitions="*,Auto">
+    <Panel>
+      <shellsetups:SetupStatesCanvas x:Name="StatesCanvas" DataContext="{Binding States}" IsVisible="{Binding $parent[UserControl].((setups:SetupEditorViewModel)DataContext).IsStates}" />
+
+      <!-- The views, and the machine the States view shows. -->
+      <Border Classes="viewportBar" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12">
+        <StackPanel Orientation="Horizontal" Spacing="2">
+          <ToggleButton Classes="viewportIcon text" IsChecked="{Binding IsStates, Mode=OneWay}" Command="{Binding ShowViewCommand}" CommandParameter="{x:Static setups:SetupView.States}">
+            <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="{x:Static shell:LucideIcons.Play}" /><TextBlock Text="States" VerticalAlignment="Center" /></StackPanel>
+          </ToggleButton>
+          <ToggleButton Classes="viewportIcon text" IsChecked="{Binding IsPoseGraph, Mode=OneWay}" Command="{Binding ShowViewCommand}" CommandParameter="{x:Static setups:SetupView.PoseGraph}">
+            <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="{x:Static shell:LucideIcons.Network}" /><TextBlock Text="Pose graph" VerticalAlignment="Center" /></StackPanel>
+          </ToggleButton>
+          <ToggleButton Classes="viewportIcon text" IsChecked="{Binding IsTimelines, Mode=OneWay}" Command="{Binding ShowViewCommand}" CommandParameter="{x:Static setups:SetupView.Timelines}">
+            <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="{x:Static shell:LucideIcons.Table}" /><TextBlock Text="Timelines" VerticalAlignment="Center" /></StackPanel>
+          </ToggleButton>
+          <ToggleButton Classes="viewportIcon text" IsChecked="{Binding IsMotionMap, Mode=OneWay}" Command="{Binding ShowViewCommand}" CommandParameter="{x:Static setups:SetupView.MotionMap}">
+            <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="{x:Static shell:LucideIcons.Data}" /><TextBlock Text="Motion map" VerticalAlignment="Center" /></StackPanel>
+          </ToggleButton>
+          <StackPanel Orientation="Horizontal" IsVisible="{Binding IsStates}" Margin="8,0,0,0">
+            <TextBlock Text="Machine" Classes="faint" VerticalAlignment="Center" />
+            <ComboBox Classes="viewportSnap" ItemsSource="{Binding States.Machines}" SelectedItem="{Binding States.Machine}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- Live: the character of the level shown, held still, the replay, and the editor's whole window. -->
+      <Border Classes="viewportBar" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12" DataContext="{Binding Live}" x:DataType="live:SetupLiveViewModel">
+        <StackPanel Orientation="Horizontal" Spacing="2">
+          <ToggleButton Classes="viewportIcon text live" IsChecked="{Binding IsLive}" IsEnabled="{Binding CanGoLive}"
+                        ToolTip.Tip="Play the character of the level live, its state, parameters and pose shown on the views">
+            <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="{x:Static shell:LucideIcons.Live}" /><TextBlock Text="Live" VerticalAlignment="Center" /></StackPanel>
+          </ToggleButton>
+          <ComboBox Classes="viewportSnap" ItemsSource="{Binding Characters}" SelectedItem="{Binding Character}" IsEnabled="{Binding CanGoLive}"
+                    ToolTip.Tip="The character of the level shown live">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="live:LiveCharacter">
+                <TextBlock Text="{Binding Name}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+          <Border Classes="vsep" />
+          <ToggleButton Classes="viewportIcon" IsChecked="{Binding IsPaused}" IsEnabled="{Binding IsLive}" ToolTip.Tip="Pause">
+            <PathIcon Data="{x:Static shell:LucideIcons.Pause}" />
+          </ToggleButton>
+          <ToggleButton Classes="viewportIcon" IsChecked="{Binding IsReplayOpen}" ToolTip.Tip="Replay the last seconds">
+            <PathIcon Data="{x:Static shell:LucideIcons.History}" />
+          </ToggleButton>
+          <Button Classes="viewportIcon" Click="HandleFullScreenClick" ToolTip.Tip="Full screen">
+            <PathIcon Data="{x:Static shell:LucideIcons.Maximize}" />
+          </Button>
+        </StackPanel>
+      </Border>
+
+      <!-- The live character's pose. -->
+      <Border x:Name="Preview" Classes="posePreview" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="12"
+              DataContext="{Binding Live}" x:DataType="live:SetupLiveViewModel" IsVisible="{Binding IsLive}">
+        <DockPanel>
+          <Border DockPanel.Dock="Top" Height="26" Padding="10,0,4,0" BorderBrush="{StaticResource EditorLineBrush}" BorderThickness="0,0,0,1">
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Classes="viewportIcon" Click="HandlePreviewSizeClick" ToolTip.Tip="Larger or smaller">
+                <PathIcon x:Name="PreviewSizeIcon" Classes="small" Data="{x:Static shell:LucideIcons.Maximize}" />
+              </Button>
+              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <PathIcon Classes="small faint" Data="{x:Static shell:LucideIcons.Person}" />
+                <TextBlock Text="{Binding PreviewTitle}" Classes="small" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding $parent[UserControl].((setups:SetupEditorViewModel)DataContext).Place}" Classes="small faint" />
+              </StackPanel>
+            </DockPanel>
+          </Border>
+          <shellsetups:SetupPosePreview Pose="{Binding Pose}" />
+        </DockPanel>
+      </Border>
+    </Panel>
+    <shellsetups:SetupReplayView x:Name="ReplayView" Grid.Row="1" DataContext="{Binding Live}" IsVisible="{Binding IsReplayOpen}" />
+  </Grid>
+</UserControl>
