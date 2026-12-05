@@ -81,6 +81,7 @@ public sealed class AnimationSystem : ISystem<GameTime>
         ArrayRegistry.Add<AnimationParameters>();
         ArrayRegistry.Add<SocketAttachment>();
         ArrayRegistry.Add<AnimationTargets>();
+        ArrayRegistry.Add<RootMotionHandover>();
         _world = world;
         Palette = palette;
         _content = content;
@@ -528,7 +529,10 @@ public sealed class AnimationSystem : ISystem<GameTime>
         _world.InlineEntityQuery<PlaceSockets, SocketAttachment, Transform>(in Sockets, ref placeSockets);
     }
 
-    /// <summary>Moves the character by the root motion of what it played, in its own space and at its own size.</summary>
+    /// <summary>
+    /// Moves the character by the root motion of what it played, in its own space and at its own size, or hands it to what moves
+    /// the character, its own or its body's <see cref="RootMotionHandover"/>, which a mover takes on its next step.
+    /// </summary>
     private void Move(GraphCharacter character)
     {
         JointTransform motion = character.Instance.RootMotion;
@@ -537,9 +541,33 @@ public sealed class AnimationSystem : ISystem<GameTime>
             return;
         }
 
-        ref Transform transform = ref _world.Get<Transform>(character.Entity);
-        Vector3 scaled = motion.Translation * transform.Scale;
-        Vector3 moved = Vector3.Transform(scaled, transform.Rotation);
+        Entity entity = character.Entity;
+        ref Transform transform = ref _world.Get<Transform>(entity);
+        Vector3 scale = transform.Scale;
+        Quaternion facing = transform.Rotation;
+        Entity mover = entity;
+        if (!_world.Has<RootMotionHandover>(entity))
+        {
+            Entity body = FindBody(entity);
+            if (body != entity && _world.Has<RootMotionHandover>(body) && _world.TryGet(body, out Transform placed))
+            {
+                mover = body;
+                scale *= placed.Scale;
+                facing = placed.Rotation * facing;
+            }
+        }
+
+        Vector3 scaled = motion.Translation * scale;
+        Vector3 moved = Vector3.Transform(scaled, facing);
+        if (_world.Has<RootMotionHandover>(mover))
+        {
+            ref RootMotionHandover handover = ref _world.Get<RootMotionHandover>(mover);
+            Quaternion turn = facing * motion.Rotation * Quaternion.Conjugate(facing);
+            handover.Moved += moved;
+            handover.Turned = Quaternion.Normalize(turn * handover.Turned);
+            return;
+        }
+
         Quaternion turned = transform.Rotation * motion.Rotation;
         transform.Position += moved;
         transform.Rotation = Quaternion.Normalize(turned);
