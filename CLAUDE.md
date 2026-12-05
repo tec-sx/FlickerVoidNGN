@@ -32,13 +32,13 @@ Plan, decisions and roadmap: `Docs/Plan.md`.
 Each module's behaviour, API and decisions are in `Docs/Modules`; read the one you work on first, and keep it in step with the code in the same pull request.
 
 - `Design/EditorUi.md`: the 28 rules every editor UI follows (R1 to R28); read and follow them for any editor UI work, and check a UI pull request against them.
-- `Editor.md`: the editor's projects, MVVM, viewport, outliner, inspector, undo, unsaved content, asset browser and the material, texture and flow editors.
+- `Editor.md`: the editor's projects, MVVM, viewport, outliner, inspector, undo, unsaved content, asset browser, the material, texture and flow editors, the Character Tool and the setup editor.
 - `Rendering.md`: extraction, the pass pipeline, culling, skinning, instanced skins and levels of detail, the sky, outlines and outline requests, indoors, cutaways and doorways.
 - `Content.md`: the builder and its importers, textures, canvases, models and shaders, hot reload, schemas and the content check.
 - `Scenes.md`: greyboxes and solids, entity templates and classes, data assets and tables, scene travel, names and references, the game loop.
 - `Input.md`: input maps, actions, contexts and captures.
 - `Characters.md`: point and click movement, bodies, paths and perception.
-- `Animation.md`: jobs, skeletons (the UE5 Mannequin's hierarchy and Mixamo's), poses, compressed clips, rigs, pose graphs, blend spaces, the animator components, the frame's phases on the worker threads, its statistics, benchmarks and the crowd sample.
+- `Animation.md`: jobs, skeletons (the UE5 Mannequin's hierarchy and Mixamo's), poses, compressed clips, rigs, pose graphs, blend spaces, the animator components, procedural nodes (IK, look, feet, jiggle, impulses, warps, locomotion style), logic (bound parameters, state machines, motion maps), timelines, the frame's phases on the worker threads, its statistics, benchmarks and the crowd sample.
 - `Physics.md`: the physics interface, bodies and colliders, wheeled bodies, and the move to Jolt.
 - `Audio.md`: the mixer and its buses, devices, sounds, the listener, emitters and volumes, and layered music and ambience: arrangements, layers, clips, cues, fills, shots, markers, the sequencer, the grid, music areas and the stack.
 - `Cameras.md`: shots, the director, layers, triggers, cues, scripting, the depth fade and cutaways.
