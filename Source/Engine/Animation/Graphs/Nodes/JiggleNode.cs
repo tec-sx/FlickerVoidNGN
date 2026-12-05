@@ -333,4 +333,25 @@ public sealed class JiggleNode : ProceduralNode
 
         return vector / length;
     }
+
+    protected internal override void Report(NodeContext context, NodeReport report)
+    {
+        base.Report(context, report);
+        if (!Changed(context))
+        {
+            return;
+        }
+
+        List<string> chains = [];
+        foreach (RigJiggle chain in context.Rig!.Jiggle)
+        {
+            if (Chain.Length == 0 || chain.Name == Chain)
+            {
+                chains.Add(chain.Name);
+            }
+        }
+
+        report.Summary = string.Join(", ", chains);
+        report.Add("Chains", chains.Count.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
 }

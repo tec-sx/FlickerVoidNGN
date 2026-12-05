@@ -65,4 +65,11 @@ public sealed class BlendByMaskNode : PoseNode
         float weight = context.Value(WeightPin);
         return Math.Clamp(weight, 0, 1);
     }
+
+    protected internal override void Report(NodeContext context, NodeReport report)
+    {
+        string weight = ReportText.Amount(ReadWeight(context));
+        report.Summary = $"{Mask} \u00B7 {weight}";
+        report.Add("Weight", weight);
+    }
 }

@@ -51,6 +51,7 @@ internal sealed class SkinningPass : IRenderPass
         if (skins is not null)
         {
             _joints.Upload(skins);
+            skins.MarkDrawn();
         }
 
         context.Joints = _joints.Current;
@@ -172,6 +173,11 @@ internal sealed class SkinningPass : IRenderPass
             GpuMaterial material = FindMaterial(context, mesh, index);
             Outline? outline = FindOutline(mesh);
             bool inView = IsInView(context.Statistics, mesh.Flags, bounds, view);
+            if (inView)
+            {
+                skins.MarkSeen(mesh.Id);
+            }
+
             _copies.Add(part, material, outline, mesh.Flags, maxWeights, copy, bounds, inView);
         }
 
@@ -233,6 +239,11 @@ internal sealed class SkinningPass : IRenderPass
         // Only a gathering of copies draws as instanced skins; a rigid part of one, or one without a pose this frame, draws as any mesh does.
         MeshFlags flags = mesh.Flags & ~MeshFlags.InstancedSkin;
         bool inView = IsInView(context.Statistics, flags, bounds, view);
+        if (inView && posed is not null)
+        {
+            context.Skins?.MarkSeen(mesh.Id);
+        }
+
         context.Draws.Add(new MeshDraw(mesh.Id, mesh.World, previousWorld, part, vertices, previousVertices, material, outline, flags, bounds, inView) { Posed = posed is not null, Skinned = skinned });
     }
 

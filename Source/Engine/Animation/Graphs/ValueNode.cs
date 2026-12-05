@@ -6,4 +6,9 @@ public abstract class ValueNode : GraphNode
     private protected sealed override PinKind Kind => PinKind.Value;
 
     protected internal abstract float Evaluate(NodeContext context);
+
+    protected internal override void Report(NodeContext context, NodeReport report)
+    {
+        report.Summary = ReportText.Number(report.Value);
+    }
 }

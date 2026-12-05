@@ -68,4 +68,14 @@ public sealed class LimbIkNode : ProceduralNode
         target = new RigTarget(position, rotation, true, Math.Clamp(weight, 0, 1));
         return true;
     }
+
+    protected internal override void Report(NodeContext context, NodeReport report)
+    {
+        base.Report(context, report);
+        report.Add("Limb", Limb);
+        if (Changed(context))
+        {
+            report.Summary = Limb;
+        }
+    }
 }

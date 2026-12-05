@@ -135,4 +135,20 @@ public sealed class LookNode : ProceduralNode
             model.Rotate(eye, share);
         }
     }
+
+    protected internal override void Report(NodeContext context, NodeReport report)
+    {
+        base.Report(context, report);
+        if (!Changed(context))
+        {
+            return;
+        }
+
+        Span<float> memory = context.Memory;
+        string yaw = ReportText.Degrees(memory[YawSlot] * memory[AmountSlot]);
+        report.Summary = $"yaw {yaw}";
+        report.Add("Yaw", yaw);
+        report.Add("Pitch", ReportText.Degrees(memory[PitchSlot] * memory[AmountSlot]));
+        report.Add("Target", Target);
+    }
 }

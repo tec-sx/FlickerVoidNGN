@@ -49,7 +49,7 @@ public sealed class LocomotionStyleNode : ProceduralNode
     /// <summary>The seconds a new style takes to come most of the way in; 0 changes at once.</summary>
     public float BlendTime { get; set; } = 0.5f;
 
-    protected internal override object? Compile(GraphCompileContext context)
+    protected override object? CompileModify(GraphCompileContext context)
     {
         int pelvis = context.Skeleton.Find(Pelvis);
         if (pelvis < 0)
@@ -77,7 +77,7 @@ public sealed class LocomotionStyleNode : ProceduralNode
         float seconds = Math.Max(context.DeltaTime, 0);
         Follow(context, rig, state, seconds);
         LocomotionStyle style = state.Style;
-        Joints joints = context.Data<Joints>();
+        Joints joints = ModifyData<Joints>(context);
         ReadOnlySpan<JointTransform> rest = context.Body.Skeleton.ModelRestPose;
         float units = context.Inputs.UnitsPerMetre;
         float energy = Math.Clamp(style.Energy, 0.3f, 2);

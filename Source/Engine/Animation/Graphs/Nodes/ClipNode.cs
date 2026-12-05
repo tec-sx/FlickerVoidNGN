@@ -40,4 +40,10 @@ public sealed class ClipNode : PoseNode
         bool loop = Loop ?? binding.Clip.Loop;
         ClipSampler.Sample(binding, context.Memory[0], loop, context.Output, context.Need);
     }
+
+    protected internal override void Report(NodeContext context, NodeReport report)
+    {
+        report.Summary = ReportText.Seconds(context.Memory[0]);
+        report.Add("Time", report.Summary);
+    }
 }

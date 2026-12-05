@@ -64,4 +64,10 @@ public sealed class BlendSpaceNode : PoseNode
             point[axis] = context.Value(RatePin + 1 + axis);
         }
     }
+
+    protected internal override void Report(NodeContext context, NodeReport report)
+    {
+        report.Summary = ReportText.Seconds(context.Memory[0]);
+        report.Add("Time", report.Summary);
+    }
 }

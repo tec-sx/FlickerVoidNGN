@@ -425,6 +425,7 @@ public sealed class AnimationSystem : ISystem<GameTime>
             }
         }
 
+        character.Instance.OnScreen = Palette.WasSeen(entity.Id);
         character.Prepare(in animator, hasParameters, in parameters, in transform, hasTargets, in targets, seconds);
         if (character.Changed)
         {

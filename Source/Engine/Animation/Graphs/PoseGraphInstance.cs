@@ -1,6 +1,8 @@
+using System.Diagnostics;
 using System.Numerics;
 
 using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.Engine.Animation.Graphs.Nodes;
 using FlickerVoid.Engine.Animation.Playables;
 using FlickerVoid.Engine.Animation.Poses;
 using FlickerVoid.Engine.Animation.Procedural;
@@ -37,6 +39,15 @@ public sealed class PoseGraphInstance
     private readonly List<OpenWarp> _warps = [];
     private int _lod;
     private int _frameLod;
+    private bool _onScreen = true;
+    private double[]? _costs;
+    private double[]? _frameCosts;
+    private int[]? _writes;
+    private double _totalCost;
+    private PoseBuffer? _before;
+    private string? _watchedId;
+    private int _watched = -1;
+    private PoseBuffer? _watchedPose;
     private Quaternion _turn;
     private Vector3 _move;
     private float _moveShare;
@@ -116,6 +127,17 @@ public sealed class PoseGraphInstance
 
     /// <summary>The level of detail of this frame, fixed by its update.</summary>
     internal int FrameLod => _frameLod;
+
+    /// <summary>Whether the character was on screen when the game last drew it, so nodes that skip off screen run; true until told.</summary>
+    public bool OnScreen
+    {
+        get => _onScreen;
+        set
+        {
+            _changed |= _onScreen != value;
+            _onScreen = value;
+        }
+    }
 
     internal PoseBuffer Scratch { get; }
 
@@ -349,19 +371,96 @@ public sealed class PoseGraphInstance
         }
     }
 
+    /// <summary>Whether each node's work is timed and the joints each procedural node changes counted, for the setup editor; off in the game.</summary>
+    public bool MeasuresCost { get; set; }
+
+    /// <summary>The node whose pose is kept as it is worked out each frame, by id, as the setup editor shows the pose on a wire; null for none.</summary>
+    public string? WatchedNode
+    {
+        get => _watchedId;
+        set
+        {
+            _watchedId = value;
+            _watched = -1;
+            if (value is not null && _graph.Ids.TryGetValue(value, out int node) && _graph.PoseNodes[node] is { } pose)
+            {
+                _watched = pose is OutputNode ? _graph.Root : node;
+            }
+        }
+    }
+
+    /// <summary>The watched node's pose on the last frame it was worked out; null while none is watched or before it ran.</summary>
+    public PoseBuffer? WatchedPose => _watched >= 0 ? _watchedPose : null;
+
     /// <summary>Works out the pose from the nodes the last update read, inputs first, and gives it.</summary>
     public PoseBuffer Evaluate()
     {
+        if (MeasuresCost)
+        {
+            EvaluateMeasured();
+            return Pose;
+        }
+
         foreach (GraphStep step in _graph.Steps)
         {
             if (_active[step.Node])
             {
                 NodeContext context = new(this, step.Node, step.Part);
                 _graph.PoseNodes[step.Node]!.Evaluate(context);
+                if (step.Node == _watched)
+                {
+                    Watch(step.Node);
+                }
             }
         }
 
         return Pose;
+    }
+
+    /// <summary>Tells what the node of that id did on the last frame; an empty report for an id the graph hasn't.</summary>
+    public void Report(string id, NodeReport report)
+    {
+        report.Clear();
+        if (!_graph.Ids.TryGetValue(id, out int node))
+        {
+            return;
+        }
+
+        GraphNode graphNode = _graph.Nodes[node];
+        if (graphNode is OutputNode)
+        {
+            report.Ran = _graph.Root >= 0;
+            report.Seconds = _totalCost;
+            report.Writes = report.Ran ? CountNeeded(_graph.Root) : 0;
+            return;
+        }
+
+        if (_graph.ValueNodes[node] is not null)
+        {
+            report.Ran = Array.IndexOf(_graph.ValueOrder, node) >= 0;
+            report.Value = _values[node];
+        }
+        else
+        {
+            report.Ran = _active[node];
+            report.Seconds = _costs?[node] ?? 0;
+            report.Writes = CountWrites(node);
+        }
+
+        GraphPin[] pins = _graph.Pins[node];
+        for (int pin = 0; pin < pins.Length; pin++)
+        {
+            if (IsRead(node, pin))
+            {
+                report.Reads.Add(pins[pin].Name);
+            }
+        }
+
+        if (report.Ran)
+        {
+            NodeContext context = new(this, node, -1);
+            graphNode.Report(context, report);
+        }
     }
 
     /// <summary>Keeps the last pose under a name the graph's stored pose nodes give.</summary>
@@ -454,6 +553,113 @@ public sealed class PoseGraphInstance
         _frameLod = snapshot.FrameLod;
         DeltaTime = snapshot.DeltaTime;
     }
+
+    private void EvaluateMeasured()
+    {
+        long start = Stopwatch.GetTimestamp();
+        _costs ??= new double[_graph.NodeCount];
+        _frameCosts ??= new double[_graph.NodeCount];
+        _writes ??= new int[_graph.NodeCount];
+        Array.Clear(_frameCosts);
+        foreach (GraphStep step in _graph.Steps)
+        {
+            if (!_active[step.Node])
+            {
+                continue;
+            }
+
+            PoseNode node = _graph.PoseNodes[step.Node]!;
+            bool changes = node is ProceduralNode;
+            if (changes)
+            {
+                _before ??= _graph.Body.CreatePose();
+                _before.CopyFrom(GetPinPose(step.Node, 0));
+            }
+
+            long began = Stopwatch.GetTimestamp();
+            NodeContext context = new(this, step.Node, step.Part);
+            node.Evaluate(context);
+            _frameCosts[step.Node] += Stopwatch.GetElapsedTime(began).TotalSeconds;
+            if (changes)
+            {
+                _writes[step.Node] = CountChanged(_before!, GetOutput(step.Node));
+            }
+
+            if (step.Node == _watched)
+            {
+                Watch(step.Node);
+            }
+        }
+
+        for (int node = 0; node < _costs.Length; node++)
+        {
+            _costs[node] = _active[node] ? Average(_costs[node], _frameCosts[node]) : 0;
+        }
+
+        _totalCost = Average(_totalCost, Stopwatch.GetElapsedTime(start).TotalSeconds);
+    }
+
+    /// <summary>A running average that follows the last frames, starting at the first.</summary>
+    private static double Average(double previous, double now) => previous <= 0 ? now : previous + ((now - previous) * 0.1);
+
+    private static int CountChanged(PoseBuffer before, PoseBuffer after)
+    {
+        int changed = 0;
+        for (int joint = 0; joint < before.JointCount; joint++)
+        {
+            JointTransform was = before.GetJoint(joint);
+            JointTransform now = after.GetJoint(joint);
+            bool turned = MathF.Abs(Quaternion.Dot(was.Rotation, now.Rotation)) < 1 - 1e-7f;
+            bool moved = Vector3.DistanceSquared(was.Translation, now.Translation) > 1e-10f;
+            if (turned || moved)
+            {
+                changed++;
+            }
+        }
+
+        return changed;
+    }
+
+    /// <summary>The joints a pose node's pose was needed at on the frame's level, or for a procedural node the joints it changed while measured.</summary>
+    private int CountWrites(int node)
+    {
+        if (_graph.Nodes[node] is ProceduralNode)
+        {
+            return _writes?[node] ?? 0;
+        }
+
+        return CountNeeded(node);
+    }
+
+    private int CountNeeded(int node)
+    {
+        int joints = _graph.Body.Skeleton.JointCount;
+        float[]? need = _graph.Needs[_frameLod][node];
+        if (need is null)
+        {
+            return joints;
+        }
+
+        int count = 0;
+        for (int joint = 0; joint < joints; joint++)
+        {
+            if (need[joint] > 0)
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    private void Watch(int node)
+    {
+        _watchedPose ??= _graph.Body.CreatePose();
+        _watchedPose.CopyFrom(GetOutput(node));
+    }
+
+    /// <summary>The scope's play, as a scope node reports it.</summary>
+    internal ref readonly ScopeState GetScope(int index) => ref _scopes[index];
 
     /// <summary>The value the node of that id gave in the last update.</summary>
     internal float GetValue(string id) => _values[_graph.Ids[id]];

@@ -99,6 +99,24 @@ public sealed class PoseGraph
         return compiler.Compile();
     }
 
+    /// <summary>How many pose nodes run each frame at most, the output's source last.</summary>
+    public int RunCount => Order.Length;
+
+    /// <summary>Whether the graph has a node of that id.</summary>
+    public bool HasNode(string id) => Ids.ContainsKey(id);
+
+    /// <summary>Where the pose node of that id runs in the graph's order, from 1; 0 for a value node, the output, or one nothing reads.</summary>
+    public int GetOrder(string id)
+    {
+        if (!Ids.TryGetValue(id, out int node))
+        {
+            return 0;
+        }
+
+        int place = Array.IndexOf(Order, node);
+        return place + 1;
+    }
+
     /// <summary>The slot of the parameter of that name, or -1.</summary>
     public int FindParameter(string name)
     {

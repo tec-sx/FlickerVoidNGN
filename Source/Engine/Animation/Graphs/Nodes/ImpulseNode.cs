@@ -83,4 +83,24 @@ public sealed class ImpulseNode : ProceduralNode
 
         return Vector3.Normalize(axis);
     }
+
+    protected internal override void Report(NodeContext context, NodeReport report)
+    {
+        base.Report(context, report);
+        List<ActiveImpulse> active = context.State(static () => new List<ActiveImpulse>());
+        if (active.Count == 0)
+        {
+            report.Summary = "idle";
+            return;
+        }
+
+        List<string> names = [];
+        foreach (ActiveImpulse impulse in active)
+        {
+            names.Add(impulse.Impulse.Name);
+            report.Add(impulse.Impulse.Name, ReportText.Seconds(impulse.Time));
+        }
+
+        report.Summary = string.Join(", ", names);
+    }
 }

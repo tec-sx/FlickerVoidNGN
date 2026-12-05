@@ -115,4 +115,13 @@ public sealed class OrientationWarpNode : PoseNode
             model.Rotate(joints[index], back);
         }
     }
+
+    protected internal override void Report(NodeContext context, NodeReport report)
+    {
+        float weight = Math.Clamp(context.Value(WeightPin), 0, 1);
+        string angle = ReportText.Degrees(context.Memory[AngleSlot] * weight);
+        report.Summary = $"turn {angle}";
+        report.Add("Turn", angle);
+        report.Add("Weight", ReportText.Amount(weight));
+    }
 }

@@ -18,7 +18,7 @@ namespace FlickerVoid.Engine.Animation.Tests.Procedural;
 /// the output, on a small humanoid standing on the floor and facing +Z, with a character file that rigs it: the left arm, both
 /// legs (two bones), the left leg to the ball (three bones) and the spine (a chain) as limbs, the left arm's animation-driven
 /// target, a look through the chest, neck and head with an eye, both legs as feet, a braid that jiggles off a head proxy, and a
-/// flinch, and a twist joint halfway along the left forearm. At rest the left hand is at (0.8, 1.5, 0), the left foot at
+/// flinch, and a twist joint halfway along the left forearm; its mask Head weighs the head alone. At rest the left hand is at (0.8, 1.5, 0), the left foot at
 /// (0.1, 0.1, 0) and the head at (0, 1.7, 0).
 /// </summary>
 internal sealed class ProceduralNodeTestsBuilder : IAnimationAssets
@@ -179,6 +179,7 @@ internal sealed class ProceduralNodeTestsBuilder : IAnimationAssets
             .WithJoint("ik_hand_l", "root", _drivenTarget, held)
             .WithJoint("ik_weight_l", "root", new Vector3(_drivenWeight, 0, 0))
             .WithJoint("twist_l", "lowerarm_l", new Vector3(0.15f, 0, 0.015f))
+            .WithMaskJoint("Head", "head", 1)
             .Build();
     }
 

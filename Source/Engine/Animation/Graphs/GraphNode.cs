@@ -36,4 +36,9 @@ public abstract class GraphNode
     /// runs get from <see cref="NodeContext.Data{T}"/>; throws the context's <see cref="GraphCompileContext.Error"/> when something is missing.
     /// </summary>
     protected internal virtual object? Compile(GraphCompileContext context) => null;
+
+    /// <summary>Tells what the node did on the character's last frame, from its memory and inputs; for the setup editor, never in the game's frame.</summary>
+    protected internal virtual void Report(NodeContext context, NodeReport report)
+    {
+    }
 }

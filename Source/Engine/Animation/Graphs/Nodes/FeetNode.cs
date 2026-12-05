@@ -15,12 +15,13 @@ public sealed class FeetNode : ProceduralNode
     private const int StartedSlot = 0;
     private const int PelvisSlot = 1;
     private const int FootSlots = 2;
-    private const int FootSize = 5;
+    private const int FootSize = 6;
     private const int Offset = 0;
     private const int Locked = 1;
     private const int LockX = 2;
     private const int LockY = 3;
     private const int LockZ = 4;
+    private const int LockedFor = 5;
 
     /// <summary>How high above its rest height a foot may be, in metres, and still be planted.</summary>
     public float PlantHeight { get; set; } = 0.05f;
@@ -139,9 +140,11 @@ public sealed class FeetNode : ProceduralNode
                 slots[LockX] = world.X;
                 slots[LockY] = world.Y;
                 slots[LockZ] = world.Z;
+                slots[LockedFor] = 0;
                 locked = goal;
             }
 
+            slots[LockedFor] += MathF.Abs(context.DeltaTime);
             amount = 1;
         }
         else if (Smoothing > 0)
@@ -162,5 +165,38 @@ public sealed class FeetNode : ProceduralNode
         float x = goal.X + ((locked.X - goal.X) * amount);
         float z = goal.Z + ((locked.Z - goal.Z) * amount);
         return new Vector3(x, goal.Y, z);
+    }
+
+    protected internal override void Report(NodeContext context, NodeReport report)
+    {
+        base.Report(context, report);
+        if (!Changed(context) || context.Rig!.Feet is null)
+        {
+            return;
+        }
+
+        Span<float> memory = context.Memory;
+        bool left = DescribeFoot(memory, ProceduralInputs.Left, out string leftText);
+        bool right = DescribeFoot(memory, ProceduralInputs.Right, out string rightText);
+        report.Add("Left foot", leftText);
+        report.Add("Right foot", rightText);
+        float metre = context.Inputs.UnitsPerMetre;
+        float centimetres = metre > 0 ? memory[PelvisSlot] / metre * 100 : 0;
+        report.Add("Pelvis", centimetres.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " cm");
+        report.Summary = (left, right) switch
+        {
+            (true, true) => "both locked",
+            (true, false) => "left locked",
+            (false, true) => "right locked",
+            _ => "free",
+        };
+    }
+
+    private static bool DescribeFoot(Span<float> memory, int foot, out string text)
+    {
+        Span<float> slots = memory.Slice(FootSlots + (foot * FootSize), FootSize);
+        bool locked = slots[Locked] >= 1;
+        text = locked ? "locked " + ReportText.Seconds(slots[LockedFor]) : "free";
+        return locked;
     }
 }

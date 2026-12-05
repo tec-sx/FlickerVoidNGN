@@ -13,6 +13,7 @@ namespace FlickerVoid.Engine.Animation.Graphs.Nodes;
 public sealed class StrideWarpNode : ProceduralNode
 {
     private const int SpeedPin = 2;
+    private const int RatioSlot = 0;
 
     /// <summary>The character's speed when the pin is not linked, in the skeleton's units a second.</summary>
     public float Speed { get; set; }
@@ -26,8 +27,11 @@ public sealed class StrideWarpNode : ProceduralNode
 
     protected override IReadOnlyList<GraphPin> Pins => [GraphPin.Pose("Pose"), GraphPin.Value("Weight", Weight), GraphPin.Value("Speed", Speed)];
 
+    protected internal override int MemorySize => 1;
+
     protected override void Modify(NodeContext context, CharacterRig rig, ModelPose model, float weight)
     {
+        context.Memory[RatioSlot] = 1;
         RigFeet? feet = rig.Feet;
         if (feet is null)
         {
@@ -48,6 +52,7 @@ public sealed class StrideWarpNode : ProceduralNode
 
         float speed = context.Value(SpeedPin);
         float ratio = Math.Clamp(speed / authored, MinRatio, MaxRatio);
+        context.Memory[RatioSlot] = ratio;
         if (MathF.Abs(ratio - 1) < 1e-4f)
         {
             return;
@@ -73,5 +78,19 @@ public sealed class StrideWarpNode : ProceduralNode
         float along = Vector3.Dot(foot - pelvis, way);
         Vector3 stretched = foot + (way * (along * (ratio - 1)));
         return Vector3.Lerp(foot, stretched, weight);
+    }
+
+    protected internal override void Report(NodeContext context, NodeReport report)
+    {
+        base.Report(context, report);
+        if (!Changed(context))
+        {
+            return;
+        }
+
+        float ratio = context.Memory[RatioSlot];
+        report.Summary = "\u00D7 " + ReportText.Amount(ratio);
+        report.Add("Stride", report.Summary);
+        report.Add("Speed", ReportText.Number(context.Value(SpeedPin)));
     }
 }

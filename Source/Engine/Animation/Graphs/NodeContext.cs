@@ -30,6 +30,9 @@ public readonly struct NodeContext
     /// <summary>The level of detail of this frame.</summary>
     public int Lod => _instance.FrameLod;
 
+    /// <summary>Whether the character was on screen when the game last drew it.</summary>
+    public bool OnScreen => _instance.OnScreen;
+
     /// <summary>The buffer the node writes its pose into; it may be the buffer of an input read for the last time here.</summary>
     public PoseBuffer Output => _instance.GetOutput(_node);
 

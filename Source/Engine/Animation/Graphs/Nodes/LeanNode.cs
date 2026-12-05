@@ -129,4 +129,15 @@ public sealed class LeanNode : PoseNode
         Vector3 unit = Vector3.Normalize(normal);
         return MathF.Asin(Math.Clamp(-unit.Z, -1, 1));
     }
+
+    protected internal override void Report(NodeContext context, NodeReport report)
+    {
+        float weight = Math.Clamp(context.Value(WeightPin), 0, 1);
+        Span<float> memory = context.Memory;
+        string roll = ReportText.Degrees(memory[RollSlot] * weight);
+        report.Summary = $"roll {roll}";
+        report.Add("Roll", roll);
+        report.Add("Pitch", ReportText.Degrees(memory[PitchSlot] * weight));
+        report.Add("Weight", ReportText.Amount(weight));
+    }
 }

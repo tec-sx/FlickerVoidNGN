@@ -108,4 +108,18 @@ public sealed class SlopeWarpNode : ProceduralNode
         Quaternion limited = Quaternion.Slerp(Quaternion.Identity, slope, limit / angle);
         return Vector3.Transform(Vector3.UnitY, limited);
     }
+
+    protected internal override void Report(NodeContext context, NodeReport report)
+    {
+        base.Report(context, report);
+        if (!Changed(context))
+        {
+            return;
+        }
+
+        float up = Math.Clamp(context.Memory[NormalSlot + 1], -1, 1);
+        string slope = ReportText.Degrees(MathF.Acos(up));
+        report.Summary = $"slope {slope}";
+        report.Add("Slope", slope);
+    }
 }
