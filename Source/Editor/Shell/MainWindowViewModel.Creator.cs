@@ -256,6 +256,7 @@ public sealed partial class MainWindowViewModel
             name = named.Value;
         }
 
+        Viewport.LeaveCreator();
         CreatorMode creator = CreatorMode.Piece(scene, Viewport.Camera, piece);
         Viewport.EnterCreator(creator, name);
         creator.EnterMesh();
@@ -276,6 +277,7 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
+        Viewport.LeaveCreator();
         EditorScene scene = Viewport.Scene;
         UndoHistory history = _content.GetHistory(file);
         CreatorMode creator = CreatorMode.InPlace(scene, Viewport.Camera, placed, history, () => SaveCreation(file), FindCreatorMesh, ApplyCreatorMesh, IsCreatorMirrored, SetCreatorMirror);
@@ -290,6 +292,7 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
+        Viewport.LeaveCreator();
         EditorScene scene = Viewport.Scene;
         UndoHistory history = _content.GetHistory(path);
         CreatorMode creator;

@@ -71,6 +71,7 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
+        Viewport.LeaveCreator();
         CharacterToolViewModel tool = new(_content, document);
         MeshRenderer body = new() { Mesh = FindBody(document.File) };
         UndoHistory history = _content.GetHistory(path);
@@ -104,11 +105,6 @@ public sealed partial class MainWindowViewModel
         {
             Viewport.Status = $"No character's clips folder holds {path}.";
             return;
-        }
-
-        if (Viewport.Creator is not null)
-        {
-            Viewport.LeaveCreator();
         }
 
         OpenCharacter(character);

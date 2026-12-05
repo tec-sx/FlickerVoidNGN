@@ -3,7 +3,9 @@ using FlickerVoid.Editor.Assets.Characters.Prototypes;
 using FlickerVoid.Editor.Core.Cameras;
 using FlickerVoid.Editor.Core.Overlays;
 using FlickerVoid.Editor.Viewports;
+using Arch.Core;
 using FlickerVoid.Engine.Animation.Characters;
+using FlickerVoid.Engine.Rendering.Extraction;
 
 namespace FlickerVoid.Editor.Tests;
 
@@ -26,6 +28,42 @@ public sealed class MainWindowViewModelPrototypeTests : IDisposable
         Draw(10);
 
         _builder.ViewModel.Character!.Document.Path.Should().Be(second);
+    }
+
+    [Fact]
+    public void OpeningCharactersOneAfterAnotherKeepsTheLevelSetAside()
+    {
+        _builder.OpenStreet();
+        _builder.WriteSkeletons();
+        CharacterPrototype settings = new() { Kind = PrototypeKind.Humanoid };
+        World world = _builder.ViewModel.Viewport.Scene.Game.World;
+        Entity van = _builder.Find("Van");
+
+        for (int index = 0; index < 4; index++)
+        {
+            string path = PrototypeCharacter.Create(_builder.Content, "Characters", $"Character{index}", settings);
+            _builder.OpenInBrowser(path, AssetTypes.Character);
+            Draw(2);
+
+            world.Has<Undrawn>(van).Should().BeTrue($"the level stays aside when character {index} opens");
+        }
+    }
+
+    [Fact]
+    public void OpeningACreationFromACharacterKeepsTheLevelSetAside()
+    {
+        _builder.OpenStreet();
+        _builder.WriteSkeletons();
+        CharacterPrototype settings = new() { Kind = PrototypeKind.Humanoid };
+        string character = PrototypeCharacter.Create(_builder.Content, "Characters", "Walker", settings);
+        World world = _builder.ViewModel.Viewport.Scene.Game.World;
+        Entity van = _builder.Find("Van");
+
+        _builder.OpenInBrowser(character, AssetTypes.Character);
+        _builder.OpenInBrowser(MainWindowViewModelTestsBuilder.Van, AssetTypes.Vehicle);
+
+        world.Has<Undrawn>(van).Should().BeTrue();
+        _builder.ViewModel.Character.Should().BeNull();
     }
 
     public void Dispose() => _builder.Dispose();
