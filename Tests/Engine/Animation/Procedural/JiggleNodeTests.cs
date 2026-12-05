@@ -34,6 +34,19 @@ public sealed class JiggleNodeTests
     }
 
     [Fact]
+    public void StartsAgainWhereTheAnimationPutsItAfterATimeIsSet()
+    {
+        (ProceduralNodeTestsBuilder builder, PoseGraphInstance instance) = Build();
+        RunFrames(builder, instance, 2);
+        Move(builder, instance, new Vector3(0.05f, 0, 0), 10);
+
+        instance.SetTime(ProceduralNodeTestsBuilder.Scope, 0);
+        ModelPose pose = RunFrames(builder, instance, 1);
+
+        pose.GetPosition(builder.Joint("braid_03")).Should().BeApproximately(new Vector3(0, 1.45f, -0.1f), 1e-3f, "a set time is a cut");
+    }
+
+    [Fact]
     public void SettlesBackOnceTheBodyStops()
     {
         (ProceduralNodeTestsBuilder builder, PoseGraphInstance instance) = Build();

@@ -8,8 +8,16 @@
              xmlns:inspector="using:FlickerVoid.Editor.Inspector"
              x:Class="FlickerVoid.Editor.Assets.Characters.CharacterToolView"
              x:DataType="characters:CharacterToolViewModel">
-  <!-- The Character tab (boards 1 and 5): the categories on the rail, the chosen one's cards beside it. -->
+  <!-- The Character tab (boards 1 to 5): the character's name, what it extends and its joints over the categories on the rail, the chosen one's cards beside it. -->
   <DockPanel>
+    <DockPanel DockPanel.Dock="Top" Margin="10,8">
+      <TextBlock DockPanel.Dock="Right" Text="{Binding JointCount}" Classes="faint small" VerticalAlignment="Center" />
+      <PathIcon DockPanel.Dock="Left" Data="{x:Static shell:LucideIcons.Character}" Margin="0,0,8,0" />
+      <StackPanel>
+        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+        <TextBlock Text="{Binding Subtitle}" Classes="faint small" TextTrimming="CharacterEllipsis" />
+      </StackPanel>
+    </DockPanel>
     <Border DockPanel.Dock="Left" Classes="rail">
       <ListBox Classes="rail" ItemsSource="{Binding Categories}" SelectedItem="{Binding Category}" ScrollViewer.VerticalScrollBarVisibility="Hidden">
         <ListBox.ItemTemplate>

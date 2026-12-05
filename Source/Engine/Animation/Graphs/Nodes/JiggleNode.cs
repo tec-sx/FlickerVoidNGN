@@ -10,7 +10,8 @@ namespace FlickerVoid.Engine.Animation.Graphs.Nodes;
 /// Simulates the character's jiggle chains in the world at each chain's own rate: the tip of each bone swings on its pivot, pulled
 /// back to where the animation puts it by the chain's stiffness and slowed by its damping, kept within its cone, half cone or
 /// hinge, and out of the proxies it collides with; a spring chain's joints move instead of turning. The joints then turn toward
-/// the simulated tips, as far as the weight says.
+/// the simulated tips, as far as the weight says. A chain starts again where the animation puts it after a cut or a move farther
+/// than <see cref="ResetDistance"/>.
 /// </summary>
 public sealed class JiggleNode : ProceduralNode
 {
@@ -58,11 +59,12 @@ public sealed class JiggleNode : ProceduralNode
         }
 
         Vector3 place = inputs.Place.Translation;
-        if (!state.Started || Vector3.Distance(place, state.Place) > ResetDistance)
+        if (!state.Started || state.Cut != context.Cuts || Vector3.Distance(place, state.Place) > ResetDistance)
         {
             animated.CopyTo(state.Current);
             animated.CopyTo(state.Previous);
             state.Started = true;
+            state.Cut = context.Cuts;
             state.Time = 0;
         }
 

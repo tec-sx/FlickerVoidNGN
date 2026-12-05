@@ -80,6 +80,24 @@ public sealed partial class CharacterToolViewModel : ObservableObject, IDisposab
     /// <summary>The character's name, as the explorer's heading shows it: Protagonist.</summary>
     public string Name { get; }
 
+    /// <summary>Under the name in the tab's header: the file it extends, else its own path.</summary>
+    public string Subtitle
+    {
+        get
+        {
+            string extends = Document.Extends ?? "";
+            if (extends.Length > 0)
+            {
+                return $"extends {System.IO.Path.GetFileName(extends)}";
+            }
+
+            return Document.Path;
+        }
+    }
+
+    /// <summary>Beside the name in the tab's header: how many joints the character is posed with.</summary>
+    public string JointCount => $"{JointNames.Count} joints";
+
     public IReadOnlyList<CharacterCategory> Categories { get; } = Enum.GetValues<CharacterCategory>();
 
     /// <summary>The category whose cards the tab shows; null while a part's card shows in their place.</summary>
@@ -147,6 +165,7 @@ public sealed partial class CharacterToolViewModel : ObservableObject, IDisposab
 
     /// <summary>The joints of the character's skeleton, which the joint lists offer; empty when it can't be read.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(JointCount))]
     public partial IReadOnlyList<string> JointNames { get; private set; } = [];
 
     /// <summary>The Clip tab over the clip chosen in the explorer, or null.</summary>
@@ -194,6 +213,7 @@ public sealed partial class CharacterToolViewModel : ObservableObject, IDisposab
             JointNames = names;
         }
         Joints = ListJoints(_skeleton);
+        OnPropertyChanged(nameof(Subtitle));
         JointPicker.Refresh();
         Files.Refresh();
         Skinning.Refresh();

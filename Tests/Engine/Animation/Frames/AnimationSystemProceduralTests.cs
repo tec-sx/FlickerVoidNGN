@@ -76,6 +76,23 @@ public sealed class AnimationSystemProceduralTests : IDisposable
     }
 
     [Fact]
+    public void PlaysACharacterFileGivenInPlaceOfTheContentsAsTheEditorPreviewsEditsNotSaved()
+    {
+        _builder.WithCharacterFile(Hero, HeroFile());
+        _builder.WithAnimator(Body, new Animator { Character = Hero }, out Entity hero);
+        AnimationSystem system = _builder.Build();
+        system.Play(0.1f);
+        CharacterFile edited = HeroFile();
+        edited.Ik.Limbs.Remove("Arm.Left");
+
+        system.Library!.UseCharacter(Hero, edited);
+        system.Play(0.1f);
+
+        system.FindInstance(hero)!.Rig!.Limbs.Keys.Should().BeEquivalentTo(["Leg.Left", "Leg.Right"]);
+        system.Library.FindCharacter(Hero).Should().BeSameAs(edited);
+    }
+
+    [Fact]
     public void PlacesTheProceduralInputsWhereTheCharacterStands()
     {
         Transform placed = new() { Position = new Vector3(2, 0, 3), Rotation = FacingX, Scale = new Vector3(2) };

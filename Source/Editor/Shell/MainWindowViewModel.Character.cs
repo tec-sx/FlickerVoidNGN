@@ -72,6 +72,8 @@ public sealed partial class MainWindowViewModel
         }
 
         Viewport.LeaveCreator();
+        _characterMotion?.Dispose();
+        _characterMotion = new CharacterMotionPreview(Viewport.Scene);
         CharacterToolViewModel tool = new(_content, document);
         MeshRenderer body = new() { Mesh = FindBody(document.File) };
         UndoHistory history = _content.GetHistory(path);
@@ -84,6 +86,7 @@ public sealed partial class MainWindowViewModel
         Viewport.EnterCreator(creator, path);
         Character = tool;
         document.Changed += ShowCharacterBody;
+        document.Changed += PoseAtClipTime;
         Viewport.ShowCharacter(() => tool.Document.File, ReadPlantedFeet, () => ClipDock?.Time ?? 0, FocusCharacterOverlay);
         ShowContext(CharacterTab);
         OutlinerTab = PartsTab;
@@ -254,6 +257,8 @@ public sealed partial class MainWindowViewModel
         Character = null;
         _characterEdited = null;
         _characterFiles.Clear();
+        _characterMotion?.Dispose();
+        _characterMotion = null;
         ShowBlendSpace();
         Viewport.HideCharacter();
         WatchClipDock();
@@ -323,6 +328,9 @@ public sealed partial class MainWindowViewModel
 
     /// <summary>The files edited in the Character Tool since it opened, which Ctrl+S saves together.</summary>
     private readonly HashSet<string> _characterFiles = new(StringComparer.Ordinal);
+
+    /// <summary>Plays the dock's take through the character's jiggle chains as edited while the Character Tool is open.</summary>
+    private CharacterMotionPreview? _characterMotion;
 
     /// <summary>The file edited last in the Character Tool, whose history Ctrl+Z works on; null before an edit.</summary>
     private string? _characterEdited;
@@ -600,6 +608,7 @@ public sealed partial class MainWindowViewModel
         else if (e.PropertyName == nameof(ClipDockViewModel.IsPlaying))
         {
             OnPropertyChanged(nameof(NeedsFrames));
+            PoseAtClipTime();
         }
         else if (e.PropertyName is nameof(ClipDockViewModel.ShowsCompression) or nameof(ClipDockViewModel.Compression))
         {
@@ -618,9 +627,18 @@ public sealed partial class MainWindowViewModel
 
         World world = Viewport.Scene.Game.World;
         Clip? left = Viewport.Compare?.LeftClip;
+        Viewport.PoseTwin(tool.PlayingTake, (float)dock.Time);
+
+        // The jiggle chains swing as the take plays (board 3), but not in a compare, whose sides show the takes as they are.
+        string body = FindBody(tool.Document.File);
+        if (left is null && _characterMotion is { } motion
+            && motion.Play(creator.Root, tool.Document.Path, tool.Document.File, body, tool.PlayingTake, (float)dock.Time, dock.IsPlaying))
+        {
+            return;
+        }
+
         MeshAnimator animator = new() { Animation = tool.PlayingTake, Clip = left, Time = (float)dock.Time, Speed = 0 };
         world.Set(creator.Root, animator);
-        Viewport.PoseTwin(tool.PlayingTake, (float)dock.Time);
     }
 
     private void ShowClip()

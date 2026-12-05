@@ -46,6 +46,7 @@ public sealed partial class AnimationLibrary : IAnimationAssets, IDisposable
     private readonly Dictionary<string, PoseGraphFile> _usedSetups = new(ContentManager.PathComparer);
     private readonly Dictionary<SetupKey, CharacterSetup?> _setups = [];
     private readonly Dictionary<string, CharacterFile?> _characters = new(ContentManager.PathComparer);
+    private readonly Dictionary<string, CharacterFile> _usedCharacters = new(ContentManager.PathComparer);
     private readonly Dictionary<string, MotionMapFile?> _motionMaps = new(ContentManager.PathComparer);
     private readonly CharacterFiles _characterFiles;
 
@@ -122,6 +123,11 @@ public sealed partial class AnimationLibrary : IAnimationAssets, IDisposable
     /// <summary>The character file with everything it extends beneath it, or null, logged once, when it can't be found or read.</summary>
     public CharacterFile? FindCharacter(string path)
     {
+        if (_usedCharacters.TryGetValue(path, out CharacterFile? used))
+        {
+            return used;
+        }
+
         if (!_characters.TryGetValue(path, out CharacterFile? file))
         {
             file = ReadCharacter(path);
@@ -270,6 +276,27 @@ public sealed partial class AnimationLibrary : IAnimationAssets, IDisposable
     public void UseSetup(string path, PoseGraphFile file)
     {
         _usedSetups[path] = file;
+        _setups.Clear();
+        Version++;
+    }
+
+    /// <summary>
+    /// Plays <paramref name="file"/> (read with what it extends) under the character file's path in place of the content's, as the
+    /// Character Tool previews edits not saved, or the content's again for null; the characters playing it are made again on their
+    /// next frame, and so they are each time it is given again.
+    /// </summary>
+    public void UseCharacter(string path, CharacterFile? file)
+    {
+        if (file is null)
+        {
+            _usedCharacters.Remove(path);
+        }
+        else
+        {
+            _usedCharacters[path] = file;
+        }
+
+        _characters.Clear();
         _setups.Clear();
         Version++;
     }

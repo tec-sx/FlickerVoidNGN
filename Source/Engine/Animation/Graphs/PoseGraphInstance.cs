@@ -323,6 +323,26 @@ public sealed class PoseGraphInstance
         state.CurrentState.Phase = phase;
     }
 
+    /// <summary>How many times a scope's time was set: each is a cut, after which motion carried from frame to frame, such as a jiggle chain's swing, starts again.</summary>
+    public int Cuts { get; private set; }
+
+    /// <summary>The seconds into what plays in the scope.</summary>
+    public float GetTime(string scope)
+    {
+        int index = FindScopeIndex(scope);
+        return _scopes[index].CurrentState.Time;
+    }
+
+    /// <summary>Puts what plays in the scope at <paramref name="seconds"/> into it, as a scrub of a clip does, so the next update plays on from there; a cut.</summary>
+    public void SetTime(string scope, float seconds)
+    {
+        int index = FindScopeIndex(scope);
+        ref ScopeState state = ref _scopes[index];
+        _changed |= state.CurrentState.Time != seconds;
+        state.CurrentState.Time = seconds;
+        Cuts++;
+    }
+
     /// <summary>Steps the graph on by <paramref name="seconds"/>: the scopes, the values, and the nodes the output reads this frame.</summary>
     public void Update(float seconds)
     {

@@ -36,6 +36,19 @@ public sealed class ClipImporterTests : IDisposable
     }
 
     [Fact]
+    public void LeavesTheClipFileBesideTheBakedClipForTheEditorToRead()
+    {
+        const string json = """{ "source": "Walker.glb#Move", "loop": true }""";
+        _builder.WithModel("Walker.glb", static model => model.WithTriangle().WithMovingJoint(1 / 24f, Slide));
+        _builder.WithClip("Slide.fvclip", json);
+        AssetBuilder builder = _builder.Build();
+
+        _builder.BuildAll(builder);
+
+        _builder.ReadOutputText("Slide.fvclip").Should().Be(json);
+    }
+
+    [Fact]
     public void BakesAnUnnamedTakeByTheNameTheRigGivesIt()
     {
         _builder.WithModel("Walker.glb", static model => model.WithTriangle().WithMovingJoint(1 / 24f, Slide).WithUnnamedTake());

@@ -27,6 +27,9 @@ public readonly struct NodeContext
     /// <summary>The seconds of this frame's update.</summary>
     public float DeltaTime => _instance.DeltaTime;
 
+    /// <summary>How many cuts the character's play has had; motion a node carries from frame to frame starts again when it changes.</summary>
+    public int Cuts => _instance.Cuts;
+
     /// <summary>The level of detail of this frame.</summary>
     public int Lod => _instance.FrameLod;
 

@@ -27,6 +27,21 @@ public sealed class CharacterToolViewModelTests : IDisposable
     }
 
     [Fact]
+    public void TheHeaderNamesTheCharacterWhatItExtendsAndItsJoints()
+    {
+        _builder.WithHumanoidAndHero().WithFile("Characters/Fox.fvcharacter", """{ "$format": 1, "parts": { "Body": { "kind": "Skin", "mesh": "Characters/Fox.glb" } } }""")
+            .WithRig("Characters/Fox.glb", ["b_Root", "b_Hip", "b_Tail"], [-1, 0, 1]);
+
+        CharacterToolViewModel hero = _builder.OpenTool(Hero);
+        CharacterToolViewModel fox = _builder.OpenTool("Characters/Fox.fvcharacter");
+
+        hero.Subtitle.Should().Be("extends Humanoid.fvcharacter");
+        hero.JointCount.Should().Be($"{hero.JointNames.Count} joints");
+        fox.Subtitle.Should().Be("Characters/Fox.fvcharacter");
+        fox.JointCount.Should().Be("3 joints");
+    }
+
+    [Fact]
     public void FilesShowWhatTheCharacterExtendsAndResetAChange()
     {
         CharacterToolViewModel tool = _builder.WithHumanoidAndHero().OpenTool(Hero);
