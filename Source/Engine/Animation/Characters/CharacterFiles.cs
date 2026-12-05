@@ -35,7 +35,16 @@ public sealed class CharacterFiles
     public CharacterFile Read(string path)
     {
         JsonElement merged = Merge(path);
-        CharacterFile? file = merged.Deserialize(AnimationJsonContext.Default.CharacterFile);
+        CharacterFile? file;
+        try
+        {
+            file = merged.Deserialize(AnimationJsonContext.Default.CharacterFile);
+        }
+        catch (JsonException exception)
+        {
+            throw new InvalidDataException($"{path} is not a character: {exception.Message}", exception);
+        }
+
         return file ?? throw new InvalidDataException($"{path} holds no character.");
     }
 

@@ -83,7 +83,7 @@ public sealed class CharacterDocument
     {
         File = _files.Read(Path);
         JsonObject? own = ReadOwn(Path);
-        Extends = own?["extends"]?.GetValue<string>();
+        Extends = own?["extends"] is JsonValue value && value.TryGetValue(out string? extends) ? extends : null;
         Changes = _files.FindChanges(Path);
         Changed?.Invoke();
     }
@@ -110,7 +110,13 @@ public sealed class CharacterDocument
 
         try
         {
-            return JsonNode.Parse(bytes, documentOptions: ReadOptions)?.AsObject();
+            JsonNode? node = JsonNode.Parse(bytes, documentOptions: ReadOptions);
+            if (node is not null and not JsonObject)
+            {
+                throw new InvalidDataException($"{path} is not a JSON object.");
+            }
+
+            return node as JsonObject;
         }
         catch (JsonException exception)
         {

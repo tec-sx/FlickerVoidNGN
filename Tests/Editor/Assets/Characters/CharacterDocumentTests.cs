@@ -65,5 +65,19 @@ public sealed class CharacterDocumentTests : IDisposable
         document.File.Skinning.MaxWeights.Should().Be(8);
     }
 
+    [Theory]
+    [InlineData("[ 1 ]")]
+    [InlineData("""{ "extends": 3 }""")]
+    [InlineData("""{ "parts": 3 }""")]
+    [InlineData("""{ "skinning": { "maxWeights": "many" } }""")]
+    public void AFileOfTheWrongShapeIsReportedAsUnreadable(string text)
+    {
+        _builder.WithFile("Characters/Broken.fvcharacter", text);
+
+        Func<CharacterDocument> opening = () => _builder.Open("Characters/Broken.fvcharacter");
+
+        opening.Should().Throw<Exception>().Which.Should().Match(static exception => exception is InvalidDataException || exception is IOException);
+    }
+
     public void Dispose() => _builder.Dispose();
 }

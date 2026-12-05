@@ -198,6 +198,56 @@ public sealed class NewCharacterViewModelTests : IDisposable
     }
 
     [Fact]
+    public void CreateNumbersANameWhoseModelOrClipsAreThereAlready()
+    {
+        _builder.Content.CreateFolder("Characters");
+        _builder.Content.CreateFolder("Animations");
+        _builder.Content.CreateFolder("Animations/Fox");
+        _builder.Content.Write("Characters/Hero.glb", [1, 2, 3]);
+        _builder.Content.Write("Animations/Fox/Walk.fvclip", "{}"u8.ToArray());
+        NewCharacterViewModel hero = Open();
+        hero.Name = "Hero";
+        NewCharacterViewModel fox = Open();
+        fox.Name = "Fox";
+        List<string?> created = [];
+        hero.Closed += created.Add;
+        fox.Closed += created.Add;
+
+        hero.Create();
+        fox.Create();
+
+        created.Should().Equal("Characters/Hero 2.fvcharacter", "Characters/Fox 2.fvcharacter");
+        _builder.ReadBytes("Characters/Hero.glb").Should().Equal(1, 2, 3);
+        _builder.ReadBytes("Animations/Fox/Walk.fvclip").Should().Equal("{}"u8.ToArray());
+        _builder.Exists("Animations/Fox 2/Walk.fvclip").Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("Hero/Two", "")]
+    [InlineData(".Hero", "")]
+    [InlineData("Hero", "../Out")]
+    [InlineData("Hero", "Motion//Hero")]
+    [InlineData("Hero", "Motion")]
+    public void ANameOrClipsFolderThatCantHoldItCannotBeCreated(string name, string clips)
+    {
+        _builder.Content.CreateFolder("Motion");
+        _builder.Content.Write("Motion/Walk.fvclip", "{}"u8.ToArray());
+        NewCharacterViewModel popover = Open();
+
+        popover.Name = name;
+        if (clips.Length > 0)
+        {
+            popover.ClipsIn = clips;
+        }
+
+        popover.Problem.Should().NotBeEmpty();
+        popover.CreateCommand.CanExecute(null).Should().BeFalse();
+        popover.Name = "Hero";
+        popover.ClipsIn = "Motion/Hero";
+        popover.Problem.Should().BeEmpty();
+    }
+
+    [Fact]
     public void CancelWritesNothing()
     {
         NewCharacterViewModel popover = Open();

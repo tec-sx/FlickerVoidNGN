@@ -59,6 +59,27 @@ public sealed class PrototypeCharacterTests : IDisposable
     }
 
     [Fact]
+    public void MakingItAgainKeepsTheModelsImportSettingsAndWhatTheClipsAndBlendSpaceSayBesides()
+    {
+        string path = PrototypeCharacter.Create(_builder.Content, "", "Walker", new CharacterPrototype());
+        _builder.Edit("Walker.glb.fvimport", static json => json["scale"] = 2);
+        _builder.Edit("Animations/Walker/Walk.fvclip", static json => json["events"] = new JsonArray(new JsonObject { ["name"] = "Foot.Left", ["time"] = 0.1 }));
+        _builder.Edit("Animations/Walker/Move.fvblend", static json => json["sync"] = "none");
+
+        PrototypeCharacter.Make(_builder.Content, path);
+
+        JsonObject import = _builder.ReadJson("Walker.glb.fvimport");
+        import["scale"]!.GetValue<float>().Should().Be(2);
+        import["skeleton"]!.GetValue<string>().Should().Be("Engine/Animation/Humanoid.fvskeleton");
+        JsonObject walk = _builder.ReadJson("Animations/Walker/Walk.fvclip");
+        walk["events"]!.AsArray().Should().HaveCount(1);
+        walk["source"]!.GetValue<string>().Should().Be("Walker.glb#Walk");
+        JsonObject move = _builder.ReadJson("Animations/Walker/Move.fvblend");
+        move["sync"]!.GetValue<string>().Should().Be("none");
+        move["examples"]!.AsArray().Should().HaveCount(3);
+    }
+
+    [Fact]
     public void LeavesOutTheTakesSkippedAndWritesClipsWhereAsked()
     {
         CharacterPrototype settings = new() { Skipped = ["Run"], Clips = "Motion/Hero" };

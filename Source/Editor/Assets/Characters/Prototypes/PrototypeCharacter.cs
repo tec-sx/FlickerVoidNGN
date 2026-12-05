@@ -17,7 +17,8 @@ namespace FlickerVoid.Editor.Assets.Characters.Prototypes;
 /// <summary>
 /// Makes a prototype character's files in a folder of its own: the character file with its settings, the generated model with its
 /// takes and import settings, a clip file per take (in place, with its speed) and a blend space moving it by speed. Making it
-/// again from changed settings writes the model and clips anew and keeps the rest of the character file.
+/// again from changed settings writes the model anew and, in the other files, only what the settings make: the import settings'
+/// skeleton, each clip's source, loop and speed, the blend space's examples; the rest of each file stays as it was edited.
 /// </summary>
 public static class PrototypeCharacter
 {
@@ -27,6 +28,8 @@ public static class PrototypeCharacter
     public const string ClipsRoot = "Animations";
 
     private const string EngineSkeletons = "Engine/Animation/";
+
+    private static readonly JsonDocumentOptions ReadOptions = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
     private static readonly JsonWriterOptions WriterOptions = new() { Indented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
@@ -76,7 +79,8 @@ public static class PrototypeCharacter
         string name = Path.GetFileNameWithoutExtension(path);
         string model = Combine(home, name + ".glb");
         ModelImportSettings import = new() { Skeleton = GetSkeleton(settings.Kind) };
-        Write(content, ModelImportSettings.GetPath(model), import, RenderingJsonContext.Default.ModelImportSettings);
+        string importPath = ModelImportSettings.GetPath(model);
+        Patch(content, importPath, import, RenderingJsonContext.Default.ModelImportSettings, "skeleton");
         byte[] glb = PrototypeModel.ToGlb(body, takes);
         content.Write(model, glb);
         string clips = settings.Clips;
@@ -94,7 +98,8 @@ public static class PrototypeCharacter
                 clip.Speed = take.Speed;
             }
 
-            Write(content, Combine(clips, take.Name + ClipFile.Extension), clip, AnimationJsonContext.Default.ClipFile);
+            string clipPath = Combine(clips, take.Name + ClipFile.Extension);
+            Patch(content, clipPath, clip, AnimationJsonContext.Default.ClipFile, "source", "loop", "speed");
         }
 
         BlendSpaceFile move = new() { Axes = [new BlendSpaceAxis { Name = "Speed", Measure = BlendSpaceMeasure.Speed }] };
@@ -112,19 +117,61 @@ public static class PrototypeCharacter
 
         if (move.Examples.Count > 0)
         {
-            Write(content, Combine(clips, MoveFile), move, AnimationJsonContext.Default.BlendSpaceFile);
+            string movePath = Combine(clips, MoveFile);
+            Patch(content, movePath, move, AnimationJsonContext.Default.BlendSpaceFile, "examples");
         }
     }
 
-    private static void Write<T>(IContentManager content, string path, T value, JsonTypeInfo<T> typeInfo)
+    /// <summary>
+    /// Writes the file made, or, where the file is there already, only the properties named from it into what the file says, a
+    /// property the file made leaves out being taken out.
+    /// </summary>
+    private static void Patch<T>(IContentManager content, string path, T made, JsonTypeInfo<T> typeInfo, params string[] owned)
     {
-        using MemoryStream stream = new();
-        using (Utf8JsonWriter writer = new(stream, WriterOptions))
+        JsonObject fresh = JsonSerializer.SerializeToNode(made, typeInfo)?.AsObject() ?? [];
+        JsonObject? kept = ReadObject(content, path);
+        if (kept is null)
         {
-            JsonSerializer.Serialize(writer, value, typeInfo);
+            WriteJson(content, path, fresh);
+            return;
         }
 
-        content.Write(path, stream.ToArray());
+        foreach (string property in owned)
+        {
+            JsonNode? value = fresh[property];
+            fresh.Remove(property);
+            if (value is null)
+            {
+                kept.Remove(property);
+            }
+            else
+            {
+                kept[property] = value;
+            }
+        }
+
+        WriteJson(content, path, kept);
+    }
+
+    /// <summary>The file's JSON object; null when it is not there or is not an object, so it is written anew.</summary>
+    private static JsonObject? ReadObject(IContentManager content, string path)
+    {
+        string fullPath = content.GetFullPath(path);
+        if (!File.Exists(fullPath))
+        {
+            return null;
+        }
+
+        try
+        {
+            string text = File.ReadAllText(fullPath);
+            JsonNode? node = JsonNode.Parse(text, documentOptions: ReadOptions);
+            return node as JsonObject;
+        }
+        catch (Exception exception) when (exception is IOException or JsonException)
+        {
+            return null;
+        }
     }
 
     private static void WriteJson(IContentManager content, string path, JsonObject json)

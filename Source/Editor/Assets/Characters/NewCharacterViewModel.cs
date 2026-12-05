@@ -7,8 +7,10 @@ using CommunityToolkit.Mvvm.Input;
 
 using FlickerVoid.Editor.Assets.Characters.Prototypes;
 using FlickerVoid.Engine.Animation.Characters;
+using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Serialization;
 using FlickerVoid.Engine.Animation.Skeletons;
+using FlickerVoid.Engine.Rendering.Meshes;
 using FlickerVoid.Engine.Runtime.Content;
 
 namespace FlickerVoid.Editor.Assets.Characters;
@@ -41,6 +43,9 @@ public sealed partial class NewCharacterViewModel : ObservableObject
         [PrototypeKind.Volant] = [],
     };
 
+    /// <summary>The characters no file name may hold on Windows or Linux.</summary>
+    private static readonly char[] NotInNames = ['/', '\\', ':', '*', '?', '"', '<', '>', '|'];
+
     private PrototypeBody? _body;
     private IReadOnlyList<PrototypeTake> _takes = [];
     private bool _nameEdited;
@@ -52,6 +57,7 @@ public sealed partial class NewCharacterViewModel : ObservableObject
     private Vector2 _centre;
     private float _middle;
     private float _scale = 1;
+    private string _skeletonProblem = "";
 
     public NewCharacterViewModel(IContentManager content, string folder)
     {
@@ -86,10 +92,10 @@ public sealed partial class NewCharacterViewModel : ObservableObject
     public string Status => $"{FolderName}: new {Kind}";
 
     [ObservableProperty]
-    public partial string Name { get; set; }
+    public partial string Name { get; set; } = "";
 
     [ObservableProperty]
-    public partial string ClipsIn { get; set; }
+    public partial string ClipsIn { get; set; } = "";
 
     public CharacterPrototype Settings => _settings[Kind];
 
@@ -228,7 +234,10 @@ public sealed partial class NewCharacterViewModel : ObservableObject
     [RelayCommand]
     public void TogglePlaying() => IsPlaying = !IsPlaying;
 
-    /// <summary>Why the kind can't be made, such as its skeleton missing from the content; empty when it can.</summary>
+    /// <summary>
+    /// Why the character can't be made: its kind's skeleton missing from the content, a name or clips folder that can't be a file's,
+    /// or clips folder named holding the takes already; empty when it can.
+    /// </summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
     public partial string Problem { get; private set; } = "";
@@ -239,8 +248,8 @@ public sealed partial class NewCharacterViewModel : ObservableObject
     {
         CharacterPrototype settings = Settings;
         settings.Skipped = [.. _skipped[Kind]];
-        settings.Clips = ClipsIn.Trim().Trim('/');
         string name = FindFreeName(Name.Trim());
+        settings.Clips = _clipsEdited ? ClipsIn.Trim().Trim('/') : PrototypeCharacter.GetDefaultClips(name);
         string path = PrototypeCharacter.Create(_content, _folder, name, settings);
         Closed?.Invoke(path);
     }
@@ -252,6 +261,7 @@ public sealed partial class NewCharacterViewModel : ObservableObject
 
     partial void OnNameChanged(string value)
     {
+        Check();
         if (_naming)
         {
             return;
@@ -270,6 +280,77 @@ public sealed partial class NewCharacterViewModel : ObservableObject
         {
             _clipsEdited = true;
         }
+
+        Check();
+    }
+
+    private void Check()
+    {
+        if (_skeletonProblem.Length > 0)
+        {
+            Problem = _skeletonProblem;
+            return;
+        }
+
+        Problem = FindNameProblem();
+    }
+
+    /// <summary>A name that can't be a file's, a clips folder that can't be a folder in the content, or the takes there already.</summary>
+    private string FindNameProblem()
+    {
+        string name = Name.Trim();
+        if (name.Length > 0 && !IsFileName(name))
+        {
+            return $"Not a file name: {name}";
+        }
+
+        string clips = ClipsIn.Trim().Trim('/');
+        if (clips.Length > 0 && !clips.Split('/').All(IsFileName))
+        {
+            return $"Not a folder: {clips}";
+        }
+
+        if (_clipsEdited && clips.Length > 0 && FindMade(clips) is { } made)
+        {
+            return $"Already there: {made}";
+        }
+
+        return "";
+    }
+
+    /// <summary>Whether the text can name a file or folder on every system the editor runs on.</summary>
+    private static bool IsFileName(string name)
+    {
+        if (name.Length == 0 || name.StartsWith('.') || name.EndsWith('.') || name.EndsWith(' '))
+        {
+            return false;
+        }
+
+        return name.All(static character => !char.IsControl(character) && !NotInNames.Contains(character));
+    }
+
+    /// <summary>The first file making the character would write in the clips folder that is there already; null when none is.</summary>
+    private string? FindMade(string clips)
+    {
+        List<string> files = [PrototypeCharacter.MoveFile];
+        foreach (PrototypeTake take in _takes)
+        {
+            if (!_skipped[Kind].Contains(take.Name))
+            {
+                files.Add(take.Name + ClipFile.Extension);
+            }
+        }
+
+        foreach (string file in files)
+        {
+            string path = $"{clips}/{file}";
+            if (File.Exists(_content.GetFullPath(path)))
+            {
+                return path;
+            }
+        }
+
+        return null;
     }
 
     partial void OnPreviewTakeChanged(NewCharacterTakeRow? value)
@@ -315,11 +396,12 @@ public sealed partial class NewCharacterViewModel : ObservableObject
         try
         {
             skeleton = _content.Load(skeletonPath, AnimationJsonContext.Default.SkeletonFile);
-            Problem = "";
+            _skeletonProblem = "";
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or JsonException)
         {
-            Problem = $"No skeleton: {skeletonPath}";
+            _skeletonProblem = $"No skeleton: {skeletonPath}";
+            Problem = _skeletonProblem;
             _body = null;
             _takes = [];
             Takes.Clear();
@@ -369,6 +451,7 @@ public sealed partial class NewCharacterViewModel : ObservableObject
         OnPropertyChanged(nameof(TakeCount));
         OnPropertyChanged(nameof(SkeletonSummary));
         OnPropertyChanged(nameof(JointCount));
+        Check();
     }
 
     private void Include(string take, bool included)
@@ -383,6 +466,7 @@ public sealed partial class NewCharacterViewModel : ObservableObject
         }
 
         OnPropertyChanged(nameof(TakeCount));
+        Check();
     }
 
     private PrototypeTake? FindShownTake()
@@ -604,12 +688,34 @@ public sealed partial class NewCharacterViewModel : ObservableObject
         }
 
         string candidate = wanted;
-        for (int number = 2; File.Exists(_content.GetFullPath(Combine(candidate + CharacterFile.Extension))); number++)
+        for (int number = 2; IsTaken(candidate); number++)
         {
             candidate = $"{wanted} {number}";
         }
 
         return candidate;
+    }
+
+    /// <summary>Whether a character of the name would write over a file there: its character file, model or import settings, or its default clips.</summary>
+    private bool IsTaken(string name)
+    {
+        string model = Combine(name + ".glb");
+        string[] paths = [Combine(name + CharacterFile.Extension), model, ModelImportSettings.GetPath(model)];
+        foreach (string path in paths)
+        {
+            if (File.Exists(_content.GetFullPath(path)))
+            {
+                return true;
+            }
+        }
+
+        if (_clipsEdited)
+        {
+            return false;
+        }
+
+        string clips = PrototypeCharacter.GetDefaultClips(name);
+        return FindMade(clips) is not null;
     }
 
     private string Combine(string file)
