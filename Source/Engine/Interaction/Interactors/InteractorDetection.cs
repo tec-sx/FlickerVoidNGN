@@ -7,34 +7,40 @@ namespace FlickerVoid.Engine.Interaction.Interactors;
 /// <summary>How an interactor traces for interactables in one of its modes, and how it picks between the ones it finds.</summary>
 public sealed record InteractorDetection
 {
-    public TraceOrigin TraceOrigin { get; init; } = TraceOrigin.Character;
+    /// <summary>The narrowest <see cref="AlignmentAngle"/> scoring uses, as Unreal clamped it.</summary>
+    public const float MinAlignmentAngle = 1;
+
+    /// <summary>The widest <see cref="AlignmentAngle"/> scoring uses.</summary>
+    public const float MaxAlignmentAngle = 90;
+
+    public TraceOrigin TraceOrigin { get; set; } = TraceOrigin.Character;
 
     /// <summary>Metres from the trace's start in its view's space: x to the right, y up and z forward.</summary>
-    public Vector3 TraceOffset { get; init; }
+    public Vector3 TraceOffset { get; set; }
 
     /// <summary>The radius in metres of the sphere swept along the trace; 0 traces a line.</summary>
-    public float TraceRadius { get; init; } = 0.15f;
+    public float TraceRadius { get; set; } = 0.15f;
 
     /// <summary>How far in metres the trace reaches.</summary>
-    public float TraceRange { get; init; } = 2.5f;
+    public float TraceRange { get; set; } = 2.5f;
 
     /// <summary>Seconds between traces.</summary>
-    public float TickInterval { get; init; } = 0.1f;
+    public float TickInterval { get; set; } = 0.1f;
 
     /// <summary>The detection channel: only interactables of the same <see cref="Interactables.InteractableDefinition.Channel"/> are found; none is the default channel.</summary>
-    public Tag Channel { get; init; }
+    public Tag Channel { get; set; }
 
     /// <summary>How much being near the camera's line of sight counts when picking between candidates.</summary>
-    public float AlignmentWeight { get; init; } = 1;
+    public float AlignmentWeight { get; set; } = 1;
 
-    /// <summary>Degrees off the camera's line of sight at which alignment stops counting, from 1 to 90.</summary>
-    public float AlignmentAngle { get; init; } = 30;
+    /// <summary>Degrees off the camera's line of sight at which alignment stops counting, from 1 to 90; scoring clamps it to them.</summary>
+    public float AlignmentAngle { get; set; } = 30;
 
     /// <summary>How much being near counts when picking between candidates.</summary>
-    public float DistanceWeight { get; init; } = 0.5f;
+    public float DistanceWeight { get; set; } = 0.5f;
 
     /// <summary>A view the interface lays over the screen while the mode is on, such as a magnifier's; empty shows none.</summary>
-    public string Overlay { get; init; } = string.Empty;
+    public string Overlay { get; set; } = string.Empty;
 
     /// <summary>
     /// The settings a part of the way from <paramref name="from"/> to <paramref name="to"/>: the offset, radius, range and scoring

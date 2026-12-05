@@ -13,7 +13,7 @@ namespace FlickerVoid.Engine.Interaction.Interactors;
 /// <summary>The interactables' side: their definitions, states and the rules between them, the near band, cooldowns, suppression and dependencies.</summary>
 public sealed partial class InteractionSystem
 {
-    /// <summary>The reason an interactable is suppressed while one it depends on is not completed.</summary>
+    /// <summary>The reason an interactable is suppressed while an interactable listing it in its dependencies is not completed.</summary>
     public static readonly Tag DependencySuppression = new("Interaction.Suppression.Dependency");
 
     /// <summary>The state of an interactable, or <see cref="InteractableState.Idle"/> for an entity that is not one.</summary>
@@ -87,7 +87,7 @@ public sealed partial class InteractionSystem
         }
 
         InteractableState state = InteractableState.Idle;
-        if (IsNearAnInteractor(entity))
+        if (IsNearAny(entity, in Interactors))
         {
             state = InteractableState.Awake;
         }
@@ -117,7 +117,7 @@ public sealed partial class InteractionSystem
         return true;
     }
 
-    /// <summary>Keeps the interactable's dependencies suppressed until it is completed.</summary>
+    /// <summary>Keeps the interactable's dependencies suppressed until it and every other interactable listing them are completed.</summary>
     private void ProcessDependencies(Entity entity)
     {
         if (!World.TryGet(entity, out Interactable interactable) || !World.TryGet(entity, out ActiveInteractable active))
@@ -134,85 +134,65 @@ public sealed partial class InteractionSystem
                 continue;
             }
 
-            if (completed)
-            {
-                UnsuppressInteractable(dependency, DependencySuppression);
-            }
-            else
+            if (!completed)
             {
                 SuppressInteractable(dependency, DependencySuppression);
+            }
+            else if (!IsListedByAnIncomplete(name, entity))
+            {
+                UnsuppressInteractable(dependency, DependencySuppression);
             }
         }
     }
 
-    /// <summary>Wakes the interactables an interactor is near and idles the rest, and rests those cooling down.</summary>
+    /// <summary>Whether an active interactable other than <paramref name="except"/> lists the name in its dependencies and is not completed.</summary>
+    private bool IsListedByAnIncomplete(string name, Entity except)
+    {
+        bool listed = false;
+        World.Query(in Interactables, (Entity other, ref ActiveInteractable active) =>
+        {
+            if (listed || other == except || active.State == InteractableState.Completed)
+            {
+                return;
+            }
+
+            listed = World.TryGet(other, out Interactable interactable) && interactable.Dependencies.Contains(name);
+        });
+        return listed;
+    }
+
+    /// <summary>
+    /// Works out once for the step which interactables and interactors are near each other (<see cref="_interactors"/> holds this
+    /// step's interactors), wakes the interactables an interactor is near and idles the rest, and rests those cooling down.
+    /// </summary>
     private void UpdateInteractables(float seconds)
     {
-        _interactorPositions.Clear();
-        bool anywhere = false;
-        World.Query(in Interactors, (Entity entity) =>
+        _interactorPlaces.Clear();
+        foreach (Entity interactor in _interactors)
         {
-            if (World.TryGet(entity, out Transform transform))
-            {
-                _interactorPositions.Add(transform.Position);
-            }
-            else
-            {
-                anywhere = true;
-            }
-        });
+            Vector3? place = FindPlace(interactor);
+            _interactorPlaces.Add(place);
+        }
 
+        _nearInteractors.Clear();
         _interactables.Clear();
         World.Query(in Interactables, (Entity entity) => _interactables.Add(entity));
         foreach (Entity entity in _interactables)
         {
-            bool near = anywhere || IsNear(entity);
+            Vector3? at = FindPlace(entity);
+            bool near = false;
+            for (int index = 0; index < _interactors.Count; index++)
+            {
+                if (AreNear(_interactorPlaces[index], at))
+                {
+                    near = true;
+                    _nearInteractors.Add(_interactors[index]);
+                }
+            }
+
             UpdateBand(entity, near);
             Rest(entity, seconds);
         }
-    }
-
-    private bool IsNearAnInteractor(Entity entity)
-    {
-        bool near = false;
-        World.Query(in Interactors, (Entity interactor) =>
-        {
-            if (near)
-            {
-                return;
-            }
-
-            if (!World.TryGet(interactor, out Transform from) || !World.TryGet(entity, out Transform at))
-            {
-                near = true;
-                return;
-            }
-
-            float distance = Vector3.Distance(from.Position, at.Position);
-            near = distance <= Settings.NearDistance.Value;
-        });
-        return near;
-    }
-
-    private bool IsNear(Entity entity)
-    {
-        if (!World.TryGet(entity, out Transform at))
-        {
-            return _interactorPositions.Count > 0;
-        }
-
-        float near = Settings.NearDistance.Value;
-        float nearSquared = near * near;
-        foreach (Vector3 position in _interactorPositions)
-        {
-            Vector3 offset = at.Position - position;
-            if (offset.LengthSquared() <= nearSquared)
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /// <summary>Activates an idle interactable when an interactor comes near and deactivates it when none is.</summary>
@@ -289,7 +269,8 @@ public sealed partial class InteractionSystem
         World.Add(entity, active);
         Tag idle = InteractableStates.ToTag(InteractableState.Idle);
         GrantedTags.Replace(World, entity, [], [idle]);
-        UpdateBand(entity, IsNearAnInteractor(entity));
+        bool near = IsNearAny(entity, in Interactors);
+        UpdateBand(entity, near);
         ProcessDependencies(entity);
         ProcessDependents(entity);
     }
@@ -343,6 +324,8 @@ public sealed partial class InteractionSystem
             active.Uses = [.. saved.Uses];
         }
 
+        active.Cooldown = saved.Cooldown;
+
         // A saved awake interactable undoes a cooldown or completion; the near band, suppression or a use under way stay as they are.
         bool resting = active.State is InteractableState.Cooldown or InteractableState.Completed;
         bool kept = saved.State is InteractableState.Cooldown or InteractableState.Completed;
@@ -354,7 +337,6 @@ public sealed partial class InteractionSystem
         // A save is restored over a fresh scene, so the state is set without the rules a played change follows.
         InteractableState previous = active.State;
         active.State = saved.State;
-        active.Cooldown = saved.Cooldown;
         Tag oldTag = InteractableStates.ToTag(previous);
         Tag newTag = InteractableStates.ToTag(saved.State);
         GrantedTags.Replace(World, entity, [oldTag], [newTag]);

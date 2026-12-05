@@ -29,10 +29,13 @@ public sealed class InteractionWindow : DebugWindow
     private static readonly Vector4 Text = new(1, 1, 1, 1);
     private static readonly Vector4 Good = new(0, 1, 0, 1);
     private static readonly Vector4 Bad = new(1, 0.25f, 0.25f, 1);
+    private static readonly Vector4 NearRange = new(0, 0.5f, 1, 1);
+    private static readonly Vector4 Missed = new(0, 0.4f, 1, 1);
     private static readonly QueryDescription Interactables = new QueryDescription().WithAll<ActiveInteractable, Transform>();
 
     private readonly World _world;
     private readonly InteractionSystem _interaction;
+
     public InteractionWindow(World world, InteractionSystem interaction)
         : base("Interaction", "Engine")
     {
@@ -89,7 +92,7 @@ public sealed class InteractionWindow : DebugWindow
         Vector2 size = ImGui.GetIO().DisplaySize;
         CameraView view = CameraView.Create(camera.Camera, camera.Transform, (int)size.X, (int)size.Y);
         ImDrawListPtr list = ImGui.GetBackgroundDrawList();
-        Projector projector = new(view.ViewProjection, size);
+        Projector projector = new(view, size);
         DrawRange(list, projector, interactor);
         DrawTrace(list, projector);
         if (level >= 2)
@@ -144,7 +147,6 @@ public sealed class InteractionWindow : DebugWindow
         {
             ImGui.TextColored(Header, $"Active: {debug.ActiveAction.Name} {debug.Progress * 100:0}%");
         }
-
     }
 
     private void DrawOffers(Entity interactor)
@@ -172,7 +174,6 @@ public sealed class InteractionWindow : DebugWindow
 
             ImGui.TextUnformatted($"  [{offer.Input.Name}] {offer.Action.Name} {status} Uses={offer.Uses}");
         }
-
     }
 
     private void DrawSummary(InteractionDebug debug, Entity interactor, Entity focus)
@@ -219,7 +220,7 @@ public sealed class InteractionWindow : DebugWindow
     {
         Vector3 center = GetPosition(interactor);
         float radius = _interaction.Settings.NearDistance.Value;
-        uint color = ImGui.GetColorU32(new Vector4(0, 0.5f, 1, 1));
+        uint color = ImGui.GetColorU32(NearRange);
         Vector3 previous = center + new Vector3(radius, 0, 0);
         for (int segment = 1; segment <= RangeSegments; segment++)
         {
@@ -240,7 +241,7 @@ public sealed class InteractionWindow : DebugWindow
 
         uint yellow = ImGui.GetColorU32(Header);
         uint green = ImGui.GetColorU32(Good);
-        uint blue = ImGui.GetColorU32(new Vector4(0, 0.4f, 1, 1));
+        uint blue = ImGui.GetColorU32(Missed);
         if (projector.TryProject(trace.Start, out Vector2 start))
         {
             list.AddCircleFilled(start, 3, yellow);
@@ -330,24 +331,10 @@ public sealed class InteractionWindow : DebugWindow
         return "?";
     }
 
-    /// <summary>Draws world points, lines, discs and boxes on the screen through a view-projection.</summary>
-    private readonly struct Projector(Matrix4x4 viewProjection, Vector2 size)
+    /// <summary>Draws world points, lines, discs and boxes on the screen through a camera's view.</summary>
+    private readonly struct Projector(CameraView view, Vector2 size)
     {
-        public bool TryProject(Vector3 point, out Vector2 screen)
-        {
-            screen = Vector2.Zero;
-            Vector4 world = new(point, 1);
-            Vector4 clip = Vector4.Transform(world, viewProjection);
-            if (clip.W <= 1e-5f)
-            {
-                return false;
-            }
-
-            float x = ((clip.X / clip.W) + 1) * 0.5f * size.X;
-            float y = (1 - (clip.Y / clip.W)) * 0.5f * size.Y;
-            screen = new Vector2(x, y);
-            return true;
-        }
+        public bool TryProject(Vector3 point, out Vector2 screen) => view.TryProject(point, size, out screen);
 
         public void Line(ImDrawListPtr list, Vector3 from, Vector3 to, uint color)
         {

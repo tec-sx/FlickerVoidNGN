@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Text.Json.Nodes;
 
 using Arch.Core;
 
@@ -6,8 +7,10 @@ using FlickerVoid.Engine.Gameplay.Tags;
 using FlickerVoid.Engine.Interaction.Interactables;
 using FlickerVoid.Engine.Interaction.Interactors;
 using FlickerVoid.Engine.Platform.Input;
+using FlickerVoid.Engine.Rendering.Meshes;
 using FlickerVoid.Engine.Rendering.Outlines;
 using FlickerVoid.Engine.Runtime.Components;
+using FlickerVoid.Engine.Runtime.Saves;
 
 namespace FlickerVoid.Engine.Interaction.Tests.Interactables;
 
@@ -194,6 +197,18 @@ public sealed class InteractableStateTests : IDisposable
     }
 
     [Fact]
+    public void AHighlightSetupKeepsTheDefaultsItsFileLeavesOut()
+    {
+        _builder.WithFile("Lever.fvdata", PlayedInteraction.Lever).Build();
+        _builder.SpawnHero();
+        Entity lever = _builder.Spawn(PlayedInteraction.Box("Lever", "Lever.fvdata", z: 2, extra: """, "focusHighlight": { "setup": { "priority": 4 } } """))[0];
+
+        _builder.Run(0.2f);
+
+        _builder.World.Get<Outline>(lever).Color.Should().Be(Vector3.One);
+    }
+
+    [Fact]
     public void TheFocusPointIsTheTopOfItsBoxMovedByItsOffset()
     {
         _builder.WithFile("Sign.fvdata", """
@@ -208,5 +223,99 @@ public sealed class InteractableStateTests : IDisposable
         point.X.Should().BeApproximately(0, 0.01f);
         point.Y.Should().BeApproximately(1.85f + 0.5f, 0.05f);
         point.Z.Should().BeApproximately(2, 0.01f);
+    }
+
+    [Fact]
+    public void ADependencyListedByTwoStaysSuppressedUntilBothAreCompleted()
+    {
+        _builder.WithFile("Once.fvdata", """{ "type": "interactable", "offers": [ { "input": "Input.Use", "action": "Interaction.Action.Use", "uses": 1 } ] }""")
+            .WithFile("Lever.fvdata", PlayedInteraction.Lever)
+            .Build();
+        Entity clicker = _builder.Spawn(Clicker("Clicker"))[0];
+        Entity door = _builder.Spawn(PlayedInteraction.Box("Door", "Lever.fvdata", z: 2, x: 3))[0];
+        string dependsOnDoor = """, "interactable": { "definition": "Once.fvdata", "dependencies": ["Door"] } """;
+        Entity first = _builder.Spawn(PlayedInteraction.Box("First", "Once.fvdata", z: 2, extra: dependsOnDoor))[0];
+        Entity second = _builder.Spawn(PlayedInteraction.Box("Second", "Once.fvdata", z: 2, x: -1, extra: dependsOnDoor))[0];
+
+        Press(clicker, first);
+        InteractableState oneLeft = _builder.Interaction.GetInteractableState(door);
+        Press(clicker, second);
+
+        _builder.Interaction.GetInteractableState(first).Should().Be(InteractableState.Completed);
+        oneLeft.Should().Be(InteractableState.Suppressed, "the second lever is not completed yet");
+        _builder.Interaction.GetInteractableState(door).Should().Be(InteractableState.Awake);
+    }
+
+    [Fact]
+    public void TheOutlineStaysWhileAnyInteractorFocusesIt()
+    {
+        _builder.WithFile("Lever.fvdata", PlayedInteraction.Lever).Build();
+        IReadOnlyList<Entity> clickers = _builder.Spawn(Clicker("Left") + ", " + Clicker("Right"));
+        Entity lever = _builder.Spawn(PlayedInteraction.Box("Lever", "Lever.fvdata", z: 2, extra: """, "focusHighlight": {} """))[0];
+        _builder.Send(new FocusCommand(clickers[0], lever));
+        _builder.Send(new FocusCommand(clickers[1], lever));
+
+        _builder.Send(new FocusCommand(clickers[0], Entity.Null));
+        bool kept = _builder.World.Has<Outline>(lever);
+        _builder.Send(new FocusCommand(clickers[1], Entity.Null));
+
+        kept.Should().BeTrue();
+        _builder.World.Has<Outline>(lever).Should().BeFalse();
+    }
+
+    [Fact]
+    public void AMaterialHighlightPutsTheMaterialsBackOnceTheLastInteractorLooksAway()
+    {
+        _builder.WithFile("Lever.fvdata", PlayedInteraction.Lever).Build();
+        IReadOnlyList<Entity> clickers = _builder.Spawn(Clicker("Left") + ", " + Clicker("Right"));
+        string looks = """, "meshRenderer": { "mesh": "Lever.glb", "materials": ["Iron.fvmat"] }, "focusHighlight": { "setup": { "type": "Material", "material": "Glow.fvmat" } } """;
+        Entity lever = _builder.Spawn(PlayedInteraction.Box("Lever", "Lever.fvdata", z: 2, extra: looks))[0];
+        _builder.Send(new FocusCommand(clickers[0], lever));
+        _builder.Send(new FocusCommand(clickers[1], lever));
+
+        _builder.Send(new FocusCommand(clickers[0], Entity.Null));
+        string[]? kept = _builder.World.Get<MeshRenderer>(lever).Materials;
+        _builder.Send(new FocusCommand(clickers[1], Entity.Null));
+
+        kept.Should().NotBeNull().And.OnlyContain(material => material == "Glow.fvmat");
+        _builder.World.Get<MeshRenderer>(lever).Materials.Should().Equal("Iron.fvmat");
+    }
+
+    [Fact]
+    public void ASaveKeepsTheCooldownLeftAndACompletion()
+    {
+        _builder.WithFile("Rest.fvdata", """{ "type": "interactable", "cooldown": 2, "offers": [ { "input": "Input.Use", "action": "Interaction.Action.Use" } ] }""")
+            .WithFile("Once.fvdata", """{ "type": "interactable", "offers": [ { "input": "Input.Use", "action": "Interaction.Action.Use", "uses": 1 } ] }""")
+            .Build();
+        Entity clicker = _builder.Spawn(Clicker("Clicker"))[0];
+        Entity resting = _builder.Spawn(PlayedInteraction.Box("Resting", "Rest.fvdata", z: 2))[0];
+        Entity once = _builder.Spawn(PlayedInteraction.Box("Once", "Once.fvdata", z: 2, x: -1))[0];
+        Entity fresh = _builder.Spawn(PlayedInteraction.Box("Fresh", "Once.fvdata", z: 2, x: 1))[0];
+        Press(clicker, resting);
+        Press(clicker, once);
+        SaveState state = _builder.Game.SaveStates.States.Single(saved => saved.Key == "interactable");
+        JsonNode? restingSaved = state.Write(resting);
+        JsonNode? onceSaved = state.Write(once);
+        _builder.Run(1);
+
+        state.Read(resting, restingSaved);
+        state.Read(fresh, onceSaved);
+
+        _builder.Interaction.GetInteractableState(resting).Should().Be(InteractableState.Cooldown);
+        _builder.World.Get<ActiveInteractable>(resting).Cooldown.Should().BeApproximately(2, 0.01f);
+        _builder.Interaction.GetInteractableState(fresh).Should().Be(InteractableState.Completed);
+        _builder.World.Get<OwnedTags>(fresh).Tags.Should().Equal(new Tag("Interaction.State.Completed"));
+    }
+
+    /// <summary>An interactor without a definition, focused by commands and reaching 5 m, at the origin.</summary>
+    private static string Clicker(string name)
+    {
+        return $$"""{ "name": "{{name}}", "components": { "transform": {}, "interactor": { "reach": 5 } } }""";
+    }
+
+    private void Press(Entity interactor, Entity target)
+    {
+        _builder.Send(new FocusCommand(interactor, target));
+        _builder.Send(new InteractionInput(interactor, Use, InputPhase.Pressed));
     }
 }

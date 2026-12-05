@@ -41,6 +41,20 @@ public sealed class InteractorTraceTests : IDisposable
     }
 
     [Fact]
+    public void ADetectionReadFromItsFileKeepsTheDefaultsTheFileLeavesOut()
+    {
+        _builder.Build();
+        Entity hero = _builder.SpawnHero();
+
+        InteractorDetection detection = _builder.Interaction.GetDetection(hero)!;
+
+        detection.TraceRange.Should().Be(3, "the file gives it");
+        detection.AlignmentAngle.Should().Be(30);
+        detection.AlignmentWeight.Should().Be(1);
+        detection.DistanceWeight.Should().Be(0.5f);
+    }
+
+    [Fact]
     public void DoesNotFocusWhatIsBeyondItsRange()
     {
         _builder.WithFile("Lever.fvdata", PlayedInteraction.Lever).Build();
@@ -279,17 +293,124 @@ public sealed class InteractorTraceTests : IDisposable
     }
 
     [Fact]
-    public void TheTracePassesThroughTheEntitiesItIgnores()
+    public void TheTraceAndItsOcclusionTestPassThroughTheEntitiesItIgnores()
     {
         _builder.WithFile("Lever.fvdata", PlayedInteraction.Lever).Build();
         _builder.Spawn(PlayedInteraction.Wall(1.5f));
-        Entity hero = _builder.SpawnHero(""", "staticBody": { "collider": { "type": "box" } } """);
-        _builder.World.Get<Interactor>(hero).Ignored.Should().BeEmpty();
-        Entity lever = _builder.Spawn(PlayedInteraction.Box("Lever", "Lever.fvdata", z: 2.5f, extra: """, "focusHighlight": {} """))[0];
+        Entity hero = _builder.Spawn("""{ "name": "Hero", "components": { "transform": {}, "interactor": { "definition": "Hero.fvdata", "ignored": ["Wall"] } } }""")[0];
+        Entity lever = _builder.Spawn(PlayedInteraction.Box("Lever", "Lever.fvdata", z: 2.5f))[0];
 
         _builder.Run(0.2f);
 
+        _builder.Interaction.GetFocus(hero).Should().Be(lever, "the wall it ignores neither stops its trace nor hides the lever");
+    }
+
+    [Fact]
+    public void SuppressingItWhileItInteractsStartsNothingNewUntilItIsFreed()
+    {
+        _builder.WithFile("Crank.fvdata", """
+            { "type": "interactable", "offers": [
+                { "input": "Input.Use", "action": "Interaction.Action.Use", "gesture": { "mode": "Hold", "duration": 2 } },
+                { "input": "Input.Look", "action": "Interaction.Action.Examine", "gesture": { "mode": "Hover", "duration": 2 },
+                  "conditions": { "conditions": [ { "$type": "fact", "fact": "Crank.Lit" } ] } } ] }
+            """).Build();
+        Entity hero = _builder.SpawnHero();
+        _builder.Spawn(PlayedInteraction.Box("Crank", "Crank.fvdata", z: 2));
+        _builder.Run(0.2f);
+        _builder.Send(new InteractionInput(hero, Use, InputPhase.Pressed));
+        _builder.Run(0.2f);
+        List<InteractionStartedEvent> started = _builder.Collect<InteractionStartedEvent>();
+
+        // The crank lights as a cutscene starts, so a hover offer shows up just as the hold is cancelled.
+        _builder.Game.Facts.SetFact(new Tag("Crank.Lit"), 1);
+        _builder.Interaction.AddSuppression(hero, Cutscene);
+        _builder.Run(0.2f);
+
+        started.Should().BeEmpty();
+        _builder.Interaction.GetInteractorState(hero).Should().Be(InteractorState.Suppressed);
+        _builder.World.Has<InteractionCommit>(hero).Should().BeFalse();
+    }
+
+    [Fact]
+    public void AnInteractableRemovedWhileItIsHeldEndsTheInteractionAndLeavesTheFocus()
+    {
+        _builder.WithFile("Crank.fvdata", """
+            { "type": "interactable", "offers": [ { "input": "Input.Use", "action": "Interaction.Action.Use", "gesture": { "mode": "Hold", "duration": 2 } } ] }
+            """).Build();
+        Entity hero = _builder.SpawnHero();
+        Entity crank = _builder.Spawn(PlayedInteraction.Box("Crank", "Crank.fvdata", z: 2))[0];
+        List<InteractionEndedEvent> ended = _builder.Collect<InteractionEndedEvent>();
+        _builder.Run(0.2f);
+        _builder.Send(new InteractionInput(hero, Use, InputPhase.Pressed));
+        _builder.Run(0.2f);
+
+        _builder.Game.Lifecycle.Destroy(_builder.World, crank);
+        _builder.Run(0.1f);
+
+        ended.Should().ContainSingle().Which.Should().Be(new InteractionEndedEvent(hero, crank, new Tag("Interaction.Action.Use"), InteractionEnd.Removed) { Reason = InteractionEnds.OfferExpired });
         _builder.Interaction.GetFocus(hero).Should().Be(Entity.Null);
-        _ = lever;
+        _builder.Interaction.GetInteractorState(hero).Should().Be(InteractorState.Idle);
+        _builder.World.Has<InteractionCommit>(hero).Should().BeFalse();
+    }
+
+    [Fact]
+    public void ACameraTraceStartsLevelWithItsEyesAlongTheCamerasViewMovedByItsOffset()
+    {
+        _builder.WithFile("Hero.fvdata", """
+            {
+              "type": "interactor",
+              "defaultMode": { "tag": "Interactor.Mode.Default",
+                               "detection": { "traceOrigin": "Camera", "traceOffset": [1, 0, 0], "traceRange": 4, "traceRadius": 0.2, "tickInterval": 0.05 } }
+            }
+            """).WithFile("Lever.fvdata", PlayedInteraction.Lever).Build();
+        _builder.Spawn("""{ "name": "Camera", "components": { "transform": { "position": [0, 1.6, -3], "rotation": [0, 1, 0, 0] }, "camera": {} } }""");
+        Entity hero = _builder.SpawnHero();
+        _builder.World.Set(hero, new Transform { Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI) });
+        Entity lever = _builder.Spawn(PlayedInteraction.Box("Lever", "Lever.fvdata", z: 2, x: -1))[0];
+
+        _builder.Run(0.2f);
+
+        _builder.Interaction.GetFocus(hero).Should().Be(lever, "the camera looks along +z with its right to -x, whichever way the hero faces");
+    }
+
+    [Theory]
+    [InlineData("""{ "type": "interactable", "occlusion": "Location", "focusIndicatorOffset": [1.5, 0, 0], "offers": [ { "input": "Input.Use", "action": "Interaction.Action.Use" } ] }""")]
+    [InlineData("""{ "type": "interactable", "occlusion": "Socket", "occlusionSocket": "Handle", "offers": [ { "input": "Input.Use", "action": "Interaction.Action.Use" } ] }""")]
+    public void TheOcclusionTestLooksAtTheFocusPointOrTheSocketItsDefinitionNames(string definition)
+    {
+        _builder.WithFile("Lever.fvdata", definition).Build();
+        Entity hero = _builder.SpawnHero();
+        Entity lever = _builder.Spawn(PlayedInteraction.Box("Lever", "Lever.fvdata", z: 2))[0];
+        _builder.Spawn("""{ "name": "Handle", "parent": "Lever", "components": { "transform": { "position": [1.5, 1.6, 2] } } }""");
+        string post = """{ "name": "Post", "components": { "transform": { "position": [0.9, 1.6, 1.2] }, "staticBody": { "collider": { "type": "box", "size": [0.3, 0.5, 0.3] } } } }""";
+        Entity blocker = _builder.Spawn(post)[0];
+
+        _builder.Run(0.2f);
+        Entity hidden = _builder.Interaction.GetFocus(hero);
+        _builder.World.Destroy(blocker);
+        _builder.Run(0.2f);
+
+        hidden.Should().Be(Entity.Null, "the post stands between the eyes and the point to the lever's side, though not in the trace");
+        _builder.Interaction.GetFocus(hero).Should().Be(lever);
+    }
+
+    [Fact]
+    public void TheFocusIsKeptOverACandidateScoringUnderATenthBetter()
+    {
+        _builder.WithFile("Lever.fvdata", PlayedInteraction.Lever).Build();
+        Entity hero = _builder.SpawnHero();
+        Entity focused = _builder.Spawn(PlayedInteraction.Box("Focused", "Lever.fvdata", z: 2, x: -0.3f))[0];
+        _builder.Run(0.2f);
+        Entity centred = _builder.Spawn(PlayedInteraction.Box("Centred", "Lever.fvdata", z: 2, x: 0.25f))[0];
+
+        _builder.Run(0.2f);
+        Entity kept = _builder.Interaction.GetFocus(hero);
+        _builder.World.Set(hero, new Transform { Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI) });
+        _builder.Run(0.2f);
+        _builder.World.Set(hero, new Transform());
+        _builder.Run(0.2f);
+
+        kept.Should().Be(focused);
+        _builder.Interaction.GetFocus(hero).Should().Be(centred, "found together, the better aligned one wins");
     }
 }

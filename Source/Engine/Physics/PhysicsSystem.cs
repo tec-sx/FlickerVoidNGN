@@ -165,18 +165,16 @@ public sealed partial class PhysicsSystem : BaseSystem<World, GameTime>, IPhysic
         return CastRay(ray, maxDistance, _ignored, out hit);
     }
 
+    public bool RayCast(Ray ray, float maxDistance, IReadOnlyCollection<Entity> ignored, out RayHit hit)
+    {
+        IgnoreBodies(ignored);
+        return CastRay(ray, maxDistance, _ignored, out hit);
+    }
+
     public void SphereCast(Ray ray, float radius, float maxDistance, IReadOnlyCollection<Entity> ignored, List<RayHit> hits)
     {
         hits.Clear();
-        _ignored.Ignored.Clear();
-        foreach (Entity entity in ignored)
-        {
-            if (_ids.TryGetValue(entity, out (Jolt.BodyID Id, bool Static) body))
-            {
-                _ignored.Ignored.Add(body.Id);
-            }
-        }
-
+        IgnoreBodies(ignored);
         _castResults.Clear();
         using Jolt.SphereShape sphere = new(MathF.Max(radius, MinimumCastRadius));
         Matrix4x4 start = Matrix4x4.CreateTranslation(ray.Origin);
@@ -198,6 +196,19 @@ public sealed partial class PhysicsSystem : BaseSystem<World, GameTime>, IPhysic
 
             float distance = result.Fraction * maxDistance;
             hits.Add(new RayHit(entity, result.ContactPointOn2, normal, distance));
+        }
+    }
+
+    /// <summary>Makes the query filter pass through the bodies of the entities, and only theirs.</summary>
+    private void IgnoreBodies(IReadOnlyCollection<Entity> ignored)
+    {
+        _ignored.Ignored.Clear();
+        foreach (Entity entity in ignored)
+        {
+            if (_ids.TryGetValue(entity, out (Jolt.BodyID Id, bool Static) body))
+            {
+                _ignored.Ignored.Add(body.Id);
+            }
         }
     }
 

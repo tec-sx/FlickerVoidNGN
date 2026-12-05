@@ -19,13 +19,19 @@ public sealed partial class InteractionSystem
     /// Cancels the interactor's interaction under way, if any, with the reason (an <c>Interaction.Cancel.*</c> tag, such as
     /// <c>Interaction.Cancel.Scripted</c>), which its <see cref="InteractionEndedEvent"/> carries.
     /// </summary>
-    public void CancelInteraction(Entity interactor, Tag reason) => CancelInteraction(interactor, reason, InteractionEnd.Cancelled);
-
-    private void CancelInteraction(Entity interactor, Tag reason, InteractionEnd end)
+    public void CancelInteraction(Entity interactor, Tag reason)
     {
         if (World.IsAlive(interactor) && World.TryGet(interactor, out InteractionCommit commit))
         {
-            Finish(interactor, commit, end, reason);
+            Finish(interactor, commit, InteractionEnd.Cancelled, reason);
+        }
+    }
+
+    private void CancelInteraction(Entity interactor, InteractionEnd end)
+    {
+        if (World.IsAlive(interactor) && World.TryGet(interactor, out InteractionCommit commit))
+        {
+            Finish(interactor, commit, end);
         }
     }
 
@@ -34,7 +40,7 @@ public sealed partial class InteractionSystem
     {
         if (World.TryGet(interactor, out InteractionCommit commit) && (commit.Target == removed || !IsInteractable(commit.Target)))
         {
-            Finish(interactor, commit, InteractionEnd.Removed, InteractionEnds.OfferExpired);
+            Finish(interactor, commit, InteractionEnd.Removed);
         }
 
         if (World.TryGet(interactor, out InteractorFocus focus) && focus.Target == removed)
@@ -62,7 +68,6 @@ public sealed partial class InteractionSystem
 
         if (input.Phase == InputPhase.Pressed)
         {
-            EnsureActive(interactor);
             Debug.RecordInput(interactor, input.Input, _clock);
             Begin(interactor, input.Input);
         }
@@ -94,10 +99,13 @@ public sealed partial class InteractionSystem
         }
 
         // The near band is worked out each step; a press can come before the first, such as a click on the frame a level loaded.
-        UpdateBand(target, IsNearAnInteractor(target));
-        RefreshState(interactor, interacting);
+        bool targetNear = IsNearAny(target, in Interactors);
+        UpdateBand(target, targetNear);
+        bool interactorNear = IsNearAny(interactor, in Interactables);
+        RefreshState(interactor, interacting, interactorNear);
         ActiveInteractable active = World.Get<ActiveInteractable>(target);
-        if (interacting.State != InteractorState.Awake || !active.CanInteract || !active.Definition.Accepts(interacting.Kind) || !IsInReach(interactor, target))
+        bool suppressed = interacting.Suppressions.Count > 0;
+        if (suppressed || interacting.State != InteractorState.Awake || !active.CanInteract || !active.Definition.Accepts(interacting.Kind) || !IsInReach(interactor, target))
         {
             return false;
         }
@@ -149,22 +157,20 @@ public sealed partial class InteractionSystem
         InteractionEnd? cancel = FindCancel(interactor, commit);
         if (cancel is { } reason)
         {
-            Tag tag = InteractionEnds.ToReason(reason);
-            Finish(interactor, commit, reason, tag);
+            Finish(interactor, commit, reason);
             return;
         }
 
         GestureStatus status = commit.Gesture.Update(seconds);
         if (status == GestureStatus.Completed)
         {
-            Finish(interactor, commit, InteractionEnd.Succeeded, default);
+            Finish(interactor, commit, InteractionEnd.Succeeded);
         }
         else if (status != GestureStatus.Running)
         {
             GestureMode mode = commit.Gesture.Active?.Mode ?? GestureMode.Press;
             InteractionEnd failure = GetFailure(mode);
-            Tag tag = InteractionEnds.ToReason(failure);
-            Finish(interactor, commit, failure, tag);
+            Finish(interactor, commit, failure);
         }
         else
         {
@@ -189,6 +195,11 @@ public sealed partial class InteractionSystem
 
     private InteractionEnd? FindCancel(Entity interactor, in InteractionCommit commit)
     {
+        if (TryGetActive(interactor, out ActiveInteractor? interacting) && interacting.Suppressions.Count > 0)
+        {
+            return InteractionEnd.Suppressed;
+        }
+
         Entity target = commit.Target;
         if (!IsInteractable(target))
         {
@@ -212,6 +223,13 @@ public sealed partial class InteractionSystem
         }
 
         return null;
+    }
+
+    /// <summary>Ends the interaction with the <c>Interaction.Cancel.*</c> reason of how it ended (none for a success).</summary>
+    private void Finish(Entity interactor, InteractionCommit commit, InteractionEnd end)
+    {
+        Tag reason = InteractionEnds.ToReason(end);
+        Finish(interactor, commit, end, reason);
     }
 
     private void Finish(Entity interactor, InteractionCommit commit, InteractionEnd end, Tag reason)

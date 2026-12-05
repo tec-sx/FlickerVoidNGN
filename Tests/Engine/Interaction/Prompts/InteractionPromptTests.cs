@@ -113,9 +113,9 @@ public sealed class InteractionPromptTests : IDisposable
               ]
             }
             """)
-            .WithFile("Modeless.fvdata", """{ "type": "interactor", "modes": [] }""")
+            .WithFile("Modeless.fvdata", """{ "type": "interactor", "kind": "Interactor.Tag.Player", "modes": [] }""")
             .WithFile("Twice.fvdata", """
-                { "type": "interactor", "defaultMode": { "tag": "Interactor.Mode.Default" }, "modes": [ { "tag": "Interactor.Mode.Default" }, { "tag": "Interactor.Mode.Aim", "detection": { "traceRange": 0 } } ] }
+                { "type": "interactor", "defaultMode": { "tag": "Interactor.Mode.Default" }, "modes": [ { "tag": "Interactor.Mode.Default" }, { "tag": "Interactor.Mode.Aim", "detection": { "traceRange": 0 } }, { "tag": "Interactor.Mode.Squint", "detection": { "alignmentAngle": 0 } } ] }
                 """)
             .WithFile("Level.fvscene", """
                 { "entities": [
@@ -133,13 +133,14 @@ public sealed class InteractionPromptTests : IDisposable
             "Broken.fvdata: The offer for Input.Use does Open, which is not under Interaction.Action.",
             "Broken.fvdata: An offer has no input.",
             "Broken.fvdata: The offer for Input.Look has no uses, so it can never be done.",
-            "Modeless.fvdata: It has no default mode, so it never traces.",
             "Twice.fvdata: The mode Interactor.Mode.Default is declared more than once.",
             "Twice.fvdata: The mode Interactor.Mode.Aim needs a trace radius of 0 or more, and a range and tick interval above 0.",
+            "Twice.fvdata: The mode Interactor.Mode.Squint needs an alignment angle from 1 to 90 degrees.",
             "Level.fvscene: Ghost: Its interactionPrompt needs an interactor on the same entity.",
             "Level.fvscene: Ghost: Its focusHighlight needs an interactable on the same entity.",
             "Level.fvscene: Blank: Its interactable names no definition, so it can never be used.",
         ]);
+        problems.Should().NotContain(problem => problem.Path == "Modeless.fvdata", "an interactor without a default mode is one clicks focus");
     }
 
     [Fact]

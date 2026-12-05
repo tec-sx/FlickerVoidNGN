@@ -22,18 +22,14 @@ using Microsoft.Extensions.Logging;
 namespace FlickerVoid.Engine.Interaction.Interactors;
 
 /// <summary>
-/// Runs interactions each fixed step, as FVInteractionSystem did: interactables wake while an interactor is near, interactors with a
-/// definition trace for them (a sphere swept from their eyes or along the camera's line of sight, the candidates scored by alignment,
-/// nearness and weight, each checked by an occlusion test) and those without are focused by commands; a press of an offer's input
-/// starts it, its gesture decides how it ends, and a success does the offer's action, applies its effects and uses it up or rests
-/// the interactable. Interactors and interactables can be suppressed for reasons, interactors switch trace modes by priority, and
-/// the offers an interactor is shown are kept and sent again when its focus, its tags or the game's facts change.
+/// Runs interactions each fixed step, as FVInteractionSystem did: interactables wake while an interactor is near, interactors focus
+/// them by tracing (with a definition) or by commands, and a press of an offer's input starts it, follows its gesture and, on success,
+/// does its action, applies its effects and uses it up.
 /// </summary>
 public sealed partial class InteractionSystem : BaseSystem<World, GameTime>
 {
     private static readonly QueryDescription Interactables = new QueryDescription().WithAll<ActiveInteractable>();
     private static readonly QueryDescription Interactors = new QueryDescription().WithAll<ActiveInteractor>();
-    private static readonly QueryDescription Unseen = new QueryDescription().WithAll<Interactor>().WithNone<ActiveInteractor>();
     private static readonly QueryDescription Named = new QueryDescription().WithAll<EntityName>();
 
     private readonly EventBus _events;
@@ -41,9 +37,9 @@ public sealed partial class InteractionSystem : BaseSystem<World, GameTime>
     private readonly IServiceRegistry _services;
     private readonly ILogger<InteractionSystem> _logger;
     private readonly List<Entity> _interactors = [];
-    private readonly List<Entity> _unseen = [];
     private readonly List<Entity> _interactables = [];
-    private readonly List<Vector3> _interactorPositions = [];
+    private readonly List<Vector3?> _interactorPlaces = [];
+    private readonly HashSet<Entity> _nearInteractors = [];
     private bool _factsChanged;
     private double _clock;
 
@@ -122,7 +118,8 @@ public sealed partial class InteractionSystem : BaseSystem<World, GameTime>
                 reason = offer.Conditions.FailureReason;
                 if (reason.IsEmpty)
                 {
-                    reason = new LocalizedText("", offer.Conditions.Describe());
+                    string described = offer.Conditions.Describe();
+                    reason = new LocalizedText("", described);
                 }
             }
 
@@ -152,11 +149,9 @@ public sealed partial class InteractionSystem : BaseSystem<World, GameTime>
     {
         float seconds = (float)t.Elapsed.TotalSeconds;
         _clock += seconds;
-        ActivateUnseenInteractors();
-        UpdateInteractables(seconds);
-
         _interactors.Clear();
         World.Query(in Interactors, (Entity entity) => _interactors.Add(entity));
+        UpdateInteractables(seconds);
         foreach (Entity interactor in _interactors)
         {
             UpdateInteractor(interactor, seconds);
@@ -203,13 +198,14 @@ public sealed partial class InteractionSystem : BaseSystem<World, GameTime>
             HandleInteractableRemoved(interactor, focus.Target);
         }
 
-        if (active.State == InteractorState.Interacting)
+        if (World.Has<InteractionCommit>(interactor))
         {
             Advance(interactor, seconds);
             return;
         }
 
-        RefreshState(interactor, active);
+        bool near = _nearInteractors.Contains(interactor);
+        RefreshState(interactor, active, near);
         if (active.State != InteractorState.Awake)
         {
             // An interactor focused by commands keeps its focus while nothing is near, as a click on a far door walks it there.
@@ -237,7 +233,7 @@ public sealed partial class InteractionSystem : BaseSystem<World, GameTime>
     }
 
     /// <summary>Idle while no interactable is near and awake while one is; suppressed and interacting are left alone.</summary>
-    private void RefreshState(Entity interactor, ActiveInteractor active)
+    private void RefreshState(Entity interactor, ActiveInteractor active, bool near)
     {
         if (active.State is not (InteractorState.Idle or InteractorState.Awake))
         {
@@ -245,7 +241,7 @@ public sealed partial class InteractionSystem : BaseSystem<World, GameTime>
         }
 
         InteractorState state = InteractorState.Idle;
-        if (HasInteractablesNear(interactor))
+        if (near)
         {
             state = InteractorState.Awake;
         }
@@ -264,44 +260,50 @@ public sealed partial class InteractionSystem : BaseSystem<World, GameTime>
         _events.Send(new InteractorStateChangedEvent(interactor, state));
     }
 
-    private bool HasInteractablesNear(Entity interactor)
+    /// <summary>Whether an entity the query finds is near the entity, as an interactable is near an interactor (worked out live, off the step).</summary>
+    private bool IsNearAny(Entity entity, in QueryDescription others)
     {
-        if (!World.TryGet(interactor, out Transform transform))
+        Vector3? place = FindPlace(entity);
+        bool near = false;
+        World.Query(in others, (Entity other) =>
         {
-            return World.CountEntities(in Interactables) > 0;
+            if (!near)
+            {
+                Vector3? otherPlace = FindPlace(other);
+                near = AreNear(place, otherPlace);
+            }
+        });
+        return near;
+    }
+
+    /// <summary>Whether two places are within <see cref="InteractionSettings.NearDistance"/>; an entity without a place is near everything.</summary>
+    private bool AreNear(Vector3? first, Vector3? second)
+    {
+        if (first is not { } from || second is not { } to)
+        {
+            return true;
         }
 
         float near = Settings.NearDistance.Value;
-        float nearSquared = near * near;
-        bool found = false;
-        Vector3 position = transform.Position;
-        World.Query(in Interactables, (Entity entity) =>
+        return Vector3.DistanceSquared(from, to) <= near * near;
+    }
+
+    private Vector3? FindPlace(Entity entity)
+    {
+        if (World.TryGet(entity, out Transform transform))
         {
-            if (found)
-            {
-                return;
-            }
+            return transform.Position;
+        }
 
-            if (!World.TryGet(entity, out Transform placed))
-            {
-                found = true;
-                return;
-            }
-
-            Vector3 offset = placed.Position - position;
-            found = offset.LengthSquared() <= nearSquared;
-        });
-        return found;
+        return null;
     }
 
     private void Focus(Entity interactor, Entity target)
     {
-        if (!World.IsAlive(interactor) || !World.Has<Interactor>(interactor))
+        if (!TryGetActive(interactor, out _))
         {
             return;
         }
-
-        EnsureActive(interactor);
 
         if (!IsInteractable(target))
         {

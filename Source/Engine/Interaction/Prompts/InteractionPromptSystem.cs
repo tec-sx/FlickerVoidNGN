@@ -66,23 +66,17 @@ public sealed class InteractionPromptSystem
 
         Vector3 point = _interaction.GetFocusPoint(focus);
         CameraView view = CameraView.Create(camera.Camera, camera.Transform, width, height);
-        Vector4 clip = Vector4.Transform(new Vector4(point, 1), view.ViewProjection);
-        if (clip.W <= 0)
-        {
-            return false;
-        }
-
-        float x = ((clip.X / clip.W) + 1) * 0.5f * width;
-        float y = (1 - (clip.Y / clip.W)) * 0.5f * height;
-        position = new Vector2(x, y);
-        return true;
+        Vector2 size = new(width, height);
+        return view.TryProject(point, size, out position);
     }
 
     private void Activate(Entity entity, InteractionPrompt prompt)
     {
-        ActivePrompt active = new() { Settings = Load(prompt.Settings) };
+        InteractionUiSettings settings = Load(prompt.Settings);
+        ActivePrompt active = new() { Settings = settings };
         _world.Add(entity, active);
-        HandleFocus(entity, _interaction.GetFocus(entity));
+        Entity focus = _interaction.GetFocus(entity);
+        HandleFocus(entity, focus);
         HandleMode(entity);
     }
 

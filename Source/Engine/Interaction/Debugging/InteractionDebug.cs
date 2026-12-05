@@ -7,7 +7,7 @@ using FlickerVoid.Engine.Physics;
 namespace FlickerVoid.Engine.Interaction.Debugging;
 
 /// <summary>
-/// What the interaction did last for the watched interactor (the first that traces), kept for the debug interface: the trace and what
+/// What the interaction did last for the watched interactor (the first that traces or presses), kept for the debug interface: the trace and what
 /// it hit, the occlusion test's hit, the last input, how it went, and the interaction under way.
 /// </summary>
 public sealed class InteractionDebug

@@ -108,18 +108,37 @@ public sealed class InteractionSystemTests : IDisposable
     }
 
     [Fact]
-    public void AnInteractorMadeInCodeWhilePlayingIsFocusedAndUsedLikeASpawnedOne()
+    public void AnInteractorMadeInCodeIsUsedOnceTheLifecycleStartsIt()
     {
         _builder.WithFile("Lever.fvdata", Lever).Build();
         string lever = """{ "name": "Lever", "components": { "transform": { "position": [1, 0, 0] }, "interactable": { "definition": "Lever.fvdata" } } }""";
         Entity target = _builder.Spawn(lever)[0];
         Entity hero = _builder.Game.World.Create(new Transform(), new Interactor { Reach = 2 });
         List<InteractionActionEvent> actions = _builder.Collect<InteractionActionEvent>();
+        _builder.Send(new FocusCommand(hero, target));
+        _builder.Send(new InteractionInput(hero, Use, InputPhase.Pressed));
+        int beforeStarting = actions.Count;
 
+        _builder.Game.Lifecycle.Start(_builder.Game.World, hero);
         _builder.Send(new FocusCommand(hero, target));
         _builder.Send(new InteractionInput(hero, Use, InputPhase.Pressed));
 
+        beforeStarting.Should().Be(0, "an entity the lifecycle never started is not an interactor yet");
         actions.Should().ContainSingle().Which.Should().Be(new InteractionActionEvent(hero, target, Pull));
+    }
+
+    [Fact]
+    public void AFocusGivenByACommandIsKeptWhileNothingIsNear()
+    {
+        _builder.WithFile("Lever.fvdata", Lever).Build();
+        (Entity hero, Entity lever) = SpawnHeroAndLever(30);
+        InteractionSystem interaction = _builder.Game.Services.GetService<InteractionSystem>()!;
+
+        _builder.Send(new FocusCommand(hero, lever));
+        _builder.Run(0.2f);
+
+        interaction.GetInteractorState(hero).Should().Be(InteractorState.Idle);
+        interaction.GetFocus(hero).Should().Be(lever, "a click on a far door walks the interactor there");
     }
 
     [Fact]

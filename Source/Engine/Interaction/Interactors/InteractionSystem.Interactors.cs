@@ -49,11 +49,16 @@ public sealed partial class InteractionSystem
 
     /// <summary>
     /// Pushes a mode its definition declares onto the interactor's stack with a priority (pushing it again moves it); the highest
-    /// priority traces, the latest pushed of equals. False when the definition doesn't declare it.
+    /// priority traces, the latest pushed of equals. False for an entity that is not an interactor, or a mode its definition doesn't declare.
     /// </summary>
     public bool PushMode(Entity interactor, Tag mode, int priority = 0)
     {
-        if (!TryGetActive(interactor, out ActiveInteractor? active) || active.Definition?.FindMode(mode) is not { } found)
+        if (!TryGetActive(interactor, out ActiveInteractor? active))
+        {
+            return false;
+        }
+
+        if (active.Definition?.FindMode(mode) is not { } found)
         {
             LogUnknownMode(mode.Name);
             return false;
@@ -80,7 +85,8 @@ public sealed partial class InteractionSystem
             return false;
         }
 
-        int removed = active.Modes.RemoveAll(entry => entry.Priority != int.MinValue && entry.Mode.Tag == mode);
+        InteractorMode? defaultMode = active.Definition?.DefaultMode;
+        int removed = active.Modes.RemoveAll(entry => entry.Mode != defaultMode && entry.Mode.Tag == mode);
         if (removed > 0)
         {
             ApplyTopMode(interactor, active);
@@ -97,7 +103,8 @@ public sealed partial class InteractionSystem
             return;
         }
 
-        active.Modes.RemoveAll(entry => entry.Priority != int.MinValue);
+        InteractorMode? defaultMode = active.Definition?.DefaultMode;
+        active.Modes.RemoveAll(entry => entry.Mode != defaultMode);
         ApplyTopMode(interactor, active);
     }
 
@@ -119,7 +126,7 @@ public sealed partial class InteractionSystem
             return;
         }
 
-        CancelInteraction(interactor, InteractionEnds.Player);
+        CancelInteraction(interactor, InteractionEnd.Cancelled);
         active.Tracing = false;
         Release(interactor);
         RefreshOffers(interactor, force: true);
@@ -162,9 +169,10 @@ public sealed partial class InteractionSystem
             return;
         }
 
+        // Suppressed before the interaction is cancelled, so the offers the cancel refreshes start nothing new.
         active.Suppressions.Add(reason);
-        CancelInteraction(interactor, InteractionEnds.Suppressed, InteractionEnd.Suppressed);
         SetState(interactor, active, InteractorState.Suppressed);
+        CancelInteraction(interactor, InteractionEnd.Suppressed);
     }
 
     private void UnsuppressInteractor(Entity interactor, ActiveInteractor active, Tag reason)
@@ -175,7 +183,7 @@ public sealed partial class InteractionSystem
         }
 
         InteractorState state = InteractorState.Idle;
-        if (HasInteractablesNear(interactor))
+        if (IsNearAny(interactor, in Interactables))
         {
             state = InteractorState.Awake;
         }
@@ -219,7 +227,8 @@ public sealed partial class InteractionSystem
 
         World.Add(entity, active);
         GrantedTags.Replace(World, entity, [], active.GrantedTags);
-        RefreshState(entity, active);
+        bool near = IsNearAny(entity, in Interactables);
+        RefreshState(entity, active, near);
     }
 
     private InteractorDefinition? LoadInteractor(string path)
@@ -251,7 +260,7 @@ public sealed partial class InteractionSystem
     {
         if (World.TryGet(interactor, out InteractionCommit commit))
         {
-            Finish(interactor, commit, InteractionEnd.Cancelled, InteractionEnds.Player);
+            Finish(interactor, commit, InteractionEnd.Cancelled);
         }
 
         Release(interactor);
@@ -333,24 +342,5 @@ public sealed partial class InteractionSystem
     {
         active = null;
         return World.IsAlive(interactor) && World.TryGet(interactor, out active) && active is not null;
-    }
-
-    /// <summary>Activates an interactor made in code while playing, which the lifecycle never saw; outside queries only.</summary>
-    private void EnsureActive(Entity interactor)
-    {
-        if (World.IsAlive(interactor) && World.TryGet(interactor, out Interactor found) && !World.Has<ActiveInteractor>(interactor))
-        {
-            ActivateInteractor(interactor, found);
-        }
-    }
-
-    private void ActivateUnseenInteractors()
-    {
-        _unseen.Clear();
-        World.Query(in Unseen, (Entity entity) => _unseen.Add(entity));
-        foreach (Entity interactor in _unseen)
-        {
-            EnsureActive(interactor);
-        }
     }
 }

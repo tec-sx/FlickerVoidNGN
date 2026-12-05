@@ -24,6 +24,7 @@ public sealed partial class InteractionSystem
     private const float FocusBias = 1.1f;
 
     private readonly List<RayHit> _hits = [];
+    private readonly List<Entity> _nested = [];
 
     /// <summary>
     /// Where the focus indicator of an interactable shows, in the world: the middle, top or bottom of the box its bodies (its own and
@@ -70,17 +71,17 @@ public sealed partial class InteractionSystem
             bounds = own;
         }
 
-        World.Query(in Nested, (Entity entity) =>
+        TransformHierarchy.CollectDescendants(World, target, _nested);
+        foreach (Entity entity in _nested)
         {
             if (FindInteractableOwner(entity) == target && physics.TryGetBounds(entity, out Bounds part))
             {
                 bounds = bounds.Include(part);
             }
-        });
+        }
+
         return bounds;
     }
-
-    private static readonly QueryDescription Nested = new QueryDescription().WithAny<EntityParent, NestedUnder>();
 
     private void Trace(Entity interactor, ActiveInteractor active)
     {
@@ -117,7 +118,7 @@ public sealed partial class InteractionSystem
                 score *= FocusBias;
             }
 
-            if (score <= bestScore || IsOccluded(interactor, view.Start, candidate, hit, physics))
+            if (score <= bestScore || IsOccluded(interactor, active.Ignored, view.Start, candidate, hit, physics))
             {
                 continue;
             }
@@ -174,7 +175,8 @@ public sealed partial class InteractionSystem
             angle = float.RadiansToDegrees(MathF.Acos(cosine));
         }
 
-        float alignment = Math.Clamp(1 - (angle / detection.AlignmentAngle), 0, 1);
+        float limit = Math.Clamp(detection.AlignmentAngle, InteractorDetection.MinAlignmentAngle, InteractorDetection.MaxAlignmentAngle);
+        float alignment = Math.Clamp(1 - (angle / limit), 0, 1);
         float closeness = Math.Clamp(1 - (hit.Distance / detection.TraceRange), 0, 1);
         int weight = World.Get<ActiveInteractable>(candidate).Definition.DetectionWeight;
         return weight * (1 + (detection.AlignmentWeight * alignment) + (detection.DistanceWeight * closeness));
@@ -182,9 +184,9 @@ public sealed partial class InteractionSystem
 
     /// <summary>
     /// The occlusion test: whether a line from the trace's start to the point of the candidate its definition names (where the trace
-    /// met it, its focus point, or a nested socket) meets something else first, passing through the interactor's own body.
+    /// met it, its focus point, or a nested socket) meets something else first, passing through what the trace ignores.
     /// </summary>
-    private bool IsOccluded(Entity interactor, Vector3 start, Entity candidate, RayHit hit, IPhysicsSystem physics)
+    private bool IsOccluded(Entity interactor, IReadOnlyCollection<Entity> ignored, Vector3 start, Entity candidate, RayHit hit, IPhysicsSystem physics)
     {
         InteractableDefinition definition = World.Get<ActiveInteractable>(candidate).Definition;
         Vector3 point;
@@ -213,7 +215,7 @@ public sealed partial class InteractionSystem
         Ray line = new(start, toPoint / distance);
         RayHit? met = null;
         bool blocked = false;
-        if (physics.RayCast(line, distance, interactor, out RayHit occluder))
+        if (physics.RayCast(line, distance, ignored, out RayHit occluder))
         {
             met = occluder;
             Entity owner = FindInteractableOwner(occluder.Entity);
@@ -227,19 +229,14 @@ public sealed partial class InteractionSystem
     /// <summary>Where the candidate's nested entity of the name stands; its focus point when it has none.</summary>
     private Vector3 GetSocketPoint(Entity candidate, string socket)
     {
-        Entity found = Entity.Null;
-        World.Query(in Nested, (Entity entity) =>
+        TransformHierarchy.CollectDescendants(World, candidate, _nested);
+        foreach (Entity entity in _nested)
         {
             bool child = TransformHierarchy.TryGetParent(World, entity, out Entity parent) && parent == candidate;
-            if (found == Entity.Null && child && World.TryGet(entity, out EntityName name) && name.Value == socket)
+            if (child && World.TryGet(entity, out EntityName name) && name.Value == socket && World.TryGet(entity, out Transform transform))
             {
-                found = entity;
+                return transform.Position;
             }
-        });
-
-        if (found != Entity.Null && World.TryGet(found, out Transform transform))
-        {
-            return transform.Position;
         }
 
         return GetFocusPoint(candidate);

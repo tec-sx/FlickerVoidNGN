@@ -101,6 +101,32 @@ public sealed class PhysicsSystemTests : IDisposable
     }
 
     [Fact]
+    public void RayCastsCanPassThroughEveryBodyTheyAreToldToIgnore()
+    {
+        IReadOnlyList<Entity> entities = Spawn("""
+            { "name": "Hero", "components": {
+                "transform": {},
+                "rigidBody": { "kinematic": true, "collider": { "type": "box" } } } },
+            { "name": "Curtain", "components": {
+                "transform": { "position": [0, 0, 2] },
+                "staticBody": { "collider": { "type": "box", "size": [2, 2, 0.1] } } } },
+            { "name": "Lever", "components": {
+                "transform": { "position": [0, 0, 4] },
+                "staticBody": { "collider": { "type": "box" } } } }
+            """);
+        Step();
+        Ray ahead = new(Vector3.Zero, Vector3.UnitZ);
+
+        bool hitCurtain = _physics.RayCast(ahead, 10, [entities[0]], out RayHit curtain);
+        bool hitLever = _physics.RayCast(ahead, 10, [entities[0], entities[1]], out RayHit lever);
+
+        hitCurtain.Should().BeTrue();
+        curtain.Entity.Should().Be(entities[1]);
+        hitLever.Should().BeTrue();
+        lever.Entity.Should().Be(entities[2]);
+    }
+
+    [Fact]
     public void BoundsAreTheBoxABodyTakesUpInTheWorld()
     {
         IReadOnlyList<Entity> entities = Spawn("""

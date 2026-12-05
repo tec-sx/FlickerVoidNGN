@@ -3,12 +3,14 @@ using Arch.Core;
 using FlickerVoid.Engine.Abilities.Activation;
 using FlickerVoid.Engine.Gameplay.Conditions;
 using FlickerVoid.Engine.Gameplay.Tags;
+using FlickerVoid.Engine.Runtime.Entities;
 
 namespace FlickerVoid.Engine.Abilities.Rules;
 
 /// <summary>
-/// Sends a gameplay event to the subject's abilities (the instigator by default) about the context's other entity, which starts the
-/// abilities it triggers, as Unreal's Activate Ability effect does: an offer starting the interactor's ability on the interactable.
+/// Sends a gameplay event from the context's instigator to the subject's abilities (the instigator's by default) about the context's
+/// other entity, which starts the abilities it triggers, as Unreal's Activate Ability effect does: an offer starting the interactor's
+/// ability on the interactable.
 /// </summary>
 public sealed class SendGameplayEventEffect : Effect
 {
@@ -25,7 +27,13 @@ public sealed class SendGameplayEventEffect : Effect
             return;
         }
 
-        GameplayEvent sent = new(Event, owner, target);
+        Entity instigator = Entity.Null;
+        if (context.GetEntity(ContextEntity.Instigator) is WorldEntityView view)
+        {
+            instigator = view.Entity;
+        }
+
+        GameplayEvent sent = new(Event, instigator, target);
         abilities.SendEvent(owner, sent);
     }
 }

@@ -44,16 +44,15 @@ public sealed class InteractorDefinition : Definition, ICheckedContent
         return null;
     }
 
+    /// <summary>Reports the modes' problems; a definition without a default mode is fine, an interactor focused by commands.</summary>
     public void Check(ICollection<string> problems)
     {
-        if (DefaultMode is null)
+        HashSet<Tag> seen = [];
+        if (DefaultMode is not null)
         {
-            problems.Add("It has no default mode, so it never traces.");
-            return;
+            CheckMode(DefaultMode, seen, problems);
         }
 
-        HashSet<Tag> seen = [];
-        CheckMode(DefaultMode, seen, problems);
         foreach (InteractorMode mode in Modes)
         {
             CheckMode(mode, seen, problems);
@@ -75,6 +74,11 @@ public sealed class InteractorDefinition : Definition, ICheckedContent
         if (detection.TraceRadius < 0 || detection.TraceRange <= 0 || detection.TickInterval <= 0)
         {
             problems.Add($"The mode {mode.Tag.Name} needs a trace radius of 0 or more, and a range and tick interval above 0.");
+        }
+
+        if (detection.AlignmentAngle is < InteractorDetection.MinAlignmentAngle or > InteractorDetection.MaxAlignmentAngle)
+        {
+            problems.Add($"The mode {mode.Tag.Name} needs an alignment angle from 1 to 90 degrees.");
         }
     }
 }

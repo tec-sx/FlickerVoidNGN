@@ -240,4 +240,20 @@ public sealed class AbilitySystemTests : IDisposable
         _builder.Abilities.Find(_builder.Hero, new Tag("Ability.Pick"))!.Target.Should().Be(_builder.Guard);
         effect.Describe().Should().Be("Send Event.Interact.Pick");
     }
+
+    [Fact]
+    public void TheGameplayEventEffectNamesTheContextsInstigatorAsTheEventsInstigatorWhoeverOwnsTheAbility()
+    {
+        _builder.WithAbility("Pick", """{ "type": "ability", "id": "Ability.Pick", "triggers": [ "Event.Interact.Pick" ] }""").Build();
+        ConditionContext context = _builder.Context(instigator: _builder.Guard, target: _builder.Hero);
+        SendGameplayEventEffect effect = new() { Event = new Tag("Event.Interact.Pick"), Subject = ContextEntity.Target };
+        List<GameplayEventReceived> received = _builder.Collect<GameplayEventReceived>();
+
+        effect.Apply(context);
+        _builder.Dispatch();
+
+        GameplayEventReceived sent = received.Should().ContainSingle().Subject;
+        sent.Owner.Should().Be(_builder.Hero, "the subject owns the abilities the event reaches");
+        sent.Event.Instigator.Should().Be(_builder.Guard, "as in Unreal, the event's instigator is the context's");
+    }
 }

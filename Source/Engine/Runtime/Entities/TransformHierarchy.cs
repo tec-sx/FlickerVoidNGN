@@ -15,9 +15,13 @@ namespace FlickerVoid.Engine.Runtime.Entities;
 /// </summary>
 public sealed class TransformHierarchy
 {
+    /// <summary>How deep a chain of parents is followed before it is taken for a loop.</summary>
+    private const int MaxDepth = 32;
+
     private static readonly QueryDescription Named = new QueryDescription().WithAll<EntityName>();
     private static readonly QueryDescription Children = new QueryDescription().WithAll<Transform>().WithAny<EntityParent, NestedUnder>();
     private static readonly QueryDescription Detached = new QueryDescription().WithAll<Attachment>().WithNone<EntityParent, NestedUnder>();
+    private static readonly QueryDescription Nested = new QueryDescription().WithAny<EntityParent, NestedUnder>();
 
     private readonly Dictionary<string, Entity> _byName = [];
     private readonly List<Entity> _children = [];
@@ -82,8 +86,42 @@ public sealed class TransformHierarchy
         return parent != Entity.Null;
     }
 
+    /// <summary>The entities nested under the root at any depth, by the parents they found, into the list (cleared first).</summary>
+    public static void CollectDescendants(World world, Entity root, List<Entity> descendants)
+    {
+        descendants.Clear();
+        world.Query(in Nested, (Entity entity) =>
+        {
+            if (IsUnder(world, entity, root))
+            {
+                descendants.Add(entity);
+            }
+        });
+    }
+
     /// <summary>Whether the entity follows a parent it found, so moving the parent moves it.</summary>
     public static bool IsAttached(World world, Entity entity) => world.Has<Attachment>(entity);
+
+    private static bool IsUnder(World world, Entity entity, Entity root)
+    {
+        Entity current = entity;
+        for (int depth = 0; depth < MaxDepth; depth++)
+        {
+            if (!TryGetParent(world, current, out Entity parent))
+            {
+                return false;
+            }
+
+            if (parent == root)
+            {
+                return true;
+            }
+
+            current = parent;
+        }
+
+        return false;
+    }
 
     private void Detach(World world)
     {

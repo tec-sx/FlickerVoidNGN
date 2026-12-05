@@ -4,15 +4,14 @@ using FlickerVoid.Engine.Gameplay.Tags;
 using FlickerVoid.Engine.Interaction.Interactors;
 using FlickerVoid.Engine.Rendering.Meshes;
 using FlickerVoid.Engine.Rendering.Outlines;
-using FlickerVoid.Engine.Runtime.Components;
 using FlickerVoid.Engine.Runtime.Entities;
 using FlickerVoid.Engine.Runtime.Events;
 
 namespace FlickerVoid.Engine.Interaction.Highlights;
 
 /// <summary>
-/// Highlights an interactable with a <see cref="FocusHighlight"/> while an interactor has it in focus, and takes the highlight off
-/// when the focus moves: an outline request on it and its nested entities, or their meshes drawn with the highlight's material.
+/// Highlights an interactable with a <see cref="FocusHighlight"/> while any interactor has it in focus, and takes the highlight off
+/// when the last one looks away: an outline request on it and its nested entities, or their meshes drawn with the highlight's material.
 /// </summary>
 public sealed class FocusHighlightSystem
 {
@@ -22,11 +21,10 @@ public sealed class FocusHighlightSystem
     /// <summary>A material highlight fills this many parts at least, as a model's part count is the renderer's to know.</summary>
     private const int MaterialSlots = 16;
 
-    private static readonly QueryDescription Nested = new QueryDescription().WithAny<EntityParent, NestedUnder>();
-
     private readonly World _world;
     private readonly InteractionSettings _settings;
     private readonly Dictionary<Entity, HighlightedMeshes> _replaced = [];
+    private readonly Dictionary<Entity, int> _focusers = [];
     private readonly List<Entity> _parts = [];
 
     public FocusHighlightSystem(World world, EventBus events, InteractionSettings settings)
@@ -40,13 +38,42 @@ public sealed class FocusHighlightSystem
     {
         if (changed.Previous != Entity.Null)
         {
-            Restore(changed.Previous);
+            Leave(changed.Previous);
         }
 
         if (changed.Target != Entity.Null)
         {
-            Apply(changed.Target);
+            Enter(changed.Target);
         }
+    }
+
+    /// <summary>Counts an interactor in on the target, highlighting it for the first.</summary>
+    private void Enter(Entity target)
+    {
+        _focusers.TryGetValue(target, out int count);
+        _focusers[target] = count + 1;
+        if (count == 0)
+        {
+            Apply(target);
+        }
+    }
+
+    /// <summary>Counts an interactor out of the target, taking the highlight off with the last.</summary>
+    private void Leave(Entity target)
+    {
+        if (!_focusers.TryGetValue(target, out int count))
+        {
+            return;
+        }
+
+        if (count > 1)
+        {
+            _focusers[target] = count - 1;
+            return;
+        }
+
+        _focusers.Remove(target);
+        Restore(target);
     }
 
     private void Apply(Entity target)
@@ -114,35 +141,7 @@ public sealed class FocusHighlightSystem
     /// <summary>The target and every entity nested under it, at any depth.</summary>
     private void CollectParts(Entity target)
     {
-        _parts.Clear();
+        TransformHierarchy.CollectDescendants(_world, target, _parts);
         _parts.Add(target);
-        _world.Query(in Nested, (Entity entity) =>
-        {
-            if (IsUnder(entity, target))
-            {
-                _parts.Add(entity);
-            }
-        });
-    }
-
-    private bool IsUnder(Entity entity, Entity target)
-    {
-        Entity current = entity;
-        for (int depth = 0; depth < 32; depth++)
-        {
-            if (!TransformHierarchy.TryGetParent(_world, current, out Entity parent))
-            {
-                return false;
-            }
-
-            if (parent == target)
-            {
-                return true;
-            }
-
-            current = parent;
-        }
-
-        return false;
     }
 }
