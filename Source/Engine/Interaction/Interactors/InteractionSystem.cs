@@ -7,9 +7,9 @@ using FlickerVoid.Engine.Gameplay.Conditions;
 using FlickerVoid.Engine.Gameplay.Facts;
 using FlickerVoid.Engine.Gameplay.Localization;
 using FlickerVoid.Engine.Gameplay.Tags;
+using FlickerVoid.Engine.Interaction.Debugging;
 using FlickerVoid.Engine.Interaction.Interactables;
-using FlickerVoid.Engine.Platform.Input;
-using FlickerVoid.Engine.Platform.Input.Gestures;
+using FlickerVoid.Engine.Physics;
 using FlickerVoid.Engine.Runtime.Components;
 using FlickerVoid.Engine.Runtime.Data;
 using FlickerVoid.Engine.Runtime.Entities;
@@ -22,38 +22,57 @@ using Microsoft.Extensions.Logging;
 namespace FlickerVoid.Engine.Interaction.Interactors;
 
 /// <summary>
-/// Runs interactions each fixed step: interactors focus interactables, a press of an offer's input within reach starts it, its gesture
-/// decides how it ends, and a success does the offer's action, applies its effects and uses it up or rests the interactable.
+/// Runs interactions each fixed step, as FVInteractionSystem did: interactables wake while an interactor is near, interactors focus
+/// them by tracing (with a definition) or by commands, and a press of an offer's input starts it, follows its gesture and, on success,
+/// does its action, applies its effects and uses it up.
 /// </summary>
 public sealed partial class InteractionSystem : BaseSystem<World, GameTime>
 {
     private static readonly QueryDescription Interactables = new QueryDescription().WithAll<ActiveInteractable>();
-    private static readonly QueryDescription Committed = new QueryDescription().WithAll<InteractionCommit>();
+    private static readonly QueryDescription Interactors = new QueryDescription().WithAll<ActiveInteractor>();
+    private static readonly QueryDescription Named = new QueryDescription().WithAll<EntityName>();
 
     private readonly EventBus _events;
     private readonly IFactDatabase _facts;
     private readonly IServiceRegistry _services;
     private readonly ILogger<InteractionSystem> _logger;
-    private readonly List<Entity> _interacting = [];
+    private readonly List<Entity> _interactors = [];
+    private readonly List<Entity> _interactables = [];
+    private readonly List<Vector3?> _interactorPlaces = [];
+    private readonly HashSet<Entity> _nearInteractors = [];
+    private bool _factsChanged;
+    private double _clock;
 
-    public InteractionSystem(Game game)
+    public InteractionSystem(Game game, InteractionSettings settings)
         : base(game.World)
     {
         _events = game.Events;
         _facts = game.Facts;
         _services = game.Services;
         _logger = game.LoggerFactory.CreateLogger<InteractionSystem>();
+        Settings = settings;
         ArrayRegistry.Add<ActiveInteractable>();
+        ArrayRegistry.Add<ActiveInteractor>();
         ArrayRegistry.Add<UsePoint>();
         ArrayRegistry.Add<InteractorFocus>();
         ArrayRegistry.Add<InteractionCommit>();
         game.Lifecycle.OnActivate((Entity entity, ref Interactable interactable) => Activate(entity, interactable));
         game.Lifecycle.OnDeactivate((Entity entity, ref Interactable _) => Deactivate(entity));
+        game.Lifecycle.OnActivate((Entity entity, ref Interactor interactor) => ActivateInteractor(entity, interactor));
         game.Lifecycle.OnDeactivate((Entity entity, ref Interactor _) => Stop(entity));
         _events.Handle((in FocusCommand command) => Focus(command.Interactor, command.Target));
         _events.Handle((in InteractionInput input) => Push(input));
+        _facts.FactChanged += HandleFactChanged;
         game.SaveStates.Add<SavedInteractable>("interactable", Save, Restore);
     }
+
+    public InteractionSettings Settings { get; }
+
+    /// <summary>Seconds the interaction has run, by its fixed steps; the debug interface's inputs are timed by it.</summary>
+    public double Clock => _clock;
+
+    /// <summary>What the watched interactor did last, kept for the debug interface.</summary>
+    public InteractionDebug Debug { get; } = new();
 
     /// <summary>The offers of the interactor's focus it can see, heaviest first: hidden ones whose conditions fail are left out.</summary>
     public IReadOnlyList<OfferView> GetOffers(Entity interactor)
@@ -86,7 +105,7 @@ public sealed partial class InteractionSystem : BaseSystem<World, GameTime>
                 continue;
             }
 
-            bool available = offer.Conditions.Evaluate(context);
+            bool available = IsOfferAvailable(interactor, offer, context);
             ConditionFailurePresentation presentation = offer.Conditions.FailurePresentation;
             if (!available && presentation == ConditionFailurePresentation.Hidden)
             {
@@ -99,7 +118,8 @@ public sealed partial class InteractionSystem : BaseSystem<World, GameTime>
                 reason = offer.Conditions.FailureReason;
                 if (reason.IsEmpty)
                 {
-                    reason = new LocalizedText("", offer.Conditions.Describe());
+                    string described = offer.Conditions.Describe();
+                    reason = new LocalizedText("", described);
                 }
             }
 
@@ -118,115 +138,169 @@ public sealed partial class InteractionSystem : BaseSystem<World, GameTime>
         return offers;
     }
 
+    /// <summary>The interactable the interactor is focused on, or <see cref="Entity.Null"/>.</summary>
+    public Entity GetFocus(Entity interactor)
+    {
+        TryGetFocus(interactor, out Entity target);
+        return target;
+    }
+
     public override void Update(in GameTime t)
     {
         float seconds = (float)t.Elapsed.TotalSeconds;
-        World.Query(in Interactables, (ref ActiveInteractable active) => Rest(ref active, seconds));
+        _clock += seconds;
+        _interactors.Clear();
+        World.Query(in Interactors, (Entity entity) => _interactors.Add(entity));
+        UpdateInteractables(seconds);
+        foreach (Entity interactor in _interactors)
+        {
+            UpdateInteractor(interactor, seconds);
+        }
 
-        _interacting.Clear();
-        World.Query(in Committed, (Entity entity) => _interacting.Add(entity));
-        foreach (Entity interactor in _interacting)
+        if (_factsChanged)
+        {
+            _factsChanged = false;
+            foreach (Entity interactor in _interactors)
+            {
+                RefreshFocusedOffers(interactor);
+            }
+        }
+    }
+
+    public override void Dispose()
+    {
+        _facts.FactChanged -= HandleFactChanged;
+        base.Dispose();
+    }
+
+    private void HandleFactChanged(Tag tag, int previous, int value) => _factsChanged = true;
+
+    private void RefreshFocusedOffers(Entity interactor)
+    {
+        if (World.IsAlive(interactor) && World.Has<InteractorFocus>(interactor))
+        {
+            RefreshOffers(interactor, force: true);
+        }
+    }
+
+    private void UpdateInteractor(Entity interactor, float seconds)
+    {
+        if (!World.IsAlive(interactor) || !World.TryGet(interactor, out ActiveInteractor? active) || active is null)
+        {
+            return;
+        }
+
+        BlendMode(active, seconds);
+
+        // The focused entity went away without stopping (destroyed, or its interactable removed).
+        if (World.TryGet(interactor, out InteractorFocus focus) && !IsInteractable(focus.Target))
+        {
+            HandleInteractableRemoved(interactor, focus.Target);
+        }
+
+        if (World.Has<InteractionCommit>(interactor))
         {
             Advance(interactor, seconds);
+            return;
         }
-    }
 
-    private static void Rest(ref ActiveInteractable active, float seconds)
-    {
-        if (active.State != InteractableState.Cooldown)
+        bool near = _nearInteractors.Contains(interactor);
+        RefreshState(interactor, active, near);
+        if (active.State != InteractorState.Awake)
+        {
+            // An interactor focused by commands keeps its focus while nothing is near, as a click on a far door walks it there.
+            bool releases = active.State == InteractorState.Suppressed || active.Tracing;
+            if (releases && World.Has<InteractorFocus>(interactor))
+            {
+                Release(interactor);
+                RefreshOffers(interactor, force: true);
+            }
+
+            return;
+        }
+
+        if (!active.Tracing)
         {
             return;
         }
 
-        active.Cooldown -= seconds;
-        if (active.Cooldown <= 0)
+        active.SinceTrace += seconds;
+        if (active.SinceTrace >= active.Detection.TickInterval)
         {
-            active.State = InteractableState.Awake;
+            active.SinceTrace = 0;
+            Trace(interactor, active);
         }
     }
 
-    private void Activate(Entity entity, Interactable interactable)
+    /// <summary>Idle while no interactable is near and awake while one is; suppressed and interacting are left alone.</summary>
+    private void RefreshState(Entity interactor, ActiveInteractor active, bool near)
     {
-        DataAssets? data = _services.GetService<DataAssets>();
-        if (data is null)
-        {
-            LogNoDataAssets(interactable.Definition);
-            return;
-        }
-
-        InteractableDefinition definition;
-        try
-        {
-            definition = data.Load<InteractableDefinition>(interactable.Definition);
-        }
-        catch (Exception exception) when (exception is InvalidDataException or IOException)
-        {
-            LogDefinitionFailed(interactable.Definition, exception.Message);
-            return;
-        }
-
-        int[] uses = definition.Offers.Select(static offer => offer.Uses).ToArray();
-        ActiveInteractable active = new() { Definition = definition, State = InteractableState.Awake, Uses = uses };
-        World.Add(entity, active);
-    }
-
-    private SavedInteractable? Save(Entity entity)
-    {
-        if (!World.TryGet(entity, out ActiveInteractable active))
-        {
-            return null;
-        }
-
-        // An interaction under way is not saved: it is ready to be used again after a load.
-        InteractableState state = active.State;
-        if (state == InteractableState.Interacting)
-        {
-            state = InteractableState.Awake;
-        }
-
-        return new SavedInteractable { State = state, Uses = [.. active.Uses], Cooldown = active.Cooldown };
-    }
-
-    private void Restore(Entity entity, SavedInteractable saved)
-    {
-        if (!World.Has<ActiveInteractable>(entity))
+        if (active.State is not (InteractorState.Idle or InteractorState.Awake))
         {
             return;
         }
 
-        ref ActiveInteractable active = ref World.Get<ActiveInteractable>(entity);
-        active.State = saved.State;
-        active.Cooldown = saved.Cooldown;
-        if (saved.Uses.Length == active.Uses.Length)
+        InteractorState state = InteractorState.Idle;
+        if (near)
         {
-            active.Uses = [.. saved.Uses];
+            state = InteractorState.Awake;
         }
+
+        SetState(interactor, active, state);
     }
 
-    private void Deactivate(Entity entity)
+    private void SetState(Entity interactor, ActiveInteractor active, InteractorState state)
     {
-        if (World.Has<ActiveInteractable>(entity))
+        if (active.State == state)
         {
-            World.Remove<ActiveInteractable>(entity);
+            return;
         }
+
+        active.State = state;
+        _events.Send(new InteractorStateChangedEvent(interactor, state));
     }
 
-    private void Stop(Entity interactor)
+    /// <summary>Whether an entity the query finds is near the entity, as an interactable is near an interactor (worked out live, off the step).</summary>
+    private bool IsNearAny(Entity entity, in QueryDescription others)
     {
-        if (World.TryGet(interactor, out InteractionCommit commit))
+        Vector3? place = FindPlace(entity);
+        bool near = false;
+        World.Query(in others, (Entity other) =>
         {
-            Finish(interactor, commit, InteractionEnd.Cancelled);
+            if (!near)
+            {
+                Vector3? otherPlace = FindPlace(other);
+                near = AreNear(place, otherPlace);
+            }
+        });
+        return near;
+    }
+
+    /// <summary>Whether two places are within <see cref="InteractionSettings.NearDistance"/>; an entity without a place is near everything.</summary>
+    private bool AreNear(Vector3? first, Vector3? second)
+    {
+        if (first is not { } from || second is not { } to)
+        {
+            return true;
         }
 
-        if (World.Has<InteractorFocus>(interactor))
+        float near = Settings.NearDistance.Value;
+        return Vector3.DistanceSquared(from, to) <= near * near;
+    }
+
+    private Vector3? FindPlace(Entity entity)
+    {
+        if (World.TryGet(entity, out Transform transform))
         {
-            World.Remove<InteractorFocus>(interactor);
+            return transform.Position;
         }
+
+        return null;
     }
 
     private void Focus(Entity interactor, Entity target)
     {
-        if (!World.IsAlive(interactor) || !World.Has<Interactor>(interactor))
+        if (!TryGetActive(interactor, out _))
         {
             return;
         }
@@ -242,252 +316,88 @@ public sealed partial class InteractionSystem : BaseSystem<World, GameTime>
             return;
         }
 
+        SetFocus(interactor, target);
+        RefreshOffers(interactor, force: true);
+    }
+
+    /// <summary>Moves the focus: the old interactable loses the interactor and the new one finds it.</summary>
+    private void SetFocus(Entity interactor, Entity target)
+    {
+        TryGetFocus(interactor, out Entity previous);
+        if (previous != Entity.Null)
+        {
+            ref ActiveInteractable lost = ref World.Get<ActiveInteractable>(previous);
+            if (lost.Interactor == interactor)
+            {
+                lost.Interactor = Entity.Null;
+            }
+        }
+
         if (target == Entity.Null)
         {
-            World.Remove<InteractorFocus>(interactor);
-        }
-        else if (World.Has<InteractorFocus>(interactor))
-        {
-            World.Set(interactor, new InteractorFocus(target));
+            if (World.Has<InteractorFocus>(interactor))
+            {
+                World.Remove<InteractorFocus>(interactor);
+            }
         }
         else
         {
-            World.Add(interactor, new InteractorFocus(target));
-        }
-
-        _events.Send(new FocusChangedEvent(interactor, target));
-    }
-
-    private void Push(in InteractionInput input)
-    {
-        Entity interactor = input.Interactor;
-        if (!World.IsAlive(interactor))
-        {
-            return;
-        }
-
-        if (World.TryGet(interactor, out InteractionCommit commit))
-        {
-            commit.Gesture.Push(input.Input, input.Phase);
-            return;
-        }
-
-        if (input.Phase == InputPhase.Pressed)
-        {
-            Begin(interactor, input.Input);
-        }
-    }
-
-    private void Begin(Entity interactor, Tag input)
-    {
-        if (!World.TryGet(interactor, out Interactor settings) || !TryGetFocus(interactor, out Entity target))
-        {
-            return;
-        }
-
-        ref ActiveInteractable active = ref World.Get<ActiveInteractable>(target);
-        if (!active.CanInteract || !active.Definition.Accepts(settings.Kind) || !IsInReach(interactor, target))
-        {
-            return;
-        }
-
-        int index = FindOffer(interactor, target, active, input);
-        if (index < 0)
-        {
-            return;
-        }
-
-        InteractionOffer offer = active.Definition.Offers[index];
-        GestureTracker gesture = new();
-        gesture.Begin(input, offer.Gesture);
-        gesture.Push(input, InputPhase.Pressed);
-        active.State = InteractableState.Interacting;
-        World.Add(interactor, new InteractionCommit(target, index, input, offer.Action, gesture));
-        _events.Send(new InteractionStartedEvent(interactor, target, offer.Action));
-        Advance(interactor, 0);
-    }
-
-    /// <summary>The heaviest offer for the input that can be done now, the first of equal weight; -1 when none can.</summary>
-    private int FindOffer(Entity interactor, Entity target, in ActiveInteractable active, Tag input)
-    {
-        List<InteractionOffer> offers = active.Definition.Offers;
-        int best = -1;
-        for (int index = 0; index < offers.Count; index++)
-        {
-            InteractionOffer offer = offers[index];
-            bool heavier = best < 0 || offer.Weight > offers[best].Weight;
-            if (offer.IsValid && offer.Input == input && heavier && CanExecute(interactor, target, active, index))
+            ref ActiveInteractable found = ref World.Get<ActiveInteractable>(target);
+            found.Interactor = interactor;
+            if (World.Has<InteractorFocus>(interactor))
             {
-                best = index;
+                World.Set(interactor, new InteractorFocus(target));
+            }
+            else
+            {
+                World.Add(interactor, new InteractorFocus(target));
             }
         }
 
-        return best;
+        _events.Send(new FocusChangedEvent(interactor, target) { Previous = previous });
     }
 
-    private void Advance(Entity interactor, float seconds)
+    private void Release(Entity interactor)
     {
-        InteractionCommit commit = World.Get<InteractionCommit>(interactor);
-        InteractionEnd? cancel = FindCancel(interactor, commit);
-        if (cancel is { } reason)
+        if (World.Has<InteractorFocus>(interactor))
         {
-            Finish(interactor, commit, reason);
+            SetFocus(interactor, Entity.Null);
+        }
+    }
+
+    /// <summary>
+    /// Works out the offers the interactor is shown again and sends <see cref="OffersChangedEvent"/> when they changed, or always when
+    /// forced; when they changed, the first hover or automatic offer that can be done starts at once.
+    /// </summary>
+    private void RefreshOffers(Entity interactor, bool force)
+    {
+        if (!World.IsAlive(interactor) || !World.TryGet(interactor, out ActiveInteractor? active) || active is null)
+        {
             return;
         }
 
-        GestureStatus status = commit.Gesture.Update(seconds);
-        if (status == GestureStatus.Completed)
+        IReadOnlyList<OfferView> offers = GetOffers(interactor);
+        bool changed = !offers.SequenceEqual(active.Offers);
+        active.Offers = offers;
+        if (changed || force)
         {
-            Finish(interactor, commit, InteractionEnd.Succeeded);
+            _events.Send(new OffersChangedEvent(interactor));
         }
-        else if (status != GestureStatus.Running)
-        {
-            GestureMode mode = commit.Gesture.Active?.Mode ?? GestureMode.Press;
-            Finish(interactor, commit, GetFailure(mode));
-        }
-    }
 
-    private static InteractionEnd GetFailure(GestureMode mode)
-    {
-        switch (mode)
+        if (changed)
         {
-            case GestureMode.Hold:
-                return InteractionEnd.Released;
-            case GestureMode.Mash:
-                return InteractionEnd.TimedOut;
-            default:
-                return InteractionEnd.Cancelled;
+            BeginHover(interactor, active);
         }
     }
 
-    private InteractionEnd? FindCancel(Entity interactor, in InteractionCommit commit)
+    private bool IsOfferAvailable(Entity interactor, InteractionOffer offer, ConditionContext context)
     {
-        Entity target = commit.Target;
-        if (!IsInteractable(target))
-        {
-            return InteractionEnd.Removed;
-        }
-
-        if (!TryGetFocus(interactor, out Entity focus) || focus != target)
-        {
-            return InteractionEnd.FocusLost;
-        }
-
-        if (!IsInReach(interactor, target))
-        {
-            return InteractionEnd.OutOfReach;
-        }
-
-        ActiveInteractable active = World.Get<ActiveInteractable>(target);
-        if (active.State != InteractableState.Interacting || !CanExecute(interactor, target, active, commit.Offer))
-        {
-            return InteractionEnd.RequirementFailed;
-        }
-
-        return null;
-    }
-
-    private void Finish(Entity interactor, InteractionCommit commit, InteractionEnd end)
-    {
-        commit.Gesture.Reset();
-        World.Remove<InteractionCommit>(interactor);
-        Entity target = commit.Target;
-        bool succeeded = end == InteractionEnd.Succeeded;
-        if (IsInteractable(target))
-        {
-            ref ActiveInteractable active = ref World.Get<ActiveInteractable>(target);
-            if (succeeded)
-            {
-                _events.Send(new InteractionActionEvent(interactor, target, commit.Action));
-                UseUp(ref active, commit.Offer);
-            }
-
-            if (active.State == InteractableState.Interacting)
-            {
-                active.State = InteractableState.Awake;
-            }
-
-            if (succeeded)
-            {
-                InteractionOffer offer = active.Definition.Offers[commit.Offer];
-                ConditionContext context = CreateContext(interactor, target);
-                offer.Effects.Apply(context);
-            }
-        }
-
-        _events.Send(new InteractionEndedEvent(interactor, target, commit.Action, end));
-    }
-
-    /// <summary>Takes a use from the offer: the interactable completes once every offer is used up, and otherwise rests for its cooldown.</summary>
-    private static void UseUp(ref ActiveInteractable active, int offer)
-    {
-        if (active.Uses[offer] > 0)
-        {
-            active.Uses[offer] -= 1;
-        }
-
-        List<InteractionOffer> offers = active.Definition.Offers;
-        bool anyLeft = false;
-        for (int index = 0; index < offers.Count; index++)
-        {
-            anyLeft |= offers[index].IsValid && active.Uses[index] != 0;
-        }
-
-        if (!anyLeft)
-        {
-            active.State = InteractableState.Completed;
-            return;
-        }
-
-        float cooldown = active.Definition.Cooldown;
-        if (cooldown > 0)
-        {
-            active.State = InteractableState.Cooldown;
-            active.Cooldown = cooldown;
-        }
-    }
-
-    private bool CanExecute(Entity interactor, Entity target, in ActiveInteractable active, int index)
-    {
-        if (active.Uses[index] == 0)
+        if (World.TryGet(interactor, out ActiveInteractor? active) && active is not null && active.BlockedActions.Contains(offer.Action))
         {
             return false;
         }
 
-        InteractionOffer offer = active.Definition.Offers[index];
-        ConditionContext context = CreateContext(interactor, target);
         return offer.Conditions.Evaluate(context);
-    }
-
-    private bool IsInReach(Entity interactor, Entity target)
-    {
-        if (!World.TryGet(interactor, out Transform from) || !World.Has<Transform>(target))
-        {
-            return true;
-        }
-
-        Interactor reaching = World.Get<Interactor>(interactor);
-        Vector3 point = GetUsePoint(World, target);
-        Vector3 offset = point - from.Position;
-        if (offset.Y >= 0 && offset.Y <= reaching.Height)
-        {
-            offset.Y = 0;
-        }
-
-        return offset.Length() <= reaching.Reach;
-    }
-
-    /// <summary>Where the entity is used, in the world: its <see cref="UsePoint"/> when it has one, else where it stands.</summary>
-    public static Vector3 GetUsePoint(World world, Entity target)
-    {
-        Transform transform = world.Get<Transform>(target);
-        if (!world.TryGet(target, out UsePoint point))
-        {
-            return transform.Position;
-        }
-
-        Matrix4x4 toWorld = transform.ToMatrix();
-        return Vector3.Transform(point.Offset, toWorld);
     }
 
     private bool IsInteractable(Entity entity) => entity != Entity.Null && World.IsAlive(entity) && World.Has<ActiveInteractable>(entity);
@@ -504,6 +414,19 @@ public sealed partial class InteractionSystem : BaseSystem<World, GameTime>
         return true;
     }
 
+    private Entity FindNamed(string name)
+    {
+        Entity found = Entity.Null;
+        World.Query(in Named, (Entity entity, ref EntityName named) =>
+        {
+            if (found == Entity.Null && named.Value == name)
+            {
+                found = entity;
+            }
+        });
+        return found;
+    }
+
     private ConditionContext CreateContext(Entity interactor, Entity target)
     {
         WorldEntityView instigator = new(World, interactor);
@@ -511,9 +434,16 @@ public sealed partial class InteractionSystem : BaseSystem<World, GameTime>
         return new ConditionContext(_facts) { Instigator = instigator, Target = acted, Services = _services };
     }
 
+    private IPhysicsSystem? FindPhysics() => _services.GetService<IPhysicsSystem>();
+
+    private DataAssets? FindData() => _services.GetService<DataAssets>();
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "The interactable {Definition} has no data assets to load its definition from; it stays inactive.")]
     private partial void LogNoDataAssets(string definition);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The interactable definition {Definition} can't be read, so it stays inactive: {Reason}")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The definition {Definition} can't be read, so it isn't used: {Reason}")]
     private partial void LogDefinitionFailed(string definition, string reason);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The interactor mode {Mode} is not declared in the interactor's definition.")]
+    private partial void LogUnknownMode(string mode);
 }

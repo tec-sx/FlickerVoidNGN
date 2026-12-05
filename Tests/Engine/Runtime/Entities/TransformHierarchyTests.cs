@@ -196,4 +196,22 @@ public sealed class TransformHierarchyTests : IDisposable
         _builder.PositionOf(wheel).Should().Be(Vector3.UnitX);
         TransformHierarchy.IsAttached(_builder.World, wheel).Should().BeFalse();
     }
+
+    [Fact]
+    public void CollectsTheEntitiesNestedUnderAnEntityAtAnyDepth()
+    {
+        Entity van = _builder.Add("Van", Vector3.Zero);
+        Entity door = _builder.Add("Door", Vector3.UnitX, parent: "Van");
+        Entity handle = _builder.Add("Handle", Vector3.UnitX, parent: "Door");
+        Entity wheel = _builder.AddUnnamed(Vector3.Zero);
+        TransformHierarchy.Attach(_builder.World, wheel, van, new Transform());
+        _builder.Add("Street", Vector3.Zero);
+        _builder.Add("Lamp", Vector3.Zero, parent: "Street");
+        _builder.Hierarchy.Update(_builder.World);
+        List<Entity> descendants = [Entity.Null];
+
+        TransformHierarchy.CollectDescendants(_builder.World, van, descendants);
+
+        descendants.Should().BeEquivalentTo([door, handle, wheel]);
+    }
 }

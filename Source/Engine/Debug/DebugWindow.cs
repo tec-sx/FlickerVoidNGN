@@ -33,4 +33,9 @@ public abstract class DebugWindow
 
     /// <summary>Draws the contents inside the window while it is open.</summary>
     public abstract void Render();
+
+    /// <summary>Draws over the game each frame the debug interface shows, open or not, such as lines in the world; nothing by default.</summary>
+    public virtual void DrawOverlay()
+    {
+    }
 }

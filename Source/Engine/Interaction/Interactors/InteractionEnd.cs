@@ -1,6 +1,6 @@
 namespace FlickerVoid.Engine.Interaction.Interactors;
 
-/// <summary>How an interaction ended.</summary>
+/// <summary>How an interaction ended; <see cref="InteractionEnds.ToReason"/> gives the <c>Interaction.Cancel.*</c> tag of each failure.</summary>
 public enum InteractionEnd : byte
 {
     /// <summary>Its gesture completed and its action was done.</summary>
@@ -21,9 +21,12 @@ public enum InteractionEnd : byte
     /// <summary>A mash ran out of time.</summary>
     TimedOut,
 
-    /// <summary>The input was cancelled, or the interactor stopped.</summary>
+    /// <summary>The input was cancelled, the interactor stopped, or the game cancelled it.</summary>
     Cancelled,
 
     /// <summary>The interactable stopped or was destroyed.</summary>
     Removed,
+
+    /// <summary>The interactor was suppressed.</summary>
+    Suppressed,
 }

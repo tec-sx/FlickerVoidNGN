@@ -8,5 +8,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Hosting/FlickerVoid.Engine.Hosting.csproj" />
+    <ProjectReference Include="../Interaction/FlickerVoid.Engine.Interaction.csproj" />
   </ItemGroup>
 </Project>

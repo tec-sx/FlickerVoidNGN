@@ -144,4 +144,19 @@ public sealed class CameraViewTests
         jittered.View.Should().Be(view.View);
         jittered.DepthAxis.Should().Be(view.DepthAxis);
     }
+
+    [Fact]
+    public void PlacesAWorldPointOnTheScreenInPixelsFromItsTopLeftUnlessItIsBehindTheCamera()
+    {
+        CameraView view = _builder.AtDistance(5).WithViewport(200, 100).WithPerspective(fieldOfViewDegrees: 90).Build();
+        Vector2 size = new(200, 100);
+
+        bool seen = view.TryProject(new Vector3(0, 5, 0), size, out Vector2 top);
+        bool behind = view.TryProject(new Vector3(0, 0, 10), size, out _);
+
+        seen.Should().BeTrue();
+        top.X.Should().BeApproximately(100, 1e-3f);
+        top.Y.Should().BeApproximately(0, 1e-3f, "a 90 degree view sees as high as it is far, at the screen's top edge");
+        behind.Should().BeFalse();
+    }
 }

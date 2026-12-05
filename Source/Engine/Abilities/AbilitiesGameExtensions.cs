@@ -8,7 +8,7 @@ using FlickerVoid.Engine.Runtime.Loop;
 
 namespace FlickerVoid.Engine.Abilities;
 
-/// <summary>Adds abilities to a game, after attributes: the <c>ability</c>, <c>abilitySet</c> and <c>abilityTagRelationships</c> data asset types, the costs, the ability rules, the <c>abilities</c> component and the ability service.</summary>
+/// <summary>Adds abilities to a game, after attributes: the <c>ability</c>, <c>abilitySet</c> and <c>abilityTagRelationships</c> data asset types, the costs, the ability rules (the <c>activateAbility</c> and <c>gameplayEvent</c> effects, the <c>canActivateAbility</c> condition), the <c>abilities</c> component and the ability service.</summary>
 public static class AbilitiesGameExtensions
 {
     public static AbilitySystem AddAbilities(this Game game)
@@ -19,6 +19,7 @@ public static class AbilitiesGameExtensions
         game.Data.Register<AbilityTagRelationshipsDefinition>("abilityTagRelationships");
         game.Data.RegisterDerived<AbilityCost, AttributeCost>("attributeCost");
         game.Data.RegisterDerived<Effect, ActivateAbilityEffect>("activateAbility");
+        game.Data.RegisterDerived<Effect, SendGameplayEventEffect>("gameplayEvent");
         game.Data.RegisterDerived<Condition, CanActivateAbilityCondition>("canActivateAbility");
         game.Spawner.Register("abilities", AbilitiesJsonContext.Default.GrantedAbilities);
 

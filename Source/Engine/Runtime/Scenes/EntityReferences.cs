@@ -6,7 +6,10 @@ using FlickerVoid.Engine.Runtime.Components;
 
 namespace FlickerVoid.Engine.Runtime.Scenes;
 
-/// <summary>The names a component's JSON holds in its <see cref="EntityReferenceAttribute"/> properties: read for checks, rewritten for renames.</summary>
+/// <summary>
+/// The names a component's JSON holds in its <see cref="EntityReferenceAttribute"/> properties, a name or a list of names each: read
+/// for checks, rewritten for renames.
+/// </summary>
 public static class EntityReferences
 {
     /// <summary>Whether any of the type's properties names an entity.</summary>
@@ -34,9 +37,21 @@ public static class EntityReferences
 
         foreach (JsonPropertyInfo property in typeInfo.Properties)
         {
-            if (IsReference(property) && data.TryGetProperty(property.Name, out JsonElement value) && value.GetString() is { Length: > 0 } name)
+            if (!IsReference(property) || !data.TryGetProperty(property.Name, out JsonElement value))
             {
-                names.Add(name);
+                continue;
+            }
+
+            if (value.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement item in value.EnumerateArray())
+                {
+                    AddName(item, names);
+                }
+            }
+            else
+            {
+                AddName(value, names);
             }
         }
 
@@ -54,13 +69,25 @@ public static class EntityReferences
         JsonObject? renamed = null;
         foreach (JsonPropertyInfo property in typeInfo.Properties)
         {
-            if (!IsReference(property) || !data.TryGetProperty(property.Name, out JsonElement value) || value.ValueKind != JsonValueKind.String || value.GetString() != from)
+            if (!IsReference(property) || !data.TryGetProperty(property.Name, out JsonElement value))
             {
                 continue;
             }
 
-            renamed ??= JsonObject.Create(data);
-            renamed![property.Name] = to;
+            if (value.ValueKind == JsonValueKind.Array)
+            {
+                JsonArray? list = RenameInList(value, from, to);
+                if (list is not null)
+                {
+                    renamed ??= JsonObject.Create(data);
+                    renamed![property.Name] = list;
+                }
+            }
+            else if (value.ValueKind == JsonValueKind.String && value.GetString() == from)
+            {
+                renamed ??= JsonObject.Create(data);
+                renamed![property.Name] = to;
+            }
         }
 
         if (renamed is null)
@@ -73,8 +100,45 @@ public static class EntityReferences
         return document.RootElement.Clone();
     }
 
+    private static void AddName(JsonElement value, List<string> names)
+    {
+        if (value.ValueKind == JsonValueKind.String && value.GetString() is { Length: > 0 } name)
+        {
+            names.Add(name);
+        }
+    }
+
+    /// <summary>The list with <paramref name="from"/> naming <paramref name="to"/>; null when it doesn't name it.</summary>
+    private static JsonArray? RenameInList(JsonElement list, string from, string to)
+    {
+        bool named = false;
+        JsonArray renamed = [];
+        foreach (JsonElement item in list.EnumerateArray())
+        {
+            if (item.ValueKind == JsonValueKind.String && item.GetString() == from)
+            {
+                named = true;
+                JsonNode name = JsonValue.Create(to);
+                renamed.Add(name);
+            }
+            else
+            {
+                JsonNode? copy = JsonNode.Parse(item.GetRawText());
+                renamed.Add(copy);
+            }
+        }
+
+        if (!named)
+        {
+            return null;
+        }
+
+        return renamed;
+    }
+
     private static bool IsReference(JsonPropertyInfo property)
     {
-        return property.PropertyType == typeof(string) && property.AttributeProvider is { } provider && provider.IsDefined(typeof(EntityReferenceAttribute), inherit: true);
+        bool named = property.PropertyType == typeof(string) || property.PropertyType == typeof(List<string>);
+        return named && property.AttributeProvider is { } provider && provider.IsDefined(typeof(EntityReferenceAttribute), inherit: true);
     }
 }
