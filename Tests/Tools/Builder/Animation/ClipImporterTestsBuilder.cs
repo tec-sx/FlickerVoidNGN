@@ -58,6 +58,13 @@ internal sealed class ClipImporterTestsBuilder : IDisposable
         return ClipBinary.Read(stream);
     }
 
+    /// <summary>The clip file as the build left it in the output, which the editor reads; null when it isn't there.</summary>
+    public string? ReadOutputText(string path)
+    {
+        string fullPath = Path.Combine(_files.OutputDirectory, path);
+        return File.Exists(fullPath) ? File.ReadAllText(fullPath) : null;
+    }
+
     /// <summary>Where the clip built from the clip file puts the joint at the time, in its parent's space, on a body of the clip's own joints.</summary>
     public Vector3 SampleJoint(string path, string joint, float time)
     {

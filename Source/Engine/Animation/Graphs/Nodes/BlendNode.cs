@@ -55,4 +55,9 @@ public sealed class BlendNode : PoseNode
         float weight = context.Value(WeightPin);
         return Math.Clamp(weight, 0, 1);
     }
+
+    protected internal override void Report(NodeContext context, NodeReport report)
+    {
+        report.Summary = ReportText.Amount(Math.Clamp(context.Value(WeightPin), 0, 1));
+    }
 }

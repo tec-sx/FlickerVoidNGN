@@ -27,6 +27,21 @@ public sealed class CharacterToolViewModelTests : IDisposable
     }
 
     [Fact]
+    public void TheHeaderNamesTheCharacterWhatItExtendsAndItsJoints()
+    {
+        _builder.WithHumanoidAndHero().WithFile("Characters/Fox.fvcharacter", """{ "$format": 1, "parts": { "Body": { "kind": "Skin", "mesh": "Characters/Fox.glb" } } }""")
+            .WithRig("Characters/Fox.glb", ["b_Root", "b_Hip", "b_Tail"], [-1, 0, 1]);
+
+        CharacterToolViewModel hero = _builder.OpenTool(Hero);
+        CharacterToolViewModel fox = _builder.OpenTool("Characters/Fox.fvcharacter");
+
+        hero.Subtitle.Should().Be("extends Humanoid.fvcharacter");
+        hero.JointCount.Should().Be($"{hero.JointNames.Count} joints");
+        fox.Subtitle.Should().Be("Characters/Fox.fvcharacter");
+        fox.JointCount.Should().Be("3 joints");
+    }
+
+    [Fact]
     public void FilesShowWhatTheCharacterExtendsAndResetAChange()
     {
         CharacterToolViewModel tool = _builder.WithHumanoidAndHero().OpenTool(Hero);
@@ -56,6 +71,24 @@ public sealed class CharacterToolViewModelTests : IDisposable
         reopened.Skinning.MaxWeights.Should().Be(4);
         reopened.Skinning.WeightChoices.Single(static choice => choice.Weights == 4).IsChosen.Should().BeTrue();
         reopened.Files.Changes.Select(static change => change.Name).Should().Contain(["skinning · method", "skinning · maxWeights"]);
+    }
+
+    [Fact]
+    public void ACharacterNamingNoSkeletonOffersTheJointsOfItsBodysRigOrOfTheSkeletonTheRigNames()
+    {
+        _builder.WithFile("Characters/Fox.fvcharacter", """{ "$format": 1, "parts": { "Body": { "kind": "Skin", "mesh": "Characters/Fox.glb" } } }""")
+            .WithRig("Characters/Fox.glb", ["b_Root", "b_Hip", "b_Tail"], [-1, 0, 1]);
+
+        CharacterToolViewModel tool = _builder.OpenTool("Characters/Fox.fvcharacter");
+
+        tool.JointNames.Should().Equal("b_Root", "b_Hip", "b_Tail");
+        tool.JointPicker.Rows.Select(static row => row.Name).Should().Equal("b_Root", "b_Hip", "b_Tail");
+        tool.JointPicker.Rows[2].Note.Should().Be("b_Hip");
+
+        _builder.WithRig("Characters/Fox.glb", ["b_Root"], [-1], "Engine/Animation/Humanoid.fvskeleton");
+        CharacterToolViewModel posed = _builder.OpenTool("Characters/Fox.fvcharacter");
+
+        posed.JointNames.Should().Contain("pelvis");
     }
 
     [Fact]

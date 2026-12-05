@@ -448,6 +448,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     private void HandleUnsavedChanged()
     {
+        MarkSetupsSaved();
         OnPropertyChanged(nameof(HasUnsaved));
         OnPropertyChanged(nameof(HasUnsavedChanges));
         OnPropertyChanged(nameof(Title));

@@ -1,3 +1,4 @@
+using FlickerVoid.Engine.Animation.Characters;
 using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Animation.Skeletons;
 using FlickerVoid.Engine.Runtime.Components;
@@ -25,11 +26,18 @@ public struct Animator
     {
     }
 
-    /// <summary>The setup (<c>.fvanim</c>); empty plays the <see cref="FullBody"/> scope alone.</summary>
+    /// <summary>The setup (<c>.fvanim</c>); empty takes the character file's, else plays the <see cref="FullBody"/> scope alone.</summary>
     [ContentFile(PoseGraphFile.Extension)]
     public string Setup { get; set; } = "";
 
-    /// <summary>The skeleton the character is posed on (<c>.fvskeleton</c>); empty takes the setup's, else the one the mesh's import settings name, else the mesh's own rig.</summary>
+    /// <summary>
+    /// The character file (<c>.fvcharacter</c>) whose limbs, look, feet, jiggle and impulses the setup's procedural nodes use, and
+    /// whose setup and skeleton play where the animator names none; empty leaves those nodes doing nothing.
+    /// </summary>
+    [ContentFile(CharacterFile.Extension)]
+    public string Character { get; set; } = "";
+
+    /// <summary>The skeleton the character is posed on (<c>.fvskeleton</c>); empty takes the character file's, else the setup's, else the one the mesh's import settings name, else the mesh's own rig.</summary>
     [ContentFile(SkeletonFile.Extension)]
     public string Skeleton { get; set; } = "";
 
@@ -38,6 +46,12 @@ public struct Animator
     /// <c>Fox.glb</c> for its first) or a blend space (<c>Move.fvblend</c>); a scope with nothing fades to rest.
     /// </summary>
     public Dictionary<string, string> Plays { get; set; } = [];
+
+    /// <summary>
+    /// The motion maps (<c>.fvmotions</c>) the game pushed over the character file's, the top first, which the setup's machines
+    /// find their motions in: a held weapon's map over the character's own.
+    /// </summary>
+    public List<string> Motions { get; set; } = [];
 
     /// <summary>The seconds a scope cross-fades over when what plays in it changes.</summary>
     public float Fade { get; set; } = 0.2f;

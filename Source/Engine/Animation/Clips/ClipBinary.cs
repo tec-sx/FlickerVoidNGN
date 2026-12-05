@@ -13,7 +13,7 @@ public static class ClipBinary
     public const string BuiltSuffix = ".bin";
 
     private const uint Magic = 0x504C4346;
-    private const int Version = 2;
+    private const int Version = 3;
 
     public static void Write(Clip clip, Stream stream)
     {
@@ -66,6 +66,16 @@ public static class ClipBinary
         {
             writer.Write(clipEvent.Name);
             writer.Write(clipEvent.Time);
+        }
+
+        writer.Write(clip.Warps.Length);
+        foreach (ClipWarp warp in clip.Warps)
+        {
+            writer.Write(warp.Joint);
+            writer.Write(warp.Target);
+            writer.Write(warp.From);
+            writer.Write(warp.To);
+            writer.Write((int)warp.Channels);
         }
 
         writer.Write(clip.Curves.Length);
@@ -152,6 +162,17 @@ public static class ClipBinary
             events[index] = new ClipEvent(eventName, time);
         }
 
+        ClipWarp[] warps = new ClipWarp[reader.ReadInt32()];
+        for (int index = 0; index < warps.Length; index++)
+        {
+            string joint = reader.ReadString();
+            string target = reader.ReadString();
+            float from = reader.ReadSingle();
+            float to = reader.ReadSingle();
+            WarpChannels channels = (WarpChannels)reader.ReadInt32();
+            warps[index] = new ClipWarp(joint, target, from, to, channels);
+        }
+
         ClipCurve[] curves = new ClipCurve[reader.ReadInt32()];
         for (int index = 0; index < curves.Length; index++)
         {
@@ -190,6 +211,7 @@ public static class ClipBinary
             TurnRate = turnRate,
             Slope = slope,
             Events = events,
+            Warps = warps,
             Curves = curves,
             Tags = tags,
         };

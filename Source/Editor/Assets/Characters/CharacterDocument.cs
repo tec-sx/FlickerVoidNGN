@@ -17,6 +17,7 @@ public sealed class CharacterDocument
 
     private readonly UnsavedContent _content;
     private readonly CharacterFiles _files;
+    private JsonObject? _own;
 
     /// <summary>Throws <see cref="InvalidDataException"/> when the file or one it extends can't be read.</summary>
     public CharacterDocument(UnsavedContent content, string path)
@@ -79,7 +80,10 @@ public sealed class CharacterDocument
         _content.Edit(path, bytes);
     }
 
-    /// <summary>Whether what the file extends has a part, socket or impulse of the name in the list (<c>parts</c>, <c>sockets</c> or <c>impulses</c>).</summary>
+    /// <summary>
+    /// Whether what the file extends has an entry of the name in the list: a part, socket, impulse or jiggle chain (<c>parts</c>,
+    /// <c>sockets</c>, <c>impulses</c>, <c>jiggle</c>), or a limb or an animation-driven target (<c>limbs</c>, <c>animationDriven</c>).
+    /// </summary>
     public bool Inherits(string list, string name)
     {
         if (Extends is not { Length: > 0 } parent)
@@ -93,8 +97,39 @@ public sealed class CharacterDocument
             "parts" => under.Parts.ContainsKey(name),
             "sockets" => under.Sockets.ContainsKey(name),
             "impulses" => under.Impulses.ContainsKey(name),
+            "jiggle" => under.Jiggle.ContainsKey(name),
+            "limbs" => under.Ik.Limbs.ContainsKey(name),
+            "animationDriven" => under.Ik.AnimationDriven.ContainsKey(name),
             _ => false,
         };
+    }
+
+    /// <summary>
+    /// Whether the file sets the value at the path of property names differently from what it extends, itself or as part of an
+    /// entry it adds (rule R22's mark); false for a value the file leaves to what it extends, and for a file that extends nothing.
+    /// </summary>
+    public bool IsChanged(params string[] path)
+    {
+        JsonNode? set = _own;
+        foreach (string name in path)
+        {
+            set = set is JsonObject json ? json[name] : null;
+        }
+
+        if (set is null)
+        {
+            return false;
+        }
+
+        foreach (CharacterChange change in Changes)
+        {
+            if (change.Path.Count <= path.Length && change.Path.SequenceEqual(path.Take(change.Path.Count)))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Takes the change out of the file, so it has what it extends there again.</summary>
@@ -109,6 +144,7 @@ public sealed class CharacterDocument
     {
         File = _files.Read(Path);
         JsonObject? own = ReadOwn(Path);
+        _own = own;
         Extends = own?["extends"] is JsonValue value && value.TryGetValue(out string? extends) ? extends : null;
         Changes = _files.FindChanges(Path);
         Changed?.Invoke();

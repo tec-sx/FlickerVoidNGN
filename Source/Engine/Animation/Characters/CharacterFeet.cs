@@ -8,6 +8,11 @@ public sealed class CharacterFeet
 
     public string Right { get; set; } = "";
 
+    /// <summary>A four-legged character's left foreleg's limb; empty stands the character on its legs alone.</summary>
+    public string FrontLeft { get; set; } = "";
+
+    public string FrontRight { get; set; } = "";
+
     public bool Lock { get; set; } = true;
 
     public bool Align { get; set; } = true;

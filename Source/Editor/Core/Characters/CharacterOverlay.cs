@@ -14,7 +14,8 @@ namespace FlickerVoid.Editor.Core.Characters;
 /// <summary>
 /// What the Character Tool draws over its character in the viewport (board 1's overlay buttons): the joints and their names, the
 /// sockets, the footprints, the IK targets, the jiggle chains' cones and the proxies, and the bounds, each shown or not, and the
-/// level of detail and skinning it is drawn with.
+/// level of detail and skinning it is drawn with; with the IK panel open (board 2) the chosen limb, the look's fan and the feet,
+/// and with the Jiggle panel (board 3) the chosen chain over the rest.
 /// </summary>
 public sealed partial class CharacterOverlay : ObservableObject
 {
@@ -24,6 +25,11 @@ public sealed partial class CharacterOverlay : ObservableObject
     private const float TargetPixels = 7;
     private const float FootWidth = 0.1f;
     private const float FootLength = 0.26f;
+    private const float EndPixels = 5;
+    private const int FanSteps = 16;
+
+    /// <summary>How far the look's fan reaches from its joint, as a share of how tall the character stands.</summary>
+    private const float FanReach = 0.25f;
 
     public const float DefaultBoneSize = 0.012f;
 
@@ -38,6 +44,9 @@ public sealed partial class CharacterOverlay : ObservableObject
     private static readonly Vector4 PlantedColor = new(0.45f, 0.75f, 0.7f, 0.35f);
     private static readonly Vector4 JiggleColor = new(0.7f, 0.55f, 0.9f, 0.9f);
     private static readonly Vector4 BoundsColor = new(0.9f, 0.85f, 0.75f, 0.5f);
+    private static readonly Vector4 LookColor = new(0.45f, 0.65f, 0.85f, 0.85f);
+    private static readonly Vector4 LookFill = new(0.45f, 0.65f, 0.85f, 0.12f);
+    private static readonly Vector4 ProxyColor = new(0.45f, 0.65f, 0.85f, 0.85f);
 
     private readonly List<CharacterLabel> _labels = [];
 
@@ -65,6 +74,15 @@ public sealed partial class CharacterOverlay : ObservableObject
 
     [ObservableProperty]
     public partial bool ShowsBounds { get; set; }
+
+    /// <summary>Whether the look's fan and the feet are drawn, as they are while the IK panel is open.</summary>
+    public bool ShowsLook { get; set; }
+
+    /// <summary>The limb chosen in the IK panel, drawn from its root to its end and named; null for none.</summary>
+    public string? ChosenLimb { get; set; }
+
+    /// <summary>The jiggle chain chosen in the Jiggle panel, drawn over the others and named; null for none.</summary>
+    public string? ChosenChain { get; set; }
 
     /// <summary>The levels of detail the viewport can force, Auto first (by size on screen).</summary>
     [ObservableProperty]
@@ -155,12 +173,23 @@ public sealed partial class CharacterOverlay : ObservableObject
 
         if (ShowsIkTargets)
         {
-            DrawTargets(overlay, file, skeleton, points);
+            DrawTargets(overlay, file, skeleton, pose, points);
+        }
+
+        if (ChosenLimb is { } limb && file.Ik.Limbs.TryGetValue(limb, out CharacterLimb? chosen))
+        {
+            DrawLimb(overlay, skeleton, points, limb, chosen);
+        }
+
+        if (ShowsLook)
+        {
+            DrawLook(overlay, file, skeleton, points, place);
+            DrawFeet(overlay, file, skeleton, points);
         }
 
         if (ShowsJiggle)
         {
-            DrawJiggle(overlay, file, skeleton, points, turns);
+            DrawJiggle(overlay, file, skeleton, points, turns, place);
         }
 
         if (ShowsBounds)
@@ -247,15 +276,40 @@ public sealed partial class CharacterOverlay : ObservableObject
         }
     }
 
-    /// <summary>A footprint on the ground under each foot, along the way the character faces, filled while the foot is planted.</summary>
+    /// <summary>
+    /// A footprint on the ground under each foot (the end of each leg the file names, else the skeleton's feet, and a four-legged
+    /// character's forefeet), along the way the character faces, filled while the foot is planted.
+    /// </summary>
     private static void DrawFootprints(OverlayBuilder overlay, CharacterFile file, Skeleton skeleton, Vector3[] points, in Transform place, CharacterFeetPlanted planted)
     {
-        string left = file.Ik.Feet.Left.Length > 0 ? file.Ik.Feet.Left : LeftFoot;
-        string right = file.Ik.Feet.Right.Length > 0 ? file.Ik.Feet.Right : RightFoot;
+        CharacterFeet feet = file.Ik.Feet;
         Vector3 forward = Vector3.Transform(Vector3.UnitZ, place.Rotation);
         Vector3 side = Vector3.Transform(Vector3.UnitX, place.Rotation);
-        DrawFootprint(overlay, skeleton.Find(left), points, place.Position.Y, forward, side, planted.Left);
-        DrawFootprint(overlay, skeleton.Find(right), points, place.Position.Y, forward, side, planted.Right);
+        int left = FindFoot(file, skeleton, feet.Left, LeftFoot);
+        int right = FindFoot(file, skeleton, feet.Right, RightFoot);
+        DrawFootprint(overlay, left, points, place.Position.Y, forward, side, planted.Left);
+        DrawFootprint(overlay, right, points, place.Position.Y, forward, side, planted.Right);
+        foreach (string leg in (ReadOnlySpan<string>)[feet.FrontLeft, feet.FrontRight])
+        {
+            int foot = FindFoot(file, skeleton, leg, "");
+            DrawFootprint(overlay, foot, points, place.Position.Y, forward, side, false);
+        }
+    }
+
+    /// <summary>The joint at the end of the leg the file names, else the joint of the fallback name; -1 for neither.</summary>
+    private static int FindFoot(CharacterFile file, Skeleton skeleton, string leg, string fallback)
+    {
+        if (file.Ik.Limbs.TryGetValue(leg, out CharacterLimb? limb))
+        {
+            return skeleton.Find(limb.End);
+        }
+
+        if (fallback.Length == 0)
+        {
+            return -1;
+        }
+
+        return skeleton.Find(fallback);
     }
 
     private static void DrawFootprint(OverlayBuilder overlay, int joint, Vector3[] points, float ground, Vector3 forward, Vector3 side, bool isPlanted)
@@ -277,51 +331,232 @@ public sealed partial class CharacterOverlay : ObservableObject
         overlay.AddLoop(corners, FootColor, OverlayLines.Thin);
     }
 
-    /// <summary>A target at the end of each IK limb and on each animation-driven target joint, named.</summary>
-    private void DrawTargets(OverlayBuilder overlay, CharacterFile file, Skeleton skeleton, Vector3[] points)
+    /// <summary>A target on each animation-driven target joint, named, with the weight it is reached with now.</summary>
+    private void DrawTargets(OverlayBuilder overlay, CharacterFile file, Skeleton skeleton, ReadOnlySpan<JointTransform> pose, Vector3[] points)
     {
-        foreach ((string name, CharacterLimb limb) in file.Ik.Limbs)
+        foreach (CharacterDrivenTarget target in file.Ik.AnimationDriven.Values)
         {
-            DrawTarget(overlay, skeleton.Find(limb.End), points, name);
-        }
+            int joint = skeleton.Find(target.Target);
+            if (joint < 0 || joint >= points.Length)
+            {
+                continue;
+            }
 
-        foreach ((string name, CharacterDrivenTarget target) in file.Ik.AnimationDriven)
-        {
-            DrawTarget(overlay, skeleton.Find(target.Target), points, name);
+            Vector3 at = points[joint];
+            overlay.AddHandle(at, TargetPixels, default, AccentColor);
+            string weight = DescribeWeight(target, skeleton, pose);
+            _labels.Add(new CharacterLabel(at, target.Target, CharacterLabelKind.Target, weight));
         }
     }
 
-    private void DrawTarget(OverlayBuilder overlay, int joint, Vector3[] points, string name)
+    /// <summary>The weight now: the weight joint's own offset along X kept within 0 to 1, as the limb's IK reads it, or the curve it is read from.</summary>
+    private static string DescribeWeight(CharacterDrivenTarget target, Skeleton skeleton, ReadOnlySpan<JointTransform> pose)
     {
+        if (target.WeightFrom == DrivenWeight.Curve)
+        {
+            return $"weight {target.Weight}";
+        }
+
+        int joint = skeleton.Find(target.Weight);
+        if (joint < 0 || joint >= pose.Length)
+        {
+            return "weight 0.00";
+        }
+
+        int parent = skeleton.Parents[joint];
+        JointTransform local = pose[joint];
+        if (parent >= 0)
+        {
+            JointTransform inverse = pose[parent].Inverse();
+            local = JointTransform.Combine(inverse, pose[joint]);
+        }
+
+        float weight = Math.Clamp(local.Translation.X, 0, 1);
+        return string.Create(CultureInfo.InvariantCulture, $"weight {weight:0.00}");
+    }
+
+    /// <summary>The chosen limb's bones from its root to its end in the accent, its ends marked, named with its solver beside its middle.</summary>
+    private void DrawLimb(OverlayBuilder overlay, Skeleton skeleton, Vector3[] points, string name, CharacterLimb limb)
+    {
+        List<int> chain = FindChain(skeleton, limb.Root, limb.End);
+        if (chain.Count == 0 || chain[^1] >= points.Length)
+        {
+            return;
+        }
+
+        for (int index = 0; index + 1 < chain.Count; index++)
+        {
+            overlay.AddLine(points[chain[index]], points[chain[index + 1]], AccentColor, OverlayLines.Handle);
+        }
+
+        overlay.AddHandle(points[chain[0]], EndPixels, AccentColor, AccentColor);
+        overlay.AddHandle(points[chain[^1]], EndPixels, AccentColor, AccentColor);
+        Vector3 middle = FindMiddle(chain, points);
+        _labels.Add(new CharacterLabel(middle, name, CharacterLabelKind.Limb, DescribeSolver(limb.Solver)));
+    }
+
+    /// <summary>The joints from the root down to the end, in that order; empty when the end does not hang under the root.</summary>
+    private static List<int> FindChain(Skeleton skeleton, string root, string end)
+    {
+        List<int> chain = [];
+        int top = skeleton.Find(root);
+        int joint = skeleton.Find(end);
+        while (joint >= 0)
+        {
+            chain.Add(joint);
+            if (joint == top)
+            {
+                chain.Reverse();
+                return chain;
+            }
+
+            joint = skeleton.Parents[joint];
+        }
+
+        return [];
+    }
+
+    /// <summary>The chain's middle joint, or halfway between its two middle joints.</summary>
+    private static Vector3 FindMiddle(List<int> chain, Vector3[] points)
+    {
+        int half = chain.Count / 2;
+        if (chain.Count % 2 == 1)
+        {
+            return points[chain[half]];
+        }
+
+        return Vector3.Lerp(points[chain[half - 1]], points[chain[half]], 0.5f);
+    }
+
+    /// <summary>The look's fan: as far as it turns left and right, flat about its last joint, faintly filled and dashed, named with its limits.</summary>
+    private void DrawLook(OverlayBuilder overlay, CharacterFile file, Skeleton skeleton, Vector3[] points, in Transform place)
+    {
+        CharacterLook look = file.Ik.Look;
+        string last = look.Joints.Count > 0 ? look.Joints.Keys.Last() : "head";
+        int joint = skeleton.Find(last);
         if (joint < 0 || joint >= points.Length)
         {
             return;
         }
 
-        Vector3 at = points[joint];
-        overlay.AddHandle(at, TargetPixels, default, AccentColor);
-        _labels.Add(new CharacterLabel(at, name, CharacterLabelKind.Target));
+        Vector3 centre = points[joint];
+        Vector3 forward = Vector3.Transform(Vector3.UnitZ, place.Rotation);
+        Vector3 side = Vector3.Transform(Vector3.UnitX, place.Rotation);
+        float radius = FanReach * MeasureHeight(points);
+        float yaw = float.DegreesToRadians(Math.Clamp(look.Yaw, 0, 180));
+        Span<Vector3> rim = stackalloc Vector3[FanSteps + 2];
+        rim[0] = centre;
+        for (int step = 0; step <= FanSteps; step++)
+        {
+            float angle = -yaw + (2 * yaw * step / FanSteps);
+            Vector3 along = (forward * MathF.Cos(angle)) + (side * MathF.Sin(angle));
+            rim[step + 1] = centre + (along * radius);
+        }
+
+        for (int step = 1; step <= FanSteps; step++)
+        {
+            overlay.AddTriangle(centre, rim[step], rim[step + 1], LookFill);
+        }
+
+        overlay.AddLoop(rim, LookColor, OverlayLines.Thin, dashed: true);
+        string limits = string.Create(CultureInfo.InvariantCulture, $"{look.Yaw:0}° · {look.Pitch:0}°");
+        _labels.Add(new CharacterLabel(rim[FanSteps + 1], "Look", CharacterLabelKind.Look, limits));
     }
 
-    /// <summary>Each jiggle chain's cone of swing at its joints, and each proxy's sphere or capsule.</summary>
-    private static void DrawJiggle(OverlayBuilder overlay, CharacterFile file, Skeleton skeleton, Vector3[] points, Quaternion[] turns)
+    /// <summary>How far the joints reach from the lowest to the highest.</summary>
+    private static float MeasureHeight(Vector3[] points)
     {
-        foreach (CharacterJiggle chain in file.Jiggle.Values)
+        float lowest = float.MaxValue;
+        float highest = float.MinValue;
+        foreach (Vector3 point in points)
         {
-            for (int index = 0; index + 1 < chain.Joints.Count; index++)
-            {
-                int joint = skeleton.Find(chain.Joints[index]);
-                int next = skeleton.Find(chain.Joints[index + 1]);
-                if (joint < 0 || next < 0 || joint >= points.Length || next >= points.Length)
-                {
-                    continue;
-                }
+            lowest = MathF.Min(lowest, point.Y);
+            highest = MathF.Max(highest, point.Y);
+        }
 
-                DrawSwing(overlay, points[joint], points[next], chain.ConeAngle);
+        return highest > lowest ? highest - lowest : 1;
+    }
+
+    /// <summary>Each foot's leg marked at its end and named with what the feet do.</summary>
+    private void DrawFeet(OverlayBuilder overlay, CharacterFile file, Skeleton skeleton, Vector3[] points)
+    {
+        CharacterFeet feet = file.Ik.Feet;
+        List<string> does = [];
+        if (feet.Lock)
+        {
+            does.Add("lock");
+        }
+
+        if (feet.Align)
+        {
+            does.Add("align");
+        }
+
+        if (feet.Pelvis)
+        {
+            does.Add("pelvis");
+        }
+
+        string note = string.Join(" · ", does);
+        foreach (string leg in (ReadOnlySpan<string>)[feet.Left, feet.Right, feet.FrontLeft, feet.FrontRight])
+        {
+            if (!file.Ik.Limbs.TryGetValue(leg, out CharacterLimb? limb))
+            {
+                continue;
+            }
+
+            int joint = skeleton.Find(limb.End);
+            if (joint < 0 || joint >= points.Length)
+            {
+                continue;
+            }
+
+            overlay.AddHandle(points[joint], EndPixels, default, FootColor);
+            _labels.Add(new CharacterLabel(points[joint], leg, CharacterLabelKind.Feet, note));
+        }
+    }
+
+    /// <summary>
+    /// Each jiggle chain's cone of swing at its joints, the chosen chain's bones and cones in the accent and named with its kind,
+    /// and each proxy's sphere or capsule, dashed and named.
+    /// </summary>
+    private void DrawJiggle(OverlayBuilder overlay, CharacterFile file, Skeleton skeleton, Vector3[] points, Quaternion[] turns, in Transform place)
+    {
+        foreach ((string name, CharacterJiggle chain) in file.Jiggle)
+        {
+            bool chosen = name == ChosenChain;
+            Vector4 color = chosen ? AccentColor : JiggleColor;
+            List<int> joints = [];
+            foreach (string jointName in chain.Joints)
+            {
+                int found = skeleton.Find(jointName);
+                if (found >= 0 && found < points.Length)
+                {
+                    joints.Add(found);
+                }
+            }
+
+            for (int index = 0; index + 1 < joints.Count; index++)
+            {
+                Vector3 from = points[joints[index]];
+                Vector3 to = points[joints[index + 1]];
+                DrawSwing(overlay, from, to, chain.ConeAngle, color);
+                if (chosen)
+                {
+                    overlay.AddLine(from, to, AccentColor, OverlayLines.Handle);
+                }
+            }
+
+            if (chosen && joints.Count > 0)
+            {
+                Vector3 middle = FindMiddle(joints, points);
+                string count = chain.Joints.Count == 1 ? "1 joint" : $"{chain.Joints.Count} joints";
+                _labels.Add(new CharacterLabel(middle, count, CharacterLabelKind.Chain, DescribeKind(chain)));
             }
         }
 
-        foreach (CharacterPart part in file.Parts.Values)
+        Vector3 side = Vector3.Transform(Vector3.UnitX, place.Rotation);
+        foreach ((string name, CharacterPart part) in file.Parts)
         {
             int joint = skeleton.Find(part.Joint);
             if (part.Kind != CharacterPartKind.Proxy || joint < 0 || joint >= points.Length)
@@ -333,11 +568,42 @@ public sealed partial class CharacterOverlay : ObservableObject
             Vector3 centre = points[joint] + offset;
             Quaternion turn = turns[joint] * part.Rotation;
             DrawProxy(overlay, part, centre, turn);
+            Vector3 beside = centre + (side * part.Radius);
+            _labels.Add(new CharacterLabel(beside, name, CharacterLabelKind.Proxy));
+        }
+    }
+
+    private static string DescribeKind(CharacterJiggle chain)
+    {
+        string angle = string.Create(CultureInfo.InvariantCulture, $"{chain.ConeAngle:0}°");
+        switch (chain.Kind)
+        {
+            case JiggleKind.HalfCone:
+                return $"half {angle}";
+            case JiggleKind.Hinge:
+                return $"hinge {angle}";
+            case JiggleKind.Spring:
+                return "spring";
+            default:
+                return $"cone {angle}";
+        }
+    }
+
+    private static string DescribeSolver(IkSolver solver)
+    {
+        switch (solver)
+        {
+            case IkSolver.ThreeBone:
+                return "3-bone";
+            case IkSolver.Chain:
+                return "chain";
+            default:
+                return "2-bone";
         }
     }
 
     /// <summary>The cone a jiggling bone may swing in: from its joint, round the bone's rest line, out to the angle.</summary>
-    private static void DrawSwing(OverlayBuilder overlay, Vector3 from, Vector3 to, float angle)
+    private static void DrawSwing(OverlayBuilder overlay, Vector3 from, Vector3 to, float angle, Vector4 color)
     {
         Vector3 bone = to - from;
         float length = bone.Length();
@@ -350,35 +616,51 @@ public sealed partial class CharacterOverlay : ObservableObject
         float radians = float.DegreesToRadians(Math.Clamp(angle, 0, 89));
         float radius = length * MathF.Sin(radians);
         Vector3 rim = from + (axis * (length * MathF.Cos(radians)));
-        overlay.AddCircle(rim, axis, radius, JiggleColor, OverlayLines.Thin);
+        overlay.AddCircle(rim, axis, radius, color, OverlayLines.Thin);
         OverlayBuilder.GetPlaneAxes(axis, out Vector3 first, out Vector3 second);
-        overlay.AddLine(from, rim + (first * radius), JiggleColor, OverlayLines.Thin);
-        overlay.AddLine(from, rim - (first * radius), JiggleColor, OverlayLines.Thin);
-        overlay.AddLine(from, rim + (second * radius), JiggleColor, OverlayLines.Thin);
-        overlay.AddLine(from, rim - (second * radius), JiggleColor, OverlayLines.Thin);
+        overlay.AddLine(from, rim + (first * radius), color, OverlayLines.Thin);
+        overlay.AddLine(from, rim - (first * radius), color, OverlayLines.Thin);
+        overlay.AddLine(from, rim + (second * radius), color, OverlayLines.Thin);
+        overlay.AddLine(from, rim - (second * radius), color, OverlayLines.Thin);
     }
 
+    /// <summary>A proxy's sphere or capsule, dashed, so it reads apart from the bones and cones.</summary>
     private static void DrawProxy(OverlayBuilder overlay, CharacterPart part, Vector3 centre, Quaternion turn)
     {
         Vector3 axis = Vector3.Transform(Vector3.UnitY, turn);
         if (part.Shape == ProxyShape.Sphere)
         {
-            overlay.AddCircle(centre, Vector3.UnitX, part.Radius, JiggleColor, OverlayLines.Thin);
-            overlay.AddCircle(centre, Vector3.UnitY, part.Radius, JiggleColor, OverlayLines.Thin);
-            overlay.AddCircle(centre, Vector3.UnitZ, part.Radius, JiggleColor, OverlayLines.Thin);
+            DrawDashedCircle(overlay, centre, Vector3.UnitX, part.Radius);
+            DrawDashedCircle(overlay, centre, Vector3.UnitY, part.Radius);
+            DrawDashedCircle(overlay, centre, Vector3.UnitZ, part.Radius);
             return;
         }
 
         Vector3 half = axis * (part.Length / 2);
         Vector3 top = centre + half;
         Vector3 bottom = centre - half;
-        overlay.AddCircle(top, axis, part.Radius, JiggleColor, OverlayLines.Thin);
-        overlay.AddCircle(bottom, axis, part.Radius, JiggleColor, OverlayLines.Thin);
+        DrawDashedCircle(overlay, top, axis, part.Radius);
+        DrawDashedCircle(overlay, bottom, axis, part.Radius);
         OverlayBuilder.GetPlaneAxes(axis, out Vector3 first, out Vector3 second);
-        overlay.AddLine(top + (first * part.Radius), bottom + (first * part.Radius), JiggleColor, OverlayLines.Thin);
-        overlay.AddLine(top - (first * part.Radius), bottom - (first * part.Radius), JiggleColor, OverlayLines.Thin);
-        overlay.AddLine(top + (second * part.Radius), bottom + (second * part.Radius), JiggleColor, OverlayLines.Thin);
-        overlay.AddLine(top - (second * part.Radius), bottom - (second * part.Radius), JiggleColor, OverlayLines.Thin);
+        overlay.AddDashedLine(top + (first * part.Radius), bottom + (first * part.Radius), ProxyColor, OverlayLines.Thin);
+        overlay.AddDashedLine(top - (first * part.Radius), bottom - (first * part.Radius), ProxyColor, OverlayLines.Thin);
+        overlay.AddDashedLine(top + (second * part.Radius), bottom + (second * part.Radius), ProxyColor, OverlayLines.Thin);
+        overlay.AddDashedLine(top - (second * part.Radius), bottom - (second * part.Radius), ProxyColor, OverlayLines.Thin);
+    }
+
+    /// <summary>A circle drawn as every other one of its short arcs, so it reads dashed however near it is.</summary>
+    private static void DrawDashedCircle(OverlayBuilder overlay, Vector3 centre, Vector3 axis, float radius)
+    {
+        OverlayBuilder.GetPlaneAxes(axis, out Vector3 first, out Vector3 second);
+        int arcs = FanSteps * 3;
+        for (int arc = 0; arc < arcs; arc += 2)
+        {
+            float from = MathF.Tau * arc / arcs;
+            float to = MathF.Tau * (arc + 1) / arcs;
+            Vector3 start = centre + (first * (MathF.Cos(from) * radius)) + (second * (MathF.Sin(from) * radius));
+            Vector3 end = centre + (first * (MathF.Cos(to) * radius)) + (second * (MathF.Sin(to) * radius));
+            overlay.AddLine(start, end, ProxyColor, OverlayLines.Thin);
+        }
     }
 
     /// <summary>The box round the joints the bounds include (every joint when none is named), grown by its extension.</summary>

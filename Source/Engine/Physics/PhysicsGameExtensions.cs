@@ -4,6 +4,7 @@ using Arch.Core;
 
 using FlickerVoid.Engine.Physics.Colliders;
 using FlickerVoid.Engine.Runtime.Entities;
+using FlickerVoid.Engine.Runtime.Geometry;
 using FlickerVoid.Engine.Runtime.Greyboxes;
 using FlickerVoid.Engine.Runtime.Loop;
 using FlickerVoid.Engine.Runtime.Solids;
@@ -13,12 +14,13 @@ namespace FlickerVoid.Engine.Physics;
 /// <summary>Adds physics to a game.</summary>
 public static class PhysicsGameExtensions
 {
-    /// <summary>Runs a <see cref="PhysicsSystem"/> in the game's fixed steps, registers it as a service, lets scene files add "rigidBody", "staticBody" and "wheeledBody" components, gives solid greyboxes static boxes while playing, and draws moving bodies between their steps.</summary>
+    /// <summary>Runs a <see cref="PhysicsSystem"/> in the game's fixed steps, registers it as a service (also as the <see cref="IGroundProbe"/> characters' feet find the ground with), lets scene files add "rigidBody", "staticBody" and "wheeledBody" components, gives solid greyboxes static boxes while playing, and draws moving bodies between their steps.</summary>
     public static IPhysicsSystem AddPhysics(this Game game)
     {
-        IPhysicsSystem physics = new PhysicsSystem(game.World);
+        PhysicsSystem physics = new(game.World);
         game.FixedSystems.Add(physics);
-        game.Services.AddService(physics);
+        game.Services.AddService<IPhysicsSystem>(physics);
+        game.Services.AddService<IGroundProbe>(physics);
         game.Spawner.Register("rigidBody", PhysicsJsonContext.Default.RigidBody);
         game.Spawner.Register("staticBody", PhysicsJsonContext.Default.StaticBody);
         game.Spawner.Register("wheeledBody", PhysicsJsonContext.Default.WheeledBody);

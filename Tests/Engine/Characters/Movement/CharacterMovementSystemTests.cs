@@ -42,6 +42,25 @@ public sealed class CharacterMovementSystemTests : IDisposable
         _builder.Game.World.Has<Destination>(hero).Should().BeFalse();
     }
 
+    [Fact]
+    public void TakesTheRootMotionItsAnimationHandsItOnItsNextStep()
+    {
+        _builder.Build();
+        Entity hero = _builder.Spawn(Walker)[0];
+        _builder.Run(0.02f);
+        Quaternion quarter = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2);
+        ref RootMotionHandover handover = ref _builder.Game.World.Get<RootMotionHandover>(hero);
+        handover.Moved = new Vector3(0.5f, 0, 0.25f);
+        handover.Turned = quarter;
+
+        _builder.Run(0.02f);
+
+        Transform transform = _builder.Game.World.Get<Transform>(hero);
+        Vector3.Distance(transform.Position, new Vector3(0.5f, 0, 0.25f)).Should().BeLessThan(1e-5f);
+        MathF.Abs(Quaternion.Dot(transform.Rotation, quarter)).Should().BeApproximately(1, 1e-5f);
+        _builder.Game.World.Get<RootMotionHandover>(hero).IsEmpty.Should().BeTrue();
+    }
+
     [Theory]
     [InlineData(false, 2)]
     [InlineData(true, 5)]

@@ -6,6 +6,8 @@
   <ItemGroup>
     <ProjectReference Include="../Rendering/FlickerVoid.Engine.Rendering.csproj" />
     <ProjectReference Include="../Creations/FlickerVoid.Engine.Creations.csproj" />
+    <ProjectReference Include="../Cameras/FlickerVoid.Engine.Cameras.csproj" />
+    <ProjectReference Include="../Flow/FlickerVoid.Engine.Flow.csproj" />
     <ProjectReference Include="../Runtime/FlickerVoid.Engine.Runtime.csproj" />
   </ItemGroup>
   <ItemGroup>

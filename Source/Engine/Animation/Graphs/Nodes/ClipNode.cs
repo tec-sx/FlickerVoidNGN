@@ -1,4 +1,6 @@
 using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.Engine.Animation.Playables;
+using FlickerVoid.Engine.Runtime.Components;
 
 namespace FlickerVoid.Engine.Animation.Graphs.Nodes;
 
@@ -11,6 +13,7 @@ public sealed class ClipNode : PoseNode
     private const int RatePin = 0;
 
     /// <summary>The content path of the clip.</summary>
+    [ContentFile(ClipFile.Extension, ".glb", ".gltf")]
     public string Clip { get; set; } = "";
 
     public float Rate { get; set; } = 1;
@@ -30,6 +33,7 @@ public sealed class ClipNode : PoseNode
         bool loop = Loop ?? binding.Clip.Loop;
         float rate = context.Value(RatePin);
         memory[0] = ClipTime.Step(binding.Clip, loop, memory[0], context.DeltaTime, rate, context.Instance.EventList, out _);
+        ClipWarps.Open(binding.Clip, memory[0], rate, context.Instance.WarpList);
     }
 
     protected internal override void Evaluate(NodeContext context)
@@ -37,5 +41,11 @@ public sealed class ClipNode : PoseNode
         ClipBinding binding = context.Data<ClipBinding>();
         bool loop = Loop ?? binding.Clip.Loop;
         ClipSampler.Sample(binding, context.Memory[0], loop, context.Output, context.Need);
+    }
+
+    protected internal override void Report(NodeContext context, NodeReport report)
+    {
+        report.Summary = ReportText.Seconds(context.Memory[0]);
+        report.Add("Time", report.Summary);
     }
 }

@@ -2,7 +2,7 @@ namespace FlickerVoid.Engine.Animation.Clips;
 
 /// <summary>
 /// A window of a clip file in which a joint is bent to reach a target the game names, such as the right hand to a door's handle,
-/// from and to a time in seconds; the warping itself plays in milestone 3.
+/// from and to a time in seconds; a joint left empty warps the character's root.
 /// </summary>
 public sealed class ClipFileWarp
 {

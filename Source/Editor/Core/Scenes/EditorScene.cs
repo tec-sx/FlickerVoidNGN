@@ -31,6 +31,7 @@ namespace FlickerVoid.Editor.Core.Scenes;
 public sealed partial class EditorScene : IDisposable
 {
     private readonly ILoggerFactory _loggerFactory;
+    private IReadOnlyList<IGameModule> _modules;
     private readonly ILogger<EditorScene> _logger;
     private SceneLoader _loader;
     private ContentWatcher _watcher;
@@ -47,6 +48,7 @@ public sealed partial class EditorScene : IDisposable
         _loggerFactory = loggerFactory;
         Content = content;
         _logger = loggerFactory.CreateLogger<EditorScene>();
+        _modules = modules;
         Game = CreateGame(loggerFactory, content, modules);
         LoadSettings();
         Content.Changed += HandleContentChanged;
@@ -191,6 +193,34 @@ public sealed partial class EditorScene : IDisposable
     }
 
     /// <summary>
+    /// A game of its own with the project's modules, spawned with the open scene as the world has it now, edits not saved too, for
+    /// previews that play the level apart from it (the setup editor's timelines); null when no scene is open. The caller disposes it.
+    /// </summary>
+    public SceneCopy? Copy()
+    {
+        if (ScenePath is not { } path || Capture() is not { } captured)
+        {
+            return null;
+        }
+
+        Game game = CreateGame(_loggerFactory, Content, _modules);
+        SceneLoader loader = CreateLoader(game);
+        try
+        {
+            loader.Load(path, captured);
+        }
+        catch
+        {
+            loader.Dispose();
+            game.Dispose();
+            throw;
+        }
+
+        game.Hierarchy.Update(game.World);
+        return new SceneCopy(game, loader);
+    }
+
+    /// <summary>
     /// Replaces the game with one made with <paramref name="modules"/>, the project's code as built again, and spawns the open
     /// scene into it as the world has it now, so edits that are not saved survive; the selection follows its entities by name.
     /// Undo steps hold the old code's components, so they are forgotten. When the new game can't be made or can't spawn the
@@ -220,6 +250,7 @@ public sealed partial class EditorScene : IDisposable
         Selection.Select(null);
         Stop();
         Game = game;
+        _modules = modules;
         LoadSettings();
         Picker.Meshes = Meshes;
         _loader = loader;

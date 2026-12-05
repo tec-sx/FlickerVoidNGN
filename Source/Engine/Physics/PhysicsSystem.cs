@@ -16,7 +16,7 @@ namespace FlickerVoid.Engine.Physics;
 /// Runs the physics simulation on Jolt each fixed step: creates bodies for new rigid and static bodies, removes those whose entity or component
 /// is gone, moves kinematic and static bodies to transforms that moved, steps, and copies awake dynamic bodies' poses to their transforms.
 /// </summary>
-public sealed partial class PhysicsSystem : BaseSystem<World, GameTime>, IPhysicsSystem
+public sealed partial class PhysicsSystem : BaseSystem<World, GameTime>, IPhysicsSystem, IGroundProbe
 {
     private const uint MaxBodies = 65536;
     private const uint MaxBodyPairs = 65536;
@@ -157,6 +157,14 @@ public sealed partial class PhysicsSystem : BaseSystem<World, GameTime>, IPhysic
 
         _ignored.Ignored = body.Id;
         return CastRay(ray, maxDistance, _ignored, out hit);
+    }
+
+    public bool FindGround(Ray ray, float maxDistance, Entity ignored, out Vector3 point, out Vector3 normal)
+    {
+        bool found = RayCast(ray, maxDistance, ignored, out RayHit hit);
+        point = hit.Point;
+        normal = hit.Normal;
+        return found;
     }
 
     public override void Dispose()

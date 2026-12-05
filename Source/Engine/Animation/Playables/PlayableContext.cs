@@ -22,10 +22,15 @@ public readonly struct PlayableContext
 
     internal List<PassedClipEvent> Events => _instance.EventList;
 
+    internal List<OpenWarp> WarpList => _instance.WarpList;
+
     /// <summary>The value game code set for the parameter, 0 when it set none.</summary>
     public float Parameter(string name) => _instance.GetParameter(name);
 
     public void AddEvent(PassedClipEvent passed) => _instance.EventList.Add(passed);
+
+    /// <summary>Opens a warp window for this update, for the graph's warp nodes.</summary>
+    public void AddWarp(in OpenWarp warp) => _instance.WarpList.Add(warp);
 
     /// <summary>Adds a step's move of the character, weighed by the playable's share of its scope's cross-fade.</summary>
     public void AddRootMotion(in JointTransform motion) => _instance.AddRootMotion(motion);

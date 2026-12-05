@@ -13,6 +13,10 @@ namespace FlickerVoid.Engine.Rendering.Meshes;
 /// </summary>
 public sealed class SkinPalette
 {
+    private HashSet<int> _seen = [];
+    private HashSet<int> _wasSeen = [];
+    private bool _drawn;
+    private bool _wasDrawn;
     private readonly Dictionary<int, SkinPose> _poses = [];
     private Vector4[] _joints = new Vector4[512];
     private Vector4[] _scales = new Vector4[64];
@@ -40,9 +44,22 @@ public sealed class SkinPalette
     /// <summary>The bytes of the reserved joints, scales and morph weights, which the renderer uploads once a frame.</summary>
     public int Bytes => (_jointCount * 32) + (_scaleCount * 16) + (_morphCount * sizeof(float));
 
-    /// <summary>Starts a frame: no mesh is posed yet.</summary>
+    /// <summary>Tells the palette a view was drawn from it this frame, so the skins it did not see were off screen.</summary>
+    public void MarkDrawn() => _drawn = true;
+
+    /// <summary>Tells the palette a view drawn this frame saw the mesh's skin.</summary>
+    public void MarkSeen(int entity) => _seen.Add(entity);
+
+    /// <summary>Whether the last frame's views saw the mesh's skin; true when no view was drawn, as nothing then puts it off screen.</summary>
+    public bool WasSeen(int entity) => !_wasDrawn || _wasSeen.Contains(entity);
+
+    /// <summary>Starts a frame: no mesh is posed yet, and what the last frame's views saw becomes what was seen.</summary>
     public void Begin()
     {
+        (_wasSeen, _seen) = (_seen, _wasSeen);
+        _seen.Clear();
+        _wasDrawn = _drawn;
+        _drawn = false;
         _poses.Clear();
         _jointCount = 0;
         _scaleCount = 0;

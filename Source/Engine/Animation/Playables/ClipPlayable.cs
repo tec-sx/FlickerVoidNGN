@@ -28,7 +28,10 @@ public sealed class ClipPlayable(ClipBinding binding, float rate = 1, bool? loop
 
         state.Time = time;
         state.Phase = clip.Duration > 0 ? time / clip.Duration : 0;
+        ClipWarps.Open(clip, time, rate, context.WarpList);
     }
+
+    public override bool IsDone(in SamplerState state) => !Loop && state.Time >= binding.Clip.Duration;
 
     public override void Sample(in SamplerState state, PoseBuffer output, ReadOnlySpan<float> need, PlayableContext context)
     {

@@ -35,6 +35,27 @@ public class PoseGraphTests
     }
 
     [Fact]
+    public void AScopesClipIsHeldAtATimeSetAndPlaysOnFromThere()
+    {
+        _builder.With(new ScopeNode { Id = "body", Scope = "FullBody" }).WithOutput("body");
+        PoseGraphInstance instance = _builder.BuildInstance();
+        instance.Play("FullBody", new ClipPlayable(_builder.Bind(Wave)));
+        instance.Update(0.5f);
+
+        instance.SetTime("FullBody", 0.2f);
+        instance.Update(0);
+        PoseBuffer held = _builder.Copy(instance.Evaluate());
+        instance.SetTime("FullBody", 0.2f);
+        instance.Update(0.05f);
+        PoseBuffer played = instance.Evaluate();
+
+        ShouldMatch(held, _builder.Sample(Wave, 0.2f));
+        ShouldMatch(played, _builder.Sample(Wave, 0.25f));
+        instance.GetTime("FullBody").Should().BeApproximately(0.25f, 1e-6f);
+        instance.Cuts.Should().Be(2, "each set time is a cut");
+    }
+
+    [Fact]
     public void AnUnlinkedOutputAndAScopeWithNothingInItGiveTheRestPose()
     {
         PoseGraphTestsBuilder unlinked = new();

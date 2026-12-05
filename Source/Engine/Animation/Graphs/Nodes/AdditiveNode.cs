@@ -73,4 +73,9 @@ public sealed class AdditiveNode : PoseNode
             context.PassInside(Add, mask);
         }
     }
+
+    protected internal override void Report(NodeContext context, NodeReport report)
+    {
+        report.Summary = ReportText.Amount(Math.Clamp(context.Value(WeightPin), 0, 1));
+    }
 }

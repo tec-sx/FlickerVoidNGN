@@ -137,7 +137,11 @@
         <DataTemplate x:DataType="buildings:PlanLabelView">
           <Panel Width="320" Height="80">
             <Border Classes="planTag" Classes.drag="{Binding IsDrag}" HorizontalAlignment="Center" VerticalAlignment="Center">
-              <TextBlock Classes="title small" Text="{Binding Title}" />
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <PathIcon Classes="small" Data="{Binding Icon}" IsVisible="{Binding HasIcon}" />
+                <TextBlock Classes="title small" Text="{Binding Title}" />
+                <TextBlock Classes="faint small" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" />
+              </StackPanel>
             </Border>
           </Panel>
         </DataTemplate>

@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="using:FlickerVoid.Editor"
+             xmlns:characters="using:FlickerVoid.Editor.Assets.Characters"
+             x:Class="FlickerVoid.Editor.Assets.Characters.JointField"
+             x:Name="Field">
+  <!-- A joint row's value (board 2): the joint, which opens the joint picker, and the crosshair that picks it in the viewport. -->
+  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="2">
+    <Button x:Name="ChooseButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="6,2" Click="HandleChooseClick">
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <PathIcon Classes="small muted" Data="{x:Static shell:LucideIcons.Link}" />
+        <TextBlock Text="{Binding #Field.Shown}" Classes.faint="{Binding #Field.IsEmpty}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+      </StackPanel>
+      <Button.Flyout>
+        <Flyout Placement="BottomEdgeAlignedLeft">
+          <characters:JointPickerView DataContext="{Binding #Field.Picker}" Tapped="HandlePickerTapped" CanPickInViewport="True" PickInViewport="HandlePickInViewport" />
+        </Flyout>
+      </Button.Flyout>
+    </Button>
+    <ToggleButton Grid.Column="1" Classes="icon small" IsChecked="{Binding #Field.IsPicking}" ToolTip.Tip="Pick in the viewport" Click="HandlePickClick">
+      <PathIcon Data="{x:Static shell:LucideIcons.Crosshair}" />
+    </ToggleButton>
+  </Grid>
+</UserControl>

@@ -39,10 +39,27 @@ public sealed class CharacterOverlayTests
     }
 
     [Fact]
-    public void ASocketIsLabelledAtItsOffsetFromItsJointAndAnIkTargetAtTheLimbsEnd()
+    public void ADrivenTargetsWeightIsKeptBetweenNoneAndWholeAndIsNoneWithoutItsJointAsTheIkReadsIt()
+    {
+        _builder.File.Ik.Limbs["Arm.Right"] = new CharacterLimb { Root = "spine", End = "hand_r" };
+        _builder.File.Ik.AnimationDriven["Arm.Right"] = new CharacterDrivenTarget { Target = "hand_r", WeightFrom = DrivenWeight.Joint, Weight = "hand_r" };
+
+        _builder.Draw();
+
+        _builder.Overlay.Labels.Single(static label => label.Kind == CharacterLabelKind.Target).Note.Should().Be("weight 0.00", "the hand sits 0.4 to the -X");
+
+        _builder.File.Ik.AnimationDriven["Arm.Right"].Weight = "tail";
+        _builder.Draw();
+
+        _builder.Overlay.Labels.Single(static label => label.Kind == CharacterLabelKind.Target).Note.Should().Be("weight 0.00");
+    }
+
+    [Fact]
+    public void ASocketIsLabelledAtItsOffsetFromItsJointAndADrivenTargetWithTheWeightItsJointGives()
     {
         _builder.File.Sockets["Hand.Right"] = new CharacterSocket { Joint = "hand_r", Offset = new Vector3(0, 0, 0.1f) };
         _builder.File.Ik.Limbs["Arm.Right"] = new CharacterLimb { Root = "spine", End = "hand_r" };
+        _builder.File.Ik.AnimationDriven["Arm.Right"] = new CharacterDrivenTarget { Target = "hand_r", WeightFrom = DrivenWeight.Joint, Weight = "foot_l" };
 
         _builder.Draw();
 
@@ -50,13 +67,84 @@ public sealed class CharacterOverlayTests
         socket.Text.Should().Be("Hand.Right");
         socket.Point.Should().Be(new Vector3(-0.4f, 1.3f, 0.1f));
         CharacterLabel target = _builder.Overlay.Labels.Single(static label => label.Kind == CharacterLabelKind.Target);
-        target.Text.Should().Be("Arm.Right");
+        target.Text.Should().Be("hand_r");
+        target.Note.Should().Be("weight 0.10", "the weight joint's own offset along X");
         target.Point.Should().Be(new Vector3(-0.4f, 1.3f, 0));
 
         _builder.Overlay.ShowsSockets = false;
         _builder.Overlay.ShowsIkTargets = false;
         _builder.Draw();
         _builder.Overlay.Labels.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void TheChosenLimbIsDrawnFromItsRootToItsEndAndNamedWithItsSolverBesideItsMiddle()
+    {
+        _builder.Overlay.ShowsJoints = false;
+        _builder.Overlay.ShowsFootprints = false;
+        _builder.File.Ik.Limbs["Arm.Right"] = new CharacterLimb { Root = "pelvis", End = "hand_r", Solver = IkSolver.ThreeBone };
+        int unchosen = _builder.Draw().Vertices.Length;
+
+        _builder.Overlay.ChosenLimb = "Arm.Right";
+        int chosen = _builder.Draw().Vertices.Length;
+
+        unchosen.Should().Be(0);
+        chosen.Should().BeGreaterThan(0);
+        CharacterLabel limb = _builder.Overlay.Labels.Single(static label => label.Kind == CharacterLabelKind.Limb);
+        limb.Text.Should().Be("Arm.Right");
+        limb.Note.Should().Be("3-bone");
+        limb.Point.Should().Be(new Vector3(0, 1.3f, 0), "the spine, the middle of pelvis, spine and hand");
+    }
+
+    [Fact]
+    public void TheLookIsAFanOfItsLimitsAboutItsLastJointAndEachFootIsNamedWithWhatItDoes()
+    {
+        _builder.Overlay.ShowsJoints = false;
+        _builder.Overlay.ShowsFootprints = false;
+        _builder.File.Ik.Look.Joints["spine"] = 0.4f;
+        _builder.File.Ik.Look.Joints["head"] = 0.6f;
+        _builder.File.Ik.Limbs["Leg.Left"] = new CharacterLimb { Root = "pelvis", End = "foot_l" };
+        _builder.File.Ik.Feet.Left = "Leg.Left";
+        _builder.File.Ik.Feet.Pelvis = false;
+        int hidden = _builder.Draw().Vertices.Length;
+
+        _builder.Overlay.ShowsLook = true;
+        int shown = _builder.Draw().Vertices.Length;
+
+        hidden.Should().Be(0);
+        shown.Should().BeGreaterThan(0);
+        CharacterLabel look = _builder.Overlay.Labels.Single(static label => label.Kind == CharacterLabelKind.Look);
+        look.Text.Should().Be("Look");
+        look.Note.Should().Be("80° · 45°");
+        look.Point.Y.Should().BeApproximately(1.6f, 1e-5f);
+        CharacterLabel foot = _builder.Overlay.Labels.Single(static label => label.Kind == CharacterLabelKind.Feet);
+        foot.Text.Should().Be("Leg.Left");
+        foot.Note.Should().Be("lock · align");
+        foot.Point.X.Should().BeApproximately(0.1f, 1e-5f);
+    }
+
+    [Fact]
+    public void TheChosenChainIsNamedByItsJointsAndKindAndEachProxyByItsName()
+    {
+        _builder.Overlay.ShowsJoints = false;
+        _builder.Overlay.ShowsFootprints = false;
+        _builder.Overlay.ShowsJiggle = true;
+        _builder.File.Jiggle["Hair"] = new CharacterJiggle { Joints = ["spine", "head"], Kind = JiggleKind.HalfCone, ConeAngle = 30 };
+        _builder.File.Parts["Chest"] = new CharacterPart { Kind = CharacterPartKind.Proxy, Joint = "spine", Shape = ProxyShape.Sphere, Radius = 0.2f };
+        int unchosen = _builder.Draw().Vertices.Length;
+        bool named = _builder.Overlay.Labels.Any(static label => label.Kind == CharacterLabelKind.Chain);
+
+        _builder.Overlay.ChosenChain = "Hair";
+        int chosen = _builder.Draw().Vertices.Length;
+
+        named.Should().BeFalse();
+        chosen.Should().BeGreaterThan(unchosen, "the chosen chain's bones are drawn over");
+        CharacterLabel chain = _builder.Overlay.Labels.Single(static label => label.Kind == CharacterLabelKind.Chain);
+        chain.Text.Should().Be("2 joints");
+        chain.Note.Should().Be("half 30°");
+        CharacterLabel proxy = _builder.Overlay.Labels.Single(static label => label.Kind == CharacterLabelKind.Proxy);
+        proxy.Text.Should().Be("Chest");
+        proxy.Point.Should().Be(new Vector3(0.2f, 1.3f, 0), "beside the sphere, at its radius");
     }
 
     [Fact]
@@ -70,6 +158,26 @@ public sealed class CharacterOverlayTests
 
         lifted.Should().Be(2 * 4 * 6, "two outlines of four lines");
         planted.Should().Be(lifted + 6, "the planted one filled with two triangles");
+    }
+
+    [Fact]
+    public void EachFootTheFileNamesGetsItsLimbsEndMarkedAndAFootprintForelegsToo()
+    {
+        _builder.Overlay.ShowsJoints = false;
+        _builder.File.Ik.Limbs["Leg.Left"] = new CharacterLimb { Root = "pelvis", End = "foot_l" };
+        _builder.File.Ik.Limbs["Leg.Right"] = new CharacterLimb { Root = "pelvis", End = "foot_r" };
+        _builder.File.Ik.Limbs["Fore.Left"] = new CharacterLimb { Root = "spine", End = "head" };
+        _builder.File.Ik.Limbs["Fore.Right"] = new CharacterLimb { Root = "spine", End = "hand_r" };
+        _builder.File.Ik.Feet = new CharacterFeet { Left = "Leg.Left", Right = "Leg.Right", FrontLeft = "Fore.Left", FrontRight = "Fore.Right" };
+
+        int footprints = _builder.Draw().Vertices.Length;
+        _builder.Overlay.ShowsFootprints = false;
+        _builder.Overlay.ShowsLook = true;
+        _builder.Draw();
+
+        footprints.Should().Be(4 * 4 * 6, "four outlines of four lines");
+        _builder.Overlay.Labels.Where(static label => label.Kind == CharacterLabelKind.Feet).Select(static label => label.Text)
+            .Should().Equal("Leg.Left", "Leg.Right", "Fore.Left", "Fore.Right");
     }
 
     [Fact]

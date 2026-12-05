@@ -139,6 +139,7 @@ public sealed partial class MainWindowViewModel
             [AssetTypes.Mix] = asset => OpenData(asset.Path),
             [AssetTypes.Table] = asset => OpenTable(asset.Path),
             [AssetTypes.Flow] = asset => OpenFlow(asset.Path),
+            [AssetTypes.AnimationSetup] = asset => OpenSetup(asset.Path),
             [AssetTypes.Environment] = asset => OpenEnvironment(asset.Path),
             [AssetTypes.Code] = OpenCode,
             [AssetTypes.Vehicle] = asset => OpenCreation(asset.Path),
@@ -656,6 +657,16 @@ public sealed partial class MainWindowViewModel
                 OpenFlow(flow);
             }
         }
+
+        foreach (string setup in _openSetups.Keys.ToList())
+        {
+            if (IsPath(setup, fullPath))
+            {
+                OpenSetup(setup);
+            }
+        }
+
+        ReopenSetupsOf(fullPath);
     }
 
     private bool IsPath(string path, string fullPath)

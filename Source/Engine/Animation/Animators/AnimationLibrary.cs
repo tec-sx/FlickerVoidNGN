@@ -2,9 +2,12 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using FlickerVoid.Engine.Animation.BlendSpaces;
+using FlickerVoid.Engine.Animation.Characters;
 using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Animation.Graphs.Nodes;
+using FlickerVoid.Engine.Animation.Logic;
+using FlickerVoid.Engine.Animation.Procedural;
 using FlickerVoid.Engine.Animation.Serialization;
 using FlickerVoid.Engine.Animation.Skeletons;
 using FlickerVoid.Engine.Runtime.Content;
@@ -17,9 +20,9 @@ namespace FlickerVoid.Engine.Animation.Animators;
 /// <summary>
 /// Finds what characters play in the content by path, reading each the first time it is asked for: skeletons, the rigs baked
 /// beside skinned models, clips (a built <c>.fvclip</c>, or a model's take: <c>Fox.glb#Walk</c>, or <c>Fox.glb</c> for its first),
-/// blend spaces, setups, and what the characters of a setup on a mesh share. A change on disk to a file of any of these kinds
-/// forgets them all and counts a new <see cref="Version"/>, so characters are made again from the files as they are now. What
-/// can't be read is logged once and found as nothing.
+/// blend spaces, setups, character files, and what the characters of a setup on a mesh share. A change on disk to a file of any
+/// of these kinds forgets them all and counts a new <see cref="Version"/>, so characters are made again from the files as they
+/// are now. What can't be read is logged once and found as nothing.
 /// </summary>
 public sealed partial class AnimationLibrary : IAnimationAssets, IDisposable
 {
@@ -40,7 +43,12 @@ public sealed partial class AnimationLibrary : IAnimationAssets, IDisposable
     private readonly Dictionary<string, Clip?> _clips = new(StringComparer.Ordinal);
     private readonly Dictionary<string, BlendSpace?> _blendSpaces = new(ContentManager.PathComparer);
     private readonly Dictionary<string, PoseGraphFile?> _setupFiles = new(ContentManager.PathComparer);
+    private readonly Dictionary<string, PoseGraphFile> _usedSetups = new(ContentManager.PathComparer);
     private readonly Dictionary<SetupKey, CharacterSetup?> _setups = [];
+    private readonly Dictionary<string, CharacterFile?> _characters = new(ContentManager.PathComparer);
+    private readonly Dictionary<string, CharacterFile> _usedCharacters = new(ContentManager.PathComparer);
+    private readonly Dictionary<string, MotionMapFile?> _motionMaps = new(ContentManager.PathComparer);
+    private readonly CharacterFiles _characterFiles;
 
     /// <summary>A library over the content, reading setups with <paramref name="types"/>; without them, only animators without a setup play.</summary>
     public AnimationLibrary(IContentManager content, DataTypes? types, ILogger logger)
@@ -48,6 +56,7 @@ public sealed partial class AnimationLibrary : IAnimationAssets, IDisposable
         _content = content;
         _types = types;
         _logger = logger;
+        _characterFiles = new CharacterFiles(content);
         _content.Changed += HandleChanged;
     }
 
@@ -109,6 +118,50 @@ public sealed partial class AnimationLibrary : IAnimationAssets, IDisposable
     public void Dispose()
     {
         _content.Changed -= HandleChanged;
+    }
+
+    /// <summary>The character file with everything it extends beneath it, or null, logged once, when it can't be found or read.</summary>
+    public CharacterFile? FindCharacter(string path)
+    {
+        if (_usedCharacters.TryGetValue(path, out CharacterFile? used))
+        {
+            return used;
+        }
+
+        if (!_characters.TryGetValue(path, out CharacterFile? file))
+        {
+            file = ReadCharacter(path);
+            _characters[path] = file;
+        }
+
+        return file;
+    }
+
+    /// <summary>The procedural set-up of the character file on the setup's body; what the file names that the body lacks is logged the first time.</summary>
+    internal CharacterRig FindRig(string path, CharacterFile file, CharacterSetup setup)
+    {
+        CharacterRig rig = setup.FindRig(path, file, out bool made);
+        if (made)
+        {
+            foreach (string problem in rig.Problems)
+            {
+                LogRigProblem(path, problem);
+            }
+        }
+
+        return rig;
+    }
+
+    /// <summary>The motion map, or null, logged once, when it can't be found or read.</summary>
+    public MotionMapFile? FindMotions(string path)
+    {
+        if (!_motionMaps.TryGetValue(path, out MotionMapFile? map))
+        {
+            map = ReadMotions(path);
+            _motionMaps[path] = map;
+        }
+
+        return map;
     }
 
     /// <summary>What every mesh of the model playing its rig's own takes shares; null for a model without a rig.</summary>
@@ -216,8 +269,45 @@ public sealed partial class AnimationLibrary : IAnimationAssets, IDisposable
         return new CharacterSetup(graph, binding, this);
     }
 
+    /// <summary>
+    /// Plays <paramref name="file"/> under the setup's path in place of the content's, as the setup editor previews edits not saved;
+    /// the characters playing it are made again on their next frame, and so they are each time it is given again.
+    /// </summary>
+    public void UseSetup(string path, PoseGraphFile file)
+    {
+        _usedSetups[path] = file;
+        _setups.Clear();
+        Version++;
+    }
+
+    /// <summary>
+    /// Plays <paramref name="file"/> (read with what it extends) under the character file's path in place of the content's, as the
+    /// Character Tool previews edits not saved, or the content's again for null; the characters playing it are made again on their
+    /// next frame, and so they are each time it is given again.
+    /// </summary>
+    public void UseCharacter(string path, CharacterFile? file)
+    {
+        if (file is null)
+        {
+            _usedCharacters.Remove(path);
+        }
+        else
+        {
+            _usedCharacters[path] = file;
+        }
+
+        _characters.Clear();
+        _setups.Clear();
+        Version++;
+    }
+
     private PoseGraphFile? FindSetupFile(string path)
     {
+        if (_usedSetups.TryGetValue(path, out PoseGraphFile? used))
+        {
+            return used;
+        }
+
         if (!_setupFiles.TryGetValue(path, out PoseGraphFile? file))
         {
             file = ReadSetupFile(path);
@@ -247,6 +337,39 @@ public sealed partial class AnimationLibrary : IAnimationAssets, IDisposable
             JsonObject json = node as JsonObject ?? throw new InvalidDataException($"{path} holds no pose graph.");
             return PoseGraphFile.Read(path, json, types);
         });
+    }
+
+    private MotionMapFile? ReadMotions(string path)
+    {
+        string? fullPath = FindFile(path);
+        if (fullPath is null)
+        {
+            return null;
+        }
+
+        return Read(path, fullPath, stream =>
+        {
+            MotionMapFile? map = JsonSerializer.Deserialize(stream, AnimationJsonContext.Default.MotionMapFile);
+            return map ?? throw new InvalidDataException($"{path} holds no motion map.");
+        });
+    }
+
+    private CharacterFile? ReadCharacter(string path)
+    {
+        if (FindFile(path) is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return _characterFiles.Read(path);
+        }
+        catch (Exception exception) when (exception is InvalidDataException or JsonException or IOException)
+        {
+            LogUnreadable(path, exception.Message);
+            return null;
+        }
     }
 
     private Skeleton? ReadSkeleton(string path)
@@ -353,9 +476,16 @@ public sealed partial class AnimationLibrary : IAnimationAssets, IDisposable
             || fullPath.EndsWith(SkeletonFile.Extension, StringComparison.OrdinalIgnoreCase);
         bool blendSpace = fullPath.EndsWith(BlendSpaceFile.Extension, StringComparison.OrdinalIgnoreCase);
         bool setup = fullPath.EndsWith(PoseGraphFile.Extension, StringComparison.OrdinalIgnoreCase);
-        if (!clip && !body && !blendSpace && !setup)
+        bool character = fullPath.EndsWith(CharacterFile.Extension, StringComparison.OrdinalIgnoreCase);
+        bool motions = fullPath.EndsWith(MotionMapFile.Extension, StringComparison.OrdinalIgnoreCase);
+        if (!clip && !body && !blendSpace && !setup && !character && !motions)
         {
             return;
+        }
+
+        if (motions)
+        {
+            _motionMaps.Clear();
         }
 
         // What was read from a file of another kind stays: an edited blend space reads none of its clips again.
@@ -376,6 +506,12 @@ public sealed partial class AnimationLibrary : IAnimationAssets, IDisposable
             _setupFiles.Clear();
         }
 
+        // A character file may be extended by others, so every one is read again.
+        if (character)
+        {
+            _characters.Clear();
+        }
+
         _blendSpaces.Clear();
         _setups.Clear();
         Version++;
@@ -392,6 +528,9 @@ public sealed partial class AnimationLibrary : IAnimationAssets, IDisposable
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "{Setup} has no scope {Scope}, so nothing plays there.")]
     private partial void LogUnknownScope(string setup, string scope);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Character}: {Problem}")]
+    private partial void LogRigProblem(string character, string problem);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "{Path} can't be found, so nothing plays from it.")]
     private partial void LogMissing(string path);
