@@ -3,6 +3,7 @@ using System.Numerics;
 using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Playables;
 using FlickerVoid.Engine.Animation.Poses;
+using FlickerVoid.Engine.Animation.Procedural;
 using FlickerVoid.Engine.Animation.Skeletons;
 using FlickerVoid.Engine.Gameplay.Tags;
 
@@ -27,7 +28,9 @@ public sealed class PoseGraphInstance
     private readonly Dictionary<string, float> _extra = new(StringComparer.Ordinal);
     private readonly ScopeState[] _scopes;
     private readonly PoseBuffer?[] _held;
+    private readonly object?[] _states;
     private PoseBuffer? _holding;
+    private ModelPose? _model;
     private bool _changed = true;
     private readonly List<Tag> _tags = [];
     private readonly List<PassedClipEvent> _events = new(8);
@@ -63,6 +66,7 @@ public sealed class PoseGraphInstance
         _parameters = [.. graph.ParameterValues];
         _scopes = new ScopeState[graph.Scopes.Count];
         _held = new PoseBuffer?[graph.Scopes.Count];
+        _states = new object?[graph.NodeCount];
     }
 
     public PoseGraph Graph => _graph;
@@ -97,6 +101,12 @@ public sealed class PoseGraphInstance
     /// </summary>
     public JointTransform RootMotion { get; private set; } = JointTransform.Identity;
 
+    /// <summary>The character's procedural set-up on the graph's body, which the procedural nodes read; null leaves them doing nothing.</summary>
+    public CharacterRig? Rig { get; set; }
+
+    /// <summary>What the character's procedural nodes read from the world this frame, and leave for the next.</summary>
+    public ProceduralInputs Inputs { get; } = new();
+
     /// <summary>The clips' events the last update passed, in the order it passed them.</summary>
     public IReadOnlyList<PassedClipEvent> Events => _events;
 
@@ -104,6 +114,9 @@ public sealed class PoseGraphInstance
     internal int FrameLod => _frameLod;
 
     internal PoseBuffer Scratch { get; }
+
+    /// <summary>The pose seen in the skeleton's space, which one procedural node at a time reads and changes.</summary>
+    internal ModelPose Model => _model ??= new ModelPose(_graph.Body.Skeleton);
 
     internal PoseBuffer PlayableScratch { get; }
 
@@ -354,6 +367,7 @@ public sealed class PoseGraphInstance
         }
 
         snapshot.Memory.CopyTo(_memory, 0);
+        Array.Clear(_states);
         snapshot.Values.CopyTo(_values, 0);
         snapshot.Active.CopyTo(_active, 0);
         snapshot.Reads.CopyTo(_reads, 0);
@@ -549,6 +563,22 @@ public sealed class PoseGraphInstance
             scope.Previous = null;
             scope.PreviousState = default;
         }
+    }
+
+    /// <summary>Replaces how this update moves the character, as a warp does from its node's update.</summary>
+    internal void SetRootMotion(in JointTransform motion) => RootMotion = motion;
+
+    /// <summary>The node's own object for this character, made the first time it is asked for and dropped when a snapshot is restored.</summary>
+    internal T GetState<T>(int node, Func<T> create)
+        where T : class
+    {
+        if (_states[node] is not T state)
+        {
+            state = create();
+            _states[node] = state;
+        }
+
+        return state;
     }
 
     internal void AddRootMotion(in JointTransform motion)

@@ -1,0 +1,71 @@
+using System.Numerics;
+
+using FlickerVoid.Engine.Animation.Skeletons;
+
+namespace FlickerVoid.Engine.Animation.Procedural;
+
+/// <summary>
+/// What one character's procedural nodes read from the world each frame, in its skeleton's space: its place, how it moves, the
+/// targets the game and its timelines name, the ground under its feet, the impulses started and the warp windows open; and what
+/// they leave for the next frame, such as where its feet were.
+/// </summary>
+public sealed class ProceduralInputs
+{
+    public const int Left = 0;
+
+    public const int Right = 1;
+
+    private readonly Dictionary<string, RigTarget> _targets = new(StringComparer.Ordinal);
+    private JointTransform _place = JointTransform.Identity;
+    private JointTransform _back = JointTransform.Identity;
+
+    /// <summary>Where the skeleton's space sits in the world: the character's position, rotation and scale.</summary>
+    public JointTransform Place
+    {
+        get => _place;
+        set
+        {
+            _place = value;
+            _back = value.Inverse();
+        }
+    }
+
+    /// <summary>How fast the character moves, in its skeleton's space and units a second.</summary>
+    public Vector3 Velocity { get; set; }
+
+    /// <summary>How fast the character turns about its up axis, in radians a second, positive to its left.</summary>
+    public float TurnRate { get; set; }
+
+    public IReadOnlyDictionary<string, RigTarget> Targets => _targets;
+
+    /// <summary>The ground found under each foot this frame, <see cref="Left"/> and <see cref="Right"/>.</summary>
+    public GroundHit[] Ground { get; } = new GroundHit[2];
+
+    /// <summary>Where each foot was when the last pose was worked out, in skeleton space, for the rays of the next frame.</summary>
+    public Vector3[] Feet { get; } = new Vector3[2];
+
+    /// <summary>Whether <see cref="Feet"/> holds feet worked out by a feet node.</summary>
+    public bool HasFeet { get; set; }
+
+    public List<StartedImpulse> Impulses { get; } = [];
+
+    public List<LiveWarp> Warps { get; } = [];
+
+    public void SetTarget(string name, in RigTarget target) => _targets[name] = target;
+
+    public void ClearTargets() => _targets.Clear();
+
+    public bool TryGetTarget(string name, out RigTarget target) => _targets.TryGetValue(name, out target);
+
+    /// <summary>A point of the world in the skeleton's space.</summary>
+    public Vector3 ToSkeleton(Vector3 world) => _back.TransformPoint(world);
+
+    /// <summary>A point of the skeleton's space in the world.</summary>
+    public Vector3 ToWorld(Vector3 point) => _place.TransformPoint(point);
+
+    /// <summary>A rotation of the world in the skeleton's space.</summary>
+    public Quaternion ToSkeleton(Quaternion world) => Quaternion.Normalize(_back.Rotation * world);
+
+    /// <summary>A direction of the world in the skeleton's space, its length kept.</summary>
+    public Vector3 DirectionToSkeleton(Vector3 world) => Vector3.Transform(world, _back.Rotation);
+}

@@ -1,4 +1,5 @@
 using FlickerVoid.Engine.Animation.Poses;
+using FlickerVoid.Engine.Animation.Procedural;
 using FlickerVoid.Engine.Animation.Skeletons;
 using FlickerVoid.Engine.Gameplay.Tags;
 
@@ -40,6 +41,22 @@ public readonly struct NodeContext
     /// <summary>The node's own floats, kept by the character from frame to frame.</summary>
     public Span<float> Memory => _instance.GetMemory(_node);
 
+    /// <summary>The character's procedural set-up on the body; null when it has none, and the procedural nodes pass their pose on.</summary>
+    public CharacterRig? Rig => _instance.Rig;
+
+    /// <summary>What the character's procedural nodes read from the world this frame.</summary>
+    public ProceduralInputs Inputs => _instance.Inputs;
+
+    /// <summary>The pose seen in the skeleton's space, shared by the character's procedural nodes one at a time.</summary>
+    public ModelPose Model => _instance.Model;
+
+    /// <summary>How this update moves the character; a node's update may replace it, as a warp does.</summary>
+    public JointTransform RootMotion
+    {
+        get => _instance.RootMotion;
+        set => _instance.SetRootMotion(value);
+    }
+
     /// <summary>For a node run once per pose input, the input it runs after; otherwise -1.</summary>
     internal int Part { get; }
 
@@ -70,6 +87,10 @@ public readonly struct NodeContext
 
     /// <summary>The value of the parameter in the slot <see cref="GraphCompileContext.AddParameter"/> gave.</summary>
     public float Parameter(int slot) => _instance.GetParameter(slot);
+
+    /// <summary>The node's own object for this character, made by <paramref name="create"/> the first time.</summary>
+    public T State<T>(Func<T> create)
+        where T : class => _instance.GetState(_node, create);
 
     /// <summary>Writes the pose at the pin into the output, unless the output is already its buffer.</summary>
     public void CopyToOutput(int pin)
