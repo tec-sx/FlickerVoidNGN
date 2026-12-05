@@ -85,7 +85,8 @@ public sealed class ModelPreview : IModelPreview, IDisposable
         _camera = _game.World.Create(new Transform(), new Camera());
         try
         {
-            _device = new VulkanGraphicsDevice(new GraphicsDeviceOptions(), loggerFactory);
+            GraphicsDeviceOptions options = new();
+            _device = new VulkanGraphicsDevice(options, loggerFactory);
         }
         catch
         {

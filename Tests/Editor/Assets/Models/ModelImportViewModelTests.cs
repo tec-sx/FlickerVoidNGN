@@ -413,6 +413,44 @@ public sealed class ModelImportViewModelTests : IDisposable
     }
 
     [Fact]
+    public void CancellingAReimportOfAModelGoneFromTheContentKeepsWhereItWasImportedFrom()
+    {
+        AssetBrowserViewModel browser = _builder.Build();
+        string fox = _builder.WriteOutside("Fox.glb", static model => model.WithJoints());
+        ModelImportViewModelTestsBuilder.Import(browser, "", fox).Confirm();
+        browser.SelectedAsset = browser.Assets[0];
+        _builder.Delete("Fox.glb");
+
+        browser.Reimport();
+        browser.ModelImport!.Cancel();
+
+        _builder.Exists("Fox.glb").Should().BeFalse();
+        _builder.ReadText(ImportSources.FileName).Should().Contain("Fox.glb");
+    }
+
+    [Fact]
+    public void ManyTakesAreSearchedByName()
+    {
+        AssetBrowserViewModel browser = _builder.Build();
+        string pack = _builder.WriteOutside("Pack.glb", static model =>
+        {
+            model.WithJoints();
+            for (int take = 0; take < 14; take++)
+            {
+                model.WithTake($"Walk {take}", 1);
+            }
+
+            model.WithTake("Run", 1);
+        });
+        ModelImportItemViewModel item = ModelImportViewModelTestsBuilder.Import(browser, "", pack).Selected!;
+
+        item.TakesSearch = "run";
+
+        item.HasManyTakes.Should().BeTrue();
+        item.ShownTakes.Select(static take => take.Name).Should().Equal("Run");
+    }
+
+    [Fact]
     public void ConfirmingAReimportKeepsTheNewCopy()
     {
         AssetBrowserViewModel browser = _builder.Build();
@@ -507,6 +545,43 @@ public sealed class ModelImportViewModelTests : IDisposable
         preview.Received(1).Render(Arg.Is<ModelPreviewView>(static view => view.Model == "Fox.glb" && view.Take == "Walk" && view.ShowsSkeleton && view.ShowsMesh), 0.1f, 40, 20);
         preview.Received(1).Render(Arg.Is<ModelPreviewView>(static view => !view.ShowsSkeleton), 0, 40, 20);
         popup.PreviewPixels.Should().Equal(ModelImportViewModelTestsBuilder.PreviewPixels);
+    }
+
+    [Fact]
+    public void DrawsAStillPreviewAgainOnlyTwiceASecond()
+    {
+        AssetBrowserViewModel browser = _builder.Build();
+        IModelPreview preview = _builder.WithPreview(browser);
+        string fox = _builder.WriteOutside("Fox.glb", static model => model.WithJoints());
+        ModelImportViewModel popup = ModelImportViewModelTestsBuilder.Import(browser, "", fox);
+        popup.Selected!.IsPlaying = false;
+        popup.Selected.Turns = false;
+
+        popup.Tick(0.1f, 40, 20);
+        popup.Tick(0.1f, 40, 20);
+        popup.Tick(0.1f, 40, 20);
+        int still = preview.ReceivedCalls().Count();
+        popup.Tick(0.4f, 40, 20);
+
+        still.Should().Be(1);
+        preview.ReceivedCalls().Should().HaveCount(2);
+    }
+
+    [Fact]
+    public void ClearsThePreviewOfAModelWithAProblem()
+    {
+        AssetBrowserViewModel browser = _builder.Build();
+        _builder.WithPreview(browser);
+        string fox = _builder.WriteOutside("Fox.glb", static model => model.WithJoints());
+        ModelImportViewModel popup = ModelImportViewModelTestsBuilder.Import(browser, "", fox);
+        popup.Tick(0.1f, 40, 20);
+
+        ContentBuildProblem failure = new(popup.Selected!.Path, "Can't be read.");
+        ContentBuildStatus failed = new(null, 0, 0, [failure]);
+        popup.Selected.ShowBuild(failed);
+        popup.Tick(0.1f, 40, 20);
+
+        popup.PreviewPixels.Should().BeNull();
     }
 
     [Fact]

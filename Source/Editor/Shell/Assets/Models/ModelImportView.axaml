@@ -23,7 +23,7 @@
       </Border>
       <Border DockPanel.Dock="Top" Classes="importFiles">
         <timelines:ButtonGroup Classes="chips" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}"
-                               ToolTip.Tip="The models of the import; the chosen one's settings show below.">
+                               ToolTip.Tip="Models">
           <timelines:ButtonGroup.ItemsPanel>
             <ItemsPanelTemplate>
               <WrapPanel />
@@ -200,11 +200,13 @@
               </MenuFlyout>
             </controls:PanelCard.Menu>
             <StackPanel>
-              <ItemsControl ItemsSource="{Binding Takes}">
+              <controls:SearchBox Classes="row" PlaceholderText="Search takes" Text="{Binding TakesSearch}" IsVisible="{Binding HasManyTakes}" />
+              <ScrollViewer MaxHeight="264" HorizontalScrollBarVisibility="Disabled">
+              <ItemsControl ItemsSource="{Binding ShownTakes}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate DataType="models:ModelTakeRow">
                     <Grid Classes="takeRow" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6"
-                          ToolTip.Tip="Kept: a clip is written for it. Left out: its rig leaves it out.">
+                          ToolTip.Tip="Keep take">
                       <CheckBox IsChecked="{Binding IsKept}" MinWidth="0" VerticalAlignment="Center" />
                       <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                       <TextBlock Grid.Column="2" Text="{Binding Length}" Classes="muted" VerticalAlignment="Center" />
@@ -212,7 +214,8 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-              <controls:PanelRow Label="Clips in" ToolTip.Tip="The folder a clip is written into for each kept take that has none; empty writes none.">
+              </ScrollViewer>
+              <controls:PanelRow Label="Clips in" ToolTip.Tip="Clips folder">
                 <TextBox Text="{Binding ClipsFolder}">
                   <TextBox.InnerRightContent>
                     <Button x:Name="ClipsFolderButton" Classes="icon" Margin="0,0,1,0" ToolTip.Tip="Choose a folder of the content">

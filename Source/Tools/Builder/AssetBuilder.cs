@@ -1,5 +1,6 @@
 using FlickerVoid.Tools.Builder.Caching;
 using FlickerVoid.Tools.Builder.Importing;
+using FlickerVoid.Tools.Builder.Textures;
 
 namespace FlickerVoid.Tools.Builder;
 
@@ -63,6 +64,12 @@ public sealed class AssetBuilder(IReadOnlyList<IAssetImporter> importers)
 
         List<string> removed = RemoveDeleted(cache, sourcePaths, output);
         cache.Save();
+        if (stale.Count > 0)
+        {
+            string textureCache = Path.Combine(output, AssetImportContext.TextureCacheFolder);
+            TextureCache.Prune(textureCache, DateTime.UtcNow);
+        }
+
         return new BuildReport(built, skipped, failed, removed);
     }
 

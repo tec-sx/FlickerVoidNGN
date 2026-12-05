@@ -124,6 +124,9 @@ internal sealed class ModelImportViewModelTestsBuilder : IDisposable
 
     public bool Exists(string path) => File.Exists(Path.Combine(_content, path));
 
+    /// <summary>Deletes a file from the content's source folder, as one gone outside the editor.</summary>
+    public void Delete(string path) => File.Delete(Path.Combine(_content, path));
+
     public byte[] ReadBytes(string path) => File.ReadAllBytes(Path.Combine(_content, path));
 
     public ModelImportSettings ReadSettings(string modelPath)

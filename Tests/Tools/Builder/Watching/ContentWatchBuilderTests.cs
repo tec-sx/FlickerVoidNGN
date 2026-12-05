@@ -41,6 +41,19 @@ public sealed class ContentWatchBuilderTests : IDisposable
     }
 
     [Fact]
+    public void StartsIdleSoAnEarlierSessionsStatusIsGone()
+    {
+        ContentBuildProblem problem = new("Notes/Hello.txt", "The file asks to fail.");
+        ContentBuildStatus earlier = new("Notes/Hello.txt", 1, 3, [problem]);
+
+        _builder.WithSource("Notes/Hello.txt", "hello").WithStatus(earlier).Build();
+
+        ContentBuildStatus status = _builder.ReadStatus();
+        status.IsBuilding.Should().BeFalse();
+        status.Failed.Should().BeEmpty();
+    }
+
+    [Fact]
     public void BuildsNothingWhileNoSourceChanges()
     {
         _builder.WithSource("Notes/Hello.txt", "hello").Build();

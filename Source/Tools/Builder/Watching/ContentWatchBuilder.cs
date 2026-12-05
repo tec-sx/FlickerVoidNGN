@@ -7,7 +7,7 @@ namespace FlickerVoid.Tools.Builder.Watching;
 /// <summary>
 /// Watches source content folders and builds a folder again once a file in it was saved and its writes have settled, so a
 /// running game sees the built file change; the build cache keeps it to the files that changed. Given the content root, it
-/// writes what it builds and what failed there (<see cref="ContentBuildStatus"/>) for the editor to show.
+/// writes what it builds and what failed there (<see cref="ContentBuildStatus"/>) for the editor to show, starting idle.
 /// </summary>
 public sealed class ContentWatchBuilder : IDisposable
 {
@@ -20,6 +20,7 @@ public sealed class ContentWatchBuilder : IDisposable
     private readonly List<ContentBuildFolder> _ready = [];
     private readonly string? _contentRoot;
     private readonly SortedDictionary<string, string> _failed = new(StringComparer.Ordinal);
+    private bool _unwritten;
 
     public ContentWatchBuilder(AssetBuilder builder, IReadOnlyList<ContentBuildFolder> folders, string? contentRoot = null)
     {
@@ -39,6 +40,8 @@ public sealed class ContentWatchBuilder : IDisposable
             watcher.EnableRaisingEvents = true;
             _watchers.Add(watcher);
         }
+
+        WriteStatus(null, 0, 0);
     }
 
     /// <summary>Builds each folder whose writes have settled and returns their reports; call it in a loop.</summary>
@@ -53,7 +56,7 @@ public sealed class ContentWatchBuilder : IDisposable
             reports.Add(report);
         }
 
-        if (_ready.Count > 0)
+        if (_ready.Count > 0 || _unwritten)
         {
             WriteStatus(null, 0, 0);
         }
@@ -126,10 +129,12 @@ public sealed class ContentWatchBuilder : IDisposable
         try
         {
             status.Write(_contentRoot);
+            _unwritten = false;
         }
-        catch (IOException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // The editor reading it at that moment on Windows; the next write tells it.
+            // The editor reading it at that moment on Windows: the next call writes it again.
+            _unwritten = true;
         }
     }
 

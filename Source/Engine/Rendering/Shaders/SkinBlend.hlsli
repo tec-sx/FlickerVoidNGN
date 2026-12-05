@@ -139,8 +139,10 @@ void SkinVertex(ByteAddressBuffer joints, ByteAddressBuffer skins, uint vertex, 
         {
             float weight = weights[slot] * normalizer;
             float3 scale = joints.Load<float4>(input.ScalesOffset + (indices[slot] * 16)).xyz;
+            // A joint scaled to nothing hides its vertices; its normals keep their way rather than dividing by zero.
+            float3 safeScale = select(abs(scale) < 1e-6, 1.0, scale);
             scaledPosition += weight * scale * position;
-            scaledNormal += weight * normal / scale;
+            scaledNormal += weight * normal / safeScale;
         }
     }
 

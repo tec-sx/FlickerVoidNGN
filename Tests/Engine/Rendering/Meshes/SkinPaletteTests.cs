@@ -7,7 +7,7 @@ namespace FlickerVoid.Engine.Rendering.Tests.Meshes;
 
 public sealed class SkinPaletteTests
 {
-    private readonly SkinPalette _palette = new();
+    private readonly SkinPalette _palette = new SkinPaletteTestsBuilder().Build();
 
     [Fact]
     public void ReservesEachMeshsJointsOneAfterAnother()

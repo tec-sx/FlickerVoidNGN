@@ -211,14 +211,36 @@ internal sealed class MeshLibrary : IDisposable
         {
             morphsAt = (uint)morphsOffset;
             int deltasOffset = morphsOffset + sizeof(uint) + startsBytes;
-            BitConverter.TryWriteBytes(data.AsSpan(morphsOffset), (uint)deltasOffset);
-            MemoryMarshal.AsBytes(morphs.Starts.AsSpan()).CopyTo(data.AsSpan(morphsOffset + sizeof(uint)));
-            MemoryMarshal.AsBytes(morphs.Deltas.AsSpan()).CopyTo(data.AsSpan(deltasOffset));
+            Span<byte> header = data.AsSpan(morphsOffset);
+            BitConverter.TryWriteBytes(header, (uint)deltasOffset);
+            ReadOnlySpan<byte> starts = MemoryMarshal.AsBytes(morphs.Starts.AsSpan());
+            Span<byte> startsAt = data.AsSpan(morphsOffset + sizeof(uint));
+            starts.CopyTo(startsAt);
+            ReadOnlySpan<byte> deltas = MemoryMarshal.AsBytes(morphs.Deltas.AsSpan());
+            Span<byte> deltasAt = data.AsSpan(deltasOffset);
+            deltas.CopyTo(deltasAt);
         }
 
         BufferDescription description = new(data.Length, BufferUsage.ShaderRead) { Name = $"{name} skin" };
         IBuffer buffer = _device.CreateBuffer(description, data);
         int jointCount = skin.CountJoints();
-        return new GpuSkin(buffer, skin.Influences, skin.Method, (uint)blendsOffset, jointCount) { MorphsOffset = morphsAt };
+        int morphCount = CountMorphs(morphs);
+        return new GpuSkin(buffer, skin.Influences, skin.Method, (uint)blendsOffset, jointCount) { MorphsOffset = morphsAt, MorphCount = morphCount };
+    }
+
+    private static int CountMorphs(MorphData? morphs)
+    {
+        int count = 0;
+        if (morphs is null)
+        {
+            return count;
+        }
+
+        foreach (MorphDelta delta in morphs.Deltas)
+        {
+            count = Math.Max(count, delta.Morph + 1);
+        }
+
+        return count;
     }
 }

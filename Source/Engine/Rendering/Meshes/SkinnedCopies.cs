@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 using FlickerVoid.Engine.Graphics.Buffers;
@@ -125,14 +126,38 @@ internal sealed class SkinnedCopies(IGraphicsDevice device) : IDisposable
         }
 
         buffer?.Dispose();
-        long capacity = (long)BitOperations.RoundUpToPowerOf2((uint)Math.Max(size, CopySize));
+        int least = Math.Max(size, CopySize);
+        long capacity = (long)BitOperations.RoundUpToPowerOf2((uint)least);
         BufferDescription description = new(capacity, BufferUsage.ShaderRead, MemoryLocation.Upload) { Name = $"Skinned copies {slot}" };
         buffer = device.CreateBuffer(description);
         _buffers[slot] = buffer;
         return buffer;
     }
 
-    private readonly record struct Key(GpuMeshPart Part, GpuMaterial Material, Vector3? Outline, MeshFlags Flags, int MaxWeights);
+    /// <summary>A gathering's part by reference, as a record compares and hashes every member, its material, outline, flags and weights.</summary>
+    private readonly struct Key(GpuMeshPart part, GpuMaterial material, Vector3? outline, MeshFlags flags, int maxWeights) : IEquatable<Key>
+    {
+        private readonly GpuMeshPart _part = part;
+        private readonly GpuMaterial _material = material;
+        private readonly Vector3? _outline = outline;
+        private readonly MeshFlags _flags = flags;
+        private readonly int _maxWeights = maxWeights;
+
+        public bool Equals(Key other)
+        {
+            bool same = ReferenceEquals(_part, other._part) && _material.Equals(other._material);
+            return same && _outline == other._outline && _flags == other._flags && _maxWeights == other._maxWeights;
+        }
+
+        public override bool Equals(object? obj) => obj is Key other && Equals(other);
+
+        public override int GetHashCode()
+        {
+            int part = RuntimeHelpers.GetHashCode(_part);
+            int material = RuntimeHelpers.GetHashCode(_material.Parameters);
+            return HashCode.Combine(part, material, _outline, _flags, _maxWeights);
+        }
+    }
 
     /// <summary>
     /// The copies of one part in one material, outline, flags and most weights this frame: those seen, those not, and the box

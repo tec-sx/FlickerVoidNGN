@@ -86,14 +86,15 @@ public sealed class CrowdSystem : ISystem<GameTime>
     {
     }
 
-    // Walks a fox forward at its pace, turning it back where it would leave the square.
+    // Walks a fox forward at its pace, turning it back where it would leave the square; one left outside a shrunk square walks back in.
     private void Step(Entity walker, float seconds)
     {
         float pace = _world.Get<Animator>(walker).Speed;
         ref Transform transform = ref _world.Get<Transform>(walker);
         Vector3 forward = Vector3.Transform(Vector3.UnitZ, transform.Rotation);
-        Vector3 next = transform.Position + (forward * (Speed * pace * seconds));
-        if (MathF.Abs(next.X) > _half || MathF.Abs(next.Z) > _half)
+        Vector3 now = transform.Position;
+        Vector3 next = now + (forward * (Speed * pace * seconds));
+        if (Leaves(next.X, now.X) || Leaves(next.Z, now.Z))
         {
             Quaternion back = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI);
             Quaternion turned = transform.Rotation * back;
@@ -103,6 +104,8 @@ public sealed class CrowdSystem : ISystem<GameTime>
 
         transform.Position = next;
     }
+
+    private bool Leaves(float next, float now) => MathF.Abs(next) > _half && MathF.Abs(next) > MathF.Abs(now);
 
     // Adds or removes foxes to match the count, gives the full ones their own buffers and frames the square.
     private void Resize()

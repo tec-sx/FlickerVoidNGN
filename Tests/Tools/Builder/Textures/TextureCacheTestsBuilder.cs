@@ -24,6 +24,28 @@ internal sealed class TextureCacheTestsBuilder : IDisposable
         return rgba;
     }
 
+    /// <summary>Makes the cache's entries look last read that long ago.</summary>
+    public void AgeEntries(TimeSpan age)
+    {
+        DateTime then = DateTime.UtcNow - age;
+        foreach (string path in Directory.GetFiles(_folder))
+        {
+            File.SetLastWriteTimeUtc(path, then);
+        }
+    }
+
+    /// <summary>Cuts every entry short, as a builder stopped halfway through writing would leave it.</summary>
+    public void TruncateEntries()
+    {
+        foreach (string path in Directory.GetFiles(_folder, "*.dds"))
+        {
+            using FileStream stream = new(path, FileMode.Open, FileAccess.Write);
+            stream.SetLength(10);
+        }
+    }
+
+    public void Prune() => TextureCache.Prune(_folder, DateTime.UtcNow);
+
     public int CountEntries() => Directory.Exists(_folder) ? Directory.GetFiles(_folder, "*.dds").Length : 0;
 
     public void Dispose()

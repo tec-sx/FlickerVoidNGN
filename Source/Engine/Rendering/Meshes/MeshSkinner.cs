@@ -47,11 +47,12 @@ internal sealed class MeshSkinner : IDisposable
     /// Returns the vertex buffers each part of the entity's model should be drawn from, now and in the frame before, queuing its
     /// skinned parts in the pose the palette holds for it unless they already hold that pose: the posed ones for skinned parts,
     /// its own for the rest. A mesh posed for the first time, or again after frames unseen, was in this pose before too. Returns
-    /// null when the pose is missing or has fewer joints than the model's skins name, so the mesh draws in its bind pose.
+    /// null when the pose is missing or has fewer joints or morph weights than the model's skins name, so the mesh draws in its
+    /// bind pose.
     /// </summary>
     public PosedVertices? Pose(int entity, GpuModel model, SkinPalette palette, JointBuffers joints, SkinLevel skinned)
     {
-        if (!palette.TryGet(entity, out SkinPose pose) || pose.JointCount < model.JointCount)
+        if (!palette.TryGet(entity, out SkinPose pose) || !Fits(pose, model))
         {
             return null;
         }
@@ -64,7 +65,7 @@ internal sealed class MeshSkinner : IDisposable
             _posed[entity] = posed;
         }
 
-        PosedVertices vertices = posed.Advance(palette.Frame, pose.Changed, skinned.Level, skinned.Method);
+        PosedVertices vertices = posed.Advance(palette.Frame, pose.Changed, skinned);
         if (vertices.Skinned)
         {
             SkinOffsets offsets = joints.Place(entity, pose);
@@ -73,6 +74,9 @@ internal sealed class MeshSkinner : IDisposable
 
         return vertices;
     }
+
+    /// <summary>Whether the pose holds every joint and morph weight the model's skins read.</summary>
+    public static bool Fits(SkinPose pose, GpuModel model) => pose.JointCount >= model.JointCount && pose.MorphCount >= model.MorphCount;
 
     /// <summary>Poses every queued part from the frame's joints; releases the buffers of entities not seen this frame.</summary>
     public void Dispatch(ICommandList commands, IBuffer? joints)
@@ -164,8 +168,7 @@ internal sealed class MeshSkinner : IDisposable
         private IBuffer[] _previous;
         private PosedVertices _vertices;
         private int _frame;
-        private int _level;
-        private SkinMethod? _method;
+        private SkinLevel _skinned;
         private bool _posed;
 
         public PosedMesh(IGraphicsDevice device, GpuModel model)
@@ -181,26 +184,37 @@ internal sealed class MeshSkinner : IDisposable
         /// <summary>
         /// Moves to the palette's frame: a changed pose, or one after frames unseen, swaps the sets and is skinned into the
         /// current one; a pose unchanged since the frame just before stays where it is and was there before too; a second view
-        /// of the same frame draws what the first did. A new level of detail is skinned as a pose after frames unseen is, as its
-        /// parts' buffers hold no pose of the frame before; a new skinning method is skinned again too.
+        /// of the same frame draws what the first did, unless it draws another level of detail, weighs fewer joints or forces
+        /// another method, which is skinned for it. A new level of detail is skinned as a pose after frames unseen is, as its
+        /// parts' buffers hold no pose of the frame before, and a held pose is skinned again when the joints weighed or the method
+        /// change.
         /// </summary>
-        public PosedVertices Advance(int frame, bool changed, int level, SkinMethod? method)
+        public PosedVertices Advance(int frame, bool changed, SkinLevel skinned)
         {
+            int level = skinned.Level;
+            bool sameLevel = _skinned.Level == level;
+            bool sameSkinning = _skinned == skinned;
             if (_posed && _frame == frame)
             {
-                return _vertices with { Skinned = false };
+                if (sameSkinning)
+                {
+                    return _vertices with { Skinned = false };
+                }
+
+                MakeLevel(level);
+                _skinned = skinned;
+                _vertices = new PosedVertices(_current, _current, true);
+                return _vertices;
             }
 
-            bool sameLevel = _level == level;
             if (!_posed || !sameLevel)
             {
                 MakeLevel(level);
             }
 
             bool followsOn = _posed && _frame == frame - 1 && sameLevel;
-            changed |= !sameLevel || method != _method;
-            _level = level;
-            _method = method;
+            changed |= !sameSkinning;
+            _skinned = skinned;
             _frame = frame;
             if (!_posed)
             {

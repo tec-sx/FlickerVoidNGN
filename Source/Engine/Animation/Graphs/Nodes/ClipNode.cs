@@ -35,6 +35,7 @@ public sealed class ClipNode : PoseNode
     protected internal override void Evaluate(NodeContext context)
     {
         ClipBinding binding = context.Data<ClipBinding>();
-        ClipSampler.Sample(binding, context.Memory[0], context.Output, context.Need);
+        bool loop = Loop ?? binding.Clip.Loop;
+        ClipSampler.Sample(binding, context.Memory[0], loop, context.Output, context.Need);
     }
 }

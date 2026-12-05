@@ -141,7 +141,7 @@
                     </Panel>
                   </Button>
                   <Rectangle Classes="importFrame" Classes.importing="{Binding IsImporting}" />
-                  <Border Classes="importBadge" IsVisible="{Binding IsImporting}" ToolTip.Tip="Being imported: Import keeps it, Cancel takes it away.">
+                  <Border Classes="importBadge" IsVisible="{Binding IsImporting}" ToolTip.Tip="Importing">
                     <PathIcon Data="{x:Static shell:LucideIcons.Import}" />
                   </Border>
                   <PathIcon Classes="small faint" Data="{x:Static shell:LucideIcons.Nested}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="4"

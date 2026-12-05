@@ -123,8 +123,14 @@ public sealed class OutlinePass : IRenderPass
             int instances = 1;
             if (draw.SkinnedCopies is { } skinnedCopies)
             {
+                // The seen copies come first, as the geometry pass draws them.
                 copies = skinnedCopies.Copies.BindlessIndex;
-                instances = skinnedCopies.Count;
+                instances = skinnedCopies.InView;
+            }
+
+            if (instances == 0)
+            {
+                continue;
             }
 
             SceneConstants constants = new(context.FrameBuffer, (uint)index, copies);

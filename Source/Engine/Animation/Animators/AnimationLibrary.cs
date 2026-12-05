@@ -33,6 +33,7 @@ public sealed partial class AnimationLibrary : IAnimationAssets, IDisposable
     private readonly IContentManager _content;
     private readonly DataTypes? _types;
     private readonly ILogger _logger;
+    private readonly HashSet<(string Setup, string Scope)> _unknownScopes = [];
     private readonly Dictionary<string, Rig?> _rigs = new(ContentManager.PathComparer);
     private readonly Dictionary<string, RigPlayback?> _playbacks = new(ContentManager.PathComparer);
     private readonly Dictionary<string, Skeleton?> _skeletons = new(ContentManager.PathComparer);
@@ -138,11 +139,26 @@ public sealed partial class AnimationLibrary : IAnimationAssets, IDisposable
         SetupKey key = new(setup, skeleton, mesh);
         if (!_setups.TryGetValue(key, out CharacterSetup? found))
         {
-            found = MakeSetup(setup, skeleton, mesh);
+            found = TryMakeSetup(setup, skeleton, mesh);
             _setups[key] = found;
         }
 
         return found;
+    }
+
+    /// <summary>The setup made, or null, logged once and kept, when its file, skeleton or rig don't fit together.</summary>
+    private CharacterSetup? TryMakeSetup(string setupPath, string skeletonPath, string mesh)
+    {
+        try
+        {
+            return MakeSetup(setupPath, skeletonPath, mesh);
+        }
+        catch (Exception exception) when (exception is InvalidDataException or ArgumentException or InvalidOperationException or KeyNotFoundException or IndexOutOfRangeException)
+        {
+            string named = setupPath.Length == 0 ? mesh : setupPath;
+            LogUnreadable(named, exception.Message);
+            return null;
+        }
     }
 
     /// <summary>A setup of one scope, FullBody, straight to the output, for animators without one.</summary>
@@ -196,17 +212,8 @@ public sealed partial class AnimationLibrary : IAnimationAssets, IDisposable
             body = new Body(skeleton, rest, rig.Morphs);
         }
 
-        try
-        {
-            PoseGraph graph = PoseGraph.Compile(file, body, this);
-            return new CharacterSetup(graph, binding, this);
-        }
-        catch (InvalidDataException exception)
-        {
-            string named = setupPath.Length == 0 ? mesh : setupPath;
-            LogUnreadable(named, exception.Message);
-            return null;
-        }
+        PoseGraph graph = PoseGraph.Compile(file, body, this);
+        return new CharacterSetup(graph, binding, this);
     }
 
     private PoseGraphFile? FindSetupFile(string path)
@@ -360,6 +367,18 @@ public sealed partial class AnimationLibrary : IAnimationAssets, IDisposable
         _setups.Clear();
         Version++;
     }
+
+    /// <summary>Logs, once for each setup and name, that an animator plays into a scope the setup doesn't have.</summary>
+    internal void WarnUnknownScope(string setup, string scope)
+    {
+        if (_unknownScopes.Add((setup, scope)))
+        {
+            LogUnknownScope(setup, scope);
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Setup} has no scope {Scope}, so nothing plays there.")]
+    private partial void LogUnknownScope(string setup, string scope);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "{Path} can't be found, so nothing plays from it.")]
     private partial void LogMissing(string path);

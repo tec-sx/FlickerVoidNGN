@@ -61,14 +61,14 @@ internal sealed class GraphCharacter : Character
 
     /// <summary>
     /// Takes the frame's animator, parameters and place, on the calling thread: a frame of no time holds the pose, else what plays
-    /// in each scope changes as the animator asks, measured motion and the parameters are set, and the pose changes.
+    /// in each scope changes as the animator asks, measured motion and the parameters are set, and the pose changes unless the
+    /// animator's speed stops its time and nothing it reads changed.
     /// </summary>
     public void Prepare(in Animator animator, bool hasParameters, in AnimationParameters parameters, in Transform transform, float seconds)
     {
-        bool held = seconds <= 0 && _posed;
-        Changed = !held;
-        if (held)
+        if (seconds <= 0 && _posed)
         {
+            Changed = false;
             return;
         }
 
@@ -85,6 +85,7 @@ internal sealed class GraphCharacter : Character
         }
 
         Play(animator.Plays, animator.Fade);
+        Changed = _seconds != 0 || !_posed || Instance.HasChanges;
     }
 
     public override void Update()

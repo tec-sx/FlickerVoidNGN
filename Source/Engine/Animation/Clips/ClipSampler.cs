@@ -18,9 +18,19 @@ public static class ClipSampler
     /// </summary>
     public static void Sample(ClipBinding binding, float time, PoseBuffer output, ReadOnlySpan<float> mask = default)
     {
+        Sample(binding, time, binding.Clip.Loop, output, mask);
+    }
+
+    /// <summary>
+    /// Writes the clip at <paramref name="time"/> as <see cref="Sample(ClipBinding, float, PoseBuffer, ReadOnlySpan{float})"/>
+    /// does, wrapping the time into the clip when <paramref name="loop"/> is set and holding it at its ends when not, whatever the
+    /// clip says, as a play told to loop or not does.
+    /// </summary>
+    public static void Sample(ClipBinding binding, float time, bool loop, PoseBuffer output, ReadOnlySpan<float> mask = default)
+    {
         output.CopyFrom(binding.Body.RestPose);
         Clip clip = binding.Clip;
-        float position = clip.GetFramePosition(time);
+        float position = clip.GetFramePosition(time, loop);
         int first = (int)position;
         int second = Math.Min(first + 1, clip.FrameCount - 1);
         float amount = position - first;
@@ -53,17 +63,20 @@ public static class ClipSampler
             ReadOnlySpan<float> constant = constants.Slice(joint * 10, 10);
             if (clip.GetKind(joint, TrackPart.Rotation) == TrackKind.Constant)
             {
-                target.WriteRotation(index, new Quaternion(constant[0], constant[1], constant[2], constant[3]));
+                Quaternion rotation = new(constant[0], constant[1], constant[2], constant[3]);
+                target.WriteRotation(index, rotation);
             }
 
             if (clip.GetKind(joint, TrackPart.Translation) == TrackKind.Constant)
             {
-                target.WriteTranslation(joint, index, new Vector3(constant[4], constant[5], constant[6]));
+                Vector3 translation = new(constant[4], constant[5], constant[6]);
+                target.WriteTranslation(joint, index, translation);
             }
 
             if (clip.GetKind(joint, TrackPart.Scale) == TrackKind.Constant)
             {
-                target.WriteScale(index, new Vector3(constant[7], constant[8], constant[9]));
+                Vector3 scale = new(constant[7], constant[8], constant[9]);
+                target.WriteScale(index, scale);
             }
         }
     }

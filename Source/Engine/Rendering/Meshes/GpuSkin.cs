@@ -10,4 +10,7 @@ namespace FlickerVoid.Engine.Rendering.Meshes;
 internal sealed record GpuSkin(IBuffer Buffer, int Influences, SkinMethod Method, uint BlendsOffset, int JointCount)
 {
     public uint MorphsOffset { get; init; } = JointBuffers.None;
+
+    /// <summary>How many of the rig's morphs the part's moves name, so a pose with fewer weights is not read past its end.</summary>
+    public int MorphCount { get; init; }
 }

@@ -36,6 +36,19 @@ public sealed class ClipImporterTests : IDisposable
     }
 
     [Fact]
+    public void BakesAnUnnamedTakeByTheNameTheRigGivesIt()
+    {
+        _builder.WithModel("Walker.glb", static model => model.WithTriangle().WithMovingJoint(1 / 24f, Slide).WithUnnamedTake());
+        _builder.WithClip("Slide.fvclip", """{ "source": "Walker.glb#Take 0" }""");
+        AssetBuilder builder = _builder.Build();
+
+        BuildReport report = _builder.BuildAll(builder);
+
+        report.Failed.Should().BeEmpty();
+        _builder.ReadClip("Slide.fvclip").Duration.Should().BeApproximately(1, 1e-5f);
+    }
+
+    [Fact]
     public void BakesTheModelsFirstTakeWhenItNamesNone()
     {
         _builder.WithModel("Walker.glb", static model => model.WithTriangle().WithMovingJoint(1 / 24f, Slide));

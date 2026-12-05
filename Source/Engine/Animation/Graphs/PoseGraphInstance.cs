@@ -26,6 +26,9 @@ public sealed class PoseGraphInstance
     private readonly float[] _parameters;
     private readonly Dictionary<string, float> _extra = new(StringComparer.Ordinal);
     private readonly ScopeState[] _scopes;
+    private readonly PoseBuffer?[] _held;
+    private PoseBuffer? _holding;
+    private bool _changed = true;
     private readonly List<Tag> _tags = [];
     private readonly List<PassedClipEvent> _events = new(8);
     private int _lod;
@@ -59,6 +62,7 @@ public sealed class PoseGraphInstance
         _reads = new ulong[graph.NodeCount];
         _parameters = [.. graph.ParameterValues];
         _scopes = new ScopeState[graph.Scopes.Count];
+        _held = new PoseBuffer?[graph.Scopes.Count];
     }
 
     public PoseGraph Graph => _graph;
@@ -67,8 +71,19 @@ public sealed class PoseGraphInstance
     public int Lod
     {
         get => _lod;
-        set => _lod = Math.Clamp(value, 0, PoseGraph.LodCount - 1);
+        set
+        {
+            int lod = Math.Clamp(value, 0, PoseGraph.LodCount - 1);
+            _changed |= lod != _lod;
+            _lod = lod;
+        }
     }
+
+    /// <summary>
+    /// Whether anything that shapes the pose changed since the last update (what plays, a parameter, a tag, a phase, the level),
+    /// so a character whose time stands still is worked out again only then.
+    /// </summary>
+    public bool HasChanges => _changed;
 
     /// <summary>The seconds of the last update.</summary>
     public float DeltaTime { get; private set; }
@@ -102,17 +117,19 @@ public sealed class PoseGraphInstance
         int slot = _graph.FindParameter(name);
         if (slot >= 0)
         {
-            _parameters[slot] = value;
+            SetParameter(slot, value);
+            return;
         }
-        else
-        {
-            _extra[name] = value;
-        }
+
+        _extra.TryGetValue(name, out float held);
+        _extra[name] = value;
+        _changed |= held != value;
     }
 
     /// <summary>Sets the parameter in the slot <see cref="PoseGraph.FindParameter"/> gave.</summary>
     public void SetParameter(int slot, float value)
     {
+        _changed |= _parameters[slot] != value;
         _parameters[slot] = value;
     }
 
@@ -133,22 +150,47 @@ public sealed class PoseGraphInstance
         if (!_tags.Contains(tag))
         {
             _tags.Add(tag);
+            _changed = true;
         }
     }
 
     public void RemoveTag(Tag tag)
     {
-        _tags.Remove(tag);
+        _changed |= _tags.Remove(tag);
     }
 
     /// <summary>Holds these tags and no others.</summary>
     public void SetTags(IReadOnlyList<Tag> tags)
     {
+        if (HoldsOnly(tags))
+        {
+            return;
+        }
+
         _tags.Clear();
+        _changed = true;
         for (int index = 0; index < tags.Count; index++)
         {
             AddTag(tags[index]);
         }
+    }
+
+    private bool HoldsOnly(IReadOnlyList<Tag> tags)
+    {
+        if (tags.Count != _tags.Count)
+        {
+            return false;
+        }
+
+        for (int index = 0; index < tags.Count; index++)
+        {
+            if (!_tags.Contains(tags[index]))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>Whether the character holds the tag or one below it.</summary>
@@ -168,15 +210,15 @@ public sealed class PoseGraphInstance
     /// <summary>Plays the playable in the scope from its start, cross-fading over <paramref name="fade"/> seconds from what played there.</summary>
     public void Play(string scope, Playable playable, float fade = 0)
     {
-        ref ScopeState state = ref FindScope(scope);
-        Change(ref state, playable, fade);
+        int index = FindScopeIndex(scope);
+        Change(index, playable, fade);
     }
 
     /// <summary>Stops what plays in the scope, fading over <paramref name="fade"/> seconds to the rest pose.</summary>
     public void Stop(string scope, float fade = 0)
     {
-        ref ScopeState state = ref FindScope(scope);
-        Change(ref state, null, fade);
+        int index = FindScopeIndex(scope);
+        Change(index, null, fade);
     }
 
     /// <summary>The phase of what plays in the scope: the share of a blend space's cycle played, or an unsynced one's seconds.</summary>
@@ -192,6 +234,7 @@ public sealed class PoseGraphInstance
     /// <summary>Steps the graph on by <paramref name="seconds"/>: the scopes, the values, and the nodes the output reads this frame.</summary>
     public void Update(float seconds)
     {
+        _changed = false;
         DeltaTime = seconds;
         _frameLod = _lod;
         _events.Clear();
@@ -266,6 +309,7 @@ public sealed class PoseGraphInstance
         }
 
         _storedPoses[slot].CopyFrom(Pose);
+        _changed = true;
     }
 
     public PoseGraphSnapshot Snapshot()
@@ -288,6 +332,7 @@ public sealed class PoseGraphInstance
             Scopes = [.. _scopes],
             Tags = [.. _tags],
             StoredPoses = stored,
+            HeldPoses = [.. _held.Select(static held => held?.Data.ToArray())],
             Lod = _lod,
             FrameLod = _frameLod,
             DeltaTime = DeltaTime,
@@ -321,7 +366,17 @@ public sealed class PoseGraphInstance
             snapshot.StoredPoses[slot].CopyTo(_storedPoses[slot].Data);
         }
 
+        for (int scope = 0; scope < _held.Length; scope++)
+        {
+            if (snapshot.HeldPoses[scope] is { } held)
+            {
+                _held[scope] ??= _graph.Body.CreatePose();
+                held.CopyTo(_held[scope]!.Data);
+            }
+        }
+
         _lod = snapshot.Lod;
+        _changed = true;
         _frameLod = snapshot.FrameLod;
         DeltaTime = snapshot.DeltaTime;
     }
@@ -397,19 +452,37 @@ public sealed class PoseGraphInstance
             scope.Current.Sample(in scope.CurrentState, output, need, context);
         }
 
+        float weight = Ease.InOut(scope.Faded / scope.Fade);
+        if (scope.FromHeld)
+        {
+            PoseMath.Blend(_held[index]!, output, weight, output);
+            return;
+        }
+
         if (scope.Previous is null)
         {
             return;
         }
 
-        float weight = Ease.InOut(scope.Faded / scope.Fade);
         scope.Previous.Sample(in scope.PreviousState, FadeScratch, need, context);
         PoseMath.Blend(FadeScratch, output, weight, output);
     }
 
-    private static void Change(ref ScopeState state, Playable? playable, float fade)
+    /// <summary>
+    /// Plays the playable in the scope, cross-fading from what played; during a fade, or into a scope where nothing played, the
+    /// fade is from the pose shown now, held, so the change never jumps.
+    /// </summary>
+    private void Change(int index, Playable? playable, float fade)
     {
-        if (fade > 0 && state.Current is not null)
+        _changed = true;
+        ref ScopeState state = ref _scopes[index];
+        if (fade <= 0)
+        {
+            state.Previous = null;
+            state.PreviousState = default;
+            state.FromHeld = false;
+        }
+        else if (state.Current is not null && state.Previous is null && !state.FromHeld)
         {
             state.Previous = state.Current;
             state.PreviousState = state.CurrentState;
@@ -418,25 +491,46 @@ public sealed class PoseGraphInstance
         }
         else
         {
+            Hold(index);
             state.Previous = null;
+            state.PreviousState = default;
+            state.FromHeld = true;
+            state.Fade = fade;
+            state.Faded = 0;
         }
 
         state.Current = playable;
         state.CurrentState = default;
     }
 
+    /// <summary>Keeps the pose the scope shows now, every joint of it, as the pose its next cross-fade starts from.</summary>
+    private void Hold(int index)
+    {
+        _held[index] ??= _graph.Body.CreatePose();
+        _holding ??= _graph.Body.CreatePose();
+        SampleScope(index, _holding, default);
+        _held[index]!.CopyFrom(_holding);
+    }
+
     /// <summary>Steps what plays in the scope and, while a cross-fade lasts, what played before, each moving the character by its share.</summary>
     private void StepScope(ref ScopeState scope, float seconds, PlayableContext context)
     {
         float share = 1;
-        if (scope.Previous is not null)
+        if (scope.Previous is not null || scope.FromHeld)
         {
-            scope.Faded += seconds;
+            // A fade runs on whichever way the clips play.
+            scope.Faded += MathF.Abs(seconds);
             share = Ease.InOut(scope.Faded / scope.Fade);
         }
 
         _moveShare = share;
         scope.Current?.Step(ref scope.CurrentState, seconds, context);
+        if (scope.FromHeld)
+        {
+            scope.FromHeld = scope.Faded < scope.Fade;
+            return;
+        }
+
         if (scope.Previous is null)
         {
             return;
@@ -472,19 +566,21 @@ public sealed class PoseGraphInstance
             return JointTransform.Identity;
         }
 
+        // Shares past one (scopes moving the character at once) are averaged, the turn and the move alike.
         float still = MathF.Max(0, 1 - _moveTotal);
         Quaternion turn = _turn + (Quaternion.Identity * still);
         Quaternion whole = Quaternion.Normalize(turn);
-        return new JointTransform(whole, _move, Vector3.One);
+        Vector3 move = _move / MathF.Max(1, _moveTotal);
+        return new JointTransform(whole, move, Vector3.One);
     }
 
-    private ref ScopeState FindScope(string name)
+    private int FindScopeIndex(string name)
     {
         for (int scope = 0; scope < _scopes.Length; scope++)
         {
             if (_graph.Scopes[scope] == name)
             {
-                return ref _scopes[scope];
+                return scope;
             }
         }
 

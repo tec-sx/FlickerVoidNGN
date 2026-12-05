@@ -8,7 +8,7 @@ internal static class ClipTime
 {
     /// <summary>
     /// The time <paramref name="seconds"/> later at the rate, adding the events passed and giving how often a loop passed its end;
-    /// going backwards passes no events.
+    /// going backwards passes no events, and a loop passing its start counts negative wraps.
     /// </summary>
     public static float Step(Clip clip, bool loop, float time, float seconds, float rate, List<PassedClipEvent> events, out int wraps)
     {
@@ -25,6 +25,8 @@ internal static class ClipTime
             float moved = time + advance;
             if (loop)
             {
+                float turns = MathF.Floor(moved / duration);
+                wraps = Math.Max((int)turns, -2);
                 return Wrap(moved, duration);
             }
 
@@ -73,7 +75,7 @@ internal static class ClipTime
         float delay = 0;
         while (end >= duration)
         {
-            AddEvents(clip, start, duration, false, delay, rate, events);
+            AddEvents(clip, start, duration, true, delay, rate, events);
             delay += (duration - start) / rate;
             end -= duration;
             start = 0;
@@ -94,7 +96,8 @@ internal static class ClipTime
             if (passed)
             {
                 float reached = delay + ((time - from) / rate);
-                events.Add(new PassedClipEvent(clipEvent.Name, clip.Name, reached));
+                PassedClipEvent passedEvent = new(clipEvent.Name, clip.Name, reached);
+                events.Add(passedEvent);
             }
         }
     }

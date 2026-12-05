@@ -62,7 +62,8 @@ internal sealed class ModelImportContext
             SkeletonFile? file = Read(fullPath, AnimationJsonContext.Default.SkeletonFile);
             if (file is not null)
             {
-                found.Add((path, [.. file.Joints.Select(static joint => joint.Name)]));
+                List<string> names = [.. file.Joints.Select(static joint => joint.Name)];
+                found.Add((path, names));
             }
         }
 

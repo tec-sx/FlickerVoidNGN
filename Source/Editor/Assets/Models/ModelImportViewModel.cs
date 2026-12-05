@@ -24,11 +24,16 @@ public sealed partial class ModelImportViewModel : ObservableObject
     private const float LowestPitch = -1.5f;
     private const float HighestPitch = 0;
 
+    /// <summary>How often a preview that neither plays nor turns is drawn again, to show what loads after it was drawn.</summary>
+    private const float StillRedraw = 0.5f;
+
     private readonly ModelImportContext _context;
     private readonly List<ImportedFile> _files;
     private readonly string _folderName;
     private float _yaw = StartYaw;
     private float _pitch = StartPitch;
+    private ModelPreviewView? _drawn;
+    private float _sinceDrawn;
 
     internal ModelImportViewModel(ModelImportContext context, IReadOnlyList<ImportedFile> files, IReadOnlyList<string> models, string folderName, bool isReimport)
     {
@@ -117,8 +122,15 @@ public sealed partial class ModelImportViewModel : ObservableObject
     /// </summary>
     public void Tick(float seconds, int width, int height)
     {
-        if (Preview is null || Selected is not { } item || item.Problem.Length > 0 || width <= 0 || height <= 0)
+        if (Preview is null || Selected is not { } item || width <= 0 || height <= 0)
         {
+            return;
+        }
+
+        if (item.Problem.Length > 0)
+        {
+            _drawn = null;
+            PreviewPixels = null;
             return;
         }
 
@@ -134,6 +146,15 @@ public sealed partial class ModelImportViewModel : ObservableObject
         }
 
         ModelPreviewView view = new(item.Path, item.PreviewTake?.Name, item.ShowsSkeleton, item.ShowsMesh, _yaw, _pitch);
+        _sinceDrawn += seconds;
+        bool still = !item.IsPlaying && !item.Turns && _drawn == view && PreviewSize == (width, height);
+        if (still && _sinceDrawn < StillRedraw)
+        {
+            return;
+        }
+
+        _drawn = view;
+        _sinceDrawn = 0;
         PreviewSize = (width, height);
         PreviewPixels = Preview.Render(view, played, width, height);
     }
@@ -207,17 +228,21 @@ public sealed partial class ModelImportViewModel : ObservableObject
     [RelayCommand]
     private void Select(ModelImportItemViewModel item) => Selected = item;
 
-    /// <summary>Puts the file back as it was before the import: its earlier bytes and source, or nothing.</summary>
+    /// <summary>
+    /// Puts the file back as it was before the import: its earlier bytes or none, and its earlier source or none, so a reimport of
+    /// a file missing from the source folder keeps where it was imported from.
+    /// </summary>
     private void Revert(ImportedFile file)
     {
         if (file.Previous is null)
         {
             _context.Content.Delete(file.Path);
-            _context.Imports.Remove(file.Path);
-            return;
+        }
+        else
+        {
+            _context.Content.Write(file.Path, file.Previous);
         }
 
-        _context.Content.Write(file.Path, file.Previous);
         if (file.PreviousSource is null)
         {
             _context.Imports.Remove(file.Path);

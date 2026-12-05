@@ -32,6 +32,6 @@ public sealed class ClipPlayable(ClipBinding binding, float rate = 1, bool? loop
 
     public override void Sample(in SamplerState state, PoseBuffer output, ReadOnlySpan<float> need, PlayableContext context)
     {
-        ClipSampler.Sample(binding, state.Time, output, need);
+        ClipSampler.Sample(binding, state.Time, Loop, output, need);
     }
 }

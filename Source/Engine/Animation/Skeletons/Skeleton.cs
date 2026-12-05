@@ -198,9 +198,19 @@ public sealed class Skeleton
         {
             int first = RequireJoint(left, "mirror pairs");
             int second = RequireJoint(right, "mirror pairs");
+            Unpair(first);
+            Unpair(second);
             _mirror[first] = second;
             _mirror[second] = first;
         }
+    }
+
+    /// <summary>Leaves the joint's counterpart by its name mirroring itself, so a pair given by hand takes its place on both sides.</summary>
+    private void Unpair(int joint)
+    {
+        int counterpart = _mirror[joint];
+        _mirror[counterpart] = counterpart;
+        _mirror[joint] = joint;
     }
 
     private int FindCounterpart(string name)

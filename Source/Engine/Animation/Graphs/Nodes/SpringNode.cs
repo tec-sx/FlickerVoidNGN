@@ -27,7 +27,7 @@ public sealed class SpringNode : ValueNode
             return target;
         }
 
-        float seconds = context.DeltaTime;
+        float seconds = MathF.Abs(context.DeltaTime);
         float omega = 2 / Time;
         float x = omega * seconds;
         float decay = 1 / (1 + x + (0.48f * x * x) + (0.235f * x * x * x));

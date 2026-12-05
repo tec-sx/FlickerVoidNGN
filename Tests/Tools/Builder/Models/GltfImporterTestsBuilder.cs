@@ -39,6 +39,7 @@ internal sealed class GltfImporterTestsBuilder
     private Matrix4x4? _armature;
     private (string Parent, string Child, string? Part)? _nodes;
     private bool _withoutNormals;
+    private bool _unnamedTake;
     private ModelImportSettings? _settings;
     private string _jointNamespace = "";
     private float _weightScale = 1;
@@ -77,6 +78,13 @@ internal sealed class GltfImporterTestsBuilder
     }
 
     /// <summary>Leaves the normals out of the model's primitives, as some exporters do.</summary>
+    /// <summary>Leaves the moving joint's animation without a name, as some exporters do.</summary>
+    public GltfImporterTestsBuilder WithUnnamedTake()
+    {
+        _unnamedTake = true;
+        return this;
+    }
+
     public GltfImporterTestsBuilder WithoutNormals()
     {
         _withoutNormals = true;
@@ -261,6 +269,11 @@ internal sealed class GltfImporterTestsBuilder
         if (_weightScale != 1)
         {
             ScaleWeights(model, _weightScale);
+        }
+
+        if (_unnamedTake)
+        {
+            model.LogicalAnimations[0].Name = null;
         }
 
         if (_withoutNormals)

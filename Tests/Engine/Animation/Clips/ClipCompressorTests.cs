@@ -34,11 +34,12 @@ public class ClipCompressorTests
             JointTransform[] exact = _builder.RawModel(raw, frame);
             for (int joint = 0; joint < exact.Length; joint++)
             {
-                worst = MathF.Max(worst, Vector3.Distance(sampled[joint].Translation, exact[joint].Translation));
+                float jointError = ClipCompressorTestsBuilder.PointsError(sampled[joint], exact[joint]);
+                worst = MathF.Max(worst, jointError);
             }
         }
 
-        worst.Should().BeLessThanOrEqualTo(tolerance * 1.01f);
+        worst.Should().BeLessThanOrEqualTo(tolerance * 1.01f, "every joint's points within its reach, a leaf's turn too, stay within the tolerance");
     }
 
     [Fact]
@@ -96,6 +97,21 @@ public class ClipCompressorTests
     }
 
     [Fact]
+    public void KeepsAJointHeldAtAnyTurnAsOneValue()
+    {
+        Vector3 axis = Vector3.Normalize(new Vector3(0.3f, 0.8f, 0.5f));
+        List<TrackKind> kinds = [];
+        for (int step = 1; step <= 16; step++)
+        {
+            Clip clip = new ClipCompressorTestsBuilder().WithHeld("leg_r", axis, step * 0.37f).Build();
+            int leg = Array.IndexOf(clip.Joints, "leg_r");
+            kinds.Add(clip.GetKind(leg, TrackPart.Rotation));
+        }
+
+        kinds.Should().AllBeEquivalentTo(TrackKind.Constant);
+    }
+
+    [Fact]
     public void TakesFarFewerBytesThanItsFrames()
     {
         RawClip raw = _builder.WithSwing("spine", Vector3.UnitX, 0.6f, 0.8f).WithSwing("arm_l", Vector3.UnitZ, 1.2f, 1.1f).WithSwing("arm_r", Vector3.UnitZ, 1.2f, 1.1f).WithBob("pelvis", 0.05f).BuildRaw();
@@ -145,6 +161,31 @@ public class ClipCompressorTests
         clip.RootFrames.Should().HaveCount(clip.FrameCount);
         clip.Speed.Should().BeApproximately(1.5f, 0.05f);
         clip.TurnRate.Should().BeApproximately(0.3f, 1e-3f);
+    }
+
+    [Fact]
+    public void MovesARootWhoseRestIsTurnedAndScaledAsItsMotionGoesAboveThatRest()
+    {
+        RawClip walk = _builder.WithRootWalk(1.5f, 0.3f).BuildRaw();
+        Quaternion zUp = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathF.PI / 2);
+        RawClip turned = ClipCompressorTestsBuilder.WithRootRest(walk, new JointTransform(zUp, Vector3.Zero, new Vector3(0.01f)));
+
+        Clip clip = ClipCompressor.Compress(turned, new ClipOptions { RootMotion = RootMotionMode.Mover });
+
+        JointTransform moved = clip.GetRootMotion(0, 0.5f, 0);
+        Quaternion turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, 0.15f);
+        moved.Translation.Should().BeApproximately(new Vector3(0, 0, 0.75f), 2e-3f, "the walk goes forward, not up the turned root's axis");
+        moved.Rotation.Should().BeApproximately(turn, 1e-3f);
+        clip.Speed.Should().BeApproximately(1.5f, 0.05f);
+        clip.TurnRate.Should().BeApproximately(0.3f, 1e-3f);
+    }
+
+    [Fact]
+    public void MeasuresATurnPastHalfACircleWhole()
+    {
+        Clip clip = _builder.WithRootWalk(1, 4).WithOptions(new ClipOptions { RootMotion = RootMotionMode.Mover }).Build();
+
+        clip.TurnRate.Should().BeApproximately(4, 1e-3f, "two seconds at 4 radians a second turn the root more than once around");
     }
 
     [Fact]
