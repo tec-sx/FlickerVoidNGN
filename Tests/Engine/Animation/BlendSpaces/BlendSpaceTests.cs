@@ -8,6 +8,7 @@ using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Animation.Playables;
 using FlickerVoid.Engine.Animation.Poses;
 using FlickerVoid.Engine.Animation.Skeletons;
+using FlickerVoid.Engine.Animation.Tests.Clips;
 using FlickerVoid.Engine.Runtime.Loop;
 
 using Microsoft.Extensions.Logging.Abstractions;
@@ -274,6 +275,168 @@ public class BlendSpaceTests
     }
 
     [Fact]
+    public void BeyondTheFastestExampleItPlaysNoFasterThanTheSpeedAxisReaches()
+    {
+        _builder.WithAxis("Speed", BlendSpaceMeasure.Speed, maximum: 6)
+            .WithWalk(Idle, Vector3.Zero, frames: 31)
+            .WithWalk(Run, new Vector3(0, 0, 4), frames: 16)
+            .WithExample(Idle).WithExample(Run);
+        BlendSpaceBinding binding = _builder.Bind();
+
+        float within = binding.Step([5], 0, 0.125f, 1, true, [], out _, out _);
+        float beyond = binding.Step([8], 0, 0.125f, 1, true, [], out _, out _);
+
+        within.Should().BeApproximately(0.3125f, 1e-5f);
+        beyond.Should().BeApproximately(0.375f, 1e-5f);
+    }
+
+    [Fact]
+    public void AnAxisRangeReachesBeyondItsExamplesWhichHoldTheirEdgeThere()
+    {
+        _builder.WithAxis("Lean", minimum: 1, maximum: 10).WithExamplesAt([0], [4]);
+
+        BlendSpace space = _builder.Build();
+
+        space.GetMinimum(0).Should().Be(0);
+        space.GetMaximum(0).Should().Be(10);
+        Weigh(space, 2).Should().Equal([0.5f, 0.5f], Near);
+        Weigh(space, 7).Should().Equal([0f, 1], Near);
+        space.GetGridLines(0).Should().Contain([0f, 4, 10]);
+    }
+
+    [Fact]
+    public void TheGridKeepsItsLinesNoFurtherApartThanItsDivisionsOfEachAxis()
+    {
+        _builder.WithAxis("Lean").WithAxis("Turn").WithExamplesAt([0, 0], [4, 0], [0, 2]);
+        _builder.File.Grid = [4, 2];
+        BlendSpaceTestsBuilder unset = new BlendSpaceTestsBuilder().WithAxis("Lean").WithExamplesAt([0], [1]);
+
+        BlendSpace space = _builder.Build();
+        BlendSpace fine = unset.Build();
+
+        space.GetGridLines(0).Should().Equal([0f, 1, 2, 3, 4], Near);
+        space.GetGridLines(1).Should().Equal([0f, 1, 2], Near);
+        fine.GetGridLines(0).Should().HaveCount(65);
+    }
+
+    [Fact]
+    public void AnExamplesRatePlaysItsClipFasterAndMeasuresItFaster()
+    {
+        _builder.WithAxis("Speed", BlendSpaceMeasure.Speed)
+            .WithWalk(Idle, Vector3.Zero)
+            .WithWalk(Walk, new Vector3(0, 0, 1.5f), frames: 31)
+            .WithExample(Idle).WithExample(Walk).WithExampleAtRate(Walk, 2);
+        BlendSpace space = _builder.Build();
+        BlendSpaceBinding binding = _builder.Bind();
+
+        float phase = binding.Step([3], 0, 0.25f, 1, true, [], out _, out _);
+
+        space.GetPosition(2, 0).Should().BeApproximately(3, 1e-4f);
+        space.Clips.Should().HaveCount(3);
+        space.GetClipRate(space.GetClipIndex(2)).Should().Be(2);
+        phase.Should().BeApproximately(0.5f, 1e-5f);
+    }
+
+    [Fact]
+    public void WithoutSyncEveryClipPlaysOnItsOwnTimeAtItsRate()
+    {
+        _builder.WithAxis("Speed", BlendSpaceMeasure.Speed)
+            .WithWalk(Walk, new Vector3(0, 0, 1.5f), frames: 31)
+            .WithWalk(Run, new Vector3(0, 0, 4), frames: 16)
+            .WithExample(Walk).WithExampleAtRate(Run, 2);
+        _builder.File.Sync = BlendSpaceSync.None;
+        BlendSpaceBinding binding = _builder.Bind();
+        PoseBuffer output = _builder.Body.CreatePose();
+        PoseBuffer scratch = _builder.Body.CreatePose();
+
+        float phase = binding.Step([4.75f], 0, 0.6f, 1, true, [], out _, out _);
+        binding.Sample([4.75f], phase, output, scratch, []);
+
+        phase.Should().BeApproximately(0.6f, 1e-5f);
+        binding.Space.GetTime(1, phase).Should().BeApproximately(0.2f, 1e-4f);
+        PoseBuffer walk = _builder.Sample(Walk, 0.6f);
+        PoseBuffer run = _builder.Sample(Run, 0.2f);
+        ShouldMatch(output, WeightedSum(_builder.Body, (walk, 0.5f), (run, 0.5f)), 1e-4f);
+    }
+
+    [Fact]
+    public void PhaseSyncMatchesTheClipsFootstepsSoTheirFeetLandTogether()
+    {
+        Clip walk = new ClipFootstepsTestsBuilder()
+            .WithPlants(static time => time < 0.21f || time > 0.79f, static time => time > 0.29f && time < 0.69f)
+            .Build();
+        Clip run = new ClipFootstepsTestsBuilder().WithFrames(16)
+            .WithPlants(static time => time > 0.19f && time < 0.26f, static time => time > 0.29f && time < 0.46f)
+            .Build();
+        _builder.WithAxis("Lean").WithClip(Walk, walk).WithClip(Run, run).WithExample(Walk, 0).WithExample(Run, 1);
+        _builder.File.Sync = BlendSpaceSync.Phase;
+
+        BlendSpace space = _builder.Build();
+
+        space.GetTime(0, 0).Should().BeApproximately(0.8f, 1e-4f);
+        space.GetTime(0, 0.25f).Should().BeApproximately(0.05f, 1e-4f);
+        space.GetTime(0, 0.5f).Should().BeApproximately(0.3f, 1e-4f);
+        space.GetTime(1, 0).Should().BeApproximately(0.2f, 1e-4f);
+        space.GetTime(1, 0.5f).Should().BeApproximately(0.3f, 1e-4f);
+        space.GetTime(1, 0.6f).Should().BeApproximately(0.38f, 1e-4f);
+        space.GetPhase(1, 0.38f).Should().BeApproximately(0.6f, 1e-4f);
+        space.GetPhase(0, 0.05f).Should().BeApproximately(0.25f, 1e-4f);
+    }
+
+    [Fact]
+    public void PhaseSyncCanMatchTheClipsEventsNamedAlike()
+    {
+        _builder.WithAxis("Speed", BlendSpaceMeasure.Speed)
+            .WithWalk(Walk, new Vector3(0, 0, 1.5f), frames: 31, events: [new ClipEvent("Foot.Right", 0.3f), new ClipEvent("Sound", 0.5f), new ClipEvent("Foot.Left", 0.8f)])
+            .WithWalk(Run, new Vector3(0, 0, 4), frames: 16, events: [new ClipEvent("Foot.Left", 0.2f), new ClipEvent("Foot.Right", 0.3f)])
+            .WithExample(Walk).WithExample(Run);
+        _builder.File.Sync = BlendSpaceSync.Phase;
+        _builder.File.Phases = "Foot.";
+        BlendSpaceBinding binding = _builder.Bind();
+        PoseBuffer output = _builder.Body.CreatePose();
+        PoseBuffer scratch = _builder.Body.CreatePose();
+        List<PassedClipEvent> events = [];
+
+        float phase = binding.Step([2.75f], 0.4f, 0.2f, 1, true, events, out _, out _);
+        binding.Sample([2.75f], 0.5f, output, scratch, []);
+
+        phase.Should().BeApproximately(0.4f + (0.2f / 0.75f), 1e-5f);
+        events.Select(static passed => passed.Name).Should().Equal("Foot.Right");
+        events[0].Delay.Should().BeApproximately(0.075f, 1e-4f);
+        PoseBuffer walk = _builder.Sample(Walk, 0.3f);
+        PoseBuffer run = _builder.Sample(Run, 0.3f);
+        ShouldMatch(output, WeightedSum(_builder.Body, (walk, 0.5f), (run, 0.5f)), 1e-4f);
+    }
+
+    [Fact]
+    public void TheSpacesRootMotionTakesThePlaceOfItsClips()
+    {
+        _builder.WithAxis("Speed", BlendSpaceMeasure.Speed)
+            .WithWalk(Idle, Vector3.Zero, frames: 31)
+            .WithWalk(Run, new Vector3(0, 0, 4), frames: 16)
+            .WithExample(Idle).WithExample(Run);
+        BlendSpaceBinding own = _builder.Bind();
+        _builder.File.RootMotion = RootMotionMode.Animation;
+        BlendSpace moved = _builder.Build();
+        _builder.File.RootMotion = RootMotionMode.None;
+        BlendSpace held = _builder.Build();
+        BlendSpaceBinding moving = new(moved, _builder.Body);
+        BlendSpaceBinding still = new(held, _builder.Body);
+
+        own.Step([4], 0, 0.25f, 1, true, [], out _, out bool ownMoves);
+        float extrapolated = own.Step([8], 0, 0.125f, 1, true, [], out _, out _);
+        moving.Step([4], 0, 0.25f, 1, true, [], out JointTransform motion, out bool moves);
+        float kept = still.Step([8], 0, 0.125f, 1, true, [], out _, out bool stillMoves);
+
+        ownMoves.Should().BeFalse();
+        extrapolated.Should().BeApproximately(0.5f, 1e-5f);
+        moves.Should().BeTrue();
+        motion.Translation.Should().BeApproximately(new Vector3(0, 0, 1), 1e-3f);
+        stillMoves.Should().BeFalse();
+        kept.Should().BeApproximately(0.25f, 1e-5f);
+    }
+
+    [Fact]
     public void TheExampleWeighingMostSendsItsEvents()
     {
         _builder.WithAxis("Speed", BlendSpaceMeasure.Speed)
@@ -378,15 +541,19 @@ public class BlendSpaceTests
             {
               "$schema": "https://flickervoid.dev/schemas/blend.json",
               "axes": [
-                { "name": "Speed", "measure": "speed" },
+                { "name": "Speed", "measure": "speed", "minimum": 0, "maximum": 5 },
                 { "name": "Direction", "measure": "direction" }
               ],
               "examples": [
                 { "clip": "Animations/Idle.fvclip", "position": [0, 0] },
                 { "clip": "Animations/Walk.fvclip" },
-                { "clip": "Animations/WalkLeft.fvclip", "position": [null, 90] }
+                { "clip": "Animations/WalkLeft.fvclip", "position": [null, 90], "rate": 1.25 }
               ],
-              "faces": [[0, 1, 2]]
+              "faces": [[0, 1, 2]],
+              "grid": [32, 16],
+              "sync": "phase",
+              "phases": "Foot.",
+              "rootMotion": "animation"
             }
             """;
         using MemoryStream stream = new(Encoding.UTF8.GetBytes(Json));
@@ -398,6 +565,14 @@ public class BlendSpaceTests
         file.Examples[1].Position.Should().BeEmpty();
         file.Examples[2].Position.Should().Equal(null, 90f);
         file.Faces.Should().ContainSingle().Which.Should().Equal(0, 1, 2);
+        file.Axes[0].Maximum.Should().Be(5);
+        file.Axes[1].Minimum.Should().BeNull();
+        file.Examples[2].Rate.Should().Be(1.25f);
+        file.Examples[0].Rate.Should().Be(1);
+        file.Grid.Should().Equal(32, 16);
+        file.Sync.Should().Be(BlendSpaceSync.Phase);
+        file.Phases.Should().Be("Foot.");
+        file.RootMotion.Should().Be(RootMotionMode.Animation);
     }
 
     [Fact]
