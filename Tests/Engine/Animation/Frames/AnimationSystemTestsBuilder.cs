@@ -21,6 +21,7 @@ using FlickerVoid.Engine.Rendering.Extraction;
 using FlickerVoid.Engine.Rendering.Meshes;
 using FlickerVoid.Engine.Runtime.Components;
 using FlickerVoid.Engine.Runtime.Content;
+using FlickerVoid.Engine.Runtime.Data;
 using FlickerVoid.Engine.Runtime.Geometry;
 using FlickerVoid.Engine.Runtime.Jobs;
 using FlickerVoid.Engine.Runtime.Loop;
@@ -70,6 +71,9 @@ internal sealed class AnimationSystemTestsBuilder : IDisposable
     public World World => _world;
 
     public SkinPalette Palette => _palette;
+
+    /// <summary>The game's data types, which saves are written with.</summary>
+    public DataTypes Data => _game.Data;
 
     /// <summary>The game's facts, which setups' conditions read.</summary>
     public IFactDatabase Facts => _game.Facts;

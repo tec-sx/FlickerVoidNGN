@@ -113,6 +113,20 @@ public sealed class CharacterLogic : IAnimationView, IServiceProvider
 
     internal void SetMotions(MotionStack motions) => _motions = motions;
 
+    /// <summary>The file the machine playing into the scope plays: its entry's, a transition's or the state's own; empty for none.</summary>
+    internal string GetPlayingPath(string scope)
+    {
+        foreach (MachineRun run in _runs)
+        {
+            if (string.Equals(run.Machine.Scope, scope, StringComparison.Ordinal))
+            {
+                return run.Entry?.Plays ?? run.Playing;
+            }
+        }
+
+        return "";
+    }
+
     /// <summary>Fills the bound parameters, reading the world's sources and the motion the character measured, over <paramref name="seconds"/>.</summary>
     internal void Bind(in MeasuredMotion motion, float seconds)
     {

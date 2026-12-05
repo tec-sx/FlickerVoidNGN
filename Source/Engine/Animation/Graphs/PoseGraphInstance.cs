@@ -254,6 +254,21 @@ public sealed class PoseGraphInstance
         return _scopes[index].Current;
     }
 
+    /// <summary>The play of what plays in the scope now.</summary>
+    internal SamplerState GetPlayState(string scope)
+    {
+        int index = FindScopeIndex(scope);
+        return _scopes[index].CurrentState;
+    }
+
+    /// <summary>Puts the play of what plays in the scope where a save left it.</summary>
+    internal void SetPlayState(string scope, SamplerState play)
+    {
+        int index = FindScopeIndex(scope);
+        _scopes[index].CurrentState = play;
+        _changed = true;
+    }
+
     /// <summary>Stops what plays in the scope, fading over <paramref name="fade"/> seconds to the rest pose.</summary>
     public void Stop(string scope, float fade = 0)
     {

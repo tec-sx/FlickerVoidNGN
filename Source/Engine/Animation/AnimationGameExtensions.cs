@@ -30,8 +30,9 @@ public static class AnimationGameExtensions
     /// skeleton, clip, blend space and pose graph file kinds with their schemas, the pose graph's node types as data types, the
     /// frame's <see cref="SkinPalette"/> (a service the game's renderers are set up with, after <c>AddRendering</c>) and the
     /// <see cref="AnimationSystem"/> (a frame system and service) that fills it, finding what characters play through the
-    /// <see cref="IContentManager"/> service once there is one and sending the events they pass on the game's events. Adding it
-    /// again does nothing.
+    /// <see cref="IContentManager"/> service once there is one and sending the events they pass on the game's events, the setups'
+    /// conditions (<c>parameter</c>, <c>animationTag</c>, <c>stateDone</c>), the motion map file kind, the binding sources (a
+    /// service) and saveable characters' animation in saves. Adding it again does nothing.
     /// </summary>
     public static AnimationSystem AddAnimation(this Game game)
     {
@@ -66,6 +67,7 @@ public static class AnimationGameExtensions
         game.FrameSystems.Add(animation);
         game.Services.AddService(animation);
         game.Services.AddService(animation.Bindings);
+        game.SaveStates.Add<SavedAnimation>("animation", animation.Save, animation.Restore);
         CreationParts parts = game.AddCreations();
         ILogger<PlacedCharacters> placedLogger = game.LoggerFactory.CreateLogger<PlacedCharacters>();
         PlacedCharacters placed = new(game.World, parts, () => game.Services.GetService<IContentManager>(), placedLogger);

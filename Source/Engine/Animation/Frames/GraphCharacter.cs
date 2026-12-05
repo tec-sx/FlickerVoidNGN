@@ -5,6 +5,7 @@ using Arch.Core;
 using FlickerVoid.Engine.Animation.Animators;
 using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Animation.Logic;
+using FlickerVoid.Engine.Animation.Playables;
 using FlickerVoid.Engine.Animation.Poses;
 using FlickerVoid.Engine.Animation.Procedural;
 using FlickerVoid.Engine.Animation.Skeletons;
@@ -106,6 +107,63 @@ internal sealed class GraphCharacter : Character
         AddMotions(maps, _fileMotions, library);
         MotionStack stack = new(maps);
         Logic.SetMotions(stack);
+    }
+
+    /// <summary>What the character plays in each scope and its logic, as a save keeps them.</summary>
+    public SavedAnimation Save()
+    {
+        SavedAnimation saved = new() { Logic = Logic?.Snapshot() };
+        foreach (string scope in Setup.Graph.Scopes)
+        {
+            string? path;
+            if (Logic is not null && Logic.IsMachineScope(scope))
+            {
+                path = Logic.GetPlayingPath(scope);
+            }
+            else
+            {
+                _played.TryGetValue(scope, out path);
+            }
+
+            if (string.IsNullOrEmpty(path))
+            {
+                continue;
+            }
+
+            SamplerState play = Instance.GetPlayState(scope);
+            saved.Scopes[scope] = new SavedPlay(path, play.Time, play.Phase);
+        }
+
+        return saved;
+    }
+
+    /// <summary>Plays on where the save left the character, posed again on its next frame; scopes and files it no longer has are passed over.</summary>
+    public void Restore(SavedAnimation saved)
+    {
+        if (saved.Logic is { } logic)
+        {
+            Logic?.Restore(logic);
+        }
+
+        IReadOnlyList<string> scopes = Setup.Graph.Scopes;
+        foreach ((string scope, SavedPlay play) in saved.Scopes)
+        {
+            if (!scopes.Contains(scope) || Setup.FindPlayable(play.Plays) is not { } playable)
+            {
+                continue;
+            }
+
+            _playedScales |= playable.ScalesJoints;
+            Instance.Play(scope, playable.Playable);
+            SamplerState state = new() { Time = play.Time, Phase = play.Phase };
+            Instance.SetPlayState(scope, state);
+            if (Logic is null || !Logic.IsMachineScope(scope))
+            {
+                _played[scope] = play.Plays;
+            }
+        }
+
+        _posed = false;
     }
 
     /// <summary>

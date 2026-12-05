@@ -6,6 +6,7 @@ using FlickerVoid.Engine.Animation.BlendSpaces;
 using FlickerVoid.Engine.Animation.Characters;
 using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Compression;
+using FlickerVoid.Engine.Animation.Frames;
 using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Animation.Graphs.Nodes;
 using FlickerVoid.Engine.Animation.Logic;
@@ -66,6 +67,7 @@ namespace FlickerVoid.Engine.Animation.Serialization;
 [JsonSerializable(typeof(OrientationWarpNode))]
 [JsonSerializable(typeof(LeanNode))]
 [JsonSerializable(typeof(MotionMapFile))]
+[JsonSerializable(typeof(SavedAnimation))]
 [JsonSerializable(typeof(ParameterCondition))]
 [JsonSerializable(typeof(AnimationTagCondition))]
 [JsonSerializable(typeof(StateDoneCondition))]

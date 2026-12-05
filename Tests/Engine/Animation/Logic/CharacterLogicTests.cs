@@ -1,6 +1,7 @@
 using System.Numerics;
 
 using FlickerVoid.Engine.Animation.Animators;
+using FlickerVoid.Engine.Animation.Frames;
 using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Animation.Logic;
 using FlickerVoid.Engine.Gameplay.Conditions;
@@ -325,6 +326,38 @@ public sealed class CharacterLogicTests : IDisposable
         _builder.Logic.GetState(Machine).Should().Be("Idle");
         _builder.Logic.GetPlaying(Machine).Should().Be("Idle");
         _builder.IsPlaying("FullBody", "Idle.fvclip").Should().BeTrue();
+    }
+
+    [Fact]
+    public void PlaysOnFromASaveWhereItLeftTheMachinesAndTheScopes()
+    {
+        ParameterBinding binding = new() { From = "Mover.Gait", Smoothing = 0.5f };
+        _builder.WithState("Idle").WithState("Walk").WithTransition("Idle", "Walk", Faster(0.5f)).WithParameter("Gait", new SetupParameter { Binding = binding });
+        _builder.WithMotion("Idle", "Idle", "Idle.fvclip").WithMotion("Walk", "Walk", "Walk.fvclip").WithPlays("UpperBody", "Wave.fvclip").Build();
+        float gait = 1;
+        _builder.System.Bindings.Add("Mover.Gait", (_, _) => gait);
+        _builder.Play(0.1f);
+        _builder.SetParameter("Speed", 1);
+        _builder.Play(0.1f, frames: 3);
+        SavedAnimation saved = _builder.ThroughSave(_builder.System.Save(_builder.Hero)!);
+        float gaitThen = _builder.Instance.GetParameter("Gait");
+        _builder.SetParameter("Speed", 0);
+        _builder.World.Get<Animator>(_builder.Hero).Plays.Clear();
+        _builder.Play(0.1f, frames: 4);
+
+        _builder.SetParameter("Speed", 1);
+        _builder.World.Get<Animator>(_builder.Hero).Plays["UpperBody"] = "Wave.fvclip";
+        _builder.System.Restore(_builder.Hero, saved);
+        gait = gaitThen;
+        _builder.Play(0);
+
+        saved.Scopes["FullBody"].Plays.Should().Be("Walk.fvclip");
+        saved.Scopes["UpperBody"].Time.Should().BeApproximately(0.4f, 1e-5f);
+        _builder.Logic.GetState(Machine).Should().Be("Walk");
+        _builder.IsPlaying("FullBody", "Walk.fvclip").Should().BeTrue();
+        _builder.IsPlaying("UpperBody", "Wave.fvclip").Should().BeTrue();
+        _builder.Instance.GetPlayState("UpperBody").Time.Should().BeApproximately(0.4f, 1e-5f, "the wave plays on from where it was saved, not from its start");
+        _builder.Instance.GetPlayState("FullBody").Time.Should().Be(saved.Scopes["FullBody"].Time);
     }
 
     private static ParameterCondition Faster(float speed) => new() { Parameter = "Speed", Compare = Gameplay.Conditions.Compare.Greater, Value = speed };

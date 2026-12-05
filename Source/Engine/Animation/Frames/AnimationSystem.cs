@@ -63,6 +63,7 @@ public sealed class AnimationSystem : ISystem<GameTime>
     private readonly Dictionary<int, (string Name, int Named)> _missed = [];
     private readonly Dictionary<int, List<AnimationImpulse>> _impulses = [];
     private readonly List<int> _unclaimed = [];
+    private readonly Dictionary<int, SavedAnimation> _restores = [];
     private AnimationLibrary? _library;
     private LogicSources? _logic;
     private EventBus? _bus;
@@ -204,6 +205,23 @@ public sealed class AnimationSystem : ISystem<GameTime>
         return null;
     }
 
+    /// <summary>What the entity's character plays and its logic, as a save keeps them; null for an entity no setup poses.</summary>
+    public SavedAnimation? Save(Entity entity)
+    {
+        if (_characters.TryGetValue(entity.Id, out Character? character) && character is GraphCharacter graph && graph.Entity == entity)
+        {
+            return graph.Save();
+        }
+
+        return null;
+    }
+
+    /// <summary>Plays the entity's character on where the save left it, from the next frame its animator is gathered.</summary>
+    public void Restore(Entity entity, SavedAnimation saved)
+    {
+        _restores[entity.Id] = saved;
+    }
+
     /// <summary>The setup the entity's character plays, or null for an entity no animator poses.</summary>
     internal CharacterSetup? FindSetup(Entity entity)
     {
@@ -282,6 +300,11 @@ public sealed class AnimationSystem : ISystem<GameTime>
         bool hasParameters = _world.TryGet(entity, out AnimationParameters parameters);
         bool hasTargets = _world.TryGet(entity, out AnimationTargets targets);
         character.StackMotions(animator.Motions, library);
+        if (_restores.Remove(entity.Id, out SavedAnimation? saved))
+        {
+            character.Restore(saved);
+        }
+
         character.Prepare(in animator, hasParameters, in parameters, in transform, hasTargets, in targets, seconds);
         if (character.Changed)
         {

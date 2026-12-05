@@ -1,4 +1,6 @@
 using System.Numerics;
+using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 
 using Arch.Core;
 
@@ -53,6 +55,14 @@ internal sealed class CharacterLogicTestsBuilder : IDisposable
     }
 
     public IFactDatabase Facts => _system.Facts;
+
+    /// <summary>The saved animation written to JSON with the game's types and read back, as a save does.</summary>
+    public SavedAnimation ThroughSave(SavedAnimation saved)
+    {
+        JsonTypeInfo info = _system.Data.Options.GetTypeInfo(typeof(SavedAnimation));
+        string json = JsonSerializer.Serialize(saved, info);
+        return (SavedAnimation)JsonSerializer.Deserialize(json, info)!;
+    }
 
     public World World => _system.World;
 
