@@ -80,7 +80,7 @@ internal sealed class VehicleEntityTestsBuilder : IDisposable
             parts.Add(part);
         }
 
-        ModelData look = new(parts, []);
+        ModelData look = new(parts);
         using MemoryStream stream = new();
         ModelFile.Write(look, stream);
         string path = VehicleLook.GetBuiltPath(vehiclePath);

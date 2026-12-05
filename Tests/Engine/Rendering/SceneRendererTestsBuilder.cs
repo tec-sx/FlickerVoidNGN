@@ -9,6 +9,7 @@ using FlickerVoid.Engine.Graphics.Commands;
 using FlickerVoid.Engine.Graphics.Devices;
 using FlickerVoid.Engine.Graphics.Textures;
 using FlickerVoid.Engine.Graphics.Vulkan.Devices;
+using FlickerVoid.Engine.Rendering.Cameras;
 using FlickerVoid.Engine.Rendering.GlobalIllumination;
 using FlickerVoid.Engine.Rendering.Instancing;
 using FlickerVoid.Engine.Rendering.Lighting;
@@ -18,6 +19,7 @@ using FlickerVoid.Engine.Rendering.Pipeline;
 using FlickerVoid.Engine.Rendering.Tests.Upscaling;
 using FlickerVoid.Engine.Runtime.Components;
 using FlickerVoid.Engine.Runtime.Content;
+using FlickerVoid.Engine.Runtime.Geometry;
 using FlickerVoid.Engine.Runtime.Loop;
 using FlickerVoid.Engine.Runtime.Scenes;
 using FlickerVoid.Engine.Runtime.Serialization;
@@ -40,6 +42,12 @@ internal sealed class SceneRendererTestsBuilder : IDisposable
     private readonly string _contentFolder;
     private readonly ContentManager _content;
     private readonly Game _game;
+    private readonly SkinPalette _skins = new();
+    private readonly Dictionary<string, PosedJoint[]> _poses = [];
+    private readonly Dictionary<string, PosedJoint[]> _posed = [];
+    private readonly Dictionary<string, Bounds> _skinBounds = [];
+    private readonly Dictionary<string, float[]> _morphs = [];
+    private readonly Dictionary<string, float[]> _morphed = [];
     private IGraphicsDevice? _device;
     private SceneRenderer? _renderer;
     // One command list for every frame, as a window's are reused, so each frame can read the GPU timers of the one before.
@@ -71,9 +79,30 @@ internal sealed class SceneRendererTestsBuilder : IDisposable
     /// <summary>Writes a model as the content build leaves one named <paramref name="path"/>: baked, with the .fvmodel extension.</summary>
     public SceneRendererTestsBuilder WithModel(string path, Action<TestModelBuilder> build)
     {
-        TestModelBuilder model = new();
-        build(model);
-        ModelData data = model.Build();
+        return WithModelParts(path, build);
+    }
+
+    /// <summary>
+    /// Writes a model of several parts, in order, each built as <see cref="WithModel"/> builds a model of one, with the morphs
+    /// of the part with the most, which every part's morphs are numbered among.
+    /// </summary>
+    public SceneRendererTestsBuilder WithModelParts(string path, params Action<TestModelBuilder>[] builds)
+    {
+        List<MeshPart> parts = [];
+        IReadOnlyList<string> morphs = [];
+        foreach (Action<TestModelBuilder> build in builds)
+        {
+            TestModelBuilder model = new();
+            build(model);
+            ModelData built = model.Build();
+            parts.AddRange(built.Parts);
+            if (built.Morphs.Count > morphs.Count)
+            {
+                morphs = built.Morphs;
+            }
+        }
+
+        ModelData data = new(parts) { Morphs = morphs };
         string builtPath = Path.ChangeExtension(path, ".fvmodel");
         string fullPath = Path.Combine(_contentFolder, builtPath);
         using FileStream stream = File.Create(fullPath);
@@ -171,6 +200,15 @@ internal sealed class SceneRendererTestsBuilder : IDisposable
     }
 
     /// <summary>Moves the scene's entity of that name, as a system would between frames.</summary>
+    /// <summary>Sets how many world units the scene's camera shows from bottom to top, as a zoom would.</summary>
+    public SceneRendererTestsBuilder WithViewHeight(float height)
+    {
+        Entity entity = FindNamed("Camera");
+        ref Camera camera = ref _game.World.Get<Camera>(entity);
+        camera.OrthographicHeight = height;
+        return this;
+    }
+
     public SceneRendererTestsBuilder WithPosition(string name, Vector3 position)
     {
         Entity entity = FindNamed(name);
@@ -179,11 +217,41 @@ internal sealed class SceneRendererTestsBuilder : IDisposable
         return this;
     }
 
-    /// <summary>Moves every animated mesh's animation to the given time, as the animation system would between frames.</summary>
-    public SceneRendererTestsBuilder WithAnimationTime(float time)
+    /// <summary>
+    /// Poses the scene's entity of that name in every frame from now on, as the animation module would: its model's joints, in
+    /// order, changed in the palette when they differ from the frame before's, in the box <see cref="WithSkinBounds"/> gave, if any.
+    /// </summary>
+    public SceneRendererTestsBuilder WithPose(string name, params PosedJoint[] joints)
     {
-        QueryDescription animated = new QueryDescription().WithAll<MeshAnimator>();
-        _game.World.Query(in animated, (ref MeshAnimator animator) => animator.Time = time);
+        _poses[name] = joints;
+        return this;
+    }
+
+    /// <summary>Poses the entity with its model's first joint still and its second moved by <paramref name="offset"/>.</summary>
+    public SceneRendererTestsBuilder WithSecondJointAt(string name, Vector3 offset)
+    {
+        PosedJoint moved = PosedJoint.Moved(offset);
+        return WithPose(name, PosedJoint.Still, moved);
+    }
+
+    /// <summary>Weighs the posed entity's morphs, in its model's order, in every frame from now on, as the animation module would.</summary>
+    public SceneRendererTestsBuilder WithMorphs(string name, params float[] weights)
+    {
+        _morphs[name] = weights;
+        return this;
+    }
+
+    /// <summary>Gives the posed entity's skin the box it stays in, in its own space, as the animation module measures it.</summary>
+    public SceneRendererTestsBuilder WithSkinBounds(string name, Bounds bounds)
+    {
+        _skinBounds[name] = bounds;
+        return this;
+    }
+
+    /// <summary>Stops posing the entity, so it draws in its bind pose, as one the animation module did not gather.</summary>
+    public SceneRendererTestsBuilder WithoutPose(string name)
+    {
+        _poses.Remove(name);
         return this;
     }
 
@@ -269,6 +337,7 @@ internal sealed class SceneRendererTestsBuilder : IDisposable
         using IBuffer readback = device.CreateBuffer(readbackDescription);
         _commands ??= device.CreateCommandList();
         ICommandList commands = _commands;
+        PoseSkins();
 
         commands.Begin();
         renderer.Render(commands, _game.World, color);
@@ -465,6 +534,7 @@ internal sealed class SceneRendererTestsBuilder : IDisposable
             _renderer = new SceneRenderer(device, _content, PixelFormat.Rgba8UNorm);
             SceneRendererSetup setup = _game.Services.GetService<SceneRendererSetup>()!;
             setup.Apply(_renderer);
+            _renderer.Skins = _skins;
         }
 
         return _renderer;
@@ -499,6 +569,50 @@ internal sealed class SceneRendererTestsBuilder : IDisposable
         }
 
         return bytes;
+    }
+
+    // Reserves every posed entity's room in the palette, then fills each joint as a dual quaternion beside its scale.
+    private void PoseSkins()
+    {
+        _skins.Begin();
+        List<(PosedJoint[] Joints, float[] Morphs, SkinPose Pose)> rooms = [];
+        foreach ((string name, PosedJoint[] joints) in _poses)
+        {
+            Entity entity = FindNamed(name);
+            float[] morphs = _morphs.GetValueOrDefault(name, []);
+            bool moved = !_posed.TryGetValue(name, out PosedJoint[]? before) || !before.SequenceEqual(joints);
+            bool morphed = !_morphed.TryGetValue(name, out float[]? weighed) || !weighed.SequenceEqual(morphs);
+            bool scaled = joints.Any(static joint => joint.Scale != Vector3.One);
+            SkinPose pose = _skins.Reserve(entity.Id, joints.Length, scaled, moved || morphed, morphs.Length);
+            if (_skinBounds.TryGetValue(name, out Bounds bounds))
+            {
+                _skins.SetBounds(pose, bounds);
+            }
+
+            rooms.Add((joints, morphs, pose));
+            _posed[name] = joints;
+            _morphed[name] = morphs;
+        }
+
+        foreach ((PosedJoint[] joints, float[] morphs, SkinPose pose) in rooms)
+        {
+            Span<float> weights = _skins.GetMorphs(pose);
+            morphs.CopyTo(weights);
+            Span<Vector4> room = _skins.GetJoints(pose);
+            Span<Vector4> scales = _skins.GetScales(pose);
+            for (int joint = 0; joint < joints.Length; joint++)
+            {
+                PosedJoint posed = joints[joint];
+                Quaternion moved = new(posed.Translation, 0);
+                Quaternion dual = moved * posed.Rotation * 0.5f;
+                room[joint * 2] = new Vector4(posed.Rotation.X, posed.Rotation.Y, posed.Rotation.Z, posed.Rotation.W);
+                room[(joint * 2) + 1] = new Vector4(dual.X, dual.Y, dual.Z, dual.W);
+                if (!scales.IsEmpty)
+                {
+                    scales[joint] = new Vector4(posed.Scale, 0);
+                }
+            }
+        }
     }
 
     private Entity FindNamed(string name)

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 
 using FlickerVoid.Tools.Builder;
+using FlickerVoid.Tools.Builder.Animation;
 using FlickerVoid.Tools.Builder.Importing;
 using FlickerVoid.Tools.Builder.Models;
 using FlickerVoid.Tools.Builder.Paintings;
@@ -28,7 +29,8 @@ SkipImporter shaderSources = new(".hlsl", ".hlsli");
 TextureImporter textures = new();
 PaintingImporter paintings = new();
 ModelImporter models = new();
-IAssetImporter[] importers = [shaders, masters, shaderSources, textures, paintings, models];
+ClipImporter clips = new();
+IAssetImporter[] importers = [shaders, masters, shaderSources, textures, paintings, models, clips];
 AssetBuilder builder = new(importers);
 if (watch)
 {
@@ -47,7 +49,9 @@ if (watch)
     }
 
     ContentBuildManifest manifest = ContentBuildManifest.Read(args[1]);
-    using ContentWatchBuilder watcher = new(builder, manifest.Folders);
+    string manifestPath = Path.GetFullPath(args[1]);
+    string contentRoot = Path.GetDirectoryName(manifestPath)!;
+    using ContentWatchBuilder watcher = new(builder, manifest.Folders, contentRoot);
     Console.WriteLine($"Watching {manifest.Folders.Count} content folders.");
     while (parent is null || !parent.HasExited)
     {

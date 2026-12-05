@@ -26,7 +26,11 @@ public class PanelRow : ContentControl
 
     public static readonly StyledProperty<bool> IsNestedProperty = AvaloniaProperty.Register<PanelRow, bool>(nameof(IsNested));
 
+    public static readonly StyledProperty<bool> IsChangedProperty = AvaloniaProperty.Register<PanelRow, bool>(nameof(IsChanged));
+
     private const string NestedClass = ":nested";
+
+    private const string ChangedClass = ":changed";
 
     private const string LabelPart = "PART_Label";
 
@@ -47,6 +51,13 @@ public class PanelRow : ContentControl
         set => SetValue(IsNestedProperty, value);
     }
 
+    /// <summary>Whether the value is other than its default, which an accent dot before the label marks (rule R22).</summary>
+    public bool IsChanged
+    {
+        get => GetValue(IsChangedProperty);
+        set => SetValue(IsChangedProperty, value);
+    }
+
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         base.OnApplyTemplate(e);
@@ -59,6 +70,11 @@ public class PanelRow : ContentControl
         if (change.Property == IsNestedProperty)
         {
             PseudoClasses.Set(NestedClass, IsNested);
+        }
+
+        if (change.Property == IsChangedProperty)
+        {
+            PseudoClasses.Set(ChangedClass, IsChanged);
         }
     }
 

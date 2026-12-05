@@ -1,4 +1,5 @@
 using FlickerVoid.Engine.Graphics.Upscaling;
+using FlickerVoid.Engine.Rendering.Meshes;
 using FlickerVoid.Engine.Runtime.Debugging;
 
 namespace FlickerVoid.Engine.Rendering.Pipeline;
@@ -11,7 +12,7 @@ public sealed class RenderingSettings
 {
     public RenderingSettings()
     {
-        Variables = [LocalLights, GpuLightClusters, Probes, RayTracing, LiveProbes, Upscaling, ViewportUpscaling, RayReconstruction, DepthFades, VSync, DebugView];
+        Variables = [LocalLights, GpuLightClusters, Probes, RayTracing, LiveProbes, Upscaling, ViewportUpscaling, RayReconstruction, DepthFades, SkinWeights, VSync, DebugView];
         LocalLights.Changed += HandleChanged;
         GpuLightClusters.Changed += HandleChanged;
         Probes.Changed += HandleChanged;
@@ -21,6 +22,7 @@ public sealed class RenderingSettings
         ViewportUpscaling.Changed += HandleChanged;
         RayReconstruction.Changed += HandleChanged;
         DepthFades.Changed += HandleChanged;
+        SkinWeights.Changed += HandleChanged;
         VSync.Changed += HandleChanged;
         DebugView.Changed += HandleChanged;
     }
@@ -51,6 +53,9 @@ public sealed class RenderingSettings
 
     public ConsoleVariable<bool> DepthFades { get; } = ConsoleVariable.Create("r.DepthFades", "Draws the main camera's depth fade.", true);
 
+    public ConsoleVariable<int> SkinWeights { get; } =
+        ConsoleVariable.Create("r.SkinWeights", "The most joints that move a skinned vertex: 1, 2, 4 or 8, the strongest kept; fewer cost less.", SkinData.MostInfluences);
+
     public ConsoleVariable<bool> VSync { get; } =
         ConsoleVariable.Create("r.VSync", "Waits for the display's refresh before showing each frame of the game window, capping the frame rate at it.", false);
 
@@ -71,6 +76,7 @@ public sealed class RenderingSettings
         settings.Upscaling.Value = renderer.Upscaling;
         settings.RayReconstruction.Value = renderer.RayReconstruction;
         settings.DepthFades.Value = renderer.DepthFades;
+        settings.SkinWeights.Value = renderer.MaxSkinWeights;
         settings.DebugView.Value = renderer.DebugView;
         return settings;
     }
@@ -94,6 +100,7 @@ public sealed class RenderingSettings
         renderer.Upscaling = Upscaling.Value;
         renderer.RayReconstruction = RayReconstruction.Value;
         renderer.DepthFades = DepthFades.Value;
+        renderer.MaxSkinWeights = Math.Clamp(SkinWeights.Value, 1, SkinData.MostInfluences);
         renderer.DebugView = DebugView.Value;
     }
 

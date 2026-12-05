@@ -1,5 +1,6 @@
 using System.Numerics;
 
+using FlickerVoid.Engine.Animation.Skeletons;
 using FlickerVoid.Engine.Rendering.Meshes;
 
 namespace FlickerVoid.Tools.Builder.Tests.Models;
@@ -26,9 +27,94 @@ public sealed class ModelImporterTests : IDisposable
         ModelData model = _files.ReadOutput("Props/Crate.fvmodel");
         MeshPart part = model.Parts.Should().ContainSingle().Subject;
         part.Indices.Should().HaveCount(6);
-        part.Skin.Should().HaveCount(part.Vertices.Length);
+        part.Skin!.VertexCount.Should().Be(part.Vertices.Length);
         part.Material.BaseColor.Should().Be(orange);
-        model.Animations.Should().ContainSingle().Which.Name.Should().Be("Move");
+        Rig rig = _files.ReadRig("Props/Crate.fvrig");
+        rig.Names.Should().Equal("Root", "Moving");
+        rig.Takes.Should().ContainSingle().Which.Name.Should().Be("Move");
+        rig.Radii.Should().Equal([0, MathF.Sqrt(2)], static (radius, expected) => MathF.Abs(radius - expected) < 1e-5f, "only the moving joint weighs the quad, whose corners lie a diagonal from it");
+    }
+
+    [Fact]
+    public void ImportsAModelWhoseWeightsDoNotAddUpToOne()
+    {
+        _files.WithGlb("Worker.glb", static model => model.WithQuad(1).WithMovingJoint(Vector3.Zero, Vector3.UnitX, 1).WithWeightsScaledBy(0.9f));
+        AssetBuilder builder = _files.Build();
+
+        BuildReport report = _files.BuildAll(builder);
+
+        report.Failed.Should().BeEmpty("exporters often leave weights a little off one, which the skin scales back");
+        ModelData model = _files.ReadOutput("Worker.fvmodel");
+        model.Parts[0].Skin!.GetWeight(0, 0).Should().Be(1);
+    }
+
+    [Fact]
+    public void ReachesAsFarAsTheMorphsCanMoveTheSkin()
+    {
+        _files.WithGlb("Face.glb", static model => model.WithQuad(1).WithMovingJoint(Vector3.Zero, Vector3.UnitX, 1).WithMorphTarget("Smile", new Vector3(1, 1, 0), new Vector3(1, 1, 0)));
+        AssetBuilder builder = _files.Build();
+
+        _files.BuildAll(builder);
+
+        Rig rig = _files.ReadRig("Face.fvrig");
+        rig.Morphs.Should().Equal("Smile");
+        rig.Radii[1].Should().BeApproximately(2 * MathF.Sqrt(2), 1e-5f, "the smile moves the corner a diagonal farther from the joint");
+        _files.ReadOutput("Face.fvmodel").Morphs.Should().Equal("Smile");
+    }
+
+    [Fact]
+    public void LeavesNoRigBesideARigidModel()
+    {
+        _files.WithGlb("Props/Crate.glb", static model => model.WithQuad(1));
+        AssetBuilder builder = _files.Build();
+
+        _files.BuildAll(builder);
+
+        _files.HasOutput("Props/Crate.fvmodel").Should().BeTrue();
+        _files.HasOutput("Props/Crate.fvrig").Should().BeFalse();
+    }
+
+    [Fact]
+    public void ImportsAModelAsTheSettingsFileBesideItSays()
+    {
+        _files.WithGlb("Props/Roof.glb", static model => model.WithRoof());
+        _files.WithSettings("Props/Roof.glb", """{ "normals": "Flat" }""");
+        AssetBuilder builder = _files.Build();
+
+        _files.BuildAll(builder);
+
+        ModelData model = _files.ReadOutput("Props/Roof.fvmodel");
+        model.Parts[0].Vertices.Should().HaveCount(6, "flat normals split the ridge the file's normals shared");
+    }
+
+    [Fact]
+    public void ScalesTheModelSkipsTakesAndNamesTheSkeletonAsTheSettingsSay()
+    {
+        _files.WithGlb("Worker.glb", static model => model.WithQuad(1).WithMovingJoint(Vector3.Zero, Vector3.UnitX, 1));
+        _files.WithSettings("Worker.glb", """{ "scale": 0.5, "skeleton": "Engine/Animation/Humanoid.fvskeleton", "skippedTakes": ["Move"] }""");
+        AssetBuilder builder = _files.Build();
+
+        _files.BuildAll(builder);
+
+        ModelData model = _files.ReadOutput("Worker.fvmodel");
+        float widest = model.Parts[0].Vertices.Max(static vertex => MathF.Abs(vertex.Position.X));
+        widest.Should().BeApproximately(0.5f, 1e-5f, "the quad is 2 wide in the file and half that in the game");
+        Rig rig = _files.ReadRig("Worker.fvrig");
+        rig.Takes.Should().BeEmpty();
+        rig.Skeleton.Should().Be("Engine/Animation/Humanoid.fvskeleton");
+    }
+
+    [Fact]
+    public void RebuildsAModelWhenItsSettingsChange()
+    {
+        _files.WithGlb("Props/Roof.glb", static model => model.WithRoof());
+        AssetBuilder builder = _files.Build();
+        _files.BuildAll(builder);
+        _files.WithSettings("Props/Roof.glb", """{ "normals": "Flat" }""");
+
+        BuildReport report = _files.BuildAll(builder);
+
+        report.Built.Should().Contain("Props/Roof.glb");
     }
 
     [Fact]

@@ -29,7 +29,7 @@ internal sealed class VehicleLookTestsBuilder
 
     public VehicleLook Build()
     {
-        ModelData look = new(_parts, []);
+        ModelData look = new(_parts);
         return VehicleLook.Bind(Vehicle, look);
     }
 }

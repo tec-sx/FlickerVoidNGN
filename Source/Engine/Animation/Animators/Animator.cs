@@ -1,0 +1,48 @@
+using FlickerVoid.Engine.Animation.Graphs;
+using FlickerVoid.Engine.Animation.Skeletons;
+using FlickerVoid.Engine.Runtime.Components;
+
+namespace FlickerVoid.Engine.Animation.Animators;
+
+/// <summary>
+/// Plays a skinned mesh as a character: its setup (the scopes things play into and the pose graph over them), the skeleton it is
+/// posed on, what plays in each scope (a clip, a model's take or a blend space), the cross-fade when that changes, and how fast it
+/// plays. Game code changes what plays and the character's <see cref="AnimationParameters"/>; the animation system plays it while
+/// the game runs.
+/// </summary>
+public struct Animator
+{
+    /// <summary>The scope an animator without a setup plays into, and the usual name of the whole body's.</summary>
+    public const string FullBody = "FullBody";
+
+    public Animator()
+    {
+    }
+
+    /// <summary>The setup (<c>.fvanim</c>); empty plays the <see cref="FullBody"/> scope alone.</summary>
+    [ContentFile(PoseGraphFile.Extension)]
+    public string Setup { get; set; } = "";
+
+    /// <summary>The skeleton the character is posed on (<c>.fvskeleton</c>); empty takes the setup's, else the one the mesh's import settings name, else the mesh's own rig.</summary>
+    [ContentFile(SkeletonFile.Extension)]
+    public string Skeleton { get; set; } = "";
+
+    /// <summary>
+    /// What plays in each scope, by the scope's name: a clip (<c>Walk.fvclip</c>), a model's take (<c>Fox.glb#Walk</c>, or
+    /// <c>Fox.glb</c> for its first) or a blend space (<c>Move.fvblend</c>); a scope with nothing fades to rest.
+    /// </summary>
+    public Dictionary<string, string> Plays { get; set; } = [];
+
+    /// <summary>The seconds a scope cross-fades over when what plays in it changes.</summary>
+    public float Fade { get; set; } = 0.2f;
+
+    /// <summary>How many seconds of animation play per second of game time.</summary>
+    public float Speed { get; set; } = 1;
+
+    /// <summary>
+    /// Whether the character's <c>Speed</c> and <c>Direction</c> parameters are measured from how it moves: how fast it goes along the
+    /// ground, in its own units a second (metres at a scale of one), and the degrees from straight ahead, positive to the left, as
+    /// blend spaces measuring speed and direction read them. Values game code sets win.
+    /// </summary>
+    public bool MeasureMotion { get; set; } = true;
+}

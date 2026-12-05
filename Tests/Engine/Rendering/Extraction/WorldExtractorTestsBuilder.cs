@@ -49,10 +49,10 @@ internal sealed class WorldExtractorTestsBuilder : IDisposable
         return this;
     }
 
-    public WorldExtractorTestsBuilder WithAnimatedMesh(string mesh, MeshAnimator animator, out int id)
+    public WorldExtractorTestsBuilder WithMesh(string mesh, out int id)
     {
         MeshRenderer renderer = new() { Mesh = mesh };
-        Entity entity = _world.Create(renderer, new Transform(), animator);
+        Entity entity = _world.Create(renderer, new Transform());
         id = entity.Id;
         return this;
     }

@@ -5,7 +5,9 @@ using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.VisualTree;
 
+using FlickerVoid.Editor.Assets;
 using FlickerVoid.Editor.Assets.Materials;
+using FlickerVoid.Editor.Assets.Models;
 using FlickerVoid.Editor.Assets.References;
 using FlickerVoid.Editor.Assets.Textures;
 using FlickerVoid.Editor.Controls;
@@ -43,6 +45,8 @@ public sealed partial class MainWindow : Window
     private TimeSpan? _lastMusicFrame;
 
     private SplashWindow? _gameSplash;
+
+    private readonly ImportPopupPlacement _importPlacement;
 
     /// <summary>Ctrl+K opens the command palette in the middle of the window.</summary>
     private void HandlePaletteKeyDown(object? sender, KeyEventArgs e)
@@ -83,6 +87,11 @@ public sealed partial class MainWindow : Window
         RedrawDiagnostics.Attach(this);
 #endif
         AddHandler(GotFocusEvent, (_, _) => TrackSidePanelFocus(), RoutingStrategies.Bubble, handledEventsToo: true);
+        Canvas importLayer = this.GetControl<Canvas>("ImportLayer");
+        ModelImportView import = this.GetControl<ModelImportView>("ModelImport");
+        Border notch = this.GetControl<Border>("ImportNotch");
+        AssetBrowserView drawer = this.GetControl<AssetBrowserView>("ContentDrawer");
+        _importPlacement = new ImportPopupPlacement(importLayer, import, notch, drawer);
     }
 
     /// <summary>The history of what the keyboard is in: the View or Data tab's file, else the viewport's.</summary>

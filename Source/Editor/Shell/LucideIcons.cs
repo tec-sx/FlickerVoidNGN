@@ -218,6 +218,9 @@ public static class LucideIcons
     public static Geometry Info { get; } = Parse("M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0z M12 16v-4 M12 8h.01");
     public static Geometry UsedBy { get; } = Parse("M3 19V5 M13 6l-6 6 6 6 M7 12h14");
     public static Geometry Uses { get; } = Parse("M17 12H3 M11 18l6-6-6-6 M21 5v14");
+    public static Geometry Bone { get; } = Parse("M17 10c.7-.7 1.69 0 2.5 0a2.5 2.5 0 1 0 0-5 .5.5 0 0 1-.5-.5 2.5 2.5 0 1 0-5 0c0 .81.7 1.8 0 2.5l-7 7c-.7.7-1.69 0-2.5 0a2.5 2.5 0 0 0 0 5c.28 0 .5.22.5.5a2.5 2.5 0 1 0 5 0c0-.81-.7-1.8 0-2.5Z");
+    public static Geometry Turntable { get; } = Parse("M16.466 7.5C15.643 4.237 13.952 2 12 2 9.239 2 7 6.477 7 12s2.239 10 5 10c.342 0 .677-.069 1-.2 M15.194 13.707l3.814 1.86-1.86 3.814 M19 15.57c-1.804.885-4.274 1.43-7 1.43-5.523 0-10-2.239-10-5s4.477-5 10-5c4.838 0 8.873 1.718 9.8 4");
+    public static Geometry Takes { get; } = Parse("M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M7 3v18 M3 7.5h4 M3 12h18 M3 16.5h4 M17 3v18 M17 7.5h4 M17 16.5h4");
 
     private static readonly FrozenDictionary<string, Geometry> s_byName = new Dictionary<string, Geometry>
     {
@@ -415,6 +418,9 @@ public static class LucideIcons
         [nameof(Info)] = Info,
         [nameof(UsedBy)] = UsedBy,
         [nameof(Uses)] = Uses,
+        [nameof(Bone)] = Bone,
+        [nameof(Turntable)] = Turntable,
+        [nameof(Takes)] = Takes,
     }.ToFrozenDictionary();
 
     /// <summary>Icons by name, for view models that name theirs without seeing Avalonia (menu choices, scene items).</summary>

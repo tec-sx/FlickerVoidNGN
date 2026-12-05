@@ -6,6 +6,8 @@ using FlickerVoid.Engine.Audio.Music;
 using FlickerVoid.Engine.Audio.Serialization;
 using FlickerVoid.Engine.Audio.Sounds;
 using FlickerVoid.Engine.Flow.Graphs;
+using FlickerVoid.Engine.Rendering.Materials;
+using FlickerVoid.Engine.Rendering.Meshes;
 using FlickerVoid.Engine.Rendering.Moods;
 using FlickerVoid.Engine.Runtime.Data;
 using FlickerVoid.Editor.Core.Buildings;
@@ -147,6 +149,14 @@ public static class AssetTypes
     /// <summary>Every type a file can have, in the order the browser's filter and New menu list them.</summary>
     public static IReadOnlyList<AssetType> Files { get; } = [Other, Scene, Vehicle, Building, Prop, Foliage, Model, Material, Texture, Mood, Environment, Lens, Canvas, Shader, Data, Table, Flow, Music, Ambience, Sound, Audio, Mix, Code, Project];
 
+    /// <summary>What Import offers, each kind with the extensions its importer in the content build reads.</summary>
+    public static IReadOnlyList<AssetImport> Imports { get; } =
+    [
+        new("Model", Model, [".glb", ".gltf"]),
+        new("Texture", Texture, [".png", ".jpg", ".jpeg", ".tga", ".bmp"]),
+        new("Sound", Audio, [".wav", ".ogg"]),
+    ];
+
     /// <summary>The content drawer's filter chips (rule R11, categories before long lists): everything, then five kinds of work.</summary>
     public static IReadOnlyList<AssetFilter> Filters { get; } =
     [
@@ -158,6 +168,16 @@ public static class AssetTypes
         new("Data", [Data, Table, Flow], Flow.Color),
         new("Code", [Code], Code.Color),
     ];
+
+    /// <summary>
+    /// Whether the file holds the settings of the file it is named after (an image's <c>.fvtexture</c>, a model's
+    /// <c>.fvimport</c>), which that file's editor changes and the browser never lists.
+    /// </summary>
+    public static bool IsSettings(string path)
+    {
+        return path.EndsWith(TextureSettings.Extension, StringComparison.OrdinalIgnoreCase)
+            || path.EndsWith(ModelImportSettings.Extension, StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>The type of the file at the path, by its extension; <see cref="Other"/> for none the editor knows.</summary>
     public static AssetType Find(string path)

@@ -170,6 +170,18 @@ internal sealed class FrameDataWriter : IDisposable
             rayOcclusion = tracedOcclusion.BindlessIndex;
         }
 
+        uint joints = GpuLight.None;
+        if (context.Joints is { } jointBuffer)
+        {
+            joints = jointBuffer.BindlessIndex;
+        }
+
+        uint previousJoints = GpuLight.None;
+        if (context.PreviousJoints is { } previousJointBuffer)
+        {
+            previousJoints = previousJointBuffer.BindlessIndex;
+        }
+
         uint fogVolume = GpuLight.None;
         if (context.FogVolume is { } volumeBuffer)
         {
@@ -268,7 +280,10 @@ internal sealed class FrameDataWriter : IDisposable
             context.Sampler.BindlessIndex,
             mood.ReflectionIntensity,
             mood.ShadowColor,
-            mood.ShadowDarkness);
+            mood.ShadowDarkness,
+            joints,
+            previousJoints,
+            Vector2.Zero);
 
         IBuffer frame = _frames.Get(size);
         ReadOnlySpan<FrameData> header = new(in data);
@@ -335,6 +350,22 @@ internal sealed class FrameDataWriter : IDisposable
                 box = part.Bounds.Transform(sized);
             }
 
+            uint skin = GpuLight.None;
+            uint skinShape = 0;
+            uint blendsOffset = 0;
+            uint firstCopy = 0;
+            uint morphs = GpuLight.None;
+            if (draw.SkinnedCopies is { } skinnedCopies && part.Skin is { } partSkin)
+            {
+                // Each copy places the part's own box, as a batch's do.
+                box = part.Bounds;
+                skin = partSkin.Buffer.BindlessIndex;
+                skinShape = PackSkinShape(partSkin, skinnedCopies.MaxWeights);
+                blendsOffset = partSkin.BlendsOffset;
+                firstCopy = (uint)skinnedCopies.First;
+                morphs = partSkin.MorphsOffset;
+            }
+
             float wholeness = ObjectDepth.Wholeness(box, viewDirection);
 
             GpuDraw record = new(
@@ -351,9 +382,24 @@ internal sealed class FrameDataWriter : IDisposable
                 part.Indices.BindlessIndex,
                 scales,
                 box.Center,
-                wholeness);
+                wholeness,
+                skin,
+                skinShape,
+                blendsOffset,
+                firstCopy,
+                morphs,
+                Vector3.Zero);
             _draws.Add(record);
         }
+    }
+
+    /// <summary>A skin's influences in the low byte, its method in the next, and the most weights a vertex blends above them.</summary>
+    private static uint PackSkinShape(GpuSkin skin, int maxWeights)
+    {
+        uint influences = (uint)skin.Influences;
+        uint method = (uint)skin.Method << 8;
+        uint weights = (uint)maxWeights << 16;
+        return influences | method | weights;
     }
 
     private static GpuIndoor[] CollectIndoors(RenderScene scene)

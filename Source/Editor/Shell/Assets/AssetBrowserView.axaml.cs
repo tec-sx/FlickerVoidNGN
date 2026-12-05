@@ -8,6 +8,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
+using FlickerVoid.Editor.Assets.Models;
 using FlickerVoid.Editor.Controls;
 using FlickerVoid.Editor.Core.Menus;
 
@@ -19,6 +20,7 @@ namespace FlickerVoid.Editor.Assets;
 /// dropped on a folder (a tile or in the tree) to move it there, or a model on the viewport.
 /// Files dropped from outside the editor, or picked with Import, are imported into the folder they land on or the selected one.
 /// A click on the selected sound plays it once, or stops it, when no second click follows within the double-click time.
+/// While models import, Escape and Enter on the tiles cancel or keep them, as in the import popup.
 /// </summary>
 public sealed partial class AssetBrowserView : UserControl
 {
@@ -64,8 +66,10 @@ public sealed partial class AssetBrowserView : UserControl
         base.OnDataContextChanged(e);
         // Each browser is listened to once: a new data context drops the old one's handler rather than stacking another.
         _listened?.PropertyChanged -= HandleBrowserChanged;
+        _listened?.ImportRequested -= HandleImportRequested;
         _listened = Browser;
         _listened?.PropertyChanged += HandleBrowserChanged;
+        _listened?.ImportRequested += HandleImportRequested;
     }
 
     private void HandleBrowserChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -132,8 +136,27 @@ public sealed partial class AssetBrowserView : UserControl
         }
     }
 
+    /// <summary>The tile of the file at the path, while the drawer lists it; null otherwise.</summary>
+    public Control? FindTile(string path)
+    {
+        AssetEntry? entry = Browser?.Items.FirstOrDefault(item => item.Path == path);
+        if (entry is null)
+        {
+            return null;
+        }
+
+        return _list.ContainerFromItem(entry);
+    }
+
     private void HandleKeyDown(object? sender, KeyEventArgs e)
     {
+        // While models import, Escape and Enter on their tiles answer the popup, as they do in it.
+        if (Browser?.ModelImport is { } import && ModelImportView.HandleKey(import, e.Key))
+        {
+            e.Handled = true;
+            return;
+        }
+
         switch (e.Key)
         {
             case Key.Enter:
@@ -196,16 +219,26 @@ public sealed partial class AssetBrowserView : UserControl
         }
     }
 
-    private async void HandleImportClick(object? sender, RoutedEventArgs e)
+    /// <summary>The header's Import: the kinds of file to import, each opening a picker of its own files.</summary>
+    private void HandleImportClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control button && Browser is { } browser)
+        {
+            EditorMenus.ShowOptions(button, browser.ImportChoices, MenuGrouping.None);
+        }
+    }
+
+    private async void HandleImportRequested(AssetImport import)
     {
         if (Browser is not { } browser || TopLevel.GetTopLevel(this) is not { } top)
         {
             return;
         }
 
-        FilePickerOpenOptions options = new() { Title = "Import", AllowMultiple = true };
-        IReadOnlyList<IStorageFile> files = await top.StorageProvider.OpenFilePickerAsync(options);
-        List<string> paths = GetLocalPaths(files);
+        FilePickerFileType files = new(import.Name) { Patterns = import.Patterns };
+        FilePickerOpenOptions options = new() { Title = $"Import {import.Name}", AllowMultiple = true, FileTypeFilter = [files] };
+        IReadOnlyList<IStorageFile> picked = await top.StorageProvider.OpenFilePickerAsync(options);
+        List<string> paths = GetLocalPaths(picked);
         if (paths.Count > 0)
         {
             browser.Import(paths);

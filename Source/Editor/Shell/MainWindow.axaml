@@ -7,6 +7,7 @@
         xmlns:inspector="using:FlickerVoid.Editor.Inspector"
         xmlns:inspectorCore="using:FlickerVoid.Editor.Core.Inspector"
         xmlns:assets="using:FlickerVoid.Editor.Assets"
+        xmlns:models="using:FlickerVoid.Editor.Assets.Models"
         xmlns:viewports="using:FlickerVoid.Editor.Viewports"
         xmlns:music="using:FlickerVoid.Editor.Music"
         xmlns:mix="using:FlickerVoid.Editor.Controls.Mix"
@@ -191,6 +192,12 @@
             <TextBlock Text="{Binding Viewport.SelectionText}" />
           </StackPanel>
         </Border>
+        <Border DockPanel.Dock="Right" Classes="stripCell" IsVisible="{Binding Assets.Build.HasLine}" ToolTip.Tip="{Binding Assets.Build.Details}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Model}" />
+            <TextBlock Text="{Binding Assets.Build.Line}" Classes.failed="{Binding Assets.Build.HasFailed}" />
+          </StackPanel>
+        </Border>
         <Border DockPanel.Dock="Right" Classes="stripCell" IsVisible="{Binding HasMusic}"
                 ToolTip.Tip="The music's master volume in the editor; the game's own is set in its settings.">
           <StackPanel Orientation="Horizontal" Spacing="6">
@@ -199,10 +206,28 @@
             <mix:VolumeBar Width="72" Height="14" Decibels="{Binding Music.Mixer.Master.Decibels, FallbackValue=0}" VerticalAlignment="Center" Cursor="Hand" />
           </StackPanel>
         </Border>
-        <TextBlock Text="{Binding Music.StatusLine, FallbackValue={x:Null}}" Classes="muted" TextTrimming="CharacterEllipsis" Margin="12,0"
-                   IsVisible="{Binding IsMusicShown}" />
-        <TextBlock Text="{Binding Viewport.Status}" Classes="muted" TextTrimming="CharacterEllipsis" Margin="12,0" IsVisible="{Binding !IsMusicShown}"
-                   ToolTip.Tip="Shift+A over the viewport adds an entity at the camera's pivot. Alt+left drag orbits, Alt+middle drag pans, Alt+right drag or the wheel zooms; hold the right button to look round and fly with WASD, Q and E." />
+        <Panel>
+        <!-- While models import, the strip says what the popup holds in place of the viewport's or the music's line. -->
+        <TextBlock Text="{Binding Assets.ModelImport.Status, FallbackValue={x:Null}}" Classes="muted" TextTrimming="CharacterEllipsis" Margin="12,0"
+                   IsVisible="{Binding Assets.ModelImport, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Text="{Binding Music.StatusLine, FallbackValue={x:Null}}" Classes="muted" TextTrimming="CharacterEllipsis" Margin="12,0">
+          <TextBlock.IsVisible>
+            <MultiBinding Converter="{x:Static BoolConverters.And}">
+              <Binding Path="IsMusicShown" />
+              <Binding Path="Assets.ModelImport" Converter="{x:Static ObjectConverters.IsNull}" />
+            </MultiBinding>
+          </TextBlock.IsVisible>
+        </TextBlock>
+        <TextBlock Text="{Binding Viewport.Status}" Classes="muted" TextTrimming="CharacterEllipsis" Margin="12,0"
+                   ToolTip.Tip="Shift+A over the viewport adds an entity at the camera's pivot. Alt+left drag orbits, Alt+middle drag pans, Alt+right drag or the wheel zooms; hold the right button to look round and fly with WASD, Q and E.">
+          <TextBlock.IsVisible>
+            <MultiBinding Converter="{x:Static BoolConverters.And}">
+              <Binding Path="!IsMusicShown" />
+              <Binding Path="Assets.ModelImport" Converter="{x:Static ObjectConverters.IsNull}" />
+            </MultiBinding>
+          </TextBlock.IsVisible>
+        </TextBlock>
+        </Panel>
       </DockPanel>
     </Border>
     <!-- The viewport over the docks, and the side column beside them: the context panel over the outliner, or under it once
@@ -275,9 +300,14 @@
           <controls:HeightGrip Value="{Binding Music.DockHeight, FallbackValue=236}" Minimum="160"><Border /></controls:HeightGrip>
         </Panel>
         <Panel Grid.Row="3" IsVisible="{Binding IsContentOpen}">
-          <assets:AssetBrowserView DataContext="{Binding Assets}" Height="{Binding $parent[Window].((shell:MainWindowViewModel)DataContext).ContentHeight}" />
+          <assets:AssetBrowserView x:Name="ContentDrawer" DataContext="{Binding Assets}" Height="{Binding $parent[Window].((shell:MainWindowViewModel)DataContext).ContentHeight}" />
           <controls:HeightGrip Value="{Binding ContentHeight}"><Border /></controls:HeightGrip>
         </Panel>
+        <!-- The import popup over the viewport (board 14), its notch on the chosen model's tile in the drawer under it. -->
+        <Canvas x:Name="ImportLayer" Grid.RowSpan="4" IsVisible="{Binding Assets.ModelImport, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <models:ModelImportView x:Name="ModelImport" DataContext="{Binding Assets.ModelImport}" />
+          <Border x:Name="ImportNotch" Classes="importNotch" />
+        </Canvas>
       </Grid>
       <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
       <ContentControl Grid.Column="2" Content="{Binding Documents.Selected.Side}" IsVisible="{Binding Documents.HasSide}"

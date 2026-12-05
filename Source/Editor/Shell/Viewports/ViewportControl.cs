@@ -516,6 +516,7 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         renderer.FlatLook = viewModel.IsFlatLook;
         renderer.Mood = viewModel.GetDrawnMood();
         renderer.Meshes = viewModel.Scene.Meshes;
+        renderer.Skins = viewModel.Scene.Skins;
         viewModel.BuildOverlay(renderer.Overlay, size.Height);
         RenderCamera drawn = viewModel.GetDrawnCamera();
         Camera camera = drawn.Camera;

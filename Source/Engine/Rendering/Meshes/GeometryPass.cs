@@ -15,7 +15,8 @@ namespace FlickerVoid.Engine.Rendering.Meshes;
 /// does, for screen shadows and lighting to read. Each draw reads its record in the frame's data buffer by its number. Materials
 /// with a master are drawn by its geometry pass, made the first time one is drawn and again when the content build changes it or
 /// its file, both sides of the master's surfaces when it is two-sided, a master at a time after those without; glass is left to
-/// the <see cref="TransparentPass"/>. A batch's part draws the copies its cull left in view, as many as its indirect arguments say.
+/// the <see cref="TransparentPass"/>. A batch's part draws the copies its cull left in view, as many as its indirect arguments say,
+/// and a part's instanced skins those the view sees, skinned as they are drawn.
 /// </summary>
 internal sealed class GeometryPass : IRenderPass
 {
@@ -120,6 +121,14 @@ internal sealed class GeometryPass : IRenderPass
                 SceneConstants copies = new(context.FrameBuffer, (uint)index, instanced.Copies.BindlessIndex, instanced.Visible.BindlessIndex);
                 commands.PushConstants(copies);
                 commands.DrawIndexedIndirect(instanced.Arguments, instanced.ArgumentsOffset);
+                continue;
+            }
+
+            if (draw.SkinnedCopies is { } skinnedCopies)
+            {
+                SceneConstants skins = new(context.FrameBuffer, (uint)index, skinnedCopies.Copies.BindlessIndex);
+                commands.PushConstants(skins);
+                commands.DrawIndexed(part.IndexCount, skinnedCopies.InView);
                 continue;
             }
 

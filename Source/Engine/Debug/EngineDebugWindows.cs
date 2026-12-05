@@ -1,5 +1,6 @@
 using Arch.Core;
 
+using FlickerVoid.Engine.Animation.Frames;
 using FlickerVoid.Engine.Graphics.Devices;
 using FlickerVoid.Engine.Rendering;
 using FlickerVoid.Engine.Rendering.Pipeline;
@@ -33,5 +34,21 @@ public static class EngineDebugWindows
         ui.Windows.Add(rendering);
         ui.Windows.Add(profiler);
         ui.Windows.Add(lights);
+    }
+
+    /// <summary>
+    /// Adds Animation (the animation system's time a frame by phase, the characters it posed and how the renderer drew them, and
+    /// the bytes of their skins) to the Engine menu and returns it; null when the game has no animation.
+    /// </summary>
+    public static AnimationWindow? AddAnimationWindow(this DebugUi ui, Game game, SceneRenderer renderer)
+    {
+        if (game.Services.GetService<AnimationSystem>() is not { } animation)
+        {
+            return null;
+        }
+
+        AnimationWindow window = new(animation, renderer);
+        ui.Windows.Add(window);
+        return window;
     }
 }

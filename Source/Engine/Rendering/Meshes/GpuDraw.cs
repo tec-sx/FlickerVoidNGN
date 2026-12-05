@@ -8,7 +8,9 @@ namespace FlickerVoid.Engine.Rendering.Meshes;
 /// and the frame before, its vertices then and now, its looks, its outline's color (none when transparent), its
 /// <see cref="Extraction.MeshFlags"/>, its indices, for rays to find a hit triangle's corners, and the centre of its box with how
 /// wholly it takes that depth for the depth tone (<see cref="ObjectDepth"/>), and for a batch's part its copies' smallest and
-/// largest size as two halves. 208 bytes.
+/// largest size as two halves; for a gathering of instanced skins, its part's skin (the buffer, then its influences, method and
+/// most weights a byte or two each, and where a mixed part's blends start), where its copies start among the frame's, and where
+/// its part's morph moves start in the skin, None for none. 240 bytes.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal readonly record struct GpuDraw(
@@ -25,4 +27,10 @@ internal readonly record struct GpuDraw(
     uint Indices,
     uint Scales,
     Vector3 Center,
-    float Wholeness);
+    float Wholeness,
+    uint Skin,
+    uint SkinShape,
+    uint BlendsOffset,
+    uint FirstCopy,
+    uint Morphs,
+    Vector3 EndPadding);

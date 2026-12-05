@@ -153,6 +153,12 @@ internal sealed class InstancingPass : IRenderPass
             sphere = ModelSphere.Of(model);
         }
 
+        // A model the content build has not written yet.
+        if (model.Parts.Count == 0)
+        {
+            return;
+        }
+
         RenderStatistics statistics = context.Statistics;
         bool inView = view.Intersects(bounds);
         if (inView)
@@ -170,6 +176,12 @@ internal sealed class InstancingPass : IRenderPass
         IBuffer arguments = buffers.Arguments!;
         for (int index = 0; index < model.Parts.Count; index++)
         {
+            // A batch draws its model's finest level of detail.
+            if (!model.Levels.Draws(0, index))
+            {
+                continue;
+            }
+
             GpuMeshPart part = model.Parts[index];
             string? materialPath = null;
             if (batch.Materials is { } materials && index < materials.Length)

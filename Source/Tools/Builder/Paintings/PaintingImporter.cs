@@ -32,11 +32,11 @@ public sealed class PaintingImporter : IAssetImporter
             height = painting.Height;
         }
 
-        DdsImage image = TextureCompressor.Compress(rgba, width, height, PixelFormat.Bc7UNormSrgb);
+        DdsImage image = context.Textures.Compress(rgba, width, height, PixelFormat.Bc7UNormSrgb);
         Write(context, ".dds", image);
         if (relief is not null)
         {
-            DdsImage reliefImage = TextureCompressor.Compress(relief, width, height, PixelFormat.Bc7UNorm);
+            DdsImage reliefImage = context.Textures.Compress(relief, width, height, PixelFormat.Bc7UNorm);
             Write(context, ".relief.dds", reliefImage);
         }
     }

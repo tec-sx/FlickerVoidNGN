@@ -21,6 +21,5 @@ public sealed class SolidModelTests
         part.Vertices.Select(vertex => vertex.Position).Should().Equal(triangles.Vertices.Select(vertex => vertex.Position));
         part.Vertices.Select(vertex => vertex.Normal).Should().Equal(triangles.Vertices.Select(vertex => vertex.Normal));
         part.Vertices.Select(vertex => vertex.Uv).Should().Equal(triangles.Vertices.Select(vertex => vertex.TextureCoordinates));
-        model.Animations.Should().BeEmpty();
     }
 }

@@ -1,0 +1,447 @@
+using System.Numerics;
+using System.Text;
+using System.Text.Json.Nodes;
+
+using FlickerVoid.Engine.Animation.BlendSpaces;
+using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.Engine.Animation.Graphs;
+using FlickerVoid.Engine.Animation.Playables;
+using FlickerVoid.Engine.Animation.Poses;
+using FlickerVoid.Engine.Animation.Skeletons;
+using FlickerVoid.Engine.Runtime.Loop;
+
+using Microsoft.Extensions.Logging.Abstractions;
+
+using static FlickerVoid.Engine.Animation.Tests.BlendSpaces.BlendSpaceTestsBuilder;
+using static FlickerVoid.Engine.Animation.Tests.Graphs.PoseGraphTestsBuilder;
+
+namespace FlickerVoid.Engine.Animation.Tests.BlendSpaces;
+
+public class BlendSpaceTests
+{
+    private const string Idle = "Idle.fvclip";
+    private const string Walk = "Walk.fvclip";
+    private const string Run = "Run.fvclip";
+    private const string Forward = "Forward.fvclip";
+    private const string Left = "Left.fvclip";
+    private const string Right = "Right.fvclip";
+    private const string Back = "Back.fvclip";
+
+    private readonly BlendSpaceTestsBuilder _builder = new();
+
+    [Fact]
+    public void ExamplesOnASpeedAxisStandAtTheSpeedsTheirClipsMoveAndWeighByTheSegmentAroundThePoint()
+    {
+        _builder.WithAxis("Speed", BlendSpaceMeasure.Speed)
+            .WithWalk(Idle, Vector3.Zero)
+            .WithWalk(Walk, new Vector3(0, 0, 1.5f))
+            .WithWalk(Run, new Vector3(0, 0, 4))
+            .WithExample(Idle).WithExample(Walk).WithExample(Run);
+
+        BlendSpace space = _builder.Build();
+
+        space.GetPosition(0, 0).Should().BeApproximately(0, 1e-4f);
+        space.GetPosition(1, 0).Should().BeApproximately(1.5f, 1e-4f);
+        space.GetPosition(2, 0).Should().BeApproximately(4, 1e-4f);
+        Weigh(space, 1.5f).Should().Equal([0f, 1, 0], Near);
+        Weigh(space, 0.75f).Should().Equal([0.5f, 0.5f, 0], Near);
+        Weigh(space, 2.75f).Should().Equal([0, 0.5f, 0.5f], Near);
+        Weigh(space, 6).Should().Equal([0f, 0, 1], Near);
+    }
+
+    [Fact]
+    public void ExamplesOnADirectionAxisStandWhereTheirClipsHeadAndOneHeadingBackStandsAtBothEnds()
+    {
+        _builder.WithAxis("Direction", BlendSpaceMeasure.Direction)
+            .WithWalk(Forward, new Vector3(0, 0, 1))
+            .WithWalk(Left, new Vector3(1, 0, 0))
+            .WithWalk(Right, new Vector3(-1, 0, 0))
+            .WithWalk(Back, new Vector3(0, 0, -1))
+            .WithExample(Forward).WithExample(Left).WithExample(Right).WithExample(Back);
+
+        BlendSpace space = _builder.Build();
+
+        space.ExampleCount.Should().Be(5);
+        space.GetPosition(0, 0).Should().BeApproximately(0, 1e-3f);
+        space.GetPosition(1, 0).Should().BeApproximately(90, 1e-3f);
+        space.GetPosition(2, 0).Should().BeApproximately(-90, 1e-3f);
+        float[] back = [space.GetPosition(3, 0), space.GetPosition(4, 0)];
+        back.Order().Should().Equal([-180f, 180], Near);
+        space.GetClipIndex(4).Should().Be(3);
+        WeighClips(space, -170).Should().Equal([0, 0, 1 / 9f, 8 / 9f], Near);
+        WeighClips(space, 190).Should().Equal([0, 0, 1 / 9f, 8 / 9f], Near);
+        WeighClips(space, 170).Should().Equal([0, 1 / 9f, 0, 8 / 9f], Near);
+        WeighClips(space, 45).Should().Equal([0.5f, 0.5f, 0, 0], Near);
+    }
+
+    [Fact]
+    public void EveryExampleWeighsWholeAtItsPlaceAndItsNeighboursShareTheEdgesBetweenThem()
+    {
+        _builder.WithAxis("Speed").WithAxis("Direction")
+            .WithExamplesAt([0, -90], [4, -90], [0, 90], [4, 90], [2, 0]);
+
+        BlendSpace space = _builder.Build();
+
+        for (int example = 0; example < 5; example++)
+        {
+            float[] place = [space.GetPosition(example, 0), space.GetPosition(example, 1)];
+            Weigh(space, place)[example].Should().BeApproximately(1, 1e-5f, $"at example {example}");
+        }
+
+        Weigh(space, 1.2f, -90).Should().Equal([0.7f, 0.3f, 0, 0, 0], Near);
+        Weigh(space, 1, -45).Should().Equal([0.5f, 0, 0, 0, 0.5f], Near);
+        Weigh(space, 3, 45).Should().Equal([0, 0, 0, 0.5f, 0.5f], Near);
+    }
+
+    [Theory]
+    [InlineData("Square")]
+    [InlineData("Grid")]
+    [InlineData("Scattered")]
+    public void InsideTheExamplesTheirWeightsPlaceThePointAmongThem(string layout)
+    {
+        _builder.WithAxis("Speed").WithAxis("Direction");
+        switch (layout)
+        {
+            case "Square":
+                _builder.WithExamplesAt([0, -90], [4, -90], [0, 90], [4, 90], [2, 0]);
+                break;
+            case "Grid":
+                _builder.WithExamplesAt([0, -90], [2, -90], [4, -90], [0, 0], [2, 0], [4, 0], [0, 90], [2, 90], [4, 90]);
+                break;
+            default:
+                _builder.WithExamplesAt([0, -90], [4, -90], [0, 90], [4, 90], [1.3f, -20], [2.9f, 35], [0.7f, 61], [3.4f, -70]);
+                break;
+        }
+
+        BlendSpace space = _builder.Build();
+
+        for (float speed = 0; speed <= 4; speed += 0.37f)
+        {
+            for (float direction = -90; direction <= 90; direction += 13.1f)
+            {
+                float[] weights = Weigh(space, speed, direction);
+                float[] place = Place(space, weights);
+
+                weights.Sum().Should().BeApproximately(1, 1e-5f);
+                weights.Should().OnlyContain(weight => weight >= 0);
+                place[0].Should().BeApproximately(speed, 1e-3f, $"at {speed}, {direction}");
+                place[1].Should().BeApproximately(direction, 0.05f, $"at {speed}, {direction}");
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(1, 2)]
+    [InlineData(2, 2)]
+    [InlineData(3, 2)]
+    [InlineData(4, 3)]
+    [InlineData(5, 3)]
+    public void ExamplesScatteredInsideTheCornersStillPlaceEveryPointAmongThem(int seed, int axes)
+    {
+        Random random = new(seed);
+        for (int axis = 0; axis < axes; axis++)
+        {
+            _builder.WithAxis($"Axis{axis}");
+        }
+
+        for (int corner = 0; corner < 1 << axes; corner++)
+        {
+            float[] place = [.. Enumerable.Range(0, axes).Select(axis => (corner >> axis) & 1).Select(static bit => (float)bit)];
+            _builder.WithExamplesAt(place);
+        }
+
+        for (int inside = 0; inside < 8; inside++)
+        {
+            float[] place = [.. Enumerable.Range(0, axes).Select(_ => 0.05f + (0.9f * random.NextSingle()))];
+            _builder.WithExamplesAt(place);
+        }
+
+        BlendSpace space = _builder.Build();
+
+        for (int sample = 0; sample < 400; sample++)
+        {
+            float[] point = [.. Enumerable.Range(0, axes).Select(_ => random.NextSingle())];
+            float[] weights = Weigh(space, point);
+            float[] place = Place(space, weights);
+
+            weights.Sum().Should().BeApproximately(1, 1e-5f);
+            place.Should().Equal(point, static (actual, expected) => MathF.Abs(actual - expected) <= 1e-4f, $"at {string.Join(", ", point)}");
+        }
+    }
+
+    [Fact]
+    public void ThreeAxesWeighByTheTetrahedraAroundThePoint()
+    {
+        _builder.WithAxis("Speed").WithAxis("Direction").WithAxis("Slope")
+            .WithExamplesAt(
+                [0, -90, -0.5f], [4, -90, -0.5f], [0, 90, -0.5f], [4, 90, -0.5f],
+                [0, -90, 0.5f], [4, -90, 0.5f], [0, 90, 0.5f], [4, 90, 0.5f],
+                [2, 0, 0]);
+
+        BlendSpace space = _builder.Build();
+
+        for (int example = 0; example < 9; example++)
+        {
+            float[] at = [space.GetPosition(example, 0), space.GetPosition(example, 1), space.GetPosition(example, 2)];
+            Weigh(space, at)[example].Should().BeApproximately(1, 1e-5f, $"at example {example}");
+        }
+
+        for (float speed = 0; speed <= 4; speed += 0.7f)
+        {
+            for (float direction = -90; direction <= 90; direction += 31)
+            {
+                for (float slope = -0.5f; slope <= 0.5f; slope += 0.23f)
+                {
+                    float[] weights = Weigh(space, speed, direction, slope);
+                    float[] place = Place(space, weights);
+
+                    weights.Sum().Should().BeApproximately(1, 1e-5f);
+                    place[0].Should().BeApproximately(speed, 1e-3f);
+                    place[1].Should().BeApproximately(direction, 0.05f);
+                    place[2].Should().BeApproximately(slope, 1e-3f);
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void OutsideTheExamplesTheNearestPlaceOnTheirEdgesWeighs()
+    {
+        _builder.WithAxis("X").WithAxis("Y").WithExamplesAt([0, 0], [1, 0], [0, 1]);
+
+        BlendSpace space = _builder.Build();
+
+        Weigh(space, 1, 1).Should().Equal([0, 0.5f, 0.5f], Near);
+        Weigh(space, 3, 3).Should().Equal([0, 0.5f, 0.5f], Near);
+        Weigh(space, -1, 0.5f).Should().Equal([0.5f, 0, 0.5f], Near);
+        Weigh(space, 0.25f, 0.25f).Should().Equal([0.5f, 0.25f, 0.25f], Near);
+    }
+
+    [Fact]
+    public void FacesTheFileGivesTakeThePlaceOfDelaunays()
+    {
+        BlendSpaceTestsBuilder across = new();
+        _builder.WithAxis("X").WithAxis("Y").WithExamplesAt([0, 0], [1, 0], [0, 1], [1, 1]).WithFace(0, 1, 2).WithFace(1, 3, 2);
+        across.WithAxis("X").WithAxis("Y").WithExamplesAt([0, 0], [1, 0], [0, 1], [1, 1]).WithFace(0, 1, 3).WithFace(0, 3, 2);
+
+        BlendSpace space = _builder.Build();
+        BlendSpace other = across.Build();
+
+        Weigh(space, 0.5f, 0.5f).Should().Equal([0, 0.5f, 0.5f, 0], Near);
+        Weigh(other, 0.5f, 0.5f).Should().Equal([0.5f, 0, 0, 0.5f], Near);
+    }
+
+    [Fact]
+    public void ExamplesOfDifferentLengthsKeepOnePhase()
+    {
+        _builder.WithAxis("Speed", BlendSpaceMeasure.Speed)
+            .WithWalk(Walk, new Vector3(0, 0, 1.5f), frames: 31)
+            .WithWalk(Run, new Vector3(0, 0, 4), frames: 16)
+            .WithExample(Walk).WithExample(Run);
+        BlendSpaceBinding binding = _builder.Bind();
+        List<PassedClipEvent> events = [];
+        PoseBuffer output = _builder.Body.CreatePose();
+        PoseBuffer scratch = _builder.Body.CreatePose();
+
+        float phase = binding.Step([2.75f], 0, 0.375f, 1, true, events, out _, out _);
+        binding.Sample([2.75f], phase, output, scratch, []);
+
+        phase.Should().BeApproximately(0.5f, 1e-5f);
+        PoseBuffer walk = _builder.Sample(Walk, 0.5f);
+        PoseBuffer run = _builder.Sample(Run, 0.25f);
+        ShouldMatch(output, WeightedSum(_builder.Body, (walk, 0.5f), (run, 0.5f)), 1e-4f);
+    }
+
+    [Fact]
+    public void BeyondTheFastestExampleItPlaysFasterToKeepUpWithTheSpeed()
+    {
+        _builder.WithAxis("Speed", BlendSpaceMeasure.Speed)
+            .WithWalk(Idle, Vector3.Zero, frames: 31)
+            .WithWalk(Run, new Vector3(0, 0, 4), frames: 16)
+            .WithExample(Idle).WithExample(Run);
+        BlendSpaceBinding binding = _builder.Bind();
+        List<PassedClipEvent> events = [];
+
+        float beyond = binding.Step([8], 0, 0.125f, 1, true, events, out _, out _);
+        float between = binding.Step([2], 0, 0.15f, 1, true, events, out _, out _);
+        float looped = binding.Step([8], 0.75f, 0.125f, 1, true, events, out _, out _);
+
+        beyond.Should().BeApproximately(0.5f, 1e-5f);
+        between.Should().BeApproximately(0.2f, 1e-5f);
+        looped.Should().BeApproximately(0.25f, 1e-5f);
+    }
+
+    [Fact]
+    public void TheExampleWeighingMostSendsItsEvents()
+    {
+        _builder.WithAxis("Speed", BlendSpaceMeasure.Speed)
+            .WithWalk(Walk, new Vector3(0, 0, 1), frames: 31, events: [new ClipEvent("WalkStep", 0.5f)])
+            .WithWalk(Run, new Vector3(0, 0, 3), frames: 31, events: [new ClipEvent("RunStep", 0.5f)])
+            .WithExample(Walk).WithExample(Run);
+        BlendSpaceBinding binding = _builder.Bind();
+        List<PassedClipEvent> walking = [];
+        List<PassedClipEvent> running = [];
+
+        binding.Step([1.5f], 0.4f, 0.2f, 1, true, walking, out _, out _);
+        binding.Step([2.5f], 0.4f, 0.2f, 1, true, running, out _, out _);
+
+        walking.Select(static passed => passed.Name).Should().Equal("WalkStep");
+        running.Select(static passed => passed.Name).Should().Equal("RunStep");
+        walking[0].Delay.Should().BeApproximately(0.1f, 1e-4f);
+    }
+
+    [Fact]
+    public void ExamplesThatMoveTheCharacterBlendTheirMovesInAScope()
+    {
+        _builder.WithAxis("Lean")
+            .WithWalk(Forward, new Vector3(0, 0, 1), mode: RootMotionMode.Animation)
+            .WithWalk(Left, new Vector3(1, 0, 0), mode: RootMotionMode.Animation)
+            .WithExample(Forward, 0).WithExample(Left, 1);
+        BlendSpaceBinding binding = _builder.Bind();
+        PoseGraphInstance instance = _builder.BuildScopeGraph();
+
+        instance.Play("FullBody", new BlendSpacePlayable(binding));
+        instance.SetParameter("Lean", 0.5f);
+        instance.Update(0.5f);
+
+        instance.RootMotion.Translation.Should().BeApproximately(new Vector3(0.25f, 0, 0.25f), 1e-3f);
+        instance.RootMotion.Rotation.Should().BeApproximately(Quaternion.Identity, 1e-5f);
+    }
+
+    [Fact]
+    public void ABlendSpaceNodePlaysAsTheBlendSpacePlayedIntoAScope()
+    {
+        _builder.WithAxis("Speed", BlendSpaceMeasure.Speed)
+            .WithWalk(Idle, Vector3.Zero, frames: 46)
+            .WithWalk(Walk, new Vector3(0, 0, 1.5f), frames: 31)
+            .WithWalk(Run, new Vector3(0, 0, 4), frames: 16)
+            .WithExample(Idle).WithExample(Walk).WithExample(Run);
+        BlendSpaceBinding binding = _builder.Bind();
+        PoseGraphInstance scoped = _builder.BuildScopeGraph();
+        PoseGraphInstance noded = _builder.BuildNodeGraph();
+        scoped.Play("FullBody", new BlendSpacePlayable(binding));
+
+        foreach (float speed in (float[])[0.4f, 2.2f, 3.1f, 6])
+        {
+            scoped.SetParameter("Speed", speed);
+            noded.SetParameter("Speed", speed);
+            scoped.Update(0.3f);
+            noded.Update(0.3f);
+        }
+
+        ShouldMatch(noded.Evaluate(), scoped.Evaluate(), 1e-5f);
+    }
+
+    [Fact]
+    public void AGraphFileLinksValuesToABlendSpaceNodesAxesByTheirNames()
+    {
+        const string Json = """
+            {
+              "skeleton": "Body.fvskeleton",
+              "nodes": [
+                { "$type": "parameter", "id": "speed", "name": "Pace" },
+                { "$type": "blendSpace", "id": "move", "blendSpace": "Test.fvblend", "rate": 2 },
+                { "$type": "output", "id": "output" }
+              ],
+              "links": [
+                { "from": "speed", "to": "move", "input": "Speed" },
+                { "from": "move", "to": "output", "input": "Pose" }
+              ]
+            }
+            """;
+        _builder.WithAxis("Speed", BlendSpaceMeasure.Speed)
+            .WithWalk(Walk, new Vector3(0, 0, 1.5f))
+            .WithWalk(Run, new Vector3(0, 0, 4), frames: 16)
+            .WithExample(Walk).WithExample(Run);
+        using Game game = new(NullLoggerFactory.Instance);
+        game.AddAnimation();
+        JsonObject json = JsonNode.Parse(Json)!.AsObject();
+        PoseGraphFile file = PoseGraphFile.Read("Test.fvanim", json, game.Data);
+        PoseGraphInstance instance = new(PoseGraph.Compile(file, _builder.Body, _builder));
+        BlendSpaceBinding binding = _builder.Bind();
+        PoseBuffer expected = _builder.Body.CreatePose();
+        PoseBuffer scratch = _builder.Body.CreatePose();
+
+        instance.SetParameter("Pace", 2.75f);
+        instance.Update(0.15f);
+        binding.Sample([2.75f], 0.4f, expected, scratch, []);
+
+        ShouldMatch(instance.Evaluate(), expected, 1e-5f);
+    }
+
+    [Fact]
+    public void ABlendSpaceFileIsReadFromItsJson()
+    {
+        const string Json = """
+            {
+              "$schema": "https://flickervoid.dev/schemas/blend.json",
+              "axes": [
+                { "name": "Speed", "measure": "speed" },
+                { "name": "Direction", "measure": "direction" }
+              ],
+              "examples": [
+                { "clip": "Animations/Idle.fvclip", "position": [0, 0] },
+                { "clip": "Animations/Walk.fvclip" },
+                { "clip": "Animations/WalkLeft.fvclip", "position": [null, 90] }
+              ],
+              "faces": [[0, 1, 2]]
+            }
+            """;
+        using MemoryStream stream = new(Encoding.UTF8.GetBytes(Json));
+
+        BlendSpaceFile file = BlendSpaceFile.Read("Test.fvblend", stream);
+
+        file.Axes.Select(static axis => axis.Measure).Should().Equal(BlendSpaceMeasure.Speed, BlendSpaceMeasure.Direction);
+        file.Examples.Should().HaveCount(3);
+        file.Examples[1].Position.Should().BeEmpty();
+        file.Examples[2].Position.Should().Equal(null, 90f);
+        file.Faces.Should().ContainSingle().Which.Should().Equal(0, 1, 2);
+    }
+
+    [Fact]
+    public void AFileThatCantBeReadSaysWhy()
+    {
+        using MemoryStream stream = new(Encoding.UTF8.GetBytes("""{ "axes": [ { "name": "Speed", "measure": "pace" } ] }"""));
+
+        Action read = () => BlendSpaceFile.Read("Broken.fvblend", stream);
+
+        read.Should().Throw<InvalidDataException>().WithMessage("Broken.fvblend can't be read*");
+    }
+
+    [Theory]
+    [InlineData("NoAxes", "no axes")]
+    [InlineData("FourAxes", "4 axes")]
+    [InlineData("SameAxis", "axis Speed twice")]
+    [InlineData("NoExamples", "no examples")]
+    [InlineData("MissingClip", "Missing.fvclip, which can't be found")]
+    [InlineData("Unmeasured", "Idle.fvclip no place on the axis Lean")]
+    [InlineData("TooManyPlaces", "on 2 axes")]
+    [InlineData("SamePlace", "Example1.fvclip and Example2.fvclip at the same place")]
+    [InlineData("OneLine", "one line")]
+    [InlineData("OnePlace", "every example at the same place on the axis Direction")]
+    [InlineData("FaceSize", "face of 2 examples")]
+    [InlineData("FaceExample", "example 3")]
+    public void AFaultyBlendSpaceIsRefusedWithWhatIsWrong(string fault, string message)
+    {
+        _builder.WithFault(fault);
+
+        Action build = () => _builder.Build();
+
+        build.Should().Throw<InvalidDataException>().WithMessage($"{SpacePath}*{message}*");
+    }
+
+    private static bool Near(float actual, float expected) => MathF.Abs(actual - expected) <= 1e-4f;
+
+    private static PoseBuffer WeightedSum(Body body, params (PoseBuffer Pose, float Weight)[] parts)
+    {
+        PoseBuffer output = body.CreatePose();
+        PoseMath.Weigh(parts[0].Pose, parts[0].Weight, output);
+        for (int part = 1; part < parts.Length; part++)
+        {
+            PoseMath.Accumulate(output, parts[part].Pose, parts[part].Weight);
+        }
+
+        PoseMath.NormalizeRotations(output);
+        return output;
+    }
+}

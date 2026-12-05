@@ -210,6 +210,18 @@ public sealed class SceneRenderer : IDisposable
     /// </summary>
     public MeshSources Meshes { get; set; } = new();
 
+    /// <summary>
+    /// The posed skins of the world it draws, which animation fills each frame (the game's is a service from <c>AddAnimation</c>,
+    /// which the game's renderers are set up with); null draws skinned meshes in their bind pose.
+    /// </summary>
+    public SkinPalette? Skins { get; set; }
+
+    /// <summary>
+    /// The most joints that move a skinned vertex, 1, 2, 4 or 8 (<c>r.SkinWeights</c>): a skin made with more uses its strongest
+    /// ones, their weights scaled to add up again. 8 by default.
+    /// </summary>
+    public int MaxSkinWeights { get; set; } = SkinData.MostInfluences;
+
     /// <summary>What the last frame drew and culled.</summary>
     public RenderStatistics Statistics => _context.Statistics;
 
@@ -374,6 +386,8 @@ public sealed class SceneRenderer : IDisposable
         context.Focus = Focus ?? _scene.Focus;
         context.Time = Advance();
         context.Meshes = Meshes;
+        context.Skins = Skins;
+        context.MaxSkinWeights = MaxSkinWeights;
         context.FrameSlot = _frameData.Advance();
 
         context.Profile = profile;

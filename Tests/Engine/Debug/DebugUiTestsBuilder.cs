@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 
+using FlickerVoid.Engine.Animation;
 using FlickerVoid.Engine.Graphics.Buffers;
 using FlickerVoid.Engine.Graphics.Commands;
 using FlickerVoid.Engine.Graphics.Devices;
@@ -47,6 +48,8 @@ internal sealed class DebugUiTestsBuilder : IDisposable
     private SceneRenderer? _renderer;
     private bool _engineWindows;
     private bool _renderingWindows;
+    private bool _animationWindow;
+    private bool _animates;
 
     public DebugUiTestsBuilder()
         : this(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()), ownsSettings: true)
@@ -64,9 +67,9 @@ internal sealed class DebugUiTestsBuilder : IDisposable
 
     public DebugUi Ui => _ui ?? throw new InvalidOperationException("Render a frame first.");
 
-    public DebugUiTestsBuilder WithWindow(string title, string category, bool open = false)
+    public DebugUiTestsBuilder WithWindow(string title, string category, bool open = false, System.Numerics.Vector2? position = null)
     {
-        Windows.Add(new ActionWindow(title, category, () => Count(title)) { IsOpen = open });
+        Windows.Add(new ActionWindow(title, category, () => Count(title)) { IsOpen = open, DefaultPosition = position });
         return this;
     }
 
@@ -82,6 +85,17 @@ internal sealed class DebugUiTestsBuilder : IDisposable
         _renderingWindows = true;
         return this;
     }
+
+    /// <summary>Adds the engine's Animation window, open, over a game that animates or, when not, one without animation.</summary>
+    public DebugUiTestsBuilder WithAnimationWindow(bool animates = true)
+    {
+        _animationWindow = true;
+        _animates = animates;
+        return this;
+    }
+
+    /// <summary>The window <see cref="EngineDebugWindows.AddAnimationWindow"/> returned, once a frame is rendered.</summary>
+    public AnimationWindow? AnimationWindow { get; private set; }
 
     public SceneRenderer? Renderer => _renderer;
 
@@ -193,13 +207,18 @@ internal sealed class DebugUiTestsBuilder : IDisposable
 
     private void AddEngineWindows(IGraphicsDevice device)
     {
-        if (!_engineWindows && !_renderingWindows)
+        if (!_engineWindows && !_renderingWindows && !_animationWindow)
         {
             return;
         }
 
         _game = new Game(_loggerFactory);
         _game.AddRendering();
+        if (_animates)
+        {
+            _game.AddAnimation();
+        }
+
         _game.World.Create(new Transform(), new PointLight { CastsShadows = true });
         _game.World.Create(new Transform(), new SpotLight());
         if (_engineWindows)
@@ -207,10 +226,19 @@ internal sealed class DebugUiTestsBuilder : IDisposable
             _ui!.AddEngineWindows(_game, device);
         }
 
-        if (_renderingWindows)
+        if (_renderingWindows || _animationWindow)
         {
             _renderer = new SceneRenderer(device, new ContentManager(_settingsDirectory), PixelFormat.Rgba8UNorm);
-            _ui!.AddRenderingWindows(_renderer, _game.World);
+        }
+
+        if (_renderingWindows)
+        {
+            _ui!.AddRenderingWindows(_renderer!, _game.World);
+        }
+
+        if (_animationWindow)
+        {
+            AnimationWindow = _ui!.AddAnimationWindow(_game, _renderer!);
         }
 
         foreach (DebugWindow window in _ui!.Windows.All)

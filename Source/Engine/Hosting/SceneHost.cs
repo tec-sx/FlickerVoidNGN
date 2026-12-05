@@ -1,5 +1,6 @@
 using Arch.Core;
 
+using FlickerVoid.Engine.Animation;
 using FlickerVoid.Engine.Audio.Devices;
 using FlickerVoid.Engine.Audio.Sounds;
 using FlickerVoid.Engine.Flow;
@@ -25,7 +26,7 @@ using Microsoft.Extensions.Logging;
 namespace FlickerVoid.Engine.Hosting;
 
 /// <summary>
-/// Runs a game in a window: a Vulkan device, a game with rendering, its built content (reloaded when it changes) and its settings
+/// Runs a game in a window: a Vulkan device, a game with rendering and animation, its built content (reloaded when it changes) and its settings
 /// (<see cref="SettingsFile.FileName"/>, read as it starts with the player's over them, <see cref="UserSettings"/>, so the renderer
 /// follows the <see cref="RenderingSettings"/>, DLSS Quality where the GPU has it unless they say otherwise, and the window its
 /// <see cref="WindowSettings"/>), the options' scene and lighting mood, and a <see cref="SceneRenderSystem"/> that draws after every
@@ -55,6 +56,7 @@ public sealed partial class SceneHost : IDisposable
         Game.Services.AddService<IContentManager>(Content);
         Game.Localization.Load(Content);
         Game.AddRendering();
+        Game.AddAnimation();
         Window = new GameWindow(Game, title, 1280, 720);
         Game.AddInput();
         Input = Game.AddInputActions(Window.Input);

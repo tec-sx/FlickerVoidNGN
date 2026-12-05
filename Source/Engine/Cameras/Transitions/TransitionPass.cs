@@ -100,6 +100,8 @@ public sealed class TransitionPass : IRenderPass
         _dissolveRenderer.Sky = context.Sky;
         _dissolveRenderer.RayTracing = context.RayTracing;
         _dissolveRenderer.Meshes = context.Meshes;
+        _dissolveRenderer.Skins = context.Skins;
+        _dissolveRenderer.MaxSkinWeights = context.MaxSkinWeights;
         _dissolveRenderer.Render(context.Commands, context.Scene, target, from.Camera, from.Transform);
         context.Commands.Barrier(target, ResourceState.ShaderRead);
         return target;

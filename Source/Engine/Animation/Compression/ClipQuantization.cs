@@ -1,0 +1,86 @@
+using System.Buffers.Binary;
+
+namespace FlickerVoid.Engine.Animation.Compression;
+
+/// <summary>
+/// How a compressed clip's values are packed and unpacked: normalised into the clip's range, then into the segment's 8-bit
+/// range inside it, then into a whole number of bits; 32 bits keep the float itself. The compressor checks its choices
+/// through the same arithmetic the sampler unpacks with.
+/// </summary>
+public static class ClipQuantization
+{
+    /// <summary>The bit counts a track may take per component, fewest first.</summary>
+    public static ReadOnlySpan<byte> Rates => [0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 19, 23, 32];
+
+    public const int WholeFloat = 32;
+
+    /// <summary>The value a component unpacks to.</summary>
+    public static float Unpack(uint packed, int bits, float clipMinimum, float clipExtent, float segmentMinimum, float segmentExtent)
+    {
+        if (bits == WholeFloat)
+        {
+            return BitConverter.UInt32BitsToSingle(packed);
+        }
+
+        float fraction = 0;
+        if (bits > 0)
+        {
+            float largest = (1u << bits) - 1;
+            fraction = packed / largest;
+        }
+
+        float inClip = segmentMinimum + (segmentExtent * fraction);
+        return clipMinimum + (clipExtent * inClip);
+    }
+
+    /// <summary>The bits a value packs to.</summary>
+    public static uint Pack(float value, int bits, float clipMinimum, float clipExtent, float segmentMinimum, float segmentExtent)
+    {
+        if (bits == WholeFloat)
+        {
+            return BitConverter.SingleToUInt32Bits(value);
+        }
+
+        if (bits == 0 || clipExtent <= 0 || segmentExtent <= 0)
+        {
+            return 0;
+        }
+
+        float inClip = (value - clipMinimum) / clipExtent;
+        float fraction = (inClip - segmentMinimum) / segmentExtent;
+        float largest = (1u << bits) - 1;
+        float scaled = MathF.Round(fraction * largest);
+        return (uint)Math.Clamp(scaled, 0, largest);
+    }
+
+    /// <summary>Reads <paramref name="bits"/> bits from a bit position; the data must have 8 readable bytes from that byte.</summary>
+    public static uint Read(ReadOnlySpan<byte> data, long position, int bits)
+    {
+        if (bits == 0)
+        {
+            return 0;
+        }
+
+        int start = (int)(position >> 3);
+        ReadOnlySpan<byte> bytes = data.Slice(start, sizeof(ulong));
+        ulong word = BinaryPrimitives.ReadUInt64LittleEndian(bytes);
+        int shift = (int)(position & 7);
+        ulong mask = (1UL << bits) - 1;
+        return (uint)((word >> shift) & mask);
+    }
+
+    /// <summary>A segment's range inside the clip's, each end rounded outward to 255ths: its lowest value and its extent.</summary>
+    public static (byte Minimum, byte Extent) RangeInClip(float lowest, float highest, float clipMinimum, float clipExtent)
+    {
+        if (clipExtent <= 0)
+        {
+            return (0, 0);
+        }
+
+        float low = (lowest - clipMinimum) / clipExtent;
+        float high = (highest - clipMinimum) / clipExtent;
+        int minimum = Math.Clamp((int)MathF.Floor(low * 255), 0, 255);
+        int maximum = Math.Clamp((int)MathF.Ceiling(high * 255), minimum, 255);
+        return ((byte)minimum, (byte)(maximum - minimum));
+    }
+}

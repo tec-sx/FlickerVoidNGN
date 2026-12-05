@@ -99,6 +99,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Assets.Opened += OpenAsset;
         Assets.ReferencesRequested += ShowReferences;
         Assets.Sounds = GetSoundPreview;
+        Assets.ModelPreviews = CreateModelPreview;
         viewport.Scene.Opened += HandleSceneOpened;
         viewport.Scene.UnsavedChanged += HandleUnsavedChanged;
         viewport.Scene.Edited += HandleSceneEdited;

@@ -11,8 +11,13 @@
     <PackageReference Include="Microsoft.VisualStudio.DiagnosticsHub.BenchmarkDotNetDiagnosers" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="../Source/Engine/Animation/FlickerVoid.Engine.Animation.csproj" />
     <ProjectReference Include="../Source/Engine/Rendering/FlickerVoid.Engine.Rendering.csproj" />
     <ProjectReference Include="../Source/Engine/Audio/FlickerVoid.Engine.Audio.csproj" />
     <ProjectReference Include="../Source/Engine/Ui/FlickerVoid.Engine.Ui.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The animation benchmarks measure the engine's default humanoid. -->
+    <None Include="../Source/Engine/Animation/Content/**" Link="Content/Engine/Animation/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

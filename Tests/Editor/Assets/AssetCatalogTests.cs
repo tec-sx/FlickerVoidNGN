@@ -69,15 +69,17 @@ public sealed class AssetCatalogTests : IDisposable
     }
 
     [Fact]
-    public void ListsAnImagesSettingsAsPartOfTheImage()
+    public void KeepsTheSettingsOfAnImageAndAModelWithThemButNeverListsThem()
     {
-        AssetCatalog catalog = _builder.WithFile("Paper.png").WithFile("Paper.png.fvtexture").Build();
+        AssetCatalog catalog = _builder.WithFile("Paper.png").WithFile("Paper.png.fvtexture").WithFile("Fox.glb").WithFile("Fox.glb.fvimport").Build();
 
         IReadOnlyList<AssetEntry> assets = catalog.Find("", recursive: true, type: null, text: "");
 
-        AssetEntry image = assets.Should().ContainSingle().Which;
-        image.Path.Should().Be("Paper.png");
-        image.Owned.Select(static owned => owned.Path).Should().Equal("Paper.png.fvtexture");
+        assets.Select(static asset => asset.Path).Should().Equal("Fox.glb", "Paper.png");
+        assets.Should().AllSatisfy(static asset => asset.Owned.Should().BeEmpty());
+        assets.Should().AllSatisfy(static asset => asset.IsGrouped.Should().BeFalse("a file whose only companion is its settings shows alone"));
+        assets[0].Settings.Select(static settings => settings.Path).Should().Equal("Fox.glb.fvimport");
+        assets[1].Settings.Select(static settings => settings.Path).Should().Equal("Paper.png.fvtexture");
     }
 
     [Fact]
@@ -90,7 +92,8 @@ public sealed class AssetCatalogTests : IDisposable
 
         assets.Select(static asset => asset.Path).Should().Equal("Van.fvvehicle", "Vandal.fvscene");
         AssetEntry van = assets[0];
-        van.Owned.Select(static owned => owned.Path).Should().Equal("Van.blend", "Van.png", "Van.png.fvtexture");
+        van.Owned.Select(static owned => owned.Path).Should().Equal("Van.blend", "Van.png");
+        van.Settings.Select(static settings => settings.Path).Should().Equal("Van.png.fvtexture");
         van.Owned.Should().AllSatisfy(static owned => owned.Owner.Should().Be("Van.fvvehicle"));
         van.Owned[0].Name.Should().Be("Van");
         van.Owned[0].Label.Should().Be("Van.blend");

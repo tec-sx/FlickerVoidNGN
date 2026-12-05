@@ -6,7 +6,8 @@ namespace FlickerVoid.Tools.Builder.Watching;
 
 /// <summary>
 /// Watches source content folders and builds a folder again once a file in it was saved and its writes have settled, so a
-/// running game sees the built file change; the build cache keeps it to the files that changed.
+/// running game sees the built file change; the build cache keeps it to the files that changed. Given the content root, it
+/// writes what it builds and what failed there (<see cref="ContentBuildStatus"/>) for the editor to show, starting idle.
 /// </summary>
 public sealed class ContentWatchBuilder : IDisposable
 {
@@ -17,10 +18,14 @@ public sealed class ContentWatchBuilder : IDisposable
     private readonly List<FileSystemWatcher> _watchers = [];
     private readonly Dictionary<ContentBuildFolder, long> _pending = [];
     private readonly List<ContentBuildFolder> _ready = [];
+    private readonly string? _contentRoot;
+    private readonly SortedDictionary<string, string> _failed = new(StringComparer.Ordinal);
+    private bool _unwritten;
 
-    public ContentWatchBuilder(AssetBuilder builder, IReadOnlyList<ContentBuildFolder> folders)
+    public ContentWatchBuilder(AssetBuilder builder, IReadOnlyList<ContentBuildFolder> folders, string? contentRoot = null)
     {
         _builder = builder;
+        _contentRoot = contentRoot;
         foreach (ContentBuildFolder folder in folders)
         {
             FileSystemWatcher watcher = new(folder.Source)
@@ -35,6 +40,8 @@ public sealed class ContentWatchBuilder : IDisposable
             watcher.EnableRaisingEvents = true;
             _watchers.Add(watcher);
         }
+
+        WriteStatus(null, 0, 0);
     }
 
     /// <summary>Builds each folder whose writes have settled and returns their reports; call it in a loop.</summary>
@@ -44,8 +51,14 @@ public sealed class ContentWatchBuilder : IDisposable
         List<BuildReport> reports = [];
         foreach (ContentBuildFolder folder in _ready)
         {
-            BuildReport report = _builder.Build(folder.Source, folder.Output);
+            BuildReport report = _builder.Build(folder.Source, folder.Output, (path, done, total) => WriteBuilding(folder, path, done, total));
+            Remember(folder, report);
             reports.Add(report);
+        }
+
+        if (_ready.Count > 0 || _unwritten)
+        {
+            WriteStatus(null, 0, 0);
         }
 
         return reports;
@@ -79,6 +92,56 @@ public sealed class ContentWatchBuilder : IDisposable
                 _pending.Remove(folder);
             }
         }
+    }
+
+    private void WriteBuilding(ContentBuildFolder folder, string path, int done, int total)
+    {
+        string contentPath = ToContentPath(folder, path);
+        WriteStatus(contentPath, done, total);
+    }
+
+    /// <summary>Keeps each failure until its file builds or goes.</summary>
+    private void Remember(ContentBuildFolder folder, BuildReport report)
+    {
+        IEnumerable<string> cleared = report.Built.Concat(report.Removed);
+        foreach (string path in cleared)
+        {
+            string contentPath = ToContentPath(folder, path);
+            _failed.Remove(contentPath);
+        }
+
+        foreach (BuildFailure failure in report.Failed)
+        {
+            string contentPath = ToContentPath(folder, failure.Path);
+            _failed[contentPath] = failure.Message;
+        }
+    }
+
+    private void WriteStatus(string? building, int done, int total)
+    {
+        if (_contentRoot is null)
+        {
+            return;
+        }
+
+        List<ContentBuildProblem> failed = [.. _failed.Select(static pair => new ContentBuildProblem(pair.Key, pair.Value))];
+        ContentBuildStatus status = new(building, done, total, failed);
+        try
+        {
+            status.Write(_contentRoot);
+            _unwritten = false;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // The editor reading it at that moment on Windows: the next call writes it again.
+            _unwritten = true;
+        }
+    }
+
+    private string ToContentPath(ContentBuildFolder folder, string path)
+    {
+        string fullPath = AssetPaths.ToFullPath(folder.Output, path);
+        return AssetPaths.ToRelativePath(_contentRoot ?? folder.Output, fullPath);
     }
 
     /// <summary>Notes a write from a watcher's thread.</summary>

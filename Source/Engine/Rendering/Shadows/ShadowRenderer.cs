@@ -67,6 +67,12 @@ internal sealed class ShadowRenderer : IDisposable
     public static Bounds PosedBounds(in MeshDraw draw)
     {
         Bounds rest = draw.Part.Bounds.Transform(draw.World);
+        return PosedBounds(rest);
+    }
+
+    /// <summary>The box a posed part stays in, from its rest pose's box in the world, grown by its own size on every side.</summary>
+    public static Bounds PosedBounds(in Bounds rest)
+    {
         Vector3 size = rest.Max - rest.Min;
         float reach = MathF.Max(size.X, MathF.Max(size.Y, size.Z));
         Vector3 grow = new(reach);
@@ -110,6 +116,9 @@ internal sealed class ShadowRenderer : IDisposable
         };
         return device.CreateGraphicsPipeline(description);
     }
+
+    /// <summary>Whether the caster is drawn anew in every frame, over the still ones: a posed part, or one without a box.</summary>
+    private static bool IsPosed(in MeshDraw draw) => draw.Posed || draw.Bounds is null;
 
     private static bool Casts(in MeshDraw draw)
     {
@@ -190,14 +199,14 @@ internal sealed class ShadowRenderer : IDisposable
                 continue;
             }
 
-            if (draw.Bounds is not { } bounds)
+            if (IsPosed(draw))
             {
-                Bounds reach = PosedBounds(draw);
+                Bounds reach = draw.Bounds ?? PosedBounds(draw);
                 posed |= frustum.Intersects(reach);
                 continue;
             }
 
-            if (frustum.Intersects(bounds))
+            if (frustum.Intersects(draw.Bounds!.Value))
             {
                 AddCaster(ref still, draw);
             }
@@ -406,7 +415,7 @@ internal sealed class ShadowRenderer : IDisposable
         for (int index = 0; index < draws.Count; index++)
         {
             MeshDraw draw = draws[index];
-            if (!Casts(draw) || (draw.Bounds is null) != posed)
+            if (!Casts(draw) || IsPosed(draw) != posed)
             {
                 continue;
             }
@@ -432,6 +441,11 @@ internal sealed class ShadowRenderer : IDisposable
             {
                 copies = instanced.Copies.BindlessIndex;
                 instances = instanced.Batch.Count;
+            }
+            else if (draw.SkinnedCopies is { } skinnedCopies)
+            {
+                copies = skinnedCopies.Copies.BindlessIndex;
+                instances = skinnedCopies.Count;
             }
 
             ShadowConstants constants = new(draw.World * view.ViewProjection, draw.Vertices.BindlessIndex, frameBuffer, (uint)index, copies);

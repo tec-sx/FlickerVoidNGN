@@ -98,6 +98,6 @@ public static class PreviewMeshes
     {
         MaterialData grey = new(new Vector4(0.6f, 0.6f, 0.6f, 1), null);
         MeshPart part = new(vertices, indices, grey);
-        return new ModelData([part], []);
+        return new ModelData([part]);
     }
 }

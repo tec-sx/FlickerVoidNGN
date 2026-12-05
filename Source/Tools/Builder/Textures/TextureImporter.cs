@@ -44,14 +44,14 @@ public sealed class TextureImporter : IAssetImporter
         }
         else
         {
-            image = TextureCompressor.Compress(edited.Rgba, edited.Width, edited.Height, PixelFormat.Bc7UNormSrgb);
+            image = context.Textures.Compress(edited.Rgba, edited.Width, edited.Height, PixelFormat.Bc7UNormSrgb);
         }
 
         Write(context, image);
         if (settings.Relief)
         {
             byte[] heights = RaiseRelief(edited.Rgba);
-            DdsImage relief = TextureCompressor.Compress(heights, edited.Width, edited.Height, PixelFormat.Bc7UNorm);
+            DdsImage relief = context.Textures.Compress(heights, edited.Width, edited.Height, PixelFormat.Bc7UNorm);
             Write(context, relief, ".relief.dds");
         }
     }

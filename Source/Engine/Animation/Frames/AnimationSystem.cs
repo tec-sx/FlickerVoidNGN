@@ -1,0 +1,594 @@
+using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
+using System.Numerics;
+
+using Arch.Core;
+using Arch.System;
+
+using FlickerVoid.Engine.Animation.Animators;
+using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.Engine.Animation.Graphs;
+using FlickerVoid.Engine.Animation.Skeletons;
+using FlickerVoid.Engine.Animation.Sockets;
+using FlickerVoid.Engine.Rendering.Extraction;
+using FlickerVoid.Engine.Rendering.Meshes;
+using FlickerVoid.Engine.Runtime.Components;
+using FlickerVoid.Engine.Runtime.Content;
+using FlickerVoid.Engine.Runtime.Data;
+using FlickerVoid.Engine.Runtime.Entities;
+using FlickerVoid.Engine.Runtime.Events;
+using FlickerVoid.Engine.Runtime.Jobs;
+using FlickerVoid.Engine.Runtime.Loop;
+
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace FlickerVoid.Engine.Animation.Frames;
+
+/// <summary>
+/// Plays a world's animators once a frame and fills its <see cref="SkinPalette"/> with the skins of every drawn character, in
+/// phases: it gathers the characters on the calling thread, taking what their animators and parameters ask and reserving their
+/// room in the palette; updates and evaluates each on the worker threads; syncs (nothing reaches beyond its own character yet);
+/// turns each pose into skins and a box on the workers; and finishes on the calling thread, moving characters by their root
+/// motion, sending the events they passed on the game's events in the order they passed them, and putting what hangs on sockets
+/// in place. A paused game holds every pose, and a pose that did not change is copied, not worked out again. The results are the
+/// same on one thread and on many, and <see cref="Statistics"/> keeps each phase's time and the characters it gathered.
+/// </summary>
+public sealed class AnimationSystem : ISystem<GameTime>
+{
+    private const int Batch = 16;
+
+    private static readonly QueryDescription MeshAnimators = new QueryDescription().WithAll<MeshRenderer, MeshAnimator>().WithNone<Hidden, Undrawn, Animator>();
+    private static readonly QueryDescription Animators = new QueryDescription().WithAll<MeshRenderer, Animator, Transform>().WithNone<Hidden, Undrawn>();
+    private static readonly QueryDescription Sockets = new QueryDescription().WithAll<SocketAttachment, Transform>();
+    private static readonly QueryDescription Named = new QueryDescription().WithAll<EntityName>();
+
+    private readonly World _world;
+    private readonly Func<IContentManager?> _content;
+    private readonly Func<IJobs> _jobs;
+    private readonly Dictionary<int, Character> _characters = [];
+    private readonly List<Character> _gathered = [];
+    private readonly List<int> _gone = [];
+    private readonly UpdateJob _update;
+    private readonly SkinJob _skin;
+    private readonly List<PendingEvent> _events = [];
+    private readonly Dictionary<int, Entity> _targets = [];
+    private readonly Dictionary<string, Entity> _byName = new(StringComparer.Ordinal);
+    private readonly Dictionary<int, (string Name, int Named)> _missed = [];
+    private AnimationLibrary? _library;
+    private int _frame;
+    private bool _named;
+
+    /// <summary>
+    /// A system over the world, filling <paramref name="palette"/>, which finds what characters play through the content
+    /// <paramref name="content"/> gives once it has one and runs its jobs on <paramref name="jobs"/>, asked for only when there is
+    /// more than one batch of work.
+    /// </summary>
+    public AnimationSystem(World world, SkinPalette palette, Func<IContentManager?> content, Func<IJobs> jobs)
+    {
+        ArrayRegistry.Add<Animator>();
+        ArrayRegistry.Add<AnimationParameters>();
+        ArrayRegistry.Add<SocketAttachment>();
+        _world = world;
+        Palette = palette;
+        _content = content;
+        _jobs = jobs;
+        _update = new UpdateJob(_gathered);
+        _skin = new SkinJob(_gathered, palette);
+    }
+
+    /// <summary>The skins of the frame last played, which the world's renderers draw.</summary>
+    public SkinPalette Palette { get; }
+
+    /// <summary>What the frames cost, phase by phase, and how many characters the last one posed or held.</summary>
+    public AnimationStatistics Statistics { get; } = new();
+
+    /// <summary>The node types setups are read with; without them only animators without a setup play.</summary>
+    public DataTypes? Types { get; init; }
+
+    /// <summary>Where the events characters pass are sent; without it they go nowhere.</summary>
+    public EventBus? Events { get; init; }
+
+    public ILogger Logger { get; init; } = NullLogger.Instance;
+
+    public void Initialize()
+    {
+    }
+
+    public void BeforeUpdate(in GameTime t)
+    {
+    }
+
+    /// <summary>Advances every animator by the frame's time, unless the game is paused, and poses the frame.</summary>
+    public void Update(in GameTime t)
+    {
+        float seconds = 0;
+        if (!t.Paused)
+        {
+            seconds = (float)t.Elapsed.TotalSeconds;
+        }
+
+        Play(seconds);
+    }
+
+    public void AfterUpdate(in GameTime t)
+    {
+    }
+
+    public void Dispose()
+    {
+        _library?.Dispose();
+    }
+
+    /// <summary>Advances every animator by <paramref name="seconds"/> and fills the palette with the frame's skins.</summary>
+    public void Play(float seconds)
+    {
+        long started = Stopwatch.GetTimestamp();
+        Gather(seconds);
+        long gathered = Stopwatch.GetTimestamp();
+        Evaluate();
+        long evaluated = Stopwatch.GetTimestamp();
+
+        // The sync point: nothing a character does reaches beyond it yet. Rays the second half needs, such as feet finding the
+        // ground, will be cast here, all at once, between the two halves.
+        Skin();
+        long skinned = Stopwatch.GetTimestamp();
+        Finish();
+        long finished = Stopwatch.GetTimestamp();
+        Statistics.Record(gathered - started, evaluated - gathered, skinned - evaluated, finished - skinned);
+        Statistics.Count(_gathered);
+    }
+
+    /// <summary>The first phase, on the calling thread: gathers the drawn characters, taking what their animators ask, and reserves their rooms.</summary>
+    internal void Gather(float seconds)
+    {
+        _frame++;
+        _named = false;
+        Palette.Begin();
+        _gathered.Clear();
+        AnimationLibrary? library = FindLibrary();
+        if (library is not null)
+        {
+            GatherMeshes gatherMeshes = new(this, library, seconds);
+            _world.InlineEntityQuery<GatherMeshes, MeshRenderer, MeshAnimator>(in MeshAnimators, ref gatherMeshes);
+            GatherAnimators gatherAnimators = new(this, library, seconds);
+            _world.InlineEntityQuery<GatherAnimators, MeshRenderer, Animator, Transform>(in Animators, ref gatherAnimators);
+        }
+
+        Forget();
+    }
+
+    /// <summary>The second phase, on the workers: updates and evaluates the gathered characters whose pose changed.</summary>
+    internal void Evaluate() => Run(_update);
+
+    /// <summary>The third phase, on the workers: turns the gathered characters' poses into skins in their rooms.</summary>
+    internal void Skin() => Run(_skin);
+
+    /// <summary>The play of the entity's setup, as the last frame left it; null for an entity no animator poses.</summary>
+    public PoseGraphInstance? FindInstance(Entity entity)
+    {
+        if (_characters.TryGetValue(entity.Id, out Character? character) && character is GraphCharacter graph && graph.Entity == entity)
+        {
+            return graph.Instance;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The skeleton the entity's character is posed on and the pose it was last skinned in, each joint in the model's space (its
+    /// rig's size), whose parents draw its bones; false for an entity no animator poses.
+    /// </summary>
+    public bool TryGetPose(Entity entity, [NotNullWhen(true)] out Skeleton? skeleton, out ReadOnlySpan<JointTransform> pose)
+    {
+        if (_characters.TryGetValue(entity.Id, out Character? character) && character.Entity == entity)
+        {
+            skeleton = character.Binding.Skeleton;
+            pose = character.Model;
+            return true;
+        }
+
+        skeleton = null;
+        pose = default;
+        return false;
+    }
+
+    private AnimationLibrary? FindLibrary()
+    {
+        if (_library is null)
+        {
+            IContentManager? content = _content();
+            if (content is null)
+            {
+                return null;
+            }
+
+            _library = new AnimationLibrary(content, Types, Logger);
+        }
+
+        return _library;
+    }
+
+    private void AddMesh(Entity entity, ref MeshRenderer renderer, ref MeshAnimator animator, AnimationLibrary library, float seconds)
+    {
+        MeshCharacter? character = FindMeshCharacter(entity, renderer.Mesh, library);
+        if (character is null)
+        {
+            return;
+        }
+
+        animator.Time = character.Play(animator.Animation, animator.Time, seconds * animator.Speed);
+        Reserve(character);
+    }
+
+    private void AddAnimator(Entity entity, ref MeshRenderer renderer, ref Animator animator, ref Transform transform, AnimationLibrary library, float seconds)
+    {
+        GraphCharacter? character = FindGraphCharacter(entity, renderer.Mesh, in animator, library);
+        if (character is null)
+        {
+            return;
+        }
+
+        bool hasParameters = _world.TryGet(entity, out AnimationParameters parameters);
+        character.Prepare(in animator, hasParameters, in parameters, in transform, seconds);
+        WarnUnknownScopes(character, animator.Plays, library);
+        Reserve(character);
+    }
+
+    /// <summary>Warns, once for each setup and name, of a scope the animator plays into that its setup doesn't have.</summary>
+    private static void WarnUnknownScopes(GraphCharacter character, Dictionary<string, string> plays, AnimationLibrary library)
+    {
+        IReadOnlyList<string> scopes = character.Setup.Graph.Scopes;
+        foreach (string scope in plays.Keys)
+        {
+            if (!scopes.Contains(scope))
+            {
+                string setup = character.SetupPath.Length == 0 ? character.Mesh : character.SetupPath;
+                library.WarnUnknownScope(setup, scope);
+            }
+        }
+    }
+
+    private void Reserve(Character character)
+    {
+        Rig rig = character.Binding.Rig;
+        character.Room = Palette.Reserve(character.Entity.Id, rig.JointCount, character.Scaled, character.Changed, rig.Morphs.Length);
+        character.Frame = _frame;
+        _gathered.Add(character);
+    }
+
+    // The entity's character, made again when its mesh or the library changed; null for a mesh without a rig.
+    private MeshCharacter? FindMeshCharacter(Entity entity, string mesh, AnimationLibrary library)
+    {
+        if (_characters.TryGetValue(entity.Id, out Character? found)
+            && found is MeshCharacter character
+            && character.Entity == entity
+            && character.Version == library.Version
+            && ContentManager.PathComparer.Equals(character.Mesh, mesh))
+        {
+            return character;
+        }
+
+        if (mesh.Length == 0 || library.FindPlayback(mesh) is not { } playback)
+        {
+            return null;
+        }
+
+        MeshCharacter made = new(entity, mesh, playback, library.Version);
+        _characters[entity.Id] = made;
+        return made;
+    }
+
+    // The entity's character, made again when its mesh, setup or skeleton or the library changed; null when it can't be made.
+    private GraphCharacter? FindGraphCharacter(Entity entity, string mesh, in Animator animator, AnimationLibrary library)
+    {
+        if (_characters.TryGetValue(entity.Id, out Character? found)
+            && found is GraphCharacter character
+            && character.Entity == entity
+            && character.Version == library.Version
+            && ContentManager.PathComparer.Equals(character.Mesh, mesh)
+            && ContentManager.PathComparer.Equals(character.SetupPath, animator.Setup)
+            && ContentManager.PathComparer.Equals(character.SkeletonPath, animator.Skeleton))
+        {
+            return character;
+        }
+
+        if (mesh.Length == 0 || library.FindSetup(animator.Setup, animator.Skeleton, mesh) is not { } setup)
+        {
+            return null;
+        }
+
+        GraphCharacter made = new(entity, mesh, animator.Setup, animator.Skeleton, setup, library.Version);
+        _characters[entity.Id] = made;
+        return made;
+    }
+
+    // Characters not gathered this frame are forgotten once their entity is gone or nothing poses it; a hidden one keeps its play,
+    // so it plays on where it stopped when it shows again.
+    private void Forget()
+    {
+        _gone.Clear();
+        foreach ((int entity, Character character) in _characters)
+        {
+            if (character.Frame != _frame && !IsKept(character))
+            {
+                _gone.Add(entity);
+            }
+        }
+
+        foreach (int entity in _gone)
+        {
+            _characters.Remove(entity);
+        }
+    }
+
+    private bool IsKept(Character character)
+    {
+        Entity entity = character.Entity;
+        if (!_world.IsAlive(entity) || !_world.Has<MeshRenderer>(entity))
+        {
+            return false;
+        }
+
+        bool animated = _world.Has<Animator>(entity);
+        if (character is GraphCharacter)
+        {
+            return animated;
+        }
+
+        return !animated && _world.Has<MeshAnimator>(entity);
+    }
+
+    private void Run(IRangeJob job)
+    {
+        int batches = (_gathered.Count + Batch - 1) / Batch;
+        if (batches > 1)
+        {
+            IJobs jobs = _jobs();
+            jobs.For(job, _gathered.Count, Batch);
+        }
+        else
+        {
+            job.Execute(0, _gathered.Count);
+        }
+    }
+
+    /// <summary>The last phase, on the calling thread: moves characters by their root motion, sends their events and places what hangs on sockets.</summary>
+    internal void Finish()
+    {
+        _events.Clear();
+        foreach (Character character in _gathered)
+        {
+            if (character is GraphCharacter graph && graph.Changed)
+            {
+                Move(graph);
+                Collect(graph);
+            }
+        }
+
+        Send();
+        PlaceSockets placeSockets = new(this);
+        _world.InlineEntityQuery<PlaceSockets, SocketAttachment, Transform>(in Sockets, ref placeSockets);
+    }
+
+    /// <summary>Moves the character by the root motion of what it played, in its own space and at its own size.</summary>
+    private void Move(GraphCharacter character)
+    {
+        JointTransform motion = character.Instance.RootMotion;
+        if (motion == JointTransform.Identity)
+        {
+            return;
+        }
+
+        ref Transform transform = ref _world.Get<Transform>(character.Entity);
+        Vector3 scaled = motion.Translation * transform.Scale;
+        Vector3 moved = Vector3.Transform(scaled, transform.Rotation);
+        Quaternion turned = transform.Rotation * motion.Rotation;
+        transform.Position += moved;
+        transform.Rotation = Quaternion.Normalize(turned);
+    }
+
+    private void Collect(GraphCharacter character)
+    {
+        if (Events is null)
+        {
+            return;
+        }
+
+        IReadOnlyList<PassedClipEvent> passed = character.Instance.Events;
+        for (int index = 0; index < passed.Count; index++)
+        {
+            PassedClipEvent clipEvent = passed[index];
+            float delay = clipEvent.Delay;
+            if (character.Speed > 0)
+            {
+                delay /= character.Speed;
+            }
+
+            AnimationEvent sent = new(character.Entity, clipEvent.Name, clipEvent.Clip, delay);
+            _events.Add(new PendingEvent(sent, _events.Count));
+        }
+    }
+
+    /// <summary>Sends the frame's events by when in the frame they were passed, then by character, then in each character's order.</summary>
+    private void Send()
+    {
+        if (Events is null || _events.Count == 0)
+        {
+            return;
+        }
+
+        _events.Sort(PendingEventOrder.Instance);
+        foreach (PendingEvent pending in _events)
+        {
+            AnimationEvent passed = pending.Event;
+            Events.Send(in passed);
+        }
+    }
+
+    /// <summary>Puts the entity where the socket's joint is in its character's pose this frame; one whose character wasn't posed stays.</summary>
+    private void Place(Entity entity, ref SocketAttachment socket, ref Transform transform)
+    {
+        Entity target = FindTarget(entity, in socket);
+        if (target == Entity.Null
+            || !_characters.TryGetValue(target.Id, out Character? character)
+            || character.Entity != target
+            || character.Frame != _frame
+            || !_world.TryGet(target, out Transform carrier))
+        {
+            return;
+        }
+
+        int joint = character.Binding.Skeleton.Find(socket.Socket);
+        if (joint < 0)
+        {
+            return;
+        }
+
+        JointTransform placed = character.Model[joint];
+        Vector3 scaled = placed.Translation * carrier.Scale;
+        Vector3 turned = Vector3.Transform(scaled, carrier.Rotation);
+        Quaternion jointRotation = carrier.Rotation * placed.Rotation;
+        Quaternion rotation = Quaternion.Normalize(jointRotation);
+        Vector3 offset = Vector3.Transform(socket.Offset, rotation);
+        Quaternion hung = rotation * socket.Rotation;
+        transform.Position = carrier.Position + turned + offset;
+        transform.Rotation = Quaternion.Normalize(hung);
+    }
+
+    /// <summary>The character the socket names, else the one the entity is nested under; the one found before while it keeps its name.</summary>
+    private Entity FindTarget(Entity entity, in SocketAttachment socket)
+    {
+        string name = socket.Target;
+        if (name.Length == 0)
+        {
+            if (_world.TryGet(entity, out NestedUnder nested))
+            {
+                return _world.IsAlive(nested.Parent) ? nested.Parent : Entity.Null;
+            }
+
+            if (!_world.TryGet(entity, out EntityParent parent))
+            {
+                return Entity.Null;
+            }
+
+            name = parent.Name;
+        }
+
+        if (_targets.TryGetValue(entity.Id, out Entity known)
+            && _world.IsAlive(known)
+            && _world.TryGet(known, out EntityName knownName)
+            && knownName.Value == name)
+        {
+            return known;
+        }
+
+        int namedCount = _world.CountEntities(in Named);
+        if (_missed.TryGetValue(entity.Id, out (string Name, int Named) missed) && missed.Name == name && missed.Named == namedCount)
+        {
+            return Entity.Null;
+        }
+
+        Entity target = FindNamed(name);
+        _targets[entity.Id] = target;
+        if (target == Entity.Null)
+        {
+            _missed[entity.Id] = (name, namedCount);
+        }
+        else
+        {
+            _missed.Remove(entity.Id);
+        }
+
+        return target;
+    }
+
+    private Entity FindNamed(string name)
+    {
+        if (!_named)
+        {
+            _byName.Clear();
+            _world.Query(in Named, (Entity entity, ref EntityName named) => _byName.TryAdd(named.Value, entity));
+            _named = true;
+        }
+
+        return _byName.GetValueOrDefault(name, Entity.Null);
+    }
+
+    /// <summary>Gathers the drawn meshes playing their own takes, advancing their time.</summary>
+    private readonly struct GatherMeshes(AnimationSystem system, AnimationLibrary library, float seconds) : IForEachWithEntity<MeshRenderer, MeshAnimator>
+    {
+        public void Update(Entity entity, ref MeshRenderer renderer, ref MeshAnimator animator)
+        {
+            system.AddMesh(entity, ref renderer, ref animator, library, seconds);
+        }
+    }
+
+    /// <summary>Gathers the drawn meshes with an animator, taking what it asks.</summary>
+    private readonly struct GatherAnimators(AnimationSystem system, AnimationLibrary library, float seconds) : IForEachWithEntity<MeshRenderer, Animator, Transform>
+    {
+        public void Update(Entity entity, ref MeshRenderer renderer, ref Animator animator, ref Transform transform)
+        {
+            system.AddAnimator(entity, ref renderer, ref animator, ref transform, library, seconds);
+        }
+    }
+
+    /// <summary>Puts what hangs on sockets in place.</summary>
+    private readonly struct PlaceSockets(AnimationSystem system) : IForEachWithEntity<SocketAttachment, Transform>
+    {
+        public void Update(Entity entity, ref SocketAttachment socket, ref Transform transform)
+        {
+            system.Place(entity, ref socket, ref transform);
+        }
+    }
+
+    /// <summary>Updates and evaluates the gathered characters, a range at a time.</summary>
+    private sealed class UpdateJob(List<Character> characters) : IRangeJob
+    {
+        public void Execute(int start, int end)
+        {
+            for (int index = start; index < end; index++)
+            {
+                characters[index].Update();
+            }
+        }
+    }
+
+    /// <summary>Skins the gathered characters into their rooms, a range at a time.</summary>
+    private sealed class SkinJob(List<Character> characters, SkinPalette palette) : IRangeJob
+    {
+        public void Execute(int start, int end)
+        {
+            for (int index = start; index < end; index++)
+            {
+                characters[index].Skin(palette);
+            }
+        }
+    }
+
+    /// <summary>An event waiting to be sent, with the order it was collected in.</summary>
+    private readonly record struct PendingEvent(AnimationEvent Event, int Order);
+
+    /// <summary>Orders events by their delay, then their character, then the order they were collected in.</summary>
+    private sealed class PendingEventOrder : IComparer<PendingEvent>
+    {
+        public static PendingEventOrder Instance { get; } = new();
+
+        public int Compare(PendingEvent x, PendingEvent y)
+        {
+            int byDelay = x.Event.Delay.CompareTo(y.Event.Delay);
+            if (byDelay != 0)
+            {
+                return byDelay;
+            }
+
+            int byCharacter = x.Event.Character.Id.CompareTo(y.Event.Character.Id);
+            if (byCharacter != 0)
+            {
+                return byCharacter;
+            }
+
+            return x.Order.CompareTo(y.Order);
+        }
+    }
+}

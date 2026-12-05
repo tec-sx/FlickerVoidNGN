@@ -1,3 +1,5 @@
+using FlickerVoid.Tools.Builder.Textures;
+
 namespace FlickerVoid.Tools.Builder.Importing;
 
 /// <summary>One file's import: where its source is, and what it reads and writes, which the build cache records.</summary>
@@ -14,7 +16,15 @@ public sealed class AssetImportContext
         _outputDirectory = outputDirectory;
         SourcePath = sourcePath;
         SourceFullPath = AssetPaths.ToFullPath(sourceDirectory, sourcePath);
+        string cacheFolder = Path.Combine(outputDirectory, TextureCacheFolder);
+        Textures = new TextureCache(cacheFolder);
     }
+
+    /// <summary>The hidden folder of the output that keeps compressed textures by what they were made from.</summary>
+    public const string TextureCacheFolder = ".texture-cache";
+
+    /// <summary>Compresses textures, reading those made before from the output's cache.</summary>
+    public TextureCache Textures { get; }
 
     /// <summary>The source file's path under the source folder, with forward slashes.</summary>
     public string SourcePath { get; }
@@ -40,6 +50,9 @@ public sealed class AssetImportContext
         string path = Path.GetFullPath(fullPath);
         _dependencies.Add(path);
     }
+
+    /// <summary>The full path of a file the source names by its path under the source folder, such as the model a clip is cut from.</summary>
+    public string GetSourceFullPath(string path) => AssetPaths.ToFullPath(_sourceDirectory, path);
 
     /// <summary>Whether the file is in the source folder.</summary>
     public bool IsSource(string fullPath)

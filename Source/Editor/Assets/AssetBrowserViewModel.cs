@@ -21,7 +21,6 @@ namespace FlickerVoid.Editor.Assets;
 /// </summary>
 public sealed partial class AssetBrowserViewModel : ObservableObject
 {
-    private const string SchemaFolder = ".schemas/";
     private const string FlowGroup = "Flow";
     private const string DataGroup = "Data Asset";
     private const string TableGroup = "Table";
@@ -46,6 +45,9 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
         _hasCode = codeFolder is not null;
         _data = data;
         ListDataTypes(data);
+        ImportChoices = ListImports();
+        Build = new ContentBuildViewModel(content);
+        Build.PropertyChanged += HandleBuildChanged;
         _catalogs = AssetCatalog.ForContent(content);
         if (codeFolder is not null)
         {
@@ -278,7 +280,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
     public void MoveTo(AssetEntry item, string folder)
     {
         Status = "";
-        if (RefuseCode(item.Path) || RefuseCode(folder))
+        if (RefuseCode(item.Path) || RefuseCode(folder) || RefuseWhileImporting())
         {
             return;
         }
@@ -356,7 +358,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
     {
         Status = "";
         string? path = SelectedAsset?.Path ?? SelectedFolder?.Path;
-        if (RefuseCode(path))
+        if (RefuseCode(path) || RefuseWhileImporting())
         {
             return;
         }
@@ -418,14 +420,14 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
     {
         Status = "";
         string? path = SelectedAsset?.Path ?? SelectedFolder?.Path;
-        if (RefuseCode(path))
+        if (RefuseCode(path) || RefuseWhileImporting())
         {
             return;
         }
 
         if (SelectedAsset is { } asset)
         {
-            List<AssetEntry> files = [asset, .. asset.Owned];
+            List<AssetEntry> files = asset.GroupFiles;
             foreach (AssetEntry file in files)
             {
                 _content.Delete(file.Path);
@@ -474,70 +476,6 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
         string? copy = MoveGroup(asset, folder, name, copy: true);
         FindAssets();
         SelectedAsset = Items.FirstOrDefault(entry => entry.Path == copy);
-    }
-
-    /// <summary>Whether the selected file was imported from outside the content folder, so it can be imported again.</summary>
-    public bool CanReimport => SelectedAsset is { } asset && _imports.Find(asset.Path) is not null;
-
-    /// <summary>
-    /// Copies files from outside the content folder into the selected folder and remembers where they came from; a file
-    /// imported again from the same place replaces its copy, and another file with a taken name gets a free one.
-    /// </summary>
-    public void Import(IReadOnlyList<string> fullPaths) => Import(fullPaths, SelectedFolder?.Path ?? "");
-
-    /// <summary>Copies files from outside the content folder into the given folder, as <see cref="Import(IReadOnlyList{string})"/>.</summary>
-    public void Import(IReadOnlyList<string> fullPaths, string folder)
-    {
-        Status = "";
-        if (RefuseCode(folder))
-        {
-            return;
-        }
-
-        string? imported = null;
-        foreach (string fullPath in fullPaths)
-        {
-            string fileName = Path.GetFileName(fullPath);
-            string path = Combine(folder, fileName);
-            string? source = _imports.Find(path);
-            bool sameSource = source is not null && ContentManager.PathComparer.Equals(source, fullPath);
-            if (Exists(path) && !sameSource)
-            {
-                string name = Path.GetFileNameWithoutExtension(fileName);
-                string extension = Path.GetExtension(fileName);
-                path = FindFreePath(folder, name, extension);
-            }
-
-            byte[] bytes = File.ReadAllBytes(fullPath);
-            _content.Write(path, bytes);
-            _imports.Set(path, fullPath);
-            imported = path;
-        }
-
-        SearchText = "";
-        FindAssets();
-        SelectedAsset = Assets.FirstOrDefault(entry => entry.Path == imported);
-    }
-
-    /// <summary>Copies the selected file again from where it was imported, after it changed there.</summary>
-    [RelayCommand]
-    public void Reimport()
-    {
-        Status = "";
-        if (SelectedAsset is not { } asset || _imports.Find(asset.Path) is not { } source)
-        {
-            return;
-        }
-
-        if (!File.Exists(source))
-        {
-            Status = $"{asset.Name} can't be imported again: {source} is gone.";
-            return;
-        }
-
-        byte[] bytes = File.ReadAllBytes(source);
-        _content.Write(asset.Path, bytes);
-        Status = $"Imported {asset.Name} again from {source}.";
     }
 
     /// <summary>The full path of a content file's source, which is the content folder's own file without a build.</summary>
@@ -680,7 +618,8 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
         string text = SearchText ?? "";
         bool recursive = types.Count > 0 || text.Length > 0;
         AssetCatalog catalog = FindCatalog(folder);
-        Assets = catalog.Find(folder, recursive, types, text);
+        IReadOnlyList<AssetEntry> found = catalog.Find(folder, recursive, types, text);
+        Assets = MarkImporting(found);
         List<AssetEntry> items = [];
         if (!recursive && SelectedFolder is not null)
         {
@@ -716,8 +655,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
 
         string path = FindFreePath(name, extension);
         AssetCatalog catalog = FindCatalog(folder);
-        string local = folder[catalog.Prefix.Length..].TrimStart('/');
-        string schemaPath = GetSchemaPath(local, schema);
+        string schemaPath = catalog.GetSchemaPath(folder, schema);
         string contents = write(schemaPath);
         byte[] bytes = Encoding.UTF8.GetBytes(contents);
         _content.Write(path, bytes);
@@ -792,7 +730,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
     /// </summary>
     private string? MoveGroup(AssetEntry group, string folder, string name, bool copy)
     {
-        List<AssetEntry> files = [group, .. group.Owned];
+        List<AssetEntry> files = group.GroupFiles;
         List<string> newPaths = [];
         foreach (AssetEntry file in files)
         {
@@ -833,7 +771,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
     /// <summary>The group's name numbered from 2, the first that none of its files takes in the folder.</summary>
     private string FindFreeName(AssetEntry group, string folder)
     {
-        List<AssetEntry> files = [group, .. group.Owned];
+        List<AssetEntry> files = group.GroupFiles;
         int number = 2;
         while (true)
         {
@@ -884,33 +822,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
     }
 
     /// <summary>The catalog whose root holds the content path, the one with the longest prefix when roots nest.</summary>
-    private AssetCatalog FindCatalog(string path)
-    {
-        AssetCatalog found = _catalogs[0];
-        foreach (AssetCatalog catalog in _catalogs)
-        {
-            if (catalog.Holds(path) && (!found.Holds(path) || catalog.Prefix.Length > found.Prefix.Length))
-            {
-                found = catalog;
-            }
-        }
-
-        return found;
-    }
-
-    /// <summary>The schema a new file in the folder (a path in its source folder) names: that source folder's .schemas, which development runs write.</summary>
-    private static string GetSchemaPath(string folder, string schema)
-    {
-        StringBuilder path = new();
-        if (folder.Length > 0)
-        {
-            int depth = folder.Count(static character => character == '/') + 1;
-            path.Insert(0, "../", depth);
-        }
-
-        path.Append($"{SchemaFolder}{schema}.schema.json");
-        return path.ToString();
-    }
+    private AssetCatalog FindCatalog(string path) => AssetCatalog.FindHolding(_catalogs, path);
 
     private static void CollectFolders(AssetFolder folder, List<string> paths)
     {

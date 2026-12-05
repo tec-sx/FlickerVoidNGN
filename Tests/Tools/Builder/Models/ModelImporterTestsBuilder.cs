@@ -1,7 +1,9 @@
 using FlickerVoid.Tools.Builder.Models;
+using FlickerVoid.Engine.Animation.Skeletons;
 using FlickerVoid.Engine.Rendering.Meshes;
 
 using SharpGLTF.Schema2;
+using SharpGLTF.Validation;
 
 namespace FlickerVoid.Tools.Builder.Tests.Models;
 
@@ -13,12 +15,13 @@ internal sealed class ModelImporterTestsBuilder : IDisposable
 {
     private readonly AssetBuilderTestsBuilder _files = new();
 
-    /// <summary>Writes a binary .glb.</summary>
+    /// <summary>Writes a binary .glb, as it is, even when it breaks glTF's rules.</summary>
     public ModelImporterTestsBuilder WithGlb(string path, Action<GltfImporterTestsBuilder> build)
     {
         ModelRoot model = BuildModel(build);
         string fullPath = CreateFolderFor(path);
-        model.SaveGLB(fullPath);
+        WriteSettings settings = new() { Validation = ValidationMode.Skip };
+        model.SaveGLB(fullPath, settings);
         return this;
     }
 
@@ -28,6 +31,14 @@ internal sealed class ModelImporterTestsBuilder : IDisposable
         ModelRoot model = BuildModel(build);
         string fullPath = CreateFolderFor(path);
         model.SaveGLTF(fullPath);
+        return this;
+    }
+
+    /// <summary>Writes the model's import settings, <c>Name.glb.fvimport</c>, beside it.</summary>
+    public ModelImporterTestsBuilder WithSettings(string modelPath, string json)
+    {
+        string fullPath = CreateFolderFor(modelPath + ModelImportSettings.Extension);
+        File.WriteAllText(fullPath, json);
         return this;
     }
 
@@ -51,6 +62,19 @@ internal sealed class ModelImporterTestsBuilder : IDisposable
         string fullPath = Path.Combine(_files.OutputDirectory, path);
         using FileStream stream = File.OpenRead(fullPath);
         return ModelFile.Read(stream);
+    }
+
+    public Rig ReadRig(string path)
+    {
+        string fullPath = Path.Combine(_files.OutputDirectory, path);
+        using FileStream stream = File.OpenRead(fullPath);
+        return RigFile.Read(stream);
+    }
+
+    public bool HasOutput(string path)
+    {
+        string fullPath = Path.Combine(_files.OutputDirectory, path);
+        return File.Exists(fullPath);
     }
 
     public void Dispose()

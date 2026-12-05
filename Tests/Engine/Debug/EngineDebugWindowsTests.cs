@@ -32,10 +32,33 @@ public sealed class EngineDebugWindowsTests : IDisposable
     }
 
     [Fact]
+    public void AddsAnimationToTheEngineMenuWhenTheGameAnimates()
+    {
+        _builder.WithEngineWindows().WithAnimationWindow();
+
+        _builder.RenderFrame(visible: true);
+
+        DebugCategory engine = _builder.Ui.Windows.Categories.Single(category => category.Name == "Engine");
+        engine.Windows.Select(window => window.Title).Should().Equal("Stats", "Console", "Facts", "Animation");
+        _builder.AnimationWindow.Should().BeSameAs(engine.Windows[^1]);
+    }
+
+    [Fact]
+    public void AddsNoAnimationWindowToAGameThatDoesNotAnimate()
+    {
+        _builder.WithEngineWindows().WithAnimationWindow(animates: false);
+
+        _builder.RenderFrame(visible: true);
+
+        _builder.AnimationWindow.Should().BeNull();
+        _builder.Ui.Windows.Find("Animation").Should().BeNull();
+    }
+
+    [Fact]
     public void DrawsEveryEngineWindowWhenOpen()
     {
-        _builder.WithEngineWindows().WithRenderingWindows();
-        uint[] closed = new DebugUiTestsBuilder().WithEngineWindows().WithRenderingWindows().RenderAndDispose(visible: false);
+        _builder.WithEngineWindows().WithRenderingWindows().WithAnimationWindow();
+        uint[] closed = new DebugUiTestsBuilder().WithEngineWindows().WithRenderingWindows().WithAnimationWindow().RenderAndDispose(visible: false);
 
         _builder.RenderFrame(visible: true);
         uint[] opened = _builder.RenderFrame(visible: true);
