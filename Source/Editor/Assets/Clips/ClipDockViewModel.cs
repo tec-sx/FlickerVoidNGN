@@ -108,8 +108,12 @@ public sealed partial class ClipDockViewModel : ObservableObject, ITransport, IT
                 return "";
             }
 
+            // Padded with figure spaces to the count's digits, so the text keeps its width as the frame grows.
             int frame = (int)Math.Round(Time * built.FrameRate);
-            return $"frame {frame} of {built.FrameCount}";
+            string count = built.FrameCount.ToString(CultureInfo.InvariantCulture);
+            string shown = frame.ToString(CultureInfo.InvariantCulture);
+            string padded = shown.PadLeft(count.Length, '\u2007');
+            return $"frame {padded} of {count}";
         }
     }
 

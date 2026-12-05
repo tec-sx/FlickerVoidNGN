@@ -65,7 +65,7 @@
     </Border>
     <!-- The character's overlay buttons (board 1): what is drawn over it. -->
     <Border Classes="viewportBar" Margin="{Binding CharacterBarMargin}" HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="{Binding IsCharacter}">
-      <StackPanel Orientation="Horizontal" DataContext="{Binding CharacterOverlay}" x:DataType="characters:CharacterOverlay">
+      <StackPanel Orientation="Horizontal" Spacing="4" DataContext="{Binding CharacterOverlay}" x:DataType="characters:CharacterOverlay">
         <ToggleButton Classes="viewportIcon" IsChecked="{Binding ShowsJoints}" ToolTip.Tip="Joints">
           <PathIcon Data="{x:Static shell:LucideIcons.Bone}" />
         </ToggleButton>
@@ -472,13 +472,13 @@
             <Button.Flyout>
               <Flyout Placement="BottomEdgeAlignedRight">
                 <!-- What the viewport draws, each a checkbox with its size beside it where it has one (the owner's design B). -->
-                <Grid ColumnDefinitions="Auto,84" RowDefinitions="24,24,24,24" Width="188">
+                <Grid ColumnDefinitions="*,84" RowDefinitions="26,26,26,26" Width="200">
                   <CheckBox Content="Grid" IsChecked="{Binding ShowGrid, Mode=TwoWay}" VerticalAlignment="Center" />
-                  <inspector:DragNumberBox Grid.Column="1" Value="{Binding GridCentimetres, Mode=TwoWay}" Minimum="10" Maximum="500" Step="10" Axis="cm"
+                  <inspector:DragNumberBox Grid.Column="1" Margin="16,0,0,0" Value="{Binding GridCentimetres, Mode=TwoWay}" Minimum="10" Maximum="500" Step="10" Axis="cm"
                                            VerticalAlignment="Center" IsEnabled="{Binding ShowGrid}" />
                   <CheckBox Grid.Row="1" Content="Bones" IsChecked="{Binding CharacterOverlay.ShowsJoints, Mode=TwoWay}" IsVisible="{Binding IsCharacter}"
                             VerticalAlignment="Center" />
-                  <inspector:DragNumberBox Grid.Row="1" Grid.Column="1" Value="{Binding BoneCentimetres, Mode=TwoWay}" Minimum="0.2" Maximum="6" Step="0.1" Axis="cm"
+                  <inspector:DragNumberBox Grid.Row="1" Grid.Column="1" Margin="16,0,0,0" Value="{Binding BoneCentimetres, Mode=TwoWay}" Minimum="0.2" Maximum="6" Step="0.1" Axis="cm"
                                            VerticalAlignment="Center" IsVisible="{Binding IsCharacter}" IsEnabled="{Binding CharacterOverlay.ShowsJoints}" />
                   <CheckBox Grid.Row="1" Grid.ColumnSpan="2" Content="Depth fade" IsChecked="{Binding ShowDepthFade, Mode=TwoWay}" IsVisible="{Binding !IsCharacter}"
                             VerticalAlignment="Center" />

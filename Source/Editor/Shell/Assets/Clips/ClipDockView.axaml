@@ -32,7 +32,7 @@
     <timelines:Transport DockPanel.Dock="Top" Source="{Binding}">
       <timelines:Transport.Fields>
         <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-          <TextBlock Text="{Binding FrameText}" Classes="hint" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding FrameText}" Classes="hint" VerticalAlignment="Center" FontFeatures="+tnum" />
           <StackPanel Orientation="Horizontal" Spacing="4">
             <TextBlock Text="Speed" Classes="hint" VerticalAlignment="Center" />
             <inspector:DragNumberBox Value="{Binding Speed}" Minimum="0" Maximum="4" Step="0.05" Width="64" />
