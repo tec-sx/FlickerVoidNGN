@@ -14,6 +14,7 @@ using FlickerVoid.Engine.Animation.Tests.Frames;
 using FlickerVoid.Engine.Animation.Timelines;
 using FlickerVoid.Engine.Gameplay.Facts;
 using FlickerVoid.Engine.Gameplay.Tags;
+using FlickerVoid.Engine.Runtime.Entities;
 
 namespace FlickerVoid.Engine.Animation.Tests.Logic;
 
@@ -43,6 +44,7 @@ internal sealed class CharacterLogicTestsBuilder : IDisposable
     private readonly Animator _animator = new() { Character = CharacterPath };
     private AnimationSystem? _built;
     private Entity _hero;
+    private Tag[] _granted = [];
 
     public CharacterLogicTestsBuilder()
     {
@@ -198,6 +200,14 @@ internal sealed class CharacterLogicTestsBuilder : IDisposable
     public void SetTags(params string[] tags)
     {
         _system.World.Get<AnimationParameters>(_hero).Tags = [.. tags.Select(static tag => new Tag(tag))];
+    }
+
+    /// <summary>Gives the hero these tags, in place of those given before, as modifiers, outfits and abilities grant them.</summary>
+    public void GrantTags(params string[] tags)
+    {
+        Tag[] granted = [.. tags.Select(static tag => new Tag(tag))];
+        GrantedTags.Replace(_system.World, _hero, _granted, granted);
+        _granted = granted;
     }
 
     /// <summary>Takes the motion maps the game pushed off, the character file's left.</summary>

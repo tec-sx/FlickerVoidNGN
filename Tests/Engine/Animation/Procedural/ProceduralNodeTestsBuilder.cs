@@ -18,8 +18,9 @@ namespace FlickerVoid.Engine.Animation.Tests.Procedural;
 /// the output, on a small humanoid standing on the floor and facing +Z, with a character file that rigs it: the left arm, both
 /// legs (two bones), the left leg to the ball (three bones) and the spine (a chain) as limbs, the left arm's animation-driven
 /// target, a look through the chest, neck and head with an eye, both legs as feet, a braid that jiggles off a head proxy, and a
-/// flinch, and a twist joint halfway along the left forearm; its mask Head weighs the head alone. At rest the left hand is at (0.8, 1.5, 0), the left foot at
-/// (0.1, 0.1, 0) and the head at (0, 1.7, 0).
+/// flinch, a twist joint halfway along the left forearm, and forelegs hanging from the chest (limbs, not feet until
+/// <see cref="WithForelegs"/>); its mask Head weighs the head alone. At rest the left hand is at (0.8, 1.5, 0), the left foot at
+/// (0.1, 0.1, 0), the left forefoot at (0.12, 0.1, 0.3), the chest at (0, 1.35, 0) and the head at (0, 1.7, 0).
 /// </summary>
 internal sealed class ProceduralNodeTestsBuilder : IAnimationAssets
 {
@@ -45,6 +46,8 @@ internal sealed class ProceduralNodeTestsBuilder : IAnimationAssets
                 ["Leg.Right"] = new CharacterLimb { Root = "thigh_r", End = "foot_r" },
                 ["Leg.Long"] = new CharacterLimb { Root = "thigh_l", End = "ball_l", Solver = IkSolver.ThreeBone },
                 ["Spine"] = new CharacterLimb { Root = "spine", End = "head", Solver = IkSolver.Chain },
+                ["Foreleg.Left"] = new CharacterLimb { Root = "foreleg_l", End = "forefoot_l" },
+                ["Foreleg.Right"] = new CharacterLimb { Root = "foreleg_r", End = "forefoot_r" },
             },
             AnimationDriven = { ["Arm.Left"] = new CharacterDrivenTarget { Target = "ik_hand_l", Weight = "ik_weight_l" } },
             Look = new CharacterLook { Joints = { ["chest"] = 0.2f, ["neck"] = 0.3f, ["head"] = 0.5f }, Eyes = { "eye_l" } },
@@ -64,6 +67,14 @@ internal sealed class ProceduralNodeTestsBuilder : IAnimationAssets
     public Skeleton Skeleton => _skeleton ??= BuildSkeleton();
 
     public Body Body => _body ??= new Body(Skeleton);
+
+    /// <summary>Stands the body on its forelegs too, as a four-legged character, the chest lowering for them as the pelvis does for the legs.</summary>
+    public ProceduralNodeTestsBuilder WithForelegs()
+    {
+        Character.Ik.Feet.FrontLeft = "Foreleg.Left";
+        Character.Ik.Feet.FrontRight = "Foreleg.Right";
+        return this;
+    }
 
     public ProceduralNodeTestsBuilder WithDrivenTarget(Vector3 position, float weight)
     {
@@ -179,6 +190,12 @@ internal sealed class ProceduralNodeTestsBuilder : IAnimationAssets
             .WithJoint("ik_hand_l", "root", _drivenTarget, held)
             .WithJoint("ik_weight_l", "root", new Vector3(_drivenWeight, 0, 0))
             .WithJoint("twist_l", "lowerarm_l", new Vector3(0.15f, 0, 0.015f))
+            .WithJoint("foreleg_l", "chest", new Vector3(0.12f, 0, 0.3f))
+            .WithJoint("forecalf_l", "foreleg_l", new Vector3(0, -0.6f, 0.03f))
+            .WithJoint("forefoot_l", "forecalf_l", new Vector3(0, -0.65f, -0.03f))
+            .WithJoint("foreleg_r", "chest", new Vector3(-0.12f, 0, 0.3f))
+            .WithJoint("forecalf_r", "foreleg_r", new Vector3(0, -0.6f, 0.03f))
+            .WithJoint("forefoot_r", "forecalf_r", new Vector3(0, -0.65f, -0.03f))
             .WithMaskJoint("Head", "head", 1)
             .Build();
     }

@@ -165,6 +165,26 @@ public sealed class AnimationSystemProceduralTests : IDisposable
     }
 
     [Fact]
+    public void CastsARayUnderEachOfAFourLeggedCharactersFeet()
+    {
+        FlatGround ground = new(height: 0.2f);
+        CharacterFile file = HeroFile();
+        file.Ik.Limbs["Arm.Right"] = new CharacterLimb { Root = "arm_r", End = "hand_r", Solver = IkSolver.Chain };
+        file.Ik.Feet.FrontLeft = "Arm.Left";
+        file.Ik.Feet.FrontRight = "Arm.Right";
+        _builder.WithGround(ground).WithCharacterFile(Hero, file);
+        _builder.WithAnimator(Body, new Animator { Character = Hero }, out Entity hero);
+        AnimationSystem system = _builder.Build();
+
+        system.Play(0.1f);
+
+        ground.Casts.Should().HaveCount(4);
+        ProceduralInputs inputs = system.FindInstance(hero)!.Inputs;
+        inputs.Ground[ProceduralInputs.FrontLeft].Found.Should().BeTrue();
+        inputs.Ground[ProceduralInputs.FrontRight].Point.Y.Should().BeApproximately(0.2f, 1e-5f);
+    }
+
+    [Fact]
     public void IgnoresTheBodyACharacterPartIsNestedUnder()
     {
         FlatGround ground = new(height: 0);

@@ -161,6 +161,26 @@ public sealed class CharacterOverlayTests
     }
 
     [Fact]
+    public void EachFootTheFileNamesGetsItsLimbsEndMarkedAndAFootprintForelegsToo()
+    {
+        _builder.Overlay.ShowsJoints = false;
+        _builder.File.Ik.Limbs["Leg.Left"] = new CharacterLimb { Root = "pelvis", End = "foot_l" };
+        _builder.File.Ik.Limbs["Leg.Right"] = new CharacterLimb { Root = "pelvis", End = "foot_r" };
+        _builder.File.Ik.Limbs["Fore.Left"] = new CharacterLimb { Root = "spine", End = "head" };
+        _builder.File.Ik.Limbs["Fore.Right"] = new CharacterLimb { Root = "spine", End = "hand_r" };
+        _builder.File.Ik.Feet = new CharacterFeet { Left = "Leg.Left", Right = "Leg.Right", FrontLeft = "Fore.Left", FrontRight = "Fore.Right" };
+
+        int footprints = _builder.Draw().Vertices.Length;
+        _builder.Overlay.ShowsFootprints = false;
+        _builder.Overlay.ShowsLook = true;
+        _builder.Draw();
+
+        footprints.Should().Be(4 * 4 * 6, "four outlines of four lines");
+        _builder.Overlay.Labels.Where(static label => label.Kind == CharacterLabelKind.Feet).Select(static label => label.Text)
+            .Should().Equal("Leg.Left", "Leg.Right", "Fore.Left", "Fore.Right");
+    }
+
+    [Fact]
     public void JiggleChainsShowTheirConesProxiesTheirShapesAndBoundsTheirBox()
     {
         _builder.Overlay.ShowsJoints = false;

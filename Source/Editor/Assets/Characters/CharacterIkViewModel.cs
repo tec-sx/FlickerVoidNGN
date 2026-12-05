@@ -113,6 +113,10 @@ public sealed partial class CharacterIkViewModel(CharacterDocument document) : O
 
     public bool IsFeetRightChanged => document.IsChanged("ik", "feet", "right");
 
+    public bool IsFeetFrontLeftChanged => document.IsChanged("ik", "feet", "frontLeft");
+
+    public bool IsFeetFrontRightChanged => document.IsChanged("ik", "feet", "frontRight");
+
     public bool IsLockChanged => document.IsChanged("ik", "feet", "lock");
 
     public bool IsAlignChanged => document.IsChanged("ik", "feet", "align");
@@ -171,6 +175,19 @@ public sealed partial class CharacterIkViewModel(CharacterDocument document) : O
     {
         get => document.File.Ik.Feet.Right;
         set => SetIk(value, value == FeetRight, "feet", "right");
+    }
+
+    /// <summary>A four-legged character's left foreleg, which stands on the ground as the feet do; empty for two legs.</summary>
+    public string FeetFrontLeft
+    {
+        get => document.File.Ik.Feet.FrontLeft;
+        set => SetIk(value, value == FeetFrontLeft, "feet", "frontLeft");
+    }
+
+    public string FeetFrontRight
+    {
+        get => document.File.Ik.Feet.FrontRight;
+        set => SetIk(value, value == FeetFrontRight, "feet", "frontRight");
     }
 
     public bool Lock
@@ -266,8 +283,9 @@ public sealed partial class CharacterIkViewModel(CharacterDocument document) : O
         }
 
         string old = row.Name;
-        bool feetLeft = ik.Feet.Left == old;
-        bool feetRight = ik.Feet.Right == old;
+        CharacterFeet feet = ik.Feet;
+        string[] footNames = ["left", "right", "frontLeft", "frontRight"];
+        string[] footLimbs = [feet.Left, feet.Right, feet.FrontLeft, feet.FrontRight];
         bool driven = ik.AnimationDriven.ContainsKey(old) && !ik.AnimationDriven.ContainsKey(name) && !document.Inherits("animationDriven", old);
         document.Edit(own =>
         {
@@ -280,14 +298,12 @@ public sealed partial class CharacterIkViewModel(CharacterDocument document) : O
                 Move(targets, old, name);
             }
 
-            if (feetLeft)
+            for (int foot = 0; foot < footNames.Length; foot++)
             {
-                CharacterJson.Set(json, name, "feet", "left");
-            }
-
-            if (feetRight)
-            {
-                CharacterJson.Set(json, name, "feet", "right");
+                if (footLimbs[foot] == old)
+                {
+                    CharacterJson.Set(json, name, "feet", footNames[foot]);
+                }
             }
         });
         SelectedLimb = Limbs.FirstOrDefault(found => found.Name == name);

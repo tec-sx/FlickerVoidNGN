@@ -203,7 +203,7 @@ internal sealed class GraphCharacter : Character
     /// stepped and what plays in each other scope changes as the animator asks, and the pose changes unless the animator's speed
     /// stops its time and nothing it reads changed.
     /// </summary>
-    public void Prepare(in Animator animator, bool hasParameters, in AnimationParameters parameters, in Transform transform, bool hasTargets, in AnimationTargets targets, float seconds)
+    public void Prepare(in Animator animator, bool hasParameters, in AnimationParameters parameters, IReadOnlyList<Tag> owned, in Transform transform, bool hasTargets, in AnimationTargets targets, float seconds)
     {
         if (seconds <= 0 && _posed)
         {
@@ -232,6 +232,8 @@ internal sealed class GraphCharacter : Character
             SetParameters(parameters);
         }
 
+        IReadOnlyList<Tag> given = hasParameters ? parameters.Tags : [];
+        SetTags(given, owned);
         HoldMocks();
         TakeCuedTags();
         SetTargets(hasTargets, targets);
@@ -350,9 +352,9 @@ internal sealed class GraphCharacter : Character
 
         ProceduralInputs inputs = Instance.Inputs;
         ReadOnlySpan<JointTransform> rest = Setup.Body.Skeleton.ModelRestPose;
-        for (int foot = 0; foot < 2; foot++)
+        for (int foot = 0; foot < feet.Count; foot++)
         {
-            RigLimb leg = foot == ProceduralInputs.Left ? feet.Left : feet.Right;
+            RigLimb leg = feet.GetLeg(foot);
             Vector3 at = inputs.HasFeet ? inputs.Feet[foot] : rest[leg.End].Translation;
             Vector3 floor = new(at.X, 0, at.Z);
             Vector3 under = inputs.ToWorld(floor);
@@ -511,25 +513,34 @@ internal sealed class GraphCharacter : Character
         {
             Instance.SetParameter(name, value);
         }
+    }
 
-        if (Mocks.Tags.Count == 0)
+    /// <summary>Gives the play the tags the game sets on its parameters, those granted to the character (a modifier's <c>Status.Drunk</c>) and those a tool holds.</summary>
+    private void SetTags(IReadOnlyList<Tag> given, IReadOnlyList<Tag> owned)
+    {
+        if (Mocks.Tags.Count == 0 && owned.Count == 0)
         {
-            Instance.SetTags(parameters.Tags);
+            Instance.SetTags(given);
             return;
         }
 
         List<Tag> merged = Mocks.Merged;
         merged.Clear();
-        merged.AddRange(parameters.Tags);
-        foreach (Tag tag in Mocks.Tags)
+        merged.AddRange(given);
+        AddMissing(merged, owned);
+        AddMissing(merged, Mocks.Tags);
+        Instance.SetTags(merged);
+    }
+
+    private static void AddMissing(List<Tag> tags, IReadOnlyList<Tag> more)
+    {
+        foreach (Tag tag in more)
         {
-            if (!merged.Contains(tag))
+            if (!tags.Contains(tag))
             {
-                merged.Add(tag);
+                tags.Add(tag);
             }
         }
-
-        Instance.SetTags(merged);
     }
 
     /// <summary>Holds the mocked parameters and tags over what the bindings and the game gave.</summary>

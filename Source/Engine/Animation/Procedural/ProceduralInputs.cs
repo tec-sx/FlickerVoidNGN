@@ -15,6 +15,14 @@ public sealed class ProceduralInputs
 
     public const int Right = 1;
 
+    /// <summary>A four-legged character's left foreleg's foot.</summary>
+    public const int FrontLeft = 2;
+
+    public const int FrontRight = 3;
+
+    /// <summary>The most feet a character stands on.</summary>
+    public const int MostFeet = 4;
+
     private readonly Dictionary<string, RigTarget> _targets = new(StringComparer.Ordinal);
     private JointTransform _place = JointTransform.Identity;
     private JointTransform _back = JointTransform.Identity;
@@ -53,11 +61,11 @@ public sealed class ProceduralInputs
 
     public IReadOnlyDictionary<string, RigTarget> Targets => _targets;
 
-    /// <summary>The ground found under each foot this frame, <see cref="Left"/> and <see cref="Right"/>.</summary>
-    public GroundHit[] Ground { get; } = new GroundHit[2];
+    /// <summary>The ground found under each foot this frame, <see cref="Left"/> and <see cref="Right"/>, then a four-legged character's forefeet.</summary>
+    public GroundHit[] Ground { get; } = new GroundHit[MostFeet];
 
     /// <summary>Where each foot was when the last pose was worked out, in skeleton space, for the rays of the next frame.</summary>
-    public Vector3[] Feet { get; } = new Vector3[2];
+    public Vector3[] Feet { get; } = new Vector3[MostFeet];
 
     /// <summary>Whether <see cref="Feet"/> holds feet worked out by a feet node.</summary>
     public bool HasFeet { get; set; }

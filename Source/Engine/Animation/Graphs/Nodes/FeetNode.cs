@@ -8,13 +8,15 @@ namespace FlickerVoid.Engine.Animation.Graphs.Nodes;
 /// <summary>
 /// Stands the character's feet on the ground the game found under them: each foot keeps its height above the floor it was
 /// animated on, the pelvis lowers for a foot below the floor, a planted foot holds its place in the world while the body moves
-/// and tilts with the slope; the changes ease in and out. The legs are the character file's feet.
+/// and tilts with the slope; the changes ease in and out. The legs are the character file's feet; a four-legged character's
+/// forelegs stand the same way, the chest they hang from lowering for them as the pelvis does for the legs.
 /// </summary>
 public sealed class FeetNode : ProceduralNode
 {
     private const int StartedSlot = 0;
     private const int PelvisSlot = 1;
-    private const int FootSlots = 2;
+    private const int ChestSlot = 2;
+    private const int FootSlots = 3;
     private const int FootSize = 6;
     private const int Offset = 0;
     private const int Locked = 1;
@@ -38,7 +40,7 @@ public sealed class FeetNode : ProceduralNode
     /// <summary>How high above its rest height a foot stops tilting with the slope, in metres.</summary>
     public float AlignHeight { get; set; } = 0.25f;
 
-    protected internal override int MemorySize => FootSlots + (2 * FootSize);
+    protected internal override int MemorySize => FootSlots + (ProceduralInputs.MostFeet * FootSize);
 
     protected override void Modify(NodeContext context, CharacterRig rig, ModelPose model, float weight)
     {
@@ -59,24 +61,34 @@ public sealed class FeetNode : ProceduralNode
             share = 1 - MathF.Exp(-MathF.Abs(context.DeltaTime) / Smoothing);
         }
 
-        Span<Vector3> goals = stackalloc Vector3[2];
-        Span<float> lifts = stackalloc float[2];
+        int count = feet.Count;
+        Span<Vector3> goals = stackalloc Vector3[ProceduralInputs.MostFeet];
+        Span<float> lifts = stackalloc float[ProceduralInputs.MostFeet];
         float lowest = 0;
-        for (int foot = 0; foot < 2; foot++)
+        float lowestFront = 0;
+        for (int foot = 0; foot < count; foot++)
         {
-            RigLimb leg = GetLeg(feet, foot);
+            RigLimb leg = feet.GetLeg(foot);
             Span<float> slots = memory.Slice(FootSlots + (foot * FootSize), FootSize);
             Vector3 end = model.GetPosition(leg.End);
             lifts[foot] = end.Y - rest[leg.End].Translation.Y;
             float wanted = FindGround(inputs.Ground[foot], MaxStep * metre);
             slots[Offset] += (wanted - slots[Offset]) * share;
             goals[foot] = end + (Vector3.UnitY * slots[Offset]);
-            lowest = MathF.Min(lowest, slots[Offset]);
+            if (foot >= ProceduralInputs.FrontLeft)
+            {
+                lowestFront = MathF.Min(lowestFront, slots[Offset]);
+            }
+            else
+            {
+                lowest = MathF.Min(lowest, slots[Offset]);
+            }
         }
 
         memory[PelvisSlot] += (lowest - memory[PelvisSlot]) * share;
+        memory[ChestSlot] += (lowestFront - memory[ChestSlot]) * share;
         memory[StartedSlot] = 1;
-        for (int foot = 0; foot < 2; foot++)
+        for (int foot = 0; foot < count; foot++)
         {
             if (feet.Lock)
             {
@@ -88,11 +100,12 @@ public sealed class FeetNode : ProceduralNode
 
         if (feet.LowersPelvis)
         {
-            LimbReach.LowerPelvis(model, feet, goals, memory[PelvisSlot] * weight, weight);
+            Lower(model, feet, goals, memory, weight);
         }
-        for (int foot = 0; foot < 2; foot++)
+
+        for (int foot = 0; foot < count; foot++)
         {
-            RigLimb leg = GetLeg(feet, foot);
+            RigLimb leg = feet.GetLeg(foot);
             LimbReach.Reach(model, leg, goals[foot], Quaternion.Identity, false, weight, rest);
             GroundHit ground = inputs.Ground[foot];
             if (feet.Align && ground.Found)
@@ -109,7 +122,31 @@ public sealed class FeetNode : ProceduralNode
         inputs.HasFeet = true;
     }
 
-    private static RigLimb GetLeg(RigFeet feet, int foot) => foot == ProceduralInputs.Left ? feet.Left : feet.Right;
+    /// <summary>
+    /// Lowers the pelvis for the legs and a four-legged character's chest for its forelegs, the chest only as far as lowering the
+    /// pelvis has not taken it already.
+    /// </summary>
+    private static void Lower(ModelPose model, RigFeet feet, ReadOnlySpan<Vector3> goals, Span<float> memory, float weight)
+    {
+        bool forelegs = feet.Count == ProceduralInputs.MostFeet;
+        float before = 0;
+        if (forelegs)
+        {
+            before = model.GetPosition(feet.Chest).Y;
+        }
+
+        LimbReach.LowerPelvis(model, feet, goals, memory[PelvisSlot] * weight, weight);
+        if (!forelegs)
+        {
+            return;
+        }
+
+        float moved = model.GetPosition(feet.Chest).Y - before;
+        float drop = MathF.Min(0, (memory[ChestSlot] * weight) - moved);
+        Vector3 left = goals[ProceduralInputs.FrontLeft];
+        Vector3 right = goals[ProceduralInputs.FrontRight];
+        LimbReach.Lower(model, feet.Chest, feet.FrontLeft!, feet.FrontRight!, left, right, drop, weight);
+    }
 
     /// <summary>How far above the floor the ground is, or 0 when none was found within <paramref name="reach"/>.</summary>
     private static float FindGround(in GroundHit ground, float reach)
@@ -170,7 +207,7 @@ public sealed class FeetNode : ProceduralNode
     protected internal override void Report(NodeContext context, NodeReport report)
     {
         base.Report(context, report);
-        if (!Changed(context) || context.Rig!.Feet is null)
+        if (!Changed(context) || context.Rig?.Feet is not { } feet)
         {
             return;
         }
@@ -181,8 +218,16 @@ public sealed class FeetNode : ProceduralNode
         report.Add("Left foot", leftText);
         report.Add("Right foot", rightText);
         float metre = context.Inputs.UnitsPerMetre;
-        float centimetres = metre > 0 ? memory[PelvisSlot] / metre * 100 : 0;
-        report.Add("Pelvis", centimetres.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " cm");
+        report.Add("Pelvis", DescribeDrop(memory[PelvisSlot], metre));
+        if (feet.Count == ProceduralInputs.MostFeet)
+        {
+            DescribeFoot(memory, ProceduralInputs.FrontLeft, out string frontLeft);
+            DescribeFoot(memory, ProceduralInputs.FrontRight, out string frontRight);
+            report.Add("Front left foot", frontLeft);
+            report.Add("Front right foot", frontRight);
+            report.Add("Chest", DescribeDrop(memory[ChestSlot], metre));
+        }
+
         report.Summary = (left, right) switch
         {
             (true, true) => "both locked",
@@ -190,6 +235,17 @@ public sealed class FeetNode : ProceduralNode
             (false, true) => "right locked",
             _ => "free",
         };
+    }
+
+    private static string DescribeDrop(float drop, float metre)
+    {
+        float centimetres = 0;
+        if (metre > 0)
+        {
+            centimetres = drop / metre * 100;
+        }
+
+        return centimetres.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " cm";
     }
 
     private static bool DescribeFoot(Span<float> memory, int foot, out string text)

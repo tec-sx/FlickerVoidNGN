@@ -276,15 +276,40 @@ public sealed partial class CharacterOverlay : ObservableObject
         }
     }
 
-    /// <summary>A footprint on the ground under each foot, along the way the character faces, filled while the foot is planted.</summary>
+    /// <summary>
+    /// A footprint on the ground under each foot (the end of each leg the file names, else the skeleton's feet, and a four-legged
+    /// character's forefeet), along the way the character faces, filled while the foot is planted.
+    /// </summary>
     private static void DrawFootprints(OverlayBuilder overlay, CharacterFile file, Skeleton skeleton, Vector3[] points, in Transform place, CharacterFeetPlanted planted)
     {
-        string left = file.Ik.Feet.Left.Length > 0 ? file.Ik.Feet.Left : LeftFoot;
-        string right = file.Ik.Feet.Right.Length > 0 ? file.Ik.Feet.Right : RightFoot;
+        CharacterFeet feet = file.Ik.Feet;
         Vector3 forward = Vector3.Transform(Vector3.UnitZ, place.Rotation);
         Vector3 side = Vector3.Transform(Vector3.UnitX, place.Rotation);
-        DrawFootprint(overlay, skeleton.Find(left), points, place.Position.Y, forward, side, planted.Left);
-        DrawFootprint(overlay, skeleton.Find(right), points, place.Position.Y, forward, side, planted.Right);
+        int left = FindFoot(file, skeleton, feet.Left, LeftFoot);
+        int right = FindFoot(file, skeleton, feet.Right, RightFoot);
+        DrawFootprint(overlay, left, points, place.Position.Y, forward, side, planted.Left);
+        DrawFootprint(overlay, right, points, place.Position.Y, forward, side, planted.Right);
+        foreach (string leg in (ReadOnlySpan<string>)[feet.FrontLeft, feet.FrontRight])
+        {
+            int foot = FindFoot(file, skeleton, leg, "");
+            DrawFootprint(overlay, foot, points, place.Position.Y, forward, side, false);
+        }
+    }
+
+    /// <summary>The joint at the end of the leg the file names, else the joint of the fallback name; -1 for neither.</summary>
+    private static int FindFoot(CharacterFile file, Skeleton skeleton, string leg, string fallback)
+    {
+        if (file.Ik.Limbs.TryGetValue(leg, out CharacterLimb? limb))
+        {
+            return skeleton.Find(limb.End);
+        }
+
+        if (fallback.Length == 0)
+        {
+            return -1;
+        }
+
+        return skeleton.Find(fallback);
     }
 
     private static void DrawFootprint(OverlayBuilder overlay, int joint, Vector3[] points, float ground, Vector3 forward, Vector3 side, bool isPlanted)
@@ -473,7 +498,7 @@ public sealed partial class CharacterOverlay : ObservableObject
         }
 
         string note = string.Join(" · ", does);
-        foreach (string leg in (ReadOnlySpan<string>)[feet.Left, feet.Right])
+        foreach (string leg in (ReadOnlySpan<string>)[feet.Left, feet.Right, feet.FrontLeft, feet.FrontRight])
         {
             if (!file.Ik.Limbs.TryGetValue(leg, out CharacterLimb? limb))
             {

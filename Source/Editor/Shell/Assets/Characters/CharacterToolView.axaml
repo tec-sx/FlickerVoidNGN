@@ -351,6 +351,12 @@
               <controls:PanelRow Label="Right" IsChanged="{Binding IsFeetRightChanged}">
                 <ComboBox ItemsSource="{Binding LimbNames}" SelectedItem="{Binding FeetRight}" HorizontalAlignment="Stretch" />
               </controls:PanelRow>
+              <controls:PanelRow Label="Front left" IsChanged="{Binding IsFeetFrontLeftChanged}">
+                <ComboBox ItemsSource="{Binding LimbNames}" SelectedItem="{Binding FeetFrontLeft}" HorizontalAlignment="Stretch" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Front right" IsChanged="{Binding IsFeetFrontRightChanged}">
+                <ComboBox ItemsSource="{Binding LimbNames}" SelectedItem="{Binding FeetFrontRight}" HorizontalAlignment="Stretch" />
+              </controls:PanelRow>
               <controls:PanelRow Label="Lock" IsChanged="{Binding IsLockChanged}">
                 <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding Lock}" />
               </controls:PanelRow>

@@ -74,13 +74,18 @@ public sealed class CharacterIkViewModelTests : IDisposable
         ik.AddLookJoint("head");
         ik.LookJoints.Single().Share = 0.5f;
         ik.FeetLeft = "Leg.Left";
+        ik.FeetFrontRight = "Leg.Left";
         ik.Lock = false;
 
+        ik.IsFeetFrontRightChanged.Should().BeTrue();
+        ik.IsFeetFrontLeftChanged.Should().BeFalse();
         CharacterIk saved = _builder.OpenTool(Hero).Document.File.Ik;
         saved.Look.Yaw.Should().Be(70);
         saved.Look.Pitch.Should().Be(45);
         saved.Look.Joints["head"].Should().Be(0.5f);
         saved.Feet.Left.Should().Be("Leg.Left");
+        saved.Feet.FrontRight.Should().Be("Leg.Left");
+        saved.Feet.FrontLeft.Should().BeEmpty();
         saved.Feet.Lock.Should().BeFalse();
         JsonObject look = _builder.ReadHeld(Hero)["ik"]!["look"]!.AsObject();
         look.ContainsKey("pitch").Should().BeFalse();
@@ -180,6 +185,7 @@ public sealed class CharacterIkViewModelTests : IDisposable
         ik.AddLimbCommand.Execute(null);
         ik.LimbRoot = "thigh_l";
         ik.FeetLeft = "Limb";
+        ik.FeetFrontLeft = "Limb";
         ik.AddTargetCommand.Execute(null);
 
         ik.RenameLimb("Leg.Left");
@@ -189,6 +195,7 @@ public sealed class CharacterIkViewModelTests : IDisposable
         saved.Limbs.Keys.Should().Equal("Leg.Left");
         saved.Limbs["Leg.Left"].Root.Should().Be("thigh_l");
         saved.Feet.Left.Should().Be("Leg.Left");
+        saved.Feet.FrontLeft.Should().Be("Leg.Left");
         saved.AnimationDriven.Should().BeEmpty();
         ik.SelectedLimb!.Name.Should().Be("Leg.Left");
     }

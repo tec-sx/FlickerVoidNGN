@@ -76,20 +76,29 @@ public static class LimbReach
     /// <summary>Lowers the pelvis by <paramref name="drop"/> (a negative height), and further, by the weight, where a leg would not reach its goal.</summary>
     public static void LowerPelvis(ModelPose model, RigFeet feet, ReadOnlySpan<Vector3> goals, float drop, float weight)
     {
-        Vector3 pelvis = model.GetPosition(feet.Pelvis);
+        Lower(model, feet.Pelvis, feet.Left, feet.Right, goals[0], goals[1], drop, weight);
+    }
+
+    /// <summary>
+    /// Lowers the joint two legs hang from (a pelvis, or a four-legged character's chest) by <paramref name="drop"/> (a negative
+    /// height), and further, by the weight, where a leg would not reach its goal.
+    /// </summary>
+    public static void Lower(ModelPose model, int joint, RigLimb left, RigLimb right, Vector3 leftGoal, Vector3 rightGoal, float drop, float weight)
+    {
+        Vector3 place = model.GetPosition(joint);
         if (drop != 0)
         {
-            Vector3 lowered = pelvis + (Vector3.UnitY * drop);
-            model.SetPosition(feet.Pelvis, lowered);
+            Vector3 lowered = place + (Vector3.UnitY * drop);
+            model.SetPosition(joint, lowered);
         }
 
-        float left = FindDrop(model, feet.Left, goals[0]);
-        float right = FindDrop(model, feet.Right, goals[1]);
-        float further = MathF.Max(left, right) * weight;
+        float leftDrop = FindDrop(model, left, leftGoal);
+        float rightDrop = FindDrop(model, right, rightGoal);
+        float further = MathF.Max(leftDrop, rightDrop) * weight;
         if (further > 0)
         {
-            Vector3 lowered = pelvis + (Vector3.UnitY * (drop - further));
-            model.SetPosition(feet.Pelvis, lowered);
+            Vector3 lowered = place + (Vector3.UnitY * (drop - further));
+            model.SetPosition(joint, lowered);
         }
     }
 }

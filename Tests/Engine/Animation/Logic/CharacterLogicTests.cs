@@ -330,6 +330,21 @@ public sealed class CharacterLogicTests : IDisposable
     }
 
     [Fact]
+    public void ReadsTheTagsGrantedToTheCharacterSoADrunkModifierPicksTheDrunkWalk()
+    {
+        _builder.WithState("Walk").WithMotion("Walk", "Walk", "Walk.fvclip").WithMotion("Walk", "Drunk Walk", "Drunk Walk.fvclip", Drunk).Build();
+        _builder.Play(0.1f);
+
+        _builder.GrantTags(Drunk);
+        _builder.Play(0.1f);
+        _builder.Logic.GetPlaying(Machine).Should().Be("Drunk Walk");
+
+        _builder.GrantTags();
+        _builder.Play(0.1f);
+        _builder.Logic.GetPlaying(Machine).Should().Be("Walk");
+    }
+
+    [Fact]
     public void LetsTheValuesTheGameSetsWinOverBindings()
     {
         _builder.WithState("Idle").WithParameter("Gait", new SetupParameter { Binding = new ParameterBinding { From = "Mover.Gait" } }).Build();

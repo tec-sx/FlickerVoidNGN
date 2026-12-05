@@ -171,7 +171,26 @@ public sealed class CharacterRig
         }
 
         int pelvis = FindCommonAncestor(left.Root, right.Root);
-        Feet = new RigFeet(left, right, pelvis, feet.Lock, feet.Align, feet.Pelvis);
+        RigFeet legs = new(left, right, pelvis, feet.Lock, feet.Align, feet.Pelvis);
+        Feet = AddForelegs(legs, feet);
+    }
+
+    /// <summary>The feet with a four-legged character's forelegs, when the file names both and the skeleton has them.</summary>
+    private RigFeet AddForelegs(RigFeet legs, CharacterFeet feet)
+    {
+        if (feet.FrontLeft.Length == 0 || feet.FrontRight.Length == 0)
+        {
+            return legs;
+        }
+
+        if (!_limbs.TryGetValue(feet.FrontLeft, out RigLimb? left) || !_limbs.TryGetValue(feet.FrontRight, out RigLimb? right))
+        {
+            _problems.Add($"Feet: no limb {feet.FrontLeft} or {feet.FrontRight}.");
+            return legs;
+        }
+
+        int chest = FindCommonAncestor(left.Root, right.Root);
+        return legs with { FrontLeft = left, FrontRight = right, Chest = chest };
     }
 
     private void AddJiggle(CharacterFile file)

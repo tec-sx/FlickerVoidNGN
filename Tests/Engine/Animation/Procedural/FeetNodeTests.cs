@@ -11,6 +11,9 @@ public sealed class FeetNodeTests
 {
     private static readonly Vector3 LeftFoot = new(0.1f, 0.1f, 0);
     private static readonly Vector3 RightFoot = new(-0.1f, 0.1f, 0);
+    private static readonly Vector3 LeftForefoot = new(0.12f, 0.1f, 0.3f);
+    private static readonly Vector3 RightForefoot = new(-0.12f, 0.1f, 0.3f);
+    private static readonly Vector3 Chest = new(0, 1.35f, 0);
 
     [Fact]
     public void StandsAFootOnAStep()
@@ -127,6 +130,73 @@ public sealed class FeetNodeTests
         instance.Inputs.HasFeet.Should().BeTrue();
         instance.Inputs.Feet[ProceduralInputs.Left].Should().BeApproximately(LeftFoot + new Vector3(0, 0.2f, 0), 1e-3f);
         instance.Inputs.Feet[ProceduralInputs.Right].Should().BeApproximately(RightFoot, 1e-3f);
+    }
+
+    [Fact]
+    public void StandsAFourLeggedCharactersForefeetOnTheGroundUnderThem()
+    {
+        (ProceduralNodeTestsBuilder builder, PoseGraphInstance instance) = BuildFourLegged();
+        Ground(instance, 0, 0);
+        GroundFront(instance, 0.2f, 0);
+
+        ModelPose pose = builder.Run(instance);
+
+        pose.GetPosition(builder.Joint("forefoot_l")).Should().BeApproximately(LeftForefoot + new Vector3(0, 0.2f, 0), 1e-3f);
+        pose.GetPosition(builder.Joint("forefoot_r")).Should().BeApproximately(RightForefoot, 1e-3f);
+        pose.GetPosition(builder.Joint("chest")).Should().BeApproximately(Chest, 1e-5f);
+        instance.Inputs.Feet[ProceduralInputs.FrontLeft].Should().BeApproximately(LeftForefoot + new Vector3(0, 0.2f, 0), 1e-3f);
+    }
+
+    [Fact]
+    public void LowersTheChestForAForefootBelowTheFloorAndLeavesThePelvis()
+    {
+        (ProceduralNodeTestsBuilder builder, PoseGraphInstance instance) = BuildFourLegged();
+        Ground(instance, 0, 0);
+        GroundFront(instance, -0.15f, -0.1f);
+
+        ModelPose pose = builder.Run(instance);
+
+        pose.GetPosition(builder.Joint("chest")).Should().BeApproximately(Chest - new Vector3(0, 0.15f, 0), 1e-5f);
+        pose.GetPosition(builder.Joint("pelvis")).Should().BeApproximately(new Vector3(0, 1, 0), 1e-5f);
+        pose.GetPosition(builder.Joint("forefoot_l")).Should().BeApproximately(LeftForefoot - new Vector3(0, 0.15f, 0), 1e-3f);
+        pose.GetPosition(builder.Joint("forefoot_r")).Should().BeApproximately(RightForefoot - new Vector3(0, 0.1f, 0), 1e-3f);
+    }
+
+    [Fact]
+    public void LowersTheChestOnlyAsFarAsThePelvisHasNotAlready()
+    {
+        (ProceduralNodeTestsBuilder builder, PoseGraphInstance instance) = BuildFourLegged();
+        Ground(instance, -0.2f, -0.2f);
+        GroundFront(instance, -0.2f, -0.2f);
+
+        ModelPose pose = builder.Run(instance);
+
+        pose.GetPosition(builder.Joint("pelvis")).Should().BeApproximately(new Vector3(0, 0.8f, 0), 1e-5f);
+        pose.GetPosition(builder.Joint("chest")).Should().BeApproximately(Chest - new Vector3(0, 0.2f, 0), 1e-5f);
+    }
+
+    [Fact]
+    public void LeavesTheForelegsToTheAnimationOfATwoLeggedCharacter()
+    {
+        (ProceduralNodeTestsBuilder builder, PoseGraphInstance instance) = Build();
+        Ground(instance, 0, 0);
+        GroundFront(instance, 0.2f, 0.2f);
+
+        ModelPose pose = builder.Run(instance);
+
+        pose.GetPosition(builder.Joint("forefoot_l")).Should().BeApproximately(LeftForefoot, 1e-4f);
+    }
+
+    private static (ProceduralNodeTestsBuilder Builder, PoseGraphInstance Instance) BuildFourLegged()
+    {
+        ProceduralNodeTestsBuilder builder = new ProceduralNodeTestsBuilder().WithForelegs().With(new FeetNode());
+        return (builder, builder.BuildInstance());
+    }
+
+    private static void GroundFront(PoseGraphInstance instance, float left, float right)
+    {
+        instance.Inputs.Ground[ProceduralInputs.FrontLeft] = new GroundHit(true, new Vector3(0.12f, left, 0.3f), Vector3.UnitY);
+        instance.Inputs.Ground[ProceduralInputs.FrontRight] = new GroundHit(true, new Vector3(-0.12f, right, 0.3f), Vector3.UnitY);
     }
 
     private static (ProceduralNodeTestsBuilder Builder, PoseGraphInstance Instance) Build()

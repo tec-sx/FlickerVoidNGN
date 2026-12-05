@@ -432,7 +432,8 @@ public sealed class AnimationSystem : ISystem<GameTime>
         }
 
         character.Instance.OnScreen = Palette.WasSeen(entity.Id);
-        character.Prepare(in animator, hasParameters, in parameters, in transform, hasTargets, in targets, seconds);
+        IReadOnlyList<Tag> owned = FindOwnedTags(entity);
+        character.Prepare(in animator, hasParameters, in parameters, owned, in transform, hasTargets, in targets, seconds);
         if (character.Changed)
         {
             List<AnimationImpulse>? impulses = _impulses.GetValueOrDefault(entity.Id);
@@ -469,6 +470,23 @@ public sealed class AnimationSystem : ISystem<GameTime>
         }
 
         pending.Add(impulse);
+    }
+
+    /// <summary>The tags granted to the character, by modifiers, outfits and abilities: its own, else those of the entity its body is nested under.</summary>
+    private IReadOnlyList<Tag> FindOwnedTags(Entity entity)
+    {
+        if (_world.TryGet(entity, out OwnedTags owned))
+        {
+            return owned.Tags;
+        }
+
+        Entity body = FindBody(entity);
+        if (body != entity && _world.TryGet(body, out OwnedTags placed))
+        {
+            return placed.Tags;
+        }
+
+        return [];
     }
 
     /// <summary>Warns, once for each setup and name, of a scope the animator plays into that its setup doesn't have.</summary>
