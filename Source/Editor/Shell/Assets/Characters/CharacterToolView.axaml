@@ -177,31 +177,45 @@
           </controls:PanelCard>
         </StackPanel>
         </Panel>
-        <!-- IK -->
+        <!-- IK (board 2) -->
         <Panel IsVisible="{Binding IsIk}">
         <StackPanel DataContext="{Binding Ik}" x:DataType="characters:CharacterIkViewModel">
-          <controls:PanelCard Header="Limbs" Note="{Binding Limbs.Count}" Icon="{x:Static shell:LucideIcons.Where}">
+          <controls:PanelCard Header="Limbs" Note="{Binding Limbs.Count}" Icon="{x:Static shell:LucideIcons.Limb}" ShowsMenu="{Binding HasLimb}">
+            <controls:PanelCard.Menu>
+              <MenuFlyout Placement="BottomEdgeAlignedRight">
+                <MenuItem Header="Rename" Click="HandleRenameLimbClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Rename}" /></MenuItem.Icon></MenuItem>
+                <MenuItem Header="Delete" Classes="warning" Command="{Binding RemoveLimbCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon></MenuItem>
+              </MenuFlyout>
+            </controls:PanelCard.Menu>
             <StackPanel>
               <ListBox Classes="partsTree" ItemsSource="{Binding Limbs}" SelectedItem="{Binding SelectedLimb}">
                 <ListBox.ItemTemplate>
                   <DataTemplate x:DataType="characters:CharacterIkRow">
-                    <DockPanel>
-                      <TextBlock DockPanel.Dock="Right" Text="{Binding Note}" Classes="faint small" VerticalAlignment="Center" Margin="6,0,0,0" />
-                      <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Classes="muted small" VerticalAlignment="Center" />
+                    <Grid ColumnDefinitions="88,*,Auto" ColumnSpacing="6">
                       <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                    </DockPanel>
+                      <TextBlock Grid.Column="1" Text="{Binding Detail}" Classes="muted" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Grid.Column="2" Text="{Binding Note}" Classes="faint small" VerticalAlignment="Center" />
+                    </Grid>
                   </DataTemplate>
                 </ListBox.ItemTemplate>
               </ListBox>
+              <TextBox x:Name="LimbName" IsVisible="False" Margin="10,2" KeyDown="HandleLimbNameKeyDown" LostFocus="HandleLimbNameLostFocus" />
               <StackPanel IsVisible="{Binding HasLimb}">
-                <controls:PanelRow Label="Root">
-                  <ComboBox ItemsSource="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointNames}" SelectedItem="{Binding LimbRoot}" HorizontalAlignment="Stretch" />
+                <controls:PanelRow Label="Root" IsChanged="{Binding IsLimbRootChanged}">
+                  <characters:JointField Joint="{Binding LimbRoot}" Picker="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointPicker}" />
                 </controls:PanelRow>
-                <controls:PanelRow Label="End">
-                  <ComboBox ItemsSource="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointNames}" SelectedItem="{Binding LimbEnd}" HorizontalAlignment="Stretch" />
+                <controls:PanelRow Label="End" IsChanged="{Binding IsLimbEndChanged}">
+                  <characters:JointField Joint="{Binding LimbEnd}" Picker="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointPicker}" />
                 </controls:PanelRow>
-                <controls:PanelRow Label="Solver">
-                  <ComboBox ItemsSource="{x:Static characters:CharacterIkViewModel.Solvers}" SelectedItem="{Binding LimbSolver}" HorizontalAlignment="Stretch" />
+                <controls:PanelRow Label="Solver" IsChanged="{Binding IsLimbSolverChanged}">
+                  <UniformGrid Rows="1">
+                    <ToggleButton Classes="segment" Content="2-bone" IsChecked="{Binding IsTwoBone, Mode=OneWay}" Command="{Binding ChooseSolverCommand}"
+                                  CommandParameter="{x:Static animationCharacters:IkSolver.TwoBone}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" />
+                    <ToggleButton Classes="segment" Content="3-bone" IsChecked="{Binding IsThreeBone, Mode=OneWay}" Command="{Binding ChooseSolverCommand}"
+                                  CommandParameter="{x:Static animationCharacters:IkSolver.ThreeBone}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" />
+                    <ToggleButton Classes="segment" Content="Chain" IsChecked="{Binding IsChain, Mode=OneWay}" Command="{Binding ChooseSolverCommand}"
+                                  CommandParameter="{x:Static animationCharacters:IkSolver.Chain}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" />
+                  </UniformGrid>
                 </controls:PanelRow>
               </StackPanel>
               <Button Classes="addRow" Command="{Binding AddLimbCommand}">
@@ -212,27 +226,42 @@
               </Button>
             </StackPanel>
           </controls:PanelCard>
-          <controls:PanelCard Header="Animation driven" Note="{Binding Targets.Count}" Icon="{x:Static shell:LucideIcons.Film}">
+          <controls:PanelCard Header="Animation-driven" Note="{Binding Targets.Count}" Icon="{x:Static shell:LucideIcons.Target}" ShowsMenu="{Binding HasTarget}">
+            <controls:PanelCard.Menu>
+              <MenuFlyout Placement="BottomEdgeAlignedRight">
+                <MenuItem Header="Rename" Click="HandleRenameTargetClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Rename}" /></MenuItem.Icon></MenuItem>
+                <MenuItem Header="Delete" Classes="warning" Command="{Binding RemoveTargetCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon></MenuItem>
+              </MenuFlyout>
+            </controls:PanelCard.Menu>
             <StackPanel>
               <ListBox Classes="partsTree" ItemsSource="{Binding Targets}" SelectedItem="{Binding SelectedTarget}">
                 <ListBox.ItemTemplate>
                   <DataTemplate x:DataType="characters:CharacterIkRow">
-                    <DockPanel>
-                      <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Classes="muted small" VerticalAlignment="Center" />
+                    <Grid ColumnDefinitions="88,*" ColumnSpacing="6">
                       <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                    </DockPanel>
+                      <TextBlock Grid.Column="1" Text="{Binding Detail}" Classes="muted" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </Grid>
                   </DataTemplate>
                 </ListBox.ItemTemplate>
               </ListBox>
+              <TextBox x:Name="TargetName" IsVisible="False" Margin="10,2" KeyDown="HandleTargetNameKeyDown" LostFocus="HandleTargetNameLostFocus" />
               <StackPanel IsVisible="{Binding HasTarget}">
-                <controls:PanelRow Label="Target">
-                  <ComboBox ItemsSource="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointNames}" SelectedItem="{Binding Target}" HorizontalAlignment="Stretch" />
+                <controls:PanelRow Label="Target" IsChanged="{Binding IsTargetChanged}">
+                  <characters:JointField Joint="{Binding Target}" Picker="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointPicker}" />
                 </controls:PanelRow>
-                <controls:PanelRow Label="Weight from">
-                  <ComboBox ItemsSource="{x:Static characters:CharacterIkViewModel.WeightSources}" SelectedItem="{Binding WeightFrom}" HorizontalAlignment="Stretch" />
+                <controls:PanelRow Label="Weight from" IsChanged="{Binding IsWeightFromChanged}">
+                  <UniformGrid Rows="1">
+                    <ToggleButton Classes="segment" Content="Joint" IsChecked="{Binding IsWeightJoint, Mode=OneWay}" Command="{Binding ChooseWeightFromCommand}"
+                                  CommandParameter="{x:Static animationCharacters:DrivenWeight.Joint}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" />
+                    <ToggleButton Classes="segment" Content="Curve" IsChecked="{Binding IsWeightCurve, Mode=OneWay}" Command="{Binding ChooseWeightFromCommand}"
+                                  CommandParameter="{x:Static animationCharacters:DrivenWeight.Curve}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" />
+                  </UniformGrid>
                 </controls:PanelRow>
-                <controls:PanelRow Label="Weight">
-                  <TextBox Text="{Binding Weight}" />
+                <controls:PanelRow Label="{Binding WeightLabel}" IsChanged="{Binding IsWeightChanged}">
+                  <Panel>
+                    <characters:JointField Joint="{Binding Weight}" IsVisible="{Binding IsWeightJoint}" Picker="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointPicker}" />
+                    <TextBox Text="{Binding Weight}" IsVisible="{Binding IsWeightCurve}" />
+                  </Panel>
                 </controls:PanelRow>
               </StackPanel>
               <Button Classes="addRow" Command="{Binding AddTargetCommand}">
@@ -243,26 +272,36 @@
               </Button>
             </StackPanel>
           </controls:PanelCard>
-          <controls:PanelCard Header="Look" Icon="{x:Static shell:LucideIcons.Where}">
+          <controls:PanelCard Header="Look" Icon="{x:Static shell:LucideIcons.Eye}" ShowsMenu="False">
             <StackPanel>
-              <controls:PanelRow Label="Yaw">
-                <Panel>
-                  <inspector:DragNumberBox Value="{Binding Yaw}" Minimum="0" Maximum="180" Step="1" />
-                  <TextBlock Text="°" Classes="faint small numberUnit" />
-                </Panel>
+              <controls:PanelRow Label="Limits">
+                <controls:PanelRow.IsChanged>
+                  <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                    <Binding Path="IsYawChanged" />
+                    <Binding Path="IsPitchChanged" />
+                  </MultiBinding>
+                </controls:PanelRow.IsChanged>
+                <UniformGrid Rows="1" ColumnSpacing="4">
+                  <Panel>
+                    <inspector:DragNumberBox Axis="Yaw" AxisBrush="{StaticResource EditorHintBrush}" Value="{Binding Yaw}" Minimum="0" Step="1" />
+                    <TextBlock Text="°" Classes="faint small numberUnit" />
+                  </Panel>
+                  <Panel>
+                    <inspector:DragNumberBox Axis="Pitch" AxisBrush="{StaticResource EditorHintBrush}" Value="{Binding Pitch}" Minimum="0" Step="1" />
+                    <TextBlock Text="°" Classes="faint small numberUnit" />
+                  </Panel>
+                </UniformGrid>
               </controls:PanelRow>
-              <controls:PanelRow Label="Pitch">
-                <Panel>
-                  <inspector:DragNumberBox Value="{Binding Pitch}" Minimum="0" Maximum="90" Step="1" />
-                  <TextBlock Text="°" Classes="faint small numberUnit" />
-                </Panel>
+              <controls:PanelRow Label="Eyes" IsChanged="{Binding IsEyesChanged}">
+                <characters:JointField Joint="{Binding Eyes, Mode=OneWay}" Marked="{Binding EyeJoints}" Chosen="HandleEyeChosen"
+                                       Picker="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointPicker}" />
               </controls:PanelRow>
-              <controls:PanelRow Label="Poses">
-                <Button x:Name="LookPosesButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
-                  <StackPanel Orientation="Horizontal" Spacing="6">
-                    <PathIcon Classes="small muted" Data="{x:Static shell:LucideIcons.Grid}" />
+              <controls:PanelRow Label="Poses" IsChanged="{Binding IsPosesChanged}">
+                <Button x:Name="LookPosesButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="6,2">
+                  <DockPanel>
+                    <PathIcon DockPanel.Dock="Right" Classes="small muted" Data="{x:Static shell:LucideIcons.Expand}" />
                     <TextBlock Text="{Binding PosesName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                  </StackPanel>
+                  </DockPanel>
                   <Button.Flyout>
                     <Flyout Placement="BottomEdgeAlignedLeft">
                       <characters:ClipPickerView DataContext="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).ClipPicker}" Tapped="HandleLookPosesTapped" />
@@ -273,63 +312,73 @@
               <ItemsControl ItemsSource="{Binding LookJoints}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="characters:CharacterShareRow">
-                    <Grid ColumnDefinitions="*,70" ColumnSpacing="6" Margin="10,1">
-                      <TextBlock Text="{Binding Joint}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                      <inspector:DragNumberBox Grid.Column="1" Value="{Binding Share}" Minimum="0" Maximum="1" Step="0.01" />
-                    </Grid>
+                    <controls:PanelRow Label="{Binding Joint}">
+                      <Panel>
+                        <inspector:DragNumberBox Value="{Binding Share}" Minimum="0" Maximum="1" Step="0.01" Format="0.00" />
+                        <TextBlock Text="share" Classes="faint small numberUnit" />
+                      </Panel>
+                    </controls:PanelRow>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-              <Button x:Name="AddLookJoint" Classes="addRow">
+              <Button x:Name="AddLookJoint" Classes="addRow" Click="HandleAddLookJointClick">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                   <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" />
                   <TextBlock Text="Add joint" />
                 </StackPanel>
                 <Button.Flyout>
                   <Flyout Placement="BottomEdgeAlignedLeft">
-                    <characters:JointPickerView DataContext="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointPicker}" Tapped="HandleLookJointTapped" />
+                    <characters:JointPickerView DataContext="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointPicker}" Tapped="HandleLookJointTapped"
+                                                CanPickInViewport="True" PickInViewport="HandleLookJointPickInViewport" />
                   </Flyout>
                 </Button.Flyout>
               </Button>
             </StackPanel>
           </controls:PanelCard>
-          <controls:PanelCard Header="Feet" Icon="{x:Static shell:LucideIcons.Where}">
+          <controls:PanelCard Header="Feet" Icon="{x:Static shell:LucideIcons.Walk}" ShowsMenu="False">
             <StackPanel>
-              <controls:PanelRow Label="Left">
+              <controls:PanelRow Label="Left" IsChanged="{Binding IsFeetLeftChanged}">
                 <ComboBox ItemsSource="{Binding LimbNames}" SelectedItem="{Binding FeetLeft}" HorizontalAlignment="Stretch" />
               </controls:PanelRow>
-              <controls:PanelRow Label="Right">
+              <controls:PanelRow Label="Right" IsChanged="{Binding IsFeetRightChanged}">
                 <ComboBox ItemsSource="{Binding LimbNames}" SelectedItem="{Binding FeetRight}" HorizontalAlignment="Stretch" />
               </controls:PanelRow>
-              <controls:PanelRow Label="Lock">
+              <controls:PanelRow Label="Lock" IsChanged="{Binding IsLockChanged}">
                 <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding Lock}" />
               </controls:PanelRow>
-              <controls:PanelRow Label="Align">
+              <controls:PanelRow Label="Align" IsChanged="{Binding IsAlignChanged}">
                 <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding Align}" />
               </controls:PanelRow>
-              <controls:PanelRow Label="Pelvis">
+              <controls:PanelRow Label="Pelvis" IsChanged="{Binding IsPelvisChanged}">
                 <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding Pelvis}" />
               </controls:PanelRow>
             </StackPanel>
           </controls:PanelCard>
         </StackPanel>
         </Panel>
-        <!-- Jiggle -->
+        <!-- Jiggle (board 3) -->
         <Panel IsVisible="{Binding IsJiggle}">
         <StackPanel DataContext="{Binding Jiggle}" x:DataType="characters:CharacterJiggleViewModel">
-          <controls:PanelCard Header="Chains" Note="{Binding Chains.Count}" Icon="{x:Static shell:LucideIcons.Wind}">
+          <controls:PanelCard Header="Chains" Note="{Binding Chains.Count}" Icon="{x:Static shell:LucideIcons.Wind}" ShowsMenu="{Binding HasChain}">
+            <controls:PanelCard.Menu>
+              <MenuFlyout Placement="BottomEdgeAlignedRight">
+                <MenuItem Header="Rename" Click="HandleRenameChainClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Rename}" /></MenuItem.Icon></MenuItem>
+                <MenuItem Header="Delete" Classes="warning" Command="{Binding RemoveChainCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon></MenuItem>
+              </MenuFlyout>
+            </controls:PanelCard.Menu>
             <StackPanel>
               <ListBox Classes="partsTree" ItemsSource="{Binding Chains}" SelectedItem="{Binding Selected}">
                 <ListBox.ItemTemplate>
                   <DataTemplate x:DataType="characters:CharacterIkRow">
-                    <DockPanel>
-                      <TextBlock DockPanel.Dock="Right" Text="{Binding Note}" Classes="faint small" VerticalAlignment="Center" Margin="6,0,0,0" />
-                      <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Classes="muted small" VerticalAlignment="Center" />
+                    <Grid ColumnDefinitions="88,*,Auto" ColumnSpacing="6">
                       <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                    </DockPanel>
+                      <TextBlock Grid.Column="1" Text="{Binding Detail}" Classes="muted" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="2" Text="{Binding Note}" Classes="faint small" VerticalAlignment="Center" />
+                    </Grid>
                   </DataTemplate>
                 </ListBox.ItemTemplate>
               </ListBox>
+              <TextBox x:Name="ChainName" IsVisible="False" Margin="10,2" KeyDown="HandleChainNameKeyDown" LostFocus="HandleChainNameLostFocus" />
               <Button Classes="addRow" Command="{Binding AddChainCommand}">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                   <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" />
@@ -338,63 +387,71 @@
               </Button>
             </StackPanel>
           </controls:PanelCard>
-          <controls:PanelCard Header="{Binding Selected.Name, FallbackValue={x:Null}}" Icon="{x:Static shell:LucideIcons.Wind}" IsVisible="{Binding HasChain}">
+          <controls:PanelCard x:Name="ChainJointsCard" Header="{Binding Heading}" Note="{Binding HeadingJoints}" Icon="{x:Static shell:LucideIcons.Bone}" IsVisible="{Binding HasChain}">
+            <FlyoutBase.AttachedFlyout>
+              <Flyout Placement="BottomEdgeAlignedRight">
+                <characters:JointPickerView Tapped="HandleJiggleJointTapped" CanPickInViewport="True"
+                                            PickInViewport="HandleJiggleJointPickInViewport" />
+              </Flyout>
+            </FlyoutBase.AttachedFlyout>
+            <controls:PanelCard.Menu>
+              <MenuFlyout Placement="BottomEdgeAlignedRight" Opening="HandleChainJointsMenuOpening">
+                <MenuItem x:Name="AddChainJoint" Header="Add joint" Click="HandleAddChainJointClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Add}" /></MenuItem.Icon></MenuItem>
+                <MenuItem Header="Pick in the viewport" Click="HandlePickChainJointClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Crosshair}" /></MenuItem.Icon></MenuItem>
+                <MenuItem x:Name="RemoveChainJoint" Header="Remove joint"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Remove}" /></MenuItem.Icon></MenuItem>
+              </MenuFlyout>
+            </controls:PanelCard.Menu>
             <StackPanel>
-              <controls:PanelRow Label="Joints">
-                <WrapPanel>
-                  <ItemsControl ItemsSource="{Binding Joints}">
-                    <ItemsControl.ItemsPanel>
-                      <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="x:String">
-                        <Border Classes="chip" Margin="0,0,4,4">
-                          <StackPanel Orientation="Horizontal" Spacing="3">
-                            <TextBlock Text="{Binding}" VerticalAlignment="Center" />
-                            <Button Classes="icon small" Command="{Binding $parent[ItemsControl].((characters:CharacterJiggleViewModel)DataContext).RemoveJointCommand}"
-                                    CommandParameter="{Binding}" ToolTip.Tip="Remove">
-                              <PathIcon Data="{x:Static shell:LucideIcons.Close}" />
-                            </Button>
-                          </StackPanel>
-                        </Border>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                  <Button x:Name="AddJiggleJoint" Classes="icon small" ToolTip.Tip="Add joint">
-                    <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
-                    <Button.Flyout>
-                      <Flyout Placement="BottomEdgeAlignedLeft">
-                        <characters:JointPickerView DataContext="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointPicker}" Tapped="HandleJiggleJointTapped" />
-                      </Flyout>
-                    </Button.Flyout>
-                  </Button>
-                </WrapPanel>
+              <controls:PanelRow Label="Kind" IsChanged="{Binding IsKindChanged}">
+                <UniformGrid Rows="1">
+                  <ToggleButton Classes="segment" Content="Cone" IsChecked="{Binding IsCone, Mode=OneWay}" Command="{Binding ChooseKindCommand}"
+                                CommandParameter="{x:Static animationCharacters:JiggleKind.Cone}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" />
+                  <ToggleButton Classes="segment" Content="Half" IsChecked="{Binding IsHalfCone, Mode=OneWay}" Command="{Binding ChooseKindCommand}"
+                                CommandParameter="{x:Static animationCharacters:JiggleKind.HalfCone}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" />
+                  <ToggleButton Classes="segment" Content="Hinge" IsChecked="{Binding IsHinge, Mode=OneWay}" Command="{Binding ChooseKindCommand}"
+                                CommandParameter="{x:Static animationCharacters:JiggleKind.Hinge}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" />
+                  <ToggleButton Classes="segment" Content="Spring" IsChecked="{Binding IsSpring, Mode=OneWay}" Command="{Binding ChooseKindCommand}"
+                                CommandParameter="{x:Static animationCharacters:JiggleKind.Spring}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" />
+                </UniformGrid>
               </controls:PanelRow>
-              <controls:PanelRow Label="Kind">
-                <ComboBox ItemsSource="{x:Static characters:CharacterJiggleViewModel.Kinds}" SelectedItem="{Binding Kind}" HorizontalAlignment="Stretch" />
-              </controls:PanelRow>
-              <controls:PanelRow Label="Cone angle">
+              <controls:PanelRow Label="Cone angle" IsChanged="{Binding IsConeAngleChanged}">
                 <Panel>
-                  <inspector:DragNumberBox Value="{Binding ConeAngle}" Minimum="0" Maximum="180" Step="1" />
+                  <inspector:DragNumberBox Value="{Binding ConeAngle}" Minimum="0" Maximum="90" Step="1" />
                   <TextBlock Text="°" Classes="faint small numberUnit" />
                 </Panel>
               </controls:PanelRow>
-              <controls:PanelRow Label="Damping">
-                <inspector:DragNumberBox Value="{Binding Damping}" Minimum="0" Step="0.1" />
+              <controls:PanelRow Label="Damping" IsChanged="{Binding IsDampingChanged}">
+                <inspector:DragNumberBox Value="{Binding Damping}" Minimum="0" Maximum="10" Step="0.1" Format="0.00" />
               </controls:PanelRow>
-              <controls:PanelRow Label="Stiffness">
-                <inspector:DragNumberBox Value="{Binding Stiffness}" Minimum="0" Step="1" />
+              <controls:PanelRow Label="Stiffness" IsChanged="{Binding IsStiffnessChanged}">
+                <inspector:DragNumberBox Value="{Binding Stiffness}" Minimum="0" Maximum="100" Step="1" />
               </controls:PanelRow>
-              <controls:PanelRow Label="Length">
-                <inspector:DragNumberBox Value="{Binding Length}" Minimum="0" Step="0.01" />
+              <controls:PanelRow Label="Length" IsChanged="{Binding IsLengthChanged}">
+                <Panel>
+                  <inspector:DragNumberBox Value="{Binding Length}" Minimum="0" Step="0.01" Classes.mixed="{Binding IsLengthMixed}" />
+                  <TextBlock Text="Mixed" Classes="faint" IsVisible="{Binding IsLengthMixed}" IsHitTestVisible="False" VerticalAlignment="Center" Margin="8,0,0,0" />
+                  <TextBlock Text="m" Classes="faint small numberUnit" />
+                </Panel>
               </controls:PanelRow>
-              <controls:PanelRow Label="Rate">
+              <controls:PanelRow Label="Rate" IsChanged="{Binding IsRateChanged}">
                 <Panel>
                   <inspector:DragNumberBox Value="{Binding Rate}" Minimum="1" Maximum="120" Step="1" />
                   <TextBlock Text="Hz" Classes="faint small numberUnit" />
                 </Panel>
               </controls:PanelRow>
             </StackPanel>
+          </controls:PanelCard>
+          <controls:PanelCard Header="Collides with" Note="{Binding CollidesNote}" Icon="{x:Static shell:LucideIcons.Physics}" IsVisible="{Binding HasChain}" ShowsMenu="False">
+            <ItemsControl ItemsSource="{Binding Proxies}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="characters:CharacterProxyRow">
+                  <DockPanel Margin="10,1,10,1">
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Classes="faint small" VerticalAlignment="Center" />
+                    <CheckBox IsChecked="{Binding IsTicked}" Content="{Binding Name}" />
+                  </DockPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
           </controls:PanelCard>
         </StackPanel>
         </Panel>

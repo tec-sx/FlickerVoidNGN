@@ -59,6 +59,24 @@ public sealed class CharacterToolViewModelTests : IDisposable
     }
 
     [Fact]
+    public void ACharacterNamingNoSkeletonOffersTheJointsOfItsBodysRigOrOfTheSkeletonTheRigNames()
+    {
+        _builder.WithFile("Characters/Fox.fvcharacter", """{ "$format": 1, "parts": { "Body": { "kind": "Skin", "mesh": "Characters/Fox.glb" } } }""")
+            .WithRig("Characters/Fox.glb", ["b_Root", "b_Hip", "b_Tail"], [-1, 0, 1]);
+
+        CharacterToolViewModel tool = _builder.OpenTool("Characters/Fox.fvcharacter");
+
+        tool.JointNames.Should().Equal("b_Root", "b_Hip", "b_Tail");
+        tool.JointPicker.Rows.Select(static row => row.Name).Should().Equal("b_Root", "b_Hip", "b_Tail");
+        tool.JointPicker.Rows[2].Note.Should().Be("b_Hip");
+
+        _builder.WithRig("Characters/Fox.glb", ["b_Root"], [-1], "Engine/Animation/Humanoid.fvskeleton");
+        CharacterToolViewModel posed = _builder.OpenTool("Characters/Fox.fvcharacter");
+
+        posed.JointNames.Should().Contain("pelvis");
+    }
+
+    [Fact]
     public void TheExplorerListsTheClipsByFolderAndChoosingOnePlaysItsTake()
     {
         CharacterToolViewModel tool = _builder.WithHumanoidAndHero().WithHeroClips().OpenTool(Hero);

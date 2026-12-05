@@ -2333,6 +2333,10 @@
     <Setter Property="TextAlignment" Value="Center" />
     <Setter Property="Foreground" Value="{StaticResource EditorDeleteBrush}" />
   </Style>
+  <!-- A number box whose rows differ, which a Mixed over it stands for until it is given a value. -->
+  <Style Selector="TextBox.drag.mixed:not(:focus-within)">
+    <Setter Property="Foreground" Value="Transparent" />
+  </Style>
   <Style Selector="TextBlock.numberUnit">
     <Setter Property="Margin" Value="0,0,6,0" />
     <Setter Property="HorizontalAlignment" Value="Right" />

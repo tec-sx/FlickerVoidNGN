@@ -20,14 +20,16 @@ public sealed partial class CharacterIkViewModel(CharacterDocument document) : O
     public partial IReadOnlyList<CharacterIkRow> Limbs { get; private set; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasLimb), nameof(LimbRoot), nameof(LimbEnd), nameof(LimbSolver))]
+    [NotifyPropertyChangedFor(nameof(HasLimb), nameof(LimbRoot), nameof(LimbEnd), nameof(LimbSolver), nameof(IsTwoBone), nameof(IsThreeBone), nameof(IsChain))]
+    [NotifyPropertyChangedFor(nameof(IsLimbRootChanged), nameof(IsLimbEndChanged), nameof(IsLimbSolverChanged))]
     public partial CharacterIkRow? SelectedLimb { get; set; }
 
     [ObservableProperty]
     public partial IReadOnlyList<CharacterIkRow> Targets { get; private set; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasTarget), nameof(Target), nameof(WeightFrom), nameof(Weight))]
+    [NotifyPropertyChangedFor(nameof(HasTarget), nameof(Target), nameof(WeightFrom), nameof(Weight), nameof(WeightLabel), nameof(IsWeightJoint), nameof(IsWeightCurve))]
+    [NotifyPropertyChangedFor(nameof(IsTargetChanged), nameof(IsWeightFromChanged), nameof(IsWeightChanged))]
     public partial CharacterIkRow? SelectedTarget { get; set; }
 
     public static IReadOnlyList<IkSolver> Solvers { get; } = Enum.GetValues<IkSolver>();
@@ -74,16 +76,69 @@ public sealed partial class CharacterIkViewModel(CharacterDocument document) : O
         set => SetTarget("weight", value);
     }
 
+    public bool IsTwoBone => LimbSolver == IkSolver.TwoBone;
+
+    public bool IsThreeBone => LimbSolver == IkSolver.ThreeBone;
+
+    public bool IsChain => LimbSolver == IkSolver.Chain;
+
+    public bool IsWeightJoint => WeightFrom == DrivenWeight.Joint;
+
+    public bool IsWeightCurve => WeightFrom == DrivenWeight.Curve;
+
+    /// <summary>The weight row's label, after where the weight is read from.</summary>
+    public string WeightLabel => IsWeightCurve ? "Weight curve" : "Weight joint";
+
+    public bool IsLimbRootChanged => IsLimbChanged("root");
+
+    public bool IsLimbEndChanged => IsLimbChanged("end");
+
+    public bool IsLimbSolverChanged => IsLimbChanged("solver");
+
+    public bool IsTargetChanged => IsTargetValueChanged("target");
+
+    public bool IsWeightFromChanged => IsTargetValueChanged("weightFrom");
+
+    public bool IsWeightChanged => IsTargetValueChanged("weight");
+
+    public bool IsYawChanged => document.IsChanged("ik", "look", "yaw");
+
+    public bool IsPitchChanged => document.IsChanged("ik", "look", "pitch");
+
+    public bool IsEyesChanged => document.IsChanged("ik", "look", "eyes");
+
+    public bool IsPosesChanged => document.IsChanged("ik", "look", "poses");
+
+    public bool IsFeetLeftChanged => document.IsChanged("ik", "feet", "left");
+
+    public bool IsFeetRightChanged => document.IsChanged("ik", "feet", "right");
+
+    public bool IsLockChanged => document.IsChanged("ik", "feet", "lock");
+
+    public bool IsAlignChanged => document.IsChanged("ik", "feet", "align");
+
+    public bool IsPelvisChanged => document.IsChanged("ik", "feet", "pelvis");
+
+    /// <summary>The most the look turns left or right, 0 to 180 degrees.</summary>
     public float Yaw
     {
         get => document.File.Ik.Look.Yaw;
-        set => SetIk(value, value == Yaw, "look", "yaw");
+        set
+        {
+            float yaw = Math.Clamp(value, 0, 180);
+            SetIk(yaw, yaw == Yaw, "look", "yaw");
+        }
     }
 
+    /// <summary>The most the look turns up or down, 0 to 90 degrees.</summary>
     public float Pitch
     {
         get => document.File.Ik.Look.Pitch;
-        set => SetIk(value, value == Pitch, "look", "pitch");
+        set
+        {
+            float pitch = Math.Clamp(value, 0, 90);
+            SetIk(pitch, pitch == Pitch, "look", "pitch");
+        }
     }
 
     public string Poses
@@ -96,6 +151,12 @@ public sealed partial class CharacterIkViewModel(CharacterDocument document) : O
     public string PosesName => Path.GetFileNameWithoutExtension(Poses);
 
     public ObservableCollection<CharacterShareRow> LookJoints { get; } = [];
+
+    /// <summary>The eye joints, which turn last.</summary>
+    public IReadOnlyList<string> EyeJoints => document.File.Ik.Look.Eyes;
+
+    /// <summary>The eye joints as the Eyes row shows them: their names, empty for none.</summary>
+    public string Eyes => string.Join(", ", EyeJoints);
 
     /// <summary>The limbs the feet are, which the Left and Right lists offer.</summary>
     public IReadOnlyList<string> LimbNames { get; private set; } = [];
@@ -177,6 +238,96 @@ public sealed partial class CharacterIkViewModel(CharacterDocument document) : O
         }
 
         document.Edit(own => CharacterJson.Set(own, 1f, "ik", "look", "joints", joint));
+    }
+
+    /// <summary>Makes the joint an eye, or takes it off the eyes when it is one.</summary>
+    public void ToggleEye(string joint)
+    {
+        List<string> eyes = [.. EyeJoints];
+        if (!eyes.Remove(joint))
+        {
+            eyes.Add(joint);
+        }
+
+        JsonArray written = [.. eyes.Select(static eye => (JsonNode)eye)];
+        document.Edit(own => CharacterJson.Set(own, written, "ik", "look", "eyes"));
+    }
+
+    /// <summary>
+    /// Renames the chosen limb, when it is the file's own and the name is free; the animation-driven target and the feet that name
+    /// it follow it.
+    /// </summary>
+    public void RenameLimb(string name)
+    {
+        CharacterIk ik = document.File.Ik;
+        if (SelectedLimb is not { } row || name.Length == 0 || ik.Limbs.ContainsKey(name) || document.Inherits("limbs", row.Name))
+        {
+            return;
+        }
+
+        string old = row.Name;
+        bool feetLeft = ik.Feet.Left == old;
+        bool feetRight = ik.Feet.Right == old;
+        bool driven = ik.AnimationDriven.ContainsKey(old) && !ik.AnimationDriven.ContainsKey(name) && !document.Inherits("animationDriven", old);
+        document.Edit(own =>
+        {
+            JsonObject json = CharacterJson.Child(own, "ik");
+            JsonObject limbs = CharacterJson.Child(json, "limbs");
+            Move(limbs, old, name);
+            if (driven)
+            {
+                JsonObject targets = CharacterJson.Child(json, "animationDriven");
+                Move(targets, old, name);
+            }
+
+            if (feetLeft)
+            {
+                CharacterJson.Set(json, name, "feet", "left");
+            }
+
+            if (feetRight)
+            {
+                CharacterJson.Set(json, name, "feet", "right");
+            }
+        });
+        SelectedLimb = Limbs.FirstOrDefault(found => found.Name == name);
+    }
+
+    /// <summary>Renames the chosen animation-driven target, when it is the file's own and the name is free.</summary>
+    public void RenameTarget(string name)
+    {
+        if (SelectedTarget is not { } row || name.Length == 0 || document.File.Ik.AnimationDriven.ContainsKey(name) || document.Inherits("animationDriven", row.Name))
+        {
+            return;
+        }
+
+        document.Edit(own =>
+        {
+            JsonObject ik = CharacterJson.Child(own, "ik");
+            JsonObject targets = CharacterJson.Child(ik, "animationDriven");
+            Move(targets, row.Name, name);
+        });
+        SelectedTarget = Targets.FirstOrDefault(found => found.Name == name);
+    }
+
+    /// <summary>Takes the chosen limb out of the file's own JSON; one the file extends stays.</summary>
+    [RelayCommand]
+    private void RemoveLimb()
+    {
+        if (SelectedLimb is { } row)
+        {
+            document.Edit(own => Remove(own, "limbs", row.Name));
+        }
+    }
+
+    /// <summary>Takes the chosen animation-driven target out of the file's own JSON; one the file extends stays.</summary>
+    [RelayCommand]
+    private void RemoveTarget()
+    {
+        if (SelectedTarget is { } row)
+        {
+            document.Edit(own => Remove(own, "animationDriven", row.Name));
+        }
     }
 
     [RelayCommand]
@@ -263,6 +414,29 @@ public sealed partial class CharacterIkViewModel(CharacterDocument document) : O
         }
 
         document.Edit(own => CharacterJson.Set(own, row.Share, "ik", "look", "joints", row.Joint));
+    }
+
+    private bool IsLimbChanged(string property) => SelectedLimb is { } row && document.IsChanged("ik", "limbs", row.Name, property);
+
+    private bool IsTargetValueChanged(string property) => SelectedTarget is { } row && document.IsChanged("ik", "animationDriven", row.Name, property);
+
+    private static void Move(JsonObject list, string from, string to)
+    {
+        if (list[from] is not { } found)
+        {
+            return;
+        }
+
+        list.Remove(from);
+        list[to] = found;
+    }
+
+    private static void Remove(JsonObject own, string list, string name)
+    {
+        if (own["ik"] is JsonObject ik && ik[list] is JsonObject entries)
+        {
+            entries.Remove(name);
+        }
     }
 
     private static string DescribeSolver(IkSolver solver)

@@ -45,4 +45,11 @@ public sealed partial class PlanLabelView(double x, double y, string title, stri
     public bool IsCut => Kind == PlanLabelKind.Cut;
 
     public bool HasDetail => Detail.Length > 0;
+
+    /// <summary>The icon before the title, or none.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasIcon))]
+    private Avalonia.Media.Geometry? _icon;
+
+    public bool HasIcon => Icon is not null;
 }

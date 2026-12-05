@@ -313,6 +313,12 @@ public sealed partial class ViewportViewModel : ObservableObject
             return;
         }
 
+        if (key == ViewportKey.Escape && IsPickingJoint)
+        {
+            PickJoint(null);
+            return;
+        }
+
         if (Creator is not null && PressMeshKey(key, ctrl))
         {
             return;

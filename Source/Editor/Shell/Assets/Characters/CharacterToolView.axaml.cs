@@ -1,12 +1,18 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform.Storage;
 
+using FlickerVoid.Editor.Viewports;
+
 namespace FlickerVoid.Editor.Assets.Characters;
 
-/// <summary>Shows a <see cref="CharacterToolViewModel"/>'s Character tab; a joint clicked in a joint list is added where the list was opened.</summary>
+/// <summary>
+/// Shows a <see cref="CharacterToolViewModel"/>'s Character tab; a joint clicked in a joint list is added where the list was opened,
+/// and a joint row's crosshair, or a picker's Pick in the viewport, waits for a click on a joint in the viewport.
+/// </summary>
 public sealed partial class CharacterToolView : UserControl
 {
     private readonly Button _addImpulseJoint;
@@ -16,9 +22,13 @@ public sealed partial class CharacterToolView : UserControl
     private readonly Button _addKeepJoint;
     private readonly Button _addLookJoint;
     private readonly Button _lookPoses;
-    private readonly Button _addJiggleJoint;
+    private readonly Control _chainJoints;
     private readonly TextBox _partName;
     private readonly Button _addHide;
+    private readonly TextBox _limbName;
+    private readonly TextBox _targetName;
+    private readonly TextBox _chainName;
+    private readonly MenuItem _removeChainJoint;
 
     public CharacterToolView()
     {
@@ -30,9 +40,14 @@ public sealed partial class CharacterToolView : UserControl
         _addKeepJoint = this.GetControl<Button>("AddKeepJoint");
         _addLookJoint = this.GetControl<Button>("AddLookJoint");
         _lookPoses = this.GetControl<Button>("LookPosesButton");
-        _addJiggleJoint = this.GetControl<Button>("AddJiggleJoint");
+        _chainJoints = this.GetControl<Control>("ChainJointsCard");
         _partName = this.GetControl<TextBox>("PartName");
         _addHide = this.GetControl<Button>("AddHide");
+        _limbName = this.GetControl<TextBox>("LimbName");
+        _targetName = this.GetControl<TextBox>("TargetName");
+        _chainName = this.GetControl<TextBox>("ChainName");
+        _removeChainJoint = this.GetControl<MenuItem>("RemoveChainJoint");
+        AddHandler(JointField.PickRequestedEvent, HandleJointPickRequested);
     }
 
     private CharacterToolViewModel? Tool => DataContext as CharacterToolViewModel;
@@ -111,7 +126,168 @@ public sealed partial class CharacterToolView : UserControl
         }
 
         tool.Jiggle.AddJoint(joint);
-        _addJiggleJoint.Flyout?.Hide();
+        FlyoutBase.GetAttachedFlyout(_chainJoints)?.Hide();
+    }
+
+    private ViewportViewModel? Viewport => TopLevel.GetTopLevel(this)?.DataContext is MainWindowViewModel window ? window.Viewport : null;
+
+    /// <summary>Waits for a click on a joint in the viewport for the row whose crosshair was pressed, or gives the wait up.</summary>
+    private void HandleJointPickRequested(object? sender, RoutedEventArgs e)
+    {
+        if (e.Source is not JointField field || Viewport is not { } viewport)
+        {
+            return;
+        }
+
+        if (field.IsPicking)
+        {
+            viewport.PickJoint(field.Pick);
+        }
+        else
+        {
+            viewport.PickJoint(null);
+        }
+    }
+
+    private void HandleEyeChosen(object? sender, RoutedEventArgs e)
+    {
+        if (Tool is { } tool && sender is JointField { Last: { } joint })
+        {
+            tool.Ik.ToggleEye(joint);
+            e.Handled = true;
+        }
+    }
+
+    private void HandleAddLookJointClick(object? sender, RoutedEventArgs e)
+    {
+        if (Tool is { } tool)
+        {
+            IEnumerable<string> joints = tool.Ik.LookJoints.Select(static row => row.Joint);
+            tool.JointPicker.Mark(joints, JointPickerViewModel.ChainMark);
+        }
+    }
+
+    private void HandleLookJointPickInViewport(object? sender, RoutedEventArgs e)
+    {
+        _addLookJoint.Flyout?.Hide();
+        Viewport?.PickJoint(joint =>
+        {
+            if (joint is not null)
+            {
+                Tool?.Ik.AddLookJoint(joint);
+            }
+        });
+    }
+
+    private void HandleJiggleJointPickInViewport(object? sender, RoutedEventArgs e)
+    {
+        FlyoutBase.GetAttachedFlyout(_chainJoints)?.Hide();
+        PickChainJoint();
+    }
+
+    private void HandleAddChainJointClick(object? sender, RoutedEventArgs e)
+    {
+        if (Tool is { } tool)
+        {
+            tool.JointPicker.Mark(tool.Jiggle.Joints, JointPickerViewModel.ChainMark);
+            // The card's own flyout is outside the panel's tree, so its picker is given the tool's here.
+            if (FlyoutBase.GetAttachedFlyout(_chainJoints) is Flyout { Content: JointPickerView picker })
+            {
+                picker.DataContext = tool.JointPicker;
+            }
+
+            FlyoutBase.ShowAttachedFlyout(_chainJoints);
+        }
+    }
+
+    private void HandlePickChainJointClick(object? sender, RoutedEventArgs e) => PickChainJoint();
+
+    private void PickChainJoint()
+    {
+        Viewport?.PickJoint(joint =>
+        {
+            if (joint is not null)
+            {
+                Tool?.Jiggle.AddJoint(joint);
+            }
+        });
+    }
+
+    /// <summary>Lists the chosen chain's joints under Remove joint as the card's menu opens.</summary>
+    private void HandleChainJointsMenuOpening(object? sender, EventArgs e)
+    {
+        _removeChainJoint.Items.Clear();
+        if (Tool is not { } tool)
+        {
+            return;
+        }
+
+        foreach (string joint in tool.Jiggle.Joints)
+        {
+            MenuItem item = new() { Header = joint, Command = tool.Jiggle.RemoveJointCommand, CommandParameter = joint };
+            _removeChainJoint.Items.Add(item);
+        }
+
+        _removeChainJoint.IsEnabled = _removeChainJoint.Items.Count > 0;
+    }
+
+    private void HandleRenameLimbClick(object? sender, RoutedEventArgs e) => StartRename(_limbName, Tool?.Ik.SelectedLimb?.Name);
+
+    private void HandleRenameTargetClick(object? sender, RoutedEventArgs e) => StartRename(_targetName, Tool?.Ik.SelectedTarget?.Name);
+
+    private void HandleRenameChainClick(object? sender, RoutedEventArgs e) => StartRename(_chainName, Tool?.Jiggle.Selected?.Name);
+
+    private void HandleLimbNameKeyDown(object? sender, KeyEventArgs e) => TypeName(_limbName, e, name => Tool?.Ik.RenameLimb(name));
+
+    private void HandleLimbNameLostFocus(object? sender, RoutedEventArgs e) => EndRename(_limbName, name => Tool?.Ik.RenameLimb(name));
+
+    private void HandleTargetNameKeyDown(object? sender, KeyEventArgs e) => TypeName(_targetName, e, name => Tool?.Ik.RenameTarget(name));
+
+    private void HandleTargetNameLostFocus(object? sender, RoutedEventArgs e) => EndRename(_targetName, name => Tool?.Ik.RenameTarget(name));
+
+    private void HandleChainNameKeyDown(object? sender, KeyEventArgs e) => TypeName(_chainName, e, name => Tool?.Jiggle.RenameChain(name));
+
+    private void HandleChainNameLostFocus(object? sender, RoutedEventArgs e) => EndRename(_chainName, name => Tool?.Jiggle.RenameChain(name));
+
+    /// <summary>Shows the name box under a list with the chosen entry's name, selected for typing over.</summary>
+    private static void StartRename(TextBox box, string? name)
+    {
+        if (name is null)
+        {
+            return;
+        }
+
+        box.Text = name;
+        box.IsVisible = true;
+        box.Focus();
+        box.SelectAll();
+    }
+
+    /// <summary>Enter renames with the name typed, Escape leaves the name as it was.</summary>
+    private static void TypeName(TextBox box, KeyEventArgs e, Action<string> rename)
+    {
+        if (e.Key == Key.Enter)
+        {
+            EndRename(box, rename);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            box.IsVisible = false;
+            e.Handled = true;
+        }
+    }
+
+    private static void EndRename(TextBox box, Action<string> rename)
+    {
+        if (!box.IsVisible)
+        {
+            return;
+        }
+
+        box.IsVisible = false;
+        string name = box.Text?.Trim() ?? "";
+        rename(name);
     }
 
     private void HandleImpulseNameKeyDown(object? sender, KeyEventArgs e)

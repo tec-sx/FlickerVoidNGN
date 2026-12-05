@@ -37,5 +37,25 @@ public sealed class JointPickerViewModelTests : IDisposable
         picker.Pill.Should().Be(picker.Pills[0]);
     }
 
+    [Fact]
+    public void EachJointShowsItsParentAndTheJointsAlreadyInAreMarked()
+    {
+        JointPickerViewModel picker = _builder.WithHumanoidAndHero().OpenTool(Hero).JointPicker;
+
+        picker.Mark(["spine_04"], JointPickerViewModel.ChainMark);
+        picker.Search = "spine";
+
+        picker.Rows.Select(static row => row.Name).Should().Equal("spine_01", "spine_02", "spine_03", "spine_04", "spine_05");
+        picker.Rows[0].Note.Should().Be("pelvis");
+        picker.Rows[3].IsMarked.Should().BeTrue();
+        picker.Rows[3].Note.Should().Be("in the chain");
+        picker.Rows[2].IsMarked.Should().BeFalse();
+
+        picker.ClearMarks();
+
+        picker.Rows[3].IsMarked.Should().BeFalse();
+        picker.Rows[3].Note.Should().Be("spine_03");
+    }
+
     public void Dispose() => _builder.Dispose();
 }

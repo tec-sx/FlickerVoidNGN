@@ -186,7 +186,7 @@ public sealed partial class CharacterToolViewModel : ObservableObject, IDisposab
 
     private void Refresh()
     {
-        _skeleton = ReadSkeleton(Document.File.Skeleton);
+        _skeleton = FindSkeleton();
         // Kept while the skeleton names the same joints, so the lists offering them keep their choices.
         List<string> names = [.. _skeleton?.Joints.Select(static joint => joint.Name) ?? []];
         if (!names.SequenceEqual(JointNames))
@@ -313,6 +313,75 @@ public sealed partial class CharacterToolViewModel : ObservableObject, IDisposab
         }
 
         return joints;
+    }
+
+    /// <summary>The skeleton the character is posed on: the one it names, else the one its body's import settings name, else one made from the body's rig.</summary>
+    private SkeletonFile? FindSkeleton()
+    {
+        string named = Document.File.Skeleton;
+        if (named.Length > 0)
+        {
+            return ReadSkeleton(named);
+        }
+
+        string body = Document.File.FindBody();
+        if (body.Length == 0 || ReadRig(body) is not { } rig)
+        {
+            return null;
+        }
+
+        if (rig.Skeleton.Length > 0)
+        {
+            return ReadSkeleton(rig.Skeleton);
+        }
+
+        return MakeSkeleton(rig);
+    }
+
+    private Rig? ReadRig(string model)
+    {
+        string path = Rig.GetPath(model);
+        string fullPath = _content.GetFullPath(path);
+        if (!File.Exists(fullPath))
+        {
+            return null;
+        }
+
+        try
+        {
+            using FileStream stream = File.OpenRead(fullPath);
+            return RigFile.Read(stream);
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException)
+        {
+            return null;
+        }
+    }
+
+    private static SkeletonFile MakeSkeleton(Rig rig)
+    {
+        SkeletonFile skeleton = new();
+        for (int joint = 0; joint < rig.JointCount; joint++)
+        {
+            int parent = rig.Parents[joint];
+            JointTransform rest = rig.Rest[joint];
+            string? parentName = null;
+            if (parent >= 0)
+            {
+                parentName = rig.Names[parent];
+            }
+
+            skeleton.Joints.Add(new SkeletonFileJoint
+            {
+                Name = rig.Names[joint],
+                Parent = parentName,
+                Rotation = rest.Rotation,
+                Translation = rest.Translation,
+                Scale = rest.Scale,
+            });
+        }
+
+        return skeleton;
     }
 
     private SkeletonFile? ReadSkeleton(string skeleton)
