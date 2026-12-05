@@ -55,6 +55,17 @@ public sealed class PrototypeBodyTests
     }
 
     [Fact]
+    public void AQuadrupedTooLowOrAVolantTooNarrowKeepsItsLegsAndWingsTheRightWayRound()
+    {
+        PrototypeBody low = new PrototypeTestsBuilder().Quadruped(height: 0.01f).Build();
+        PrototypeBody narrow = new PrototypeTestsBuilder().Volant(wingSpan: 0.01f).Build();
+
+        low.GetModelRest(low.Find("foot_l")).Y.Should().BeLessThan(low.GetModelRest(low.Find("thigh_l")).Y);
+        low.GetModelRest(low.Find("hand_l")).Y.Should().BeLessThan(low.GetModelRest(low.Find("upperarm_l")).Y);
+        narrow.GetModelRest(narrow.Find("wing_tip_l")).X.Should().BeGreaterThan(narrow.GetModelRest(narrow.Find("wing_01_l")).X);
+    }
+
+    [Fact]
     public void ATailHasTheSegmentsAskedOrNone()
     {
         PrototypeBody four = new PrototypeTestsBuilder().Quadruped(segments: 4).Build();

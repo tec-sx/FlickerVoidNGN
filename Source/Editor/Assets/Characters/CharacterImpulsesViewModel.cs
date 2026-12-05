@@ -30,7 +30,8 @@ public sealed partial class CharacterImpulsesViewModel(CharacterDocument documen
         List<CharacterImpulseRow> rows = [];
         foreach ((string name, CharacterImpulse impulse) in document.File.Impulses)
         {
-            rows.Add(new CharacterImpulseRow(name, Describe(impulse.Joints.Count)));
+            string detail = Describe(impulse.Joints.Count);
+            rows.Add(new CharacterImpulseRow(name, detail));
         }
 
         Rows = rows;

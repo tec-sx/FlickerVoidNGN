@@ -53,9 +53,12 @@ public static class PrototypeGait
         {
             PrototypeTake takeOff = MakeTakeOff(body, legs);
             takes.Add(takeOff);
-            takes.Add(Reverse(takeOff, "Land"));
-            takes.Add(MakeFlight(body, legs, "Fly", amplitude: 0.9f, beat: 0.35f));
-            takes.Add(MakeFlight(body, legs, "Float", amplitude: 0.45f, beat: 0.6f));
+            PrototypeTake land = Reverse(takeOff, "Land");
+            PrototypeTake fly = MakeFlight(body, legs, "Fly", amplitude: 0.9f, beat: 0.35f);
+            PrototypeTake hover = MakeFlight(body, legs, "Float", amplitude: 0.45f, beat: 0.6f);
+            takes.Add(land);
+            takes.Add(fly);
+            takes.Add(hover);
         }
 
         return takes;
@@ -96,7 +99,10 @@ public static class PrototypeGait
             return;
         }
 
-        PrototypeLeg leg = new(topJoint, body.Find(middle + side), body.Find(end + side), body.Find(contact + side), phase);
+        int middleJoint = body.Find(middle + side);
+        int endJoint = body.Find(end + side);
+        int contactJoint = body.Find(contact + side);
+        PrototypeLeg leg = new(topJoint, middleJoint, endJoint, contactJoint, phase);
         legs.Add(leg);
     }
 
@@ -170,7 +176,8 @@ public static class PrototypeGait
             }
 
             SettleHips(pose, legs, steps, gait.Drop * leg);
-            BreatheSpine(pose, MathF.Sin(time * MathF.Tau * 2) * 0.3f);
+            float breath = MathF.Sin(time * MathF.Tau * 2) * 0.3f;
+            BreatheSpine(pose, breath);
             for (int index = 0; index < legs.Length; index++)
             {
                 float lift = steps[index].Y / Math.Max(gait.Lift * leg, 1e-4f);
@@ -253,7 +260,8 @@ public static class PrototypeGait
         float reach = (body.Rest[leg.Middle].Length() + body.Rest[leg.End].Length()) * Reach;
         float across = (end.X - top.X) * (end.X - top.X);
         float along = (end.Z - top.Z) * (end.Z - top.Z);
-        float upward = MathF.Sqrt(MathF.Max((reach * reach) - across - along, 0));
+        float squared = MathF.Max((reach * reach) - across - along, 0);
+        float upward = MathF.Sqrt(squared);
         return end.Y + upward - top.Y;
     }
 
@@ -426,7 +434,8 @@ public static class PrototypeGait
         float beat = MathF.Sin((time - lag) * MathF.Tau);
         float angle = amplitude * beat * mirror;
         Quaternion up = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, angle);
-        Vector3 outward = new(mirror, 0, 0.25f * MathF.Max(-beat, 0));
+        float back = MathF.Max(-beat, 0);
+        Vector3 outward = new(mirror, 0, 0.25f * back);
         return Vector3.Transform(outward, up);
     }
 
@@ -461,8 +470,10 @@ public static class PrototypeGait
     private static PrototypeTake MakeFlight(PrototypeBody body, PrototypeLeg[] legs, string name, float amplitude, float beat)
     {
         float span = body.Settings.WingSpan;
-        float cycle = beat * MathF.Sqrt(MathF.Max(span, 0.1f));
-        int frames = Math.Max(8, (int)MathF.Round(cycle * FrameRate));
+        float wide = MathF.Max(span, 0.1f);
+        float cycle = beat * MathF.Sqrt(wide);
+        float counted = MathF.Round(cycle * FrameRate);
+        int frames = Math.Max(8, (int)counted);
         float leg = GetLegLength(body);
         List<JointTransform[]> poses = [];
         for (int frame = 0; frame <= frames; frame++)

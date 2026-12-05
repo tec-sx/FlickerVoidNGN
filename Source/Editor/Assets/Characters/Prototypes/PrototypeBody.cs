@@ -17,6 +17,9 @@ public sealed class PrototypeBody
 
     private const int MaxTailSegments = 12;
 
+    /// <summary>The least a leg or wing is scaled to fit the settings, so one asked too short stays the right way round.</summary>
+    private const float LeastScale = 0.1f;
+
     private readonly Dictionary<string, int> _indices;
 
     private PrototypeBody(CharacterPrototype settings, List<string> names, List<int> parents, List<Vector3> rest, float[] radii)
@@ -72,7 +75,8 @@ public sealed class PrototypeBody
     /// </summary>
     public int FindMainChild(int joint)
     {
-        int preferred = Find(Names[joint].Replace("hand_", "middle_metacarpal_", StringComparison.Ordinal));
+        string middle = Names[joint].Replace("hand_", "middle_metacarpal_", StringComparison.Ordinal);
+        int preferred = Find(middle);
         if (preferred > joint && Parents[preferred] == joint)
         {
             return preferred;
@@ -181,7 +185,8 @@ public sealed class PrototypeBody
 
     private static void ProportionHumanoid(CharacterPrototype settings, List<string> names, List<int> parents, List<Vector3> rest)
     {
-        float headY = ModelY(names.IndexOf("head"), parents, rest);
+        int head = names.IndexOf("head");
+        float headY = ModelY(head, parents, rest);
         float scale = settings.Height / (headY + HumanoidHeadTop);
         for (int joint = 0; joint < names.Count; joint++)
         {
@@ -214,7 +219,8 @@ public sealed class PrototypeBody
     private static void ProportionQuadruped(CharacterPrototype settings, List<string> names, List<int> parents, List<Vector3> rest)
     {
         Scale(rest, settings.Size);
-        float chest = ModelY(names.IndexOf("spine_03"), parents, rest);
+        int spine = names.IndexOf("spine_03");
+        float chest = ModelY(spine, parents, rest);
         RaiseHips(names, parents, rest, settings.Height - chest);
         FitFrontLegs(names, parents, rest);
     }
@@ -222,9 +228,11 @@ public sealed class PrototypeBody
     private static void ProportionVolant(CharacterPrototype settings, List<string> names, List<int> parents, List<Vector3> rest)
     {
         Scale(rest, settings.Size);
-        float halfSpan = ModelX(names.IndexOf("wing_tip_l"), parents, rest);
-        float shoulder = ModelX(names.IndexOf("wing_01_l"), parents, rest);
-        float wingScale = ((settings.WingSpan / 2) - shoulder) / (halfSpan - shoulder);
+        int tip = names.IndexOf("wing_tip_l");
+        int root = names.IndexOf("wing_01_l");
+        float halfSpan = ModelX(tip, parents, rest);
+        float shoulder = ModelX(root, parents, rest);
+        float wingScale = MathF.Max(((settings.WingSpan / 2) - shoulder) / (halfSpan - shoulder), LeastScale);
         ScaleLeg(names, rest, wingScale, "wing_02_", "wing_03_", "wing_tip_");
         FitFrontLegs(names, parents, rest);
     }
@@ -233,10 +241,11 @@ public sealed class PrototypeBody
     private static void RaiseHips(List<string> names, List<int> parents, List<Vector3> rest, float rise)
     {
         float reach = LegReach(names, parents, rest, "thigh_l");
-        float factor = (reach + rise) / reach;
+        float factor = MathF.Max((reach + rise) / reach, LeastScale);
         ScaleLeg(names, rest, factor, "thigh_", "calf_", "foot_", "toe_");
         int pelvis = names.IndexOf("pelvis");
-        rest[pelvis] = rest[pelvis] with { Y = rest[pelvis].Y + rise };
+        float raised = reach * (factor - 1);
+        rest[pelvis] = rest[pelvis] with { Y = rest[pelvis].Y + raised };
     }
 
     // Lengthens or shortens the front legs below the shoulders so their paws stand on the ground, when there are front legs.
@@ -250,7 +259,7 @@ public sealed class PrototypeBody
 
         float shoulderY = ModelY(upperarm, parents, rest);
         float below = LegReach(names, parents, rest, "upperarm_l") + rest[upperarm].Y;
-        float factor = shoulderY / below;
+        float factor = MathF.Max(shoulderY / below, LeastScale);
         ScaleLeg(names, rest, factor, "lowerarm_", "hand_", "finger_");
     }
 

@@ -60,6 +60,17 @@ public sealed class BlenderRoundTripTests : IDisposable
     }
 
     [Fact]
+    public void AModelOtherThanAGlbIsNotOpenedAsBlenderWouldExportOverIt()
+    {
+        BlenderRoundTrip trip = _builder.WithFile("Vans/Body.fbx").Build();
+
+        string said = trip.OpenModel("Vans/Body.fbx");
+
+        said.Should().Contain("Body.fbx");
+        _builder.Launcher.DidNotReceiveWithAnyArgs().Launch(default!, default!);
+    }
+
+    [Fact]
     public void WithoutBlenderItSaysHowToNameItAndStartsNothing()
     {
         BlenderRoundTrip trip = _builder.WithoutBlender().Build();

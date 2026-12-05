@@ -11,7 +11,7 @@ namespace FlickerVoid.Editor.Assets.Characters;
 /// <summary>What a list of animations shows of a clip or blend space: whether it loops, and its length or how many clips it blends.</summary>
 public readonly record struct ClipSummary(bool IsLoop, string Detail)
 {
-    /// <summary>Reads the file, and the built clip beside it for its length; a file that can't be read shows nothing.</summary>
+    /// <summary>Reads the file, and the built clip's header beside it for its length; a file that can't be read shows nothing.</summary>
     public static ClipSummary Read(IContentManager content, string path)
     {
         try
@@ -40,7 +40,7 @@ public readonly record struct ClipSummary(bool IsLoop, string Detail)
         }
 
         using FileStream stream = File.OpenRead(built);
-        Clip clip = ClipBinary.Read(stream);
-        return string.Create(CultureInfo.InvariantCulture, $"{clip.Duration:0.00} s");
+        float duration = ClipBinary.ReadDuration(stream);
+        return string.Create(CultureInfo.InvariantCulture, $"{duration:0.00} s");
     }
 }

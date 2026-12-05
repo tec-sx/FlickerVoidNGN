@@ -124,7 +124,8 @@ public static class PrototypeModel
         }
 
         int parent = body.Parents[joint];
-        Vector3 along = Vector3.Normalize(start - body.GetModelRest(parent));
+        Vector3 parentRest = body.GetModelRest(parent);
+        Vector3 along = Vector3.Normalize(start - parentRest);
         float length = radius * 1.5f;
         if (name.StartsWith("wing_tip", StringComparison.Ordinal))
         {
@@ -169,8 +170,14 @@ public static class PrototypeModel
         }
 
         Vector3 normal = Vector3.Normalize(face);
-        primitive.AddTriangle(Corner(a, normal), Corner(b, normal), Corner(c, normal));
-        primitive.AddTriangle(Corner(a, -normal), Corner(c, -normal), Corner(b, -normal));
+        VertexBuilder<VertexPositionNormal, VertexEmpty, VertexJoints4> frontA = Corner(a, normal);
+        VertexBuilder<VertexPositionNormal, VertexEmpty, VertexJoints4> frontB = Corner(b, normal);
+        VertexBuilder<VertexPositionNormal, VertexEmpty, VertexJoints4> frontC = Corner(c, normal);
+        primitive.AddTriangle(frontA, frontB, frontC);
+        VertexBuilder<VertexPositionNormal, VertexEmpty, VertexJoints4> backA = Corner(a, -normal);
+        VertexBuilder<VertexPositionNormal, VertexEmpty, VertexJoints4> backB = Corner(b, -normal);
+        VertexBuilder<VertexPositionNormal, VertexEmpty, VertexJoints4> backC = Corner(c, -normal);
+        primitive.AddTriangle(backA, backC, backB);
     }
 
     private static VertexBuilder<VertexPositionNormal, VertexEmpty, VertexJoints4> Corner((Vector3 Place, int Joint) corner, Vector3 normal)
@@ -196,7 +203,8 @@ public static class PrototypeModel
             helper = Vector3.UnitZ;
         }
 
-        Vector3 side = Vector3.Normalize(Vector3.Cross(along, helper));
+        Vector3 across = Vector3.Cross(along, helper);
+        Vector3 side = Vector3.Normalize(across);
         Vector3 up = Vector3.Cross(side, along);
         VertexJoints4 skin = new(joint);
         List<VertexBuilder<VertexPositionNormal, VertexEmpty, VertexJoints4>[]> rings = [];

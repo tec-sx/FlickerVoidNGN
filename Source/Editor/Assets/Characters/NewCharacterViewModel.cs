@@ -248,7 +248,8 @@ public sealed partial class NewCharacterViewModel : ObservableObject
     {
         CharacterPrototype settings = Settings;
         settings.Skipped = [.. _skipped[Kind]];
-        string name = FindFreeName(Name.Trim());
+        string typed = Name.Trim();
+        string name = FindFreeName(typed);
         settings.Clips = _clipsEdited ? ClipsIn.Trim().Trim('/') : PrototypeCharacter.GetDefaultClips(name);
         string path = PrototypeCharacter.Create(_content, _folder, name, settings);
         Closed?.Invoke(path);
@@ -270,7 +271,9 @@ public sealed partial class NewCharacterViewModel : ObservableObject
         _nameEdited = true;
         if (!_clipsEdited)
         {
-            SetClips(PrototypeCharacter.GetDefaultClips(value.Trim()));
+            string typed = value.Trim();
+            string clips = PrototypeCharacter.GetDefaultClips(typed);
+            SetClips(clips);
         }
     }
 
@@ -353,9 +356,14 @@ public sealed partial class NewCharacterViewModel : ObservableObject
         return null;
     }
 
-    partial void OnPreviewTakeChanged(NewCharacterTakeRow? value)
+    partial void OnPreviewTakeChanged(NewCharacterTakeRow? oldValue, NewCharacterTakeRow? newValue)
     {
-        _time = 0;
+        // A setting changed makes the takes anew; the same take plays on from where it was.
+        if (oldValue?.Name != newValue?.Name)
+        {
+            _time = 0;
+        }
+
         Frame();
         Draw();
     }
@@ -493,14 +501,17 @@ public sealed partial class NewCharacterViewModel : ObservableObject
         List<Segment> segments = [];
         foreach (JointTransform[] frame in FramesShown())
         {
-            segments.AddRange(Segments(frame));
+            List<Segment> bones = Segments(frame);
+            segments.AddRange(bones);
         }
 
         foreach (Segment segment in segments)
         {
             Vector3 radius = new(segment.Radius);
-            low = Vector3.Min(low, Vector3.Min(segment.From, segment.To) - radius);
-            high = Vector3.Max(high, Vector3.Max(segment.From, segment.To) + radius);
+            Vector3 least = Vector3.Min(segment.From, segment.To);
+            Vector3 most = Vector3.Max(segment.From, segment.To);
+            low = Vector3.Min(low, least - radius);
+            high = Vector3.Max(high, most + radius);
         }
 
         if (segments.Count == 0)
@@ -515,13 +526,16 @@ public sealed partial class NewCharacterViewModel : ObservableObject
         {
             Vector2 from = new Vector2(segment.From.X, segment.From.Z) - _centre;
             Vector2 to = new Vector2(segment.To.X, segment.To.Z) - _centre;
-            float across = MathF.Max(from.Length(), to.Length()) + segment.Radius;
+            float fromReach = from.Length();
+            float toReach = to.Length();
+            float across = MathF.Max(fromReach, toReach) + segment.Radius;
             reach = MathF.Max(reach, across);
         }
 
         float tall = high.Y - low.Y;
         float wide = 2 * reach / Aspect;
-        float largest = MathF.Max(MathF.Max(wide, tall), 1e-3f);
+        float larger = MathF.Max(wide, tall);
+        float largest = MathF.Max(larger, 1e-3f);
         _scale = (1 - (2 * Margin)) / largest;
         _middle = -(low.Y + high.Y) / 2;
     }
@@ -575,8 +589,10 @@ public sealed partial class NewCharacterViewModel : ObservableObject
         List<SketchBone> bones = [];
         foreach (Segment segment in Segments(frame))
         {
-            Vector2 from = ToPreview(Project(segment.From));
-            Vector2 to = ToPreview(Project(segment.To));
+            Vector2 fromSeen = Project(segment.From);
+            Vector2 toSeen = Project(segment.To);
+            Vector2 from = ToPreview(fromSeen);
+            Vector2 to = ToPreview(toSeen);
             bones.Add(new SketchBone(from, to, segment.Radius * _scale));
         }
 

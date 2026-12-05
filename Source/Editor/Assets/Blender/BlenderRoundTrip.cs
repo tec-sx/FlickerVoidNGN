@@ -32,7 +32,16 @@ public sealed class BlenderRoundTrip(IContentManager content, IBlenderLauncher l
     /// Opens a model of the content (a character's body) in Blender, its <c>.blend</c> beside it; each save there exports the model
     /// again over itself, which the content build imports anew. Says what happened.
     /// </summary>
-    public string OpenModel(string modelPath) => Launch(modelPath, static () => { });
+    public string OpenModel(string modelPath)
+    {
+        // The round trip exports a .glb over the model, so a model of another format stays as it is.
+        if (!modelPath.EndsWith(".glb", StringComparison.OrdinalIgnoreCase))
+        {
+            return $"Only a .glb opens in Blender here: {Path.GetFileName(modelPath)}";
+        }
+
+        return Launch(modelPath, static () => { });
+    }
 
     /// <summary>Starts Blender on the look's <c>.blend</c>, or on the look itself the first time, writing it first when it is missing.</summary>
     private string Launch(string lookPath, Action writeLook)

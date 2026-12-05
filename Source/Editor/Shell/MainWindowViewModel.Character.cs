@@ -12,6 +12,7 @@ using FlickerVoid.Editor.Core.Characters;
 using FlickerVoid.Editor.Core.Creators;
 using FlickerVoid.Editor.Core.Undo;
 using FlickerVoid.Engine.Animation.Animators;
+using FlickerVoid.Engine.Animation.BlendSpaces;
 using FlickerVoid.Engine.Animation.Characters;
 using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Graphs;
@@ -166,6 +167,23 @@ public sealed partial class MainWindowViewModel
         if (ClipDock?.Compression?.Preset is { Path.Length: > 0 } preset && IsPath(preset.Path, fullPath))
         {
             ReloadPreset(preset);
+            return;
+        }
+
+        if (tool.BlendSpace is { } space && IsPath(space.Path, fullPath))
+        {
+            ReloadBlendSpace(space);
+            return;
+        }
+
+        // A clip or blend space made, built or taken away shows in the explorer and the picker.
+        bool listed = fullPath.EndsWith(ClipFile.Extension, StringComparison.OrdinalIgnoreCase)
+            || fullPath.EndsWith(ClipFile.Extension + AnimationLibrary.BuiltClipSuffix, StringComparison.OrdinalIgnoreCase)
+            || fullPath.EndsWith(BlendSpaceFile.Extension, StringComparison.OrdinalIgnoreCase);
+        if (listed)
+        {
+            tool.Explorer.Refresh();
+            tool.ClipPicker.Refresh();
             return;
         }
 
@@ -415,6 +433,18 @@ public sealed partial class MainWindowViewModel
 
     /// <summary>The clip dock's Compression tab, which the Preset tab shows the chosen preset of; null before it shows.</summary>
     public ClipCompressionViewModel? Compression => ClipDock?.Compression;
+
+    private void ReloadBlendSpace(BlendSpaceToolViewModel space)
+    {
+        try
+        {
+            space.Reload();
+        }
+        catch (InvalidDataException exception)
+        {
+            Viewport.Status = $"Can't read {space.Path}: {exception.Message}";
+        }
+    }
 
     private void ReloadPreset(CompressionPresetViewModel preset)
     {

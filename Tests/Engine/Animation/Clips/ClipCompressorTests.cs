@@ -235,6 +235,19 @@ public class ClipCompressorTests
     }
 
     [Fact]
+    public void ReadsALengthFromTheHeaderAlone()
+    {
+        Clip clip = _builder.WithSwing("arm_l", Vector3.UnitZ, 1, 1).Build();
+        using MemoryStream stream = new();
+        ClipBinary.Write(clip, stream);
+        stream.Position = 0;
+
+        float duration = ClipBinary.ReadDuration(stream);
+
+        duration.Should().Be(clip.Duration);
+    }
+
+    [Fact]
     public void ReadsBackWhatItWrote()
     {
         Clip clip = _builder.WithSwing("arm_l", Vector3.UnitZ, 1, 1).WithBob("pelvis", 0.05f).WithRootWalk(1, 0).WithCurve("Blink", static time => time).WithCurve("Look", static time => time * time).WithOptions(new ClipOptions { Tags = ["Walk"], Events = [new ClipEvent("Step", 0.5f)], Compression = CompressionSettings.Body with { ReduceCurves = true } }).Build();
