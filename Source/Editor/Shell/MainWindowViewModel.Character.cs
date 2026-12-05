@@ -40,6 +40,7 @@ public sealed partial class MainWindowViewModel
         if (oldValue is not null)
         {
             oldValue.PropertyChanged -= HandleCharacterChanged;
+            oldValue.Dispose();
         }
 
         if (newValue is not null)

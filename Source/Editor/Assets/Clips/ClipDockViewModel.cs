@@ -313,13 +313,15 @@ public sealed partial class ClipDockViewModel : ObservableObject, ITransport, IT
         Timeline.Lanes.Add(events);
         if (_clip.Document.Built is { } built)
         {
-            Timeline.Lanes.Add(MakeFootstepsLane(built));
+            TimelineLane footsteps = MakeFootstepsLane(built);
+            Timeline.Lanes.Add(footsteps);
         }
 
         Timeline.Lanes.Add(warps);
         foreach (ClipListRow row in _clip.Curves)
         {
-            Timeline.Lanes.Add(MakeCurveLane(row, file.Curves[row.Name]));
+            TimelineLane curve = MakeCurveLane(row, file.Curves[row.Name]);
+            Timeline.Lanes.Add(curve);
         }
 
         double duration = FindDuration(file);

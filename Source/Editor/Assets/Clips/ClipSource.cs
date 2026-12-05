@@ -36,7 +36,7 @@ public static class ClipSource
             ModelRoot root = GltfImporter.Open(modelPath);
             return GltfImporter.ImportTake(root, take, scale);
         }
-        catch (Exception exception) when (exception is IOException or InvalidDataException or JsonException or InvalidOperationException)
+        catch (Exception exception) when (exception is IOException or InvalidDataException or JsonException or InvalidOperationException or SharpGLTF.Validation.ModelException)
         {
             return null;
         }
@@ -96,6 +96,7 @@ public static class ClipSource
         return settings?.Scale ?? 1;
     }
 
+    /// <summary>The model's import settings; null when it has none or they can't be read, so its defaults stand.</summary>
     private static ModelImportSettings? ReadSettings(string settingsPath)
     {
         if (!File.Exists(settingsPath))
@@ -103,7 +104,14 @@ public static class ClipSource
             return null;
         }
 
-        using FileStream stream = File.OpenRead(settingsPath);
-        return JsonSerializer.Deserialize(stream, RenderingJsonContext.Default.ModelImportSettings);
+        try
+        {
+            using FileStream stream = File.OpenRead(settingsPath);
+            return JsonSerializer.Deserialize(stream, RenderingJsonContext.Default.ModelImportSettings);
+        }
+        catch (Exception exception) when (exception is IOException or JsonException)
+        {
+            return null;
+        }
     }
 }

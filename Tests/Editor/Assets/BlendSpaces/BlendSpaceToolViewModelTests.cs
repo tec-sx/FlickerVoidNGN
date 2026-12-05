@@ -128,6 +128,19 @@ public sealed class BlendSpaceToolViewModelTests : IDisposable
         file.Examples[2].Position.Should().Equal(0, 3, -1);
     }
 
+    [Theory]
+    [InlineData("[ 1, 2 ]")]
+    [InlineData("""{ "examples": [ { "clip": "Animations/Idle.fvclip", "position": ["far", 0] } ] }""")]
+    [InlineData("""{ "axes": "speed" }""")]
+    public void AFileOfTheWrongShapeIsReportedAsUnreadable(string text)
+    {
+        _builder.WithText(text);
+
+        Func<BlendSpaceToolViewModel> opening = _builder.Open;
+
+        opening.Should().Throw<InvalidDataException>();
+    }
+
     [Fact]
     public void TheAxesParametersAndRangesAreEditedInTheFile()
     {

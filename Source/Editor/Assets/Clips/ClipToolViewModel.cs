@@ -231,23 +231,16 @@ public sealed partial class ClipToolViewModel : ObservableObject
 
     private ClipFileWarp? Warp => SelectedWarp is { } row && row.Index < Document.File.Warps.Count ? Document.File.Warps[row.Index] : null;
 
-    /// <summary>Shows the file as it is now, keeping what is chosen where it still is.</summary>
+    /// <summary>The engine's presets, then the project's preset files.</summary>
     private static List<string> FindPresets(UnsavedContent content)
     {
         List<string> presets = [CompressionSettings.Body.Name, CompressionSettings.Fine.Name, CompressionSettings.Crowd.Name];
-        string root = content.GetFullPath("");
-        if (!Directory.Exists(root))
-        {
-            return presets;
-        }
-
-        string[] files = Directory.GetFiles(root, "*" + CompressionPresetFile.Extension, SearchOption.AllDirectories);
-        List<string> paths = [.. files.Select(file => System.IO.Path.GetRelativePath(root, file).Replace('\\', '/'))];
-        paths.Sort(StringComparer.Ordinal);
-        presets.AddRange(paths);
+        List<string> files = ClipCompressionViewModel.FindFiles(content, CompressionPresetFile.Extension);
+        presets.AddRange(files);
         return presets;
     }
 
+    /// <summary>Shows the file as it is now, keeping what is chosen where it still is.</summary>
     public void Refresh()
     {
         ClipFile file = Document.File;
@@ -491,7 +484,8 @@ public sealed partial class ClipToolViewModel : ObservableObject
     public void SetWarp(float from, float to)
     {
         float start = ClampTime(from);
-        float end = MathF.Max(start, ClampTime(to));
+        float clamped = ClampTime(to);
+        float end = MathF.Max(start, clamped);
         EditWarp(found =>
         {
             found.From = start;

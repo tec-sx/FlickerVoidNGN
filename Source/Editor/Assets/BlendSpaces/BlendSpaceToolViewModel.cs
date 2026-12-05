@@ -20,12 +20,13 @@ namespace FlickerVoid.Editor.Assets.BlendSpaces;
 /// (grid, sync, phases, root motion), the Phases dock, and the edits of the graph (move, add and remove an example, measure them,
 /// faces by hand or by triangulation), each one undo step of the file kept unsaved.
 /// </summary>
-public sealed partial class BlendSpaceToolViewModel : ObservableObject
+public sealed partial class BlendSpaceToolViewModel : ObservableObject, IDisposable
 {
     private static readonly JsonDocumentOptions ReadOptions = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
     private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true };
 
     private readonly UnsavedContent _content;
+    private AnimationLibrary? _library;
     private BlendSpaceFile _file = new();
     private BlendSpace? _built;
 
@@ -459,7 +460,7 @@ public sealed partial class BlendSpaceToolViewModel : ObservableObject
             bool through = false;
             for (int corner = 0; corner < corners.Count; corner++)
             {
-                int example = corners[corner]?.GetValue<int>() ?? -1;
+                int example = corners[corner] is JsonValue value && value.TryGetValue(out int named) ? named : -1;
                 through |= example == removed;
                 if (example > removed)
                 {
@@ -478,7 +479,7 @@ public sealed partial class BlendSpaceToolViewModel : ObservableObject
     public void Reload()
     {
         JsonObject json = ReadJson();
-        _file = json.Deserialize(AnimationJsonContext.Default.BlendSpaceFile) ?? new BlendSpaceFile();
+        _file = Deserialize(json);
         Build();
         int chosen = Selected is { IsCopy: false } row ? row.Index : -1;
         Selected = Examples.FirstOrDefault(example => !example.IsCopy && example.Index == chosen);
@@ -500,12 +501,19 @@ public sealed partial class BlendSpaceToolViewModel : ObservableObject
 
     partial void OnCursorChanged(Vector2 value) => Weigh();
 
+    public void Dispose()
+    {
+        _library?.Dispose();
+        _library = null;
+    }
+
     private void Build()
     {
         try
         {
-            using AnimationLibrary library = new(_content, null, NullLogger.Instance);
-            _built = BlendSpace.Build(Path, _file, library);
+            // Kept while the view is open, so an edit reads no clip again; it forgets what changes on disk.
+            _library ??= new AnimationLibrary(_content, null, NullLogger.Instance);
+            _built = BlendSpace.Build(Path, _file, _library);
             Problem = "";
         }
         catch (InvalidDataException exception)
@@ -669,7 +677,8 @@ public sealed partial class BlendSpaceToolViewModel : ObservableObject
             return grid[axis];
         }
 
-        return BlendSpace.GetDefaultGrid(Math.Max(_file.Axes.Count, 1));
+        int axes = Math.Max(_file.Axes.Count, 1);
+        return BlendSpace.GetDefaultGrid(axes);
     }
 
     private void SetGrid(int axis, int divisions)
@@ -682,7 +691,8 @@ public sealed partial class BlendSpaceToolViewModel : ObservableObject
         JsonArray grid = [];
         for (int index = 0; index < _file.Axes.Count; index++)
         {
-            grid.Add(index == axis ? divisions : GetGrid(index));
+            int kept = index == axis ? divisions : GetGrid(index);
+            grid.Add(kept);
         }
 
         Edit(json => json["grid"] = grid);
@@ -735,9 +745,9 @@ public sealed partial class BlendSpaceToolViewModel : ObservableObject
 
     private static float? ReadPlace(JsonObject example, int axis)
     {
-        if (example["position"] is JsonArray position && axis < position.Count && position[axis] is JsonValue value)
+        if (example["position"] is JsonArray position && axis < position.Count && position[axis] is JsonValue value && value.TryGetValue(out float place))
         {
-            return value.GetValue<float>();
+            return place;
         }
 
         return null;
@@ -789,7 +799,8 @@ public sealed partial class BlendSpaceToolViewModel : ObservableObject
 
         float[] weights = new float[space.ExampleCount];
         float[] point = [Cursor.X, Cursor.Y, 0];
-        space.Weigh(point.AsSpan(0, space.Axes.Count), weights);
+        ReadOnlySpan<float> place = point.AsSpan(0, space.Axes.Count);
+        space.Weigh(place, weights);
         Weights = weights;
         PhaseDock.Refresh();
     }
@@ -839,12 +850,35 @@ public sealed partial class BlendSpaceToolViewModel : ObservableObject
         Reload();
     }
 
+    private BlendSpaceFile Deserialize(JsonObject json)
+    {
+        try
+        {
+            return json.Deserialize(AnimationJsonContext.Default.BlendSpaceFile) ?? new BlendSpaceFile();
+        }
+        catch (JsonException exception)
+        {
+            throw new InvalidDataException($"{Path} is not a blend space: {exception.Message}", exception);
+        }
+    }
+
     private JsonObject ReadJson()
     {
         byte[] bytes = _content.Read(Path);
         try
         {
-            return JsonNode.Parse(bytes, documentOptions: ReadOptions)?.AsObject() ?? [];
+            JsonNode? node = JsonNode.Parse(bytes, documentOptions: ReadOptions);
+            if (node is null)
+            {
+                return [];
+            }
+
+            if (node is not JsonObject json)
+            {
+                throw new InvalidDataException($"{Path} is not a JSON object.");
+            }
+
+            return json;
         }
         catch (JsonException exception)
         {

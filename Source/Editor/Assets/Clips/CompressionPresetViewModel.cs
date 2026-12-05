@@ -176,7 +176,7 @@ public sealed partial class CompressionPresetViewModel : ObservableObject
         Edit(json =>
         {
             JsonArray list = AppliesToList(json);
-            JsonNode? found = list.FirstOrDefault(node => node?.GetValue<string>() == entry);
+            JsonNode? found = list.FirstOrDefault(node => node is JsonValue value && value.TryGetValue(out string? named) && named == entry);
             list.Remove(found);
         });
     }
@@ -248,7 +248,14 @@ public sealed partial class CompressionPresetViewModel : ObservableObject
     private CompressionPresetFile ReadFile()
     {
         JsonObject json = ReadJson();
-        return json.Deserialize(AnimationJsonContext.Default.CompressionPresetFile) ?? new CompressionPresetFile();
+        try
+        {
+            return json.Deserialize(AnimationJsonContext.Default.CompressionPresetFile) ?? new CompressionPresetFile();
+        }
+        catch (JsonException exception)
+        {
+            throw new InvalidDataException($"{Path} is not a compression preset: {exception.Message}", exception);
+        }
     }
 
     private JsonObject ReadJson()
@@ -256,7 +263,18 @@ public sealed partial class CompressionPresetViewModel : ObservableObject
         byte[] bytes = _content!.Read(Path);
         try
         {
-            return JsonNode.Parse(bytes, documentOptions: ReadOptions)?.AsObject() ?? [];
+            JsonNode? node = JsonNode.Parse(bytes, documentOptions: ReadOptions);
+            if (node is null)
+            {
+                return [];
+            }
+
+            if (node is not JsonObject json)
+            {
+                throw new InvalidDataException($"{Path} is not a JSON object.");
+            }
+
+            return json;
         }
         catch (JsonException exception)
         {

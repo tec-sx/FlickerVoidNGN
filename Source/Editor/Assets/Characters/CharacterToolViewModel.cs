@@ -17,7 +17,7 @@ namespace FlickerVoid.Editor.Assets.Characters;
 /// The Character Tool over a character file (the animation mockups' board 1): the Character tab's categories on its rail and their
 /// cards, and the explorer of its animations, whose chosen clip the viewport plays.
 /// </summary>
-public sealed partial class CharacterToolViewModel : ObservableObject
+public sealed partial class CharacterToolViewModel : ObservableObject, IDisposable
 {
     private readonly UnsavedContent _content;
     private SkeletonFile? _skeleton;
@@ -133,6 +133,11 @@ public sealed partial class CharacterToolViewModel : ObservableObject
     /// <summary>The blend space view over the blend space chosen in the explorer, or null.</summary>
     [ObservableProperty]
     public partial BlendSpaceToolViewModel? BlendSpace { get; private set; }
+
+    partial void OnBlendSpaceChanged(BlendSpaceToolViewModel? oldValue, BlendSpaceToolViewModel? newValue) => oldValue?.Dispose();
+
+    /// <summary>Lets go of the blend space view open in the tool.</summary>
+    public void Dispose() => BlendSpace = null;
 
     /// <summary>The playback dock over the chosen clip, or null.</summary>
     [ObservableProperty]

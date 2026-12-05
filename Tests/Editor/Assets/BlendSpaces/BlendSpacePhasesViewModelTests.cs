@@ -51,5 +51,23 @@ public sealed class BlendSpacePhasesViewModelTests : IDisposable
         phases.PositionText.Should().Be("0.40");
     }
 
+    [Fact]
+    public void UnsyncedThePhaseGoesOnInSecondsPastTheCycleAndTheRulerShowsWhereItIsInIt()
+    {
+        BlendSpaceToolViewModel space = _builder.WithLocomotion().Open();
+        BlendSpacePhasesViewModel phases = space.PhaseDock;
+        phases.MoveTo(0.5);
+
+        space.SyncIndex = 2;
+        double switched = phases.Phase;
+        phases.TogglePlay();
+        phases.Tick(TimeSpan.FromSeconds(1.25));
+
+        switched.Should().Be(0, "a phase is not seconds");
+        phases.Phase.Should().BeApproximately(1.25, 1e-6, "each clip plays on its own time, so the seconds do not come round with the longest");
+        phases.Timeline.Playhead.Should().BeApproximately(0.25, 1e-6);
+        phases.Timeline.Lanes[^1].Detail.Should().Be("1.00 s");
+    }
+
     public void Dispose() => _builder.Dispose();
 }

@@ -17,7 +17,7 @@ public sealed class BlendSpace
     public const int MostExamples = 64;
 
     /// <summary>The seconds after which an unsynced blend space's time starts again, all its clips looping.</summary>
-    internal const float UnsyncedTurn = 3600;
+    public const float UnsyncedTurn = 3600;
 
     private readonly BlendSpaceAxis[] _axes;
     private readonly Clip[] _clips;

@@ -24,6 +24,7 @@ public sealed partial class BlendSpacePhasesViewModel : ObservableObject, ITrans
     private readonly Dictionary<Clip, IReadOnlyList<ClipFootstep>> _footsteps = [];
     private readonly PhaseScale _phaseScale = new();
     private readonly SecondScale _secondScale = new();
+    private bool _unsynced;
 
     public BlendSpacePhasesViewModel(BlendSpaceToolViewModel space)
     {
@@ -37,7 +38,10 @@ public sealed partial class BlendSpacePhasesViewModel : ObservableObject, ITrans
     /// <summary>The blend space the dock plays, whose Phases it picks too.</summary>
     public BlendSpaceToolViewModel Space => _space;
 
-    /// <summary>Where the blend space is in its cycle, from 0 to 1; in seconds when it is unsynced.</summary>
+    /// <summary>
+    /// Where the blend space is in its cycle, from 0 to 1; unsynced, the seconds played, coming round only after
+    /// <see cref="BlendSpace.UnsyncedTurn"/> as the engine's do, while the ruler shows where they are in the cycle.
+    /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PositionText))]
     public partial double Phase { get; private set; }
@@ -86,21 +90,35 @@ public sealed partial class BlendSpacePhasesViewModel : ObservableObject, ITrans
         }
 
         double seconds = elapsed.TotalSeconds * Speed;
-        if (_space.Built is { Sync: BlendSpaceSync.None })
+        if (_unsynced)
         {
-            MoveTo(Wrap(Phase + seconds, Cycle));
+            double played = Wrap(Phase + seconds, BlendSpace.UnsyncedTurn);
+            MoveTo(played);
             return;
         }
 
-        MoveTo(Wrap(Phase + (seconds / Cycle), 1));
+        double next = Wrap(Phase + (seconds / Cycle), 1);
+        MoveTo(next);
     }
 
     /// <summary>Puts the phase there, as a scrub of the ruler does.</summary>
     public void MoveTo(double phase)
     {
         Phase = phase;
-        Timeline.Playhead = phase;
-        Timeline.Cursor = phase;
+        double shown = Show(phase);
+        Timeline.Playhead = shown;
+        Timeline.Cursor = shown;
+    }
+
+    /// <summary>Where the phase shows on the ruler: itself, or unsynced its seconds within the cycle.</summary>
+    private double Show(double phase)
+    {
+        if (!_unsynced || Cycle <= 0)
+        {
+            return phase;
+        }
+
+        return Wrap(phase, Cycle);
     }
 
     /// <summary>Lays the lanes out again for the blend space as built and the cursor's weights.</summary>
@@ -113,12 +131,16 @@ public sealed partial class BlendSpacePhasesViewModel : ObservableObject, ITrans
             return;
         }
 
+        ForgetFootsteps(space);
         bool unsynced = space.Sync == BlendSpaceSync.None;
+        bool switched = unsynced != _unsynced;
+        _unsynced = unsynced;
         Timeline.Scale = unsynced ? _secondScale : _phaseScale;
         Timeline.LeadLabel = $"{_space.Name} {(unsynced ? "seconds" : "phase")}";
         float[] point = [_space.Cursor.X, _space.Cursor.Y, 0];
         float[] weights = new float[space.Clips.Count];
-        WeighClips(space, point.AsSpan(0, space.Axes.Count), weights);
+        ReadOnlySpan<float> place = point.AsSpan(0, space.Axes.Count);
+        WeighClips(space, place, weights);
         double length = 0;
         double longest = 0;
         int heaviest = 0;
@@ -157,14 +179,26 @@ public sealed partial class BlendSpacePhasesViewModel : ObservableObject, ITrans
         TimelineLane blended = new() { Name = _space.Name, Icon = "Tiles", Tint = "EditorTrack1", Height = LaneHeight, Detail = cycle };
         AddFootsteps(blended, space, heaviest);
         Timeline.Lanes.Add(blended);
-        Timeline.Range.Frame(0, unsynced ? Math.Max(Cycle, 0.1) : 1, inset: Timeline.FitInset);
+        double end = 1;
+        if (unsynced)
+        {
+            end = Math.Max(Cycle, 0.1);
+        }
+
+        Timeline.Range.Frame(0, end, inset: Timeline.FitInset);
+        if (switched)
+        {
+            // A phase is not seconds, so the play starts again from the start of the cycle.
+            MoveTo(0);
+        }
+
         Timeline.Invalidate();
     }
 
     /// <summary>The ruler scrubbed: the phase follows the cursor while nothing plays.</summary>
     private void HandleTimelineChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName != nameof(TimelineViewModel.Cursor) || IsPlaying || Timeline.Cursor == Phase)
+        if (e.PropertyName != nameof(TimelineViewModel.Cursor) || IsPlaying || Timeline.Cursor == Show(Phase))
         {
             return;
         }
@@ -180,6 +214,16 @@ public sealed partial class BlendSpacePhasesViewModel : ObservableObject, ITrans
         for (int example = 0; example < examples.Length; example++)
         {
             clips[space.GetClipIndex(example)] += examples[example];
+        }
+    }
+
+    /// <summary>Forgets the footsteps of the clips the blend space no longer plays, read again since or taken out.</summary>
+    private void ForgetFootsteps(BlendSpace space)
+    {
+        List<Clip> gone = [.. _footsteps.Keys.Where(clip => !space.Clips.Contains(clip))];
+        foreach (Clip clip in gone)
+        {
+            _footsteps.Remove(clip);
         }
     }
 
@@ -200,7 +244,8 @@ public sealed partial class BlendSpacePhasesViewModel : ObservableObject, ITrans
             int row = step.Side == "Left" ? 0 : 1;
             if (end <= start)
             {
-                AddStep(lane, step.Side, row, start, EndOfTurn(space, clip));
+                double turn = EndOfTurn(space, clip);
+                AddStep(lane, step.Side, row, start, turn);
                 AddStep(lane, step.Side, row, 0, end);
                 continue;
             }

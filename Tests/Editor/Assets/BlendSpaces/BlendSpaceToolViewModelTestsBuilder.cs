@@ -73,6 +73,15 @@ internal sealed class BlendSpaceToolViewModelTestsBuilder : IDisposable
         return this;
     }
 
+    /// <summary>The blend space's file as the text given.</summary>
+    public BlendSpaceToolViewModelTestsBuilder WithText(string text)
+    {
+        string fullPath = Path.Combine(_folder, Locomotion);
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        File.WriteAllText(fullPath, text);
+        return this;
+    }
+
     /// <summary>Idle and Walk over turn, speed and a lean axis, Walk leaning by 0.5.</summary>
     public BlendSpaceToolViewModelTestsBuilder WithLean()
     {

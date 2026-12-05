@@ -304,7 +304,8 @@ public sealed partial class ClipCompressionViewModel : ObservableObject
         }
 
         int depth = folder.Count(static character => character == '/');
-        string up = string.Concat(Enumerable.Repeat("../", depth));
+        IEnumerable<string> ups = Enumerable.Repeat("../", depth);
+        string up = string.Concat(ups);
         CompressionPresetFile preset = new() { Schema = $"{up}.schemas/compression.schema.json" };
         using MemoryStream stream = new();
         using (Utf8JsonWriter writer = new(stream, WriterOptions))
@@ -450,9 +451,12 @@ public sealed partial class ClipCompressionViewModel : ObservableObject
         Compare.Refresh();
     }
 
-    private IEnumerable<string> FindFiles(string extension)
+    private List<string> FindFiles(string extension) => FindFiles(_content, extension);
+
+    /// <summary>The paths of the content's files of the extension, in order.</summary>
+    internal static List<string> FindFiles(UnsavedContent content, string extension)
     {
-        string root = _content.GetFullPath("");
+        string root = content.GetFullPath("");
         if (!Directory.Exists(root))
         {
             return [];
