@@ -10,11 +10,13 @@ using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Frames;
 using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Animation.Graphs.Nodes;
+using FlickerVoid.Engine.Animation.Logic;
 using FlickerVoid.Engine.Animation.Serialization;
 using FlickerVoid.Engine.Animation.Skeletons;
 using FlickerVoid.Engine.Animation.Sockets;
 using FlickerVoid.Engine.Animation.Tests.Clips;
 using FlickerVoid.Engine.Animation.Tests.Skeletons;
+using FlickerVoid.Engine.Gameplay.Facts;
 using FlickerVoid.Engine.Rendering.Extraction;
 using FlickerVoid.Engine.Rendering.Meshes;
 using FlickerVoid.Engine.Runtime.Components;
@@ -69,6 +71,9 @@ internal sealed class AnimationSystemTestsBuilder : IDisposable
 
     public SkinPalette Palette => _palette;
 
+    /// <summary>The game's facts, which setups' conditions read.</summary>
+    public IFactDatabase Facts => _game.Facts;
+
     /// <summary>Writes the rig beside the model, as the content build would.</summary>
     public AnimationSystemTestsBuilder WithRig(string model, Rig rig)
     {
@@ -112,6 +117,13 @@ internal sealed class AnimationSystemTestsBuilder : IDisposable
     {
         using FileStream stream = CreateFile(path);
         JsonSerializer.Serialize(stream, file, AnimationJsonContext.Default.CharacterFile);
+        return this;
+    }
+
+    public AnimationSystemTestsBuilder WithMotions(string path, MotionMapFile file)
+    {
+        using FileStream stream = CreateFile(path);
+        JsonSerializer.Serialize(stream, file, AnimationJsonContext.Default.MotionMapFile);
         return this;
     }
 
@@ -206,6 +218,7 @@ internal sealed class AnimationSystemTestsBuilder : IDisposable
             Types = _game.Data,
             Events = _game.Events,
             Ground = () => _ground,
+            Facts = _game.Facts,
         };
     }
 

@@ -1,4 +1,5 @@
 using FlickerVoid.Engine.Animation.Graphs.Nodes;
+using FlickerVoid.Engine.Animation.Logic;
 using FlickerVoid.Engine.Animation.Skeletons;
 
 namespace FlickerVoid.Engine.Animation.Graphs;
@@ -80,7 +81,27 @@ internal sealed class PoseGraphCompiler(PoseGraphFile file, Body body, IAnimatio
             ParameterValues = [.. context.ParameterValues],
             Ids = _ids,
             ScalesJoints = context.ScalesJoints,
+            Machines = CompileMachines(),
+            SetupParameters = new Dictionary<string, SetupParameter>(file.Parameters, StringComparer.Ordinal),
         };
+    }
+
+    private StateMachine[] CompileMachines()
+    {
+        List<StateMachine> machines = [];
+        HashSet<string> scopes = new(StringComparer.Ordinal);
+        foreach ((string name, SetupMachine machine) in file.Machines)
+        {
+            StateMachine compiled = StateMachine.Compile(name, machine, file.Scopes);
+            if (!scopes.Add(compiled.Scope))
+            {
+                throw new InvalidDataException($"Machines share the scope {compiled.Scope}; each machine plays into a scope of its own.");
+            }
+
+            machines.Add(compiled);
+        }
+
+        return [.. machines];
     }
 
     private void IndexNodes()

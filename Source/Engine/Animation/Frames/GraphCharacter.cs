@@ -4,6 +4,7 @@ using Arch.Core;
 
 using FlickerVoid.Engine.Animation.Animators;
 using FlickerVoid.Engine.Animation.Graphs;
+using FlickerVoid.Engine.Animation.Logic;
 using FlickerVoid.Engine.Animation.Poses;
 using FlickerVoid.Engine.Animation.Procedural;
 using FlickerVoid.Engine.Animation.Skeletons;
@@ -14,9 +15,10 @@ using FlickerVoid.Engine.Runtime.Geometry;
 namespace FlickerVoid.Engine.Animation.Frames;
 
 /// <summary>
-/// One mesh playing a setup, as an <see cref="Animator"/> asks: its play of the setup's graph, what it last played in each
-/// scope, and how it has been moving and turning, which it measures into its Speed and Direction parameters and its procedural
-/// nodes' inputs, with its place, the targets the game names, the impulses started and the ground under its feet.
+/// One mesh playing a setup, as an <see cref="Animator"/> asks: its play of the setup's graph, its logic when the setup has
+/// parameters or machines, what it last played in each scope the animator plays into, and how it has been moving and turning,
+/// which it measures into its Speed and Direction parameters, its bindings and its procedural nodes' inputs, with its place, the
+/// targets the game names, the impulses started and the ground under its feet.
 /// </summary>
 internal sealed class GraphCharacter : Character
 {
@@ -34,17 +36,24 @@ internal sealed class GraphCharacter : Character
     private const float GroundReach = 0.6f;
 
     private readonly Dictionary<string, string> _played = new(StringComparer.Ordinal);
+    private readonly IReadOnlyList<string> _fileMotions;
+    private string[]? _pushedMotions;
     private float _seconds;
     private bool _posed;
     private bool _playedScales;
     private bool _measured;
     private Vector3 _last;
     private Vector3 _velocity;
+    private float _speed;
     private float _direction;
     private float _yaw;
     private float _turnRate;
 
-    public GraphCharacter(Entity entity, string mesh, in Animator animator, CharacterSetup setup, CharacterRig? rig, int version)
+    /// <summary>
+    /// A character playing the setup, with the character file's rig and motion maps, its logic reading <paramref name="sources"/>
+    /// when the setup has any.
+    /// </summary>
+    public GraphCharacter(Entity entity, string mesh, in Animator animator, CharacterSetup setup, CharacterRig? rig, IReadOnlyList<string> fileMotions, LogicSources sources, int version)
         : base(entity, mesh, setup.Binding, setup.Reach, version)
     {
         SetupPath = animator.Setup;
@@ -52,6 +61,12 @@ internal sealed class GraphCharacter : Character
         CharacterPath = animator.Character;
         Setup = setup;
         Instance = new PoseGraphInstance(setup.Graph) { Rig = rig };
+        _fileMotions = fileMotions;
+        PoseGraph graph = setup.Graph;
+        if (graph.Machines.Count > 0 || graph.SetupParameters.Count > 0)
+        {
+            Logic = new CharacterLogic(Instance, setup, sources, entity);
+        }
     }
 
     public string SetupPath { get; }
@@ -64,17 +79,40 @@ internal sealed class GraphCharacter : Character
 
     public PoseGraphInstance Instance { get; }
 
+    /// <summary>The setup's parameters and machines played for the character; null for a setup without either.</summary>
+    public CharacterLogic? Logic { get; }
+
     /// <summary>The animator's speed this frame, which takes the events' delays back into game time.</summary>
     public float Speed { get; private set; } = 1;
 
-    public override bool Scaled => Setup.Scaled || _playedScales;
+    public override bool Scaled => Setup.Scaled || _playedScales || Logic is { ScalesJoints: true };
 
     protected override PoseBuffer Pose => Instance.Pose;
 
     /// <summary>
+    /// Stacks the motion maps the animator pushed, the top first, over the character file's, when they changed since the last
+    /// frame; maps that can't be found are left out.
+    /// </summary>
+    public void StackMotions(List<string> pushed, AnimationLibrary library)
+    {
+        if (Logic is null || (_pushedMotions is not null && pushed.SequenceEqual(_pushedMotions, StringComparer.Ordinal)))
+        {
+            return;
+        }
+
+        _pushedMotions = [.. pushed];
+        List<MotionMapFile> maps = [];
+        AddMotions(maps, pushed, library);
+        AddMotions(maps, _fileMotions, library);
+        MotionStack stack = new(maps);
+        Logic.SetMotions(stack);
+    }
+
+    /// <summary>
     /// Takes the frame's animator, parameters, place and targets, on the calling thread: a frame of no time holds the pose, else
-    /// what plays in each scope changes as the animator asks, measured motion, the parameters and the procedural inputs are set,
-    /// and the pose changes unless the animator's speed stops its time and nothing it reads changed.
+    /// motion is measured, the bound parameters filled and then those the game sets, the procedural inputs set, the machines
+    /// stepped and what plays in each other scope changes as the animator asks, and the pose changes unless the animator's speed
+    /// stops its time and nothing it reads changed.
     /// </summary>
     public void Prepare(in Animator animator, bool hasParameters, in AnimationParameters parameters, in Transform transform, bool hasTargets, in AnimationTargets targets, float seconds)
     {
@@ -93,13 +131,20 @@ internal sealed class GraphCharacter : Character
             Measure(transform, seconds);
         }
 
+        if (Logic is not null)
+        {
+            float turnRate = float.RadiansToDegrees(_turnRate);
+            MeasuredMotion motion = new(_speed, _direction, turnRate);
+            Logic.Bind(in motion, seconds);
+        }
+
         if (hasParameters)
         {
             SetParameters(parameters);
         }
 
         SetTargets(hasTargets, targets);
-
+        Logic?.Step(_seconds);
         Play(animator.Plays, animator.Fade);
         Changed = _seconds != 0 || !_posed || Instance.HasChanges;
     }
@@ -172,7 +217,21 @@ internal sealed class GraphCharacter : Character
         }
     }
 
-    /// <summary>Plays what the animator asks in each of the setup's scopes that it changed in, cross-fading but on the first frame.</summary>
+    private static void AddMotions(List<MotionMapFile> maps, IReadOnlyList<string> paths, AnimationLibrary library)
+    {
+        foreach (string path in paths)
+        {
+            if (library.FindMotions(path) is { } map)
+            {
+                maps.Add(map);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Plays what the animator asks in each of the setup's scopes that it changed in and no machine plays into, cross-fading but
+    /// on the first frame.
+    /// </summary>
     private void Play(Dictionary<string, string> plays, float fade)
     {
         float over = _posed ? fade : 0;
@@ -180,6 +239,11 @@ internal sealed class GraphCharacter : Character
         for (int index = 0; index < scopes.Count; index++)
         {
             string scope = scopes[index];
+            if (Logic is not null && Logic.IsMachineScope(scope))
+            {
+                continue;
+            }
+
             plays.TryGetValue(scope, out string? wanted);
             _played.TryGetValue(scope, out string? played);
             if (string.Equals(wanted, played, StringComparison.Ordinal))
@@ -274,14 +338,14 @@ internal sealed class GraphCharacter : Character
         _turnRate += ((turned / seconds) - _turnRate) * share;
         Instance.Inputs.Velocity = _velocity;
         Instance.Inputs.TurnRate = _turnRate;
-        float speed = _velocity.Length();
-        if (speed > StillSpeed)
+        _speed = _velocity.Length();
+        if (_speed > StillSpeed)
         {
             float radians = MathF.Atan2(_velocity.X, _velocity.Z);
             _direction = float.RadiansToDegrees(radians);
         }
 
-        Instance.SetParameter(SpeedParameter, speed);
+        Instance.SetParameter(SpeedParameter, _speed);
         Instance.SetParameter(DirectionParameter, _direction);
     }
 

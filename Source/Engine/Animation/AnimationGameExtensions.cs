@@ -6,9 +6,11 @@ using FlickerVoid.Engine.Animation.Compression;
 using FlickerVoid.Engine.Animation.Frames;
 using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Animation.Graphs.Nodes;
+using FlickerVoid.Engine.Animation.Logic;
 using FlickerVoid.Engine.Animation.Serialization;
 using FlickerVoid.Engine.Animation.Skeletons;
 using FlickerVoid.Engine.Creations;
+using FlickerVoid.Engine.Gameplay.Conditions;
 using FlickerVoid.Engine.Rendering.Meshes;
 using FlickerVoid.Engine.Rendering.Pipeline;
 using FlickerVoid.Engine.Runtime.Content;
@@ -48,6 +50,7 @@ public static class AnimationGameExtensions
         game.Schemas.AddFile("blend", BlendSpaceFile.Extension, static () => AnimationJsonContext.Default.BlendSpaceFile);
         game.Schemas.AddFile("character", CharacterFile.Extension, static () => AnimationJsonContext.Default.CharacterFile);
         game.Schemas.AddFile("compression", CompressionPresetFile.Extension, static () => AnimationJsonContext.Default.CompressionPresetFile);
+        game.Schemas.AddFile("motions", MotionMapFile.Extension, static () => AnimationJsonContext.Default.MotionMapFile);
         AddPoseGraphs(game);
         SkinPalette palette = new();
         game.Services.AddService(palette);
@@ -57,10 +60,12 @@ public static class AnimationGameExtensions
             Types = game.Data,
             Events = game.Events,
             Ground = () => game.Services.GetService<IGroundProbe>(),
+            Facts = game.Facts,
             Logger = logger,
         };
         game.FrameSystems.Add(animation);
         game.Services.AddService(animation);
+        game.Services.AddService(animation.Bindings);
         CreationParts parts = game.AddCreations();
         ILogger<PlacedCharacters> placedLogger = game.LoggerFactory.CreateLogger<PlacedCharacters>();
         PlacedCharacters placed = new(game.World, parts, () => game.Services.GetService<IContentManager>(), placedLogger);
@@ -101,6 +106,9 @@ public static class AnimationGameExtensions
         game.Data.RegisterDerived<GraphNode, StrideWarpNode>("strideWarp");
         game.Data.RegisterDerived<GraphNode, OrientationWarpNode>("orientationWarp");
         game.Data.RegisterDerived<GraphNode, LeanNode>("lean");
+        game.Data.RegisterDerived<Condition, ParameterCondition>("parameter");
+        game.Data.RegisterDerived<Condition, AnimationTagCondition>("animationTag");
+        game.Data.RegisterDerived<Condition, StateDoneCondition>("stateDone");
         game.Schemas.AddFile("anim", PoseGraphFile.Extension, () => game.Data.Options.GetTypeInfo(typeof(PoseGraphFile)));
     }
 }

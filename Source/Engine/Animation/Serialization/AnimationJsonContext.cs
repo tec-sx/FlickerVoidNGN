@@ -8,6 +8,7 @@ using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Compression;
 using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Animation.Graphs.Nodes;
+using FlickerVoid.Engine.Animation.Logic;
 using FlickerVoid.Engine.Animation.Skeletons;
 using FlickerVoid.Engine.Animation.Sockets;
 using FlickerVoid.Engine.Runtime.Serialization;
@@ -64,4 +65,8 @@ namespace FlickerVoid.Engine.Animation.Serialization;
 [JsonSerializable(typeof(StrideWarpNode))]
 [JsonSerializable(typeof(OrientationWarpNode))]
 [JsonSerializable(typeof(LeanNode))]
+[JsonSerializable(typeof(MotionMapFile))]
+[JsonSerializable(typeof(ParameterCondition))]
+[JsonSerializable(typeof(AnimationTagCondition))]
+[JsonSerializable(typeof(StateDoneCondition))]
 public sealed partial class AnimationJsonContext : JsonSerializerContext;

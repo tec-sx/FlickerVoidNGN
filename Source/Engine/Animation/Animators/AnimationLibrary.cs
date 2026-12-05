@@ -6,6 +6,7 @@ using FlickerVoid.Engine.Animation.Characters;
 using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Animation.Graphs.Nodes;
+using FlickerVoid.Engine.Animation.Logic;
 using FlickerVoid.Engine.Animation.Procedural;
 using FlickerVoid.Engine.Animation.Serialization;
 using FlickerVoid.Engine.Animation.Skeletons;
@@ -44,6 +45,7 @@ public sealed partial class AnimationLibrary : IAnimationAssets, IDisposable
     private readonly Dictionary<string, PoseGraphFile?> _setupFiles = new(ContentManager.PathComparer);
     private readonly Dictionary<SetupKey, CharacterSetup?> _setups = [];
     private readonly Dictionary<string, CharacterFile?> _characters = new(ContentManager.PathComparer);
+    private readonly Dictionary<string, MotionMapFile?> _motionMaps = new(ContentManager.PathComparer);
     private readonly CharacterFiles _characterFiles;
 
     /// <summary>A library over the content, reading setups with <paramref name="types"/>; without them, only animators without a setup play.</summary>
@@ -116,7 +118,6 @@ public sealed partial class AnimationLibrary : IAnimationAssets, IDisposable
         _content.Changed -= HandleChanged;
     }
 
-    /// <summary>What every mesh of the model playing its rig's own takes shares; null for a model without a rig.</summary>
     /// <summary>The character file with everything it extends beneath it, or null, logged once, when it can't be found or read.</summary>
     public CharacterFile? FindCharacter(string path)
     {
@@ -144,6 +145,19 @@ public sealed partial class AnimationLibrary : IAnimationAssets, IDisposable
         return rig;
     }
 
+    /// <summary>The motion map, or null, logged once, when it can't be found or read.</summary>
+    public MotionMapFile? FindMotions(string path)
+    {
+        if (!_motionMaps.TryGetValue(path, out MotionMapFile? map))
+        {
+            map = ReadMotions(path);
+            _motionMaps[path] = map;
+        }
+
+        return map;
+    }
+
+    /// <summary>What every mesh of the model playing its rig's own takes shares; null for a model without a rig.</summary>
     internal RigPlayback? FindPlayback(string model)
     {
         if (_playbacks.TryGetValue(model, out RigPlayback? playback))
@@ -281,6 +295,21 @@ public sealed partial class AnimationLibrary : IAnimationAssets, IDisposable
         });
     }
 
+    private MotionMapFile? ReadMotions(string path)
+    {
+        string? fullPath = FindFile(path);
+        if (fullPath is null)
+        {
+            return null;
+        }
+
+        return Read(path, fullPath, stream =>
+        {
+            MotionMapFile? map = JsonSerializer.Deserialize(stream, AnimationJsonContext.Default.MotionMapFile);
+            return map ?? throw new InvalidDataException($"{path} holds no motion map.");
+        });
+    }
+
     private CharacterFile? ReadCharacter(string path)
     {
         if (FindFile(path) is null)
@@ -404,9 +433,15 @@ public sealed partial class AnimationLibrary : IAnimationAssets, IDisposable
         bool blendSpace = fullPath.EndsWith(BlendSpaceFile.Extension, StringComparison.OrdinalIgnoreCase);
         bool setup = fullPath.EndsWith(PoseGraphFile.Extension, StringComparison.OrdinalIgnoreCase);
         bool character = fullPath.EndsWith(CharacterFile.Extension, StringComparison.OrdinalIgnoreCase);
-        if (!clip && !body && !blendSpace && !setup && !character)
+        bool motions = fullPath.EndsWith(MotionMapFile.Extension, StringComparison.OrdinalIgnoreCase);
+        if (!clip && !body && !blendSpace && !setup && !character && !motions)
         {
             return;
+        }
+
+        if (motions)
+        {
+            _motionMaps.Clear();
         }
 
         // What was read from a file of another kind stays: an edited blend space reads none of its clips again.

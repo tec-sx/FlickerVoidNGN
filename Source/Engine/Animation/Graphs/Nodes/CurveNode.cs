@@ -30,22 +30,6 @@ public sealed class CurveNode : ValueNode
     protected internal override float Evaluate(NodeContext context)
     {
         float input = context.Value(0);
-        if (input <= Keys[0].X)
-        {
-            return Keys[0].Y;
-        }
-
-        for (int key = 1; key < Keys.Count; key++)
-        {
-            Vector2 next = Keys[key];
-            if (input <= next.X)
-            {
-                Vector2 previous = Keys[key - 1];
-                float amount = (input - previous.X) / (next.X - previous.X);
-                return previous.Y + ((next.Y - previous.Y) * amount);
-            }
-        }
-
-        return Keys[^1].Y;
+        return KeyedCurve.Evaluate(Keys, input);
     }
 }

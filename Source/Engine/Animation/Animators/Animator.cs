@@ -47,6 +47,12 @@ public struct Animator
     /// </summary>
     public Dictionary<string, string> Plays { get; set; } = [];
 
+    /// <summary>
+    /// The motion maps (<c>.fvmotions</c>) the game pushed over the character file's, the top first, which the setup's machines
+    /// find their motions in: a held weapon's map over the character's own.
+    /// </summary>
+    public List<string> Motions { get; set; } = [];
+
     /// <summary>The seconds a scope cross-fades over when what plays in it changes.</summary>
     public float Fade { get; set; } = 0.2f;
 

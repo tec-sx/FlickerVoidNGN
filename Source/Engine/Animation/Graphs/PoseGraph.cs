@@ -1,3 +1,4 @@
+using FlickerVoid.Engine.Animation.Logic;
 using FlickerVoid.Engine.Animation.Skeletons;
 
 namespace FlickerVoid.Engine.Animation.Graphs;
@@ -28,6 +29,12 @@ public sealed class PoseGraph
 
     /// <summary>The names game code stores poses under for the graph's stored pose nodes.</summary>
     public required IReadOnlyList<string> StoredPoses { get; init; }
+
+    /// <summary>The setup's state machines, compiled.</summary>
+    public IReadOnlyList<StateMachine> Machines { get; init; } = [];
+
+    /// <summary>The setup's own parameters, with their defaults and bindings.</summary>
+    public IReadOnlyDictionary<string, SetupParameter> SetupParameters { get; init; } = new Dictionary<string, SetupParameter>();
 
     /// <summary>The pose nodes in the order they run, each once; a fused chain of blends is one node.</summary>
     internal IReadOnlyList<GraphNode> Schedule => Order.Select(node => Nodes[node]).ToArray();

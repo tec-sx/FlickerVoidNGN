@@ -9,9 +9,11 @@ using FlickerVoid.Engine.Animation.Animators;
 using FlickerVoid.Engine.Animation.Characters;
 using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Graphs;
+using FlickerVoid.Engine.Animation.Logic;
 using FlickerVoid.Engine.Animation.Procedural;
 using FlickerVoid.Engine.Animation.Skeletons;
 using FlickerVoid.Engine.Animation.Sockets;
+using FlickerVoid.Engine.Gameplay.Facts;
 using FlickerVoid.Engine.Rendering.Extraction;
 using FlickerVoid.Engine.Rendering.Meshes;
 using FlickerVoid.Engine.Runtime.Components;
@@ -62,6 +64,7 @@ public sealed class AnimationSystem : ISystem<GameTime>
     private readonly Dictionary<int, List<AnimationImpulse>> _impulses = [];
     private readonly List<int> _unclaimed = [];
     private AnimationLibrary? _library;
+    private LogicSources? _logic;
     private EventBus? _bus;
     private int _frame;
     private bool _named;
@@ -104,6 +107,12 @@ public sealed class AnimationSystem : ISystem<GameTime>
             value?.Handle<AnimationImpulse>(HandleImpulse);
         }
     }
+
+    /// <summary>The facts setups' conditions read; without them they read an empty set of their own.</summary>
+    public IFactDatabase? Facts { get; init; }
+
+    /// <summary>The sources setups' bindings fill parameters from, beside the motion each character measures.</summary>
+    public AnimationBindings Bindings { get; } = new();
 
     /// <summary>Finds the ground under characters' feet, once there is one (physics gives it); without one their feet find none.</summary>
     public Func<IGroundProbe?>? Ground { get; init; }
@@ -184,6 +193,28 @@ public sealed class AnimationSystem : ISystem<GameTime>
     internal void Skin() => Run(_skin);
 
     /// <summary>The play of the entity's setup, as the last frame left it; null for an entity no animator poses.</summary>
+    /// <summary>The logic of the entity's character, its machines' states and what they play; null for one whose setup has none.</summary>
+    public CharacterLogic? FindLogic(Entity entity)
+    {
+        if (_characters.TryGetValue(entity.Id, out Character? character) && character is GraphCharacter graph && graph.Entity == entity)
+        {
+            return graph.Logic;
+        }
+
+        return null;
+    }
+
+    /// <summary>The setup the entity's character plays, or null for an entity no animator poses.</summary>
+    internal CharacterSetup? FindSetup(Entity entity)
+    {
+        if (_characters.TryGetValue(entity.Id, out Character? character) && character is GraphCharacter graph && graph.Entity == entity)
+        {
+            return graph.Setup;
+        }
+
+        return null;
+    }
+
     public PoseGraphInstance? FindInstance(Entity entity)
     {
         if (_characters.TryGetValue(entity.Id, out Character? character) && character is GraphCharacter graph && graph.Entity == entity)
@@ -250,6 +281,7 @@ public sealed class AnimationSystem : ISystem<GameTime>
 
         bool hasParameters = _world.TryGet(entity, out AnimationParameters parameters);
         bool hasTargets = _world.TryGet(entity, out AnimationTargets targets);
+        character.StackMotions(animator.Motions, library);
         character.Prepare(in animator, hasParameters, in parameters, in transform, hasTargets, in targets, seconds);
         if (character.Changed)
         {
@@ -383,7 +415,9 @@ public sealed class AnimationSystem : ISystem<GameTime>
             rig = library.FindRig(animator.Character, file, setup);
         }
 
-        GraphCharacter made = new(entity, mesh, in animator, setup, rig, library.Version);
+        IReadOnlyList<string> motions = file?.Motions ?? [];
+        _logic ??= new LogicSources(_world, Facts ?? new FactDatabase(new FactSettings()), Bindings);
+        GraphCharacter made = new(entity, mesh, in animator, setup, rig, motions, _logic, library.Version);
         _characters[entity.Id] = made;
         return made;
     }

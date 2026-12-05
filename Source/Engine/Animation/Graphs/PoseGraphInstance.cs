@@ -227,10 +227,31 @@ public sealed class PoseGraphInstance
     }
 
     /// <summary>Plays the playable in the scope from its start, cross-fading over <paramref name="fade"/> seconds from what played there.</summary>
-    public void Play(string scope, Playable playable, float fade = 0)
+    public void Play(string scope, Playable playable, float fade = 0, FadeCurve curve = FadeCurve.Ease)
     {
         int index = FindScopeIndex(scope);
         Change(index, playable, fade);
+        _scopes[index].Curve = curve;
+    }
+
+    /// <summary>Whether what plays in the scope has played to its end, as a clip played once does; true when nothing plays there.</summary>
+    public bool IsDone(string scope)
+    {
+        int index = FindScopeIndex(scope);
+        ref ScopeState state = ref _scopes[index];
+        if (state.Current is not { } current)
+        {
+            return true;
+        }
+
+        return current.IsDone(in state.CurrentState);
+    }
+
+    /// <summary>What plays in the scope now, the last played, or null when nothing does.</summary>
+    internal Playable? GetPlaying(string scope)
+    {
+        int index = FindScopeIndex(scope);
+        return _scopes[index].Current;
     }
 
     /// <summary>Stops what plays in the scope, fading over <paramref name="fade"/> seconds to the rest pose.</summary>
@@ -238,6 +259,7 @@ public sealed class PoseGraphInstance
     {
         int index = FindScopeIndex(scope);
         Change(index, null, fade);
+        _scopes[index].Curve = FadeCurve.Ease;
     }
 
     /// <summary>The phase of what plays in the scope: the share of a blend space's cycle played, or an unsynced one's seconds.</summary>
@@ -479,7 +501,7 @@ public sealed class PoseGraphInstance
             scope.Current.Sample(in scope.CurrentState, output, need, context);
         }
 
-        float weight = Ease.InOut(scope.Faded / scope.Fade);
+        float weight = FadeWeight(in scope);
         if (scope.FromHeld)
         {
             PoseMath.Blend(_held[index]!, output, weight, output);
@@ -530,6 +552,18 @@ public sealed class PoseGraphInstance
         state.CurrentState = default;
     }
 
+    /// <summary>The share of the cross-fade gone, along its curve.</summary>
+    private static float FadeWeight(in ScopeState scope)
+    {
+        float amount = scope.Faded / scope.Fade;
+        if (scope.Curve == FadeCurve.Linear)
+        {
+            return Math.Clamp(amount, 0, 1);
+        }
+
+        return Ease.InOut(amount);
+    }
+
     /// <summary>Keeps the pose the scope shows now, every joint of it, as the pose its next cross-fade starts from.</summary>
     private void Hold(int index)
     {
@@ -547,7 +581,7 @@ public sealed class PoseGraphInstance
         {
             // A fade runs on whichever way the clips play.
             scope.Faded += MathF.Abs(seconds);
-            share = Ease.InOut(scope.Faded / scope.Fade);
+            share = FadeWeight(in scope);
         }
 
         _moveShare = share;
