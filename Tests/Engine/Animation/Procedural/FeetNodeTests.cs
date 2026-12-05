@@ -1,0 +1,143 @@
+using System.Numerics;
+
+using FlickerVoid.Engine.Animation.Graphs;
+using FlickerVoid.Engine.Animation.Graphs.Nodes;
+using FlickerVoid.Engine.Animation.Procedural;
+using FlickerVoid.Engine.Animation.Skeletons;
+
+namespace FlickerVoid.Engine.Animation.Tests.Procedural;
+
+public sealed class FeetNodeTests
+{
+    private static readonly Vector3 LeftFoot = new(0.1f, 0.1f, 0);
+    private static readonly Vector3 RightFoot = new(-0.1f, 0.1f, 0);
+
+    [Fact]
+    public void StandsAFootOnAStep()
+    {
+        (ProceduralNodeTestsBuilder builder, PoseGraphInstance instance) = Build();
+        Ground(instance, 0.2f, 0);
+
+        ModelPose pose = builder.Run(instance);
+
+        pose.GetPosition(builder.Joint("foot_l")).Should().BeApproximately(LeftFoot + new Vector3(0, 0.2f, 0), 1e-3f);
+        pose.GetPosition(builder.Joint("foot_r")).Should().BeApproximately(RightFoot, 1e-3f);
+        pose.GetPosition(builder.Joint("pelvis")).Should().BeApproximately(new Vector3(0, 1, 0), 1e-5f);
+    }
+
+    [Fact]
+    public void LowersThePelvisForAFootBelowTheFloor()
+    {
+        (ProceduralNodeTestsBuilder builder, PoseGraphInstance instance) = Build();
+        Ground(instance, -0.2f, 0);
+
+        ModelPose pose = builder.Run(instance);
+
+        pose.GetPosition(builder.Joint("pelvis")).Should().BeApproximately(new Vector3(0, 0.8f, 0), 1e-5f);
+        pose.GetPosition(builder.Joint("foot_l")).Should().BeApproximately(LeftFoot - new Vector3(0, 0.2f, 0), 1e-3f);
+        pose.GetPosition(builder.Joint("foot_r")).Should().BeApproximately(RightFoot, 1e-3f);
+    }
+
+    [Fact]
+    public void IgnoresGroundFartherThanAStep()
+    {
+        (ProceduralNodeTestsBuilder builder, PoseGraphInstance instance) = Build();
+        Ground(instance, 0.8f, 0);
+
+        ModelPose pose = builder.Run(instance);
+
+        pose.GetPosition(builder.Joint("foot_l")).Should().BeApproximately(LeftFoot, 1e-3f);
+    }
+
+    [Fact]
+    public void TiltsAPlantedFootWithTheSlope()
+    {
+        (ProceduralNodeTestsBuilder builder, PoseGraphInstance instance) = Build();
+        Vector3 normal = Vector3.Transform(Vector3.UnitY, Quaternion.CreateFromAxisAngle(Vector3.UnitX, 0.35f));
+        instance.Inputs.Ground[ProceduralInputs.Left] = new GroundHit(true, new Vector3(0.1f, 0, 0), normal);
+
+        ModelPose pose = builder.Run(instance);
+
+        Vector3 up = Vector3.Transform(Vector3.UnitY, pose.GetRotation(builder.Joint("foot_l")));
+        up.Should().BeApproximately(normal, 1e-4f);
+    }
+
+    [Fact]
+    public void HoldsAPlantedFootInTheWorldWhileTheBodyMoves()
+    {
+        (ProceduralNodeTestsBuilder builder, PoseGraphInstance instance) = Build();
+        Ground(instance, 0, 0);
+        builder.Run(instance);
+        instance.Inputs.Place = new JointTransform(Quaternion.Identity, new Vector3(0, 0, 0.1f), Vector3.One);
+
+        ModelPose pose = builder.Run(instance);
+
+        pose.GetPosition(builder.Joint("foot_l")).Should().BeApproximately(LeftFoot - new Vector3(0, 0, 0.1f), 1e-3f);
+    }
+
+    [Fact]
+    public void LowersThePelvisForALockedFootOutOfReach()
+    {
+        (ProceduralNodeTestsBuilder builder, PoseGraphInstance instance) = Build();
+        Ground(instance, 0, 0);
+        builder.Run(instance);
+        instance.Inputs.Place = new JointTransform(Quaternion.Identity, new Vector3(0, 0, 0.25f), Vector3.One);
+
+        ModelPose pose = builder.Run(instance);
+
+        pose.GetPosition(builder.Joint("foot_l")).Should().BeApproximately(LeftFoot - new Vector3(0, 0, 0.25f), 1e-3f);
+        pose.GetPosition(builder.Joint("pelvis")).Y.Should().BeLessThan(1);
+    }
+
+    [Fact]
+    public void LetsALockedFootGoWhenItDriftsTooFar()
+    {
+        (ProceduralNodeTestsBuilder builder, PoseGraphInstance instance) = Build();
+        Ground(instance, 0, 0);
+        builder.Run(instance);
+        instance.Inputs.Place = new JointTransform(Quaternion.Identity, new Vector3(0, 0, 0.5f), Vector3.One);
+
+        ModelPose pose = builder.Run(instance);
+
+        pose.GetPosition(builder.Joint("foot_l")).Should().BeApproximately(LeftFoot, 1e-3f);
+    }
+
+    [Fact]
+    public void EasesTowardNewGround()
+    {
+        (ProceduralNodeTestsBuilder builder, PoseGraphInstance instance) = Build();
+        Ground(instance, 0, 0);
+        builder.Run(instance);
+        Ground(instance, 0.2f, 0);
+
+        ModelPose pose = builder.Run(instance);
+
+        float height = pose.GetPosition(builder.Joint("foot_l")).Y;
+        height.Should().BeGreaterThan(0.1f).And.BeLessThan(0.2f);
+    }
+
+    [Fact]
+    public void LeavesWhereTheFeetEndedForTheNextRays()
+    {
+        (ProceduralNodeTestsBuilder builder, PoseGraphInstance instance) = Build();
+        Ground(instance, 0.2f, 0);
+
+        builder.Run(instance);
+
+        instance.Inputs.HasFeet.Should().BeTrue();
+        instance.Inputs.Feet[ProceduralInputs.Left].Should().BeApproximately(LeftFoot + new Vector3(0, 0.2f, 0), 1e-3f);
+        instance.Inputs.Feet[ProceduralInputs.Right].Should().BeApproximately(RightFoot, 1e-3f);
+    }
+
+    private static (ProceduralNodeTestsBuilder Builder, PoseGraphInstance Instance) Build()
+    {
+        ProceduralNodeTestsBuilder builder = new ProceduralNodeTestsBuilder().With(new FeetNode());
+        return (builder, builder.BuildInstance());
+    }
+
+    private static void Ground(PoseGraphInstance instance, float left, float right)
+    {
+        instance.Inputs.Ground[ProceduralInputs.Left] = new GroundHit(true, new Vector3(0.1f, left, 0), Vector3.UnitY);
+        instance.Inputs.Ground[ProceduralInputs.Right] = new GroundHit(true, new Vector3(-0.1f, right, 0), Vector3.UnitY);
+    }
+}

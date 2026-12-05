@@ -30,6 +30,21 @@ public sealed class ProceduralInputs
         }
     }
 
+    /// <summary>How many of the skeleton's units make a metre of the world, by the place's height scale.</summary>
+    public float UnitsPerMetre
+    {
+        get
+        {
+            float scale = MathF.Abs(_place.Scale.Y);
+            if (scale < 1e-6f)
+            {
+                return 1;
+            }
+
+            return 1 / scale;
+        }
+    }
+
     /// <summary>How fast the character moves, in its skeleton's space and units a second.</summary>
     public Vector3 Velocity { get; set; }
 

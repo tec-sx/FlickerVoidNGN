@@ -43,4 +43,33 @@ public static class LimbReach
         Quaternion turned = pose.GetRotation(limb.Upper) * back;
         return Vector3.Transform(limb.Bend, turned);
     }
+
+    /// <summary>How far the limb's upper joint must come down for its end to reach <paramref name="goal"/>; 0 when it reaches it already.</summary>
+    public static float FindDrop(ModelPose pose, RigLimb limb, Vector3 goal)
+    {
+        float length = 0;
+        int first = Array.IndexOf(limb.Joints, limb.Upper);
+        for (int index = first + 1; index < limb.Joints.Length; index++)
+        {
+            Vector3 from = pose.GetPosition(limb.Joints[index - 1]);
+            Vector3 to = pose.GetPosition(limb.Joints[index]);
+            length += Vector3.Distance(from, to);
+        }
+
+        float reach = length * 0.999f;
+        Vector3 upper = pose.GetPosition(limb.Upper);
+        if (Vector3.Distance(upper, goal) <= reach)
+        {
+            return 0;
+        }
+
+        float aside = MathF.Sqrt(((goal.X - upper.X) * (goal.X - upper.X)) + ((goal.Z - upper.Z) * (goal.Z - upper.Z)));
+        if (aside >= reach)
+        {
+            return 0;
+        }
+
+        float below = MathF.Sqrt((reach * reach) - (aside * aside));
+        return MathF.Max(0, upper.Y - goal.Y - below);
+    }
 }
