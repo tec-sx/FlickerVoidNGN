@@ -48,6 +48,49 @@ internal sealed class BlendSpaceToolViewModelTestsBuilder : IDisposable
         return WithLocomotion("""[ { "name": "Turn.Speed", "measure": "turn" }, { "name": "Move.Speed", "measure": "speed", "maximum": 6 } ]""");
     }
 
+    /// <summary>The locomotion over direction and speed, Run going backwards, so the back is copied to both ends of the direction axis.</summary>
+    public BlendSpaceToolViewModelTestsBuilder WithDirections()
+    {
+        string[] clips = ["Idle", "Walk", "TurnLeft", "TurnRight", "Run"];
+        foreach (string clip in clips)
+        {
+            WithClip($"Animations/{clip}.fvclip");
+        }
+
+        string fullPath = Path.Combine(_folder, Locomotion);
+        File.WriteAllText(fullPath, """
+            {
+              "axes": [ { "name": "Move.Direction", "measure": "direction" }, { "name": "Move.Speed" } ],
+              "examples": [
+                { "clip": "Animations/Idle.fvclip", "position": [0, 0] },
+                { "clip": "Animations/Walk.fvclip", "position": [0, 1.4] },
+                { "clip": "Animations/TurnLeft.fvclip", "position": [90, 1.4] },
+                { "clip": "Animations/TurnRight.fvclip", "position": [-90, 1.4] },
+                { "clip": "Animations/Run.fvclip", "position": [180, 1.4] }
+              ]
+            }
+            """);
+        return this;
+    }
+
+    /// <summary>Idle and Walk over turn, speed and a lean axis, Walk leaning by 0.5.</summary>
+    public BlendSpaceToolViewModelTestsBuilder WithLean()
+    {
+        WithClip("Animations/Idle.fvclip");
+        WithClip("Animations/Walk.fvclip");
+        string fullPath = Path.Combine(_folder, Locomotion);
+        File.WriteAllText(fullPath, """
+            {
+              "axes": [ { "name": "Turn.Speed" }, { "name": "Move.Speed" }, { "name": "Lean", "minimum": -1, "maximum": 1 } ],
+              "examples": [
+                { "clip": "Animations/Idle.fvclip", "position": [0, 0, 0] },
+                { "clip": "Animations/Walk.fvclip", "position": [0, 1.4, 0.5] }
+              ]
+            }
+            """);
+        return this;
+    }
+
     private BlendSpaceToolViewModelTestsBuilder WithLocomotion(string axes)
     {
         string[] clips = ["Idle", "Walk", "TurnLeft", "TurnRight", "Run"];

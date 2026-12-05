@@ -35,4 +35,15 @@ public sealed class ClipCompressionMeasureTests
         close.LargestError.Should().BeLessThan(coarse.LargestError);
         close.Size.Should().BeGreaterThan(coarse.Size);
     }
+
+    [Fact]
+    public void LeavesTheRootsMotionOutOfTheError()
+    {
+        RawClip raw = ClipCompressionMeasureTestsBuilder.MakeSwing(walk: 1.5f);
+        ClipOptions options = new() { RootMotion = RootMotionMode.Mover, Compression = CompressionSettings.Crowd };
+
+        ClipCompressionMeasure measure = ClipCompressionMeasure.Measure(raw, options);
+
+        measure.LargestError.Should().BeLessThanOrEqualTo(0.004f * 1.05f, "the walk is taken out of the pose and moves the character instead");
+    }
 }

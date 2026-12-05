@@ -45,7 +45,42 @@ public sealed class ClipDockViewModelTests : IDisposable
         _builder.Open().Document.File.Events.Select(static found => found.Time).Should().Equal(0.2f, 1.2f);
         TimelineItem right = dock.Timeline.Lanes[0].Items.Single(static item => item.Label == "Footstep.Right");
         dock.Apply(new TimelineChange(TimelineChangeKind.DeleteItem, right, null, right.Start, 0));
+        dock.Complete();
         _builder.Open().Document.File.Events.Select(static found => found.Name).Should().Equal("Footstep.Left");
+    }
+
+    [Fact]
+    public void DeletingSeveralItemsAtOnceDeletesEachAsked()
+    {
+        ClipToolViewModel clip = _builder.WithOpenDoor().Open();
+        clip.NewTime = 0.8f;
+        clip.AddEventCommand.Execute(null);
+        ClipDockViewModel dock = new(clip);
+        TimelineItem first = dock.Timeline.Lanes[0].Items.Single(static item => item.Label == "Footstep.Right");
+        TimelineItem second = dock.Timeline.Lanes[0].Items.Single(static item => item.Label == "Event");
+
+        dock.Apply(new TimelineChange(TimelineChangeKind.DeleteItem, first, null, first.Start, 0));
+        dock.Apply(new TimelineChange(TimelineChangeKind.DeleteItem, second, null, second.Start, 0));
+        dock.Complete();
+
+        _builder.Open().Document.File.Events.Select(static found => found.Name).Should().Equal("Footstep.Left");
+        clip.Document.History.CanUndo.Should().BeTrue();
+    }
+
+    [Fact]
+    public void AnEventDraggedPastAnotherKeepsBeingTheOneDragged()
+    {
+        ClipToolViewModel clip = _builder.WithOpenDoor().Open();
+        ClipDockViewModel dock = new(clip);
+        TimelineItem right = dock.Timeline.Lanes[0].Items.Single(static item => item.Label == "Footstep.Right");
+
+        dock.Apply(new TimelineChange(TimelineChangeKind.MoveItem, right, null, 1.0, 0));
+        dock.Apply(new TimelineChange(TimelineChangeKind.MoveItem, right, null, 1.8, 0));
+        dock.Complete();
+
+        ClipFile file = _builder.Open().Document.File;
+        file.Events.Select(static found => found.Name).Should().Equal("Footstep.Left", "Footstep.Right");
+        file.Events.Select(static found => found.Time).Should().Equal(1.5f, 1.8f);
     }
 
     [Fact]

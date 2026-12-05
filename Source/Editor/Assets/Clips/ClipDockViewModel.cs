@@ -24,6 +24,7 @@ public sealed partial class ClipDockViewModel : ObservableObject, ITransport, IT
 
     private readonly ClipToolViewModel _clip;
     private readonly UndoHistory _history;
+    private readonly List<object> _deleted = [];
     private bool _dragging;
     private bool _showing;
     private Clip? _measured;
@@ -179,26 +180,35 @@ public sealed partial class ClipDockViewModel : ObservableObject, ITransport, IT
         }
 
         bool deletes = change.Kind is TimelineChangeKind.DeleteItem or TimelineChangeKind.DeleteWhole;
-        if (!deletes && !_dragging)
+        if (!_dragging)
         {
-            _history.BeginGroup("Move on the timeline");
+            _history.BeginGroup(deletes ? "Delete on the timeline" : "Move on the timeline");
             _dragging = true;
+            _clip.HoldsOrder = true;
+        }
+
+        // Deletes wait for the end, so each item's place still names it when the next is deleted.
+        if (deletes)
+        {
+            _deleted.Add(source);
+            return;
         }
 
         switch (source)
         {
             case EventSource found:
-                ApplyEvent(found, change, deletes);
+                ApplyEvent(found, change);
                 break;
             case WarpSource found:
-                ApplyWarp(found, change, deletes);
+                ApplyWarp(found, change);
                 break;
             case KeySource found:
-                ApplyKey(found, change, deletes);
+                ApplyKey(found, change);
                 break;
         }
     }
 
+    /// <summary>Ends the move or delete: deletes what was asked, last places first, and puts the events and keys in time order, as one undo step.</summary>
     public void Complete()
     {
         if (!_dragging)
@@ -206,48 +216,73 @@ public sealed partial class ClipDockViewModel : ObservableObject, ITransport, IT
             return;
         }
 
+        DeleteAsked();
+        _clip.HoldsOrder = false;
+        _clip.SortHeld();
         _dragging = false;
         _history.EndGroup();
     }
 
-    private void ApplyEvent(EventSource source, TimelineChange change, bool deletes)
+    private void DeleteAsked()
+    {
+        List<object> deleted = [.. _deleted];
+        _deleted.Clear();
+        deleted.Sort(static (first, second) => PlaceOf(second).CompareTo(PlaceOf(first)));
+        foreach (object source in deleted)
+        {
+            switch (source)
+            {
+                case EventSource found:
+                    _clip.SelectedEvent = _clip.Events.FirstOrDefault(row => row.Index == found.Index);
+                    _clip.RemoveEventCommand.Execute(null);
+                    break;
+                case WarpSource found:
+                    _clip.SelectedWarp = _clip.Warps.FirstOrDefault(row => row.Index == found.Index);
+                    _clip.RemoveWarpCommand.Execute(null);
+                    break;
+                case KeySource found:
+                    _clip.SelectedCurve = _clip.Curves.FirstOrDefault(row => row.Name == found.Curve);
+                    _clip.SelectedKey = found.Index;
+                    _clip.RemoveKeyCommand.Execute(null);
+                    break;
+            }
+        }
+    }
+
+    private static int PlaceOf(object source)
+    {
+        switch (source)
+        {
+            case EventSource found:
+                return found.Index;
+            case WarpSource found:
+                return found.Index;
+            case KeySource found:
+                return found.Index;
+            default:
+                return 0;
+        }
+    }
+
+    private void ApplyEvent(EventSource source, TimelineChange change)
     {
         _clip.SelectedEvent = _clip.Events.FirstOrDefault(row => row.Index == source.Index);
-        if (deletes)
-        {
-            _clip.RemoveEventCommand.Execute(null);
-            return;
-        }
-
-        _clip.EventTime = (float)Math.Max(change.Start, 0);
+        _clip.EventTime = (float)change.Start;
     }
 
-    private void ApplyWarp(WarpSource source, TimelineChange change, bool deletes)
+    private void ApplyWarp(WarpSource source, TimelineChange change)
     {
         _clip.SelectedWarp = _clip.Warps.FirstOrDefault(row => row.Index == source.Index);
-        if (deletes)
-        {
-            _clip.RemoveWarpCommand.Execute(null);
-            return;
-        }
-
-        float from = (float)Math.Max(change.Start, 0);
+        float from = (float)change.Start;
         float to = from + (float)Math.Max(change.Length, 0);
-        _clip.WarpFrom = from;
-        _clip.WarpTo = to;
+        _clip.SetWarp(from, to);
     }
 
-    private void ApplyKey(KeySource source, TimelineChange change, bool deletes)
+    private void ApplyKey(KeySource source, TimelineChange change)
     {
         _clip.SelectedCurve = _clip.Curves.FirstOrDefault(row => row.Name == source.Curve);
         _clip.SelectedKey = source.Index;
-        if (deletes)
-        {
-            _clip.RemoveKeyCommand.Execute(null);
-            return;
-        }
-
-        _clip.KeyTime = (float)Math.Max(change.Start, 0);
+        _clip.KeyTime = (float)change.Start;
     }
 
     /// <summary>Lays the lanes out again from the file, picking what the tab has picked.</summary>

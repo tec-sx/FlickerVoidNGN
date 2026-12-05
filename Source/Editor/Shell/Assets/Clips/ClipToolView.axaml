@@ -91,7 +91,7 @@
         <controls:PanelCard Header="Compression" Icon="{x:Static shell:LucideIcons.Minimize}">
           <StackPanel>
             <controls:PanelRow Label="Preset">
-              <ComboBox ItemsSource="{x:Static assetClips:ClipToolViewModel.Presets}" SelectedItem="{Binding Compression}" HorizontalAlignment="Stretch" />
+              <ComboBox ItemsSource="{Binding Presets}" SelectedItem="{Binding Compression}" HorizontalAlignment="Stretch" />
             </controls:PanelRow>
             <controls:PanelRow Label="Size">
               <TextBlock Text="{Binding Size}" VerticalAlignment="Center" />

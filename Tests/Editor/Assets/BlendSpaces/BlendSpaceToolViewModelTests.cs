@@ -87,6 +87,48 @@ public sealed class BlendSpaceToolViewModelTests : IDisposable
     }
 
     [Fact]
+    public void ManualFacesLeaveOutTheFacesThroughACopyOfABackExample()
+    {
+        BlendSpaceToolViewModel space = _builder.WithDirections().Open();
+        space.Examples.Should().Contain(static example => example.IsCopy);
+
+        space.IsManualFaces = true;
+
+        Read().Faces.Should().NotBeEmpty().And.OnlyContain(static face => face.All(static corner => corner < 5));
+        space.Problem.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void RemovingAnExampleDropsTheManualFacesThroughItAndRenumbersTheRest()
+    {
+        BlendSpaceToolViewModel space = _builder.WithLocomotion().Open();
+        space.IsManualFaces = true;
+        List<int[]> before = Read().Faces!;
+        int[][] kept = [.. before.Where(static face => !face.Contains(2))];
+
+        space.RemoveExample(2);
+
+        List<int[]> faces = Read().Faces!;
+        faces.Should().HaveCount(kept.Length);
+        faces.Should().OnlyContain(static face => face.All(static corner => corner < 4));
+        faces[0].Should().Equal(kept[0].Select(static corner => corner > 2 ? corner - 1 : corner));
+        space.Problem.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void MovingOrAddingAnExampleKeepsItsPlaceOnTheThirdAxis()
+    {
+        BlendSpaceToolViewModel space = _builder.WithLean().Open();
+
+        space.MoveExample(1, new Vector2(10, 2));
+        space.AddExample("Animations/Idle.fvclip", new Vector2(0, 3));
+
+        BlendSpaceFile file = Read();
+        file.Examples[1].Position.Should().Equal(10, 2, 0.5f);
+        file.Examples[2].Position.Should().Equal(0, 3, -1);
+    }
+
+    [Fact]
     public void TheAxesParametersAndRangesAreEditedInTheFile()
     {
         BlendSpaceToolViewModel space = _builder.WithLocomotion().Open();

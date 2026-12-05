@@ -75,6 +75,8 @@ public sealed class ClipCompressionMeasure
             float time = Math.Min(frame / raw.FrameRate, raw.Duration * LastFrameShare);
             ClipSampler.Sample(binding, time, pose);
             PoseMath.ToModel(pose, skeleton.Parents, lossy);
+            JointTransform rootMotion = clip.GetRoot(time);
+            PutBack(rootMotion, lossy);
             ToModel(raw.GetFrame(frame), raw.Parents, exact);
             for (int joint = 0; joint < joints; joint++)
             {
@@ -90,6 +92,15 @@ public sealed class ClipCompressionMeasure
         }
 
         return new ClipCompressionMeasure(clip, sourceSize, raw.FrameRate, errors);
+    }
+
+    /// <summary>Puts the root's motion, which compression takes out of the pose, back above every joint, so it is not counted as error.</summary>
+    private static void PutBack(in JointTransform rootMotion, JointTransform[] model)
+    {
+        for (int joint = 0; joint < model.Length; joint++)
+        {
+            model[joint] = JointTransform.Combine(rootMotion, model[joint]);
+        }
     }
 
     private static void ToModel(ReadOnlySpan<JointTransform> local, int[] parents, JointTransform[] model)

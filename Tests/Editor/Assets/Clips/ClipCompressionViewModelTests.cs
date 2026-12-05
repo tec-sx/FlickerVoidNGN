@@ -21,9 +21,9 @@ public sealed class ClipCompressionViewModelTests : IDisposable
         ClipPresetRow body = dock.Rows[1];
         body.Ratio.Should().EndWith(" ×");
         body.Error.Should().EndWith(" at hand");
-        body.Clips.Should().Be(1, "the door opening names none and is built as Body");
-        dock.Rows[4].Clips.Should().Be(0);
-        dock.Selected.Should().BeSameAs(body, "the clip's own preset is chosen first");
+        body.Clips.Should().Be(0);
+        dock.Rows[4].Clips.Should().Be(1, "the door opening names none, so the preset that applies to its folder compresses it");
+        dock.Selected.Should().BeSameAs(dock.Rows[4], "the preset the clip is built with is chosen first");
     }
 
     [Fact]

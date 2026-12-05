@@ -33,6 +33,8 @@ public sealed partial class ClipCompressionViewModel : ObservableObject
     private readonly Func<RawClip?> _readSource;
     private readonly Func<string, IReadOnlyCollection<string>> _maskJoints;
     private readonly Dictionary<string, ClipCompressionMeasure> _measures = new(StringComparer.Ordinal);
+    private RawClip? _raw;
+    private string _measured = "";
 
     /// <summary>The dock over the clip, measuring its source take with each preset, the presets' masks naming the joints <paramref name="maskJoints"/> gives.</summary>
     public ClipCompressionViewModel(UnsavedContent content, ClipToolViewModel clip, Func<RawClip?> readSource, Func<string, IReadOnlyCollection<string>>? maskJoints = null)
@@ -42,6 +44,7 @@ public sealed partial class ClipCompressionViewModel : ObservableObject
         _readSource = readSource;
         _maskJoints = maskJoints ?? (static _ => []);
         Compare = new ClipCompareViewModel(this);
+        _clip.Document.Changed += OnClipChanged;
         Refresh();
     }
 
@@ -109,7 +112,9 @@ public sealed partial class ClipCompressionViewModel : ObservableObject
     public void Refresh()
     {
         _measures.Clear();
+        _measured = DescribeCompression(_clip.Document.File);
         RawClip? raw = _readSource();
+        _raw = raw;
         if (raw is null)
         {
             Problem = "Source take not found";
@@ -123,7 +128,7 @@ public sealed partial class ClipCompressionViewModel : ObservableObject
         FrameRate = raw.FrameRate;
         ClipFile file = _clip.Document.File;
         List<(string Name, string Preset, CompressionSettings Settings, CompressionPresetFile? File)> presets = FindPresets();
-        List<ClipFile> clips = ReadClips();
+        List<(string Path, ClipFile File)> clips = ReadClips();
         int sourceSize = raw.FrameCount * raw.Joints.Length * ClipCompressionMeasure.SourceJointBytes;
         List<ClipPresetRow> rows = [new ClipPresetRow("Source", "", FormatKilobytes(sourceSize), "1.0 ×", "", false, 0)];
         foreach ((string name, string preset, CompressionSettings settings, CompressionPresetFile? presetFile) in presets)
@@ -133,12 +138,12 @@ public sealed partial class ClipCompressionViewModel : ObservableObject
             _measures[preset] = measure;
             float ratio = sourceSize / (float)Math.Max(measure.Size, 1);
             string error = $"{FormatMillimetres(measure.LargestError)} at {measure.LargestJoint}";
-            int users = CountClips(clips, preset, presetFile);
+            int users = CountClips(clips, preset, presets);
             rows.Add(new ClipPresetRow(name, preset, FormatKilobytes(measure.Size), string.Create(CultureInfo.InvariantCulture, $"{ratio:0.0} ×"), error, measure.LargestError > Allowed, users));
         }
 
         string? chosen = Selected?.Preset;
-        string own = file.Compression.Length == 0 ? CompressionSettings.Body.Name : file.Compression;
+        string own = ResolvePreset(_clip.Path, file, presets);
         Rows = rows;
         Selected = rows.FirstOrDefault(row => row.Preset == chosen && !row.IsSource) ?? rows.FirstOrDefault(row => row.Preset == own);
         Compare.Refresh();
@@ -202,13 +207,13 @@ public sealed partial class ClipCompressionViewModel : ObservableObject
 
         if (Preset is { } old)
         {
-            old.Changed -= Refresh;
+            old.Changed -= RefreshPreset;
         }
 
         Preset = MakePreset(row);
         if (Preset is { } made)
         {
-            made.Changed += Refresh;
+            made.Changed += RefreshPreset;
         }
     }
 
@@ -338,38 +343,111 @@ public sealed partial class ClipCompressionViewModel : ObservableObject
         return presets;
     }
 
-    private List<ClipFile> ReadClips()
+    private List<(string Path, ClipFile File)> ReadClips()
     {
-        List<ClipFile> clips = [];
+        List<(string, ClipFile)> clips = [];
         foreach (string path in FindFiles(ClipFile.Extension))
         {
             if (Read(path, AnimationJsonContext.Default.ClipFile) is { } clip)
             {
-                clips.Add(clip);
+                clips.Add((path, clip));
             }
         }
 
         return clips;
     }
 
-    /// <summary>The clips naming the preset, an engine preset counting those naming none as Body, a file the clips it applies to that name none.</summary>
-    private int CountClips(List<ClipFile> clips, string preset, CompressionPresetFile? file)
+    /// <summary>The clips the preset compresses, as the builder picks: those naming it, and those naming none it is the first to apply to.</summary>
+    private static int CountClips(List<(string Path, ClipFile File)> clips, string preset, List<(string Name, string Preset, CompressionSettings Settings, CompressionPresetFile? File)> presets)
     {
         int count = 0;
-        foreach (ClipFile clip in clips)
+        foreach ((string path, ClipFile clip) in clips)
         {
-            string named = clip.Compression;
-            if (string.Equals(named, preset, StringComparison.OrdinalIgnoreCase))
-            {
-                count++;
-            }
-            else if (named.Length == 0 && file is null && preset == CompressionSettings.Body.Name)
+            string used = ResolvePreset(path, clip, presets);
+            if (string.Equals(used, preset, StringComparison.OrdinalIgnoreCase))
             {
                 count++;
             }
         }
 
         return count;
+    }
+
+    /// <summary>The preset the builder compresses the clip with: the one it names, else the first preset file by path that applies to it, else Body.</summary>
+    private static string ResolvePreset(string path, ClipFile clip, List<(string Name, string Preset, CompressionSettings Settings, CompressionPresetFile? File)> presets)
+    {
+        if (clip.Compression.Length > 0)
+        {
+            return clip.Compression;
+        }
+
+        foreach ((_, string preset, _, CompressionPresetFile? file) in presets)
+        {
+            if (file is not null && file.AppliesToClip(path, clip.Tags))
+            {
+                return preset;
+            }
+        }
+
+        return CompressionSettings.Body.Name;
+    }
+
+    /// <summary>What of the clip's file its compression depends on, so an edit of anything else does not measure every preset again.</summary>
+    private static string DescribeCompression(ClipFile file)
+    {
+        string joints = string.Join(",", file.Joints.Select(static joint => $"{joint.Key}={joint.Value}"));
+        string tags = string.Join(",", file.Tags);
+        return $"{file.Source}|{file.Compression}|{file.RootMotion}|{file.Loop}|{file.Speed}|{joints}|{tags}";
+    }
+
+    private void OnClipChanged()
+    {
+        string described = DescribeCompression(_clip.Document.File);
+        if (described != _measured)
+        {
+            Refresh();
+        }
+    }
+
+    /// <summary>Measures the edited preset alone again, from the source read before, keeping the others' measures.</summary>
+    private void RefreshPreset()
+    {
+        if (_raw is not { } raw || Preset is not { } open || Rows.Count == 0)
+        {
+            Refresh();
+            return;
+        }
+
+        string key = open.Path.Length > 0 ? open.Path : open.Name;
+        List<(string Name, string Preset, CompressionSettings Settings, CompressionPresetFile? File)> presets = FindPresets();
+        int found = presets.FindIndex(preset => preset.Preset == key);
+        int row = Rows.ToList().FindIndex(each => each.Preset == key);
+        if (found < 0 || row < 0)
+        {
+            Refresh();
+            return;
+        }
+
+        (string name, string presetKey, CompressionSettings settings, _) = presets[found];
+        ClipOptions options = _clip.Document.File.ToOptions(settings);
+        ClipCompressionMeasure measure = ClipCompressionMeasure.Measure(raw, options);
+        _measures[presetKey] = measure;
+        int sourceSize = raw.FrameCount * raw.Joints.Length * ClipCompressionMeasure.SourceJointBytes;
+        float ratio = sourceSize / (float)Math.Max(measure.Size, 1);
+        string error = $"{FormatMillimetres(measure.LargestError)} at {measure.LargestJoint}";
+        ClipPresetRow updated = Rows[row] with
+        {
+            Name = name,
+            Size = FormatKilobytes(measure.Size),
+            Ratio = string.Create(CultureInfo.InvariantCulture, $"{ratio:0.0} ×"),
+            Error = error,
+            IsOver = measure.LargestError > Allowed,
+        };
+        List<ClipPresetRow> rows = [.. Rows];
+        rows[row] = updated;
+        Rows = rows;
+        Selected = updated;
+        Compare.Refresh();
     }
 
     private IEnumerable<string> FindFiles(string extension)

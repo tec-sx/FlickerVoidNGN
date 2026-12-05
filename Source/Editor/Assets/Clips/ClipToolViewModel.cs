@@ -24,6 +24,7 @@ public sealed partial class ClipToolViewModel : ObservableObject
     public ClipToolViewModel(UnsavedContent content, string path)
     {
         Document = new ClipDocument(content, path);
+        Presets = FindPresets(content);
         Name = System.IO.Path.GetFileNameWithoutExtension(path);
         Document.Changed += Refresh;
         Refresh();
@@ -35,7 +36,8 @@ public sealed partial class ClipToolViewModel : ObservableObject
 
     public string Path => Document.Path;
 
-    public static IReadOnlyList<string> Presets { get; } = [CompressionSettings.Body.Name, CompressionSettings.Fine.Name, CompressionSettings.Crowd.Name];
+    /// <summary>The engine's presets, then the project's preset files by path, as the clip may name them.</summary>
+    public IReadOnlyList<string> Presets { get; }
 
     public string Model => Document.File.SplitSource().Model;
 
@@ -120,7 +122,11 @@ public sealed partial class ClipToolViewModel : ObservableObject
     public float EventTime
     {
         get => Event?.Time ?? 0;
-        set => EditEvent(found => found.Time = value, value == EventTime);
+        set
+        {
+            float time = ClampTime(value);
+            EditEvent(found => found.Time = time, time == EventTime);
+        }
     }
 
     /// <summary>The frame of the built clip the event falls on: "31 of 54".</summary>
@@ -159,7 +165,11 @@ public sealed partial class ClipToolViewModel : ObservableObject
     public float KeyTime
     {
         get => Key?.Time ?? 0;
-        set => EditKey(found => found.Time = value, value == KeyTime);
+        set
+        {
+            float time = ClampTime(value);
+            EditKey(found => found.Time = time, time == KeyTime);
+        }
     }
 
     public float KeyValue
@@ -198,13 +208,13 @@ public sealed partial class ClipToolViewModel : ObservableObject
     public float WarpFrom
     {
         get => Warp?.From ?? 0;
-        set => EditWarp(found => found.From = value, value == WarpFrom);
+        set => SetWarp(value, MathF.Max(value, WarpTo));
     }
 
     public float WarpTo
     {
         get => Warp?.To ?? 0;
-        set => EditWarp(found => found.To = value, value == WarpTo);
+        set => SetWarp(MathF.Min(WarpFrom, value), value);
     }
 
     public bool IsPosition => Warp?.Warps == WarpChannels.Position;
@@ -222,6 +232,22 @@ public sealed partial class ClipToolViewModel : ObservableObject
     private ClipFileWarp? Warp => SelectedWarp is { } row && row.Index < Document.File.Warps.Count ? Document.File.Warps[row.Index] : null;
 
     /// <summary>Shows the file as it is now, keeping what is chosen where it still is.</summary>
+    private static List<string> FindPresets(UnsavedContent content)
+    {
+        List<string> presets = [CompressionSettings.Body.Name, CompressionSettings.Fine.Name, CompressionSettings.Crowd.Name];
+        string root = content.GetFullPath("");
+        if (!Directory.Exists(root))
+        {
+            return presets;
+        }
+
+        string[] files = Directory.GetFiles(root, "*" + CompressionPresetFile.Extension, SearchOption.AllDirectories);
+        List<string> paths = [.. files.Select(file => System.IO.Path.GetRelativePath(root, file).Replace('\\', '/'))];
+        paths.Sort(StringComparer.Ordinal);
+        presets.AddRange(paths);
+        return presets;
+    }
+
     public void Refresh()
     {
         ClipFile file = Document.File;
@@ -458,6 +484,74 @@ public sealed partial class ClipToolViewModel : ObservableObject
     [RelayCommand]
     private void ChooseWarps(WarpChannels warps) => EditWarp(found => found.Warps = warps, Warp?.Warps == warps);
 
+    /// <summary>While set, edits keep the events' and keys' order, so a drag's items keep their places; <see cref="SortHeld"/> sorts them after.</summary>
+    public bool HoldsOrder { get; set; }
+
+    /// <summary>Moves the chosen warp window, kept within the clip and its start before its end.</summary>
+    public void SetWarp(float from, float to)
+    {
+        float start = ClampTime(from);
+        float end = MathF.Max(start, ClampTime(to));
+        EditWarp(found =>
+        {
+            found.From = start;
+            found.To = end;
+        }, start == WarpFrom && end == WarpTo);
+    }
+
+    /// <summary>Writes the events and every curve's keys in time order where an edit held them out of it.</summary>
+    public void SortHeld()
+    {
+        ClipFile file = Document.File;
+        if (!IsInOrder(file.Events.Select(static found => found.Time)))
+        {
+            ClipFileEvent? chosen = Event;
+            WriteEvents([.. file.Events], chosen);
+        }
+
+        ClipFileKey? chosenKey = Key;
+        string? chosenCurve = SelectedCurve?.Name;
+        List<(string Name, List<ClipFileKey> Keys)> curves = [.. Document.File.Curves.Select(static curve => (curve.Key, curve.Value))];
+        foreach ((string name, List<ClipFileKey> keys) in curves)
+        {
+            if (IsInOrder(keys.Select(static key => key.Time)))
+            {
+                continue;
+            }
+
+            List<ClipFileKey> sorted = [.. keys];
+            sorted.Sort(static (first, second) => first.Time.CompareTo(second.Time));
+            WriteCurve(name, sorted);
+            if (name == chosenCurve && chosenKey is not null)
+            {
+                SelectedKey = sorted.IndexOf(chosenKey);
+            }
+        }
+    }
+
+    private static bool IsInOrder(IEnumerable<float> times)
+    {
+        float last = float.NegativeInfinity;
+        foreach (float time in times)
+        {
+            if (time < last)
+            {
+                return false;
+            }
+
+            last = time;
+        }
+
+        return true;
+    }
+
+    /// <summary>A time within the built clip, or not before its start while it isn't built.</summary>
+    private float ClampTime(float time)
+    {
+        float end = Document.Built?.Duration ?? float.MaxValue;
+        return Math.Clamp(time, 0, end);
+    }
+
     private void EditEvent(Action<ClipFileEvent> change, bool same)
     {
         if (same || Event is not { } found)
@@ -473,7 +567,11 @@ public sealed partial class ClipToolViewModel : ObservableObject
     /// <summary>Writes the events in time order and chooses the one given.</summary>
     private void WriteEvents(List<ClipFileEvent> events, ClipFileEvent? chosen)
     {
-        events.Sort(static (first, second) => first.Time.CompareTo(second.Time));
+        if (!HoldsOrder)
+        {
+            events.Sort(static (first, second) => first.Time.CompareTo(second.Time));
+        }
+
         int index = chosen is null ? -1 : events.IndexOf(chosen);
         WriteList(events, AnimationJsonContext.Default.ListClipFileEvent, "events");
         SelectedEvent = Events.FirstOrDefault(row => row.Index == index);
@@ -488,7 +586,11 @@ public sealed partial class ClipToolViewModel : ObservableObject
 
         change(found);
         List<ClipFileKey> edited = [.. keys];
-        edited.Sort(static (first, second) => first.Time.CompareTo(second.Time));
+        if (!HoldsOrder)
+        {
+            edited.Sort(static (first, second) => first.Time.CompareTo(second.Time));
+        }
+
         int chosen = edited.IndexOf(found);
         WriteCurve(row.Name, edited);
         SelectedKey = chosen;

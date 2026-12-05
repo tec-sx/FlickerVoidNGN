@@ -299,17 +299,26 @@ public sealed partial class BlendSpaceToolViewModel : ObservableObject
                 return;
             }
 
+            // A face through a copy of a back example is left out: the file's faces name its own examples, and a blend space with
+            // faces makes no copies.
             int size = Axes.Count + 1;
+            int own = _file.Examples.Count;
             JsonArray faces = [];
             for (int start = 0; start + size <= Faces.Count; start += size)
             {
                 JsonArray face = [];
+                bool copied = false;
                 for (int corner = 0; corner < size; corner++)
                 {
-                    face.Add(Faces[start + corner]);
+                    int example = Faces[start + corner];
+                    copied |= example >= own;
+                    face.Add(example);
                 }
 
-                faces.Add(face);
+                if (!copied)
+                {
+                    faces.Add(face);
+                }
             }
 
             Edit(json => json["faces"] = faces);
@@ -329,7 +338,8 @@ public sealed partial class BlendSpaceToolViewModel : ObservableObject
             JsonArray examples = ExampleList(json);
             if (examples[index] is JsonObject example)
             {
-                example["position"] = MakePosition(place);
+                JsonArray? before = example["position"] as JsonArray;
+                example["position"] = MakePosition(place, before);
             }
         });
     }
@@ -337,8 +347,14 @@ public sealed partial class BlendSpaceToolViewModel : ObservableObject
     /// <summary>Adds the clip as an example at the place, as a drop of a clip on the graph does, and chooses it.</summary>
     public void AddExample(string clip, Vector2 place)
     {
-        Edit(json => ExampleList(json).Add(new JsonObject { ["clip"] = clip, ["position"] = MakePosition(place) }));
-        Selected = Examples.LastOrDefault(row => !row.IsCopy);
+        int added = _file.Examples.Count;
+        Edit(json =>
+        {
+            JsonArray position = MakePosition(place, null);
+            JsonObject example = new() { ["clip"] = clip, ["position"] = position };
+            ExampleList(json).Add(example);
+        });
+        Selected = Examples.FirstOrDefault(row => !row.IsCopy && row.Index == added);
     }
 
     /// <summary>Adds the clip as an example at the cursor, as Add example does.</summary>
@@ -409,7 +425,53 @@ public sealed partial class BlendSpaceToolViewModel : ObservableObject
             return;
         }
 
-        Edit(json => ExampleList(json).RemoveAt(index));
+        int chosen = Selected is { IsCopy: false } row ? row.Index : -1;
+        Edit(json =>
+        {
+            ExampleList(json).RemoveAt(index);
+            if (json["faces"] is JsonArray faces)
+            {
+                RemoveFacesThrough(faces, index);
+            }
+        });
+
+        // The examples after the one removed move down a place, the chosen one with them.
+        if (chosen > index)
+        {
+            Selected = Examples.FirstOrDefault(example => !example.IsCopy && example.Index == chosen - 1);
+        }
+        else if (chosen == index)
+        {
+            Selected = null;
+        }
+    }
+
+    /// <summary>Drops the listed faces through the example removed and names the examples after it by their new places.</summary>
+    private static void RemoveFacesThrough(JsonArray faces, int removed)
+    {
+        for (int face = faces.Count - 1; face >= 0; face--)
+        {
+            if (faces[face] is not JsonArray corners)
+            {
+                continue;
+            }
+
+            bool through = false;
+            for (int corner = 0; corner < corners.Count; corner++)
+            {
+                int example = corners[corner]?.GetValue<int>() ?? -1;
+                through |= example == removed;
+                if (example > removed)
+                {
+                    corners[corner] = example - 1;
+                }
+            }
+
+            if (through)
+            {
+                faces.RemoveAt(face);
+            }
+        }
     }
 
     /// <summary>Reads the file again and builds it, after an edit, an undo, a discard or a change on disk.</summary>
@@ -418,8 +480,8 @@ public sealed partial class BlendSpaceToolViewModel : ObservableObject
         JsonObject json = ReadJson();
         _file = json.Deserialize(AnimationJsonContext.Default.BlendSpaceFile) ?? new BlendSpaceFile();
         Build();
-        string? chosen = Selected?.Clip;
-        Selected = Examples.FirstOrDefault(row => !row.IsCopy && row.Clip == chosen);
+        int chosen = Selected is { IsCopy: false } row ? row.Index : -1;
+        Selected = Examples.FirstOrDefault(example => !example.IsCopy && example.Index == chosen);
         Weigh();
         OnPropertyChanged(nameof(IsManualFaces));
         OnPropertyChanged(nameof(FacesIndex));
@@ -732,12 +794,24 @@ public sealed partial class BlendSpaceToolViewModel : ObservableObject
         PhaseDock.Refresh();
     }
 
-    private JsonArray MakePosition(Vector2 place)
+    /// <summary>The place on the first two axes, keeping the third from <paramref name="before"/>, or its axis's least for a new example.</summary>
+    private JsonArray MakePosition(Vector2 place, JsonArray? before)
     {
         JsonArray position = [place.X];
         if (Axes.Count > 1)
         {
             position.Add(place.Y);
+        }
+
+        if (Axes.Count > 2)
+        {
+            float third = Axes[2].Minimum;
+            if (before is { Count: > 2 } && before[2] is JsonValue value && value.TryGetValue(out float kept))
+            {
+                third = kept;
+            }
+
+            position.Add(third);
         }
 
         return position;
