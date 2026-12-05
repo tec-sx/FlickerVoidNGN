@@ -89,6 +89,12 @@
     <SolidColorBrush x:Key="FlowConditionIconBrush" Color="#5FB8A8" />
     <SolidColorBrush x:Key="FlowEffectHeaderBrush" Color="#3A2F26" />
     <SolidColorBrush x:Key="FlowEffectIconBrush" Color="#B6AB99" />
+    <SolidColorBrush x:Key="FlowSetupLoopHeaderBrush" Color="#22302C" />
+    <SolidColorBrush x:Key="FlowSetupLoopIconBrush" Color="#5FB8A8" />
+    <SolidColorBrush x:Key="FlowSetupActionHeaderBrush" Color="#3E2C17" />
+    <SolidColorBrush x:Key="FlowSetupActionIconBrush" Color="#F5A639" />
+    <SolidColorBrush x:Key="FlowSetupTagHeaderBrush" Color="#30283E" />
+    <SolidColorBrush x:Key="FlowSetupTagIconBrush" Color="#B48EC9" />
     <SolidColorBrush x:Key="FlowWireBrush" Color="#8F8372" />
     <SolidColorBrush x:Key="FlowDotBrush" Color="#2E241B" />
     <SolidColorBrush x:Key="FlowMapNodeBrush" Color="#4A3D31" />

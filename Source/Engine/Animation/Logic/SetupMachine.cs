@@ -1,6 +1,6 @@
 namespace FlickerVoid.Engine.Animation.Logic;
 
-/// <summary>A state machine of a setup: the scope it plays into, the state it starts in, its states, groups of them and the transitions between them.</summary>
+/// <summary>A state machine of a setup: the scope it plays into, the state it starts in, its states, groups of them, the transitions between them and notes on them.</summary>
 public sealed class SetupMachine
 {
     /// <summary>The scope the machine plays into; empty is the scope of the machine's own name.</summary>
@@ -15,4 +15,7 @@ public sealed class SetupMachine
     public Dictionary<string, List<string>> Groups { get; set; } = [];
 
     public List<SetupTransition> Transitions { get; set; } = [];
+
+    /// <summary>Notes on the machine's canvas in the setup editor.</summary>
+    public List<SetupComment> Comments { get; set; } = [];
 }

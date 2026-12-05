@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using FlickerVoid.Engine.Gameplay.Conditions;
 
 namespace FlickerVoid.Engine.Animation.Logic;
@@ -11,7 +13,7 @@ public sealed class ParameterCondition : Condition
 
     public float Value { get; set; }
 
-    public override string Describe() => $"{Parameter} {Compare.ToSymbol()} {Value}";
+    public override string Describe() => $"{Parameter} {Compare.ToSymbol()} {Value.ToString(CultureInfo.InvariantCulture)}";
 
     protected override bool Evaluate(ConditionContext context)
     {

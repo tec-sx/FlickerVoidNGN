@@ -16,4 +16,9 @@ public sealed class SetupState
     public float BlendIn { get; set; } = 0.2f;
 
     public WhenBusy WhenBusy { get; set; }
+
+    /// <summary>Where the setup editor draws the state on its machine's canvas.</summary>
+    public float X { get; set; }
+
+    public float Y { get; set; }
 }

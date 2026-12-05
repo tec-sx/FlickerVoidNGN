@@ -90,6 +90,9 @@ internal sealed class GraphCharacter : Character
     /// <summary>What the timelines give the character this frame.</summary>
     public TimelineCue Cue { get; } = new();
 
+    /// <summary>What a tool holds on the character over the game.</summary>
+    public CharacterMocks Mocks { get; } = new();
+
     /// <summary>Whether a save left scopes held for a timeline that hasn't claimed them yet.</summary>
     public bool HasUnclaimed { get; private set; }
 
@@ -226,6 +229,7 @@ internal sealed class GraphCharacter : Character
             SetParameters(parameters);
         }
 
+        HoldMocks();
         TakeCuedTags();
         SetTargets(hasTargets, targets);
         TakeCuedTargets();
@@ -505,7 +509,50 @@ internal sealed class GraphCharacter : Character
             Instance.SetParameter(name, value);
         }
 
-        Instance.SetTags(parameters.Tags);
+        if (Mocks.Tags.Count == 0)
+        {
+            Instance.SetTags(parameters.Tags);
+            return;
+        }
+
+        List<Tag> merged = Mocks.Merged;
+        merged.Clear();
+        merged.AddRange(parameters.Tags);
+        foreach (Tag tag in Mocks.Tags)
+        {
+            if (!merged.Contains(tag))
+            {
+                merged.Add(tag);
+            }
+        }
+
+        Instance.SetTags(merged);
+    }
+
+    /// <summary>Holds the mocked parameters and tags over what the bindings and the game gave.</summary>
+    private void HoldMocks()
+    {
+        foreach ((string name, float value) in Mocks.Parameters)
+        {
+            Instance.SetParameter(name, value);
+        }
+
+        foreach (Tag tag in Mocks.Tags)
+        {
+            Instance.AddTag(tag);
+        }
+    }
+
+    /// <summary>Lets go of what a tool held: the mocked tags come off, and the parameters are the bindings' and the game's again.</summary>
+    public void ClearMocks()
+    {
+        foreach (Tag tag in Mocks.Tags)
+        {
+            Instance.RemoveTag(tag);
+        }
+
+        Mocks.Parameters.Clear();
+        Mocks.Tags.Clear();
     }
 
     /// <summary>

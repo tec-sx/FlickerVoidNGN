@@ -296,6 +296,40 @@ public sealed class CharacterLogicTests : IDisposable
     }
 
     [Fact]
+    public void HoldsAMockedParameterAgainstItsBindingAndTheGameUntilFreed()
+    {
+        _builder.WithState("Idle").WithParameter("Gait", new SetupParameter { Binding = new ParameterBinding { From = "Mover.Gait" } }).Build();
+        _builder.System.Bindings.Add("Mover.Gait", (_, _) => 1);
+        _builder.SetParameter("Gait", 4);
+        _builder.Play(0.1f);
+
+        _builder.System.Mock(_builder.Hero, "Gait", 7);
+        _builder.Play(0.1f);
+        _builder.Instance.GetParameter("Gait").Should().Be(7);
+
+        _builder.System.ClearMocks(_builder.Hero);
+        _builder.Play(0.1f);
+        _builder.Instance.GetParameter("Gait").Should().Be(4);
+    }
+
+    [Fact]
+    public void HoldsMockedTagsOverTheGamesSoTheMapsPickForThem()
+    {
+        _builder.WithState("Walk").WithMotion("Walk", "Walk", "Walk.fvclip").WithMotion("Walk", "Drunk Walk", "Drunk Walk.fvclip", Drunk).Build();
+        _builder.Play(0.1f);
+
+        _builder.System.MockTags(_builder.Hero, [new Tag(Drunk)]);
+        _builder.SetTags();
+        _builder.Play(0.1f);
+        _builder.Logic.GetPlaying(Machine).Should().Be("Drunk Walk");
+        _builder.System.GetMockedTags(_builder.Hero).Should().Equal(new Tag(Drunk));
+
+        _builder.System.ClearMocks(_builder.Hero);
+        _builder.Play(0.1f);
+        _builder.Logic.GetPlaying(Machine).Should().Be("Walk");
+    }
+
+    [Fact]
     public void LetsTheValuesTheGameSetsWinOverBindings()
     {
         _builder.WithState("Idle").WithParameter("Gait", new SetupParameter { Binding = new ParameterBinding { From = "Mover.Gait" } }).Build();

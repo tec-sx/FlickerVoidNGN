@@ -167,6 +167,9 @@ public sealed class PoseGraphInstance
         return _extra.GetValueOrDefault(name);
     }
 
+    /// <summary>The tags the character holds, which the motion maps and tag conditions read.</summary>
+    public IReadOnlyList<Tag> Tags => _tags;
+
     public void AddTag(Tag tag)
     {
         if (!_tags.Contains(tag))

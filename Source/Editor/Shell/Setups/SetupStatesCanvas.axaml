@@ -1,0 +1,254 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:setups="using:FlickerVoid.Editor.Core.Setups"
+             xmlns:shellsetups="using:FlickerVoid.Editor.Setups"
+             xmlns:shellflows="using:FlickerVoid.Editor.Flows"
+             xmlns:shell="using:FlickerVoid.Editor"
+             x:Class="FlickerVoid.Editor.Setups.SetupStatesCanvas"
+             x:DataType="setups:SetupStatesViewModel">
+  <UserControl.Styles>
+    <Style Selector="Rectangle.stateGroup">
+      <Setter Property="Stroke" Value="#4A3D31" />
+      <Setter Property="StrokeThickness" Value="1" />
+      <Setter Property="StrokeDashArray" Value="4,3" />
+      <Setter Property="RadiusX" Value="6" />
+      <Setter Property="RadiusY" Value="6" />
+      <Setter Property="Fill" Value="#06F5E6D3" />
+    </Style>
+    <Style Selector="TextBox.groupName">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="MinHeight" Value="16" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{StaticResource EditorMutedTextBrush}" />
+    </Style>
+    <Style Selector="TextBox.groupName:focus /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="{StaticResource EditorDeepBrush}" />
+    </Style>
+    <Style Selector="Border.stateComment">
+      <Setter Property="Background" Value="#14F5E6D3" />
+      <Setter Property="BorderBrush" Value="#4A3D31" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="4,4,8,6" />
+      <Setter Property="MinWidth" Value="160" />
+    </Style>
+    <Style Selector="TextBox.commentText">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="AcceptsReturn" Value="True" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="MaxWidth" Value="260" />
+      <Setter Property="Foreground" Value="{StaticResource EditorMutedTextBrush}" />
+    </Style>
+    <Style Selector="Border.flowNode.live">
+      <Setter Property="BorderBrush" Value="{StaticResource EditorPlayBrush}" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="BoxShadow" Value="0 0 14 0 #55A6C33F" />
+    </Style>
+    <Style Selector="Border.stateRow.live">
+      <Setter Property="Background" Value="#26A6C33F" />
+    </Style>
+    <Style Selector="Border.rowTag">
+      <Setter Property="BorderBrush" Value="{StaticResource EditorLineBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="6,0" />
+      <Setter Property="Height" Value="16" />
+    </Style>
+    <Style Selector="Border.stateRow.live Border.rowTag">
+      <Setter Property="BorderBrush" Value="{StaticResource EditorPlayBrush}" />
+    </Style>
+    <Style Selector="Button.arrowLabel">
+      <Setter Property="Height" Value="20" />
+      <Setter Property="MinHeight" Value="20" />
+      <Setter Property="Padding" Value="7,0" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Background" Value="{StaticResource EditorPanelBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource EditorLineBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Foreground" Value="{StaticResource EditorTextBrush}" />
+    </Style>
+    <Style Selector="Button.arrowLabel.live">
+      <Setter Property="BorderBrush" Value="{StaticResource EditorPlayBrush}" />
+    </Style>
+    <Style Selector="Button.arrowLabel.selected">
+      <Setter Property="BorderBrush" Value="{StaticResource EditorAccentBrush}" />
+      <Setter Property="Background" Value="{StaticResource EditorAccentSoftBrush}" />
+    </Style>
+  </UserControl.Styles>
+  <Border Classes="well viewport">
+    <Panel>
+      <Panel x:Name="Surface" ClipToBounds="True" Background="Transparent" Focusable="True">
+        <shellflows:FlowGrid View="{Binding View}" IsHitTestVisible="False" />
+        <Panel x:Name="Canvas" HorizontalAlignment="Left" VerticalAlignment="Top" Width="1" Height="1" RenderTransformOrigin="0,0">
+          <!-- Groups under everything: a dashed line round their states, their name in the corner, renamed in place. -->
+          <ItemsControl ItemsSource="{Binding Groups}" ClipToBounds="False">
+            <ItemsControl.Template>
+              <ControlTemplate><ItemsPresenter ItemsPanel="{TemplateBinding ItemsPanel}" ClipToBounds="False" /></ControlTemplate>
+            </ItemsControl.Template>
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><Canvas /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemContainerTheme>
+              <ControlTheme TargetType="ContentPresenter" x:DataType="setups:SetupGroupBox">
+                <Setter Property="Canvas.Left" Value="{Binding X}" />
+                <Setter Property="Canvas.Top" Value="{Binding Y}" />
+              </ControlTheme>
+            </ItemsControl.ItemContainerTheme>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="setups:SetupGroupBox">
+                <Panel Width="{Binding Width}" Height="{Binding Height}">
+                  <Rectangle Classes="stateGroup" />
+                  <StackPanel Orientation="Horizontal" Spacing="7" Margin="18,10" VerticalAlignment="Top" HorizontalAlignment="Left">
+                    <Border Width="9" Height="9" BorderBrush="#8F8372" BorderThickness="1" CornerRadius="2" VerticalAlignment="Center" />
+                    <TextBox Classes="groupName" Text="{Binding Name, Mode=OneWay}" MinWidth="40"
+                             KeyDown="HandleGroupNameKeyDown" LostFocus="HandleGroupNameLostFocus" />
+                  </StackPanel>
+                </Panel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <!-- Notes on the machine, typed in place. -->
+          <ItemsControl ItemsSource="{Binding Comments}" ClipToBounds="False">
+            <ItemsControl.Template>
+              <ControlTemplate><ItemsPresenter ItemsPanel="{TemplateBinding ItemsPanel}" ClipToBounds="False" /></ControlTemplate>
+            </ItemsControl.Template>
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><Canvas /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemContainerTheme>
+              <ControlTheme TargetType="ContentPresenter" x:DataType="setups:SetupCommentNode">
+                <Setter Property="Canvas.Left" Value="{Binding X}" />
+                <Setter Property="Canvas.Top" Value="{Binding Y}" />
+              </ControlTheme>
+            </ItemsControl.ItemContainerTheme>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="setups:SetupCommentNode">
+                <Border Classes="stateComment">
+                  <DockPanel>
+                    <PathIcon DockPanel.Dock="Left" Classes="small faint" Margin="0,2,7,0" VerticalAlignment="Top"
+                              Data="{x:Static shell:LucideIcons.Comment}" />
+                    <TextBox Classes="commentText" Text="{Binding Text}" />
+                  </DockPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <shellsetups:SetupArrows x:Name="Arrows" States="{Binding}" IsHitTestVisible="False" />
+          <ItemsControl ItemsSource="{Binding States}" ClipToBounds="False">
+            <ItemsControl.Template>
+              <ControlTemplate><ItemsPresenter ItemsPanel="{TemplateBinding ItemsPanel}" ClipToBounds="False" /></ControlTemplate>
+            </ItemsControl.Template>
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><Canvas /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemContainerTheme>
+              <ControlTheme TargetType="ContentPresenter" x:DataType="setups:SetupStateNode">
+                <Setter Property="Canvas.Left" Value="{Binding X}" />
+                <Setter Property="Canvas.Top" Value="{Binding Y}" />
+              </ControlTheme>
+            </ItemsControl.ItemContainerTheme>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="setups:SetupStateNode">
+                <Border Classes="flowNode" Classes.selected="{Binding IsSelected}" Classes.live="{Binding IsLive}"
+                        Width="220" Height="{Binding Height}">
+                  <StackPanel>
+                    <Border Classes="flowHeader" Background="{Binding Kind, Converter={x:Static shellflows:FlowNodeBrushes.Header}}">
+                      <DockPanel>
+                        <PathIcon DockPanel.Dock="Left" Classes="small" Margin="0,0,7,0" Data="{x:Static shell:LucideIcons.Play}"
+                                  Foreground="{Binding Kind, Converter={x:Static shellflows:FlowNodeBrushes.Icon}}" />
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding LiveTime}" Classes="small" Foreground="{StaticResource EditorPlayBrush}"
+                                   IsVisible="{Binding IsLive}" FontWeight="Normal" />
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Scope}" Classes="faint small" FontWeight="Normal"
+                                   IsVisible="{Binding !IsLive}" />
+                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                      </DockPanel>
+                    </Border>
+                    <ItemsControl ItemsSource="{Binding Rows}" Margin="0,3,0,0">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="setups:SetupStateRow">
+                          <Border Classes="stateRow" Classes.live="{Binding IsLive}" Height="20" Padding="8,0">
+                            <DockPanel>
+                              <PathIcon DockPanel.Dock="Left" Classes="small faint" Margin="0,0,7,0"
+                                        Data="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" />
+                              <Border DockPanel.Dock="Right" Classes="rowTag" IsVisible="{Binding IsTagged}">
+                                <TextBlock Text="{Binding Note}" Classes="small" VerticalAlignment="Center" />
+                              </Border>
+                              <TextBlock DockPanel.Dock="Right" Text="{Binding Note}" Classes="faint small" VerticalAlignment="Center"
+                                         IsVisible="{Binding !IsTagged}" />
+                              <TextBlock Text="{Binding Name}" Classes="small" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <!-- Each arrow's rules halfway along it: a click selects the transition. -->
+          <ItemsControl ItemsSource="{Binding Arrows}" ClipToBounds="False">
+            <ItemsControl.Template>
+              <ControlTemplate><ItemsPresenter ItemsPanel="{TemplateBinding ItemsPanel}" ClipToBounds="False" /></ControlTemplate>
+            </ItemsControl.Template>
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><Canvas /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemContainerTheme>
+              <ControlTheme TargetType="ContentPresenter" x:DataType="setups:SetupArrow">
+                <Setter Property="Canvas.Left" Value="{Binding Middle.X}" />
+                <Setter Property="Canvas.Top" Value="{Binding Middle.Y}" />
+              </ControlTheme>
+            </ItemsControl.ItemContainerTheme>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="setups:SetupArrow">
+                <shellsetups:CenteredPanel>
+                  <Button Classes="arrowLabel" Classes.selected="{Binding IsSelected}" Classes.live="{Binding IsLive}"
+                          Content="{Binding Label}" />
+                </shellsetups:CenteredPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Panel>
+      </Panel>
+      <!-- The tool rail: select and move, pan, add a state, draw a transition, group, add a note. -->
+      <Border Classes="viewportBar" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12,56,12,12" Padding="2">
+        <StackPanel Spacing="2">
+          <RadioButton Classes="railButton" GroupName="SetupTool" x:Name="SelectTool" IsChecked="True" ToolTip.Tip="Select and move (V)">
+            <PathIcon Data="{x:Static shell:LucideIcons.Select}" />
+          </RadioButton>
+          <RadioButton Classes="railButton" GroupName="SetupTool" x:Name="PanTool" ToolTip.Tip="Pan (H)">
+            <PathIcon Data="{x:Static shell:LucideIcons.Hand}" />
+          </RadioButton>
+          <RadioButton Classes="railButton" GroupName="SetupTool" x:Name="AddTool" ToolTip.Tip="Add a state (Shift+A)">
+            <PathIcon Data="{x:Static shell:LucideIcons.CirclePlus}" />
+          </RadioButton>
+          <RadioButton Classes="railButton" GroupName="SetupTool" x:Name="ConnectTool" ToolTip.Tip="Draw a transition (T)">
+            <PathIcon Data="{x:Static shell:LucideIcons.CornerDownRight}" />
+          </RadioButton>
+          <RadioButton Classes="railButton" GroupName="SetupTool" x:Name="GroupTool" ToolTip.Tip="Group the states inside a box (G)">
+            <PathIcon Data="{x:Static shell:LucideIcons.Group}" />
+          </RadioButton>
+          <RadioButton Classes="railButton" GroupName="SetupTool" x:Name="CommentTool" ToolTip.Tip="Add a note (C)">
+            <PathIcon Data="{x:Static shell:LucideIcons.Comment}" />
+          </RadioButton>
+        </StackPanel>
+      </Border>
+      <!-- Zoom out and in, and frame everything. -->
+      <Border Classes="viewportBar" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12">
+        <StackPanel Orientation="Horizontal" Spacing="2">
+          <Button Classes="viewportIcon" Click="HandleZoomOutClick" ToolTip.Tip="Zoom out">
+            <PathIcon Data="{x:Static shell:LucideIcons.Minus}" />
+          </Button>
+          <TextBlock Text="{Binding View.ZoomText}" Classes="muted" VerticalAlignment="Center" MinWidth="40" TextAlignment="Center" />
+          <Button Classes="viewportIcon" Click="HandleZoomInClick" ToolTip.Tip="Zoom in">
+            <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
+          </Button>
+          <Border Classes="vsep" />
+          <Button Classes="viewportIcon" Click="HandleFitClick" ToolTip.Tip="Frame the selected state, or every state (F)">
+            <PathIcon Data="{x:Static shell:LucideIcons.Fit}" />
+          </Button>
+        </StackPanel>
+      </Border>
+      <Border x:Name="GroupBox" BorderBrush="{StaticResource EditorAccentBrush}" BorderThickness="1" Background="#14F5A639"
+              HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="False" IsHitTestVisible="False" />
+    </Panel>
+  </Border>
+</UserControl>

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
@@ -18,6 +19,7 @@ using FlickerVoid.Engine.Animation.Timelines;
 using FlickerVoid.Engine.Cameras.Directing;
 using FlickerVoid.Engine.Gameplay.Conditions;
 using FlickerVoid.Engine.Gameplay.Facts;
+using FlickerVoid.Engine.Gameplay.Tags;
 using FlickerVoid.Engine.Rendering.Extraction;
 using FlickerVoid.Engine.Rendering.Meshes;
 using FlickerVoid.Engine.Runtime.Components;
@@ -296,15 +298,50 @@ public sealed class AnimationSystem : ISystem<GameTime>
         return null;
     }
 
-    public PoseGraphInstance? FindInstance(Entity entity)
+    /// <summary>Holds the parameter of the entity's character at the value, against its binding and the game, until it is freed.</summary>
+    public void Mock(Entity entity, string parameter, float value)
     {
-        if (_characters.TryGetValue(entity.Id, out Character? character) && character is GraphCharacter graph && graph.Entity == entity)
+        if (FindGraph(entity) is { } graph)
         {
-            return graph.Instance;
+            graph.Mocks.Parameters[parameter] = value;
+        }
+    }
+
+    /// <summary>Lets the parameter be its binding's and the game's again.</summary>
+    public void Unmock(Entity entity, string parameter)
+    {
+        FindGraph(entity)?.Mocks.Parameters.Remove(parameter);
+    }
+
+    /// <summary>The parameters held on the entity's character, by name.</summary>
+    public IReadOnlyDictionary<string, float> GetMockedParameters(Entity entity)
+    {
+        return FindGraph(entity)?.Mocks.Parameters ?? (IReadOnlyDictionary<string, float>)ImmutableDictionary<string, float>.Empty;
+    }
+
+    /// <summary>Holds these tags on the entity's character on top of the game's, taking off those held before.</summary>
+    public void MockTags(Entity entity, IReadOnlyList<Tag> tags)
+    {
+        if (FindGraph(entity) is not { } graph)
+        {
+            return;
         }
 
-        return null;
+        foreach (Tag held in graph.Mocks.Tags)
+        {
+            graph.Instance.RemoveTag(held);
+        }
+
+        graph.Mocks.Tags.Clear();
+        graph.Mocks.Tags.AddRange(tags);
     }
+
+    public IReadOnlyList<Tag> GetMockedTags(Entity entity) => FindGraph(entity)?.Mocks.Tags ?? [];
+
+    /// <summary>Lets go of every parameter and tag held on the entity's character.</summary>
+    public void ClearMocks(Entity entity) => FindGraph(entity)?.ClearMocks();
+
+    public PoseGraphInstance? FindInstance(Entity entity) => FindGraph(entity)?.Instance;
 
     /// <summary>
     /// The skeleton the entity's character is posed on and the pose it was last skinned in, each joint in the model's space (its
@@ -322,6 +359,16 @@ public sealed class AnimationSystem : ISystem<GameTime>
         skeleton = null;
         pose = default;
         return false;
+    }
+
+    private GraphCharacter? FindGraph(Entity entity)
+    {
+        if (_characters.TryGetValue(entity.Id, out Character? character) && character is GraphCharacter graph && graph.Entity == entity)
+        {
+            return graph;
+        }
+
+        return null;
     }
 
     private AnimationLibrary? FindLibrary()

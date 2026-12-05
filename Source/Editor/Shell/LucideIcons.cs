@@ -240,6 +240,16 @@ public static class LucideIcons
     public static Geometry Turntable { get; } = Parse("M16.466 7.5C15.643 4.237 13.952 2 12 2 9.239 2 7 6.477 7 12s2.239 10 5 10c.342 0 .677-.069 1-.2 M15.194 13.707l3.814 1.86-1.86 3.814 M19 15.57c-1.804.885-4.274 1.43-7 1.43-5.523 0-10-2.239-10-5s4.477-5 10-5c4.838 0 8.873 1.718 9.8 4");
     public static Geometry Takes { get; } = Parse("M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M7 3v18 M3 7.5h4 M3 12h18 M3 16.5h4 M17 3v18 M17 7.5h4 M17 16.5h4");
 
+    public static Geometry Comment { get; } = Parse("M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z");
+
+    public static Geometry Grip { get; } = Parse("M10 5a1 1 0 1 1-2 0a1 1 0 1 1 2 0z M16 5a1 1 0 1 1-2 0a1 1 0 1 1 2 0z M10 12a1 1 0 1 1-2 0a1 1 0 1 1 2 0z M16 12a1 1 0 1 1-2 0a1 1 0 1 1 2 0z M10 19a1 1 0 1 1-2 0a1 1 0 1 1 2 0z M16 19a1 1 0 1 1-2 0a1 1 0 1 1 2 0z");
+
+    public static Geometry History { get; } = Parse("M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8 M3 3v5h5 M12 7v5l4 2");
+
+    public static Geometry Live { get; } = Parse("M4.9 19.1C1 15.2 1 8.8 4.9 4.9 M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5 M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5 M19.1 4.9C23 8.8 23 15.1 19.1 19 M14 12a2 2 0 1 1-4 0a2 2 0 1 1 4 0z");
+
+    public static Geometry Variable { get; } = Parse("M8 21s-4-3-4-9 4-9 4-9 M16 3s4 3 4 9-4 9-4 9 M15 9l-6 6 M9 9l6 6");
+
     private static readonly FrozenDictionary<string, Geometry> s_byName = new Dictionary<string, Geometry>
     {
         [nameof(Select)] = Select,
@@ -449,6 +459,11 @@ public static class LucideIcons
         [nameof(Film)] = Film,
         [nameof(Turntable)] = Turntable,
         [nameof(Takes)] = Takes,
+        [nameof(Comment)] = Comment,
+        [nameof(Grip)] = Grip,
+        [nameof(History)] = History,
+        [nameof(Live)] = Live,
+        [nameof(Variable)] = Variable,
     }.ToFrozenDictionary();
 
     /// <summary>Icons by name, for view models that name theirs without seeing Avalonia (menu choices, scene items).</summary>
