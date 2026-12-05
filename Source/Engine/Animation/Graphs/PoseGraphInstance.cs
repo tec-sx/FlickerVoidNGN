@@ -128,6 +128,9 @@ public sealed class PoseGraphInstance
 
     internal List<OpenWarp> WarpList => _warps;
 
+    /// <summary>The warp windows the timelines open on the character this frame, added to its clips' own.</summary>
+    internal List<OpenWarp> TimelineWarps { get; } = [];
+
     private PoseBuffer FadeScratch { get; }
 
     /// <summary>Sets a parameter, by name; one the graph doesn't read is kept for the scopes' playables.</summary>
@@ -311,6 +314,8 @@ public sealed class PoseGraphInstance
         {
             StepScope(ref _scopes[scope], seconds, playables);
         }
+
+        _warps.AddRange(TimelineWarps);
 
         RootMotion = FinishRootMotion();
 

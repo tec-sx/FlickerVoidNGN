@@ -22,6 +22,7 @@ using FlickerVoid.Engine.Rendering.Meshes;
 using FlickerVoid.Engine.Runtime.Components;
 using FlickerVoid.Engine.Runtime.Content;
 using FlickerVoid.Engine.Runtime.Data;
+using FlickerVoid.Engine.Runtime.Events;
 using FlickerVoid.Engine.Runtime.Geometry;
 using FlickerVoid.Engine.Runtime.Jobs;
 using FlickerVoid.Engine.Runtime.Loop;
@@ -77,6 +78,9 @@ internal sealed class AnimationSystemTestsBuilder : IDisposable
 
     /// <summary>The game's facts, which setups' conditions read.</summary>
     public IFactDatabase Facts => _game.Facts;
+
+    /// <summary>The game's events, which the system sends on.</summary>
+    public EventBus Events => _game.Events;
 
     /// <summary>Writes the rig beside the model, as the content build would.</summary>
     public AnimationSystemTestsBuilder WithRig(string model, Rig rig)
@@ -223,6 +227,7 @@ internal sealed class AnimationSystemTestsBuilder : IDisposable
             Events = _game.Events,
             Ground = () => _ground,
             Facts = _game.Facts,
+            Services = _game.Services,
         };
     }
 

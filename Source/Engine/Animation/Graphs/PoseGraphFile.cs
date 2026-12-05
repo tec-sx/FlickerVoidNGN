@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 
 using FlickerVoid.Engine.Animation.Logic;
+using FlickerVoid.Engine.Animation.Timelines;
 using FlickerVoid.Engine.Runtime.Data;
 using FlickerVoid.Engine.Runtime.Serialization;
 
@@ -38,6 +39,9 @@ public sealed class PoseGraphFile
 
     /// <summary>The state machines, each playing into one of the scopes, by name.</summary>
     public Dictionary<string, SetupMachine> Machines { get; set; } = [];
+
+    /// <summary>The setup's timelines, by name (<c>Use.Door</c>, the dots grouping them).</summary>
+    public Dictionary<string, TimelineFile> Timelines { get; set; } = [];
 
     /// <summary>The graph in the file read as JSON; throws <see cref="InvalidDataException"/> when it can't be read.</summary>
     public static PoseGraphFile Read(string path, JsonObject file, DataTypes types)

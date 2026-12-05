@@ -27,6 +27,7 @@ public sealed class CharacterLogic : IAnimationView, IServiceProvider
     private readonly AnimationBindingSource?[] _reads;
     private readonly bool[] _resolved;
     private readonly float[] _smoothed;
+    private readonly HashSet<string> _held = new(StringComparer.Ordinal);
     private readonly bool[] _started;
     private readonly ConditionContext _context;
     private readonly Func<Tag, bool> _holds;
@@ -112,6 +113,21 @@ public sealed class CharacterLogic : IAnimationView, IServiceProvider
     public string GetPlaying(string machine) => FindRun(machine)?.Playing ?? "";
 
     internal void SetMotions(MotionStack motions) => _motions = motions;
+
+    /// <summary>Lets a timeline play into the machine's scope: the machine runs on but plays nothing there until it is released.</summary>
+    internal void Hold(string scope) => _held.Add(scope);
+
+    /// <summary>Gives the scope back to its machine, which plays what its state plays again over <paramref name="fade"/> seconds.</summary>
+    internal void Release(string scope, float fade)
+    {
+        if (!_held.Remove(scope))
+        {
+            return;
+        }
+
+        string path = GetPlayingPath(scope);
+        Play(scope, path, fade, FadeCurve.Ease);
+    }
 
     /// <summary>The file the machine playing into the scope plays: its entry's, a transition's or the state's own; empty for none.</summary>
     internal string GetPlayingPath(string scope)
@@ -382,7 +398,11 @@ public sealed class CharacterLogic : IAnimationView, IServiceProvider
         if (entry is null)
         {
             run.Playing = "";
-            _instance.Stop(run.Machine.Scope, blend);
+            if (!_held.Contains(run.Machine.Scope))
+            {
+                _instance.Stop(run.Machine.Scope, blend);
+            }
+
             return;
         }
 
@@ -392,6 +412,11 @@ public sealed class CharacterLogic : IAnimationView, IServiceProvider
 
     private void Play(string scope, string path, float blend, FadeCurve curve)
     {
+        if (_held.Contains(scope))
+        {
+            return;
+        }
+
         BoundPlayable? playable = _setup.FindPlayable(path);
         if (playable is null)
         {

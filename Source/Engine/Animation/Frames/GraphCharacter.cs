@@ -9,6 +9,7 @@ using FlickerVoid.Engine.Animation.Playables;
 using FlickerVoid.Engine.Animation.Poses;
 using FlickerVoid.Engine.Animation.Procedural;
 using FlickerVoid.Engine.Animation.Skeletons;
+using FlickerVoid.Engine.Gameplay.Tags;
 using FlickerVoid.Engine.Runtime.Components;
 using FlickerVoid.Engine.Runtime.Entities;
 using FlickerVoid.Engine.Runtime.Geometry;
@@ -37,6 +38,9 @@ internal sealed class GraphCharacter : Character
     private const float GroundReach = 0.6f;
 
     private readonly Dictionary<string, string> _played = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, HeldScope> _held = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, float> _returns = new(StringComparer.Ordinal);
+    private readonly List<Tag> _cuedTags = [];
     private readonly IReadOnlyList<string> _fileMotions;
     private string[]? _pushedMotions;
     private float _seconds;
@@ -83,6 +87,12 @@ internal sealed class GraphCharacter : Character
     /// <summary>The setup's parameters and machines played for the character; null for a setup without either.</summary>
     public CharacterLogic? Logic { get; }
 
+    /// <summary>What the timelines give the character this frame.</summary>
+    public TimelineCue Cue { get; } = new();
+
+    /// <summary>Whether a save left scopes held for a timeline that hasn't claimed them yet.</summary>
+    public bool HasUnclaimed { get; private set; }
+
     /// <summary>The animator's speed this frame, which takes the events' delays back into game time.</summary>
     public float Speed { get; private set; } = 1;
 
@@ -116,7 +126,12 @@ internal sealed class GraphCharacter : Character
         foreach (string scope in Setup.Graph.Scopes)
         {
             string? path;
-            if (Logic is not null && Logic.IsMachineScope(scope))
+            bool held = _held.TryGetValue(scope, out HeldScope hold);
+            if (held)
+            {
+                path = hold.Path;
+            }
+            else if (Logic is not null && Logic.IsMachineScope(scope))
             {
                 path = Logic.GetPlayingPath(scope);
             }
@@ -131,7 +146,7 @@ internal sealed class GraphCharacter : Character
             }
 
             SamplerState play = Instance.GetPlayState(scope);
-            saved.Scopes[scope] = new SavedPlay(path, play.Time, play.Phase);
+            saved.Scopes[scope] = new SavedPlay(path, play.Time, play.Phase, held);
         }
 
         return saved;
@@ -157,7 +172,17 @@ internal sealed class GraphCharacter : Character
             Instance.Play(scope, playable.Playable);
             SamplerState state = new() { Time = play.Time, Phase = play.Phase };
             Instance.SetPlayState(scope, state);
-            if (Logic is null || !Logic.IsMachineScope(scope))
+            if (play.Held)
+            {
+                // A timeline that came back already holds the scope with its clip, which now plays on from the save.
+                if (!_held.TryGetValue(scope, out HeldScope claimed) || claimed.Path != play.Plays)
+                {
+                    _held[scope] = new HeldScope(null, play.Plays);
+                    Logic?.Hold(scope);
+                    HasUnclaimed = true;
+                }
+            }
+            else if (Logic is null || !Logic.IsMachineScope(scope))
             {
                 _played[scope] = play.Plays;
             }
@@ -201,10 +226,74 @@ internal sealed class GraphCharacter : Character
             SetParameters(parameters);
         }
 
+        TakeCuedTags();
         SetTargets(hasTargets, targets);
+        TakeCuedTargets();
         Logic?.Step(_seconds);
         Play(animator.Plays, animator.Fade);
         Changed = _seconds != 0 || !_posed || Instance.HasChanges;
+    }
+
+    /// <summary>
+    /// Plays <paramref name="path"/> into the scope for a timeline, in place of the machine or the animator playing there, until
+    /// the timeline gives it back; a path the setup can't play fades the scope to rest.
+    /// </summary>
+    public void PlayHeld(string scope, string path, object owner, float fade, FadeCurve curve)
+    {
+        Hold(scope, path, owner);
+        BoundPlayable? playable = Setup.FindPlayable(path);
+        if (playable is null)
+        {
+            Instance.Stop(scope, fade);
+            return;
+        }
+
+        _playedScales |= playable.ScalesJoints;
+        Instance.Play(scope, playable.Playable, fade, curve);
+    }
+
+    /// <summary>Holds the scope for a timeline whose clip already plays there, as after a load.</summary>
+    public void KeepHeld(string scope, string path, object owner) => Hold(scope, path, owner);
+
+    /// <summary>Whether what plays in the scope now is the file at <paramref name="path"/>.</summary>
+    public bool IsPlaying(string scope, string path)
+    {
+        Playable? playing = Instance.GetPlaying(scope);
+        Playable? wanted = Setup.FindPlayable(path)?.Playable;
+        return playing is not null && ReferenceEquals(playing, wanted);
+    }
+
+    /// <summary>
+    /// Gives the scope back from the timeline, if it holds it, to the machine or the animator playing there, which plays its own again
+    /// over <paramref name="fade"/> seconds.
+    /// </summary>
+    public void Release(string scope, object? owner, float fade)
+    {
+        if (!_held.TryGetValue(scope, out HeldScope held) || !ReferenceEquals(held.Owner, owner))
+        {
+            return;
+        }
+
+        _held.Remove(scope);
+        if (Logic is not null && Logic.IsMachineScope(scope))
+        {
+            Logic.Release(scope, fade);
+            return;
+        }
+
+        _played.Remove(scope);
+        _returns[scope] = fade;
+    }
+
+    /// <summary>Gives back the scopes a save left held that no timeline claimed.</summary>
+    public void ReleaseUnclaimed()
+    {
+        HasUnclaimed = false;
+        string[] scopes = [.. _held.Where(static pair => pair.Value.Owner is null).Select(static pair => pair.Key)];
+        foreach (string scope in scopes)
+        {
+            Release(scope, null, 0);
+        }
     }
 
     public override void Update()
@@ -297,17 +386,20 @@ internal sealed class GraphCharacter : Character
         for (int index = 0; index < scopes.Count; index++)
         {
             string scope = scopes[index];
-            if (Logic is not null && Logic.IsMachineScope(scope))
+            if (_held.ContainsKey(scope) || (Logic is not null && Logic.IsMachineScope(scope)))
             {
                 continue;
             }
 
             plays.TryGetValue(scope, out string? wanted);
             _played.TryGetValue(scope, out string? played);
-            if (string.Equals(wanted, played, StringComparison.Ordinal))
+            bool returning = _returns.Remove(scope, out float back);
+            if (!returning && string.Equals(wanted, played, StringComparison.Ordinal))
             {
                 continue;
             }
+
+            float blend = returning ? back : over;
 
             BoundPlayable? playable = null;
             if (string.IsNullOrEmpty(wanted))
@@ -322,12 +414,12 @@ internal sealed class GraphCharacter : Character
 
             if (playable is null)
             {
-                Instance.Stop(scope, over);
+                Instance.Stop(scope, blend);
                 continue;
             }
 
             _playedScales |= playable.ScalesJoints;
-            Instance.Play(scope, playable.Playable, over);
+            Instance.Play(scope, playable.Playable, blend);
         }
     }
 
@@ -353,6 +445,57 @@ internal sealed class GraphCharacter : Character
             RigTarget placed = new(position, rotation, target.HasRotation, target.Weight);
             inputs.SetTarget(name, in placed);
         }
+    }
+
+    private void Hold(string scope, string path, object owner)
+    {
+        _held[scope] = new HeldScope(owner, path);
+        _returns.Remove(scope);
+        if (Logic is not null && Logic.IsMachineScope(scope))
+        {
+            Logic.Hold(scope);
+        }
+    }
+
+    /// <summary>Gives the character the tags the timelines hold on it this frame, and takes off those they no longer hold.</summary>
+    private void TakeCuedTags()
+    {
+        foreach (Tag tag in _cuedTags)
+        {
+            if (!Cue.Tags.Contains(tag))
+            {
+                Instance.RemoveTag(tag);
+            }
+        }
+
+        _cuedTags.Clear();
+        foreach (Tag tag in Cue.Tags)
+        {
+            Instance.AddTag(tag);
+            _cuedTags.Add(tag);
+        }
+    }
+
+    /// <summary>Gives the procedural nodes the timelines' places and warp windows, over the game's targets of the same names.</summary>
+    private void TakeCuedTargets()
+    {
+        ProceduralInputs inputs = Instance.Inputs;
+        foreach ((string name, AnimationTarget target) in Cue.Targets)
+        {
+            Vector3 position = inputs.ToSkeleton(target.Position);
+            Quaternion rotation = Quaternion.Identity;
+            if (target.HasRotation)
+            {
+                rotation = inputs.ToSkeleton(target.Rotation);
+            }
+
+            RigTarget placed = new(position, rotation, target.HasRotation, target.Weight);
+            inputs.SetTarget(name, in placed);
+        }
+
+        List<OpenWarp> warps = Instance.TimelineWarps;
+        warps.Clear();
+        warps.AddRange(Cue.Warps);
     }
 
     private void SetParameters(in AnimationParameters parameters)

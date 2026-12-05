@@ -9,6 +9,7 @@ using FlickerVoid.Engine.Animation.Graphs.Nodes;
 using FlickerVoid.Engine.Animation.Logic;
 using FlickerVoid.Engine.Animation.Serialization;
 using FlickerVoid.Engine.Animation.Skeletons;
+using FlickerVoid.Engine.Animation.Timelines;
 using FlickerVoid.Engine.Creations;
 using FlickerVoid.Engine.Gameplay.Conditions;
 using FlickerVoid.Engine.Rendering.Meshes;
@@ -62,6 +63,7 @@ public static class AnimationGameExtensions
             Events = game.Events,
             Ground = () => game.Services.GetService<IGroundProbe>(),
             Facts = game.Facts,
+            Services = game.Services,
             Logger = logger,
         };
         game.FrameSystems.Add(animation);
@@ -115,6 +117,12 @@ public static class AnimationGameExtensions
         game.Data.RegisterDerived<Condition, ParameterCondition>("parameter");
         game.Data.RegisterDerived<Condition, AnimationTagCondition>("animationTag");
         game.Data.RegisterDerived<Condition, StateDoneCondition>("stateDone");
+        game.Data.RegisterDerived<TimelineClip, PlayClip>("play");
+        game.Data.RegisterDerived<TimelineClip, WarpClip>("warp");
+        game.Data.RegisterDerived<TimelineClip, LookClip>("look");
+        game.Data.RegisterDerived<TimelineClip, ReachClip>("reach");
+        game.Data.RegisterDerived<TimelineClip, AttachClip>("attach");
+        game.Data.RegisterDerived<TimelineClip, SoundClip>("sound");
         game.Schemas.AddFile("anim", PoseGraphFile.Extension, () => game.Data.Options.GetTypeInfo(typeof(PoseGraphFile)));
     }
 }

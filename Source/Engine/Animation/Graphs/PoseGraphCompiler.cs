@@ -1,6 +1,7 @@
 using FlickerVoid.Engine.Animation.Graphs.Nodes;
 using FlickerVoid.Engine.Animation.Logic;
 using FlickerVoid.Engine.Animation.Skeletons;
+using FlickerVoid.Engine.Animation.Timelines;
 
 namespace FlickerVoid.Engine.Animation.Graphs;
 
@@ -83,7 +84,19 @@ internal sealed class PoseGraphCompiler(PoseGraphFile file, Body body, IAnimatio
             ScalesJoints = context.ScalesJoints,
             Machines = CompileMachines(),
             SetupParameters = new Dictionary<string, SetupParameter>(file.Parameters, StringComparer.Ordinal),
+            Timelines = CompileTimelines(),
         };
+    }
+
+    private Dictionary<string, Timeline> CompileTimelines()
+    {
+        Dictionary<string, Timeline> timelines = new(StringComparer.Ordinal);
+        foreach ((string name, TimelineFile timeline) in file.Timelines)
+        {
+            timelines[name] = Timeline.Compile(name, timeline, file.Scopes);
+        }
+
+        return timelines;
     }
 
     private StateMachine[] CompileMachines()

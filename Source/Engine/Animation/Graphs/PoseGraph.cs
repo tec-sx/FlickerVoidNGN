@@ -1,6 +1,8 @@
 using FlickerVoid.Engine.Animation.Logic;
 using FlickerVoid.Engine.Animation.Skeletons;
 
+using FlickerVoid.Engine.Animation.Timelines;
+
 namespace FlickerVoid.Engine.Animation.Graphs;
 
 /// <summary>
@@ -35,6 +37,9 @@ public sealed class PoseGraph
 
     /// <summary>The setup's own parameters, with their defaults and bindings.</summary>
     public IReadOnlyDictionary<string, SetupParameter> SetupParameters { get; init; } = new Dictionary<string, SetupParameter>();
+
+    /// <summary>The setup's timelines, checked, by name.</summary>
+    public IReadOnlyDictionary<string, Timeline> Timelines { get; init; } = new Dictionary<string, Timeline>();
 
     /// <summary>The pose nodes in the order they run, each once; a fused chain of blends is one node.</summary>
     internal IReadOnlyList<GraphNode> Schedule => Order.Select(node => Nodes[node]).ToArray();

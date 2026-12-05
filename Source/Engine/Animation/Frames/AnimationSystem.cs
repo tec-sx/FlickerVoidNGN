@@ -13,6 +13,8 @@ using FlickerVoid.Engine.Animation.Logic;
 using FlickerVoid.Engine.Animation.Procedural;
 using FlickerVoid.Engine.Animation.Skeletons;
 using FlickerVoid.Engine.Animation.Sockets;
+using FlickerVoid.Engine.Animation.Timelines;
+using FlickerVoid.Engine.Gameplay.Conditions;
 using FlickerVoid.Engine.Gameplay.Facts;
 using FlickerVoid.Engine.Rendering.Extraction;
 using FlickerVoid.Engine.Rendering.Meshes;
@@ -62,9 +64,12 @@ public sealed class AnimationSystem : ISystem<GameTime>
     private readonly Dictionary<string, Entity> _byName = new(StringComparer.Ordinal);
     private readonly Dictionary<int, (string Name, int Named)> _missed = [];
     private readonly Dictionary<int, List<AnimationImpulse>> _impulses = [];
-    private readonly List<int> _unclaimed = [];
+    private readonly List<int> _unclaimedImpulses = [];
     private readonly Dictionary<int, SavedAnimation> _restores = [];
+    private readonly List<(GraphCharacter Character, int Frame)> _unclaimed = [];
     private AnimationLibrary? _library;
+    private TimelinePlayer? _timelines;
+    private IFactDatabase? _ownFacts;
     private LogicSources? _logic;
     private EventBus? _bus;
     private int _frame;
@@ -120,6 +125,14 @@ public sealed class AnimationSystem : ISystem<GameTime>
     public Func<IGroundProbe?>? Ground { get; init; }
 
     public ILogger Logger { get; init; } = NullLogger.Instance;
+
+    /// <summary>The game's services, which the effects of timelines' events find what they act on through.</summary>
+    public IServiceProvider? Services { get; init; }
+
+    /// <summary>The game's facts, or an empty set of the system's own.</summary>
+    private IFactDatabase FactsOrOwn => Facts ?? (_ownFacts ??= new FactDatabase(new FactSettings()));
+
+    private TimelinePlayer Timelines => _timelines ??= new TimelinePlayer(_world, FindCharacter) { Events = _bus, Logger = Logger };
 
     public void Initialize()
     {
@@ -177,6 +190,8 @@ public sealed class AnimationSystem : ISystem<GameTime>
         Palette.Begin();
         _gathered.Clear();
         AnimationLibrary? library = FindLibrary();
+        Timelines.Step(seconds);
+        ReleaseUnclaimed();
         if (library is not null)
         {
             GatherMeshes gatherMeshes = new(this, library, seconds);
@@ -206,12 +221,39 @@ public sealed class AnimationSystem : ISystem<GameTime>
         return null;
     }
 
+    /// <summary>
+    /// Plays the timeline of the character's setup on it from the next frame its character is known, bound to
+    /// <paramref name="target"/> where a binding takes what it is played toward and to <paramref name="given"/> by binding name; what
+    /// the character played before is cut first, and a timeline that can't be cut keeps playing in place of the new one.
+    /// </summary>
+    public void PlayTimeline(Entity player, string timeline, Entity target = default, IReadOnlyDictionary<string, Entity>? given = null)
+    {
+        TimelineRequest request = new(player, timeline, target, given);
+        Timelines.Request(request);
+    }
+
+    /// <summary>The timeline the character plays now, or null.</summary>
+    public TimelinePlay? FindTimeline(Entity player) => Timelines.Find(player);
+
+    /// <summary>Cuts short the timeline the character plays, as its clips blend out; false when it plays none or it can't be cut now.</summary>
+    public bool CutTimeline(Entity player) => Timelines.Cut(player);
+
+    /// <summary>Ends the timeline the character plays, whether or not it can be cut, as a timeline that holds is ended.</summary>
+    public void StopTimeline(Entity player) => Timelines.Stop(player);
+
+    /// <summary>Calls <paramref name="done"/> once the timeline ends, unless <see cref="CancelTimelineWaits"/> is called for its owner first.</summary>
+    public void WhenTimelineEnds(object owner, TimelinePlay play, Action done) => Timelines.WhenEnded(owner, play, done);
+
+    public void CancelTimelineWaits(object owner) => Timelines.CancelWaits(owner);
+
     /// <summary>What the entity's character plays and its logic, as a save keeps them; null for an entity no setup poses.</summary>
     public SavedAnimation? Save(Entity entity)
     {
         if (_characters.TryGetValue(entity.Id, out Character? character) && character is GraphCharacter graph && graph.Entity == entity)
         {
-            return graph.Save();
+            SavedAnimation saved = graph.Save();
+            saved.Timeline = Timelines.Save(entity);
+            return saved;
         }
 
         return null;
@@ -221,6 +263,10 @@ public sealed class AnimationSystem : ISystem<GameTime>
     public void Restore(Entity entity, SavedAnimation saved)
     {
         _restores[entity.Id] = saved;
+        if (saved.Timeline is { } timeline)
+        {
+            Timelines.Restore(entity, timeline);
+        }
     }
 
     /// <summary>The setup the entity's character plays, or null for an entity no animator poses.</summary>
@@ -304,6 +350,10 @@ public sealed class AnimationSystem : ISystem<GameTime>
         if (_restores.Remove(entity.Id, out SavedAnimation? saved))
         {
             character.Restore(saved);
+            if (character.HasUnclaimed)
+            {
+                _unclaimed.Add((character, _frame));
+            }
         }
 
         character.Prepare(in animator, hasParameters, in parameters, in transform, hasTargets, in targets, seconds);
@@ -440,7 +490,7 @@ public sealed class AnimationSystem : ISystem<GameTime>
         }
 
         IReadOnlyList<string> motions = file?.Motions ?? [];
-        _logic ??= new LogicSources(_world, Facts ?? new FactDatabase(new FactSettings()), Bindings);
+        _logic ??= new LogicSources(_world, FactsOrOwn, Bindings);
         GraphCharacter made = new(entity, mesh, in animator, setup, rig, motions, _logic, library.Version);
         _characters[entity.Id] = made;
         return made;
@@ -465,16 +515,16 @@ public sealed class AnimationSystem : ISystem<GameTime>
         }
 
         // Impulses for an entity no animator poses go nowhere.
-        _unclaimed.Clear();
+        _unclaimedImpulses.Clear();
         foreach (int entity in _impulses.Keys)
         {
             if (!_characters.ContainsKey(entity))
             {
-                _unclaimed.Add(entity);
+                _unclaimedImpulses.Add(entity);
             }
         }
 
-        foreach (int entity in _unclaimed)
+        foreach (int entity in _unclaimedImpulses)
         {
             _impulses.Remove(entity);
         }
@@ -524,9 +574,100 @@ public sealed class AnimationSystem : ISystem<GameTime>
             }
         }
 
+        CollectTimelines();
         Send();
+        ApplyTimelineEffects();
         PlaceSockets placeSockets = new(this);
         _world.InlineEntityQuery<PlaceSockets, SocketAttachment, Transform>(in Sockets, ref placeSockets);
+        PlaceAttachments();
+    }
+
+    /// <summary>The character of the entity, posed or held, or null.</summary>
+    private Character? FindCharacter(Entity entity)
+    {
+        if (_characters.TryGetValue(entity.Id, out Character? character) && character.Entity == entity)
+        {
+            return character;
+        }
+
+        return null;
+    }
+
+    /// <summary>Gives back, a frame after a load, the scopes it left held for timelines that did not come back to claim them.</summary>
+    private void ReleaseUnclaimed()
+    {
+        for (int index = _unclaimed.Count - 1; index >= 0; index--)
+        {
+            (GraphCharacter character, int frame) = _unclaimed[index];
+            if (frame < _frame - 1)
+            {
+                character.ReleaseUnclaimed();
+                _unclaimed.RemoveAt(index);
+            }
+        }
+    }
+
+    /// <summary>Adds the events the timelines passed this frame to the characters' own, and sends the sounds they asked for.</summary>
+    private void CollectTimelines()
+    {
+        if (Events is null || _timelines is null)
+        {
+            return;
+        }
+
+        foreach (PassedTimelineEvent passed in _timelines.Passed)
+        {
+            _events.Add(new PendingEvent(passed.Event, _events.Count));
+        }
+
+        foreach (AnimationSound sound in _timelines.Sounds)
+        {
+            Events.Send(in sound);
+        }
+    }
+
+    /// <summary>Applies the effects of the timelines' events passed this frame, the player acting on the lane's entity.</summary>
+    private void ApplyTimelineEffects()
+    {
+        if (_timelines is null)
+        {
+            return;
+        }
+
+        foreach (PassedTimelineEvent passed in _timelines.Passed)
+        {
+            List<Effect> effects = passed.Moment.Effects;
+            if (effects.Count == 0)
+            {
+                continue;
+            }
+
+            WorldEntityView instigator = new(_world, passed.Player);
+            WorldEntityView target = new(_world, passed.Event.Character);
+            ConditionContext context = new(FactsOrOwn) { Instigator = instigator, Target = target, Services = Services };
+            foreach (Effect effect in effects)
+            {
+                effect.Apply(context);
+            }
+        }
+    }
+
+    /// <summary>Puts what the timelines hang on characters' joints in place, as the characters were posed this frame.</summary>
+    private void PlaceAttachments()
+    {
+        if (_timelines is null)
+        {
+            return;
+        }
+
+        foreach (TimelineAttachment attachment in _timelines.Attachments)
+        {
+            if (_world.IsAlive(attachment.Item) && _world.Has<Transform>(attachment.Item))
+            {
+                ref Transform transform = ref _world.Get<Transform>(attachment.Item);
+                HangOn(attachment.Carrier, attachment.Socket, attachment.Offset, attachment.Rotation, ref transform);
+            }
+        }
     }
 
     /// <summary>
@@ -615,16 +756,21 @@ public sealed class AnimationSystem : ISystem<GameTime>
     private void Place(Entity entity, ref SocketAttachment socket, ref Transform transform)
     {
         Entity target = FindTarget(entity, in socket);
-        if (target == Entity.Null
-            || !_characters.TryGetValue(target.Id, out Character? character)
-            || character.Entity != target
+        HangOn(target, socket.Socket, socket.Offset, socket.Rotation, ref transform);
+    }
+
+    /// <summary>Puts a transform on the joint of the carrier's character as it was posed this frame, by an offset and a turn; one whose character wasn't posed stays.</summary>
+    private void HangOn(Entity carrierEntity, string socket, Vector3 offsetBy, Quaternion turnedBy, ref Transform transform)
+    {
+        if (carrierEntity == Entity.Null
+            || FindCharacter(carrierEntity) is not { } character
             || character.Frame != _frame
-            || !_world.TryGet(target, out Transform carrier))
+            || !_world.TryGet(carrierEntity, out Transform carrier))
         {
             return;
         }
 
-        int joint = character.Binding.Skeleton.Find(socket.Socket);
+        int joint = character.Binding.Skeleton.Find(socket);
         if (joint < 0)
         {
             return;
@@ -635,8 +781,8 @@ public sealed class AnimationSystem : ISystem<GameTime>
         Vector3 turned = Vector3.Transform(scaled, carrier.Rotation);
         Quaternion jointRotation = carrier.Rotation * placed.Rotation;
         Quaternion rotation = Quaternion.Normalize(jointRotation);
-        Vector3 offset = Vector3.Transform(socket.Offset, rotation);
-        Quaternion hung = rotation * socket.Rotation;
+        Vector3 offset = Vector3.Transform(offsetBy, rotation);
+        Quaternion hung = rotation * turnedBy;
         transform.Position = carrier.Position + turned + offset;
         transform.Rotation = Quaternion.Normalize(hung);
     }
