@@ -33,6 +33,7 @@ public sealed partial class InteractionSystem : BaseSystem<World, GameTime>
 {
     private static readonly QueryDescription Interactables = new QueryDescription().WithAll<ActiveInteractable>();
     private static readonly QueryDescription Interactors = new QueryDescription().WithAll<ActiveInteractor>();
+    private static readonly QueryDescription Unseen = new QueryDescription().WithAll<Interactor>().WithNone<ActiveInteractor>();
     private static readonly QueryDescription Named = new QueryDescription().WithAll<EntityName>();
 
     private readonly EventBus _events;
@@ -40,6 +41,7 @@ public sealed partial class InteractionSystem : BaseSystem<World, GameTime>
     private readonly IServiceRegistry _services;
     private readonly ILogger<InteractionSystem> _logger;
     private readonly List<Entity> _interactors = [];
+    private readonly List<Entity> _unseen = [];
     private readonly List<Entity> _interactables = [];
     private readonly List<Vector3> _interactorPositions = [];
     private bool _factsChanged;
@@ -150,6 +152,7 @@ public sealed partial class InteractionSystem : BaseSystem<World, GameTime>
     {
         float seconds = (float)t.Elapsed.TotalSeconds;
         _clock += seconds;
+        ActivateUnseenInteractors();
         UpdateInteractables(seconds);
 
         _interactors.Clear();
@@ -297,6 +300,8 @@ public sealed partial class InteractionSystem : BaseSystem<World, GameTime>
         {
             return;
         }
+
+        EnsureActive(interactor);
 
         if (!IsInteractable(target))
         {

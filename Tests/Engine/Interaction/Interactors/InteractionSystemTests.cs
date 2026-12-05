@@ -4,6 +4,7 @@ using FlickerVoid.Engine.Gameplay.Tags;
 using FlickerVoid.Engine.Interaction.Interactables;
 using FlickerVoid.Engine.Interaction.Interactors;
 using FlickerVoid.Engine.Platform.Input;
+using FlickerVoid.Engine.Runtime.Components;
 
 namespace FlickerVoid.Engine.Interaction.Tests.Interactors;
 
@@ -74,6 +75,21 @@ public sealed class InteractionSystemTests : IDisposable
         offers[0].Available.Should().BeFalse();
         offers[0].LockedReason.Text.Should().Be("Needs a key");
         offers[1].CanExecute.Should().BeTrue();
+    }
+
+    [Fact]
+    public void AnInteractorMadeInCodeWhilePlayingIsFocusedAndUsedLikeASpawnedOne()
+    {
+        _builder.WithFile("Lever.fvdata", Lever).Build();
+        string lever = """{ "name": "Lever", "components": { "transform": { "position": [1, 0, 0] }, "interactable": { "definition": "Lever.fvdata" } } }""";
+        Entity target = _builder.Spawn(lever)[0];
+        Entity hero = _builder.Game.World.Create(new Transform(), new Interactor { Reach = 2 });
+        List<InteractionActionEvent> actions = _builder.Collect<InteractionActionEvent>();
+
+        _builder.Send(new FocusCommand(hero, target));
+        _builder.Send(new InteractionInput(hero, Use, InputPhase.Pressed));
+
+        actions.Should().ContainSingle().Which.Should().Be(new InteractionActionEvent(hero, target, Pull));
     }
 
     [Fact]

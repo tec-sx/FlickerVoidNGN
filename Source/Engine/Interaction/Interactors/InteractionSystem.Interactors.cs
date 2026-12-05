@@ -334,4 +334,23 @@ public sealed partial class InteractionSystem
         active = null;
         return World.IsAlive(interactor) && World.TryGet(interactor, out active) && active is not null;
     }
+
+    /// <summary>Activates an interactor made in code while playing, which the lifecycle never saw; outside queries only.</summary>
+    private void EnsureActive(Entity interactor)
+    {
+        if (World.IsAlive(interactor) && World.TryGet(interactor, out Interactor found) && !World.Has<ActiveInteractor>(interactor))
+        {
+            ActivateInteractor(interactor, found);
+        }
+    }
+
+    private void ActivateUnseenInteractors()
+    {
+        _unseen.Clear();
+        World.Query(in Unseen, (Entity entity) => _unseen.Add(entity));
+        foreach (Entity interactor in _unseen)
+        {
+            EnsureActive(interactor);
+        }
+    }
 }

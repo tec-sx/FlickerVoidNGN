@@ -62,6 +62,7 @@ public sealed partial class InteractionSystem
 
         if (input.Phase == InputPhase.Pressed)
         {
+            EnsureActive(interactor);
             Debug.RecordInput(interactor, input.Input, _clock);
             Begin(interactor, input.Input);
         }
