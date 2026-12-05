@@ -4,7 +4,7 @@ using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Compression;
 using FlickerVoid.Engine.Animation.Skeletons;
 
-namespace FlickerVoid.Editor.Assets.Tests.Clips;
+namespace FlickerVoid.Engine.Animation.Tests.Clips;
 
 /// <summary>Builds clips of a pair of feet stepping: each foot on the ground for some frames, lifted for the rest.</summary>
 internal sealed class ClipFootstepsTestsBuilder

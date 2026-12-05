@@ -1,8 +1,7 @@
-using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Poses;
 using FlickerVoid.Engine.Animation.Skeletons;
 
-namespace FlickerVoid.Editor.Assets.Clips;
+namespace FlickerVoid.Engine.Animation.Clips;
 
 /// <summary>
 /// Measures when a built clip's feet are planted, for the playback dock's Footsteps lane: a foot is down while it is within a

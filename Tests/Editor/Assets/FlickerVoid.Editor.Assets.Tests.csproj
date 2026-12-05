@@ -4,6 +4,9 @@
     <ProjectReference Include="../../../Source/Tools/Builder/FlickerVoid.Tools.Builder.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="../../Engine/Animation/Clips/ClipFootstepsTestsBuilder.cs" Link="Shared/ClipFootstepsTestsBuilder.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <None Include="../../../Source/Engine/Animation/Content/*.fvskeleton" Link="Content/Engine/Animation/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

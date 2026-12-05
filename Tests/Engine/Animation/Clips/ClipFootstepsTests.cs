@@ -1,7 +1,6 @@
-using FlickerVoid.Editor.Assets.Clips;
 using FlickerVoid.Engine.Animation.Clips;
 
-namespace FlickerVoid.Editor.Assets.Tests.Clips;
+namespace FlickerVoid.Engine.Animation.Tests.Clips;
 
 public sealed class ClipFootstepsTests
 {
