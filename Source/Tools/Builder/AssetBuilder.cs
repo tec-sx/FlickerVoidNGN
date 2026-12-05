@@ -37,7 +37,7 @@ public sealed class AssetBuilder(IReadOnlyList<IAssetImporter> importers)
         {
             IAssetImporter importer = FindImporter(path);
             cache.Entries.TryGetValue(path, out BuildCacheEntry? previous);
-            if (IsUpToDate(previous, importer, source, output, path))
+            if (IsUpToDate(previous, importer, source, output, path, sourcePaths))
             {
                 skipped.Add(path);
             }
@@ -51,7 +51,7 @@ public sealed class AssetBuilder(IReadOnlyList<IAssetImporter> importers)
         {
             (string path, IAssetImporter importer, BuildCacheEntry? previous) = stale[index];
             building?.Invoke(path, index, stale.Count);
-            BuildFailure? failure = BuildFile(importer, previous, source, output, path, cache);
+            BuildFailure? failure = BuildFile(importer, previous, source, output, path, cache, sourcePaths);
             if (failure is null)
             {
                 built.Add(path);
@@ -118,7 +118,7 @@ public sealed class AssetBuilder(IReadOnlyList<IAssetImporter> importers)
         return paths;
     }
 
-    private static bool IsUpToDate(BuildCacheEntry? previous, IAssetImporter importer, string source, string output, string path)
+    private static bool IsUpToDate(BuildCacheEntry? previous, IAssetImporter importer, string source, string output, string path, List<string> sources)
     {
         if (previous is null || previous.Importer != importer.Name)
         {
@@ -134,12 +134,12 @@ public sealed class AssetBuilder(IReadOnlyList<IAssetImporter> importers)
             }
         }
 
-        string hash = BuildCache.ComputeHash(importer, source, path, previous.Dependencies);
+        string hash = BuildCache.ComputeHash(importer, source, path, previous.Dependencies, sources);
         return hash == previous.Hash;
     }
 
     /// <summary>Imports one file; a failure keeps its last outputs and leaves it to be built again next time.</summary>
-    private static BuildFailure? BuildFile(IAssetImporter importer, BuildCacheEntry? previous, string source, string output, string path, BuildCache cache)
+    private static BuildFailure? BuildFile(IAssetImporter importer, BuildCacheEntry? previous, string source, string output, string path, BuildCache cache, List<string> sources)
     {
         AssetImportContext context = new(source, output, path);
         try
@@ -165,7 +165,7 @@ public sealed class AssetBuilder(IReadOnlyList<IAssetImporter> importers)
 
         List<string> dependencies = [.. context.Dependencies.Order(StringComparer.Ordinal)];
         List<string> outputs = [.. context.Outputs.Order(StringComparer.Ordinal)];
-        string hash = BuildCache.ComputeHash(importer, source, path, dependencies);
+        string hash = BuildCache.ComputeHash(importer, source, path, dependencies, sources);
         BuildCacheEntry entry = new(importer.Name, hash, dependencies, outputs);
         cache.Set(path, entry);
         return null;

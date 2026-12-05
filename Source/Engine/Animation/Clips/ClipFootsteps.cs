@@ -15,7 +15,8 @@ public static class ClipFootsteps
     /// <summary>How far into the clip its last frame is sampled, so a looping clip does not come round to its first.</summary>
     private const float LastFrameShare = 0.99999f;
 
-    private static readonly (string Joint, string Side)[] Feet = [("foot_l", "Left"), ("foot_r", "Right")];
+    /// <summary>Each side's foot by the names it goes by: the UE5 Mannequin's and the prototypes', then Mixamo's.</summary>
+    private static readonly (string[] Joints, string Side)[] Feet = [(["foot_l", "LeftFoot"], "Left"), (["foot_r", "RightFoot"], "Right")];
 
     /// <summary>Each foot's times on the ground in time order, the left foot's first.</summary>
     public static IReadOnlyList<ClipFootstep> Measure(Clip clip)
@@ -25,7 +26,7 @@ public static class ClipFootsteps
         bool any = false;
         for (int foot = 0; foot < Feet.Length; foot++)
         {
-            feet[foot] = Array.IndexOf(clip.Joints, Feet[foot].Joint);
+            feet[foot] = FindFoot(clip, Feet[foot].Joints);
             any |= feet[foot] >= 0;
         }
 
@@ -44,6 +45,20 @@ public static class ClipFootsteps
         }
 
         return steps;
+    }
+
+    private static int FindFoot(Clip clip, string[] names)
+    {
+        foreach (string name in names)
+        {
+            int joint = Array.IndexOf(clip.Joints, name);
+            if (joint >= 0)
+            {
+                return joint;
+            }
+        }
+
+        return -1;
     }
 
     private static float[,] SampleHeights(Clip clip, int[] feet)

@@ -95,9 +95,9 @@ public sealed class ClipImporter : IAssetImporter
         string root = context.GetSourceFullPath("");
         string[] presets = Directory.GetFiles(root, "*" + CompressionPresetFile.Extension, SearchOption.AllDirectories);
         Array.Sort(presets, StringComparer.Ordinal);
+        context.AddDependencyOnEvery(CompressionPresetFile.Extension);
         foreach (string fullPath in presets)
         {
-            context.AddDependency(fullPath);
             CompressionPresetFile preset = ReadJson(fullPath, AnimationJsonContext.Default.CompressionPresetFile);
             if (preset.AppliesToClip(context.SourcePath, file.Tags))
             {

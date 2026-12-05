@@ -65,8 +65,9 @@ public sealed class ModelImporter : IAssetImporter
             return model;
         }
 
+        List<MeshPart> sources = NameUnnamed(model.Parts);
         HashSet<string> authored = [];
-        foreach (MeshPart part in model.Parts)
+        foreach (MeshPart part in sources)
         {
             if (MeshLods.ReadLevel(part.Nodes, out string name) > 0)
             {
@@ -74,21 +75,63 @@ public sealed class ModelImporter : IAssetImporter
             }
         }
 
-        List<MeshPart> parts = [.. model.Parts];
+        List<MeshPart> parts = [.. sources];
         for (int level = 1; level <= lods.Count; level++)
         {
-            foreach (MeshPart part in model.Parts)
+            foreach (MeshPart part in sources)
             {
                 int partLevel = MeshLods.ReadLevel(part.Nodes, out string name);
                 if (partLevel == 0 && !authored.Contains(name))
                 {
-                    MeshPart simplified = MeshSimplifier.Simplify(part, lods[level - 1], level);
+                    MeshPart simplified = Simplify(part, lods[level - 1], level);
                     parts.Add(simplified);
                 }
             }
         }
 
         return model with { Parts = parts };
+    }
+
+    /// <summary>The part simplified, or a build failure that says how to build meshoptimizer when its library is missing.</summary>
+    private static MeshPart Simplify(MeshPart part, float keep, int level)
+    {
+        try
+        {
+            return MeshSimplifier.Simplify(part, keep, level);
+        }
+        catch (DllNotFoundException exception)
+        {
+            throw new InvalidDataException("The model's levels of detail need meshoptimizer, which isn't built: run Source/Native/MeshOptimizer/build.ps1 or build.sh in the engine.", exception);
+        }
+    }
+
+    /// <summary>The parts, each whose node has no name named <c>Part</c> and its place, so its simplified levels take its place and no other's.</summary>
+    private static List<MeshPart> NameUnnamed(IReadOnlyList<MeshPart> parts)
+    {
+        List<MeshPart> named = new(parts.Count);
+        for (int index = 0; index < parts.Count; index++)
+        {
+            MeshPart part = parts[index];
+            if (part.Nodes.Count == 0 || part.Nodes[0].Length == 0)
+            {
+                List<string> nodes = [.. part.Nodes];
+                string name = $"Part{index}";
+                if (nodes.Count == 0)
+                {
+                    nodes.Add(name);
+                }
+                else
+                {
+                    nodes[0] = name;
+                }
+
+                part = part with { Nodes = nodes };
+            }
+
+            named.Add(part);
+        }
+
+        return named;
     }
 
     /// <summary>

@@ -612,7 +612,43 @@ internal sealed class BlendSpaceBuilder(string path, BlendSpaceFile file, IAnima
             markers[clip] = clipMarkers;
         }
 
+        KeepCommonMarkers(markers);
         return markers;
+    }
+
+    /// <summary>
+    /// Leaves the markers only of the clips with as many as most clips have (the fewer on a tie), so a phase falls on the same
+    /// plant in each; the others keep in step by time, as a clip without markers does.
+    /// </summary>
+    private static void KeepCommonMarkers(float[]?[] markers)
+    {
+        Dictionary<int, int> counts = [];
+        foreach (float[]? clipMarkers in markers)
+        {
+            if (clipMarkers is not null)
+            {
+                counts[clipMarkers.Length] = counts.GetValueOrDefault(clipMarkers.Length) + 1;
+            }
+        }
+
+        int common = 0;
+        int most = 0;
+        foreach ((int length, int clips) in counts)
+        {
+            if (clips > most || (clips == most && length < common))
+            {
+                common = length;
+                most = clips;
+            }
+        }
+
+        for (int clip = 0; clip < markers.Length; clip++)
+        {
+            if (markers[clip] is { } clipMarkers && clipMarkers.Length != common)
+            {
+                markers[clip] = null;
+            }
+        }
     }
 
     /// <summary>

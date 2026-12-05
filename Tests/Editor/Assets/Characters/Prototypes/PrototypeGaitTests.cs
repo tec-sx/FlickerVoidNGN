@@ -47,6 +47,38 @@ public sealed class PrototypeGaitTests
     }
 
     [Fact]
+    public void AFourLeggedWalkLandsHindLeftFrontLeftHindRightFrontRight()
+    {
+        PrototypeBody body = Build("Quadruped");
+        PrototypeTake walk = PrototypeGait.Make(body).Single(static take => take.Name == "Walk");
+        string[] feet = ["toe_l", "finger_l", "toe_r", "finger_r"];
+
+        int[] landings = [.. feet.Select(foot => FindLanding(body, walk, foot))];
+
+        int first = landings[0];
+        int[] after = [.. landings.Select(landing => (landing - first + walk.Frames.Count) % walk.Frames.Count)];
+        after.Should().BeInAscendingOrder("a walk goes round its legs on one side, then the other");
+    }
+
+    // The first frame the foot is down on after a frame it was lifted on.
+    private static int FindLanding(PrototypeBody body, PrototypeTake take, string foot)
+    {
+        int joint = body.Find(foot);
+        float ground = body.GetModelRest(joint).Y + 0.002f;
+        for (int frame = 1; frame < take.Frames.Count; frame++)
+        {
+            float before = PrototypeTestsBuilder.GetModelPosition(body, take.Frames[frame - 1], joint).Y;
+            float now = PrototypeTestsBuilder.GetModelPosition(body, take.Frames[frame], joint).Y;
+            if (before > ground && now <= ground)
+            {
+                return frame;
+            }
+        }
+
+        return 0;
+    }
+
+    [Fact]
     public void LongerLegsWalkFaster()
     {
         PrototypeBody short_ = new PrototypeTestsBuilder().Humanoid(height: 1.5f).Build();

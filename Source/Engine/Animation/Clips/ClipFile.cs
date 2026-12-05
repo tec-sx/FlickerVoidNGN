@@ -41,8 +41,11 @@ public sealed class ClipFile
     /// <summary>The windows in which a joint is bent toward a target.</summary>
     public List<ClipFileWarp> Warps { get; set; } = [];
 
-    /// <summary>The compression preset: <c>Body</c> (1 mm, the default), <c>Fine</c> (0.25 mm) or <c>Crowd</c> (4 mm).</summary>
-    public string Compression { get; set; } = CompressionSettings.Body.Name;
+    /// <summary>
+    /// The compression preset: <c>Body</c> (1 mm), <c>Fine</c> (0.25 mm), <c>Crowd</c> (4 mm) or a preset file; none, the default,
+    /// takes the first preset file that applies to the clip, else <c>Body</c>.
+    /// </summary>
+    public string Compression { get; set; } = "";
 
     /// <summary>Multipliers of the preset's tolerance by joint name, such as 0.5 for the head.</summary>
     public Dictionary<string, float> Joints { get; set; } = [];

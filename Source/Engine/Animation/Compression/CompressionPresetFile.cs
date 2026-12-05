@@ -19,6 +19,9 @@ public sealed class CompressionPresetFile
     private const float Millimetre = 0.001f;
     private const float Centimetre = 0.01f;
 
+    /// <summary>The nearest, in centimetres, points are measured at, so a leaf joint's turn is never left unmeasured.</summary>
+    private const float LeastMeasuredAt = 0.1f;
+
     [JsonPropertyName(JsonSchemas.SchemaProperty)]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Schema { get; set; }
@@ -29,7 +32,7 @@ public sealed class CompressionPresetFile
     /// <summary>How far, in millimetres, any joint's points may move from the source.</summary>
     public float LargestError { get; set; } = 1;
 
-    /// <summary>How far out from a joint, in centimetres, its points are measured at the least.</summary>
+    /// <summary>How far out from a joint, in centimetres, its points are measured at the least; never nearer than a millimetre.</summary>
     public float MeasuredAt { get; set; } = 3;
 
     /// <summary>The largest turn, in degrees, a joint may be off by; 0 for none.</summary>
@@ -61,13 +64,21 @@ public sealed class CompressionPresetFile
         {
             foreach (string joint in maskJoints(mask))
             {
-                joints[joint] = multiplier;
+                // A joint in masks that overlap keeps the tightest of their multipliers.
+                if (joints.TryGetValue(joint, out float earlier))
+                {
+                    joints[joint] = MathF.Min(earlier, multiplier);
+                }
+                else
+                {
+                    joints[joint] = multiplier;
+                }
             }
         }
 
         return new CompressionSettings(name, LargestError * Millimetre)
         {
-            PointDistance = MeasuredAt * Centimetre,
+            PointDistance = MathF.Max(MeasuredAt, LeastMeasuredAt) * Centimetre,
             Rotation = float.DegreesToRadians(Rotation),
             Rate = Rate,
             FoldRest = RemoveKeys,

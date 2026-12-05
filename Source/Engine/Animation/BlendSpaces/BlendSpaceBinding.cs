@@ -260,6 +260,7 @@ public sealed class BlendSpaceBinding
 
         if (moved < 0)
         {
+            wraps = -1;
             return moved + BlendSpace.UnsyncedTurn;
         }
 
@@ -299,7 +300,7 @@ public sealed class BlendSpaceBinding
         double endTurns = Math.Floor(end / duration);
         float wrappedStart = (float)(start - (startTurns * duration));
         float wrappedEnd = (float)(end - (endTurns * duration));
-        int passed = Math.Clamp((int)(endTurns - startTurns), 0, 2);
+        int passed = Math.Clamp((int)(endTurns - startTurns), -2, 2);
         span = new ClipSpan(wrappedStart, wrappedEnd, (float)(end - start), passed);
     }
 

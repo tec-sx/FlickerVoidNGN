@@ -81,8 +81,8 @@ public static class PrototypeGait
         AddLeg(body, legs, "thigh", "calf", "foot", contact, "_r", 0.5f);
         if (body.Settings.Kind != PrototypeKind.Humanoid)
         {
-            AddLeg(body, legs, "upperarm", "lowerarm", "hand", "finger", "_l", 0.25f);
-            AddLeg(body, legs, "upperarm", "lowerarm", "hand", "finger", "_r", 0.75f);
+            AddLeg(body, legs, "upperarm", "lowerarm", "hand", "finger", "_l", 0.75f);
+            AddLeg(body, legs, "upperarm", "lowerarm", "hand", "finger", "_r", 0.25f);
         }
 
         return [.. legs];
@@ -100,7 +100,8 @@ public static class PrototypeGait
         legs.Add(leg);
     }
 
-    // A walk's order: hind left, front left, hind right, front right, a quarter apart; two legs alternate.
+    // A walk's order: hind left, front left, hind right, front right, a quarter apart, as a leg ahead by a phase plants that much
+    // sooner, so the front left's 0.75 lands it a quarter after the hind left; two legs alternate.
     private static float[] Walk(PrototypeLeg[] legs)
     {
         float[] phases = new float[legs.Length];
