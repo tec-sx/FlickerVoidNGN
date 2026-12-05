@@ -139,7 +139,7 @@
               <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                 <PathIcon Classes="small faint" Data="{x:Static shell:LucideIcons.Person}" />
                 <TextBlock Text="{Binding PreviewTitle}" Classes="small" FontWeight="SemiBold" />
-                <TextBlock Text="{Binding $parent[UserControl].((setups:SetupEditorViewModel)DataContext).Place}" Classes="small faint" />
+                <TextBlock Text="{Binding $parent[UserControl].((setups:SetupEditorViewModel)DataContext).Place}" Classes="small faint" IsVisible="{Binding IsLive}" />
               </StackPanel>
             </DockPanel>
           </Border>

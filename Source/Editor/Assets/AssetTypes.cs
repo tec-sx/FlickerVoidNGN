@@ -18,6 +18,7 @@ using FlickerVoid.Engine.Props.Serialization;
 using FlickerVoid.Engine.Foliage;
 using FlickerVoid.Engine.Foliage.Serialization;
 using FlickerVoid.Engine.Animation.Characters;
+using FlickerVoid.Engine.Animation.Logic;
 using FlickerVoid.Engine.Vehicles;
 using FlickerVoid.Engine.Vehicles.Serialization;
 
@@ -94,6 +95,9 @@ public static class AssetTypes
     /// <summary>An animation setup: a character's states, pose graph and parameters.</summary>
     public static AssetType AnimationSetup { get; } = new("Animation", "Network", "#4FD67C", ".fvanim");
 
+    /// <summary>A motion map: what each motion plays for the tags a character holds, edited in the setup editor's Motion map view.</summary>
+    public static AssetType MotionMap { get; } = new("Motion Map", "Data", "#6FC9A4", MotionMapFile.Extension);
+
     public static AssetType Model { get; } = new("Model", "Model", "#4A9BBF", ".glb", ".gltf", ".fvmodel");
 
     public static AssetType Material { get; } = new("Material", "Materials", "#D8955A", ".fvmat")
@@ -169,7 +173,7 @@ public static class AssetTypes
     public static AssetType Project { get; } = new("Project", "Logo", "#E0A458", ".fvproject");
 
     /// <summary>Every type a file can have, in the order the browser's filter and New menu list them.</summary>
-    public static IReadOnlyList<AssetType> Files { get; } = [Other, Scene, Character, Vehicle, Building, Prop, Foliage, Clip, BlendSpace, Skeleton, Compression, AnimationSetup, Model, Material, Texture, Mood, Environment, Lens, Canvas, Shader, Data, Table, Flow, Music, Ambience, Sound, Audio, Mix, Code, Project];
+    public static IReadOnlyList<AssetType> Files { get; } = [Other, Scene, Character, Vehicle, Building, Prop, Foliage, Clip, BlendSpace, Skeleton, Compression, AnimationSetup, MotionMap, Model, Material, Texture, Mood, Environment, Lens, Canvas, Shader, Data, Table, Flow, Music, Ambience, Sound, Audio, Mix, Code, Project];
 
     /// <summary>What Import offers, each kind with the extensions its importer in the content build reads.</summary>
     public static IReadOnlyList<AssetImport> Imports { get; } =
@@ -185,7 +189,7 @@ public static class AssetTypes
         new("All", []),
         new("Scenes", [Scene, Character, Vehicle, Building, Prop, Foliage], Scene.Color),
         new("Art", [Model, Material, Texture, Canvas, Shader], Model.Color),
-        new("Animation", [Clip, BlendSpace, Skeleton, Compression, AnimationSetup], Clip.Color),
+        new("Animation", [Clip, BlendSpace, Skeleton, Compression, AnimationSetup, MotionMap], Clip.Color),
         new("Light", [Mood, Environment, Lens], Mood.Color),
         new("Sound", [Music, Ambience, Sound, Audio, Mix], Music.Color),
         new("Data", [Data, Table, Flow], Flow.Color),
