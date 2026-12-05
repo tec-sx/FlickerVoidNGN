@@ -3,6 +3,7 @@ using Arch.Core;
 using FlickerVoid.Editor.Core.Selection;
 using FlickerVoid.Editor.Core.Undo;
 using FlickerVoid.Engine.Animation;
+using FlickerVoid.Engine.Animation.Frames;
 using FlickerVoid.Engine.Flow;
 using FlickerVoid.Engine.Platform.Input;
 using FlickerVoid.Engine.Rendering;
@@ -145,6 +146,16 @@ public sealed partial class EditorScene : IDisposable
         GameTime time = default;
         _watcher.Update(in time);
         Game.Hierarchy.Update(Game.World);
+    }
+
+    /// <summary>
+    /// Poses the scene's characters, moving their animators on by <paramref name="seconds"/>; 0 holds them where they are. The
+    /// edited game runs no frame systems, so the viewport calls this each frame it draws.
+    /// </summary>
+    public void Animate(float seconds)
+    {
+        AnimationSystem? animation = Game.Services.GetService<AnimationSystem>();
+        animation?.Play(seconds);
     }
 
     /// <summary>Writes the world into the open scene file; false when the world has no scene file yet.</summary>

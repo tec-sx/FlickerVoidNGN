@@ -259,11 +259,21 @@ public sealed partial class ViewportViewModel : ObservableObject
         }
     }
 
-    /// <summary>Moves the camera by one frame of input over a viewport the given number of pixels high.</summary>
+    /// <summary>
+    /// Moves the camera by one frame of input over a viewport the given number of pixels high, and poses the scene's characters: the
+    /// Character Tool's plays on by the frame's seconds, the level's are held.
+    /// </summary>
     public void Update(in ViewportInput input, float seconds, int viewportHeight)
     {
         _controller.Apply(input, seconds, viewportHeight);
         Mode.Update();
+        float played = 0;
+        if (IsCharacter)
+        {
+            played = seconds;
+        }
+
+        Scene.Animate(played);
     }
 
     /// <summary>

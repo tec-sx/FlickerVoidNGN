@@ -150,6 +150,9 @@ public sealed partial class CharacterToolViewModel : ObservableObject
     [ObservableProperty]
     public partial string? PlayingTake { get; private set; }
 
+    /// <summary>Whether the take playing is one the clip picker previews, not the explorer's clip.</summary>
+    public bool IsPreviewingTake => !string.Equals(PlayingTake, _chosenTake, StringComparison.Ordinal);
+
     [RelayCommand]
     private void ChooseCategory(CharacterCategory category) => Category = category;
 

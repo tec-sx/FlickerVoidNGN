@@ -458,6 +458,13 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
+        // The explorer's clip again after a preview: the character goes back to the dock's time.
+        if (!tool.IsPreviewingTake && ClipDock is not null)
+        {
+            PoseAtClipTime();
+            return;
+        }
+
         World world = Viewport.Scene.Game.World;
         MeshAnimator animator = new() { Animation = tool.PlayingTake };
         world.Set(creator.Root, animator);
