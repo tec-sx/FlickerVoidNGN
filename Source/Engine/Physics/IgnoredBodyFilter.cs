@@ -2,12 +2,12 @@ using Jolt = JoltPhysicsSharp;
 
 namespace FlickerVoid.Engine.Physics;
 
-/// <summary>Lets queries pass through one body, such as the one a guard looks out from.</summary>
+/// <summary>Lets queries pass through some bodies, such as the one a guard looks out from or those an interactor's trace leaves out.</summary>
 internal sealed class IgnoredBodyFilter : Jolt.BodyFilter
 {
-    public Jolt.BodyID Ignored { get; set; } = Jolt.BodyID.Invalid;
+    public HashSet<Jolt.BodyID> Ignored { get; } = [];
 
-    protected override bool ShouldCollide(Jolt.BodyID bodyID) => bodyID != Ignored;
+    protected override bool ShouldCollide(Jolt.BodyID bodyID) => !Ignored.Contains(bodyID);
 
-    protected override bool ShouldCollideLocked(Jolt.Body body) => body.ID != Ignored;
+    protected override bool ShouldCollideLocked(Jolt.Body body) => !Ignored.Contains(body.ID);
 }

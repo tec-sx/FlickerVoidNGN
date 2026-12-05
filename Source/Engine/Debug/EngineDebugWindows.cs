@@ -2,6 +2,7 @@ using Arch.Core;
 
 using FlickerVoid.Engine.Animation.Frames;
 using FlickerVoid.Engine.Graphics.Devices;
+using FlickerVoid.Engine.Interaction.Interactors;
 using FlickerVoid.Engine.Rendering;
 using FlickerVoid.Engine.Rendering.Pipeline;
 using FlickerVoid.Engine.Runtime.Loop;
@@ -48,6 +49,22 @@ public static class EngineDebugWindows
         }
 
         AnimationWindow window = new(animation, renderer);
+        ui.Windows.Add(window);
+        return window;
+    }
+
+    /// <summary>
+    /// Adds Interaction (the watched interactor's candidates, occlusion, offers and last input, and its trace drawn over the game) to
+    /// the Engine menu and returns it; null when the game has no interaction.
+    /// </summary>
+    public static InteractionWindow? AddInteractionWindow(this DebugUi ui, Game game)
+    {
+        if (game.Services.GetService<InteractionSystem>() is not { } interaction)
+        {
+            return null;
+        }
+
+        InteractionWindow window = new(game.World, interaction);
         ui.Windows.Add(window);
         return window;
     }

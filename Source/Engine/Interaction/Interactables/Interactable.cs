@@ -12,4 +12,8 @@ public struct Interactable
     /// <summary>The <see cref="InteractableDefinition"/> data asset.</summary>
     [ContentFile(".fvdata", DataType = "interactable")]
     public string Definition { get; set; } = string.Empty;
+
+    /// <summary>Interactables, by name, kept suppressed until this one is completed, such as a door behind a lever.</summary>
+    [EntityReference]
+    public List<string> Dependencies { get; set; } = [];
 }

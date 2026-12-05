@@ -73,6 +73,55 @@ public sealed class PhysicsSystemTests : IDisposable
     }
 
     [Fact]
+    public void SphereCastsFindEveryBodyTheSphereMeetsNearestFirstPassingTheIgnored()
+    {
+        IReadOnlyList<Entity> entities = Spawn("""
+            { "name": "Hero", "components": {
+                "transform": {},
+                "rigidBody": { "kinematic": true, "collider": { "type": "box" } } } },
+            { "name": "Near", "components": {
+                "transform": { "position": [0.4, 0, 3] },
+                "rigidBody": { "kinematic": true, "collider": { "type": "box" } } } },
+            { "name": "Far", "components": {
+                "transform": { "position": [0, 0, 6] },
+                "staticBody": { "collider": { "type": "box" } } } },
+            { "name": "Aside", "components": {
+                "transform": { "position": [3, 0, 3] },
+                "staticBody": { "collider": { "type": "box" } } } }
+            """);
+        Step();
+        Ray ahead = new(Vector3.Zero, Vector3.UnitZ);
+        List<RayHit> hits = [];
+
+        _physics.SphereCast(ahead, 0.3f, 10, [entities[0]], hits);
+
+        hits.Select(hit => hit.Entity).Should().Equal(entities[1], entities[2]);
+        hits[0].Distance.Should().BeApproximately(2.2f, 0.05f);
+        hits[0].Point.Z.Should().BeApproximately(2.5f, 0.05f);
+    }
+
+    [Fact]
+    public void BoundsAreTheBoxABodyTakesUpInTheWorld()
+    {
+        IReadOnlyList<Entity> entities = Spawn("""
+            { "name": "Crate", "components": {
+                "transform": { "position": [2, 0.5, 0] },
+                "rigidBody": { "kinematic": true, "collider": { "type": "box", "size": [2, 1, 1] } } } },
+            { "name": "Ghost", "components": { "transform": {} } }
+            """);
+        Step();
+
+        bool found = _physics.TryGetBounds(entities[0], out Bounds crate);
+        bool none = _physics.TryGetBounds(entities[1], out _);
+
+        found.Should().BeTrue();
+        crate.Min.X.Should().BeApproximately(1, 0.05f);
+        crate.Max.X.Should().BeApproximately(3, 0.05f);
+        crate.Max.Y.Should().BeApproximately(1, 0.05f);
+        none.Should().BeFalse();
+    }
+
+    [Fact]
     public void RayCastsCanPassThroughTheBodyTheyStartIn()
     {
         IReadOnlyList<Entity> entities = Spawn("""

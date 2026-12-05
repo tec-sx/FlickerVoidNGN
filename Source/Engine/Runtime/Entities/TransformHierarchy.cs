@@ -66,6 +66,22 @@ public sealed class TransformHierarchy
         Set(world, child, attachment);
     }
 
+    /// <summary>The live parent the entity follows, found by name or nested by entity; false for an entity that follows none.</summary>
+    public static bool TryGetParent(World world, Entity child, out Entity parent)
+    {
+        parent = Entity.Null;
+        if (world.TryGet(child, out Attachment attachment) && world.IsAlive(attachment.Parent))
+        {
+            parent = attachment.Parent;
+        }
+        else if (world.TryGet(child, out NestedUnder nested) && world.IsAlive(nested.Parent))
+        {
+            parent = nested.Parent;
+        }
+
+        return parent != Entity.Null;
+    }
+
     /// <summary>Whether the entity follows a parent it found, so moving the parent moves it.</summary>
     public static bool IsAttached(World world, Entity entity) => world.Has<Attachment>(entity);
 
