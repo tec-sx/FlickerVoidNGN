@@ -31,7 +31,6 @@ internal sealed class TimelinePlayer(World world, Func<Entity, Character?> find)
 
     private readonly List<TimelinePlay> _plays = [];
     private readonly List<TimelineRequest> _requests = [];
-    private readonly List<TimelineRequest> _waiting = [];
     private readonly List<GraphCharacter> _cued = [];
     private readonly List<(object Owner, TimelinePlay Play, Action Done)> _waits = [];
     private readonly Dictionary<(Entity Entity, string Place), Entity> _children = [];
@@ -69,7 +68,7 @@ internal sealed class TimelinePlayer(World world, Func<Entity, Character?> find)
     /// <summary>Cuts short what the character plays, giving its scopes back as its clips blend out; false when it can't be cut or plays nothing.</summary>
     public bool Cut(Entity player)
     {
-        _requests.RemoveAll(request => request.Player == player);
+        Drop(player);
         if (Find(player) is not { } play || !play.CanBeCut)
         {
             return false;
@@ -82,17 +81,50 @@ internal sealed class TimelinePlayer(World world, Func<Entity, Character?> find)
     /// <summary>Ends what the character plays, whether or not it can be cut, as a held timeline ends.</summary>
     public void Stop(Entity player)
     {
-        _requests.RemoveAll(request => request.Player == player);
+        Drop(player);
         if (Find(player) is { } play)
         {
             End(play, cut: true);
         }
     }
 
-    /// <summary>Calls <paramref name="done"/> once the timeline ends, unless <see cref="CancelWaits"/> is called for its owner first.</summary>
-    public void WhenEnded(object owner, TimelinePlay play, Action done) => _waits.Add((owner, play, done));
+    /// <summary>
+    /// Has <paramref name="wait"/> told once the timeline of the name the character plays, or was asked to play, ends; at once
+    /// when it neither plays nor was asked to play it.
+    /// </summary>
+    public void WhenEnded(Entity player, string timeline, TimelineWait wait)
+    {
+        for (int index = _requests.Count - 1; index >= 0; index--)
+        {
+            TimelineRequest request = _requests[index];
+            if (request.Player == player && request.Timeline == timeline && request.Wait is null)
+            {
+                _requests[index] = request with { Wait = wait };
+                return;
+            }
+        }
 
-    public void CancelWaits(object owner) => _waits.RemoveAll(wait => ReferenceEquals(wait.Owner, owner));
+        if (Find(player) is { } play && play.Timeline.Name == timeline)
+        {
+            _waits.Add((wait.Owner, play, wait.Done));
+            return;
+        }
+
+        wait.Done();
+    }
+
+    public void CancelWaits(object owner)
+    {
+        _waits.RemoveAll(wait => Equals(wait.Owner, owner));
+        for (int index = 0; index < _requests.Count; index++)
+        {
+            TimelineRequest request = _requests[index];
+            if (request.Wait is { } wait && Equals(wait.Owner, owner))
+            {
+                _requests[index] = request with { Wait = null };
+            }
+        }
+    }
 
     /// <summary>Starts the timelines asked for whose players are known, then steps every timeline on by <paramref name="seconds"/>.</summary>
     public void Step(float seconds)
@@ -171,23 +203,26 @@ internal sealed class TimelinePlayer(World world, Func<Entity, Character?> find)
 
     private void Start()
     {
-        _waiting.Clear();
-        foreach (TimelineRequest request in _requests)
+        TimelineRequest[] requests = [.. _requests];
+        _requests.Clear();
+        foreach (TimelineRequest request in requests)
         {
             if (!world.IsAlive(request.Player))
             {
+                Refuse(request);
                 continue;
             }
 
             if (find(request.Player) is not GraphCharacter character)
             {
-                _waiting.Add(request);
+                _requests.Add(request);
                 continue;
             }
 
             if (!character.Setup.Graph.Timelines.TryGetValue(request.Timeline, out Timeline? timeline))
             {
                 Logger?.LogWarning("The setup {Setup} has no timeline {Timeline}.", character.SetupPath, request.Timeline);
+                Refuse(request);
                 continue;
             }
 
@@ -195,6 +230,7 @@ internal sealed class TimelinePlayer(World world, Func<Entity, Character?> find)
             {
                 if (!playing.CanBeCut && !request.Restored)
                 {
+                    Refuse(request);
                     continue;
                 }
 
@@ -205,11 +241,26 @@ internal sealed class TimelinePlayer(World world, Func<Entity, Character?> find)
             TimelinePlay play = new(timeline, entities, request.Time) { Restored = request.Restored, Started = request.Restored };
             play.PastCut = request.Restored && IsPastCut(timeline, request.Time);
             _plays.Add(play);
+            if (request.Wait is { } wait)
+            {
+                _waits.Add((wait.Owner, play, wait.Done));
+            }
         }
-
-        _requests.Clear();
-        _requests.AddRange(_waiting);
     }
+
+    /// <summary>Forgets the timelines asked for on the character that haven't started, telling whoever waits for them.</summary>
+    private void Drop(Entity player)
+    {
+        TimelineRequest[] dropped = [.. _requests.Where(request => request.Player == player)];
+        _requests.RemoveAll(request => request.Player == player);
+        foreach (TimelineRequest request in dropped)
+        {
+            Refuse(request);
+        }
+    }
+
+    /// <summary>Tells whoever waits for a timeline asked for that it won't play.</summary>
+    private static void Refuse(TimelineRequest request) => request.Wait?.Done();
 
     /// <summary>Whether the event after which the timeline can't be cut comes at or before <paramref name="time"/>.</summary>
     private static bool IsPastCut(Timeline timeline, float time)
@@ -646,7 +697,7 @@ internal sealed class TimelinePlayer(World world, Func<Entity, Character?> find)
         return found;
     }
 
-    private Entity FindNamed(string name)
+    public Entity FindNamed(string name)
     {
         Entity found = Entity.Null;
         world.Query(in Named, (Entity entity, ref EntityName named) =>

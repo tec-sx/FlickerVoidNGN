@@ -1,3 +1,4 @@
+using System.ComponentModel.Design;
 using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
@@ -11,10 +12,13 @@ using FlickerVoid.Engine.Animation.Frames;
 using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Animation.Logic;
 using FlickerVoid.Engine.Animation.Tests.Frames;
+using FlickerVoid.Engine.Animation.Scripting;
 using FlickerVoid.Engine.Animation.Timelines;
+using FlickerVoid.Engine.Flow.Graphs;
 using FlickerVoid.Engine.Gameplay.Conditions;
 using FlickerVoid.Engine.Gameplay.Facts;
 using FlickerVoid.Engine.Runtime.Components;
+using FlickerVoid.Engine.Runtime.Entities;
 
 namespace FlickerVoid.Engine.Animation.Tests.Timelines;
 
@@ -82,6 +86,17 @@ internal sealed class TimelineTestsBuilder : IDisposable
     public IReadOnlyList<AnimationSound> Sounds => _sounds;
 
     public IReadOnlyList<AnimationEvent> Events => _events;
+
+    /// <summary>The rules' context with the Hero acting on the Door and the system as a service.</summary>
+    public ConditionContext Context
+    {
+        get
+        {
+            ServiceContainer services = new();
+            services.AddService(typeof(AnimationSystem), System);
+            return new ConditionContext(Facts) { Instigator = new WorldEntityView(World, _hero), Target = new WorldEntityView(World, Door), Services = services };
+        }
+    }
 
     private static ClipOptions Once => new() { RootMotion = RootMotionMode.None, Loop = false };
 
@@ -163,6 +178,44 @@ internal sealed class TimelineTestsBuilder : IDisposable
         System.PlayTimeline(_hero, name, Door, given);
     }
 
+    public void Apply(Effect effect)
+    {
+        EffectList effects = new() { Effects = [effect] };
+        effects.Apply(Context);
+    }
+
+    /// <summary>Starts a run of the nodes, each wired from the one before, after a start node; the run is finished when it ends.</summary>
+    public FlowRun Run(params FlowNode[] nodes)
+    {
+        FlowGraph graph = CreateGraph(nodes);
+        FlowRun run = new(graph, Context);
+        run.Start();
+        return run;
+    }
+
+    /// <summary>Resumes a run of the nodes wired as <see cref="Run"/> wires them at the node <paramref name="active"/>, as a load does.</summary>
+    public FlowRun Resume(string active, params FlowNode[] nodes)
+    {
+        FlowGraph graph = CreateGraph(nodes);
+        FlowRun run = new(graph, Context);
+        run.Resume([active]);
+        return run;
+    }
+
+    public Entity WithShot(string name, params ShotTimelinePlay[] plays)
+    {
+        ShotTimelines timelines = new() { Plays = [.. plays] };
+        return World.Create(new EntityName(name), timelines);
+    }
+
+    /// <summary>Sends the event on the game's events and hands it out at once, as the director's are.</summary>
+    public void Send<T>(in T sent)
+        where T : struct
+    {
+        _system.Events.Send(in sent);
+        _system.Events.Dispatch();
+    }
+
     public void Play(float seconds, int frames = 1)
     {
         for (int frame = 0; frame < frames; frame++)
@@ -193,5 +246,27 @@ internal sealed class TimelineTestsBuilder : IDisposable
     {
         _built?.Dispose();
         _system.Dispose();
+    }
+
+    /// <summary>The nodes, named node0, node1 and so on, each wired from the one before, between a start and a finish node.</summary>
+    private static FlowGraph CreateGraph(FlowNode[] nodes)
+    {
+        FlowGraph graph = new();
+        Flow.Nodes.StartNode start = new() { Id = "start" };
+        graph.Nodes.Add(start);
+        string previous = start.Id;
+        for (int index = 0; index < nodes.Length; index++)
+        {
+            FlowNode node = nodes[index];
+            node.Id = $"node{index}";
+            graph.Nodes.Add(node);
+            graph.Links.Add(new FlowLink { From = previous, To = node.Id });
+            previous = node.Id;
+        }
+
+        Flow.Nodes.FinishNode finish = new() { Id = "finish" };
+        graph.Nodes.Add(finish);
+        graph.Links.Add(new FlowLink { From = previous, To = finish.Id });
+        return graph;
     }
 }

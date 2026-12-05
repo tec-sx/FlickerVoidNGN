@@ -3,6 +3,7 @@ using System.Numerics;
 using Arch.Core;
 using Arch.System;
 
+using FlickerVoid.Engine.Animation.Frames;
 using FlickerVoid.Engine.Audio.Mixing;
 using FlickerVoid.Engine.Audio.Spatial;
 using FlickerVoid.Engine.Rendering.Cameras;
@@ -21,7 +22,7 @@ namespace FlickerVoid.Engine.Audio.Sounds;
 /// The game's side of sound (a frame system and the <see cref="IAudioEngine"/> service): plays <c>sound</c> data assets as voices of
 /// its <see cref="Mixer"/>, keeps the 3D ones panned and faded from the listener (the first <see cref="AudioListener"/>, its ears
 /// turned with the camera; the camera itself without one), starts and stops <see cref="SoundEmitter"/>s with their entities, plays
-/// <see cref="PlaySoundCommand"/>s, follows the <see cref="AudioSettings"/>, dulls the ambience while the listener stands in an
+/// <see cref="PlaySoundCommand"/>s and the <see cref="AnimationSound"/>s animations ask for on their entities, follows the <see cref="AudioSettings"/>, dulls the ambience while the listener stands in an
 /// indoor volume, and holds the world's buses while the game is paused, leaving music and the interface playing.
 /// </summary>
 public sealed partial class AudioSystem : BaseSystem<World, GameTime>, IAudioEngine
@@ -67,6 +68,7 @@ public sealed partial class AudioSystem : BaseSystem<World, GameTime>, IAudioEng
         _random = random ?? new Random();
         Settings.Changed += HandleSettingsChanged;
         game.Events.Handle((in PlaySoundCommand command) => Play(in command));
+        game.Events.Handle((in AnimationSound sound) => Play(sound.Sound, sound.Entity));
         game.Lifecycle.OnActivate<SoundEmitter>(StartEmitter);
         game.Lifecycle.OnDeactivate<SoundEmitter>(StopEmitter);
     }

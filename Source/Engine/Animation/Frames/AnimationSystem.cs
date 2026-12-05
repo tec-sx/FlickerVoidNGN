@@ -11,9 +11,11 @@ using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Animation.Logic;
 using FlickerVoid.Engine.Animation.Procedural;
+using FlickerVoid.Engine.Animation.Scripting;
 using FlickerVoid.Engine.Animation.Skeletons;
 using FlickerVoid.Engine.Animation.Sockets;
 using FlickerVoid.Engine.Animation.Timelines;
+using FlickerVoid.Engine.Cameras.Directing;
 using FlickerVoid.Engine.Gameplay.Conditions;
 using FlickerVoid.Engine.Gameplay.Facts;
 using FlickerVoid.Engine.Rendering.Extraction;
@@ -111,7 +113,13 @@ public sealed class AnimationSystem : ISystem<GameTime>
         init
         {
             _bus = value;
-            value?.Handle<AnimationImpulse>(HandleImpulse);
+            if (value is not null)
+            {
+                value.Handle<AnimationImpulse>(HandleImpulse);
+                ShotTimelineStarter shots = new(_world, this);
+                value.Handle<ShotChangedEvent>(shots.HandleChanged);
+                value.Handle<ShotMarkerEvent>(shots.HandleMarker);
+            }
         }
     }
 
@@ -224,13 +232,18 @@ public sealed class AnimationSystem : ISystem<GameTime>
     /// <summary>
     /// Plays the timeline of the character's setup on it from the next frame its character is known, bound to
     /// <paramref name="target"/> where a binding takes what it is played toward and to <paramref name="given"/> by binding name; what
-    /// the character played before is cut first, and a timeline that can't be cut keeps playing in place of the new one.
+    /// the character played before is cut first, and a timeline that can't be cut keeps playing in place of the new one. The
+    /// <paramref name="wait"/> is told once it ends, or once it is refused (no such timeline, a timeline that can't be cut, a cut
+    /// or stop before it started), unless its owner's waits are cancelled first.
     /// </summary>
-    public void PlayTimeline(Entity player, string timeline, Entity target = default, IReadOnlyDictionary<string, Entity>? given = null)
+    public void PlayTimeline(Entity player, string timeline, Entity target = default, IReadOnlyDictionary<string, Entity>? given = null, TimelineWait? wait = null)
     {
-        TimelineRequest request = new(player, timeline, target, given);
+        TimelineRequest request = new(player, timeline, target, given, Wait: wait);
         Timelines.Request(request);
     }
+
+    /// <summary>The first entity of the name, or <see cref="Entity.Null"/>; for starters that name their players and targets.</summary>
+    public Entity FindNamed(string name) => Timelines.FindNamed(name);
 
     /// <summary>The timeline the character plays now, or null.</summary>
     public TimelinePlay? FindTimeline(Entity player) => Timelines.Find(player);
@@ -241,8 +254,11 @@ public sealed class AnimationSystem : ISystem<GameTime>
     /// <summary>Ends the timeline the character plays, whether or not it can be cut, as a timeline that holds is ended.</summary>
     public void StopTimeline(Entity player) => Timelines.Stop(player);
 
-    /// <summary>Calls <paramref name="done"/> once the timeline ends, unless <see cref="CancelTimelineWaits"/> is called for its owner first.</summary>
-    public void WhenTimelineEnds(object owner, TimelinePlay play, Action done) => Timelines.WhenEnded(owner, play, done);
+    /// <summary>
+    /// Has <paramref name="wait"/> told once the timeline of the name the character plays, or was asked to play (such as by a save
+    /// being loaded), ends, unless its owner's waits are cancelled first; at once when it neither plays nor was asked to play it.
+    /// </summary>
+    public void WhenTimelineEnds(Entity player, string timeline, TimelineWait wait) => Timelines.WhenEnded(player, timeline, wait);
 
     public void CancelTimelineWaits(object owner) => Timelines.CancelWaits(owner);
 
@@ -820,7 +836,7 @@ public sealed class AnimationSystem : ISystem<GameTime>
             return Entity.Null;
         }
 
-        Entity target = FindNamed(name);
+        Entity target = FindNamedThisFrame(name);
         _targets[entity.Id] = target;
         if (target == Entity.Null)
         {
@@ -834,7 +850,7 @@ public sealed class AnimationSystem : ISystem<GameTime>
         return target;
     }
 
-    private Entity FindNamed(string name)
+    private Entity FindNamedThisFrame(string name)
     {
         if (!_named)
         {

@@ -9,6 +9,7 @@
     <PackageReference Include="System.Numerics.Tensors" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="../Animation/FlickerVoid.Engine.Animation.csproj" />
     <ProjectReference Include="../Cameras/FlickerVoid.Engine.Cameras.csproj" />
     <ProjectReference Include="../Flow/FlickerVoid.Engine.Flow.csproj" />
     <ProjectReference Include="../Rendering/FlickerVoid.Engine.Rendering.csproj" />

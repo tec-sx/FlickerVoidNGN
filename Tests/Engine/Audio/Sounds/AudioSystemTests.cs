@@ -2,6 +2,7 @@ using System.Numerics;
 
 using Arch.Core;
 
+using FlickerVoid.Engine.Animation.Frames;
 using FlickerVoid.Engine.Audio.Mixing;
 using FlickerVoid.Engine.Audio.Sounds;
 using FlickerVoid.Engine.Gameplay.Tags;
@@ -222,6 +223,21 @@ public sealed class AudioSystemTests : IDisposable
 
         (float left, _) = _builder.Hear();
         left.Should().BeApproximately(0.5f, 0.001f);
+    }
+
+    [Fact]
+    public void PlaysTheSoundsAnimationsAskForOnTheirEntities()
+    {
+        _builder.SpawnListener();
+        Entity cart = _builder.Spawn("""{ "name": "Cart", "components": { "transform": { "position": [3, 0, 0] } } }""");
+        string sound = _builder.WithSound("Creak", string.Empty, 0.5f);
+
+        AnimationSound asked = new(cart, sound, 0);
+        _builder.Game.Events.Send(in asked);
+        _builder.Run();
+
+        (float left, float right) = _builder.Hear();
+        right.Should().BeGreaterThan(left * 2);
     }
 
     [Fact]

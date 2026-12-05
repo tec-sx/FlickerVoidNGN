@@ -7,10 +7,12 @@ using FlickerVoid.Engine.Animation.Frames;
 using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Animation.Graphs.Nodes;
 using FlickerVoid.Engine.Animation.Logic;
+using FlickerVoid.Engine.Animation.Scripting;
 using FlickerVoid.Engine.Animation.Serialization;
 using FlickerVoid.Engine.Animation.Skeletons;
 using FlickerVoid.Engine.Animation.Timelines;
 using FlickerVoid.Engine.Creations;
+using FlickerVoid.Engine.Flow.Graphs;
 using FlickerVoid.Engine.Gameplay.Conditions;
 using FlickerVoid.Engine.Rendering.Meshes;
 using FlickerVoid.Engine.Rendering.Pipeline;
@@ -26,8 +28,9 @@ namespace FlickerVoid.Engine.Animation;
 public static class AnimationGameExtensions
 {
     /// <summary>
-    /// Adds the <c>animator</c>, <c>animationParameters</c>, <c>socketAttachment</c>, <c>meshAnimator</c> and <c>character</c> (a placed
-    /// character file, its body spawned as a creation part playing its own takes) components, the
+    /// Adds the <c>animator</c>, <c>animationParameters</c>, <c>socketAttachment</c>, <c>meshAnimator</c>, <c>character</c> (a placed
+    /// character file, its body spawned as a creation part playing its own takes) and <c>shotTimelines</c> components, the
+    /// <c>playTimeline</c> effect and flow node, the
     /// skeleton, clip, blend space and pose graph file kinds with their schemas, the pose graph's node types as data types, the
     /// frame's <see cref="SkinPalette"/> (a service the game's renderers are set up with, after <c>AddRendering</c>) and the
     /// <see cref="AnimationSystem"/> (a frame system and service) that fills it, finding what characters play through the
@@ -47,6 +50,7 @@ public static class AnimationGameExtensions
         game.Spawner.Register("socketAttachment", AnimationJsonContext.Default.SocketAttachment);
         game.Spawner.Register("meshAnimator", AnimationJsonContext.Default.MeshAnimator);
         game.Spawner.Register("character", AnimationJsonContext.Default.PlacedCharacter);
+        game.Spawner.Register("shotTimelines", AnimationJsonContext.Default.ShotTimelines);
         game.Schemas.AddFile("skeleton", SkeletonFile.Extension, static () => AnimationJsonContext.Default.SkeletonFile);
         game.Schemas.AddFile("clip", ClipFile.Extension, static () => AnimationJsonContext.Default.ClipFile);
         game.Schemas.AddFile("blend", BlendSpaceFile.Extension, static () => AnimationJsonContext.Default.BlendSpaceFile);
@@ -117,6 +121,8 @@ public static class AnimationGameExtensions
         game.Data.RegisterDerived<Condition, ParameterCondition>("parameter");
         game.Data.RegisterDerived<Condition, AnimationTagCondition>("animationTag");
         game.Data.RegisterDerived<Condition, StateDoneCondition>("stateDone");
+        game.Data.RegisterDerived<Effect, PlayTimelineEffect>("playTimeline");
+        game.Data.RegisterDerived<FlowNode, PlayTimelineNode>("playTimeline");
         game.Data.RegisterDerived<TimelineClip, PlayClip>("play");
         game.Data.RegisterDerived<TimelineClip, WarpClip>("warp");
         game.Data.RegisterDerived<TimelineClip, LookClip>("look");

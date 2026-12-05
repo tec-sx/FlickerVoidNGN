@@ -10,6 +10,7 @@ using FlickerVoid.Engine.Animation.Frames;
 using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Animation.Graphs.Nodes;
 using FlickerVoid.Engine.Animation.Logic;
+using FlickerVoid.Engine.Animation.Scripting;
 using FlickerVoid.Engine.Animation.Skeletons;
 using FlickerVoid.Engine.Animation.Sockets;
 using FlickerVoid.Engine.Animation.Timelines;
@@ -72,6 +73,9 @@ namespace FlickerVoid.Engine.Animation.Serialization;
 [JsonSerializable(typeof(SlopeWarpNode))]
 [JsonSerializable(typeof(SteeringWarpNode))]
 [JsonSerializable(typeof(PlayClip))]
+[JsonSerializable(typeof(PlayTimelineEffect))]
+[JsonSerializable(typeof(PlayTimelineNode))]
+[JsonSerializable(typeof(ShotTimelines))]
 [JsonSerializable(typeof(WarpClip))]
 [JsonSerializable(typeof(LookClip))]
 [JsonSerializable(typeof(ReachClip))]
