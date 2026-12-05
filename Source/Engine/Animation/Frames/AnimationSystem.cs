@@ -559,7 +559,7 @@ public sealed class AnimationSystem : ISystem<GameTime>
         }
 
         IReadOnlyList<string> motions = file?.Motions ?? [];
-        _logic ??= new LogicSources(_world, FactsOrOwn, Bindings);
+        _logic ??= new LogicSources(_world, FactsOrOwn, Bindings, Timelines);
         GraphCharacter made = new(entity, mesh, in animator, setup, rig, motions, _logic, library.Version) { PlayedSetup = setupPath };
         _characters[entity.Id] = made;
         return made;

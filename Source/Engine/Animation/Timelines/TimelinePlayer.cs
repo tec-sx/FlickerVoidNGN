@@ -113,6 +113,9 @@ internal sealed class TimelinePlayer(World world, Func<Entity, Character?> find)
         wait.Done();
     }
 
+    /// <summary>Takes back what was asked to play the timeline on the character and has not started yet, telling no one.</summary>
+    public void Withdraw(Entity player, string timeline) => _requests.RemoveAll(request => request.Player == player && request.Timeline == timeline);
+
     public void CancelWaits(object owner)
     {
         _waits.RemoveAll(wait => Equals(wait.Owner, owner));

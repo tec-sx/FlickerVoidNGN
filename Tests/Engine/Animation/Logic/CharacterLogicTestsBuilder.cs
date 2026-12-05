@@ -11,6 +11,7 @@ using FlickerVoid.Engine.Animation.Frames;
 using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Animation.Logic;
 using FlickerVoid.Engine.Animation.Tests.Frames;
+using FlickerVoid.Engine.Animation.Timelines;
 using FlickerVoid.Engine.Gameplay.Facts;
 using FlickerVoid.Engine.Gameplay.Tags;
 
@@ -74,6 +75,9 @@ internal sealed class CharacterLogicTestsBuilder : IDisposable
 
     public PoseGraphInstance Instance => System.FindInstance(_hero) ?? throw new InvalidOperationException("The character plays nothing.");
 
+    /// <summary>The name of the timeline the character plays now, empty for none.</summary>
+    public string PlayingTimeline => System.FindTimeline(_hero)?.Timeline.Name ?? "";
+
     /// <summary>Whether what plays into the scope now is the file at <paramref name="path"/>.</summary>
     public bool IsPlaying(string scope, string path)
     {
@@ -131,6 +135,17 @@ internal sealed class CharacterLogicTestsBuilder : IDisposable
     {
         MotionEntry entry = new() { Name = name, Plays = plays, Tags = [.. tags.Select(static tag => new Tag(tag))] };
         AddEntry(_map, motion, entry);
+        return this;
+    }
+
+    /// <summary>An entry playing a timeline of the setup, waving on the full body for <paramref name="seconds"/>, in place of a file.</summary>
+    public CharacterLogicTestsBuilder WithTimelineMotion(string motion, string name, string timeline, float seconds)
+    {
+        TimelineLane lane = new() { Binding = "Actor", Kind = TimelineLaneKind.Play, Scope = "FullBody" };
+        lane.Clips.Add(new PlayClip { Plays = "Wave.fvclip", Length = seconds, BlendIn = 0, BlendOut = 0 });
+        TimelineFile file = new() { Bindings = { new TimelineBinding { Name = "Actor", Source = TimelineBindingSource.Player } }, Lanes = { lane } };
+        _setup.Timelines[timeline] = file;
+        AddEntry(_map, motion, new MotionEntry { Name = name, Timeline = timeline });
         return this;
     }
 

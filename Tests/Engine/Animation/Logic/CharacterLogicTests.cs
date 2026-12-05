@@ -394,5 +394,73 @@ public sealed class CharacterLogicTests : IDisposable
         _builder.Instance.GetPlayState("FullBody").Time.Should().Be(saved.Scopes["FullBody"].Time);
     }
 
+    [Fact]
+    public void PlaysTheTimelineAnEntryNamesAndIsDoneOnceItEnds()
+    {
+        _builder.WithState("Use").WithState("Idle").WithMotion("Idle", "Idle", "Idle.fvclip").WithTimelineMotion("Use", "Use_Door", "Use.Door", 0.5f);
+        _builder.WithTransition("Use", "Idle", new StateDoneCondition()).Build();
+
+        _builder.Play(0.1f, frames: 3);
+
+        _builder.Logic.GetState(Machine).Should().Be("Use");
+        _builder.Logic.GetPlaying(Machine).Should().Be("Use_Door");
+        _builder.PlayingTimeline.Should().Be("Use.Door");
+        _builder.IsPlaying("FullBody", "Wave.fvclip").Should().BeTrue();
+
+        _builder.Play(0.1f, frames: 5);
+
+        _builder.Logic.GetState(Machine).Should().Be("Idle");
+        _builder.IsPlaying("FullBody", "Idle.fvclip").Should().BeTrue();
+    }
+
+    [Fact]
+    public void CutsTheTimelineOfAnEntryWhenItsStateIsLeft()
+    {
+        _builder.WithState("Use").WithState("Idle").WithMotion("Idle", "Idle", "Idle.fvclip").WithTimelineMotion("Use", "Use_Door", "Use.Door", 2);
+        _builder.WithTransition("Use", "Idle", new AnimationTagCondition { Tag = new Tag("Stop") }).Build();
+        _builder.Play(0.1f, frames: 2);
+
+        _builder.SetTags("Stop");
+        _builder.Play(0.1f);
+
+        _builder.Logic.GetState(Machine).Should().Be("Idle");
+        _builder.PlayingTimeline.Should().BeEmpty();
+        _builder.IsPlaying("FullBody", "Idle.fvclip").Should().BeTrue();
+    }
+
+    [Fact]
+    public void CutsTheTimelineOfAnEntryWhenTheTagsPickAnother()
+    {
+        _builder.WithState("Use").WithMotion("Use", "Use_Drunk", "Drunk Walk.fvclip", Drunk).WithTimelineMotion("Use", "Use_Door", "Use.Door", 2).Build();
+        _builder.Play(0.1f, frames: 2);
+
+        _builder.SetTags(Drunk);
+        _builder.Play(0.1f);
+
+        _builder.Logic.GetPlaying(Machine).Should().Be("Use_Drunk");
+        _builder.PlayingTimeline.Should().BeEmpty();
+        _builder.IsPlaying("FullBody", "Drunk Walk.fvclip").Should().BeTrue();
+    }
+
+    [Fact]
+    public void WaitsForAnEntrysTimelineAgainAfterALoad()
+    {
+        _builder.WithState("Use").WithState("Idle").WithMotion("Idle", "Idle", "Idle.fvclip").WithTimelineMotion("Use", "Use_Door", "Use.Door", 0.5f);
+        _builder.WithTransition("Use", "Idle", new StateDoneCondition()).Build();
+        _builder.Play(0.1f, frames: 3);
+        SavedAnimation saved = _builder.ThroughSave(_builder.System.Save(_builder.Hero)!);
+        _builder.Play(0.1f, frames: 5);
+
+        _builder.System.Restore(_builder.Hero, saved);
+        _builder.Play(0.1f);
+
+        _builder.Logic.GetState(Machine).Should().Be("Use");
+        _builder.PlayingTimeline.Should().Be("Use.Door");
+
+        _builder.Play(0.1f, frames: 4);
+
+        _builder.Logic.GetState(Machine).Should().Be("Idle");
+    }
+
     private static ParameterCondition Faster(float speed) => new() { Parameter = "Speed", Compare = Gameplay.Conditions.Compare.Greater, Value = speed };
 }

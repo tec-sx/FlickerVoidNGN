@@ -2,6 +2,7 @@ using Arch.Core;
 
 using FlickerVoid.Engine.Animation.Animators;
 using FlickerVoid.Engine.Animation.Graphs;
+using FlickerVoid.Engine.Animation.Timelines;
 using FlickerVoid.Engine.Gameplay.Conditions;
 using FlickerVoid.Engine.Gameplay.Tags;
 using FlickerVoid.Engine.Runtime.Entities;
@@ -13,7 +14,8 @@ namespace FlickerVoid.Engine.Animation.Logic;
 /// each machine, taking the first transition whose conditions have held long enough (unless its state queues them until what it
 /// plays is done, a transition between motions with it), and plays into the machine's scope what its state asks, the motion
 /// maps' entry for the character's tags, a transition between motions first when the maps have one, changing entry when a change
-/// of tags picks another.
+/// of tags picks another. An entry may play a timeline of the setup instead, its state done once the timeline ends and the timeline
+/// cut when the state or the entry changes.
 /// </summary>
 public sealed class CharacterLogic : IAnimationView, IServiceProvider
 {
@@ -75,7 +77,7 @@ public sealed class CharacterLogic : IAnimationView, IServiceProvider
     public MotionStack Motions => _motions;
 
     /// <summary>Whether what the state being checked plays is done, its transition between motions too.</summary>
-    private bool IsCheckedDone => _checking is { } run && !run.InTransition && _instance.IsDone(run.Machine.Scope);
+    private bool IsCheckedDone => _checking is { } run && !run.InTransition && IsDone(run);
 
     public float GetParameter(string name) => _instance.GetParameter(name);
 
@@ -223,6 +225,7 @@ public sealed class CharacterLogic : IAnimationView, IServiceProvider
             run.Playing = saved.Playing;
             run.InTransition = saved.InTransition;
             run.Entry = FindEntry(run, saved.Entry);
+            WaitAgain(run);
         }
 
         for (int index = 0; index < _boundNames.Length; index++)
@@ -329,6 +332,7 @@ public sealed class CharacterLogic : IAnimationView, IServiceProvider
             fromMotion = machine.GetMotion(run.State);
         }
 
+        EndTimeline(run);
         float phase = _instance.GetPhase(scope);
         float blend = transition?.Blend ?? 0;
         FadeCurve curve = transition?.Curve ?? FadeCurve.Ease;
@@ -394,6 +398,7 @@ public sealed class CharacterLogic : IAnimationView, IServiceProvider
     {
         string motion = run.Machine.GetMotion(run.State);
         MotionEntry? entry = _motions.FindEntry(motion, _holds);
+        EndTimeline(run);
         run.Entry = entry;
         if (entry is null)
         {
@@ -407,7 +412,77 @@ public sealed class CharacterLogic : IAnimationView, IServiceProvider
         }
 
         run.Playing = entry.Name;
+        if (entry.Timeline.Length > 0)
+        {
+            StartTimeline(run, entry.Timeline);
+            return;
+        }
+
         Play(run.Machine.Scope, entry.Plays, blend, curve);
+    }
+
+    private bool IsDone(MachineRun run)
+    {
+        if (run.Timeline.Length > 0)
+        {
+            return run.TimelineEnded;
+        }
+
+        return _instance.IsDone(run.Machine.Scope);
+    }
+
+    /// <summary>Asks for the entry's timeline on the character, which plays into its scopes from the next frame; what played goes on until then.</summary>
+    private void StartTimeline(MachineRun run, string timeline)
+    {
+        run.Timeline = timeline;
+        run.TimelineEnded = false;
+        if (_sources.Timelines is not { } timelines)
+        {
+            run.TimelineEnded = true;
+            return;
+        }
+
+        TimelineWait wait = new(run, () => run.TimelineEnded = true);
+        TimelineRequest request = new(_entity, timeline, Entity.Null, null, Wait: wait);
+        timelines.Request(request);
+    }
+
+    /// <summary>Cuts short the timeline the run's entry plays, or takes it back when it has not started yet.</summary>
+    private void EndTimeline(MachineRun run)
+    {
+        string timeline = run.Timeline;
+        bool ended = run.TimelineEnded;
+        run.Timeline = "";
+        run.TimelineEnded = false;
+        if (timeline.Length == 0 || ended || _sources.Timelines is not { } timelines)
+        {
+            return;
+        }
+
+        timelines.CancelWaits(run);
+        if (timelines.Find(_entity) is { } play && play.Timeline.Name == timeline)
+        {
+            timelines.Cut(_entity);
+            return;
+        }
+
+        timelines.Withdraw(_entity, timeline);
+    }
+
+    /// <summary>Waits again for the timeline a restored entry plays, which the save brings back with the character.</summary>
+    private void WaitAgain(MachineRun run)
+    {
+        _sources.Timelines?.CancelWaits(run);
+        run.Timeline = "";
+        run.TimelineEnded = false;
+        if (run.InTransition || run.Entry is not { Timeline.Length: > 0 } entry || _sources.Timelines is not { } timelines)
+        {
+            return;
+        }
+
+        run.Timeline = entry.Timeline;
+        TimelineWait wait = new(run, () => run.TimelineEnded = true);
+        timelines.WhenEnded(_entity, entry.Timeline, wait);
     }
 
     private void Play(string scope, string path, float blend, FadeCurve curve)
