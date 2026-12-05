@@ -131,7 +131,7 @@ internal sealed class SkinningPass : IRenderPass
     /// </summary>
     private bool TryAddCopies(RenderContext context, RenderMesh mesh, in Matrix4x4 previousWorld, GpuModel model, int level, int maxWeights, SkinPalette skins, in Frustum view)
     {
-        if (_joints.Current is null || !skins.TryGet(mesh.Id, out SkinPose pose) || pose.JointCount < model.JointCount)
+        if (_joints.Current is null || !skins.TryGet(mesh.Id, out SkinPose pose) || !MeshSkinner.Fits(pose, model))
         {
             return false;
         }
@@ -214,7 +214,7 @@ internal sealed class SkinningPass : IRenderPass
         GpuMaterial material = FindMaterial(context, mesh, index);
         Outline? outline = FindOutline(mesh);
         Bounds? bounds = null;
-        if (posed is null)
+        if (posed is null || part.Skin is null)
         {
             bounds = part.Bounds.Transform(mesh.World);
         }

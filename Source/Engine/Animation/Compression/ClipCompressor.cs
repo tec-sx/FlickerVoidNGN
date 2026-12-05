@@ -419,7 +419,8 @@ public static class ClipCompressor
             if (kind == TrackKind.Animated)
             {
                 _trackOf[index] = _tracks.Count;
-                _tracks.Add(new ClipTrack(joint, part));
+                ClipTrack track = new(joint, part);
+                _tracks.Add(track);
             }
         }
 
@@ -563,9 +564,12 @@ public static class ClipCompressor
                 JointTransform placed = parent < 0 ? local : JointTransform.Combine(lossy[(frame * _joints) + parent], local);
                 JointTransform source = exact[(frame * _joints) + joint];
                 float origin = PointError(placed, source, Vector3.Zero);
-                float side = PointError(placed, source, new Vector3(distance, 0, 0));
-                float up = PointError(placed, source, new Vector3(0, distance, 0));
-                float forward = PointError(placed, source, new Vector3(0, 0, distance));
+                Vector3 sidePoint = new(distance, 0, 0);
+                Vector3 upPoint = new(0, distance, 0);
+                Vector3 forwardPoint = new(0, 0, distance);
+                float side = PointError(placed, source, sidePoint);
+                float up = PointError(placed, source, upPoint);
+                float forward = PointError(placed, source, forwardPoint);
                 float near = MathF.Max(origin, side);
                 float far = MathF.Max(up, forward);
                 float frameWorst = MathF.Max(near, far);
@@ -706,7 +710,8 @@ public static class ClipCompressor
             List<ClipCurve> curves = [];
             foreach ((string name, float[] values) in _raw.Curves)
             {
-                curves.Add(new ClipCurve(name, values));
+                ClipCurve curve = new(name, values);
+                curves.Add(curve);
             }
 
             foreach ((string name, IReadOnlyList<(float Time, float Value)> keys) in _options.Curves)
@@ -718,7 +723,8 @@ public static class ClipCompressor
                     values[frame] = Evaluate(keys, time);
                 }
 
-                curves.Add(new ClipCurve(name, values));
+                ClipCurve curve = new(name, values);
+                curves.Add(curve);
             }
 
             return [.. curves];

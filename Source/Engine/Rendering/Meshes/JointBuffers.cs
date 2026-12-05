@@ -134,7 +134,8 @@ internal sealed class JointBuffers(IGraphicsDevice device) : IDisposable
         }
 
         buffer?.Dispose();
-        long capacity = (long)BitOperations.RoundUpToPowerOf2((uint)Math.Max(size, 16));
+        int least = Math.Max(size, 16);
+        long capacity = (long)BitOperations.RoundUpToPowerOf2((uint)least);
         BufferDescription description = new(capacity, BufferUsage.ShaderRead, MemoryLocation.Upload) { Name = $"Joints {index}" };
         buffer = device.CreateBuffer(description);
         _ring[index] = buffer;

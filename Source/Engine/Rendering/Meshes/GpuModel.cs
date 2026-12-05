@@ -11,6 +11,9 @@ internal sealed record GpuModel(IReadOnlyList<GpuMeshPart> Parts)
     /// <summary>How many of the rig's joints a pose needs for every skinned part; 0 for a rigid model.</summary>
     public int JointCount { get; } = CountJoints(Parts);
 
+    /// <summary>How many of the rig's morph weights a pose needs for every part; 0 for a model without morphs.</summary>
+    public int MorphCount { get; } = CountMorphs(Parts);
+
     /// <summary>The parts each level of detail draws (<see cref="MeshLods"/>); one level of every part unless parts are named for levels.</summary>
     public MeshLevels Levels { get; init; } = MeshLevels.Whole(Parts.Count);
 
@@ -25,6 +28,20 @@ internal sealed record GpuModel(IReadOnlyList<GpuMeshPart> Parts)
             if (part.Skin is { } skin)
             {
                 count = Math.Max(count, skin.JointCount);
+            }
+        }
+
+        return count;
+    }
+
+    private static int CountMorphs(IReadOnlyList<GpuMeshPart> parts)
+    {
+        int count = 0;
+        foreach (GpuMeshPart part in parts)
+        {
+            if (part.Skin is { } skin)
+            {
+                count = Math.Max(count, skin.MorphCount);
             }
         }
 

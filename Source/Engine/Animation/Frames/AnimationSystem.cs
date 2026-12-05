@@ -54,6 +54,7 @@ public sealed class AnimationSystem : ISystem<GameTime>
     private readonly List<PendingEvent> _events = [];
     private readonly Dictionary<int, Entity> _targets = [];
     private readonly Dictionary<string, Entity> _byName = new(StringComparer.Ordinal);
+    private readonly Dictionary<int, (string Name, int Named)> _missed = [];
     private AnimationLibrary? _library;
     private int _frame;
     private bool _named;
@@ -230,7 +231,22 @@ public sealed class AnimationSystem : ISystem<GameTime>
 
         bool hasParameters = _world.TryGet(entity, out AnimationParameters parameters);
         character.Prepare(in animator, hasParameters, in parameters, in transform, seconds);
+        WarnUnknownScopes(character, animator.Plays, library);
         Reserve(character);
+    }
+
+    /// <summary>Warns, once for each setup and name, of a scope the animator plays into that its setup doesn't have.</summary>
+    private static void WarnUnknownScopes(GraphCharacter character, Dictionary<string, string> plays, AnimationLibrary library)
+    {
+        IReadOnlyList<string> scopes = character.Setup.Graph.Scopes;
+        foreach (string scope in plays.Keys)
+        {
+            if (!scopes.Contains(scope))
+            {
+                string setup = character.SetupPath.Length == 0 ? character.Mesh : character.SetupPath;
+                library.WarnUnknownScope(setup, scope);
+            }
+        }
     }
 
     private void Reserve(Character character)
@@ -467,8 +483,23 @@ public sealed class AnimationSystem : ISystem<GameTime>
             return known;
         }
 
+        int namedCount = _world.CountEntities(in Named);
+        if (_missed.TryGetValue(entity.Id, out (string Name, int Named) missed) && missed.Name == name && missed.Named == namedCount)
+        {
+            return Entity.Null;
+        }
+
         Entity target = FindNamed(name);
         _targets[entity.Id] = target;
+        if (target == Entity.Null)
+        {
+            _missed[entity.Id] = (name, namedCount);
+        }
+        else
+        {
+            _missed.Remove(entity.Id);
+        }
+
         return target;
     }
 

@@ -4,7 +4,8 @@ namespace FlickerVoid.Engine.Animation.Graphs;
 
 /// <summary>
 /// A character's play of a pose graph at one moment: the nodes' memory and values, what they read, the parameters, tags, level of
-/// detail, scopes and stored poses. <see cref="PoseGraphInstance.Restore"/> puts it back, so the graph plays on exactly as it did.
+/// detail, scopes, stored poses and the poses fades start from. <see cref="PoseGraphInstance.Restore"/> puts it back in the same session,
+/// so the graph plays on exactly as it did; it holds the compiled graph and its playables, so saves do not write it.
 /// </summary>
 public sealed class PoseGraphSnapshot
 {

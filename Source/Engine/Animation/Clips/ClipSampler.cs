@@ -63,17 +63,20 @@ public static class ClipSampler
             ReadOnlySpan<float> constant = constants.Slice(joint * 10, 10);
             if (clip.GetKind(joint, TrackPart.Rotation) == TrackKind.Constant)
             {
-                target.WriteRotation(index, new Quaternion(constant[0], constant[1], constant[2], constant[3]));
+                Quaternion rotation = new(constant[0], constant[1], constant[2], constant[3]);
+                target.WriteRotation(index, rotation);
             }
 
             if (clip.GetKind(joint, TrackPart.Translation) == TrackKind.Constant)
             {
-                target.WriteTranslation(joint, index, new Vector3(constant[4], constant[5], constant[6]));
+                Vector3 translation = new(constant[4], constant[5], constant[6]);
+                target.WriteTranslation(joint, index, translation);
             }
 
             if (clip.GetKind(joint, TrackPart.Scale) == TrackKind.Constant)
             {
-                target.WriteScale(index, new Vector3(constant[7], constant[8], constant[9]));
+                Vector3 scale = new(constant[7], constant[8], constant[9]);
+                target.WriteScale(index, scale);
             }
         }
     }

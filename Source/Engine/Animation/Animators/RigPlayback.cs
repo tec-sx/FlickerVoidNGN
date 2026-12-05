@@ -38,13 +38,19 @@ internal sealed class RigPlayback
     {
         if (name is null)
         {
-            _first ??= Bind(Rig.FindTake(null));
+            if (_first is null)
+            {
+                Clip? first = Rig.FindTake(null);
+                _first = Bind(first);
+            }
+
             return _first;
         }
 
         if (!_takes.TryGetValue(name, out PlayedTake? take))
         {
-            take = Bind(Rig.FindTake(name));
+            Clip? found = Rig.FindTake(name);
+            take = Bind(found);
             _takes[name] = take;
         }
 

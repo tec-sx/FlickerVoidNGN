@@ -425,6 +425,21 @@ public sealed class AnimationSystemTests : IDisposable
     }
 
     [Fact]
+    public void FindsASocketsTargetOnceItComes()
+    {
+        _builder.WithClip(Wave, Waving).WithSocket(new SocketAttachment { Target = "Hero", Socket = "hand_l" }, out Entity lantern);
+        AnimationSystem system = _builder.Build();
+        system.Play(0.25f);
+        system.Play(0.25f);
+
+        Transform placed = new() { Position = new Vector3(5, 0, 0) };
+        _builder.WithAnimator(Body, Plays(Wave), out _, placed);
+        system.Play(0.25f);
+
+        _builder.TransformOf(lantern).Position.X.Should().BeGreaterThan(4, "the lantern hangs on the hero that came after it");
+    }
+
+    [Fact]
     public void PlacesWhatHangsOnASocketAtItsJoint()
     {
         Transform placed = new() { Position = new Vector3(5, 0, 0), Rotation = FacingX };
