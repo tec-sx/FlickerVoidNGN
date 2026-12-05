@@ -8,6 +8,7 @@ using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Animation.Graphs.Nodes;
 using FlickerVoid.Engine.Animation.Serialization;
 using FlickerVoid.Engine.Animation.Skeletons;
+using FlickerVoid.Engine.Creations;
 using FlickerVoid.Engine.Rendering.Meshes;
 using FlickerVoid.Engine.Rendering.Pipeline;
 using FlickerVoid.Engine.Runtime.Content;
@@ -21,7 +22,8 @@ namespace FlickerVoid.Engine.Animation;
 public static class AnimationGameExtensions
 {
     /// <summary>
-    /// Adds the <c>animator</c>, <c>animationParameters</c>, <c>socketAttachment</c> and <c>meshAnimator</c> components, the
+    /// Adds the <c>animator</c>, <c>animationParameters</c>, <c>socketAttachment</c>, <c>meshAnimator</c> and <c>character</c> (a placed
+    /// character file, its body spawned as a creation part playing its own takes) components, the
     /// skeleton, clip, blend space and pose graph file kinds with their schemas, the pose graph's node types as data types, the
     /// frame's <see cref="SkinPalette"/> (a service the game's renderers are set up with, after <c>AddRendering</c>) and the
     /// <see cref="AnimationSystem"/> (a frame system and service) that fills it, finding what characters play through the
@@ -39,6 +41,7 @@ public static class AnimationGameExtensions
         game.Spawner.Register("animationParameters", AnimationJsonContext.Default.AnimationParameters);
         game.Spawner.Register("socketAttachment", AnimationJsonContext.Default.SocketAttachment);
         game.Spawner.Register("meshAnimator", AnimationJsonContext.Default.MeshAnimator);
+        game.Spawner.Register("character", AnimationJsonContext.Default.PlacedCharacter);
         game.Schemas.AddFile("skeleton", SkeletonFile.Extension, static () => AnimationJsonContext.Default.SkeletonFile);
         game.Schemas.AddFile("clip", ClipFile.Extension, static () => AnimationJsonContext.Default.ClipFile);
         game.Schemas.AddFile("blend", BlendSpaceFile.Extension, static () => AnimationJsonContext.Default.BlendSpaceFile);
@@ -56,6 +59,10 @@ public static class AnimationGameExtensions
         };
         game.FrameSystems.Add(animation);
         game.Services.AddService(animation);
+        CreationParts parts = game.AddCreations();
+        ILogger<PlacedCharacters> placedLogger = game.LoggerFactory.CreateLogger<PlacedCharacters>();
+        PlacedCharacters placed = new(game.World, parts, () => game.Services.GetService<IContentManager>(), placedLogger);
+        game.FrameSystems.Add(placed);
         game.Services.GetService<SceneRendererSetup>()?.Add(renderer => renderer.Skins = palette);
         return animation;
     }

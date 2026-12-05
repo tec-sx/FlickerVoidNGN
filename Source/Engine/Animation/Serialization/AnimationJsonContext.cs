@@ -30,6 +30,7 @@ namespace FlickerVoid.Engine.Animation.Serialization;
 [JsonSerializable(typeof(CompressionPresetFile))]
 [JsonSerializable(typeof(CharacterPrototype))]
 [JsonSerializable(typeof(MeshAnimator))]
+[JsonSerializable(typeof(PlacedCharacter))]
 [JsonSerializable(typeof(Animator))]
 [JsonSerializable(typeof(AnimationParameters))]
 [JsonSerializable(typeof(SocketAttachment))]

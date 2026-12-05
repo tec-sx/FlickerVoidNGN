@@ -15,6 +15,7 @@ using FlickerVoid.Editor.Core.Scenes;
 using FlickerVoid.Editor.Core.Selection;
 using FlickerVoid.Editor.Core.Shots;
 using FlickerVoid.Editor.Core.Viewports;
+using FlickerVoid.Engine.Animation.Characters;
 using FlickerVoid.Engine.Cameras.Shots;
 using FlickerVoid.Engine.Graphics.Devices;
 using FlickerVoid.Engine.Graphics.Vulkan.Devices;
@@ -455,14 +456,14 @@ public sealed partial class ViewportViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Adds an entity for a file where it is dropped, a vehicle, a building or foliage for its file (a tree as one plant, a bush as a scatter) and else a mesh entity drawing a model: on the mesh
+    /// Adds an entity for a file where it is dropped, a vehicle, a building, a prop, a character or foliage for its file (a tree as one plant, a bush as a scatter) and else a mesh entity drawing a model: on the mesh
     /// under the mouse, else on the ground, else where the mouse's ray crosses the plane of the camera's pivot; then selects it.
     /// </summary>
     public void DropAsset(string path, Vector2 pixel, int width, int height)
     {
         if (Scene.ScenePath is null)
         {
-            Warn("Open a scene before adding models, vehicles, buildings or foliage: double-click one in the content browser.");
+            Warn("Open a scene before adding models, vehicles, buildings, characters or foliage: double-click one in the content browser.");
             return;
         }
 
@@ -494,6 +495,10 @@ public sealed partial class ViewportViewModel : ObservableObject
         else if (path.EndsWith(PropFile.Extension, StringComparison.OrdinalIgnoreCase))
         {
             preset = EntityPreset.ForProp(path);
+        }
+        else if (path.EndsWith(CharacterFile.Extension, StringComparison.OrdinalIgnoreCase))
+        {
+            preset = EntityPreset.ForCharacter(path);
         }
         else if (path.EndsWith(FoliageFile.Extension, StringComparison.OrdinalIgnoreCase))
         {

@@ -69,4 +69,18 @@ public sealed class CharacterFile
     public CharacterBounds Bounds { get; set; } = new();
 
     public CharacterSkinning Skinning { get; set; } = new();
+
+    /// <summary>The mesh of the first skin part that names one, the character's body; empty when none does.</summary>
+    public string FindBody()
+    {
+        foreach (CharacterPart part in Parts.Values)
+        {
+            if (part.Kind == CharacterPartKind.Skin && part.Mesh.Length > 0)
+            {
+                return part.Mesh;
+            }
+        }
+
+        return "";
+    }
 }

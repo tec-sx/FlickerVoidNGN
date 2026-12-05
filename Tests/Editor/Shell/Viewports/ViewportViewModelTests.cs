@@ -1,10 +1,13 @@
 using System.Numerics;
+using System.Text;
 
 using Arch.Core;
 
 using FlickerVoid.Editor.Core.Cameras;
 using FlickerVoid.Editor.Core.Gizmos;
 using FlickerVoid.Editor.Core.Overlays;
+using FlickerVoid.Engine.Animation.Animators;
+using FlickerVoid.Engine.Animation.Characters;
 using FlickerVoid.Engine.Audio.Music;
 using FlickerVoid.Engine.Cameras.Shots;
 using FlickerVoid.Engine.Creations;
@@ -154,6 +157,27 @@ public sealed class ViewportViewModelTests : IDisposable
         Vector3.Distance(position, ground).Should().BeLessThan(0.01f);
         CreationParts parts = _builder.ViewModel.Scene.Game.Services.GetService<CreationParts>()!;
         parts.FindAll(van).Should().HaveCount(5);
+    }
+
+    [Fact]
+    public void DropsACharacterDrawingItsBody()
+    {
+        _builder.WithFile("Walker.fvcharacter", """{ "parts": { "Body": { "kind": "Skin", "mesh": "Walker.glb" } } }""");
+        _builder.OpenLampScene();
+        _builder.ViewModel.Camera.LookAt(Vector3.Zero, yaw: 0.4f, pitch: -0.6f, distance: 10);
+        Vector2 pixel = _builder.PixelOf(new Vector3(2, 0, -3));
+
+        _builder.ViewModel.DropAsset("Walker.fvcharacter", pixel, Width, Height);
+
+        Entity walker = _builder.ViewModel.Selection.Selected!.Value;
+        _builder.World.Get<EntityName>(walker).Value.Should().Be("Walker");
+        _builder.World.Get<PlacedCharacter>(walker).File.Should().Be("Walker.fvcharacter");
+        CreationParts parts = _builder.ViewModel.Scene.Game.Services.GetService<CreationParts>()!;
+        Entity body = parts.Find(walker, "body");
+        _builder.World.Get<MeshRenderer>(body).Mesh.Should().Be("Walker.glb");
+        _builder.World.Has<MeshAnimator>(body).Should().BeTrue();
+        string saved = Encoding.UTF8.GetString(_builder.ViewModel.Scene.Capture()!);
+        saved.Should().Contain("\"character\"").And.NotContain("meshRenderer");
     }
 
     [Fact]

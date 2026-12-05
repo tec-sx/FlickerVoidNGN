@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Rendering/FlickerVoid.Engine.Rendering.csproj" />
+    <ProjectReference Include="../Creations/FlickerVoid.Engine.Creations.csproj" />
     <ProjectReference Include="../Runtime/FlickerVoid.Engine.Runtime.csproj" />
   </ItemGroup>
   <ItemGroup>

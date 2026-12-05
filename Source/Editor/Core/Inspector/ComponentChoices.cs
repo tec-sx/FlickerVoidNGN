@@ -27,6 +27,7 @@ public static class ComponentChoices
         ["vehicle"] = "Vehicle",
         ["building"] = "Building",
         ["prop"] = "Prop",
+        ["character"] = "Character",
         ["foliage"] = "Tree",
         ["foliageScatter"] = "Tree",
     };

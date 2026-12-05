@@ -23,18 +23,7 @@ public sealed partial class CharacterFilesViewModel(CharacterDocument document) 
     public bool HasBody => Body.Length > 0;
 
     /// <summary>The mesh of the file's first skin; empty when it has none.</summary>
-    public static string FindBody(CharacterFile file)
-    {
-        foreach (CharacterPart part in file.Parts.Values)
-        {
-            if (part.Kind == CharacterPartKind.Skin && part.Mesh.Length > 0)
-            {
-                return part.Mesh;
-            }
-        }
-
-        return "";
-    }
+    public static string FindBody(CharacterFile file) => file.FindBody();
 
     /// <summary>The changes card's title: Changed from Humanoid.</summary>
     public string ChangesHeading => $"Changed from {Path.GetFileNameWithoutExtension(Extends)}";
