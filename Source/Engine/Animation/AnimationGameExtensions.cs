@@ -12,6 +12,7 @@ using FlickerVoid.Engine.Creations;
 using FlickerVoid.Engine.Rendering.Meshes;
 using FlickerVoid.Engine.Rendering.Pipeline;
 using FlickerVoid.Engine.Runtime.Content;
+using FlickerVoid.Engine.Runtime.Geometry;
 using FlickerVoid.Engine.Runtime.Loop;
 
 using Microsoft.Extensions.Logging;
@@ -55,6 +56,7 @@ public static class AnimationGameExtensions
         {
             Types = game.Data,
             Events = game.Events,
+            Ground = () => game.Services.GetService<IGroundProbe>(),
             Logger = logger,
         };
         game.FrameSystems.Add(animation);

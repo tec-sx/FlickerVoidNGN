@@ -6,8 +6,10 @@ using Arch.Core;
 using Arch.System;
 
 using FlickerVoid.Engine.Animation.Animators;
+using FlickerVoid.Engine.Animation.Characters;
 using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Graphs;
+using FlickerVoid.Engine.Animation.Procedural;
 using FlickerVoid.Engine.Animation.Skeletons;
 using FlickerVoid.Engine.Animation.Sockets;
 using FlickerVoid.Engine.Rendering.Extraction;
@@ -17,6 +19,7 @@ using FlickerVoid.Engine.Runtime.Content;
 using FlickerVoid.Engine.Runtime.Data;
 using FlickerVoid.Engine.Runtime.Entities;
 using FlickerVoid.Engine.Runtime.Events;
+using FlickerVoid.Engine.Runtime.Geometry;
 using FlickerVoid.Engine.Runtime.Jobs;
 using FlickerVoid.Engine.Runtime.Loop;
 
@@ -27,8 +30,9 @@ namespace FlickerVoid.Engine.Animation.Frames;
 
 /// <summary>
 /// Plays a world's animators once a frame and fills its <see cref="SkinPalette"/> with the skins of every drawn character, in
-/// phases: it gathers the characters on the calling thread, taking what their animators and parameters ask and reserving their
-/// room in the palette; updates and evaluates each on the worker threads; syncs (nothing reaches beyond its own character yet);
+/// phases: it gathers the characters on the calling thread, taking what their animators, parameters and targets ask, the
+/// impulses sent for them (<see cref="AnimationImpulse"/>) and the ground under their feet, and reserving their room in the
+/// palette; updates and evaluates each on the worker threads; syncs (nothing reaches beyond its own character yet);
 /// turns each pose into skins and a box on the workers; and finishes on the calling thread, moving characters by their root
 /// motion, sending the events they passed on the game's events in the order they passed them, and putting what hangs on sockets
 /// in place. A paused game holds every pose, and a pose that did not change is copied, not worked out again. The results are the
@@ -55,7 +59,10 @@ public sealed class AnimationSystem : ISystem<GameTime>
     private readonly Dictionary<int, Entity> _targets = [];
     private readonly Dictionary<string, Entity> _byName = new(StringComparer.Ordinal);
     private readonly Dictionary<int, (string Name, int Named)> _missed = [];
+    private readonly Dictionary<int, List<AnimationImpulse>> _impulses = [];
+    private readonly List<int> _unclaimed = [];
     private AnimationLibrary? _library;
+    private EventBus? _bus;
     private int _frame;
     private bool _named;
 
@@ -69,6 +76,7 @@ public sealed class AnimationSystem : ISystem<GameTime>
         ArrayRegistry.Add<Animator>();
         ArrayRegistry.Add<AnimationParameters>();
         ArrayRegistry.Add<SocketAttachment>();
+        ArrayRegistry.Add<AnimationTargets>();
         _world = world;
         Palette = palette;
         _content = content;
@@ -86,8 +94,19 @@ public sealed class AnimationSystem : ISystem<GameTime>
     /// <summary>The node types setups are read with; without them only animators without a setup play.</summary>
     public DataTypes? Types { get; init; }
 
-    /// <summary>Where the events characters pass are sent; without it they go nowhere.</summary>
-    public EventBus? Events { get; init; }
+    /// <summary>Where the events characters pass are sent and the impulses for them are heard; without it they go nowhere.</summary>
+    public EventBus? Events
+    {
+        get => _bus;
+        init
+        {
+            _bus = value;
+            value?.Handle<AnimationImpulse>(HandleImpulse);
+        }
+    }
+
+    /// <summary>Finds the ground under characters' feet, once there is one (physics gives it); without one their feet find none.</summary>
+    public Func<IGroundProbe?>? Ground { get; init; }
 
     public ILogger Logger { get; init; } = NullLogger.Instance;
 
@@ -230,9 +249,44 @@ public sealed class AnimationSystem : ISystem<GameTime>
         }
 
         bool hasParameters = _world.TryGet(entity, out AnimationParameters parameters);
-        character.Prepare(in animator, hasParameters, in parameters, in transform, seconds);
+        bool hasTargets = _world.TryGet(entity, out AnimationTargets targets);
+        character.Prepare(in animator, hasParameters, in parameters, in transform, hasTargets, in targets, seconds);
+        if (character.Changed)
+        {
+            List<AnimationImpulse>? impulses = _impulses.GetValueOrDefault(entity.Id);
+            character.StartImpulses(impulses);
+            if (Ground?.Invoke() is { } ground)
+            {
+                Entity ignored = FindBody(entity);
+                character.FindGround(ground, ignored);
+            }
+        }
+
         WarnUnknownScopes(character, animator.Plays, library);
         Reserve(character);
+    }
+
+    /// <summary>The entity whose body a character's rays pass through: the one its body part is nested under, else its own.</summary>
+    private Entity FindBody(Entity entity)
+    {
+        if (_world.TryGet(entity, out NestedUnder nested) && _world.IsAlive(nested.Parent))
+        {
+            return nested.Parent;
+        }
+
+        return entity;
+    }
+
+    private void HandleImpulse(in AnimationImpulse impulse)
+    {
+        int id = impulse.Entity.Id;
+        if (!_impulses.TryGetValue(id, out List<AnimationImpulse>? pending))
+        {
+            pending = [];
+            _impulses.Add(id, pending);
+        }
+
+        pending.Add(impulse);
     }
 
     /// <summary>Warns, once for each setup and name, of a scope the animator plays into that its setup doesn't have.</summary>
@@ -279,7 +333,8 @@ public sealed class AnimationSystem : ISystem<GameTime>
         return made;
     }
 
-    // The entity's character, made again when its mesh, setup or skeleton or the library changed; null when it can't be made.
+    // The entity's character, made again when its mesh, setup, skeleton or character file or the library changed; null when it
+    // can't be made. The character file gives the setup and skeleton the animator leaves out, and its rig.
     private GraphCharacter? FindGraphCharacter(Entity entity, string mesh, in Animator animator, AnimationLibrary library)
     {
         if (_characters.TryGetValue(entity.Id, out Character? found)
@@ -288,17 +343,47 @@ public sealed class AnimationSystem : ISystem<GameTime>
             && character.Version == library.Version
             && ContentManager.PathComparer.Equals(character.Mesh, mesh)
             && ContentManager.PathComparer.Equals(character.SetupPath, animator.Setup)
-            && ContentManager.PathComparer.Equals(character.SkeletonPath, animator.Skeleton))
+            && ContentManager.PathComparer.Equals(character.SkeletonPath, animator.Skeleton)
+            && ContentManager.PathComparer.Equals(character.CharacterPath, animator.Character))
         {
             return character;
         }
 
-        if (mesh.Length == 0 || library.FindSetup(animator.Setup, animator.Skeleton, mesh) is not { } setup)
+        if (mesh.Length == 0)
         {
             return null;
         }
 
-        GraphCharacter made = new(entity, mesh, animator.Setup, animator.Skeleton, setup, library.Version);
+        CharacterFile? file = null;
+        if (animator.Character.Length > 0)
+        {
+            file = library.FindCharacter(animator.Character);
+        }
+
+        string setupPath = animator.Setup;
+        string skeletonPath = animator.Skeleton;
+        if (file is not null && setupPath.Length == 0)
+        {
+            setupPath = file.Setup;
+        }
+
+        if (file is not null && skeletonPath.Length == 0)
+        {
+            skeletonPath = file.Skeleton;
+        }
+
+        if (library.FindSetup(setupPath, skeletonPath, mesh) is not { } setup)
+        {
+            return null;
+        }
+
+        CharacterRig? rig = null;
+        if (file is not null)
+        {
+            rig = library.FindRig(animator.Character, file, setup);
+        }
+
+        GraphCharacter made = new(entity, mesh, in animator, setup, rig, library.Version);
         _characters[entity.Id] = made;
         return made;
     }
@@ -319,6 +404,21 @@ public sealed class AnimationSystem : ISystem<GameTime>
         foreach (int entity in _gone)
         {
             _characters.Remove(entity);
+        }
+
+        // Impulses for an entity no animator poses go nowhere.
+        _unclaimed.Clear();
+        foreach (int entity in _impulses.Keys)
+        {
+            if (!_characters.ContainsKey(entity))
+            {
+                _unclaimed.Add(entity);
+            }
+        }
+
+        foreach (int entity in _unclaimed)
+        {
+            _impulses.Remove(entity);
         }
     }
 

@@ -5,6 +5,7 @@ using Arch.Core;
 
 using FlickerVoid.Engine.Animation.Animators;
 using FlickerVoid.Engine.Animation.BlendSpaces;
+using FlickerVoid.Engine.Animation.Characters;
 using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Frames;
 using FlickerVoid.Engine.Animation.Graphs;
@@ -18,6 +19,7 @@ using FlickerVoid.Engine.Rendering.Extraction;
 using FlickerVoid.Engine.Rendering.Meshes;
 using FlickerVoid.Engine.Runtime.Components;
 using FlickerVoid.Engine.Runtime.Content;
+using FlickerVoid.Engine.Runtime.Geometry;
 using FlickerVoid.Engine.Runtime.Jobs;
 using FlickerVoid.Engine.Runtime.Loop;
 
@@ -48,6 +50,7 @@ internal sealed class AnimationSystemTestsBuilder : IDisposable
     private readonly string _contentFolder;
     private readonly ContentManager _content;
     private Jobs? _jobs;
+    private IGroundProbe? _ground;
 
     public AnimationSystemTestsBuilder()
     {
@@ -103,6 +106,33 @@ internal sealed class AnimationSystemTestsBuilder : IDisposable
         using FileStream stream = CreateFile(path);
         JsonSerializer.Serialize(stream, file, AnimationJsonContext.Default.BlendSpaceFile);
         return this;
+    }
+
+    public AnimationSystemTestsBuilder WithCharacterFile(string path, CharacterFile file)
+    {
+        using FileStream stream = CreateFile(path);
+        JsonSerializer.Serialize(stream, file, AnimationJsonContext.Default.CharacterFile);
+        return this;
+    }
+
+    /// <summary>Finds the ground for characters' feet through <paramref name="ground"/>, as physics would.</summary>
+    public AnimationSystemTestsBuilder WithGround(IGroundProbe ground)
+    {
+        _ground = ground;
+        return this;
+    }
+
+    public AnimationSystemTestsBuilder WithTargets(Entity entity, AnimationTargets targets)
+    {
+        _world.Add(entity, targets);
+        return this;
+    }
+
+    /// <summary>Sends the impulse on the game's events and dispatches them, as game code would between frames.</summary>
+    public void SendImpulse(AnimationImpulse impulse)
+    {
+        _game.Events.Send(in impulse);
+        _game.Events.Dispatch();
     }
 
     public AnimationSystemTestsBuilder WithSetup(string path, PoseGraphFile file)
@@ -175,6 +205,7 @@ internal sealed class AnimationSystemTestsBuilder : IDisposable
         {
             Types = _game.Data,
             Events = _game.Events,
+            Ground = () => _ground,
         };
     }
 

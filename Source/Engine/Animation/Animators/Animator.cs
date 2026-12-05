@@ -1,3 +1,4 @@
+using FlickerVoid.Engine.Animation.Characters;
 using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Animation.Skeletons;
 using FlickerVoid.Engine.Runtime.Components;
@@ -25,11 +26,18 @@ public struct Animator
     {
     }
 
-    /// <summary>The setup (<c>.fvanim</c>); empty plays the <see cref="FullBody"/> scope alone.</summary>
+    /// <summary>The setup (<c>.fvanim</c>); empty takes the character file's, else plays the <see cref="FullBody"/> scope alone.</summary>
     [ContentFile(PoseGraphFile.Extension)]
     public string Setup { get; set; } = "";
 
-    /// <summary>The skeleton the character is posed on (<c>.fvskeleton</c>); empty takes the setup's, else the one the mesh's import settings name, else the mesh's own rig.</summary>
+    /// <summary>
+    /// The character file (<c>.fvcharacter</c>) whose limbs, look, feet, jiggle and impulses the setup's procedural nodes use, and
+    /// whose setup and skeleton play where the animator names none; empty leaves those nodes doing nothing.
+    /// </summary>
+    [ContentFile(CharacterFile.Extension)]
+    public string Character { get; set; } = "";
+
+    /// <summary>The skeleton the character is posed on (<c>.fvskeleton</c>); empty takes the character file's, else the setup's, else the one the mesh's import settings name, else the mesh's own rig.</summary>
     [ContentFile(SkeletonFile.Extension)]
     public string Skeleton { get; set; } = "";
 

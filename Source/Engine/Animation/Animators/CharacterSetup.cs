@@ -1,21 +1,25 @@
 using FlickerVoid.Engine.Animation.BlendSpaces;
+using FlickerVoid.Engine.Animation.Characters;
 using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Frames;
 using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Animation.Playables;
+using FlickerVoid.Engine.Animation.Procedural;
 using FlickerVoid.Engine.Animation.Skeletons;
+using FlickerVoid.Engine.Runtime.Content;
 
 namespace FlickerVoid.Engine.Animation.Animators;
 
 /// <summary>
 /// What every character of one setup on one mesh shares: the setup's graph compiled for the body on the mesh's rig, the binding
-/// that skins the rig from the body's poses, where the rig's skin reaches, and each clip or blend space played in a scope, bound
-/// to the body the first time it is played.
+/// that skins the rig from the body's poses, where the rig's skin reaches, each clip or blend space played in a scope, bound
+/// to the body the first time it is played, and the procedural set-up of each character file played on it.
 /// </summary>
 internal sealed class CharacterSetup
 {
     private readonly IAnimationAssets _assets;
     private readonly Dictionary<string, BoundPlayable?> _playables = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, CharacterRig> _rigs = new(ContentManager.PathComparer);
 
     public CharacterSetup(PoseGraph graph, RigBinding binding, IAnimationAssets assets)
     {
@@ -47,6 +51,19 @@ internal sealed class CharacterSetup
         }
 
         return playable;
+    }
+
+    /// <summary>The character file's procedural set-up on the body, found the first time the file at <paramref name="path"/> is played on it.</summary>
+    public CharacterRig FindRig(string path, CharacterFile file, out bool made)
+    {
+        made = !_rigs.TryGetValue(path, out CharacterRig? rig);
+        if (rig is null)
+        {
+            rig = CharacterRig.Build(file, Body);
+            _rigs.Add(path, rig);
+        }
+
+        return rig;
     }
 
     private BoundPlayable? Bind(string path)

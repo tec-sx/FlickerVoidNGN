@@ -5,14 +5,18 @@ using Arch.Core;
 using FlickerVoid.Engine.Animation.Animators;
 using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Animation.Poses;
+using FlickerVoid.Engine.Animation.Procedural;
+using FlickerVoid.Engine.Animation.Skeletons;
 using FlickerVoid.Engine.Runtime.Components;
 using FlickerVoid.Engine.Runtime.Entities;
+using FlickerVoid.Engine.Runtime.Geometry;
 
 namespace FlickerVoid.Engine.Animation.Frames;
 
 /// <summary>
 /// One mesh playing a setup, as an <see cref="Animator"/> asks: its play of the setup's graph, what it last played in each
-/// scope, and how it has been moving, which it measures into its Speed and Direction parameters.
+/// scope, and how it has been moving and turning, which it measures into its Speed and Direction parameters and its procedural
+/// nodes' inputs, with its place, the targets the game names, the impulses started and the ground under its feet.
 /// </summary>
 internal sealed class GraphCharacter : Character
 {
@@ -26,6 +30,9 @@ internal sealed class GraphCharacter : Character
     /// <summary>Below this speed the direction is held, as a character standing still faces no way to go.</summary>
     private const float StillSpeed = 0.05f;
 
+    /// <summary>How far above and below a foot's floor its ray looks for the ground, in metres.</summary>
+    private const float GroundReach = 0.6f;
+
     private readonly Dictionary<string, string> _played = new(StringComparer.Ordinal);
     private float _seconds;
     private bool _posed;
@@ -34,17 +41,22 @@ internal sealed class GraphCharacter : Character
     private Vector3 _last;
     private Vector3 _velocity;
     private float _direction;
+    private float _yaw;
+    private float _turnRate;
 
-    public GraphCharacter(Entity entity, string mesh, string setupPath, string skeletonPath, CharacterSetup setup, int version)
+    public GraphCharacter(Entity entity, string mesh, in Animator animator, CharacterSetup setup, CharacterRig? rig, int version)
         : base(entity, mesh, setup.Binding, setup.Reach, version)
     {
-        SetupPath = setupPath;
-        SkeletonPath = skeletonPath;
+        SetupPath = animator.Setup;
+        SkeletonPath = animator.Skeleton;
+        CharacterPath = animator.Character;
         Setup = setup;
-        Instance = new PoseGraphInstance(setup.Graph);
+        Instance = new PoseGraphInstance(setup.Graph) { Rig = rig };
     }
 
     public string SetupPath { get; }
+
+    public string CharacterPath { get; }
 
     public string SkeletonPath { get; }
 
@@ -60,11 +72,11 @@ internal sealed class GraphCharacter : Character
     protected override PoseBuffer Pose => Instance.Pose;
 
     /// <summary>
-    /// Takes the frame's animator, parameters and place, on the calling thread: a frame of no time holds the pose, else what plays
-    /// in each scope changes as the animator asks, measured motion and the parameters are set, and the pose changes unless the
-    /// animator's speed stops its time and nothing it reads changed.
+    /// Takes the frame's animator, parameters, place and targets, on the calling thread: a frame of no time holds the pose, else
+    /// what plays in each scope changes as the animator asks, measured motion, the parameters and the procedural inputs are set,
+    /// and the pose changes unless the animator's speed stops its time and nothing it reads changed.
     /// </summary>
-    public void Prepare(in Animator animator, bool hasParameters, in AnimationParameters parameters, in Transform transform, float seconds)
+    public void Prepare(in Animator animator, bool hasParameters, in AnimationParameters parameters, in Transform transform, bool hasTargets, in AnimationTargets targets, float seconds)
     {
         if (seconds <= 0 && _posed)
         {
@@ -74,6 +86,8 @@ internal sealed class GraphCharacter : Character
 
         Speed = animator.Speed;
         _seconds = seconds * animator.Speed;
+        ProceduralInputs inputs = Instance.Inputs;
+        inputs.Place = new JointTransform(transform.Rotation, transform.Position, transform.Scale);
         if (animator.MeasureMotion)
         {
             Measure(transform, seconds);
@@ -83,6 +97,8 @@ internal sealed class GraphCharacter : Character
         {
             SetParameters(parameters);
         }
+
+        SetTargets(hasTargets, targets);
 
         Play(animator.Plays, animator.Fade);
         Changed = _seconds != 0 || !_posed || Instance.HasChanges;
@@ -98,6 +114,62 @@ internal sealed class GraphCharacter : Character
         Instance.Update(_seconds);
         Instance.Evaluate();
         _posed = true;
+    }
+
+    /// <summary>Starts the impulses sent for the character since its last update, for this update alone, and empties <paramref name="pending"/>.</summary>
+    public void StartImpulses(List<AnimationImpulse>? pending)
+    {
+        ProceduralInputs inputs = Instance.Inputs;
+        inputs.Impulses.Clear();
+        if (pending is null)
+        {
+            return;
+        }
+
+        foreach (AnimationImpulse impulse in pending)
+        {
+            Vector3 direction = inputs.DirectionToSkeleton(impulse.Direction);
+            StartedImpulse started = new(impulse.Impulse, direction, impulse.Strength);
+            inputs.Impulses.Add(started);
+        }
+
+        pending.Clear();
+    }
+
+    /// <summary>
+    /// Casts a ray down under each foot of a character with feet, from <see cref="GroundReach"/> above the floor where the feet
+    /// were last posed (or rest) to as far below it, past the <paramref name="ignored"/> entity's own body, for the ground its feet
+    /// node stands them on.
+    /// </summary>
+    public void FindGround(IGroundProbe probe, Entity ignored)
+    {
+        RigFeet? feet = Instance.Rig?.Feet;
+        if (feet is null)
+        {
+            return;
+        }
+
+        ProceduralInputs inputs = Instance.Inputs;
+        ReadOnlySpan<JointTransform> rest = Setup.Body.Skeleton.ModelRestPose;
+        for (int foot = 0; foot < 2; foot++)
+        {
+            RigLimb leg = foot == ProceduralInputs.Left ? feet.Left : feet.Right;
+            Vector3 at = inputs.HasFeet ? inputs.Feet[foot] : rest[leg.End].Translation;
+            Vector3 floor = new(at.X, 0, at.Z);
+            Vector3 under = inputs.ToWorld(floor);
+            Vector3 origin = under + (Vector3.UnitY * GroundReach);
+            Ray ray = new(origin, -Vector3.UnitY);
+            if (!probe.FindGround(ray, GroundReach * 2, ignored, out Vector3 point, out Vector3 normal))
+            {
+                inputs.Ground[foot] = default;
+                continue;
+            }
+
+            Vector3 local = inputs.ToSkeleton(point);
+            Vector3 facing = inputs.DirectionToSkeleton(normal);
+            Vector3 up = Vector3.Normalize(facing);
+            inputs.Ground[foot] = new GroundHit(true, local, up);
+        }
     }
 
     /// <summary>Plays what the animator asks in each of the setup's scopes that it changed in, cross-fading but on the first frame.</summary>
@@ -137,6 +209,30 @@ internal sealed class GraphCharacter : Character
         }
     }
 
+    /// <summary>Gives the procedural nodes the targets the game names, in the skeleton's space; a name the game dropped is dropped.</summary>
+    private void SetTargets(bool hasTargets, in AnimationTargets targets)
+    {
+        ProceduralInputs inputs = Instance.Inputs;
+        inputs.ClearTargets();
+        if (!hasTargets)
+        {
+            return;
+        }
+
+        foreach ((string name, AnimationTarget target) in targets.Targets)
+        {
+            Vector3 position = inputs.ToSkeleton(target.Position);
+            Quaternion rotation = Quaternion.Identity;
+            if (target.HasRotation)
+            {
+                rotation = inputs.ToSkeleton(target.Rotation);
+            }
+
+            RigTarget placed = new(position, rotation, target.HasRotation, target.Weight);
+            inputs.SetTarget(name, in placed);
+        }
+    }
+
     private void SetParameters(in AnimationParameters parameters)
     {
         foreach ((string name, float value) in parameters.Values)
@@ -148,15 +244,19 @@ internal sealed class GraphCharacter : Character
     }
 
     /// <summary>
-    /// Measures how the character moved since the frame before, in its own space and units, smoothed over <see cref="MotionTime"/>;
-    /// a move longer than a step can be, such as a load, is a jump and not measured.
+    /// Measures how the character moved and turned since the frame before, in its own space and units, smoothed over
+    /// <see cref="MotionTime"/>; a move longer than a step can be, such as a load, is a jump and not measured.
     /// </summary>
     private void Measure(in Transform transform, float seconds)
     {
         Vector3 position = transform.Position;
         Vector3 moved = position - _last;
+        Vector3 ahead = Vector3.Transform(Vector3.UnitZ, transform.Rotation);
+        float yaw = MathF.Atan2(ahead.X, ahead.Z);
+        float turned = Wrap(yaw - _yaw);
         bool measured = _measured;
         _last = position;
+        _yaw = yaw;
         _measured = true;
         if (!measured || seconds <= 0 || moved.Length() > MotionSmoothing.MaxStepDistance)
         {
@@ -164,13 +264,16 @@ internal sealed class GraphCharacter : Character
         }
 
         Quaternion back = Quaternion.Conjugate(transform.Rotation);
-        Vector3 turned = Vector3.Transform(moved, back);
+        Vector3 local = Vector3.Transform(moved, back);
         Vector3 scale = transform.Scale;
         Vector3 sized = new(SafeScale(scale.X), SafeScale(scale.Y), SafeScale(scale.Z));
-        Vector3 velocity = turned / (sized * seconds);
+        Vector3 velocity = local / (sized * seconds);
         velocity.Y = 0;
         float share = 1 - MathF.Exp(-seconds / MotionTime);
         _velocity = Vector3.Lerp(_velocity, velocity, share);
+        _turnRate += ((turned / seconds) - _turnRate) * share;
+        Instance.Inputs.Velocity = _velocity;
+        Instance.Inputs.TurnRate = _turnRate;
         float speed = _velocity.Length();
         if (speed > StillSpeed)
         {
@@ -181,6 +284,9 @@ internal sealed class GraphCharacter : Character
         Instance.SetParameter(SpeedParameter, speed);
         Instance.SetParameter(DirectionParameter, _direction);
     }
+
+    /// <summary>The angle brought within half a turn either way.</summary>
+    private static float Wrap(float radians) => MathF.IEEERemainder(radians, MathF.Tau);
 
     private static float SafeScale(float scale) => MathF.Abs(scale) < 1e-6f ? 1 : scale;
 }
