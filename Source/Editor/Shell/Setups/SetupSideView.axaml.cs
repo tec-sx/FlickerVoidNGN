@@ -6,12 +6,17 @@ using Avalonia.Interactivity;
 using FlickerVoid.Editor.Core.Setups;
 using FlickerVoid.Editor.Core.Setups.Graphs;
 using FlickerVoid.Editor.Core.Setups.Motions;
+using FlickerVoid.Editor.Core.Setups.Timelines;
+using FlickerVoid.Editor.Core.Timelines;
+using FlickerVoid.Editor.Music;
 
 namespace FlickerVoid.Editor.Setups;
 
 /// <summary>The setup editor's side column: the buttons and menus of its cards, each handing its row to the view models.</summary>
 public partial class SetupSideView : UserControl
 {
+    private const int TimelinesTab = 3;
+
     private SetupEditorViewModel? _editor;
 
     public SetupSideView()
@@ -29,16 +34,44 @@ public partial class SetupSideView : UserControl
         if (_editor is not null)
         {
             _editor.PropertyChanged -= HandleEditorChanged;
+            _editor.Timelines.PropertyChanged -= HandleTimelinesChanged;
         }
 
         _editor = Editor;
         if (_editor is not null)
         {
             _editor.PropertyChanged += HandleEditorChanged;
+            _editor.Timelines.PropertyChanged += HandleTimelinesChanged;
+        }
+
+        FitDock();
+    }
+
+    /// <summary>In the Timelines view the dock is as tall as the panel under the stage, so their top lines meet.</summary>
+    private void FitDock()
+    {
+        if (_editor is { IsTimelines: true } editor)
+        {
+            Dock.Height = editor.Timelines.PanelHeight - 1;
+        }
+        else
+        {
+            Dock.Height = double.NaN;
         }
     }
 
-    /// <summary>The dock opens on Nodes as the Pose graph view shows, and leaves it for Parameters as another view does.</summary>
+    private void HandleTimelinesChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(SetupTimelinesViewModel.PanelHeight))
+        {
+            FitDock();
+        }
+    }
+
+    /// <summary>
+    /// The dock opens on Nodes as the Pose graph view shows and on Timelines as the Timelines view does, and leaves either for
+    /// Parameters as another view shows.
+    /// </summary>
     private void HandleEditorChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName != nameof(SetupEditorViewModel.View) || _editor is not { } editor)
@@ -46,11 +79,16 @@ public partial class SetupSideView : UserControl
             return;
         }
 
+        FitDock();
         if (editor.IsPoseGraph)
         {
             DockTabs.SelectedIndex = 0;
         }
-        else if (DockTabs.SelectedIndex == 0)
+        else if (editor.IsTimelines)
+        {
+            DockTabs.SelectedIndex = TimelinesTab;
+        }
+        else if (DockTabs.SelectedIndex is 0 or TimelinesTab)
         {
             DockTabs.SelectedIndex = 1;
         }
@@ -176,9 +214,15 @@ public partial class SetupSideView : UserControl
 
     private void HandleDeleteMachineClick(object? sender, RoutedEventArgs e) => States?.RemoveMachine();
 
-    /// <summary>The dock's plus: a parameter on the Parameters tab, the caret in the tag box on the Tags tab.</summary>
+    /// <summary>The dock's plus: a parameter on the Parameters tab, the caret in the tag box on the Tags tab, a timeline on the Timelines tab.</summary>
     private void HandleDockAddClick(object? sender, RoutedEventArgs e)
     {
+        if (DockTabs.SelectedIndex == TimelinesTab)
+        {
+            Timelines?.AddTimeline();
+            return;
+        }
+
         if (DockTabs.SelectedIndex == 2)
         {
             NewTag.Focus();
@@ -295,6 +339,114 @@ public partial class SetupSideView : UserControl
         {
             list.SelectedItem = null;
             map.MapPicker.Choose(path);
+        }
+    }
+
+    private SetupTimelinesViewModel? Timelines => Editor?.Timelines;
+
+    private void HandleDeleteClipClick(object? sender, RoutedEventArgs e)
+    {
+        if (Timelines is { } timelines)
+        {
+            TimelineEdit.DeleteSelected(timelines.Timeline);
+        }
+    }
+
+    private void HandleRemoveBindingClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: TimelineBindingRow row })
+        {
+            Timelines?.RemoveBinding(row);
+        }
+    }
+
+    private void HandleAddBindingClick(object? sender, RoutedEventArgs e) => Timelines?.AddBinding();
+
+    private void HandleTimelineFolderClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: TimelineFolderRow folder })
+        {
+            Timelines?.ToggleFolder(folder);
+        }
+    }
+
+    private void HandleTimelineTapped(object? sender, TappedEventArgs e)
+    {
+        if (sender is Control { DataContext: TimelineListItem item })
+        {
+            Timelines?.Open(item.Name);
+        }
+    }
+
+    private async void HandleRenameTimelineClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Control { DataContext: TimelineListItem item } || Timelines is not { } timelines || TopLevel.GetTopLevel(this) is not Window window)
+        {
+            return;
+        }
+
+        string? name = await NamePrompt.Ask(window, "Rename timeline", item.Name);
+        if (name is not null)
+        {
+            timelines.Rename(item.Name, name);
+        }
+    }
+
+    private async void HandleRenameShownTimelineClick(object? sender, RoutedEventArgs e)
+    {
+        if (Timelines is not { HasTimeline: true } timelines || TopLevel.GetTopLevel(this) is not Window window)
+        {
+            return;
+        }
+
+        string shown = timelines.Chosen;
+        string? name = await NamePrompt.Ask(window, "Rename timeline", shown);
+        if (name is not null)
+        {
+            timelines.Rename(shown, name);
+        }
+    }
+
+    private void HandleDuplicateShownTimelineClick(object? sender, RoutedEventArgs e)
+    {
+        if (Timelines is { HasTimeline: true } timelines)
+        {
+            timelines.Duplicate(timelines.Chosen);
+        }
+    }
+
+    private void HandleDeleteShownTimelineClick(object? sender, RoutedEventArgs e)
+    {
+        if (Timelines is { HasTimeline: true } timelines)
+        {
+            timelines.Delete(timelines.Chosen);
+        }
+    }
+
+    private void HandleSnapToFramesClick(object? sender, RoutedEventArgs e) => Timelines?.SnapToFrames();
+
+    /// <summary>The dock's plus adds on every tab but Nodes, which adds by a double-click on a type.</summary>
+    private void HandleDockTabChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (DockAdd is not null && DockTabs is not null)
+        {
+            DockAdd.IsVisible = DockTabs.SelectedIndex != 0;
+        }
+    }
+
+    private void HandleDuplicateTimelineClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: TimelineListItem item })
+        {
+            Timelines?.Duplicate(item.Name);
+        }
+    }
+
+    private void HandleDeleteTimelineClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: TimelineListItem item })
+        {
+            Timelines?.Delete(item.Name);
         }
     }
 }

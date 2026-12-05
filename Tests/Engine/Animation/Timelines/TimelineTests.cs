@@ -6,6 +6,7 @@ using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Animation.Playables;
 using FlickerVoid.Engine.Animation.Procedural;
 using FlickerVoid.Engine.Animation.Skeletons;
+using FlickerVoid.Engine.Animation.Tests.Frames;
 using FlickerVoid.Engine.Animation.Timelines;
 using FlickerVoid.Engine.Gameplay.Tags;
 using FlickerVoid.Engine.Runtime.Components;
@@ -23,6 +24,21 @@ public sealed class TimelineTests : IDisposable
     private readonly TimelineTestsBuilder _builder = new();
 
     public void Dispose() => _builder.Dispose();
+
+    [Fact]
+    public void WritesAClipsStartAndLengthButNotItsEnd()
+    {
+        PoseGraphFile setup = new();
+        TimelineFile timeline = new();
+        TimelineLane lane = new() { Kind = TimelineLaneKind.Warp, Binding = "Actor" };
+        lane.Clips.Add(new WarpClip { Start = 0.7f, Length = 0.6f });
+        timeline.Lanes.Add(lane);
+        setup.Timelines["Use.Door"] = timeline;
+
+        string json = System.Text.Json.JsonSerializer.Serialize(setup, FlickerVoid.Engine.Animation.Serialization.AnimationJsonContext.Default.PoseGraphFile);
+
+        json.Should().Contain("\"start\":0.7").And.Contain("\"length\":0.6").And.NotContain("\"end\"");
+    }
 
     [Fact]
     public void PlaysItsLanesClipsIntoTheScopeInTurn()
@@ -297,6 +313,37 @@ public sealed class TimelineTests : IDisposable
         Action compile = () => CompiledTimeline.Compile("Bad", timeline, ["FullBody"]);
 
         compile.Should().Throw<InvalidDataException>().WithMessage("*Face*");
+    }
+
+    [Fact]
+    public void FindsThePlacesItsClipsNameOnAnEntity()
+    {
+        Build(UseDoor());
+
+        _builder.System.TryFindPlace(_builder.Door, "", out AnimationTarget door).Should().BeTrue();
+        _builder.System.TryFindPlace(_builder.Door, "Handle", out AnimationTarget handle).Should().BeTrue();
+        _builder.System.TryFindPlace(_builder.Hero, "arm_l", out AnimationTarget arm).Should().BeTrue();
+
+        door.Position.Should().Be(new Vector3(1, 0, 0));
+        handle.Position.Should().Be(new Vector3(1, 1, 0.5f));
+        arm.HasRotation.Should().BeTrue();
+        _builder.System.TryFindPlace(_builder.Door, "Nowhere", out _).Should().BeFalse();
+    }
+
+    [Fact]
+    public void PlaysASetupGivenInPlaceOfTheContentsOnceItsCharactersAreMadeAgain()
+    {
+        Build(UseDoor());
+        PoseGraphFile edited = AnimationSystemTestsBuilder.LayeredSetup();
+        edited.Timelines["Use.Lever"] = Timeline(PlayLane("Actor", Plays("Swing.fvclip", 0, 1)));
+
+        _builder.System.Library!.UseSetup(Setup, edited);
+        _builder.Play(Frame);
+        _builder.Start("Use.Lever");
+        _builder.Play(Frame, 2);
+
+        _builder.System.FindTimeline(_builder.Hero)!.Timeline.Name.Should().Be("Use.Lever");
+        _builder.IsPlaying(_builder.Hero, "Swing.fvclip").Should().BeTrue();
     }
 
     /// <summary>The hero reaches for half a second and opens for a second.</summary>

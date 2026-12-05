@@ -1,3 +1,5 @@
+using System.Windows.Input;
+
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Metadata;
@@ -27,6 +29,8 @@ public class Transport : TemplatedControl
     public static readonly StyledProperty<object?> FieldsProperty = AvaloniaProperty.Register<Transport, object?>(nameof(Fields));
 
     public static readonly StyledProperty<object?> ToolsProperty = AvaloniaProperty.Register<Transport, object?>(nameof(Tools));
+
+    public static readonly StyledProperty<ICommand?> StartCommandProperty = AvaloniaProperty.Register<Transport, ICommand?>(nameof(StartCommand));
 
     private const string PlayPart = "PART_Play";
 
@@ -58,6 +62,13 @@ public class Transport : TemplatedControl
     {
         get => GetValue(FieldsProperty);
         set => SetValue(FieldsProperty, value);
+    }
+
+    /// <summary>Goes back to the start; a button for it shows before play when given.</summary>
+    public ICommand? StartCommand
+    {
+        get => GetValue(StartCommandProperty);
+        set => SetValue(StartCommandProperty, value);
     }
 
     /// <summary>The editor's tools at the bar's end (zoom, fit).</summary>

@@ -247,6 +247,12 @@ public sealed class AnimationSystem : ISystem<GameTime>
     /// <summary>The first entity of the name, or <see cref="Entity.Null"/>; for starters that name their players and targets.</summary>
     public Entity FindNamed(string name) => Timelines.FindNamed(name);
 
+    /// <summary>
+    /// Where a place a timeline's clips name is on the entity: where it stands (no name), its use point (<see cref="TimelinePlace.UsePoint"/>)
+    /// facing it, a joint of its posed character, or the entity of the name nested under it; false when it has none of the name.
+    /// </summary>
+    public bool TryFindPlace(Entity entity, string place, out AnimationTarget target) => Timelines.TryPlace(entity, place, out target);
+
     /// <summary>The timeline the character plays now, or null.</summary>
     public TimelinePlay? FindTimeline(Entity player) => Timelines.Find(player);
 

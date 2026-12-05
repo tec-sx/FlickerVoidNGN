@@ -3,6 +3,7 @@
              xmlns:setups="using:FlickerVoid.Editor.Core.Setups"
              xmlns:live="using:FlickerVoid.Editor.Core.Setups.Live"
              xmlns:motions="using:FlickerVoid.Editor.Core.Setups.Motions"
+             xmlns:setuptimelines="using:FlickerVoid.Editor.Core.Setups.Timelines"
              xmlns:controls="using:FlickerVoid.Editor.Controls"
              xmlns:shellsetups="using:FlickerVoid.Editor.Setups"
              xmlns:shell="using:FlickerVoid.Editor"
@@ -33,6 +34,7 @@
       <shellsetups:SetupStatesCanvas x:Name="StatesCanvas" DataContext="{Binding States}" IsVisible="{Binding $parent[UserControl].((setups:SetupEditorViewModel)DataContext).IsStates}" />
       <shellsetups:SetupGraphCanvas x:Name="GraphCanvas" DataContext="{Binding Graph}" IsVisible="{Binding $parent[UserControl].((setups:SetupEditorViewModel)DataContext).IsPoseGraph}" />
       <shellsetups:SetupMotionMapView DataContext="{Binding MotionMap}" IsVisible="{Binding $parent[UserControl].((setups:SetupEditorViewModel)DataContext).IsMotionMap}" />
+      <shellsetups:SetupTimelinesView DataContext="{Binding Timelines}" IsVisible="{Binding $parent[UserControl].((setups:SetupEditorViewModel)DataContext).IsTimelines}" />
 
       <!-- The views, and the machine the States view shows. -->
       <Border Classes="viewportBar" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12">
@@ -52,6 +54,10 @@
           <StackPanel Orientation="Horizontal" IsVisible="{Binding IsStates}" Margin="8,0,0,0">
             <TextBlock Text="Machine" Classes="faint" VerticalAlignment="Center" />
             <ComboBox Classes="viewportSnap" ItemsSource="{Binding States.Machines}" SelectedItem="{Binding States.Machine}" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" IsVisible="{Binding IsTimelines}" Margin="8,0,0,0">
+            <TextBlock Text="Timeline" Classes="faint" VerticalAlignment="Center" />
+            <ComboBox Classes="viewportSnap" ItemsSource="{Binding Timelines.Names}" SelectedItem="{Binding Timelines.PickedTimeline}" />
           </StackPanel>
         </StackPanel>
       </Border>
@@ -96,6 +102,38 @@
           <ToggleButton Classes="viewportIcon text" IsChecked="{Binding MarksWinners}" ToolTip.Tip="Mark the entries the preview's tags play">
             <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="{x:Static shell:LucideIcons.Check}" /><TextBlock Text="Winners" VerticalAlignment="Center" /></StackPanel>
           </ToggleButton>
+        </StackPanel>
+      </Border>
+
+      <!-- The Timelines view's preview: the level's entity each binding is shown with, the bones, the places, the ghosts, and the
+           editor's whole window. -->
+      <Border Classes="viewportBar" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12" DataContext="{Binding Timelines}" x:DataType="setuptimelines:SetupTimelinesViewModel"
+              IsVisible="{Binding $parent[UserControl].((setups:SetupEditorViewModel)DataContext).IsTimelines}">
+        <StackPanel Orientation="Horizontal" Spacing="2">
+          <ItemsControl ItemsSource="{Binding PreviewBindings}" VerticalAlignment="Center">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="setuptimelines:TimelinePreviewBinding">
+                <StackPanel Orientation="Horizontal" Margin="6,0,0,0">
+                  <TextBlock Text="{Binding Name}" Classes="faint" VerticalAlignment="Center" />
+                  <ComboBox Classes="viewportSnap" ItemsSource="{Binding Choices}" SelectedItem="{Binding Chosen}" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Border Classes="vsep" />
+          <ToggleButton Classes="viewportIcon live" IsChecked="{Binding ShowsBones}" ToolTip.Tip="Bones">
+            <PathIcon Data="{x:Static shell:LucideIcons.Bone}" />
+          </ToggleButton>
+          <ToggleButton Classes="viewportIcon live" IsChecked="{Binding ShowsPlaces}" ToolTip.Tip="Places">
+            <PathIcon Data="{x:Static shell:LucideIcons.Crosshair}" />
+          </ToggleButton>
+          <ToggleButton Classes="viewportIcon live" IsChecked="{Binding ShowsGhosts}" ToolTip.Tip="Ghosts">
+            <PathIcon Data="{x:Static shell:LucideIcons.Ghost}" />
+          </ToggleButton>
+          <Button Classes="viewportIcon" Click="HandleFullScreenClick" ToolTip.Tip="Full screen">
+            <PathIcon Data="{x:Static shell:LucideIcons.Maximize}" />
+          </Button>
         </StackPanel>
       </Border>
 
@@ -149,6 +187,8 @@
         </DockPanel>
       </Border>
     </Panel>
-    <shellsetups:SetupReplayView x:Name="ReplayView" Grid.Row="1" DataContext="{Binding Live}" IsVisible="{Binding IsReplayOpen}" />
+    <Panel Grid.Row="1" IsVisible="{Binding !IsTimelines}">
+      <shellsetups:SetupReplayView x:Name="ReplayView" DataContext="{Binding Live}" IsVisible="{Binding IsReplayOpen}" />
+    </Panel>
   </Grid>
 </UserControl>

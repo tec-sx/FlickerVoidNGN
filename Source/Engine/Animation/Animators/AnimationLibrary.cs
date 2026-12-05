@@ -43,6 +43,7 @@ public sealed partial class AnimationLibrary : IAnimationAssets, IDisposable
     private readonly Dictionary<string, Clip?> _clips = new(StringComparer.Ordinal);
     private readonly Dictionary<string, BlendSpace?> _blendSpaces = new(ContentManager.PathComparer);
     private readonly Dictionary<string, PoseGraphFile?> _setupFiles = new(ContentManager.PathComparer);
+    private readonly Dictionary<string, PoseGraphFile> _usedSetups = new(ContentManager.PathComparer);
     private readonly Dictionary<SetupKey, CharacterSetup?> _setups = [];
     private readonly Dictionary<string, CharacterFile?> _characters = new(ContentManager.PathComparer);
     private readonly Dictionary<string, MotionMapFile?> _motionMaps = new(ContentManager.PathComparer);
@@ -262,8 +263,24 @@ public sealed partial class AnimationLibrary : IAnimationAssets, IDisposable
         return new CharacterSetup(graph, binding, this);
     }
 
+    /// <summary>
+    /// Plays <paramref name="file"/> under the setup's path in place of the content's, as the setup editor previews edits not saved;
+    /// the characters playing it are made again on their next frame, and so they are each time it is given again.
+    /// </summary>
+    public void UseSetup(string path, PoseGraphFile file)
+    {
+        _usedSetups[path] = file;
+        _setups.Clear();
+        Version++;
+    }
+
     private PoseGraphFile? FindSetupFile(string path)
     {
+        if (_usedSetups.TryGetValue(path, out PoseGraphFile? used))
+        {
+            return used;
+        }
+
         if (!_setupFiles.TryGetValue(path, out PoseGraphFile? file))
         {
             file = ReadSetupFile(path);

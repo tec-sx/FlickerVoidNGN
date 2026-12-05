@@ -3,6 +3,7 @@
              xmlns:setups="using:FlickerVoid.Editor.Core.Setups"
              xmlns:motions="using:FlickerVoid.Editor.Core.Setups.Motions"
              xmlns:setupgraphs="using:FlickerVoid.Editor.Core.Setups.Graphs"
+             xmlns:setuptimelines="using:FlickerVoid.Editor.Core.Setups.Timelines"
              xmlns:logic="using:FlickerVoid.Engine.Animation.Logic"
              xmlns:graphs="using:FlickerVoid.Engine.Animation.Graphs"
              xmlns:shellsetups="using:FlickerVoid.Editor.Setups"
@@ -57,6 +58,37 @@
       <Setter Property="BorderBrush" Value="{StaticResource EditorAccentBrush}" />
       <Setter Property="Foreground" Value="{StaticResource EditorAccentBrush}" />
     </Style>
+    <Style Selector="Border.timelineItem">
+      <Setter Property="Height" Value="22" />
+      <Setter Property="Padding" Value="30,0,10,0" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.timelineItem:pointerover">
+      <Setter Property="Background" Value="{StaticResource EditorHoverBrush}" />
+    </Style>
+    <Style Selector="Border.timelineItem.chosen">
+      <Setter Property="Background" Value="{StaticResource EditorAccentSoftBrush}" />
+    </Style>
+    <Style Selector="Border.timelineItem.chosen PathIcon">
+      <Setter Property="Foreground" Value="{StaticResource EditorAccentBrush}" />
+    </Style>
+    <Style Selector="Button.folderRow">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Height" Value="22" />
+      <Setter Property="MinHeight" Value="22" />
+      <Setter Property="Padding" Value="8,0,10,0" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="Border.iconTile.accent">
+      <Setter Property="Background" Value="{StaticResource EditorAccentSoftBrush}" />
+    </Style>
+    <Style Selector="ToggleButton.pick:checked /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource EditorAccentSoftBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource EditorAccentBrush}" />
+    </Style>
     <Style Selector="TextBlock.unit">
       <Setter Property="HorizontalAlignment" Value="Right" />
       <Setter Property="VerticalAlignment" Value="Center" />
@@ -64,6 +96,78 @@
       <Setter Property="IsHitTestVisible" Value="False" />
     </Style>
   </UserControl.Styles>
+  <UserControl.Resources>
+    <!-- The shown timeline's own values and its bindings: under the Clip tab's selection, and the Timeline tab's whole. -->
+    <DataTemplate x:Key="TimelineCards" x:DataType="setuptimelines:SetupTimelinesViewModel">
+      <StackPanel>
+        <controls:PanelCard Header="{Binding Chosen}" Icon="{x:Static shell:LucideIcons.Table}" IsVisible="{Binding HasTimeline}">
+          <controls:PanelCard.Menu>
+            <MenuFlyout Placement="BottomEdgeAlignedRight">
+              <MenuItem Header="Rename" Click="HandleRenameShownTimelineClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Rename}" /></MenuItem.Icon></MenuItem>
+              <MenuItem Header="Duplicate" Click="HandleDuplicateShownTimelineClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Duplicate}" /></MenuItem.Icon></MenuItem>
+              <Separator />
+              <MenuItem Header="Delete" Classes="warning" Click="HandleDeleteShownTimelineClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon></MenuItem>
+            </MenuFlyout>
+          </controls:PanelCard.Menu>
+          <StackPanel>
+            <controls:PanelRow Label="Length"><TextBlock Text="{Binding LengthText}" VerticalAlignment="Center" /></controls:PanelRow>
+            <controls:PanelRow Label="Motion">
+              <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding MotionChoices}" SelectedItem="{Binding Motion}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <PathIcon Classes="small faint" Data="{x:Static shell:LucideIcons.Tag}" />
+                      <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </controls:PanelRow>
+            <controls:PanelRow Label="At the end">
+              <UniformGrid Rows="1">
+                <ToggleButton Classes="segment" Content="Return" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" IsChecked="{Binding IsReturn}" />
+                <ToggleButton Classes="segment" Content="Hold" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" IsChecked="{Binding IsHold}" />
+              </UniformGrid>
+            </controls:PanelRow>
+            <controls:PanelRow Label="Can be cut">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding CanBeCut}" VerticalAlignment="Center" />
+                <TextBlock Text="until" Classes="faint" VerticalAlignment="Center" />
+                <ComboBox MinWidth="110" ItemsSource="{Binding CutUntilChoices}" SelectedItem="{Binding CutUntil}" IsEnabled="{Binding CanBeCut}" />
+              </StackPanel>
+            </controls:PanelRow>
+          </StackPanel>
+        </controls:PanelCard>
+
+        <controls:PanelCard Header="Bindings" Note="{Binding Bindings.Count, StringFormat={}{0}}" Icon="{x:Static shell:LucideIcons.Link}" IsVisible="{Binding HasTimeline}">
+          <controls:PanelCard.Menu>
+            <MenuFlyout Placement="BottomEdgeAlignedRight">
+              <MenuItem Header="Add binding" Click="HandleAddBindingClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Add}" /></MenuItem.Icon></MenuItem>
+            </MenuFlyout>
+          </controls:PanelCard.Menu>
+          <StackPanel>
+            <ItemsControl ItemsSource="{Binding Bindings}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="setuptimelines:TimelineBindingRow">
+                  <Grid ColumnDefinitions="Auto,80,*,Auto" ColumnSpacing="6" Margin="10,1" MinHeight="22">
+                    <PathIcon Classes="small faint" Data="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="2" Text="{Binding Source}" Classes="faint" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <Button Grid.Column="3" Classes="icon" Padding="0" Width="16" Height="16" MinHeight="16" Click="HandleRemoveBindingClick" ToolTip.Tip="Remove">
+                      <PathIcon Width="9" Height="9" Data="{x:Static shell:LucideIcons.Close}" />
+                    </Button>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Classes="addRow" Click="HandleAddBindingClick">
+              <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" /><TextBlock Text="Add binding" /></StackPanel>
+            </Button>
+          </StackPanel>
+        </controls:PanelCard>
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.Resources>
   <Border Classes="well">
     <Grid>
       <Grid.RowDefinitions>
@@ -80,7 +184,12 @@
                 <TextBlock Text="{Binding SelectionTab}" />
               </StackPanel>
             </ListBoxItem>
-            <ListBoxItem><StackPanel Classes="tabHeader"><PathIcon Data="{x:Static shell:LucideIcons.Settings}" /><TextBlock Text="Setup" /></StackPanel></ListBoxItem>
+            <ListBoxItem>
+              <StackPanel Classes="tabHeader">
+                <PathIcon Data="{Binding SetupTabIcon, Converter={x:Static shell:LucideIcons.ByName}}" />
+                <TextBlock Text="{Binding SetupTab}" />
+              </StackPanel>
+            </ListBoxItem>
           </timelines:ButtonGroup>
         </Border>
         <Panel>
@@ -520,6 +629,100 @@
             </ScrollViewer>
           </DockPanel>
 
+          <!-- The Timelines view's selected clip or event (board 12): what it is, its own values with the place it goes to, its times;
+               then the timeline's own values and its bindings. -->
+          <DockPanel DataContext="{Binding Timelines}" x:DataType="setuptimelines:SetupTimelinesViewModel"
+                     IsVisible="{Binding $parent[UserControl].((setups:SetupEditorViewModel)DataContext).ShowsClip}">
+            <Border DockPanel.Dock="Top" Classes="entityHeader" IsVisible="{Binding HasSelection}">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                <Border Classes="iconTile accent">
+                  <PathIcon Data="{Binding SelectionIcon, Converter={x:Static shell:LucideIcons.ByName}}" />
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding SelectionTitle}" Classes="title" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding SelectionKind}" Classes="faint small" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+              </Grid>
+            </Border>
+            <TextBlock DockPanel.Dock="Top" Classes="hint" Margin="12,10" Text="Select a clip." IsVisible="{Binding !HasSelection}" />
+            <ScrollViewer>
+              <StackPanel>
+                <controls:PanelCard Header="{Binding Form.Title, FallbackValue={x:Null}}" Icon="{Binding SelectionIcon, Converter={x:Static shell:LucideIcons.ByName}}"
+                                    IsVisible="{Binding HasSelection}">
+                  <controls:PanelCard.Menu>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                      <MenuItem Header="Delete" Classes="warning" Click="HandleDeleteClipClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon></MenuItem>
+                    </MenuFlyout>
+                  </controls:PanelCard.Menu>
+                  <StackPanel>
+                    <ContentControl Content="{Binding Form}" ContentTemplate="{StaticResource DataBody}" />
+                    <controls:PanelRow Label="Joint" IsVisible="{Binding IsWarp}">
+                      <TextBox Text="{Binding Joint, UpdateSourceTrigger=LostFocus}" PlaceholderText="Root">
+                        <TextBox.InnerLeftContent>
+                          <PathIcon Classes="small faint" Margin="6,0,0,0" Data="{x:Static shell:LucideIcons.Anchor}" />
+                        </TextBox.InnerLeftContent>
+                        <TextBox.InnerRightContent>
+                          <ToggleButton Classes="icon pick" Padding="0" Width="20" Height="18" MinHeight="18" Margin="0,0,2,0"
+                                        IsChecked="{Binding IsPickingJoint}" ToolTip.Tip="Pick on the stage">
+                            <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Locate}" />
+                          </ToggleButton>
+                        </TextBox.InnerRightContent>
+                      </TextBox>
+                    </controls:PanelRow>
+                    <controls:PanelRow Label="Target" IsVisible="{Binding HasTarget}">
+                      <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding TargetChoices}" SelectedItem="{Binding Target}" />
+                    </controls:PanelRow>
+                    <controls:PanelRow Label="Warps" IsVisible="{Binding IsWarp}">
+                      <UniformGrid Rows="1">
+                        <ToggleButton Classes="segment" Content="Position" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" IsChecked="{Binding IsWarpPosition}" />
+                        <ToggleButton Classes="segment" Content="Both" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" IsChecked="{Binding IsWarpBoth}" />
+                        <ToggleButton Classes="segment" Content="Rotation" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" IsChecked="{Binding IsWarpRotation}" />
+                      </UniformGrid>
+                    </controls:PanelRow>
+                  </StackPanel>
+                </controls:PanelCard>
+
+                <controls:PanelCard Header="Time" Icon="{x:Static shell:LucideIcons.Clock}" IsVisible="{Binding HasSelection}">
+                  <controls:PanelCard.Menu>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                      <MenuItem Header="Snap to frames" Click="HandleSnapToFramesClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Snap}" /></MenuItem.Icon></MenuItem>
+                    </MenuFlyout>
+                  </controls:PanelCard.Menu>
+                  <StackPanel>
+                    <controls:PanelRow Label="Start" IsVisible="{Binding HasClip}">
+                      <Panel><inspector:DragNumberBox Value="{Binding ClipStart}" Step="0.01" Format="0.00" /><TextBlock Classes="unit faint" Text="s" /></Panel>
+                    </controls:PanelRow>
+                    <controls:PanelRow Label="Time" IsVisible="{Binding HasEvent}">
+                      <Panel><inspector:DragNumberBox Value="{Binding ClipStart}" Step="0.01" Format="0.00" /><TextBlock Classes="unit faint" Text="s" /></Panel>
+                    </controls:PanelRow>
+                    <controls:PanelRow Label="Length" IsVisible="{Binding HasClip}">
+                      <Panel><inspector:DragNumberBox Value="{Binding ClipLength}" Step="0.01" Format="0.00" /><TextBlock Classes="unit faint" Text="s" /></Panel>
+                    </controls:PanelRow>
+                    <controls:PanelRow Label="Blend in" IsVisible="{Binding HasClip}">
+                      <Panel><inspector:DragNumberBox Value="{Binding ClipBlendIn}" Step="0.01" Format="0.00" /><TextBlock Classes="unit faint" Text="s" /></Panel>
+                    </controls:PanelRow>
+                    <controls:PanelRow Label="Blend out" IsVisible="{Binding HasClip}">
+                      <Panel><inspector:DragNumberBox Value="{Binding ClipBlendOut}" Step="0.01" Format="0.00" /><TextBlock Classes="unit faint" Text="s" /></Panel>
+                    </controls:PanelRow>
+                    <controls:PanelRow Label="Curve" IsVisible="{Binding HasClip}">
+                      <UniformGrid Rows="1">
+                        <ToggleButton Classes="segment" Content="Linear" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" IsChecked="{Binding IsLinear}" />
+                        <ToggleButton Classes="segment" Content="Ease" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" IsChecked="{Binding IsEase}" />
+                      </UniformGrid>
+                    </controls:PanelRow>
+                  </StackPanel>
+                </controls:PanelCard>
+
+                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource TimelineCards}" />
+              </StackPanel>
+            </ScrollViewer>
+          </DockPanel>
+
+          <!-- The Timelines view's Timeline tab: the shown timeline's own values and its bindings. -->
+          <ScrollViewer IsVisible="{Binding ShowsTimeline}">
+            <ContentControl Content="{Binding Timelines}" ContentTemplate="{StaticResource TimelineCards}" />
+          </ScrollViewer>
+
           <!-- The file's own values: its skeleton, its scopes and the machine shown. -->
           <ScrollViewer IsVisible="{Binding ShowsSetup}">
             <StackPanel>
@@ -574,19 +777,25 @@
       <Border Grid.Row="1" Background="{DynamicResource EditorLineBrush}" />
 
       <!-- The setup's parameters with what fills them and their values, live ones held when set, and the tags the character holds. -->
-      <DockPanel Grid.Row="2" DataContext="{Binding Parameters}" x:DataType="setups:SetupParametersViewModel">
+      <DockPanel x:Name="Dock" Grid.Row="2" DataContext="{Binding Parameters}" x:DataType="setups:SetupParametersViewModel">
         <Border DockPanel.Dock="Top" Classes="dockTabs">
           <DockPanel>
-            <Button DockPanel.Dock="Right" Classes="icon" Margin="0,0,4,0" ToolTip.Tip="Add" Click="HandleDockAddClick"
-                    IsVisible="{Binding !#DockTabs.SelectedIndex, Converter={x:Static shellsetups:SetupConverters.Is}, ConverterParameter=0}">
+            <Button x:Name="DockAdd" DockPanel.Dock="Right" Classes="icon" Margin="0,0,4,0" ToolTip.Tip="Add" Click="HandleDockAddClick">
               <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
             </Button>
-            <timelines:ButtonGroup x:Name="DockTabs" SelectedIndex="1">
+            <timelines:ButtonGroup x:Name="DockTabs" SelectedIndex="1" SelectionChanged="HandleDockTabChanged">
               <ListBoxItem IsVisible="{Binding $parent[UserControl].((setups:SetupEditorViewModel)DataContext).IsPoseGraph}">
                 <StackPanel Classes="tabHeader"><PathIcon Data="{x:Static shell:LucideIcons.Network}" /><TextBlock Text="Nodes" /></StackPanel>
               </ListBoxItem>
-              <ListBoxItem><StackPanel Classes="tabHeader"><PathIcon Data="{x:Static shell:LucideIcons.Variable}" /><TextBlock Text="Parameters" /></StackPanel></ListBoxItem>
-              <ListBoxItem><StackPanel Classes="tabHeader"><PathIcon Data="{x:Static shell:LucideIcons.Tag}" /><TextBlock Text="Tags" /></StackPanel></ListBoxItem>
+              <ListBoxItem IsVisible="{Binding !$parent[UserControl].((setups:SetupEditorViewModel)DataContext).IsTimelines}">
+                <StackPanel Classes="tabHeader"><PathIcon Data="{x:Static shell:LucideIcons.Variable}" /><TextBlock Text="Parameters" /></StackPanel>
+              </ListBoxItem>
+              <ListBoxItem IsVisible="{Binding !$parent[UserControl].((setups:SetupEditorViewModel)DataContext).IsTimelines}">
+                <StackPanel Classes="tabHeader"><PathIcon Data="{x:Static shell:LucideIcons.Tag}" /><TextBlock Text="Tags" /></StackPanel>
+              </ListBoxItem>
+              <ListBoxItem IsVisible="{Binding $parent[UserControl].((setups:SetupEditorViewModel)DataContext).IsTimelines}">
+                <StackPanel Classes="tabHeader"><PathIcon Data="{x:Static shell:LucideIcons.Table}" /><TextBlock Text="Timelines" /></StackPanel>
+              </ListBoxItem>
             </timelines:ButtonGroup>
           </DockPanel>
         </Border>
@@ -619,6 +828,53 @@
                 </DataTemplate>
               </ListBox.ItemTemplate>
             </ListBox>
+          </DockPanel>
+          <!-- Every timeline of the setup in folders by the first part of its name, with its length; a click shows it. -->
+          <DockPanel DataContext="{Binding $parent[UserControl].((setups:SetupEditorViewModel)DataContext).Timelines}" x:DataType="setuptimelines:SetupTimelinesViewModel"
+                     IsVisible="{Binding #DockTabs.SelectedIndex, Converter={x:Static shellsetups:SetupConverters.Is}, ConverterParameter=3}">
+            <controls:SearchBox DockPanel.Dock="Top" Margin="8,6,8,6" PlaceholderText="Filter timelines" Text="{Binding Filter}" />
+            <ScrollViewer>
+              <ItemsControl ItemsSource="{Binding Folders}" Margin="0,0,0,6">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="setuptimelines:TimelineFolderRow">
+                    <StackPanel>
+                      <Button Classes="folderRow" Click="HandleTimelineFolderClick">
+                        <DockPanel>
+                          <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" Classes="faint small" VerticalAlignment="Center" />
+                          <Panel DockPanel.Dock="Left" Width="14" Margin="0,0,4,0">
+                            <PathIcon Classes="small faint" Data="{x:Static shell:LucideIcons.Expand}" IsVisible="{Binding IsExpanded}" />
+                            <PathIcon Classes="small faint" Data="{x:Static shell:LucideIcons.Next}" IsVisible="{Binding !IsExpanded}" />
+                          </Panel>
+                          <PathIcon DockPanel.Dock="Left" Classes="small faint" Margin="0,0,6,0" Data="{x:Static shell:LucideIcons.Folder}" />
+                          <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                        </DockPanel>
+                      </Button>
+                      <ItemsControl ItemsSource="{Binding Items}" IsVisible="{Binding IsExpanded}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate DataType="setuptimelines:TimelineListItem">
+                            <Border Classes="timelineItem" Classes.chosen="{Binding IsChosen}" Tapped="HandleTimelineTapped">
+                              <Border.ContextFlyout>
+                                <MenuFlyout>
+                                  <MenuItem Header="Rename" Click="HandleRenameTimelineClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Rename}" /></MenuItem.Icon></MenuItem>
+                                  <MenuItem Header="Duplicate" Click="HandleDuplicateTimelineClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Duplicate}" /></MenuItem.Icon></MenuItem>
+                                  <Separator />
+                                  <MenuItem Header="Delete" Classes="warning" Click="HandleDeleteTimelineClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon></MenuItem>
+                                </MenuFlyout>
+                              </Border.ContextFlyout>
+                              <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Classes="faint small" VerticalAlignment="Center" />
+                                <PathIcon DockPanel.Dock="Left" Classes="small faint" Margin="0,0,6,0" Data="{x:Static shell:LucideIcons.Table}" />
+                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                              </DockPanel>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
           </DockPanel>
           <StackPanel Margin="0,4,0,6" IsVisible="{Binding #DockTabs.SelectedIndex, Converter={x:Static shellsetups:SetupConverters.Is}, ConverterParameter=1}">
             <ItemsControl ItemsSource="{Binding Rows}">

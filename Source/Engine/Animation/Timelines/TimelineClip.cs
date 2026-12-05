@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 using FlickerVoid.Engine.Animation.Graphs;
 
 namespace FlickerVoid.Engine.Animation.Timelines;
@@ -15,6 +17,7 @@ public abstract class TimelineClip
 
     public FadeCurve Curve { get; set; } = FadeCurve.Ease;
 
+    [JsonIgnore]
     public float End => Start + Length;
 
     /// <summary>How much the clip counts at <paramref name="time"/>: rising over its blend in and falling over its blend out, 0 outside it.</summary>

@@ -589,13 +589,21 @@ internal sealed class TimelinePlayer(World world, Func<Entity, Character?> find)
             return false;
         }
 
-        Entity entity = play.Entities[binding];
+        return TryPlace(play.Entities[binding], wanted.Place, out place);
+    }
+
+    /// <summary>
+    /// Where the place of the name is on the entity: where it stands (no name), its use point facing it, a joint of its posed
+    /// character, or the entity of the name nested under it; false when it has none of the name.
+    /// </summary>
+    public bool TryPlace(Entity entity, string name, out AnimationTarget place)
+    {
+        place = default;
         if (!world.IsAlive(entity) || !world.TryGet(entity, out Transform transform))
         {
             return false;
         }
 
-        string name = wanted.Place;
         if (name.Length == 0)
         {
             place = new AnimationTarget(transform.Position, transform.Rotation, true);

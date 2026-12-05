@@ -76,6 +76,8 @@
     <SolidColorBrush x:Key="EditorAxisXBrush" Color="#E0664A" />
     <StaticResource x:Key="EditorAxisYBrush" ResourceKey="EditorPlayBrush" />
     <SolidColorBrush x:Key="EditorAxisZBrush" Color="#5B9BE0" />
+    <!-- The body drawn round a character's bones on the Timelines view's stage. -->
+    <SolidColorBrush x:Key="EditorFigureBrush" Color="#4E4137" />
     <!-- The bar of every other number box, which drags like the axes do. -->
     <SolidColorBrush x:Key="EditorValueBrush" Color="#D9B23A" />
 
@@ -748,6 +750,10 @@
             <DockPanel>
               <ContentPresenter x:Name="PART_Tools" DockPanel.Dock="Right" Content="{TemplateBinding Tools}" VerticalAlignment="Center" />
               <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                <Button x:Name="PART_Start" Theme="{StaticResource TransportButton}" ToolTip.Tip="To the start" Command="{TemplateBinding StartCommand}"
+                        IsVisible="{TemplateBinding StartCommand, Converter={x:Static ObjectConverters.IsNotNull}}">
+                  <PathIcon Data="{x:Static shell:LucideIcons.SkipBack}" />
+                </Button>
                 <Button x:Name="PART_Play" Theme="{StaticResource TransportButton}" Classes="play" ToolTip.Tip="Play or pause (Space)">
                   <Panel>
                     <PathIcon Classes="filled" Data="{x:Static shell:LucideIcons.Play}"

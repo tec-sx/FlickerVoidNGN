@@ -5,6 +5,7 @@ using FlickerVoid.Editor.Core.Inspector;
 using FlickerVoid.Editor.Core.Setups.Graphs;
 using FlickerVoid.Editor.Core.Setups.Live;
 using FlickerVoid.Editor.Core.Setups.Motions;
+using FlickerVoid.Editor.Core.Setups.Timelines;
 using FlickerVoid.Engine.Animation;
 using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Animation.Logic;
@@ -37,6 +38,7 @@ public sealed partial class SetupEditorViewModel : ObservableObject
     /// <param name="describe">A played file's length and looping.</param>
     /// <param name="types">The data types the setup's nodes are registered in; the animation module's own when none are given.</param>
     /// <param name="assets">The content's animation assets, which the Pose graph view reads blend spaces' axes and skeletons' masks from.</param>
+    /// <param name="timelinePreview">Plays the Timelines view's timeline on the level's entities; none in tests of the views alone.</param>
     public SetupEditorViewModel(
         string path,
         PoseGraphFile setup,
@@ -48,7 +50,8 @@ public sealed partial class SetupEditorViewModel : ObservableObject
         Func<string, IReadOnlyList<string>>? askedInCode = null,
         Func<string, string>? describe = null,
         DataTypes? types = null,
-        ISetupAssets? assets = null)
+        ISetupAssets? assets = null,
+        ITimelinePreview? timelinePreview = null)
     {
         Path = path;
         Title = System.IO.Path.GetFileName(path);
@@ -59,7 +62,10 @@ public sealed partial class SetupEditorViewModel : ObservableObject
         States = new SetupStatesViewModel(setup, edited, () => MotionMap.Stack, files);
         Parameters = new SetupParametersViewModel(setup, edited);
         FindContentFiles? found = files is null ? null : (extensions, _, _) => files(extensions);
-        Graph = new SetupGraphViewModel(setup, types ?? CreateTypes(), edited, found, assets);
+        DataTypes dataTypes = types ?? CreateTypes();
+        Graph = new SetupGraphViewModel(setup, dataTypes, edited, found, assets);
+        Timelines = new SetupTimelinesViewModel(path, setup, edited, dataTypes, found, timelinePreview);
+        Timelines.StatusChanged += ShowTimelineStatus;
         Live = new SetupLiveViewModel(path, States, Parameters, characters, show);
         Live.Recorded += () =>
         {
@@ -113,7 +119,8 @@ public sealed partial class SetupEditorViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsStates), nameof(IsPoseGraph), nameof(IsTimelines), nameof(IsMotionMap), nameof(SelectionTab), nameof(SelectionIcon))]
-    [NotifyPropertyChangedFor(nameof(ShowsState), nameof(ShowsEntry), nameof(ShowsNode), nameof(ShowsLiveBar), nameof(ShowsPreview))]
+    [NotifyPropertyChangedFor(nameof(ShowsState), nameof(ShowsEntry), nameof(ShowsNode), nameof(ShowsClip), nameof(ShowsLiveBar), nameof(ShowsPreview))]
+    [NotifyPropertyChangedFor(nameof(ShowsSetup), nameof(ShowsTimeline), nameof(SetupTab), nameof(SetupTabIcon))]
     public partial SetupView View { get; set; }
 
     public bool IsStates
@@ -140,12 +147,23 @@ public sealed partial class SetupEditorViewModel : ObservableObject
         set => Show(value, SetupView.MotionMap);
     }
 
-    /// <summary>The side column's tab: 0 what is selected in the view shown, 1 the Setup tab of the file's own values.</summary>
+    /// <summary>
+    /// The side column's tab: 0 what is selected in the view shown, 1 the Setup tab of the file's own values, or the Timeline tab
+    /// of the timeline's own values in the Timelines view.
+    /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsSetup), nameof(ShowsSelection), nameof(ShowsState), nameof(ShowsEntry), nameof(ShowsNode))]
+    [NotifyPropertyChangedFor(nameof(ShowsSetup), nameof(ShowsTimeline), nameof(ShowsSelection), nameof(ShowsState), nameof(ShowsEntry), nameof(ShowsNode), nameof(ShowsClip))]
     public partial int SideTab { get; set; }
 
-    public bool ShowsSetup => SideTab == 1;
+    public bool ShowsSetup => SideTab == 1 && !IsTimelines;
+
+    /// <summary>Whether the side column shows the Timeline tab: the shown timeline's own values and its bindings.</summary>
+    public bool ShowsTimeline => SideTab == 1 && IsTimelines;
+
+    /// <summary>The name of the side column's second tab.</summary>
+    public string SetupTab => IsTimelines ? "Timeline" : "Setup";
+
+    public string SetupTabIcon => IsTimelines ? "Table" : "Settings";
 
     public bool ShowsSelection => SideTab == 0;
 
@@ -158,11 +176,17 @@ public sealed partial class SetupEditorViewModel : ObservableObject
     /// <summary>Whether the side column shows the node selected in the Pose graph view.</summary>
     public bool ShowsNode => ShowsSelection && IsPoseGraph;
 
-    /// <summary>Whether the pose preview shows in the corner: while it has a pose, but for the Pose graph view, which pins poses on its wires.</summary>
-    public bool ShowsPreview => Live.ShowsPose && !IsPoseGraph;
+    /// <summary>Whether the side column shows the clip or event selected in the Timelines view, with the timeline's own values.</summary>
+    public bool ShowsClip => ShowsSelection && IsTimelines;
 
-    /// <summary>Whether the live character's bar shows at the top right; the Motion map view has its own preview bar there.</summary>
-    public bool ShowsLiveBar => !IsMotionMap;
+    /// <summary>
+    /// Whether the pose preview shows in the corner: while it has a pose, but for the Pose graph view, which pins poses on its wires,
+    /// and the Timelines view, whose stage is the preview.
+    /// </summary>
+    public bool ShowsPreview => Live.ShowsPose && !IsPoseGraph && !IsTimelines;
+
+    /// <summary>Whether the live character's bar shows at the top right; the Motion map and Timelines views have their own preview bars there.</summary>
+    public bool ShowsLiveBar => !IsMotionMap && !IsTimelines;
 
     /// <summary>The name of the side column's first tab, for what the view shown selects.</summary>
     public string SelectionTab => View switch
@@ -177,7 +201,7 @@ public sealed partial class SetupEditorViewModel : ObservableObject
     public string SelectionIcon => View switch
     {
         SetupView.PoseGraph => "Network",
-        SetupView.Timelines => "Film",
+        SetupView.Timelines => Timelines.HasSelection ? Timelines.SelectionIcon : "Film",
         SetupView.MotionMap => "Data",
         _ => "Play",
     };
@@ -192,6 +216,8 @@ public sealed partial class SetupEditorViewModel : ObservableObject
     public SetupMotionMapViewModel MotionMap { get; }
 
     public SetupGraphViewModel Graph { get; }
+
+    public SetupTimelinesViewModel Timelines { get; }
 
     /// <summary>The skeleton file the setup's poses are of.</summary>
     public string Skeleton
@@ -239,6 +265,7 @@ public sealed partial class SetupEditorViewModel : ObservableObject
         MotionMap.Reload();
         States.Reload();
         Graph.Reload();
+        Timelines.Reload();
         Parameters.Reload();
         OnPropertyChanged(nameof(Skeleton));
         OnPropertyChanged(nameof(Scopes));
@@ -278,6 +305,7 @@ public sealed partial class SetupEditorViewModel : ObservableObject
     partial void OnViewChanged(SetupView value)
     {
         PreviewEntry();
+        Timelines.IsShown = IsTimelines;
         Live.InspectsGraph = IsPoseGraph;
         Live.Describe = IsPoseGraph ? Graph.Describe : null;
         Live.ShowAgain();
@@ -323,6 +351,15 @@ public sealed partial class SetupEditorViewModel : ObservableObject
     private void ShowMotionStatus(string text)
     {
         if (IsMotionMap)
+        {
+            _status(text);
+        }
+    }
+
+    private void ShowTimelineStatus(string text)
+    {
+        OnPropertyChanged(nameof(SelectionIcon));
+        if (IsTimelines)
         {
             _status(text);
         }

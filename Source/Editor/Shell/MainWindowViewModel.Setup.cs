@@ -4,6 +4,7 @@ using FlickerVoid.Editor.Assets.Setups;
 using FlickerVoid.Editor.Core.Setups;
 using FlickerVoid.Editor.Core.Setups.Graphs;
 using FlickerVoid.Editor.Core.Setups.Live;
+using FlickerVoid.Editor.Core.Setups.Timelines;
 using FlickerVoid.Editor.Core.Undo;
 using FlickerVoid.Engine.Animation.Clips;
 
@@ -29,8 +30,26 @@ public sealed partial class MainWindowViewModel
     /// <summary>The setup's undo and redo steps, for its editor.</summary>
     public UndoHistory GetSetupHistory(string path) => _content.GetHistory(path);
 
-    /// <summary>Forgets a setup whose editor closed, so undo there no longer opens it.</summary>
-    public void CloseSetup(string path) => _openSetups.Remove(path);
+    /// <summary>Forgets a setup whose editor closed, so undo there no longer opens it, and lets go of its preview's copy of the level.</summary>
+    public void CloseSetup(string path)
+    {
+        if (_openSetups.Remove(path, out SetupEditorViewModel? editor))
+        {
+            editor.Timelines.IsShown = false;
+        }
+    }
+
+    /// <summary>Clears the unsaved marks of the open setups' timelines once their files are saved.</summary>
+    private void MarkSetupsSaved()
+    {
+        foreach ((string path, SetupEditorViewModel editor) in _openSetups)
+        {
+            if (!_content.IsUnsaved(path))
+            {
+                editor.Timelines.MarkSaved();
+            }
+        }
+    }
 
     /// <summary>Edits the animation setup in the setup editor, its edits held unsaved like a flow graph's, its characters played live in the level.</summary>
     private void OpenSetup(string path)
@@ -51,8 +70,9 @@ public sealed partial class MainWindowViewModel
         SetupMotionMaps maps = new(_content);
         CodeMentions code = new(_codeFolder);
         SceneSetupAssets assets = new(Viewport.Scene);
+        SceneTimelinePreview timelinePreview = new(Viewport.Scene);
         SetupEditorViewModel editor = new(
-            path, document.Setup, document.Hold, maps, extensions => files.Find(extensions), characters, ShowStatus, code.Find, DescribePlayed, Viewport.Scene.Game.Data, assets)
+            path, document.Setup, document.Hold, maps, extensions => files.Find(extensions), characters, ShowStatus, code.Find, DescribePlayed, Viewport.Scene.Game.Data, assets, timelinePreview)
         {
             Place = Path.GetFileNameWithoutExtension(Viewport.Scene.ScenePath ?? ""),
         };
