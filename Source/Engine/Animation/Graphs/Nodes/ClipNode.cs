@@ -1,4 +1,5 @@
 using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.Engine.Animation.Playables;
 
 namespace FlickerVoid.Engine.Animation.Graphs.Nodes;
 
@@ -30,6 +31,7 @@ public sealed class ClipNode : PoseNode
         bool loop = Loop ?? binding.Clip.Loop;
         float rate = context.Value(RatePin);
         memory[0] = ClipTime.Step(binding.Clip, loop, memory[0], context.DeltaTime, rate, context.Instance.EventList, out _);
+        ClipWarps.Open(binding.Clip, memory[0], rate, context.Instance.WarpList);
     }
 
     protected internal override void Evaluate(NodeContext context)

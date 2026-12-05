@@ -34,6 +34,7 @@ public sealed class PoseGraphInstance
     private bool _changed = true;
     private readonly List<Tag> _tags = [];
     private readonly List<PassedClipEvent> _events = new(8);
+    private readonly List<OpenWarp> _warps = [];
     private int _lod;
     private int _frameLod;
     private Quaternion _turn;
@@ -110,6 +111,9 @@ public sealed class PoseGraphInstance
     /// <summary>The clips' events the last update passed, in the order it passed them.</summary>
     public IReadOnlyList<PassedClipEvent> Events => _events;
 
+    /// <summary>The warp windows open in the last update, from the clips playing and the timelines.</summary>
+    public IReadOnlyList<OpenWarp> Warps => _warps;
+
     /// <summary>The level of detail of this frame, fixed by its update.</summary>
     internal int FrameLod => _frameLod;
 
@@ -121,6 +125,8 @@ public sealed class PoseGraphInstance
     internal PoseBuffer PlayableScratch { get; }
 
     internal List<PassedClipEvent> EventList => _events;
+
+    internal List<OpenWarp> WarpList => _warps;
 
     private PoseBuffer FadeScratch { get; }
 
@@ -257,6 +263,7 @@ public sealed class PoseGraphInstance
         DeltaTime = seconds;
         _frameLod = _lod;
         _events.Clear();
+        _warps.Clear();
         _turn = default;
         _move = Vector3.Zero;
         _moveTotal = 0;

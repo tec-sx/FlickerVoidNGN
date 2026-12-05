@@ -1,3 +1,4 @@
+using FlickerVoid.Engine.Animation.Playables;
 using FlickerVoid.Engine.Animation.Poses;
 using FlickerVoid.Engine.Animation.Procedural;
 using FlickerVoid.Engine.Animation.Skeletons;
@@ -56,6 +57,9 @@ public readonly struct NodeContext
         get => _instance.RootMotion;
         set => _instance.SetRootMotion(value);
     }
+
+    /// <summary>The warp windows open in this frame's update: the scopes' found before any node's update, the graph's clip nodes' as they update.</summary>
+    public IReadOnlyList<OpenWarp> Warps => _instance.Warps;
 
     /// <summary>For a node run once per pose input, the input it runs after; otherwise -1.</summary>
     internal int Part { get; }

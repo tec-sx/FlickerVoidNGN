@@ -21,7 +21,7 @@ public sealed class ClipImporter : IAssetImporter
 {
     public string Name => "Clip";
 
-    public int Version => 4;
+    public int Version => 5;
 
     public IReadOnlyList<string> Extensions { get; } = [ClipFile.Extension];
 

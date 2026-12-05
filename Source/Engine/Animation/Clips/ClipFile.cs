@@ -83,6 +83,7 @@ public sealed class ClipFile
 
         CompressionSettings compression = chosen with { Joints = joints };
         List<ClipEvent> events = [.. Events.Select(static entry => new ClipEvent(entry.Name, entry.Time))];
+        List<ClipWarp> warps = [.. Warps.Select(static entry => new ClipWarp(entry.Joint, entry.Target, entry.From, entry.To, entry.Warps))];
         Dictionary<string, IReadOnlyList<CurveKey>> curves = new(StringComparer.Ordinal);
         foreach ((string name, List<ClipFileKey> keys) in Curves)
         {
@@ -98,6 +99,7 @@ public sealed class ClipFile
             Speed = Speed,
             Tags = Tags,
             Events = events,
+            Warps = warps,
             Curves = curves,
         };
     }

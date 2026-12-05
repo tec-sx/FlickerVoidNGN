@@ -314,6 +314,15 @@ public static class ClipCompressor
             }
 
             events.Sort(static (first, second) => first.Time.CompareTo(second.Time));
+            List<ClipWarp> warps = [];
+            foreach (ClipWarp warp in _options.Warps)
+            {
+                float from = Math.Clamp(warp.From, 0, _raw.Duration);
+                float to = Math.Clamp(warp.To, from, _raw.Duration);
+                warps.Add(warp with { From = from, To = to });
+            }
+
+            warps.Sort(static (first, second) => first.From.CompareTo(second.From));
             return new Clip
             {
                 Name = _raw.Name,
@@ -337,6 +346,7 @@ public static class ClipCompressor
                 TurnRate = turn,
                 Slope = slope,
                 Events = [.. events],
+                Warps = [.. warps],
                 Curves = MakeCurves(),
                 Tags = [.. _options.Tags],
             };

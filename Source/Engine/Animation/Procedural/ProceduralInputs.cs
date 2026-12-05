@@ -6,7 +6,7 @@ namespace FlickerVoid.Engine.Animation.Procedural;
 
 /// <summary>
 /// What one character's procedural nodes read from the world each frame, in its skeleton's space: its place, how it moves, the
-/// targets the game and its timelines name, the ground under its feet, the impulses started and the warp windows open; and what
+/// targets the game and its timelines name, the ground under its feet, and the impulses started; and what
 /// they leave for the next frame, such as where its feet were.
 /// </summary>
 public sealed class ProceduralInputs
@@ -63,8 +63,6 @@ public sealed class ProceduralInputs
     public bool HasFeet { get; set; }
 
     public List<StartedImpulse> Impulses { get; } = [];
-
-    public List<LiveWarp> Warps { get; } = [];
 
     public void SetTarget(string name, in RigTarget target) => _targets[name] = target;
 

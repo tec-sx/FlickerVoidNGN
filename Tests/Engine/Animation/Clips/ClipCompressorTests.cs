@@ -250,7 +250,7 @@ public class ClipCompressorTests
     [Fact]
     public void ReadsBackWhatItWrote()
     {
-        Clip clip = _builder.WithSwing("arm_l", Vector3.UnitZ, 1, 1).WithBob("pelvis", 0.05f).WithRootWalk(1, 0).WithCurve("Blink", static time => time).WithCurve("Look", static time => time * time).WithOptions(new ClipOptions { Tags = ["Walk"], Events = [new ClipEvent("Step", 0.5f)], Compression = CompressionSettings.Body with { ReduceCurves = true } }).Build();
+        Clip clip = _builder.WithSwing("arm_l", Vector3.UnitZ, 1, 1).WithBob("pelvis", 0.05f).WithRootWalk(1, 0).WithCurve("Blink", static time => time).WithCurve("Look", static time => time * time).WithOptions(new ClipOptions { Tags = ["Walk"], Events = [new ClipEvent("Step", 0.5f)], Warps = [new ClipWarp("hand_r", "Handle", 0.25f, 0.75f, WarpChannels.Rotation)], Compression = CompressionSettings.Body with { ReduceCurves = true } }).Build();
         using MemoryStream stream = new();
 
         ClipBinary.Write(clip, stream);
@@ -267,8 +267,19 @@ public class ClipCompressorTests
         read.Curves[1].Frames.Should().Equal(clip.Curves[1].Frames);
         read.Tags.Should().Equal("Walk");
         read.Events.Should().Equal(new ClipEvent("Step", 0.5f));
+        read.Warps.Should().Equal(new ClipWarp("hand_r", "Handle", 0.25f, 0.75f, WarpChannels.Rotation));
         read.RootFrames.Should().Equal(clip.RootFrames);
         read.Speed.Should().Be(clip.Speed);
+    }
+
+    [Fact]
+    public void KeepsItsWarpWindowsWithinItsLength()
+    {
+        ClipOptions options = new() { Warps = [new ClipWarp("", "Seat", 1.5f, 9, WarpChannels.Both), new ClipWarp("hand_l", "Cup", -1, 0.5f, WarpChannels.Position)] };
+
+        Clip clip = _builder.WithOptions(options).Build();
+
+        clip.Warps.Should().Equal(new ClipWarp("hand_l", "Cup", 0, 0.5f, WarpChannels.Position), new ClipWarp("", "Seat", 1.5f, 2, WarpChannels.Both));
     }
 
     [Fact]

@@ -106,6 +106,9 @@ internal sealed class ProceduralNodeTestsBuilder : IAnimationAssets
 
     public int Joint(string name) => Skeleton.Find(name);
 
+    /// <summary>A clip of the builder's own, bound to the body.</summary>
+    public ClipBinding Bind(string path) => new(_clips[path], Body);
+
     /// <summary>Steps the character on and works out its pose, seen in the skeleton's space.</summary>
     public ModelPose Run(PoseGraphInstance instance, float seconds = 1 / 60f)
     {
