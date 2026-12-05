@@ -3,6 +3,7 @@ using Avalonia.Input;
 using Avalonia.Markup.Xaml;
 
 using FlickerVoid.Editor.Assets.Characters;
+using FlickerVoid.Engine.Animation.Clips;
 
 namespace FlickerVoid.Editor.Assets.BlendSpaces;
 
@@ -20,6 +21,12 @@ public sealed partial class BlendSpaceToolView : UserControl
     private void HandleExampleTapped(object? sender, TappedEventArgs e)
     {
         if (DataContext is not CharacterToolViewModel { BlendSpace: { } space } || sender is not ClipPickerView { Picked: string path })
+        {
+            return;
+        }
+
+        // An example plays a clip; a blend space is not one.
+        if (!path.EndsWith(ClipFile.Extension, StringComparison.OrdinalIgnoreCase))
         {
             return;
         }

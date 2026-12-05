@@ -16,6 +16,9 @@ public sealed partial class ClipCompareViewModel : ObservableObject
     /// <summary>How many times larger Exaggerate can draw the errors.</summary>
     public static IReadOnlyList<int> Exaggerations { get; } = [1, 5, 10, 20, 50];
 
+    /// <summary>The heat legend's top: the tolerance the heat is red from.</summary>
+    public static string AllowedText { get; } = ClipCompressionViewModel.FormatMillimetres(ClipCompressionViewModel.Allowed);
+
     private readonly ClipCompressionViewModel _compression;
 
     public ClipCompareViewModel(ClipCompressionViewModel compression)

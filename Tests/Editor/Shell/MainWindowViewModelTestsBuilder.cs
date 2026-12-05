@@ -311,6 +311,8 @@ internal sealed class MainWindowViewModelTestsBuilder : IDisposable
     public void WriteFile(string path, string contents)
     {
         string fullPath = Path.Combine(_contentFolder, path);
+        string folder = Path.GetDirectoryName(fullPath)!;
+        Directory.CreateDirectory(folder);
         File.WriteAllText(fullPath, contents);
     }
 }

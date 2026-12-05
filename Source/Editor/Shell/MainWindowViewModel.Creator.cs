@@ -149,7 +149,7 @@ public sealed partial class MainWindowViewModel
     public string CreatorFileName => Path.GetFileName(Viewport.CreatorFile ?? "");
 
     /// <summary>Whether the creation's file has unsaved edits, as the breadcrumb's dot shows.</summary>
-    public bool IsCreatorUnsaved => Viewport.CreatorFile is { } file && _content.IsUnsaved(file);
+    public bool IsCreatorUnsaved => (Viewport.CreatorFile is { } file && _content.IsUnsaved(file)) || IsCharacterUnsaved();
 
     private void HandleBuildingPicked() => OnPropertyChanged(nameof(CreatorNode));
 

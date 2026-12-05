@@ -24,11 +24,17 @@ public sealed partial class ViewportViewModel
     private Func<CharacterFeetPlanted>? _characterFeet;
     private Func<double>? _characterTime;
 
+    /// <summary>How far the view is moved, in pixels, to keep the character clear of the blend space's graph.</summary>
+    private float _graphShift;
+
     /// <summary>What the Character Tool draws over its character, which the viewport's character bar turns on and off.</summary>
     public CharacterOverlay CharacterOverlay { get; } = new();
 
     /// <summary>The names of the character's joints, sockets and IK targets over the view, beside each.</summary>
     public PlanLabels CharacterLabels { get; } = [];
+
+    /// <summary>Whether the blend space's graph covers the view's left half, so the character stands in the middle of the right half.</summary>
+    public bool IsBesideGraph { get; set; }
 
     /// <summary>Whether the creator is making a character, which shows the character bar in the toolbar's place.</summary>
     public bool IsCharacter => _characterFile is not null;
@@ -116,6 +122,25 @@ public sealed partial class ViewportViewModel
         world.Add(creator.Root, preview);
     }
 
+    /// <summary>Moves the view a quarter of its width as the graph comes, goes or the view is resized, so what it looked at stays in sight.</summary>
+    private void KeepBesideGraph(int width, int height)
+    {
+        float wanted = 0;
+        if (IsBesideGraph)
+        {
+            wanted = Math.Max(width, 1) / 4f;
+        }
+
+        if (wanted == _graphShift)
+        {
+            return;
+        }
+
+        Vector2 pixels = new(wanted - _graphShift, 0);
+        Camera.Pan(pixels, Math.Max(height, 1));
+        _graphShift = wanted;
+    }
+
     /// <summary>Places the names the last draw gave beside their points, the ones behind the camera left out.</summary>
     private void PlaceCharacterLabels(int width, int height, double scaling)
     {
@@ -126,16 +151,26 @@ public sealed partial class ViewportViewModel
 
         int shown = 0;
         Vector3 eye = Camera.Forward;
-        IEnumerable<CharacterLabel> labels = CharacterOverlay.Labels.Concat(_compareLabels);
-        foreach (CharacterLabel label in labels)
+        int wide = Math.Max(width, 1);
+        int high = Math.Max(height, 1);
+        shown = PlaceLabels(CharacterOverlay.Labels, shown, eye, wide, high, scaling);
+        shown = PlaceLabels(_compareLabels, shown, eye, wide, high, scaling);
+        CharacterLabels.Trim(shown);
+    }
+
+    /// <summary>Places the labels in front of the camera after the ones shown already, and gives how many are shown now.</summary>
+    private int PlaceLabels(IReadOnlyList<CharacterLabel> labels, int shown, Vector3 eye, int width, int height, double scaling)
+    {
+        for (int index = 0; index < labels.Count; index++)
         {
+            CharacterLabel label = labels[index];
             Vector3 toLabel = label.Point - Camera.Position;
             if (Camera.Projection == CameraProjection.Perspective && Vector3.Dot(toLabel, eye) <= 0)
             {
                 continue;
             }
 
-            Vector2 pixel = Camera.Project(label.Point, Math.Max(width, 1), Math.Max(height, 1));
+            Vector2 pixel = Camera.Project(label.Point, width, height);
             Vector2 size = PlanTagLayout.Measure(label.Text, "");
             Vector2 centre = (pixel / (float)scaling) + new Vector2((size.X / 2) + CharacterLabelGap, 0);
             PlanLabelKind kind = label.Kind == CharacterLabelKind.Target ? PlanLabelKind.Drag : PlanLabelKind.Dimension;
@@ -143,6 +178,6 @@ public sealed partial class ViewportViewModel
             shown++;
         }
 
-        CharacterLabels.Trim(shown);
+        return shown;
     }
 }

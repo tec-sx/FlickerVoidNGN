@@ -79,11 +79,15 @@ public sealed partial class ViewportViewModel
         }
     }
 
-    /// <summary>Runs the frame's own work: the toasts' time, the building creator's walk, storeys shown and labels, and the character's labels.</summary>
+    /// <summary>
+    /// Runs the frame's own work: the toasts' time, the building creator's walk, storeys shown and labels, the character's labels and
+    /// the view kept beside the blend space's graph.
+    /// </summary>
     public void UpdateBuilding(float seconds, int width, int height, double scaling)
     {
         Toasts.Update(seconds);
         Building?.Update(seconds, width, height, scaling);
+        KeepBesideGraph(width, height);
         PlaceCharacterLabels(width, height, scaling);
     }
 

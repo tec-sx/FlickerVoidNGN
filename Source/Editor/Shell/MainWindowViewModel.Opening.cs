@@ -586,10 +586,16 @@ public sealed partial class MainWindowViewModel
     /// <summary>Shows the open mood or creation again when its file changed other than by an edit here: discarded or changed on disk.</summary>
     private void HandleContentChanged(string fullPath)
     {
+        FollowCharacterEdit(fullPath);
         ShowCreationLook(fullPath);
         if (Viewport.CreatorFile is { } creation && !_content.IsUnsaved(creation))
         {
             ShowCreation(fullPath);
+        }
+        else if (Character is not null)
+        {
+            // The character's clips, blend spaces and presets show their files again while the character has unsaved edits too.
+            ShowCharacter(fullPath);
         }
 
         if (_mood is null || _content.IsUnsaved(_mood.Path))

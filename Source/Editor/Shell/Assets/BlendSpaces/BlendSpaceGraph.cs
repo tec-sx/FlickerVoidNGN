@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 
+using FlickerVoid.Editor.Controls;
 using FlickerVoid.Engine.Animation.Clips;
 
 namespace FlickerVoid.Editor.Assets.BlendSpaces;
@@ -41,19 +42,23 @@ public sealed class BlendSpaceGraph : Control
     private const double ExampleRadius = 6;
     private const double PickRadius = 10;
 
-    private static readonly IBrush Ink = new SolidColorBrush(Color.FromRgb(0xC8, 0xBC, 0xA8));
-    private static readonly IBrush Faint = new SolidColorBrush(Color.FromRgb(0x8A, 0x80, 0x70));
-    private static readonly IBrush Accent = new SolidColorBrush(Color.FromRgb(0xF5, 0xA6, 0x39));
-    private static readonly IBrush AccentFill = new SolidColorBrush(Color.FromArgb(0x30, 0xF5, 0xA6, 0x39));
-    private static readonly IBrush Ground = new SolidColorBrush(Color.FromRgb(0x12, 0x0D, 0x09));
-    private static readonly IBrush TagBack = new SolidColorBrush(Color.FromArgb(0xE0, 0x1A, 0x12, 0x0A));
-    private static readonly Pen GridPen = new(new SolidColorBrush(Color.FromArgb(0x30, 0xC8, 0xBC, 0xA8)), 1);
-    private static readonly Pen AxisPen = new(new SolidColorBrush(Color.FromArgb(0x70, 0xC8, 0xBC, 0xA8)), 1);
-    private static readonly Pen FacePen = new(new SolidColorBrush(Color.FromArgb(0x80, 0xC8, 0xBC, 0xA8)), 1);
-    private static readonly Pen AccentPen = new(Accent, 1.5);
-    private static readonly Pen ExamplePen = new(Ink, 1.5);
-    private static readonly Pen CopyPen = new(Faint, 1, new DashStyle([3, 3], 0));
-    private static readonly Pen WeightGridPen = new(new SolidColorBrush(Color.FromArgb(0x18, 0xC8, 0xBC, 0xA8)), 1);
+    private static readonly DashStyle CopyDashes = new([3, 3], 0);
+
+    // The theme's colours (rule R13), found as the graph first draws and again when the theme changes.
+    private IBrush _ink = null!;
+    private IBrush _faint = null!;
+    private IBrush _accent = null!;
+    private IBrush _accentFill = null!;
+    private IBrush _ground = null!;
+    private IBrush _tagBack = null!;
+    private Pen _gridPen = null!;
+    private Pen _axisPen = null!;
+    private Pen _facePen = null!;
+    private Pen _accentPen = null!;
+    private Pen _examplePen = null!;
+    private Pen _copyPen = null!;
+    private Pen _weightGridPen = null!;
+    private bool _painted;
 
     private int _dragged = -1;
     private Vector2 _dragPlace;
@@ -105,6 +110,12 @@ public sealed class BlendSpaceGraph : Control
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        if (change.Property == ThemeVariantScope.ActualThemeVariantProperty)
+        {
+            _painted = false;
+            return;
+        }
+
         if (change.Property != SpaceProperty)
         {
             return;
@@ -123,8 +134,9 @@ public sealed class BlendSpaceGraph : Control
 
     public override void Render(DrawingContext context)
     {
+        Paint();
         Rect bounds = new(Bounds.Size);
-        context.FillRectangle(Ground, bounds);
+        context.FillRectangle(_ground, bounds);
         if (Space is not { } space || space.Axes.Count == 0)
         {
             return;
@@ -132,7 +144,7 @@ public sealed class BlendSpaceGraph : Control
 
         if (space.Problem.Length > 0)
         {
-            DrawText(context, space.Problem, new Point(Left, Top), Faint, 12);
+            DrawText(context, space.Problem, new Point(Left, Top), _faint, 12);
         }
 
         (Vector2 low, Vector2 high) = FindRange(space);
@@ -206,7 +218,8 @@ public sealed class BlendSpaceGraph : Control
         }
 
         (Vector2 low, Vector2 high) = FindRange(space);
-        Vector2 value = ToValue(e.GetPosition(this), low, high);
+        Point pointer = e.GetPosition(this);
+        Vector2 value = ToValue(pointer, low, high);
         if (_movingCursor)
         {
             space.Cursor = value;
@@ -222,7 +235,8 @@ public sealed class BlendSpaceGraph : Control
         base.OnPointerReleased(e);
         if (Space is { } space && _dragged >= 0 && _dragPlace != space.Examples[_dragged].Position)
         {
-            space.MoveExample(_dragged, Round(_dragPlace));
+            Vector2 place = Round(_dragPlace);
+            space.MoveExample(_dragged, place);
         }
 
         _dragged = -1;
@@ -254,6 +268,38 @@ public sealed class BlendSpaceGraph : Control
         e.Handled = true;
     }
 
+    private void Paint()
+    {
+        if (_painted)
+        {
+            return;
+        }
+
+        Color ink = ThemeColors.Find(this, "EditorMutedTextBrush");
+        Color accent = ThemeColors.Find(this, "EditorAccentBrush");
+        _ink = new SolidColorBrush(ink);
+        _faint = ThemeColors.Brush(this, "EditorHintBrush");
+        _accent = new SolidColorBrush(accent);
+        _accentFill = ThemeColors.Brush(this, "EditorFillBrush");
+        _ground = ThemeColors.Brush(this, "EditorFrameBrush");
+        _tagBack = ThemeColors.Brush(this, "EditorOverlayBrush");
+        _gridPen = MakeInkPen(ink, 0.19);
+        _axisPen = MakeInkPen(ink, 0.44);
+        _facePen = MakeInkPen(ink, 0.5);
+        _weightGridPen = MakeInkPen(ink, 0.09);
+        _accentPen = new Pen(_accent, 1.5);
+        _examplePen = new Pen(_ink, 1.5);
+        _copyPen = new Pen(_faint, 1, CopyDashes);
+        _painted = true;
+    }
+
+    private static Pen MakeInkPen(Color ink, double share)
+    {
+        Color faded = ThemeColors.Fade(ink, share);
+        SolidColorBrush brush = new(faded);
+        return new Pen(brush, 1);
+    }
+
     private static string? DroppedClip(DragEventArgs e)
     {
         AssetEntry? asset = AssetDrag.GetEntry(e.DataTransfer);
@@ -268,18 +314,23 @@ public sealed class BlendSpaceGraph : Control
     /// <summary>The values the plot spans: the axes' reach with a little room, and nice ends.</summary>
     private static (Vector2 Low, Vector2 High) FindRange(BlendSpaceToolViewModel space)
     {
-        BlendSpaceAxisRow x = space.Axes[0];
-        float lowY = 0;
-        float highY = 1;
-        if (space.Axes.Count > 1)
+        // A blend space whose file names no axis yet spans 0 to 1 both ways.
+        Vector2 low = Vector2.Zero;
+        Vector2 high = Vector2.One;
+        if (space.Axes.Count > 0)
         {
-            lowY = space.Axes[1].Minimum;
-            highY = space.Axes[1].Maximum;
+            low.X = space.Axes[0].Minimum;
+            high.X = space.Axes[0].Maximum;
         }
 
-        Vector2 low = new(x.Minimum, lowY);
-        Vector2 high = new(x.Maximum, highY);
-        Vector2 room = Vector2.Max((high - low) * 0.05f, new Vector2(0.5f));
+        if (space.Axes.Count > 1)
+        {
+            low.Y = space.Axes[1].Minimum;
+            high.Y = space.Axes[1].Maximum;
+        }
+
+        Vector2 least = new(0.5f);
+        Vector2 room = Vector2.Max((high - low) * 0.05f, least);
         return (low - room, high + room);
     }
 
@@ -327,9 +378,9 @@ public sealed class BlendSpaceGraph : Control
         foreach (float tick in Ticks(low.X, high.X))
         {
             Point foot = ToPoint(new Vector2(tick, low.Y), low, high);
-            context.DrawLine(GridPen, new Point(foot.X, Top), new Point(foot.X, bottom));
+            context.DrawLine(_gridPen, new Point(foot.X, Top), new Point(foot.X, bottom));
             string label = (tick + 0f).ToString("0.##", CultureInfo.InvariantCulture);
-            FormattedText text = MakeText(label, Faint, 11);
+            FormattedText text = MakeText(label, _faint, 11);
             context.DrawText(text, new Point(foot.X - (text.Width / 2), bottom + 6));
         }
 
@@ -338,19 +389,19 @@ public sealed class BlendSpaceGraph : Control
             foreach (float tick in Ticks(low.Y, high.Y))
             {
                 Point side = ToPoint(new Vector2(low.X, tick), low, high);
-                context.DrawLine(GridPen, new Point(Left, side.Y), new Point(Bounds.Width - Right, side.Y));
+                context.DrawLine(_gridPen, new Point(Left, side.Y), new Point(Bounds.Width - Right, side.Y));
                 string label = (tick + 0f).ToString("0.##", CultureInfo.InvariantCulture);
-                FormattedText text = MakeText(label, Faint, 11);
+                FormattedText text = MakeText(label, _faint, 11);
                 context.DrawText(text, new Point(Left - text.Width - 8, side.Y - (text.Height / 2)));
             }
 
             BlendSpaceAxisRow y = space.Axes[1];
-            DrawText(context, $"{y.Name} {y.Unit}".Trim(), new Point(Left - 40, Top - 30), Faint, 11);
+            DrawText(context, $"{y.Name} {y.Unit}".Trim(), new Point(Left - 40, Top - 30), _faint, 11);
         }
 
-        context.DrawLine(AxisPen, new Point(Left, bottom), new Point(Bounds.Width - Right, bottom));
+        context.DrawLine(_axisPen, new Point(Left, bottom), new Point(Bounds.Width - Right, bottom));
         BlendSpaceAxisRow x = space.Axes[0];
-        FormattedText title = MakeText($"{x.Name} {x.Unit}".Trim(), Faint, 11);
+        FormattedText title = MakeText($"{x.Name} {x.Unit}".Trim(), _faint, 11);
         double middle = Left + ((Bounds.Width - Left - Right - title.Width) / 2);
         context.DrawText(title, new Point(middle, bottom + 26));
     }
@@ -367,7 +418,7 @@ public sealed class BlendSpaceGraph : Control
         foreach (float line in built.GetGridLines(0))
         {
             Point foot = ToPoint(new Vector2(line, low.Y), low, high);
-            context.DrawLine(WeightGridPen, new Point(foot.X, Top), new Point(foot.X, bottom));
+            context.DrawLine(_weightGridPen, new Point(foot.X, Top), new Point(foot.X, bottom));
         }
 
         if (built.Axes.Count < 2)
@@ -378,7 +429,7 @@ public sealed class BlendSpaceGraph : Control
         foreach (float line in built.GetGridLines(1))
         {
             Point side = ToPoint(new Vector2(low.X, line), low, high);
-            context.DrawLine(WeightGridPen, new Point(Left, side.Y), new Point(Bounds.Width - Right, side.Y));
+            context.DrawLine(_weightGridPen, new Point(Left, side.Y), new Point(Bounds.Width - Right, side.Y));
         }
     }
 
@@ -395,11 +446,11 @@ public sealed class BlendSpaceGraph : Control
         if (fastest is not null)
         {
             Point from = ToPoint(fastest.Position, low, high);
-            context.DrawLine(CopyPen, from, point);
+            context.DrawLine(_copyPen, from, point);
         }
 
-        context.DrawEllipse(Ground, CopyPen, point, ExampleRadius, ExampleRadius);
-        FormattedText text = MakeText($"{extrapolated.Name}, extrapolated", Faint, 12);
+        context.DrawEllipse(_ground, _copyPen, point, ExampleRadius, ExampleRadius);
+        FormattedText text = MakeText($"{extrapolated.Name}, extrapolated", _faint, 12);
         context.DrawText(text, new Point(point.X + ExampleRadius + 6, point.Y - (text.Height / 2)));
     }
 
@@ -416,7 +467,8 @@ public sealed class BlendSpaceGraph : Control
                 for (int corner = 0; corner < size; corner++)
                 {
                     int example = faces[start + corner];
-                    Point point = ToPoint(PlaceOf(space, example), low, high);
+                    Vector2 place = PlaceOf(space, example);
+                    Point point = ToPoint(place, low, high);
                     if (corner == 0)
                     {
                         outline.BeginFigure(point, isFilled: true);
@@ -438,7 +490,7 @@ public sealed class BlendSpaceGraph : Control
             }
 
             bool holdsCursor = shared > 0.999f;
-            context.DrawGeometry(holdsCursor ? AccentFill : null, holdsCursor ? AccentPen : FacePen, geometry);
+            context.DrawGeometry(holdsCursor ? _accentFill : null, holdsCursor ? _accentPen : _facePen, geometry);
         }
     }
 
@@ -448,25 +500,27 @@ public sealed class BlendSpaceGraph : Control
         for (int example = 0; example < space.Examples.Count; example++)
         {
             BlendSpaceExampleRow row = space.Examples[example];
-            Point point = ToPoint(PlaceOf(space, example), low, high);
+            Vector2 place = PlaceOf(space, example);
+            Point point = ToPoint(place, low, high);
             float weight = example < weights.Length ? weights[example] : 0;
             bool weighs = weight > 0.005f;
             bool chosen = ReferenceEquals(row, space.Selected);
             double radius = chosen ? ExampleRadius + 3 : ExampleRadius;
-            Pen pen = row.IsCopy ? CopyPen : ExamplePen;
-            context.DrawEllipse(weighs ? Accent : Ground, weighs ? AccentPen : pen, point, radius, radius);
+            Pen pen = row.IsCopy ? _copyPen : _examplePen;
+            context.DrawEllipse(weighs ? _accent : _ground, weighs ? _accentPen : pen, point, radius, radius);
             if (chosen)
             {
-                context.DrawEllipse(null, AccentPen, point, radius + 4, radius + 4);
+                context.DrawEllipse(null, _accentPen, point, radius + 4, radius + 4);
             }
 
             string name = row.IsCopy ? $"{row.Name}, wrapped" : row.Name;
-            FormattedText text = MakeText(name, row.IsCopy ? Faint : Ink, 12);
+            FormattedText text = MakeText(name, row.IsCopy ? _faint : _ink, 12);
             Point at = new(point.X - text.Width - radius - 4, point.Y - text.Height);
             context.DrawText(text, at);
             if (weighs && ShowWeights)
             {
-                FormattedText share = MakeText(weight.ToString("0.00", CultureInfo.InvariantCulture), Accent, 12);
+                string shown = weight.ToString("0.00", CultureInfo.InvariantCulture);
+                FormattedText share = MakeText(shown, _accent, 12);
                 context.DrawText(share, new Point(at.X, point.Y));
             }
         }
@@ -475,12 +529,12 @@ public sealed class BlendSpaceGraph : Control
     private void DrawCursor(DrawingContext context, BlendSpaceToolViewModel space, Vector2 low, Vector2 high)
     {
         Point point = ToPoint(space.Cursor, low, high);
-        context.DrawEllipse(null, AccentPen, point, 9, 9);
-        context.DrawLine(AccentPen, new Point(point.X - 13, point.Y), new Point(point.X + 13, point.Y));
-        context.DrawLine(AccentPen, new Point(point.X, point.Y - 13), new Point(point.X, point.Y + 13));
-        FormattedText text = MakeText(space.CursorText, Accent, 12);
+        context.DrawEllipse(null, _accentPen, point, 9, 9);
+        context.DrawLine(_accentPen, new Point(point.X - 13, point.Y), new Point(point.X + 13, point.Y));
+        context.DrawLine(_accentPen, new Point(point.X, point.Y - 13), new Point(point.X, point.Y + 13));
+        FormattedText text = MakeText(space.CursorText, _accent, 12);
         Rect tag = new(point.X + 18, point.Y - 22, text.Width + 12, text.Height + 6);
-        context.DrawRectangle(TagBack, AccentPen, tag, 3, 3);
+        context.DrawRectangle(_tagBack, _accentPen, tag, 3, 3);
         context.DrawText(text, new Point(tag.X + 6, tag.Y + 3));
     }
 
@@ -508,7 +562,9 @@ public sealed class BlendSpaceGraph : Control
     {
         double span = Math.Max(high - low, 1e-3);
         double rough = span / 5;
-        double power = Math.Pow(10, Math.Floor(Math.Log10(rough)));
+        double exponent = Math.Log10(rough);
+        double digits = Math.Floor(exponent);
+        double power = Math.Pow(10, digits);
         double[] steps = [1, 2, 2.5, 5, 10];
         double step = power;
         foreach (double factor in steps)

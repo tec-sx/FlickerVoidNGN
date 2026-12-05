@@ -74,15 +74,104 @@ public sealed partial class MainWindowViewModel
         CharacterToolViewModel tool = new(_content, document);
         MeshRenderer body = new() { Mesh = FindBody(document.File) };
         UndoHistory history = _content.GetHistory(path);
-        CreatorMode creator = CreatorMode.Alone(Viewport.Scene, Viewport.Camera, body, history, () => SaveCreation(path));
+        CreatorMode creator = CreatorMode.Alone(Viewport.Scene, Viewport.Camera, body, history, SaveCharacter);
+        _characterEdited = null;
+        _characterFiles.Clear();
+        _characterFiles.Add(path);
         World world = Viewport.Scene.Game.World;
         world.Add(creator.Root, new MeshAnimator());
         Viewport.EnterCreator(creator, path);
         Character = tool;
+        document.Changed += ShowCharacterBody;
         Viewport.ShowCharacter(() => tool.Document.File, ReadPlantedFeet, () => ClipDock?.Time ?? 0);
         ShowContext(CharacterTab);
         OutlinerTab = PartsTab;
         Viewport.Status = $"Making {path}. Escape goes back to the level.";
+    }
+
+    /// <summary>Draws the character's body as its file names it now, after an edit, undo or change on disk of its parts.</summary>
+    private void ShowCharacterBody()
+    {
+        if (Character is not { } tool || Viewport.Creator is not { } creator)
+        {
+            return;
+        }
+
+        World world = Viewport.Scene.Game.World;
+        Entity root = creator.Root;
+        string mesh = FindBody(tool.Document.File);
+        if (!world.Has<MeshRenderer>(root) || world.Get<MeshRenderer>(root).Mesh == mesh)
+        {
+            return;
+        }
+
+        MeshRenderer body = world.Get<MeshRenderer>(root);
+        body.Mesh = mesh;
+        world.Set(root, body);
+    }
+
+    /// <summary>Saves every file edited in the Character Tool: the character, its clips, blend spaces and presets.</summary>
+    private bool SaveCharacter()
+    {
+        foreach (string path in _characterFiles)
+        {
+            if (_content.IsUnsaved(path))
+            {
+                _content.Save(path);
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>Whether a file edited in the Character Tool has unsaved edits, as the breadcrumb's dot shows.</summary>
+    private bool IsCharacterUnsaved()
+    {
+        if (Character is null)
+        {
+            return false;
+        }
+
+        foreach (string path in _characterFiles)
+        {
+            if (_content.IsUnsaved(path))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Notes an edit of a file the Character Tool shows, so Ctrl+Z undoes it, Ctrl+S saves it and the breadcrumb's dot shows it;
+    /// a change on disk or a discard is no edit.
+    /// </summary>
+    private void FollowCharacterEdit(string fullPath)
+    {
+        if (Character is not { } tool)
+        {
+            return;
+        }
+
+        string?[] shown = [tool.Document.Path, tool.Clip?.Path, tool.BlendSpace?.Path, ClipDock?.Compression?.Preset?.Path];
+        foreach (string? path in shown)
+        {
+            if (path is not { Length: > 0 } || !IsPath(path, fullPath) || !_content.IsUnsaved(path))
+            {
+                continue;
+            }
+
+            _characterFiles.Add(path);
+            if (_characterEdited != path)
+            {
+                _characterEdited = path;
+                WatchHistory();
+            }
+
+            OnPropertyChanged(nameof(IsCreatorUnsaved));
+            return;
+        }
     }
 
     /// <summary>The mesh of the character's first skin, which the viewport draws; empty when it has none.</summary>
@@ -141,6 +230,9 @@ public sealed partial class MainWindowViewModel
         }
 
         Character = null;
+        _characterEdited = null;
+        _characterFiles.Clear();
+        ShowBlendSpace();
         Viewport.HideCharacter();
         WatchClipDock();
         HideContext(PresetTab);
@@ -206,6 +298,12 @@ public sealed partial class MainWindowViewModel
     public bool HasBlendSpace => Character?.BlendSpace is not null;
 
     private BlendSpaceToolViewModel? _watchedBlendSpace;
+
+    /// <summary>The files edited in the Character Tool since it opened, which Ctrl+S saves together.</summary>
+    private readonly HashSet<string> _characterFiles = new(StringComparer.Ordinal);
+
+    /// <summary>The file edited last in the Character Tool, whose history Ctrl+Z works on; null before an edit.</summary>
+    private string? _characterEdited;
     private BlendSpacePhasesViewModel? _watchedPhases;
 
     /// <summary>Shows the blend space's graph and tab, and has the character play it at the cursor; or takes them away.</summary>
@@ -223,6 +321,7 @@ public sealed partial class MainWindowViewModel
 
         _watchedBlendSpace = Character?.BlendSpace;
         _watchedPhases = _watchedBlendSpace?.PhaseDock;
+        Viewport.IsBesideGraph = _watchedBlendSpace is not null;
         OnPropertyChanged(nameof(HasBlendSpace));
         OnPropertyChanged(nameof(PhaseDock));
         OnPropertyChanged(nameof(NeedsFrames));
@@ -304,11 +403,17 @@ public sealed partial class MainWindowViewModel
             parameters.Values[space.Axes[axis].Name] = value;
         }
 
-        if (world.Has<Animator>(root))
+        // The same blend space takes the cursor's values; another is played anew.
+        if (world.Has<Animator>(root) && world.Get<Animator>(root).Plays.GetValueOrDefault(Animator.FullBody) == space.Path)
         {
             world.Set(root, parameters);
             PoseAtPhase();
             return;
+        }
+
+        if (world.Has<Animator>(root))
+        {
+            world.Remove<Animator>(root);
         }
 
         Animator animator = new() { MeasureMotion = false, Speed = 0 };
@@ -336,7 +441,13 @@ public sealed partial class MainWindowViewModel
     public void TickClip(TimeSpan elapsed)
     {
         ClipDock?.Tick(elapsed);
-        PhaseDock?.Tick(elapsed);
+        if (PhaseDock is { } phases)
+        {
+            phases.Tick(elapsed);
+
+            // Held each frame, as the character's animation is made anew when a clip it plays is built again.
+            PoseAtPhase();
+        }
     }
 
     private void WatchClipDock()
@@ -477,7 +588,8 @@ public sealed partial class MainWindowViewModel
     /// <summary>Holds the character in the viewport at the dock's time of the clip's take.</summary>
     private void PoseAtClipTime()
     {
-        if (Character is not { } tool || ClipDock is not { } dock || Viewport.Creator is not { } creator)
+        // A take the picker previews plays on until the pointer leaves it.
+        if (Character is not { } tool || ClipDock is not { } dock || Viewport.Creator is not { } creator || tool.IsPreviewingTake)
         {
             return;
         }
@@ -538,14 +650,26 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
-        // The explorer's clip again after a preview: the character goes back to the dock's time.
+        // The explorer's clip or blend space again after a preview: the character goes back to the dock's time or the blend space.
+        World world = Viewport.Scene.Game.World;
+        if (!tool.IsPreviewingTake && _watchedBlendSpace is { } space)
+        {
+            PlayBlendSpace(space);
+            return;
+        }
+
         if (!tool.IsPreviewingTake && ClipDock is not null)
         {
             PoseAtClipTime();
             return;
         }
 
-        World world = Viewport.Scene.Game.World;
+        // A blend space playing would hide the take previewed.
+        if (world.Has<Animator>(creator.Root))
+        {
+            world.Remove<Animator>(creator.Root);
+        }
+
         MeshAnimator animator = new() { Animation = tool.PlayingTake };
         world.Set(creator.Root, animator);
     }

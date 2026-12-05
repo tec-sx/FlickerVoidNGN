@@ -135,7 +135,7 @@
             <TextBlock Text="Largest" FontWeight="SemiBold" VerticalAlignment="Center" />
           </DockPanel>
           <assetClips:ClipErrorLane Grid.Row="1" Grid.Column="1" IsCurve="True" Errors="{Binding Compression.Largest, FallbackValue={x:Null}}"
-                                    Progress="{Binding Progress}" />
+                                    Progress="{Binding Progress}" Range="{Binding ErrorTimeline.Range}" Duration="{Binding Duration}" />
           <ScrollViewer Grid.Row="2" Grid.ColumnSpan="2" VerticalScrollBarVisibility="Auto">
             <ItemsControl ItemsSource="{Binding Compression.Joints, FallbackValue={x:Null}}">
               <ItemsControl.ItemTemplate>
@@ -147,7 +147,9 @@
                       <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     </DockPanel>
                     <assetClips:ClipErrorLane Grid.Column="1" Errors="{Binding Errors}"
-                                              Progress="{Binding $parent[UserControl].((assetClips:ClipDockViewModel)DataContext).Progress}" />
+                                              Progress="{Binding $parent[UserControl].((assetClips:ClipDockViewModel)DataContext).Progress}"
+                                              Range="{Binding $parent[UserControl].((assetClips:ClipDockViewModel)DataContext).ErrorTimeline.Range}"
+                                              Duration="{Binding $parent[UserControl].((assetClips:ClipDockViewModel)DataContext).Duration}" />
                   </Grid>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>

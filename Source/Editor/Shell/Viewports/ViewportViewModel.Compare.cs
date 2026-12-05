@@ -23,6 +23,9 @@ public sealed partial class ViewportViewModel
     private const float SideLabelRise = 0.25f;
 
     private readonly List<CharacterLabel> _compareLabels = [];
+
+    /// <summary>The left's pose copied each frame, kept so drawing the compare makes no array.</summary>
+    private JointTransform[] _leftPose = [];
     private Entity? _twin;
 
     /// <summary>The Compression tab's compare while it shows two sides, which the viewport's compare buttons change; else null.</summary>
@@ -95,7 +98,13 @@ public sealed partial class ViewportViewModel
             return;
         }
 
-        JointTransform[] leftPose = left.ToArray();
+        if (_leftPose.Length != left.Length)
+        {
+            _leftPose = new JointTransform[left.Length];
+        }
+
+        left.CopyTo(_leftPose);
+        JointTransform[] leftPose = _leftPose;
         if (!animation.TryGetPose(twin, out _, out ReadOnlySpan<JointTransform> right))
         {
             return;
@@ -106,8 +115,11 @@ public sealed partial class ViewportViewModel
         IReadOnlyList<CharacterLabel> worst = CharacterCompareOverlay.Draw(overlay, skeleton, leftPose, right, place, errors, look);
         _compareLabels.AddRange(worst);
         float top = FindTop(leftPose);
-        Vector3 leftTop = Vector3.Transform(new Vector3(0, top + SideLabelRise, 0), leftPlace.ToMatrix());
-        Vector3 rightTop = Vector3.Transform(new Vector3(0, top + SideLabelRise, 0), place.ToMatrix());
+        Vector3 above = new(0, top + SideLabelRise, 0);
+        Matrix4x4 leftMatrix = leftPlace.ToMatrix();
+        Matrix4x4 rightMatrix = place.ToMatrix();
+        Vector3 leftTop = Vector3.Transform(above, leftMatrix);
+        Vector3 rightTop = Vector3.Transform(above, rightMatrix);
         _compareLabels.Add(new CharacterLabel(leftTop, compare.LeftLabel, CharacterLabelKind.Joint));
         _compareLabels.Add(new CharacterLabel(rightTop, compare.RightLabel, CharacterLabelKind.Joint));
     }

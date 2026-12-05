@@ -66,8 +66,11 @@ public sealed class CharacterSketch : Control
             SolidColorBrush brush = new(flesh);
             foreach (SketchBone bone in bones)
             {
-                Pen pen = new(brush, Math.Max(bone.Radius * 2 * bounds.Height, 1), lineCap: PenLineCap.Round);
-                context.DrawLine(pen, Place(bone.From, bounds), Place(bone.To, bounds));
+                double thickness = Math.Max(bone.Radius * 2 * bounds.Height, 1);
+                Pen pen = new(brush, thickness, lineCap: PenLineCap.Round);
+                Point from = Place(bone.From, bounds);
+                Point to = Place(bone.To, bounds);
+                context.DrawLine(pen, from, to);
             }
         }
 

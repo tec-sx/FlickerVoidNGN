@@ -56,8 +56,10 @@ public sealed class CurvePainter : ILaneItemPainter
             switch (from.Shape)
             {
                 case KeyShape.Step:
-                    line.LineTo(ToPoint(to.Time, from.Value));
-                    line.LineTo(ToPoint(to.Time, to.Value));
+                    Point held = ToPoint(to.Time, from.Value);
+                    Point stepped = ToPoint(to.Time, to.Value);
+                    line.LineTo(held);
+                    line.LineTo(stepped);
                     break;
                 case KeyShape.Smooth:
                     for (int step = 1; step <= SmoothSteps; step++)
@@ -66,12 +68,14 @@ public sealed class CurvePainter : ILaneItemPainter
                         double eased = amount * amount * (3 - (2 * amount));
                         double time = from.Time + ((to.Time - from.Time) * amount);
                         double value = from.Value + ((to.Value - from.Value) * eased);
-                        line.LineTo(ToPoint(time, value));
+                        Point smooth = ToPoint(time, value);
+                        line.LineTo(smooth);
                     }
 
                     break;
                 default:
-                    line.LineTo(ToPoint(to.Time, to.Value));
+                    Point straight = ToPoint(to.Time, to.Value);
+                    line.LineTo(straight);
                     break;
             }
         }
