@@ -55,6 +55,17 @@ public sealed partial class ViewportViewModel
         }
     }
 
+    /// <summary>How wide the character's bones are drawn, in centimetres.</summary>
+    public double BoneCentimetres
+    {
+        get => Math.Round(CharacterOverlay.BoneSize * 100, 1);
+        set
+        {
+            CharacterOverlay.BoneSize = (float)(value / 100);
+            OnPropertyChanged();
+        }
+    }
+
     /// <summary>Where the character bar stands: the view's top left, or beside the blend space's graph.</summary>
     public Avalonia.Thickness CharacterBarMargin
     {

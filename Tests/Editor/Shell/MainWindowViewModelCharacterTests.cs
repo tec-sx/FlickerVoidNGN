@@ -102,5 +102,19 @@ public sealed class MainWindowViewModelCharacterTests : IDisposable
         ViewModel.Character!.Document.Path.Should().Be(Hero, "the open character stays");
     }
 
+    [Fact]
+    public void TheShowMenusGridSnapsToTenCentimetresAndItsBonesAreSizedInCentimetres()
+    {
+        ViewportViewModel viewport = ViewModel.Viewport;
+
+        viewport.GridCentimetres = 54;
+        viewport.BoneCentimetres = 2.5;
+
+        viewport.GridCentimetres.Should().Be(50);
+        viewport.GridSize.Should().BeApproximately(0.5f, 1e-5f);
+        viewport.CharacterOverlay.BoneSize.Should().BeApproximately(0.025f, 1e-5f);
+        viewport.BoneCentimetres.Should().Be(2.5);
+    }
+
     public void Dispose() => _builder.Dispose();
 }

@@ -39,6 +39,8 @@ namespace FlickerVoid.Editor.Viewports;
 /// </summary>
 public sealed partial class ViewportViewModel : ObservableObject
 {
+    private const double GridStep = 10;
+    private const double MostGridCentimetres = 500;
     private const float SelectionLineWidth = OverlayLines.Thin;
 
     private const float ReachLineWidth = OverlayLines.Thin;
@@ -142,6 +144,24 @@ public sealed partial class ViewportViewModel : ObservableObject
     public partial bool IsGameView { get; set; }
 
     public bool IsGridVisible => ShowGrid && !IsGameView;
+
+    /// <summary>The grid's cell in centimetres, in steps of ten; every tenth line is drawn stronger.</summary>
+    public double GridCentimetres
+    {
+        get;
+        set
+        {
+            double tens = Math.Round(value / GridStep);
+            double snapped = Math.Clamp(tens * GridStep, GridStep, MostGridCentimetres);
+            // Told even when the snap leaves it as it was, so the field shows the snapped size and not what was dragged.
+            field = snapped;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(GridSize));
+        }
+    } = 100;
+
+    /// <summary>The grid's cell in metres.</summary>
+    public float GridSize => (float)(GridCentimetres / 100);
 
     partial void OnIsGameViewChanged(bool value) => SceneMode.IsGameView = value;
 

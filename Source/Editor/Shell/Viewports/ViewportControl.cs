@@ -513,6 +513,7 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         }
 
         renderer.ShowGrid = viewModel.IsGridVisible;
+        renderer.GridSize = viewModel.GridSize;
         renderer.FlatLook = viewModel.IsFlatLook;
         renderer.Mood = viewModel.GetDrawnMood();
         renderer.Meshes = viewModel.Scene.Meshes;

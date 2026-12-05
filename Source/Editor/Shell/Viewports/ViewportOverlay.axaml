@@ -470,23 +470,22 @@
               <PathIcon Classes="small faint" Data="{x:Static shell:LucideIcons.Expand}" />
             </StackPanel>
             <Button.Flyout>
-              <MenuFlyout Placement="BottomEdgeAlignedRight">
-                <MenuItem Header="Grid" ToggleType="CheckBox" IsChecked="{Binding ShowGrid, Mode=TwoWay}" />
-                <MenuItem Header="Bones" ToggleType="CheckBox" IsChecked="{Binding CharacterOverlay.ShowsJoints, Mode=TwoWay}" IsVisible="{Binding IsCharacter}" />
-                <MenuItem StaysOpenOnClick="True" IsVisible="{Binding IsCharacter}" ToolTip.Tip="Bone size">
-                  <MenuItem.Header>
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                      <PathIcon Classes="small muted" Data="{x:Static shell:LucideIcons.Bone}" />
-                      <Slider Width="110" Minimum="0.002" Maximum="0.06"
-                              Value="{Binding CharacterOverlay.BoneSize, Mode=TwoWay}" VerticalAlignment="Center" />
-                    </StackPanel>
-                  </MenuItem.Header>
-                </MenuItem>
-                <MenuItem Header="Depth fade" ToggleType="CheckBox" IsChecked="{Binding ShowDepthFade, Mode=TwoWay}" IsVisible="{Binding !IsCharacter}"
-                          ToolTip.Tip="The main camera's depth fade." />
-                <MenuItem Header="Canvas" ToggleType="CheckBox" IsChecked="{Binding ShowCanvas, Mode=TwoWay}" IsVisible="{Binding !IsCharacter}"
-                          ToolTip.Tip="The canvas the scene is painted on. Off hides it in the viewport only." />
-              </MenuFlyout>
+              <Flyout Placement="BottomEdgeAlignedRight">
+                <!-- What the viewport draws, each a checkbox with its size beside it where it has one (the owner's design B). -->
+                <Grid ColumnDefinitions="Auto,84" RowDefinitions="24,24,24,24" Width="188">
+                  <CheckBox Content="Grid" IsChecked="{Binding ShowGrid, Mode=TwoWay}" VerticalAlignment="Center" />
+                  <inspector:DragNumberBox Grid.Column="1" Value="{Binding GridCentimetres, Mode=TwoWay}" Minimum="10" Maximum="500" Step="10" Axis="cm"
+                                           VerticalAlignment="Center" IsEnabled="{Binding ShowGrid}" />
+                  <CheckBox Grid.Row="1" Content="Bones" IsChecked="{Binding CharacterOverlay.ShowsJoints, Mode=TwoWay}" IsVisible="{Binding IsCharacter}"
+                            VerticalAlignment="Center" />
+                  <inspector:DragNumberBox Grid.Row="1" Grid.Column="1" Value="{Binding BoneCentimetres, Mode=TwoWay}" Minimum="0.2" Maximum="6" Step="0.1" Axis="cm"
+                                           VerticalAlignment="Center" IsVisible="{Binding IsCharacter}" IsEnabled="{Binding CharacterOverlay.ShowsJoints}" />
+                  <CheckBox Grid.Row="1" Grid.ColumnSpan="2" Content="Depth fade" IsChecked="{Binding ShowDepthFade, Mode=TwoWay}" IsVisible="{Binding !IsCharacter}"
+                            VerticalAlignment="Center" />
+                  <CheckBox Grid.Row="2" Grid.ColumnSpan="2" Content="Canvas" IsChecked="{Binding ShowCanvas, Mode=TwoWay}" IsVisible="{Binding !IsCharacter}"
+                            VerticalAlignment="Center" />
+                </Grid>
+              </Flyout>
             </Button.Flyout>
           </Button>
           <ToggleButton Classes="viewportIcon" IsChecked="{Binding IsPerspective}" ToolTip.Tip="Perspective or orthographic view">
