@@ -121,11 +121,14 @@ public sealed partial class ModelImportView : UserControl
         }
     }
 
-    /// <summary>Copies the preview's pixels into the bitmap, made again only when the preview's size changes.</summary>
+    /// <summary>Copies the preview's pixels into the bitmap, made again only when the preview's size changes; none clears it.</summary>
     private void ShowPreview()
     {
         if (_viewModel?.PreviewPixels is not { } pixels)
         {
+            _preview.Source = null;
+            _bitmap?.Dispose();
+            _bitmap = null;
             return;
         }
 

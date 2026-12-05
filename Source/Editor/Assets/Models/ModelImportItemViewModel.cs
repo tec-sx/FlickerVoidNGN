@@ -70,8 +70,8 @@ public sealed partial class ModelImportItemViewModel : ObservableObject
         }
 
         PreviewTake = Takes.FirstOrDefault();
-        Materials = [.. Facts.Materials.Select(static material => new ModelDetailRow(material.Name, Describe(material)))];
-        Levels = [.. Facts.Levels.Select(static (triangles, level) => new ModelDetailRow($"Level {level}", Count(triangles, "triangle")))];
+        Materials = [.. Facts.Materials.Select(DescribeRow)];
+        Levels = [.. Facts.Levels.Select(CountRow)];
         _loading = false;
     }
 
@@ -214,10 +214,35 @@ public sealed partial class ModelImportItemViewModel : ObservableObject
 
     public IReadOnlyList<ModelTakeRow> Takes { get; }
 
+    /// <summary>How many takes the card shows before it offers a search: no list passes 12 rows (R9).</summary>
+    public const int MostTakesShown = 12;
+
+    /// <summary>Whether there are more takes than the card lists at once, so it offers a search.</summary>
+    public bool HasManyTakes => Takes.Count > MostTakesShown;
+
+    /// <summary>The text the takes' names are searched for; empty shows them all.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShownTakes))]
+    public partial string TakesSearch { get; set; } = "";
+
+    /// <summary>The takes whose names hold the search.</summary>
+    public IReadOnlyList<ModelTakeRow> ShownTakes
+    {
+        get
+        {
+            if (TakesSearch.Length == 0)
+            {
+                return Takes;
+            }
+
+            return [.. Takes.Where(take => take.Name.Contains(TakesSearch, StringComparison.OrdinalIgnoreCase))];
+        }
+    }
+
     /// <summary>How many takes there are, beside the card's title.</summary>
     public string TakesNote => Takes.Count.ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>The folder a clip is written into for each kept take without one, by content path; empty for none.</summary>
+    /// <summary>The folder a clip is written into for each kept take without one, by content path, empty for none; written on Confirm only, as the build reads none of it.</summary>
     [ObservableProperty]
     public partial string ClipsFolder { get; set; }
 
@@ -350,8 +375,6 @@ public sealed partial class ModelImportItemViewModel : ObservableObject
 
     partial void OnSkeletonChanged(SkeletonChoice value) => WriteSettings();
 
-    partial void OnClipsFolderChanged(string value) => WriteSettings();
-
     private static string Count(int count, string noun)
     {
         string number = count.ToString("N0", CultureInfo.InvariantCulture);
@@ -361,6 +384,18 @@ public sealed partial class ModelImportItemViewModel : ObservableObject
         }
 
         return $"{number} {noun}s";
+    }
+
+    private static ModelDetailRow DescribeRow(ModelMaterial material)
+    {
+        string description = Describe(material);
+        return new ModelDetailRow(material.Name, description);
+    }
+
+    private static ModelDetailRow CountRow(int triangles, int level)
+    {
+        string count = Count(triangles, "triangle");
+        return new ModelDetailRow($"Level {level}", count);
     }
 
     private static string Describe(ModelMaterial material)
@@ -466,7 +501,8 @@ public sealed partial class ModelImportItemViewModel : ObservableObject
 
     private List<SkeletonChoice> CreateSkeletons(string saved)
     {
-        List<SkeletonChoice> choices = [new SkeletonChoice(OwnRig, "", Count(Facts.Joints.Count, "joint"))];
+        string ownJoints = Count(Facts.Joints.Count, "joint");
+        List<SkeletonChoice> choices = [new SkeletonChoice(OwnRig, "", ownJoints)];
         HashSet<string> joints = new(Facts.Joints, StringComparer.Ordinal);
         foreach ((string path, IReadOnlyList<string> fileJoints) in _context.Skeletons)
         {

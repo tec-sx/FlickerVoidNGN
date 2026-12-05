@@ -152,9 +152,15 @@ public static class GltfImporter
         GltfRig rig = new(model.LogicalSkins[0]) { Scale = settings.Scale };
         options ??= new ClipOptions();
         HashSet<string> skipped = new(settings.SkippedTakes, StringComparer.Ordinal);
-        List<GltfAnimation> kept = [.. model.LogicalAnimations.Where(animation => !skipped.Contains(GltfRig.NameOf(animation)))];
+        List<GltfAnimation> kept = [.. model.LogicalAnimations.Where(animation => IsKept(animation, skipped))];
         Rig made = rig.ToRig(kept, options);
         return made.WithSkeleton(settings.Skeleton);
+    }
+
+    private static bool IsKept(GltfAnimation animation, HashSet<string> skipped)
+    {
+        string name = GltfRig.NameOf(animation);
+        return !skipped.Contains(name);
     }
 
     /// <summary>
@@ -175,7 +181,7 @@ public static class GltfImporter
         }
         else
         {
-            animation = model.LogicalAnimations.FirstOrDefault(candidate => candidate.Name == take);
+            animation = model.LogicalAnimations.FirstOrDefault(candidate => GltfRig.NameOf(candidate) == take);
         }
 
         if (animation is null)

@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+
 using FlickerVoid.Engine.Rendering.Meshes;
 
 using SharpGLTF.Schema2;
@@ -14,6 +16,9 @@ namespace FlickerVoid.Editor.Assets.Models;
 /// </summary>
 public sealed record ModelFacts
 {
+    /// <summary>The node property the build names a part by in place of the node's name.</summary>
+    private const string PartProperty = "fv_part";
+
     public static ModelFacts Empty { get; } = new();
 
     /// <summary>The parts the build makes: each primitive of triangles of each node with a mesh.</summary>
@@ -84,7 +89,7 @@ public sealed record ModelFacts
             PartsWithNormals = withNormals,
             Levels = drawn,
             Joints = ReadJoints(model),
-            Takes = [.. model.LogicalAnimations.Select(static animation => new ModelTake(NameOf(animation), animation.Duration))],
+            Takes = [.. model.LogicalAnimations.Select(ReadTake)],
             Materials = [.. model.LogicalMaterials.Select(ReadMaterial)],
         };
     }
@@ -92,16 +97,36 @@ public sealed record ModelFacts
     /// <summary>The name the content build gives a take: the animation's, or Take and its place in the file without one.</summary>
     private static string NameOf(Animation animation) => animation.Name ?? $"Take {animation.LogicalIndex}";
 
-    /// <summary>The node's name and those of the nodes it hangs under, innermost first, as the build names a part.</summary>
+    private static ModelTake ReadTake(Animation animation)
+    {
+        string name = NameOf(animation);
+        return new ModelTake(name, animation.Duration);
+    }
+
+    /// <summary>
+    /// The node's name and those of the nodes it hangs under, innermost first, each node's <c>fv_part</c> property standing for its
+    /// name, as the build names a part.
+    /// </summary>
     private static List<string> GetNames(Node node)
     {
         List<string> names = [];
         for (Node? current = node; current is not null; current = current.VisualParent)
         {
-            names.Add(current.Name ?? string.Empty);
+            string name = ReadPart(current.Extras) ?? current.Name ?? string.Empty;
+            names.Add(name);
         }
 
         return names;
+    }
+
+    private static string? ReadPart(JsonNode? extras)
+    {
+        if (extras is JsonObject values && values[PartProperty] is JsonValue value && value.TryGetValue(out string? text))
+        {
+            return text;
+        }
+
+        return null;
     }
 
     /// <summary>The first skin's joints, each after the joints it hangs under, without their namespace.</summary>

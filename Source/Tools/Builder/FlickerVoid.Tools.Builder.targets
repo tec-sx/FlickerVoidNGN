@@ -59,7 +59,8 @@
                       Condition="'@(_FlickerVoidContentToBuild)' != ''" />
     <ItemGroup>
       <_FlickerVoidDevelopmentFile Include="$(_FlickerVoidBuiltContent)**/.build-cache.json;$(_FlickerVoidBuiltContent).content-build" Condition="'@(_FlickerVoidContentToBuild)' != ''" />
-      <_FlickerVoidBuiltFile Include="$(_FlickerVoidBuiltContent)**" Exclude="@(_FlickerVoidDevelopmentFile)" />
+      <_FlickerVoidCacheFile Include="$(_FlickerVoidBuiltContent).texture-cache/**" />
+      <_FlickerVoidBuiltFile Include="$(_FlickerVoidBuiltContent)**" Exclude="@(_FlickerVoidDevelopmentFile);@(_FlickerVoidCacheFile)" />
       <ContentWithTargetPath Include="@(_FlickerVoidBuiltFile)"
                              TargetPath="Content/%(RecursiveDir)%(Filename)%(Extension)"
                              CopyToOutputDirectory="PreserveNewest"

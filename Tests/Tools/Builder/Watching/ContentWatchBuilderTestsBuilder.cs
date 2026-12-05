@@ -23,6 +23,14 @@ internal sealed class ContentWatchBuilderTestsBuilder : IDisposable
         return this;
     }
 
+    /// <summary>A status left in the content folder by an earlier session's builder.</summary>
+    public ContentWatchBuilderTestsBuilder WithStatus(ContentBuildStatus status)
+    {
+        Directory.CreateDirectory(_files.OutputDirectory);
+        status.Write(_files.OutputDirectory);
+        return this;
+    }
+
     public ContentWatchBuilder Build()
     {
         AssetBuilder builder = _files.Build();
