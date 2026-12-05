@@ -29,6 +29,27 @@ public sealed class CharacterIkViewModelTests : IDisposable
     }
 
     [Fact]
+    public void TheListsStayWhileTheyNameTheSameAndAChoiceTheyClearWritesNothing()
+    {
+        CharacterToolViewModel tool = _builder.WithHumanoidAndHero().OpenTool(Hero);
+        CharacterIkViewModel ik = tool.Ik;
+        ik.AddLimbCommand.Execute(null);
+        ik.LimbRoot = "thigh_l";
+        ik.FeetLeft = "Limb";
+        IReadOnlyList<string> joints = tool.JointNames;
+        IReadOnlyList<string> limbs = ik.LimbNames;
+
+        ik.Yaw = 60;
+        ik.FeetLeft = null!;
+        ik.LimbRoot = null!;
+
+        tool.JointNames.Should().BeSameAs(joints);
+        ik.LimbNames.Should().BeSameAs(limbs);
+        ik.FeetLeft.Should().Be("Limb");
+        ik.LimbRoot.Should().Be("thigh_l");
+    }
+
+    [Fact]
     public void AnAnimationDrivenTargetTakesItsWeightFromAJointOrACurve()
     {
         CharacterIkViewModel ik = _builder.WithHumanoidAndHero().OpenTool(Hero).Ik;

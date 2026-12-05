@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Text.Json.Nodes;
 
 using FlickerVoid.Editor.Assets.Characters;
 
@@ -48,6 +49,19 @@ public sealed class CharacterImpulsesViewModelTests : IDisposable
         CharacterToolViewModel reopened = _builder.OpenTool(Hero);
         reopened.Bounds.Include.Should().Equal("hand_l");
         reopened.Document.File.Bounds.Extend.Should().Be(new Vector3(0, 0.2f, 0));
+    }
+
+    [Fact]
+    public void AnInheritedImpulseKeepsItsName()
+    {
+        _builder.WithHumanoidAndHero().Edit("Characters/Humanoid.fvcharacter", static own => own["impulses"] = new JsonObject { ["Hit"] = new JsonObject { ["joints"] = new JsonArray() } });
+        CharacterToolViewModel tool = _builder.OpenTool("Characters/Hero.fvcharacter");
+        CharacterImpulsesViewModel impulses = tool.Impulses;
+
+        impulses.Selected = impulses.Rows[0];
+        impulses.Rename("Knock");
+
+        impulses.Rows.Select(static row => row.Name).Should().Equal("Hit");
     }
 
     public void Dispose() => _builder.Dispose();

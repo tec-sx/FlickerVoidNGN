@@ -178,7 +178,7 @@ public sealed partial class CharacterPartsViewModel(CharacterDocument document) 
 
         string key = SelectedKey;
         bool taken = row.IsSocket ? document.File.Sockets.ContainsKey(name) : document.File.Parts.ContainsKey(name);
-        if (taken)
+        if (taken || document.Inherits(key, row.Name))
         {
             return;
         }
@@ -193,6 +193,11 @@ public sealed partial class CharacterPartsViewModel(CharacterDocument document) 
 
             list.Remove(row.Name);
             list[name] = found;
+            if (!row.IsSocket)
+            {
+                MoveLevelMeshes(own, row.Name, name);
+            }
+
             renamed = true;
         });
         if (renamed)
@@ -251,13 +256,42 @@ public sealed partial class CharacterPartsViewModel(CharacterDocument document) 
         }
 
         string key = SelectedKey;
+        bool inherited = document.Inherits(key, row.Name);
         document.Edit(own =>
         {
             if (own[key] is JsonObject list)
             {
                 list.Remove(row.Name);
             }
+
+            if (!row.IsSocket && !inherited)
+            {
+                MoveLevelMeshes(own, row.Name, null);
+            }
         });
+    }
+
+    /// <summary>Moves the part's mesh at each of the file's own levels of detail to its new name, or takes it out with none.</summary>
+    private static void MoveLevelMeshes(JsonObject own, string from, string? to)
+    {
+        if (own["lods"] is not JsonArray lods)
+        {
+            return;
+        }
+
+        foreach (JsonNode? lod in lods)
+        {
+            if (lod?["meshes"] is not JsonObject meshes || meshes[from] is not { } mesh)
+            {
+                continue;
+            }
+
+            meshes.Remove(from);
+            if (to is not null)
+            {
+                meshes[to] = mesh;
+            }
+        }
     }
 
     [RelayCommand]
@@ -268,7 +302,8 @@ public sealed partial class CharacterPartsViewModel(CharacterDocument document) 
 
     private void SetPart(JsonNode? value, bool same, string property)
     {
-        if (same || Selected is not { IsSocket: false } row || Part is null)
+        // A list's choice is cleared as its items are made anew; that writes nothing.
+        if (same || value is null || Selected is not { IsSocket: false } row || Part is null)
         {
             return;
         }
@@ -278,7 +313,7 @@ public sealed partial class CharacterPartsViewModel(CharacterDocument document) 
 
     private void SetValue(JsonNode? value, bool same, string property)
     {
-        if (same || Selected is not { } row || (Part is null && Socket is null))
+        if (same || value is null || Selected is not { } row || (Part is null && Socket is null))
         {
             return;
         }

@@ -56,6 +56,24 @@ public sealed class CharacterLodsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void TheListsShowEachChangeAndAChangeToWhatIsThereAlreadyIsNoUndoStep()
+    {
+        CharacterToolViewModel tool = _builder.WithHumanoidAndHero().OpenTool(Hero);
+        tool.Lods.AddLevelCommand.Execute(null);
+        List<string> told = [];
+        tool.Lods.PropertyChanged += (_, e) => told.Add(e.PropertyName!);
+
+        tool.Lods.DropMask("Twist");
+        tool.Lods.DropMask("Twist");
+        tool.Lods.SwitchBelowPercent = tool.Lods.SwitchBelowPercent;
+        _builder.Content.GetHistory(Hero).Undo();
+        tool.Document.Reload();
+
+        told.Should().Contain(nameof(CharacterLodsViewModel.Drop));
+        tool.Document.File.Lods.Single().Drop.Should().BeEmpty("the drop was the last step");
+    }
+
+    [Fact]
     public void ASkinsSharesAreWrittenToItsModelsImportSettingsForTheBuilderToSimplify()
     {
         CharacterToolViewModel tool = _builder.WithHumanoidAndHero().OpenTool(Hero);

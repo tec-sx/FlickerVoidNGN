@@ -25,6 +25,7 @@ public sealed partial class CharacterLodsViewModel : ObservableObject
     private readonly CharacterDocument _document;
     private readonly Func<SkeletonFile?> _skeleton;
     private bool _showing;
+    private int _meshesLevel = -1;
 
     public CharacterLodsViewModel(CharacterDocument document, Func<SkeletonFile?> skeleton)
     {
@@ -101,6 +102,13 @@ public sealed partial class CharacterLodsViewModel : ObservableObject
 
         Rows = rows;
         Selected = rows.FirstOrDefault(row => row.Level == chosen);
+
+        // The row chosen may read the same while its level's lists changed.
+        OnPropertyChanged(nameof(HasLevel));
+        OnPropertyChanged(nameof(SwitchBelowPercent));
+        OnPropertyChanged(nameof(Drop));
+        OnPropertyChanged(nameof(Keep));
+        OnPropertyChanged(nameof(MaskNames));
         ShowLevel();
     }
 
@@ -146,16 +154,36 @@ public sealed partial class CharacterLodsViewModel : ObservableObject
             choice.IsChosen = Lod is { } chosen && choice.Weights == chosen.MaxWeights;
         }
 
-        Meshes.Clear();
-        if (Lod is { } lod)
+        if (Lod is not { } lod)
         {
-            int level = Selected!.Level;
-            foreach ((string part, CharacterPart found) in _document.File.Parts)
+            Meshes.Clear();
+            _showing = false;
+            return;
+        }
+
+        // The rows stay while the same parts are listed, so a share being typed keeps its box.
+        IEnumerable<string> shown = Meshes.Select(static row => row.Part);
+        if (shown.SequenceEqual(_document.File.Parts.Keys) && _meshesLevel == Selected!.Level)
+        {
+            foreach (CharacterLodMeshRow row in Meshes)
             {
-                CharacterLodMesh mesh = lod.Meshes.GetValueOrDefault(part) ?? new CharacterLodMesh();
-                string handMade = $"{Path.ChangeExtension(found.Mesh, null)}_{level}{Path.GetExtension(found.Mesh)}";
-                Meshes.Add(new CharacterLodMeshRow(part, mesh.File, mesh.Keep * Percent, handMade, WriteMesh));
+                CharacterLodMesh mesh = lod.Meshes.GetValueOrDefault(row.Part) ?? new CharacterLodMesh();
+                row.File = mesh.File;
+                row.KeepPercent = mesh.Keep * Percent;
             }
+
+            _showing = false;
+            return;
+        }
+
+        Meshes.Clear();
+        int level = Selected!.Level;
+        _meshesLevel = level;
+        foreach ((string part, CharacterPart found) in _document.File.Parts)
+        {
+            CharacterLodMesh mesh = lod.Meshes.GetValueOrDefault(part) ?? new CharacterLodMesh();
+            string handMade = $"{Path.ChangeExtension(found.Mesh, null)}_{level}{Path.GetExtension(found.Mesh)}";
+            Meshes.Add(new CharacterLodMeshRow(part, mesh.File, mesh.Keep * Percent, handMade, WriteMesh));
         }
 
         _showing = false;

@@ -109,5 +109,29 @@ public sealed class CharacterPartsViewModelTests : IDisposable
         tool.IsSkinning.Should().BeTrue();
     }
 
+    [Fact]
+    public void AnInheritedPartKeepsItsNameAndAnOwnPartTakesItsLevelsMeshesAlong()
+    {
+        _builder.WithHumanoidAndHero().Edit(Hero, static own =>
+        {
+            own["parts"]!["Body"] = new JsonObject { ["hides"] = new JsonArray("Feet") };
+            own["lods"] = new JsonArray(new JsonObject { ["meshes"] = new JsonObject { ["Coat"] = new JsonObject { ["keep"] = 0.5 } } });
+        });
+        CharacterToolViewModel tool = _builder.OpenTool(Hero);
+        CharacterPartsViewModel parts = tool.Parts;
+
+        parts.Selected = parts.Rows[0];
+        parts.Rename("Torso");
+        parts.Selected = parts.Rows.Single(static row => row.Name == "Coat");
+        parts.Rename("Cloak");
+        JsonObject renamed = _builder.ReadHeld(Hero);
+        parts.RemoveCommand.Execute(null);
+
+        renamed["parts"]!.AsObject().Select(static part => part.Key).Should().Equal("Body", "Cloak");
+        renamed["lods"]![0]!["meshes"]!.AsObject().Select(static mesh => mesh.Key).Should().Equal("Cloak");
+        _builder.ReadHeld(Hero)["lods"]![0]!["meshes"]!.AsObject().Should().BeEmpty();
+        parts.Rows.Select(static row => row.Name).Should().Equal("Body");
+    }
+
     public void Dispose() => _builder.Dispose();
 }

@@ -43,11 +43,19 @@ public sealed class CharacterDocument
     /// <summary>Raised after each edit, reset and reload.</summary>
     public event Action? Changed;
 
-    /// <summary>Changes the file's own JSON and keeps it unsaved, one undo step.</summary>
+    /// <summary>Changes the file's own JSON and keeps it unsaved, one undo step; a change that leaves it as it was writes nothing.</summary>
     public void Edit(Action<JsonObject> change)
     {
-        JsonObject own = ReadOwn(Path) ?? new JsonObject();
+        JsonObject? found = ReadOwn(Path);
+        JsonObject own = found ?? new JsonObject();
+        string before = own.ToJsonString(WriteOptions);
         change(own);
+        string after = own.ToJsonString(WriteOptions);
+        if (found is not null && after == before)
+        {
+            return;
+        }
+
         Write(own);
     }
 
@@ -69,6 +77,24 @@ public sealed class CharacterDocument
 
         byte[] bytes = System.Text.Encoding.UTF8.GetBytes(text);
         _content.Edit(path, bytes);
+    }
+
+    /// <summary>Whether what the file extends has a part, socket or impulse of the name in the list (<c>parts</c>, <c>sockets</c> or <c>impulses</c>).</summary>
+    public bool Inherits(string list, string name)
+    {
+        if (Extends is not { Length: > 0 } parent)
+        {
+            return false;
+        }
+
+        CharacterFile under = _files.Read(parent);
+        return list switch
+        {
+            "parts" => under.Parts.ContainsKey(name),
+            "sockets" => under.Sockets.ContainsKey(name),
+            "impulses" => under.Impulses.ContainsKey(name),
+            _ => false,
+        };
     }
 
     /// <summary>Takes the change out of the file, so it has what it extends there again.</summary>

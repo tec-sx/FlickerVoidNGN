@@ -164,7 +164,12 @@ public sealed partial class CharacterToolViewModel : ObservableObject, IDisposab
     private void Refresh()
     {
         _skeleton = ReadSkeleton(Document.File.Skeleton);
-        JointNames = [.. _skeleton?.Joints.Select(static joint => joint.Name) ?? []];
+        // Kept while the skeleton names the same joints, so the lists offering them keep their choices.
+        List<string> names = [.. _skeleton?.Joints.Select(static joint => joint.Name) ?? []];
+        if (!names.SequenceEqual(JointNames))
+        {
+            JointNames = names;
+        }
         Joints = ListJoints(_skeleton);
         JointPicker.Refresh();
         Files.Refresh();

@@ -56,7 +56,7 @@ public sealed partial class CharacterImpulsesViewModel(CharacterDocument documen
     public void Rename(string name)
     {
         string trimmed = name.Trim();
-        if (Selected is not { } row || trimmed.Length == 0 || document.File.Impulses.ContainsKey(trimmed))
+        if (Selected is not { } row || trimmed.Length == 0 || document.File.Impulses.ContainsKey(trimmed) || document.Inherits("impulses", row.Name))
         {
             return;
         }
@@ -95,13 +95,31 @@ public sealed partial class CharacterImpulsesViewModel(CharacterDocument documen
     private void ShowJoints()
     {
         _showing = true;
-        Joints.Clear();
+        List<CharacterImpulseJoint> joints = [];
         if (Selected is { } row && document.File.Impulses.TryGetValue(row.Name, out CharacterImpulse? impulse))
         {
-            foreach (CharacterImpulseJoint joint in impulse.Joints)
+            joints = impulse.Joints;
+        }
+
+        // The rows stay while the same joints are listed, so a weight or delay being typed keeps its box.
+        IEnumerable<string> shown = Joints.Select(static joint => joint.Joint);
+        IEnumerable<string> listed = joints.Select(static joint => joint.Joint);
+        if (Joints.Count > 0 && shown.SequenceEqual(listed))
+        {
+            for (int index = 0; index < joints.Count; index++)
             {
-                Joints.Add(new CharacterImpulseJointRow(joint.Joint, joint.Weight, joint.Delay * MillisecondsASecond, WriteJoints));
+                Joints[index].Weight = joints[index].Weight;
+                Joints[index].DelayMs = joints[index].Delay * MillisecondsASecond;
             }
+
+            _showing = false;
+            return;
+        }
+
+        Joints.Clear();
+        foreach (CharacterImpulseJoint joint in joints)
+        {
+            Joints.Add(new CharacterImpulseJointRow(joint.Joint, joint.Weight, joint.Delay * MillisecondsASecond, WriteJoints));
         }
 
         _showing = false;

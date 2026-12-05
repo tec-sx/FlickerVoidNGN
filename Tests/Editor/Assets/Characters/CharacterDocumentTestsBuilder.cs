@@ -75,6 +75,18 @@ internal sealed class CharacterDocumentTestsBuilder : IDisposable
         return new CharacterToolViewModel(Content, document);
     }
 
+    /// <summary>Changes the file on disk, as a person would by hand before opening it.</summary>
+    public CharacterDocumentTestsBuilder Edit(string path, Action<JsonObject> change)
+    {
+        string fullPath = Path.Combine(_folder, path);
+        string text = File.ReadAllText(fullPath);
+        JsonObject json = JsonNode.Parse(text)!.AsObject();
+        change(json);
+        string written = json.ToJsonString();
+        File.WriteAllText(fullPath, written);
+        return this;
+    }
+
     /// <summary>The file's own JSON as the editor holds it, unsaved edits included.</summary>
     public JsonObject ReadHeld(string path)
     {

@@ -98,7 +98,7 @@ public sealed partial class CharacterIkViewModel(CharacterDocument document) : O
     public ObservableCollection<CharacterShareRow> LookJoints { get; } = [];
 
     /// <summary>The limbs the feet are, which the Left and Right lists offer.</summary>
-    public IReadOnlyList<string> LimbNames => [.. document.File.Ik.Limbs.Keys];
+    public IReadOnlyList<string> LimbNames { get; private set; } = [];
 
     public string FeetLeft
     {
@@ -154,15 +154,16 @@ public sealed partial class CharacterIkViewModel(CharacterDocument document) : O
 
         Limbs = limbs;
         Targets = targets;
+        List<string> limbNames = [.. ik.Limbs.Keys];
+        if (!limbNames.SequenceEqual(LimbNames))
+        {
+            LimbNames = limbNames;
+        }
+
         SelectedLimb = limbs.FirstOrDefault(row => row.Name == limb);
         SelectedTarget = targets.FirstOrDefault(row => row.Name == target);
         _showing = true;
-        LookJoints.Clear();
-        foreach ((string joint, float share) in ik.Look.Joints)
-        {
-            LookJoints.Add(new CharacterShareRow(joint, share, WriteShare));
-        }
-
+        ShowLookJoints(ik.Look.Joints);
         _showing = false;
         OnPropertyChanged(string.Empty);
     }
@@ -202,9 +203,9 @@ public sealed partial class CharacterIkViewModel(CharacterDocument document) : O
     [RelayCommand]
     private void ChooseWeightFrom(DrivenWeight from) => WeightFrom = from;
 
-    private void SetLimb(string property, string value)
+    private void SetLimb(string property, string? value)
     {
-        if (SelectedLimb is not { } row || Limb is null)
+        if (value is null || SelectedLimb is not { } row || Limb is null)
         {
             return;
         }
@@ -212,9 +213,9 @@ public sealed partial class CharacterIkViewModel(CharacterDocument document) : O
         document.Edit(own => CharacterJson.Set(own, value, "ik", "limbs", row.Name, property));
     }
 
-    private void SetTarget(string property, string value)
+    private void SetTarget(string property, string? value)
     {
-        if (SelectedTarget is not { } row || DrivenTarget is null)
+        if (value is null || SelectedTarget is not { } row || DrivenTarget is null)
         {
             return;
         }
@@ -222,9 +223,31 @@ public sealed partial class CharacterIkViewModel(CharacterDocument document) : O
         document.Edit(own => CharacterJson.Set(own, value, "ik", "animationDriven", row.Name, property));
     }
 
+    /// <summary>Shows the look's joints, keeping the rows while the same joints are listed, so a share being typed keeps its box.</summary>
+    private void ShowLookJoints(Dictionary<string, float> joints)
+    {
+        IEnumerable<string> shown = LookJoints.Select(static row => row.Joint);
+        if (shown.SequenceEqual(joints.Keys))
+        {
+            foreach (CharacterShareRow row in LookJoints)
+            {
+                row.Share = joints[row.Joint];
+            }
+
+            return;
+        }
+
+        LookJoints.Clear();
+        foreach ((string joint, float share) in joints)
+        {
+            LookJoints.Add(new CharacterShareRow(joint, share, WriteShare));
+        }
+    }
+
     private void SetIk(JsonNode? value, bool same, string section, string property)
     {
-        if (same)
+        // A list's choice is cleared as its items are made anew; that writes nothing.
+        if (same || value is null)
         {
             return;
         }
