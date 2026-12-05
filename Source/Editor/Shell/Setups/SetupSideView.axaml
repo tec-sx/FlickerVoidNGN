@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:setups="using:FlickerVoid.Editor.Core.Setups"
              xmlns:motions="using:FlickerVoid.Editor.Core.Setups.Motions"
+             xmlns:setupgraphs="using:FlickerVoid.Editor.Core.Setups.Graphs"
              xmlns:logic="using:FlickerVoid.Engine.Animation.Logic"
              xmlns:graphs="using:FlickerVoid.Engine.Animation.Graphs"
              xmlns:shellsetups="using:FlickerVoid.Editor.Setups"
@@ -21,7 +22,7 @@
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     </Style>
     <Style Selector="ListBox.sideRows > ListBoxItem.live">
-      <Setter Property="Background" Value="#1FA6C33F" />
+      <Setter Property="Background" Value="{StaticResource EditorPlayRowBrush}" />
     </Style>
     <Style Selector="TextBox.flat">
       <Setter Property="Background" Value="Transparent" />
@@ -38,6 +39,22 @@
       <Setter Property="Background" Value="{StaticResource EditorAccentSoftBrush}" />
     </Style>
     <Style Selector="inspector|DragNumberBox.mocked">
+      <Setter Property="Foreground" Value="{StaticResource EditorAccentBrush}" />
+    </Style>
+    <Style Selector="ToggleButton.categoryChip">
+      <Setter Property="Height" Value="20" />
+      <Setter Property="MinHeight" Value="20" />
+      <Setter Property="Padding" Value="7,0" />
+      <Setter Property="Margin" Value="0,0,4,4" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{StaticResource EditorLineBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="ToggleButton.categoryChip:checked /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource EditorAccentSoftBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource EditorAccentBrush}" />
       <Setter Property="Foreground" Value="{StaticResource EditorAccentBrush}" />
     </Style>
     <Style Selector="TextBlock.unit">
@@ -409,6 +426,100 @@
             </ScrollViewer>
           </DockPanel>
 
+          <!-- The pose graph's selected node (board 11): its own values with what feeds each value pin, where it runs, and live its
+               place in the graph's order, the joints it wrote, its cost and its readings. -->
+          <DockPanel DataContext="{Binding Graph}" x:DataType="setupgraphs:SetupGraphViewModel"
+                     IsVisible="{Binding $parent[UserControl].((setups:SetupEditorViewModel)DataContext).ShowsNode}">
+            <Border DockPanel.Dock="Top" Classes="entityHeader" IsVisible="{Binding HasNode}">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                <Border Classes="iconTile">
+                  <PathIcon Data="{Binding NodeIcon, Converter={x:Static shell:LucideIcons.ByName}}"
+                            Foreground="{Binding NodeKind, Converter={x:Static shellflows:FlowNodeBrushes.Icon}}" />
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding NodeTitle}" Classes="title" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding NodeCategory}" Classes="faint small" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <Border Grid.Column="2" Classes="chip" VerticalAlignment="Top" IsVisible="{Binding Selected.IsLive, FallbackValue=False}">
+                  <TextBlock Text="live" Classes="small" Foreground="{StaticResource EditorPlayBrush}" />
+                </Border>
+              </Grid>
+            </Border>
+            <TextBlock DockPanel.Dock="Top" Classes="hint" Margin="12,10" Text="Select a node." IsVisible="{Binding !HasNode}" />
+            <ScrollViewer>
+              <StackPanel IsVisible="{Binding HasNode}">
+                <controls:PanelCard Header="{Binding Form.Title, FallbackValue={x:Null}}" Icon="{Binding NodeIcon, Converter={x:Static shell:LucideIcons.ByName}}">
+                  <controls:PanelCard.Menu>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                      <MenuItem Header="Pin pose" Click="HandlePinPoseClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Pin}" /></MenuItem.Icon></MenuItem>
+                      <Separator />
+                      <MenuItem Header="Delete node" Classes="warning" Click="HandleDeleteNodeClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon></MenuItem>
+                    </MenuFlyout>
+                  </controls:PanelCard.Menu>
+                  <StackPanel>
+                    <ItemsControl ItemsSource="{Binding PinSources}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="setupgraphs:SetupPinSource">
+                          <controls:PanelRow Label="{Binding Name}">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                              <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Choices}" SelectedItem="{Binding Source}" />
+                              <ContentControl Grid.Column="1" Width="72" Content="{Binding Field}" IsVisible="{Binding IsConstant}" />
+                            </Grid>
+                          </controls:PanelRow>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <controls:PanelRow Label="Mask" IsVisible="{Binding HasBlendMask}">
+                      <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding BlendMaskChoices}" SelectedItem="{Binding BlendMask}" />
+                    </controls:PanelRow>
+                    <ContentControl Content="{Binding Form}" ContentTemplate="{StaticResource DataBody}" />
+                  </StackPanel>
+                </controls:PanelCard>
+
+                <controls:PanelCard Header="Runs" Icon="{x:Static shell:LucideIcons.Branch}" IsVisible="{Binding HasRuns}">
+                  <StackPanel>
+                    <controls:PanelRow Label="Mask">
+                      <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding MaskChoices}" SelectedItem="{Binding RunsMask}" />
+                    </controls:PanelRow>
+                    <controls:PanelRow Label="Farthest LOD">
+                      <UniformGrid Rows="1">
+                        <ToggleButton Classes="segment" Content="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3"
+                                      IsChecked="{Binding RunsFarthestLod, Converter={x:Static shellsetups:SetupConverters.Is}, ConverterParameter=0}" />
+                        <ToggleButton Classes="segment" Content="1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3"
+                                      IsChecked="{Binding RunsFarthestLod, Converter={x:Static shellsetups:SetupConverters.Is}, ConverterParameter=1}" />
+                        <ToggleButton Classes="segment" Content="2" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3"
+                                      IsChecked="{Binding RunsFarthestLod, Converter={x:Static shellsetups:SetupConverters.Is}, ConverterParameter=2}" />
+                        <ToggleButton Classes="segment" Content="3" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3"
+                                      IsChecked="{Binding RunsFarthestLod, Converter={x:Static shellsetups:SetupConverters.Is}, ConverterParameter=3}" />
+                      </UniformGrid>
+                    </controls:PanelRow>
+                    <controls:PanelRow Label="Skip off screen">
+                      <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding RunsSkipOffScreen}" HorizontalAlignment="Left" />
+                    </controls:PanelRow>
+                  </StackPanel>
+                </controls:PanelCard>
+
+                <controls:PanelCard Header="Compiled" Icon="{x:Static shell:LucideIcons.Settings}" IsVisible="{Binding IsSelectedLive}">
+                  <StackPanel>
+                    <controls:PanelRow Label="Order"><TextBlock Text="{Binding CompiledOrder}" VerticalAlignment="Center" /></controls:PanelRow>
+                    <controls:PanelRow Label="Writes" IsVisible="{Binding CompiledWrites, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"><TextBlock Text="{Binding CompiledWrites}" VerticalAlignment="Center" /></controls:PanelRow>
+                    <controls:PanelRow Label="Cost"><TextBlock Text="{Binding CompiledCost}" VerticalAlignment="Center" /></controls:PanelRow>
+                  </StackPanel>
+                </controls:PanelCard>
+
+                <controls:PanelCard Header="Live" Icon="{x:Static shell:LucideIcons.Live}" IsVisible="{Binding !!LiveReadings.Count}">
+                  <ItemsControl ItemsSource="{Binding LiveReadings}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="graphs:NodeReading">
+                        <controls:PanelRow Label="{Binding Name}"><TextBlock Text="{Binding Value}" VerticalAlignment="Center" /></controls:PanelRow>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </controls:PanelCard>
+              </StackPanel>
+            </ScrollViewer>
+          </DockPanel>
+
           <!-- The file's own values: its skeleton, its scopes and the machine shown. -->
           <ScrollViewer IsVisible="{Binding ShowsSetup}">
             <StackPanel>
@@ -466,17 +577,50 @@
       <DockPanel Grid.Row="2" DataContext="{Binding Parameters}" x:DataType="setups:SetupParametersViewModel">
         <Border DockPanel.Dock="Top" Classes="dockTabs">
           <DockPanel>
-            <Button DockPanel.Dock="Right" Classes="icon" Margin="0,0,4,0" ToolTip.Tip="Add" Click="HandleDockAddClick">
+            <Button DockPanel.Dock="Right" Classes="icon" Margin="0,0,4,0" ToolTip.Tip="Add" Click="HandleDockAddClick"
+                    IsVisible="{Binding !#DockTabs.SelectedIndex, Converter={x:Static shellsetups:SetupConverters.Is}, ConverterParameter=0}">
               <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
             </Button>
-            <timelines:ButtonGroup x:Name="DockTabs" SelectedIndex="0">
+            <timelines:ButtonGroup x:Name="DockTabs" SelectedIndex="1">
+              <ListBoxItem IsVisible="{Binding $parent[UserControl].((setups:SetupEditorViewModel)DataContext).IsPoseGraph}">
+                <StackPanel Classes="tabHeader"><PathIcon Data="{x:Static shell:LucideIcons.Network}" /><TextBlock Text="Nodes" /></StackPanel>
+              </ListBoxItem>
               <ListBoxItem><StackPanel Classes="tabHeader"><PathIcon Data="{x:Static shell:LucideIcons.Variable}" /><TextBlock Text="Parameters" /></StackPanel></ListBoxItem>
               <ListBoxItem><StackPanel Classes="tabHeader"><PathIcon Data="{x:Static shell:LucideIcons.Tag}" /><TextBlock Text="Tags" /></StackPanel></ListBoxItem>
             </timelines:ButtonGroup>
           </DockPanel>
         </Border>
         <Panel>
-          <StackPanel Margin="0,4,0,6" IsVisible="{Binding #DockTabs.SelectedIndex, Converter={x:Static shellsetups:SetupConverters.Is}, ConverterParameter=0}">
+          <!-- The node types by category, or every one matching the search, with how many the graph has; a double-click adds one. -->
+          <DockPanel DataContext="{Binding $parent[UserControl].((setups:SetupEditorViewModel)DataContext).Graph}" x:DataType="setupgraphs:SetupGraphViewModel"
+                     IsVisible="{Binding #DockTabs.SelectedIndex, Converter={x:Static shellsetups:SetupConverters.Is}, ConverterParameter=0}">
+            <controls:SearchBox DockPanel.Dock="Top" Margin="8,6,8,6" PlaceholderText="Search nodes" Text="{Binding NodeSearch}" />
+            <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Categories}" Margin="8,0,8,4">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="setupgraphs:SetupNodeCategoryChip">
+                  <ToggleButton Classes="categoryChip" IsChecked="{Binding IsChosen, Mode=OneWay}" Click="HandleCategoryClick">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                      <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                      <TextBlock Text="{Binding Count}" Classes="faint" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </ToggleButton>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ListBox Classes="sideRows" ItemsSource="{Binding NodeTypes}" SelectedItem="{Binding ChosenType}" SelectionMode="Single" DoubleTapped="HandleNodeTypeDoubleTapped">
+              <ListBox.ItemTemplate>
+                <DataTemplate DataType="setupgraphs:SetupNodeType">
+                  <DockPanel>
+                    <PathIcon DockPanel.Dock="Left" Classes="small faint" Margin="0,0,8,0" Data="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" />
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" Classes="faint small" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                  </DockPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
+          <StackPanel Margin="0,4,0,6" IsVisible="{Binding #DockTabs.SelectedIndex, Converter={x:Static shellsetups:SetupConverters.Is}, ConverterParameter=1}">
             <ItemsControl ItemsSource="{Binding Rows}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="setups:SetupParameterRow">
@@ -512,7 +656,7 @@
               </ItemsControl>
             </DockPanel>
           </StackPanel>
-          <StackPanel Margin="10,6" Spacing="6" IsVisible="{Binding #DockTabs.SelectedIndex, Converter={x:Static shellsetups:SetupConverters.Is}, ConverterParameter=1}">
+          <StackPanel Margin="10,6" Spacing="6" IsVisible="{Binding #DockTabs.SelectedIndex, Converter={x:Static shellsetups:SetupConverters.Is}, ConverterParameter=2}">
             <ItemsControl ItemsSource="{Binding Tags}">
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>

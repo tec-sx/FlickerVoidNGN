@@ -36,7 +36,11 @@ public partial class SetupEditorView : UserControl
     public UndoHistory? History
     {
         get => StatesCanvas.History;
-        set => StatesCanvas.History = value;
+        set
+        {
+            StatesCanvas.History = value;
+            GraphCanvas.History = value;
+        }
     }
 
     /// <summary>Where the replay's Save writes.</summary>

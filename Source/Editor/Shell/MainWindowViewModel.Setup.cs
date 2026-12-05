@@ -2,6 +2,7 @@ using FlickerVoid.Editor.Assets;
 using FlickerVoid.Editor.Assets.Characters;
 using FlickerVoid.Editor.Assets.Setups;
 using FlickerVoid.Editor.Core.Setups;
+using FlickerVoid.Editor.Core.Setups.Graphs;
 using FlickerVoid.Editor.Core.Setups.Live;
 using FlickerVoid.Editor.Core.Undo;
 using FlickerVoid.Engine.Animation.Clips;
@@ -49,7 +50,9 @@ public sealed partial class MainWindowViewModel
         SceneLiveCharacters characters = new(Viewport.Scene);
         SetupMotionMaps maps = new(_content);
         CodeMentions code = new(_codeFolder);
-        SetupEditorViewModel editor = new(path, document.Setup, document.Hold, maps, extensions => files.Find(extensions), characters, ShowStatus, code.Find, DescribePlayed)
+        SceneSetupAssets assets = new(Viewport.Scene);
+        SetupEditorViewModel editor = new(
+            path, document.Setup, document.Hold, maps, extensions => files.Find(extensions), characters, ShowStatus, code.Find, DescribePlayed, Viewport.Scene.Game.Data, assets)
         {
             Place = Path.GetFileNameWithoutExtension(Viewport.Scene.ScenePath ?? ""),
         };

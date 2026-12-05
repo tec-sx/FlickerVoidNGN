@@ -13,7 +13,7 @@
       <Setter Property="StrokeDashArray" Value="4,3" />
       <Setter Property="RadiusX" Value="6" />
       <Setter Property="RadiusY" Value="6" />
-      <Setter Property="Fill" Value="#06F5E6D3" />
+      <Setter Property="Fill" Value="{StaticResource EditorGroupBrush}" />
     </Style>
     <Style Selector="TextBox.groupName">
       <Setter Property="Background" Value="Transparent" />
@@ -27,7 +27,7 @@
       <Setter Property="Background" Value="{StaticResource EditorDeepBrush}" />
     </Style>
     <Style Selector="Border.stateComment">
-      <Setter Property="Background" Value="#14F5E6D3" />
+      <Setter Property="Background" Value="{StaticResource EditorNoteBrush}" />
       <Setter Property="BorderBrush" Value="#4A3D31" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="4" />
@@ -49,7 +49,7 @@
       <Setter Property="BoxShadow" Value="0 0 14 0 #55A6C33F" />
     </Style>
     <Style Selector="Border.stateRow.live">
-      <Setter Property="Background" Value="#26A6C33F" />
+      <Setter Property="Background" Value="{StaticResource EditorPlayFillBrush}" />
     </Style>
     <Style Selector="Border.rowTag">
       <Setter Property="BorderBrush" Value="{StaticResource EditorLineBrush}" />

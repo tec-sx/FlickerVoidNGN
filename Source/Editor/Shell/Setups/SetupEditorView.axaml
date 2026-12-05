@@ -31,6 +31,7 @@
   <Grid RowDefinitions="*,Auto">
     <Panel>
       <shellsetups:SetupStatesCanvas x:Name="StatesCanvas" DataContext="{Binding States}" IsVisible="{Binding $parent[UserControl].((setups:SetupEditorViewModel)DataContext).IsStates}" />
+      <shellsetups:SetupGraphCanvas x:Name="GraphCanvas" DataContext="{Binding Graph}" IsVisible="{Binding $parent[UserControl].((setups:SetupEditorViewModel)DataContext).IsPoseGraph}" />
       <shellsetups:SetupMotionMapView DataContext="{Binding MotionMap}" IsVisible="{Binding $parent[UserControl].((setups:SetupEditorViewModel)DataContext).IsMotionMap}" />
 
       <!-- The views, and the machine the States view shows. -->
@@ -129,7 +130,8 @@
 
       <!-- The live character's pose. -->
       <Border x:Name="Preview" Classes="posePreview" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="12"
-              DataContext="{Binding Live}" x:DataType="live:SetupLiveViewModel" IsVisible="{Binding ShowsPose}">
+              DataContext="{Binding Live}" x:DataType="live:SetupLiveViewModel"
+              IsVisible="{Binding $parent[UserControl].((setups:SetupEditorViewModel)DataContext).ShowsPreview}">
         <DockPanel>
           <Border DockPanel.Dock="Top" Height="26" Padding="10,0,4,0" BorderBrush="{StaticResource EditorLineBrush}" BorderThickness="0,0,0,1">
             <DockPanel>

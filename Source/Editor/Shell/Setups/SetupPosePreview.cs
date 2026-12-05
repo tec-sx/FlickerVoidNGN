@@ -11,7 +11,7 @@ namespace FlickerVoid.Editor.Setups;
 
 /// <summary>
 /// A live character's pose drawn from three quarters on, as in the setup editor's preview (boards 10 to 13): each bone as a soft
-/// limb under a light line, the joints as dots, standing on a faint floor line, scaled to the tallest the pose has stood.
+/// limb under a light line, the joints as dots, standing on a faint floor line, scaled so the tallest and widest the pose has stood fit.
 /// </summary>
 public sealed class SetupPosePreview : Control
 {
@@ -23,6 +23,8 @@ public sealed class SetupPosePreview : Control
     private const double Inset = 14;
 
     private float _tallest;
+
+    private float _widest;
 
     static SetupPosePreview()
     {
@@ -51,9 +53,12 @@ public sealed class SetupPosePreview : Control
         Pen limb = new(limbBrush, 9, lineCap: PenLineCap.Round);
         Pen bone = new(boneBrush, 1.2, lineCap: PenLineCap.Round);
         Pen floor = new(floorBrush, 1);
-        Vector2[] flat = Flatten(pose.Joints, out float low, out float high, out float middle);
+        Vector2[] flat = Flatten(pose.Joints, out float low, out float high, out float middle, out float width);
         _tallest = MathF.Max(_tallest, high - low);
-        double scale = (Bounds.Height - (Inset * 2)) / MathF.Max(_tallest, 1e-3f);
+        _widest = MathF.Max(_widest, width);
+        double upright = (Bounds.Height - (Inset * 2)) / MathF.Max(_tallest, 1e-3f);
+        double across = (Bounds.Width - (Inset * 2)) / MathF.Max(_widest, 1e-3f);
+        double scale = Math.Min(upright, across);
         double floorY = Bounds.Height - Inset;
         double centerX = Bounds.Width / 2;
         Point ToScreen(Vector2 point) => new(centerX + ((point.X - middle) * scale), floorY - ((point.Y - low) * scale));
@@ -81,8 +86,8 @@ public sealed class SetupPosePreview : Control
         }
     }
 
-    /// <summary>The joints seen from <see cref="Yaw"/>: across and up, with the lowest and highest heights and the middle across.</summary>
-    private static Vector2[] Flatten(Vector3[] joints, out float low, out float high, out float middle)
+    /// <summary>The joints seen from <see cref="Yaw"/>: across and up, with the lowest and highest heights, the middle across and the width.</summary>
+    private static Vector2[] Flatten(Vector3[] joints, out float low, out float high, out float middle, out float width)
     {
         float cos = MathF.Cos(Yaw);
         float sin = MathF.Sin(Yaw);
@@ -103,6 +108,7 @@ public sealed class SetupPosePreview : Control
         }
 
         middle = (left + right) / 2;
+        width = right - left;
         return flat;
     }
 }

@@ -17,6 +17,7 @@ using FlickerVoid.Engine.Gameplay.Conditions;
 using FlickerVoid.Engine.Rendering.Meshes;
 using FlickerVoid.Engine.Rendering.Pipeline;
 using FlickerVoid.Engine.Runtime.Content;
+using FlickerVoid.Engine.Runtime.Data;
 using FlickerVoid.Engine.Runtime.Geometry;
 using FlickerVoid.Engine.Runtime.Loop;
 
@@ -84,51 +85,60 @@ public static class AnimationGameExtensions
 
     private static void AddPoseGraphs(Game game)
     {
-        game.Data.AddResolver(AnimationJsonContext.Default);
-        game.Data.RegisterDerived<GraphNode, OutputNode>("output");
-        game.Data.RegisterDerived<GraphNode, ScopeNode>("scope");
-        game.Data.RegisterDerived<GraphNode, ClipNode>("clip");
-        game.Data.RegisterDerived<GraphNode, BlendSpaceNode>("blendSpace");
-        game.Data.RegisterDerived<GraphNode, BlendNode>("blend");
-        game.Data.RegisterDerived<GraphNode, BlendByMaskNode>("blendByMask");
-        game.Data.RegisterDerived<GraphNode, AdditiveNode>("additive");
-        game.Data.RegisterDerived<GraphNode, OverrideNode>("override");
-        game.Data.RegisterDerived<GraphNode, SmoothBlendNode>("smoothBlend");
-        game.Data.RegisterDerived<GraphNode, BlendByValueNode>("blendByValue");
-        game.Data.RegisterDerived<GraphNode, MirrorNode>("mirror");
-        game.Data.RegisterDerived<GraphNode, StoredPoseNode>("storedPose");
-        game.Data.RegisterDerived<GraphNode, LodMaskNode>("lodMask");
-        game.Data.RegisterDerived<GraphNode, SwitchByLodNode>("switchByLod");
-        game.Data.RegisterDerived<GraphNode, SwitchByTagNode>("switchByTag");
-        game.Data.RegisterDerived<GraphNode, ParameterNode>("parameter");
-        game.Data.RegisterDerived<GraphNode, RemapNode>("remap");
-        game.Data.RegisterDerived<GraphNode, CurveNode>("curve");
-        game.Data.RegisterDerived<GraphNode, SpringNode>("spring");
-        game.Data.RegisterDerived<GraphNode, SelectNode>("select");
-        game.Data.RegisterDerived<GraphNode, LimbIkNode>("limbIk");
-        game.Data.RegisterDerived<GraphNode, LookNode>("look");
-        game.Data.RegisterDerived<GraphNode, FeetNode>("feet");
-        game.Data.RegisterDerived<GraphNode, JiggleNode>("jiggle");
-        game.Data.RegisterDerived<GraphNode, ImpulseNode>("impulse");
-        game.Data.RegisterDerived<GraphNode, WarpNode>("warp");
-        game.Data.RegisterDerived<GraphNode, StrideWarpNode>("strideWarp");
-        game.Data.RegisterDerived<GraphNode, OrientationWarpNode>("orientationWarp");
-        game.Data.RegisterDerived<GraphNode, LeanNode>("lean");
-        game.Data.RegisterDerived<GraphNode, LocomotionStyleNode>("locomotionStyle");
-        game.Data.RegisterDerived<GraphNode, TwistNode>("twist");
-        game.Data.RegisterDerived<GraphNode, SlopeWarpNode>("slopeWarp");
-        game.Data.RegisterDerived<GraphNode, SteeringWarpNode>("steeringWarp");
-        game.Data.RegisterDerived<Condition, ParameterCondition>("parameter");
-        game.Data.RegisterDerived<Condition, AnimationTagCondition>("animationTag");
-        game.Data.RegisterDerived<Condition, StateDoneCondition>("stateDone");
-        game.Data.RegisterDerived<Effect, PlayTimelineEffect>("playTimeline");
-        game.Data.RegisterDerived<FlowNode, PlayTimelineNode>("playTimeline");
-        game.Data.RegisterDerived<TimelineClip, PlayClip>("play");
-        game.Data.RegisterDerived<TimelineClip, WarpClip>("warp");
-        game.Data.RegisterDerived<TimelineClip, LookClip>("look");
-        game.Data.RegisterDerived<TimelineClip, ReachClip>("reach");
-        game.Data.RegisterDerived<TimelineClip, AttachClip>("attach");
-        game.Data.RegisterDerived<TimelineClip, SoundClip>("sound");
+        game.Data.AddPoseGraphTypes();
         game.Schemas.AddFile("anim", PoseGraphFile.Extension, () => game.Data.Options.GetTypeInfo(typeof(PoseGraphFile)));
+    }
+
+    /// <summary>
+    /// Registers what pose graph files (<c>.fvanim</c>) hold by <c>$type</c> on <paramref name="data"/>: the graph nodes, the logic's
+    /// conditions and effects, the flow node that plays a timeline and the timelines' clips; the setup editor reads its files with them.
+    /// </summary>
+    public static void AddPoseGraphTypes(this DataTypes data)
+    {
+        data.AddResolver(AnimationJsonContext.Default);
+        data.RegisterDerived<GraphNode, OutputNode>("output");
+        data.RegisterDerived<GraphNode, ScopeNode>("scope");
+        data.RegisterDerived<GraphNode, ClipNode>("clip");
+        data.RegisterDerived<GraphNode, BlendSpaceNode>("blendSpace");
+        data.RegisterDerived<GraphNode, BlendNode>("blend");
+        data.RegisterDerived<GraphNode, BlendByMaskNode>("blendByMask");
+        data.RegisterDerived<GraphNode, AdditiveNode>("additive");
+        data.RegisterDerived<GraphNode, OverrideNode>("override");
+        data.RegisterDerived<GraphNode, SmoothBlendNode>("smoothBlend");
+        data.RegisterDerived<GraphNode, BlendByValueNode>("blendByValue");
+        data.RegisterDerived<GraphNode, MirrorNode>("mirror");
+        data.RegisterDerived<GraphNode, StoredPoseNode>("storedPose");
+        data.RegisterDerived<GraphNode, LodMaskNode>("lodMask");
+        data.RegisterDerived<GraphNode, SwitchByLodNode>("switchByLod");
+        data.RegisterDerived<GraphNode, SwitchByTagNode>("switchByTag");
+        data.RegisterDerived<GraphNode, ParameterNode>("parameter");
+        data.RegisterDerived<GraphNode, RemapNode>("remap");
+        data.RegisterDerived<GraphNode, CurveNode>("curve");
+        data.RegisterDerived<GraphNode, SpringNode>("spring");
+        data.RegisterDerived<GraphNode, SelectNode>("select");
+        data.RegisterDerived<GraphNode, LimbIkNode>("limbIk");
+        data.RegisterDerived<GraphNode, LookNode>("look");
+        data.RegisterDerived<GraphNode, FeetNode>("feet");
+        data.RegisterDerived<GraphNode, JiggleNode>("jiggle");
+        data.RegisterDerived<GraphNode, ImpulseNode>("impulse");
+        data.RegisterDerived<GraphNode, WarpNode>("warp");
+        data.RegisterDerived<GraphNode, StrideWarpNode>("strideWarp");
+        data.RegisterDerived<GraphNode, OrientationWarpNode>("orientationWarp");
+        data.RegisterDerived<GraphNode, LeanNode>("lean");
+        data.RegisterDerived<GraphNode, LocomotionStyleNode>("locomotionStyle");
+        data.RegisterDerived<GraphNode, TwistNode>("twist");
+        data.RegisterDerived<GraphNode, SlopeWarpNode>("slopeWarp");
+        data.RegisterDerived<GraphNode, SteeringWarpNode>("steeringWarp");
+        data.RegisterDerived<Condition, ParameterCondition>("parameter");
+        data.RegisterDerived<Condition, AnimationTagCondition>("animationTag");
+        data.RegisterDerived<Condition, StateDoneCondition>("stateDone");
+        data.RegisterDerived<Effect, PlayTimelineEffect>("playTimeline");
+        data.RegisterDerived<FlowNode, PlayTimelineNode>("playTimeline");
+        data.RegisterDerived<TimelineClip, PlayClip>("play");
+        data.RegisterDerived<TimelineClip, WarpClip>("warp");
+        data.RegisterDerived<TimelineClip, LookClip>("look");
+        data.RegisterDerived<TimelineClip, ReachClip>("reach");
+        data.RegisterDerived<TimelineClip, AttachClip>("attach");
+        data.RegisterDerived<TimelineClip, SoundClip>("sound");
     }
 }

@@ -1,0 +1,242 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:setups="using:FlickerVoid.Editor.Core.Setups"
+             xmlns:graphs="using:FlickerVoid.Editor.Core.Setups.Graphs"
+             xmlns:shellsetups="using:FlickerVoid.Editor.Setups"
+             xmlns:shellflows="using:FlickerVoid.Editor.Flows"
+             xmlns:shell="using:FlickerVoid.Editor"
+             x:Class="FlickerVoid.Editor.Setups.SetupGraphCanvas"
+             x:DataType="graphs:SetupGraphViewModel">
+  <UserControl.Styles>
+    <Style Selector="Border.graphNode">
+      <Setter Property="ClipToBounds" Value="True" />
+    </Style>
+    <Style Selector="Border.graphNode.idle">
+      <Setter Property="Opacity" Value="0.5" />
+    </Style>
+    <Style Selector="Border.graphNode.watched">
+      <Setter Property="BorderBrush" Value="#6FB98A" />
+    </Style>
+    <Style Selector="Border.graphNode.selected">
+      <Setter Property="BorderBrush" Value="{StaticResource EditorAccentBrush}" />
+    </Style>
+    <Style Selector="Border.pin">
+      <Setter Property="Width" Value="9" />
+      <Setter Property="Height" Value="9" />
+      <Setter Property="BorderThickness" Value="1.5" />
+      <Setter Property="BorderBrush" Value="#6FB98A" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.pin.value">
+      <Setter Property="CornerRadius" Value="1.5" />
+    </Style>
+    <Style Selector="Border.pin.linked">
+      <Setter Property="Background" Value="#6FB98A" />
+    </Style>
+    <Style Selector="TextBlock.pinName">
+      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="Foreground" Value="{StaticResource EditorMutedTextBrush}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.costBar">
+      <Setter Property="Height" Value="3" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="VerticalAlignment" Value="Bottom" />
+      <Setter Property="Background" Value="{StaticResource EditorAccentBrush}" />
+      <Setter Property="CornerRadius" Value="0,1.5,1.5,0" />
+    </Style>
+    <Style Selector="Border.stateComment">
+      <Setter Property="Background" Value="{StaticResource EditorNoteBrush}" />
+      <Setter Property="BorderBrush" Value="#4A3D31" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="4,4,8,6" />
+      <Setter Property="MinWidth" Value="160" />
+    </Style>
+    <Style Selector="TextBox.commentText">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="AcceptsReturn" Value="True" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="MaxWidth" Value="260" />
+      <Setter Property="Foreground" Value="{StaticResource EditorMutedTextBrush}" />
+    </Style>
+    <Style Selector="Border.watchCard">
+      <Setter Property="Background" Value="{StaticResource EditorPreviewBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource EditorLineBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="ClipToBounds" Value="True" />
+      <Setter Property="BoxShadow" Value="0 4 14 0 #99000000" />
+    </Style>
+  </UserControl.Styles>
+  <Border Classes="well viewport">
+    <Panel>
+      <Panel x:Name="Surface" ClipToBounds="True" Background="Transparent" Focusable="True">
+        <shellflows:FlowGrid View="{Binding View}" IsHitTestVisible="False" />
+        <Panel x:Name="Canvas" HorizontalAlignment="Left" VerticalAlignment="Top" Width="1" Height="1" RenderTransformOrigin="0,0">
+          <!-- Notes on the graph, typed in place. -->
+          <ItemsControl ItemsSource="{Binding Comments}" ClipToBounds="False">
+            <ItemsControl.Template>
+              <ControlTemplate><ItemsPresenter ItemsPanel="{TemplateBinding ItemsPanel}" ClipToBounds="False" /></ControlTemplate>
+            </ItemsControl.Template>
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><Canvas /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemContainerTheme>
+              <ControlTheme TargetType="ContentPresenter" x:DataType="setups:SetupCommentNode">
+                <Setter Property="Canvas.Left" Value="{Binding X}" />
+                <Setter Property="Canvas.Top" Value="{Binding Y}" />
+              </ControlTheme>
+            </ItemsControl.ItemContainerTheme>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="setups:SetupCommentNode">
+                <Border Classes="stateComment">
+                  <DockPanel>
+                    <PathIcon DockPanel.Dock="Left" Classes="small faint" Margin="0,2,7,0" VerticalAlignment="Top"
+                              Data="{x:Static shell:LucideIcons.Comment}" />
+                    <TextBox Classes="commentText" Text="{Binding Text}" />
+                  </DockPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <!-- The wires, under the nodes they join. -->
+          <shellsetups:SetupGraphWires x:Name="Wires" Graph="{Binding}" IsHitTestVisible="False" />
+          <!-- The nodes: a header tinted by category, the input pins down the left and the output on the first row's right, and
+               the line of what the node does, costs or where it runs; dimmed while it did not run live. -->
+          <ItemsControl ItemsSource="{Binding Nodes}" ClipToBounds="False">
+            <ItemsControl.Template>
+              <ControlTemplate><ItemsPresenter ItemsPanel="{TemplateBinding ItemsPanel}" ClipToBounds="False" /></ControlTemplate>
+            </ItemsControl.Template>
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><Canvas /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemContainerTheme>
+              <ControlTheme TargetType="ContentPresenter" x:DataType="graphs:SetupGraphNode">
+                <Setter Property="Canvas.Left" Value="{Binding X}" />
+                <Setter Property="Canvas.Top" Value="{Binding Y}" />
+              </ControlTheme>
+            </ItemsControl.ItemContainerTheme>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="graphs:SetupGraphNode">
+                <Border Classes="flowNode graphNode" Classes.selected="{Binding IsSelected}" Classes.idle="{Binding IsIdle}"
+                        Classes.watched="{Binding IsWatched}" Width="196" Height="{Binding Height}">
+                  <Panel>
+                    <DockPanel>
+                      <Border DockPanel.Dock="Top" Classes="flowHeader" Height="26" Background="{Binding Kind, Converter={x:Static shellflows:FlowNodeBrushes.Header}}">
+                        <DockPanel>
+                          <PathIcon DockPanel.Dock="Left" Classes="small" Margin="0,0,7,0"
+                                    Data="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}"
+                                    Foreground="{Binding Kind, Converter={x:Static shellflows:FlowNodeBrushes.Icon}}" />
+                          <TextBlock DockPanel.Dock="Right" Text="{Binding Note}" Classes="faint small" FontWeight="Normal" />
+                          <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                      </Border>
+                      <TextBlock DockPanel.Dock="Bottom" Height="24" Padding="12,3,8,0" Text="{Binding Summary}" Classes="small"
+                                 Foreground="{StaticResource EditorMutedTextBrush}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Summary}" />
+                      <Panel>
+                        <ItemsControl ItemsSource="{Binding Inputs}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="graphs:SetupGraphPin">
+                              <StackPanel Orientation="Horizontal" Height="20" Spacing="7" Margin="7.5,0,0,0" Background="Transparent">
+                                <Border Classes="pin" Classes.value="{Binding !IsPose}" Classes.linked="{Binding IsLinked}" />
+                                <TextBlock Classes="pinName" Text="{Binding Name}" />
+                              </StackPanel>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel Orientation="Horizontal" Height="20" Spacing="7" Margin="0,0,7.5,0" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                    IsVisible="{Binding Output, Converter={x:Static ObjectConverters.IsNotNull}}">
+                          <TextBlock Classes="pinName" Text="{Binding Output.Name, FallbackValue={x:Null}}" />
+                          <Border Classes="pin linked" Classes.value="{Binding !Output.IsPose, FallbackValue=False}" />
+                        </StackPanel>
+                      </Panel>
+                    </DockPanel>
+                    <Border Classes="costBar" Width="{Binding CostShare, Converter={x:Static shellsetups:SetupConverters.CostWidth}}"
+                            IsVisible="{Binding $parent[UserControl].((graphs:SetupGraphViewModel)DataContext).IsCost}" />
+                  </Panel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <!-- The pose pinned on a wire, hanging from it on a dotted line. -->
+          <Canvas>
+            <Border Classes="watchCard" Width="200" Height="190" DataContext="{Binding Watched}" x:DataType="graphs:SetupWatchedPose"
+                    Canvas.Left="{Binding X}" Canvas.Top="{Binding Y}" IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}">
+              <DockPanel>
+                <Border DockPanel.Dock="Top" Height="24" Padding="8,0,2,0" BorderBrush="{StaticResource EditorLineBrush}" BorderThickness="0,0,0,1">
+                  <DockPanel>
+                    <Button DockPanel.Dock="Right" Classes="viewportIcon" Width="20" Height="20" MinHeight="20" Click="HandleUnpinClick" ToolTip.Tip="Unpin">
+                      <PathIcon Width="11" Height="11" Data="{x:Static shell:LucideIcons.Pin}" Foreground="{StaticResource EditorAccentBrush}" />
+                    </Button>
+                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                      <PathIcon Classes="small faint" Data="{x:Static shell:LucideIcons.Network}" />
+                      <TextBlock Text="{Binding Title, FallbackValue={x:Null}}" Classes="small" FontWeight="SemiBold" />
+                      <TextBlock Text="pose" Classes="small faint" />
+                    </StackPanel>
+                  </DockPanel>
+                </Border>
+                <shellsetups:SetupPosePreview Pose="{Binding Pose, FallbackValue={x:Null}}" />
+              </DockPanel>
+            </Border>
+          </Canvas>
+        </Panel>
+      </Panel>
+      <!-- The tool rail: select and move, pan, add a node, pin a pose, select in a box, add a note. -->
+      <Border Classes="viewportBar" Height="NaN" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12,56,12,12" Padding="3">
+        <StackPanel Spacing="2">
+          <ToggleButton Classes="viewportIcon rail" Width="26" Height="26" x:Name="SelectTool" IsChecked="True" Click="HandleToolClick" ToolTip.Tip="Select and move (V)">
+            <PathIcon Data="{x:Static shell:LucideIcons.Select}" Width="15" Height="15" />
+          </ToggleButton>
+          <ToggleButton Classes="viewportIcon rail" Width="26" Height="26" x:Name="PanTool" Click="HandleToolClick" ToolTip.Tip="Pan (H)">
+            <PathIcon Data="{x:Static shell:LucideIcons.Hand}" Width="15" Height="15" />
+          </ToggleButton>
+          <ToggleButton Classes="viewportIcon rail" Width="26" Height="26" x:Name="AddTool" Click="HandleToolClick" ToolTip.Tip="Add the node chosen in Nodes (A)">
+            <PathIcon Data="{x:Static shell:LucideIcons.CirclePlus}" Width="15" Height="15" />
+          </ToggleButton>
+          <ToggleButton Classes="viewportIcon rail" Width="26" Height="26" x:Name="WatchTool" Click="HandleToolClick" ToolTip.Tip="Pin a node's pose on its wire (P)">
+            <PathIcon Data="{x:Static shell:LucideIcons.Visible}" Width="15" Height="15" />
+          </ToggleButton>
+          <ToggleButton Classes="viewportIcon rail" Width="26" Height="26" x:Name="BoxTool" Click="HandleToolClick" ToolTip.Tip="Select in a box (B)">
+            <PathIcon Data="{x:Static shell:LucideIcons.Group}" Width="15" Height="15" />
+          </ToggleButton>
+          <ToggleButton Classes="viewportIcon rail" Width="26" Height="26" x:Name="CommentTool" Click="HandleToolClick" ToolTip.Tip="Add a note (C)">
+            <PathIcon Data="{x:Static shell:LucideIcons.Comment}" Width="15" Height="15" />
+          </ToggleButton>
+        </StackPanel>
+      </Border>
+      <!-- Zoom out and in, and frame everything. -->
+      <Border Classes="viewportBar" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12">
+        <StackPanel Orientation="Horizontal" Spacing="2">
+          <Button Classes="viewportIcon" Click="HandleZoomOutClick" ToolTip.Tip="Zoom out">
+            <PathIcon Data="{x:Static shell:LucideIcons.Minus}" />
+          </Button>
+          <TextBlock Text="{Binding View.ZoomText}" Classes="muted" VerticalAlignment="Center" MinWidth="40" TextAlignment="Center" />
+          <Button Classes="viewportIcon" Click="HandleZoomInClick" ToolTip.Tip="Zoom in">
+            <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
+          </Button>
+          <Border Classes="vsep" />
+          <Button Classes="viewportIcon" Click="HandleFitClick" ToolTip.Tip="Frame the selected nodes, or every node (F)">
+            <PathIcon Data="{x:Static shell:LucideIcons.Fit}" />
+          </Button>
+        </StackPanel>
+      </Border>
+      <!-- What the nodes tell under their pins: what they do, what they cost, or the levels of detail they run at. -->
+      <Border Classes="viewportBar" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="12">
+        <StackPanel Orientation="Horizontal" Spacing="2">
+          <ToggleButton Classes="viewportIcon text" IsChecked="{Binding IsFlow}">
+            <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="{x:Static shell:LucideIcons.Activity}" /><TextBlock Text="Flow" VerticalAlignment="Center" /></StackPanel>
+          </ToggleButton>
+          <ToggleButton Classes="viewportIcon text" IsChecked="{Binding IsCost}">
+            <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="{x:Static shell:LucideIcons.Gauge}" /><TextBlock Text="Cost" VerticalAlignment="Center" /></StackPanel>
+          </ToggleButton>
+          <ToggleButton Classes="viewportIcon text" IsChecked="{Binding IsLod}">
+            <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="{x:Static shell:LucideIcons.Layers}" /><TextBlock Text="LOD" VerticalAlignment="Center" /></StackPanel>
+          </ToggleButton>
+        </StackPanel>
+      </Border>
+      <Border x:Name="SelectBox" BorderBrush="{StaticResource EditorAccentBrush}" BorderThickness="1" Background="#14F5A639"
+              HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="False" IsHitTestVisible="False" />
+    </Panel>
+  </Border>
+</UserControl>

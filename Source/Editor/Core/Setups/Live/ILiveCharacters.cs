@@ -22,6 +22,12 @@ public interface ILiveCharacters
     void ClearMocks(LiveCharacter character);
 
     /// <summary>
+    /// While <paramref name="nodes"/> is true, times the character's pose graph and reads each node's report into the frames
+    /// <see cref="Read"/> gives, with the pose of the node <paramref name="watched"/> names, if any.
+    /// </summary>
+    void Inspect(LiveCharacter character, bool nodes, string? watched);
+
+    /// <summary>
     /// The pose of a played file (a clip, a model's take or a blend space's first clip) <paramref name="time"/> seconds in, looping,
     /// on the skeleton file, or the clip's own when it names none; null when it can't be read.
     /// </summary>

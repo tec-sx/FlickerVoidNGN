@@ -1,8 +1,10 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 
 using FlickerVoid.Editor.Core.Setups;
+using FlickerVoid.Editor.Core.Setups.Graphs;
 using FlickerVoid.Editor.Core.Setups.Motions;
 
 namespace FlickerVoid.Editor.Setups;
@@ -10,12 +12,80 @@ namespace FlickerVoid.Editor.Setups;
 /// <summary>The setup editor's side column: the buttons and menus of its cards, each handing its row to the view models.</summary>
 public partial class SetupSideView : UserControl
 {
+    private SetupEditorViewModel? _editor;
+
     public SetupSideView()
     {
         InitializeComponent();
     }
 
     private SetupEditorViewModel? Editor => DataContext as SetupEditorViewModel;
+
+    private SetupGraphViewModel? Graph => Editor?.Graph;
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (_editor is not null)
+        {
+            _editor.PropertyChanged -= HandleEditorChanged;
+        }
+
+        _editor = Editor;
+        if (_editor is not null)
+        {
+            _editor.PropertyChanged += HandleEditorChanged;
+        }
+    }
+
+    /// <summary>The dock opens on Nodes as the Pose graph view shows, and leaves it for Parameters as another view does.</summary>
+    private void HandleEditorChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(SetupEditorViewModel.View) || _editor is not { } editor)
+        {
+            return;
+        }
+
+        if (editor.IsPoseGraph)
+        {
+            DockTabs.SelectedIndex = 0;
+        }
+        else if (DockTabs.SelectedIndex == 0)
+        {
+            DockTabs.SelectedIndex = 1;
+        }
+    }
+
+    private void HandleCategoryClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: SetupNodeCategoryChip chip } && Graph is { } graph)
+        {
+            graph.NodeSearch = "";
+            graph.Category = chip.Category;
+            if (sender is ToggleButton toggle)
+            {
+                toggle.IsChecked = true;
+            }
+        }
+    }
+
+    private void HandleNodeTypeDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (Graph is { ChosenType: { } chosen } graph)
+        {
+            graph.AddInView(chosen.Type);
+        }
+    }
+
+    private void HandlePinPoseClick(object? sender, RoutedEventArgs e)
+    {
+        if (Graph is { Selected: { } node } graph)
+        {
+            graph.Watch(node);
+        }
+    }
+
+    private void HandleDeleteNodeClick(object? sender, RoutedEventArgs e) => Graph?.RemoveSelected();
 
     private SetupStatesViewModel? States => Editor?.States;
 
@@ -109,7 +179,7 @@ public partial class SetupSideView : UserControl
     /// <summary>The dock's plus: a parameter on the Parameters tab, the caret in the tag box on the Tags tab.</summary>
     private void HandleDockAddClick(object? sender, RoutedEventArgs e)
     {
-        if (DockTabs.SelectedIndex == 1)
+        if (DockTabs.SelectedIndex == 2)
         {
             NewTag.Focus();
             return;

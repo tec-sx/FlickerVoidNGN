@@ -89,7 +89,8 @@ public sealed class ProceduralNodeRunsTests
         builder.Run(instance);
         instance.Report("node", report);
 
-        report.Summary.Should().Be("idle");
+        report.Idle.Should().BeTrue();
+        report.Summary.Should().BeEmpty();
     }
 
     private static (ProceduralNodeTestsBuilder Builder, PoseGraphInstance Instance) Build(LookNode node)

@@ -2,11 +2,14 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 using FlickerVoid.Editor.Core.Inspector;
+using FlickerVoid.Editor.Core.Setups.Graphs;
 using FlickerVoid.Editor.Core.Setups.Live;
 using FlickerVoid.Editor.Core.Setups.Motions;
+using FlickerVoid.Engine.Animation;
 using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Animation.Logic;
 using FlickerVoid.Engine.Animation.Timelines;
+using FlickerVoid.Engine.Runtime.Data;
 
 namespace FlickerVoid.Editor.Core.Setups;
 
@@ -32,6 +35,8 @@ public sealed partial class SetupEditorViewModel : ObservableObject
     /// <param name="status">Shows a line in the editor's status bar.</param>
     /// <param name="askedInCode">The code files naming a motion.</param>
     /// <param name="describe">A played file's length and looping.</param>
+    /// <param name="types">The data types the setup's nodes are registered in; the animation module's own when none are given.</param>
+    /// <param name="assets">The content's animation assets, which the Pose graph view reads blend spaces' axes and skeletons' masks from.</param>
     public SetupEditorViewModel(
         string path,
         PoseGraphFile setup,
@@ -41,7 +46,9 @@ public sealed partial class SetupEditorViewModel : ObservableObject
         ILiveCharacters? characters = null,
         Action<string>? status = null,
         Func<string, IReadOnlyList<string>>? askedInCode = null,
-        Func<string, string>? describe = null)
+        Func<string, string>? describe = null,
+        DataTypes? types = null,
+        ISetupAssets? assets = null)
     {
         Path = path;
         Title = System.IO.Path.GetFileName(path);
@@ -51,8 +58,34 @@ public sealed partial class SetupEditorViewModel : ObservableObject
         MotionMap = new SetupMotionMapViewModel(path, setup, edited, maps, files, askedInCode, describe, ShowMotionStatus);
         States = new SetupStatesViewModel(setup, edited, () => MotionMap.Stack, files);
         Parameters = new SetupParametersViewModel(setup, edited);
+        FindContentFiles? found = files is null ? null : (extensions, _, _) => files(extensions);
+        Graph = new SetupGraphViewModel(setup, types ?? CreateTypes(), edited, found, assets);
         Live = new SetupLiveViewModel(path, States, Parameters, characters, show);
-        Live.Recorded += () => MotionMap.ShowLive(Live.Shown?.Tags);
+        Live.Recorded += () =>
+        {
+            MotionMap.ShowLive(Live.Shown?.Tags);
+            Graph.ShowLive(Live.Shown);
+        };
+        Live.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(SetupLiveViewModel.IsLive))
+            {
+                Graph.ShowLive(Live.Shown);
+            }
+
+            if (e.PropertyName == nameof(SetupLiveViewModel.ShowsPose))
+            {
+                OnPropertyChanged(nameof(ShowsPreview));
+            }
+        };
+        Graph.WatchedChanged += node => Live.WatchedNode = node;
+        Graph.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(SetupGraphViewModel.Selected))
+            {
+                Live.ShowAgain();
+            }
+        };
         MotionMap.Changed += States.Reload;
         MotionMap.PropertyChanged += (_, e) =>
         {
@@ -80,7 +113,7 @@ public sealed partial class SetupEditorViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsStates), nameof(IsPoseGraph), nameof(IsTimelines), nameof(IsMotionMap), nameof(SelectionTab), nameof(SelectionIcon))]
-    [NotifyPropertyChangedFor(nameof(ShowsState), nameof(ShowsEntry), nameof(ShowsLiveBar))]
+    [NotifyPropertyChangedFor(nameof(ShowsState), nameof(ShowsEntry), nameof(ShowsNode), nameof(ShowsLiveBar), nameof(ShowsPreview))]
     public partial SetupView View { get; set; }
 
     public bool IsStates
@@ -109,7 +142,7 @@ public sealed partial class SetupEditorViewModel : ObservableObject
 
     /// <summary>The side column's tab: 0 what is selected in the view shown, 1 the Setup tab of the file's own values.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsSetup), nameof(ShowsSelection), nameof(ShowsState), nameof(ShowsEntry))]
+    [NotifyPropertyChangedFor(nameof(ShowsSetup), nameof(ShowsSelection), nameof(ShowsState), nameof(ShowsEntry), nameof(ShowsNode))]
     public partial int SideTab { get; set; }
 
     public bool ShowsSetup => SideTab == 1;
@@ -121,6 +154,12 @@ public sealed partial class SetupEditorViewModel : ObservableObject
 
     /// <summary>Whether the side column shows the entry selected in the Motion map view.</summary>
     public bool ShowsEntry => ShowsSelection && IsMotionMap;
+
+    /// <summary>Whether the side column shows the node selected in the Pose graph view.</summary>
+    public bool ShowsNode => ShowsSelection && IsPoseGraph;
+
+    /// <summary>Whether the pose preview shows in the corner: while it has a pose, but for the Pose graph view, which pins poses on its wires.</summary>
+    public bool ShowsPreview => Live.ShowsPose && !IsPoseGraph;
 
     /// <summary>Whether the live character's bar shows at the top right; the Motion map view has its own preview bar there.</summary>
     public bool ShowsLiveBar => !IsMotionMap;
@@ -151,6 +190,8 @@ public sealed partial class SetupEditorViewModel : ObservableObject
     public SetupParametersViewModel Parameters { get; }
 
     public SetupMotionMapViewModel MotionMap { get; }
+
+    public SetupGraphViewModel Graph { get; }
 
     /// <summary>The skeleton file the setup's poses are of.</summary>
     public string Skeleton
@@ -197,6 +238,7 @@ public sealed partial class SetupEditorViewModel : ObservableObject
     {
         MotionMap.Reload();
         States.Reload();
+        Graph.Reload();
         Parameters.Reload();
         OnPropertyChanged(nameof(Skeleton));
         OnPropertyChanged(nameof(Scopes));
@@ -233,7 +275,20 @@ public sealed partial class SetupEditorViewModel : ObservableObject
         }
     }
 
-    partial void OnViewChanged(SetupView value) => PreviewEntry();
+    partial void OnViewChanged(SetupView value)
+    {
+        PreviewEntry();
+        Live.InspectsGraph = IsPoseGraph;
+        Live.Describe = IsPoseGraph ? Graph.Describe : null;
+        Live.ShowAgain();
+    }
+
+    private static DataTypes CreateTypes()
+    {
+        DataTypes types = new();
+        types.AddPoseGraphTypes();
+        return types;
+    }
 
     /// <summary>Previews the Motion map's selected entry in the pose preview while that view shows; else previews nothing.</summary>
     private void PreviewEntry()

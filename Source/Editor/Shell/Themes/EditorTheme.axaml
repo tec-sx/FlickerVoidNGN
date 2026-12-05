@@ -37,6 +37,9 @@
     <SolidColorBrush x:Key="EditorHoverBrush" Color="#34291F" />
     <SolidColorBrush x:Key="EditorRowHoverBrush" Color="#241B13" />
     <SolidColorBrush x:Key="EditorLineBrush" Color="#3A2F26" />
+    <!-- Notes on a graph, and the groups of a state machine: a faint warm wash. -->
+    <SolidColorBrush x:Key="EditorNoteBrush" Color="#14F5E6D3" />
+    <SolidColorBrush x:Key="EditorGroupBrush" Color="#06F5E6D3" />
     <SolidColorBrush x:Key="EditorTextBrush" Color="#EDE5D8" />
     <SolidColorBrush x:Key="EditorMutedTextBrush" Color="#B6AB99" />
     <SolidColorBrush x:Key="EditorHintBrush" Color="#8F8372" />
@@ -63,6 +66,10 @@
     <SolidColorBrush x:Key="EditorScrimBrush" Color="#52000000" />
     <!-- Meaning: done, warning, destructive, information; and the axes. -->
     <SolidColorBrush x:Key="EditorPlayBrush" Color="#A6C33F" />
+    <SolidColorBrush x:Key="EditorPlayRowBrush" Color="#1FA6C33F" />
+    <SolidColorBrush x:Key="EditorPlayFillBrush" Color="#26A6C33F" />
+    <!-- The glow round what plays live, as a box shadow: 0 0 14 0 #55A6C33F. -->
+    <Color x:Key="EditorPlayGlowColor">#55A6C33F</Color>
     <SolidColorBrush x:Key="EditorSaveBrush" Color="#5BA3D0" />
     <SolidColorBrush x:Key="EditorDeleteBrush" Color="#E0664A" />
     <SolidColorBrush x:Key="EditorBakeBrush" Color="#E0AC2C" />
@@ -95,6 +102,18 @@
     <SolidColorBrush x:Key="FlowSetupActionIconBrush" Color="#F5A639" />
     <SolidColorBrush x:Key="FlowSetupTagHeaderBrush" Color="#30283E" />
     <SolidColorBrush x:Key="FlowSetupTagIconBrush" Color="#B48EC9" />
+    <SolidColorBrush x:Key="FlowGraphSampleHeaderBrush" Color="#263331" />
+    <SolidColorBrush x:Key="FlowGraphSampleIconBrush" Color="#5FB8A8" />
+    <SolidColorBrush x:Key="FlowGraphCombineHeaderBrush" Color="#22302C" />
+    <SolidColorBrush x:Key="FlowGraphCombineIconBrush" Color="#6FB98A" />
+    <SolidColorBrush x:Key="FlowGraphModifyHeaderBrush" Color="#3E2C17" />
+    <SolidColorBrush x:Key="FlowGraphModifyIconBrush" Color="#F5A639" />
+    <SolidColorBrush x:Key="FlowGraphShapeHeaderBrush" Color="#30283E" />
+    <SolidColorBrush x:Key="FlowGraphShapeIconBrush" Color="#B48EC9" />
+    <SolidColorBrush x:Key="FlowGraphValuesHeaderBrush" Color="#22303A" />
+    <SolidColorBrush x:Key="FlowGraphValuesIconBrush" Color="#7FA9CC" />
+    <SolidColorBrush x:Key="FlowGraphOutputHeaderBrush" Color="#36302A" />
+    <SolidColorBrush x:Key="FlowGraphOutputIconBrush" Color="#EDE5D8" />
     <SolidColorBrush x:Key="FlowWireBrush" Color="#8F8372" />
     <SolidColorBrush x:Key="FlowDotBrush" Color="#2E241B" />
     <SolidColorBrush x:Key="FlowMapNodeBrush" Color="#4A3D31" />

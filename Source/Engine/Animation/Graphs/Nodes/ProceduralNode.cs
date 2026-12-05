@@ -75,7 +75,7 @@ public abstract class ProceduralNode : PoseNode
         report.Add("Weight", ReportText.Amount(weight));
         if (context.Rig is null || weight <= 0 || !RunsAt(context.Lod, context.OnScreen))
         {
-            report.Summary = "idle";
+            report.Idle = true;
         }
     }
 

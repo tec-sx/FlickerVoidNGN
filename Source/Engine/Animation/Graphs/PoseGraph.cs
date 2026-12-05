@@ -102,6 +102,9 @@ public sealed class PoseGraph
     /// <summary>How many pose nodes run each frame at most, the output's source last.</summary>
     public int RunCount => Order.Length;
 
+    /// <summary>The ids of the graph's nodes, as its file names them.</summary>
+    public IReadOnlyCollection<string> NodeIds => Ids.Keys;
+
     /// <summary>Whether the graph has a node of that id.</summary>
     public bool HasNode(string id) => Ids.ContainsKey(id);
 

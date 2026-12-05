@@ -1,5 +1,6 @@
 using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Playables;
+using FlickerVoid.Engine.Runtime.Components;
 
 namespace FlickerVoid.Engine.Animation.Graphs.Nodes;
 
@@ -12,6 +13,7 @@ public sealed class ClipNode : PoseNode
     private const int RatePin = 0;
 
     /// <summary>The content path of the clip.</summary>
+    [ContentFile(ClipFile.Extension, ".glb", ".gltf")]
     public string Clip { get; set; } = "";
 
     public float Rate { get; set; } = 1;

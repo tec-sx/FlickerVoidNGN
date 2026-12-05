@@ -1,4 +1,5 @@
 using FlickerVoid.Engine.Animation.BlendSpaces;
+using FlickerVoid.Engine.Runtime.Components;
 
 namespace FlickerVoid.Engine.Animation.Graphs.Nodes;
 
@@ -11,6 +12,7 @@ public sealed class BlendSpaceNode : PoseNode
     private const int RatePin = 0;
 
     /// <summary>The content path of the blend space.</summary>
+    [ContentFile(BlendSpaceFile.Extension)]
     public string BlendSpace { get; set; } = "";
 
     public float Rate { get; set; } = 1;

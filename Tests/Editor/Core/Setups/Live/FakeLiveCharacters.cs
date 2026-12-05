@@ -18,6 +18,9 @@ internal sealed class FakeLiveCharacters : ILiveCharacters
 
     public int Cleared { get; private set; }
 
+    /// <summary>Whether the pose graph's nodes are inspected, and the node whose pose is watched.</summary>
+    public (bool Nodes, string? Watched) Inspected { get; private set; }
+
     /// <summary>Each file sampled for the preview, on which skeleton and when.</summary>
     public List<(string Played, string Skeleton, float Time)> Sampled { get; } = [];
 
@@ -43,6 +46,8 @@ internal sealed class FakeLiveCharacters : ILiveCharacters
         MockedTags.Clear();
         Cleared++;
     }
+
+    public void Inspect(LiveCharacter character, bool nodes, string? watched) => Inspected = (nodes, watched);
 
     public LivePose? Sample(string played, string skeleton, float time)
     {

@@ -17,6 +17,9 @@ public sealed class NodeReport
     /// <summary>The seconds it took to work out its pose, averaged over the last frames while the instance measures costs; the output's is the whole graph's.</summary>
     public double Seconds { get; internal set; }
 
+    /// <summary>Whether it ran but left its pose as it came, such as a node that changes a pose at a weight of 0 or skipped off screen.</summary>
+    public bool Idle { get; set; }
+
     /// <summary>A few words of what it does now, such as "left locked"; empty when it has nothing to say.</summary>
     public string Summary { get; set; } = "";
 
@@ -30,6 +33,7 @@ public sealed class NodeReport
     internal void Clear()
     {
         Ran = false;
+        Idle = false;
         Value = 0;
         Writes = 0;
         Seconds = 0;

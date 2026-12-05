@@ -115,6 +115,17 @@ public sealed partial class SetupLiveViewModel : ObservableObject
     /// <summary>The frame the views show: the replay's while it is scrubbed back, else the newest.</summary>
     public LiveFrame? Shown { get; private set; }
 
+    /// <summary>Whether the frames read carry the pose graph's node reports, as the Pose graph view shows them.</summary>
+    [ObservableProperty]
+    public partial bool InspectsGraph { get; set; }
+
+    /// <summary>The pose graph node whose pose the frames carry, as the Pose graph view pins it on a wire; null for none.</summary>
+    [ObservableProperty]
+    public partial string? WatchedNode { get; set; }
+
+    /// <summary>What the status line tells of a frame after the character's name, in place of the machine's state; null for that.</summary>
+    public Func<LiveFrame, string>? Describe { get; set; }
+
     /// <summary>Raised after each recorded frame and each scrub, for the replay's lanes.</summary>
     public event Action? Recorded;
 
@@ -254,8 +265,22 @@ public sealed partial class SetupLiveViewModel : ObservableObject
     [RelayCommand]
     public void ToggleReplay() => IsReplayOpen = !IsReplayOpen;
 
+    /// <summary>Lights the frame shown again, as the views' choices change what it tells.</summary>
+    public void ShowAgain()
+    {
+        if (Shown is { } frame)
+        {
+            Show(frame);
+        }
+    }
+
+    partial void OnInspectsGraphChanged(bool value) => Inspect();
+
+    partial void OnWatchedNodeChanged(string? value) => Inspect();
+
     partial void OnIsLiveChanged(bool value)
     {
+        Inspect();
         if (value)
         {
             Replay.Clear();
@@ -283,9 +308,22 @@ public sealed partial class SetupLiveViewModel : ObservableObject
         if (oldValue is not null && IsLive)
         {
             _characters?.ClearMocks(oldValue);
+            _characters?.Inspect(oldValue, false, null);
             _parameters.ShowLive(null, []);
             Replay.Clear();
             _machines.Clear();
+        }
+
+        Inspect();
+    }
+
+    /// <summary>Tells the character shown whether its graph's nodes are inspected: while live and the Pose graph view asks.</summary>
+    private void Inspect()
+    {
+        if (Character is { } character)
+        {
+            bool nodes = IsLive && InspectsGraph;
+            _characters?.Inspect(character, nodes, nodes ? WatchedNode : null);
         }
     }
 
@@ -427,7 +465,11 @@ public sealed partial class SetupLiveViewModel : ObservableObject
 
         _parameters.ShowLive(frame.Parameters, frame.Tags);
         string where = "";
-        if (machine is not null)
+        if (Describe is { } describe)
+        {
+            where = describe(frame);
+        }
+        else if (machine is not null)
         {
             where = machine.Shown.Length == 0 ? $" in {machine.State}" : $" in {machine.State}, {machine.Shown}";
         }

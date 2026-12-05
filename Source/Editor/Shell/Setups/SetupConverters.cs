@@ -17,6 +17,9 @@ public static class SetupConverters
 
     public static FuncValueConverter<Compare, string> CompareSymbol { get; } = new(static compare => compare.ToSymbol());
 
+    /// <summary>A node's share of the graph's cost as the width of the bar along its foot.</summary>
+    public static FuncValueConverter<double, double> CostWidth { get; } = new(static share => Math.Round(share * Core.Setups.Graphs.SetupGraphNode.Width));
+
     private sealed class IsConverter : IValueConverter
     {
         public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
@@ -37,7 +40,17 @@ public static class SetupConverters
 
         public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         {
-            return value is true ? parameter : BindingOperations.DoNothing;
+            if (value is not true)
+            {
+                return BindingOperations.DoNothing;
+            }
+
+            if (targetType == typeof(int) && parameter is string text)
+            {
+                return int.Parse(text, CultureInfo.InvariantCulture);
+            }
+
+            return parameter;
         }
     }
 }

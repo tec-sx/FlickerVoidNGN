@@ -34,6 +34,9 @@ public sealed class PoseGraphFile
 
     public List<GraphLink> Links { get; set; } = [];
 
+    /// <summary>Notes the setup editor shows on the pose graph's canvas; the game ignores them.</summary>
+    public List<SetupComment> Comments { get; set; } = [];
+
     /// <summary>The values the setup's logic and the game set, each with its default and what fills it each frame, if anything.</summary>
     public Dictionary<string, SetupParameter> Parameters { get; set; } = [];
 

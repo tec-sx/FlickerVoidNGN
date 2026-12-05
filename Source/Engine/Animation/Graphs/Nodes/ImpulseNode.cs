@@ -90,7 +90,7 @@ public sealed class ImpulseNode : ProceduralNode
         List<ActiveImpulse> active = context.State(static () => new List<ActiveImpulse>());
         if (active.Count == 0)
         {
-            report.Summary = "idle";
+            report.Idle = true;
             return;
         }
 

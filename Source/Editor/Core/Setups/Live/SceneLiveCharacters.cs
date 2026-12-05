@@ -20,6 +20,7 @@ namespace FlickerVoid.Editor.Core.Setups.Live;
 /// <summary>The editor's level as the setup editor's live characters: its animation system plays, reads and holds them.</summary>
 public sealed class SceneLiveCharacters(EditorScene scene) : ILiveCharacters
 {
+    private readonly Dictionary<Entity, (bool Nodes, string? Watched)> _inspected = [];
     private AnimationSystem? Animation => scene.Game.Services.GetService<AnimationSystem>();
 
     private World World => scene.Game.World;
@@ -74,7 +75,17 @@ public sealed class SceneLiveCharacters(EditorScene scene) : ILiveCharacters
 
         string[] tags = [.. instance.Tags.Select(static tag => tag.ToString())];
         LivePose? pose = ReadPose(animation, character.Entity);
-        return new LiveFrame(time, machines, parameters, tags, pose);
+        LiveGraph? graph = ReadGraph(character.Entity, instance);
+        return new LiveFrame(time, machines, parameters, tags, pose, graph);
+    }
+
+    public void Inspect(LiveCharacter character, bool nodes, string? watched)
+    {
+        _inspected[character.Entity] = (nodes, watched);
+        if (Animation?.FindInstance(character.Entity) is { } instance)
+        {
+            Apply(instance, nodes, watched);
+        }
     }
 
     public void Mock(LiveCharacter character, string parameter, float value) => Animation?.Mock(character.Entity, parameter, value);
@@ -120,6 +131,60 @@ public sealed class SceneLiveCharacters(EditorScene scene) : ILiveCharacters
         }
 
         return played.Length > 0 ? library.FindClip(played) : null;
+    }
+
+    /// <summary>Each node's report and the watched pose, while the character is inspected; the instance is told again, as a reload makes it anew.</summary>
+    private LiveGraph? ReadGraph(Entity entity, PoseGraphInstance instance)
+    {
+        if (!_inspected.TryGetValue(entity, out (bool Nodes, string? Watched) inspected) || !inspected.Nodes)
+        {
+            if (instance.MeasuresCost)
+            {
+                Apply(instance, false, null);
+            }
+
+            return null;
+        }
+
+        Apply(instance, true, inspected.Watched);
+        PoseGraph graph = instance.Graph;
+        Dictionary<string, LiveNode> nodes = new(StringComparer.Ordinal);
+        NodeReport report = new();
+        foreach (string id in graph.NodeIds)
+        {
+            instance.Report(id, report);
+            int order = graph.GetOrder(id);
+            nodes[id] = new LiveNode(report.Ran, report.Idle, report.Value, report.Writes, report.Seconds, order, report.Summary, [.. report.Reads], [.. report.Readings]);
+        }
+
+        LivePose? watched = ReadWatched(instance);
+        return new LiveGraph(graph.RunCount, instance.Lod, nodes, watched);
+    }
+
+    private static void Apply(PoseGraphInstance instance, bool nodes, string? watched)
+    {
+        instance.MeasuresCost = nodes;
+        string? node = nodes ? watched : null;
+        if (instance.WatchedNode != node)
+        {
+            instance.WatchedNode = node;
+        }
+    }
+
+    /// <summary>The watched node's pose in the model's space, joints it was not worked out at left at the rest pose's places.</summary>
+    private static LivePose? ReadWatched(PoseGraphInstance instance)
+    {
+        if (instance.WatchedPose is not { } local)
+        {
+            return null;
+        }
+
+        Skeleton skeleton = instance.Graph.Body.Skeleton;
+        JointTransform[] model = new JointTransform[local.JointCount];
+        PoseMath.ToModel(local, skeleton.Parents, model);
+        Vector3[] joints = [.. model.Select(static joint => joint.Translation)];
+        int[] parents = skeleton.Parents.ToArray();
+        return new LivePose(joints, parents);
     }
 
     private static LivePose? ReadPose(AnimationSystem animation, Entity entity)

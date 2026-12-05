@@ -215,4 +215,35 @@ public sealed class SetupLiveViewModelTests
         frames[1].GetProperty("machines").GetProperty("FullBody").GetProperty("state").GetString().Should().Be("Idle");
         Directory.Delete(folder, true);
     }
+
+    [Fact]
+    public void InspectsTheGraphOfTheCharacterShownOnlyWhileLiveAndAsked()
+    {
+        SetupLiveViewModel live = _builder.Build();
+
+        live.InspectsGraph = true;
+        live.WatchedNode = "Additive";
+        _builder.Characters.Inspected.Should().Be((false, (string?)null));
+        live.IsLive = true;
+        _builder.Characters.Inspected.Should().Be((true, "Additive"));
+        live.InspectsGraph = false;
+        _builder.Characters.Inspected.Should().Be((false, (string?)null));
+        live.InspectsGraph = true;
+        live.IsLive = false;
+
+        _builder.Characters.Inspected.Should().Be((false, (string?)null));
+    }
+
+    [Fact]
+    public void TellsWhatTheViewDescribesInTheStatusLine()
+    {
+        SetupLiveViewModel live = _builder.Build();
+        live.IsLive = true;
+        _builder.Show("Protagonist", "Move", "Locomotion_Lantern", 2.4f, 1.84f);
+        live.Describe = static _ => ", Feet: left locked";
+
+        live.Tick(0.1f);
+
+        _builder.Statuses[^1].Should().Be("Live: Protagonist, Feet: left locked");
+    }
 }
