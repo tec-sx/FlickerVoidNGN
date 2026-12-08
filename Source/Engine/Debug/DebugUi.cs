@@ -218,6 +218,11 @@ public sealed unsafe class DebugUi : IFrameOverlay, IPointerCapture, IKeyboardCa
     {
         foreach (DebugWindow window in Windows.All)
         {
+            window.DrawOverlay();
+        }
+
+        foreach (DebugWindow window in Windows.All)
+        {
             if (!window.IsOpen)
             {
                 continue;

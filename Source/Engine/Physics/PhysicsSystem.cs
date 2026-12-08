@@ -27,6 +27,9 @@ public sealed partial class PhysicsSystem : BaseSystem<World, GameTime>, IPhysic
     /// <summary>Adding more bodies than this in one step, as when a level loads, rebuilds the broad phase so queries stay fast.</summary>
     private const int OptimizeAfter = 64;
 
+    /// <summary>Jolt's spheres need a radius, so a sweep of none sweeps one this small, a ray in all but name.</summary>
+    private const float MinimumCastRadius = 0.001f;
+
     private static readonly Vector3 Gravity = new(0, -9.8f, 0);
     private static readonly Jolt.ObjectLayer StaticLayer = new(0);
     private static readonly Jolt.ObjectLayer MovingLayer = new(1);
@@ -48,6 +51,8 @@ public sealed partial class PhysicsSystem : BaseSystem<World, GameTime>, IPhysic
     private readonly Jolt.BodyLockInterface _locks;
     private readonly Jolt.NarrowPhaseQuery _query;
     private readonly IgnoredBodyFilter _ignored = new();
+    private readonly Jolt.ShapeCastSettings _castSettings = new();
+    private readonly List<Jolt.ShapeCastResult> _castResults = [];
     private readonly Dictionary<Entity, (Jolt.BodyID Id, bool Static)> _ids = [];
     private readonly Dictionary<Jolt.BodyID, Entity> _entities = [];
     private readonly List<Entity> _pending = [];
@@ -155,7 +160,8 @@ public sealed partial class PhysicsSystem : BaseSystem<World, GameTime>, IPhysic
             return CastRay(ray, maxDistance, null, out hit);
         }
 
-        _ignored.Ignored = body.Id;
+        _ignored.Ignored.Clear();
+        _ignored.Ignored.Add(body.Id);
         return CastRay(ray, maxDistance, _ignored, out hit);
     }
 
@@ -165,6 +171,73 @@ public sealed partial class PhysicsSystem : BaseSystem<World, GameTime>, IPhysic
         point = hit.Point;
         normal = hit.Normal;
         return found;
+    }
+
+    public bool RayCast(Ray ray, float maxDistance, IReadOnlyCollection<Entity> ignored, out RayHit hit)
+    {
+        IgnoreBodies(ignored);
+        return CastRay(ray, maxDistance, _ignored, out hit);
+    }
+
+    public void SphereCast(Ray ray, float radius, float maxDistance, IReadOnlyCollection<Entity> ignored, List<RayHit> hits)
+    {
+        hits.Clear();
+        IgnoreBodies(ignored);
+        _castResults.Clear();
+        using Jolt.SphereShape sphere = new(MathF.Max(radius, MinimumCastRadius));
+        Matrix4x4 start = Matrix4x4.CreateTranslation(ray.Origin);
+        Vector3 direction = ray.Direction * maxDistance;
+        Vector3 baseOffset = Vector3.Zero;
+        _query.CastShape(sphere, in start, in direction, _castSettings, in baseOffset, Jolt.CollisionCollectorType.AllHitSorted, _castResults, null, null, _ignored, null);
+        foreach (Jolt.ShapeCastResult result in _castResults)
+        {
+            if (!_entities.TryGetValue(result.BodyID2, out Entity entity))
+            {
+                continue;
+            }
+
+            Vector3 normal = Vector3.Zero;
+            if (result.PenetrationAxis.LengthSquared() > 0)
+            {
+                normal = -Vector3.Normalize(result.PenetrationAxis);
+            }
+
+            float distance = result.Fraction * maxDistance;
+            hits.Add(new RayHit(entity, result.ContactPointOn2, normal, distance));
+        }
+    }
+
+    /// <summary>Makes the query filter pass through the bodies of the entities, and only theirs.</summary>
+    private void IgnoreBodies(IReadOnlyCollection<Entity> ignored)
+    {
+        _ignored.Ignored.Clear();
+        foreach (Entity entity in ignored)
+        {
+            if (_ids.TryGetValue(entity, out (Jolt.BodyID Id, bool Static) body))
+            {
+                _ignored.Ignored.Add(body.Id);
+            }
+        }
+    }
+
+    public bool TryGetBounds(Entity entity, out Bounds bounds)
+    {
+        bounds = Bounds.Empty;
+        if (!_ids.TryGetValue(entity, out (Jolt.BodyID Id, bool Static) body))
+        {
+            return false;
+        }
+
+        _locks.LockRead(body.Id, out Jolt.BodyLockRead bodyLock);
+        Jolt.Body? locked = bodyLock.Body;
+        if (locked is not null)
+        {
+            Jolt.BoundingBox box = locked.WorldSpaceBounds;
+            bounds = new Bounds(box.Min, box.Max);
+        }
+
+        _locks.UnlockRead(in bodyLock);
+        return !bounds.IsEmpty;
     }
 
     public override void Dispose()

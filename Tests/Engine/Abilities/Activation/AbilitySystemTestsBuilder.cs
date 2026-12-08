@@ -126,11 +126,14 @@ internal sealed class AbilitySystemTestsBuilder : IDisposable
         return Game.World.TryGet(Hero, out OwnedTags owned) && owned.HasMatchingTag(wanted);
     }
 
-    public ConditionContext Context()
+    /// <summary>A context with the hero as instigator and the guard as target.</summary>
+    public ConditionContext Context() => Context(Hero, Guard);
+
+    public ConditionContext Context(Entity instigator, Entity target)
     {
-        WorldEntityView hero = new(Game.World, Hero);
-        WorldEntityView guard = new(Game.World, Guard);
-        return new ConditionContext(Game.Facts) { Instigator = hero, Target = guard, Services = Game.Services };
+        WorldEntityView instigatorView = new(Game.World, instigator);
+        WorldEntityView targetView = new(Game.World, target);
+        return new ConditionContext(Game.Facts) { Instigator = instigatorView, Target = targetView, Services = Game.Services };
     }
 
     public List<T> Collect<T>()

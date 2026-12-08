@@ -2,6 +2,8 @@ using System.Text.Json;
 
 using Arch.Core;
 
+using FlickerVoid.Engine.Abilities;
+using FlickerVoid.Engine.Attributes;
 using FlickerVoid.Engine.Runtime.Content;
 using FlickerVoid.Engine.Runtime.Data;
 using FlickerVoid.Engine.Runtime.Loop;
@@ -17,6 +19,7 @@ internal sealed class InteractionSystemTestsBuilder : IDisposable
 {
     private readonly string _folder;
     private DataAssets? _data;
+    private bool _abilities;
 
     public InteractionSystemTestsBuilder()
     {
@@ -37,12 +40,25 @@ internal sealed class InteractionSystemTestsBuilder : IDisposable
         return this;
     }
 
+    /// <summary>Adds attributes and abilities too, so offers can start abilities.</summary>
+    public InteractionSystemTestsBuilder WithAbilities()
+    {
+        _abilities = true;
+        return this;
+    }
+
     /// <summary>Adds interaction and the data assets service, then starts play, so spawned entities activate.</summary>
     public Game Build()
     {
         ContentManager content = new(_folder);
         _data = new DataAssets(content, Game.Data);
         Game.Services.AddService(_data);
+        if (_abilities)
+        {
+            Game.AddAttributes();
+            Game.AddAbilities();
+        }
+
         Game.AddInteraction();
         Game.Lifecycle.Play(Game.World);
         return Game;

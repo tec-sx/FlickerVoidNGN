@@ -15,6 +15,7 @@ namespace FlickerVoid.Engine.Abilities.Serialization;
 [JsonSerializable(typeof(AbilityTagRelationshipsDefinition))]
 [JsonSerializable(typeof(AttributeCost))]
 [JsonSerializable(typeof(ActivateAbilityEffect))]
+[JsonSerializable(typeof(SendGameplayEventEffect))]
 [JsonSerializable(typeof(CanActivateAbilityCondition))]
 [JsonSerializable(typeof(GrantedAbilities))]
 public sealed partial class AbilitiesJsonContext : JsonSerializerContext;
