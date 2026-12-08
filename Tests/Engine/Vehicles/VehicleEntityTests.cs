@@ -216,6 +216,7 @@ public sealed class VehicleEntityTests : IDisposable
         Vector3 middle = InteractionSystem.GetUsePoint(world, door);
         Transform beside = new() { Position = middle + new Vector3(1, 0, 0) };
         Entity fox = world.Create(beside, new Interactor { Reach = 1.5f });
+        _builder.Game.Lifecycle.Start(world, fox);
         Tag use = new("Input.Use");
 
         _builder.Game.Events.Send(new FocusCommand(fox, door));

@@ -20,6 +20,9 @@ public sealed class AbilityDefinition : Definition
     /// <summary>Ends as soon as it has activated and applied its effects.</summary>
     public bool Instant { get; set; }
 
+    /// <summary>Gameplay events that activate it, each with the events under it (<c>Event.Interact</c> takes <c>Event.Interact.Pick</c>).</summary>
+    public List<Tag> Triggers { get; set; } = [];
+
     /// <summary>Tags the owner must have to activate it.</summary>
     public List<Tag> RequiredTags { get; set; } = [];
 

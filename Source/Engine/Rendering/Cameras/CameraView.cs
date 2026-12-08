@@ -45,6 +45,23 @@ public readonly record struct CameraView(Matrix4x4 View, Matrix4x4 Projection)
         return new CameraView(view, projection);
     }
 
+    /// <summary>Where the world point falls on a screen of the size, in pixels from its top left; false when it lies behind the camera.</summary>
+    public bool TryProject(Vector3 point, Vector2 size, out Vector2 screen)
+    {
+        screen = Vector2.Zero;
+        Vector4 world = new(point, 1);
+        Vector4 clip = Vector4.Transform(world, ViewProjection);
+        if (clip.W <= 1e-5f)
+        {
+            return false;
+        }
+
+        float x = ((clip.X / clip.W) + 1) * 0.5f * size.X;
+        float y = (1 - (clip.Y / clip.W)) * 0.5f * size.Y;
+        screen = new Vector2(x, y);
+        return true;
+    }
+
     /// <summary>
     /// The view with its image moved by a jitter in pixels of a viewport that size, right and down, as frames drawn for an
     /// upscaler are; the camera stays where it is, so only the projection moves.

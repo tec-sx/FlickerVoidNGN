@@ -109,6 +109,31 @@ public sealed partial class AbilitySystem
         return TryActivate(owner, spec, target);
     }
 
+    /// <summary>
+    /// Activates the owner's abilities that <paramref name="sent"/> triggers and are not running, on its target, then hands it to the
+    /// running ones as <see cref="GameplayEventReceived"/>; the number of abilities it started.
+    /// </summary>
+    public int SendEvent(Entity owner, GameplayEvent sent)
+    {
+        if (!sent.Event.IsValid || !TryGetAbilities(owner, out ActiveAbilities abilities))
+        {
+            return 0;
+        }
+
+        int started = 0;
+        foreach (AbilitySpec spec in abilities.Specs.ToArray())
+        {
+            bool triggered = spec.Ability.Triggers.Exists(trigger => sent.Event.MatchesTag(trigger));
+            if (triggered && !spec.IsActive && TryActivate(owner, spec, sent.Target, sent))
+            {
+                started++;
+            }
+        }
+
+        _events.Send(new GameplayEventReceived(owner, sent));
+        return started;
+    }
+
     /// <summary>Activates the abilities bound to the input that activate on input.</summary>
     public void InputPressed(Entity owner, Tag input)
     {
@@ -151,7 +176,7 @@ public sealed partial class AbilitySystem
         return true;
     }
 
-    private bool TryActivate(Entity owner, AbilitySpec spec, Entity target)
+    private bool TryActivate(Entity owner, AbilitySpec spec, Entity target, GameplayEvent trigger = default)
     {
         if (!CanActivate(owner, spec, target, out Tag reason))
         {
@@ -160,7 +185,7 @@ public sealed partial class AbilitySystem
             return false;
         }
 
-        Start(owner, spec, target);
+        Start(owner, spec, target, trigger);
         return true;
     }
 
@@ -206,7 +231,7 @@ public sealed partial class AbilitySystem
         return !reason.IsValid;
     }
 
-    private void Start(Entity owner, AbilitySpec spec, Entity target)
+    private void Start(Entity owner, AbilitySpec spec, Entity target, GameplayEvent trigger)
     {
         ActiveAbilities abilities = _world.Get<ActiveAbilities>(owner);
         AbilityDefinition ability = spec.Ability;
@@ -231,7 +256,7 @@ public sealed partial class AbilitySystem
         }
 
         RefreshTags(owner);
-        _events.Send(new AbilityActivatedEvent(owner, ability, target));
+        _events.Send(new AbilityActivatedEvent(owner, ability, target) { Event = trigger });
         ability.OnActivated.Apply(context);
         if (ability.Instant && spec.IsActive)
         {

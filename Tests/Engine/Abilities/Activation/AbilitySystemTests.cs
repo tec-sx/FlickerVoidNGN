@@ -1,3 +1,5 @@
+using Arch.Core;
+
 using FlickerVoid.Engine.Abilities.Activation;
 using FlickerVoid.Engine.Abilities.Rules;
 using FlickerVoid.Engine.Gameplay.Conditions;
@@ -187,5 +189,71 @@ public sealed class AbilitySystemTests : IDisposable
         _builder.Abilities.IsActive(_builder.Hero, B.Talk).Should().BeTrue();
         _builder.Abilities.GetAbilities(_builder.Hero)[1].Target.Should().Be(_builder.Guard);
         canTalk.Check(context).Should().BeFalse();
+    }
+
+    [Fact]
+    public void AGameplayEventActivatesTheAbilitiesItTriggersOnItsTargetWithThePayload()
+    {
+        _builder.WithAbility("Pick", """{ "type": "ability", "id": "Ability.Pick", "triggers": [ "Event.Interact.Pick" ] }""")
+            .WithAbility("Any", """{ "type": "ability", "id": "Ability.AnyInteract", "triggers": [ "Event.Interact" ] }""")
+            .Build();
+        List<AbilityActivatedEvent> activated = _builder.Collect<AbilityActivatedEvent>();
+        List<GameplayEventReceived> received = _builder.Collect<GameplayEventReceived>();
+        GameplayEvent pick = new(new Tag("Event.Interact.Pick"), _builder.Hero, _builder.Guard);
+
+        int started = _builder.Abilities.SendEvent(_builder.Hero, pick);
+        int again = _builder.Abilities.SendEvent(_builder.Hero, pick);
+        _builder.Dispatch();
+
+        started.Should().Be(2);
+        again.Should().Be(0, "abilities already running are not started twice");
+        activated.Select(found => found.Ability.Id.Name).Should().Equal("Ability.Pick", "Ability.AnyInteract");
+        activated.Should().AllSatisfy(found => found.Target.Should().Be(_builder.Guard));
+        activated.Should().AllSatisfy(found => found.Event.Should().Be(pick));
+        received.Should().Equal(new GameplayEventReceived(_builder.Hero, pick), new GameplayEventReceived(_builder.Hero, pick));
+    }
+
+    [Fact]
+    public void AnEventThatTriggersNothingStillReachesTheOwnersRunningAbilities()
+    {
+        _builder.Build();
+        List<GameplayEventReceived> received = _builder.Collect<GameplayEventReceived>();
+        GameplayEvent notify = new(new Tag("Event.Item.Notify.Apply"), _builder.Hero, Entity.Null);
+
+        int started = _builder.Abilities.SendEvent(_builder.Hero, notify);
+        _builder.Dispatch();
+
+        started.Should().Be(0);
+        received.Should().ContainSingle().Which.Event.Should().Be(notify);
+    }
+
+    [Fact]
+    public void TheGameplayEventEffectSendsItsEventToTheInstigatorAboutTheTarget()
+    {
+        _builder.WithAbility("Pick", """{ "type": "ability", "id": "Ability.Pick", "triggers": [ "Event.Interact.Pick" ] }""").Build();
+        ConditionContext context = _builder.Context();
+        SendGameplayEventEffect effect = new() { Event = new Tag("Event.Interact.Pick") };
+
+        effect.Apply(context);
+
+        _builder.Abilities.IsActive(_builder.Hero, new Tag("Ability.Pick")).Should().BeTrue();
+        _builder.Abilities.Find(_builder.Hero, new Tag("Ability.Pick"))!.Target.Should().Be(_builder.Guard);
+        effect.Describe().Should().Be("Send Event.Interact.Pick");
+    }
+
+    [Fact]
+    public void TheGameplayEventEffectNamesTheContextsInstigatorAsTheEventsInstigatorWhoeverOwnsTheAbility()
+    {
+        _builder.WithAbility("Pick", """{ "type": "ability", "id": "Ability.Pick", "triggers": [ "Event.Interact.Pick" ] }""").Build();
+        ConditionContext context = _builder.Context(instigator: _builder.Guard, target: _builder.Hero);
+        SendGameplayEventEffect effect = new() { Event = new Tag("Event.Interact.Pick"), Subject = ContextEntity.Target };
+        List<GameplayEventReceived> received = _builder.Collect<GameplayEventReceived>();
+
+        effect.Apply(context);
+        _builder.Dispatch();
+
+        GameplayEventReceived sent = received.Should().ContainSingle().Subject;
+        sent.Owner.Should().Be(_builder.Hero, "the subject owns the abilities the event reaches");
+        sent.Event.Instigator.Should().Be(_builder.Guard, "as in Unreal, the event's instigator is the context's");
     }
 }

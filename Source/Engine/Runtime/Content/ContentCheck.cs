@@ -17,7 +17,8 @@ namespace FlickerVoid.Engine.Runtime.Content;
 /// Reads every text content file of a source folder as the game reads it, and lists what would fail or go unfound while playing:
 /// files that can't be read, components no module registers, content files named that the folder lacks or of a kind their property
 /// doesn't take, entities named that their scene lacks, names or save ids two entities of a scene share, texts without a key, keys
-/// given to two texts and translations of keys no text has. Games' tests run it.
+/// given to two texts, translations of keys no text has, and what modules check of their own (an asset's <see cref="ICheckedContent.Check"/>,
+/// the entity checks of <see cref="ContentSchemas.EntityChecks"/>). Games' tests run it.
 /// </summary>
 public sealed class ContentCheck
 {
@@ -155,6 +156,7 @@ public sealed class ContentCheck
                 Report($"{entity.Name} is nested under {parent}, which the scene lacks.");
             }
 
+            RunEntityChecks(entity.Name, entity.Components);
             foreach ((string name, JsonElement value) in entity.Components)
             {
                 string subject = $"{entity.Name}'s {name}";
@@ -212,6 +214,8 @@ public sealed class ContentCheck
         {
             CheckComponent(name, name, value);
         }
+
+        RunEntityChecks("The template", template.Components);
     }
 
     /// <summary>The component's registration, or null, reported, when no module registers it or its value can't be read; checks the files it names.</summary>
@@ -253,6 +257,20 @@ public sealed class ContentCheck
         }
     }
 
+    private void RunEntityChecks(string subject, IReadOnlyDictionary<string, JsonElement> components)
+    {
+        List<string> problems = [];
+        foreach (EntityCheck check in _game.Schemas.EntityChecks)
+        {
+            check(components, problems);
+        }
+
+        foreach (string problem in problems)
+        {
+            Report($"{subject}: {problem}");
+        }
+    }
+
     private SceneComponent? FindComponent(string name)
     {
         foreach (SceneComponent component in _game.Spawner.Components)
@@ -288,6 +306,15 @@ public sealed class ContentCheck
         Type type = asset.GetType();
         JsonTypeInfo typeInfo = _game.Data.Options.GetTypeInfo(type);
         CheckFiles(typeInfo, file, "");
+        if (asset is ICheckedContent checkedAsset)
+        {
+            List<string> problems = [];
+            checkedAsset.Check(problems);
+            foreach (string problem in problems)
+            {
+                Report(problem);
+            }
+        }
     }
 
     private void CheckTable()

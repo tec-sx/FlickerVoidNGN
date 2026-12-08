@@ -27,6 +27,9 @@ public sealed class ContentSchemas
     /// <summary>The type info reading each kind of file added with <see cref="AddFile"/>, by extension.</summary>
     public IReadOnlyDictionary<string, Func<JsonTypeInfo>> Files => _files;
 
+    /// <summary>The modules' rules for scenes' and templates' entities, which a <see cref="ContentCheck"/> runs on each.</summary>
+    public List<EntityCheck> EntityChecks { get; } = [];
+
     public void Add(string name, Func<JsonObject> create)
     {
         _schemas.Add(name, create);

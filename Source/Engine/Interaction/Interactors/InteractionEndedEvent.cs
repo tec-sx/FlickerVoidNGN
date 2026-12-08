@@ -8,4 +8,7 @@ namespace FlickerVoid.Engine.Interaction.Interactors;
 public readonly record struct InteractionEndedEvent(Entity Interactor, Entity Target, Tag Action, InteractionEnd End)
 {
     public bool Succeeded => End == InteractionEnd.Succeeded;
+
+    /// <summary>Why it failed, an <c>Interaction.Cancel.*</c> tag, such as the one given to a cancel; none when it succeeded.</summary>
+    public Tag Reason { get; init; }
 }
