@@ -175,6 +175,7 @@
                           <timelines:LaneHeader.ContextFlyout>
                             <MenuFlyout Opening="HandleLaneMenuOpening">
                               <MenuItem Header="Add clip" Click="HandleAddClipClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Add}" /></MenuItem.Icon></MenuItem>
+                              <MenuItem Header="Add Use event" Click="HandleAddUseClick" ToolTip.Tip="Add Use event"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Hand}" /></MenuItem.Icon></MenuItem>
                               <MenuItem x:Name="ScopeItem" Header="Scope" />
                               <Separator />
                               <MenuItem Header="Delete lane" Classes="warning" Click="HandleDeleteLaneClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon></MenuItem>

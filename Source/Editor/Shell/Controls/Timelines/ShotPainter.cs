@@ -8,7 +8,8 @@ namespace FlickerVoid.Editor.Controls.Timelines;
 /// <summary>
 /// A block of a shot layer, 5 px from the lane's top and bottom (in its row when blocks stack), radius 3: 22% of the colour over the
 /// panel with a 1 px border and a 3 px left edge in the colour, the share played filled at 45% while it plays. Queued, it also gets a
-/// dashed 2 px border and a 3 px glow that pulses on the beat. The name is 10.5 px semi-bold in the text colour with a panel halo.
+/// dashed 2 px border and a 3 px glow that pulses on the beat. The name is 10.5 px semi-bold in the text colour with a panel halo. One
+/// with a warning has a corner in the warning colour at its bottom right.
 /// </summary>
 public sealed class ShotPainter : ILaneItemPainter
 {
@@ -67,6 +68,10 @@ public sealed class ShotPainter : ILaneItemPainter
 
             Rect edge = new(body.X, body.Y, 3, body.Height);
             context.DrawRectangle(TimelineDrawing.Brush(paint.Tint), null, edge);
+            if (item.Warning.Length > 0)
+            {
+                TimelineDrawing.WarningCorner(context, body, paint.Warning);
+            }
         }
 
         IPen border = TimelineDrawing.Pen(paint.Tint, 1);

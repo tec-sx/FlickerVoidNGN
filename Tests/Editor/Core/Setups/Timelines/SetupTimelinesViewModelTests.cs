@@ -679,6 +679,39 @@ public sealed class SetupTimelinesViewModelTests
     }
 
     [Fact]
+    public void DrawsTheUseEventWithTheHand()
+    {
+        SetupTimelinesViewModelTestsBuilder builder = new();
+        SetupTimelinesViewModel timelines = builder.Build();
+        timelines.Time = 0.45;
+
+        timelines.AddUse();
+
+        List<TimelineItem> events = timelines.Timeline.Lanes[5].Items;
+        events.Select(static item => item.Icon).Should().Equal(null, null, "Hand");
+    }
+
+    [Fact]
+    public void OffersItsStanceUseAndSideToTheCommandPalette()
+    {
+        SetupTimelinesViewModelTestsBuilder builder = new();
+        SetupTimelinesViewModel timelines = builder.Build();
+
+        timelines.PaletteChoices.Select(static choice => choice.Name).Should().Equal("Add stance", "Add Use event");
+        timelines.PaletteChoices[0].Run();
+        timelines.PaletteChoices.Select(static choice => choice.Name).Should().Equal("Remove stance", "Add Use event");
+        timelines.PaletteChoices.Should().OnlyContain(static choice => choice.Group == "Timeline");
+
+        builder.Preview.TwoSided = true;
+        timelines.IsShown = true;
+        timelines.PaletteChoices.Select(static choice => choice.Name).Should().Contain("Other side");
+        timelines.PaletteChoices.Single(static choice => choice.Name == "Other side").Run();
+
+        timelines.OtherSide.Should().BeTrue();
+        builder.Door.Stance.Should().NotBeNull();
+    }
+
+    [Fact]
     public void KeepsEachTimelinesStandInsApart()
     {
         SetupTimelinesViewModelTestsBuilder builder = new();

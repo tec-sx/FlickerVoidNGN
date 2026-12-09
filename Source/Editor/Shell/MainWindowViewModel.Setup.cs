@@ -6,6 +6,7 @@ using FlickerVoid.Editor.Core.Setups.Graphs;
 using FlickerVoid.Editor.Core.Setups.Live;
 using FlickerVoid.Editor.Core.Setups.Timelines;
 using FlickerVoid.Editor.Core.Undo;
+using FlickerVoid.Editor.Setups;
 using FlickerVoid.Engine.Animation.Clips;
 
 namespace FlickerVoid.Editor;
@@ -83,14 +84,27 @@ public sealed partial class MainWindowViewModel
         CodeMentions code = new(_codeFolder);
         SceneSetupAssets assets = new(Viewport.Scene);
         SceneTimelinePreview timelinePreview = new(Viewport.Scene);
+        LayoutTimelineStandIns standIns = new(() => _layout);
         return new SetupEditorViewModel(
-            path, document.Setup, document.Hold, maps, extensions => files.Find(extensions), characters, ShowStatus, code.Find, DescribePlayed, Viewport.Scene.Game.Data, assets, timelinePreview)
+            path, document.Setup, document.Hold, maps, extensions => files.Find(extensions), characters, ShowStatus, code.Find, DescribePlayed, Viewport.Scene.Game.Data, assets, timelinePreview,
+            standIns)
         {
             Place = Path.GetFileNameWithoutExtension(Viewport.Scene.ScenePath ?? ""),
         };
     }
 
     private void ShowStatus(string text) => Viewport.Status = text;
+
+    /// <summary>The command palette's choices for the setup shown on its Timelines view: those of the timeline shown; none otherwise.</summary>
+    private IReadOnlyList<Core.Menus.MenuChoice> FindSetupChoices()
+    {
+        if (Documents.Selected is not { } shown || !_openSetups.TryGetValue(shown.Key, out SetupEditorViewModel? editor) || !editor.IsTimelines)
+        {
+            return [];
+        }
+
+        return editor.Timelines.PaletteChoices;
+    }
 
     /// <summary>A played file's length and looping as the motion map's Entry tab shows it (<c>4.20 s, loop</c>).</summary>
     private string DescribePlayed(string path)

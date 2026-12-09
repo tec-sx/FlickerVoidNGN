@@ -109,6 +109,25 @@ public static class TimelineDrawing
         return geometry;
     }
 
+    /// <summary>The side of the corner a warned item is drawn with.</summary>
+    public const double WarningSide = 9;
+
+    /// <summary>A triangle in the warning colour filling the bottom right corner of what can do nothing as it stands (rule R15).</summary>
+    public static void WarningCorner(DrawingContext context, Rect body, Color warning)
+    {
+        double side = Math.Min(WarningSide, Math.Min(body.Width, body.Height));
+        StreamGeometry corner = new();
+        using (StreamGeometryContext figure = corner.Open())
+        {
+            figure.BeginFigure(new Point(body.Right, body.Bottom - side), true);
+            figure.LineTo(new Point(body.Right, body.Bottom));
+            figure.LineTo(new Point(body.Right - side, body.Bottom));
+            figure.EndFigure(true);
+        }
+
+        context.DrawGeometry(Brush(warning), null, corner);
+    }
+
     /// <summary>The position line and its chip: a 1 px accent line down the height and the time on a 44 by 15 accent chip.</summary>
     public static void Position(DrawingContext context, double x, double height, double chipTop, string? label, Color accent, Color ink)
     {

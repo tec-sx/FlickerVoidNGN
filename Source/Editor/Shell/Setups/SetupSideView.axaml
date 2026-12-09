@@ -13,6 +13,7 @@
              xmlns:controls="using:FlickerVoid.Editor.Controls"
              xmlns:lists="using:FlickerVoid.Editor.Controls.Lists"
              xmlns:shell="using:FlickerVoid.Editor"
+             xmlns:tags="using:FlickerVoid.Editor.Tags"
              x:Class="FlickerVoid.Editor.Setups.SetupSideView"
              x:DataType="setups:SetupEditorViewModel">
   <!-- The setup editor's side column (board 10): what the view shown selects, or the Setup tab of the file's own values, over the
@@ -147,20 +148,84 @@
             </MenuFlyout>
           </controls:PanelCard.Menu>
           <StackPanel>
-            <lists:RowList ItemsSource="{Binding Bindings}" IsSelectable="False" AddText="Add binding" AddClick="HandleAddBindingClick">
+            <lists:RowList ItemsSource="{Binding Bindings}" SelectedItem="{Binding SelectedBinding}" AddText="Add binding" AddClick="HandleAddBindingClick">
               <lists:RowList.ItemTemplate>
                 <DataTemplate DataType="setuptimelines:TimelineBindingRow">
-                  <Grid ColumnDefinitions="Auto,80,*,Auto" ColumnSpacing="6" Margin="0,1,-4,1" MinHeight="22">
+                  <Grid ColumnDefinitions="Auto,80,60,*,Auto" ColumnSpacing="6" Margin="0,1,-4,1" MinHeight="22">
                     <PathIcon Classes="small faint" Data="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
                     <TextBlock Grid.Column="2" Text="{Binding Source}" Classes="faint" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                    <Button Grid.Column="3" Classes="icon" Padding="0" Width="16" Height="16" MinHeight="16" Click="HandleRemoveBindingClick" ToolTip.Tip="Remove">
+                    <TextBlock Grid.Column="3" Text="{Binding Detail}" Classes="faint" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
+                    <Button Grid.Column="4" Classes="icon" Padding="0" Width="16" Height="16" MinHeight="16" Click="HandleRemoveBindingClick" ToolTip.Tip="Remove">
                       <PathIcon Width="9" Height="9" Data="{x:Static shell:LucideIcons.Close}" />
                     </Button>
                   </Grid>
                 </DataTemplate>
               </lists:RowList.ItemTemplate>
             </lists:RowList>
+            <StackPanel IsVisible="{Binding HasBinding}">
+              <controls:PanelRow Label="Name">
+                <TextBox Text="{Binding BindingName, UpdateSourceTrigger=LostFocus}" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Source">
+                <UniformGrid Rows="1">
+                  <ToggleButton Classes="segment" Content="Player" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" IsChecked="{Binding IsPlayerBinding}" />
+                  <ToggleButton Classes="segment" Content="Target" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" IsChecked="{Binding IsTargetBinding}" />
+                  <ToggleButton Classes="segment" Content="Named" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" IsChecked="{Binding IsNamedBinding}" />
+                </UniformGrid>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Accepts" IsVisible="{Binding IsTargetBinding}">
+                <Button Classes="tagAdd" HorizontalAlignment="Left" ToolTip.Tip="Pick the kind of interactable it accepts">
+                  <Button.Flyout>
+                    <Flyout Placement="BottomEdgeAlignedLeft" FlyoutPresenterClasses="bare" Opening="HandleAcceptsOpening">
+                      <tags:TagPickerView />
+                    </Flyout>
+                  </Button.Flyout>
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <PathIcon Data="{x:Static shell:LucideIcons.Tag}" />
+                    <TextBlock Text="{Binding BindingAccepts}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                               IsVisible="{Binding BindingAccepts, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <TextBlock Text="Any" VerticalAlignment="Center" IsVisible="{Binding BindingAccepts, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+                  </StackPanel>
+                </Button>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Entity" IsVisible="{Binding IsNamedBinding}">
+                <TextBox Text="{Binding BindingEntity, UpdateSourceTrigger=LostFocus}" />
+              </controls:PanelRow>
+            </StackPanel>
+          </StackPanel>
+        </controls:PanelCard>
+
+        <controls:PanelCard Header="Stance" Icon="{x:Static shell:LucideIcons.Where}" IsVisible="{Binding HasTimeline}">
+          <controls:PanelCard.Menu>
+            <MenuFlyout Placement="BottomEdgeAlignedRight">
+              <MenuItem Header="Remove stance" Classes="warning" Click="HandleRemoveStanceClick" IsEnabled="{Binding HasStance}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon></MenuItem>
+            </MenuFlyout>
+          </controls:PanelCard.Menu>
+          <StackPanel>
+            <Button Classes="addRow" Click="HandleAddStanceClick" IsVisible="{Binding !HasStance}" ToolTip.Tip="Add stance">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" />
+                <TextBlock Text="Add stance" />
+              </StackPanel>
+            </Button>
+            <StackPanel IsVisible="{Binding HasStance}">
+              <controls:PanelRow Label="At">
+                <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding StanceAtChoices}" SelectedItem="{Binding StanceAt}" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Limb">
+                <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding LimbChoices}" SelectedItem="{Binding StanceLimb}" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Distance">
+                <Panel><inspector:DragNumberBox Value="{Binding StanceDistance}" Minimum="0" Step="0.01" Format="0.00" /><TextBlock Classes="unit faint" Text="m" /></Panel>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Stands">
+                <TextBlock Text="{Binding StanceStands}" VerticalAlignment="Center" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Short">
+                <TextBlock Text="{Binding StanceShort}" VerticalAlignment="Center" />
+              </controls:PanelRow>
+            </StackPanel>
           </StackPanel>
         </controls:PanelCard>
       </StackPanel>
@@ -658,8 +723,14 @@
                         </TextBox.InnerRightContent>
                       </TextBox>
                     </controls:PanelRow>
+                    <controls:PanelRow Label="Limb" IsVisible="{Binding IsReach}">
+                      <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding LimbChoices}" SelectedItem="{Binding ReachLimb}" />
+                    </controls:PanelRow>
                     <controls:PanelRow Label="Target" IsVisible="{Binding HasTarget}">
                       <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding TargetChoices}" SelectedItem="{Binding Target}" />
+                    </controls:PanelRow>
+                    <controls:PanelRow Label="Turn" IsVisible="{Binding IsReach}">
+                      <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding Turn}" VerticalAlignment="Center" HorizontalAlignment="Left" />
                     </controls:PanelRow>
                     <controls:PanelRow Label="Warps" IsVisible="{Binding IsWarp}">
                       <UniformGrid Rows="1">

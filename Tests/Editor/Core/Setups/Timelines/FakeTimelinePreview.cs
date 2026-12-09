@@ -30,6 +30,9 @@ internal sealed class FakeTimelinePreview : ITimelinePreview
     /// <summary>How far the stance stands the player from what it reaches, and how short its limb falls, in each shot.</summary>
     public (float Stands, float Short) Stance { get; set; } = (0.7f, 0);
 
+    /// <summary>Whether what the timeline is played toward is used from both sides, so the shots offer the other.</summary>
+    public bool TwoSided { get; set; }
+
     public IReadOnlyList<TimelineChoice> FindChoices(string setup, TimelineBinding binding)
     {
         switch (binding.Source)
@@ -58,7 +61,7 @@ internal sealed class FakeTimelinePreview : ITimelinePreview
             }
         }
 
-        return new TimelineShot(figures, [], [], [], Vector3.Zero, 1.5f) { Stands = Stance.Stands, Short = Stance.Short };
+        return new TimelineShot(figures, [], [], [], Vector3.Zero, 1.5f) { Stands = Stance.Stands, Short = Stance.Short, HasOtherSide = TwoSided };
     }
 
     public void Close() => Closes++;

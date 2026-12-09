@@ -16,10 +16,13 @@ namespace FlickerVoid.Editor.Setups;
 
 /// <summary>
 /// The Timelines view's stage (board 12): what a timeline does at the time shown, seen in perspective from beside the actor and
-/// what it acts on. A grid on the ground fading out; each bound character as a body with its bones and joints over it, the actor's
-/// last poses faint behind it; the other bound entities as dashed boxes; a chip naming each binding and its entity; the places the
-/// clips go to, ringed, the chosen in the accent; the use point flat on the ground; dashed lines from a warped joint to its place;
-/// and the axes at the top right. A drag turns the view about what it frames, the wheel brings it nearer, a double click frames it again.
+/// what it acts on. A grid on the ground fading out; each bound character as a body with its bones and joints over it, sized by its
+/// height, the actor's last poses faint behind it; the other bound entities as dashed boxes; a chip naming each binding (with its
+/// icon) and its entity; the places the clips go to, ringed, the chosen in the accent; where the stance stands the player, a ring on
+/// the ground with a tick the way it faces; the reach as a crosshair, filled for a moment as the Use event passes; the ground a door's
+/// leaf sweeps as a thin arc; a reach falling short as a dashed line with its metres; dashed lines from a warped joint to its place;
+/// and the axes at the top right. A drag turns the view about what it frames, the wheel brings it nearer, a double click frames it
+/// again, as does a shot of other stand-ins.
 /// </summary>
 public sealed class SetupTimelineStage : Control
 {
@@ -36,6 +39,9 @@ public sealed class SetupTimelineStage : Control
     private const float DefaultPitch = 0.16f;
     private const float BodyWidth = 0.13f;
     private const float HeadRadius = 0.12f;
+    private const float PersonHeight = 1.75f;
+    private const float StandRadius = 0.22f;
+    private const int ArcSteps = 24;
     private const float GridStep = 0.5f;
     private const double ChipHeight = 22;
     private const double AxisLength = 34;
@@ -89,6 +95,9 @@ public sealed class SetupTimelineStage : Control
         set => SetValue(PicksJointProperty, value);
     }
 
+    /// <summary>Whether a drag or the wheel moved the view from the one it frames by itself.</summary>
+    public bool IsTurned => !float.IsNaN(_yaw) || _pitch != DefaultPitch || _zoom != 1;
+
     /// <summary>Told the name of the actor's joint clicked while <see cref="PicksJoint"/>.</summary>
     public event Action<string>? JointPicked;
 
@@ -130,6 +139,11 @@ public sealed class SetupTimelineStage : Control
 
         if (ShowsPlaces)
         {
+            if (shot.Sweep is { } sweep)
+            {
+                DrawSweep(context, sweep);
+            }
+
             foreach (ShotLine line in shot.Lines)
             {
                 DrawLine(context, line);
@@ -137,8 +151,10 @@ public sealed class SetupTimelineStage : Control
 
             foreach (ShotMark mark in shot.Marks)
             {
-                DrawMark(context, mark);
+                DrawMark(context, mark, shot.Used);
             }
+
+            DrawShort(context, shot);
         }
 
         foreach (ShotFigure figure in shot.Figures.Where(static figure => !figure.IsGhost && figure.Binding.Length > 0))
@@ -216,7 +232,8 @@ public sealed class SetupTimelineStage : Control
 
     /// <summary>
     /// Frames the shot once for each place it is played from: the middle between the actor and the first box, the ground under the
-    /// lowest joint, far enough back to hold them all, seen from beside the line from the actor to what it acts on.
+    /// lowest joint, far enough back to hold them all, seen from beside the line from the actor to what it acts on; a view turned
+    /// before goes back to this one (#25).
     /// </summary>
     private void Frame(TimelineShot shot)
     {
@@ -227,6 +244,9 @@ public sealed class SetupTimelineStage : Control
 
         _framedFocus = shot.Focus;
         _framedRadius = shot.Radius;
+        _yaw = float.NaN;
+        _pitch = DefaultPitch;
+        _zoom = 1;
         Vector3 low = new(float.MaxValue);
         Vector3 high = new(float.MinValue);
         foreach (ShotFigure figure in shot.Figures)
@@ -364,6 +384,7 @@ public sealed class SetupTimelineStage : Control
         LivePose pose = figure.Pose;
         Color body = ThemeColors.Find(this, "EditorFigureBrush");
         Color ink = ThemeColors.Find(this, "EditorTextBrush");
+        float size = SizeOf(figure);
         using DrawingContext.PushedState faded = context.PushOpacity(figure.IsGhost ? 0.22 : 1);
         float ground = pose.Joints.Min(static joint => joint.Y);
         for (int joint = 0; joint < pose.Joints.Length; joint++)
@@ -373,7 +394,7 @@ public sealed class SetupTimelineStage : Control
                 continue;
             }
 
-            double width = BodyWidth * (from.PixelsPerMetre + to.PixelsPerMetre) / 2;
+            double width = BodyWidth * size * (from.PixelsPerMetre + to.PixelsPerMetre) / 2;
             Pen limb = new(TimelineDrawing.Brush(body), width, lineCap: PenLineCap.Round);
             context.DrawLine(limb, from.Point, to.Point);
         }
@@ -381,7 +402,7 @@ public sealed class SetupTimelineStage : Control
         int head = FindHead(pose);
         if (head >= 0 && Project(pose.Joints[head]) is { } top)
         {
-            double radius = HeadRadius * top.PixelsPerMetre;
+            double radius = HeadRadius * size * top.PixelsPerMetre;
             context.DrawEllipse(TimelineDrawing.Brush(body), null, top.Point, radius, radius);
         }
 
@@ -402,6 +423,9 @@ public sealed class SetupTimelineStage : Control
             context.DrawEllipse(null, bone, to.Point, 2.6, 2.6);
         }
     }
+
+    /// <summary>How big a figure's body and head are drawn beside a person's, by its height (#23).</summary>
+    private static float SizeOf(ShotFigure figure) => figure.Height > 0.05f ? figure.Height / PersonHeight : 1;
 
     /// <summary>Whether the bone to a joint is drawn: it has a parent, which is not a root lying on the ground (as the UE5 Mannequin's).</summary>
     private static bool IsDrawn(LivePose pose, int joint, float ground)
@@ -452,7 +476,7 @@ public sealed class SetupTimelineStage : Control
         context.DrawLine(pen, from.Point, to.Point);
     }
 
-    private void DrawMark(DrawingContext context, ShotMark mark)
+    private void DrawMark(DrawingContext context, ShotMark mark, bool used)
     {
         if (Project(mark.Position) is not { } at)
         {
@@ -462,45 +486,50 @@ public sealed class SetupTimelineStage : Control
         Color accent = ThemeColors.Find(this, "EditorAccentBrush");
         Color muted = ThemeColors.Find(this, "EditorMutedTextBrush");
         Color warp = ThemeColors.Find(this, "EditorCue2");
-        Color color = mark.IsChosen ? accent : muted;
-        if (mark.Kind == ShotMarkKind.UsePoint)
+        if (mark.Kind == ShotMarkKind.Stand)
         {
-            DrawUsePoint(context, mark.Position, mark.IsChosen ? accent : warp);
-            DrawChip(context, new AvaloniaPoint(at.Point.X + 16, at.Point.Y), null, mark.Label, "", mark.IsChosen);
+            DrawStand(context, mark, mark.IsChosen ? accent : warp);
+            DrawChip(context, new AvaloniaPoint(at.Point.X + 18, at.Point.Y + 12), "Where", mark.Label, "", mark.IsChosen);
             return;
         }
 
+        Color color = mark.IsChosen ? accent : muted;
         IPen ring = TimelineDrawing.Pen(color, 1.5);
-        context.DrawEllipse(null, ring, at.Point, 7, 7);
+        if (mark.Kind == ShotMarkKind.Reach)
+        {
+            color = mark.IsChosen ? accent : warp;
+            ring = TimelineDrawing.Pen(color, 1.5);
+            IBrush? fill = used ? TimelineDrawing.Brush(color) : null;
+            context.DrawEllipse(fill, ring, at.Point, 7, 7);
+        }
+        else
+        {
+            context.DrawEllipse(null, ring, at.Point, 7, 7);
+        }
+
         context.DrawLine(ring, new AvaloniaPoint(at.Point.X - 11, at.Point.Y), new AvaloniaPoint(at.Point.X + 11, at.Point.Y));
         context.DrawLine(ring, new AvaloniaPoint(at.Point.X, at.Point.Y - 11), new AvaloniaPoint(at.Point.X, at.Point.Y + 11));
         DrawChip(context, new AvaloniaPoint(at.Point.X + 18, at.Point.Y), "Crosshair", mark.Label, "", mark.IsChosen);
     }
 
-    /// <summary>A flat rounded plate on the ground where the use point is.</summary>
-    private void DrawUsePoint(DrawingContext context, Vector3 position, Color color)
+    /// <summary>Where the stance stands the player: a ring on the ground round its feet and a tick from it the way it faces.</summary>
+    private void DrawStand(DrawingContext context, ShotMark mark, Color color)
     {
-        Vector3 ground = position with { Y = _ground };
-        Vector3[] corners =
-        [
-            ground + new Vector3(-0.22f, 0, -0.14f),
-            ground + new Vector3(0.22f, 0, -0.14f),
-            ground + new Vector3(0.22f, 0, 0.14f),
-            ground + new Vector3(-0.22f, 0, 0.14f),
-        ];
-        StreamGeometry plate = new();
-        using (StreamGeometryContext shape = plate.Open())
+        StreamGeometry ring = new();
+        using (StreamGeometryContext shape = ring.Open())
         {
-            for (int corner = 0; corner < corners.Length; corner++)
+            for (int step = 0; step <= ArcSteps; step++)
             {
-                if (Project(corners[corner]) is not { } at)
+                float angle = MathF.Tau * step / ArcSteps;
+                Vector3 offset = new(MathF.Cos(angle) * StandRadius, 0, MathF.Sin(angle) * StandRadius);
+                if (Project(mark.Position + offset) is not { } at)
                 {
                     return;
                 }
 
-                if (corner == 0)
+                if (step == 0)
                 {
-                    shape.BeginFigure(at.Point, true);
+                    shape.BeginFigure(at.Point, false);
                 }
                 else
                 {
@@ -511,8 +540,95 @@ public sealed class SetupTimelineStage : Control
             shape.EndFigure(true);
         }
 
-        IPen outline = TimelineDrawing.Pen(color, 1.5);
-        context.DrawGeometry(TimelineDrawing.Brush(ThemeColors.Fade(color, 0.12)), outline, plate);
+        IPen pen = TimelineDrawing.Pen(color, 1.5);
+        context.DrawGeometry(TimelineDrawing.Brush(ThemeColors.Fade(color, 0.12)), pen, ring);
+        if (mark.Facing.LengthSquared() < 1e-6f)
+        {
+            return;
+        }
+
+        Vector3 facing = Vector3.Normalize(mark.Facing);
+        Vector3 inner = mark.Position + (facing * StandRadius);
+        Vector3 outer = mark.Position + (facing * StandRadius * 1.8f);
+        if (Project(inner) is { } from && Project(outer) is { } to)
+        {
+            context.DrawLine(TimelineDrawing.Pen(color, 2), from.Point, to.Point);
+        }
+    }
+
+    /// <summary>The ground a door's leaf sweeps as it opens: a thin arc about its hinge from the leaf shut to the way it opens.</summary>
+    private void DrawSweep(DrawingContext context, ShotArc sweep)
+    {
+        float shut = MathF.Atan2(sweep.Shut.Z, sweep.Shut.X);
+        float open = MathF.Atan2(sweep.Open.Z, sweep.Open.X);
+        float turn = open - shut;
+        if (turn > MathF.PI)
+        {
+            turn -= MathF.Tau;
+        }
+        else if (turn < -MathF.PI)
+        {
+            turn += MathF.Tau;
+        }
+
+        StreamGeometry arc = new();
+        using (StreamGeometryContext shape = arc.Open())
+        {
+            for (int step = 0; step <= ArcSteps; step++)
+            {
+                float angle = shut + (turn * step / ArcSteps);
+                Vector3 point = sweep.Pivot + new Vector3(MathF.Cos(angle) * sweep.Radius, 0, MathF.Sin(angle) * sweep.Radius);
+                if (Project(point) is not { } at)
+                {
+                    return;
+                }
+
+                if (step == 0)
+                {
+                    shape.BeginFigure(at.Point, false);
+                }
+                else
+                {
+                    shape.LineTo(at.Point);
+                }
+            }
+
+            shape.EndFigure(false);
+        }
+
+        Color muted = ThemeColors.Find(this, "EditorMutedTextBrush");
+        context.DrawGeometry(null, TimelineDrawing.Pen(ThemeColors.Fade(muted, 0.7), 1), arc);
+    }
+
+    /// <summary>A reach falling short: a dashed line in the warning colour to the reach from where the limb's end gets to, with the metres.</summary>
+    private void DrawShort(DrawingContext context, TimelineShot shot)
+    {
+        ShotMark? reach = shot.Marks.FirstOrDefault(static mark => mark.Kind == ShotMarkKind.Reach);
+        ShotMark? stand = shot.Marks.FirstOrDefault(static mark => mark.Kind == ShotMarkKind.Stand);
+        if (shot.Short < 0.005f || reach is null || stand is null)
+        {
+            return;
+        }
+
+        Vector3 back = new(stand.Position.X - reach.Position.X, 0, stand.Position.Z - reach.Position.Z);
+        if (back.LengthSquared() < 1e-6f)
+        {
+            return;
+        }
+
+        Vector3 end = reach.Position + (Vector3.Normalize(back) * shot.Short);
+        if (Project(end) is not { } from || Project(reach.Position) is not { } to)
+        {
+            return;
+        }
+
+        Color warning = ThemeColors.Find(this, "EditorWarningBrush");
+        context.DrawLine(TimelineDrawing.Pen(warning, 1.5, dashed: true), from.Point, to.Point);
+        context.DrawEllipse(TimelineDrawing.Brush(warning), null, from.Point, 2.5, 2.5);
+        string metres = TimelineLabels.Metres(shot.Short);
+        FormattedText text = TimelineDrawing.Text(metres, 11, warning, FontWeight.SemiBold);
+        AvaloniaPoint middle = new((from.Point.X + to.Point.X) / 2, (from.Point.Y + to.Point.Y) / 2);
+        context.DrawText(text, new AvaloniaPoint(middle.X - (text.Width / 2), middle.Y - text.Height - 4));
     }
 
     private void DrawFigureChip(DrawingContext context, ShotFigure figure)
@@ -523,7 +639,7 @@ public sealed class SetupTimelineStage : Control
             return;
         }
 
-        double above = (HeadRadius * top.PixelsPerMetre) + 26;
+        double above = (HeadRadius * SizeOf(figure) * top.PixelsPerMetre) + 26;
         AvaloniaPoint anchor = new(top.Point.X - 60, top.Point.Y - above);
         DrawChip(context, anchor, "Person", figure.Binding, figure.Name, false);
     }
@@ -546,7 +662,7 @@ public sealed class SetupTimelineStage : Control
 
         if (best is { } point)
         {
-            DrawChip(context, new AvaloniaPoint(point.X + 14, point.Y + 10), "Door", box.Binding, box.Name, false);
+            DrawChip(context, new AvaloniaPoint(point.X + 14, point.Y + 10), box.Icon, box.Binding, box.Name, false);
         }
     }
 

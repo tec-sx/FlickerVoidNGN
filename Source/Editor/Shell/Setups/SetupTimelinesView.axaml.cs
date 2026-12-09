@@ -17,13 +17,14 @@ namespace FlickerVoid.Editor.Setups;
 
 /// <summary>
 /// The Timelines view's stage and lanes: plays the timeline on while it plays, a frame at a time; a double click on a free lane adds
-/// a clip there and the right button opens the lanes' menu; the headers pick, fold and edit their lanes; the middle button on a tab
+/// a clip there and the right button opens the lanes' menu (an events lane's adds the Use event too); the headers pick, fold and edit their lanes; the middle button on a tab
 /// closes it.
 /// </summary>
 public partial class SetupTimelinesView : UserControl
 {
     private const double ShortPanel = 332;
     private const double TallPanel = 560;
+    private const string UseItem = "Add Use event";
 
     private readonly DispatcherTimer _player = new() { Interval = TimeSpan.FromMilliseconds(16) };
     private readonly Stopwatch _clock = new();
@@ -113,6 +114,17 @@ public partial class SetupTimelinesView : UserControl
             MenuItem add = MakeItem(lane.Kind == TimelineLaneKind.Events ? "Add event" : "Add clip", LucideIcons.Add);
             add.Click += (_, _) => timelines.AddAt(lane, time);
             menu.Items.Add(add);
+            if (lane.Kind == TimelineLaneKind.Events)
+            {
+                MenuItem use = MakeItem(UseItem, LucideIcons.Hand);
+                use.IsEnabled = timelines.CanAddUse;
+                use.Click += (_, _) =>
+                {
+                    timelines.Time = time;
+                    timelines.AddUse();
+                };
+                menu.Items.Add(use);
+            }
         }
 
         if (hit.Item is not null)
@@ -152,6 +164,8 @@ public partial class SetupTimelinesView : UserControl
     }
 
     private void HandleAddClipClick(object? sender, RoutedEventArgs e) => Timelines?.AddClip();
+
+    private void HandleAddUseClick(object? sender, RoutedEventArgs e) => Timelines?.AddUse();
 
     private void HandleAddLaneClick(object? sender, RoutedEventArgs e)
     {
@@ -197,6 +211,12 @@ public partial class SetupTimelinesView : UserControl
         }
 
         timelines.SelectHeader(row);
+        if (menu.Items.OfType<MenuItem>().FirstOrDefault(static item => Equals(item.Header, UseItem)) is { } use)
+        {
+            use.IsVisible = lane.Kind == TimelineLaneKind.Events;
+            use.IsEnabled = timelines.CanAddUse;
+        }
+
         MenuItem? scopes = menu.Items.OfType<MenuItem>().FirstOrDefault(static item => Equals(item.Header, "Scope"));
         if (scopes is null)
         {

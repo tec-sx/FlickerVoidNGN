@@ -452,7 +452,8 @@ public sealed class SceneTimelinePreview(EditorScene scene) : ITimelinePreview, 
             }
             else if (ReadBox(binding, entity) is { } box)
             {
-                boxes.Add(box);
+                TimelineBindingSource source = timeline.Bindings.FirstOrDefault(found => found.Name == binding)?.Source ?? TimelineBindingSource.Named;
+                boxes.Add(box with { Icon = TimelineLabels.Icon(source) });
             }
         }
 

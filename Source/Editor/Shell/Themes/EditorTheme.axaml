@@ -75,6 +75,8 @@
     <SolidColorBrush x:Key="EditorSaveBrush" Color="#5BA3D0" />
     <SolidColorBrush x:Key="EditorDeleteBrush" Color="#E0664A" />
     <SolidColorBrush x:Key="EditorBakeBrush" Color="#E0AC2C" />
+    <!-- The warning yellow: what can do nothing as it stands, always with a tooltip saying why (rule R15). -->
+    <StaticResource x:Key="EditorWarningBrush" ResourceKey="EditorBakeBrush" />
     <SolidColorBrush x:Key="EditorAxisXBrush" Color="#E0664A" />
     <StaticResource x:Key="EditorAxisYBrush" ResourceKey="EditorPlayBrush" />
     <SolidColorBrush x:Key="EditorAxisZBrush" Color="#5B9BE0" />

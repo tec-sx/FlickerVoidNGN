@@ -107,23 +107,44 @@
           </StackPanel>
         </Border>
 
-        <!-- The Timelines view's preview: the level's entity each binding is shown with, the bones, the places, the ghosts, and the
+        <!-- The Timelines view's preview: the level's entity each binding is shown with (a named binding's fixed; over twelve, searched
+             in a menu grouped by placed entity), the other side of a two-sided target, the bones, the places, the ghosts, and the
              editor's whole window. -->
         <Border Classes="viewportBar" controls:OverlayBars.Side="Right" DataContext="{Binding Timelines}" x:DataType="setuptimelines:SetupTimelinesViewModel"
                 IsVisible="{Binding $parent[UserControl].((setups:SetupEditorViewModel)DataContext).IsTimelines}">
           <StackPanel Orientation="Horizontal" Spacing="2">
+            <TextBlock Text="Preview" Classes="faint" VerticalAlignment="Center" Margin="4,0,0,0" />
             <ItemsControl ItemsSource="{Binding PreviewBindings}" VerticalAlignment="Center">
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="setuptimelines:TimelinePreviewBinding">
                   <StackPanel Orientation="Horizontal" Margin="6,0,0,0">
                     <TextBlock Text="{Binding Name}" Classes="faint" VerticalAlignment="Center" />
-                    <ComboBox Classes="viewportSnap" ItemsSource="{Binding Choices}" SelectedItem="{Binding Chosen}" />
+                    <TextBlock Text="{Binding Chosen.Label, FallbackValue={x:Null}}" IsVisible="{Binding IsFixed}" FontWeight="Medium" VerticalAlignment="Center" Margin="5,0,0,0"
+                               MaxWidth="200" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Chosen.Label, FallbackValue={x:Null}}" />
+                    <ComboBox Classes="viewportSnap" ItemsSource="{Binding Choices}" SelectedItem="{Binding Chosen}" IsVisible="{Binding IsListed}" MaxWidth="220"
+                              ToolTip.Tip="{Binding Chosen.Label, FallbackValue={x:Null}}">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="setuptimelines:TimelineChoice">
+                          <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <Button Classes="viewportIcon text" IsVisible="{Binding IsSearched}" Click="HandleStandInClick" MaxWidth="220"
+                            ToolTip.Tip="{Binding Chosen.Label, FallbackValue={x:Null}}">
+                      <StackPanel Orientation="Horizontal" Spacing="4">
+                        <TextBlock Text="{Binding Chosen.Label, FallbackValue={x:Null}}" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <PathIcon Classes="small faint" Data="{x:Static shell:LucideIcons.Expand}" />
+                      </StackPanel>
+                    </Button>
                   </StackPanel>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
             <Border Classes="vsep" />
+            <ToggleButton Classes="viewportIcon text live" IsChecked="{Binding OtherSide}" IsEnabled="{Binding HasOtherSide}" ToolTip.Tip="Other side">
+              <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="{x:Static shell:LucideIcons.Mirror}" /><TextBlock Text="Other side" VerticalAlignment="Center" /></StackPanel>
+            </ToggleButton>
             <ToggleButton Classes="viewportIcon live" IsChecked="{Binding ShowsBones}" ToolTip.Tip="Bones">
               <PathIcon Data="{x:Static shell:LucideIcons.Bone}" />
             </ToggleButton>

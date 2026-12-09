@@ -131,6 +131,14 @@ public sealed class SceneTimelinePreviewTests : IDisposable
     }
 
     [Fact]
+    public void DrawsATargetThatIsNoCharacterAsABoxWithItsBindingsIcon()
+    {
+        TimelineShot shot = _builder.ShowUse(UseAny, TimelineChoice.Of("Key"), 0)!;
+
+        shot.Boxes.Should().ContainSingle().Which.Should().Match<ShotBox>(static box => box.Binding == "Thing" && box.Name == "Key" && box.Icon == "Target");
+    }
+
+    [Fact]
     public void FillsTheReachMarkForAMomentAsTheUseEventPasses()
     {
         _builder.ShowUse(UseDoor, Door, 0.4f)!.Used.Should().BeFalse();

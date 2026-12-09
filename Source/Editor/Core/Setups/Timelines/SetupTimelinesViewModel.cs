@@ -6,6 +6,7 @@ using System.Text.Json.Serialization.Metadata;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 using FlickerVoid.Editor.Core.Inspector;
+using FlickerVoid.Editor.Core.Menus;
 using FlickerVoid.Editor.Core.Timelines;
 using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Animation.Graphs.Nodes;
@@ -37,6 +38,8 @@ public sealed partial class SetupTimelinesViewModel : ObservableObject, ITimelin
     public const double StackedHeight = 38;
 
     private const double NewClipLength = 0.5;
+
+    private const string PaletteGroup = "Timeline";
 
     private readonly string _path;
     private readonly PoseGraphFile _setup;
@@ -268,6 +271,43 @@ public sealed partial class SetupTimelinesViewModel : ObservableObject, ITimelin
         SelectedLane = lane;
         ShowLanes();
         Edited();
+    }
+
+    /// <summary>
+    /// What the command palette offers for the timeline shown (rule R18): adding or removing its stance, adding its Use event, and
+    /// previewing it from the other side of a two-sided target.
+    /// </summary>
+    public IReadOnlyList<MenuChoice> PaletteChoices
+    {
+        get
+        {
+            List<MenuChoice> choices = [];
+            if (File is null)
+            {
+                return choices;
+            }
+
+            if (HasStance)
+            {
+                choices.Add(new MenuChoice("Remove stance", RemoveStance, PaletteGroup, "Delete"));
+            }
+            else
+            {
+                choices.Add(new MenuChoice("Add stance", AddStance, PaletteGroup, "Where"));
+            }
+
+            if (CanAddUse)
+            {
+                choices.Add(new MenuChoice("Add Use event", AddUse, PaletteGroup, "Hand"));
+            }
+
+            if (HasOtherSide)
+            {
+                choices.Add(new MenuChoice("Other side", () => OtherSide = !OtherSide, PaletteGroup, "Mirror"));
+            }
+
+            return choices;
+        }
     }
 
     /// <summary>Whether the timeline has a player and no Use event yet, so one can be added.</summary>
@@ -526,6 +566,7 @@ public sealed partial class SetupTimelinesViewModel : ObservableObject, ITimelin
                 Kind = TimelineKinds.Key,
                 Start = moment.Time,
                 Label = moment.Name,
+                Icon = moment.Name == CompiledTimeline.UseEvent ? "Hand" : null,
                 IsSelected = moment == SelectedEvent,
             };
             row.Items.Add(item);

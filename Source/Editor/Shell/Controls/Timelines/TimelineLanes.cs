@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 
@@ -12,7 +13,7 @@ namespace FlickerVoid.Editor.Controls.Timelines;
 /// scroller around it and the lane headers scrolls both together. A press picks an item (Ctrl adds it), a drag moves or resizes
 /// it, a press on empty lane scrubs, a double click there and the right button ask the owner (for a new item and a menu); the
 /// middle button drags the view; the arrows nudge, Delete removes, Home and End move the cursor; the wheel zooms the time
-/// (<see cref="TimelineInput.Read"/>), Shift with it pans, and Alt turns snapping off.
+/// (<see cref="TimelineInput.Read"/>), Shift with it pans, and Alt turns snapping off. An item's warning is its tooltip.
 /// </summary>
 public sealed class TimelineLanes : TimelineControl
 {
@@ -254,6 +255,7 @@ public sealed class TimelineLanes : TimelineControl
             MutedText = colors.MutedText,
             Hint = colors.Hint,
             Ink = colors.Ink,
+            Warning = colors.Warning,
             Pulse = pulse,
             PixelsPerUnit = timeline.Range.PixelsPerUnit,
         };
@@ -293,5 +295,21 @@ public sealed class TimelineLanes : TimelineControl
             TimelineHitKind.Item when hit.Item is { CanMove: true } => _hand,
             _ => Cursor.Default,
         };
+        ShowWarning(hit.Item);
+    }
+
+    /// <summary>Shows the warning of the item under the pointer as the tooltip (rule R15), and none over one without.</summary>
+    private void ShowWarning(TimelineItem? item)
+    {
+        string? warning = item?.Warning;
+        if (string.IsNullOrEmpty(warning))
+        {
+            warning = null;
+        }
+
+        if (!Equals(ToolTip.GetTip(this), warning))
+        {
+            ToolTip.SetTip(this, warning);
+        }
     }
 }

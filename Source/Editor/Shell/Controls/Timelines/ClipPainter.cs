@@ -10,7 +10,8 @@ namespace FlickerVoid.Editor.Controls.Timelines;
 /// border, a 14 px title bar at 42%, and the waveform's peaks (the item's look, a float array) at 90% under it, only the share of
 /// them the item plays when it is cut short. A repeated pass is
 /// lighter at 72%, a dimmed one a dashed ghost at 32%, a selected one outlined in the text colour, a queued one dashed and pulsing.
-/// One with choices has a triangle at the right of its title bar, 14 px wide, which opens them.
+/// One with choices has a triangle at the right of its title bar, 14 px wide, which opens them; one with a warning a corner in the
+/// warning colour at its bottom right.
 /// </summary>
 public sealed class ClipPainter : ILaneItemPainter
 {
@@ -63,6 +64,11 @@ public sealed class ClipPainter : ILaneItemPainter
             {
                 Rect wave = new(body.X, body.Y + TitleHeight, body.Width, Math.Max(body.Height - TitleHeight, 0));
                 DrawWave(context, peaks, wave, paint.Tint, item.LookShare);
+            }
+
+            if (item.Warning.Length > 0)
+            {
+                TimelineDrawing.WarningCorner(context, body, paint.Warning);
             }
         }
 

@@ -63,7 +63,7 @@ internal sealed class SceneTimelinePreviewTestsBuilder : IDisposable
           "useSweep": { "pivot": [0, 0, 0], "radius": 0.9 } } }
         """,
         """{ "name": "Bell", "components": { "transform": { "position": [12, 0, 0] }, "usePoint": { "offset": [0, 2.6, 0], "face": [0, 0, -1], "kind": "Interactable.Button" } } }""",
-        """{ "name": "Key", "components": { "transform": { "position": [10, 0, -5] }, "usePoint": { "offset": [0, 0.05, 0], "kind": "Interactable.Pickup" } } }""",
+        """{ "name": "Key", "components": { "transform": { "position": [10, 0, -5] }, "usePoint": { "offset": [0, 0.05, 0], "kind": "Interactable.Pickup" }, "greybox": { "size": [0.1, 0.02, 0.05] } } }""",
     ];
 
     private SceneTimelinePreview? _preview;

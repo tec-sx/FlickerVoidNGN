@@ -7,8 +7,10 @@ using FlickerVoid.Editor.Core.Setups;
 using FlickerVoid.Editor.Core.Setups.Graphs;
 using FlickerVoid.Editor.Core.Setups.Motions;
 using FlickerVoid.Editor.Core.Setups.Timelines;
+using FlickerVoid.Editor.Core.Tags;
 using FlickerVoid.Editor.Core.Timelines;
 using FlickerVoid.Editor.Music;
+using FlickerVoid.Editor.Tags;
 
 namespace FlickerVoid.Editor.Setups;
 
@@ -361,6 +363,39 @@ public partial class SetupSideView : UserControl
     }
 
     private void HandleAddBindingClick(object? sender, RoutedEventArgs e) => Timelines?.AddBinding();
+
+    /// <summary>Gives the Accepts picker the project's tags each time it opens, the chosen binding's kind picked, one at most.</summary>
+    private void HandleAcceptsOpening(object? sender, EventArgs e)
+    {
+        if (sender is not Flyout { Content: TagPickerView picker } || Timelines is not { } timelines)
+        {
+            return;
+        }
+
+        TagCatalog catalog = TagCatalog.Current;
+        string accepts = timelines.BindingAccepts;
+        if (accepts.Length > 0 && !catalog.Contains(accepts))
+        {
+            catalog.Add(accepts);
+        }
+
+        picker.DataContext = new TagPickerViewModel(catalog, () => PickedAccepts(timelines), picked => timelines.BindingAccepts = picked.Count > 0 ? picked[0] : "", single: true);
+    }
+
+    private static IReadOnlyList<string> PickedAccepts(SetupTimelinesViewModel timelines)
+    {
+        string accepts = timelines.BindingAccepts;
+        if (accepts.Length == 0)
+        {
+            return [];
+        }
+
+        return [accepts];
+    }
+
+    private void HandleAddStanceClick(object? sender, RoutedEventArgs e) => Timelines?.AddStance();
+
+    private void HandleRemoveStanceClick(object? sender, RoutedEventArgs e) => Timelines?.RemoveStance();
 
     private void HandleTimelineFolderClick(object? sender, RoutedEventArgs e)
     {

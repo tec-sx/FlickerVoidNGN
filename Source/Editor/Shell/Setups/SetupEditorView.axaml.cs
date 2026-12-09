@@ -7,7 +7,10 @@ using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
 
+using FlickerVoid.Editor.Controls;
+using FlickerVoid.Editor.Core.Menus;
 using FlickerVoid.Editor.Core.Setups;
+using FlickerVoid.Editor.Core.Setups.Timelines;
 using FlickerVoid.Editor.Core.Undo;
 
 namespace FlickerVoid.Editor.Setups;
@@ -79,6 +82,15 @@ public partial class SetupEditorView : UserControl
         if (TopLevel.GetTopLevel(this) is Window window)
         {
             window.WindowState = window.WindowState == WindowState.FullScreen ? WindowState.Maximized : WindowState.FullScreen;
+        }
+    }
+
+    /// <summary>Opens the searched menu of a preview binding's many stand-ins, grouped by placed entity.</summary>
+    private void HandleStandInClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: TimelinePreviewBinding binding } button)
+        {
+            SearchMenu.Show(button, binding.Menu, MenuGrouping.Sections, atPointer: false);
         }
     }
 
