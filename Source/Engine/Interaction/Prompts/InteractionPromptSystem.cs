@@ -116,7 +116,7 @@ public sealed class InteractionPromptSystem
         prompt.IndicatorType = default;
         if (target != Entity.Null && _world.TryGet(target, out ActiveInteractable active))
         {
-            prompt.IndicatorType = active.Definition.Type;
+            prompt.IndicatorType = active.Definition.Kind;
         }
 
         prompt.Indicator = prompt.Settings.ResolveIndicator(prompt.IndicatorType);

@@ -21,7 +21,7 @@ namespace FlickerVoid.Engine.Interaction;
 /// <summary>
 /// Adds interaction to a game: the <c>interactable</c>, <c>interactor</c> and <c>interactionUi</c> data asset types, the
 /// <c>interactorTags</c> and <c>locked</c> conditions, the <c>interactable</c>, <c>interactor</c>, <c>focusHighlight</c>,
-/// <c>interactionPrompt</c>, <c>lock</c> and <c>toggle</c> components, the systems that run them, what saves keep of interactables,
+/// <c>interactionPrompt</c>, <c>lock</c>, <c>toggle</c>, <c>usePoint</c> and <c>useSweep</c> components, the systems that run them, what saves keep of interactables,
 /// locks and toggles, the content check's rules for their entities, and the <c>interaction.</c> console variables and commands.
 /// </summary>
 public static class InteractionGameExtensions
@@ -42,6 +42,8 @@ public static class InteractionGameExtensions
         game.Spawner.Register("interactionPrompt", InteractionJsonContext.Default.InteractionPrompt);
         game.Spawner.Register("lock", InteractionJsonContext.Default.Lockable);
         game.Spawner.Register("toggle", InteractionJsonContext.Default.Toggle);
+        game.Spawner.Register("usePoint", InteractionJsonContext.Default.UsePoint);
+        game.Spawner.Register("useSweep", InteractionJsonContext.Default.UseSweep);
         game.SaveStates.AddComponent("lock", InteractionJsonContext.Default.Lockable);
         game.SaveStates.AddComponent("toggle", InteractionJsonContext.Default.Toggle);
         game.Schemas.EntityChecks.Add(CheckEntity);
@@ -63,7 +65,10 @@ public static class InteractionGameExtensions
         return interaction;
     }
 
-    /// <summary>The content check's rules: an interactable names its definition, and a prompt or a focus highlight has what it serves.</summary>
+    /// <summary>
+    /// The content check's rules: an interactable names its definition, a prompt or a focus highlight has what it serves, and a use
+    /// point used from both sides has a face.
+    /// </summary>
     private static void CheckEntity(IReadOnlyDictionary<string, JsonElement> components, ICollection<string> problems)
     {
         if (components.TryGetValue("interactable", out JsonElement interactable))
@@ -86,6 +91,34 @@ public static class InteractionGameExtensions
         {
             problems.Add("Its focusHighlight needs an interactable on the same entity.");
         }
+
+        if (components.TryGetValue("usePoint", out JsonElement use) && IsTwoSidedWithoutFace(use))
+        {
+            problems.Add("Its use point is two-sided but has no face.");
+        }
+    }
+
+    private static bool IsTwoSidedWithoutFace(JsonElement use)
+    {
+        if (use.ValueKind != JsonValueKind.Object || !use.TryGetProperty("twoSided", out JsonElement twoSided) || twoSided.ValueKind != JsonValueKind.True)
+        {
+            return false;
+        }
+
+        if (!use.TryGetProperty("face", out JsonElement face) || face.ValueKind != JsonValueKind.Array)
+        {
+            return true;
+        }
+
+        foreach (JsonElement part in face.EnumerateArray())
+        {
+            if (part.ValueKind == JsonValueKind.Number && part.GetSingle() != 0)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static void AddCommands(Game game, InteractionSystem interaction)

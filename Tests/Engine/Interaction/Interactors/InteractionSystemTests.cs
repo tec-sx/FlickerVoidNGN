@@ -1,3 +1,5 @@
+using System.Numerics;
+
 using Arch.Core;
 
 using FlickerVoid.Engine.Abilities.Activation;
@@ -291,6 +293,59 @@ public sealed class InteractionSystemTests : IDisposable
         _builder.Send(new InteractionInput(hero, Use, InputPhase.Pressed));
 
         actions.Select(action => action.Action.Name).Should().Equal("Interaction.Action.Pull", "Interaction.Action.Oil");
+    }
+
+    [Fact]
+    public void AUsePointIsReadFromAScene()
+    {
+        _builder.Build();
+        string json = """
+            { "name": "Button", "components": { "transform": {}, "usePoint": { "offset": [0, 1.1, 0], "face": [0, 0, -1], "twoSided": true, "span": 0.2, "stand": [0, 0, -0.5], "kind": "Interactable.Button" },
+              "useSweep": { "pivot": [0.1, 0, 0], "radius": 0.9, "front": true } } }
+            """;
+
+        Entity button = _builder.Spawn(json)[0];
+
+        UsePoint use = _builder.Game.World.Get<UsePoint>(button);
+        use.Offset.Should().Be(new Vector3(0, 1.1f, 0));
+        use.Face.Should().Be(new Vector3(0, 0, -1));
+        use.TwoSided.Should().BeTrue();
+        use.Span.Should().Be(0.2f);
+        use.Stand.Should().Be(new Vector3(0, 0, -0.5f));
+        use.Kind.Should().Be(InteractableKinds.Button);
+        _builder.Game.World.Get<UseSweep>(button).Should().Be(new UseSweep { Pivot = new Vector3(0.1f, 0, 0), Radius = 0.9f, Front = true });
+    }
+
+    [Fact]
+    public void AKindIsTheUsePointsThenTheDefinitions()
+    {
+        _builder.WithFile("Door.fvdata", """{ "type": "interactable", "id": "Interactable.Door.Cellar", "kind": "Interactable.Door", "offers": [ { "input": "Input.Use", "action": "Interaction.Action.Toggle" } ] }""")
+            .Build();
+        string json = """
+            { "name": "Door", "components": { "transform": {}, "interactable": { "definition": "Door.fvdata" } } },
+            { "name": "Button", "components": { "transform": {}, "interactable": { "definition": "Door.fvdata" }, "usePoint": { "kind": "Interactable.Button" } } },
+            { "name": "Crate", "components": { "transform": {} } }
+            """;
+        IReadOnlyList<Entity> spawned = _builder.Spawn(json);
+        Entity resting = _builder.Game.World.Create(new Transform(), new Interactable { Definition = "Door.fvdata" });
+        InteractionSystem interaction = _builder.Game.Services.GetService<InteractionSystem>()!;
+
+        interaction.GetKind(spawned[0]).Should().Be(InteractableKinds.Door);
+        interaction.GetKind(spawned[1]).Should().Be(InteractableKinds.Button);
+        interaction.GetKind(spawned[2]).IsValid.Should().BeFalse();
+        interaction.GetKind(resting).Should().Be(InteractableKinds.Door, "the editor's level never plays, so its definitions are read as activation reads them");
+    }
+
+    [Fact]
+    public void ATwoSidedUsePointWithoutAFaceIsReported()
+    {
+        _builder.Build();
+
+        IReadOnlyList<string> faceless = _builder.Check("""{ "usePoint": { "twoSided": true } }""");
+        IReadOnlyList<string> faced = _builder.Check("""{ "usePoint": { "twoSided": true, "face": [0, 0, 1] } }""");
+
+        faceless.Should().ContainSingle().Which.Should().Be("Its use point is two-sided but has no face.");
+        faced.Should().BeEmpty();
     }
 
     private (Entity Hero, Entity Lever) SpawnHeroAndLever(float distance, float height = 0)
