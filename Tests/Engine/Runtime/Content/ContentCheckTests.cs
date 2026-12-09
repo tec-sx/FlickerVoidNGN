@@ -79,6 +79,17 @@ public sealed class ContentCheckTests : IDisposable
     }
 
     [Fact]
+    public void ChecksARegisteredFileThatChecksItself()
+    {
+        _builder.WithFile("Home.fvtrail", """{ }""").WithFile("Away.fvtrail", """{ "journey": "" }""");
+
+        IReadOnlyList<ContentProblem> problems = _builder.Check();
+
+        problems.Should().HaveCount(2).And.OnlyContain(static problem => problem.Message == "The trail goes nowhere.");
+        problems.Select(static problem => problem.Path).Should().BeEquivalentTo(["Home.fvtrail", "Away.fvtrail"]);
+    }
+
+    [Fact]
     public void ReportsADataAssetOfAnotherTypeThanTheValueTakes()
     {
         _builder

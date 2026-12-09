@@ -411,6 +411,22 @@ public sealed class TimelineTests : IDisposable
     }
 
     [Fact]
+    public void ASetupFileReportsWhatItsTimelinesCantDo()
+    {
+        PoseGraphFile setup = AnimationSystemTestsBuilder.LayeredSetup();
+        ReachClip reach = new() { Limb = "Arm.Left", Start = 0, Length = 1, Target = new TimelinePlace { Binding = "Door", Place = TimelinePlace.Reach } };
+        setup.Timelines["Use.Door"] = Timeline(Lane("Actor", TimelineLaneKind.Reach, reach));
+        setup.Timelines["Use.Bad"] = Timeline(EventLane("Door", new TimelineEvent { Name = CompiledTimeline.UseEvent }));
+        List<string> problems = [];
+
+        setup.Check(problems);
+
+        problems.Should().HaveCount(2);
+        problems.Should().Contain("Timeline Use.Door, lane 1, clip 1: The setup has no limbIk node for Arm.Left.");
+        problems.Should().Contain(static problem => problem.Contains("Use.Bad") && problem.Contains("Use event"));
+    }
+
+    [Fact]
     public void KnowsItsTargetWhatItAcceptsAndWhetherItUses()
     {
         TimelineFile timeline = Timeline(EventLane("Actor", new TimelineEvent { Name = CompiledTimeline.UseEvent, Time = 0.2f }));

@@ -271,7 +271,8 @@ public sealed partial class AnimationLibrary : IAnimationAssets, IDisposable
         {
             foreach (TimelineProblem problem in timeline.Problems)
             {
-                LogTimelineProblem(setupPath, name, problem.Text);
+                string described = PoseGraphFile.Describe(name, problem);
+                LogTimelineProblem(setupPath, described);
             }
         }
 
@@ -541,8 +542,8 @@ public sealed partial class AnimationLibrary : IAnimationAssets, IDisposable
     [LoggerMessage(Level = LogLevel.Warning, Message = "{Character}: {Problem}")]
     private partial void LogRigProblem(string character, string problem);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "{Setup}, timeline {Timeline}: {Problem}")]
-    private partial void LogTimelineProblem(string setup, string timeline, string problem);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Setup}: {Problem}")]
+    private partial void LogTimelineProblem(string setup, string problem);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "{Path} can't be found, so nothing plays from it.")]
     private partial void LogMissing(string path);

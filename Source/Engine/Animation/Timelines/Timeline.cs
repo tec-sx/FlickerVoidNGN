@@ -112,7 +112,7 @@ public sealed class Timeline
         List<TimelineProblem> problems = [];
         if (file.Stance is { } stance && Find(bindings, stance.At.Binding, name) == player)
         {
-            problems.Add(new TimelineProblem($"The timeline {name} stands its player before itself."));
+            problems.Add(new TimelineProblem("Its stance stands its player before itself."));
         }
 
         float length = 0;
