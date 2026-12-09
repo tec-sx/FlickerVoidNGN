@@ -257,11 +257,8 @@
                 </lists:RowList.ItemTemplate>
               </lists:RowList>
               <StackPanel IsVisible="{Binding HasLimb}">
-                <controls:PanelRow Label="Root" IsChanged="{Binding IsLimbRootChanged}">
-                  <characters:JointField Joint="{Binding LimbRoot}" Picker="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointPicker}" />
-                </controls:PanelRow>
-                <controls:PanelRow Label="End" IsChanged="{Binding IsLimbEndChanged}">
-                  <characters:JointField Joint="{Binding LimbEnd}" Picker="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointPicker}" />
+                <controls:PanelRow Label="Chain" IsChanged="{Binding IsLimbChainChanged}">
+                  <characters:JointField Selection="Chain" Joints="{Binding LimbChain}" Picker="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointPicker}" />
                 </controls:PanelRow>
                 <controls:PanelRow Label="Solver" IsChanged="{Binding IsLimbSolverChanged}">
                   <UniformGrid Rows="1">
@@ -342,8 +339,7 @@
                 </UniformGrid>
               </controls:PanelRow>
               <controls:PanelRow Label="Eyes" IsChanged="{Binding IsEyesChanged}">
-                <characters:JointField Joint="{Binding Eyes, Mode=OneWay}" Marked="{Binding EyeJoints}" Chosen="HandleEyeChosen"
-                                       Picker="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointPicker}" />
+                <characters:JointField Selection="Several" Joints="{Binding EyeJoints}" Picker="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointPicker}" />
               </controls:PanelRow>
               <controls:PanelRow Label="Poses" IsChanged="{Binding IsPosesChanged}">
                 <Button x:Name="LookPosesButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="6,2">
@@ -447,45 +443,10 @@
               </lists:RowList>
             </StackPanel>
           </controls:PanelCard>
-          <controls:PanelCard x:Name="ChainJointsCard" Header="{Binding Heading}" Note="{Binding HeadingJoints}" Icon="{x:Static shell:LucideIcons.Bone}" IsVisible="{Binding HasChain}">
-            <FlyoutBase.AttachedFlyout>
-              <Flyout Placement="BottomEdgeAlignedRight">
-                <characters:JointPickerView Tapped="HandleJiggleJointTapped" CanPickInViewport="True"
-                                            PickInViewport="HandleJiggleJointPickInViewport" />
-              </Flyout>
-            </FlyoutBase.AttachedFlyout>
-            <controls:PanelCard.Menu>
-              <MenuFlyout Placement="BottomEdgeAlignedRight" Opening="HandleChainJointsMenuOpening">
-                <MenuItem x:Name="AddChainJoint" Header="Add joint" Click="HandleAddChainJointClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Add}" /></MenuItem.Icon></MenuItem>
-                <MenuItem Header="Pick in the viewport" Click="HandlePickChainJointClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Crosshair}" /></MenuItem.Icon></MenuItem>
-                <MenuItem x:Name="RemoveChainJoint" Header="Remove joint"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Remove}" /></MenuItem.Icon></MenuItem>
-              </MenuFlyout>
-            </controls:PanelCard.Menu>
+          <controls:PanelCard Header="{Binding Selected.Name}" Icon="{x:Static shell:LucideIcons.Bone}" IsVisible="{Binding HasChain}" ShowsMenu="False">
             <StackPanel>
-              <controls:PanelRow Label="Joints">
-                <WrapPanel>
-                  <ItemsControl ItemsSource="{Binding Joints}">
-                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="x:String">
-                        <Border Classes="chip" Margin="0,0,4,4">
-                          <StackPanel Orientation="Horizontal" Spacing="3">
-                            <TextBlock Text="{Binding}" VerticalAlignment="Center" />
-                            <Button Classes="icon small" Command="{Binding $parent[ItemsControl].((characters:CharacterJiggleViewModel)DataContext).RemoveJointCommand}" CommandParameter="{Binding}" ToolTip.Tip="Remove">
-                              <PathIcon Data="{x:Static shell:LucideIcons.Close}" />
-                            </Button>
-                          </StackPanel>
-                        </Border>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                  <Button Classes="icon small" Click="HandleAddChainJointClick" ToolTip.Tip="Add joint">
-                    <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
-                  </Button>
-                  <Button Classes="icon small" Click="HandlePickChainJointClick" ToolTip.Tip="Pick in the viewport">
-                    <PathIcon Data="{x:Static shell:LucideIcons.Crosshair}" />
-                  </Button>
-                </WrapPanel>
+              <controls:PanelRow Label="Chain">
+                <characters:JointField Selection="Chain" Joints="{Binding Joints}" Picker="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointPicker}" />
               </controls:PanelRow>
               <controls:PanelRow Label="Kind" IsChanged="{Binding IsKindChanged}">
                 <UniformGrid Rows="1">
@@ -603,31 +564,7 @@
                 </WrapPanel>
               </controls:PanelRow>
               <controls:PanelRow Label="Keep joints">
-                <WrapPanel>
-                  <ItemsControl ItemsSource="{Binding Keep}">
-                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="x:String">
-                        <Border Classes="chip" Margin="0,0,4,4">
-                          <StackPanel Orientation="Horizontal" Spacing="3">
-                            <TextBlock Text="{Binding}" VerticalAlignment="Center" />
-                            <Button Classes="icon small" Command="{Binding $parent[ItemsControl].((characters:CharacterLodsViewModel)DataContext).RemoveKeepCommand}" CommandParameter="{Binding}" ToolTip.Tip="Remove">
-                              <PathIcon Data="{x:Static shell:LucideIcons.Close}" />
-                            </Button>
-                          </StackPanel>
-                        </Border>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                  <Button x:Name="AddKeepJoint" Classes="icon small" ToolTip.Tip="Add joint">
-                    <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
-                    <Button.Flyout>
-                      <Flyout Placement="BottomEdgeAlignedLeft">
-                        <characters:JointPickerView DataContext="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointPicker}" Tapped="HandleKeepJointTapped" />
-                      </Flyout>
-                    </Button.Flyout>
-                  </Button>
-                </WrapPanel>
+                <characters:JointField Selection="Several" Joints="{Binding Keep}" Picker="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointPicker}" />
               </controls:PanelRow>
               <controls:PanelRow Label="Max weights">
                 <ItemsControl ItemsSource="{Binding WeightChoices}">
@@ -775,34 +712,7 @@
           <controls:PanelCard Header="Bounds" Icon="{x:Static shell:LucideIcons.Fit}">
             <StackPanel>
               <controls:PanelRow Label="Include">
-                <WrapPanel>
-                  <ItemsControl ItemsSource="{Binding Include}">
-                    <ItemsControl.ItemsPanel>
-                      <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="x:String">
-                        <Border Classes="chip" Margin="0,0,4,4">
-                          <StackPanel Orientation="Horizontal" Spacing="3">
-                            <TextBlock Text="{Binding}" VerticalAlignment="Center" />
-                            <Button Classes="icon small" Command="{Binding $parent[ItemsControl].((characters:CharacterBoundsViewModel)DataContext).RemoveJointCommand}"
-                                    CommandParameter="{Binding}" ToolTip.Tip="Remove">
-                              <PathIcon Data="{x:Static shell:LucideIcons.Close}" />
-                            </Button>
-                          </StackPanel>
-                        </Border>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                  <Button x:Name="AddBoundsJoint" Classes="icon small" ToolTip.Tip="Add joint">
-                    <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
-                    <Button.Flyout>
-                      <Flyout Placement="BottomEdgeAlignedLeft">
-                        <characters:JointPickerView DataContext="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointPicker}" Tapped="HandleBoundsJointTapped" />
-                      </Flyout>
-                    </Button.Flyout>
-                  </Button>
-                </WrapPanel>
+                <characters:JointField Selection="Several" Joints="{Binding Include}" Picker="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointPicker}" />
               </controls:PanelRow>
               <controls:PanelRow Label="Extend">
                 <UniformGrid Rows="1" ColumnSpacing="4">

@@ -221,17 +221,7 @@
             </lists:RowList>
             <StackPanel IsVisible="{Binding HasWarp}">
               <controls:PanelRow Label="Joint">
-                <Button x:Name="WarpJointButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
-                  <StackPanel Orientation="Horizontal" Spacing="6">
-                    <PathIcon Classes="small muted" Data="{x:Static shell:LucideIcons.Bone}" />
-                    <TextBlock Text="{Binding WarpJoint}" VerticalAlignment="Center" />
-                  </StackPanel>
-                  <Button.Flyout>
-                    <Flyout Placement="BottomEdgeAlignedLeft">
-                      <characters:JointPickerView DataContext="{Binding $parent[assetClips:ClipToolView].JointPicker}" Tapped="HandleWarpJointTapped" />
-                    </Flyout>
-                  </Button.Flyout>
-                </Button>
+                <characters:JointField Joint="{Binding WarpJoint}" Picker="{Binding $parent[assetClips:ClipToolView].JointPicker}" CanPickInViewport="False" />
               </controls:PanelRow>
               <controls:PanelRow Label="Target">
                 <TextBox Text="{Binding WarpTarget}" />

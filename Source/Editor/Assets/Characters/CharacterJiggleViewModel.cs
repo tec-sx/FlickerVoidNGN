@@ -19,7 +19,7 @@ public sealed partial class CharacterJiggleViewModel(CharacterDocument document)
     public partial IReadOnlyList<CharacterIkRow> Chains { get; private set; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasChain), nameof(Joints), nameof(Heading), nameof(HeadingJoints), nameof(Kind), nameof(ConeAngle), nameof(Damping))]
+    [NotifyPropertyChangedFor(nameof(HasChain), nameof(Joints), nameof(Kind), nameof(ConeAngle), nameof(Damping))]
     [NotifyPropertyChangedFor(nameof(Stiffness), nameof(Length), nameof(IsLengthMixed), nameof(Rate), nameof(IsCone), nameof(IsHalfCone), nameof(IsHinge), nameof(IsSpring))]
     [NotifyPropertyChangedFor(nameof(IsKindChanged), nameof(IsConeAngleChanged), nameof(IsDampingChanged), nameof(IsStiffnessChanged), nameof(IsLengthChanged), nameof(IsRateChanged))]
     public partial CharacterIkRow? Selected { get; set; }
@@ -33,13 +33,21 @@ public sealed partial class CharacterJiggleViewModel(CharacterDocument document)
 
     public bool HasChain => Chain is not null;
 
-    public IReadOnlyList<string> Joints => Chain?.Joints ?? [];
+    /// <summary>The joints the chosen chain swings, from its root down to its tip, as its chain field sets them.</summary>
+    public IReadOnlyList<string> Joints
+    {
+        get => Chain?.Joints ?? [];
+        set
+        {
+            if (Selected is not { } row || Chain is null || value.SequenceEqual(Joints))
+            {
+                return;
+            }
 
-    /// <summary>The chosen chain's card title: how many joints it swings.</summary>
-    public string Heading => Joints.Count == 1 ? "1 joint" : $"{Joints.Count} joints";
-
-    /// <summary>The joints the chosen chain swings, in their order, beside its title.</summary>
-    public string HeadingJoints => string.Join(", ", Joints);
+            JsonArray joints = [.. value.Select(static name => (JsonNode)name)];
+            document.Edit(own => CharacterJson.Set(own, joints, "jiggle", row.Name, "joints"));
+        }
+    }
 
     /// <summary>How many of the proxies the chosen chain collides with.</summary>
     public string CollidesNote => $"{Proxies.Count(static proxy => proxy.IsTicked)} of {Proxies.Count}";
@@ -124,18 +132,6 @@ public sealed partial class CharacterJiggleViewModel(CharacterDocument document)
 
     partial void OnSelectedChanged(CharacterIkRow? value) => ShowProxies();
 
-    /// <summary>Adds the joint at the chosen chain's end; one already in it is left.</summary>
-    public void AddJoint(string joint)
-    {
-        if (Selected is not { } row || Chain is not { } chain || chain.Joints.Contains(joint))
-        {
-            return;
-        }
-
-        JsonArray joints = [.. chain.Joints.Select(static name => (JsonNode)name), joint];
-        document.Edit(own => CharacterJson.Set(own, joints, "jiggle", row.Name, "joints"));
-    }
-
     /// <summary>Renames the chosen chain, when it is the file's own and the name is free.</summary>
     public void RenameChain(string name)
     {
@@ -154,18 +150,6 @@ public sealed partial class CharacterJiggleViewModel(CharacterDocument document)
             }
         });
         Selected = Chains.FirstOrDefault(found => found.Name == name);
-    }
-
-    [RelayCommand]
-    private void RemoveJoint(string joint)
-    {
-        if (Selected is not { } row || Chain is not { } chain || !chain.Joints.Contains(joint))
-        {
-            return;
-        }
-
-        JsonArray joints = [.. chain.Joints.Where(name => name != joint).Select(static name => (JsonNode)name)];
-        document.Edit(own => CharacterJson.Set(own, joints, "jiggle", row.Name, "joints"));
     }
 
     [RelayCommand]

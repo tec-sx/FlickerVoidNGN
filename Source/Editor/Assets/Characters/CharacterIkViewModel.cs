@@ -21,8 +21,8 @@ public sealed partial class CharacterIkViewModel(CharacterDocument document) : O
     public partial IReadOnlyList<CharacterIkRow> Limbs { get; private set; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasLimb), nameof(LimbRoot), nameof(LimbEnd), nameof(LimbSolver), nameof(IsTwoBone), nameof(IsThreeBone), nameof(IsChain))]
-    [NotifyPropertyChangedFor(nameof(IsLimbRootChanged), nameof(IsLimbEndChanged), nameof(IsLimbSolverChanged))]
+    [NotifyPropertyChangedFor(nameof(HasLimb), nameof(LimbRoot), nameof(LimbEnd), nameof(LimbChain), nameof(LimbSolver), nameof(IsTwoBone), nameof(IsThreeBone), nameof(IsChain))]
+    [NotifyPropertyChangedFor(nameof(IsLimbRootChanged), nameof(IsLimbEndChanged), nameof(IsLimbChainChanged), nameof(IsLimbSolverChanged))]
     public partial CharacterIkRow? SelectedLimb { get; set; }
 
     [ObservableProperty]
@@ -54,6 +54,41 @@ public sealed partial class CharacterIkViewModel(CharacterDocument document) : O
     {
         get => Limb?.End ?? "";
         set => SetLimb("end", value);
+    }
+
+    /// <summary>The chosen limb's root and end, the first and last of the chain its field sets.</summary>
+    public IReadOnlyList<string> LimbChain
+    {
+        get
+        {
+            List<string> chain = [];
+            if (LimbRoot.Length > 0)
+            {
+                chain.Add(LimbRoot);
+            }
+
+            if (LimbEnd.Length > 0 && LimbEnd != LimbRoot)
+            {
+                chain.Add(LimbEnd);
+            }
+
+            return chain;
+        }
+        set
+        {
+            if (value.Count == 0 || SelectedLimb is not { } row || Limb is null)
+            {
+                return;
+            }
+
+            string root = value[0];
+            string end = value[^1];
+            document.Edit(own =>
+            {
+                CharacterJson.Set(own, root, "ik", "limbs", row.Name, "root");
+                CharacterJson.Set(own, end, "ik", "limbs", row.Name, "end");
+            });
+        }
     }
 
     public IkSolver LimbSolver
@@ -96,6 +131,8 @@ public sealed partial class CharacterIkViewModel(CharacterDocument document) : O
     public bool IsLimbRootChanged => IsLimbChanged("root");
 
     public bool IsLimbEndChanged => IsLimbChanged("end");
+
+    public bool IsLimbChainChanged => IsLimbRootChanged || IsLimbEndChanged;
 
     public bool IsLimbSolverChanged => IsLimbChanged("solver");
 
@@ -161,7 +198,20 @@ public sealed partial class CharacterIkViewModel(CharacterDocument document) : O
     public ObservableCollection<CharacterShareRow> LookJoints { get; } = [];
 
     /// <summary>The eye joints, which turn last.</summary>
-    public IReadOnlyList<string> EyeJoints => document.File.Ik.Look.Eyes;
+    public IReadOnlyList<string> EyeJoints
+    {
+        get => document.File.Ik.Look.Eyes;
+        set
+        {
+            if (value.SequenceEqual(EyeJoints))
+            {
+                return;
+            }
+
+            JsonArray written = [.. value.Select(static eye => (JsonNode)eye)];
+            document.Edit(own => CharacterJson.Set(own, written, "ik", "look", "eyes"));
+        }
+    }
 
     /// <summary>The eye joints as the Eyes row shows them: their names, empty for none.</summary>
     public string Eyes => string.Join(", ", EyeJoints);
@@ -259,19 +309,6 @@ public sealed partial class CharacterIkViewModel(CharacterDocument document) : O
         }
 
         document.Edit(own => CharacterJson.Set(own, 1f, "ik", "look", "joints", joint));
-    }
-
-    /// <summary>Makes the joint an eye, or takes it off the eyes when it is one.</summary>
-    public void ToggleEye(string joint)
-    {
-        List<string> eyes = [.. EyeJoints];
-        if (!eyes.Remove(joint))
-        {
-            eyes.Add(joint);
-        }
-
-        JsonArray written = [.. eyes.Select(static eye => (JsonNode)eye)];
-        document.Edit(own => CharacterJson.Set(own, written, "ik", "look", "eyes"));
     }
 
     /// <summary>

@@ -4,20 +4,42 @@
              xmlns:characters="using:FlickerVoid.Editor.Assets.Characters"
              x:Class="FlickerVoid.Editor.Assets.Characters.JointField"
              x:Name="Field">
-  <!-- A joint row's value (board 2): the joint, which opens the joint picker, and the crosshair that picks it in the viewport. -->
+  <!-- A joint row's value (board 2, rule R31): one joint, several, or a chain as its root over its end, each opening the joint picker,
+       and the crosshair that picks in the viewport. -->
   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="2">
-    <Button x:Name="ChooseButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="6,2" Click="HandleChooseClick">
-      <StackPanel Orientation="Horizontal" Spacing="6">
-        <PathIcon Classes="small muted" Data="{x:Static shell:LucideIcons.Link}" />
-        <TextBlock Text="{Binding #Field.Shown}" Classes.faint="{Binding #Field.IsEmpty}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-      </StackPanel>
-      <Button.Flyout>
-        <Flyout Placement="BottomEdgeAlignedLeft">
-          <characters:JointPickerView DataContext="{Binding #Field.Picker}" Tapped="HandlePickerTapped" CanPickInViewport="True" PickInViewport="HandlePickInViewport" />
-        </Flyout>
-      </Button.Flyout>
-    </Button>
-    <ToggleButton Grid.Column="1" Classes="icon small" IsChecked="{Binding #Field.IsPicking}" ToolTip.Tip="Pick in the viewport" Click="HandlePickClick">
+    <StackPanel Spacing="2">
+      <Button x:Name="ChooseButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="6,2" Click="HandleChooseClick">
+        <DockPanel>
+          <PathIcon DockPanel.Dock="Left" Classes="small muted" Margin="0,0,6,0" Data="{Binding #Field.Icon}" />
+          <TextBlock DockPanel.Dock="Right" Classes="faint small" Margin="6,0,0,0" VerticalAlignment="Center" Text="{Binding #Field.Note}"
+                     IsVisible="{Binding #Field.ShowsNote}" />
+          <TextBlock Text="{Binding #Field.Shown}" Classes.faint="{Binding #Field.IsEmpty}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+        <Button.Flyout>
+          <Flyout Placement="BottomEdgeAlignedLeft">
+            <characters:JointPickerView DataContext="{Binding #Field.Picker}" Tapped="HandlePickerTapped" CanPickInViewport="{Binding #Field.CanPickInViewport}"
+                                        PickInViewport="HandlePickInViewport" />
+          </Flyout>
+        </Button.Flyout>
+      </Button>
+      <!-- A chain's end, under its root: the picker opens on the joints below the root. -->
+      <Button x:Name="EndButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="6,2" Click="HandleEndClick"
+              IsVisible="{Binding #Field.IsChain}">
+        <DockPanel>
+          <PathIcon DockPanel.Dock="Left" Classes="small muted" Margin="0,0,6,0" Data="{x:Static shell:LucideIcons.CornerDownRight}" />
+          <TextBlock DockPanel.Dock="Right" Classes="faint small" Margin="6,0,0,0" VerticalAlignment="Center" Text="{Binding #Field.Note}" />
+          <TextBlock Text="{Binding #Field.EndShown}" Classes.faint="{Binding #Field.IsEmpty}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+        <Button.Flyout>
+          <Flyout Placement="BottomEdgeAlignedLeft">
+            <characters:JointPickerView DataContext="{Binding #Field.Picker}" Tapped="HandlePickerTapped" CanPickInViewport="{Binding #Field.CanPickInViewport}"
+                                        PickInViewport="HandlePickInViewport" />
+          </Flyout>
+        </Button.Flyout>
+      </Button>
+    </StackPanel>
+    <ToggleButton Grid.Column="1" Classes="icon small" VerticalAlignment="Top" IsChecked="{Binding #Field.IsPicking}" IsVisible="{Binding #Field.CanPickInViewport}"
+                  ToolTip.Tip="Pick in the viewport" Click="HandlePickClick">
       <PathIcon Data="{x:Static shell:LucideIcons.Crosshair}" />
     </ToggleButton>
   </Grid>

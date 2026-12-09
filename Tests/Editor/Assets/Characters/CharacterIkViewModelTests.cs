@@ -109,8 +109,7 @@ public sealed class CharacterIkViewModelTests : IDisposable
         CharacterJiggleViewModel jiggle = _builder.WithHumanoidAndHero().OpenTool(Hero).Jiggle;
 
         jiggle.AddChainCommand.Execute(null);
-        jiggle.AddJoint("spine_05");
-        jiggle.AddJoint("neck_01");
+        jiggle.Joints = ["spine_05", "neck_01"];
         jiggle.Kind = JiggleKind.Hinge;
         jiggle.Stiffness = 80;
         jiggle.ConeAngle = 30;
@@ -124,19 +123,32 @@ public sealed class CharacterIkViewModelTests : IDisposable
     }
 
     [Fact]
-    public void ThePickedEyesTurnLastAndAnEyePickedAgainComesOff()
+    public void TheChosenEyesAreWrittenAsTheyAreChosen()
     {
         CharacterIkViewModel ik = _builder.WithHumanoidAndHero().OpenTool(Hero).Ik;
-        string none = ik.Eyes;
+        IReadOnlyList<string> none = ik.EyeJoints;
 
-        ik.ToggleEye("eye_l");
-        ik.ToggleEye("eye_r");
-        ik.ToggleEye("eye_l");
+        ik.EyeJoints = ["eye_l", "eye_r"];
+        ik.EyeJoints = ["eye_r"];
 
         none.Should().BeEmpty();
-        ik.Eyes.Should().Be("eye_r");
         ik.EyeJoints.Should().Equal("eye_r");
         _builder.OpenTool(Hero).Document.File.Ik.Look.Eyes.Should().Equal("eye_r");
+    }
+
+    [Fact]
+    public void ALimbsChainSetsItsRootAndEndAtOnce()
+    {
+        CharacterIkViewModel ik = _builder.WithHumanoidAndHero().OpenTool(Hero).Ik;
+        ik.AddLimbCommand.Execute(null);
+
+        ik.LimbChain = ["upperarm_l", "lowerarm_l", "hand_l"];
+
+        ik.LimbRoot.Should().Be("upperarm_l");
+        ik.LimbEnd.Should().Be("hand_l");
+        ik.LimbChain.Should().Equal("upperarm_l", "hand_l");
+        ik.IsLimbChainChanged.Should().BeTrue();
+        _builder.OpenTool(Hero).Ik.Limbs.Single().Detail.Should().Be("upperarm_l to hand_l");
     }
 
     [Fact]
@@ -213,20 +225,18 @@ public sealed class CharacterIkViewModelTests : IDisposable
     }
 
     [Fact]
-    public void TheChosenChainIsHeadedByItsJointsAndItsLengthIsMixedWhileEachJointKeepsItsOwn()
+    public void TheChosenChainHoldsItsJointsAndItsLengthIsMixedWhileEachJointKeepsItsOwn()
     {
         CharacterJiggleViewModel jiggle = _builder.WithHumanoidAndHero().OpenTool(Hero).Jiggle;
         jiggle.AddChainCommand.Execute(null);
-        jiggle.AddJoint("spine_04");
-        jiggle.AddJoint("spine_05");
-        jiggle.AddJoint("neck_01");
+        jiggle.Joints = ["spine_04", "spine_05", "neck_01"];
         bool mixed = jiggle.IsLengthMixed;
 
         jiggle.Length = 0.2f;
         jiggle.ChooseKindCommand.Execute(JiggleKind.HalfCone);
 
-        jiggle.Heading.Should().Be("3 joints");
-        jiggle.HeadingJoints.Should().Be("spine_04, spine_05, neck_01");
+        jiggle.Joints.Should().Equal("spine_04", "spine_05", "neck_01");
+        jiggle.Chains.Single().Detail.Should().Be("3 joints");
         mixed.Should().BeTrue();
         jiggle.IsLengthMixed.Should().BeFalse();
         jiggle.IsHalfCone.Should().BeTrue();
@@ -259,15 +269,14 @@ public sealed class CharacterIkViewModelTests : IDisposable
     }
 
     [Fact]
-    public void AChainIsRenamedAndRemovedAndAJointTakenOut()
+    public void AChainIsRenamedAndRemovedAndItsJointsChosenAgain()
     {
         CharacterJiggleViewModel jiggle = _builder.WithHumanoidAndHero().OpenTool(Hero).Jiggle;
         jiggle.AddChainCommand.Execute(null);
-        jiggle.AddJoint("spine_04");
-        jiggle.AddJoint("spine_05");
+        jiggle.Joints = ["spine_04", "spine_05"];
 
         jiggle.RenameChain("Braid");
-        jiggle.RemoveJointCommand.Execute("spine_04");
+        jiggle.Joints = ["spine_05"];
         string kept = string.Join(',', _builder.OpenTool(Hero).Document.File.Jiggle["Braid"].Joints);
         jiggle.RemoveChainCommand.Execute(null);
 

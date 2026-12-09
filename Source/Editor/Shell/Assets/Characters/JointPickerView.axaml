@@ -8,12 +8,19 @@
              x:DataType="characters:JointPickerViewModel"
              x:Name="Picker"
              Width="280">
-  <!-- The shared joint picker (boards 2 and 5): a search, the masks as pills, the joints beside their parents, and the viewport pick. -->
+  <!-- The shared joint picker (boards 2 and 5): a search, a chain's steps, the masks as pills, the joints beside their parents, and the viewport pick. -->
   <DockPanel>
     <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto">
       <controls:SearchBox x:Name="Search" Classes="row" Text="{Binding Search}" PlaceholderText="Search joints" KeyDown="HandleSearchKeyDown" />
       <Border Grid.Column="1" Classes="kbd" VerticalAlignment="Center" Margin="0,0,8,0"><TextBlock Text="Esc" /></Border>
     </Grid>
+    <!-- A chain's steps: its root among every joint, then its end among the root and the joints below it. -->
+    <UniformGrid DockPanel.Dock="Top" Rows="1" Margin="8,4,8,2" IsVisible="{Binding IsChain}">
+      <ToggleButton Classes="segment" Content="Root" IsChecked="{Binding IsChoosingRoot, Mode=OneWay}" Command="{Binding ChooseRootStepCommand}"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" />
+      <ToggleButton Classes="segment" Content="End" IsChecked="{Binding IsChoosingEnd, Mode=OneWay}" Command="{Binding ChooseEndStepCommand}"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" />
+    </UniformGrid>
     <lists:PillFilter DockPanel.Dock="Top" ItemsSource="{Binding Pills}" SelectedItem="{Binding Pill}" />
     <Button DockPanel.Dock="Bottom" Classes="addRow" IsVisible="{Binding #Picker.CanPickInViewport}" Click="HandlePickInViewportClick" Margin="4">
       <DockPanel>

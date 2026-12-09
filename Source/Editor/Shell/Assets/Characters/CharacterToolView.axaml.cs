@@ -21,32 +21,24 @@ namespace FlickerVoid.Editor.Assets.Characters;
 public sealed partial class CharacterToolView : UserControl
 {
     private readonly RowList _impulseJoints;
-    private readonly Button _addBoundsJoint;
     private readonly TextBox _impulseName;
     private readonly Button _addDropMask;
-    private readonly Button _addKeepJoint;
     private readonly RowList _lookJoints;
     private readonly Button _lookPoses;
-    private readonly Control _chainJoints;
     private readonly TextBox _partName;
     private readonly Button _addHide;
-    private readonly MenuItem _removeChainJoint;
     private Control? _menuRow;
 
     public CharacterToolView()
     {
         AvaloniaXamlLoader.Load(this);
         _impulseJoints = this.GetControl<RowList>("ImpulseJoints");
-        _addBoundsJoint = this.GetControl<Button>("AddBoundsJoint");
         _impulseName = this.GetControl<TextBox>("ImpulseName");
         _addDropMask = this.GetControl<Button>("AddDropMask");
-        _addKeepJoint = this.GetControl<Button>("AddKeepJoint");
         _lookJoints = this.GetControl<RowList>("LookJoints");
         _lookPoses = this.GetControl<Button>("LookPosesButton");
-        _chainJoints = this.GetControl<Control>("ChainJointsCard");
         _partName = this.GetControl<TextBox>("PartName");
         _addHide = this.GetControl<Button>("AddHide");
-        _removeChainJoint = this.GetControl<MenuItem>("RemoveChainJoint");
         AddHandler(JointField.PickRequestedEvent, HandleJointPickRequested);
     }
 
@@ -63,17 +55,6 @@ public sealed partial class CharacterToolView : UserControl
         _impulseJoints.AddFlyout?.Hide();
     }
 
-    private void HandleBoundsJointTapped(object? sender, TappedEventArgs e)
-    {
-        if (Tool is not { } tool || sender is not JointPickerView { Picked: string joint })
-        {
-            return;
-        }
-
-        tool.Bounds.AddJoint(joint);
-        _addBoundsJoint.Flyout?.Hide();
-    }
-
     private void HandleDropMaskTapped(object? sender, TappedEventArgs e)
     {
         if (Tool is not { } tool || sender is not ListBox { SelectedItem: string mask })
@@ -83,17 +64,6 @@ public sealed partial class CharacterToolView : UserControl
 
         tool.Lods.DropMask(mask);
         _addDropMask.Flyout?.Hide();
-    }
-
-    private void HandleKeepJointTapped(object? sender, TappedEventArgs e)
-    {
-        if (Tool is not { } tool || sender is not JointPickerView { Picked: string joint })
-        {
-            return;
-        }
-
-        tool.Lods.KeepJoint(joint);
-        _addKeepJoint.Flyout?.Hide();
     }
 
     private void HandleLookJointTapped(object? sender, TappedEventArgs e)
@@ -118,17 +88,6 @@ public sealed partial class CharacterToolView : UserControl
         _lookPoses.Flyout?.Hide();
     }
 
-    private void HandleJiggleJointTapped(object? sender, TappedEventArgs e)
-    {
-        if (Tool is not { } tool || sender is not JointPickerView { Picked: string joint })
-        {
-            return;
-        }
-
-        tool.Jiggle.AddJoint(joint);
-        FlyoutBase.GetAttachedFlyout(_chainJoints)?.Hide();
-    }
-
     private ViewportViewModel? Viewport => TopLevel.GetTopLevel(this)?.DataContext is MainWindowViewModel window ? window.Viewport : null;
 
     /// <summary>Waits for a click on a joint in the viewport for the row whose crosshair was pressed, or gives the wait up.</summary>
@@ -146,15 +105,6 @@ public sealed partial class CharacterToolView : UserControl
         else
         {
             viewport.PickJoint(null);
-        }
-    }
-
-    private void HandleEyeChosen(object? sender, RoutedEventArgs e)
-    {
-        if (Tool is { } tool && sender is JointField { Last: { } joint })
-        {
-            tool.Ik.ToggleEye(joint);
-            e.Handled = true;
         }
     }
 
@@ -177,58 +127,6 @@ public sealed partial class CharacterToolView : UserControl
                 Tool?.Ik.AddLookJoint(joint);
             }
         });
-    }
-
-    private void HandleJiggleJointPickInViewport(object? sender, RoutedEventArgs e)
-    {
-        FlyoutBase.GetAttachedFlyout(_chainJoints)?.Hide();
-        PickChainJoint();
-    }
-
-    private void HandleAddChainJointClick(object? sender, RoutedEventArgs e)
-    {
-        if (Tool is { } tool)
-        {
-            tool.JointPicker.Mark(tool.Jiggle.Joints, JointPickerViewModel.ChainMark);
-            // The card's own flyout is outside the panel's tree, so its picker is given the tool's here.
-            if (FlyoutBase.GetAttachedFlyout(_chainJoints) is Flyout { Content: JointPickerView picker })
-            {
-                picker.DataContext = tool.JointPicker;
-            }
-
-            FlyoutBase.ShowAttachedFlyout(_chainJoints);
-        }
-    }
-
-    private void HandlePickChainJointClick(object? sender, RoutedEventArgs e) => PickChainJoint();
-
-    private void PickChainJoint()
-    {
-        Viewport?.PickJoint(joint =>
-        {
-            if (joint is not null)
-            {
-                Tool?.Jiggle.AddJoint(joint);
-            }
-        });
-    }
-
-    /// <summary>Lists the chosen chain's joints under Remove joint as the card's menu opens.</summary>
-    private void HandleChainJointsMenuOpening(object? sender, EventArgs e)
-    {
-        _removeChainJoint.Items.Clear();
-        if (Tool is not { } tool)
-        {
-            return;
-        }
-
-        foreach (string joint in tool.Jiggle.Joints)
-        {
-            MenuItem item = new() { Header = joint, Command = tool.Jiggle.RemoveJointCommand, CommandParameter = joint };
-            _removeChainJoint.Items.Add(item);
-        }
-
-        _removeChainJoint.IsEnabled = _removeChainJoint.Items.Count > 0;
     }
 
     /// <summary>A section under the pointer lights its nodes in the setup's graph and its bones.</summary>

@@ -41,9 +41,8 @@ public sealed class CharacterImpulsesViewModelTests : IDisposable
     {
         CharacterToolViewModel tool = _builder.WithHumanoidAndHero().OpenTool(Hero);
 
-        tool.Bounds.AddJoint("head");
-        tool.Bounds.AddJoint("hand_l");
-        tool.Bounds.RemoveJointCommand.Execute("head");
+        tool.Bounds.Include = ["head", "hand_l"];
+        tool.Bounds.Include = ["hand_l"];
         tool.Bounds.ExtendY = 0.2f;
 
         CharacterToolViewModel reopened = _builder.OpenTool(Hero);

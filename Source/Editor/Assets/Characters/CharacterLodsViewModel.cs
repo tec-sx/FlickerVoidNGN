@@ -60,7 +60,24 @@ public sealed partial class CharacterLodsViewModel : ObservableObject
 
     public IReadOnlyList<string> Drop => Lod?.Drop ?? [];
 
-    public IReadOnlyList<string> Keep => Lod?.Keep ?? [];
+    /// <summary>The joints the chosen level keeps though its masks drop them, as their field sets them.</summary>
+    public IReadOnlyList<string> Keep
+    {
+        get => Lod?.Keep ?? [];
+        set
+        {
+            if (value.SequenceEqual(Keep))
+            {
+                return;
+            }
+
+            EditLod(lod =>
+            {
+                lod.Keep.Clear();
+                lod.Keep.AddRange(value);
+            });
+        }
+    }
 
     /// <summary>The share of the screen's height, in percent, the chosen level switches below.</summary>
     public float SwitchBelowPercent
@@ -114,13 +131,8 @@ public sealed partial class CharacterLodsViewModel : ObservableObject
 
     public void DropMask(string mask) => EditLod(lod => AddOnce(lod.Drop, mask));
 
-    public void KeepJoint(string joint) => EditLod(lod => AddOnce(lod.Keep, joint));
-
     [RelayCommand]
     private void RemoveDrop(string mask) => EditLod(lod => lod.Drop.Remove(mask));
-
-    [RelayCommand]
-    private void RemoveKeep(string joint) => EditLod(lod => lod.Keep.Remove(joint));
 
     /// <summary>Adds a level past the last, switching at a third of its size with half its weights, and chooses it.</summary>
     [RelayCommand]

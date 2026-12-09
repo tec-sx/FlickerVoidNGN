@@ -51,7 +51,7 @@ public sealed partial class JointPickerView : UserControl
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
-        (DataContext as JointPickerViewModel)?.ClearMarks();
+        (DataContext as JointPickerViewModel)?.Close();
     }
 
     private void HandleJointTapped(object? sender, TappedEventArgs e)

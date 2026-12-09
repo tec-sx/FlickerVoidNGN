@@ -19,14 +19,12 @@ public sealed partial class ClipToolView : UserControl
 
     private readonly RowList _jointOverrides;
     private readonly TextBox _curveName;
-    private readonly Button _warpJoint;
 
     public ClipToolView()
     {
         AvaloniaXamlLoader.Load(this);
         _jointOverrides = this.GetControl<RowList>("JointOverrides");
         _curveName = this.GetControl<TextBox>("CurveName");
-        _warpJoint = this.GetControl<Button>("WarpJointButton");
     }
 
     /// <summary>The character's joint picker, which the joint lists open.</summary>
@@ -59,17 +57,6 @@ public sealed partial class ClipToolView : UserControl
 
         clip.AddJointOverride(joint);
         _jointOverrides.AddFlyout?.Hide();
-    }
-
-    private void HandleWarpJointTapped(object? sender, TappedEventArgs e)
-    {
-        if (Tool is not { } clip || sender is not JointPickerView { Picked: string joint })
-        {
-            return;
-        }
-
-        clip.WarpJoint = joint;
-        _warpJoint.Flyout?.Hide();
     }
 
     private void HandleAddKeyClick(object? sender, RoutedEventArgs e)
