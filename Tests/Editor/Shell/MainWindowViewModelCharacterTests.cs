@@ -49,6 +49,15 @@ public sealed class MainWindowViewModelCharacterTests : IDisposable
     }
 
     [Fact]
+    public void ADoubleClickBesideTheCharacterKeepsTheCharacterTool()
+    {
+        _builder.DoubleClickSky();
+
+        ViewModel.Viewport.IsCharacter.Should().BeTrue("only Escape or the breadcrumb leaves the Character Tool");
+        ViewModel.Character.Should().NotBeNull();
+    }
+
+    [Fact]
     public void UndoingTheCharactersEditShowsItsFileAsBefore()
     {
         Tool.Document.Edit(static json => json["skinning"] = new JsonObject { ["maxWeights"] = 2 });

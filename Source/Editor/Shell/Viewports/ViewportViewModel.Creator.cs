@@ -40,7 +40,7 @@ public sealed partial class ViewportViewModel
     public event Action<string>? CreationFileRequested;
 
     /// <summary>
-    /// A double-click: on a placed creation it asks to make it in place, and on a greybox of the level to shape it; in the creator's mesh, the loop through what is hit (Shift adds), and elsewhere in the creator one that misses the creation leaves it. The
+    /// A double-click: on a placed creation it asks to make it in place, and on a greybox of the level to shape it; in the creator's mesh, the loop through what is hit (Shift adds), and elsewhere in a creator (not the Character Tool) one that misses the creation leaves it. The
     /// game view only selects.
     /// </summary>
     public void DoubleClicked(Vector2 pixel, int width, int height, bool additive = false)
@@ -55,7 +55,7 @@ public sealed partial class ViewportViewModel
                 return;
             }
 
-            if (Scene.Picker.PickPart(world, ray, creator.Root) is null)
+            if (!IsCharacter && Scene.Picker.PickPart(world, ray, creator.Root) is null)
             {
                 LeaveCreator();
             }
