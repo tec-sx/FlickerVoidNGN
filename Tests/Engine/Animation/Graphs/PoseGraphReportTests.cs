@@ -5,6 +5,9 @@ namespace FlickerVoid.Engine.Animation.Tests.Graphs;
 
 public sealed class PoseGraphReportTests
 {
+    /// <summary>Frames measured, so a clock that ticks every 100 ns (CI's virtual machines) sees a cheap node at least once.</summary>
+    private const int MeasuredFrames = 20;
+
     private readonly PoseGraphTestsBuilder _builder = new();
 
     [Fact]
@@ -56,10 +59,13 @@ public sealed class PoseGraphReportTests
         report.Seconds.Should().Be(0);
 
         instance.MeasuresCost = true;
-        Run(instance);
+        for (int frame = 0; frame < MeasuredFrames; frame++)
+        {
+            Run(instance);
+        }
 
         instance.Report("blend", report);
-        report.Seconds.Should().BePositive();
+        report.Seconds.Should().BePositive("a node's cost is an average over frames, which a clock too coarse for one frame still moves");
         instance.Report("output", report);
         report.Seconds.Should().BePositive();
     }
