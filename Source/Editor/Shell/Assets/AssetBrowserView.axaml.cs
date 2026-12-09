@@ -80,6 +80,35 @@ public sealed partial class AssetBrowserView : UserControl
             TextBox name = this.GetControl<TextBox>("PromptName");
             Avalonia.Threading.Dispatcher.UIThread.Post(() => name.Focus());
         }
+        else if (e.PropertyName == nameof(AssetBrowserViewModel.SelectedFolder) && Browser?.SelectedFolder is { } folder)
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => ShowInTree(folder), DispatcherPriority.Loaded);
+        }
+    }
+
+    /// <summary>Opens the tree down to the folder shown, from the tiles, Up or Back as from the tree, and selects it there.</summary>
+    private void ShowInTree(AssetFolder folder)
+    {
+        if (Browser is not { } browser || browser.SelectedFolder != folder)
+        {
+            return;
+        }
+
+        IReadOnlyList<AssetFolder> ancestors = browser.FindAncestors(folder);
+        foreach (AssetFolder ancestor in ancestors)
+        {
+            if (_tree.TreeContainerFromItem(ancestor) is TreeViewItem item && !item.IsExpanded)
+            {
+                item.IsExpanded = true;
+                item.UpdateLayout();
+            }
+        }
+
+        _tree.SelectedItem = folder;
+        if (_tree.TreeContainerFromItem(folder) is TreeViewItem shown)
+        {
+            shown.BringIntoView();
+        }
     }
 
     private void HandlePromptKeyDown(object? sender, KeyEventArgs e)

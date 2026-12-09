@@ -109,6 +109,38 @@ public sealed class AssetBrowserViewModelTests : IDisposable
     }
 
     [Fact]
+    public void GoesBackThroughTheFoldersShown()
+    {
+        AssetBrowserViewModel browser = _builder.WithFile("Scenes/Old/Room.fvscene").Build();
+        bool backAtFirst = browser.BackCommand.CanExecute(null);
+        browser.SelectedFolder = browser.Folders[0].Children[0];
+        browser.SelectedFolder = browser.Folders[0].Children[0].Children[0];
+
+        browser.BackCommand.Execute(null);
+        string once = browser.SelectedFolder!.Path;
+        browser.BackCommand.Execute(null);
+
+        backAtFirst.Should().BeFalse();
+        once.Should().Be("Scenes");
+        browser.SelectedFolder!.Path.Should().Be("");
+        browser.BackCommand.CanExecute(null).Should().BeFalse();
+    }
+
+    [Fact]
+    public void UpWaitsBelowARootAndTheTreeOpensDownToTheFolder()
+    {
+        AssetBrowserViewModel browser = _builder.WithFile("Scenes/Old/Room.fvscene").Build();
+        bool upAtRoot = browser.UpCommand.CanExecute(null);
+        AssetFolder old = browser.Folders[0].Children[0].Children[0];
+
+        browser.SelectedFolder = old;
+
+        upAtRoot.Should().BeFalse();
+        browser.UpCommand.CanExecute(null).Should().BeTrue();
+        browser.FindAncestors(old).Select(static folder => folder.Path).Should().Equal("", "Scenes");
+    }
+
+    [Fact]
     public void GoesUpToTheParentFolder()
     {
         AssetBrowserViewModel browser = _builder.WithFile("Scenes/Old/Room.fvscene").Build();
