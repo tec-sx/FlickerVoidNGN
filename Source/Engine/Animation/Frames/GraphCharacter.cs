@@ -38,10 +38,15 @@ internal sealed class GraphCharacter : Character
     /// <summary>How far above and below a foot's floor its ray looks for the ground, in metres.</summary>
     private const float GroundReach = 0.6f;
 
+    /// <summary>Seconds a look or a reach the timelines stop cueing takes to ease out from its whole weight.</summary>
+    private const float ReleaseSeconds = 0.2f;
+
     private readonly Dictionary<string, string> _played = new(StringComparer.Ordinal);
     private readonly Dictionary<string, HeldScope> _held = new(StringComparer.Ordinal);
     private readonly Dictionary<string, float> _returns = new(StringComparer.Ordinal);
     private readonly List<Tag> _cuedTags = [];
+    private readonly Dictionary<string, AnimationTarget> _lastCued = new(StringComparer.Ordinal);
+    private readonly List<(string Name, AnimationTarget Target)> _easing = [];
     private readonly IReadOnlyList<string> _fileMotions;
     private string[]? _pushedMotions;
     private float _seconds;
@@ -165,6 +170,7 @@ internal sealed class GraphCharacter : Character
     /// <summary>Plays on where the save left the character, posed again on its next frame; scopes and files it no longer has are passed over.</summary>
     public void Restore(SavedAnimation saved)
     {
+        _lastCued.Clear();
         if (saved.Logic is { } logic)
         {
             Logic?.Restore(logic);
@@ -489,26 +495,70 @@ internal sealed class GraphCharacter : Character
         }
     }
 
-    /// <summary>Gives the procedural nodes the timelines' places and warp windows, over the game's targets of the same names.</summary>
+    /// <summary>
+    /// Gives the procedural nodes the timelines' places and warp windows, over the game's targets of the same names; a look or a
+    /// reach no longer cued (its timeline cut, its target gone) is given again at its last place as its weight falls to nothing
+    /// over <see cref="ReleaseSeconds"/>, unless the game gives a target of its name.
+    /// </summary>
     private void TakeCuedTargets()
     {
         ProceduralInputs inputs = Instance.Inputs;
         foreach ((string name, AnimationTarget target) in Cue.Targets)
         {
-            Vector3 position = inputs.ToSkeleton(target.Position);
-            Quaternion rotation = Quaternion.Identity;
-            if (target.HasRotation)
+            Give(inputs, name, target);
+        }
+
+        _easing.Clear();
+        foreach ((string name, AnimationTarget last) in _lastCued)
+        {
+            if (!Cue.Targets.ContainsKey(name))
             {
-                rotation = inputs.ToSkeleton(target.Rotation);
+                float weight = last.Weight - (_seconds / ReleaseSeconds);
+                _easing.Add((name, last with { Weight = weight }));
+            }
+        }
+
+        foreach ((string name, AnimationTarget easing) in _easing)
+        {
+            if (easing.Weight <= 0)
+            {
+                _lastCued.Remove(name);
+                continue;
             }
 
-            RigTarget placed = new(position, rotation, target.HasRotation, target.Weight);
-            inputs.SetTarget(name, in placed);
+            _lastCued[name] = easing;
+            if (!inputs.TryGetTarget(name, out _))
+            {
+                Give(inputs, name, easing);
+            }
+        }
+
+        foreach ((string name, AnimationTarget target) in Cue.Targets)
+        {
+            _lastCued[name] = target;
+        }
+
+        foreach ((string name, AnimationTarget target) in Cue.WarpTargets)
+        {
+            Give(inputs, name, target);
         }
 
         List<OpenWarp> warps = Instance.TimelineWarps;
         warps.Clear();
         warps.AddRange(Cue.Warps);
+    }
+
+    private static void Give(ProceduralInputs inputs, string name, in AnimationTarget target)
+    {
+        Vector3 position = inputs.ToSkeleton(target.Position);
+        Quaternion rotation = Quaternion.Identity;
+        if (target.HasRotation)
+        {
+            rotation = inputs.ToSkeleton(target.Rotation);
+        }
+
+        RigTarget placed = new(position, rotation, target.HasRotation, target.Weight);
+        inputs.SetTarget(name, in placed);
     }
 
     private void SetParameters(in AnimationParameters parameters)

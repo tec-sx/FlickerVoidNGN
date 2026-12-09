@@ -611,6 +611,48 @@ public sealed class TimelineTests : IDisposable
     }
 
     [Fact]
+    public void ACutEasesTheLookAndTheReachOut()
+    {
+        _builder.WithReach().WithUsePoint(new UsePoint { Offset = new Vector3(0, 1.2f, 0) });
+        LookClip look = new() { Start = 0, Length = 1, Target = new TimelinePlace { Binding = "Door", Place = TimelinePlace.Reach } };
+        Build(Timeline(Lane("Actor", TimelineLaneKind.Look, look), Lane("Actor", TimelineLaneKind.Reach, Reach())));
+        _builder.Start();
+        _builder.Play(Frame, 3);
+
+        _builder.System.CutTimeline(_builder.Hero).Should().BeTrue();
+        List<(float Look, float Reach)> weights = [];
+        for (int frame = 0; frame < 8; frame++)
+        {
+            _builder.Play(Frame);
+            weights.Add((Weight(AnimationTargets.Look), Weight(Limb)));
+        }
+
+        weights[0].Look.Should().BeApproximately(1 - (Frame / 0.2f), 1e-4f);
+        weights[0].Reach.Should().BeApproximately(1 - (Frame / 0.2f), 1e-4f);
+        weights.Select(static weight => weight.Reach).Should().BeInDescendingOrder();
+        weights[4].Reach.Should().BeGreaterThan(0, "it eases out over 0.2 s");
+        weights[^1].Reach.Should().Be(0);
+        weights[^1].Look.Should().Be(0);
+    }
+
+    [Fact]
+    public void ATargetDestroyedMidReachEasesTheReachOutFromWhereItWas()
+    {
+        _builder.WithReach().WithUsePoint(new UsePoint { Offset = new Vector3(0, 1.2f, 0) });
+        Build(Timeline(Lane("Actor", TimelineLaneKind.Reach, Reach())));
+        _builder.Start();
+        _builder.Play(Frame, 3);
+        _builder.HeroInstance.Inputs.TryGetTarget(Limb, out RigTarget reaching);
+
+        _builder.World.Destroy(_builder.Door);
+        _builder.Play(Frame);
+
+        _builder.HeroInstance.Inputs.TryGetTarget(Limb, out RigTarget easing).Should().BeTrue();
+        easing.Position.Should().BeApproximately(reaching.Position, 1e-4f);
+        easing.Weight.Should().BeApproximately(1 - (Frame / 0.2f), 1e-4f);
+    }
+
+    [Fact]
     public void FindsThePlacesItsClipsNameOnAnEntity()
     {
         Build(UseDoor());
@@ -640,6 +682,9 @@ public sealed class TimelineTests : IDisposable
         _builder.System.FindTimeline(_builder.Hero)!.Timeline.Name.Should().Be("Use.Lever");
         _builder.IsPlaying(_builder.Hero, "Swing.fvclip").Should().BeTrue();
     }
+
+    /// <summary>How much the Hero's procedural target of the name counts this frame, 0 for none.</summary>
+    private float Weight(string target) => _builder.HeroInstance.Inputs.TryGetTarget(target, out RigTarget found) ? found.Weight : 0;
 
     /// <summary>The length of the Hero's left arm, from its spine to its hand, with a reach.</summary>
     private static float LimbLength => MathF.Sqrt(0.08f) + 0.5f;

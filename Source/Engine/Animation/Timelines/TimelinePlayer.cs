@@ -520,7 +520,7 @@ internal sealed class TimelinePlayer(World world, Func<Entity, Character?> find)
             {
                 case WarpClip warp:
                     string name = play.TargetNames[index][clip];
-                    cue.Targets[name] = place;
+                    cue.WarpTargets[name] = place;
                     OpenWarp open = new(warp.Joint, name, timed.End - now, timed.Length, JointTransform.Identity, warp.Channels);
                     cue.Warps.Add(open);
                     break;

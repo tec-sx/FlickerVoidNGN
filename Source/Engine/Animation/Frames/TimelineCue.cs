@@ -4,10 +4,17 @@ using FlickerVoid.Engine.Gameplay.Tags;
 
 namespace FlickerVoid.Engine.Animation.Frames;
 
-/// <summary>What the timelines give a character for one frame: places for its procedural nodes in the world, warp windows and tags.</summary>
+/// <summary>
+/// What the timelines give a character for one frame: places for its looks and reaches and for its warps in the world, warp windows
+/// and tags.
+/// </summary>
 internal sealed class TimelineCue
 {
+    /// <summary>The places its look and limbs reach for, by target name, which ease out once they are no longer cued.</summary>
     public Dictionary<string, AnimationTarget> Targets { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>The places its warps warp to, by the names the warp windows give, which stop as they are no longer cued.</summary>
+    public Dictionary<string, AnimationTarget> WarpTargets { get; } = new(StringComparer.Ordinal);
 
     public List<OpenWarp> Warps { get; } = [];
 
@@ -19,6 +26,7 @@ internal sealed class TimelineCue
     public void Clear()
     {
         Targets.Clear();
+        WarpTargets.Clear();
         Warps.Clear();
         Tags.Clear();
     }
