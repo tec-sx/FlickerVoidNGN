@@ -56,7 +56,7 @@ public sealed class CharacterMovementSystem : BaseSystem<World, GameTime>
         events.Handle((in MoveCommand command) => Move(command));
         events.Handle((in SteerCommand command) => Steer(command));
         events.Handle((in FaceCommand command) => Face(command));
-        events.Handle((in StopCommand command) => Stop(command.Character));
+        events.Handle((in StopCommand command) => Halt(command.Character));
     }
 
     /// <summary>Finds the way around obstacles; set by the module that provides paths, such as Ai.</summary>
@@ -119,6 +119,7 @@ public sealed class CharacterMovementSystem : BaseSystem<World, GameTime>
         foreach (Entity entity in _faced)
         {
             World.Remove<Facing>(entity);
+            _events.Send(new FacedEvent(entity));
         }
     }
 
@@ -260,14 +261,24 @@ public sealed class CharacterMovementSystem : BaseSystem<World, GameTime>
         }
 
         Stop(character);
-        Vector3 direction = command.Point - World.Get<Transform>(character).Position;
+        Transform transform = World.Get<Transform>(character);
+        Vector3 direction = command.Point - transform.Position;
         direction.Y = 0;
         if (direction.LengthSquared() < 1e-6f)
         {
+            _events.Send(new FacedEvent(character));
             return;
         }
 
-        Facing facing = new() { Direction = Vector3.Normalize(direction) };
+        Vector3 way = Vector3.Normalize(direction);
+        Quaternion wanted = Face(way);
+        if (MathF.Abs(Quaternion.Dot(transform.Rotation, wanted)) > 1 - 1e-6f)
+        {
+            _events.Send(new FacedEvent(character));
+            return;
+        }
+
+        Facing facing = new() { Direction = way };
         if (World.Has<Facing>(character))
         {
             World.Set(character, facing);
@@ -360,6 +371,16 @@ public sealed class CharacterMovementSystem : BaseSystem<World, GameTime>
         else
         {
             World.Add(character, heading);
+        }
+    }
+
+    /// <summary>Stops the character walking, steered or turning to face a point.</summary>
+    private void Halt(Entity character)
+    {
+        Stop(character);
+        if (World.IsAlive(character) && World.Has<Facing>(character))
+        {
+            World.Remove<Facing>(character);
         }
     }
 

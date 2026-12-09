@@ -172,6 +172,55 @@ public sealed class CharacterMovementSystemTests : IDisposable
     }
 
     [Fact]
+    public void SendsFacedOnceItFacesThePoint()
+    {
+        _builder.Build();
+        Entity hero = _builder.Spawn("""{ "name": "Hero", "components": { "transform": {}, "characterMover": { "turnSpeed": 90 } } }""")[0];
+        List<FacedEvent> faced = [];
+        _builder.Game.Events.Handle((in FacedEvent sent) => faced.Add(sent));
+        _builder.Game.Events.Send(new FaceCommand(hero, new Vector3(-3, 0, 0)));
+
+        _builder.Run(0.5f);
+        int halfway = faced.Count;
+        _builder.Run(0.6f);
+
+        halfway.Should().Be(0, "it is still turning");
+        faced.Should().ContainSingle().Which.Should().Be(new FacedEvent(hero));
+    }
+
+    [Fact]
+    public void SendsFacedAtOnceWhenItFacesThePointAlready()
+    {
+        _builder.Build();
+        Entity hero = _builder.Spawn("""{ "name": "Hero", "components": { "transform": {}, "characterMover": {} } }""")[0];
+        List<FacedEvent> faced = [];
+        _builder.Game.Events.Handle((in FacedEvent sent) => faced.Add(sent));
+
+        _builder.Game.Events.Send(new FaceCommand(hero, new Vector3(0, 0, 4)));
+        _builder.Game.Events.Send(new FaceCommand(hero, Vector3.Zero));
+        _builder.Game.Events.Dispatch();
+        _builder.Game.Events.Dispatch();
+
+        faced.Should().HaveCount(2, "it faces a point ahead of it, and a point where it stands needs no turn");
+    }
+
+    [Fact]
+    public void SendsNoFacedWhenAMoveInterruptsTheTurn()
+    {
+        _builder.Build();
+        Entity hero = _builder.Spawn("""{ "name": "Hero", "components": { "transform": {}, "characterMover": { "turnSpeed": 90 } } }""")[0];
+        List<FacedEvent> faced = [];
+        _builder.Game.Events.Handle((in FacedEvent sent) => faced.Add(sent));
+        _builder.Game.Events.Send(new FaceCommand(hero, new Vector3(-3, 0, 0)));
+        _builder.Run(0.2f);
+
+        _builder.Game.Events.Send(new MoveCommand(hero, new Vector3(0, 0, -5)));
+        _builder.Run(2);
+
+        faced.Should().BeEmpty();
+    }
+
+    [Fact]
     public void FacingAPointStopsItWalking()
     {
         _builder.Build();
