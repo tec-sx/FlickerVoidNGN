@@ -104,8 +104,19 @@ internal sealed class PropSpawnSystem : BaseSystem<World, GameTime>
         if (door.Toggle is { } action)
         {
             Toggle toggle = new() { Action = action };
-            UsePoint middle = new() { Offset = door.GetMiddle() };
-            data.With(toggle).With(middle);
+            data.With(toggle);
+            Vector3? handle = null;
+            if (door.Fit is { } fit)
+            {
+                handle = fit.GetGrab();
+            }
+
+            DoorUses.Describe(door, joint, handle, out UsePoint use, out UseSweep? sweep);
+            data.With(use);
+            if (sweep is { } swept)
+            {
+                data.With(swept);
+            }
         }
 
         return data;

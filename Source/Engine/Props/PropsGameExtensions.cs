@@ -31,6 +31,7 @@ public static class PropsGameExtensions
         ArrayRegistry.Add<StaticBody>();
         ArrayRegistry.Add<RigidBody>();
         ArrayRegistry.Add<UsePoint>();
+        ArrayRegistry.Add<UseSweep>();
         ArrayRegistry.Add<Toggle>();
         game.Schemas.AddFile("prop", PropFile.Extension, static () => PropsJsonContext.Default.PropFile);
         game.Spawner.Register("prop", PropsJsonContext.Default.Prop);

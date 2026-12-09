@@ -45,6 +45,7 @@ public static class BuildingsGameExtensions
         ArrayRegistry.Add<PlacedShot>();
         ArrayRegistry.Add<TriggerArea>();
         ArrayRegistry.Add<UsePoint>();
+        ArrayRegistry.Add<UseSweep>();
         ArrayRegistry.Add<Toggle>();
         ArrayRegistry.Add<IndoorVolume>();
         game.Schemas.AddFile("building", BuildingFile.Extension, static () => BuildingsJsonContext.Default.BuildingFile);
