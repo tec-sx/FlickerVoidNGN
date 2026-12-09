@@ -48,8 +48,8 @@
           <StackPanel>
             <Grid ColumnDefinitions="*,60,60" Margin="8,0,8,2">
               <TextBlock Text="Clip" Classes="faint small" />
-              <TextBlock Grid.Column="1" Text="{Binding Axes[0].Heading, FallbackValue=''}" Classes="faint small" HorizontalAlignment="Right" />
-              <TextBlock Grid.Column="2" Text="{Binding Axes[1].Heading, FallbackValue=''}" Classes="faint small" HorizontalAlignment="Right" IsVisible="{Binding HasSecondAxis}" />
+              <TextBlock Grid.Column="1" Text="{Binding FirstAxis.Heading, FallbackValue=''}" Classes="faint small" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="2" Text="{Binding SecondAxis.Heading, FallbackValue=''}" Classes="faint small" HorizontalAlignment="Right" IsVisible="{Binding HasSecondAxis}" />
             </Grid>
             <ListBox Classes="partsTree" ItemsSource="{Binding Examples}" SelectedItem="{Binding Selected}">
               <ListBox.ItemTemplate>
@@ -83,8 +83,8 @@
             </controls:PanelRow>
             <controls:PanelRow Label="Position">
               <UniformGrid Rows="1" ColumnSpacing="6">
-                <inspector:DragNumberBox Value="{Binding SelectedX}" Step="0.1" Axis="{Binding Axes[0].Unit, FallbackValue=''}" />
-                <inspector:DragNumberBox Value="{Binding SelectedY}" Step="0.05" Axis="{Binding Axes[1].Unit, FallbackValue=''}" IsVisible="{Binding HasSecondAxis}" />
+                <inspector:DragNumberBox Value="{Binding SelectedX}" Step="0.1" Axis="{Binding FirstAxis.Unit, FallbackValue=''}" />
+                <inspector:DragNumberBox Value="{Binding SelectedY}" Step="0.05" Axis="{Binding SecondAxis.Unit, FallbackValue=''}" IsVisible="{Binding HasSecondAxis}" />
               </UniformGrid>
             </controls:PanelRow>
             <controls:PanelRow Label="Measured" IsVisible="{Binding CanMeasure}">

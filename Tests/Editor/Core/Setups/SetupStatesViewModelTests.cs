@@ -111,6 +111,19 @@ public sealed class SetupStatesViewModelTests
     }
 
     [Fact]
+    public void AConditionsListLettingGoOfItsChoiceKeepsTheParameterAndTheTag()
+    {
+        SetupStatesViewModel states = _builder.Build();
+        states.Select(states.Arrows[1]);
+        SetupConditionRow row = states.Conditions[0];
+
+        row.Parameter = null!;
+        row.Tag = null!;
+
+        row.Parameter.Should().Be("Move.Speed", "a list whose items are made again sets its choice to nothing, which is not a choice");
+    }
+
+    [Fact]
     public void RenamingAStateRenamesItWhereverTheMachineNamesIt()
     {
         SetupStatesViewModel states = _builder.Build();

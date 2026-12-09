@@ -68,9 +68,17 @@ public sealed partial class BlendSpaceToolViewModel : ObservableObject, IDisposa
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSecondAxis))]
+    [NotifyPropertyChangedFor(nameof(FirstAxis))]
+    [NotifyPropertyChangedFor(nameof(SecondAxis))]
     public partial IReadOnlyList<BlendSpaceAxisRow> Axes { get; private set; } = [];
 
     public bool HasSecondAxis => Axes.Count > 1;
+
+    /// <summary>The first axis, or null for a space with none; the view binds to it rather than to an index a space may not have.</summary>
+    public BlendSpaceAxisRow? FirstAxis => Axes.Count > 0 ? Axes[0] : null;
+
+    /// <summary>The second axis, or null for a space of one axis.</summary>
+    public BlendSpaceAxisRow? SecondAxis => Axes.Count > 1 ? Axes[1] : null;
 
     /// <summary>The built examples: the file's, then the copies at the back of a direction axis.</summary>
     [ObservableProperty]

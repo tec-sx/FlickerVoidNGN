@@ -26,10 +26,11 @@ public sealed partial class SetupConditionRow(Condition condition, Action change
     /// <summary>The condition as the arrow's label says it.</summary>
     public string Text => SetupLabels.Describe(Condition);
 
+    /// <summary>The parameter compared; a list letting go of its choice as its items are made again (null) leaves it.</summary>
     public string Parameter
     {
         get => (Condition as ParameterCondition)?.Parameter ?? "";
-        set => Change<ParameterCondition>(condition => condition.Parameter != value, condition => condition.Parameter = value);
+        set => Change<ParameterCondition>(condition => value is not null && condition.Parameter != value, condition => condition.Parameter = value);
     }
 
     public Compare Compare
@@ -47,7 +48,7 @@ public sealed partial class SetupConditionRow(Condition condition, Action change
     public string Tag
     {
         get => (Condition as AnimationTagCondition)?.Tag.ToString() ?? "";
-        set => Change<AnimationTagCondition>(condition => condition.Tag.ToString() != value, condition => condition.Tag = new Tag(value));
+        set => Change<AnimationTagCondition>(condition => value is not null && condition.Tag.ToString() != value, condition => condition.Tag = new Tag(value));
     }
 
     public bool Invert

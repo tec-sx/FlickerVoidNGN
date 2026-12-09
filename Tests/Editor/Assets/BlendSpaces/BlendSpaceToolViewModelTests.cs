@@ -27,6 +27,21 @@ public sealed class BlendSpaceToolViewModelTests : IDisposable
     }
 
     [Fact]
+    public void ASpaceOfOneAxisHasAFirstAxisAndNoSecond()
+    {
+        _builder.WithClip("Animations/Idle.fvclip").WithClip("Animations/Walk.fvclip").WithText("""
+            { "axes": [ { "name": "Speed", "measure": "speed" } ],
+              "examples": [ { "clip": "Animations/Idle.fvclip", "position": [0] }, { "clip": "Animations/Walk.fvclip", "position": [1.4] } ] }
+            """);
+
+        BlendSpaceToolViewModel space = _builder.Open();
+
+        space.FirstAxis!.Name.Should().Be("Speed");
+        space.SecondAxis.Should().BeNull();
+        space.HasSecondAxis.Should().BeFalse();
+    }
+
+    [Fact]
     public void TheCursorWeighsTheExamplesAroundIt()
     {
         BlendSpaceToolViewModel space = _builder.WithLocomotion().Open();
