@@ -1,6 +1,7 @@
 using System.Numerics;
 
 using FlickerVoid.Editor.Core.Characters;
+using FlickerVoid.Editor.Core.Overlays;
 using FlickerVoid.Engine.Animation.Characters;
 using FlickerVoid.Engine.Rendering.Meshes;
 using FlickerVoid.Engine.Runtime.Components;
@@ -178,6 +179,41 @@ public sealed class CharacterOverlayTests
         footprints.Should().Be(4 * 4 * 6, "four outlines of four lines");
         _builder.Overlay.Labels.Where(static label => label.Kind == CharacterLabelKind.Feet).Select(static label => label.Text)
             .Should().Equal("Leg.Left", "Leg.Right", "Fore.Left", "Fore.Right");
+    }
+
+    [Theory]
+    [InlineData(JiggleKind.HalfCone)]
+    [InlineData(JiggleKind.Hinge)]
+    [InlineData(JiggleKind.Spring)]
+    public void EachKindOfJiggleDrawsItsOwnShapeNotTheCone(JiggleKind kind)
+    {
+        _builder.Overlay.ShowsJoints = false;
+        _builder.Overlay.ShowsFootprints = false;
+        _builder.Overlay.ShowsJiggle = true;
+        _builder.File.Jiggle["Head"] = new CharacterJiggle { Joints = ["spine", "head"], ConeAngle = 30 };
+        OverlayVertex[] cone = _builder.Draw().Vertices.ToArray();
+
+        _builder.File.Jiggle["Head"].Kind = kind;
+        OverlayVertex[] shape = _builder.Draw().Vertices.ToArray();
+
+        shape.Should().NotBeEmpty();
+        shape.Select(static vertex => vertex.Position).Should().NotEqual(cone.Select(static vertex => vertex.Position));
+    }
+
+    [Fact]
+    public void AHingeSwingsFlatAcrossItsJointsSideAxis()
+    {
+        _builder.Overlay.ShowsJoints = false;
+        _builder.Overlay.ShowsFootprints = false;
+        _builder.Overlay.ShowsJiggle = true;
+        _builder.File.Jiggle["Head"] = new CharacterJiggle { Joints = ["spine", "head"], Kind = JiggleKind.Hinge, ConeAngle = 30 };
+
+        OverlayVertex[] hinge = _builder.Draw().Vertices.ToArray();
+
+        float spread = hinge.Max(static vertex => vertex.Position.Z) - hinge.Min(static vertex => vertex.Position.Z);
+        float across = hinge.Max(static vertex => vertex.Position.X) - hinge.Min(static vertex => vertex.Position.X);
+        spread.Should().BeGreaterThan(0.1f, "the head swings forward and back about the joint's side (X) axis");
+        across.Should().BeLessThan(spread, "a hinge's fan is flat across its axis but for its pin and the lines' widths");
     }
 
     [Fact]

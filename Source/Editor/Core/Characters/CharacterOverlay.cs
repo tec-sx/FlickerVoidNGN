@@ -43,6 +43,18 @@ public sealed partial class CharacterOverlay : ObservableObject
     private static readonly Vector4 FootColor = new(0.45f, 0.75f, 0.7f, 0.9f);
     private static readonly Vector4 PlantedColor = new(0.45f, 0.75f, 0.7f, 0.35f);
     private static readonly Vector4 JiggleColor = new(0.7f, 0.55f, 0.9f, 0.9f);
+
+    /// <summary>The steps of a half cone's rim and a hinge's fan.</summary>
+    private const int SwingSteps = 16;
+
+    /// <summary>The steps round a spring's rings.</summary>
+    private const int RoundSteps = 24;
+
+    /// <summary>How far a spring's tip moves when its file gives no length, in metres, as the jiggle node takes it.</summary>
+    private const float SpringReach = 0.1f;
+
+    /// <summary>How long a hinge's pin is drawn either side of its joint, as a share of the bone.</summary>
+    private const float PinShare = 0.25f;
     private static readonly Vector4 BoundsColor = new(0.9f, 0.85f, 0.75f, 0.5f);
     private static readonly Vector4 LookColor = new(0.45f, 0.65f, 0.85f, 0.85f);
     private static readonly Vector4 LookFill = new(0.45f, 0.65f, 0.85f, 0.12f);
@@ -554,7 +566,8 @@ public sealed partial class CharacterOverlay : ObservableObject
             {
                 Vector3 from = points[joints[index]];
                 Vector3 to = points[joints[index + 1]];
-                DrawSwing(overlay, from, to, chain.ConeAngle, color);
+                Quaternion turn = turns[joints[index + 1]];
+                DrawSwing(overlay, chain, from, to, turn, place, color);
                 if (chosen)
                 {
                     overlay.AddLine(from, to, AccentColor, OverlayLines.Handle);
@@ -616,8 +629,11 @@ public sealed partial class CharacterOverlay : ObservableObject
         }
     }
 
-    /// <summary>The cone a jiggling bone may swing in: from its joint, round the bone's rest line, out to the angle.</summary>
-    private static void DrawSwing(OverlayBuilder overlay, Vector3 from, Vector3 to, float angle, Vector4 color)
+    /// <summary>
+    /// Where a jiggling bone may go, drawn by its kind as the jiggle node limits it: a cone round its rest line, the half of it
+    /// turned away from the character's middle, a flat fan across the bone's side axis with its pin, or a spring's ball round its tip.
+    /// </summary>
+    private static void DrawSwing(OverlayBuilder overlay, CharacterJiggle chain, Vector3 from, Vector3 to, Quaternion turn, in Transform place, Vector4 color)
     {
         Vector3 bone = to - from;
         float length = bone.Length();
@@ -627,7 +643,30 @@ public sealed partial class CharacterOverlay : ObservableObject
         }
 
         Vector3 axis = bone / length;
-        float radians = float.DegreesToRadians(Math.Clamp(angle, 0, 89));
+        float radians = float.DegreesToRadians(Math.Clamp(chain.ConeAngle, 0, 89));
+        switch (chain.Kind)
+        {
+            case JiggleKind.HalfCone:
+                Vector3 outward = FindOutward(from, axis, place);
+                DrawHalfCone(overlay, from, axis, length, radians, outward, color);
+                break;
+            case JiggleKind.Hinge:
+                Vector3 pin = Vector3.Transform(Vector3.UnitX, turn);
+                DrawHinge(overlay, from, axis, length, radians, pin, color);
+                break;
+            case JiggleKind.Spring:
+                float reach = chain.Length > 0 ? chain.Length : SpringReach;
+                DrawSpring(overlay, to, reach, color);
+                break;
+            default:
+                DrawCone(overlay, from, axis, length, radians, color);
+                break;
+        }
+    }
+
+    /// <summary>The cone a jiggling bone may swing in: from its joint, round the bone's rest line, out to the angle.</summary>
+    private static void DrawCone(OverlayBuilder overlay, Vector3 from, Vector3 axis, float length, float radians, Vector4 color)
+    {
         float radius = length * MathF.Sin(radians);
         Vector3 rim = from + (axis * (length * MathF.Cos(radians)));
         overlay.AddCircle(rim, axis, radius, color, OverlayLines.Thin);
@@ -636,6 +675,100 @@ public sealed partial class CharacterOverlay : ObservableObject
         overlay.AddLine(from, rim - (first * radius), color, OverlayLines.Thin);
         overlay.AddLine(from, rim + (second * radius), color, OverlayLines.Thin);
         overlay.AddLine(from, rim - (second * radius), color, OverlayLines.Thin);
+    }
+
+    /// <summary>The half of the cone away from the character's middle: half its rim, closed by a dashed line across it.</summary>
+    private static void DrawHalfCone(OverlayBuilder overlay, Vector3 from, Vector3 axis, float length, float radians, Vector3 outward, Vector4 color)
+    {
+        float radius = length * MathF.Sin(radians);
+        Vector3 rim = from + (axis * (length * MathF.Cos(radians)));
+        Vector3 side = Vector3.Cross(axis, outward);
+        Span<Vector3> arc = stackalloc Vector3[SwingSteps + 1];
+        for (int step = 0; step <= SwingSteps; step++)
+        {
+            float angle = (MathF.PI * step / SwingSteps) - (MathF.PI / 2);
+            Vector3 along = (outward * MathF.Cos(angle)) + (side * MathF.Sin(angle));
+            arc[step] = rim + (along * radius);
+        }
+
+        overlay.AddLoop(arc, color, OverlayLines.Thin);
+        overlay.AddDashedLine(arc[0], arc[SwingSteps], color, OverlayLines.Thin);
+        overlay.AddLine(from, arc[0], color, OverlayLines.Thin);
+        overlay.AddLine(from, arc[SwingSteps / 2], color, OverlayLines.Thin);
+        overlay.AddLine(from, arc[SwingSteps], color, OverlayLines.Thin);
+    }
+
+    /// <summary>A hinge's fan: the bone swung both ways about its pin, flat, faintly filled, with the pin drawn through the joint.</summary>
+    private static void DrawHinge(OverlayBuilder overlay, Vector3 from, Vector3 axis, float length, float radians, Vector3 pin, Vector4 color)
+    {
+        Vector3 flat = axis - (pin * Vector3.Dot(axis, pin));
+        if (flat.LengthSquared() < 1e-8f)
+        {
+            return;
+        }
+
+        flat = Vector3.Normalize(flat);
+        Vector3 swing = Vector3.Cross(pin, flat);
+        Span<Vector3> rim = stackalloc Vector3[SwingSteps + 2];
+        rim[0] = from;
+        for (int step = 0; step <= SwingSteps; step++)
+        {
+            float angle = -radians + (2 * radians * step / SwingSteps);
+            Vector3 along = (flat * MathF.Cos(angle)) + (swing * MathF.Sin(angle));
+            rim[step + 1] = from + (along * length);
+        }
+
+        Vector4 fill = color with { W = color.W * 0.18f };
+        for (int step = 1; step <= SwingSteps; step++)
+        {
+            overlay.AddTriangle(from, rim[step], rim[step + 1], fill);
+        }
+
+        overlay.AddLoop(rim, color, OverlayLines.Thin);
+        Vector3 half = pin * (length * PinShare);
+        overlay.AddLine(from - half, from + half, color, OverlayLines.Handle);
+    }
+
+    /// <summary>A spring's reach: a ball round its tip, as far as it may move without turning, drawn as three dashed rings.</summary>
+    private static void DrawSpring(OverlayBuilder overlay, Vector3 tip, float reach, Vector4 color)
+    {
+        Span<Vector3> ring = stackalloc Vector3[RoundSteps + 1];
+        foreach (Vector3 across in (ReadOnlySpan<Vector3>)[Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ])
+        {
+            OverlayBuilder.GetPlaneAxes(across, out Vector3 first, out Vector3 second);
+            for (int step = 0; step <= RoundSteps; step++)
+            {
+                float angle = MathF.Tau * step / RoundSteps;
+                Vector3 along = (first * MathF.Cos(angle)) + (second * MathF.Sin(angle));
+                ring[step] = tip + (along * reach);
+            }
+
+            overlay.AddLoop(ring, color, OverlayLines.Thin, dashed: true);
+        }
+    }
+
+    /// <summary>Away from the character's middle at the joint, flat, and across the bone; the bone's own side when the joint is on the middle.</summary>
+    private static Vector3 FindOutward(Vector3 joint, Vector3 axis, in Transform place)
+    {
+        Quaternion back = Quaternion.Inverse(place.Rotation);
+        Vector3 offset = joint - place.Position;
+        Vector3 local = Vector3.Transform(offset, back);
+        Vector3 flat = new(local.X, 0, local.Z);
+        if (flat.LengthSquared() < 1e-8f)
+        {
+            flat = Vector3.UnitX;
+        }
+
+        Vector3 unit = Vector3.Normalize(flat);
+        Vector3 outward = Vector3.Transform(unit, place.Rotation);
+        Vector3 across = outward - (axis * Vector3.Dot(outward, axis));
+        if (across.LengthSquared() < 1e-8f)
+        {
+            OverlayBuilder.GetPlaneAxes(axis, out Vector3 first, out _);
+            return first;
+        }
+
+        return Vector3.Normalize(across);
     }
 
     /// <summary>A proxy's sphere or capsule, dashed, so it reads apart from the bones and cones.</summary>
