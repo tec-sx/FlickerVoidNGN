@@ -22,10 +22,13 @@
       <ListBox Classes="rail" ItemsSource="{Binding Categories}" SelectedItem="{Binding Category}" ScrollViewer.VerticalScrollBarVisibility="Hidden">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="characters:CharacterCategory">
-            <PathIcon Data="{Binding Converter={x:Static characters:CharacterCategoryIcons.Icon}}" ToolTip.Tip="{Binding}" />
+            <PathIcon Data="{Binding Converter={x:Static characters:CharacterCategoryIcons.Icon}}" ToolTip.Tip="{Binding Converter={x:Static characters:CharacterCategoryIcons.Name}}" />
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>
+    </Border>
+    <Border DockPanel.Dock="Top" Classes="railTitle">
+      <TextBlock Text="{Binding PanelTitle}" />
     </Border>
     <ScrollViewer>
       <StackPanel>

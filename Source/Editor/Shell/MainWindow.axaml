@@ -292,7 +292,7 @@
               </DockPanel>
             </Border>
             <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
-            <controls:SplitChevrons Grid.Column="1" />
+            <controls:SplitChevrons Grid.Column="1" Toggled="HandleCharacterSplitToggled" />
           </Grid>
           <!-- The setup chosen in the Character Tool's explorer over the viewport's left side, the character playing it live beside it. -->
           <Grid ColumnDefinitions="*,Auto,*" IsVisible="{Binding HasCharacterSetup}">
@@ -300,7 +300,7 @@
               <setupViews:SetupEditorView x:Name="CharacterSetupView" DataContext="{Binding CharacterSetup}" />
             </Border>
             <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
-            <controls:SplitChevrons Grid.Column="1" />
+            <controls:SplitChevrons Grid.Column="1" Toggled="HandleCharacterSplitToggled" />
           </Grid>
           <!-- While a creation is made: its file, carrying on in a copy of it, and the way back to the level. -->
           <Border Classes="viewportBar" Margin="12" HorizontalAlignment="Center" VerticalAlignment="Top" IsVisible="{Binding Viewport.IsCreating}" IsEnabled="True">

@@ -396,6 +396,15 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>Shows the setup in its file's document tab, opening one unless the file has one already.</summary>
+    /// <summary>The character stands in the middle of what the viewport shows of it: beside the graph, or in the middle once it has the whole width.</summary>
+    private void HandleCharacterSplitToggled(SplitChevrons chevrons)
+    {
+        if (DataContext is MainWindowViewModel main)
+        {
+            main.Viewport.IsBesideGraph = chevrons.Full != 2;
+        }
+    }
+
     private void ShowSetup(string path, SetupEditorViewModel editor)
     {
         if (DataContext is not MainWindowViewModel main)

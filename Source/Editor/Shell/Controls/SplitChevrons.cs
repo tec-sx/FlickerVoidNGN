@@ -29,6 +29,9 @@ public sealed class SplitChevrons : StackPanel
     /// <summary>Which pane has the whole width: 0 for the left, 2 for the right; null while split.</summary>
     public int? Full { get; private set; }
 
+    /// <summary>Raised after a pane takes the whole width or the split comes back.</summary>
+    public event Action<SplitChevrons>? Toggled;
+
     /// <summary>Gives the column the whole width, or puts the split back when one already has it.</summary>
     public void Toggle(int column)
     {
@@ -53,6 +56,14 @@ public sealed class SplitChevrons : StackPanel
             Full = column;
         }
 
+        // Kept whole on the window's side of the splitter while it lies along an edge.
+        Margin = Full switch
+        {
+            0 => new Thickness(-16, 0, 0, 0),
+            2 => new Thickness(0, 0, -16, 0),
+            _ => new Thickness(-8, 0),
+        };
+
         foreach (Control child in grid.Children)
         {
             int at = Grid.GetColumn(child);
@@ -65,6 +76,8 @@ public sealed class SplitChevrons : StackPanel
                 splitter.IsVisible = Full is null;
             }
         }
+
+        Toggled?.Invoke(this);
     }
 
     private static Button CreateButton(Avalonia.Media.Geometry icon, string tip, EventHandler<RoutedEventArgs> click)
