@@ -4,8 +4,10 @@ using FlickerVoid.Engine.Animation.Skeletons;
 namespace FlickerVoid.Engine.Animation.Clips;
 
 /// <summary>
-/// Measures when a built clip's feet are planted, for the playback dock's Footsteps lane: a foot is down while it is within a
-/// quarter of its lift of its lowest over the clip, which holds for gaits played in place as for those that travel.
+/// Measures when a built clip's feet are planted, for the playback dock's Footsteps lane and the blend spaces' phases: a foot is
+/// down while it is within a quarter of its lift of its lowest over the clip, which holds for gaits played in place as for those
+/// that travel. A foot is found by its usual names, else as the lowest joint of its side whose name says foot
+/// (<c>b_LeftFoot02_018</c>, <c>DEF-foot.L</c>).
 /// </summary>
 public static class ClipFootsteps
 {
@@ -18,6 +20,11 @@ public static class ClipFootsteps
     /// <summary>Each side's foot by the names it goes by: the UE5 Mannequin's and the prototypes', then Mixamo's.</summary>
     private static readonly (string[] Joints, string Side)[] Feet = [(["foot_l", "LeftFoot"], "Left"), (["foot_r", "RightFoot"], "Right")];
 
+    /// <summary>How each side shows in a joint's name, in lower case: as a word, or a letter after or before a separator.</summary>
+    private static readonly string[][] SideMarks = [["left", "_l", ".l", "-l", " l"], ["right", "_r", ".r", "-r", " r"]];
+
+    private static readonly string[][] SidePrefixes = [["l_", "l."], ["r_", "r."]];
+
     /// <summary>Each foot's times on the ground in time order, the left foot's first.</summary>
     public static IReadOnlyList<ClipFootstep> Measure(Clip clip)
     {
@@ -27,6 +34,11 @@ public static class ClipFootsteps
         for (int foot = 0; foot < Feet.Length; foot++)
         {
             feet[foot] = FindFoot(clip, Feet[foot].Joints);
+            if (feet[foot] < 0)
+            {
+                feet[foot] = FindFootBySide(clip, foot);
+            }
+
             any |= feet[foot] >= 0;
         }
 
@@ -59,6 +71,73 @@ public static class ClipFootsteps
         }
 
         return -1;
+    }
+
+    /// <summary>The deepest joint whose name says foot and the side, -1 for none.</summary>
+    private static int FindFootBySide(Clip clip, int side)
+    {
+        int found = -1;
+        int foundDepth = -1;
+        for (int joint = 0; joint < clip.Joints.Length; joint++)
+        {
+            string name = clip.Joints[joint].ToLowerInvariant();
+            if (!name.Contains("foot", StringComparison.Ordinal) || !IsOnSide(name, side))
+            {
+                continue;
+            }
+
+            int depth = GetDepth(clip.Parents, joint);
+            if (depth > foundDepth)
+            {
+                found = joint;
+                foundDepth = depth;
+            }
+        }
+
+        return found;
+    }
+
+    private static bool IsOnSide(string name, int side)
+    {
+        foreach (string mark in SideMarks[side])
+        {
+            if (mark.Length > 2)
+            {
+                if (name.Contains(mark, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+
+                continue;
+            }
+
+            string between = mark + "_";
+            if (name.EndsWith(mark, StringComparison.Ordinal) || name.Contains(between, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        foreach (string prefix in SidePrefixes[side])
+        {
+            if (name.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static int GetDepth(int[] parents, int joint)
+    {
+        int depth = 0;
+        for (int at = parents[joint]; at >= 0; at = parents[at])
+        {
+            depth++;
+        }
+
+        return depth;
     }
 
     private static float[,] SampleHeights(Clip clip, int[] feet)

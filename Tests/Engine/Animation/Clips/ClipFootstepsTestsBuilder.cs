@@ -11,8 +11,9 @@ internal sealed class ClipFootstepsTestsBuilder
 {
     private const float FrameRate = 30;
 
-    private readonly string[] _joints = ["root", "pelvis", "foot_l", "foot_r"];
-    private readonly int[] _parents = [-1, 0, 1, 1];
+    private string[] _joints = ["root", "pelvis", "foot_l", "foot_r"];
+    private int[] _parents = [-1, 0, 1, 1];
+    private bool _chains;
     private Func<float, float> _left = static _ => 0;
     private Func<float, float> _right = static _ => 0;
     private int _frameCount = 31;
@@ -33,6 +34,18 @@ internal sealed class ClipFootstepsTestsBuilder
         return this;
     }
 
+    /// <summary>
+    /// Feet named as the glTF fox's are, two joints each (<c>b_LeftFoot01_017</c> holding <c>b_LeftFoot02_018</c>), only the
+    /// lower one stepping.
+    /// </summary>
+    public ClipFootstepsTestsBuilder WithFoxFeet()
+    {
+        _joints = ["b_Root_00", "b_Hip_01", "b_LeftFoot01_017", "b_LeftFoot02_018", "b_RightFoot01_021", "b_RightFoot02_022"];
+        _parents = [-1, 0, 1, 2, 1, 4];
+        _chains = true;
+        return this;
+    }
+
     public ClipFootstepsTestsBuilder WithFrames(int frames)
     {
         _frameCount = frames;
@@ -50,6 +63,15 @@ internal sealed class ClipFootstepsTestsBuilder
             int at = frame * _joints.Length;
             frames[at] = root;
             frames[at + 1] = pelvis;
+            if (_chains)
+            {
+                frames[at + 2] = new JointTransform(Quaternion.Identity, new Vector3(0.1f, -0.5f, 0), Vector3.One);
+                frames[at + 3] = new JointTransform(Quaternion.Identity, new Vector3(0, _left(time) - 0.5f, 0), Vector3.One);
+                frames[at + 4] = new JointTransform(Quaternion.Identity, new Vector3(-0.1f, -0.5f, 0), Vector3.One);
+                frames[at + 5] = new JointTransform(Quaternion.Identity, new Vector3(0, _right(time) - 0.5f, 0), Vector3.One);
+                continue;
+            }
+
             frames[at + 2] = new JointTransform(Quaternion.Identity, new Vector3(0.1f, _left(time) - 1, 0), Vector3.One);
             frames[at + 3] = new JointTransform(Quaternion.Identity, new Vector3(-0.1f, _right(time) - 1, 0), Vector3.One);
         }
