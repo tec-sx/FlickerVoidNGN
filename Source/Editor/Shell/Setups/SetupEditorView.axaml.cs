@@ -30,6 +30,7 @@ public partial class SetupEditorView : UserControl
         _timer = new DispatcherTimer(s_frame, DispatcherPriority.Render, HandleFrame);
         AttachedToVisualTree += (_, _) => Start();
         DetachedFromVisualTree += (_, _) => _timer.Stop();
+        TopBars.SizeChanged += HandleTopBarsSized;
     }
 
     /// <summary>The setup file's undo and redo steps.</summary>
@@ -111,5 +112,12 @@ public partial class SetupEditorView : UserControl
         }
 
         e.Handled = true;
+    }
+
+    /// <summary>Keeps the motion map's table under the top bars, however many rows they take.</summary>
+    private void HandleTopBarsSized(object? sender, SizeChangedEventArgs e)
+    {
+        double top = TopBars.Margin.Top + e.NewSize.Height + TopBars.Margin.Bottom;
+        MotionMapView.Padding = new Avalonia.Thickness(0, top, 0, 0);
     }
 }

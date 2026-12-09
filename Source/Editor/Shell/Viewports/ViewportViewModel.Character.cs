@@ -73,18 +73,18 @@ public sealed partial class ViewportViewModel
         }
     }
 
-    /// <summary>Where the character bar stands: the view's top left, or beside the blend space's graph.</summary>
+    /// <summary>How far the character bar stands in from the view's top left: beside the blend space's graph while it covers the left.</summary>
     public Avalonia.Thickness CharacterBarMargin
     {
         get
         {
-            double left = 12;
+            double left = 0;
             if (IsBesideGraph)
             {
-                left += GraphWidth;
+                left = GraphWidth;
             }
 
-            return new Avalonia.Thickness(left, 12, 12, 12);
+            return new Avalonia.Thickness(left, 0, 0, 0);
         }
     }
 

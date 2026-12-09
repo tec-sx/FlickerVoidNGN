@@ -2235,6 +2235,17 @@
     <Setter Property="Height" Value="28" />
   </Style>
 
+  <!-- A bar too wide for its view folds to its icons (OverlayBars, rule R30): its buttons' words and its faint labels go, their tips stay. -->
+  <Style Selector="Border.viewportBar.compact :is(Button).text > StackPanel > TextBlock">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="Border.viewportBar.compact StackPanel > TextBlock.faint">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="Border.viewportBar.compact">
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+
   <!-- A bar along the viewport's bottom shows its tips above it: below the pointer they have no room, and a tip over the pointer takes the click. -->
   <Style Selector="Border.viewportBar.low :is(Button)">
     <Setter Property="ToolTip.Placement" Value="Top" />

@@ -3,7 +3,8 @@
              xmlns:motions="using:FlickerVoid.Editor.Core.Setups.Motions"
              xmlns:shell="using:FlickerVoid.Editor"
              x:Class="FlickerVoid.Editor.Setups.SetupMotionMapView"
-             x:DataType="motions:SetupMotionMapViewModel">
+             x:DataType="motions:SetupMotionMapViewModel"
+             Padding="0,66,0,0">
   <!-- The Motion map view (board 13): every motion of the preview's maps folded under its name, each entry with its tags, what it
        plays, its kind and the map it is from; the winners for the preview's tags checked, entries needing other tags dimmed. -->
   <UserControl.Styles>
@@ -49,7 +50,7 @@
       <Setter Property="Background" Value="{StaticResource EditorAccentSoftBrush}" />
     </Style>
   </UserControl.Styles>
-  <DockPanel Margin="0,66,0,0">
+  <DockPanel>
     <!-- The columns' titles. -->
     <Border DockPanel.Dock="Top" Height="26" BorderBrush="{StaticResource EditorLineBrush}" BorderThickness="0,1,0,1" Padding="0,0,12,0">
       <Grid ColumnDefinitions="290,*,340,110,180">

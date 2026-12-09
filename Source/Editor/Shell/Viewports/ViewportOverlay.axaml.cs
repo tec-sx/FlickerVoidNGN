@@ -21,9 +21,24 @@ public sealed partial class ViewportOverlay : UserControl
     public ViewportOverlay()
     {
         AvaloniaXamlLoader.Load(this);
+        Control bars = this.GetControl<Control>("TopBars");
+        bars.SizeChanged += HandleTopBarsSized;
         _chips.Tick += (_, _) => RefreshChips();
         AttachedToVisualTree += (_, _) => _chips.Start();
         DetachedFromVisualTree += (_, _) => _chips.Stop();
+    }
+
+    /// <summary>Keeps the gizmo, the tool rail and the warnings under the top bars, however many rows they wrap onto.</summary>
+    private void HandleTopBarsSized(object? sender, SizeChangedEventArgs e)
+    {
+        Control bars = (Control)sender!;
+        double below = bars.Margin.Top + e.NewSize.Height + 8;
+        Control gizmo = this.GetControl<Control>("Gizmo");
+        Control rail = this.GetControl<Control>("Rail");
+        Control toasts = this.GetControl<Control>("Toasts");
+        gizmo.Margin = new Avalonia.Thickness(12, below, 12, 0);
+        rail.Margin = new Avalonia.Thickness(12, below + 2, 0, 0);
+        toasts.Margin = new Avalonia.Thickness(60, below + 4, 60, 0);
     }
 
     private void RefreshChips()
