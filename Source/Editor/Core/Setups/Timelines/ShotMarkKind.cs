@@ -6,6 +6,9 @@ public enum ShotMarkKind
     /// <summary>A place a clip names: an entity, a joint or an entity nested under one.</summary>
     Place,
 
-    /// <summary>Where the player stands to use the entity it is played toward.</summary>
-    UsePoint,
+    /// <summary>The point of what the timeline is played toward that is touched, turned the way it is reached into.</summary>
+    Reach,
+
+    /// <summary>Where the player stands to use it, turned the way it faces.</summary>
+    Stand,
 }

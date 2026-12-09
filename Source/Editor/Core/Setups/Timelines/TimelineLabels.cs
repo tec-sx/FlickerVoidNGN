@@ -7,27 +7,9 @@ namespace FlickerVoid.Editor.Core.Setups.Timelines;
 /// <summary>How the Timelines view names what is on a timeline: places, clips, lanes, bindings and times.</summary>
 public static class TimelineLabels
 {
-    public const string UsePoint = "Use point";
-
     public const string Root = "Root";
 
-    /// <summary>A place's name: the use point, the joint or nested entity named, or the bound entity itself.</summary>
-    public static string Place(TimelinePlace place)
-    {
-        if (place.Place == TimelinePlace.Reach)
-        {
-            return UsePoint;
-        }
-
-        if (place.Place.Length > 0)
-        {
-            return place.Place;
-        }
-
-        return place.Binding;
-    }
-
-    /// <summary>A place as the Clip tab's target picker lists it: <c>Door · Handle</c>, or <c>Door</c> for the entity itself.</summary>
+    /// <summary>A place as clips, marks and pickers name it: <c>Door · Reach</c>, <c>Door · Handle</c>, or <c>Door</c> for the entity itself.</summary>
     public static string Target(TimelinePlace place)
     {
         if (place.Place.Length == 0)
@@ -35,7 +17,7 @@ public static class TimelineLabels
             return place.Binding;
         }
 
-        return $"{place.Binding} · {Place(place)}";
+        return $"{place.Binding} · {place.Place}";
     }
 
     /// <summary>A clip as its lane draws it: <c>Hand.Right → Handle</c>.</summary>
@@ -109,6 +91,17 @@ public static class TimelineLabels
     /// <summary>Where a binding's entity comes from, as the Bindings card says it.</summary>
     public static string Source(TimelineBindingSource source) => source.ToString();
 
+    /// <summary>What a binding takes, as the Bindings card says it: the kind a target accepts, or the entity a named binding names.</summary>
+    public static string Detail(TimelineBinding binding) => binding.Source switch
+    {
+        TimelineBindingSource.Target => binding.Accepts.Name,
+        TimelineBindingSource.Named => binding.Entity,
+        _ => "",
+    };
+
+    /// <summary>A length in metres as the Stance card shows it: <c>0.70 m</c>.</summary>
+    public static string Metres(double metres) => string.Create(CultureInfo.InvariantCulture, $"{metres:0.00} m");
+
     /// <summary>A timeline's length as the dock lists it: <c>2.40 s</c>, or <c>hold</c> for one held at its end.</summary>
     public static string Length(TimelineFile timeline)
     {
@@ -157,9 +150,9 @@ public static class TimelineLabels
     private static string Describe(TimelineClip clip, string to) => clip switch
     {
         PlayClip play => ShortName(play.Plays),
-        WarpClip warp => $"{Joint(warp.Joint)}{to}{Place(warp.Target)}",
-        LookClip look => Place(look.Target),
-        ReachClip reach => $"{reach.Limb}{to}{Place(reach.Target)}",
+        WarpClip warp => $"{Joint(warp.Joint)}{to}{Target(warp.Target)}",
+        LookClip look => Target(look.Target),
+        ReachClip reach => $"{reach.Limb}{to}{Target(reach.Target)}",
         AttachClip attach => $"{attach.Item}{to}{attach.Socket}",
         SoundClip sound => ShortName(sound.Sound),
         _ => "",

@@ -8,9 +8,11 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using FlickerVoid.Editor.Core.Inspector;
 using FlickerVoid.Editor.Core.Timelines;
 using FlickerVoid.Engine.Animation.Graphs;
+using FlickerVoid.Engine.Animation.Graphs.Nodes;
 using FlickerVoid.Engine.Animation.Timelines;
 using FlickerVoid.Engine.Runtime.Data;
 
+using CompiledTimeline = FlickerVoid.Engine.Animation.Timelines.Timeline;
 using KitLane = FlickerVoid.Editor.Core.Timelines.TimelineLane;
 using TimelineLane = FlickerVoid.Engine.Animation.Timelines.TimelineLane;
 
@@ -19,8 +21,9 @@ namespace FlickerVoid.Editor.Core.Setups.Timelines;
 /// <summary>
 /// The setup editor's Timelines view (board 12): the timelines open in tabs, the chosen one's bindings over their lanes on the
 /// editor's timeline kit, its clips and events moved, stretched, added and deleted there, the transport, the Clip tab of what is
-/// selected with the timeline's own values and bindings, the dock listing every timeline, and the preview that plays it on the
-/// level's entities. Each edit changes <paramref name="setup"/> in place and is reported to <paramref name="edited"/>.
+/// selected with the timeline's own values, stance and bindings, the dock listing every timeline, and the preview that plays it on
+/// the level's entities; a clip that can do nothing is marked on its lane with the reason. Each edit changes <paramref name="setup"/>
+/// in place and is reported to <paramref name="edited"/>.
 /// </summary>
 public sealed partial class SetupTimelinesViewModel : ObservableObject, ITimelineEditor
 {
@@ -41,6 +44,7 @@ public sealed partial class SetupTimelinesViewModel : ObservableObject, ITimelin
     private readonly DataTypes _types;
     private readonly FindContentFiles? _files;
     private readonly ITimelinePreview? _preview;
+    private readonly ITimelineStandIns _standIns;
     private readonly AnimationScale _scale = new(FramesPerSecond);
     private readonly HashSet<string> _folded = new(StringComparer.Ordinal);
     private readonly HashSet<string> _closedFolders = new(StringComparer.Ordinal);
@@ -53,7 +57,15 @@ public sealed partial class SetupTimelinesViewModel : ObservableObject, ITimelin
     /// <param name="types">The data types the setup's clips are registered in, for the Clip tab's form and copies.</param>
     /// <param name="files">The content's files of the given extensions, for the form's file pickers.</param>
     /// <param name="preview">Plays the timeline on the level's entities; none in tests of the view alone.</param>
-    public SetupTimelinesViewModel(string path, PoseGraphFile setup, Action edited, DataTypes types, FindContentFiles? files = null, ITimelinePreview? preview = null)
+    /// <param name="standIns">Keeps the entities the bindings are previewed with; kept only while the editor runs when none is given.</param>
+    public SetupTimelinesViewModel(
+        string path,
+        PoseGraphFile setup,
+        Action edited,
+        DataTypes types,
+        FindContentFiles? files = null,
+        ITimelinePreview? preview = null,
+        ITimelineStandIns? standIns = null)
     {
         _path = path;
         _setup = setup;
@@ -61,6 +73,7 @@ public sealed partial class SetupTimelinesViewModel : ObservableObject, ITimelin
         _types = types;
         _files = files;
         _preview = preview;
+        _standIns = standIns ?? new MemoryStandIns();
         Timeline = new TimelineViewModel(_scale) { Editor = this, FitInset = 12 };
         Timeline.SelectionChanged += HandleSelectionChanged;
         Timeline.PropertyChanged += HandleTimelineChanged;
@@ -257,6 +270,35 @@ public sealed partial class SetupTimelinesViewModel : ObservableObject, ITimelin
         Edited();
     }
 
+    /// <summary>Whether the timeline has a player and no Use event yet, so one can be added.</summary>
+    public bool CanAddUse => File is { } file
+        && file.Bindings.Any(static binding => binding.Source == TimelineBindingSource.Player)
+        && !file.Lanes.Any(static lane => lane.Events.Any(static moment => moment.Name == CompiledTimeline.UseEvent));
+
+    /// <summary>Adds the Use event at the time shown on the player's events lane, making the lane when there is none, and selects it.</summary>
+    public void AddUse()
+    {
+        if (!CanAddUse || File is not { } file)
+        {
+            return;
+        }
+
+        string player = file.Bindings.First(static binding => binding.Source == TimelineBindingSource.Player).Name;
+        TimelineLane? lane = file.Lanes.FirstOrDefault(found => found.Binding == player && found.Kind == TimelineLaneKind.Events);
+        if (lane is null)
+        {
+            lane = new TimelineLane { Binding = player, Kind = TimelineLaneKind.Events };
+            int last = file.Lanes.FindLastIndex(found => found.Binding == player);
+            file.Lanes.Insert(last + 1, lane);
+        }
+
+        TimelineEvent use = new() { Name = CompiledTimeline.UseEvent, Time = (float)Math.Max(Time, 0) };
+        lane.Events.Add(use);
+        ShowLanes();
+        SelectSource(lane, null, use);
+        Edited();
+    }
+
     /// <summary>Takes a lane off the timeline with its clips.</summary>
     public void RemoveLane(TimelineLane lane)
     {
@@ -417,6 +459,7 @@ public sealed partial class SetupTimelinesViewModel : ObservableObject, ITimelin
             }
         }
 
+        LaneWarnings warnings = new(FindProblems(file), []);
         foreach (string binding in bindings)
         {
             AddBindingRow(file, binding);
@@ -427,7 +470,7 @@ public sealed partial class SetupTimelinesViewModel : ObservableObject, ITimelin
 
             foreach (TimelineLane lane in file.Lanes.Where(lane => lane.Binding == binding))
             {
-                AddLaneRow(lane);
+                AddLaneRow(lane, file.Lanes.IndexOf(lane), warnings);
             }
         }
 
@@ -447,19 +490,20 @@ public sealed partial class SetupTimelinesViewModel : ObservableObject, ITimelin
             Title = binding,
             Icon = TimelineLabels.Icon(source),
             Tint = "EditorHintBrush",
-            Note = PreviewEntity(binding),
             Height = BindingHeight,
             IsFolded = _folded.Contains(binding),
         };
         Rows.Add(header);
     }
 
-    private void AddLaneRow(TimelineLane lane)
+    private void AddLaneRow(TimelineLane lane, int index, LaneWarnings warnings)
     {
         string tint = TimelineLabels.Tint(lane.Kind);
         KitLane row = new() { Source = lane, Name = TimelineLabels.Lane(lane), Height = LaneHeight, Tint = tint };
-        foreach (TimelineClip clip in lane.Clips)
+        string laneWarning = WarnOfLane(lane);
+        for (int clipIndex = 0; clipIndex < lane.Clips.Count; clipIndex++)
         {
+            TimelineClip clip = lane.Clips[clipIndex];
             TimelineItem item = new()
             {
                 Source = new TimelineClipSource(lane, clip, null),
@@ -469,6 +513,7 @@ public sealed partial class SetupTimelinesViewModel : ObservableObject, ITimelin
                 Label = TimelineLabels.Title(clip),
                 CanResize = true,
                 IsSelected = clip == SelectedClip,
+                Warning = WarnOf(index, clipIndex, clip, laneWarning, warnings),
             };
             row.Items.Add(item);
         }
@@ -604,18 +649,106 @@ public sealed partial class SetupTimelinesViewModel : ObservableObject, ITimelin
         }
     }
 
+    /// <summary>
+    /// A new clip for the lane: a look or a reach goes to the reach of what the timeline is played toward, a reach with the stance's
+    /// limb, else the first the setup has a limbIk node for; a warp or an attach takes another binding.
+    /// </summary>
     private TimelineClip CreateClip(TimelineLane lane)
     {
         string other = File?.Bindings.Select(static binding => binding.Name).FirstOrDefault(name => name != lane.Binding) ?? "";
         return lane.Kind switch
         {
             TimelineLaneKind.Warp => new WarpClip { Target = new TimelinePlace { Binding = other } },
-            TimelineLaneKind.Look => new LookClip { Target = new TimelinePlace { Binding = other } },
-            TimelineLaneKind.Reach => new ReachClip { Target = new TimelinePlace { Binding = other } },
+            TimelineLaneKind.Look => new LookClip { Target = CreateReach(lane.Binding, other) },
+            TimelineLaneKind.Reach => new ReachClip { Limb = FindNewLimb(), Target = CreateReach(lane.Binding, other) },
             TimelineLaneKind.Attach => new AttachClip { Item = other },
             TimelineLaneKind.Sound => new SoundClip(),
             _ => new PlayClip(),
         };
+    }
+
+    /// <summary>The reach of the binding the timeline is played toward, else of <paramref name="other"/>, from a lane of <paramref name="binding"/>.</summary>
+    private TimelinePlace CreateReach(string binding, string other)
+    {
+        string target = File is { } file ? FindTarget(file, binding) ?? other : other;
+        string place = target.Length > 0 ? TimelinePlace.Reach : "";
+        return new TimelinePlace { Binding = target, Place = place };
+    }
+
+    private string FindNewLimb()
+    {
+        if (File?.Stance is { Limb.Length: > 0 } stance)
+        {
+            return stance.Limb;
+        }
+
+        return FindIkLimb();
+    }
+
+    /// <summary>What the setup reports its timeline can't do, without refusing it; nothing for a timeline it refuses, which the preview says.</summary>
+    private IReadOnlyList<TimelineProblem> FindProblems(TimelineFile file)
+    {
+        try
+        {
+            CompiledTimeline compiled = CompiledTimeline.Compile(Chosen, file, _setup.Scopes, _setup.Nodes);
+            return compiled.Problems;
+        }
+        catch (Exception exception) when (exception is InvalidDataException or KeyNotFoundException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>Why a look, a reach or a warp lane moves nothing in the preview: its binding's stand-in is not a character; else empty.</summary>
+    private string WarnOfLane(TimelineLane lane)
+    {
+        bool moves = lane.Kind is TimelineLaneKind.Look or TimelineLaneKind.Reach or TimelineLaneKind.Warp;
+        if (!moves || !_figuresKnown || PreviewEntity(lane.Binding) is not { } standIn || _figures.ContainsKey(lane.Binding))
+        {
+            return "";
+        }
+
+        return $"{standIn.Label} is not a character, so nothing on this lane moves it.";
+    }
+
+    /// <summary>Why the clip can do nothing: what the setup reports, its lane's warning, and a nested place its binding's stand-in lacks.</summary>
+    private string WarnOf(int lane, int clip, TimelineClip found, string laneWarning, LaneWarnings warnings)
+    {
+        List<string> reasons = [.. warnings.Problems.Where(problem => problem.Lane == lane && problem.Clip == clip).Select(static problem => problem.Text)];
+        if (laneWarning.Length > 0)
+        {
+            reasons.Add(laneWarning);
+        }
+
+        if (TargetOf(found) is { } place && IsShown && LacksPlace(place, warnings.Places))
+        {
+            string standIn = PreviewEntity(place.Binding)!.Label;
+            reasons.Add($"{standIn} has no {place.Place}, so the clip goes to its Reach.");
+        }
+
+        return string.Join('\n', reasons);
+    }
+
+    /// <summary>Whether the place names an entity nested under the binding's stand-in that it lacks; roles and joints are never lacked.</summary>
+    private bool LacksPlace(TimelinePlace place, Dictionary<string, IReadOnlyList<string>> places)
+    {
+        if (place.Place.Length == 0 || place.Place == TimelinePlace.Reach || place.Place == TimelinePlace.Stand || PreviewEntity(place.Binding) is null)
+        {
+            return false;
+        }
+
+        if (_figures.TryGetValue(place.Binding, out IReadOnlyList<string>? joints) && joints.Contains(place.Place))
+        {
+            return false;
+        }
+
+        if (!places.TryGetValue(place.Binding, out IReadOnlyList<string>? nested))
+        {
+            nested = FindPlaces(place.Binding);
+            places[place.Binding] = nested;
+        }
+
+        return !nested.Contains(place.Place);
     }
 
     private string MakeEventName()

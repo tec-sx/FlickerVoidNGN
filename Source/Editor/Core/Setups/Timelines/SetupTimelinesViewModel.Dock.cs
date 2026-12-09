@@ -32,13 +32,19 @@ public sealed partial class SetupTimelinesViewModel
         }
     }
 
-    /// <summary>Adds a timeline with a player and a lane playing into the setup's first scope, and opens it.</summary>
+    /// <summary>Adds a timeline with a player named after the setup's file (<c>Fox</c>) and a lane playing into its first scope, and opens it.</summary>
     public void AddTimeline()
     {
         string name = MakeName("Timeline", _setup.Timelines.Keys.ToHashSet(StringComparer.Ordinal));
+        string player = System.IO.Path.GetFileNameWithoutExtension(_path);
+        if (player.Length == 0)
+        {
+            player = "Player";
+        }
+
         TimelineFile timeline = new();
-        timeline.Bindings.Add(new TimelineBinding { Name = "Actor", Source = TimelineBindingSource.Player });
-        timeline.Lanes.Add(new TimelineLane { Binding = "Actor", Kind = TimelineLaneKind.Play, Scope = _setup.Scopes.FirstOrDefault() ?? "" });
+        timeline.Bindings.Add(new TimelineBinding { Name = player, Source = TimelineBindingSource.Player });
+        timeline.Lanes.Add(new TimelineLane { Binding = player, Kind = TimelineLaneKind.Play, Scope = _setup.Scopes.FirstOrDefault() ?? "" });
         _setup.Timelines[name] = timeline;
         OnPropertyChanged(nameof(Names));
         Open(name);

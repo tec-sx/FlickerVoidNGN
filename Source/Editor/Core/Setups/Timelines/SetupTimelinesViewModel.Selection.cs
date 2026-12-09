@@ -7,6 +7,7 @@ using FlickerVoid.Editor.Core.Data;
 using FlickerVoid.Editor.Core.Timelines;
 using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Graphs;
+using FlickerVoid.Engine.Animation.Graphs.Nodes;
 using FlickerVoid.Engine.Animation.Logic;
 using FlickerVoid.Engine.Animation.Timelines;
 using FlickerVoid.Engine.Gameplay.Tags;
@@ -22,7 +23,7 @@ namespace FlickerVoid.Editor.Core.Setups.Timelines;
 public sealed partial class SetupTimelinesViewModel
 {
     /// <summary>The clip's values the Clip tab shows apart from its form: its times and its target.</summary>
-    private static readonly string[] s_shownApart = ["start", "length", "blendIn", "blendOut", "curve", "target", "time", "joint", "channels"];
+    private static readonly string[] s_shownApart = ["start", "length", "blendIn", "blendOut", "curve", "target", "time", "joint", "channels", "limb", "turn"];
 
     private readonly Dictionary<string, TimelinePlace> _targets = new(StringComparer.Ordinal);
 
@@ -72,7 +73,10 @@ public sealed partial class SetupTimelinesViewModel
     /// <summary>Whether the selected clip goes to a place: a warp, a look or a reach.</summary>
     public bool HasTarget => TargetOf(SelectedClip) is not null;
 
-    /// <summary>The places the selected clip may go to: each binding's entity, its use point and the places on the entity it is shown with.</summary>
+    /// <summary>
+    /// The places the selected clip may go to: each binding's roles (its reach, where the stance stands, the entity itself), targets
+    /// first and the player last, then the joints of the bindings shown as characters, then the entities nested under the stand-ins.
+    /// </summary>
     [ObservableProperty]
     public partial IReadOnlyList<string> TargetChoices { get; private set; } = [];
 
@@ -98,6 +102,41 @@ public sealed partial class SetupTimelinesViewModel
     }
 
     public bool IsWarp => SelectedClip is WarpClip;
+
+    public bool IsReach => SelectedClip is ReachClip;
+
+    /// <summary>The limb the selected reach reaches with.</summary>
+    public string ReachLimb
+    {
+        get => (SelectedClip as ReachClip)?.Limb ?? "";
+        set
+        {
+            string limb = (value ?? "").Trim();
+            if (SelectedClip is ReachClip reach && value is not null && reach.Limb != limb)
+            {
+                reach.Limb = limb;
+                Changed();
+            }
+        }
+    }
+
+    /// <summary>Whether the selected reach turns the limb's end with its place, or keeps the end's own angle.</summary>
+    public bool Turn
+    {
+        get => (SelectedClip as ReachClip)?.Turn ?? false;
+        set
+        {
+            if (SelectedClip is ReachClip reach && reach.Turn != value)
+            {
+                reach.Turn = value;
+                Changed();
+            }
+        }
+    }
+
+    /// <summary>The limbs a reach may reach with: those the setup has a limbIk node for first, then the rest of the player's.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<string> LimbChoices { get; private set; } = [];
 
     /// <summary>The joint the selected warp bends, named as the skeleton names it; empty for the character's root.</summary>
     public string Joint
@@ -270,7 +309,119 @@ public sealed partial class SetupTimelinesViewModel
 
     public ObservableCollection<TimelineBindingRow> Bindings { get; } = [];
 
-    /// <summary>Adds a binding given by whoever starts the timeline.</summary>
+    /// <summary>The Bindings card's chosen row, whose name, source and what it takes are edited under the list.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBinding), nameof(BindingName), nameof(BindingSource), nameof(IsPlayerBinding), nameof(IsTargetBinding), nameof(IsNamedBinding), nameof(BindingAccepts), nameof(BindingEntity))]
+    public partial TimelineBindingRow? SelectedBinding { get; set; }
+
+    public bool HasBinding => SelectedBinding is not null;
+
+    /// <summary>The chosen binding's name; a new one, unless empty or taken, renames it in every lane, place, attach clip and the stance.</summary>
+    public string BindingName
+    {
+        get => SelectedBinding?.Name ?? "";
+        set
+        {
+            string name = (value ?? "").Trim();
+            if (SelectedBinding is not { } row || File is not { } file || name.Length == 0 || file.Bindings.Any(binding => binding.Name == name))
+            {
+                OnPropertyChanged();
+                return;
+            }
+
+            RenameBinding(file, row.Binding, name);
+        }
+    }
+
+    public TimelineBindingSource BindingSource
+    {
+        get => SelectedBinding?.Binding.Source ?? TimelineBindingSource.Named;
+        set
+        {
+            if (SelectedBinding is not { } row || row.Binding.Source == value)
+            {
+                return;
+            }
+
+            TimelineBinding binding = row.Binding;
+            binding.Source = value;
+            if (value != TimelineBindingSource.Target)
+            {
+                binding.Accepts = Tag.None;
+            }
+
+            if (value != TimelineBindingSource.Named)
+            {
+                binding.Entity = "";
+            }
+
+            BindingsEdited(binding);
+        }
+    }
+
+    public bool IsPlayerBinding
+    {
+        get => BindingSource == TimelineBindingSource.Player && HasBinding;
+        set => SetSource(value, TimelineBindingSource.Player);
+    }
+
+    public bool IsTargetBinding
+    {
+        get => BindingSource == TimelineBindingSource.Target && HasBinding;
+        set => SetSource(value, TimelineBindingSource.Target);
+    }
+
+    public bool IsNamedBinding
+    {
+        get => BindingSource == TimelineBindingSource.Named && HasBinding;
+        set => SetSource(value, TimelineBindingSource.Named);
+    }
+
+    /// <summary>The kind of interactable a target binding accepts (<c>Interactable.Door</c>); empty for any.</summary>
+    public string BindingAccepts
+    {
+        get => SelectedBinding?.Binding.Accepts.Name ?? "";
+        set
+        {
+            if (value is null || SelectedBinding is not { } row)
+            {
+                return;
+            }
+
+            string name = value.Trim();
+            if (row.Binding.Accepts.Name == name)
+            {
+                return;
+            }
+
+            row.Binding.Accepts = name.Length == 0 ? Tag.None : new Tag(name);
+            BindingsEdited(row.Binding);
+        }
+    }
+
+    /// <summary>The level's entity a named binding names.</summary>
+    public string BindingEntity
+    {
+        get => SelectedBinding?.Binding.Entity ?? "";
+        set
+        {
+            if (value is null || SelectedBinding is not { } row)
+            {
+                return;
+            }
+
+            string name = value.Trim();
+            if (row.Binding.Entity == name)
+            {
+                return;
+            }
+
+            row.Binding.Entity = name;
+            BindingsEdited(row.Binding);
+        }
+    }
+
+    /// <summary>Adds a binding: what the timeline is played toward when it has none, else an entity of the level found by name.</summary>
     public void AddBinding()
     {
         if (File is not { } file)
@@ -279,11 +430,11 @@ public sealed partial class SetupTimelinesViewModel
         }
 
         HashSet<string> taken = file.Bindings.Select(static binding => binding.Name).ToHashSet(StringComparer.Ordinal);
-        file.Bindings.Add(new TimelineBinding { Name = MakeName("Binding", taken), Source = TimelineBindingSource.Named });
-        ShowBindings();
-        ShowPreviewBindings();
-        ShowLanes();
-        Edited();
+        bool hasTarget = file.Bindings.Any(static binding => binding.Source == TimelineBindingSource.Target);
+        TimelineBindingSource source = hasTarget ? TimelineBindingSource.Named : TimelineBindingSource.Target;
+        TimelineBinding added = new() { Name = MakeName("Binding", taken), Source = source };
+        file.Bindings.Add(added);
+        BindingsEdited(added);
     }
 
     /// <summary>Makes the joint clicked on the stage the selected warp's, and stops picking.</summary>
@@ -328,10 +479,7 @@ public sealed partial class SetupTimelinesViewModel
         file.Lanes.RemoveAll(lane => lane.Binding == row.Binding.Name);
         Timeline.Select(null);
         SelectedLane = null;
-        ShowBindings();
-        ShowPreviewBindings();
-        ShowLanes();
-        Edited();
+        BindingsEdited(null);
     }
 
     private void HandleSelectionChanged()
@@ -384,6 +532,9 @@ public sealed partial class SetupTimelinesViewModel
         OnPropertyChanged(nameof(IsLinear));
         OnPropertyChanged(nameof(IsEase));
         OnPropertyChanged(nameof(IsWarp));
+        OnPropertyChanged(nameof(IsReach));
+        OnPropertyChanged(nameof(ReachLimb));
+        OnPropertyChanged(nameof(Turn));
         OnPropertyChanged(nameof(Joint));
         OnPropertyChanged(nameof(IsWarpPosition));
         OnPropertyChanged(nameof(IsWarpBoth));
@@ -422,13 +573,24 @@ public sealed partial class SetupTimelinesViewModel
             return;
         }
 
-        foreach (TimelineBinding binding in file.Bindings)
+        List<TimelineBinding> bindings = [.. file.Bindings.OrderBy(static binding => RankOf(binding.Source))];
+        foreach (TimelineBinding binding in bindings)
         {
-            AddTarget(binding.Name, "");
-            AddTarget(binding.Name, TimelinePlace.Reach);
-            string entity = PreviewEntity(binding.Name);
-            IReadOnlyList<string> places = entity.Length > 0 && _preview is not null ? _preview.FindPlaces(entity) : [];
-            foreach (string place in places)
+            AddRoles(file, binding);
+        }
+
+        foreach (TimelineBinding binding in bindings)
+        {
+            IReadOnlyList<string> joints = _figures.GetValueOrDefault(binding.Name) ?? [];
+            foreach (string joint in joints)
+            {
+                AddTarget(binding.Name, joint);
+            }
+        }
+
+        foreach (TimelineBinding binding in bindings)
+        {
+            foreach (string place in FindPlaces(binding.Name))
             {
                 AddTarget(binding.Name, place);
             }
@@ -441,10 +603,118 @@ public sealed partial class SetupTimelinesViewModel
         }
     }
 
+    /// <summary>Lists a binding's roles: its reach (but the player's), where the stance stands when it stands before it, and the entity itself.</summary>
+    private void AddRoles(TimelineFile file, TimelineBinding binding)
+    {
+        if (binding.Source != TimelineBindingSource.Player)
+        {
+            AddTarget(binding.Name, TimelinePlace.Reach);
+        }
+
+        if (file.Stance?.At.Binding == binding.Name)
+        {
+            AddTarget(binding.Name, TimelinePlace.Stand);
+        }
+
+        AddTarget(binding.Name, "");
+    }
+
+    /// <summary>Targets first, named entities next, the player last.</summary>
+    private static int RankOf(TimelineBindingSource source) => source switch
+    {
+        TimelineBindingSource.Target => 0,
+        TimelineBindingSource.Named => 1,
+        _ => 2,
+    };
+
+    /// <summary>The names of the entities nested under the binding's stand-in.</summary>
+    private IReadOnlyList<string> FindPlaces(string binding)
+    {
+        if (_preview is null || PreviewEntity(binding) is not { } entity)
+        {
+            return [];
+        }
+
+        return _preview.FindPlaces(entity);
+    }
+
     private void AddTarget(string binding, string place)
     {
         TimelinePlace target = new() { Binding = binding, Place = place };
         _targets.TryAdd(TimelineLabels.Target(target), target);
+    }
+
+    /// <summary>The limbs the setup has a limbIk node for, then the rest of the player's, in a new list only when they change.</summary>
+    private void ShowLimbs()
+    {
+        IEnumerable<string> reached = _setup.Nodes.OfType<LimbIkNode>().Select(static node => node.Limb).Where(static limb => limb.Length > 0);
+        string[] limbs = [.. reached.Concat(_limbs).Distinct(StringComparer.Ordinal)];
+        if (!LimbChoices.SequenceEqual(limbs, StringComparer.Ordinal))
+        {
+            LimbChoices = limbs;
+        }
+    }
+
+    /// <summary>Renames a binding in the timeline's bindings, lanes, places, attach clips, stance and stand-ins.</summary>
+    private void RenameBinding(TimelineFile file, TimelineBinding binding, string name)
+    {
+        string old = binding.Name;
+        binding.Name = name;
+        foreach (TimelineLane lane in file.Lanes)
+        {
+            if (lane.Binding == old)
+            {
+                lane.Binding = name;
+            }
+
+            foreach (TimelineClip clip in lane.Clips)
+            {
+                if (TargetOf(clip) is { } place && place.Binding == old)
+                {
+                    place.Binding = name;
+                }
+
+                if (clip is AttachClip attach && attach.Item == old)
+                {
+                    attach.Item = name;
+                }
+            }
+        }
+
+        if (file.Stance?.At is { } at && at.Binding == old)
+        {
+            at.Binding = name;
+        }
+
+        if (_folded.Remove(old))
+        {
+            _folded.Add(name);
+        }
+
+        if (_standIns.Get(_path, Chosen, old) is { } kept)
+        {
+            _standIns.Set(_path, Chosen, name, kept);
+        }
+
+        BindingsEdited(binding);
+    }
+
+    /// <summary>After the Bindings card changed the bindings: they, the preview's pickers and the lanes show anew, the binding chosen.</summary>
+    private void BindingsEdited(TimelineBinding? chosen)
+    {
+        ShowBindings();
+        SelectedBinding = Bindings.FirstOrDefault(row => row.Binding == chosen);
+        ShowPreviewBindings();
+        ShowLanes();
+        Edited();
+    }
+
+    private void SetSource(bool chosen, TimelineBindingSource source)
+    {
+        if (chosen)
+        {
+            BindingSource = source;
+        }
     }
 
     /// <summary>Shows the timeline's own values and the Clip tab's Timeline card.</summary>
@@ -452,6 +722,9 @@ public sealed partial class SetupTimelinesViewModel
     {
         OnPropertyChanged(nameof(LengthText));
         ShowChoices();
+        ShowStance();
+        ShowLimbs();
+        OnPropertyChanged(nameof(CanAddUse));
         OnPropertyChanged(nameof(Motion));
         OnPropertyChanged(nameof(IsReturn));
         OnPropertyChanged(nameof(IsHold));
@@ -491,11 +764,14 @@ public sealed partial class SetupTimelinesViewModel
         }
     }
 
+    /// <summary>Lists the timeline's bindings in the Bindings card, keeping the chosen one chosen.</summary>
     private void ShowBindings()
     {
+        TimelineBinding? chosen = SelectedBinding?.Binding;
         Bindings.Clear();
         if (File is not { } file)
         {
+            SelectedBinding = null;
             return;
         }
 
@@ -503,6 +779,8 @@ public sealed partial class SetupTimelinesViewModel
         {
             Bindings.Add(new TimelineBindingRow(binding));
         }
+
+        SelectedBinding = Bindings.FirstOrDefault(row => row.Binding == chosen);
     }
 
     /// <summary>After the Clip tab changed the selected clip or event: its lane shows it anew.</summary>

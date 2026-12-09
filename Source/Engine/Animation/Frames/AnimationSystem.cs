@@ -412,8 +412,8 @@ public sealed class AnimationSystem : ISystem<GameTime>
         return false;
     }
 
-    /// <summary>What the entity is as an interactable, as the game's interaction finds it, else its use point's kind.</summary>
-    private Tag FindKind(Entity entity)
+    /// <summary>What the entity is as an interactable, as the game's interaction finds it, else its use point's kind; none for neither.</summary>
+    public Tag FindKind(Entity entity)
     {
         if (Services?.GetService(typeof(InteractionSystem)) is InteractionSystem interaction)
         {

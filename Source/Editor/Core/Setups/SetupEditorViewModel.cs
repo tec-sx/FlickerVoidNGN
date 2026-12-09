@@ -39,6 +39,7 @@ public sealed partial class SetupEditorViewModel : ObservableObject
     /// <param name="types">The data types the setup's nodes are registered in; the animation module's own when none are given.</param>
     /// <param name="assets">The content's animation assets, which the Pose graph view reads blend spaces' axes and skeletons' masks from.</param>
     /// <param name="timelinePreview">Plays the Timelines view's timeline on the level's entities; none in tests of the views alone.</param>
+    /// <param name="standIns">Keeps the entities the Timelines view previews each binding with; kept only while the editor runs when none is given.</param>
     public SetupEditorViewModel(
         string path,
         PoseGraphFile setup,
@@ -51,7 +52,8 @@ public sealed partial class SetupEditorViewModel : ObservableObject
         Func<string, string>? describe = null,
         DataTypes? types = null,
         ISetupAssets? assets = null,
-        ITimelinePreview? timelinePreview = null)
+        ITimelinePreview? timelinePreview = null,
+        ITimelineStandIns? standIns = null)
     {
         Path = path;
         Title = System.IO.Path.GetFileName(path);
@@ -64,7 +66,7 @@ public sealed partial class SetupEditorViewModel : ObservableObject
         FindContentFiles? found = files is null ? null : (extensions, _, _) => files(extensions);
         DataTypes dataTypes = types ?? CreateTypes();
         Graph = new SetupGraphViewModel(setup, dataTypes, edited, found, assets);
-        Timelines = new SetupTimelinesViewModel(path, setup, edited, dataTypes, found, timelinePreview);
+        Timelines = new SetupTimelinesViewModel(path, setup, edited, dataTypes, found, timelinePreview, standIns);
         Timelines.StatusChanged += ShowTimelineStatus;
         Live = new SetupLiveViewModel(path, States, Parameters, characters, show);
         Live.Recorded += () =>

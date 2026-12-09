@@ -91,4 +91,19 @@ public sealed class EditorLayoutTests : IDisposable
         next.SideWidth.Should().Be(EditorLayout.MinimumSize);
         next.MusicDockHeight.Should().Be(EditorLayout.MinimumSize);
     }
+
+    [Fact]
+    public void KeepsTimelineStandIns()
+    {
+        EditorLayout layout = _builder.Build();
+
+        layout.SetStandIn("Fox.fvanim", "Use.Door", "Door", new TimelineStandIn { Entity = "Coaching Inn", Part = "storey.0.door.4" });
+        layout.SetStandIn("Fox.fvanim", "Use.PickUp", "Item", new TimelineStandIn { Entity = "Cellar Key" });
+
+        EditorLayout next = _builder.Build();
+        next.GetStandIn("Fox.fvanim", "Use.Door", "Door").Should().BeEquivalentTo(new TimelineStandIn { Entity = "Coaching Inn", Part = "storey.0.door.4" });
+        next.GetStandIn("Fox.fvanim", "Use.PickUp", "Item")!.Entity.Should().Be("Cellar Key");
+        next.GetStandIn("Fox.fvanim", "Use.PickUp", "Door").Should().BeNull();
+        next.GetStandIn("Innkeeper.fvanim", "Use.Door", "Door").Should().BeNull();
+    }
 }

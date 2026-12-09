@@ -22,4 +22,7 @@ public sealed class EditorLayoutFile
     public double MusicDockHeight { get; set; } = EditorLayout.DefaultMusicDockHeight;
 
     public int AudioBufferFrames { get; set; } = EditorLayout.DefaultAudioBufferFrames;
+
+    /// <summary>The Timelines view's stand-ins: by setup, timeline and binding, the entity each binding is previewed with.</summary>
+    public Dictionary<string, Dictionary<string, Dictionary<string, TimelineStandIn>>> TimelineStandIns { get; set; } = [];
 }

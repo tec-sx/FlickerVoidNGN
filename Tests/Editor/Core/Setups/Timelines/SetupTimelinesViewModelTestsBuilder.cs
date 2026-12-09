@@ -1,6 +1,7 @@
 using FlickerVoid.Editor.Core.Setups.Timelines;
 using FlickerVoid.Engine.Animation;
 using FlickerVoid.Engine.Animation.Graphs;
+using FlickerVoid.Engine.Animation.Graphs.Nodes;
 using FlickerVoid.Engine.Animation.Timelines;
 using FlickerVoid.Engine.Gameplay.Tags;
 using FlickerVoid.Engine.Runtime.Data;
@@ -10,13 +11,18 @@ namespace FlickerVoid.Editor.Core.Tests.Setups.Timelines;
 /// <summary>
 /// Builds the Timelines view of a humanoid setup as board 12 draws it, counting the edits it reports: Use.Door (the actor reaches
 /// for the handle and opens the door, warped to the use point and then the hand to the handle, looking at it and reaching for it,
-/// with its sounds and the use, as the door swings), four more Use timelines and two held Sit ones.
+/// with its sounds and the use, as the door swings in its own Swing scope), four more Use timelines and two held Sit ones; the
+/// stand-ins it previews with are kept in <see cref="StandIns"/>.
 /// </summary>
 internal sealed class SetupTimelinesViewModelTestsBuilder
 {
     public PoseGraphFile Setup { get; } = CreateSetup();
 
+    public const string Path = "Animations/Humanoid/Humanoid.fvanim";
+
     public FakeTimelinePreview Preview { get; } = new();
+
+    public FakeTimelineStandIns StandIns { get; } = new();
 
     public int Edits { get; private set; }
 
@@ -24,7 +30,14 @@ internal sealed class SetupTimelinesViewModelTestsBuilder
     {
         DataTypes types = new();
         types.AddPoseGraphTypes();
-        return new SetupTimelinesViewModel("Animations/Humanoid/Humanoid.fvanim", Setup, () => Edits++, types, preview: Preview);
+        return new SetupTimelinesViewModel(Path, Setup, () => Edits++, types, preview: Preview, standIns: StandIns);
+    }
+
+    /// <summary>The setup reaches with the limb by a limbIk node.</summary>
+    public SetupTimelinesViewModelTestsBuilder WithLimbIk(string limb)
+    {
+        Setup.Nodes.Add(new LimbIkNode { Id = $"reach {limb}", Limb = limb });
+        return this;
     }
 
     public TimelineFile Door => Setup.Timelines["Use.Door"];
@@ -66,7 +79,7 @@ internal sealed class SetupTimelinesViewModelTestsBuilder
         TimelineLane events = new() { Binding = "Actor", Kind = TimelineLaneKind.Events };
         events.Events.Add(new TimelineEvent { Name = "Sound.Door.Handle", Time = 0.9f });
         events.Events.Add(new TimelineEvent { Name = "Interact.Use", Time = 1.3f });
-        TimelineLane swing = new() { Binding = "Door", Kind = TimelineLaneKind.Play };
+        TimelineLane swing = new() { Binding = "Door", Kind = TimelineLaneKind.Play, Scope = "Swing" };
         swing.Clips.Add(new PlayClip { Plays = "Animations/Doors/Door_Swing.fvclip", Start = 1.3f, Length = 1.1f });
         TimelineLane opened = new() { Binding = "Door", Kind = TimelineLaneKind.Events };
         opened.Events.Add(new TimelineEvent { Name = "Door.Opened", Time = 2.2f });

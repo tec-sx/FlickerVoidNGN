@@ -1,0 +1,10 @@
+using FlickerVoid.Engine.Interaction;
+using FlickerVoid.Engine.Runtime.Loop;
+
+namespace FlickerVoid.Editor.Core.Tests.Scenes;
+
+/// <summary>A project's game module that adds interaction, as a game's does, so its levels may hold interactables and use points.</summary>
+internal sealed class TestInteractionModule : IGameModule
+{
+    public void Add(Game game) => game.AddInteraction();
+}
