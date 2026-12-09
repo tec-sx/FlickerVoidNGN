@@ -65,6 +65,7 @@ public sealed partial class SetupGraphViewModel : ObservableObject, ICanvasGraph
     private double _viewWidth;
     private double _viewHeight;
     private Func<GraphNode, string> _problems = static _ => "";
+    private Func<GraphNode, bool> _lit = static _ => false;
 
     /// <param name="setup">The setup file, edited in place.</param>
     /// <param name="types">The data types the setup's nodes are registered in.</param>
@@ -155,6 +156,10 @@ public sealed partial class SetupGraphViewModel : ObservableObject, ICanvasGraph
     public partial SetupGraphNode? Selected { get; private set; }
 
     public bool HasNode => Selected is not null;
+
+    /// <summary>The node under the pointer, or null.</summary>
+    [ObservableProperty]
+    public partial SetupGraphNode? Hovered { get; private set; }
 
     public string NodeTitle => Selected?.Title ?? "";
 
@@ -388,6 +393,7 @@ public sealed partial class SetupGraphViewModel : ObservableObject, ICanvasGraph
 
         Relink();
         added.Problem = _problems(added.Node);
+        added.IsLit = _lit(added.Node);
         Select(added);
         _edited();
         return added;
@@ -402,6 +408,22 @@ public sealed partial class SetupGraphViewModel : ObservableObject, ICanvasGraph
             node.Problem = problems(node.Node);
         }
     }
+
+    /// <summary>Lights the nodes the light falls on, and keeps lighting them as nodes come and go.</summary>
+    public void LightNodes(Func<GraphNode, bool> lit)
+    {
+        _lit = lit;
+        foreach (SetupGraphNode node in Nodes)
+        {
+            node.IsLit = lit(node.Node);
+        }
+    }
+
+    /// <summary>Takes the node at the canvas point as the one under the pointer, or none.</summary>
+    public void Hover(double x, double y) => Hovered = FindAt(x, y);
+
+    /// <summary>Takes the pointer off the graph.</summary>
+    public void Unhover() => Hovered = null;
 
     /// <summary>Adds a node of the type with its header's middle at the middle of the view, or below it, clear of the other nodes and the pinned pose, as a double-click in the Nodes dock does.</summary>
     public SetupGraphNode AddInView(string type)
@@ -690,6 +712,7 @@ public sealed partial class SetupGraphViewModel : ObservableObject, ICanvasGraph
         foreach (SetupGraphNode node in Nodes)
         {
             node.Problem = _problems(node.Node);
+            node.IsLit = _lit(node.Node);
         }
 
         SetupGraphNode? kept = selected is null ? null : Find(selected);
@@ -1103,6 +1126,7 @@ public sealed partial class SetupGraphViewModel : ObservableObject, ICanvasGraph
     {
         node.Retitle();
         node.Problem = _problems(node.Node);
+        node.IsLit = _lit(node.Node);
         IReadOnlyList<GraphPin> pins = GetPins(node.Node);
         if (pins.SequenceEqual(node.AllPins))
         {

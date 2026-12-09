@@ -88,6 +88,9 @@ public sealed partial class MainWindowViewModel
         document.Changed += ShowCharacterBody;
         document.Changed += PoseAtClipTime;
         Viewport.ShowCharacter(() => tool.Document.File, ReadPlantedFeet, () => ClipDock?.Time ?? 0, FocusCharacterOverlay);
+        Viewport.CharacterHovered -= LightCharacter;
+        Viewport.CharacterHovered += LightCharacter;
+        tool.Nodes.LitChanged += LightCharacterSetupNodes;
         ShowContext(CharacterTab);
         OutlinerTab = PartsTab;
         Viewport.Status = $"Making {path}. Escape goes back to the level.";
@@ -675,7 +678,11 @@ public sealed partial class MainWindowViewModel
         overlay.ShowsLook = ik && overlay.ShowsIkTargets;
         overlay.ChosenLimb = ik ? tool?.Ik.SelectedLimb?.Name : null;
         overlay.ChosenChain = jiggle ? tool?.Jiggle.Selected?.Name : null;
+        overlay.Light = tool?.Nodes.Lit;
     }
+
+    /// <summary>Lights what the pointer is over, in the setup's graph, on the Character tab and on the bones alike.</summary>
+    private void LightCharacter(CharacterLight? light) => Character?.Nodes.Light(light);
 
     /// <summary>Shows what the IK or the Jiggle panel edits over the character as the panel opens (boards 2 and 3).</summary>
     private void ShowPanelOverlay(CharacterToolViewModel tool)

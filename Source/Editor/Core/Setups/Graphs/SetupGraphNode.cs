@@ -111,6 +111,10 @@ public sealed partial class SetupGraphNode : ObservableObject
 
     public bool HasProblem => Problem.Length > 0;
 
+    /// <summary>Whether what the pointer is over beside the graph, such as a limb on the Character tab, lights this node.</summary>
+    [ObservableProperty]
+    public partial bool IsLit { get; set; }
+
     /// <summary>Its share of the graph's cost on the frame shown live, 0 to 1, for the Cost mode's bar.</summary>
     [ObservableProperty]
     public partial double CostShare { get; private set; }

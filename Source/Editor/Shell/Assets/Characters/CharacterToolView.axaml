@@ -16,7 +16,7 @@
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate DataType="characters:CharacterNodeLink">
-              <Button Classes="nodeLink" Classes.problem="{Binding HasProblem}" ToolTip.Tip="{Binding Tip}"
+              <Button Classes="nodeLink" Classes.problem="{Binding HasProblem}" Classes.lit="{Binding IsLit}" ToolTip.Tip="{Binding Tip}"
                       Command="{Binding $parent[ItemsControl].((characters:CharacterSectionNodes)DataContext).ChooseCommand}" CommandParameter="{Binding}">
                 <StackPanel Orientation="Horizontal" Spacing="4">
                   <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Network}" />
@@ -220,28 +220,38 @@
         <!-- IK (board 2) -->
         <Panel IsVisible="{Binding IsIk}">
         <StackPanel DataContext="{Binding Ik}" x:DataType="characters:CharacterIkViewModel">
-          <controls:PanelCard Actions="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Limbs}" Classes.unused="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Limbs.IsUnused}" Header="Limbs" Note="{Binding Limbs.Count}" Icon="{x:Static shell:LucideIcons.Limb}">
+          <controls:PanelCard Actions="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Limbs}" Classes.unused="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Limbs.IsUnused}" Classes.lit="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Limbs.IsLit}" PointerEntered="HandleSectionEntered" PointerExited="HandleSectionExited" Header="Limbs" Note="{Binding Limbs.Count}" Icon="{x:Static shell:LucideIcons.Limb}">
             <StackPanel>
               <ListBox Classes="partsTree" Tag="Limb" ItemsSource="{Binding Limbs}" SelectedItem="{Binding SelectedLimb}" DoubleTapped="HandleRowDoubleTapped">
                 <ListBox.ItemTemplate>
                   <DataTemplate x:DataType="characters:CharacterIkRow">
-                    <Grid ColumnDefinitions="88,*,Auto,Auto" ColumnSpacing="6">
-                      <Panel>
-                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                        <TextBox Classes="rowName" IsVisible="False" Margin="-4,0" KeyDown="HandleRowNameKeyDown" LostFocus="HandleRowNameLostFocus" />
-                      </Panel>
-                      <TextBlock Grid.Column="1" Text="{Binding Detail}" Classes="muted" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                      <TextBlock Grid.Column="2" Text="{Binding Note}" Classes="faint small" VerticalAlignment="Center" />
-                      <Button Grid.Column="3" Classes="icon small" Click="HandleRowMoreClick" ToolTip.Tip="More">
-                        <PathIcon Data="{x:Static shell:LucideIcons.More}" />
-                        <Button.Flyout>
-                          <MenuFlyout Placement="BottomEdgeAlignedRight">
-                            <MenuItem Header="Rename" Click="HandleRowRenameClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Rename}" /></MenuItem.Icon></MenuItem>
-                            <MenuItem Header="Delete" Classes="warning" Click="HandleRowDeleteClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon></MenuItem>
-                          </MenuFlyout>
-                        </Button.Flyout>
-                      </Button>
-                    </Grid>
+                    <Panel Background="Transparent" PointerEntered="HandleRowEntered" PointerExited="HandleRowExited">
+                      <Border Classes="litRow">
+                        <Border.IsVisible>
+                          <MultiBinding Converter="{x:Static characters:CharacterLitRows.Named}">
+                            <Binding Path="Name" />
+                            <Binding Path="$parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Limbs.Light" />
+                          </MultiBinding>
+                        </Border.IsVisible>
+                      </Border>
+                      <Grid ColumnDefinitions="88,*,Auto,Auto" ColumnSpacing="6">
+                        <Panel>
+                          <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                          <TextBox Classes="rowName" IsVisible="False" Margin="-4,0" KeyDown="HandleRowNameKeyDown" LostFocus="HandleRowNameLostFocus" />
+                        </Panel>
+                        <TextBlock Grid.Column="1" Text="{Binding Detail}" Classes="muted" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="2" Text="{Binding Note}" Classes="faint small" VerticalAlignment="Center" />
+                        <Button Grid.Column="3" Classes="icon small" Click="HandleRowMoreClick" ToolTip.Tip="More">
+                          <PathIcon Data="{x:Static shell:LucideIcons.More}" />
+                          <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                              <MenuItem Header="Rename" Click="HandleRowRenameClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Rename}" /></MenuItem.Icon></MenuItem>
+                              <MenuItem Header="Delete" Classes="warning" Click="HandleRowDeleteClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon></MenuItem>
+                            </MenuFlyout>
+                          </Button.Flyout>
+                        </Button>
+                      </Grid>
+                    </Panel>
                   </DataTemplate>
                 </ListBox.ItemTemplate>
               </ListBox>
@@ -322,7 +332,7 @@
               </Button>
             </StackPanel>
           </controls:PanelCard>
-          <controls:PanelCard Actions="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Look}" Classes.unused="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Look.IsUnused}" Header="Look" Icon="{x:Static shell:LucideIcons.Eye}" ShowsMenu="False">
+          <controls:PanelCard Actions="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Look}" Classes.unused="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Look.IsUnused}" Classes.lit="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Look.IsLit}" PointerEntered="HandleSectionEntered" PointerExited="HandleSectionExited" Header="Look" Icon="{x:Static shell:LucideIcons.Eye}" ShowsMenu="False">
             <StackPanel>
               <controls:PanelRow Label="Limits">
                 <controls:PanelRow.IsChanged>
@@ -385,7 +395,7 @@
               </Button>
             </StackPanel>
           </controls:PanelCard>
-          <controls:PanelCard Actions="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Feet}" Classes.unused="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Feet.IsUnused}" Header="Feet" Icon="{x:Static shell:LucideIcons.Walk}" ShowsMenu="False">
+          <controls:PanelCard Actions="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Feet}" Classes.unused="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Feet.IsUnused}" Classes.lit="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Feet.IsLit}" PointerEntered="HandleSectionEntered" PointerExited="HandleSectionExited" Header="Feet" Icon="{x:Static shell:LucideIcons.Walk}" ShowsMenu="False">
             <controls:Prerequisite IsMet="{Binding HasLimbs}" Missing="No limbs" Action="Add limb" Command="{Binding AddLimbCommand}">
             <StackPanel>
               <controls:PanelRow Label="Left" IsChanged="{Binding IsFeetLeftChanged}">
@@ -417,28 +427,38 @@
         <!-- Jiggle (board 3) -->
         <Panel IsVisible="{Binding IsJiggle}">
         <StackPanel DataContext="{Binding Jiggle}" x:DataType="characters:CharacterJiggleViewModel">
-          <controls:PanelCard Actions="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Chains}" Classes.unused="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Chains.IsUnused}" Header="Chains" Note="{Binding Chains.Count}" Icon="{x:Static shell:LucideIcons.Wind}">
+          <controls:PanelCard Actions="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Chains}" Classes.unused="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Chains.IsUnused}" Classes.lit="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Chains.IsLit}" PointerEntered="HandleSectionEntered" PointerExited="HandleSectionExited" Header="Chains" Note="{Binding Chains.Count}" Icon="{x:Static shell:LucideIcons.Wind}">
             <StackPanel>
               <ListBox Classes="partsTree" Tag="Chain" ItemsSource="{Binding Chains}" SelectedItem="{Binding Selected}" DoubleTapped="HandleRowDoubleTapped">
                 <ListBox.ItemTemplate>
                   <DataTemplate x:DataType="characters:CharacterIkRow">
-                    <Grid ColumnDefinitions="88,*,Auto,Auto" ColumnSpacing="6">
-                      <Panel>
-                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                        <TextBox Classes="rowName" IsVisible="False" Margin="-4,0" KeyDown="HandleRowNameKeyDown" LostFocus="HandleRowNameLostFocus" />
-                      </Panel>
-                      <TextBlock Grid.Column="1" Text="{Binding Detail}" Classes="muted" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="2" Text="{Binding Note}" Classes="faint small" VerticalAlignment="Center" />
-                      <Button Grid.Column="3" Classes="icon small" Click="HandleRowMoreClick" ToolTip.Tip="More">
-                        <PathIcon Data="{x:Static shell:LucideIcons.More}" />
-                        <Button.Flyout>
-                          <MenuFlyout Placement="BottomEdgeAlignedRight">
-                            <MenuItem Header="Rename" Click="HandleRowRenameClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Rename}" /></MenuItem.Icon></MenuItem>
-                            <MenuItem Header="Delete" Classes="warning" Click="HandleRowDeleteClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon></MenuItem>
-                          </MenuFlyout>
-                        </Button.Flyout>
-                      </Button>
-                    </Grid>
+                    <Panel Background="Transparent" PointerEntered="HandleRowEntered" PointerExited="HandleRowExited">
+                      <Border Classes="litRow">
+                        <Border.IsVisible>
+                          <MultiBinding Converter="{x:Static characters:CharacterLitRows.Named}">
+                            <Binding Path="Name" />
+                            <Binding Path="$parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Chains.Light" />
+                          </MultiBinding>
+                        </Border.IsVisible>
+                      </Border>
+                      <Grid ColumnDefinitions="88,*,Auto,Auto" ColumnSpacing="6">
+                        <Panel>
+                          <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                          <TextBox Classes="rowName" IsVisible="False" Margin="-4,0" KeyDown="HandleRowNameKeyDown" LostFocus="HandleRowNameLostFocus" />
+                        </Panel>
+                        <TextBlock Grid.Column="1" Text="{Binding Detail}" Classes="muted" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="2" Text="{Binding Note}" Classes="faint small" VerticalAlignment="Center" />
+                        <Button Grid.Column="3" Classes="icon small" Click="HandleRowMoreClick" ToolTip.Tip="More">
+                          <PathIcon Data="{x:Static shell:LucideIcons.More}" />
+                          <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                              <MenuItem Header="Rename" Click="HandleRowRenameClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Rename}" /></MenuItem.Icon></MenuItem>
+                              <MenuItem Header="Delete" Classes="warning" Click="HandleRowDeleteClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon></MenuItem>
+                            </MenuFlyout>
+                          </Button.Flyout>
+                        </Button>
+                      </Grid>
+                    </Panel>
                   </DataTemplate>
                 </ListBox.ItemTemplate>
               </ListBox>
@@ -716,15 +736,25 @@
         <!-- Impulses -->
         <Panel IsVisible="{Binding IsImpulses}">
         <StackPanel DataContext="{Binding Impulses}" x:DataType="characters:CharacterImpulsesViewModel">
-          <controls:PanelCard Actions="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Impulses}" Classes.unused="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Impulses.IsUnused}" Header="Impulses" Note="{Binding Rows.Count}" Icon="{x:Static shell:LucideIcons.Zap}">
+          <controls:PanelCard Actions="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Impulses}" Classes.unused="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Impulses.IsUnused}" Classes.lit="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Impulses.IsLit}" PointerEntered="HandleSectionEntered" PointerExited="HandleSectionExited" Header="Impulses" Note="{Binding Rows.Count}" Icon="{x:Static shell:LucideIcons.Zap}">
             <StackPanel>
               <ListBox Classes="partsTree" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}">
                 <ListBox.ItemTemplate>
                   <DataTemplate x:DataType="characters:CharacterImpulseRow">
-                    <DockPanel>
-                      <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Classes="faint small" VerticalAlignment="Center" />
-                      <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                    </DockPanel>
+                    <Panel Background="Transparent" PointerEntered="HandleRowEntered" PointerExited="HandleRowExited">
+                      <Border Classes="litRow">
+                        <Border.IsVisible>
+                          <MultiBinding Converter="{x:Static characters:CharacterLitRows.Named}">
+                            <Binding Path="Name" />
+                            <Binding Path="$parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Impulses.Light" />
+                          </MultiBinding>
+                        </Border.IsVisible>
+                      </Border>
+                      <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Classes="faint small" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                      </DockPanel>
+                    </Panel>
                   </DataTemplate>
                 </ListBox.ItemTemplate>
               </ListBox>

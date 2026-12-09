@@ -23,6 +23,10 @@
     <Style Selector="Border.graphNode.selected">
       <Setter Property="BorderBrush" Value="{StaticResource EditorAccentBrush}" />
     </Style>
+    <Style Selector="Border.graphNode.lit">
+      <Setter Property="BorderBrush" Value="{StaticResource EditorAccentBrush}" />
+      <Setter Property="BoxShadow" Value="{StaticResource EditorLitGlow}" />
+    </Style>
     <Style Selector="Border.pin">
       <Setter Property="Width" Value="9" />
       <Setter Property="Height" Value="9" />
@@ -123,7 +127,7 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="graphs:SetupGraphNode">
                 <Border Classes="flowNode graphNode" Classes.selected="{Binding IsSelected}" Classes.idle="{Binding IsIdle}"
-                        Classes.watched="{Binding IsWatched}" Classes.problem="{Binding HasProblem}" Width="196" Height="{Binding Height}">
+                        Classes.watched="{Binding IsWatched}" Classes.problem="{Binding HasProblem}" Classes.lit="{Binding IsLit}" Width="196" Height="{Binding Height}">
                   <Panel>
                     <DockPanel>
                       <Border DockPanel.Dock="Top" Classes="flowHeader" Height="26" Background="{Binding Kind, Converter={x:Static shellflows:FlowNodeBrushes.Header}}">

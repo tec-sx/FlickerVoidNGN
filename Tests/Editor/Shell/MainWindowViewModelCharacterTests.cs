@@ -5,6 +5,7 @@ using Arch.Core;
 
 using FlickerVoid.Editor.Assets;
 using FlickerVoid.Editor.Assets.Characters;
+using FlickerVoid.Editor.Core.Characters;
 using FlickerVoid.Editor.Core.Setups;
 using FlickerVoid.Editor.Core.Setups.Graphs;
 using FlickerVoid.Editor.Viewports;
@@ -127,6 +128,40 @@ public sealed class MainWindowViewModelCharacterTests : IDisposable
         shown.Graph.View.OffsetX.Should().Be(80);
         ViewModel.SideTab.Should().Be(side, "the undo keeps the side's tab");
         Tool.Nodes.Feet.IsUnused.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ANodeUnderThePointerLightsItselfAndTheSectionAndChainItReads()
+    {
+        Tool.Explorer.Selected = Tool.Explorer.Items.Single(static item => item.Name == "Hero");
+        SetupGraphViewModel graph = ViewModel.CharacterSetup!.Graph;
+        SetupGraphNode tail = graph.Find("Tail")!;
+
+        graph.Hover(tail.X + 4, tail.Y + 4);
+        CharacterLight? lit = Tool.Nodes.Lit;
+        bool chains = Tool.Nodes.Chains.IsLit;
+        bool look = graph.Find("Look")!.IsLit;
+        bool self = tail.IsLit;
+        graph.Unhover();
+
+        lit.Should().Be(new CharacterLight(CharacterSetupSection.Chains, ["Tail"]));
+        chains.Should().BeTrue();
+        self.Should().BeTrue();
+        look.Should().BeFalse();
+        Tool.Nodes.Lit.Should().BeNull();
+        tail.IsLit.Should().BeFalse();
+    }
+
+    [Fact]
+    public void ASectionUnderThePointerLightsTheNodesReadingIt()
+    {
+        Tool.Explorer.Selected = Tool.Explorer.Items.Single(static item => item.Name == "Hero");
+        SetupGraphViewModel graph = ViewModel.CharacterSetup!.Graph;
+
+        Tool.Nodes.Light(new CharacterLight(CharacterSetupSection.Look, []));
+
+        graph.Find("Look")!.IsLit.Should().BeTrue();
+        graph.Find("Tail")!.IsLit.Should().BeFalse();
     }
 
     [Fact]

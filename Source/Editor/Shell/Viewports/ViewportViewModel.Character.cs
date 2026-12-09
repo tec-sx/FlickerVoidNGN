@@ -29,6 +29,7 @@ public sealed partial class ViewportViewModel
     private Func<CharacterFeetPlanted>? _characterFeet;
     private Func<double>? _characterTime;
     private Action<CharacterOverlay>? _characterFocus;
+    private string? _hoveredJoint;
 
     /// <summary>How far the view is moved, in pixels, to keep the character clear of the blend space's graph.</summary>
     private float _graphShift;
@@ -87,6 +88,9 @@ public sealed partial class ViewportViewModel
         }
     }
 
+    /// <summary>Told what the joint the pointer comes near belongs to, such as a limb, or null as it leaves the joints.</summary>
+    public event Action<CharacterLight?>? CharacterHovered;
+
     /// <summary>Whether a click on one of the character's joints picks it for a joint row, as the row's crosshair asked.</summary>
     public bool IsPickingJoint => _jointPicked is not null;
 
@@ -127,6 +131,7 @@ public sealed partial class ViewportViewModel
     public void HideCharacter()
     {
         PickJoint(null);
+        UnhoverCharacter();
         HideCompare();
         _characterFile = null;
         _characterFeet = null;
@@ -187,9 +192,48 @@ public sealed partial class ViewportViewModel
         return true;
     }
 
-    /// <summary>The name of the character's joint drawn nearest the pixel, within <see cref="JointReach"/>; null when none is that near.</summary>
-    private string? FindJoint(Vector2 pixel, int width, int height)
+    /// <summary>Tells what the joint nearest the pointer belongs to, as the pointer comes near another joint or leaves them.</summary>
+    private void HoverCharacter(Vector2 pixel, int width, int height)
     {
+        if (_characterFile is not { } file)
+        {
+            return;
+        }
+
+        string? joint = FindJoint(pixel, width, height, out Skeleton? skeleton);
+        if (joint == _hoveredJoint)
+        {
+            return;
+        }
+
+        _hoveredJoint = joint;
+        CharacterLight? light = null;
+        if (joint is not null && skeleton is not null)
+        {
+            CharacterFile shown = file();
+            light = CharacterLights.FindAt(shown, skeleton, joint);
+        }
+
+        CharacterHovered?.Invoke(light);
+    }
+
+    private void UnhoverCharacter()
+    {
+        if (_hoveredJoint is null)
+        {
+            return;
+        }
+
+        _hoveredJoint = null;
+        CharacterHovered?.Invoke(null);
+    }
+
+    private string? FindJoint(Vector2 pixel, int width, int height) => FindJoint(pixel, width, height, out _);
+
+    /// <summary>The name of the character's joint drawn nearest the pixel, within <see cref="JointReach"/>; null when none is that near.</summary>
+    private string? FindJoint(Vector2 pixel, int width, int height, out Skeleton? found)
+    {
+        found = null;
         World world = Scene.Game.World;
         AnimationSystem? animation = Scene.Game.Services.GetService<AnimationSystem>();
         if (Creator is not { } creator || animation is null || !world.TryGet(creator.Root, out Transform place))
@@ -217,7 +261,13 @@ public sealed partial class ViewportViewModel
             }
         }
 
-        return nearest >= 0 ? skeleton.Names[nearest] : null;
+        if (nearest < 0)
+        {
+            return null;
+        }
+
+        found = skeleton;
+        return skeleton.Names[nearest];
     }
 
     private void HandleCharacterOverlayChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)

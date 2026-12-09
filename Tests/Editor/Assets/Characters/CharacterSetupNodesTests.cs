@@ -1,4 +1,5 @@
 using FlickerVoid.Editor.Assets.Characters;
+using FlickerVoid.Editor.Core.Characters;
 using FlickerVoid.Engine.Animation.Characters;
 using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Animation.Graphs.Nodes;
@@ -112,6 +113,72 @@ public sealed class CharacterSetupNodesTests : IDisposable
 
         nodes.Chains.Links[0].Problem.Should().Be("No chain Tail");
         nodes.Chains.Links[0].HasProblem.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ANodesLightIsItsSectionAndTheLimbsOrChainsItNames()
+    {
+        CharacterSetupNodes.FindLight(new LimbIkNode { Limb = "Arm.Right" }).Should().Be(new CharacterLight(CharacterSetupSection.Limbs, ["Arm.Right"]));
+        CharacterSetupNodes.FindLight(new LocomotionStyleNode()).Should().Be(new CharacterLight(CharacterSetupSection.Limbs, ["Arm.Left", "Arm.Right"]));
+        CharacterSetupNodes.FindLight(new JiggleNode { Chain = "Tail" }).Should().Be(new CharacterLight(CharacterSetupSection.Chains, ["Tail"]));
+        CharacterSetupNodes.FindLight(new LookNode()).Should().Be(new CharacterLight(CharacterSetupSection.Look, []));
+        CharacterSetupNodes.FindLight(new OutputNode()).Should().BeNull();
+    }
+
+    [Fact]
+    public void LightingALimbLightsItsSectionTheNodesNamingItAndNoOthers()
+    {
+        CharacterSetupNodes nodes = _builder.WithHumanoidAndHero().OpenTool(Hero).Nodes;
+        LimbIkNode paw = new() { Id = "Paw", Limb = "Arm.Right" };
+        LimbIkNode hand = new() { Id = "Hand", Limb = "Arm.Left" };
+        LookNode look = new() { Id = "Look" };
+        nodes.Show([paw, hand, look]);
+        int told = 0;
+        nodes.LitChanged += () => told++;
+
+        nodes.Light(new CharacterLight(CharacterSetupSection.Limbs, ["Arm.Right"]));
+
+        told.Should().Be(1);
+        nodes.Limbs.IsLit.Should().BeTrue();
+        nodes.Look.IsLit.Should().BeFalse();
+        nodes.Limbs.Links.Select(static link => link.IsLit).Should().Equal(true, false);
+        nodes.IsLit(paw).Should().BeTrue();
+        nodes.IsLit(hand).Should().BeFalse();
+        nodes.IsLit(look).Should().BeFalse();
+    }
+
+    [Fact]
+    public void LightingAWholeSectionLightsEveryNodeReadingIt()
+    {
+        CharacterSetupNodes nodes = _builder.WithHumanoidAndHero().OpenTool(Hero).Nodes;
+        LimbIkNode paw = new() { Id = "Paw", Limb = "Arm.Right" };
+        LocomotionStyleNode style = new() { Id = "Style" };
+        nodes.Show([paw, style]);
+
+        nodes.Light(new CharacterLight(CharacterSetupSection.Limbs, []));
+
+        nodes.IsLit(paw).Should().BeTrue();
+        nodes.IsLit(style).Should().BeTrue();
+        nodes.Limbs.Links.Should().OnlyContain(static link => link.IsLit);
+    }
+
+    [Fact]
+    public void LightingTheSameAgainTellsNothingAndNoneTakesTheLightAway()
+    {
+        CharacterSetupNodes nodes = _builder.WithHumanoidAndHero().OpenTool(Hero).Nodes;
+        LookNode look = new() { Id = "Look" };
+        nodes.Show([look]);
+        nodes.Light(new CharacterLight(CharacterSetupSection.Look, []));
+        int told = 0;
+        nodes.LitChanged += () => told++;
+
+        nodes.Light(new CharacterLight(CharacterSetupSection.Look, []));
+        nodes.Light(null);
+
+        told.Should().Be(1);
+        nodes.Lit.Should().BeNull();
+        nodes.Look.IsLit.Should().BeFalse();
+        nodes.IsLit(look).Should().BeFalse();
     }
 
     public void Dispose() => _builder.Dispose();

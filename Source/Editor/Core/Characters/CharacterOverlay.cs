@@ -84,6 +84,9 @@ public sealed partial class CharacterOverlay : ObservableObject
     /// <summary>The jiggle chain chosen in the Jiggle panel, drawn over the others and named; null for none.</summary>
     public string? ChosenChain { get; set; }
 
+    /// <summary>What the pointer is over in the Character Tool, whose bones are drawn lit and named; null for nothing.</summary>
+    public CharacterLight? Light { get; set; }
+
     /// <summary>The levels of detail the viewport can force, Auto first (by size on screen).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Preview))]
@@ -196,6 +199,38 @@ public sealed partial class CharacterOverlay : ObservableObject
         {
             DrawBounds(overlay, file, skeleton, points);
         }
+
+        if (Light is { } light)
+        {
+            DrawLight(overlay, file, skeleton, points, light);
+        }
+    }
+
+    /// <summary>The lit joints' bones thick in the accent, each joint marked, named after what lit them beside their middle.</summary>
+    private void DrawLight(OverlayBuilder overlay, CharacterFile file, Skeleton skeleton, Vector3[] points, CharacterLight light)
+    {
+        IReadOnlyList<int> joints = CharacterLights.FindJoints(light, file, skeleton);
+        List<int> drawn = [.. joints.Where(joint => joint < points.Length)];
+        if (drawn.Count == 0)
+        {
+            return;
+        }
+
+        HashSet<int> lit = [.. drawn];
+        foreach (int joint in drawn)
+        {
+            int parent = skeleton.Parents[joint];
+            if (parent >= 0 && lit.Contains(parent))
+            {
+                overlay.AddLine(points[parent], points[joint], AccentColor, OverlayLines.Handle);
+            }
+
+            overlay.AddHandle(points[joint], EndPixels, AccentColor, AccentColor);
+        }
+
+        string name = light.Names.Count > 0 ? string.Join(", ", light.Names) : light.Section.ToString();
+        Vector3 middle = FindMiddle(drawn, points);
+        _labels.Add(new CharacterLabel(middle, name, CharacterLabelKind.Limb, ""));
     }
 
     /// <summary>
@@ -378,7 +413,7 @@ public sealed partial class CharacterOverlay : ObservableObject
     /// <summary>The chosen limb's bones from its root to its end in the accent, its ends marked, named with its solver beside its middle.</summary>
     private void DrawLimb(OverlayBuilder overlay, Skeleton skeleton, Vector3[] points, string name, CharacterLimb limb)
     {
-        List<int> chain = FindChain(skeleton, limb.Root, limb.End);
+        List<int> chain = CharacterLights.FindChain(skeleton, limb.Root, limb.End);
         if (chain.Count == 0 || chain[^1] >= points.Length)
         {
             return;
@@ -393,27 +428,6 @@ public sealed partial class CharacterOverlay : ObservableObject
         overlay.AddHandle(points[chain[^1]], EndPixels, AccentColor, AccentColor);
         Vector3 middle = FindMiddle(chain, points);
         _labels.Add(new CharacterLabel(middle, name, CharacterLabelKind.Limb, DescribeSolver(limb.Solver)));
-    }
-
-    /// <summary>The joints from the root down to the end, in that order; empty when the end does not hang under the root.</summary>
-    private static List<int> FindChain(Skeleton skeleton, string root, string end)
-    {
-        List<int> chain = [];
-        int top = skeleton.Find(root);
-        int joint = skeleton.Find(end);
-        while (joint >= 0)
-        {
-            chain.Add(joint);
-            if (joint == top)
-            {
-                chain.Reverse();
-                return chain;
-            }
-
-            joint = skeleton.Parents[joint];
-        }
-
-        return [];
     }
 
     /// <summary>The chain's middle joint, or halfway between its two middle joints.</summary>

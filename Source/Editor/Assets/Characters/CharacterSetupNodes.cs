@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
+using FlickerVoid.Editor.Core.Characters;
 using FlickerVoid.Engine.Animation.Characters;
 using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Animation.Graphs.Nodes;
@@ -36,7 +37,13 @@ public sealed partial class CharacterSetupNodes : ObservableObject
     /// <summary>Told the type of a node to add to the setup, with what fills its settings.</summary>
     public event Action<string, Action<GraphNode>?>? Adding;
 
+    /// <summary>Told when what is lit changed.</summary>
+    public event Action? LitChanged;
+
     public bool HasSetup => _nodes is not null;
+
+    /// <summary>What the pointer is over, lit in the graph, on the sections and on the bones; null for nothing.</summary>
+    public CharacterLight? Lit { get; private set; }
 
     public CharacterSectionNodes Limbs { get; }
 
@@ -81,6 +88,49 @@ public sealed partial class CharacterSetupNodes : ObservableObject
         ImpulseNode => CharacterSetupSection.Impulses,
         _ => null,
     };
+
+    /// <summary>The section the node reads and the limbs or chains of it the node names; null for a node reading none.</summary>
+    public static CharacterLight? FindLight(GraphNode node)
+    {
+        if (FindSection(node) is not { } section)
+        {
+            return null;
+        }
+
+        string[] names = node switch
+        {
+            LimbIkNode limbIk => [limbIk.Limb],
+            LocomotionStyleNode style => [style.LeftArm, style.RightArm],
+            JiggleNode jiggle => [jiggle.Chain],
+            _ => [],
+        };
+        return new CharacterLight(section, names);
+    }
+
+    /// <summary>Lights what the pointer is over, or nothing.</summary>
+    public void Light(CharacterLight? light)
+    {
+        if (Equals(light, Lit))
+        {
+            return;
+        }
+
+        Lit = light;
+        Refresh();
+        OnPropertyChanged(nameof(Lit));
+        LitChanged?.Invoke();
+    }
+
+    /// <summary>Whether the light falls on the node: it reads the lit section and names what is lit, or the whole section is lit.</summary>
+    public bool IsLit(GraphNode node)
+    {
+        if (Lit is not { } light || FindLight(node) is not { } own || own.Section != light.Section)
+        {
+            return false;
+        }
+
+        return own.Names.Count == 0 || own.Names.Any(light.Covers);
+    }
 
     /// <summary>Shows the setup's nodes on the sections they read.</summary>
     public void Show(IReadOnlyList<GraphNode> nodes)
@@ -145,7 +195,8 @@ public sealed partial class CharacterSetupNodes : ObservableObject
             }
 
             string problem = FindMissing(node, _document.File);
-            CharacterNodeLink link = new(node.Id, problem);
+            bool lit = IsLit(node);
+            CharacterNodeLink link = new(node.Id, problem, lit);
             if (!links.TryGetValue(section, out List<CharacterNodeLink>? list))
             {
                 list = [];
@@ -158,7 +209,7 @@ public sealed partial class CharacterSetupNodes : ObservableObject
         foreach (CharacterSectionNodes shown in (CharacterSectionNodes[])[Limbs, Look, Feet, Chains, Impulses])
         {
             IReadOnlyList<CharacterNodeLink> found = links.GetValueOrDefault(shown.Section) ?? [];
-            shown.Show(HasSetup, found);
+            shown.Show(HasSetup, found, Lit);
         }
 
         OnPropertyChanged(nameof(HasSetup));

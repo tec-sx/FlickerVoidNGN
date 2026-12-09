@@ -7,6 +7,8 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
+using FlickerVoid.Editor.Controls;
+using FlickerVoid.Editor.Core.Characters;
 using FlickerVoid.Editor.Viewports;
 
 namespace FlickerVoid.Editor.Assets.Characters;
@@ -226,6 +228,52 @@ public sealed partial class CharacterToolView : UserControl
         }
 
         _removeChainJoint.IsEnabled = _removeChainJoint.Items.Count > 0;
+    }
+
+    /// <summary>A section under the pointer lights its nodes in the setup's graph and its bones.</summary>
+    private void HandleSectionEntered(object? sender, PointerEventArgs e)
+    {
+        // A row the pointer entered with it is told first and keeps its narrower light.
+        if (sender is PanelCard { Actions: CharacterSectionNodes section } && Tool?.Nodes.Lit?.Section != section.Section)
+        {
+            LightSection(section, []);
+        }
+    }
+
+    private void HandleSectionExited(object? sender, PointerEventArgs e) => Tool?.Nodes.Light(null);
+
+    /// <summary>A limb, chain or impulse under the pointer lights the nodes naming it and its bones.</summary>
+    private void HandleRowEntered(object? sender, PointerEventArgs e)
+    {
+        if (sender is not Control { DataContext: { } row } control || control.FindAncestorOfType<PanelCard>() is not { Actions: CharacterSectionNodes section })
+        {
+            return;
+        }
+
+        string? name = row switch
+        {
+            CharacterIkRow limb => limb.Name,
+            CharacterImpulseRow impulse => impulse.Name,
+            _ => null,
+        };
+        if (name is not null)
+        {
+            LightSection(section, [name]);
+        }
+    }
+
+    private void HandleRowExited(object? sender, PointerEventArgs e)
+    {
+        if (sender is Control control && control.FindAncestorOfType<PanelCard>() is { Actions: CharacterSectionNodes section })
+        {
+            LightSection(section, []);
+        }
+    }
+
+    private void LightSection(CharacterSectionNodes section, string[] names)
+    {
+        CharacterLight light = new(section.Section, names);
+        Tool?.Nodes.Light(light);
     }
 
     /// <summary>Chooses the row whose More button was clicked, which its menu then acts on.</summary>

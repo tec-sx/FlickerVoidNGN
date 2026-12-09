@@ -374,4 +374,30 @@ public sealed class SetupGraphViewModelTests
 
         told.Should().Be(2);
     }
+
+    [Fact]
+    public void LightsTheNodesTheLightFallsOnAndKeepsItOnReload()
+    {
+        SetupGraphViewModel graph = _builder.Build();
+
+        graph.LightNodes(static node => node is JiggleNode);
+        graph.Reload();
+
+        graph.Find("Jiggle")!.IsLit.Should().BeTrue();
+        graph.Find("Look")!.IsLit.Should().BeFalse();
+    }
+
+    [Fact]
+    public void TheNodeUnderThePointerIsHovered()
+    {
+        SetupGraphViewModel graph = _builder.Build();
+        SetupGraphNode look = graph.Find("Look")!;
+
+        graph.Hover(look.X + 4, look.Y + 4);
+        SetupGraphNode? hovered = graph.Hovered;
+        graph.Hover(-100000, -100000);
+
+        hovered.Should().BeSameAs(look);
+        graph.Hovered.Should().BeNull();
+    }
 }

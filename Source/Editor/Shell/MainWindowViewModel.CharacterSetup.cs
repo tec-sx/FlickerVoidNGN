@@ -5,6 +5,7 @@ using Arch.Core;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 using FlickerVoid.Editor.Assets.Characters;
+using FlickerVoid.Editor.Core.Characters;
 using FlickerVoid.Editor.Core.Setups;
 using FlickerVoid.Editor.Core.Setups.Graphs;
 using FlickerVoid.Editor.Core.Setups.Live;
@@ -69,6 +70,7 @@ public sealed partial class MainWindowViewModel
         tool.Nodes.Adding += HandleCharacterNodeAdding;
         tool.Document.Changed += MarkCharacterSetupProblems;
         editor.Graph.MarkProblems(node => CharacterSetupNodes.FindMissing(node, tool.Document.File));
+        editor.Graph.LightNodes(tool.Nodes.IsLit);
         ShowCharacterSetupNodes();
         editor.Live.Refresh();
         editor.Live.IsLive = editor.Live.CanGoLive;
@@ -111,9 +113,19 @@ public sealed partial class MainWindowViewModel
         }
     }
 
-    /// <summary>A node chosen in the setup's graph opens the section of the character it reads, such as IK for a look node.</summary>
+    /// <summary>
+    /// A node chosen in the setup's graph opens the section of the character it reads, such as IK for a look node; one under the pointer
+    /// lights that section and its bones.
+    /// </summary>
     private void HandleCharacterSetupGraphChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(SetupGraphViewModel.Hovered) && sender is SetupGraphViewModel hovered && Character is { } lit)
+        {
+            CharacterLight? light = hovered.Hovered is { } over ? CharacterSetupNodes.FindLight(over.Node) : null;
+            lit.Nodes.Light(light);
+            return;
+        }
+
         if (e.PropertyName != nameof(SetupGraphViewModel.Selected) || sender is not SetupGraphViewModel graph || Character is not { } tool)
         {
             return;
@@ -143,6 +155,15 @@ public sealed partial class MainWindowViewModel
         if (CharacterSetup is { } editor && _setupTool is { } tool)
         {
             tool.Nodes.Show([.. editor.Graph.Nodes.Select(static node => node.Node)]);
+        }
+    }
+
+    /// <summary>Lights the setup's nodes what the pointer is over falls on.</summary>
+    private void LightCharacterSetupNodes()
+    {
+        if (CharacterSetup is { } editor && _setupTool is { } tool)
+        {
+            editor.Graph.LightNodes(tool.Nodes.IsLit);
         }
     }
 

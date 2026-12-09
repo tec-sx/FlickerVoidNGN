@@ -45,10 +45,15 @@ public sealed partial class ViewportViewModel
     public void PointerMoved(Vector2 pixel, int width, int height)
     {
         MeshTools.Point(pixel, width, height);
+        HoverCharacter(pixel, width, height);
         Mode.PointerMoved(pixel, width, height);
     }
 
-    public void PointerLeft() => Mode.PointerLeft();
+    public void PointerLeft()
+    {
+        UnhoverCharacter();
+        Mode.PointerLeft();
+    }
 
     public void PointerReleased() => Mode.PointerReleased();
 }

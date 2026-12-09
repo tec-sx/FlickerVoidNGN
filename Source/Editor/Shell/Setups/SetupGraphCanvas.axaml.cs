@@ -49,6 +49,7 @@ public partial class SetupGraphCanvas : UserControl
         InitializeComponent();
         Surface.AddHandler(PointerPressedEvent, HandleCanvasPressed, RoutingStrategies.Tunnel);
         Surface.PointerMoved += HandleCanvasMoved;
+        Surface.PointerExited += HandleCanvasExited;
         Surface.PointerReleased += HandleCanvasReleased;
         Surface.PointerWheelChanged += HandleWheel;
         AddHandler(KeyDownEvent, HandleKeyDown, RoutingStrategies.Tunnel);
@@ -391,7 +392,13 @@ public partial class SetupGraphCanvas : UserControl
         {
             ShowBox(corner, screen);
         }
+        else
+        {
+            Graph?.Hover(point.X, point.Y);
+        }
     }
+
+    private void HandleCanvasExited(object? sender, PointerEventArgs e) => Graph?.Unhover();
 
     private void HandleCanvasReleased(object? sender, PointerReleasedEventArgs e)
     {
