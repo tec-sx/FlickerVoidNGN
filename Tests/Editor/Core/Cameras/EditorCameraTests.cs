@@ -51,6 +51,55 @@ public sealed class EditorCameraTests
     }
 
     [Fact]
+    public void FramesASphereWholeInAViewNarrowerThanItIsHigh()
+    {
+        EditorCamera camera = _builder.LookingAt(Vector3.Zero, 0.5f, -0.4f, 30).Build();
+
+        camera.Frame(Vector3.Zero, 2, aspect: 0.5f);
+
+        float halfHeight = float.DegreesToRadians(camera.FieldOfView) / 2;
+        float halfWidth = MathF.Atan(MathF.Tan(halfHeight) * 0.5f);
+        camera.PivotDistance.Should().BeGreaterThanOrEqualTo(2 / MathF.Sin(halfWidth), "the sphere must fit across the narrow view");
+    }
+
+    [Theory]
+    [InlineData(CameraProjection.Perspective)]
+    [InlineData(CameraProjection.Orthographic)]
+    public void DrawsItsPivotRightOfTheMiddleByItsShift(CameraProjection projection)
+    {
+        EditorCamera camera = _builder.LookingAt(new Vector3(1, 0, 2), 0.4f, -0.5f, 10).Build();
+        camera.Projection = projection;
+
+        camera.Shift = 0.25f;
+        Vector2 pivot = camera.Project(camera.Pivot, 800, 400);
+        Ray ray = camera.GetRay(pivot, 800, 400);
+
+        pivot.X.Should().BeApproximately(500, 0.5f, "a quarter of the view's 400 pixel height right of the middle, an orthographic view moving in whole pixels");
+        pivot.Y.Should().BeApproximately(200, 0.5f);
+        float distance = Vector3.Cross(camera.Pivot - ray.Origin, ray.Direction).Length();
+        distance.Should().BeLessThan(0.01f);
+    }
+
+    [Fact]
+    public void KeepsAShiftedPivotWhereItIsDrawnAsItOrbitsDolliesAndFrames()
+    {
+        EditorCamera camera = _builder.LookingAt(Vector3.Zero, 0.4f, -0.5f, 10).Build();
+        camera.Shift = 0.25f;
+
+        camera.Orbit(0.7f, -0.2f);
+        Vector2 orbited = camera.Project(camera.Pivot, 800, 400);
+        camera.Dolly(3);
+        Vector2 dollied = camera.Project(camera.Pivot, 800, 400);
+        Vector3 center = new(4, 1, -2);
+        camera.Frame(center, 2);
+        Vector2 framed = camera.Project(center, 800, 400);
+
+        orbited.X.Should().BeApproximately(500, 0.01f);
+        dollied.X.Should().BeApproximately(500, 0.01f);
+        framed.X.Should().BeApproximately(500, 0.01f);
+    }
+
+    [Fact]
     public void TurnsInPlace()
     {
         EditorCamera camera = _builder.LookingAt(Vector3.Zero, 0, -0.3f, 10).Build();

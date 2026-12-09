@@ -44,6 +44,12 @@ public sealed class EditorCamera
     /// <summary>World units a second.</summary>
     public float FlySpeed { get; set; } = 5;
 
+    /// <summary>
+    /// How far right of the image's middle the pivot is drawn, as a share of the view's height, so it stands in the middle of what a
+    /// pane over the view's left leaves; the camera turns, dollies and frames round the pivot as before.
+    /// </summary>
+    public float Shift { get; set; }
+
     public Quaternion Rotation => Quaternion.CreateFromYawPitchRoll(Yaw, Pitch, 0);
 
     public Vector3 Forward => Vector3.Transform(-Vector3.UnitZ, Rotation);
@@ -65,10 +71,15 @@ public sealed class EditorCamera
         Position = pivot - (Forward * PivotDistance);
     }
 
-    /// <summary>Keeps looking the same way and moves so a sphere fills the view with a little room round it (F in the viewport).</summary>
-    public void Frame(Vector3 center, float radius)
+    /// <summary>
+    /// Keeps looking the same way and moves so a sphere fills the view with a little room round it (F in the viewport), across its
+    /// height or, where the part of the view it must fit in is narrower than high (<paramref name="aspect"/>, width over height), across that width.
+    /// </summary>
+    public void Frame(Vector3 center, float radius, float aspect = 1)
     {
-        float halfAngle = float.DegreesToRadians(FieldOfView) / 2;
+        float halfHeight = float.DegreesToRadians(FieldOfView) / 2;
+        float halfWidth = MathF.Atan(MathF.Tan(halfHeight) * aspect);
+        float halfAngle = Math.Min(halfHeight, halfWidth);
         float room = Math.Max(radius, MinPivotDistance) * FrameRoom;
         float distance = room / MathF.Sin(halfAngle);
         LookAt(center, Yaw, Pitch, distance);
@@ -130,7 +141,10 @@ public sealed class EditorCamera
         };
     }
 
-    /// <summary>Where the renderer's camera stands: here, or for an orthographic view half the far plane back from the pivot, so nothing near the pivot is clipped.</summary>
+    /// <summary>
+    /// Where the renderer's camera stands: here, or for an orthographic view half the far plane back from the pivot, so nothing near
+    /// the pivot is clipped; moved left by the shift, so the pivot is drawn that far right.
+    /// </summary>
     public Transform ToTransform()
     {
         Vector3 eye = Position;
@@ -139,6 +153,7 @@ public sealed class EditorCamera
             eye = Pivot - (Forward * (FarPlane / 2));
         }
 
+        eye -= Right * (Shift * ViewHeight);
         return new Transform { Position = eye, Rotation = Rotation };
     }
 
@@ -182,7 +197,8 @@ public sealed class EditorCamera
             return -Forward;
         }
 
-        Vector3 toEye = Position - point;
+        Transform eye = ToTransform();
+        Vector3 toEye = eye.Position - point;
         return Vector3.Normalize(toEye);
     }
 

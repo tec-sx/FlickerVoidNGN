@@ -5,6 +5,7 @@ using Arch.Core;
 
 using FlickerVoid.Editor.Assets;
 using FlickerVoid.Editor.Assets.Characters;
+using FlickerVoid.Editor.Core.Cameras;
 using FlickerVoid.Editor.Core.Characters;
 using FlickerVoid.Editor.Core.Setups;
 using FlickerVoid.Editor.Core.Setups.Graphs;
@@ -236,6 +237,44 @@ public sealed class MainWindowViewModelCharacterTests : IDisposable
 
         beside.X.Should().BeApproximately(Width * 3 / 4f, 0.5f, "the graph covers the left half, so the middle of the right is half its width over");
         back.X.Should().BeApproximately(Width / 2f, 0.5f);
+    }
+
+    [Fact]
+    public void FramingBesideTheBlendSpacesGraphFitsTheCharacterInTheRestOfTheView()
+    {
+        ViewportViewModel viewport = ViewModel.Viewport;
+        viewport.UpdateBuilding(0, Width, Height, 1);
+        viewport.KeyPressed(ViewportKey.F, ViewportButtons.None);
+        float whole = viewport.Camera.PivotDistance;
+        viewport.GraphWidth = Width * 3 / 4f;
+        Tool.Explorer.Selected = Tool.Explorer.Items.Single(static item => item.Name == "Move");
+        viewport.UpdateBuilding(0, Width, Height, 1);
+
+        viewport.KeyPressed(ViewportKey.F, ViewportButtons.None);
+        viewport.UpdateBuilding(0, Width, Height, 1);
+        Vector2 framed = viewport.Camera.Project(viewport.Camera.Pivot, Width, Height);
+
+        framed.X.Should().BeApproximately(Width * 7 / 8f, 0.5f, "the graph covers three quarters, so the rest's middle is at seven eighths");
+        framed.Y.Should().BeApproximately(Height / 2f, 0.5f);
+        viewport.Camera.PivotDistance.Should().BeGreaterThan(whole, "the character must fit across the quarter left beside the graph");
+    }
+
+    [Fact]
+    public void ResizingKeepsTheCharacterInTheMiddleOfTheRestOfTheView()
+    {
+        ViewportViewModel viewport = ViewModel.Viewport;
+        viewport.GraphWidth = Width / 2f;
+        Tool.Explorer.Selected = Tool.Explorer.Items.Single(static item => item.Name == "Move");
+        viewport.UpdateBuilding(0, Width, Height, 1);
+        viewport.KeyPressed(ViewportKey.F, ViewportButtons.None);
+        Vector3 framed = viewport.Camera.Pivot;
+
+        viewport.GraphWidth = 300;
+        viewport.UpdateBuilding(0, 1000, 500, 1);
+        Vector2 resized = viewport.Camera.Project(framed, 1000, 500);
+
+        resized.X.Should().BeApproximately(300 + (700 / 2f), 0.5f, "the rest of the view runs from the graph's 300 pixels to 1000");
+        resized.Y.Should().BeApproximately(250, 0.5f);
     }
 
     [Fact]
