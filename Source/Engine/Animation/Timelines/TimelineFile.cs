@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 using FlickerVoid.Engine.Gameplay.Tags;
 
 namespace FlickerVoid.Engine.Animation.Timelines;
@@ -12,6 +14,10 @@ public sealed class TimelineFile
     public List<TimelineBinding> Bindings { get; set; } = [];
 
     public List<TimelineLane> Lanes { get; set; } = [];
+
+    /// <summary>Where its player stands before it plays; null when it doesn't care.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TimelineStance? Stance { get; set; }
 
     /// <summary>The tag the player holds while it plays, which the setup's machines and motion maps can read; none holds nothing.</summary>
     public Tag Motion { get; set; }

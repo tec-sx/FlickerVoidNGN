@@ -1,20 +1,28 @@
+using FlickerVoid.Engine.Animation.Animators;
+using FlickerVoid.Engine.Animation.Graphs;
+using FlickerVoid.Engine.Animation.Graphs.Nodes;
 using FlickerVoid.Engine.Gameplay.Tags;
 
 namespace FlickerVoid.Engine.Animation.Timelines;
 
 /// <summary>
-/// A setup's timeline, checked and ready to play: its bindings by index (the player's first among them), its lanes with their
-/// clips in order of their starts, and its length, the last clip's end or event's time.
+/// A setup's timeline, checked and ready to play: its bindings by index (the player's and the target's among them), its lanes with
+/// their clips in order of their starts, its length (the last clip's end or event's time), whether it passes the <c>Use</c> event,
+/// where its player stands, and the problems that keep parts of it from working in its setup.
 /// </summary>
 public sealed class Timeline
 {
-    private Timeline(string name, TimelineFile file, TimelineBinding[] bindings, TimelineTrack[] tracks, float length)
+    /// <summary>The event that marks the moment the target is used; the target's own offer does the use.</summary>
+    public const string UseEvent = "Use";
+
+    private Timeline(string name, TimelineFile file, TimelineBinding[] bindings, TimelineTrack[] tracks, float length, TimelineProblem[] problems)
     {
         Name = name;
         File = file;
         Bindings = bindings;
         Tracks = tracks;
         Length = length;
+        Problems = problems;
     }
 
     public string Name { get; }
@@ -28,6 +36,19 @@ public sealed class Timeline
     public float Length { get; }
 
     public int Player { get; private init; }
+
+    /// <summary>The binding of what it is played toward, -1 for none.</summary>
+    public int Target { get; private init; } = -1;
+
+    /// <summary>The kind of interactable its target binding takes; none takes anything.</summary>
+    public Tag Accepts => Target < 0 ? Tag.None : Bindings[Target].Accepts;
+
+    /// <summary>Whether it passes the <see cref="UseEvent"/>, at which the game uses its target.</summary>
+    public bool HasUse { get; private init; }
+
+    public TimelineStance? Stance => File.Stance;
+
+    public IReadOnlyList<TimelineProblem> Problems { get; }
 
     public Tag Motion => File.Motion;
 
@@ -44,11 +65,15 @@ public sealed class Timeline
         return -1;
     }
 
-    /// <summary>Checks the file against the setup's scopes and orders its clips; throws on a binding, lane or place that makes no sense.</summary>
-    public static Timeline Compile(string name, TimelineFile file, IReadOnlyList<string> scopes)
+    /// <summary>
+    /// Checks the file against the setup's scopes and orders its clips; throws on a binding, lane, place or <c>Use</c> event that
+    /// makes no sense, and lists as problems what the setup's <paramref name="nodes"/> can't play.
+    /// </summary>
+    public static Timeline Compile(string name, TimelineFile file, IReadOnlyList<string> scopes, IReadOnlyList<GraphNode> nodes)
     {
         TimelineBinding[] bindings = [.. file.Bindings];
         int player = -1;
+        int target = -1;
         HashSet<string> names = new(StringComparer.Ordinal);
         for (int index = 0; index < bindings.Length; index++)
         {
@@ -67,6 +92,16 @@ public sealed class Timeline
 
                 player = index;
             }
+
+            if (binding.Source == TimelineBindingSource.Target)
+            {
+                if (target >= 0)
+                {
+                    throw new InvalidDataException($"The timeline {name} has two target bindings; it is played toward one thing.");
+                }
+
+                target = index;
+            }
         }
 
         if (player < 0)
@@ -74,7 +109,14 @@ public sealed class Timeline
             throw new InvalidDataException($"The timeline {name} has no player binding for the character that plays it.");
         }
 
+        List<TimelineProblem> problems = [];
+        if (file.Stance is { } stance && Find(bindings, stance.At.Binding, name) == player)
+        {
+            problems.Add(new TimelineProblem($"The timeline {name} stands its player before itself."));
+        }
+
         float length = 0;
+        bool uses = false;
         TimelineTrack[] tracks = new TimelineTrack[file.Lanes.Count];
         for (int index = 0; index < tracks.Length; index++)
         {
@@ -99,16 +141,56 @@ public sealed class Timeline
                 length = MathF.Max(length, clips[clip].End);
             }
 
+            for (int clip = 0; clip < lane.Clips.Count; clip++)
+            {
+                if (FindProblem(lane.Clips[clip], nodes) is { } problem)
+                {
+                    problems.Add(new TimelineProblem(problem, index, clip));
+                }
+            }
+
             TimelineEvent[] events = [.. lane.Events.OrderBy(static moment => moment.Time)];
             foreach (TimelineEvent moment in events)
             {
                 length = MathF.Max(length, moment.Time);
+                if (moment.Name != UseEvent)
+                {
+                    continue;
+                }
+
+                if (uses)
+                {
+                    throw new InvalidDataException($"The timeline {name} has two Use events; its target is used once.");
+                }
+
+                if (bound != player)
+                {
+                    throw new InvalidDataException($"The timeline {name} passes its Use event on the lane of {lane.Binding}; it goes on a lane of its player.");
+                }
+
+                uses = true;
             }
 
             tracks[index] = new TimelineTrack(lane, bound, clips, items, places, events);
         }
 
-        return new Timeline(name, file, bindings, tracks, length) { Player = player };
+        return new Timeline(name, file, bindings, tracks, length, [.. problems]) { Player = player, Target = target, HasUse = uses };
+    }
+
+    /// <summary>Why the clip can do nothing in a setup of the nodes, or null when it can.</summary>
+    private static string? FindProblem(TimelineClip clip, IReadOnlyList<GraphNode> nodes)
+    {
+        switch (clip)
+        {
+            case ReachClip { Limb.Length: 0 }:
+                return "The reach names no limb.";
+            case ReachClip reach when !nodes.Any(node => node is LimbIkNode ik && ik.Limb == reach.Limb && (ik.Target.Length == 0 || ik.Target == reach.Limb)):
+                return $"The setup has no limbIk node for {reach.Limb}.";
+            case LookClip when !nodes.Any(static node => node is LookNode look && look.Target == AnimationTargets.Look):
+                return "The setup has no look node.";
+            default:
+                return null;
+        }
     }
 
     /// <summary>The binding of the clip's item and place, -1 for none, checking they are bound.</summary>

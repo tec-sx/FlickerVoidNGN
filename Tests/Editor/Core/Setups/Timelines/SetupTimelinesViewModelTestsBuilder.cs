@@ -57,7 +57,7 @@ internal sealed class SetupTimelinesViewModelTestsBuilder
         body.Clips.Add(new PlayClip { Plays = "Animations/Humanoid/Reach_Door.fvclip", Start = 0, Length = 0.9f });
         body.Clips.Add(new PlayClip { Plays = "Animations/Humanoid/OpenDoor.fvclip", Start = 0.6f, Length = 1.8f });
         TimelineLane warp = new() { Binding = "Actor", Kind = TimelineLaneKind.Warp };
-        warp.Clips.Add(new WarpClip { Start = 0, Length = 0.5f, Target = new TimelinePlace { Binding = "Door", Place = TimelinePlace.UsePoint } });
+        warp.Clips.Add(new WarpClip { Start = 0, Length = 0.5f, Target = new TimelinePlace { Binding = "Door", Place = TimelinePlace.Reach } });
         warp.Clips.Add(new WarpClip { Joint = "Hand.Right", Start = 0.7f, Length = 0.6f, BlendIn = 0.1f, BlendOut = 0.15f, Target = new TimelinePlace { Binding = "Door", Place = "Handle" } });
         TimelineLane look = new() { Binding = "Actor", Kind = TimelineLaneKind.Look };
         look.Clips.Add(new LookClip { Start = 0.2f, Length = 1.4f, Target = new TimelinePlace { Binding = "Door", Place = "Handle" } });

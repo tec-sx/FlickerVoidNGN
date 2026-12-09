@@ -9,7 +9,7 @@ public sealed class TimelineBindingRow(TimelineBinding binding)
 
     public string Name => binding.Name;
 
-    public string Source => TimelineLabels.Source(binding);
+    public string Source => TimelineLabels.Source(binding.Source);
 
     public string Icon => TimelineLabels.Icon(binding.Source);
 }

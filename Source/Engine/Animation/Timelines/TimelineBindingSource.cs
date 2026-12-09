@@ -9,9 +9,6 @@ public enum TimelineBindingSource
     /// <summary>What it is played toward, as the interactable used.</summary>
     Target,
 
-    /// <summary>The scene's entity of the binding's name.</summary>
+    /// <summary>The scene's entity of the binding's name, or of the name it gives.</summary>
     Named,
-
-    /// <summary>The entity whoever starts it gives under the binding's name.</summary>
-    Given,
 }

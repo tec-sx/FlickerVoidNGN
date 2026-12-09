@@ -14,7 +14,7 @@ public static class TimelineLabels
     /// <summary>A place's name: the use point, the joint or nested entity named, or the bound entity itself.</summary>
     public static string Place(TimelinePlace place)
     {
-        if (place.Place == TimelinePlace.UsePoint)
+        if (place.Place == TimelinePlace.Reach)
         {
             return UsePoint;
         }
@@ -102,18 +102,12 @@ public static class TimelineLabels
     public static string Icon(TimelineBindingSource source) => source switch
     {
         TimelineBindingSource.Player => "Person",
-        TimelineBindingSource.Target => "Door",
+        TimelineBindingSource.Target => "Target",
         _ => "Entity",
     };
 
     /// <summary>Where a binding's entity comes from, as the Bindings card says it.</summary>
-    public static string Source(TimelineBinding binding) => binding.Source switch
-    {
-        TimelineBindingSource.Player => "who plays it",
-        TimelineBindingSource.Target => "the interactable",
-        TimelineBindingSource.Named => binding.Entity,
-        _ => "given",
-    };
+    public static string Source(TimelineBindingSource source) => source.ToString();
 
     /// <summary>A timeline's length as the dock lists it: <c>2.40 s</c>, or <c>hold</c> for one held at its end.</summary>
     public static string Length(TimelineFile timeline)

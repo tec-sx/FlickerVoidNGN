@@ -439,7 +439,7 @@ public sealed partial class SetupTimelinesViewModel : ObservableObject, ITimelin
     private void AddBindingRow(TimelineFile file, string binding)
     {
         TimelineBinding? declared = file.Bindings.FirstOrDefault(found => found.Name == binding);
-        TimelineBindingSource source = declared?.Source ?? TimelineBindingSource.Given;
+        TimelineBindingSource source = declared?.Source ?? TimelineBindingSource.Named;
         KitLane row = new() { Name = binding, Height = BindingHeight, IsRaised = true, Tint = "EditorHintBrush" };
         Timeline.Lanes.Add(row);
         TimelineHeaderRow header = new(row, binding, null)

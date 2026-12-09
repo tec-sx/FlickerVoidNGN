@@ -110,7 +110,7 @@ internal sealed class TimelineTestsBuilder : IDisposable
                 new TimelineBinding { Name = "Actor", Source = TimelineBindingSource.Player },
                 new TimelineBinding { Name = "Door", Source = TimelineBindingSource.Target },
                 new TimelineBinding { Name = "Innkeeper", Source = TimelineBindingSource.Named },
-                new TimelineBinding { Name = "Key", Source = TimelineBindingSource.Given },
+                new TimelineBinding { Name = "Key", Source = TimelineBindingSource.Named },
             },
         };
 
@@ -171,12 +171,8 @@ internal sealed class TimelineTestsBuilder : IDisposable
         return this;
     }
 
-    /// <summary>Plays the timeline on the Hero toward the Door, with the Key given, from the next frame.</summary>
-    public void Start(string name = Name)
-    {
-        Dictionary<string, Entity> given = new(StringComparer.Ordinal) { ["Key"] = Key };
-        System.PlayTimeline(_hero, name, Door, given);
-    }
+    /// <summary>Plays the timeline on the Hero toward the Door from the next frame.</summary>
+    public void Start(string name = Name) => System.PlayTimeline(_hero, name, Door);
 
     public void Apply(Effect effect)
     {

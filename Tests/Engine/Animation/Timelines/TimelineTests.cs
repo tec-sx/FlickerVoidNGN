@@ -3,6 +3,7 @@ using System.Numerics;
 using FlickerVoid.Engine.Animation.Animators;
 using FlickerVoid.Engine.Animation.Frames;
 using FlickerVoid.Engine.Animation.Graphs;
+using FlickerVoid.Engine.Animation.Graphs.Nodes;
 using FlickerVoid.Engine.Animation.Playables;
 using FlickerVoid.Engine.Animation.Procedural;
 using FlickerVoid.Engine.Animation.Skeletons;
@@ -288,7 +289,7 @@ public sealed class TimelineTests : IDisposable
     {
         TimelineFile timeline = new() { Bindings = { new TimelineBinding { Name = "Door", Source = TimelineBindingSource.Target } } };
 
-        Action compile = () => CompiledTimeline.Compile("Bad", timeline, ["FullBody"]);
+        Action compile = () => CompiledTimeline.Compile("Bad", timeline, ["FullBody"], []);
 
         compile.Should().Throw<InvalidDataException>().WithMessage("*no player binding*");
     }
@@ -298,7 +299,7 @@ public sealed class TimelineTests : IDisposable
     {
         TimelineFile timeline = TimelineTestsBuilder.Timeline(PlayLane("Chair", Plays("Open.fvclip", 0, 1)));
 
-        Action compile = () => CompiledTimeline.Compile("Bad", timeline, ["FullBody"]);
+        Action compile = () => CompiledTimeline.Compile("Bad", timeline, ["FullBody"], []);
 
         compile.Should().Throw<InvalidDataException>().WithMessage("*Chair*");
     }
@@ -310,9 +311,115 @@ public sealed class TimelineTests : IDisposable
         lane.Scope = "Face";
         TimelineFile timeline = TimelineTestsBuilder.Timeline(lane);
 
-        Action compile = () => CompiledTimeline.Compile("Bad", timeline, ["FullBody"]);
+        Action compile = () => CompiledTimeline.Compile("Bad", timeline, ["FullBody"], []);
 
         compile.Should().Throw<InvalidDataException>().WithMessage("*Face*");
+    }
+
+    [Fact]
+    public void RefusesAUseEventOffThePlayersLanes()
+    {
+        TimelineFile timeline = Timeline(EventLane("Door", new TimelineEvent { Name = CompiledTimeline.UseEvent, Time = 0.2f }));
+
+        Action compile = () => CompiledTimeline.Compile("Bad", timeline, ["FullBody"], []);
+
+        compile.Should().Throw<InvalidDataException>().WithMessage("*Use*Door*");
+    }
+
+    [Fact]
+    public void RefusesTwoUseEvents()
+    {
+        TimelineEvent first = new() { Name = CompiledTimeline.UseEvent, Time = 0.2f };
+        TimelineEvent second = new() { Name = CompiledTimeline.UseEvent, Time = 0.4f };
+        TimelineFile timeline = Timeline(EventLane("Actor", first), EventLane("Actor", second));
+
+        Action compile = () => CompiledTimeline.Compile("Bad", timeline, ["FullBody"], []);
+
+        compile.Should().Throw<InvalidDataException>().WithMessage("*two Use events*");
+    }
+
+    [Fact]
+    public void RefusesTwoTargetBindingsAndAStanceAtABindingItHasNot()
+    {
+        TimelineFile twoTargets = Timeline();
+        twoTargets.Bindings.Add(new TimelineBinding { Name = "Lever", Source = TimelineBindingSource.Target });
+        TimelineFile nowhere = Timeline();
+        nowhere.Stance = new TimelineStance { At = new TimelinePlace { Binding = "Chair", Place = TimelinePlace.Reach } };
+
+        Action targets = () => CompiledTimeline.Compile("Bad", twoTargets, ["FullBody"], []);
+        Action stance = () => CompiledTimeline.Compile("Bad", nowhere, ["FullBody"], []);
+
+        targets.Should().Throw<InvalidDataException>().WithMessage("*two target bindings*");
+        stance.Should().Throw<InvalidDataException>().WithMessage("*Chair*");
+    }
+
+    [Fact]
+    public void SaysAReachNamesNoLimb()
+    {
+        ReachClip reach = new() { Start = 0, Length = 1, Target = new TimelinePlace { Binding = "Door", Place = TimelinePlace.Reach } };
+        TimelineFile timeline = Timeline(Lane("Actor", TimelineLaneKind.Reach, reach));
+
+        CompiledTimeline compiled = CompiledTimeline.Compile("Use", timeline, ["FullBody"], []);
+
+        TimelineProblem problem = compiled.Problems.Should().ContainSingle().Subject;
+        problem.Text.Should().Contain("names no limb");
+        problem.Lane.Should().Be(0);
+        problem.Clip.Should().Be(0);
+    }
+
+    [Fact]
+    public void SaysAReachHasNoIkNode()
+    {
+        ReachClip reach = new() { Limb = "Arm.Left", Start = 0, Length = 1, Target = new TimelinePlace { Binding = "Door", Place = TimelinePlace.Reach } };
+        TimelineFile timeline = Timeline(Lane("Actor", TimelineLaneKind.Reach, reach));
+        LimbIkNode other = new() { Id = "Other", Limb = "Arm.Right" };
+        LimbIkNode left = new() { Id = "Left", Limb = "Arm.Left" };
+
+        CompiledTimeline without = CompiledTimeline.Compile("Use", timeline, ["FullBody"], [other]);
+        CompiledTimeline with = CompiledTimeline.Compile("Use", timeline, ["FullBody"], [other, left]);
+
+        without.Problems.Should().ContainSingle().Which.Text.Should().Contain("limbIk").And.Contain("Arm.Left");
+        with.Problems.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void SaysALookHasNoLookNode()
+    {
+        LookClip look = new() { Start = 0, Length = 1, Target = new TimelinePlace { Binding = "Door", Place = TimelinePlace.Reach } };
+        TimelineFile timeline = Timeline(Lane("Actor", TimelineLaneKind.Look, look));
+
+        CompiledTimeline without = CompiledTimeline.Compile("Use", timeline, ["FullBody"], []);
+        CompiledTimeline with = CompiledTimeline.Compile("Use", timeline, ["FullBody"], [new LookNode { Id = "Look" }]);
+
+        without.Problems.Should().ContainSingle().Which.Text.Should().Contain("look node");
+        with.Problems.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void SaysAStanceIsAtItsOwnPlayer()
+    {
+        TimelineFile timeline = Timeline();
+        timeline.Stance = new TimelineStance { At = new TimelinePlace { Binding = "Actor" } };
+
+        CompiledTimeline compiled = CompiledTimeline.Compile("Use", timeline, ["FullBody"], []);
+
+        compiled.Problems.Should().ContainSingle().Which.Lane.Should().Be(-1);
+    }
+
+    [Fact]
+    public void KnowsItsTargetWhatItAcceptsAndWhetherItUses()
+    {
+        TimelineFile timeline = Timeline(EventLane("Actor", new TimelineEvent { Name = CompiledTimeline.UseEvent, Time = 0.2f }));
+        timeline.Bindings[1].Accepts = new Tag("Interactable.Door");
+
+        CompiledTimeline compiled = CompiledTimeline.Compile("Use", timeline, ["FullBody"], []);
+        CompiledTimeline plain = CompiledTimeline.Compile("Use", Timeline(), ["FullBody"], []);
+
+        compiled.Target.Should().Be(1);
+        compiled.Accepts.Should().Be(new Tag("Interactable.Door"));
+        compiled.HasUse.Should().BeTrue();
+        plain.HasUse.Should().BeFalse();
+        new TimelineBinding().Source.Should().Be(TimelineBindingSource.Named);
     }
 
     [Fact]

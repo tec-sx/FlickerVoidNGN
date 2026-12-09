@@ -93,7 +93,7 @@ internal sealed class PoseGraphCompiler(PoseGraphFile file, Body body, IAnimatio
         Dictionary<string, Timeline> timelines = new(StringComparer.Ordinal);
         foreach ((string name, TimelineFile timeline) in file.Timelines)
         {
-            timelines[name] = Timeline.Compile(name, timeline, file.Scopes);
+            timelines[name] = Timeline.Compile(name, timeline, file.Scopes, file.Nodes);
         }
 
         return timelines;

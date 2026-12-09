@@ -10,6 +10,7 @@ using FlickerVoid.Engine.Animation.Logic;
 using FlickerVoid.Engine.Animation.Procedural;
 using FlickerVoid.Engine.Animation.Serialization;
 using FlickerVoid.Engine.Animation.Skeletons;
+using FlickerVoid.Engine.Animation.Timelines;
 using FlickerVoid.Engine.Runtime.Content;
 using FlickerVoid.Engine.Runtime.Data;
 
@@ -266,6 +267,14 @@ public sealed partial class AnimationLibrary : IAnimationAssets, IDisposable
         }
 
         PoseGraph graph = PoseGraph.Compile(file, body, this);
+        foreach ((string name, Timeline timeline) in graph.Timelines)
+        {
+            foreach (TimelineProblem problem in timeline.Problems)
+            {
+                LogTimelineProblem(setupPath, name, problem.Text);
+            }
+        }
+
         return new CharacterSetup(graph, binding, this);
     }
 
@@ -531,6 +540,9 @@ public sealed partial class AnimationLibrary : IAnimationAssets, IDisposable
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "{Character}: {Problem}")]
     private partial void LogRigProblem(string character, string problem);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Setup}, timeline {Timeline}: {Problem}")]
+    private partial void LogTimelineProblem(string setup, string timeline, string problem);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "{Path} can't be found, so nothing plays from it.")]
     private partial void LogMissing(string path);

@@ -279,7 +279,7 @@ public sealed partial class SetupTimelinesViewModel
         }
 
         HashSet<string> taken = file.Bindings.Select(static binding => binding.Name).ToHashSet(StringComparer.Ordinal);
-        file.Bindings.Add(new TimelineBinding { Name = MakeName("Binding", taken), Source = TimelineBindingSource.Given });
+        file.Bindings.Add(new TimelineBinding { Name = MakeName("Binding", taken), Source = TimelineBindingSource.Named });
         ShowBindings();
         ShowPreviewBindings();
         ShowLanes();
@@ -425,7 +425,7 @@ public sealed partial class SetupTimelinesViewModel
         foreach (TimelineBinding binding in file.Bindings)
         {
             AddTarget(binding.Name, "");
-            AddTarget(binding.Name, TimelinePlace.UsePoint);
+            AddTarget(binding.Name, TimelinePlace.Reach);
             string entity = PreviewEntity(binding.Name);
             IReadOnlyList<string> places = entity.Length > 0 && _preview is not null ? _preview.FindPlaces(entity) : [];
             foreach (string place in places)

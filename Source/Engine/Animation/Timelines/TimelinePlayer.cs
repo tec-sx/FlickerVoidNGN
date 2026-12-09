@@ -610,7 +610,7 @@ internal sealed class TimelinePlayer(World world, Func<Entity, Character?> find)
             return true;
         }
 
-        if (name == TimelinePlace.UsePoint)
+        if (name == TimelinePlace.Reach)
         {
             Vector3 point = InteractionSystem.GetUsePoint(world, entity);
             Quaternion facing = Face(point, transform.Position, transform.Rotation);

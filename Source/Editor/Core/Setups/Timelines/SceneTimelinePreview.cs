@@ -232,7 +232,7 @@ public sealed class SceneTimelinePreview(EditorScene scene) : ITimelinePreview, 
 
     private void StandAtUsePoint(AnimationSystem animation)
     {
-        if (_target == Entity.Null || !animation.TryFindPlace(_target, TimelinePlace.UsePoint, out AnimationTarget use))
+        if (_target == Entity.Null || !animation.TryFindPlace(_target, TimelinePlace.Reach, out AnimationTarget use))
         {
             return;
         }
@@ -396,7 +396,7 @@ public sealed class SceneTimelinePreview(EditorScene scene) : ITimelinePreview, 
                 bool isChosen = chosen is not null && chosen.Binding == place.Binding && chosen.Place == place.Place;
                 if (marked.Add((place.Binding, place.Place)))
                 {
-                    ShotMarkKind kind = place.Place == TimelinePlace.UsePoint ? ShotMarkKind.UsePoint : ShotMarkKind.Place;
+                    ShotMarkKind kind = place.Place == TimelinePlace.Reach ? ShotMarkKind.UsePoint : ShotMarkKind.Place;
                     marks.Add(new ShotMark(TimelineLabels.Place(place), found.Position, kind, isChosen));
                 }
 
@@ -408,8 +408,8 @@ public sealed class SceneTimelinePreview(EditorScene scene) : ITimelinePreview, 
             }
         }
 
-        bool usePointMarked = marked.Any(static place => place.Item2 == TimelinePlace.UsePoint);
-        if (!usePointMarked && _target != Entity.Null && animation.TryFindPlace(_target, TimelinePlace.UsePoint, out AnimationTarget use))
+        bool usePointMarked = marked.Any(static place => place.Item2 == TimelinePlace.Reach);
+        if (!usePointMarked && _target != Entity.Null && animation.TryFindPlace(_target, TimelinePlace.Reach, out AnimationTarget use))
         {
             marks.Add(new ShotMark(TimelineLabels.UsePoint, use.Position, ShotMarkKind.UsePoint, false));
         }

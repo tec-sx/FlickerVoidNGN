@@ -76,6 +76,7 @@ namespace FlickerVoid.Engine.Animation.Serialization;
 [JsonSerializable(typeof(PlayTimelineEffect))]
 [JsonSerializable(typeof(PlayTimelineNode))]
 [JsonSerializable(typeof(ShotTimelines))]
+[JsonSerializable(typeof(TimelineStance))]
 [JsonSerializable(typeof(WarpClip))]
 [JsonSerializable(typeof(LookClip))]
 [JsonSerializable(typeof(ReachClip))]

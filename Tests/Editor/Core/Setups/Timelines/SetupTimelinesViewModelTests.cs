@@ -179,7 +179,7 @@ public sealed class SetupTimelinesViewModelTests
         builder.HandToHandle.Start.Should().BeApproximately(0.5f, 1e-6f);
         builder.HandToHandle.Length.Should().BeApproximately(0.4f, 1e-6f);
         builder.HandToHandle.Curve.Should().Be(FadeCurve.Linear);
-        builder.HandToHandle.Target.Place.Should().Be(TimelinePlace.UsePoint);
+        builder.HandToHandle.Target.Place.Should().Be(TimelinePlace.Reach);
         FindItem(timelines, builder.HandToHandle).Label.Should().Be("Hand.Right → Use point");
         timelines.SelectionTitle.Should().Be("Hand.Right to Use point");
         builder.Edits.Should().Be(4);
@@ -302,7 +302,7 @@ public sealed class SetupTimelinesViewModelTests
 
         builder.Door.Bindings.Select(static binding => binding.Name).Should().Equal("Actor", "Binding");
         builder.Door.Lanes.Should().OnlyContain(static lane => lane.Binding == "Actor");
-        timelines.Bindings.Select(static row => $"{row.Name} {row.Source}").Should().Equal("Actor who plays it", "Binding given");
+        timelines.Bindings.Select(static row => $"{row.Name} {row.Source}").Should().Equal("Actor Player", "Binding Named");
         timelines.PreviewBindings.Select(static binding => binding.Name).Should().Equal("Actor", "Binding");
         builder.Edits.Should().Be(2);
     }
