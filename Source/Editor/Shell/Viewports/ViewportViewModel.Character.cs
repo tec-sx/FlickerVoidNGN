@@ -31,8 +31,11 @@ public sealed partial class ViewportViewModel
     private Action<CharacterOverlay>? _characterFocus;
     private string? _hoveredJoint;
 
-    /// <summary>How far the view is moved, in pixels, to keep the character clear of the blend space's graph.</summary>
-    private float _graphShift;
+    /// <summary>The view's size in pixels at the last frame, which framing fits into.</summary>
+    private Vector2 _viewSize;
+
+    /// <summary>How much of the view's left the blend space's or the setup's graph covers, in pixels, at the last frame.</summary>
+    private float _graphCover;
 
     /// <summary>What the Character Tool draws over its character, which the viewport's character bar turns on and off.</summary>
     public CharacterOverlay CharacterOverlay { get; } = new();
@@ -297,23 +300,33 @@ public sealed partial class ViewportViewModel
         world.Add(creator.Root, preview);
     }
 
-    /// <summary>Moves the view half the graph's width as the graph comes, goes or is resized, so what it looked at stays in sight.</summary>
-    private void KeepBesideGraph(int height, double scaling)
+    /// <summary>
+    /// Draws what the camera looks at in the middle of what the graph leaves of the view, every frame, so it stays there as the graph
+    /// comes, goes or is resized and as the view is resized.
+    /// </summary>
+    private void KeepBesideGraph(int width, int height, double scaling)
     {
-        float wanted = 0;
+        float cover = 0;
         if (IsBesideGraph)
         {
-            wanted = (float)(GraphWidth * scaling / 2);
+            cover = (float)(GraphWidth * scaling);
         }
 
-        if (wanted == _graphShift)
+        _viewSize = new Vector2(width, height);
+        _graphCover = cover;
+        Camera.Shift = cover / 2 / Math.Max(height, 1);
+    }
+
+    /// <summary>The width over the height of what the graph leaves of the view, which framing fits into; 1 before the first frame.</summary>
+    private float GetFramedAspect()
+    {
+        if (_viewSize.Y <= 0)
         {
-            return;
+            return 1;
         }
 
-        Vector2 pixels = new(wanted - _graphShift, 0);
-        Camera.Pan(pixels, Math.Max(height, 1));
-        _graphShift = wanted;
+        float rest = Math.Max(_viewSize.X - _graphCover, 1);
+        return rest / _viewSize.Y;
     }
 
     /// <summary>Places the names the last draw gave beside their points, the ones behind the camera left out.</summary>
