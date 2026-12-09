@@ -29,6 +29,18 @@ public sealed class CharacterIkViewModelTests : IDisposable
     }
 
     [Fact]
+    public void TheFeetWaitForALimb()
+    {
+        CharacterIkViewModel ik = _builder.WithHumanoidAndHero().OpenTool(Hero).Ik;
+        bool before = ik.HasLimbs;
+
+        ik.AddLimbCommand.Execute(null);
+
+        before.Should().BeFalse("the feet have no limb to name before one is added");
+        ik.HasLimbs.Should().BeTrue();
+    }
+
+    [Fact]
     public void TheListsStayWhileTheyNameTheSameAndAChoiceTheyClearWritesNothing()
     {
         CharacterToolViewModel tool = _builder.WithHumanoidAndHero().OpenTool(Hero);

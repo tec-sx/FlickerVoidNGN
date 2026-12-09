@@ -188,26 +188,31 @@
         <!-- IK (board 2) -->
         <Panel IsVisible="{Binding IsIk}">
         <StackPanel DataContext="{Binding Ik}" x:DataType="characters:CharacterIkViewModel">
-          <controls:PanelCard Header="Limbs" Note="{Binding Limbs.Count}" Icon="{x:Static shell:LucideIcons.Limb}" ShowsMenu="{Binding HasLimb}">
-            <controls:PanelCard.Menu>
-              <MenuFlyout Placement="BottomEdgeAlignedRight">
-                <MenuItem Header="Rename" Click="HandleRenameLimbClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Rename}" /></MenuItem.Icon></MenuItem>
-                <MenuItem Header="Delete" Classes="warning" Command="{Binding RemoveLimbCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon></MenuItem>
-              </MenuFlyout>
-            </controls:PanelCard.Menu>
+          <controls:PanelCard Header="Limbs" Note="{Binding Limbs.Count}" Icon="{x:Static shell:LucideIcons.Limb}">
             <StackPanel>
-              <ListBox Classes="partsTree" ItemsSource="{Binding Limbs}" SelectedItem="{Binding SelectedLimb}">
+              <ListBox Classes="partsTree" Tag="Limb" ItemsSource="{Binding Limbs}" SelectedItem="{Binding SelectedLimb}" DoubleTapped="HandleRowDoubleTapped">
                 <ListBox.ItemTemplate>
                   <DataTemplate x:DataType="characters:CharacterIkRow">
-                    <Grid ColumnDefinitions="88,*,Auto" ColumnSpacing="6">
-                      <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <Grid ColumnDefinitions="88,*,Auto,Auto" ColumnSpacing="6">
+                      <Panel>
+                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <TextBox Classes="rowName" IsVisible="False" Margin="-4,0" KeyDown="HandleRowNameKeyDown" LostFocus="HandleRowNameLostFocus" />
+                      </Panel>
                       <TextBlock Grid.Column="1" Text="{Binding Detail}" Classes="muted" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                       <TextBlock Grid.Column="2" Text="{Binding Note}" Classes="faint small" VerticalAlignment="Center" />
+                      <Button Grid.Column="3" Classes="icon small" Click="HandleRowMoreClick" ToolTip.Tip="More">
+                        <PathIcon Data="{x:Static shell:LucideIcons.More}" />
+                        <Button.Flyout>
+                          <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuItem Header="Rename" Click="HandleRowRenameClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Rename}" /></MenuItem.Icon></MenuItem>
+                            <MenuItem Header="Delete" Classes="warning" Click="HandleRowDeleteClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon></MenuItem>
+                          </MenuFlyout>
+                        </Button.Flyout>
+                      </Button>
                     </Grid>
                   </DataTemplate>
                 </ListBox.ItemTemplate>
               </ListBox>
-              <TextBox x:Name="LimbName" IsVisible="False" Margin="10,2" KeyDown="HandleLimbNameKeyDown" LostFocus="HandleLimbNameLostFocus" />
               <StackPanel IsVisible="{Binding HasLimb}">
                 <controls:PanelRow Label="Root" IsChanged="{Binding IsLimbRootChanged}">
                   <characters:JointField Joint="{Binding LimbRoot}" Picker="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointPicker}" />
@@ -234,25 +239,30 @@
               </Button>
             </StackPanel>
           </controls:PanelCard>
-          <controls:PanelCard Header="Animation-driven" Note="{Binding Targets.Count}" Icon="{x:Static shell:LucideIcons.Target}" ShowsMenu="{Binding HasTarget}">
-            <controls:PanelCard.Menu>
-              <MenuFlyout Placement="BottomEdgeAlignedRight">
-                <MenuItem Header="Rename" Click="HandleRenameTargetClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Rename}" /></MenuItem.Icon></MenuItem>
-                <MenuItem Header="Delete" Classes="warning" Command="{Binding RemoveTargetCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon></MenuItem>
-              </MenuFlyout>
-            </controls:PanelCard.Menu>
+          <controls:PanelCard Header="Animation-driven" Note="{Binding Targets.Count}" Icon="{x:Static shell:LucideIcons.Target}">
             <StackPanel>
-              <ListBox Classes="partsTree" ItemsSource="{Binding Targets}" SelectedItem="{Binding SelectedTarget}">
+              <ListBox Classes="partsTree" Tag="Target" ItemsSource="{Binding Targets}" SelectedItem="{Binding SelectedTarget}" DoubleTapped="HandleRowDoubleTapped">
                 <ListBox.ItemTemplate>
                   <DataTemplate x:DataType="characters:CharacterIkRow">
-                    <Grid ColumnDefinitions="88,*" ColumnSpacing="6">
-                      <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <Grid ColumnDefinitions="88,*,Auto" ColumnSpacing="6">
+                      <Panel>
+                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <TextBox Classes="rowName" IsVisible="False" Margin="-4,0" KeyDown="HandleRowNameKeyDown" LostFocus="HandleRowNameLostFocus" />
+                      </Panel>
                       <TextBlock Grid.Column="1" Text="{Binding Detail}" Classes="muted" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                      <Button Grid.Column="2" Classes="icon small" Click="HandleRowMoreClick" ToolTip.Tip="More">
+                        <PathIcon Data="{x:Static shell:LucideIcons.More}" />
+                        <Button.Flyout>
+                          <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuItem Header="Rename" Click="HandleRowRenameClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Rename}" /></MenuItem.Icon></MenuItem>
+                            <MenuItem Header="Delete" Classes="warning" Click="HandleRowDeleteClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon></MenuItem>
+                          </MenuFlyout>
+                        </Button.Flyout>
+                      </Button>
                     </Grid>
                   </DataTemplate>
                 </ListBox.ItemTemplate>
               </ListBox>
-              <TextBox x:Name="TargetName" IsVisible="False" Margin="10,2" KeyDown="HandleTargetNameKeyDown" LostFocus="HandleTargetNameLostFocus" />
               <StackPanel IsVisible="{Binding HasTarget}">
                 <controls:PanelRow Label="Target" IsChanged="{Binding IsTargetChanged}">
                   <characters:JointField Joint="{Binding Target}" Picker="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).JointPicker}" />
@@ -344,6 +354,7 @@
             </StackPanel>
           </controls:PanelCard>
           <controls:PanelCard Header="Feet" Icon="{x:Static shell:LucideIcons.Walk}" ShowsMenu="False">
+            <controls:Prerequisite IsMet="{Binding HasLimbs}" Missing="No limbs" Action="Add limb" Command="{Binding AddLimbCommand}">
             <StackPanel>
               <controls:PanelRow Label="Left" IsChanged="{Binding IsFeetLeftChanged}">
                 <ComboBox ItemsSource="{Binding LimbNames}" SelectedItem="{Binding FeetLeft}" HorizontalAlignment="Stretch" />
@@ -367,32 +378,38 @@
                 <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding Pelvis}" />
               </controls:PanelRow>
             </StackPanel>
+            </controls:Prerequisite>
           </controls:PanelCard>
         </StackPanel>
         </Panel>
         <!-- Jiggle (board 3) -->
         <Panel IsVisible="{Binding IsJiggle}">
         <StackPanel DataContext="{Binding Jiggle}" x:DataType="characters:CharacterJiggleViewModel">
-          <controls:PanelCard Header="Chains" Note="{Binding Chains.Count}" Icon="{x:Static shell:LucideIcons.Wind}" ShowsMenu="{Binding HasChain}">
-            <controls:PanelCard.Menu>
-              <MenuFlyout Placement="BottomEdgeAlignedRight">
-                <MenuItem Header="Rename" Click="HandleRenameChainClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Rename}" /></MenuItem.Icon></MenuItem>
-                <MenuItem Header="Delete" Classes="warning" Command="{Binding RemoveChainCommand}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon></MenuItem>
-              </MenuFlyout>
-            </controls:PanelCard.Menu>
+          <controls:PanelCard Header="Chains" Note="{Binding Chains.Count}" Icon="{x:Static shell:LucideIcons.Wind}">
             <StackPanel>
-              <ListBox Classes="partsTree" ItemsSource="{Binding Chains}" SelectedItem="{Binding Selected}">
+              <ListBox Classes="partsTree" Tag="Chain" ItemsSource="{Binding Chains}" SelectedItem="{Binding Selected}" DoubleTapped="HandleRowDoubleTapped">
                 <ListBox.ItemTemplate>
                   <DataTemplate x:DataType="characters:CharacterIkRow">
-                    <Grid ColumnDefinitions="88,*,Auto" ColumnSpacing="6">
-                      <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <Grid ColumnDefinitions="88,*,Auto,Auto" ColumnSpacing="6">
+                      <Panel>
+                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <TextBox Classes="rowName" IsVisible="False" Margin="-4,0" KeyDown="HandleRowNameKeyDown" LostFocus="HandleRowNameLostFocus" />
+                      </Panel>
                       <TextBlock Grid.Column="1" Text="{Binding Detail}" Classes="muted" VerticalAlignment="Center" />
                       <TextBlock Grid.Column="2" Text="{Binding Note}" Classes="faint small" VerticalAlignment="Center" />
+                      <Button Grid.Column="3" Classes="icon small" Click="HandleRowMoreClick" ToolTip.Tip="More">
+                        <PathIcon Data="{x:Static shell:LucideIcons.More}" />
+                        <Button.Flyout>
+                          <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuItem Header="Rename" Click="HandleRowRenameClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Rename}" /></MenuItem.Icon></MenuItem>
+                            <MenuItem Header="Delete" Classes="warning" Click="HandleRowDeleteClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon></MenuItem>
+                          </MenuFlyout>
+                        </Button.Flyout>
+                      </Button>
                     </Grid>
                   </DataTemplate>
                 </ListBox.ItemTemplate>
               </ListBox>
-              <TextBox x:Name="ChainName" IsVisible="False" Margin="10,2" KeyDown="HandleChainNameKeyDown" LostFocus="HandleChainNameLostFocus" />
               <Button Classes="addRow" Command="{Binding AddChainCommand}">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                   <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" />

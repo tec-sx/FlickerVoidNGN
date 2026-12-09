@@ -103,7 +103,22 @@ public sealed partial class CharacterToolViewModel : ObservableObject, IDisposab
     /// <summary>The category whose cards the tab shows; null while a part's card shows in their place.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsFiles), nameof(IsSkinning), nameof(IsImpulses), nameof(IsBounds), nameof(IsLods), nameof(IsIk), nameof(IsJiggle))]
+    [NotifyPropertyChangedFor(nameof(PanelTitle))]
     public partial CharacterCategory? Category { get; set; } = CharacterCategory.Files;
+
+    /// <summary>Over the panel: the category's name, or Part or Socket while one's card shows.</summary>
+    public string PanelTitle
+    {
+        get
+        {
+            if (Parts.Selected is { } part)
+            {
+                return part.IsSocket ? "Socket" : "Part";
+            }
+
+            return Category is { } category ? CharacterCategoryNames.Find(category) : "";
+        }
+    }
 
     /// <summary>Whether the tab shows the chosen part's or socket's card in place of a category's.</summary>
     public bool ShowsPart => Parts.Selected is not null;
@@ -250,6 +265,7 @@ public sealed partial class CharacterToolViewModel : ObservableObject, IDisposab
         }
 
         OnPropertyChanged(nameof(ShowsPart));
+        OnPropertyChanged(nameof(PanelTitle));
     }
 
     private void HandleExplorerChanged(object? sender, PropertyChangedEventArgs e)

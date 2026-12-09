@@ -27,6 +27,22 @@ public sealed class CharacterToolViewModelTests : IDisposable
     }
 
     [Fact]
+    public void ThePanelIsTitledByItsCategoryOrByThePartShown()
+    {
+        CharacterToolViewModel tool = _builder.WithHumanoidAndHero().OpenTool(Hero);
+        tool.Category = CharacterCategory.Ik;
+        string ik = tool.PanelTitle;
+        tool.Category = CharacterCategory.Lods;
+        string lods = tool.PanelTitle;
+
+        tool.Parts.AddSocketCommand.Execute(null);
+
+        ik.Should().Be("IK");
+        lods.Should().Be("LODs");
+        tool.PanelTitle.Should().Be("Socket");
+    }
+
+    [Fact]
     public void TheHeaderNamesTheCharacterWhatItExtendsAndItsJoints()
     {
         _builder.WithHumanoidAndHero().WithFile("Characters/Fox.fvcharacter", """{ "$format": 1, "parts": { "Body": { "kind": "Skin", "mesh": "Characters/Fox.glb" } } }""")

@@ -4,6 +4,8 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 using FlickerVoid.Editor.Viewports;
 
@@ -25,10 +27,8 @@ public sealed partial class CharacterToolView : UserControl
     private readonly Control _chainJoints;
     private readonly TextBox _partName;
     private readonly Button _addHide;
-    private readonly TextBox _limbName;
-    private readonly TextBox _targetName;
-    private readonly TextBox _chainName;
     private readonly MenuItem _removeChainJoint;
+    private Control? _menuRow;
 
     public CharacterToolView()
     {
@@ -43,9 +43,6 @@ public sealed partial class CharacterToolView : UserControl
         _chainJoints = this.GetControl<Control>("ChainJointsCard");
         _partName = this.GetControl<TextBox>("PartName");
         _addHide = this.GetControl<Button>("AddHide");
-        _limbName = this.GetControl<TextBox>("LimbName");
-        _targetName = this.GetControl<TextBox>("TargetName");
-        _chainName = this.GetControl<TextBox>("ChainName");
         _removeChainJoint = this.GetControl<MenuItem>("RemoveChainJoint");
         AddHandler(JointField.PickRequestedEvent, HandleJointPickRequested);
     }
@@ -231,25 +228,109 @@ public sealed partial class CharacterToolView : UserControl
         _removeChainJoint.IsEnabled = _removeChainJoint.Items.Count > 0;
     }
 
-    private void HandleRenameLimbClick(object? sender, RoutedEventArgs e) => StartRename(_limbName, Tool?.Ik.SelectedLimb?.Name);
+    /// <summary>Chooses the row whose More button was clicked, which its menu then acts on.</summary>
+    private void HandleRowMoreClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.FindAncestorOfType<ListBox>() is not { } list)
+        {
+            return;
+        }
 
-    private void HandleRenameTargetClick(object? sender, RoutedEventArgs e) => StartRename(_targetName, Tool?.Ik.SelectedTarget?.Name);
+        list.SelectedItem = button.DataContext;
+        _menuRow = button;
+    }
 
-    private void HandleRenameChainClick(object? sender, RoutedEventArgs e) => StartRename(_chainName, Tool?.Jiggle.Selected?.Name);
+    private void HandleRowRenameClick(object? sender, RoutedEventArgs e)
+    {
+        if (_menuRow?.Parent is Grid row)
+        {
+            // After the menu has closed and given the focus back, so the box keeps it.
+            Dispatcher.UIThread.Post(() => StartRowRename(row), DispatcherPriority.Input);
+        }
+    }
 
-    private void HandleLimbNameKeyDown(object? sender, KeyEventArgs e) => TypeName(_limbName, e, name => Tool?.Ik.RenameLimb(name));
+    private void HandleRowDeleteClick(object? sender, RoutedEventArgs e)
+    {
+        if (Tool is not { } tool || _menuRow?.FindAncestorOfType<ListBox>() is not { } list)
+        {
+            return;
+        }
 
-    private void HandleLimbNameLostFocus(object? sender, RoutedEventArgs e) => EndRename(_limbName, name => Tool?.Ik.RenameLimb(name));
+        switch (list.Tag)
+        {
+            case "Limb":
+                tool.Ik.RemoveLimbCommand.Execute(null);
+                break;
+            case "Target":
+                tool.Ik.RemoveTargetCommand.Execute(null);
+                break;
+            case "Chain":
+                tool.Jiggle.RemoveChainCommand.Execute(null);
+                break;
+        }
+    }
 
-    private void HandleTargetNameKeyDown(object? sender, KeyEventArgs e) => TypeName(_targetName, e, name => Tool?.Ik.RenameTarget(name));
+    /// <summary>A double click on a row's name renames it in place.</summary>
+    private void HandleRowDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (e.Source is not Control source || source.FindAncestorOfType<ListBoxItem>(true) is not { } item)
+        {
+            return;
+        }
 
-    private void HandleTargetNameLostFocus(object? sender, RoutedEventArgs e) => EndRename(_targetName, name => Tool?.Ik.RenameTarget(name));
+        if (item.GetVisualDescendants().OfType<Grid>().FirstOrDefault() is { } row)
+        {
+            StartRowRename(row);
+            e.Handled = true;
+        }
+    }
 
-    private void HandleChainNameKeyDown(object? sender, KeyEventArgs e) => TypeName(_chainName, e, name => Tool?.Jiggle.RenameChain(name));
+    private void HandleRowNameKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (sender is TextBox box)
+        {
+            TypeName(box, e, name => RenameRow(box, name));
+        }
+    }
 
-    private void HandleChainNameLostFocus(object? sender, RoutedEventArgs e) => EndRename(_chainName, name => Tool?.Jiggle.RenameChain(name));
+    private void HandleRowNameLostFocus(object? sender, RoutedEventArgs e)
+    {
+        if (sender is TextBox box)
+        {
+            EndRename(box, name => RenameRow(box, name));
+        }
+    }
 
-    /// <summary>Shows the name box under a list with the chosen entry's name, selected for typing over.</summary>
+    private static void StartRowRename(Grid row)
+    {
+        if (row.GetVisualDescendants().OfType<TextBox>().FirstOrDefault() is { } box && row.DataContext is CharacterIkRow entry)
+        {
+            StartRename(box, entry.Name);
+        }
+    }
+
+    private void RenameRow(TextBox box, string name)
+    {
+        if (Tool is not { } tool || box.FindAncestorOfType<ListBox>() is not { } list)
+        {
+            return;
+        }
+
+        switch (list.Tag)
+        {
+            case "Limb":
+                tool.Ik.RenameLimb(name);
+                break;
+            case "Target":
+                tool.Ik.RenameTarget(name);
+                break;
+            case "Chain":
+                tool.Jiggle.RenameChain(name);
+                break;
+        }
+    }
+
+    /// <summary>Shows a name box with the entry's name, selected for typing over.</summary>
     private static void StartRename(TextBox box, string? name)
     {
         if (name is null)

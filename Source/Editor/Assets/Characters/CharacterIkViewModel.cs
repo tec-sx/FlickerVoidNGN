@@ -17,6 +17,7 @@ public sealed partial class CharacterIkViewModel(CharacterDocument document) : O
     private bool _showing;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLimbs))]
     public partial IReadOnlyList<CharacterIkRow> Limbs { get; private set; } = [];
 
     [ObservableProperty]
@@ -37,6 +38,9 @@ public sealed partial class CharacterIkViewModel(CharacterDocument document) : O
     public static IReadOnlyList<DrivenWeight> WeightSources { get; } = Enum.GetValues<DrivenWeight>();
 
     public bool HasLimb => Limb is not null;
+
+    /// <summary>Whether there is a limb, which the feet name.</summary>
+    public bool HasLimbs => Limbs.Count > 0;
 
     public bool HasTarget => DrivenTarget is not null;
 

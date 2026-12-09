@@ -646,6 +646,39 @@
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
       </Style>
     </ControlTheme>
+    <!-- A tool waiting on something not made yet: its content dimmed and switched off under a card naming what is missing. -->
+    <ControlTheme x:Key="{x:Type controls:Prerequisite}" TargetType="controls:Prerequisite">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Panel>
+            <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+            <Border x:Name="PART_Unmet" Background="{StaticResource EditorOverlayBrush}">
+              <Border Background="{StaticResource EditorPanelBrush}" BorderBrush="{StaticResource EditorLineBrush}" BorderThickness="1"
+                      CornerRadius="3" Padding="12,8" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <StackPanel Spacing="8" HorizontalAlignment="Center">
+                  <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center">
+                    <PathIcon Classes="small" Foreground="{StaticResource EditorAccentBrush}" Data="{x:Static shell:LucideIcons.Info}" />
+                    <TextBlock Text="{TemplateBinding Missing}" VerticalAlignment="Center" />
+                  </StackPanel>
+                  <Button x:Name="PART_Action" Content="{TemplateBinding Action}" Command="{TemplateBinding Command}" HorizontalAlignment="Center"
+                          IsVisible="{TemplateBinding Command, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </StackPanel>
+              </Border>
+            </Border>
+          </Panel>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^ /template/ Border#PART_Unmet">
+        <Setter Property="IsVisible" Value="False" />
+      </Style>
+      <Style Selector="^:unmet /template/ Border#PART_Unmet">
+        <Setter Property="IsVisible" Value="True" />
+      </Style>
+      <Style Selector="^:unmet /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="IsEnabled" Value="False" />
+      </Style>
+    </ControlTheme>
     <!-- The timeline kit (rule R28, Docs/Design/Timeline.md). A lane header: a 3 px edge in the lane's colour, the icon in that
          colour, the name, a note, the buttons at the row's end and the content under it; a lane under another is indented 22 px
          on the raised ground in the hint colour; a selected one is washed in the accent. -->
@@ -1818,6 +1851,17 @@
     <Setter Property="BorderBrush" Value="{StaticResource EditorLineBrush}" />
     <Setter Property="BorderThickness" Value="0,0,1,0" />
     <Setter Property="Padding" Value="0,5" />
+  </Style>
+  <!-- The title of what a rail shows beside it: the chosen category's name over its cards. -->
+  <Style Selector="Border.railTitle">
+    <Setter Property="Height" Value="28" />
+    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="BorderBrush" Value="{StaticResource EditorLineBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+  <Style Selector="Border.railTitle > TextBlock">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector=":is(Button).railButton">
     <Setter Property="Width" Value="24" />
