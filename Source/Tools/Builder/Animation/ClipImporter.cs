@@ -21,7 +21,11 @@ public sealed class ClipImporter : IAssetImporter
 {
     public string Name => "Clip";
 
-    public int Version => 6;
+    /// <summary>The importer's own version, raised when what it bakes changes.</summary>
+    public const int OwnVersion = 6;
+
+    /// <summary>Its own version with the built clip's format, so a change to it builds every clip again.</summary>
+    public int Version => (OwnVersion * 100) + ClipBinary.Version;
 
     public IReadOnlyList<string> Extensions { get; } = [ClipFile.Extension];
 

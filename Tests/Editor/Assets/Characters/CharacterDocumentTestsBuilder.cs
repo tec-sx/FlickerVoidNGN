@@ -68,6 +68,18 @@ internal sealed class CharacterDocumentTestsBuilder : IDisposable
         return this;
     }
 
+    /// <summary>A model's rig baked by an older engine: the rig's header with a version this engine does not read.</summary>
+    public CharacterDocumentTestsBuilder WithOldRig(string model)
+    {
+        string fullPath = Path.Combine(_folder, Rig.GetPath(model));
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        using FileStream stream = File.Create(fullPath);
+        using BinaryWriter writer = new(stream);
+        writer.Write(0x47495246u);
+        writer.Write(RigFile.Version - 1);
+        return this;
+    }
+
     /// <summary>A model's baked rig beside it: its joints by name and parent, at rest where they are, posed on the skeleton named or its own.</summary>
     public CharacterDocumentTestsBuilder WithRig(string model, string[] names, int[] parents, string skeleton = "")
     {

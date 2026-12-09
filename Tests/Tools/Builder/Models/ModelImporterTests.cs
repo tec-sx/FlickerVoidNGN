@@ -2,6 +2,7 @@ using System.Numerics;
 
 using FlickerVoid.Engine.Animation.Skeletons;
 using FlickerVoid.Engine.Rendering.Meshes;
+using FlickerVoid.Tools.Builder.Models;
 
 namespace FlickerVoid.Tools.Builder.Tests.Models;
 
@@ -12,6 +13,16 @@ public sealed class ModelImporterTests : IDisposable
     public void Dispose()
     {
         _files.Dispose();
+    }
+
+    [Fact]
+    public void ItsVersionCarriesTheModelAndRigFormatsSoAChangeToEitherBuildsModelsAgain()
+    {
+        int version = new ModelImporter().Version;
+
+        (version % 100).Should().Be(RigFile.Version);
+        (version / 100 % 100).Should().Be(ModelFile.Version);
+        (version / 10000).Should().Be(ModelImporter.OwnVersion);
     }
 
     [Fact]

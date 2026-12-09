@@ -13,7 +13,8 @@ public static class ClipBinary
     public const string BuiltSuffix = ".bin";
 
     private const uint Magic = 0x504C4346;
-    private const int Version = 3;
+    /// <summary>The format's version; the importers that write it build again when it changes.</summary>
+    public const int Version = 3;
 
     public static void Write(Clip clip, Stream stream)
     {

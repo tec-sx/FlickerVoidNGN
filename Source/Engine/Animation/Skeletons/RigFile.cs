@@ -9,7 +9,8 @@ namespace FlickerVoid.Engine.Animation.Skeletons;
 public static class RigFile
 {
     private const uint Magic = 0x47495246;
-    private const int Version = 5;
+    /// <summary>The format's version; the importers that write it build again when it changes.</summary>
+    public const int Version = 5;
 
     public static void Write(Rig rig, Stream stream)
     {

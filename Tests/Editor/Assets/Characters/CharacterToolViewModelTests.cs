@@ -91,6 +91,30 @@ public sealed class CharacterToolViewModelTests : IDisposable
     }
 
     [Fact]
+    public void ARigItCannotReadSaysWhyInsteadOfShowingNoJoints()
+    {
+        _builder.WithFile("Characters/Fox.fvcharacter", """{ "$format": 1, "parts": { "Body": { "kind": "Skin", "mesh": "Characters/Fox.glb" } } }""")
+            .WithOldRig("Characters/Fox.glb");
+
+        CharacterToolViewModel tool = _builder.OpenTool("Characters/Fox.fvcharacter");
+
+        tool.RigProblem.Should().StartWith("Characters/Fox.fvrig: The rig is version").And.Contain("Build the content again");
+        tool.HasRigProblem.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ARigItReadsHasNoProblem()
+    {
+        _builder.WithFile("Characters/Fox.fvcharacter", """{ "$format": 1, "parts": { "Body": { "kind": "Skin", "mesh": "Characters/Fox.glb" } } }""")
+            .WithRig("Characters/Fox.glb", ["b_Root"], [-1]);
+
+        CharacterToolViewModel tool = _builder.OpenTool("Characters/Fox.fvcharacter");
+
+        tool.RigProblem.Should().BeEmpty();
+        tool.HasRigProblem.Should().BeFalse();
+    }
+
+    [Fact]
     public void ACharacterNamingNoSkeletonOffersTheJointsOfItsBodysRigOrOfTheSkeletonTheRigNames()
     {
         _builder.WithFile("Characters/Fox.fvcharacter", """{ "$format": 1, "parts": { "Body": { "kind": "Skin", "mesh": "Characters/Fox.glb" } } }""")

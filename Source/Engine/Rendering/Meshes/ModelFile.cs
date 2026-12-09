@@ -14,7 +14,8 @@ namespace FlickerVoid.Engine.Rendering.Meshes;
 public static class ModelFile
 {
     private const uint Magic = 0x444D5646;
-    private const int Version = 4;
+    /// <summary>The format's version; the importers that write it build again when it changes.</summary>
+    public const int Version = 4;
 
     public static void Write(ModelData model, Stream stream)
     {

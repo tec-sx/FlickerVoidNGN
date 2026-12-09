@@ -100,6 +100,13 @@ public sealed partial class CharacterToolViewModel : ObservableObject, IDisposab
     /// <summary>Beside the name in the tab's header: how many joints the character is posed with.</summary>
     public string JointCount => $"{JointNames.Count} joints";
 
+    /// <summary>Why the body's rig could not be read, such as one an older engine baked; empty when it was read or there is none.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRigProblem))]
+    public partial string RigProblem { get; private set; } = "";
+
+    public bool HasRigProblem => RigProblem.Length > 0;
+
     public IReadOnlyList<CharacterCategory> Categories { get; } = Enum.GetValues<CharacterCategory>();
 
     /// <summary>The category whose cards the tab shows; null while a part's card shows in their place.</summary>
@@ -375,6 +382,7 @@ public sealed partial class CharacterToolViewModel : ObservableObject, IDisposab
     /// <summary>The skeleton the character is posed on: the one it names, else the one its body's import settings name, else one made from the body's rig.</summary>
     private SkeletonFile? FindSkeleton()
     {
+        RigProblem = "";
         string named = Document.File.Skeleton;
         if (named.Length > 0)
         {
@@ -409,8 +417,9 @@ public sealed partial class CharacterToolViewModel : ObservableObject, IDisposab
             using FileStream stream = File.OpenRead(fullPath);
             return RigFile.Read(stream);
         }
-        catch (Exception exception) when (exception is IOException or InvalidDataException)
+        catch (Exception exception) when (exception is IOException or InvalidDataException or EndOfStreamException)
         {
+            RigProblem = $"{path}: {exception.Message}";
             return null;
         }
     }

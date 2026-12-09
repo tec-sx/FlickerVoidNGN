@@ -1,6 +1,7 @@
 using System.Numerics;
 
 using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.Tools.Builder.Animation;
 
 namespace FlickerVoid.Tools.Builder.Tests.Animation;
 
@@ -13,6 +14,15 @@ public sealed class ClipImporterTests : IDisposable
     public void Dispose()
     {
         _builder.Dispose();
+    }
+
+    [Fact]
+    public void ItsVersionCarriesTheBuiltClipsFormatSoAChangeBuildsClipsAgain()
+    {
+        int version = new ClipImporter().Version;
+
+        (version % 100).Should().Be(ClipBinary.Version);
+        (version / 100).Should().Be(ClipImporter.OwnVersion);
     }
 
     [Fact]

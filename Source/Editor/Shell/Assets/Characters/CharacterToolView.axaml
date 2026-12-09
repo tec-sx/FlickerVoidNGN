@@ -43,6 +43,8 @@
       <StackPanel>
         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
         <TextBlock Text="{Binding Subtitle}" Classes="faint small" TextTrimming="CharacterEllipsis" />
+        <TextBlock Text="{Binding RigProblem}" Classes="small" Foreground="{StaticResource EditorDeleteBrush}" TextWrapping="Wrap"
+                   IsVisible="{Binding HasRigProblem}" Margin="0,3,0,0" />
       </StackPanel>
     </DockPanel>
     <Border DockPanel.Dock="Left" Classes="rail">
