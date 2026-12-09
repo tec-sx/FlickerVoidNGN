@@ -20,6 +20,8 @@ using FlickerVoid.Engine.Cameras.Directing;
 using FlickerVoid.Engine.Gameplay.Conditions;
 using FlickerVoid.Engine.Gameplay.Facts;
 using FlickerVoid.Engine.Gameplay.Tags;
+using FlickerVoid.Engine.Interaction.Interactables;
+using FlickerVoid.Engine.Interaction.Interactors;
 using FlickerVoid.Engine.Rendering.Extraction;
 using FlickerVoid.Engine.Rendering.Meshes;
 using FlickerVoid.Engine.Runtime.Components;
@@ -233,25 +235,65 @@ public sealed class AnimationSystem : ISystem<GameTime>
 
     /// <summary>
     /// Plays the timeline of the character's setup on it from the next frame its character is known, bound to
-    /// <paramref name="target"/> where a binding takes what it is played toward and to <paramref name="given"/> by binding name; what
-    /// the character played before is cut first, and a timeline that can't be cut keeps playing in place of the new one. The
-    /// <paramref name="wait"/> is told once it ends, or once it is refused (no such timeline, a timeline that can't be cut, a cut
-    /// or stop before it started), unless its owner's waits are cancelled first.
+    /// <paramref name="target"/> where a binding takes what it is played toward; what the character played before is cut first,
+    /// and a timeline that can't be cut keeps playing in place of the new one. The <paramref name="wait"/> is told once it ends, or
+    /// once it is refused (no such timeline, a timeline that can't be cut, a cut or stop before it started), unless its owner's
+    /// waits are cancelled first.
     /// </summary>
-    public void PlayTimeline(Entity player, string timeline, Entity target = default, IReadOnlyDictionary<string, Entity>? given = null, TimelineWait? wait = null)
+    public void PlayTimeline(Entity player, string timeline, Entity target = default, TimelineWait? wait = null)
     {
-        TimelineRequest request = new(player, timeline, target, given, Wait: wait);
+        TimelineRequest request = new(player, timeline, target, null, Wait: wait);
         Timelines.Request(request);
     }
+
+    /// <summary>
+    /// The timeline of the character's setup that uses <paramref name="target"/>: the one with a <c>Use</c> event whose target
+    /// binding accepts the target's kind most narrowly; empty when none does or the character is not known yet.
+    /// </summary>
+    public string FindUseTimeline(Entity player, Entity target)
+    {
+        if (FindGraph(player) is not { } character)
+        {
+            return "";
+        }
+
+        Tag kind = FindKind(target);
+        return TimelinePlayer.FindUse(character, kind);
+    }
+
+    /// <summary>
+    /// Where the character stands to play the timeline toward <paramref name="target"/>, coming from <paramref name="from"/>, as the
+    /// game walks it and the editor's preview stands it; false when the character is not known yet, its setup has no such timeline,
+    /// the timeline has no stance or the target is gone.
+    /// </summary>
+    public bool TryFindStance(Entity player, string timeline, Entity target, Vector3 from, out Stance stance) =>
+        Timelines.TryStance(player, timeline, target, from, out stance);
 
     /// <summary>The first entity of the name, or <see cref="Entity.Null"/>; for starters that name their players and targets.</summary>
     public Entity FindNamed(string name) => Timelines.FindNamed(name);
 
     /// <summary>
-    /// Where a place a timeline's clips name is on the entity: where it stands (no name), its use point (<see cref="TimelinePlace.UsePoint"/>)
-    /// facing it, a joint of its posed character, or the entity of the name nested under it; false when it has none of the name.
+    /// Where a place a timeline's clips name is on the entity: where it stands (no name), its use point facing it
+    /// (<see cref="TimelinePlace.Reach"/>), a joint of its posed character, or the entity of the name nested under it; false when
+    /// it has none of the name.
     /// </summary>
     public bool TryFindPlace(Entity entity, string place, out AnimationTarget target) => Timelines.TryPlace(entity, place, out target);
+
+    /// <summary>
+    /// Where a place is on the entity for <paramref name="user"/> playing the timeline of its setup: its <see cref="TimelinePlace.Reach"/>
+    /// at the height that suits the user's stance, its <see cref="TimelinePlace.Stand"/> where that stance stands the user, else as
+    /// the overload without a user finds it.
+    /// </summary>
+    public bool TryFindPlace(Entity entity, string place, Entity user, string timeline, out AnimationTarget target)
+    {
+        Timeline? found = null;
+        if (FindGraph(user) is { } character)
+        {
+            character.Setup.Graph.Timelines.TryGetValue(timeline, out found);
+        }
+
+        return Timelines.TryPlace(entity, place, user, found, out target);
+    }
 
     /// <summary>The timeline the character plays now, or null.</summary>
     public TimelinePlay? FindTimeline(Entity player) => Timelines.Find(player);
@@ -368,6 +410,22 @@ public sealed class AnimationSystem : ISystem<GameTime>
         skeleton = null;
         pose = default;
         return false;
+    }
+
+    /// <summary>What the entity is as an interactable, as the game's interaction finds it, else its use point's kind.</summary>
+    private Tag FindKind(Entity entity)
+    {
+        if (Services?.GetService(typeof(InteractionSystem)) is InteractionSystem interaction)
+        {
+            return interaction.GetKind(entity);
+        }
+
+        if (_world.IsAlive(entity) && _world.TryGet(entity, out UsePoint use))
+        {
+            return use.Kind;
+        }
+
+        return Tag.None;
     }
 
     private GraphCharacter? FindGraph(Entity entity)
@@ -717,6 +775,11 @@ public sealed class AnimationSystem : ISystem<GameTime>
         foreach (AnimationSound sound in _timelines.Sounds)
         {
             Events.Send(in sound);
+        }
+
+        foreach (TimelineUsedEvent used in _timelines.Used)
+        {
+            Events.Send(in used);
         }
     }
 

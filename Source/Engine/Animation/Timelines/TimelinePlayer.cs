@@ -6,6 +6,7 @@ using FlickerVoid.Engine.Animation.Animators;
 using FlickerVoid.Engine.Animation.Frames;
 using FlickerVoid.Engine.Animation.Playables;
 using FlickerVoid.Engine.Animation.Skeletons;
+using FlickerVoid.Engine.Gameplay.Tags;
 using FlickerVoid.Engine.Interaction.Interactors;
 using FlickerVoid.Engine.Runtime.Components;
 using FlickerVoid.Engine.Runtime.Entities;
@@ -34,6 +35,7 @@ internal sealed class TimelinePlayer(World world, Func<Entity, Character?> find)
     private readonly List<GraphCharacter> _cued = [];
     private readonly List<(object Owner, TimelinePlay Play, Action Done)> _waits = [];
     private readonly Dictionary<(Entity Entity, string Place), Entity> _children = [];
+    private readonly HashSet<(string Timeline, string Binding, string Place)> _fellBack = [];
     private int _frame;
 
     public EventBus? Events { get; init; }
@@ -44,6 +46,9 @@ internal sealed class TimelinePlayer(World world, Func<Entity, Character?> find)
     public List<PassedTimelineEvent> Passed { get; } = [];
 
     public List<AnimationSound> Sounds { get; } = [];
+
+    /// <summary>The <c>Use</c> events passed this frame.</summary>
+    public List<TimelineUsedEvent> Used { get; } = [];
 
     public List<TimelineAttachment> Attachments { get; } = [];
 
@@ -134,6 +139,7 @@ internal sealed class TimelinePlayer(World world, Func<Entity, Character?> find)
     {
         _frame++;
         Passed.Clear();
+        Used.Clear();
         Sounds.Clear();
         Attachments.Clear();
         foreach (GraphCharacter character in _cued)
@@ -242,7 +248,9 @@ internal sealed class TimelinePlayer(World world, Func<Entity, Character?> find)
 
             Entity[] entities = Bind(timeline, request);
             TimelinePlay play = new(timeline, entities, request.Time) { Restored = request.Restored, Started = request.Restored };
-            play.PastCut = request.Restored && IsPastCut(timeline, request.Time);
+            play.PastCut = request.Restored && HasPassed(timeline, timeline.File.CutUntil, request.Time);
+            play.Used = request.Restored && HasPassed(timeline, Timeline.UseEvent, request.Time);
+            FindPlaces(play);
             _plays.Add(play);
             if (request.Wait is { } wait)
             {
@@ -265,11 +273,10 @@ internal sealed class TimelinePlayer(World world, Func<Entity, Character?> find)
     /// <summary>Tells whoever waits for a timeline asked for that it won't play.</summary>
     private static void Refuse(TimelineRequest request) => request.Wait?.Done();
 
-    /// <summary>Whether the event after which the timeline can't be cut comes at or before <paramref name="time"/>.</summary>
-    private static bool IsPastCut(Timeline timeline, float time)
+    /// <summary>Whether an event of the name comes at or before <paramref name="time"/>; false for no name.</summary>
+    private static bool HasPassed(Timeline timeline, string name, float time)
     {
-        string cutUntil = timeline.File.CutUntil;
-        if (cutUntil.Length == 0)
+        if (name.Length == 0)
         {
             return false;
         }
@@ -278,7 +285,7 @@ internal sealed class TimelinePlayer(World world, Func<Entity, Character?> find)
         {
             foreach (TimelineEvent moment in track.Events)
             {
-                if (moment.Name == cutUntil && moment.Time <= time)
+                if (moment.Name == name && moment.Time <= time)
                 {
                     return true;
                 }
@@ -288,35 +295,99 @@ internal sealed class TimelinePlayer(World world, Func<Entity, Character?> find)
         return false;
     }
 
+    /// <summary>The entities of the timeline's bindings: those a save gives, else the player, the target or the scene's of the name.</summary>
     private Entity[] Bind(Timeline timeline, TimelineRequest request)
     {
         Entity[] entities = new Entity[timeline.Bindings.Count];
         for (int index = 0; index < entities.Length; index++)
         {
             TimelineBinding binding = timeline.Bindings[index];
-            Entity entity = Entity.Null;
             if (request.Given is not null && request.Given.TryGetValue(binding.Name, out Entity given))
             {
-                entity = given;
+                entities[index] = given;
             }
-            else if (binding.Source == TimelineBindingSource.Player)
+            else
             {
-                entity = request.Player;
+                entities[index] = Resolve(binding, request.Player, request.Target);
             }
-            else if (binding.Source == TimelineBindingSource.Target)
-            {
-                entity = request.Target;
-            }
-            else if (binding.Source == TimelineBindingSource.Named)
-            {
-                string name = binding.Entity.Length > 0 ? binding.Entity : binding.Name;
-                entity = FindNamed(name);
-            }
-
-            entities[index] = entity;
         }
 
         return entities;
+    }
+
+    private Entity Resolve(TimelineBinding binding, Entity player, Entity target)
+    {
+        switch (binding.Source)
+        {
+            case TimelineBindingSource.Player:
+                return player;
+            case TimelineBindingSource.Target:
+                return target;
+            default:
+                string name = binding.Entity.Length > 0 ? binding.Entity : binding.Name;
+                return FindNamed(name);
+        }
+    }
+
+    /// <summary>
+    /// Finds once, as the play starts, the entity each clip's place names nested under its binding; a place its binding has neither
+    /// as a joint nor nested under it falls back to its use point, which is logged once.
+    /// </summary>
+    private void FindPlaces(TimelinePlay play)
+    {
+        Timeline timeline = play.Timeline;
+        for (int track = 0; track < timeline.Tracks.Count; track++)
+        {
+            TimelineTrack found = timeline.Tracks[track];
+            for (int clip = 0; clip < found.Clips.Length; clip++)
+            {
+                int binding = found.Places[clip];
+                if (PlaceOf(found.Clips[clip]) is not { } wanted || binding < 0 || IsRole(wanted.Place))
+                {
+                    continue;
+                }
+
+                Entity entity = play.Entities[binding];
+                if (!world.IsAlive(entity) || IsJoint(entity, wanted.Place))
+                {
+                    continue;
+                }
+
+                Entity child = FindChild(entity, wanted.Place);
+                if (child != Entity.Null)
+                {
+                    play.Nested[track][clip] = child;
+                    continue;
+                }
+
+                play.FellBack[track][clip] = true;
+                if (_fellBack.Add((timeline.Name, wanted.Binding, wanted.Place)))
+                {
+                    Logger?.LogWarning("The timeline {Timeline} reaches for {Place} on {Binding}, which has none; it reaches for its use point.", timeline.Name, wanted.Place, wanted.Binding);
+                }
+            }
+        }
+    }
+
+    private static TimelinePlace? PlaceOf(TimelineClip clip) => clip switch
+    {
+        WarpClip warp => warp.Target,
+        LookClip look => look.Target,
+        ReachClip reach => reach.Target,
+        _ => null,
+    };
+
+    private static bool IsRole(string place) => place.Length == 0 || place == TimelinePlace.Reach || place == TimelinePlace.Stand;
+
+    /// <summary>Whether the place names a joint of the entity's character, or the entity is a character not posed yet, whose joints are found as it plays.</summary>
+    private bool IsJoint(Entity entity, string place)
+    {
+        if (find(entity) is { } character)
+        {
+            return character.Binding.Skeleton.Find(place) >= 0;
+        }
+
+        return world.Has<Animator>(entity);
     }
 
     private void StepPlay(TimelinePlay play, float seconds)
@@ -438,7 +509,7 @@ internal sealed class TimelinePlayer(World world, Func<Entity, Character?> find)
         {
             TimelineClip timed = track.Clips[clip];
             float weight = timed.WeightAt(now);
-            if (weight <= 0 || !TryPlace(play, track.Places[clip], timed, out AnimationTarget place))
+            if (weight <= 0 || !TryPlace(play, index, clip, out AnimationTarget place))
             {
                 continue;
             }
@@ -457,7 +528,7 @@ internal sealed class TimelinePlayer(World world, Func<Entity, Character?> find)
                     cue.Targets[AnimationTargets.Look] = weighted;
                     break;
                 case ReachClip reach:
-                    cue.Targets[reach.Limb] = weighted;
+                    cue.Targets[reach.Limb] = weighted with { HasRotation = reach.Turn };
                     break;
             }
         }
@@ -505,6 +576,14 @@ internal sealed class TimelinePlayer(World world, Func<Entity, Character?> find)
             if (cutUntil.Length > 0 && moment.Name == cutUntil)
             {
                 play.PastCut = true;
+            }
+
+            if (moment.Name == Timeline.UseEvent && !play.Used)
+            {
+                play.Used = true;
+                int bound = play.Timeline.Target;
+                Entity target = bound < 0 ? Entity.Null : play.Entities[bound];
+                Used.Add(new TimelineUsedEvent(play.Player, target, play.Timeline.Name));
             }
 
             AnimationEvent sent = new(entity, moment.Name, play.Timeline.Name, MathF.Max(0, moment.Time - from));
@@ -570,33 +649,141 @@ internal sealed class TimelinePlayer(World world, Func<Entity, Character?> find)
     }
 
     /// <summary>
-    /// Where a clip's place is in the world now: its bound entity, a joint of its pose, its use point facing it, or the entity of
-    /// that name nested under it; false when there is none.
+    /// Where a clip's place is in the world now, for the character of its lane: the entity nested under its binding it found as
+    /// it started, its use point when it found none, or a place of its binding; false when there is none.
     /// </summary>
-    private bool TryPlace(TimelinePlay play, int binding, TimelineClip clip, out AnimationTarget place)
+    private bool TryPlace(TimelinePlay play, int track, int clip, out AnimationTarget place)
     {
         place = default;
-        TimelinePlace? wanted = clip switch
-        {
-            WarpClip warp => warp.Target,
-            LookClip look => look.Target,
-            ReachClip reach => reach.Target,
-            _ => null,
-        };
-
-        if (wanted is null || binding < 0)
+        TimelineTrack found = play.Timeline.Tracks[track];
+        int binding = found.Places[clip];
+        if (PlaceOf(found.Clips[clip]) is not { } wanted || binding < 0)
         {
             return false;
         }
 
-        return TryPlace(play.Entities[binding], wanted.Place, out place);
+        Entity entity = play.Entities[binding];
+        Entity user = play.Entities[found.Binding];
+        if (play.FellBack[track][clip])
+        {
+            return TryPlace(entity, TimelinePlace.Reach, user, play.Timeline, out place);
+        }
+
+        Entity nested = play.Nested[track][clip];
+        if (nested != Entity.Null)
+        {
+            return TryOrigin(nested, out place);
+        }
+
+        return TryPlace(entity, wanted.Place, user, play.Timeline, out place);
     }
 
     /// <summary>
-    /// Where the place of the name is on the entity: where it stands (no name), its use point facing it, a joint of its posed
-    /// character, or the entity of the name nested under it; false when it has none of the name.
+    /// Where the place of the name is on the entity: where it stands (no name), its use point facing it (<c>Reach</c>), a joint of
+    /// its posed character, or the entity of the name nested under it; false when it has none of the name.
     /// </summary>
-    public bool TryPlace(Entity entity, string name, out AnimationTarget place)
+    public bool TryPlace(Entity entity, string name, out AnimationTarget place) => TryPlace(entity, name, Entity.Null, null, out place);
+
+    /// <summary>
+    /// Where the place of the name is on the entity for <paramref name="user"/> playing <paramref name="timeline"/>: as the other
+    /// overload finds it, but <c>Reach</c> at the height that suits the user's stance and turned into the face from the user's side,
+    /// and <c>Stand</c> where the stance stands the user; false when it has none of the name.
+    /// </summary>
+    public bool TryPlace(Entity entity, string name, Entity user, Timeline? timeline, out AnimationTarget place)
+    {
+        place = default;
+        if (!world.IsAlive(entity) || !world.Has<Transform>(entity))
+        {
+            return false;
+        }
+
+        if (name.Length == 0)
+        {
+            return TryOrigin(entity, out place);
+        }
+
+        if (name == TimelinePlace.Reach)
+        {
+            place = Reach(entity, user, timeline?.Stance);
+            return true;
+        }
+
+        if (name == TimelinePlace.Stand)
+        {
+            return TryStand(entity, user, timeline, out place);
+        }
+
+        Transform transform = world.Get<Transform>(entity);
+        if (TryJoint(entity, name, transform, out place))
+        {
+            return true;
+        }
+
+        Entity child = FindChild(entity, name);
+        return child != Entity.Null && TryOrigin(child, out place);
+    }
+
+    /// <summary>
+    /// Where <paramref name="player"/> stands to play the timeline toward <paramref name="target"/>, coming from <paramref name="from"/>;
+    /// false when its character is not known yet, its setup has no such timeline, the timeline has no stance or the target is gone.
+    /// </summary>
+    public bool TryStance(Entity player, string timeline, Entity target, Vector3 from, out Stance stance)
+    {
+        stance = default;
+        if (find(player) is not GraphCharacter character || !character.Setup.Graph.Timelines.TryGetValue(timeline, out Timeline? found))
+        {
+            return false;
+        }
+
+        if (found.Stance is not { } wanted || !world.IsAlive(target))
+        {
+            return false;
+        }
+
+        int binding = found.FindBinding(wanted.At.Binding);
+        Entity at = Resolve(found.Bindings[binding], player, target);
+        return TrySolve(character, wanted, at, from, out stance);
+    }
+
+    /// <summary>
+    /// The timeline of the character's setup that uses what it is played toward and takes the kind most narrowly, or empty: one
+    /// whose target binding accepts nothing in particular takes any kind, less narrowly than any it names.
+    /// </summary>
+    public static string FindUse(GraphCharacter character, Tag kind)
+    {
+        string found = "";
+        int narrowest = -1;
+        foreach ((string name, Timeline timeline) in character.Setup.Graph.Timelines)
+        {
+            if (!timeline.HasUse || timeline.Target < 0)
+            {
+                continue;
+            }
+
+            Tag accepts = timeline.Accepts;
+            int narrow = 0;
+            if (accepts.IsValid)
+            {
+                if (!kind.MatchesTag(accepts))
+                {
+                    continue;
+                }
+
+                narrow = accepts.Name.Count(static letter => letter == '.') + 1;
+            }
+
+            bool before = narrow == narrowest && string.CompareOrdinal(name, found) < 0;
+            if (narrow > narrowest || before)
+            {
+                found = name;
+                narrowest = narrow;
+            }
+        }
+
+        return found;
+    }
+
+    private bool TryOrigin(Entity entity, out AnimationTarget place)
     {
         place = default;
         if (!world.IsAlive(entity) || !world.TryGet(entity, out Transform transform))
@@ -604,33 +791,104 @@ internal sealed class TimelinePlayer(World world, Func<Entity, Character?> find)
             return false;
         }
 
-        if (name.Length == 0)
+        place = new AnimationTarget(transform.Position, transform.Rotation, true);
+        return true;
+    }
+
+    /// <summary>
+    /// The entity's use point, at the height that suits the user's stance (when it reaches with a limb), turned into its face from
+    /// the user's side; without a face, turned the way the user looks at it, or toward the entity's middle.
+    /// </summary>
+    private AnimationTarget Reach(Entity entity, Entity user, TimelineStance? stance)
+    {
+        Transform transform = world.Get<Transform>(entity);
+        Vector3 point = InteractionSystem.GetUsePoint(world, entity);
+        StanceTarget target = StanceTarget.From(world, entity, point);
+        Transform at = default;
+        bool used = world.IsAlive(user) && world.TryGet(user, out at);
+        if (used && stance is not null && find(user) is GraphCharacter character)
         {
-            place = new AnimationTarget(transform.Position, transform.Rotation, true);
-            return true;
+            StanceBody body = MeasureBody(character, stance.Limb, at.Scale.Y);
+            point = StanceSolver.FitHeight(in body, in target, at.Position.Y);
         }
 
-        if (name == TimelinePlace.Reach)
+        Vector3 face = target.Face;
+        Vector3 into;
+        if (face.LengthSquared() > 1e-8f)
         {
-            Vector3 point = InteractionSystem.GetUsePoint(world, entity);
-            Quaternion facing = Face(point, transform.Position, transform.Rotation);
-            place = new AnimationTarget(point, facing, true);
-            return true;
+            face = Vector3.Normalize(face);
+            into = -face;
+            if (used && target.TwoSided && Vector3.Dot(at.Position - point, face) < 0)
+            {
+                into = face;
+            }
+        }
+        else if (used)
+        {
+            into = point - at.Position;
+        }
+        else
+        {
+            into = transform.Position - point;
         }
 
-        if (TryJoint(entity, name, transform, out place))
-        {
-            return true;
-        }
+        Quaternion rotation = Yaw(into, transform.Rotation);
+        return new AnimationTarget(point, rotation, true);
+    }
 
-        Entity child = FindChild(entity, name);
-        if (child == Entity.Null || !world.TryGet(child, out Transform placed))
+    /// <summary>Where the user stands to use the entity, by the stance of its timeline, from where it stands now.</summary>
+    private bool TryStand(Entity entity, Entity user, Timeline? timeline, out AnimationTarget place)
+    {
+        place = default;
+        if (timeline?.Stance is not { } wanted || find(user) is not GraphCharacter character || !world.TryGet(user, out Transform at))
         {
             return false;
         }
 
-        place = new AnimationTarget(placed.Position, placed.Rotation, true);
+        if (!TrySolve(character, wanted, entity, at.Position, out Stance stance))
+        {
+            return false;
+        }
+
+        place = new AnimationTarget(stance.Position, stance.Rotation, true);
         return true;
+    }
+
+    /// <summary>The character's stance before the place the stance names on <paramref name="at"/>, coming from <paramref name="from"/>.</summary>
+    private bool TrySolve(GraphCharacter character, TimelineStance wanted, Entity at, Vector3 from, out Stance stance)
+    {
+        stance = default;
+        string name = wanted.At.Place;
+        if (name == TimelinePlace.Stand)
+        {
+            name = TimelinePlace.Reach;
+        }
+
+        if (!TryPlace(at, name, out AnimationTarget place) && !TryPlace(at, TimelinePlace.Reach, out place))
+        {
+            return false;
+        }
+
+        Transform player = world.Get<Transform>(character.Entity);
+        StanceBody body = MeasureBody(character, wanted.Limb, player.Scale.Y);
+        StanceTarget target = StanceTarget.From(world, at, place.Position);
+        Vector3 back = Vector3.Transform(-Vector3.UnitZ, player.Rotation);
+        float distance = wanted.Distance > 0 ? wanted.Distance : TimelineStance.DefaultDistance;
+        stance = StanceSolver.Solve(in body, in target, from, back, distance);
+        return true;
+    }
+
+    /// <summary>What a stance reads of the character reaching with the limb, measured once and drawn at <paramref name="scale"/>.</summary>
+    private static StanceBody MeasureBody(GraphCharacter character, string limb, float scale)
+    {
+        if (!character.StanceBodies.TryGetValue(limb, out StanceBody body))
+        {
+            Skeleton skeleton = character.Setup.Graph.Body.Skeleton;
+            body = StanceBody.Measure(character.Instance.Rig, skeleton, limb, 1);
+            character.StanceBodies[limb] = body;
+        }
+
+        return body.Scaled(MathF.Abs(scale));
     }
 
     /// <summary>Where a joint of the entity's posed character is in the world, as it was last posed.</summary>
@@ -657,10 +915,9 @@ internal sealed class TimelinePlayer(World world, Func<Entity, Character?> find)
         return true;
     }
 
-    /// <summary>The way to face from <paramref name="point"/> toward <paramref name="toward"/> about the up axis; <paramref name="otherwise"/> when they meet.</summary>
-    private static Quaternion Face(Vector3 point, Vector3 toward, Quaternion otherwise)
+    /// <summary>The turn about the up axis that faces the flat way <paramref name="way"/>; <paramref name="otherwise"/> when it has none.</summary>
+    private static Quaternion Yaw(Vector3 way, Quaternion otherwise)
     {
-        Vector3 way = toward - point;
         way.Y = 0;
         if (way.LengthSquared() < 1e-8f)
         {
@@ -671,30 +928,18 @@ internal sealed class TimelinePlayer(World world, Func<Entity, Character?> find)
         return Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw);
     }
 
+    /// <summary>The entity of the name that follows <paramref name="parent"/> itself, not any parent of the same name; <see cref="Entity.Null"/> for none.</summary>
     private Entity FindChild(Entity parent, string name)
     {
-        if (_children.TryGetValue((parent, name), out Entity known) && world.IsAlive(known))
+        if (_children.TryGetValue((parent, name), out Entity known) && IsChild(known, parent))
         {
             return known;
-        }
-
-        string parentName = "";
-        if (world.TryGet(parent, out EntityName parentNamed))
-        {
-            parentName = parentNamed.Value;
         }
 
         Entity found = Entity.Null;
         world.Query(in Children, (Entity entity, ref EntityName childName) =>
         {
-            if (found != Entity.Null || childName.Value != name)
-            {
-                return;
-            }
-
-            bool nested = world.TryGet(entity, out NestedUnder under) && under.Parent == parent;
-            bool byName = parentName.Length > 0 && world.TryGet(entity, out EntityParent by) && by.Name == parentName;
-            if (nested || byName)
+            if (found == Entity.Null && childName.Value == name && IsChild(entity, parent))
             {
                 found = entity;
             }
@@ -707,6 +952,8 @@ internal sealed class TimelinePlayer(World world, Func<Entity, Character?> find)
 
         return found;
     }
+
+    private bool IsChild(Entity entity, Entity parent) => world.IsAlive(entity) && TransformHierarchy.TryGetParent(world, entity, out Entity found) && found == parent;
 
     public Entity FindNamed(string name)
     {

@@ -15,8 +15,14 @@ public readonly record struct StanceBody(float Limb, float ShoulderUp, float Sho
 {
     public bool HasLimb => Limb > 0;
 
-    /// <summary>The body of the rig's limb of the name, measured on the skeleton's rest pose drawn at <paramref name="scale"/>.</summary>
-    public static StanceBody Measure(CharacterRig rig, Skeleton skeleton, string limb, float scale)
+    /// <summary>The body drawn <paramref name="scale"/> times as large.</summary>
+    public StanceBody Scaled(float scale) => new(Limb * scale, ShoulderUp * scale, ShoulderAhead * scale, ShoulderAside * scale, Front * scale);
+
+    /// <summary>
+    /// The body of the rig's limb of the name, measured on the skeleton's rest pose drawn at <paramref name="scale"/>; only its front
+    /// without a rig or a limb of the name.
+    /// </summary>
+    public static StanceBody Measure(CharacterRig? rig, Skeleton skeleton, string limb, float scale)
     {
         ReadOnlySpan<JointTransform> rest = skeleton.ModelRestPose;
         float front = 0;
@@ -25,7 +31,7 @@ public readonly record struct StanceBody(float Limb, float ShoulderUp, float Sho
             front = MathF.Max(front, joint.Translation.Z * scale);
         }
 
-        if (!rig.Limbs.TryGetValue(limb, out RigLimb? found))
+        if (rig is null || !rig.Limbs.TryGetValue(limb, out RigLimb? found))
         {
             return new StanceBody(0, 0, 0, 0, front);
         }

@@ -272,7 +272,7 @@ public sealed class SceneTimelinePreview(EditorScene scene) : ITimelinePreview, 
     private void Begin(AnimationSystem animation)
     {
         Dictionary<string, Entity> given = new(_bound, StringComparer.Ordinal);
-        animation.PlayTimeline(_player, _timeline, _target, given);
+        animation.PlayTimeline(_player, _timeline, _target);
         _copy!.Game.Hierarchy.Update(World);
         _time = 0;
         _trail.Clear();

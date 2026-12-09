@@ -9,6 +9,7 @@ using FlickerVoid.Engine.Animation.Playables;
 using FlickerVoid.Engine.Animation.Poses;
 using FlickerVoid.Engine.Animation.Procedural;
 using FlickerVoid.Engine.Animation.Skeletons;
+using FlickerVoid.Engine.Animation.Timelines;
 using FlickerVoid.Engine.Gameplay.Tags;
 using FlickerVoid.Engine.Runtime.Components;
 using FlickerVoid.Engine.Runtime.Entities;
@@ -92,6 +93,9 @@ internal sealed class GraphCharacter : Character
 
     /// <summary>What the timelines give the character this frame.</summary>
     public TimelineCue Cue { get; } = new();
+
+    /// <summary>What its stances read of it, by the limb they reach with, measured at rest at a scale of 1.</summary>
+    public Dictionary<string, StanceBody> StanceBodies { get; } = new(StringComparer.Ordinal);
 
     /// <summary>What a tool holds on the character over the game.</summary>
     public CharacterMocks Mocks { get; } = new();

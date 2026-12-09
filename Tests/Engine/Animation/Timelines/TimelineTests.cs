@@ -1,5 +1,7 @@
 using System.Numerics;
 
+using Arch.Core;
+
 using FlickerVoid.Engine.Animation.Animators;
 using FlickerVoid.Engine.Animation.Frames;
 using FlickerVoid.Engine.Animation.Graphs;
@@ -10,7 +12,9 @@ using FlickerVoid.Engine.Animation.Skeletons;
 using FlickerVoid.Engine.Animation.Tests.Frames;
 using FlickerVoid.Engine.Animation.Timelines;
 using FlickerVoid.Engine.Gameplay.Tags;
+using FlickerVoid.Engine.Interaction.Interactables;
 using FlickerVoid.Engine.Runtime.Components;
+using FlickerVoid.Engine.Runtime.Entities;
 
 using static FlickerVoid.Engine.Animation.Tests.Timelines.TimelineTestsBuilder;
 
@@ -423,6 +427,190 @@ public sealed class TimelineTests : IDisposable
     }
 
     [Fact]
+    public void ReachesForTheTargetsUsePointAtTheHeightTheStanceTouches()
+    {
+        _builder.WithReach().WithUsePoint(new UsePoint { Offset = new Vector3(0, 0.5f, 0), Face = Vector3.UnitZ, TwoSided = true, Span = 1 });
+        Build(Reaching(Reach()));
+        _builder.System.TryFindStance(_builder.Hero, Name, _builder.Door, Vector3.Zero, out Stance stance).Should().BeTrue();
+        _builder.Start();
+
+        _builder.Play(Frame, 3);
+
+        _builder.HeroInstance.Inputs.TryGetTarget(Limb, out RigTarget target).Should().BeTrue();
+        Vector3 reached = _builder.HeroInstance.Inputs.ToWorld(target.Position);
+        reached.Should().BeApproximately(stance.Reach, 1e-4f);
+        float lowest = (StanceSolver.ComfortHeight * 1.3f) - (StanceSolver.ComfortBand * LimbLength);
+        reached.Y.Should().BeApproximately(lowest, 1e-3f, "it touches the leaf as low as its arm likes to, above the point");
+    }
+
+    [Fact]
+    public void APawReachesItsPlaceOnAScaledCharacter()
+    {
+        _builder.WithScale(0.012f).WithReach().WithUsePoint(new UsePoint { Offset = new Vector3(0, 1, 0), Face = Vector3.UnitZ, TwoSided = true });
+        Build(Reaching(Reach()));
+        _builder.System.TryFindStance(_builder.Hero, Name, _builder.Door, new Vector3(1, 0, 3), out Stance stance).Should().BeTrue();
+        _builder.Place(stance.Position, stance.Rotation);
+        _builder.Start();
+
+        _builder.Play(Frame, 5);
+
+        _builder.System.TryFindPlace(_builder.Hero, "hand_l", out AnimationTarget hand).Should().BeTrue();
+        Vector3.Distance(hand.Position, stance.Reach).Should().BeLessThan(0.02f);
+        stance.Short.Should().Be(0);
+    }
+
+    [Fact]
+    public void ReachesWithoutTurningTheLimbsEnd()
+    {
+        _builder.WithReach().WithUsePoint(new UsePoint { Offset = new Vector3(0, 1.2f, 0), Face = Vector3.UnitZ, TwoSided = true });
+        Build(Reaching(Reach()));
+        _builder.Start();
+
+        _builder.Play(Frame, 3);
+
+        _builder.HeroInstance.Inputs.TryGetTarget(Limb, out RigTarget target).Should().BeTrue();
+        target.HasRotation.Should().BeFalse();
+    }
+
+    [Fact]
+    public void TurnsTheLimbsEndWhenTheClipSaysSo()
+    {
+        _builder.WithReach().WithUsePoint(new UsePoint { Offset = new Vector3(0, 1.2f, 0), Face = Vector3.UnitZ, TwoSided = true });
+        ReachClip reach = Reach();
+        reach.Turn = true;
+        Build(Reaching(reach));
+        _builder.Place(new Vector3(1, 0, 1), Quaternion.Identity);
+        _builder.Start();
+
+        _builder.Play(Frame, 3);
+
+        _builder.HeroInstance.Inputs.TryGetTarget(Limb, out RigTarget target).Should().BeTrue();
+        target.HasRotation.Should().BeTrue();
+        Vector3 into = Vector3.Transform(Vector3.UnitZ, target.Rotation);
+        into.Should().BeApproximately(-Vector3.UnitZ, 1e-4f, "it turns into the face from the side it stands on");
+    }
+
+    [Fact]
+    public void APlaceTheTargetHasNotIsItsUsePoint()
+    {
+        _builder.WithReach().WithUsePoint(new UsePoint { Offset = new Vector3(0, 1.2f, 0.2f) });
+        ReachClip reach = Reach();
+        reach.Target = new TimelinePlace { Binding = "Door", Place = "Knob" };
+        Build(Timeline(Lane("Actor", TimelineLaneKind.Reach, reach)));
+        _builder.Start();
+
+        _builder.Play(Frame, 3);
+        _builder.System.StopTimeline(_builder.Hero);
+        _builder.Start();
+        _builder.Play(Frame, 3);
+
+        _builder.HeroInstance.Inputs.TryGetTarget(Limb, out RigTarget target).Should().BeTrue();
+        _builder.HeroInstance.Inputs.ToWorld(target.Position).Should().BeApproximately(new Vector3(1, 1.2f, 0.2f), 1e-4f);
+        _builder.Logger.ReceivedCalls().Count(static call => call.GetArguments().Any(static argument => argument?.ToString()?.Contains("Knob", StringComparison.Ordinal) == true)).Should().Be(1);
+    }
+
+    [Fact]
+    public void FindsANestedPlaceOnceAndOnlyUnderItsOwnTarget()
+    {
+        WarpClip warp = new() { Start = 0, Length = 1, Target = new TimelinePlace { Binding = "Door", Place = "Handle" } };
+        Build(Timeline(Lane("Actor", TimelineLaneKind.Warp, warp)));
+        Entity other = _builder.World.Create(new Transform { Position = new Vector3(-1, 0, 0) }, new EntityName("Door"));
+        Entity handle = _builder.World.Create(new EntityName("Handle"));
+        TransformHierarchy.Attach(_builder.World, handle, other, new Transform { Position = new Vector3(0, 1, 0.5f) });
+        _builder.System.PlayTimeline(_builder.Hero, Name, other);
+
+        _builder.Play(Frame, 3);
+
+        OpenWarp open = _builder.HeroInstance.Warps.Should().ContainSingle().Subject;
+        _builder.HeroInstance.Inputs.TryGetTarget(open.Target, out RigTarget target).Should().BeTrue();
+        target.Position.Should().BeApproximately(new Vector3(-1, 1, 0.5f), 1e-4f);
+    }
+
+    [Fact]
+    public void TheStandPlaceIsTheStance()
+    {
+        _builder.WithReach().WithUsePoint(new UsePoint { Offset = new Vector3(0, 1.2f, 0), Face = Vector3.UnitZ, TwoSided = true });
+        WarpClip warp = new() { Start = 0, Length = 1, Target = new TimelinePlace { Binding = "Door", Place = TimelinePlace.Stand } };
+        Build(Reaching(Lane("Actor", TimelineLaneKind.Warp, warp)));
+        _builder.Place(new Vector3(2, 0, 2), Quaternion.Identity);
+        _builder.System.TryFindStance(_builder.Hero, Name, _builder.Door, new Vector3(2, 0, 2), out Stance stance).Should().BeTrue();
+        _builder.Start();
+
+        _builder.Play(Frame, 3);
+
+        OpenWarp open = _builder.HeroInstance.Warps.Should().ContainSingle().Subject;
+        _builder.HeroInstance.Inputs.TryGetTarget(open.Target, out RigTarget target).Should().BeTrue();
+        _builder.HeroInstance.Inputs.ToWorld(target.Position).Should().BeApproximately(stance.Position, 1e-4f);
+        stance.Position.Z.Should().BeGreaterThan(0.3f, "it stands on the side of the door it comes from");
+    }
+
+    [Fact]
+    public void SendsUsedOnceAsTheUseEventPasses()
+    {
+        TimelineEvent use = new() { Name = CompiledTimeline.UseEvent, Time = 0.2f };
+        Build(Timeline(EventLane("Actor", use), PlayLane("Actor", Plays("Open.fvclip", 0, 1))));
+        _builder.Start();
+
+        _builder.Play(Frame, 3);
+        int early = _builder.Used.Count;
+        _builder.Play(Frame, 20);
+
+        early.Should().Be(0);
+        _builder.Used.Should().ContainSingle().Which.Should().Be(new TimelineUsedEvent(_builder.Hero, _builder.Door, Name));
+        _builder.System.FindTimeline(_builder.Hero)!.Used.Should().BeTrue();
+    }
+
+    [Fact]
+    public void FindsTheUseTimelineThatAcceptsTheTargetsKindMostNarrowly()
+    {
+        _builder.WithTimeline("Use.Locked", Using("Interactable.Door.Locked"));
+        _builder.WithTimeline("Use.Quiet", Timeline());
+        _builder.WithTimeline("Use.Any.Door", Using("Interactable.Door"));
+        _builder.WithTimeline("Use.Talk", Timeline(PlayLane("Actor", Plays("Open.fvclip", 0, 1))));
+        Build(Using("Interactable.Pickup"));
+        Entity cellar = _builder.World.Create(new Transform(), new UsePoint { Kind = new Tag("Interactable.Door.Locked.Cellar") });
+        Entity door = _builder.World.Create(new Transform(), new UsePoint { Kind = new Tag("Interactable.Door") });
+        Entity key = _builder.World.Create(new Transform(), new UsePoint { Kind = new Tag("Interactable.Pickup") });
+        Entity button = _builder.World.Create(new Transform(), new UsePoint { Kind = new Tag("Interactable.Button") });
+
+        _builder.System.FindUseTimeline(_builder.Hero, cellar).Should().Be("Use.Locked");
+        _builder.System.FindUseTimeline(_builder.Hero, door).Should().Be("Use.Any.Door");
+        _builder.System.FindUseTimeline(_builder.Hero, key).Should().Be(Name);
+        _builder.System.FindUseTimeline(_builder.Hero, button).Should().BeEmpty("nothing accepts a button");
+        _builder.System.FindUseTimeline(_builder.Hero, _builder.Innkeeper).Should().BeEmpty("the talk has no Use event");
+    }
+
+    [Fact]
+    public void BindsANamedEntityWithoutBeingGivenIt()
+    {
+        Build(UseDoor());
+
+        _builder.Start();
+        _builder.Play(Frame);
+
+        TimelinePlay play = _builder.System.FindTimeline(_builder.Hero)!;
+        play.Entities.Should().Equal(_builder.Hero, _builder.Door, _builder.Innkeeper, _builder.Key);
+    }
+
+    [Fact]
+    public void PlaysOnFromASaveWithItsTarget()
+    {
+        TimelineEvent use = new() { Name = CompiledTimeline.UseEvent, Time = 1.2f };
+        Build(Timeline(EventLane("Actor", use), PlayLane("Actor", Plays("Reach.fvclip", 0, 0.5f), Plays("Open.fvclip", 0.5f, 1))));
+        _builder.Start();
+        _builder.Play(Frame, 22);
+        SavedAnimation saved = _builder.ThroughSave(_builder.System.Save(_builder.Hero)!);
+        _builder.System.StopTimeline(_builder.Hero);
+        _builder.Play(Frame);
+
+        _builder.System.Restore(_builder.Hero, saved);
+        _builder.Play(Frame, 20);
+
+        _builder.System.FindTimeline(_builder.Hero)?.Entities[1].Should().Be(_builder.Door);
+        _builder.Used.Should().ContainSingle().Which.Target.Should().Be(_builder.Door);
+    }
+
+    [Fact]
     public void FindsThePlacesItsClipsNameOnAnEntity()
     {
         Build(UseDoor());
@@ -451,6 +639,30 @@ public sealed class TimelineTests : IDisposable
 
         _builder.System.FindTimeline(_builder.Hero)!.Timeline.Name.Should().Be("Use.Lever");
         _builder.IsPlaying(_builder.Hero, "Swing.fvclip").Should().BeTrue();
+    }
+
+    /// <summary>The length of the Hero's left arm, from its spine to its hand, with a reach.</summary>
+    private static float LimbLength => MathF.Sqrt(0.08f) + 0.5f;
+
+    /// <summary>The Hero's left arm reaching for the Door's Reach for a second.</summary>
+    private static ReachClip Reach() => new() { Limb = Limb, Start = 0, Length = 1, Target = new TimelinePlace { Binding = "Door", Place = TimelinePlace.Reach } };
+
+    /// <summary>A timeline of the clips' lanes whose player stands before the Door's Reach with its left arm.</summary>
+    private static TimelineFile Reaching(ReachClip reach) => Reaching(Lane("Actor", TimelineLaneKind.Reach, reach));
+
+    private static TimelineFile Reaching(params TimelineLane[] lanes)
+    {
+        TimelineFile timeline = Timeline(lanes);
+        timeline.Stance = new TimelineStance { At = new TimelinePlace { Binding = "Door", Place = TimelinePlace.Reach }, Limb = Limb };
+        return timeline;
+    }
+
+    /// <summary>A timeline that uses its target, a kind of <paramref name="accepts"/>.</summary>
+    private static TimelineFile Using(string accepts)
+    {
+        TimelineFile timeline = Timeline(EventLane("Actor", new TimelineEvent { Name = CompiledTimeline.UseEvent, Time = 0.2f }));
+        timeline.Bindings[1].Accepts = new Tag(accepts);
+        return timeline;
     }
 
     /// <summary>The hero reaches for half a second and opens for a second.</summary>

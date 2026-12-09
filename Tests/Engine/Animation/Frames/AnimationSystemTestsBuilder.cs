@@ -27,6 +27,7 @@ using FlickerVoid.Engine.Runtime.Geometry;
 using FlickerVoid.Engine.Runtime.Jobs;
 using FlickerVoid.Engine.Runtime.Loop;
 
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FlickerVoid.Engine.Animation.Tests.Frames;
@@ -55,6 +56,7 @@ internal sealed class AnimationSystemTestsBuilder : IDisposable
     private readonly ContentManager _content;
     private Jobs? _jobs;
     private IGroundProbe? _ground;
+    private ILogger _logger = NullLogger.Instance;
 
     public AnimationSystemTestsBuilder()
     {
@@ -212,6 +214,12 @@ internal sealed class AnimationSystemTestsBuilder : IDisposable
         return this;
     }
 
+    public AnimationSystemTestsBuilder WithLogger(ILogger logger)
+    {
+        _logger = logger;
+        return this;
+    }
+
     /// <summary>Runs the system's jobs on worker threads of a pool of its own, in place of the calling thread.</summary>
     public AnimationSystemTestsBuilder WithWorkers(int workers)
     {
@@ -228,6 +236,7 @@ internal sealed class AnimationSystemTestsBuilder : IDisposable
             Ground = () => _ground,
             Facts = _game.Facts,
             Services = _game.Services,
+            Logger = _logger,
         };
     }
 

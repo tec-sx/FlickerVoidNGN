@@ -20,10 +20,15 @@ public sealed class TimelinePlay
         Array.Fill(Current, -1);
         Returned = new bool[tracks];
         TargetNames = new string[tracks][];
+        Nested = new Entity[tracks][];
+        FellBack = new bool[tracks][];
         for (int track = 0; track < tracks; track++)
         {
             int clips = timeline.Tracks[track].Clips.Length;
             TargetNames[track] = new string[clips];
+            Nested[track] = new Entity[clips];
+            Array.Fill(Nested[track], Entity.Null);
+            FellBack[track] = new bool[clips];
             for (int clip = 0; clip < clips; clip++)
             {
                 TargetNames[track][clip] = $"{timeline.Name}/{track}/{clip}";
@@ -45,6 +50,9 @@ public sealed class TimelinePlay
 
     public bool IsDone { get; internal set; }
 
+    /// <summary>Whether its <see cref="Timeline.UseEvent"/> has passed.</summary>
+    public bool Used { get; internal set; }
+
     /// <summary>Whether the game may cut it now: it can be cut and the event after which it can't hasn't passed.</summary>
     public bool CanBeCut => Timeline.File.CanBeCut && !PastCut;
 
@@ -56,6 +64,12 @@ public sealed class TimelinePlay
 
     /// <summary>The names the warps' places are given to the characters' warp nodes under.</summary>
     internal string[][] TargetNames { get; }
+
+    /// <summary>The entity nested under its binding that each clip's place found when it started, <see cref="Entity.Null"/> for none.</summary>
+    internal Entity[][] Nested { get; }
+
+    /// <summary>Whether each clip's place named an entity its binding hasn't nested under it, so it reaches for its use point instead.</summary>
+    internal bool[][] FellBack { get; }
 
     internal bool Started { get; set; }
 
