@@ -1,9 +1,13 @@
 using System.Numerics;
 using System.Text.Json.Nodes;
 
+using Arch.Core;
+
 using FlickerVoid.Editor.Assets;
 using FlickerVoid.Editor.Assets.Characters;
+using FlickerVoid.Editor.Core.Setups;
 using FlickerVoid.Editor.Viewports;
+using FlickerVoid.Engine.Animation.Animators;
 
 namespace FlickerVoid.Editor.Tests;
 
@@ -12,6 +16,7 @@ public sealed class MainWindowViewModelCharacterTests : IDisposable
 {
     private const string Hero = "Characters/Hero.fvcharacter";
     private const string Move = "Animations/Hero/Move.fvblend";
+    private const string Setup = "Animations/Hero/Hero.fvanim";
     private const int Width = 800;
     private const int Height = 600;
 
@@ -22,6 +27,7 @@ public sealed class MainWindowViewModelCharacterTests : IDisposable
         _builder.WriteFile(Hero, """{ "$format": 1 }""");
         _builder.WriteFile(Move, """{ "examples": [] }""");
         _builder.WriteFile("Animations/Hero/Walk.fvclip", """{ "source": "Characters/Hero.glb#Walk", "loop": true }""");
+        _builder.WriteFile(Setup, """{ "machines": { "Body": { "entry": "Idle", "states": { "Idle": { "x": 0, "y": 0 } } } } }""");
         _builder.OpenInBrowser(Hero, AssetTypes.Character);
     }
 
@@ -55,6 +61,29 @@ public sealed class MainWindowViewModelCharacterTests : IDisposable
 
         ViewModel.Viewport.IsCharacter.Should().BeTrue("only Escape or the breadcrumb leaves the Character Tool");
         ViewModel.Character.Should().NotBeNull();
+    }
+
+    [Fact]
+    public void ASetupChosenInTheExplorerPlaysOnTheCharacterBesideItsMachineUntilAClipIsChosen()
+    {
+        Tool.Explorer.Selected = Tool.Explorer.Items.Single(static item => item.Name == "Hero");
+        SetupEditorViewModel? shown = ViewModel.CharacterSetup;
+        Entity body = ViewModel.Viewport.Creator!.Root;
+        World world = ViewModel.Viewport.Scene.Game.World;
+        string played = world.Get<Animator>(body).Setup;
+        bool tab = ViewModel.ShowsSetup;
+
+        Tool.Explorer.Selected = Tool.Explorer.Items.Single(static item => item.Name == "Walk");
+
+        shown!.Path.Should().Be(Setup);
+        shown.Live.Characters.Should().ContainSingle("the character the tool makes is the one live character");
+        shown.Live.IsLive.Should().BeFalse("the explorer moved on, so the editor let the character go");
+        played.Should().Be(Setup);
+        tab.Should().BeTrue();
+        ViewModel.CharacterSetup.Should().BeNull();
+        ViewModel.ShowsSetup.Should().BeFalse();
+        world.TryGet(body, out Animator after).Should().BeFalse("the clip plays its take, not the setup");
+        after.Setup.Should().BeNullOrEmpty();
     }
 
     [Fact]

@@ -27,6 +27,7 @@
         xmlns:foliageModels="using:FlickerVoid.Editor.Assets.Foliage"
         xmlns:environments="using:FlickerVoid.Editor.Environments"
         xmlns:documents="using:FlickerVoid.Editor.Documents"
+        xmlns:setupViews="using:FlickerVoid.Editor.Setups"
         x:Class="FlickerVoid.Editor.MainWindow"
         x:DataType="shell:MainWindowViewModel"
         xmlns:chrome="using:Avalonia.Controls.Chrome"
@@ -293,6 +294,14 @@
             <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
             <controls:SplitChevrons Grid.Column="1" />
           </Grid>
+          <!-- The setup chosen in the Character Tool's explorer over the viewport's left side, the character playing it live beside it. -->
+          <Grid ColumnDefinitions="*,Auto,*" IsVisible="{Binding HasCharacterSetup}">
+            <Border Background="{DynamicResource EditorDeepBrush}" MinWidth="240">
+              <setupViews:SetupEditorView x:Name="CharacterSetupView" DataContext="{Binding CharacterSetup}" />
+            </Border>
+            <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
+            <controls:SplitChevrons Grid.Column="1" />
+          </Grid>
           <!-- While a creation is made: its file, carrying on in a copy of it, and the way back to the level. -->
           <Border Classes="viewportBar" Margin="12" HorizontalAlignment="Center" VerticalAlignment="Top" IsVisible="{Binding Viewport.IsCreating}" IsEnabled="True">
             <Panel>
@@ -480,6 +489,15 @@
                 </StackPanel>
               </TabItem.Header>
               <blendSpaceViews:BlendSpaceToolView DataContext="{Binding Character}" />
+            </TabItem>
+            <TabItem IsVisible="{Binding ShowsSetup}">
+              <TabItem.Header>
+                <StackPanel Classes="tabHeader">
+                  <PathIcon Data="{x:Static shell:LucideIcons.Network}" />
+                  <TextBlock Text="Setup" />
+                </StackPanel>
+              </TabItem.Header>
+              <setupViews:SetupSideView DataContext="{Binding CharacterSetup}" />
             </TabItem>
           </TabControl>
         </Panel>

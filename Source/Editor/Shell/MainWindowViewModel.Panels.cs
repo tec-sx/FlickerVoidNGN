@@ -327,6 +327,7 @@ public sealed partial class MainWindowViewModel
         OnPropertyChanged(nameof(ShowsClip));
         OnPropertyChanged(nameof(ShowsPreset));
         OnPropertyChanged(nameof(ShowsBlendSpace));
+        OnPropertyChanged(nameof(ShowsSetup));
         OnPropertyChanged(nameof(HasContext));
     }
 

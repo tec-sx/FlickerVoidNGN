@@ -54,6 +54,19 @@ public sealed partial class MainWindowViewModel
     /// <summary>Edits the animation setup in the setup editor, its edits held unsaved like a flow graph's, its characters played live in the level.</summary>
     private void OpenSetup(string path)
     {
+        SceneLiveCharacters characters = new(Viewport.Scene);
+        if (CreateSetupEditor(path, characters) is not { } editor)
+        {
+            return;
+        }
+
+        _openSetups[path] = editor;
+        SetupRequested?.Invoke(path, editor);
+    }
+
+    /// <summary>The setup editor over the file, its live characters those given; null, with the problem in the status line, when it can't be read.</summary>
+    private SetupEditorViewModel? CreateSetupEditor(string path, ILiveCharacters characters)
+    {
         SetupDocument document;
         try
         {
@@ -62,23 +75,19 @@ public sealed partial class MainWindowViewModel
         catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
         {
             Viewport.Status = $"Can't open {path}: {exception.Message}";
-            return;
+            return null;
         }
 
         ContentFileFinder files = new(_content);
-        SceneLiveCharacters characters = new(Viewport.Scene);
         SetupMotionMaps maps = new(_content);
         CodeMentions code = new(_codeFolder);
         SceneSetupAssets assets = new(Viewport.Scene);
         SceneTimelinePreview timelinePreview = new(Viewport.Scene);
-        SetupEditorViewModel editor = new(
+        return new SetupEditorViewModel(
             path, document.Setup, document.Hold, maps, extensions => files.Find(extensions), characters, ShowStatus, code.Find, DescribePlayed, Viewport.Scene.Game.Data, assets, timelinePreview)
         {
             Place = Path.GetFileNameWithoutExtension(Viewport.Scene.ScenePath ?? ""),
         };
-
-        _openSetups[path] = editor;
-        SetupRequested?.Invoke(path, editor);
     }
 
     private void ShowStatus(string text) => Viewport.Status = text;

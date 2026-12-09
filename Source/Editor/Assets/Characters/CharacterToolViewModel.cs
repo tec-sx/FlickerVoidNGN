@@ -8,6 +8,7 @@ using FlickerVoid.Editor.Assets.BlendSpaces;
 using FlickerVoid.Editor.Assets.Clips;
 using FlickerVoid.Engine.Animation.BlendSpaces;
 using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Animation.Serialization;
 using FlickerVoid.Engine.Animation.Skeletons;
 
@@ -193,6 +194,10 @@ public sealed partial class CharacterToolViewModel : ObservableObject, IDisposab
 
     partial void OnBlendSpaceChanged(BlendSpaceToolViewModel? oldValue, BlendSpaceToolViewModel? newValue) => oldValue?.Dispose();
 
+    /// <summary>The setup chosen in the explorer, whose machine the editor shows beside the character playing it; null for none.</summary>
+    [ObservableProperty]
+    public partial string? SetupPath { get; private set; }
+
     /// <summary>Lets go of the blend space view open in the tool.</summary>
     public void Dispose() => BlendSpace = null;
 
@@ -282,7 +287,18 @@ public sealed partial class CharacterToolViewModel : ObservableObject, IDisposab
 
         if (item.Path.EndsWith(BlendSpaceFile.Extension, StringComparison.OrdinalIgnoreCase))
         {
+            SetupPath = null;
             OpenBlendSpace(item.Path);
+            return;
+        }
+
+        if (item.Path.EndsWith(PoseGraphFile.Extension, StringComparison.OrdinalIgnoreCase))
+        {
+            Clip = null;
+            ClipDock = null;
+            BlendSpace = null;
+            ClipProblem = "";
+            SetupPath = item.Path;
             return;
         }
 
@@ -291,6 +307,7 @@ public sealed partial class CharacterToolViewModel : ObservableObject, IDisposab
             return;
         }
 
+        SetupPath = null;
         BlendSpace = null;
         PlayingClip = item.Path;
         _chosenTake = ReadTake(item.Path);

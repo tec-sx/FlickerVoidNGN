@@ -179,7 +179,7 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
-        string?[] shown = [tool.Document.Path, tool.Clip?.Path, tool.BlendSpace?.Path, ClipDock?.Compression?.Preset?.Path];
+        string?[] shown = [tool.Document.Path, tool.Clip?.Path, tool.BlendSpace?.Path, ClipDock?.Compression?.Preset?.Path, tool.SetupPath];
         foreach (string? path in shown)
         {
             if (path is not { Length: > 0 } || !IsPath(path, fullPath) || !_content.IsUnsaved(path))
@@ -254,6 +254,7 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
+        StopCharacterSetup();
         Character = null;
         _characterEdited = null;
         _characterFiles.Clear();
@@ -458,7 +459,7 @@ public sealed partial class MainWindowViewModel
     public bool HasClipDock => ClipDock is not null;
 
     /// <summary>Whether the window's frames are wanted: the music editor's preview runs, or the clip dock plays.</summary>
-    public bool NeedsFrames => HasMusic || ClipDock is { IsPlaying: true } || PhaseDock is { IsPlaying: true };
+    public bool NeedsFrames => HasMusic || ClipDock is { IsPlaying: true } || PhaseDock is { IsPlaying: true } || HasCharacterSetup;
 
     /// <summary>The Phases dock under the blend space chosen in the Character Tool's explorer, or null.</summary>
     public BlendSpacePhasesViewModel? PhaseDock => Character?.BlendSpace?.PhaseDock;
@@ -715,6 +716,12 @@ public sealed partial class MainWindowViewModel
         if (e.PropertyName == nameof(CharacterToolViewModel.BlendSpace))
         {
             ShowBlendSpace();
+            return;
+        }
+
+        if (e.PropertyName == nameof(CharacterToolViewModel.SetupPath))
+        {
+            ShowCharacterSetup();
             return;
         }
 

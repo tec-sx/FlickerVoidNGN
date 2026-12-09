@@ -1,3 +1,4 @@
+using FlickerVoid.Editor.Assets;
 using FlickerVoid.Editor.Assets.Characters;
 using FlickerVoid.Engine.Rendering.Meshes;
 
@@ -137,6 +138,26 @@ public sealed class CharacterToolViewModelTests : IDisposable
         tool.ClipDock.Should().BeNull();
         tool.Explorer.Selected = tool.Explorer.Items.Single(static item => item.Name == "Walk");
         tool.BlendSpace.Should().BeNull();
+        tool.Clip!.Name.Should().Be("Walk");
+    }
+
+    [Fact]
+    public void ChoosingASetupOpensItsMachineInPlaceOfTheBlendSpaceAndAClipClosesIt()
+    {
+        CharacterToolViewModel tool = _builder.WithHumanoidAndHero().WithHeroClips()
+            .WithFile("Animations/Hero/Hero.fvanim", """{ "machines": {} }""").OpenTool(Hero);
+        tool.Explorer.Selected = tool.Explorer.Items.Single(static item => item.Name == "Move");
+        CharacterExplorerItem setup = tool.Explorer.Items.Single(static item => item.Name == "Hero");
+
+        tool.Explorer.Selected = setup;
+        string? opened = tool.SetupPath;
+        bool blendSpace = tool.BlendSpace is not null;
+        tool.Explorer.Selected = tool.Explorer.Items.Single(static item => item.Name == "Walk");
+
+        setup.Icon.Should().Be(AssetTypes.AnimationSetup.Icon);
+        opened.Should().Be("Animations/Hero/Hero.fvanim");
+        blendSpace.Should().BeFalse();
+        tool.SetupPath.Should().BeNull();
         tool.Clip!.Name.Should().Be("Walk");
     }
 

@@ -202,6 +202,14 @@ public sealed partial class MainWindow : Window
                 {
                     RequestMusicFrame();
                 }
+
+                if (args.PropertyName == nameof(MainWindowViewModel.CharacterSetup) && main.CharacterSetup is { } setup)
+                {
+                    SetupEditorView view = this.GetControl<SetupEditorView>("CharacterSetupView");
+                    view.History = main.GetSetupHistory(setup.Path);
+                    view.ReplayFolder = static () => MainWindowViewModel.ReplayFolder;
+                    view.Status = text => main.Viewport.Status = text;
+                }
             };
         }
     }
