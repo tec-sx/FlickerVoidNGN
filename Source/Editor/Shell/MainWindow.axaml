@@ -291,6 +291,7 @@
               </DockPanel>
             </Border>
             <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
+            <controls:SplitChevrons Grid.Column="1" />
           </Grid>
           <!-- While a creation is made: its file, carrying on in a copy of it, and the way back to the level. -->
           <Border Classes="viewportBar" Margin="12" HorizontalAlignment="Center" VerticalAlignment="Top" IsVisible="{Binding Viewport.IsCreating}" IsEnabled="True">

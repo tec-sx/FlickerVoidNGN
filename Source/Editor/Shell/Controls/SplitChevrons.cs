@@ -1,0 +1,84 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+
+namespace FlickerVoid.Editor.Controls;
+
+/// <summary>
+/// Two chevrons on the splitter of a grid split in two columns: one gives the left pane the whole width, the other the right
+/// pane, and either, clicked again, puts the split back as it was. Placed in the splitter's column of that grid.
+/// </summary>
+public sealed class SplitChevrons : StackPanel
+{
+    private GridLength _firstWidth;
+    private GridLength _secondWidth;
+
+    public SplitChevrons()
+    {
+        Spacing = 2;
+        Width = 16;
+        Margin = new Thickness(-8, 0);
+        ZIndex = 11;
+        HorizontalAlignment = HorizontalAlignment.Center;
+        VerticalAlignment = VerticalAlignment.Center;
+        Children.Add(CreateButton(LucideIcons.Back, "Right pane full", HandleTowardFirstClick));
+        Children.Add(CreateButton(LucideIcons.Next, "Left pane full", HandleTowardSecondClick));
+    }
+
+    /// <summary>Which pane has the whole width: 0 for the left, 2 for the right; null while split.</summary>
+    public int? Full { get; private set; }
+
+    /// <summary>Gives the column the whole width, or puts the split back when one already has it.</summary>
+    public void Toggle(int column)
+    {
+        if (Parent is not Grid grid || grid.ColumnDefinitions.Count != 3)
+        {
+            return;
+        }
+
+        if (Full is not null)
+        {
+            grid.ColumnDefinitions[0].Width = _firstWidth;
+            grid.ColumnDefinitions[2].Width = _secondWidth;
+            Full = null;
+        }
+        else
+        {
+            _firstWidth = grid.ColumnDefinitions[0].Width;
+            _secondWidth = grid.ColumnDefinitions[2].Width;
+            int hidden = 2 - column;
+            grid.ColumnDefinitions[column].Width = new GridLength(1, GridUnitType.Star);
+            grid.ColumnDefinitions[hidden].Width = new GridLength(0);
+            Full = column;
+        }
+
+        foreach (Control child in grid.Children)
+        {
+            int at = Grid.GetColumn(child);
+            if (at != 1)
+            {
+                child.IsVisible = Full is null || at == Full;
+            }
+            else if (child is GridSplitter splitter)
+            {
+                splitter.IsVisible = Full is null;
+            }
+        }
+    }
+
+    private static Button CreateButton(Avalonia.Media.Geometry icon, string tip, EventHandler<RoutedEventArgs> click)
+    {
+        Button button = new() { Content = new PathIcon { Data = icon } };
+        button.Classes.Add("icon");
+        button.Classes.Add("small");
+        button.Classes.Add("splitChevron");
+        ToolTip.SetTip(button, tip);
+        button.Click += click;
+        return button;
+    }
+
+    private void HandleTowardFirstClick(object? sender, RoutedEventArgs e) => Toggle(2);
+
+    private void HandleTowardSecondClick(object? sender, RoutedEventArgs e) => Toggle(0);
+}
