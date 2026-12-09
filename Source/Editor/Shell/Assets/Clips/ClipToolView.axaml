@@ -6,6 +6,7 @@
              xmlns:characters="using:FlickerVoid.Editor.Assets.Characters"
              xmlns:tags="using:FlickerVoid.Editor.Tags"
              xmlns:controls="using:FlickerVoid.Editor.Controls"
+             xmlns:lists="using:FlickerVoid.Editor.Controls.Lists"
              xmlns:inspector="using:FlickerVoid.Editor.Inspector"
              x:Class="FlickerVoid.Editor.Assets.Clips.ClipToolView"
              x:DataType="assetClips:ClipToolViewModel">
@@ -96,10 +97,15 @@
             <controls:PanelRow Label="Size">
               <TextBlock Text="{Binding Size}" VerticalAlignment="Center" />
             </controls:PanelRow>
-            <ItemsControl ItemsSource="{Binding JointOverrides}">
-              <ItemsControl.ItemTemplate>
+            <lists:RowList x:Name="JointOverrides" ItemsSource="{Binding JointOverrides}" IsSelectable="False" AddText="Add joint override">
+              <lists:RowList.AddFlyout>
+                <Flyout Placement="BottomEdgeAlignedLeft">
+                  <characters:JointPickerView DataContext="{Binding $parent[assetClips:ClipToolView].JointPicker}" Tapped="HandleJointOverrideTapped" />
+                </Flyout>
+              </lists:RowList.AddFlyout>
+              <lists:RowList.ItemTemplate>
                 <DataTemplate x:DataType="assetClips:ClipJointOverrideRow">
-                  <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="6" Margin="10,1">
+                  <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="6" Margin="0,1,-4,1">
                     <TextBlock Text="{Binding Joint}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     <Panel Grid.Column="1">
                       <inspector:DragNumberBox Value="{Binding Multiplier}" Minimum="0" Step="0.05" />
@@ -111,39 +117,22 @@
                     </Button>
                   </Grid>
                 </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <Button Classes="addRow" x:Name="AddJointOverride">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                  <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" />
-                  <TextBlock Text="Add joint override" />
-                </StackPanel>
-              <Button.Flyout>
-                <Flyout Placement="BottomEdgeAlignedLeft">
-                  <characters:JointPickerView DataContext="{Binding $parent[assetClips:ClipToolView].JointPicker}" Tapped="HandleJointOverrideTapped" />
-                </Flyout>
-              </Button.Flyout>
-            </Button>
+              </lists:RowList.ItemTemplate>
+            </lists:RowList>
           </StackPanel>
         </controls:PanelCard>
         <controls:PanelCard Header="Events" Note="{Binding Events.Count}" Icon="{x:Static shell:LucideIcons.Flag}">
           <StackPanel>
-            <ListBox Classes="partsTree" ItemsSource="{Binding Events}" SelectedItem="{Binding SelectedEvent}">
-              <ListBox.ItemTemplate>
+            <lists:RowList ItemsSource="{Binding Events}" SelectedItem="{Binding SelectedEvent}" AddText="Add event" AddCommand="{Binding AddEventCommand}">
+              <lists:RowList.ItemTemplate>
                 <DataTemplate x:DataType="assetClips:ClipEventRow">
                   <DockPanel>
                     <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Classes="faint small" VerticalAlignment="Center" />
                     <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                   </DockPanel>
                 </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
-            <Button Classes="addRow" Command="{Binding AddEventCommand}">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                  <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" />
-                  <TextBlock Text="Add event" />
-                </StackPanel>
-            </Button>
+              </lists:RowList.ItemTemplate>
+            </lists:RowList>
             <StackPanel IsVisible="{Binding HasEvent}">
               <controls:PanelRow Label="Tag">
                 <TextBox Text="{Binding EventName}" />
@@ -168,22 +157,16 @@
         </controls:PanelCard>
         <controls:PanelCard Header="Curves" Note="{Binding Curves.Count}" Icon="{x:Static shell:LucideIcons.Activity}">
           <StackPanel>
-            <ListBox Classes="partsTree" ItemsSource="{Binding Curves}" SelectedItem="{Binding SelectedCurve}">
-              <ListBox.ItemTemplate>
+            <lists:RowList ItemsSource="{Binding Curves}" SelectedItem="{Binding SelectedCurve}" AddText="Add curve" AddCommand="{Binding AddCurveCommand}">
+              <lists:RowList.ItemTemplate>
                 <DataTemplate x:DataType="assetClips:ClipListRow">
                   <DockPanel>
                     <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Classes="faint small" VerticalAlignment="Center" />
                     <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                   </DockPanel>
                 </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
-            <Button Classes="addRow" Command="{Binding AddCurveCommand}">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                  <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" />
-                  <TextBlock Text="Add curve" />
-                </StackPanel>
-            </Button>
+              </lists:RowList.ItemTemplate>
+            </lists:RowList>
             <StackPanel IsVisible="{Binding HasCurve}">
               <controls:PanelRow Label="Name">
                 <TextBox x:Name="CurveName" Text="{Binding SelectedCurve.Name, Mode=OneWay, FallbackValue={x:Null}}" KeyDown="HandleCurveNameKeyDown" LostFocus="HandleCurveNameLostFocus" />
@@ -226,22 +209,16 @@
         </controls:PanelCard>
         <controls:PanelCard Header="Warp windows" Note="{Binding Warps.Count}" Icon="{x:Static shell:LucideIcons.Where}">
           <StackPanel>
-            <ListBox Classes="partsTree" ItemsSource="{Binding Warps}" SelectedItem="{Binding SelectedWarp}">
-              <ListBox.ItemTemplate>
+            <lists:RowList ItemsSource="{Binding Warps}" SelectedItem="{Binding SelectedWarp}" AddText="Add warp window" AddCommand="{Binding AddWarpCommand}">
+              <lists:RowList.ItemTemplate>
                 <DataTemplate x:DataType="assetClips:ClipListRow">
                   <DockPanel>
                     <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Classes="faint small" VerticalAlignment="Center" />
                     <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                   </DockPanel>
                 </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
-            <Button Classes="addRow" Command="{Binding AddWarpCommand}">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                  <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" />
-                  <TextBlock Text="Add warp window" />
-                </StackPanel>
-            </Button>
+              </lists:RowList.ItemTemplate>
+            </lists:RowList>
             <StackPanel IsVisible="{Binding HasWarp}">
               <controls:PanelRow Label="Joint">
                 <Button x:Name="WarpJointButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">

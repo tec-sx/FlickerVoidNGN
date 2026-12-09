@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 
 using FlickerVoid.Editor.Controls;
+using FlickerVoid.Editor.Controls.Lists;
 using FlickerVoid.Editor.Core.Characters;
 using FlickerVoid.Editor.Viewports;
 
@@ -19,12 +20,12 @@ namespace FlickerVoid.Editor.Assets.Characters;
 /// </summary>
 public sealed partial class CharacterToolView : UserControl
 {
-    private readonly Button _addImpulseJoint;
+    private readonly RowList _impulseJoints;
     private readonly Button _addBoundsJoint;
     private readonly TextBox _impulseName;
     private readonly Button _addDropMask;
     private readonly Button _addKeepJoint;
-    private readonly Button _addLookJoint;
+    private readonly RowList _lookJoints;
     private readonly Button _lookPoses;
     private readonly Control _chainJoints;
     private readonly TextBox _partName;
@@ -35,12 +36,12 @@ public sealed partial class CharacterToolView : UserControl
     public CharacterToolView()
     {
         AvaloniaXamlLoader.Load(this);
-        _addImpulseJoint = this.GetControl<Button>("AddImpulseJoint");
+        _impulseJoints = this.GetControl<RowList>("ImpulseJoints");
         _addBoundsJoint = this.GetControl<Button>("AddBoundsJoint");
         _impulseName = this.GetControl<TextBox>("ImpulseName");
         _addDropMask = this.GetControl<Button>("AddDropMask");
         _addKeepJoint = this.GetControl<Button>("AddKeepJoint");
-        _addLookJoint = this.GetControl<Button>("AddLookJoint");
+        _lookJoints = this.GetControl<RowList>("LookJoints");
         _lookPoses = this.GetControl<Button>("LookPosesButton");
         _chainJoints = this.GetControl<Control>("ChainJointsCard");
         _partName = this.GetControl<TextBox>("PartName");
@@ -59,7 +60,7 @@ public sealed partial class CharacterToolView : UserControl
         }
 
         tool.Impulses.AddJoint(joint);
-        _addImpulseJoint.Flyout?.Hide();
+        _impulseJoints.AddFlyout?.Hide();
     }
 
     private void HandleBoundsJointTapped(object? sender, TappedEventArgs e)
@@ -103,7 +104,7 @@ public sealed partial class CharacterToolView : UserControl
         }
 
         tool.Ik.AddLookJoint(joint);
-        _addLookJoint.Flyout?.Hide();
+        _lookJoints.AddFlyout?.Hide();
     }
 
     private void HandleLookPosesTapped(object? sender, TappedEventArgs e)
@@ -168,7 +169,7 @@ public sealed partial class CharacterToolView : UserControl
 
     private void HandleLookJointPickInViewport(object? sender, RoutedEventArgs e)
     {
-        _addLookJoint.Flyout?.Hide();
+        _lookJoints.AddFlyout?.Hide();
         Viewport?.PickJoint(joint =>
         {
             if (joint is not null)

@@ -36,6 +36,8 @@
     <SolidColorBrush x:Key="EditorControlBrush" Color="#2A2119" />
     <SolidColorBrush x:Key="EditorHoverBrush" Color="#34291F" />
     <SolidColorBrush x:Key="EditorRowHoverBrush" Color="#241B13" />
+    <!-- A list's well: a shade under the panel, so a list stands apart from the settings round it (rule R29). -->
+    <SolidColorBrush x:Key="EditorListBrush" Color="#16100B" />
     <SolidColorBrush x:Key="EditorLineBrush" Color="#3A2F26" />
     <!-- Notes on a graph, and the groups of a state machine: a faint warm wash. -->
     <SolidColorBrush x:Key="EditorNoteBrush" Color="#14F5E6D3" />
@@ -988,6 +990,39 @@
         <Setter Property="Grid.Column" Value="0" />
         <Setter Property="Grid.ColumnSpan" Value="2" />
         <Setter Property="Margin" Value="20,2,0,0" />
+      </Style>
+    </ControlTheme>
+    <!-- A list in a panel (rule R29): the rows on a darker well, the button adding one at its foot. -->
+    <ControlTheme x:Key="{x:Type lists:RowList}" TargetType="lists:RowList">
+      <Setter Property="Background" Value="{StaticResource EditorListBrush}" />
+      <Setter Property="CornerRadius" Value="3" />
+      <Setter Property="Padding" Value="0,2" />
+      <Setter Property="Margin" Value="0,2,0,6" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}" ClipToBounds="True">
+            <DockPanel>
+              <Button x:Name="PART_Add" DockPanel.Dock="Bottom" Classes="rowListAdd" Command="{TemplateBinding AddCommand}"
+                      Flyout="{TemplateBinding AddFlyout}"
+                      IsVisible="{TemplateBinding AddText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" />
+                  <TextBlock Text="{TemplateBinding AddText}" />
+                </StackPanel>
+              </Button>
+              <ContentPresenter x:Name="PART_Header" DockPanel.Dock="Top" Content="{TemplateBinding Header}" Padding="8,4,8,1"
+                                IsVisible="{TemplateBinding Header, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <ItemsPresenter x:Name="PART_ItemsPresenter" Margin="{TemplateBinding Padding}" ItemsPanel="{TemplateBinding ItemsPanel}" />
+            </DockPanel>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:not(:filled) /template/ ItemsPresenter#PART_ItemsPresenter">
+        <Setter Property="Margin" Value="0" />
+      </Style>
+      <Style Selector="^:filled /template/ Button#PART_Add">
+        <Setter Property="BorderThickness" Value="0,1,0,0" />
       </Style>
     </ControlTheme>
 
@@ -1994,6 +2029,34 @@
   </Style>
   <Style Selector="ListBox.iconChoices ListBoxItem:selected">
     <Setter Property="Foreground" Value="{StaticResource EditorAccentBrush}" />
+  </Style>
+  <!-- A row list's add button: quiet, across the well's foot, a hairline over it once the list has rows. -->
+  <Style Selector="Button.rowListAdd">
+    <Setter Property="Height" Value="24" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="Foreground" Value="{StaticResource EditorMutedTextBrush}" />
+  </Style>
+  <Style Selector="Button.rowListAdd /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{StaticResource EditorLineBrush}" />
+    <Setter Property="CornerRadius" Value="0" />
+  </Style>
+  <Style Selector="Button.rowListAdd:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource EditorRowHoverBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource EditorTextBrush}" />
+  </Style>
+  <!-- A row list's row of values: no hover or choice, the values it holds edit in place. -->
+  <Style Selector="ListBoxItem.value">
+    <Setter Property="Focusable" Value="False" />
+  </Style>
+  <Style Selector="ListBoxItem.value:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="ListBoxItem.value:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BoxShadow" Value="none" />
   </Style>
   <Style Selector="Button.addRow">
     <Setter Property="Height" Value="26" />

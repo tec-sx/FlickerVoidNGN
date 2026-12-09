@@ -7,6 +7,7 @@
              xmlns:shell="using:FlickerVoid.Editor"
              xmlns:timelines="using:FlickerVoid.Editor.Controls.Timelines"
              xmlns:controls="using:FlickerVoid.Editor.Controls"
+             xmlns:lists="using:FlickerVoid.Editor.Controls.Lists"
              x:Class="FlickerVoid.Editor.Music.MusicSideView"
              x:DataType="coremusic:MusicEditorViewModel">
   <!-- The music editor's side column, in place of the context panel and the outliner while its tab is shown: the Layer, Cue and
@@ -331,16 +332,16 @@
                       <controls:PanelRow Label="Starts from">
                         <ComboBox x:Name="CueEnter" HorizontalAlignment="Stretch" ItemsSource="{Binding EnterChoices}" SelectedItem="{Binding Enter}" />
                       </controls:PanelRow>
-                      <ItemsControl ItemsSource="{Binding FillIns}">
-                        <ItemsControl.ItemTemplate>
+                      <lists:RowList ItemsSource="{Binding FillIns}" IsSelectable="False">
+                        <lists:RowList.ItemTemplate>
                           <DataTemplate x:DataType="arrangements:CueFillToggle">
                             <controls:PanelRow Label="{Binding Label}">
                               <ToggleSwitch Classes="fill" IsChecked="{Binding IsOn, Mode=OneWay}" OnContent="{Binding Name}" OffContent="{Binding Name}"
-                                            Command="{Binding $parent[ItemsControl].((arrangements:CueViewModel)DataContext).ToggleFillCommand}" CommandParameter="{Binding}" />
+                                            Command="{Binding $parent[lists:RowList].((arrangements:CueViewModel)DataContext).ToggleFillCommand}" CommandParameter="{Binding}" />
                             </controls:PanelRow>
                           </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
+                        </lists:RowList.ItemTemplate>
+                      </lists:RowList>
                     </StackPanel>
                   </controls:PanelCard>
                   <controls:PanelCard Header="Going out" Icon="{x:Static shell:LucideIcons.GoingOut}" ToolTip.Tip="{Binding FillOutText}">
@@ -353,16 +354,16 @@
                       <controls:PanelRow Label="Can leave">
                         <ComboBox x:Name="CueLeave" HorizontalAlignment="Stretch" ItemsSource="{Binding LeaveChoices}" SelectedItem="{Binding Leave}" />
                       </controls:PanelRow>
-                      <ItemsControl ItemsSource="{Binding FillOuts}">
-                        <ItemsControl.ItemTemplate>
+                      <lists:RowList ItemsSource="{Binding FillOuts}" IsSelectable="False">
+                        <lists:RowList.ItemTemplate>
                           <DataTemplate x:DataType="arrangements:CueFillToggle">
                             <controls:PanelRow Label="{Binding Label}">
                               <ToggleSwitch Classes="fill" IsChecked="{Binding IsOn, Mode=OneWay}" OnContent="{Binding Name}" OffContent="{Binding Name}"
-                                            Command="{Binding $parent[ItemsControl].((arrangements:CueViewModel)DataContext).ToggleFillCommand}" CommandParameter="{Binding}" />
+                                            Command="{Binding $parent[lists:RowList].((arrangements:CueViewModel)DataContext).ToggleFillCommand}" CommandParameter="{Binding}" />
                             </controls:PanelRow>
                           </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
+                        </lists:RowList.ItemTemplate>
+                      </lists:RowList>
                     </StackPanel>
                   </controls:PanelCard>
                   <DockPanel Margin="10,8">

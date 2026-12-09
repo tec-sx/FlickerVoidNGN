@@ -1,11 +1,12 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using AwesomeAssertions;
 using Xunit;
 
 namespace FlickerVoid.Editor.Tests.Themes;
 
-/// <summary>Checks the editor theme against rules R13 and R16 of Docs/Design/EditorUi.md.</summary>
+/// <summary>Checks the editor theme and views against the rules of Docs/Design/EditorUi.md (R13, R16, R26, R28, R29).</summary>
 public sealed partial class EditorThemeTests
 {
     private static string ShellFolder()
@@ -147,6 +148,41 @@ public sealed partial class EditorThemeTests
         }
 
         stray.Should().BeEmpty("rule R28: everything with time uses the one timeline kit in Controls");
+    }
+
+    [Fact]
+    public void Lists_in_panels_add_their_rows_at_their_own_foot()
+    {
+        var stray = new List<string>();
+        foreach (var file in Directory.EnumerateFiles(ShellFolder(), "*.axaml", SearchOption.AllDirectories))
+        {
+            if (file.Contains(Path.Combine("Shell", "obj")) || file.Contains(Path.Combine("Shell", "bin")))
+            {
+                continue;
+            }
+
+            var document = XDocument.Load(file);
+            var lists = document.Descendants()
+                .Where(element => element.Name.LocalName == "PanelCard")
+                .SelectMany(card => card.Descendants())
+                .Where(element => element.Name.LocalName is "ItemsControl" or "ListBox");
+            foreach (var list in lists)
+            {
+                var next = list.ElementsAfterSelf().FirstOrDefault();
+                if (next?.Name.LocalName == "Panel")
+                {
+                    next = next.Elements().FirstOrDefault();
+                }
+
+                var classes = next?.Attribute("Classes")?.Value ?? "";
+                if (next?.Name.LocalName == "Button" && classes.Split(' ').Contains("addRow"))
+                {
+                    stray.Add($"{Path.GetFileName(file)} {list.Attribute("ItemsSource")?.Value}");
+                }
+            }
+        }
+
+        stray.Should().BeEmpty("rule R29: a list in a panel is a RowList, on its well with its add button at its foot");
     }
 
     [GeneratedRegex(@"class (\w*(?:Ruler|Transport|Fader|Meter|TimelineStrip))\b")]

@@ -3,6 +3,7 @@
              xmlns:shell="using:FlickerVoid.Editor"
              xmlns:assetClips="using:FlickerVoid.Editor.Assets.Clips"
              xmlns:controls="using:FlickerVoid.Editor.Controls"
+             xmlns:lists="using:FlickerVoid.Editor.Controls.Lists"
              xmlns:timelines="using:FlickerVoid.Editor.Controls.Timelines"
              xmlns:inspector="using:FlickerVoid.Editor.Inspector"
              x:Class="FlickerVoid.Editor.Assets.Clips.CompressionPresetView"
@@ -47,33 +48,14 @@
           </controls:PanelCard>
           <controls:PanelCard Header="Joint masks" Note="{Binding Masks.Count}" Icon="{x:Static shell:LucideIcons.Bone}">
             <StackPanel>
-              <Grid ColumnDefinitions="*,*,Auto" Margin="10,2">
-                <TextBlock Text="Mask" Classes="faint small" />
-                <TextBlock Grid.Column="1" Text="Tolerance" Classes="faint small" />
-              </Grid>
-              <ItemsControl ItemsSource="{Binding Masks}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="assetClips:PresetMaskViewModel">
-                    <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="6" Margin="10,1">
-                      <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                      <Panel Grid.Column="1">
-                        <inspector:DragNumberBox Value="{Binding Multiplier}" Minimum="0" Step="0.05" />
-                        <TextBlock Text="×" Classes="faint small numberUnit" />
-                      </Panel>
-                      <Button Grid.Column="2" Classes="icon small" Command="{Binding $parent[ItemsControl].((assetClips:CompressionPresetViewModel)DataContext).RemoveMaskCommand}"
-                              CommandParameter="{Binding Name}" ToolTip.Tip="Remove">
-                        <PathIcon Data="{x:Static shell:LucideIcons.Close}" />
-                      </Button>
-                    </Grid>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-              <Button Classes="addRow" x:Name="AddMask">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                  <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" />
-                  <TextBlock Text="Add mask" />
-                </StackPanel>
-                <Button.Flyout>
+              <lists:RowList x:Name="Masks" ItemsSource="{Binding Masks}" IsSelectable="False" AddText="Add mask">
+                <lists:RowList.Header>
+                  <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="6">
+                    <TextBlock Text="Mask" Classes="faint small" />
+                    <TextBlock Grid.Column="1" Text="Tolerance" Classes="faint small" />
+                  </Grid>
+                </lists:RowList.Header>
+                <lists:RowList.AddFlyout>
                   <Flyout Placement="BottomEdgeAlignedLeft">
                     <StackPanel Width="200" Spacing="2">
                       <ItemsControl ItemsSource="{Binding MaskChoices}">
@@ -86,8 +68,23 @@
                       <TextBox x:Name="MaskName" Watermark="Mask" KeyDown="HandleMaskKeyDown" />
                     </StackPanel>
                   </Flyout>
-                </Button.Flyout>
-              </Button>
+                </lists:RowList.AddFlyout>
+                <lists:RowList.ItemTemplate>
+                  <DataTemplate x:DataType="assetClips:PresetMaskViewModel">
+                    <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="6" Margin="0,1,-4,1">
+                      <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                      <Panel Grid.Column="1">
+                        <inspector:DragNumberBox Value="{Binding Multiplier}" Minimum="0" Step="0.05" />
+                        <TextBlock Text="×" Classes="faint small numberUnit" />
+                      </Panel>
+                      <Button Grid.Column="2" Classes="icon small" Command="{Binding $parent[ItemsControl].((assetClips:CompressionPresetViewModel)DataContext).RemoveMaskCommand}"
+                              CommandParameter="{Binding Name}" ToolTip.Tip="Remove">
+                        <PathIcon Data="{x:Static shell:LucideIcons.Close}" />
+                      </Button>
+                    </Grid>
+                  </DataTemplate>
+                </lists:RowList.ItemTemplate>
+              </lists:RowList>
             </StackPanel>
           </controls:PanelCard>
           <controls:PanelCard Header="Keys" Icon="{x:Static shell:LucideIcons.Key}">
@@ -118,10 +115,15 @@
           </controls:PanelCard>
           <controls:PanelCard Header="Applies to" Note="{Binding AppliesTo.Count}" Icon="{x:Static shell:LucideIcons.Filter}">
             <StackPanel>
-              <ItemsControl ItemsSource="{Binding AppliesTo}">
-                <ItemsControl.ItemTemplate>
+              <lists:RowList x:Name="AppliesTo" ItemsSource="{Binding AppliesTo}" IsSelectable="False" AddText="Add folder or tag">
+                <lists:RowList.AddFlyout>
+                  <Flyout Placement="BottomEdgeAlignedLeft">
+                    <TextBox Width="200" Watermark="Folder or tag" KeyDown="HandleAppliesToKeyDown" />
+                  </Flyout>
+                </lists:RowList.AddFlyout>
+                <lists:RowList.ItemTemplate>
                   <DataTemplate x:DataType="x:String">
-                    <DockPanel Margin="10,1">
+                    <DockPanel Margin="0,1,-4,1">
                       <Button DockPanel.Dock="Right" Classes="icon small" Command="{Binding $parent[ItemsControl].((assetClips:CompressionPresetViewModel)DataContext).RemoveAppliesToCommand}"
                               CommandParameter="{Binding}" ToolTip.Tip="Remove">
                         <PathIcon Data="{x:Static shell:LucideIcons.Close}" />
@@ -130,12 +132,8 @@
                       <TextBlock Text="{Binding}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     </DockPanel>
                   </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-              <DockPanel Margin="10,2">
-                <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" Margin="0,0,8,0" />
-                <TextBox Watermark="Add folder or tag" KeyDown="HandleAppliesToKeyDown" />
-              </DockPanel>
+                </lists:RowList.ItemTemplate>
+              </lists:RowList>
             </StackPanel>
           </controls:PanelCard>
         </StackPanel>

@@ -11,18 +11,19 @@
              xmlns:inspector="using:FlickerVoid.Editor.Inspector"
              xmlns:timelines="using:FlickerVoid.Editor.Controls.Timelines"
              xmlns:controls="using:FlickerVoid.Editor.Controls"
+             xmlns:lists="using:FlickerVoid.Editor.Controls.Lists"
              xmlns:shell="using:FlickerVoid.Editor"
              x:Class="FlickerVoid.Editor.Setups.SetupSideView"
              x:DataType="setups:SetupEditorViewModel">
   <!-- The setup editor's side column (board 10): what the view shown selects, or the Setup tab of the file's own values, over the
        Parameters and Tags dock. -->
   <UserControl.Styles>
-    <Style Selector="ListBox.sideRows > ListBoxItem">
+    <Style Selector=":is(ListBox).sideRows > ListBoxItem">
       <Setter Property="Padding" Value="10,0" />
       <Setter Property="MinHeight" Value="22" />
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     </Style>
-    <Style Selector="ListBox.sideRows > ListBoxItem.live">
+    <Style Selector=":is(ListBox).sideRows > ListBoxItem.live">
       <Setter Property="Background" Value="{StaticResource EditorPlayRowBrush}" />
     </Style>
     <Style Selector="TextBox.flat">
@@ -146,10 +147,10 @@
             </MenuFlyout>
           </controls:PanelCard.Menu>
           <StackPanel>
-            <ItemsControl ItemsSource="{Binding Bindings}">
-              <ItemsControl.ItemTemplate>
+            <lists:RowList ItemsSource="{Binding Bindings}" IsSelectable="False" AddText="Add binding" AddClick="HandleAddBindingClick">
+              <lists:RowList.ItemTemplate>
                 <DataTemplate DataType="setuptimelines:TimelineBindingRow">
-                  <Grid ColumnDefinitions="Auto,80,*,Auto" ColumnSpacing="6" Margin="10,1" MinHeight="22">
+                  <Grid ColumnDefinitions="Auto,80,*,Auto" ColumnSpacing="6" Margin="0,1,-4,1" MinHeight="22">
                     <PathIcon Classes="small faint" Data="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" VerticalAlignment="Center" />
                     <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     <TextBlock Grid.Column="2" Text="{Binding Source}" Classes="faint" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
@@ -158,11 +159,8 @@
                     </Button>
                   </Grid>
                 </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <Button Classes="addRow" Click="HandleAddBindingClick">
-              <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" /><TextBlock Text="Add binding" /></StackPanel>
-            </Button>
+              </lists:RowList.ItemTemplate>
+            </lists:RowList>
           </StackPanel>
         </controls:PanelCard>
       </StackPanel>
@@ -249,15 +247,15 @@
                   </StackPanel>
                 </controls:PanelCard>
 
-                <controls:PanelCard Header="Variations" Icon="{x:Static shell:LucideIcons.Tag}" Note="{Binding StateVariations.Count}" Padding="0,2,0,6">
+                <controls:PanelCard Header="Variations" Icon="{x:Static shell:LucideIcons.Tag}" Note="{Binding StateVariations.Count}">
                   <StackPanel>
-                    <ListBox Classes="sideRows" ItemsSource="{Binding StateVariations}" SelectionMode="Single" SelectionChanged="HandleVariationChosen">
-                      <ListBox.Styles>
+                    <lists:RowList Classes="sideRows" ItemsSource="{Binding StateVariations}" SelectionMode="Single" SelectionChanged="HandleVariationChosen" AddText="Add variation" AddClick="HandleAddVariationClick">
+                      <lists:RowList.Styles>
                         <Style Selector="ListBoxItem" x:DataType="setups:SetupStateRow">
                           <Setter Property="Classes.live" Value="{Binding IsLive}" />
                         </Style>
-                      </ListBox.Styles>
-                      <ListBox.ItemTemplate>
+                      </lists:RowList.Styles>
+                      <lists:RowList.ItemTemplate>
                         <DataTemplate DataType="setups:SetupStateRow">
                           <DockPanel>
                             <PathIcon DockPanel.Dock="Left" Classes="small faint" Margin="0,0,8,0" Data="{x:Static shell:LucideIcons.Grip}" />
@@ -268,19 +266,16 @@
                             <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                           </DockPanel>
                         </DataTemplate>
-                      </ListBox.ItemTemplate>
-                    </ListBox>
-                    <Button Classes="addRow" Click="HandleAddVariationClick">
-                      <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" /><TextBlock Text="Add variation" /></StackPanel>
-                    </Button>
+                      </lists:RowList.ItemTemplate>
+                    </lists:RowList>
                   </StackPanel>
                 </controls:PanelCard>
 
-                <controls:PanelCard Header="Transitions" Icon="{x:Static shell:LucideIcons.CornerDownRight}" Note="{Binding Transitions.Count}" Padding="0,2,0,6">
+                <controls:PanelCard Header="Transitions" Icon="{x:Static shell:LucideIcons.CornerDownRight}" Note="{Binding Transitions.Count}">
                   <StackPanel>
-                    <ListBox Classes="sideRows" ItemsSource="{Binding Transitions}" SelectedItem="{Binding SelectedTransition, Mode=OneWay}"
+                    <lists:RowList Classes="sideRows" ItemsSource="{Binding Transitions}" SelectedItem="{Binding SelectedTransition, Mode=OneWay}"
                              SelectionChanged="HandleTransitionChosen">
-                      <ListBox.ItemTemplate>
+                      <lists:RowList.ItemTemplate>
                         <DataTemplate DataType="setups:SetupTransitionRow">
                           <Grid ColumnDefinitions="Auto,64,*">
                             <PathIcon Classes="small faint" Margin="0,0,8,0" Data="{x:Static shell:LucideIcons.Next}" />
@@ -288,8 +283,8 @@
                             <TextBlock Grid.Column="2" Text="{Binding Label}" Classes="muted small" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                           </Grid>
                         </DataTemplate>
-                      </ListBox.ItemTemplate>
-                    </ListBox>
+                      </lists:RowList.ItemTemplate>
+                    </lists:RowList>
                     <TextBlock Text="{Binding GroupNote}" Classes="faint small" Margin="12,4,12,0" TextWrapping="Wrap"
                                IsVisible="{Binding GroupNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                   </StackPanel>
@@ -302,10 +297,17 @@
                     </MenuFlyout>
                   </controls:PanelCard.Menu>
                   <StackPanel>
-                    <ItemsControl ItemsSource="{Binding Conditions}">
-                      <ItemsControl.ItemTemplate>
+                    <lists:RowList ItemsSource="{Binding Conditions}" IsSelectable="False" AddText="Add condition">
+                      <lists:RowList.AddFlyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                          <MenuItem Header="Parameter" Click="HandleAddConditionClick" Tag="{x:Static setups:SetupConditionKind.Parameter}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Variable}" /></MenuItem.Icon></MenuItem>
+                          <MenuItem Header="Tag" Click="HandleAddConditionClick" Tag="{x:Static setups:SetupConditionKind.Tag}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Tag}" /></MenuItem.Icon></MenuItem>
+                          <MenuItem Header="Done" Click="HandleAddConditionClick" Tag="{x:Static setups:SetupConditionKind.Done}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Check}" /></MenuItem.Icon></MenuItem>
+                        </MenuFlyout>
+                      </lists:RowList.AddFlyout>
+                      <lists:RowList.ItemTemplate>
                         <DataTemplate DataType="setups:SetupConditionRow">
-                          <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,4">
+                          <Grid ColumnDefinitions="*,Auto" Margin="-4,2">
                             <Grid ColumnDefinitions="*,44,64" ColumnSpacing="4" IsVisible="{Binding IsParameter}">
                               <ComboBox HorizontalAlignment="Stretch" SelectedItem="{Binding Parameter}"
                                         ItemsSource="{Binding $parent[UserControl].((setups:SetupEditorViewModel)DataContext).States.Parameters}">
@@ -341,18 +343,8 @@
                             </Button>
                           </Grid>
                         </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <Button Classes="addRow" Margin="-10,0,0,4">
-                      <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" /><TextBlock Text="Add condition" /></StackPanel>
-                      <Button.Flyout>
-                        <MenuFlyout Placement="BottomEdgeAlignedLeft">
-                          <MenuItem Header="Parameter" Click="HandleAddConditionClick" Tag="{x:Static setups:SetupConditionKind.Parameter}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Variable}" /></MenuItem.Icon></MenuItem>
-                          <MenuItem Header="Tag" Click="HandleAddConditionClick" Tag="{x:Static setups:SetupConditionKind.Tag}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Tag}" /></MenuItem.Icon></MenuItem>
-                          <MenuItem Header="Done" Click="HandleAddConditionClick" Tag="{x:Static setups:SetupConditionKind.Done}"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Check}" /></MenuItem.Icon></MenuItem>
-                        </MenuFlyout>
-                      </Button.Flyout>
-                    </Button>
+                      </lists:RowList.ItemTemplate>
+                    </lists:RowList>
                     <controls:PanelRow Label="Held for">
                       <Panel>
                         <inspector:DragNumberBox Value="{Binding TransitionHeldFor}" Minimum="0" Maximum="10" Step="0.01" />
@@ -458,10 +450,10 @@
                   </StackPanel>
                 </controls:PanelCard>
 
-                <controls:PanelCard Header="{Binding CandidatesTitle}" Icon="{x:Static shell:LucideIcons.List}" Note="{Binding Candidates.Count}" Padding="0,2,0,6"
+                <controls:PanelCard Header="{Binding CandidatesTitle}" Icon="{x:Static shell:LucideIcons.List}" Note="{Binding Candidates.Count}"
                                     IsVisible="{Binding HasEntry}">
-                  <ListBox Classes="sideRows" ItemsSource="{Binding Candidates}" SelectionMode="Single" SelectionChanged="HandleCandidateChosen">
-                    <ListBox.ItemTemplate>
+                  <lists:RowList Classes="sideRows" ItemsSource="{Binding Candidates}" SelectionMode="Single" SelectionChanged="HandleCandidateChosen">
+                    <lists:RowList.ItemTemplate>
                       <DataTemplate DataType="motions:MotionCandidateRow">
                         <DockPanel>
                           <Panel DockPanel.Dock="Left" Width="20">
@@ -472,16 +464,16 @@
                                      Classes.faint="{Binding !IsCandidate}" />
                         </DockPanel>
                       </DataTemplate>
-                    </ListBox.ItemTemplate>
-                  </ListBox>
+                    </lists:RowList.ItemTemplate>
+                  </lists:RowList>
                 </controls:PanelCard>
 
-                <controls:PanelCard Header="Map stack" Icon="{x:Static shell:LucideIcons.Layers}" Note="{Binding Maps.Count}" Padding="0,2,0,6">
+                <controls:PanelCard Header="Map stack" Icon="{x:Static shell:LucideIcons.Layers}" Note="{Binding Maps.Count}">
                   <StackPanel>
-                    <ItemsControl ItemsSource="{Binding Maps}">
-                      <ItemsControl.ItemTemplate>
+                    <lists:RowList x:Name="MapStack" ItemsSource="{Binding Maps}" IsSelectable="False" AddText="Add motion map" AddClick="HandleAddMapClick">
+                      <lists:RowList.ItemTemplate>
                         <DataTemplate DataType="motions:MotionMapRow">
-                          <DockPanel Margin="10,0" Height="22" Background="Transparent">
+                          <DockPanel Height="22" Background="Transparent">
                             <DockPanel.ContextFlyout>
                               <MenuFlyout>
                                 <MenuItem Header="Move up" Click="HandleMapUpClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.ArrowUp}" /></MenuItem.Icon></MenuItem>
@@ -495,13 +487,10 @@
                             <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Path}" />
                           </DockPanel>
                         </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                      </lists:RowList.ItemTemplate>
+                    </lists:RowList>
                     <Panel>
-                      <Button x:Name="AddMapButton" Classes="addRow" Click="HandleAddMapClick">
-                        <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" /><TextBlock Text="Add motion map" /></StackPanel>
-                      </Button>
-                      <Popup IsOpen="{Binding MapPicker.IsOpen}" PlacementTarget="{Binding #AddMapButton}" Placement="BottomEdgeAlignedLeft" IsLightDismissEnabled="True">
+                      <Popup IsOpen="{Binding MapPicker.IsOpen}" PlacementTarget="{Binding #MapStack}" Placement="BottomEdgeAlignedLeft" IsLightDismissEnabled="True">
                         <Border Classes="pickerPopup" MinWidth="260">
                           <DockPanel>
                             <controls:SearchBox DockPanel.Dock="Top" Margin="4" Text="{Binding MapPicker.Search}" />
@@ -514,12 +503,12 @@
                   </StackPanel>
                 </controls:PanelCard>
 
-                <controls:PanelCard Header="Asked for by" Icon="{x:Static shell:LucideIcons.UsedBy}" Note="{Binding AskedFor.Count}" Padding="0,2,0,6"
+                <controls:PanelCard Header="Asked for by" Icon="{x:Static shell:LucideIcons.UsedBy}" Note="{Binding AskedFor.Count}"
                                     IsVisible="{Binding HasEntry}">
-                  <ItemsControl ItemsSource="{Binding AskedFor}">
-                    <ItemsControl.ItemTemplate>
+                  <lists:RowList ItemsSource="{Binding AskedFor}" IsSelectable="False">
+                    <lists:RowList.ItemTemplate>
                       <DataTemplate DataType="motions:MotionAskerRow">
-                        <DockPanel Margin="10,0" Height="22">
+                        <DockPanel Height="22">
                           <Panel DockPanel.Dock="Left" Width="20">
                             <PathIcon Classes="small faint" Data="{x:Static shell:LucideIcons.Play}" IsVisible="{Binding Kind, Converter={x:Static shellsetups:SetupConverters.Is}, ConverterParameter=state}" />
                             <PathIcon Classes="small faint" Data="{x:Static shell:LucideIcons.Code}" IsVisible="{Binding Kind, Converter={x:Static shellsetups:SetupConverters.Is}, ConverterParameter=C#}" />
@@ -528,8 +517,8 @@
                           <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                         </DockPanel>
                       </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
+                    </lists:RowList.ItemTemplate>
+                  </lists:RowList>
                 </controls:PanelCard>
               </StackPanel>
             </ScrollViewer>
@@ -877,10 +866,10 @@
             </ScrollViewer>
           </DockPanel>
           <StackPanel Margin="0,4,0,6" IsVisible="{Binding #DockTabs.SelectedIndex, Converter={x:Static shellsetups:SetupConverters.Is}, ConverterParameter=1}">
-            <ItemsControl ItemsSource="{Binding Rows}">
-              <ItemsControl.ItemTemplate>
+            <lists:RowList Margin="6,0,6,2" ItemsSource="{Binding Rows}" IsSelectable="False" AddText="Add parameter" AddClick="HandleAddParameterClick">
+              <lists:RowList.ItemTemplate>
                 <DataTemplate DataType="setups:SetupParameterRow">
-                  <Grid ColumnDefinitions="*,*,76" ColumnSpacing="6" Margin="10,1" Background="Transparent">
+                  <Grid ColumnDefinitions="*,*,76" ColumnSpacing="6" Margin="0,1,-4,1" Background="Transparent">
                     <Grid.ContextFlyout>
                       <MenuFlyout>
                         <MenuItem Header="Let go" IsEnabled="{Binding IsMocked}" Click="HandleFreeClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Refresh}" /></MenuItem.Icon></MenuItem>
@@ -893,11 +882,8 @@
                     <inspector:DragNumberBox Grid.Column="2" Classes.mocked="{Binding IsMocked}" Value="{Binding Value}" Step="0.01" />
                   </Grid>
                 </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <Button Classes="addRow" Click="HandleAddParameterClick">
-              <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" /><TextBlock Text="Add parameter" /></StackPanel>
-            </Button>
+              </lists:RowList.ItemTemplate>
+            </lists:RowList>
             <DockPanel Margin="10,6,10,0">
               <TextBlock DockPanel.Dock="Left" Text="Tags" Classes="faint small" Width="44" VerticalAlignment="Center" />
               <ItemsControl ItemsSource="{Binding Tags}">

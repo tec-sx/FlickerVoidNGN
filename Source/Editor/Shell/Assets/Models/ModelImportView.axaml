@@ -6,6 +6,7 @@
              xmlns:rows="using:FlickerVoid.Editor.Assets.Buildings.Rows"
              xmlns:inspector="using:FlickerVoid.Editor.Inspector"
              xmlns:controls="using:FlickerVoid.Editor.Controls"
+             xmlns:lists="using:FlickerVoid.Editor.Controls.Lists"
              xmlns:timelines="using:FlickerVoid.Editor.Controls.Timelines"
              x:Class="FlickerVoid.Editor.Assets.Models.ModelImportView"
              x:DataType="models:ModelImportViewModel">
@@ -202,8 +203,8 @@
             <StackPanel>
               <controls:SearchBox Classes="row" PlaceholderText="Search takes" Text="{Binding TakesSearch}" IsVisible="{Binding HasManyTakes}" />
               <ScrollViewer MaxHeight="264" HorizontalScrollBarVisibility="Disabled">
-              <ItemsControl ItemsSource="{Binding ShownTakes}">
-                <ItemsControl.ItemTemplate>
+              <lists:RowList ItemsSource="{Binding ShownTakes}" IsSelectable="False">
+                <lists:RowList.ItemTemplate>
                   <DataTemplate DataType="models:ModelTakeRow">
                     <Grid Classes="takeRow" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6"
                           ToolTip.Tip="Keep take">
@@ -212,8 +213,8 @@
                       <TextBlock Grid.Column="2" Text="{Binding Length}" Classes="muted" VerticalAlignment="Center" />
                     </Grid>
                   </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
+                </lists:RowList.ItemTemplate>
+              </lists:RowList>
               </ScrollViewer>
               <controls:PanelRow Label="Clips in" ToolTip.Tip="Clips folder">
                 <TextBox Text="{Binding ClipsFolder}">
@@ -233,26 +234,26 @@
             </StackPanel>
           </controls:PanelCard>
           <controls:PanelCard Header="Materials" Icon="{x:Static shell:LucideIcons.Materials}" Summary="{Binding MaterialsSummary}" IsExpanded="False">
-            <ItemsControl ItemsSource="{Binding Materials}">
-              <ItemsControl.ItemTemplate>
+            <lists:RowList ItemsSource="{Binding Materials}" IsSelectable="False">
+              <lists:RowList.ItemTemplate>
                 <DataTemplate DataType="models:ModelDetailRow">
                   <controls:PanelRow Label="{Binding Name}">
                     <TextBlock Text="{Binding Detail}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                   </controls:PanelRow>
                 </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
+              </lists:RowList.ItemTemplate>
+            </lists:RowList>
           </controls:PanelCard>
           <controls:PanelCard Header="LODs" Icon="{x:Static shell:LucideIcons.Layers}" Summary="{Binding LevelsSummary}" IsExpanded="False">
-            <ItemsControl ItemsSource="{Binding Levels}">
-              <ItemsControl.ItemTemplate>
+            <lists:RowList ItemsSource="{Binding Levels}" IsSelectable="False">
+              <lists:RowList.ItemTemplate>
                 <DataTemplate DataType="models:ModelDetailRow">
                   <controls:PanelRow Label="{Binding Name}">
                     <TextBlock Text="{Binding Detail}" VerticalAlignment="Center" />
                   </controls:PanelRow>
                 </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
+              </lists:RowList.ItemTemplate>
+            </lists:RowList>
           </controls:PanelCard>
         </StackPanel>
       </ScrollViewer>

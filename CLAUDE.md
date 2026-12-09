@@ -31,7 +31,7 @@ Plan, decisions and roadmap: `Docs/Plan.md`.
 
 Each module's behaviour, API and decisions are in `Docs/Modules`; read the one you work on first, and keep it in step with the code in the same pull request.
 
-- `Design/EditorUi.md`: the 28 rules every editor UI follows (R1 to R28); read and follow them for any editor UI work, and check a UI pull request against them.
+- `Design/EditorUi.md`: the 29 rules every editor UI follows (R1 to R29); read and follow them for any editor UI work, and check a UI pull request against them.
 - `Editor.md`: the editor's projects, MVVM, viewport, outliner, inspector, undo, unsaved content, asset browser, the material, texture and flow editors, the Character Tool and the setup editor.
 - `Rendering.md`: extraction, the pass pipeline, culling, skinning, instanced skins and levels of detail, the sky, outlines and outline requests, indoors, cutaways and doorways.
 - `Content.md`: the builder and its importers, textures, canvases, models and shaders, hot reload, schemas and the content check.

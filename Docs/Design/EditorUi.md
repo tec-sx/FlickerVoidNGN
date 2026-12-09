@@ -46,12 +46,13 @@ The picture comes first, hands stay on the picture, the look is warm and calm, c
 - **R26. One card for every section** (owner, 2026-11-27). A panel is built from panel cards, as the inspector shows a component: a 24 px header with a chevron, the design's icon, the title, the card's actions and its More menu, over rows indented 26 px, under the icon, whose labels share one column, 96 px or as wide as the card's longest label. Values follow the panel's width; as it narrows, labels give way first and read whole in their tooltip. No view builds a section of its own; a test fails on one.
 - **R27. Refusals are toasts** (owner, 2026-11-28). When a tool can't do what was asked (stairs with no storey above, an opening on no wall), a toast at the top of the viewport says why and what to do instead, in a sentence, and goes after a few seconds or on a click; at most three show. Nothing is refused silently, and a refusal never opens a dialog. A tool that works says so in its own tags, not in a toast.
 - **R28. One timeline kit for everything with time** (owner, 2026-11-28). A ruler, lanes, a transport, a fader or a meter is the kit's (`Shell/Controls/Timelines`, `Shell/Controls/Mix`, over `Core/Timelines`), whatever it counts (bars, hours, seconds); a view never draws its own. One ruler with the position chip, lanes whose items are drawn by registered painters, one overlay for bands and the position line, one transport bar, one channel strip; tabs and filters are a button group, long lists an item list, filters with counts a pill filter. A test fails on a ruler, transport, fader or meter defined outside the kit. The look is the mockups' (`Design/Timeline.md`), measure for measure.
+- **R29. A list stands apart from its settings** (owner, 2026-12-09). A list in a panel card is the kit's `RowList`: its rows on a well a shade darker than the panel (`EditorListBrush`), the names of its columns, when it has them, at the well's head, and its add button at the well's foot, under its last row and above the chosen row's settings. Rows may hold values (a joint with its share, a level with its distance, a condition); such a list chooses no row. A card that is nothing but its list (the references viewer's) and the outliner's trees fill their place instead. A test fails on an add button after a list in a panel card.
 
 ## Before a new feature is built
 
 1. Write its flow as numbered steps, today and proposed.
 2. Draw it from the kit's components; if none fits, the new component joins the kit first.
-3. Check it against R1 to R28 and write down any exception with its reason; the owner approves the design.
+3. Check it against R1 to R29 and write down any exception with its reason; the owner approves the design.
 4. The pull request carries before and after screenshots.
 
 Rules the code enforces today are tests; the rest are checked in review. Rules not yet enforced (R3, R17, R18) become tests in the theme and kit steps of the redesign.
@@ -76,3 +77,4 @@ What every editor view builds from (rule R28); the measures are in `Design/Timel
 | `ButtonGroup` | `Controls/Timelines` | Joined tabs on a 26 px bar, the chosen one raised with an accent bar at its foot; with `chips`, rounded filters. |
 | `ItemList` | `Controls/Lists` | A list with Ctrl and Shift clicks, Ctrl+A and a right-click that keeps the selection (`ListSelection<T>`), with tick and dash marks in menus (`SelectionMarks`). |
 | `PillFilter` | `Controls/Lists` | A wrapping row of 20 px pills with counts, one or several chosen, and an add pill. |
+| `RowList` | `Controls/Lists` | A list in a panel card (R29): rows on a darker well, an optional head (`Header`) and an add button at its foot (`AddText` with `AddCommand`, `AddClick` or `AddFlyout`); rows of values (`IsSelectable` false) take no choice. |
