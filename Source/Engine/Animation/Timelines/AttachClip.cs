@@ -8,7 +8,7 @@ public sealed class AttachClip : TimelineClip
     /// <summary>The binding of what is hung.</summary>
     public string Item { get; set; } = "";
 
-    /// <summary>The joint or socket it hangs on.</summary>
+    /// <summary>The joint it hangs on.</summary>
     public string Socket { get; set; } = "";
 
     public Vector3 Offset { get; set; }
