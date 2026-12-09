@@ -173,9 +173,9 @@ public sealed partial class CreatorMode : IViewportMode, IDisposable
         Ray ray = _camera.GetRay(pixel, width, height);
         Entity? picked = _scene.Picker.PickPart(world, ray, Root);
         string? id = null;
-        if (picked is { } part)
+        if (picked is { } hit && world.TryGet(hit, out CreationPart part))
         {
-            id = world.Get<CreationPart>(part).Id;
+            id = part.Id;
         }
 
         SelectPart(id);

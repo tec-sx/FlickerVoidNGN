@@ -9,6 +9,7 @@ using FlickerVoid.Engine.Rendering.Extraction;
 using FlickerVoid.Engine.Rendering.Lighting;
 using FlickerVoid.Engine.Runtime.Components;
 using FlickerVoid.Engine.Runtime.Geometry;
+using FlickerVoid.Engine.Runtime.Greyboxes;
 using FlickerVoid.Engine.Runtime.Solids;
 using FlickerVoid.Engine.Vehicles;
 
@@ -80,6 +81,20 @@ public sealed class CreatorModeTests : IDisposable
         picked.Should().Be("wheel.1L");
         mode.SelectedPart.Should().BeNull();
         _builder.Scene.Selection.Selected.Should().Be(van);
+    }
+
+    [Fact]
+    public void AClickOnTheCreationItselfSelectsNoPart()
+    {
+        using CreatorMode mode = _builder.EnterInPlace("Van");
+        Entity van = _builder.Find("Van");
+        _builder.World.Add(van, new Greybox { Size = new Vector3(10) });
+        Vector2 onVan = _builder.PixelOf(new Vector3(0, 1, 0));
+        mode.SelectPart("wheel.1L");
+
+        mode.PointerPressed(onVan, Width, Height);
+
+        mode.SelectedPart.Should().BeNull("a character's body is drawn on the creation itself, which is no part");
     }
 
     [Fact]

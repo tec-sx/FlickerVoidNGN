@@ -168,12 +168,12 @@ public sealed partial class CreatorMode
 
         World world = _scene.Game.World;
         Ray ray = _camera.GetRay(pixel, width, height);
-        if (_scene.Picker.PickPart(world, ray, Root) is not { } picked)
+        if (_scene.Picker.PickPart(world, ray, Root) is not { } picked || !world.TryGet(picked, out CreationPart part))
         {
             return;
         }
 
-        string id = world.Get<CreationPart>(picked).Id;
+        string id = part.Id;
         SolidMesh? solid = _findMesh(id);
         if (solid is null || !host.IsWall(id))
         {
