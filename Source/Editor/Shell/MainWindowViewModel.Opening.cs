@@ -617,6 +617,7 @@ public sealed partial class MainWindowViewModel
     private void HandleRestored(string fullPath)
     {
         ShowCreation(fullPath);
+        ReshowCharacterSetup(fullPath);
         if (_mood is not null && IsPath(_mood.Path, fullPath))
         {
             OpenMood(_mood.Path);

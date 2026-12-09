@@ -36,6 +36,7 @@ public sealed partial class CharacterToolViewModel : ObservableObject, IDisposab
         Lods = new CharacterLodsViewModel(document, () => _skeleton);
         Ik = new CharacterIkViewModel(document);
         Jiggle = new CharacterJiggleViewModel(document);
+        Nodes = new CharacterSetupNodes(document, Ik, Jiggle);
         JointPicker = new JointPickerViewModel(() => _skeleton);
         Parts = new CharacterPartsViewModel(document);
         Parts.PropertyChanged += HandlePartsChanged;
@@ -151,6 +152,9 @@ public sealed partial class CharacterToolViewModel : ObservableObject, IDisposab
     public CharacterIkViewModel Ik { get; }
 
     public CharacterJiggleViewModel Jiggle { get; }
+
+    /// <summary>The nodes of the setup played beside the tool, by the section each reads.</summary>
+    public CharacterSetupNodes Nodes { get; }
 
     public CharacterPartsViewModel Parts { get; }
 

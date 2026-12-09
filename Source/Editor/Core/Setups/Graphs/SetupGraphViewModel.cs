@@ -41,6 +41,9 @@ public sealed partial class SetupGraphViewModel : ObservableObject, ICanvasGraph
 
     private const string OutputType = "output";
 
+    /// <summary>The gap between a node and the next one along a chain.</summary>
+    private const double NodeSpacing = 54;
+
     /// <summary>How many points along a wire are tried when finding the wire at a point.</summary>
 
     private static readonly string[] s_canvasProperties = ["id", "x", "y"];
@@ -61,6 +64,7 @@ public sealed partial class SetupGraphViewModel : ObservableObject, ICanvasGraph
     private LiveFrame? _live;
     private double _viewWidth;
     private double _viewHeight;
+    private Func<GraphNode, string> _problems = static _ => "";
 
     /// <param name="setup">The setup file, edited in place.</param>
     /// <param name="types">The data types the setup's nodes are registered in.</param>
@@ -71,7 +75,11 @@ public sealed partial class SetupGraphViewModel : ObservableObject, ICanvasGraph
     {
         _setup = setup;
         _types = types;
-        _edited = edited;
+        _edited = () =>
+        {
+            edited();
+            Changed?.Invoke();
+        };
         _files = files;
         _assets = assets;
         JsonTypeInfo nodeType = types.Options.GetTypeInfo(typeof(GraphNode));
@@ -94,6 +102,9 @@ public sealed partial class SetupGraphViewModel : ObservableObject, ICanvasGraph
     }
 
     public event Action? BoxesChanged;
+
+    /// <summary>Raised after each edit of the graph and each reload.</summary>
+    public event Action? Changed;
 
     /// <summary>Raised with the id of the node whose pose is pinned on its wire, or null when none is.</summary>
     public event Action<string?>? WatchedChanged;
@@ -349,6 +360,47 @@ public sealed partial class SetupGraphViewModel : ObservableObject, ICanvasGraph
         Select(added);
         _edited();
         return added;
+    }
+
+    /// <summary>
+    /// Adds a node of the type where the output stands, on the pose wire into the output, and moves the output a place right; set
+    /// fills the node's settings first. One edit; with no wire into the output the node stands there unwired.
+    /// </summary>
+    public SetupGraphNode AddBeforeOutput(string type, Action<GraphNode>? set = null)
+    {
+        SetupGraphNode? output = Nodes.FirstOrDefault(static node => node.Node is OutputNode);
+        double x = output?.X ?? 0;
+        double y = output?.Y ?? 0;
+        SetupGraphNode added = Create(type, x, y, SetupNodeLook.Find(type).Title);
+        set?.Invoke(added.Node);
+        if (output is not null)
+        {
+            output.MoveTo(x + SetupGraphNode.Width + NodeSpacing, y);
+            GraphLink? into = _setup.Links.FirstOrDefault(link => link.To == output.Id);
+            string pose = added.AllPins.FirstOrDefault(static pin => pin.Kind == PinKind.Pose).Name ?? "";
+            if (into is not null && pose.Length > 0)
+            {
+                _setup.Links.Remove(into);
+                _setup.Links.Add(new GraphLink { From = into.From, To = added.Id, Input = pose });
+                _setup.Links.Add(new GraphLink { From = added.Id, To = output.Id, Input = into.Input });
+            }
+        }
+
+        Relink();
+        added.Problem = _problems(added.Node);
+        Select(added);
+        _edited();
+        return added;
+    }
+
+    /// <summary>Marks each node with what the check finds wrong with it, such as a limb the character has not, now and after each reload; empty for nothing.</summary>
+    public void MarkProblems(Func<GraphNode, string> problems)
+    {
+        _problems = problems;
+        foreach (SetupGraphNode node in Nodes)
+        {
+            node.Problem = problems(node.Node);
+        }
     }
 
     /// <summary>Adds a node of the type with its header's middle at the middle of the view, or below it, clear of the other nodes and the pinned pose, as a double-click in the Nodes dock does.</summary>
@@ -635,10 +687,16 @@ public sealed partial class SetupGraphViewModel : ObservableObject, ICanvasGraph
         }
 
         Relink();
+        foreach (SetupGraphNode node in Nodes)
+        {
+            node.Problem = _problems(node.Node);
+        }
+
         SetupGraphNode? kept = selected is null ? null : Find(selected);
         Select(kept);
         Watched = null;
         Watch(watched is null ? null : Find(watched));
+        Changed?.Invoke();
     }
 
     partial void OnModeChanged(SetupGraphMode value)
@@ -1044,6 +1102,7 @@ public sealed partial class SetupGraphViewModel : ObservableObject, ICanvasGraph
     private void FormEdited(SetupGraphNode node)
     {
         node.Retitle();
+        node.Problem = _problems(node.Node);
         IReadOnlyList<GraphPin> pins = GetPins(node.Node);
         if (pins.SequenceEqual(node.AllPins))
         {

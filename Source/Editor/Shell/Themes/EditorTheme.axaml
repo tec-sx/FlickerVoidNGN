@@ -645,6 +645,13 @@
       <Style Selector="^ /template/ ContentPresenter#PART_HeaderPresenter > TextBlock">
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
       </Style>
+      <!-- A section the shown setup has no node for: dimmed, its header still offering the node. -->
+      <Style Selector="^.unused /template/ Border#PART_Body">
+        <Setter Property="Opacity" Value="0.45" />
+      </Style>
+      <Style Selector="^.unused /template/ ContentPresenter#PART_HeaderPresenter">
+        <Setter Property="Opacity" Value="0.55" />
+      </Style>
     </ControlTheme>
     <!-- A tool waiting on something not made yet: its content dimmed and switched off under a card naming what is missing. -->
     <ControlTheme x:Key="{x:Type controls:Prerequisite}" TargetType="controls:Prerequisite">
@@ -1356,6 +1363,35 @@
   </Style>
   <Style Selector="Button.delete">
     <Setter Property="Foreground" Value="{StaticResource EditorDeleteBrush}" />
+  </Style>
+  <!-- A setup node named on a section's header: a small chip; red when it names what the character has not; dashed to add one. -->
+  <Style Selector="Button.nodeLink">
+    <Setter Property="Height" Value="18" />
+    <Setter Property="MinHeight" Value="18" />
+    <Setter Property="Padding" Value="6,0" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{StaticResource EditorMutedTextBrush}" />
+  </Style>
+  <Style Selector="Button.nodeLink /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource EditorHoverBrush}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="9" />
+  </Style>
+  <Style Selector="Button.nodeLink:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource EditorLineBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource EditorTextBrush}" />
+  </Style>
+  <Style Selector="Button.nodeLink.problem /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="{StaticResource EditorDeleteBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource EditorDeleteBrush}" />
+  </Style>
+  <Style Selector="Button.nodeLink.add /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{StaticResource EditorAccentLineBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource EditorAccentBrush}" />
   </Style>
   <!-- Quiet: no box until hovered; the bars' and headers' buttons. -->
   <Style Selector=":is(Button).quiet, :is(Button).icon">

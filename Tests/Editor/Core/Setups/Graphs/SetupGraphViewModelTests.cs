@@ -329,4 +329,49 @@ public sealed class SetupGraphViewModelTests
         _builder.Setup.Comments.Should().ContainSingle().Which.X.Should().Be(40);
         _builder.Edits.Should().Be(1);
     }
+
+    [Fact]
+    public void AddsANodeBeforeTheOutputOnTheWireIntoItInOneEdit()
+    {
+        SetupGraphViewModel graph = _builder.Build();
+        SetupGraphNode output = graph.Find("Output")!;
+        double outputX = output.X;
+        int edits = _builder.Edits;
+
+        SetupGraphNode added = graph.AddBeforeOutput("limbIk", static node => ((LimbIkNode)node).Limb = "Arm.Right");
+
+        ((LimbIkNode)added.Node).Limb.Should().Be("Arm.Right");
+        added.X.Should().Be(outputX);
+        graph.Find("Output")!.X.Should().BeGreaterThan(outputX + SetupGraphNode.Width);
+        _builder.Setup.Links.Should().ContainSingle(link => link.From == "Impulse" && link.To == added.Id && link.Input == "Pose");
+        _builder.Setup.Links.Should().ContainSingle(link => link.From == added.Id && link.To == "Output" && link.Input == "Pose");
+        _builder.Edits.Should().Be(edits + 1);
+        graph.Selected.Should().Be(added);
+    }
+
+    [Fact]
+    public void MarksTheNodesTheCheckFindsAProblemWithAndKeepsThemMarkedOnReload()
+    {
+        SetupGraphViewModel graph = _builder.Build();
+
+        graph.MarkProblems(static node => node is JiggleNode ? "No chain Tail" : "");
+        graph.Reload();
+
+        graph.Find("Jiggle")!.Problem.Should().Be("No chain Tail");
+        graph.Find("Jiggle")!.HasProblem.Should().BeTrue();
+        graph.Find("Look")!.HasProblem.Should().BeFalse();
+    }
+
+    [Fact]
+    public void TellsOfEachEditAndReload()
+    {
+        SetupGraphViewModel graph = _builder.Build();
+        int told = 0;
+        graph.Changed += () => told++;
+
+        graph.AddNode("look", 0, 0);
+        graph.Reload();
+
+        told.Should().Be(2);
+    }
 }

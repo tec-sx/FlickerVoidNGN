@@ -9,6 +9,7 @@ using FlickerVoid.Editor.Core.Setups;
 using FlickerVoid.Editor.Core.Setups.Graphs;
 using FlickerVoid.Editor.Viewports;
 using FlickerVoid.Engine.Animation.Animators;
+using FlickerVoid.Engine.Animation.Graphs.Nodes;
 
 namespace FlickerVoid.Editor.Tests;
 
@@ -84,6 +85,67 @@ public sealed class MainWindowViewModelCharacterTests : IDisposable
         tab.Should().Be(MainWindowViewModel.CharacterTab);
         Tool.Category.Should().Be(CharacterCategory.Jiggle);
         Tool.Jiggle.Selected!.Name.Should().Be("Tail", "the node's chain is the one shown");
+    }
+
+    [Fact]
+    public void TheCharactersSectionsNameTheSetupsNodesAndAddTheOnesItHasNot()
+    {
+        Tool.Explorer.Selected = Tool.Explorer.Items.Single(static item => item.Name == "Hero");
+        SetupGraphViewModel graph = ViewModel.CharacterSetup!.Graph;
+        string[] chains = [.. Tool.Nodes.Chains.Links.Select(static link => link.Id)];
+        bool feetUnused = Tool.Nodes.Feet.IsUnused;
+
+        Tool.Nodes.Look.ChooseCommand.Execute(Tool.Nodes.Look.Links[0]);
+        string? chosen = graph.Selected?.Id;
+        Tool.Nodes.Feet.AddCommand.Execute(null);
+
+        chains.Should().Equal("Tail");
+        feetUnused.Should().BeTrue();
+        chosen.Should().Be("Look");
+        SetupGraphNode feet = graph.Nodes.Single(static node => node.Node is FeetNode);
+        feet.Problem.Should().Be("No feet", "the hero names no feet yet");
+        Tool.Nodes.Feet.IsUnused.Should().BeFalse();
+        Tool.Category.Should().Be(CharacterCategory.Ik, "the added node is chosen and opens its section");
+        ViewModel.CharacterSetup!.Graph.Should().BeSameAs(graph, "an edit keeps the editor it was made in");
+        graph.Selected.Should().BeSameAs(feet);
+    }
+
+    [Fact]
+    public void UndoingANodeAddedFromASectionShowsTheSetupAsItWasOnTheSamePage()
+    {
+        Tool.Explorer.Selected = Tool.Explorer.Items.Single(static item => item.Name == "Hero");
+        ViewModel.CharacterSetup!.View = SetupView.PoseGraph;
+        ViewModel.CharacterSetup.Graph.View.Pan(80, 30);
+        Tool.Nodes.Feet.AddCommand.Execute(null);
+        int side = ViewModel.SideTab;
+
+        ViewModel.Undo();
+
+        SetupEditorViewModel shown = ViewModel.CharacterSetup!;
+        shown.Graph.Nodes.Should().NotContain(static node => node.Node is FeetNode);
+        shown.View.Should().Be(SetupView.PoseGraph);
+        shown.Graph.View.OffsetX.Should().Be(80);
+        ViewModel.SideTab.Should().Be(side, "the undo keeps the side's tab");
+        Tool.Nodes.Feet.IsUnused.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ANodeNamingAChainTheCharacterLosesIsMarkedUntilTheSetupGoes()
+    {
+        Tool.Explorer.Selected = Tool.Explorer.Items.Single(static item => item.Name == "Hero");
+        SetupGraphViewModel graph = ViewModel.CharacterSetup!.Graph;
+        bool before = graph.Find("Tail")!.HasProblem;
+
+        Tool.Document.Edit(static json => json["jiggle"]!.AsObject().Remove("Tail"));
+        string marked = graph.Find("Tail")!.Problem;
+        bool linked = Tool.Nodes.Chains.Links.Single().HasProblem;
+        Tool.Explorer.Selected = Tool.Explorer.Items.Single(static item => item.Name == "Walk");
+
+        before.Should().BeFalse();
+        marked.Should().Be("No chain Tail");
+        linked.Should().BeTrue();
+        Tool.Nodes.HasSetup.Should().BeFalse();
+        Tool.Nodes.Chains.IsUnused.Should().BeFalse("with no setup beside the tool no section is unused");
     }
 
     [Fact]

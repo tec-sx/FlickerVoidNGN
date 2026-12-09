@@ -104,6 +104,13 @@ public sealed partial class SetupGraphNode : ObservableObject
     [ObservableProperty]
     public partial string Summary { get; private set; } = "";
 
+    /// <summary>What the check finds wrong with it, such as a limb the character has not; empty for nothing.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasProblem))]
+    public partial string Problem { get; set; } = "";
+
+    public bool HasProblem => Problem.Length > 0;
+
     /// <summary>Its share of the graph's cost on the frame shown live, 0 to 1, for the Cost mode's bar.</summary>
     [ObservableProperty]
     public partial double CostShare { get; private set; }

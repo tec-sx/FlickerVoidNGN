@@ -8,6 +8,33 @@
              xmlns:inspector="using:FlickerVoid.Editor.Inspector"
              x:Class="FlickerVoid.Editor.Assets.Characters.CharacterToolView"
              x:DataType="characters:CharacterToolViewModel">
+  <UserControl.DataTemplates>
+    <!-- A section's header names the setup's nodes that read it (a click selects one, red for one naming what the character has not); one no node reads offers its node. -->
+    <DataTemplate DataType="characters:CharacterSectionNodes">
+      <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,0,4,0">
+        <ItemsControl ItemsSource="{Binding Links}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="characters:CharacterNodeLink">
+              <Button Classes="nodeLink" Classes.problem="{Binding HasProblem}" ToolTip.Tip="{Binding Tip}"
+                      Command="{Binding $parent[ItemsControl].((characters:CharacterSectionNodes)DataContext).ChooseCommand}" CommandParameter="{Binding}">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                  <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Network}" />
+                  <TextBlock Text="{Binding Id}" />
+                </StackPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button Classes="nodeLink add" IsVisible="{Binding IsUnused}" Command="{Binding AddCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="4">
+            <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" />
+            <TextBlock Text="Add node" />
+          </StackPanel>
+        </Button>
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
   <!-- The Character tab (boards 1 to 5): the character's name, what it extends and its joints over the categories on the rail, the chosen one's cards beside it. -->
   <DockPanel>
     <DockPanel DockPanel.Dock="Top" Margin="10,8">
@@ -191,7 +218,7 @@
         <!-- IK (board 2) -->
         <Panel IsVisible="{Binding IsIk}">
         <StackPanel DataContext="{Binding Ik}" x:DataType="characters:CharacterIkViewModel">
-          <controls:PanelCard Header="Limbs" Note="{Binding Limbs.Count}" Icon="{x:Static shell:LucideIcons.Limb}">
+          <controls:PanelCard Actions="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Limbs}" Classes.unused="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Limbs.IsUnused}" Header="Limbs" Note="{Binding Limbs.Count}" Icon="{x:Static shell:LucideIcons.Limb}">
             <StackPanel>
               <ListBox Classes="partsTree" Tag="Limb" ItemsSource="{Binding Limbs}" SelectedItem="{Binding SelectedLimb}" DoubleTapped="HandleRowDoubleTapped">
                 <ListBox.ItemTemplate>
@@ -293,7 +320,7 @@
               </Button>
             </StackPanel>
           </controls:PanelCard>
-          <controls:PanelCard Header="Look" Icon="{x:Static shell:LucideIcons.Eye}" ShowsMenu="False">
+          <controls:PanelCard Actions="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Look}" Classes.unused="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Look.IsUnused}" Header="Look" Icon="{x:Static shell:LucideIcons.Eye}" ShowsMenu="False">
             <StackPanel>
               <controls:PanelRow Label="Limits">
                 <controls:PanelRow.IsChanged>
@@ -356,7 +383,7 @@
               </Button>
             </StackPanel>
           </controls:PanelCard>
-          <controls:PanelCard Header="Feet" Icon="{x:Static shell:LucideIcons.Walk}" ShowsMenu="False">
+          <controls:PanelCard Actions="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Feet}" Classes.unused="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Feet.IsUnused}" Header="Feet" Icon="{x:Static shell:LucideIcons.Walk}" ShowsMenu="False">
             <controls:Prerequisite IsMet="{Binding HasLimbs}" Missing="No limbs" Action="Add limb" Command="{Binding AddLimbCommand}">
             <StackPanel>
               <controls:PanelRow Label="Left" IsChanged="{Binding IsFeetLeftChanged}">
@@ -388,7 +415,7 @@
         <!-- Jiggle (board 3) -->
         <Panel IsVisible="{Binding IsJiggle}">
         <StackPanel DataContext="{Binding Jiggle}" x:DataType="characters:CharacterJiggleViewModel">
-          <controls:PanelCard Header="Chains" Note="{Binding Chains.Count}" Icon="{x:Static shell:LucideIcons.Wind}">
+          <controls:PanelCard Actions="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Chains}" Classes.unused="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Chains.IsUnused}" Header="Chains" Note="{Binding Chains.Count}" Icon="{x:Static shell:LucideIcons.Wind}">
             <StackPanel>
               <ListBox Classes="partsTree" Tag="Chain" ItemsSource="{Binding Chains}" SelectedItem="{Binding Selected}" DoubleTapped="HandleRowDoubleTapped">
                 <ListBox.ItemTemplate>
@@ -687,7 +714,7 @@
         <!-- Impulses -->
         <Panel IsVisible="{Binding IsImpulses}">
         <StackPanel DataContext="{Binding Impulses}" x:DataType="characters:CharacterImpulsesViewModel">
-          <controls:PanelCard Header="Impulses" Note="{Binding Rows.Count}" Icon="{x:Static shell:LucideIcons.Zap}">
+          <controls:PanelCard Actions="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Impulses}" Classes.unused="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).Nodes.Impulses.IsUnused}" Header="Impulses" Note="{Binding Rows.Count}" Icon="{x:Static shell:LucideIcons.Zap}">
             <StackPanel>
               <ListBox Classes="partsTree" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}">
                 <ListBox.ItemTemplate>

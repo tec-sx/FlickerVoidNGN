@@ -29,7 +29,7 @@ public sealed class BodyLiveCharacters(EditorScene scene, Entity body, string na
     {
     }
 
-    public LiveFrame? Read(LiveCharacter character, float time) => _scene.Read(character, time);
+    public LiveFrame? Read(LiveCharacter character, float time) => _scene.Read(character, time, withPose: false);
 
     public void Mock(LiveCharacter character, string parameter, float value) => _scene.Mock(character, parameter, value);
 

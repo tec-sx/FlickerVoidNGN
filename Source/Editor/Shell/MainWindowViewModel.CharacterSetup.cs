@@ -9,6 +9,7 @@ using FlickerVoid.Editor.Core.Setups;
 using FlickerVoid.Editor.Core.Setups.Graphs;
 using FlickerVoid.Editor.Core.Setups.Live;
 using FlickerVoid.Engine.Animation.Animators;
+using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Animation.Graphs.Nodes;
 
 namespace FlickerVoid.Editor;
@@ -27,6 +28,9 @@ public sealed partial class MainWindowViewModel
     public partial SetupEditorViewModel? CharacterSetup { get; private set; }
 
     public bool HasCharacterSetup => CharacterSetup is not null;
+
+    /// <summary>The Character Tool whose sections name the nodes of the setup played beside it.</summary>
+    private CharacterToolViewModel? _setupTool;
 
     public bool ShowsSetup => _contextTabs.Contains(SetupTab);
 
@@ -59,6 +63,13 @@ public sealed partial class MainWindowViewModel
         editor.IsBesideCharacter = true;
         editor.Graph.PropertyChanged += HandleCharacterSetupGraphChanged;
         CharacterSetup = editor;
+        _setupTool = tool;
+        editor.Graph.Changed += ShowCharacterSetupNodes;
+        tool.Nodes.Chosen += HandleCharacterNodeChosen;
+        tool.Nodes.Adding += HandleCharacterNodeAdding;
+        tool.Document.Changed += MarkCharacterSetupProblems;
+        editor.Graph.MarkProblems(node => CharacterSetupNodes.FindMissing(node, tool.Document.File));
+        ShowCharacterSetupNodes();
         editor.Live.Refresh();
         editor.Live.IsLive = editor.Live.CanGoLive;
         Viewport.IsBesideGraph = true;
@@ -75,6 +86,16 @@ public sealed partial class MainWindowViewModel
 
         editor.Live.IsLive = false;
         editor.Graph.PropertyChanged -= HandleCharacterSetupGraphChanged;
+        editor.Graph.Changed -= ShowCharacterSetupNodes;
+        if (_setupTool is { } tool)
+        {
+            tool.Nodes.Chosen -= HandleCharacterNodeChosen;
+            tool.Nodes.Adding -= HandleCharacterNodeAdding;
+            tool.Document.Changed -= MarkCharacterSetupProblems;
+            tool.Nodes.Clear();
+            _setupTool = null;
+        }
+
         CharacterSetup = null;
         HideContext(SetupTab);
         Viewport.IsBesideGraph = HasBlendSpace;
@@ -114,5 +135,57 @@ public sealed partial class MainWindowViewModel
         {
             tool.Ik.SelectedLimb = limb;
         }
+    }
+
+    /// <summary>Names the setup's nodes on the sections of the character they read.</summary>
+    private void ShowCharacterSetupNodes()
+    {
+        if (CharacterSetup is { } editor && _setupTool is { } tool)
+        {
+            tool.Nodes.Show([.. editor.Graph.Nodes.Select(static node => node.Node)]);
+        }
+    }
+
+    /// <summary>Marks again the nodes naming what the character has not, after its file changed.</summary>
+    private void MarkCharacterSetupProblems()
+    {
+        if (CharacterSetup is { } editor && _setupTool is { } tool)
+        {
+            editor.Graph.MarkProblems(node => CharacterSetupNodes.FindMissing(node, tool.Document.File));
+        }
+    }
+
+    /// <summary>A node's name on a section selects the node in the setup's graph.</summary>
+    private void HandleCharacterNodeChosen(string id)
+    {
+        if (CharacterSetup is { } editor)
+        {
+            SetupGraphNode? node = editor.Graph.Find(id);
+            editor.Graph.Select(node);
+        }
+    }
+
+    /// <summary>A section no node reads adds its node to the setup, on the wire into the output.</summary>
+    private void HandleCharacterNodeAdding(string type, Action<GraphNode>? set) => CharacterSetup?.Graph.AddBeforeOutput(type, set);
+
+    /// <summary>Shows the setup beside the character again after an undo or redo changed its file, on the same page, view and side tab.</summary>
+    private void ReshowCharacterSetup(string fullPath)
+    {
+        if (CharacterSetup is not { } setup || !IsPath(setup.Path, fullPath))
+        {
+            return;
+        }
+
+        SetupView view = setup.View;
+        int side = SideTab;
+        ShowCharacterSetup();
+        if (CharacterSetup is { } shown)
+        {
+            shown.View = view;
+            shown.Graph.View.ShowAs(setup.Graph.View);
+            shown.States.View.ShowAs(setup.States.View);
+        }
+
+        SideTab = side;
     }
 }

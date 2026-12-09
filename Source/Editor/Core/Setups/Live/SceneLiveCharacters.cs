@@ -49,7 +49,10 @@ public sealed class SceneLiveCharacters(EditorScene scene) : ILiveCharacters
 
     public void Play(float seconds) => scene.Animate(seconds);
 
-    public LiveFrame? Read(LiveCharacter character, float time)
+    public LiveFrame? Read(LiveCharacter character, float time) => Read(character, time, withPose: true);
+
+    /// <summary>The character's frame; without its pose when nothing shows it, as beside the Character Tool's character, which shows its own.</summary>
+    public LiveFrame? Read(LiveCharacter character, float time, bool withPose)
     {
         if (Animation is not { } animation || animation.FindInstance(character.Entity) is not { } instance)
         {
@@ -81,7 +84,11 @@ public sealed class SceneLiveCharacters(EditorScene scene) : ILiveCharacters
         }
 
         string[] tags = [.. instance.Tags.Select(static tag => tag.ToString())];
-        LivePose? pose = ReadPose(animation, character.Entity);
+        LivePose? pose = null;
+        if (withPose)
+        {
+            pose = ReadPose(animation, character.Entity);
+        }
         LiveGraph? graph = ReadGraph(character.Entity, instance);
         return new LiveFrame(time, machines, parameters, tags, pose, graph);
     }
