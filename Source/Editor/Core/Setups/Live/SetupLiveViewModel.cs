@@ -20,7 +20,7 @@ public sealed partial class SetupLiveViewModel : ObservableObject
     private readonly SetupParametersViewModel _parameters;
     private readonly ILiveCharacters? _characters;
     private readonly Action<string> _status;
-    private readonly Dictionary<string, (string State, string Left)> _machines = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, LiveMachine> _machines = new(StringComparer.Ordinal);
     private string _shownStatus = "";
     private float _time;
     private string _previewTitle = "";
@@ -418,20 +418,32 @@ public sealed partial class SetupLiveViewModel : ObservableObject
         writer.WriteEndObject();
     }
 
-    /// <summary>Notes on each machine the state it left last, which lights the arrow it is blending across.</summary>
+    private static string FormatSeconds(float seconds) => $"{seconds.ToString("0.0", CultureInfo.InvariantCulture)} s";
+
+    /// <summary>
+    /// Notes on each machine the state it left last, which lights the arrow it is blending across, and when what its state plays
+    /// last started its loop again.
+    /// </summary>
     private LiveFrame Follow(LiveFrame frame)
     {
         List<LiveMachine> machines = [];
         foreach (LiveMachine machine in frame.Machines)
         {
             string left = "";
-            if (_machines.TryGetValue(machine.Name, out (string State, string Left) last))
+            float loopStart = 0;
+            if (_machines.TryGetValue(machine.Name, out LiveMachine? last))
             {
-                left = last.State == machine.State ? last.Left : last.State;
+                bool stayed = last.State == machine.State;
+                left = stayed ? last.Left : last.State;
+                if (stayed)
+                {
+                    loopStart = machine.Phase < last.Phase ? machine.StateTime : last.LoopStart;
+                }
             }
 
-            _machines[machine.Name] = (machine.State, left);
-            machines.Add(machine with { Left = left });
+            LiveMachine followed = machine with { Left = left, LoopStart = loopStart };
+            _machines[machine.Name] = followed;
+            machines.Add(followed);
         }
 
         return frame with { Machines = machines };
@@ -447,7 +459,8 @@ public sealed partial class SetupLiveViewModel : ObservableObject
         {
             bool live = machine is not null && machine.State == state.Name;
             state.IsLive = live;
-            state.LiveTime = live ? $"{machine!.StateTime.ToString("0.0", CultureInfo.InvariantCulture)} s" : "";
+            state.LiveTime = live ? FormatSeconds(machine!.StateTime - machine.LoopStart) : "";
+            state.LiveStateTime = live ? FormatSeconds(machine!.StateTime) : "";
             state.LiveRow = live ? machine!.Playing : "";
         }
 

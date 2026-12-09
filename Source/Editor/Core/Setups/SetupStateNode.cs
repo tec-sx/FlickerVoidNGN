@@ -45,9 +45,13 @@ public sealed partial class SetupStateNode(string name, SetupState state, string
     [ObservableProperty]
     public partial bool IsLive { get; set; }
 
-    /// <summary>How long the live character has been in the state, or empty.</summary>
+    /// <summary>How far the live character is into this loop of what the state plays, or empty.</summary>
     [ObservableProperty]
     public partial string LiveTime { get; set; } = "";
+
+    /// <summary>How long the live character has been in the state, or empty.</summary>
+    [ObservableProperty]
+    public partial string LiveStateTime { get; set; } = "";
 
     /// <summary>The variation the live character plays, or empty.</summary>
     [ObservableProperty]

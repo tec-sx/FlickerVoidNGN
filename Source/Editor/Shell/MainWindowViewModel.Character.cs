@@ -352,7 +352,7 @@ public sealed partial class MainWindowViewModel
 
         _watchedBlendSpace = Character?.BlendSpace;
         _watchedPhases = _watchedBlendSpace?.PhaseDock;
-        Viewport.IsBesideGraph = _watchedBlendSpace is not null;
+        Viewport.IsBesideGraph = _watchedBlendSpace is not null || HasCharacterSetup;
         OnPropertyChanged(nameof(HasBlendSpace));
         OnPropertyChanged(nameof(PhaseDock));
         OnPropertyChanged(nameof(NeedsFrames));

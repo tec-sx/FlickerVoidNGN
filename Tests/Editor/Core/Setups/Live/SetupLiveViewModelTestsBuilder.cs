@@ -34,7 +34,13 @@ internal sealed class SetupLiveViewModelTestsBuilder
     /// <summary>Sets what the character's FullBody machine does on the next read.</summary>
     public void Show(string character, string state, string playing, float time, float speed, bool blending = false, params string[] tags)
     {
-        LiveMachine machine = new("FullBody", state, playing, time, blending);
+        ShowAt(character, state, playing, time, 0, speed, blending, tags);
+    }
+
+    /// <summary>Sets what the character's FullBody machine does on the next read, at the share of its loop played.</summary>
+    public void ShowAt(string character, string state, string playing, float time, float phase, float speed, bool blending = false, params string[] tags)
+    {
+        LiveMachine machine = new("FullBody", state, playing, time, blending) { Phase = phase };
         Dictionary<string, float> parameters = new() { ["Move.Speed"] = speed, ["Turn.Speed"] = 0 };
         Characters.Frames[character] = new LiveFrame(0, [machine], parameters, tags, null);
     }

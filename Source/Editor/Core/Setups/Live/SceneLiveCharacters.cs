@@ -63,7 +63,14 @@ public sealed class SceneLiveCharacters(EditorScene scene) : ILiveCharacters
             foreach ((string name, MachineSnapshot machine) in snapshot.Machines)
             {
                 string playing = logic.GetPlaying(name);
-                machines.Add(new LiveMachine(name, machine.State, playing, machine.Time, machine.InTransition));
+                string scope = logic.GetScope(name);
+                float phase = 0;
+                if (instance.Graph.Scopes.Contains(scope))
+                {
+                    phase = instance.GetPhase(scope);
+                }
+
+                machines.Add(new LiveMachine(name, machine.State, playing, machine.Time, machine.InTransition) { Phase = phase });
             }
         }
 

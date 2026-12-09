@@ -7,7 +7,7 @@ namespace FlickerVoid.Editor.Core.Setups;
 
 /// <summary>
 /// A transition drawn on the canvas: a curve from the side of the state or group it leaves facing the state it enters, the two
-/// curves of a pair of states that go both ways apart, and its label halfway.
+/// curves of a pair of states that go both ways apart, and its label halfway; the arrows between two states share one card.
 /// </summary>
 public sealed partial class SetupArrow(SetupTransition transition, string label, FlowPoint start, FlowPoint end) : ObservableObject
 {
@@ -29,6 +29,20 @@ public sealed partial class SetupArrow(SetupTransition transition, string label,
     /// <summary>Where the label stands: the curve's middle.</summary>
     public FlowPoint Middle => new((Start.X + End.X) / 2, (Start.Y + End.Y) / 2);
 
+    /// <summary>The arrows whose rules this one's card shows, from the top: itself and those between the same two states; empty when another's card shows its rules.</summary>
+    public IReadOnlyList<SetupArrow> Card { get; internal set; } = [];
+
+    public bool ShowsCard => Card.Count > 0;
+
+    /// <summary>Where the card stands: halfway between the middles of the arrows it shows.</summary>
+    public FlowPoint CardMiddle { get; internal set; }
+
+    /// <summary>Whether it points right, as its row on the card shows.</summary>
+    public bool IsRightward => End.X >= Start.X;
+
+    /// <summary>Whether its row on the card follows another's, under a line.</summary>
+    public bool IsLaterRow { get; internal set; }
+
     [ObservableProperty]
     public partial bool IsSelected { get; set; }
 
@@ -36,5 +50,5 @@ public sealed partial class SetupArrow(SetupTransition transition, string label,
     [ObservableProperty]
     public partial bool IsLive { get; set; }
 
-    private double Direction => End.X >= Start.X ? 1 : -1;
+    private double Direction => IsRightward ? 1 : -1;
 }

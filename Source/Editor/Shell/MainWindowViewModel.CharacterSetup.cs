@@ -1,10 +1,15 @@
+using System.ComponentModel;
+
 using Arch.Core;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
+using FlickerVoid.Editor.Assets.Characters;
 using FlickerVoid.Editor.Core.Setups;
+using FlickerVoid.Editor.Core.Setups.Graphs;
 using FlickerVoid.Editor.Core.Setups.Live;
 using FlickerVoid.Engine.Animation.Animators;
+using FlickerVoid.Engine.Animation.Graphs.Nodes;
 
 namespace FlickerVoid.Editor;
 
@@ -51,6 +56,8 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
+        editor.IsBesideCharacter = true;
+        editor.Graph.PropertyChanged += HandleCharacterSetupGraphChanged;
         CharacterSetup = editor;
         editor.Live.Refresh();
         editor.Live.IsLive = editor.Live.CanGoLive;
@@ -67,6 +74,7 @@ public sealed partial class MainWindowViewModel
         }
 
         editor.Live.IsLive = false;
+        editor.Graph.PropertyChanged -= HandleCharacterSetupGraphChanged;
         CharacterSetup = null;
         HideContext(SetupTab);
         Viewport.IsBesideGraph = HasBlendSpace;
@@ -79,6 +87,32 @@ public sealed partial class MainWindowViewModel
         if (world.IsAlive(creator.Root) && world.TryGet(creator.Root, out Animator playing) && playing.Setup == editor.Path)
         {
             world.Remove<Animator>(creator.Root);
+        }
+    }
+
+    /// <summary>A node chosen in the setup's graph opens the section of the character it reads, such as IK for a look node.</summary>
+    private void HandleCharacterSetupGraphChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(SetupGraphViewModel.Selected) || sender is not SetupGraphViewModel graph || Character is not { } tool)
+        {
+            return;
+        }
+
+        if (graph.Selected?.Node is not { } node || CharacterNodeCategories.Find(node) is not { } category)
+        {
+            return;
+        }
+
+        tool.Category = category;
+        SideTab = CharacterTab;
+        if (node is JiggleNode jiggle && tool.Jiggle.Chains.FirstOrDefault(row => row.Name == jiggle.Chain) is { } chain)
+        {
+            tool.Jiggle.Selected = chain;
+        }
+
+        if (node is LimbIkNode limbIk && tool.Ik.Limbs.FirstOrDefault(row => row.Name == limbIk.Limb) is { } limb)
+        {
+            tool.Ik.SelectedLimb = limb;
         }
     }
 }

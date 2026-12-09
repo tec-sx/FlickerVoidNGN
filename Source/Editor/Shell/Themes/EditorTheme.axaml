@@ -584,7 +584,7 @@
     <ControlTheme x:Key="{x:Type controls:PanelCard}" TargetType="controls:PanelCard">
       <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="Foreground" Value="{StaticResource EditorTextBrush}" />
-      <Setter Property="Padding" Value="10,5,8,7" />
+      <Setter Property="Padding" Value="26,5,8,7" />
       <Setter Property="Template">
         <ControlTemplate>
           <DockPanel>
@@ -940,7 +940,7 @@
       <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="Template">
         <ControlTemplate>
-          <Grid RowDefinitions="Auto,Auto">
+          <Grid x:Name="PART_Grid" RowDefinitions="Auto,Auto">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="Auto" MinWidth="{x:Static controls:PanelRow.LabelColumn}" SharedSizeGroup="FieldLabel" />
               <ColumnDefinition Width="*" />
@@ -966,7 +966,7 @@
         <Setter Property="Grid.Row" Value="1" />
         <Setter Property="Grid.Column" Value="0" />
         <Setter Property="Grid.ColumnSpan" Value="2" />
-        <Setter Property="Margin" Value="10,2,0,0" />
+        <Setter Property="Margin" Value="20,2,0,0" />
       </Style>
     </ControlTheme>
 

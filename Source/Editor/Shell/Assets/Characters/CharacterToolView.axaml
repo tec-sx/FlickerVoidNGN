@@ -436,6 +436,31 @@
               </MenuFlyout>
             </controls:PanelCard.Menu>
             <StackPanel>
+              <controls:PanelRow Label="Joints">
+                <WrapPanel>
+                  <ItemsControl ItemsSource="{Binding Joints}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <Border Classes="chip" Margin="0,0,4,4">
+                          <StackPanel Orientation="Horizontal" Spacing="3">
+                            <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+                            <Button Classes="icon small" Command="{Binding $parent[ItemsControl].((characters:CharacterJiggleViewModel)DataContext).RemoveJointCommand}" CommandParameter="{Binding}" ToolTip.Tip="Remove">
+                              <PathIcon Data="{x:Static shell:LucideIcons.Close}" />
+                            </Button>
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <Button Classes="icon small" Click="HandleAddChainJointClick" ToolTip.Tip="Add joint">
+                    <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
+                  </Button>
+                  <Button Classes="icon small" Click="HandlePickChainJointClick" ToolTip.Tip="Pick in the viewport">
+                    <PathIcon Data="{x:Static shell:LucideIcons.Crosshair}" />
+                  </Button>
+                </WrapPanel>
+              </controls:PanelRow>
               <controls:PanelRow Label="Kind" IsChanged="{Binding IsKindChanged}">
                 <UniformGrid Rows="1">
                   <ToggleButton Classes="segment" Content="Cone" IsChecked="{Binding IsCone, Mode=OneWay}" Command="{Binding ChooseKindCommand}"

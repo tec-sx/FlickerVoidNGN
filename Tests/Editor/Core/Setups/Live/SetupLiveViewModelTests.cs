@@ -40,6 +40,26 @@ public sealed class SetupLiveViewModelTests
     }
 
     [Fact]
+    public void TheStatesTimeStartsAgainWithEachLoopOfWhatItPlays()
+    {
+        SetupLiveViewModel live = _builder.Build();
+        live.IsLive = true;
+        SetupStateNode move = _builder.States.Find("Move")!;
+
+        _builder.ShowAt("Protagonist", "Move", "Locomotion_Lantern", 2.0f, 0.8f, 0);
+        live.Tick(0.1f);
+        string before = move.LiveTime;
+        _builder.ShowAt("Protagonist", "Move", "Locomotion_Lantern", 2.3f, 0.1f, 0);
+        live.Tick(0.1f);
+        _builder.ShowAt("Protagonist", "Move", "Locomotion_Lantern", 2.5f, 0.3f, 0);
+        live.Tick(0.1f);
+
+        before.Should().Be("2.0 s");
+        move.LiveTime.Should().Be("0.2 s");
+        move.LiveStateTime.Should().Be("2.5 s");
+    }
+
+    [Fact]
     public void LightsTheArrowBeingBlendedFromTheStateOrGroupLeft()
     {
         SetupLiveViewModel live = _builder.Build();

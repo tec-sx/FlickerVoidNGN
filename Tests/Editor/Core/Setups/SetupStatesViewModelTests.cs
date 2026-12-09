@@ -72,6 +72,22 @@ public sealed class SetupStatesViewModelTests
     }
 
     [Fact]
+    public void TwoStatesGoingBothWaysShareOneCardWithTheUpperArrowFirst()
+    {
+        SetupStatesViewModel states = _builder.Build();
+        SetupArrow there = states.Arrows[0];
+        SetupArrow back = states.Arrows[1];
+
+        there.Card.Should().Equal(there, back);
+        back.Card.Should().BeEmpty();
+        there.CardMiddle.Y.Should().Be((there.Middle.Y + back.Middle.Y) / 2);
+        there.IsRightward.Should().BeTrue();
+        back.IsRightward.Should().BeFalse();
+        back.IsLaterRow.Should().BeTrue();
+        states.Arrows.Count(static arrow => arrow.ShowsCard).Should().Be(3, "the six transitions go both ways between three pairs");
+    }
+
+    [Fact]
     public void ArrowsFromOutsideAGroupMeetItsEdgeAndPairWithThoseLeavingIt()
     {
         SetupStatesViewModel states = _builder.Build();

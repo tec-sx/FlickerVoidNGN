@@ -183,7 +183,12 @@ public sealed partial class SetupEditorViewModel : ObservableObject
     /// Whether the pose preview shows in the corner: while it has a pose, but for the Pose graph view, which pins poses on its wires,
     /// and the Timelines view, whose stage is the preview.
     /// </summary>
-    public bool ShowsPreview => Live.ShowsPose && !IsPoseGraph && !IsTimelines;
+    public bool ShowsPreview => Live.ShowsPose && !IsPoseGraph && !IsTimelines && !IsBesideCharacter;
+
+    /// <summary>Whether it is open in the Character Tool beside the character it plays on, whose view shows its pose in place of the preview.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsPreview))]
+    public partial bool IsBesideCharacter { get; set; }
 
     /// <summary>Whether the live character's bar shows at the top right; the Motion map and Timelines views have their own preview bars there.</summary>
     public bool ShowsLiveBar => !IsMotionMap && !IsTimelines;

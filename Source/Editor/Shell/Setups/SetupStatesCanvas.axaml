@@ -61,14 +61,23 @@
     <Style Selector="Border.stateRow.live Border.rowTag">
       <Setter Property="BorderBrush" Value="{StaticResource EditorPlayBrush}" />
     </Style>
+    <Style Selector="Border.arrowCard">
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Background" Value="{StaticResource EditorPanelBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource EditorLineBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="ClipToBounds" Value="True" />
+    </Style>
     <Style Selector="Button.arrowLabel">
       <Setter Property="Height" Value="20" />
       <Setter Property="MinHeight" Value="20" />
       <Setter Property="Padding" Value="7,0" />
-      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="CornerRadius" Value="0" />
       <Setter Property="FontSize" Value="11" />
-      <Setter Property="Background" Value="{StaticResource EditorPanelBrush}" />
-      <Setter Property="BorderBrush" Value="{StaticResource EditorLineBrush}" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="Foreground" Value="{StaticResource EditorTextBrush}" />
     </Style>
@@ -156,7 +165,7 @@
                         <PathIcon DockPanel.Dock="Left" Classes="small" Margin="0,0,7,0" Data="{x:Static shell:LucideIcons.Play}"
                                   Foreground="{Binding Kind, Converter={x:Static shellflows:FlowNodeBrushes.Icon}}" />
                         <TextBlock DockPanel.Dock="Right" Text="{Binding LiveTime}" Classes="small" Foreground="{StaticResource EditorPlayBrush}"
-                                   IsVisible="{Binding IsLive}" FontWeight="Normal" />
+                                   IsVisible="{Binding IsLive}" FontWeight="Normal" ToolTip.Tip="{Binding LiveStateTime, StringFormat='{}{0} in the state'}" />
                         <TextBlock DockPanel.Dock="Right" Text="{Binding Scope}" Classes="faint small" FontWeight="Normal"
                                    IsVisible="{Binding !IsLive}" />
                         <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
@@ -193,15 +202,32 @@
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><Canvas /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemContainerTheme>
               <ControlTheme TargetType="ContentPresenter" x:DataType="setups:SetupArrow">
-                <Setter Property="Canvas.Left" Value="{Binding Middle.X}" />
-                <Setter Property="Canvas.Top" Value="{Binding Middle.Y}" />
+                <Setter Property="Canvas.Left" Value="{Binding CardMiddle.X}" />
+                <Setter Property="Canvas.Top" Value="{Binding CardMiddle.Y}" />
+                <Setter Property="IsVisible" Value="{Binding ShowsCard}" />
               </ControlTheme>
             </ItemsControl.ItemContainerTheme>
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="setups:SetupArrow">
                 <shellsetups:CenteredPanel>
-                  <Button Classes="arrowLabel" Classes.selected="{Binding IsSelected}" Classes.live="{Binding IsLive}"
-                          Content="{Binding Label}" />
+                  <Border Classes="arrowCard">
+                    <ItemsControl ItemsSource="{Binding Card}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="setups:SetupArrow">
+                          <StackPanel>
+                            <Border Height="1" Background="{StaticResource EditorLineBrush}" IsVisible="{Binding IsLaterRow}" />
+                            <Button Classes="arrowLabel" Classes.selected="{Binding IsSelected}" Classes.live="{Binding IsLive}">
+                              <StackPanel Orientation="Horizontal" Spacing="3">
+                                <PathIcon Classes="faint" Width="9" Height="9" Data="{x:Static shell:LucideIcons.Back}" IsVisible="{Binding !IsRightward}" />
+                                <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                                <PathIcon Classes="faint" Width="9" Height="9" Data="{x:Static shell:LucideIcons.Next}" IsVisible="{Binding IsRightward}" />
+                              </StackPanel>
+                            </Button>
+                          </StackPanel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </Border>
                 </shellsetups:CenteredPanel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>

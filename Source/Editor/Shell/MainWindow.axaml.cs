@@ -100,13 +100,15 @@ public sealed partial class MainWindow : Window
         NewCharacterView newCharacter = this.GetControl<NewCharacterView>("NewCharacter");
         _newCharacterPlacement = new ImportPopupPlacement(newCharacterLayer, newCharacter, null, drawer, static () => null);
         Border blendSpacePane = this.GetControl<Border>("BlendSpacePane");
-        blendSpacePane.SizeChanged += HandleBlendSpacePaneResized;
+        blendSpacePane.SizeChanged += HandleGraphPaneResized;
+        Border setupPane = this.GetControl<Border>("CharacterSetupPane");
+        setupPane.SizeChanged += HandleGraphPaneResized;
     }
 
-    /// <summary>Tells the viewport how wide the blend space's graph is, so the character stands beside it.</summary>
-    private void HandleBlendSpacePaneResized(object? sender, SizeChangedEventArgs e)
+    /// <summary>Tells the viewport how wide the graph shown beside the character is, the blend space's or the setup's, so the character stands beside it.</summary>
+    private void HandleGraphPaneResized(object? sender, SizeChangedEventArgs e)
     {
-        if (DataContext is MainWindowViewModel main)
+        if (DataContext is MainWindowViewModel main && sender is Control { IsEffectivelyVisible: true })
         {
             main.Viewport.GraphWidth = e.NewSize.Width;
         }

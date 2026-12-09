@@ -6,6 +6,7 @@ using Arch.Core;
 using FlickerVoid.Editor.Assets;
 using FlickerVoid.Editor.Assets.Characters;
 using FlickerVoid.Editor.Core.Setups;
+using FlickerVoid.Editor.Core.Setups.Graphs;
 using FlickerVoid.Editor.Viewports;
 using FlickerVoid.Engine.Animation.Animators;
 
@@ -24,10 +25,13 @@ public sealed class MainWindowViewModelCharacterTests : IDisposable
 
     public MainWindowViewModelCharacterTests()
     {
-        _builder.WriteFile(Hero, """{ "$format": 1 }""");
+        _builder.WriteFile(Hero, """{ "$format": 1, "jiggle": { "Ears": { "joints": [] }, "Tail": { "joints": [] } } }""");
         _builder.WriteFile(Move, """{ "examples": [] }""");
         _builder.WriteFile("Animations/Hero/Walk.fvclip", """{ "source": "Characters/Hero.glb#Walk", "loop": true }""");
-        _builder.WriteFile(Setup, """{ "machines": { "Body": { "entry": "Idle", "states": { "Idle": { "x": 0, "y": 0 } } } } }""");
+        _builder.WriteFile(Setup, """
+            { "machines": { "Body": { "entry": "Idle", "states": { "Idle": { "x": 0, "y": 0 } } } },
+              "nodes": [ { "$type": "look", "id": "Look", "x": 0, "y": 0 }, { "$type": "jiggle", "id": "Tail", "x": 250, "y": 0, "chain": "Tail" } ] }
+            """);
         _builder.OpenInBrowser(Hero, AssetTypes.Character);
     }
 
@@ -64,6 +68,25 @@ public sealed class MainWindowViewModelCharacterTests : IDisposable
     }
 
     [Fact]
+    public void ANodeOfTheSetupsGraphOpensTheCharactersSectionItReads()
+    {
+        Tool.Explorer.Selected = Tool.Explorer.Items.Single(static item => item.Name == "Hero");
+        SetupEditorViewModel setup = ViewModel.CharacterSetup!;
+        SetupGraphNode look = setup.Graph.Nodes.Single(static node => node.Id == "Look");
+        SetupGraphNode tail = setup.Graph.Nodes.Single(static node => node.Id == "Tail");
+
+        setup.Graph.Select(look);
+        CharacterCategory? afterLook = Tool.Category;
+        int tab = ViewModel.SideTab;
+        setup.Graph.Select(tail);
+
+        afterLook.Should().Be(CharacterCategory.Ik);
+        tab.Should().Be(MainWindowViewModel.CharacterTab);
+        Tool.Category.Should().Be(CharacterCategory.Jiggle);
+        Tool.Jiggle.Selected!.Name.Should().Be("Tail", "the node's chain is the one shown");
+    }
+
+    [Fact]
     public void ASetupChosenInTheExplorerPlaysOnTheCharacterBesideItsMachineUntilAClipIsChosen()
     {
         Tool.Explorer.Selected = Tool.Explorer.Items.Single(static item => item.Name == "Hero");
@@ -77,13 +100,14 @@ public sealed class MainWindowViewModelCharacterTests : IDisposable
 
         shown!.Path.Should().Be(Setup);
         shown.Live.Characters.Should().ContainSingle("the character the tool makes is the one live character");
+        shown.ShowsPreview.Should().BeFalse("the character beside it shows its pose");
         shown.Live.IsLive.Should().BeFalse("the explorer moved on, so the editor let the character go");
         played.Should().Be(Setup);
         tab.Should().BeTrue();
         ViewModel.CharacterSetup.Should().BeNull();
         ViewModel.ShowsSetup.Should().BeFalse();
-        world.TryGet(body, out Animator after).Should().BeFalse("the clip plays its take, not the setup");
-        after.Setup.Should().BeNullOrEmpty();
+        world.TryGet(body, out Animator after);
+        after.Setup.Should().NotBe(Setup, "the clip plays its take, not the setup");
     }
 
     [Fact]

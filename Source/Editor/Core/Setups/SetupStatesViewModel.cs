@@ -711,13 +711,19 @@ public sealed partial class SetupStatesViewModel : ObservableObject, ICanvasGrap
             Groups.Add(new SetupGroupBox(name, minX, minY, maxX - minX, maxY - minY));
         }
 
+        Dictionary<SetupArrow, (string, string)> ends = [];
         foreach (SetupTransition transition in machine.Transitions)
         {
             if (CreateArrow(machine, transition) is { } arrow)
             {
                 Arrows.Add(arrow);
+                string from = Outer(machine, transition.From, transition.To);
+                string to = Outer(machine, transition.To, transition.From);
+                ends[arrow] = string.CompareOrdinal(from, to) <= 0 ? (from, to) : (to, from);
             }
         }
+
+        ShareCards(ends);
 
         if (SelectedTransition is { } selected)
         {
@@ -728,6 +734,24 @@ public sealed partial class SetupStatesViewModel : ObservableObject, ICanvasGrap
         }
 
         BoxesChanged?.Invoke();
+    }
+
+    /// <summary>Gives the arrows between the same two states one card, on the uppermost, halfway between their middles.</summary>
+    private void ShareCards(Dictionary<SetupArrow, (string, string)> ends)
+    {
+        foreach (IGrouping<(string, string), SetupArrow> between in Arrows.GroupBy(arrow => ends[arrow]))
+        {
+            SetupArrow[] card = [.. between.OrderBy(static arrow => arrow.Middle.Y)];
+            double x = card.Average(static arrow => arrow.Middle.X);
+            double y = card.Average(static arrow => arrow.Middle.Y);
+            for (int index = 0; index < card.Length; index++)
+            {
+                card[index].Card = index == 0 ? card : [];
+                card[index].IsLaterRow = index > 0;
+            }
+
+            card[0].CardMiddle = new FlowPoint(x, y);
+        }
     }
 
     private SetupArrow? CreateArrow(SetupMachine machine, SetupTransition transition)

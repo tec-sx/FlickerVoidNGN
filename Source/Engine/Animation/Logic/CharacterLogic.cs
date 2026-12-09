@@ -114,6 +114,9 @@ public sealed class CharacterLogic : IAnimationView, IServiceProvider
     /// <summary>What the machine plays: its entry's name, or the path of a transition or a file its state plays straight.</summary>
     public string GetPlaying(string machine) => FindRun(machine)?.Playing ?? "";
 
+    /// <summary>The scope the machine plays into, or empty for a machine the setup has not.</summary>
+    public string GetScope(string machine) => FindRun(machine)?.Machine.Scope ?? "";
+
     internal void SetMotions(MotionStack motions) => _motions = motions;
 
     /// <summary>Lets a timeline play into the machine's scope: the machine runs on but plays nothing there until it is released.</summary>

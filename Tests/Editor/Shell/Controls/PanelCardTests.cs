@@ -323,7 +323,7 @@ public sealed class PanelCardTests
             double top = value.TranslatePoint(default, _builder.Short)!.Value.Y;
             top.Should().BeGreaterThanOrEqualTo(label.Bounds.Bottom, "a value holding rows of its own goes under its label");
             double indent = _builder.LeftOf(value) - _builder.LeftOf(_builder.Short);
-            indent.Should().Be(10);
+            indent.Should().Be(20);
         });
     }
 }
