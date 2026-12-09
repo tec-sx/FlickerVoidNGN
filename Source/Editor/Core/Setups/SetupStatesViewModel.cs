@@ -711,35 +711,34 @@ public sealed partial class SetupStatesViewModel : ObservableObject, ICanvasGrap
             Groups.Add(new SetupGroupBox(name, minX, minY, maxX - minX, maxY - minY));
         }
 
+        // The cards are placed before the arrows join the canvas, which reads them as each arrives.
         Dictionary<SetupArrow, (string, string)> ends = [];
+        List<SetupArrow> arrows = [];
         foreach (SetupTransition transition in machine.Transitions)
         {
             if (CreateArrow(machine, transition) is { } arrow)
             {
-                Arrows.Add(arrow);
+                arrows.Add(arrow);
                 string from = Outer(machine, transition.From, transition.To);
                 string to = Outer(machine, transition.To, transition.From);
                 ends[arrow] = string.CompareOrdinal(from, to) <= 0 ? (from, to) : (to, from);
             }
         }
 
-        ShareCards(ends);
-
-        if (SelectedTransition is { } selected)
+        ShareCards(arrows, ends);
+        foreach (SetupArrow arrow in arrows)
         {
-            foreach (SetupArrow arrow in Arrows)
-            {
-                arrow.IsSelected = ReferenceEquals(arrow.Transition, selected.Transition);
-            }
+            arrow.IsSelected = SelectedTransition is { } selected && ReferenceEquals(arrow.Transition, selected.Transition);
+            Arrows.Add(arrow);
         }
 
         BoxesChanged?.Invoke();
     }
 
     /// <summary>Gives the arrows between the same two states one card, on the uppermost, halfway between their middles.</summary>
-    private void ShareCards(Dictionary<SetupArrow, (string, string)> ends)
+    private static void ShareCards(List<SetupArrow> arrows, Dictionary<SetupArrow, (string, string)> ends)
     {
-        foreach (IGrouping<(string, string), SetupArrow> between in Arrows.GroupBy(arrow => ends[arrow]))
+        foreach (IGrouping<(string, string), SetupArrow> between in arrows.GroupBy(arrow => ends[arrow]))
         {
             SetupArrow[] card = [.. between.OrderBy(static arrow => arrow.Middle.Y)];
             double x = card.Average(static arrow => arrow.Middle.X);

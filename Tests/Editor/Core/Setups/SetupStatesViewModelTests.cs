@@ -1,3 +1,4 @@
+using FlickerVoid.Editor.Core.Flows;
 using FlickerVoid.Editor.Core.Setups;
 using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Animation.Logic;
@@ -279,6 +280,27 @@ public sealed class SetupStatesViewModelTests
 
         _builder.Machine.States["Move"].X.Should().Be(600);
         states.Arrows[0].End.X.Should().Be(600);
+    }
+
+    [Fact]
+    public void ArrowsComeOnTheCanvasWithTheirCardsAlreadyPlaced()
+    {
+        SetupStatesViewModel states = _builder.Build();
+        SetupStateNode move = states.Find("Move")!;
+        List<(bool ShowsCard, FlowPoint Middle)> added = [];
+        states.Arrows.CollectionChanged += (_, change) =>
+        {
+            foreach (SetupArrow arrow in change.NewItems?.OfType<SetupArrow>() ?? [])
+            {
+                added.Add((arrow.ShowsCard, arrow.CardMiddle));
+            }
+        };
+
+        states.Select(move);
+        states.MoveState(move, move.X, move.Y);
+
+        added.Count(static arrow => arrow.ShowsCard).Should().Be(3, "a canvas shows an arrow's card as the arrow arrives, and is not told of it later");
+        added.Where(static arrow => arrow.ShowsCard).Should().NotContain(static arrow => arrow.Middle.X == 0 && arrow.Middle.Y == 0);
     }
 
     [Fact]
