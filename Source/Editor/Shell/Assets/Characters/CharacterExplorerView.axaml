@@ -69,7 +69,10 @@
               <DockPanel>
                 <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Classes="faint small" VerticalAlignment="Center" />
                 <StackPanel Orientation="Horizontal" Spacing="7">
-                  <PathIcon Classes="small muted" Data="{x:Static shell:LucideIcons.Cube}" />
+                  <Panel>
+                    <PathIcon Classes="small muted" Data="{x:Static shell:LucideIcons.Cube}" IsVisible="{Binding !IsSocket}" />
+                    <PathIcon Classes="small muted" Data="{x:Static shell:LucideIcons.Plug}" IsVisible="{Binding IsSocket}" />
+                  </Panel>
                   <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
               </DockPanel>

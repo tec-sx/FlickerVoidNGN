@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 using FlickerVoid.Engine.Animation.BlendSpaces;
 using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Runtime.Content;
 
 namespace FlickerVoid.Editor.Assets.Characters;
@@ -79,7 +80,7 @@ public sealed partial class CharacterExplorerViewModel : ObservableObject
             count += inside;
         }
 
-        // Clips first, then blend spaces, each by name.
+        // Clips first, then blend spaces, then setups, each by name.
         string[] files = Directory.GetFiles(fullPath);
         Array.Sort(files, CompareFiles);
         foreach (string file in files)
@@ -104,6 +105,11 @@ public sealed partial class CharacterExplorerViewModel : ObservableObject
                 items.Add(new CharacterExplorerItem(shown, inner, IsFolder: false, depth, AssetTypes.BlendSpace.Icon, summary.Detail));
                 count++;
             }
+            else if (name.EndsWith(PoseGraphFile.Extension, StringComparison.OrdinalIgnoreCase))
+            {
+                items.Add(new CharacterExplorerItem(shown, inner, IsFolder: false, depth, AssetTypes.AnimationSetup.Icon, ""));
+                count++;
+            }
         }
 
         return count;
@@ -111,13 +117,24 @@ public sealed partial class CharacterExplorerViewModel : ObservableObject
 
     private static int CompareFiles(string left, string right)
     {
-        bool leftBlend = left.EndsWith(BlendSpaceFile.Extension, StringComparison.OrdinalIgnoreCase);
-        bool rightBlend = right.EndsWith(BlendSpaceFile.Extension, StringComparison.OrdinalIgnoreCase);
-        if (leftBlend != rightBlend)
+        int leftKind = Rank(left);
+        int rightKind = Rank(right);
+        if (leftKind != rightKind)
         {
-            return leftBlend ? 1 : -1;
+            return leftKind.CompareTo(rightKind);
         }
 
         return StringComparer.OrdinalIgnoreCase.Compare(left, right);
+    }
+
+    /// <summary>Where a file comes among its folder's: clips, then blend spaces, then setups.</summary>
+    private static int Rank(string file)
+    {
+        if (file.EndsWith(BlendSpaceFile.Extension, StringComparison.OrdinalIgnoreCase))
+        {
+            return 1;
+        }
+
+        return file.EndsWith(PoseGraphFile.Extension, StringComparison.OrdinalIgnoreCase) ? 2 : 0;
     }
 }

@@ -27,6 +27,7 @@
         xmlns:foliageModels="using:FlickerVoid.Editor.Assets.Foliage"
         xmlns:environments="using:FlickerVoid.Editor.Environments"
         xmlns:documents="using:FlickerVoid.Editor.Documents"
+        xmlns:setupViews="using:FlickerVoid.Editor.Setups"
         x:Class="FlickerVoid.Editor.MainWindow"
         x:DataType="shell:MainWindowViewModel"
         xmlns:chrome="using:Avalonia.Controls.Chrome"
@@ -291,9 +292,30 @@
               </DockPanel>
             </Border>
             <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
+            <controls:SplitChevrons Grid.Column="1" Toggled="HandleCharacterSplitToggled" />
+          </Grid>
+          <!-- The setup chosen in the Character Tool's explorer over the viewport's left side, the character playing it live beside it. -->
+          <Grid ColumnDefinitions="*,Auto,*" IsVisible="{Binding HasCharacterSetup}">
+            <Border x:Name="CharacterSetupPane" Background="{DynamicResource EditorDeepBrush}" MinWidth="240">
+              <setupViews:SetupEditorView x:Name="CharacterSetupView" DataContext="{Binding CharacterSetup}" />
+            </Border>
+            <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
+            <controls:SplitChevrons Grid.Column="1" Toggled="HandleCharacterSplitToggled" />
           </Grid>
           <!-- While a creation is made: its file, carrying on in a copy of it, and the way back to the level. -->
-          <Border Classes="viewportBar" Margin="12" HorizontalAlignment="Center" VerticalAlignment="Top" IsVisible="{Binding Viewport.IsCreating}" IsEnabled="True">
+          <Border Classes="viewportBar creatorBar" Classes.character="{Binding Viewport.IsCharacter}" HorizontalAlignment="Center"
+                  IsVisible="{Binding Viewport.IsCreating}" IsEnabled="True">
+            <Border.Styles>
+              <Style Selector="Border.creatorBar">
+                <Setter Property="Margin" Value="12" />
+                <Setter Property="VerticalAlignment" Value="Top" />
+              </Style>
+              <!-- In the Character Tool the top holds the character's own bars and the setup's, so its file and Leave stand at the bottom, centred on the view. -->
+              <Style Selector="Border.creatorBar.character" x:DataType="shell:MainWindowViewModel">
+                <Setter Property="Margin" Value="{Binding Viewport.CharacterBarMargin}" />
+                <Setter Property="VerticalAlignment" Value="Bottom" />
+              </Style>
+            </Border.Styles>
             <Panel>
             <StackPanel Orientation="Horizontal" Spacing="4" Margin="6,0,0,0" IsVisible="{Binding ShowsBuildingParts}">
               <Button Classes="viewportIcon text" Command="{Binding Viewport.LeaveCreatorCommand}" ToolTip.Tip="Back to the level">
@@ -479,6 +501,15 @@
                 </StackPanel>
               </TabItem.Header>
               <blendSpaceViews:BlendSpaceToolView DataContext="{Binding Character}" />
+            </TabItem>
+            <TabItem IsVisible="{Binding ShowsSetup}">
+              <TabItem.Header>
+                <StackPanel Classes="tabHeader">
+                  <PathIcon Data="{x:Static shell:LucideIcons.Network}" />
+                  <TextBlock Text="Setup" />
+                </StackPanel>
+              </TabItem.Header>
+              <setupViews:SetupSideView DataContext="{Binding CharacterSetup}" />
             </TabItem>
           </TabControl>
         </Panel>

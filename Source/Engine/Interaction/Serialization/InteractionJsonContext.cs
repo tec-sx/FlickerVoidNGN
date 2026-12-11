@@ -24,4 +24,6 @@ namespace FlickerVoid.Engine.Interaction.Serialization;
 [JsonSerializable(typeof(Lockable))]
 [JsonSerializable(typeof(Toggle))]
 [JsonSerializable(typeof(SavedInteractable))]
+[JsonSerializable(typeof(UsePoint))]
+[JsonSerializable(typeof(UseSweep))]
 public sealed partial class InteractionJsonContext : JsonSerializerContext;

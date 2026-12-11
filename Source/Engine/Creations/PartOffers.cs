@@ -12,7 +12,7 @@ namespace FlickerVoid.Engine.Creations;
 
 /// <summary>
 /// Lets interactors use the parts of creations that have a toggle and no interactable of their own, such as a door the door tool
-/// hung: while the game plays, each offers its toggle's action on <see cref="Input"/>. A part that follows another
+/// hung: while the game plays, each offers its toggle's action on <see cref="Input"/>, as the kind its use point names. A part that follows another
 /// (<see cref="PartFollower"/>, the second leaf of a double door) offers its leader's action, and using it uses the leader. A game
 /// service; a game with another use input sets it before it plays.
 /// </summary>
@@ -52,6 +52,11 @@ public sealed class PartOffers
         InteractionOffer offer = new() { Input = Input, Action = toggle.Action };
         offer.Display.Name = Name;
         InteractableDefinition definition = new();
+        if (_world.TryGet(entity, out UsePoint use) && use.Kind.IsValid)
+        {
+            definition.Kind = use.Kind;
+        }
+
         definition.Offers.Add(offer);
         ActiveInteractable active = new() { Definition = definition, State = InteractableState.Awake, Uses = [offer.Uses] };
         _world.Add(entity, active);

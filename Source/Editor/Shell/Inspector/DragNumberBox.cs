@@ -31,6 +31,9 @@ public sealed class DragNumberBox : TextBox
 
     public static readonly StyledProperty<string?> AxisProperty = AvaloniaProperty.Register<DragNumberBox, string?>(nameof(Axis));
 
+    /// <summary>How the value is written (<c>0.00</c> for two places always); three places at most by default.</summary>
+    public static readonly StyledProperty<string> FormatProperty = AvaloniaProperty.Register<DragNumberBox, string>(nameof(Format), "0.###");
+
     /// <summary>Raised when a drag starts changing the value, so the window can record the drag as one undo step.</summary>
     public static readonly RoutedEvent<RoutedEventArgs> DragStartedEvent =
         RoutedEvent.Register<DragNumberBox, RoutedEventArgs>("DragStarted", RoutingStrategies.Bubble);
@@ -99,6 +102,12 @@ public sealed class DragNumberBox : TextBox
         set => SetValue(AxisProperty, value);
     }
 
+    public string Format
+    {
+        get => GetValue(FormatProperty);
+        set => SetValue(FormatProperty, value);
+    }
+
     protected override Type StyleKeyOverride => typeof(TextBox);
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -120,6 +129,10 @@ public sealed class DragNumberBox : TextBox
         {
             ShowValue();
             ShowFill();
+        }
+        else if (change.Property == FormatProperty)
+        {
+            ShowValue();
         }
         else if (change.Property == AxisBrushProperty)
         {
@@ -342,6 +355,6 @@ public sealed class DragNumberBox : TextBox
 
     private void ShowValue()
     {
-        Text = Value.ToString("0.###", CultureInfo.InvariantCulture);
+        Text = Value.ToString(Format, CultureInfo.InvariantCulture);
     }
 }

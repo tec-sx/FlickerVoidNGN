@@ -5,22 +5,29 @@ using Arch.Core;
 
 using FlickerVoid.Engine.Animation.Animators;
 using FlickerVoid.Engine.Animation.BlendSpaces;
+using FlickerVoid.Engine.Animation.Characters;
 using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Frames;
 using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Animation.Graphs.Nodes;
+using FlickerVoid.Engine.Animation.Logic;
 using FlickerVoid.Engine.Animation.Serialization;
 using FlickerVoid.Engine.Animation.Skeletons;
 using FlickerVoid.Engine.Animation.Sockets;
 using FlickerVoid.Engine.Animation.Tests.Clips;
 using FlickerVoid.Engine.Animation.Tests.Skeletons;
+using FlickerVoid.Engine.Gameplay.Facts;
 using FlickerVoid.Engine.Rendering.Extraction;
 using FlickerVoid.Engine.Rendering.Meshes;
 using FlickerVoid.Engine.Runtime.Components;
 using FlickerVoid.Engine.Runtime.Content;
+using FlickerVoid.Engine.Runtime.Data;
+using FlickerVoid.Engine.Runtime.Events;
+using FlickerVoid.Engine.Runtime.Geometry;
 using FlickerVoid.Engine.Runtime.Jobs;
 using FlickerVoid.Engine.Runtime.Loop;
 
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FlickerVoid.Engine.Animation.Tests.Frames;
@@ -48,6 +55,8 @@ internal sealed class AnimationSystemTestsBuilder : IDisposable
     private readonly string _contentFolder;
     private readonly ContentManager _content;
     private Jobs? _jobs;
+    private IGroundProbe? _ground;
+    private ILogger _logger = NullLogger.Instance;
 
     public AnimationSystemTestsBuilder()
     {
@@ -65,6 +74,15 @@ internal sealed class AnimationSystemTestsBuilder : IDisposable
     public World World => _world;
 
     public SkinPalette Palette => _palette;
+
+    /// <summary>The game's data types, which saves are written with.</summary>
+    public DataTypes Data => _game.Data;
+
+    /// <summary>The game's facts, which setups' conditions read.</summary>
+    public IFactDatabase Facts => _game.Facts;
+
+    /// <summary>The game's events, which the system sends on.</summary>
+    public EventBus Events => _game.Events;
 
     /// <summary>Writes the rig beside the model, as the content build would.</summary>
     public AnimationSystemTestsBuilder WithRig(string model, Rig rig)
@@ -103,6 +121,40 @@ internal sealed class AnimationSystemTestsBuilder : IDisposable
         using FileStream stream = CreateFile(path);
         JsonSerializer.Serialize(stream, file, AnimationJsonContext.Default.BlendSpaceFile);
         return this;
+    }
+
+    public AnimationSystemTestsBuilder WithCharacterFile(string path, CharacterFile file)
+    {
+        using FileStream stream = CreateFile(path);
+        JsonSerializer.Serialize(stream, file, AnimationJsonContext.Default.CharacterFile);
+        return this;
+    }
+
+    public AnimationSystemTestsBuilder WithMotions(string path, MotionMapFile file)
+    {
+        using FileStream stream = CreateFile(path);
+        JsonSerializer.Serialize(stream, file, AnimationJsonContext.Default.MotionMapFile);
+        return this;
+    }
+
+    /// <summary>Finds the ground for characters' feet through <paramref name="ground"/>, as physics would.</summary>
+    public AnimationSystemTestsBuilder WithGround(IGroundProbe ground)
+    {
+        _ground = ground;
+        return this;
+    }
+
+    public AnimationSystemTestsBuilder WithTargets(Entity entity, AnimationTargets targets)
+    {
+        _world.Add(entity, targets);
+        return this;
+    }
+
+    /// <summary>Sends the impulse on the game's events and dispatches them, as game code would between frames.</summary>
+    public void SendImpulse(AnimationImpulse impulse)
+    {
+        _game.Events.Send(in impulse);
+        _game.Events.Dispatch();
     }
 
     public AnimationSystemTestsBuilder WithSetup(string path, PoseGraphFile file)
@@ -162,6 +214,12 @@ internal sealed class AnimationSystemTestsBuilder : IDisposable
         return this;
     }
 
+    public AnimationSystemTestsBuilder WithLogger(ILogger logger)
+    {
+        _logger = logger;
+        return this;
+    }
+
     /// <summary>Runs the system's jobs on worker threads of a pool of its own, in place of the calling thread.</summary>
     public AnimationSystemTestsBuilder WithWorkers(int workers)
     {
@@ -175,6 +233,10 @@ internal sealed class AnimationSystemTestsBuilder : IDisposable
         {
             Types = _game.Data,
             Events = _game.Events,
+            Ground = () => _ground,
+            Facts = _game.Facts,
+            Services = _game.Services,
+            Logger = _logger,
         };
     }
 

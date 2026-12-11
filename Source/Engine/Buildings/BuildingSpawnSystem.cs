@@ -237,8 +237,8 @@ internal sealed class BuildingSpawnSystem : BaseSystem<World, GameTime>
         if (second)
         {
             PartFollower follower = new() { Leader = leader };
-            UsePoint reach = new() { Offset = handle ?? part.GetMiddle() };
-            return Move(path, id, part, obstacle: true).With(joint).With(follower).With(reach);
+            PartData leaf = Move(path, id, part, obstacle: true).With(joint).With(follower);
+            return WithUse(leaf, part, joint, handle);
         }
 
         return DescribeDoor(path, id, part, opening, handle);
@@ -292,8 +292,8 @@ internal sealed class BuildingSpawnSystem : BaseSystem<World, GameTime>
         if (door.Toggle is { } action)
         {
             Toggle toggle = new() { Action = action };
-            UsePoint middle = new() { Offset = handle ?? door.GetMiddle() };
-            data.With(toggle).With(middle);
+            data.With(toggle);
+            WithUse(data, door, joint, handle);
         }
 
         if (opening is { Locked: true })
@@ -307,6 +307,19 @@ internal sealed class BuildingSpawnSystem : BaseSystem<World, GameTime>
                 Difficulty = opening.Difficulty,
             };
             data.With(doorLock);
+        }
+
+        return data;
+    }
+
+    /// <summary>A door leaf used at its handle side, from either side, and the ground its leaf sweeps.</summary>
+    private static PartData WithUse(PartData data, SolidPart door, PartJoint joint, Vector3? handle)
+    {
+        DoorUses.Describe(door, joint, handle, out UsePoint use, out UseSweep? sweep);
+        data.With(use);
+        if (sweep is { } swept)
+        {
+            data.With(swept);
         }
 
         return data;
@@ -329,7 +342,7 @@ internal sealed class BuildingSpawnSystem : BaseSystem<World, GameTime>
             Elevator stopsAt = new() { Stops = heights, Levels = levels };
             Vector3 top = platform.GetMiddle();
             top.Y *= 2;
-            UsePoint stand = new() { Offset = top, StandOn = true };
+            UsePoint stand = new() { Offset = top, StandOn = true, Kind = InteractableKinds.Platform };
             parts.Add(Move(path, id, platform, obstacle: false).With(joint).With(toggle).With(stopsAt).With(stand));
         }
 
@@ -353,7 +366,9 @@ internal sealed class BuildingSpawnSystem : BaseSystem<World, GameTime>
 
             Toggle press = new() { Action = Ride };
             ElevatorCall call = new() { Platform = id, Stop = stop };
-            parts.Add(Stand(path, callId, button).With(press).With(call).With(new UsePoint()));
+            // The button's box is turned so its local -Z looks out to where it is stepped onto from.
+            UsePoint use = new() { Face = -Vector3.UnitZ, Kind = InteractableKinds.Button };
+            parts.Add(Stand(path, callId, button).With(press).With(call).With(use));
         }
     }
 

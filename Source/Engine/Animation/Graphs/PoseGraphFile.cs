@@ -3,6 +3,9 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 
+using FlickerVoid.Engine.Animation.Logic;
+using FlickerVoid.Engine.Animation.Timelines;
+using FlickerVoid.Engine.Runtime.Content;
 using FlickerVoid.Engine.Runtime.Data;
 using FlickerVoid.Engine.Runtime.Serialization;
 
@@ -10,10 +13,11 @@ namespace FlickerVoid.Engine.Animation.Graphs;
 
 /// <summary>
 /// A pose graph file (<c>.fvanim</c>): the skeleton its poses are of, the scopes game code plays clips and blend spaces into, the
-/// nodes, each named by <c>$type</c>, and the links between them. Read with the node types registered in <see cref="DataTypes"/>
+/// nodes, each named by <c>$type</c>, the links between them, and the logic above them: parameters with their bindings and state
+/// machines. Read with the node types registered in <see cref="DataTypes"/>
 /// and compiled for a body by <see cref="PoseGraph.Compile"/>.
 /// </summary>
-public sealed class PoseGraphFile
+public sealed class PoseGraphFile : ICheckedContent
 {
     public const string Extension = ".fvanim";
 
@@ -30,6 +34,57 @@ public sealed class PoseGraphFile
     public List<GraphNode> Nodes { get; set; } = [];
 
     public List<GraphLink> Links { get; set; } = [];
+
+    /// <summary>Notes the setup editor shows on the pose graph's canvas; the game ignores them.</summary>
+    public List<SetupComment> Comments { get; set; } = [];
+
+    /// <summary>The values the setup's logic and the game set, each with its default and what fills it each frame, if anything.</summary>
+    public Dictionary<string, SetupParameter> Parameters { get; set; } = [];
+
+    /// <summary>The state machines, each playing into one of the scopes, by name.</summary>
+    public Dictionary<string, SetupMachine> Machines { get; set; } = [];
+
+    /// <summary>The setup's timelines, by name (<c>Use.Door</c>, the dots grouping them).</summary>
+    public Dictionary<string, TimelineFile> Timelines { get; set; } = [];
+
+    /// <summary>The motion maps (<c>.fvmotions</c>) the setup editor shows and previews the machines' motions with, the top first; characters play by their own.</summary>
+    public List<string> PreviewMotions { get; set; } = [];
+
+    /// <summary>Adds what compiling its timelines refuses, and what in them its nodes can't play, as the content check reports them.</summary>
+    public void Check(ICollection<string> problems)
+    {
+        foreach ((string name, TimelineFile timeline) in Timelines)
+        {
+            Timeline compiled;
+            try
+            {
+                compiled = Timeline.Compile(name, timeline, Scopes, Nodes);
+            }
+            catch (InvalidDataException exception)
+            {
+                problems.Add(exception.Message);
+                continue;
+            }
+
+            foreach (TimelineProblem problem in compiled.Problems)
+            {
+                problems.Add(Describe(name, problem));
+            }
+        }
+    }
+
+    /// <summary>A timeline's problem as the content check and the log say it: <c>Timeline Use.Door, lane 2, clip 1: ...</c>.</summary>
+    public static string Describe(string timeline, TimelineProblem problem)
+    {
+        if (problem.Lane < 0)
+        {
+            return $"Timeline {timeline}: {problem.Text}";
+        }
+
+        int lane = problem.Lane + 1;
+        int clip = problem.Clip + 1;
+        return $"Timeline {timeline}, lane {lane}, clip {clip}: {problem.Text}";
+    }
 
     /// <summary>The graph in the file read as JSON; throws <see cref="InvalidDataException"/> when it can't be read.</summary>
     public static PoseGraphFile Read(string path, JsonObject file, DataTypes types)

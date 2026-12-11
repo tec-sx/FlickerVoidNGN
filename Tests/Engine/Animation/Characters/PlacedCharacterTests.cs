@@ -23,6 +23,21 @@ public sealed class PlacedCharacterTests : IDisposable
     }
 
     [Fact]
+    public void AttachingPlaysTheSetupItsFileNamesOnTheBodyWithItsTakes()
+    {
+        _builder.WithFile("Walker.fvcharacter", """{ "setup": "Walker.fvanim", "parts": { "Body": { "kind": "Skin", "mesh": "Walker.glb" } } }""");
+
+        Entity walker = _builder.Place("Walker.fvcharacter");
+
+        Entity body = _builder.Body(walker);
+        _builder.World.Has<MeshAnimator>(body).Should().BeFalse();
+        Animator animator = _builder.World.Get<Animator>(body);
+        animator.Character.Should().Be("Walker.fvcharacter");
+        animator.Setup.Should().BeEmpty("the character file names it");
+        animator.Plays.Should().Equal(new Dictionary<string, string> { [Animator.FullBody] = "Walker.glb" });
+    }
+
+    [Fact]
     public void AChangedFileDrawsItsNewBody()
     {
         _builder.WithFile("Walker.fvcharacter", """{ "parts": { "Body": { "kind": "Skin", "mesh": "Walker.glb" } } }""");

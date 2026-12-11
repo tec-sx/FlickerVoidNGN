@@ -1,8 +1,11 @@
+using System.Diagnostics;
 using System.Numerics;
 
 using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.Engine.Animation.Graphs.Nodes;
 using FlickerVoid.Engine.Animation.Playables;
 using FlickerVoid.Engine.Animation.Poses;
+using FlickerVoid.Engine.Animation.Procedural;
 using FlickerVoid.Engine.Animation.Skeletons;
 using FlickerVoid.Engine.Gameplay.Tags;
 
@@ -27,12 +30,24 @@ public sealed class PoseGraphInstance
     private readonly Dictionary<string, float> _extra = new(StringComparer.Ordinal);
     private readonly ScopeState[] _scopes;
     private readonly PoseBuffer?[] _held;
+    private readonly object?[] _states;
     private PoseBuffer? _holding;
+    private ModelPose? _model;
     private bool _changed = true;
     private readonly List<Tag> _tags = [];
     private readonly List<PassedClipEvent> _events = new(8);
+    private readonly List<OpenWarp> _warps = [];
     private int _lod;
     private int _frameLod;
+    private bool _onScreen = true;
+    private double[]? _costs;
+    private double[]? _frameCosts;
+    private int[]? _writes;
+    private double _totalCost;
+    private PoseBuffer? _before;
+    private string? _watchedId;
+    private int _watched = -1;
+    private PoseBuffer? _watchedPose;
     private Quaternion _turn;
     private Vector3 _move;
     private float _moveShare;
@@ -63,6 +78,7 @@ public sealed class PoseGraphInstance
         _parameters = [.. graph.ParameterValues];
         _scopes = new ScopeState[graph.Scopes.Count];
         _held = new PoseBuffer?[graph.Scopes.Count];
+        _states = new object?[graph.NodeCount];
     }
 
     public PoseGraph Graph => _graph;
@@ -97,17 +113,45 @@ public sealed class PoseGraphInstance
     /// </summary>
     public JointTransform RootMotion { get; private set; } = JointTransform.Identity;
 
+    /// <summary>The character's procedural set-up on the graph's body, which the procedural nodes read; null leaves them doing nothing.</summary>
+    public CharacterRig? Rig { get; set; }
+
+    /// <summary>What the character's procedural nodes read from the world this frame, and leave for the next.</summary>
+    public ProceduralInputs Inputs { get; } = new();
+
     /// <summary>The clips' events the last update passed, in the order it passed them.</summary>
     public IReadOnlyList<PassedClipEvent> Events => _events;
+
+    /// <summary>The warp windows open in the last update, from the clips playing and the timelines.</summary>
+    public IReadOnlyList<OpenWarp> Warps => _warps;
 
     /// <summary>The level of detail of this frame, fixed by its update.</summary>
     internal int FrameLod => _frameLod;
 
+    /// <summary>Whether the character was on screen when the game last drew it, so nodes that skip off screen run; true until told.</summary>
+    public bool OnScreen
+    {
+        get => _onScreen;
+        set
+        {
+            _changed |= _onScreen != value;
+            _onScreen = value;
+        }
+    }
+
     internal PoseBuffer Scratch { get; }
+
+    /// <summary>The pose seen in the skeleton's space, which one procedural node at a time reads and changes.</summary>
+    internal ModelPose Model => _model ??= new ModelPose(_graph.Body.Skeleton);
 
     internal PoseBuffer PlayableScratch { get; }
 
     internal List<PassedClipEvent> EventList => _events;
+
+    internal List<OpenWarp> WarpList => _warps;
+
+    /// <summary>The warp windows the timelines open on the character this frame, added to its clips' own.</summary>
+    internal List<OpenWarp> TimelineWarps { get; } = [];
 
     private PoseBuffer FadeScratch { get; }
 
@@ -144,6 +188,9 @@ public sealed class PoseGraphInstance
 
         return _extra.GetValueOrDefault(name);
     }
+
+    /// <summary>The tags the character holds, which the motion maps and tag conditions read.</summary>
+    public IReadOnlyList<Tag> Tags => _tags;
 
     public void AddTag(Tag tag)
     {
@@ -208,10 +255,46 @@ public sealed class PoseGraphInstance
     }
 
     /// <summary>Plays the playable in the scope from its start, cross-fading over <paramref name="fade"/> seconds from what played there.</summary>
-    public void Play(string scope, Playable playable, float fade = 0)
+    public void Play(string scope, Playable playable, float fade = 0, FadeCurve curve = FadeCurve.Ease)
     {
         int index = FindScopeIndex(scope);
         Change(index, playable, fade);
+        _scopes[index].Curve = curve;
+    }
+
+    /// <summary>Whether what plays in the scope has played to its end, as a clip played once does; true when nothing plays there.</summary>
+    public bool IsDone(string scope)
+    {
+        int index = FindScopeIndex(scope);
+        ref ScopeState state = ref _scopes[index];
+        if (state.Current is not { } current)
+        {
+            return true;
+        }
+
+        return current.IsDone(in state.CurrentState);
+    }
+
+    /// <summary>What plays in the scope now, the last played, or null when nothing does.</summary>
+    internal Playable? GetPlaying(string scope)
+    {
+        int index = FindScopeIndex(scope);
+        return _scopes[index].Current;
+    }
+
+    /// <summary>The play of what plays in the scope now.</summary>
+    internal SamplerState GetPlayState(string scope)
+    {
+        int index = FindScopeIndex(scope);
+        return _scopes[index].CurrentState;
+    }
+
+    /// <summary>Puts the play of what plays in the scope where a save left it.</summary>
+    internal void SetPlayState(string scope, SamplerState play)
+    {
+        int index = FindScopeIndex(scope);
+        _scopes[index].CurrentState = play;
+        _changed = true;
     }
 
     /// <summary>Stops what plays in the scope, fading over <paramref name="fade"/> seconds to the rest pose.</summary>
@@ -219,6 +302,7 @@ public sealed class PoseGraphInstance
     {
         int index = FindScopeIndex(scope);
         Change(index, null, fade);
+        _scopes[index].Curve = FadeCurve.Ease;
     }
 
     /// <summary>The phase of what plays in the scope: the share of a blend space's cycle played, or an unsynced one's seconds.</summary>
@@ -227,6 +311,8 @@ public sealed class PoseGraphInstance
         int index = FindScopeIndex(scope);
         return _scopes[index].CurrentState.Phase;
     }
+
+    internal float GetPhase(int scope) => _scopes[scope].CurrentState.Phase;
 
     /// <summary>Puts what plays in the scope at the phase, as a scrub of a blend space's phases does, so the next update shows it.</summary>
     public void SetPhase(string scope, float phase)
@@ -237,6 +323,26 @@ public sealed class PoseGraphInstance
         state.CurrentState.Phase = phase;
     }
 
+    /// <summary>How many times a scope's time was set: each is a cut, after which motion carried from frame to frame, such as a jiggle chain's swing, starts again.</summary>
+    public int Cuts { get; private set; }
+
+    /// <summary>The seconds into what plays in the scope.</summary>
+    public float GetTime(string scope)
+    {
+        int index = FindScopeIndex(scope);
+        return _scopes[index].CurrentState.Time;
+    }
+
+    /// <summary>Puts what plays in the scope at <paramref name="seconds"/> into it, as a scrub of a clip does, so the next update plays on from there; a cut.</summary>
+    public void SetTime(string scope, float seconds)
+    {
+        int index = FindScopeIndex(scope);
+        ref ScopeState state = ref _scopes[index];
+        _changed |= state.CurrentState.Time != seconds;
+        state.CurrentState.Time = seconds;
+        Cuts++;
+    }
+
     /// <summary>Steps the graph on by <paramref name="seconds"/>: the scopes, the values, and the nodes the output reads this frame.</summary>
     public void Update(float seconds)
     {
@@ -244,6 +350,7 @@ public sealed class PoseGraphInstance
         DeltaTime = seconds;
         _frameLod = _lod;
         _events.Clear();
+        _warps.Clear();
         _turn = default;
         _move = Vector3.Zero;
         _moveTotal = 0;
@@ -252,6 +359,8 @@ public sealed class PoseGraphInstance
         {
             StepScope(ref _scopes[scope], seconds, playables);
         }
+
+        _warps.AddRange(TimelineWarps);
 
         RootMotion = FinishRootMotion();
 
@@ -282,19 +391,96 @@ public sealed class PoseGraphInstance
         }
     }
 
+    /// <summary>Whether each node's work is timed and the joints each procedural node changes counted, for the setup editor; off in the game.</summary>
+    public bool MeasuresCost { get; set; }
+
+    /// <summary>The node whose pose is kept as it is worked out each frame, by id, as the setup editor shows the pose on a wire; null for none.</summary>
+    public string? WatchedNode
+    {
+        get => _watchedId;
+        set
+        {
+            _watchedId = value;
+            _watched = -1;
+            if (value is not null && _graph.Ids.TryGetValue(value, out int node) && _graph.PoseNodes[node] is { } pose)
+            {
+                _watched = pose is OutputNode ? _graph.Root : node;
+            }
+        }
+    }
+
+    /// <summary>The watched node's pose on the last frame it was worked out; null while none is watched or before it ran.</summary>
+    public PoseBuffer? WatchedPose => _watched >= 0 ? _watchedPose : null;
+
     /// <summary>Works out the pose from the nodes the last update read, inputs first, and gives it.</summary>
     public PoseBuffer Evaluate()
     {
+        if (MeasuresCost)
+        {
+            EvaluateMeasured();
+            return Pose;
+        }
+
         foreach (GraphStep step in _graph.Steps)
         {
             if (_active[step.Node])
             {
                 NodeContext context = new(this, step.Node, step.Part);
                 _graph.PoseNodes[step.Node]!.Evaluate(context);
+                if (step.Node == _watched)
+                {
+                    Watch(step.Node);
+                }
             }
         }
 
         return Pose;
+    }
+
+    /// <summary>Tells what the node of that id did on the last frame; an empty report for an id the graph hasn't.</summary>
+    public void Report(string id, NodeReport report)
+    {
+        report.Clear();
+        if (!_graph.Ids.TryGetValue(id, out int node))
+        {
+            return;
+        }
+
+        GraphNode graphNode = _graph.Nodes[node];
+        if (graphNode is OutputNode)
+        {
+            report.Ran = _graph.Root >= 0;
+            report.Seconds = _totalCost;
+            report.Writes = report.Ran ? CountNeeded(_graph.Root) : 0;
+            return;
+        }
+
+        if (_graph.ValueNodes[node] is not null)
+        {
+            report.Ran = Array.IndexOf(_graph.ValueOrder, node) >= 0;
+            report.Value = _values[node];
+        }
+        else
+        {
+            report.Ran = _active[node];
+            report.Seconds = _costs?[node] ?? 0;
+            report.Writes = CountWrites(node);
+        }
+
+        GraphPin[] pins = _graph.Pins[node];
+        for (int pin = 0; pin < pins.Length; pin++)
+        {
+            if (IsRead(node, pin))
+            {
+                report.Reads.Add(pins[pin].Name);
+            }
+        }
+
+        if (report.Ran)
+        {
+            NodeContext context = new(this, node, -1);
+            graphNode.Report(context, report);
+        }
     }
 
     /// <summary>Keeps the last pose under a name the graph's stored pose nodes give.</summary>
@@ -354,6 +540,7 @@ public sealed class PoseGraphInstance
         }
 
         snapshot.Memory.CopyTo(_memory, 0);
+        Array.Clear(_states);
         snapshot.Values.CopyTo(_values, 0);
         snapshot.Active.CopyTo(_active, 0);
         snapshot.Reads.CopyTo(_reads, 0);
@@ -386,6 +573,113 @@ public sealed class PoseGraphInstance
         _frameLod = snapshot.FrameLod;
         DeltaTime = snapshot.DeltaTime;
     }
+
+    private void EvaluateMeasured()
+    {
+        long start = Stopwatch.GetTimestamp();
+        _costs ??= new double[_graph.NodeCount];
+        _frameCosts ??= new double[_graph.NodeCount];
+        _writes ??= new int[_graph.NodeCount];
+        Array.Clear(_frameCosts);
+        foreach (GraphStep step in _graph.Steps)
+        {
+            if (!_active[step.Node])
+            {
+                continue;
+            }
+
+            PoseNode node = _graph.PoseNodes[step.Node]!;
+            bool changes = node is ProceduralNode;
+            if (changes)
+            {
+                _before ??= _graph.Body.CreatePose();
+                _before.CopyFrom(GetPinPose(step.Node, 0));
+            }
+
+            long began = Stopwatch.GetTimestamp();
+            NodeContext context = new(this, step.Node, step.Part);
+            node.Evaluate(context);
+            _frameCosts[step.Node] += Stopwatch.GetElapsedTime(began).TotalSeconds;
+            if (changes)
+            {
+                _writes[step.Node] = CountChanged(_before!, GetOutput(step.Node));
+            }
+
+            if (step.Node == _watched)
+            {
+                Watch(step.Node);
+            }
+        }
+
+        for (int node = 0; node < _costs.Length; node++)
+        {
+            _costs[node] = _active[node] ? Average(_costs[node], _frameCosts[node]) : 0;
+        }
+
+        _totalCost = Average(_totalCost, Stopwatch.GetElapsedTime(start).TotalSeconds);
+    }
+
+    /// <summary>A running average that follows the last frames, starting at the first.</summary>
+    private static double Average(double previous, double now) => previous <= 0 ? now : previous + ((now - previous) * 0.1);
+
+    private static int CountChanged(PoseBuffer before, PoseBuffer after)
+    {
+        int changed = 0;
+        for (int joint = 0; joint < before.JointCount; joint++)
+        {
+            JointTransform was = before.GetJoint(joint);
+            JointTransform now = after.GetJoint(joint);
+            bool turned = MathF.Abs(Quaternion.Dot(was.Rotation, now.Rotation)) < 1 - 1e-7f;
+            bool moved = Vector3.DistanceSquared(was.Translation, now.Translation) > 1e-10f;
+            if (turned || moved)
+            {
+                changed++;
+            }
+        }
+
+        return changed;
+    }
+
+    /// <summary>The joints a pose node's pose was needed at on the frame's level, or for a procedural node the joints it changed while measured.</summary>
+    private int CountWrites(int node)
+    {
+        if (_graph.Nodes[node] is ProceduralNode)
+        {
+            return _writes?[node] ?? 0;
+        }
+
+        return CountNeeded(node);
+    }
+
+    private int CountNeeded(int node)
+    {
+        int joints = _graph.Body.Skeleton.JointCount;
+        float[]? need = _graph.Needs[_frameLod][node];
+        if (need is null)
+        {
+            return joints;
+        }
+
+        int count = 0;
+        for (int joint = 0; joint < joints; joint++)
+        {
+            if (need[joint] > 0)
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    private void Watch(int node)
+    {
+        _watchedPose ??= _graph.Body.CreatePose();
+        _watchedPose.CopyFrom(GetOutput(node));
+    }
+
+    /// <summary>The scope's play, as a scope node reports it.</summary>
+    internal ref readonly ScopeState GetScope(int index) => ref _scopes[index];
 
     /// <summary>The value the node of that id gave in the last update.</summary>
     internal float GetValue(string id) => _values[_graph.Ids[id]];
@@ -458,7 +752,7 @@ public sealed class PoseGraphInstance
             scope.Current.Sample(in scope.CurrentState, output, need, context);
         }
 
-        float weight = Ease.InOut(scope.Faded / scope.Fade);
+        float weight = FadeWeight(in scope);
         if (scope.FromHeld)
         {
             PoseMath.Blend(_held[index]!, output, weight, output);
@@ -509,6 +803,18 @@ public sealed class PoseGraphInstance
         state.CurrentState = default;
     }
 
+    /// <summary>The share of the cross-fade gone, along its curve.</summary>
+    private static float FadeWeight(in ScopeState scope)
+    {
+        float amount = scope.Faded / scope.Fade;
+        if (scope.Curve == FadeCurve.Linear)
+        {
+            return Math.Clamp(amount, 0, 1);
+        }
+
+        return Ease.InOut(amount);
+    }
+
     /// <summary>Keeps the pose the scope shows now, every joint of it, as the pose its next cross-fade starts from.</summary>
     private void Hold(int index)
     {
@@ -526,7 +832,7 @@ public sealed class PoseGraphInstance
         {
             // A fade runs on whichever way the clips play.
             scope.Faded += MathF.Abs(seconds);
-            share = Ease.InOut(scope.Faded / scope.Fade);
+            share = FadeWeight(in scope);
         }
 
         _moveShare = share;
@@ -549,6 +855,22 @@ public sealed class PoseGraphInstance
             scope.Previous = null;
             scope.PreviousState = default;
         }
+    }
+
+    /// <summary>Replaces how this update moves the character, as a warp does from its node's update.</summary>
+    internal void SetRootMotion(in JointTransform motion) => RootMotion = motion;
+
+    /// <summary>The node's own object for this character, made the first time it is asked for and dropped when a snapshot is restored.</summary>
+    internal T GetState<T>(int node, Func<T> create)
+        where T : class
+    {
+        if (_states[node] is not T state)
+        {
+            state = create();
+            _states[node] = state;
+        }
+
+        return state;
     }
 
     internal void AddRootMotion(in JointTransform motion)

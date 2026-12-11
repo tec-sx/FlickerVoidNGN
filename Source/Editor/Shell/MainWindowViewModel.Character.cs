@@ -72,6 +72,8 @@ public sealed partial class MainWindowViewModel
         }
 
         Viewport.LeaveCreator();
+        _characterMotion?.Dispose();
+        _characterMotion = new CharacterMotionPreview(Viewport.Scene);
         CharacterToolViewModel tool = new(_content, document);
         MeshRenderer body = new() { Mesh = FindBody(document.File) };
         UndoHistory history = _content.GetHistory(path);
@@ -84,7 +86,11 @@ public sealed partial class MainWindowViewModel
         Viewport.EnterCreator(creator, path);
         Character = tool;
         document.Changed += ShowCharacterBody;
-        Viewport.ShowCharacter(() => tool.Document.File, ReadPlantedFeet, () => ClipDock?.Time ?? 0);
+        document.Changed += PoseAtClipTime;
+        Viewport.ShowCharacter(() => tool.Document.File, ReadPlantedFeet, () => ClipDock?.Time ?? 0, FocusCharacterOverlay);
+        Viewport.CharacterHovered -= LightCharacter;
+        Viewport.CharacterHovered += LightCharacter;
+        tool.Nodes.LitChanged += LightCharacterSetupNodes;
         ShowContext(CharacterTab);
         OutlinerTab = PartsTab;
         Viewport.Status = $"Making {path}. Escape goes back to the level.";
@@ -176,7 +182,7 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
-        string?[] shown = [tool.Document.Path, tool.Clip?.Path, tool.BlendSpace?.Path, ClipDock?.Compression?.Preset?.Path];
+        string?[] shown = [tool.Document.Path, tool.Clip?.Path, tool.BlendSpace?.Path, ClipDock?.Compression?.Preset?.Path, tool.SetupPath];
         foreach (string? path in shown)
         {
             if (path is not { Length: > 0 } || !IsPath(path, fullPath) || !_content.IsUnsaved(path))
@@ -251,9 +257,12 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
+        StopCharacterSetup();
         Character = null;
         _characterEdited = null;
         _characterFiles.Clear();
+        _characterMotion?.Dispose();
+        _characterMotion = null;
         ShowBlendSpace();
         Viewport.HideCharacter();
         WatchClipDock();
@@ -324,6 +333,9 @@ public sealed partial class MainWindowViewModel
     /// <summary>The files edited in the Character Tool since it opened, which Ctrl+S saves together.</summary>
     private readonly HashSet<string> _characterFiles = new(StringComparer.Ordinal);
 
+    /// <summary>Plays the dock's take through the character's jiggle chains as edited while the Character Tool is open.</summary>
+    private CharacterMotionPreview? _characterMotion;
+
     /// <summary>The file edited last in the Character Tool, whose history Ctrl+Z works on; null before an edit.</summary>
     private string? _characterEdited;
     private BlendSpacePhasesViewModel? _watchedPhases;
@@ -343,7 +355,7 @@ public sealed partial class MainWindowViewModel
 
         _watchedBlendSpace = Character?.BlendSpace;
         _watchedPhases = _watchedBlendSpace?.PhaseDock;
-        Viewport.IsBesideGraph = _watchedBlendSpace is not null;
+        Viewport.IsBesideGraph = _watchedBlendSpace is not null || HasCharacterSetup;
         OnPropertyChanged(nameof(HasBlendSpace));
         OnPropertyChanged(nameof(PhaseDock));
         OnPropertyChanged(nameof(NeedsFrames));
@@ -450,7 +462,7 @@ public sealed partial class MainWindowViewModel
     public bool HasClipDock => ClipDock is not null;
 
     /// <summary>Whether the window's frames are wanted: the music editor's preview runs, or the clip dock plays.</summary>
-    public bool NeedsFrames => HasMusic || ClipDock is { IsPlaying: true } || PhaseDock is { IsPlaying: true };
+    public bool NeedsFrames => HasMusic || ClipDock is { IsPlaying: true } || PhaseDock is { IsPlaying: true } || HasCharacterSetup;
 
     /// <summary>The Phases dock under the blend space chosen in the Character Tool's explorer, or null.</summary>
     public BlendSpacePhasesViewModel? PhaseDock => Character?.BlendSpace?.PhaseDock;
@@ -600,6 +612,7 @@ public sealed partial class MainWindowViewModel
         else if (e.PropertyName == nameof(ClipDockViewModel.IsPlaying))
         {
             OnPropertyChanged(nameof(NeedsFrames));
+            PoseAtClipTime();
         }
         else if (e.PropertyName is nameof(ClipDockViewModel.ShowsCompression) or nameof(ClipDockViewModel.Compression))
         {
@@ -618,9 +631,18 @@ public sealed partial class MainWindowViewModel
 
         World world = Viewport.Scene.Game.World;
         Clip? left = Viewport.Compare?.LeftClip;
+        Viewport.PoseTwin(tool.PlayingTake, (float)dock.Time);
+
+        // The jiggle chains swing as the take plays (board 3), but not in a compare, whose sides show the takes as they are.
+        string body = FindBody(tool.Document.File);
+        if (left is null && _characterMotion is { } motion
+            && motion.Play(creator.Root, tool.Document.Path, tool.Document.File, body, tool.PlayingTake, (float)dock.Time, dock.IsPlaying))
+        {
+            return;
+        }
+
         MeshAnimator animator = new() { Animation = tool.PlayingTake, Clip = left, Time = (float)dock.Time, Speed = 0 };
         world.Set(creator.Root, animator);
-        Viewport.PoseTwin(tool.PlayingTake, (float)dock.Time);
     }
 
     private void ShowClip()
@@ -647,8 +669,45 @@ public sealed partial class MainWindowViewModel
     }
 
     /// <summary>Plays the clip chosen in the explorer on the character in the viewport, and shows its Clip tab.</summary>
+    /// <summary>Gives the overlay what the open panel chose: the look, feet and limb with the IK panel, the chain with the Jiggle panel.</summary>
+    private void FocusCharacterOverlay(CharacterOverlay overlay)
+    {
+        CharacterToolViewModel? tool = Character;
+        bool ik = tool?.IsIk == true;
+        bool jiggle = tool?.IsJiggle == true;
+        overlay.ShowsLook = ik && overlay.ShowsIkTargets;
+        overlay.ChosenLimb = ik ? tool?.Ik.SelectedLimb?.Name : null;
+        overlay.ChosenChain = jiggle ? tool?.Jiggle.Selected?.Name : null;
+        overlay.Light = tool?.Nodes.Lit;
+    }
+
+    /// <summary>Lights what the pointer is over, in the setup's graph, on the Character tab and on the bones alike.</summary>
+    private void LightCharacter(CharacterLight? light) => Character?.Nodes.Light(light);
+
+    /// <summary>Shows what the IK or the Jiggle panel edits over the character as the panel opens (boards 2 and 3).</summary>
+    private void ShowPanelOverlay(CharacterToolViewModel tool)
+    {
+        CharacterOverlay overlay = Viewport.CharacterOverlay;
+        if (tool.IsIk)
+        {
+            overlay.ShowsIkTargets = true;
+            overlay.ShowsJiggle = false;
+        }
+        else if (tool.IsJiggle)
+        {
+            overlay.ShowsJiggle = true;
+            overlay.ShowsIkTargets = false;
+        }
+    }
+
     private void HandleCharacterChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(CharacterToolViewModel.Category) && Character is { } shown)
+        {
+            ShowPanelOverlay(shown);
+            return;
+        }
+
         if (e.PropertyName == nameof(CharacterToolViewModel.Clip))
         {
             ShowClip();
@@ -664,6 +723,12 @@ public sealed partial class MainWindowViewModel
         if (e.PropertyName == nameof(CharacterToolViewModel.BlendSpace))
         {
             ShowBlendSpace();
+            return;
+        }
+
+        if (e.PropertyName == nameof(CharacterToolViewModel.SetupPath))
+        {
+            ShowCharacterSetup();
             return;
         }
 

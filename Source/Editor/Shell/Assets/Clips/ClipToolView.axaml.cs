@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 
 using FlickerVoid.Editor.Assets.Characters;
+using FlickerVoid.Editor.Controls.Lists;
 using FlickerVoid.Editor.Core.Tags;
 using FlickerVoid.Editor.Tags;
 
@@ -16,16 +17,14 @@ public sealed partial class ClipToolView : UserControl
     public static readonly StyledProperty<JointPickerViewModel?> JointPickerProperty =
         AvaloniaProperty.Register<ClipToolView, JointPickerViewModel?>(nameof(JointPicker));
 
-    private readonly Button _addJointOverride;
+    private readonly RowList _jointOverrides;
     private readonly TextBox _curveName;
-    private readonly Button _warpJoint;
 
     public ClipToolView()
     {
         AvaloniaXamlLoader.Load(this);
-        _addJointOverride = this.GetControl<Button>("AddJointOverride");
+        _jointOverrides = this.GetControl<RowList>("JointOverrides");
         _curveName = this.GetControl<TextBox>("CurveName");
-        _warpJoint = this.GetControl<Button>("WarpJointButton");
     }
 
     /// <summary>The character's joint picker, which the joint lists open.</summary>
@@ -57,18 +56,7 @@ public sealed partial class ClipToolView : UserControl
         }
 
         clip.AddJointOverride(joint);
-        _addJointOverride.Flyout?.Hide();
-    }
-
-    private void HandleWarpJointTapped(object? sender, TappedEventArgs e)
-    {
-        if (Tool is not { } clip || sender is not JointPickerView { Picked: string joint })
-        {
-            return;
-        }
-
-        clip.WarpJoint = joint;
-        _warpJoint.Flyout?.Hide();
+        _jointOverrides.AddFlyout?.Hide();
     }
 
     private void HandleAddKeyClick(object? sender, RoutedEventArgs e)

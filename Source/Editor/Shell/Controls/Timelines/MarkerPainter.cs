@@ -7,14 +7,16 @@ namespace FlickerVoid.Editor.Controls.Timelines;
 
 /// <summary>
 /// A marker as the designs draw it: at the lane's foot, a 9 px diamond in the lane's colour at its time and its name 5 px after it
-/// in 10.5 px text; a selected one ringed in the text colour with its name bold, a repeated one at 38%, a hollow one (not sent
-/// there) only outlined in its colour.
+/// in 10.5 px text, its icon before the name when it has one; a selected one ringed in the text colour with its name bold, a
+/// repeated one at 38%, a hollow one (not sent there) only outlined in its colour.
 /// </summary>
 public sealed class MarkerPainter : ILaneItemPainter
 {
     public const double Side = 9;
 
     public const double Height = 18;
+
+    public const double IconSize = 10;
 
     public void Paint(DrawingContext context, TimelineItem item, Rect span, LanePaint paint)
     {
@@ -59,8 +61,19 @@ public sealed class MarkerPainter : ILaneItemPainter
             weight = FontWeight.SemiBold;
         }
 
-        FormattedText text = TimelineDrawing.Text(item.Label, 10.5, paint.Text, weight);
         double left = centre.X + (Side / 2) + 5;
+        if (LucideIcons.Find(item.Icon) is { } icon)
+        {
+            Matrix scale = Matrix.CreateScale(IconSize / 24, IconSize / 24) * Matrix.CreateTranslation(left, centre.Y - (IconSize / 2));
+            using (context.PushTransform(scale))
+            {
+                context.DrawGeometry(null, TimelineDrawing.Pen(paint.Text, 2.2), icon);
+            }
+
+            left += IconSize + 3;
+        }
+
+        FormattedText text = TimelineDrawing.Text(item.Label, 10.5, paint.Text, weight);
         context.DrawText(text, new Point(left, centre.Y - (text.Height / 2)));
     }
 }

@@ -14,14 +14,18 @@ namespace FlickerVoid.Tools.Builder.Animation;
 
 /// <summary>
 /// Bakes a clip file (<c>Walk.fvclip</c>) into <c>Walk.fvclip.bin</c>: the take it names, sampled from its model at the rate the
-/// take was made at, sized as the model's import settings say and compressed as the file says. Built again when the model or its
-/// settings change.
+/// take was made at, sized as the model's import settings say and compressed as the file says, with the clip file copied beside it
+/// for the editor. Built again when the model or its settings change.
 /// </summary>
 public sealed class ClipImporter : IAssetImporter
 {
     public string Name => "Clip";
 
-    public int Version => 4;
+    /// <summary>The importer's own version, raised when what it bakes changes.</summary>
+    public const int OwnVersion = 6;
+
+    /// <summary>Its own version with the built clip's format, so a change to it builds every clip again.</summary>
+    public int Version => (OwnVersion * 100) + ClipBinary.Version;
 
     public IReadOnlyList<string> Extensions { get; } = [ClipFile.Extension];
 
@@ -59,6 +63,10 @@ public sealed class ClipImporter : IAssetImporter
         string fullOutputPath = context.GetOutputPath(outputPath);
         using FileStream output = File.Create(fullOutputPath);
         ClipBinary.Write(clip, output);
+
+        // The clip file itself goes beside it, as the editor reads and edits it there (its explorer lists the clips).
+        string filePath = context.GetOutputPath(context.SourcePath);
+        File.Copy(context.SourceFullPath, filePath, overwrite: true);
     }
 
     /// <summary>

@@ -28,6 +28,11 @@ public static class TimelineEdit
             List<TimelineItem> items = row.Lane.Items;
             for (int index = items.Count - 1; index >= 0; index--)
             {
+                if (!IsInRow(row, items[index], y))
+                {
+                    continue;
+                }
+
                 TimelineHitKind kind = HitItem(timeline.Range, items[index], x);
                 if (kind != TimelineHitKind.None)
                 {
@@ -271,5 +276,19 @@ public static class TimelineEdit
         }
 
         return TimelineHitKind.None;
+    }
+
+    /// <summary>Whether a point at the height is in the item's row of its lane's stacked rows; always for an item across the whole lane.</summary>
+    private static bool IsInRow(TimelineRow row, TimelineItem item, double y)
+    {
+        if (item.Rows <= 1)
+        {
+            return true;
+        }
+
+        double height = row.Lane.Height / item.Rows;
+        int band = (int)Math.Floor((y - row.Top) / height);
+        int clamped = Math.Clamp(band, 0, item.Rows - 1);
+        return clamped == item.Row;
     }
 }

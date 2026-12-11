@@ -15,8 +15,11 @@ public sealed class InteractableDefinition : Definition, ICheckedContent
     /// <summary>The root of the action tags offers do.</summary>
     public static readonly Tag ActionRoot = new("Interaction.Action");
 
-    /// <summary>What kind of interactable it is, under <c>Interactable</c>, such as <c>Interactable.Door</c>; the focus indicator is chosen by it.</summary>
-    public Tag Type { get; set; } = new("Interactable");
+    /// <summary>
+    /// What kind of interactable it is, under <c>Interactable</c>, such as <c>Interactable.Door</c>: the focus indicator and the timeline
+    /// a character uses it with are chosen by it.
+    /// </summary>
+    public Tag Kind { get; set; } = new("Interactable");
 
     /// <summary>At most three; offers sharing an input are tried heaviest first, so one click unlocks a locked door and opens an unlocked one.</summary>
     public List<InteractionOffer> Offers { get; set; } = [];

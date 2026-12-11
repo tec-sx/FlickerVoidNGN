@@ -31,6 +31,8 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
     private readonly AssetCatalog? _code;
     private readonly bool _hasCode;
     private readonly HashSet<string> _expanded = [];
+    private readonly Stack<string> _back = new();
+    private bool _goingBack;
 
     /// <summary>
     /// Browses the content; <paramref name="data"/> lists the data asset and table types it can create, and
@@ -140,9 +142,8 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
                 return "";
             }
 
-            List<string> names = [];
-            CollectTrail(Folders, SelectedFolder, names);
-            return string.Concat(names.Select(static name => $"{name} / "));
+            IReadOnlyList<AssetFolder> ancestors = FindAncestors(SelectedFolder);
+            return string.Concat(ancestors.Select(static folder => $"{folder.Name} / "));
         }
     }
 
@@ -255,7 +256,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
     }
 
     /// <summary>Shows the selected folder's parent; the roots stay where they are.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanGoUp))]
     public void Up()
     {
         if (SelectedFolder is not { } folder || Folders.Contains(folder))
@@ -265,6 +266,33 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
 
         string parent = GetFolder(folder.Path);
         SelectFolder(parent);
+    }
+
+    public bool CanGoUp => SelectedFolder is { } folder && !Folders.Contains(folder);
+
+    /// <summary>Shows the folder shown before this one, as a browser's Back does.</summary>
+    [RelayCommand(CanExecute = nameof(CanGoBack))]
+    public void Back()
+    {
+        if (!_back.TryPop(out string? path))
+        {
+            return;
+        }
+
+        _goingBack = true;
+        SelectFolder(path);
+        _goingBack = false;
+        BackCommand.NotifyCanExecuteChanged();
+    }
+
+    public bool CanGoBack => _back.Count > 0;
+
+    /// <summary>The folders above the folder, from its root down to its parent, which the tree opens to show it.</summary>
+    public IReadOnlyList<AssetFolder> FindAncestors(AssetFolder folder)
+    {
+        List<AssetFolder> ancestors = [];
+        CollectAncestors(Folders, folder, ancestors);
+        return ancestors;
     }
 
     /// <summary>Lists a group's owned files after it, or folds them away again.</summary>
@@ -578,6 +606,17 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
         Prompt = null;
     }
 
+    partial void OnSelectedFolderChanged(AssetFolder? oldValue, AssetFolder? newValue)
+    {
+        if (!_goingBack && oldValue is not null && newValue is not null && oldValue.Path != newValue.Path)
+        {
+            _back.Push(oldValue.Path);
+            BackCommand.NotifyCanExecuteChanged();
+        }
+
+        UpCommand.NotifyCanExecuteChanged();
+    }
+
     partial void OnSelectedFolderChanged(AssetFolder? value)
     {
         OnPropertyChanged(nameof(FolderTrail));
@@ -591,7 +630,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
     partial void OnSearchTextChanged(string value) => FindAssets();
 
     /// <summary>Fills <paramref name="names"/> with the folders from a root down to the one above <paramref name="wanted"/>.</summary>
-    private static bool CollectTrail(IReadOnlyList<AssetFolder> folders, AssetFolder wanted, List<string> names)
+    private static bool CollectAncestors(IReadOnlyList<AssetFolder> folders, AssetFolder wanted, List<AssetFolder> ancestors)
     {
         foreach (AssetFolder folder in folders)
         {
@@ -600,13 +639,13 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
                 return true;
             }
 
-            names.Add(folder.Name);
-            if (CollectTrail(folder.Children, wanted, names))
+            ancestors.Add(folder);
+            if (CollectAncestors(folder.Children, wanted, ancestors))
             {
                 return true;
             }
 
-            names.RemoveAt(names.Count - 1);
+            ancestors.RemoveAt(ancestors.Count - 1);
         }
 
         return false;

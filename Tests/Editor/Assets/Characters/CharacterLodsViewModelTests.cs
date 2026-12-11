@@ -41,7 +41,7 @@ public sealed class CharacterLodsViewModelTests : IDisposable
         tool.Lods.DropMask("Twist");
         tool.Lods.DropMask("Fingers");
         int dropped = tool.Lods.Rows[1].Joints;
-        tool.Lods.KeepJoint("index_metacarpal_l");
+        tool.Lods.Keep = ["index_metacarpal_l"];
         tool.Lods.SwitchBelowPercent = 30;
         tool.Lods.ChooseMaxWeightsCommand.Execute(2);
 

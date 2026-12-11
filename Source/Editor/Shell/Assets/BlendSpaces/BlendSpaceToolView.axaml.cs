@@ -3,6 +3,7 @@ using Avalonia.Input;
 using Avalonia.Markup.Xaml;
 
 using FlickerVoid.Editor.Assets.Characters;
+using FlickerVoid.Editor.Controls.Lists;
 using FlickerVoid.Engine.Animation.Clips;
 
 namespace FlickerVoid.Editor.Assets.BlendSpaces;
@@ -10,12 +11,12 @@ namespace FlickerVoid.Editor.Assets.BlendSpaces;
 /// <summary>Shows the Character Tool's blend space in the Blend space tab; Add example places the clip picked at the cursor.</summary>
 public sealed partial class BlendSpaceToolView : UserControl
 {
-    private readonly Button _addExample;
+    private readonly RowList _examples;
 
     public BlendSpaceToolView()
     {
         AvaloniaXamlLoader.Load(this);
-        _addExample = this.GetControl<Button>("AddExample");
+        _examples = this.GetControl<RowList>("Examples");
     }
 
     private void HandleExampleTapped(object? sender, TappedEventArgs e)
@@ -32,6 +33,6 @@ public sealed partial class BlendSpaceToolView : UserControl
         }
 
         space.AddExampleAtCursor(path);
-        _addExample.Flyout?.Hide();
+        _examples.AddFlyout?.Hide();
     }
 }

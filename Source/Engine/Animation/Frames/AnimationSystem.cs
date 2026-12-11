@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
@@ -6,10 +7,21 @@ using Arch.Core;
 using Arch.System;
 
 using FlickerVoid.Engine.Animation.Animators;
+using FlickerVoid.Engine.Animation.Characters;
 using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Graphs;
+using FlickerVoid.Engine.Animation.Logic;
+using FlickerVoid.Engine.Animation.Procedural;
+using FlickerVoid.Engine.Animation.Scripting;
 using FlickerVoid.Engine.Animation.Skeletons;
 using FlickerVoid.Engine.Animation.Sockets;
+using FlickerVoid.Engine.Animation.Timelines;
+using FlickerVoid.Engine.Cameras.Directing;
+using FlickerVoid.Engine.Gameplay.Conditions;
+using FlickerVoid.Engine.Gameplay.Facts;
+using FlickerVoid.Engine.Gameplay.Tags;
+using FlickerVoid.Engine.Interaction.Interactables;
+using FlickerVoid.Engine.Interaction.Interactors;
 using FlickerVoid.Engine.Rendering.Extraction;
 using FlickerVoid.Engine.Rendering.Meshes;
 using FlickerVoid.Engine.Runtime.Components;
@@ -17,6 +29,7 @@ using FlickerVoid.Engine.Runtime.Content;
 using FlickerVoid.Engine.Runtime.Data;
 using FlickerVoid.Engine.Runtime.Entities;
 using FlickerVoid.Engine.Runtime.Events;
+using FlickerVoid.Engine.Runtime.Geometry;
 using FlickerVoid.Engine.Runtime.Jobs;
 using FlickerVoid.Engine.Runtime.Loop;
 
@@ -27,8 +40,9 @@ namespace FlickerVoid.Engine.Animation.Frames;
 
 /// <summary>
 /// Plays a world's animators once a frame and fills its <see cref="SkinPalette"/> with the skins of every drawn character, in
-/// phases: it gathers the characters on the calling thread, taking what their animators and parameters ask and reserving their
-/// room in the palette; updates and evaluates each on the worker threads; syncs (nothing reaches beyond its own character yet);
+/// phases: it gathers the characters on the calling thread, taking what their animators, parameters and targets ask, the
+/// impulses sent for them (<see cref="AnimationImpulse"/>) and the ground under their feet, and reserving their room in the
+/// palette; updates and evaluates each on the worker threads; syncs (nothing reaches beyond its own character yet);
 /// turns each pose into skins and a box on the workers; and finishes on the calling thread, moving characters by their root
 /// motion, sending the events they passed on the game's events in the order they passed them, and putting what hangs on sockets
 /// in place. A paused game holds every pose, and a pose that did not change is copied, not worked out again. The results are the
@@ -55,7 +69,15 @@ public sealed class AnimationSystem : ISystem<GameTime>
     private readonly Dictionary<int, Entity> _targets = [];
     private readonly Dictionary<string, Entity> _byName = new(StringComparer.Ordinal);
     private readonly Dictionary<int, (string Name, int Named)> _missed = [];
+    private readonly Dictionary<int, List<AnimationImpulse>> _impulses = [];
+    private readonly List<int> _unclaimedImpulses = [];
+    private readonly Dictionary<int, SavedAnimation> _restores = [];
+    private readonly List<(GraphCharacter Character, int Frame)> _unclaimed = [];
     private AnimationLibrary? _library;
+    private TimelinePlayer? _timelines;
+    private IFactDatabase? _ownFacts;
+    private LogicSources? _logic;
+    private EventBus? _bus;
     private int _frame;
     private bool _named;
 
@@ -69,6 +91,8 @@ public sealed class AnimationSystem : ISystem<GameTime>
         ArrayRegistry.Add<Animator>();
         ArrayRegistry.Add<AnimationParameters>();
         ArrayRegistry.Add<SocketAttachment>();
+        ArrayRegistry.Add<AnimationTargets>();
+        ArrayRegistry.Add<RootMotionHandover>();
         _world = world;
         Palette = palette;
         _content = content;
@@ -86,10 +110,41 @@ public sealed class AnimationSystem : ISystem<GameTime>
     /// <summary>The node types setups are read with; without them only animators without a setup play.</summary>
     public DataTypes? Types { get; init; }
 
-    /// <summary>Where the events characters pass are sent; without it they go nowhere.</summary>
-    public EventBus? Events { get; init; }
+    /// <summary>Where the events characters pass are sent and the impulses for them are heard; without it they go nowhere.</summary>
+    public EventBus? Events
+    {
+        get => _bus;
+        init
+        {
+            _bus = value;
+            if (value is not null)
+            {
+                value.Handle<AnimationImpulse>(HandleImpulse);
+                ShotTimelineStarter shots = new(_world, this);
+                value.Handle<ShotChangedEvent>(shots.HandleChanged);
+                value.Handle<ShotMarkerEvent>(shots.HandleMarker);
+            }
+        }
+    }
+
+    /// <summary>The facts setups' conditions read; without them they read an empty set of their own.</summary>
+    public IFactDatabase? Facts { get; init; }
+
+    /// <summary>The sources setups' bindings fill parameters from, beside the motion each character measures.</summary>
+    public AnimationBindings Bindings { get; } = new();
+
+    /// <summary>Finds the ground under characters' feet, once there is one (physics gives it); without one their feet find none.</summary>
+    public Func<IGroundProbe?>? Ground { get; init; }
 
     public ILogger Logger { get; init; } = NullLogger.Instance;
+
+    /// <summary>The game's services, which the effects of timelines' events find what they act on through.</summary>
+    public IServiceProvider? Services { get; init; }
+
+    /// <summary>The game's facts, or an empty set of the system's own.</summary>
+    private IFactDatabase FactsOrOwn => Facts ?? (_ownFacts ??= new FactDatabase(new FactSettings()));
+
+    private TimelinePlayer Timelines => _timelines ??= new TimelinePlayer(_world, FindCharacter) { Events = _bus, Logger = Logger };
 
     public void Initialize()
     {
@@ -147,6 +202,8 @@ public sealed class AnimationSystem : ISystem<GameTime>
         Palette.Begin();
         _gathered.Clear();
         AnimationLibrary? library = FindLibrary();
+        Timelines.Step(seconds);
+        ReleaseUnclaimed();
         if (library is not null)
         {
             GatherMeshes gatherMeshes = new(this, library, seconds);
@@ -165,15 +222,177 @@ public sealed class AnimationSystem : ISystem<GameTime>
     internal void Skin() => Run(_skin);
 
     /// <summary>The play of the entity's setup, as the last frame left it; null for an entity no animator poses.</summary>
-    public PoseGraphInstance? FindInstance(Entity entity)
+    /// <summary>The logic of the entity's character, its machines' states and what they play; null for one whose setup has none.</summary>
+    public CharacterLogic? FindLogic(Entity entity)
     {
         if (_characters.TryGetValue(entity.Id, out Character? character) && character is GraphCharacter graph && graph.Entity == entity)
         {
-            return graph.Instance;
+            return graph.Logic;
         }
 
         return null;
     }
+
+    /// <summary>
+    /// Plays the timeline of the character's setup on it from the next frame its character is known, bound to
+    /// <paramref name="target"/> where a binding takes what it is played toward; what the character played before is cut first,
+    /// and a timeline that can't be cut keeps playing in place of the new one. The <paramref name="wait"/> is told once it ends, or
+    /// once it is refused (no such timeline, a timeline that can't be cut, a cut or stop before it started), unless its owner's
+    /// waits are cancelled first.
+    /// </summary>
+    public void PlayTimeline(Entity player, string timeline, Entity target = default, TimelineWait? wait = null)
+    {
+        TimelineRequest request = new(player, timeline, target, null, Wait: wait);
+        Timelines.Request(request);
+    }
+
+    /// <summary>
+    /// The timeline of the character's setup that uses <paramref name="target"/>: the one with a <c>Use</c> event whose target
+    /// binding accepts the target's kind most narrowly; empty when none does or the character is not known yet.
+    /// </summary>
+    public string FindUseTimeline(Entity player, Entity target)
+    {
+        if (FindGraph(player) is not { } character)
+        {
+            return "";
+        }
+
+        Tag kind = FindKind(target);
+        return TimelinePlayer.FindUse(character, kind);
+    }
+
+    /// <summary>
+    /// Where the character stands to play the timeline toward <paramref name="target"/>, coming from <paramref name="from"/>, as the
+    /// game walks it and the editor's preview stands it; false when the character is not known yet, its setup has no such timeline,
+    /// the timeline has no stance or the target is gone.
+    /// </summary>
+    public bool TryFindStance(Entity player, string timeline, Entity target, Vector3 from, out Stance stance) =>
+        Timelines.TryStance(player, timeline, target, from, out stance);
+
+    /// <summary>The first entity of the name, or <see cref="Entity.Null"/>; for starters that name their players and targets.</summary>
+    public Entity FindNamed(string name) => Timelines.FindNamed(name);
+
+    /// <summary>
+    /// Where a place a timeline's clips name is on the entity: where it stands (no name), its use point facing it
+    /// (<see cref="TimelinePlace.Reach"/>), a joint of its posed character, or the entity of the name nested under it; false when
+    /// it has none of the name.
+    /// </summary>
+    public bool TryFindPlace(Entity entity, string place, out AnimationTarget target) => Timelines.TryPlace(entity, place, out target);
+
+    /// <summary>
+    /// Where a place is on the entity for <paramref name="user"/> playing the timeline of its setup: its <see cref="TimelinePlace.Reach"/>
+    /// at the height that suits the user's stance, its <see cref="TimelinePlace.Stand"/> where that stance stands the user, else as
+    /// the overload without a user finds it.
+    /// </summary>
+    public bool TryFindPlace(Entity entity, string place, Entity user, string timeline, out AnimationTarget target)
+    {
+        Timeline? found = null;
+        if (FindGraph(user) is { } character)
+        {
+            character.Setup.Graph.Timelines.TryGetValue(timeline, out found);
+        }
+
+        return Timelines.TryPlace(entity, place, user, found, out target);
+    }
+
+    /// <summary>The timeline the character plays now, or null.</summary>
+    public TimelinePlay? FindTimeline(Entity player) => Timelines.Find(player);
+
+    /// <summary>Cuts short the timeline the character plays, as its clips blend out; false when it plays none or it can't be cut now.</summary>
+    public bool CutTimeline(Entity player) => Timelines.Cut(player);
+
+    /// <summary>Ends the timeline the character plays, whether or not it can be cut, as a timeline that holds is ended.</summary>
+    public void StopTimeline(Entity player) => Timelines.Stop(player);
+
+    /// <summary>
+    /// Has <paramref name="wait"/> told once the timeline of the name the character plays, or was asked to play (such as by a save
+    /// being loaded), ends, unless its owner's waits are cancelled first; at once when it neither plays nor was asked to play it.
+    /// </summary>
+    public void WhenTimelineEnds(Entity player, string timeline, TimelineWait wait) => Timelines.WhenEnded(player, timeline, wait);
+
+    public void CancelTimelineWaits(object owner) => Timelines.CancelWaits(owner);
+
+    /// <summary>What the entity's character plays and its logic, as a save keeps them; null for an entity no setup poses.</summary>
+    public SavedAnimation? Save(Entity entity)
+    {
+        if (_characters.TryGetValue(entity.Id, out Character? character) && character is GraphCharacter graph && graph.Entity == entity)
+        {
+            SavedAnimation saved = graph.Save();
+            saved.Timeline = Timelines.Save(entity);
+            return saved;
+        }
+
+        return null;
+    }
+
+    /// <summary>Plays the entity's character on where the save left it, from the next frame its animator is gathered.</summary>
+    public void Restore(Entity entity, SavedAnimation saved)
+    {
+        _restores[entity.Id] = saved;
+        if (saved.Timeline is { } timeline)
+        {
+            Timelines.Restore(entity, timeline);
+        }
+    }
+
+    /// <summary>The setup the entity's character plays, or null for an entity no animator poses.</summary>
+    internal CharacterSetup? FindSetup(Entity entity)
+    {
+        if (_characters.TryGetValue(entity.Id, out Character? character) && character is GraphCharacter graph && graph.Entity == entity)
+        {
+            return graph.Setup;
+        }
+
+        return null;
+    }
+
+    /// <summary>The setup file the entity's character plays, its animator's or its character file's; null for one no setup poses.</summary>
+    public string? FindSetupPath(Entity entity) => FindGraph(entity)?.PlayedSetup;
+
+    /// <summary>Holds the parameter of the entity's character at the value, against its binding and the game, until it is freed.</summary>
+    public void Mock(Entity entity, string parameter, float value)
+    {
+        if (FindGraph(entity) is { } graph)
+        {
+            graph.Mocks.Parameters[parameter] = value;
+        }
+    }
+
+    /// <summary>Lets the parameter be its binding's and the game's again.</summary>
+    public void Unmock(Entity entity, string parameter)
+    {
+        FindGraph(entity)?.Mocks.Parameters.Remove(parameter);
+    }
+
+    /// <summary>The parameters held on the entity's character, by name.</summary>
+    public IReadOnlyDictionary<string, float> GetMockedParameters(Entity entity)
+    {
+        return FindGraph(entity)?.Mocks.Parameters ?? (IReadOnlyDictionary<string, float>)ImmutableDictionary<string, float>.Empty;
+    }
+
+    /// <summary>Holds these tags on the entity's character on top of the game's, taking off those held before.</summary>
+    public void MockTags(Entity entity, IReadOnlyList<Tag> tags)
+    {
+        if (FindGraph(entity) is not { } graph)
+        {
+            return;
+        }
+
+        foreach (Tag held in graph.Mocks.Tags)
+        {
+            graph.Instance.RemoveTag(held);
+        }
+
+        graph.Mocks.Tags.Clear();
+        graph.Mocks.Tags.AddRange(tags);
+    }
+
+    public IReadOnlyList<Tag> GetMockedTags(Entity entity) => FindGraph(entity)?.Mocks.Tags ?? [];
+
+    /// <summary>Lets go of every parameter and tag held on the entity's character.</summary>
+    public void ClearMocks(Entity entity) => FindGraph(entity)?.ClearMocks();
+
+    public PoseGraphInstance? FindInstance(Entity entity) => FindGraph(entity)?.Instance;
 
     /// <summary>
     /// The skeleton the entity's character is posed on and the pose it was last skinned in, each joint in the model's space (its
@@ -192,6 +411,35 @@ public sealed class AnimationSystem : ISystem<GameTime>
         pose = default;
         return false;
     }
+
+    /// <summary>What the entity is as an interactable, as the game's interaction finds it, else its use point's kind; none for neither.</summary>
+    public Tag FindKind(Entity entity)
+    {
+        if (Services?.GetService(typeof(InteractionSystem)) is InteractionSystem interaction)
+        {
+            return interaction.GetKind(entity);
+        }
+
+        if (_world.IsAlive(entity) && _world.TryGet(entity, out UsePoint use))
+        {
+            return use.Kind;
+        }
+
+        return Tag.None;
+    }
+
+    private GraphCharacter? FindGraph(Entity entity)
+    {
+        if (_characters.TryGetValue(entity.Id, out Character? character) && character is GraphCharacter graph && graph.Entity == entity)
+        {
+            return graph;
+        }
+
+        return null;
+    }
+
+    /// <summary>The files the characters play, read and kept as the content gives them; null until there is content.</summary>
+    public AnimationLibrary? Library => FindLibrary();
 
     private AnimationLibrary? FindLibrary()
     {
@@ -230,9 +478,73 @@ public sealed class AnimationSystem : ISystem<GameTime>
         }
 
         bool hasParameters = _world.TryGet(entity, out AnimationParameters parameters);
-        character.Prepare(in animator, hasParameters, in parameters, in transform, seconds);
+        bool hasTargets = _world.TryGet(entity, out AnimationTargets targets);
+        character.StackMotions(animator.Motions, library);
+        if (_restores.Remove(entity.Id, out SavedAnimation? saved))
+        {
+            character.Restore(saved);
+            if (character.HasUnclaimed)
+            {
+                _unclaimed.Add((character, _frame));
+            }
+        }
+
+        character.Instance.OnScreen = Palette.WasSeen(entity.Id);
+        IReadOnlyList<Tag> owned = FindOwnedTags(entity);
+        character.Prepare(in animator, hasParameters, in parameters, owned, in transform, hasTargets, in targets, seconds);
+        if (character.Changed)
+        {
+            List<AnimationImpulse>? impulses = _impulses.GetValueOrDefault(entity.Id);
+            character.StartImpulses(impulses);
+            if (Ground?.Invoke() is { } ground)
+            {
+                Entity ignored = FindBody(entity);
+                character.FindGround(ground, ignored);
+            }
+        }
+
         WarnUnknownScopes(character, animator.Plays, library);
         Reserve(character);
+    }
+
+    /// <summary>The entity whose body a character's rays pass through: the one its body part is nested under, else its own.</summary>
+    private Entity FindBody(Entity entity)
+    {
+        if (_world.TryGet(entity, out NestedUnder nested) && _world.IsAlive(nested.Parent))
+        {
+            return nested.Parent;
+        }
+
+        return entity;
+    }
+
+    private void HandleImpulse(in AnimationImpulse impulse)
+    {
+        int id = impulse.Entity.Id;
+        if (!_impulses.TryGetValue(id, out List<AnimationImpulse>? pending))
+        {
+            pending = [];
+            _impulses.Add(id, pending);
+        }
+
+        pending.Add(impulse);
+    }
+
+    /// <summary>The tags granted to the character, by modifiers, outfits and abilities: its own, else those of the entity its body is nested under.</summary>
+    private IReadOnlyList<Tag> FindOwnedTags(Entity entity)
+    {
+        if (_world.TryGet(entity, out OwnedTags owned))
+        {
+            return owned.Tags;
+        }
+
+        Entity body = FindBody(entity);
+        if (body != entity && _world.TryGet(body, out OwnedTags placed))
+        {
+            return placed.Tags;
+        }
+
+        return [];
     }
 
     /// <summary>Warns, once for each setup and name, of a scope the animator plays into that its setup doesn't have.</summary>
@@ -279,7 +591,8 @@ public sealed class AnimationSystem : ISystem<GameTime>
         return made;
     }
 
-    // The entity's character, made again when its mesh, setup or skeleton or the library changed; null when it can't be made.
+    // The entity's character, made again when its mesh, setup, skeleton or character file or the library changed; null when it
+    // can't be made. The character file gives the setup and skeleton the animator leaves out, and its rig.
     private GraphCharacter? FindGraphCharacter(Entity entity, string mesh, in Animator animator, AnimationLibrary library)
     {
         if (_characters.TryGetValue(entity.Id, out Character? found)
@@ -288,17 +601,49 @@ public sealed class AnimationSystem : ISystem<GameTime>
             && character.Version == library.Version
             && ContentManager.PathComparer.Equals(character.Mesh, mesh)
             && ContentManager.PathComparer.Equals(character.SetupPath, animator.Setup)
-            && ContentManager.PathComparer.Equals(character.SkeletonPath, animator.Skeleton))
+            && ContentManager.PathComparer.Equals(character.SkeletonPath, animator.Skeleton)
+            && ContentManager.PathComparer.Equals(character.CharacterPath, animator.Character))
         {
             return character;
         }
 
-        if (mesh.Length == 0 || library.FindSetup(animator.Setup, animator.Skeleton, mesh) is not { } setup)
+        if (mesh.Length == 0)
         {
             return null;
         }
 
-        GraphCharacter made = new(entity, mesh, animator.Setup, animator.Skeleton, setup, library.Version);
+        CharacterFile? file = null;
+        if (animator.Character.Length > 0)
+        {
+            file = library.FindCharacter(animator.Character);
+        }
+
+        string setupPath = animator.Setup;
+        string skeletonPath = animator.Skeleton;
+        if (file is not null && setupPath.Length == 0)
+        {
+            setupPath = file.Setup;
+        }
+
+        if (file is not null && skeletonPath.Length == 0)
+        {
+            skeletonPath = file.Skeleton;
+        }
+
+        if (library.FindSetup(setupPath, skeletonPath, mesh) is not { } setup)
+        {
+            return null;
+        }
+
+        CharacterRig? rig = null;
+        if (file is not null)
+        {
+            rig = library.FindRig(animator.Character, file, setup);
+        }
+
+        IReadOnlyList<string> motions = file?.Motions ?? [];
+        _logic ??= new LogicSources(_world, FactsOrOwn, Bindings, Timelines);
+        GraphCharacter made = new(entity, mesh, in animator, setup, rig, motions, _logic, library.Version) { PlayedSetup = setupPath };
         _characters[entity.Id] = made;
         return made;
     }
@@ -319,6 +664,21 @@ public sealed class AnimationSystem : ISystem<GameTime>
         foreach (int entity in _gone)
         {
             _characters.Remove(entity);
+        }
+
+        // Impulses for an entity no animator poses go nowhere.
+        _unclaimedImpulses.Clear();
+        foreach (int entity in _impulses.Keys)
+        {
+            if (!_characters.ContainsKey(entity))
+            {
+                _unclaimedImpulses.Add(entity);
+            }
+        }
+
+        foreach (int entity in _unclaimedImpulses)
+        {
+            _impulses.Remove(entity);
         }
     }
 
@@ -366,12 +726,111 @@ public sealed class AnimationSystem : ISystem<GameTime>
             }
         }
 
+        CollectTimelines();
         Send();
+        ApplyTimelineEffects();
         PlaceSockets placeSockets = new(this);
         _world.InlineEntityQuery<PlaceSockets, SocketAttachment, Transform>(in Sockets, ref placeSockets);
+        PlaceAttachments();
     }
 
-    /// <summary>Moves the character by the root motion of what it played, in its own space and at its own size.</summary>
+    /// <summary>The character of the entity, posed or held, or null.</summary>
+    private Character? FindCharacter(Entity entity)
+    {
+        if (_characters.TryGetValue(entity.Id, out Character? character) && character.Entity == entity)
+        {
+            return character;
+        }
+
+        return null;
+    }
+
+    /// <summary>Gives back, a frame after a load, the scopes it left held for timelines that did not come back to claim them.</summary>
+    private void ReleaseUnclaimed()
+    {
+        for (int index = _unclaimed.Count - 1; index >= 0; index--)
+        {
+            (GraphCharacter character, int frame) = _unclaimed[index];
+            if (frame < _frame - 1)
+            {
+                character.ReleaseUnclaimed();
+                _unclaimed.RemoveAt(index);
+            }
+        }
+    }
+
+    /// <summary>Adds the events the timelines passed this frame to the characters' own, and sends the sounds they asked for.</summary>
+    private void CollectTimelines()
+    {
+        if (Events is null || _timelines is null)
+        {
+            return;
+        }
+
+        foreach (PassedTimelineEvent passed in _timelines.Passed)
+        {
+            _events.Add(new PendingEvent(passed.Event, _events.Count));
+        }
+
+        foreach (AnimationSound sound in _timelines.Sounds)
+        {
+            Events.Send(in sound);
+        }
+
+        foreach (TimelineUsedEvent used in _timelines.Used)
+        {
+            Events.Send(in used);
+        }
+    }
+
+    /// <summary>Applies the effects of the timelines' events passed this frame, the player acting on the lane's entity.</summary>
+    private void ApplyTimelineEffects()
+    {
+        if (_timelines is null)
+        {
+            return;
+        }
+
+        foreach (PassedTimelineEvent passed in _timelines.Passed)
+        {
+            List<Effect> effects = passed.Moment.Effects;
+            if (effects.Count == 0)
+            {
+                continue;
+            }
+
+            WorldEntityView instigator = new(_world, passed.Player);
+            WorldEntityView target = new(_world, passed.Event.Character);
+            ConditionContext context = new(FactsOrOwn) { Instigator = instigator, Target = target, Services = Services };
+            foreach (Effect effect in effects)
+            {
+                effect.Apply(context);
+            }
+        }
+    }
+
+    /// <summary>Puts what the timelines hang on characters' joints in place, as the characters were posed this frame.</summary>
+    private void PlaceAttachments()
+    {
+        if (_timelines is null)
+        {
+            return;
+        }
+
+        foreach (TimelineAttachment attachment in _timelines.Attachments)
+        {
+            if (_world.IsAlive(attachment.Item) && _world.Has<Transform>(attachment.Item))
+            {
+                ref Transform transform = ref _world.Get<Transform>(attachment.Item);
+                HangOn(attachment.Carrier, attachment.Socket, attachment.Offset, attachment.Rotation, ref transform);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Moves the character by the root motion of what it played, in its own space and at its own size, or hands it to what moves
+    /// the character, its own or its body's <see cref="RootMotionHandover"/>, which a mover takes on its next step.
+    /// </summary>
     private void Move(GraphCharacter character)
     {
         JointTransform motion = character.Instance.RootMotion;
@@ -380,9 +839,33 @@ public sealed class AnimationSystem : ISystem<GameTime>
             return;
         }
 
-        ref Transform transform = ref _world.Get<Transform>(character.Entity);
-        Vector3 scaled = motion.Translation * transform.Scale;
-        Vector3 moved = Vector3.Transform(scaled, transform.Rotation);
+        Entity entity = character.Entity;
+        ref Transform transform = ref _world.Get<Transform>(entity);
+        Vector3 scale = transform.Scale;
+        Quaternion facing = transform.Rotation;
+        Entity mover = entity;
+        if (!_world.Has<RootMotionHandover>(entity))
+        {
+            Entity body = FindBody(entity);
+            if (body != entity && _world.Has<RootMotionHandover>(body) && _world.TryGet(body, out Transform placed))
+            {
+                mover = body;
+                scale *= placed.Scale;
+                facing = placed.Rotation * facing;
+            }
+        }
+
+        Vector3 scaled = motion.Translation * scale;
+        Vector3 moved = Vector3.Transform(scaled, facing);
+        if (_world.Has<RootMotionHandover>(mover))
+        {
+            ref RootMotionHandover handover = ref _world.Get<RootMotionHandover>(mover);
+            Quaternion turn = facing * motion.Rotation * Quaternion.Conjugate(facing);
+            handover.Moved += moved;
+            handover.Turned = Quaternion.Normalize(turn * handover.Turned);
+            return;
+        }
+
         Quaternion turned = transform.Rotation * motion.Rotation;
         transform.Position += moved;
         transform.Rotation = Quaternion.Normalize(turned);
@@ -430,16 +913,21 @@ public sealed class AnimationSystem : ISystem<GameTime>
     private void Place(Entity entity, ref SocketAttachment socket, ref Transform transform)
     {
         Entity target = FindTarget(entity, in socket);
-        if (target == Entity.Null
-            || !_characters.TryGetValue(target.Id, out Character? character)
-            || character.Entity != target
+        HangOn(target, socket.Socket, socket.Offset, socket.Rotation, ref transform);
+    }
+
+    /// <summary>Puts a transform on the joint of the carrier's character as it was posed this frame, by an offset and a turn; one whose character wasn't posed stays.</summary>
+    private void HangOn(Entity carrierEntity, string socket, Vector3 offsetBy, Quaternion turnedBy, ref Transform transform)
+    {
+        if (carrierEntity == Entity.Null
+            || FindCharacter(carrierEntity) is not { } character
             || character.Frame != _frame
-            || !_world.TryGet(target, out Transform carrier))
+            || !_world.TryGet(carrierEntity, out Transform carrier))
         {
             return;
         }
 
-        int joint = character.Binding.Skeleton.Find(socket.Socket);
+        int joint = character.Binding.Skeleton.Find(socket);
         if (joint < 0)
         {
             return;
@@ -450,8 +938,8 @@ public sealed class AnimationSystem : ISystem<GameTime>
         Vector3 turned = Vector3.Transform(scaled, carrier.Rotation);
         Quaternion jointRotation = carrier.Rotation * placed.Rotation;
         Quaternion rotation = Quaternion.Normalize(jointRotation);
-        Vector3 offset = Vector3.Transform(socket.Offset, rotation);
-        Quaternion hung = rotation * socket.Rotation;
+        Vector3 offset = Vector3.Transform(offsetBy, rotation);
+        Quaternion hung = rotation * turnedBy;
         transform.Position = carrier.Position + turned + offset;
         transform.Rotation = Quaternion.Normalize(hung);
     }
@@ -489,7 +977,7 @@ public sealed class AnimationSystem : ISystem<GameTime>
             return Entity.Null;
         }
 
-        Entity target = FindNamed(name);
+        Entity target = FindNamedThisFrame(name);
         _targets[entity.Id] = target;
         if (target == Entity.Null)
         {
@@ -503,7 +991,7 @@ public sealed class AnimationSystem : ISystem<GameTime>
         return target;
     }
 
-    private Entity FindNamed(string name)
+    private Entity FindNamedThisFrame(string name)
     {
         if (!_named)
         {

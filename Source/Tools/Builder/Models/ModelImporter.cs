@@ -18,7 +18,11 @@ public sealed class ModelImporter : IAssetImporter
 {
     public string Name => "Model";
 
-    public int Version => 10;
+    /// <summary>The importer's own version, raised when what it bakes changes.</summary>
+    public const int OwnVersion = 10;
+
+    /// <summary>Its own version with the model's and rig's formats, so a change to either builds every model again.</summary>
+    public int Version => (OwnVersion * 10000) + (ModelFile.Version * 100) + RigFile.Version;
 
     public IReadOnlyList<string> Extensions { get; } = [".glb", ".gltf"];
 

@@ -7,6 +7,11 @@ public sealed partial class ViewportViewModel
     /// <summary>A left click without Alt, which the open mode takes.</summary>
     public void PointerPressed(Vector2 pixel, int width, int height)
     {
+        if (PressJoint(pixel, width, height))
+        {
+            return;
+        }
+
         if (!PressBuilding(pixel, width, height))
         {
             Mode.PointerPressed(pixel, width, height);
@@ -16,7 +21,7 @@ public sealed partial class ViewportViewModel
     /// <summary>A left click in the creator's mesh sets a pending tool where the mouse put it (Apply keeps it), else selects: Shift adds to the selection, Ctrl selects the loop through what is hit.</summary>
     public void PointerPressed(Vector2 pixel, int width, int height, bool additive, bool loop)
     {
-        if (PressBuilding(pixel, width, height) || MeshTools.Settle())
+        if (PressJoint(pixel, width, height) || PressBuilding(pixel, width, height) || MeshTools.Settle())
         {
             return;
         }
@@ -40,10 +45,15 @@ public sealed partial class ViewportViewModel
     public void PointerMoved(Vector2 pixel, int width, int height)
     {
         MeshTools.Point(pixel, width, height);
+        HoverCharacter(pixel, width, height);
         Mode.PointerMoved(pixel, width, height);
     }
 
-    public void PointerLeft() => Mode.PointerLeft();
+    public void PointerLeft()
+    {
+        UnhoverCharacter();
+        Mode.PointerLeft();
+    }
 
     public void PointerReleased() => Mode.PointerReleased();
 }

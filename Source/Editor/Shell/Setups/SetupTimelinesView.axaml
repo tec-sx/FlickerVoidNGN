@@ -1,0 +1,199 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:setuptimelines="using:FlickerVoid.Editor.Core.Setups.Timelines"
+             xmlns:animation="using:FlickerVoid.Engine.Animation.Timelines"
+             xmlns:kit="using:FlickerVoid.Editor.Core.Timelines"
+             xmlns:timelines="using:FlickerVoid.Editor.Controls.Timelines"
+             xmlns:controls="using:FlickerVoid.Editor.Controls"
+             xmlns:music="using:FlickerVoid.Editor.Music"
+             xmlns:shellsetups="using:FlickerVoid.Editor.Setups"
+             xmlns:shell="using:FlickerVoid.Editor"
+             x:Class="FlickerVoid.Editor.Setups.SetupTimelinesView"
+             x:DataType="setuptimelines:SetupTimelinesViewModel">
+  <!-- The Timelines view (board 12): the stage playing the timeline over the whole area, and under it the timelines open in tabs,
+       the transport, and the bindings over their lanes on the editor's timeline kit. -->
+  <UserControl.Styles>
+    <Style Selector="timelines|LaneHeader.lane /template/ TextBlock#PART_Title">
+      <Setter Property="FontWeight" Value="Normal" />
+    </Style>
+    <Style Selector="timelines|LaneHeader.binding">
+      <Setter Property="Background" Value="{StaticResource EditorRaisedLaneBrush}" />
+    </Style>
+    <Style Selector="timelines|LaneHeader.binding:compact /template/ DockPanel#PART_Body">
+      <Setter Property="Margin" Value="22,0,8,0" />
+    </Style>
+    <Style Selector="timelines|LaneHeader.binding /template/ PathIcon#PART_Icon">
+      <Setter Property="Foreground" Value="{StaticResource EditorMutedTextBrush}" />
+    </Style>
+    <Style Selector="timelines|LaneHeader.lane:compact /template/ DockPanel#PART_Body">
+      <Setter Property="Margin" Value="28,0,8,0" />
+    </Style>
+    <Style Selector="Button.fold">
+      <Setter Property="Width" Value="16" />
+      <Setter Property="Height" Value="16" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="3" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Foreground" Value="{StaticResource EditorHintBrush}" />
+    </Style>
+    <Style Selector="Button.fold PathIcon">
+      <Setter Property="Width" Value="10" />
+      <Setter Property="Height" Value="10" />
+    </Style>
+    <Style Selector="Button.fold:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource EditorHoverBrush}" />
+    </Style>
+    <Style Selector="ListBox.timelineTabs > ListBoxItem">
+      <Setter Property="Padding" Value="10,0" />
+    </Style>
+    <Style Selector="Ellipse.unsaved">
+      <Setter Property="Width" Value="6" />
+      <Setter Property="Height" Value="6" />
+      <Setter Property="Fill" Value="{StaticResource EditorAccentBrush}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+  </UserControl.Styles>
+  <Grid RowDefinitions="*,Auto">
+    <shellsetups:SetupTimelineStage x:Name="Stage" Shot="{Binding Shot}" ShowsBones="{Binding ShowsBones}" ShowsPlaces="{Binding ShowsPlaces}"
+                                    PicksJoint="{Binding IsPickingJoint}" />
+
+    <!-- The panel under the stage; the grip on its top line drags its height. -->
+    <Panel Grid.Row="1">
+      <Border x:Name="Bottom" Height="{Binding PanelHeight}" Background="{StaticResource EditorPanelBrush}" BorderBrush="{StaticResource EditorLineBrush}" BorderThickness="0,1,0,0">
+        <DockPanel>
+          <!-- The timelines open, the shown one marked, a dot on each with unsaved edits; the cross closes the shown one. -->
+          <Border DockPanel.Dock="Top" Classes="dockTabs">
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Classes="icon" Margin="0,0,6,0" Click="HandleCloseTabClick" ToolTip.Tip="Close" IsVisible="{Binding HasTimeline}">
+                <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Close}" />
+              </Button>
+              <timelines:ButtonGroup x:Name="Tabs" Classes="timelineTabs" ItemsSource="{Binding Tabs}" SelectedItem="{Binding ChosenTab}">
+                <timelines:ButtonGroup.ItemTemplate>
+                  <DataTemplate x:DataType="setuptimelines:TimelineTab">
+                    <StackPanel Classes="tabHeader" Background="Transparent" PointerReleased="HandleTabReleased">
+                      <PathIcon Data="{x:Static shell:LucideIcons.Table}" />
+                      <TextBlock Text="{Binding Name}" />
+                      <Ellipse Classes="unsaved" IsVisible="{Binding IsUnsaved}" />
+                    </StackPanel>
+                  </DataTemplate>
+                </timelines:ButtonGroup.ItemTemplate>
+              </timelines:ButtonGroup>
+            </DockPanel>
+          </Border>
+
+          <timelines:Transport DockPanel.Dock="Top" Source="{Binding}" StartCommand="{Binding ToStartCommand}">
+            <timelines:Transport.Fields>
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Border Classes="transportField">
+                  <StackPanel>
+                    <TextBlock Classes="name" Text="Speed" />
+                    <ComboBox ItemsSource="{Binding Speeds}" SelectedItem="{Binding Speed}">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="x:Double">
+                          <TextBlock Text="{Binding StringFormat={}{0:0.00} ×}" />
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+                  </StackPanel>
+                </Border>
+                <Border Classes="transportField">
+                  <StackPanel>
+                    <TextBlock Classes="name" Text="Snap" />
+                    <ComboBox ItemsSource="{Binding Snaps}" SelectedItem="{Binding Snap}" />
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+            </timelines:Transport.Fields>
+            <timelines:Transport.Tools>
+              <StackPanel Orientation="Horizontal" Spacing="2">
+                <Button Classes="quiet" Click="HandleAddClipClick" IsEnabled="{Binding HasTimeline}">
+                  <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" /><TextBlock Text="Clip" /></StackPanel>
+                </Button>
+                <Button Classes="quiet" IsEnabled="{Binding HasTimeline}">
+                  <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" /><TextBlock Text="Lane" /></StackPanel>
+                  <Button.Flyout>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                      <MenuItem Header="Clip" Tag="{x:Static animation:TimelineLaneKind.Play}" Click="HandleAddLaneClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Film}" /></MenuItem.Icon></MenuItem>
+                      <MenuItem Header="Warp" Tag="{x:Static animation:TimelineLaneKind.Warp}" Click="HandleAddLaneClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Crosshair}" /></MenuItem.Icon></MenuItem>
+                      <MenuItem Header="Look" Tag="{x:Static animation:TimelineLaneKind.Look}" Click="HandleAddLaneClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Look}" /></MenuItem.Icon></MenuItem>
+                      <MenuItem Header="Reach" Tag="{x:Static animation:TimelineLaneKind.Reach}" Click="HandleAddLaneClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Hand}" /></MenuItem.Icon></MenuItem>
+                      <MenuItem Header="Attach" Tag="{x:Static animation:TimelineLaneKind.Attach}" Click="HandleAddLaneClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Pin}" /></MenuItem.Icon></MenuItem>
+                      <MenuItem Header="Sound" Tag="{x:Static animation:TimelineLaneKind.Sound}" Click="HandleAddLaneClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Volume}" /></MenuItem.Icon></MenuItem>
+                      <MenuItem Header="Events" Tag="{x:Static animation:TimelineLaneKind.Events}" Click="HandleAddLaneClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Flag}" /></MenuItem.Icon></MenuItem>
+                    </MenuFlyout>
+                  </Button.Flyout>
+                </Button>
+                <Button Classes="quiet" Click="HandleAddBindingClick" IsEnabled="{Binding HasTimeline}">
+                  <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" /><TextBlock Text="Binding" /></StackPanel>
+                </Button>
+                <Border Classes="vsep" />
+                <ToggleButton x:Name="TallToggle" Classes="viewportIcon" Click="HandleTallClick" ToolTip.Tip="Taller">
+                  <PathIcon Data="{x:Static shell:LucideIcons.Maximize}" />
+                </ToggleButton>
+              </StackPanel>
+            </timelines:Transport.Tools>
+          </timelines:Transport>
+
+          <Grid ColumnDefinitions="220,*" RowDefinitions="Auto,*">
+            <!-- The timeline's name and its unit over the headers. -->
+            <Border Grid.Row="0" Grid.Column="0" Padding="10,0" Background="{StaticResource EditorPanelBrush}" BorderBrush="{StaticResource EditorLineBrush}" BorderThickness="0,0,1,1">
+              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <PathIcon Classes="small faint" Data="{x:Static shell:LucideIcons.Table}" />
+                <TextBlock Text="{Binding Chosen}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Timeline.Scale.Unit}" Classes="faint small" VerticalAlignment="Center" />
+              </StackPanel>
+            </Border>
+            <timelines:TimeRuler x:Name="Ruler" Grid.Row="0" Grid.Column="1" Timeline="{Binding Timeline}" />
+            <ScrollViewer x:Name="LanesScroll" Grid.Row="1" Grid.ColumnSpan="2" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+              <Grid ColumnDefinitions="220,*">
+                <ItemsControl x:Name="Headers" Grid.Column="0" ItemsSource="{Binding Rows}" Background="{StaticResource EditorPanelBrush}" VerticalAlignment="Top">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="setuptimelines:TimelineHeaderRow">
+                      <Panel>
+                        <timelines:LaneHeader Classes="binding" Height="{Binding Height}" IsVisible="{Binding IsBinding}" Title="{Binding Title}" IsSelected="{Binding IsSelected}"
+                                              Icon="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" Tint="{Binding Tint, Converter={x:Static music:LayerTint.BrushByKey}}"
+                                              Tapped="HandleHeaderTapped">
+                          <timelines:LaneHeader.Buttons>
+                            <TextBlock Text="{Binding Note}" Classes="faint" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="110" />
+                          </timelines:LaneHeader.Buttons>
+                        </timelines:LaneHeader>
+                        <Button Classes="fold" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="7,0,0,0" IsVisible="{Binding IsBinding}"
+                                Click="HandleFoldClick" ToolTip.Tip="Fold">
+                          <Panel>
+                            <PathIcon Data="{x:Static shell:LucideIcons.Expand}" IsVisible="{Binding !IsFolded}" />
+                            <PathIcon Data="{x:Static shell:LucideIcons.Next}" IsVisible="{Binding IsFolded}" />
+                          </Panel>
+                        </Button>
+                        <timelines:LaneHeader Classes="lane" Height="{Binding Height}" IsVisible="{Binding IsLane}" Title="{Binding Title}" IsSelected="{Binding IsSelected}"
+                                              Icon="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" Tint="{Binding Tint, Converter={x:Static music:LayerTint.BrushByKey}}"
+                                              Tapped="HandleHeaderTapped">
+                          <timelines:LaneHeader.Buttons>
+                            <TextBlock Text="{Binding Note}" Classes="faint small" VerticalAlignment="Center" />
+                          </timelines:LaneHeader.Buttons>
+                          <timelines:LaneHeader.ContextFlyout>
+                            <MenuFlyout Opening="HandleLaneMenuOpening">
+                              <MenuItem Header="Add clip" Click="HandleAddClipClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Add}" /></MenuItem.Icon></MenuItem>
+                              <MenuItem Header="Add Use event" Click="HandleAddUseClick" ToolTip.Tip="Add Use event"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Hand}" /></MenuItem.Icon></MenuItem>
+                              <MenuItem x:Name="ScopeItem" Header="Scope" />
+                              <Separator />
+                              <MenuItem Header="Delete lane" Classes="warning" Click="HandleDeleteLaneClick"><MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Delete}" /></MenuItem.Icon></MenuItem>
+                            </MenuFlyout>
+                          </timelines:LaneHeader.ContextFlyout>
+                        </timelines:LaneHeader>
+                      </Panel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <timelines:TimelineLanes x:Name="Lanes" Grid.Column="1" Timeline="{Binding Timeline}" VerticalAlignment="Top" />
+              </Grid>
+            </ScrollViewer>
+            <timelines:TimelineOverlay Grid.Row="1" Grid.Column="1" Timeline="{Binding Timeline}" />
+          </Grid>
+        </DockPanel>
+      </Border>
+      <controls:HeightGrip Value="{Binding PanelHeight}" Minimum="160" Height="5" VerticalAlignment="Top"><Border /></controls:HeightGrip>
+    </Panel>
+  </Grid>
+</UserControl>

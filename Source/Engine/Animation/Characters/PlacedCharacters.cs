@@ -16,8 +16,8 @@ namespace FlickerVoid.Engine.Animation.Characters;
 
 /// <summary>
 /// Spawns the body of each placed character as its entity attaches, in the editor and the game: a part drawing the mesh its file
-/// (or what it extends) names, playing the mesh's own takes; and brings it in line when a character file changes. A frame system
-/// for its lifetime.
+/// (or what it extends) names, playing the mesh's own takes, through the file's setup and its procedural set-up when it names
+/// one; and brings it in line when a character file changes. A frame system for its lifetime.
 /// </summary>
 internal sealed class PlacedCharacters : BaseSystem<World, GameTime>
 {
@@ -60,11 +60,13 @@ internal sealed class PlacedCharacters : BaseSystem<World, GameTime>
 
         Watch(content);
         string body;
+        string setup;
         try
         {
             CharacterFiles files = new(content);
             CharacterFile file = files.Read(path);
             body = file.FindBody();
+            setup = file.Setup;
         }
         catch (Exception exception) when (exception is InvalidDataException or IOException or JsonException)
         {
@@ -78,8 +80,16 @@ internal sealed class PlacedCharacters : BaseSystem<World, GameTime>
         }
 
         MeshRenderer renderer = new() { Mesh = body };
-        PartData part = new PartData(BodyPart, new Transform()).With(renderer).With(new MeshAnimator());
-        return [part];
+        PartData drawn = new PartData(BodyPart, new Transform()).With(renderer);
+        if (setup.Length == 0)
+        {
+            PartData taking = drawn.With(new MeshAnimator());
+            return [taking];
+        }
+
+        Animator animator = new() { Character = path, Plays = { [Animator.FullBody] = body } };
+        PartData animated = drawn.With(animator);
+        return [animated];
     }
 
     private void Watch(IContentManager content)

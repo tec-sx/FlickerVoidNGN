@@ -1,10 +1,13 @@
 using System.Numerics;
+using System.Text.Json;
 
 using Arch.Core;
 
 using FlickerVoid.Editor.Core.Scenes;
+using FlickerVoid.Engine.Animation.Characters;
 using FlickerVoid.Engine.Animation.Clips;
 using FlickerVoid.Engine.Animation.Compression;
+using FlickerVoid.Engine.Animation.Serialization;
 using FlickerVoid.Engine.Animation.Skeletons;
 
 using FlickerVoid.Engine.Runtime.Content;
@@ -20,6 +23,13 @@ internal sealed class EditorSceneTestsBuilder : IDisposable
 {
     /// <summary>A model whose rig has a root and a bone a metre above it, which its Slide take moves a metre along X over a second.</summary>
     public const string Slider = "Slider.glb";
+
+    /// <summary>A model whose rig reaches with one arm (<see cref="WithReacher"/>).</summary>
+    public const string Reacher = "Reacher.glb";
+
+    public const string ReacherCharacter = "Reacher.fvcharacter";
+
+    public const string ReacherLimb = "Arm";
 
     private readonly string _contentFolder;
 
@@ -77,6 +87,39 @@ internal sealed class EditorSceneTestsBuilder : IDisposable
         using FileStream stream = File.Create(path);
         RigFile.Write(rig, stream);
         return this;
+    }
+
+    /// <summary>
+    /// Writes <see cref="Reacher"/>'s rig, as the content build would, and its character file (<see cref="ReacherCharacter"/>): a root,
+    /// a shoulder 1.2 m up and 0.2 m to its left, an elbow and a hand each 0.3 m below, the shoulder to the hand its limb
+    /// <see cref="ReacherLimb"/>, 0.6 m long; no takes.
+    /// </summary>
+    public EditorSceneTestsBuilder WithReacher()
+    {
+        string[] joints = ["root", "shoulder", "elbow", "hand"];
+        int[] parents = [-1, 0, 1, 2];
+        JointTransform below = JointTransform.Identity with { Translation = new Vector3(0, -0.3f, 0) };
+        JointTransform shoulder = JointTransform.Identity with { Translation = new Vector3(0.2f, 1.2f, 0) };
+        JointTransform[] rest = [JointTransform.Identity, shoulder, below, below];
+        JointTransform[] inverseBinds = new JointTransform[joints.Length];
+        Vector3 at = Vector3.Zero;
+        for (int joint = 0; joint < joints.Length; joint++)
+        {
+            at += rest[joint].Translation;
+            inverseBinds[joint] = JointTransform.Identity with { Translation = -at };
+        }
+
+        Rig rig = new() { Names = joints, Parents = parents, Rest = rest, InverseBinds = inverseBinds, Radii = [0, 0.1f, 0.1f, 0.1f] };
+        string path = Path.Combine(_contentFolder, Rig.GetPath(Reacher));
+        using (FileStream stream = File.Create(path))
+        {
+            RigFile.Write(rig, stream);
+        }
+
+        CharacterFile character = new();
+        character.Ik.Limbs[ReacherLimb] = new CharacterLimb { Root = "shoulder", End = "hand" };
+        string json = JsonSerializer.Serialize(character, AnimationJsonContext.Default.CharacterFile);
+        return WithFile(ReacherCharacter, json);
     }
 
     /// <summary>Opens the scene file and returns its first entity.</summary>

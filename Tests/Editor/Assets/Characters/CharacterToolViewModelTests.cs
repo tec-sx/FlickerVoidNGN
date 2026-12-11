@@ -1,3 +1,4 @@
+using FlickerVoid.Editor.Assets;
 using FlickerVoid.Editor.Assets.Characters;
 using FlickerVoid.Engine.Rendering.Meshes;
 
@@ -24,6 +25,37 @@ public sealed class CharacterToolViewModelTests : IDisposable
             CharacterCategory.Files);
         tool.Category.Should().Be(CharacterCategory.Files);
         tool.Name.Should().Be("Hero");
+    }
+
+    [Fact]
+    public void ThePanelIsTitledByItsCategoryOrByThePartShown()
+    {
+        CharacterToolViewModel tool = _builder.WithHumanoidAndHero().OpenTool(Hero);
+        tool.Category = CharacterCategory.Ik;
+        string ik = tool.PanelTitle;
+        tool.Category = CharacterCategory.Lods;
+        string lods = tool.PanelTitle;
+
+        tool.Parts.AddSocketCommand.Execute(null);
+
+        ik.Should().Be("IK");
+        lods.Should().Be("LODs");
+        tool.PanelTitle.Should().Be("Socket");
+    }
+
+    [Fact]
+    public void TheHeaderNamesTheCharacterWhatItExtendsAndItsJoints()
+    {
+        _builder.WithHumanoidAndHero().WithFile("Characters/Fox.fvcharacter", """{ "$format": 1, "parts": { "Body": { "kind": "Skin", "mesh": "Characters/Fox.glb" } } }""")
+            .WithRig("Characters/Fox.glb", ["b_Root", "b_Hip", "b_Tail"], [-1, 0, 1]);
+
+        CharacterToolViewModel hero = _builder.OpenTool(Hero);
+        CharacterToolViewModel fox = _builder.OpenTool("Characters/Fox.fvcharacter");
+
+        hero.Subtitle.Should().Be("extends Humanoid.fvcharacter");
+        hero.JointCount.Should().Be($"{hero.JointNames.Count} joints");
+        fox.Subtitle.Should().Be("Characters/Fox.fvcharacter");
+        fox.JointCount.Should().Be("3 joints");
     }
 
     [Fact]
@@ -59,6 +91,48 @@ public sealed class CharacterToolViewModelTests : IDisposable
     }
 
     [Fact]
+    public void ARigItCannotReadSaysWhyInsteadOfShowingNoJoints()
+    {
+        _builder.WithFile("Characters/Fox.fvcharacter", """{ "$format": 1, "parts": { "Body": { "kind": "Skin", "mesh": "Characters/Fox.glb" } } }""")
+            .WithOldRig("Characters/Fox.glb");
+
+        CharacterToolViewModel tool = _builder.OpenTool("Characters/Fox.fvcharacter");
+
+        tool.RigProblem.Should().StartWith("Characters/Fox.fvrig: The rig is version").And.Contain("Build the content again");
+        tool.HasRigProblem.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ARigItReadsHasNoProblem()
+    {
+        _builder.WithFile("Characters/Fox.fvcharacter", """{ "$format": 1, "parts": { "Body": { "kind": "Skin", "mesh": "Characters/Fox.glb" } } }""")
+            .WithRig("Characters/Fox.glb", ["b_Root"], [-1]);
+
+        CharacterToolViewModel tool = _builder.OpenTool("Characters/Fox.fvcharacter");
+
+        tool.RigProblem.Should().BeEmpty();
+        tool.HasRigProblem.Should().BeFalse();
+    }
+
+    [Fact]
+    public void ACharacterNamingNoSkeletonOffersTheJointsOfItsBodysRigOrOfTheSkeletonTheRigNames()
+    {
+        _builder.WithFile("Characters/Fox.fvcharacter", """{ "$format": 1, "parts": { "Body": { "kind": "Skin", "mesh": "Characters/Fox.glb" } } }""")
+            .WithRig("Characters/Fox.glb", ["b_Root", "b_Hip", "b_Tail"], [-1, 0, 1]);
+
+        CharacterToolViewModel tool = _builder.OpenTool("Characters/Fox.fvcharacter");
+
+        tool.JointNames.Should().Equal("b_Root", "b_Hip", "b_Tail");
+        tool.JointPicker.Rows.Select(static row => row.Name).Should().Equal("b_Root", "b_Hip", "b_Tail");
+        tool.JointPicker.Rows[2].Note.Should().Be("b_Hip");
+
+        _builder.WithRig("Characters/Fox.glb", ["b_Root"], [-1], "Engine/Animation/Humanoid.fvskeleton");
+        CharacterToolViewModel posed = _builder.OpenTool("Characters/Fox.fvcharacter");
+
+        posed.JointNames.Should().Contain("pelvis");
+    }
+
+    [Fact]
     public void TheExplorerListsTheClipsByFolderAndChoosingOnePlaysItsTake()
     {
         CharacterToolViewModel tool = _builder.WithHumanoidAndHero().WithHeroClips().OpenTool(Hero);
@@ -88,6 +162,26 @@ public sealed class CharacterToolViewModelTests : IDisposable
         tool.ClipDock.Should().BeNull();
         tool.Explorer.Selected = tool.Explorer.Items.Single(static item => item.Name == "Walk");
         tool.BlendSpace.Should().BeNull();
+        tool.Clip!.Name.Should().Be("Walk");
+    }
+
+    [Fact]
+    public void ChoosingASetupOpensItsMachineInPlaceOfTheBlendSpaceAndAClipClosesIt()
+    {
+        CharacterToolViewModel tool = _builder.WithHumanoidAndHero().WithHeroClips()
+            .WithFile("Animations/Hero/Hero.fvanim", """{ "machines": {} }""").OpenTool(Hero);
+        tool.Explorer.Selected = tool.Explorer.Items.Single(static item => item.Name == "Move");
+        CharacterExplorerItem setup = tool.Explorer.Items.Single(static item => item.Name == "Hero");
+
+        tool.Explorer.Selected = setup;
+        string? opened = tool.SetupPath;
+        bool blendSpace = tool.BlendSpace is not null;
+        tool.Explorer.Selected = tool.Explorer.Items.Single(static item => item.Name == "Walk");
+
+        setup.Icon.Should().Be(AssetTypes.AnimationSetup.Icon);
+        opened.Should().Be("Animations/Hero/Hero.fvanim");
+        blendSpace.Should().BeFalse();
+        tool.SetupPath.Should().BeNull();
         tool.Clip!.Name.Should().Be("Walk");
     }
 

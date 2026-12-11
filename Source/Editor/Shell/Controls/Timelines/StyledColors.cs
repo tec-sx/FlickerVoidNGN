@@ -15,7 +15,8 @@ public readonly record struct StyledColors(
     Color Hint,
     Color Accent,
     Color AccentInk,
-    Color Ink)
+    Color Ink,
+    Color Warning)
 {
     public static StyledColors Read(StyledElement element)
     {
@@ -30,7 +31,8 @@ public readonly record struct StyledColors(
             ThemeColors.Find(element, "EditorHintBrush"),
             ThemeColors.Find(element, "EditorAccentBrush"),
             ThemeColors.Find(element, "EditorAccentInkBrush"),
-            ThemeColors.Find(element, "EditorCueInk"));
+            ThemeColors.Find(element, "EditorCueInk"),
+            ThemeColors.Find(element, "EditorWarningBrush"));
     }
 
     public StyledColors WithTint(Color tint) => this with { Tint = tint };

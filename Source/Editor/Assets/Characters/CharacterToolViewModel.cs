@@ -8,6 +8,7 @@ using FlickerVoid.Editor.Assets.BlendSpaces;
 using FlickerVoid.Editor.Assets.Clips;
 using FlickerVoid.Engine.Animation.BlendSpaces;
 using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.Engine.Animation.Graphs;
 using FlickerVoid.Engine.Animation.Serialization;
 using FlickerVoid.Engine.Animation.Skeletons;
 
@@ -35,6 +36,7 @@ public sealed partial class CharacterToolViewModel : ObservableObject, IDisposab
         Lods = new CharacterLodsViewModel(document, () => _skeleton);
         Ik = new CharacterIkViewModel(document);
         Jiggle = new CharacterJiggleViewModel(document);
+        Nodes = new CharacterSetupNodes(document, Ik, Jiggle);
         JointPicker = new JointPickerViewModel(() => _skeleton);
         Parts = new CharacterPartsViewModel(document);
         Parts.PropertyChanged += HandlePartsChanged;
@@ -80,12 +82,52 @@ public sealed partial class CharacterToolViewModel : ObservableObject, IDisposab
     /// <summary>The character's name, as the explorer's heading shows it: Protagonist.</summary>
     public string Name { get; }
 
+    /// <summary>Under the name in the tab's header: the file it extends, else its own path.</summary>
+    public string Subtitle
+    {
+        get
+        {
+            string extends = Document.Extends ?? "";
+            if (extends.Length > 0)
+            {
+                return $"extends {System.IO.Path.GetFileName(extends)}";
+            }
+
+            return Document.Path;
+        }
+    }
+
+    /// <summary>Beside the name in the tab's header: how many joints the character is posed with.</summary>
+    public string JointCount => $"{JointNames.Count} joints";
+
+    /// <summary>Why the body's rig could not be read, such as one an older engine baked; empty when it was read or there is none.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRigProblem))]
+    public partial string RigProblem { get; private set; } = "";
+
+    public bool HasRigProblem => RigProblem.Length > 0;
+
     public IReadOnlyList<CharacterCategory> Categories { get; } = Enum.GetValues<CharacterCategory>();
 
     /// <summary>The category whose cards the tab shows; null while a part's card shows in their place.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsFiles), nameof(IsSkinning), nameof(IsImpulses), nameof(IsBounds), nameof(IsLods), nameof(IsIk), nameof(IsJiggle))]
+    [NotifyPropertyChangedFor(nameof(PanelTitle))]
     public partial CharacterCategory? Category { get; set; } = CharacterCategory.Files;
+
+    /// <summary>Over the panel: the category's name, or Part or Socket while one's card shows.</summary>
+    public string PanelTitle
+    {
+        get
+        {
+            if (Parts.Selected is { } part)
+            {
+                return part.IsSocket ? "Socket" : "Part";
+            }
+
+            return Category is { } category ? CharacterCategoryNames.Find(category) : "";
+        }
+    }
 
     /// <summary>Whether the tab shows the chosen part's or socket's card in place of a category's.</summary>
     public bool ShowsPart => Parts.Selected is not null;
@@ -118,6 +160,9 @@ public sealed partial class CharacterToolViewModel : ObservableObject, IDisposab
 
     public CharacterJiggleViewModel Jiggle { get; }
 
+    /// <summary>The nodes of the setup played beside the tool, by the section each reads.</summary>
+    public CharacterSetupNodes Nodes { get; }
+
     public CharacterPartsViewModel Parts { get; }
 
     /// <summary>The clip picker every clip field of the tool opens.</summary>
@@ -147,6 +192,7 @@ public sealed partial class CharacterToolViewModel : ObservableObject, IDisposab
 
     /// <summary>The joints of the character's skeleton, which the joint lists offer; empty when it can't be read.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(JointCount))]
     public partial IReadOnlyList<string> JointNames { get; private set; } = [];
 
     /// <summary>The Clip tab over the clip chosen in the explorer, or null.</summary>
@@ -158,6 +204,10 @@ public sealed partial class CharacterToolViewModel : ObservableObject, IDisposab
     public partial BlendSpaceToolViewModel? BlendSpace { get; private set; }
 
     partial void OnBlendSpaceChanged(BlendSpaceToolViewModel? oldValue, BlendSpaceToolViewModel? newValue) => oldValue?.Dispose();
+
+    /// <summary>The setup chosen in the explorer, whose machine the editor shows beside the character playing it; null for none.</summary>
+    [ObservableProperty]
+    public partial string? SetupPath { get; private set; }
 
     /// <summary>Lets go of the blend space view open in the tool.</summary>
     public void Dispose() => BlendSpace = null;
@@ -186,7 +236,7 @@ public sealed partial class CharacterToolViewModel : ObservableObject, IDisposab
 
     private void Refresh()
     {
-        _skeleton = ReadSkeleton(Document.File.Skeleton);
+        _skeleton = FindSkeleton();
         // Kept while the skeleton names the same joints, so the lists offering them keep their choices.
         List<string> names = [.. _skeleton?.Joints.Select(static joint => joint.Name) ?? []];
         if (!names.SequenceEqual(JointNames))
@@ -194,6 +244,7 @@ public sealed partial class CharacterToolViewModel : ObservableObject, IDisposab
             JointNames = names;
         }
         Joints = ListJoints(_skeleton);
+        OnPropertyChanged(nameof(Subtitle));
         JointPicker.Refresh();
         Files.Refresh();
         Skinning.Refresh();
@@ -230,6 +281,7 @@ public sealed partial class CharacterToolViewModel : ObservableObject, IDisposab
         }
 
         OnPropertyChanged(nameof(ShowsPart));
+        OnPropertyChanged(nameof(PanelTitle));
     }
 
     private void HandleExplorerChanged(object? sender, PropertyChangedEventArgs e)
@@ -246,7 +298,18 @@ public sealed partial class CharacterToolViewModel : ObservableObject, IDisposab
 
         if (item.Path.EndsWith(BlendSpaceFile.Extension, StringComparison.OrdinalIgnoreCase))
         {
+            SetupPath = null;
             OpenBlendSpace(item.Path);
+            return;
+        }
+
+        if (item.Path.EndsWith(PoseGraphFile.Extension, StringComparison.OrdinalIgnoreCase))
+        {
+            Clip = null;
+            ClipDock = null;
+            BlendSpace = null;
+            ClipProblem = "";
+            SetupPath = item.Path;
             return;
         }
 
@@ -255,6 +318,7 @@ public sealed partial class CharacterToolViewModel : ObservableObject, IDisposab
             return;
         }
 
+        SetupPath = null;
         BlendSpace = null;
         PlayingClip = item.Path;
         _chosenTake = ReadTake(item.Path);
@@ -313,6 +377,77 @@ public sealed partial class CharacterToolViewModel : ObservableObject, IDisposab
         }
 
         return joints;
+    }
+
+    /// <summary>The skeleton the character is posed on: the one it names, else the one its body's import settings name, else one made from the body's rig.</summary>
+    private SkeletonFile? FindSkeleton()
+    {
+        RigProblem = "";
+        string named = Document.File.Skeleton;
+        if (named.Length > 0)
+        {
+            return ReadSkeleton(named);
+        }
+
+        string body = Document.File.FindBody();
+        if (body.Length == 0 || ReadRig(body) is not { } rig)
+        {
+            return null;
+        }
+
+        if (rig.Skeleton.Length > 0)
+        {
+            return ReadSkeleton(rig.Skeleton);
+        }
+
+        return MakeSkeleton(rig);
+    }
+
+    private Rig? ReadRig(string model)
+    {
+        string path = Rig.GetPath(model);
+        string fullPath = _content.GetFullPath(path);
+        if (!File.Exists(fullPath))
+        {
+            return null;
+        }
+
+        try
+        {
+            using FileStream stream = File.OpenRead(fullPath);
+            return RigFile.Read(stream);
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or EndOfStreamException)
+        {
+            RigProblem = $"{path}: {exception.Message}";
+            return null;
+        }
+    }
+
+    private static SkeletonFile MakeSkeleton(Rig rig)
+    {
+        SkeletonFile skeleton = new();
+        for (int joint = 0; joint < rig.JointCount; joint++)
+        {
+            int parent = rig.Parents[joint];
+            JointTransform rest = rig.Rest[joint];
+            string? parentName = null;
+            if (parent >= 0)
+            {
+                parentName = rig.Names[parent];
+            }
+
+            skeleton.Joints.Add(new SkeletonFileJoint
+            {
+                Name = rig.Names[joint],
+                Parent = parentName,
+                Rotation = rest.Rotation,
+                Translation = rest.Translation,
+                Scale = rest.Scale,
+            });
+        }
+
+        return skeleton;
     }
 
     private SkeletonFile? ReadSkeleton(string skeleton)

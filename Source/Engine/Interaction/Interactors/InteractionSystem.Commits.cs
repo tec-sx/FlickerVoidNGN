@@ -315,6 +315,43 @@ public sealed partial class InteractionSystem
         return offset.Length() <= reaching.Reach;
     }
 
+    /// <summary>
+    /// What the entity is, as a kind of interactable: its <see cref="UsePoint.Kind"/> when it names one, else its definition's kind,
+    /// read as activation reads it when it is not active (as in the editor's level); none for an entity that is not interactable.
+    /// </summary>
+    public Tag GetKind(Entity entity)
+    {
+        if (!World.IsAlive(entity))
+        {
+            return Tag.None;
+        }
+
+        if (World.TryGet(entity, out UsePoint use) && use.Kind.IsValid)
+        {
+            return use.Kind;
+        }
+
+        if (World.TryGet(entity, out ActiveInteractable active) && active.Definition is not null)
+        {
+            return active.Definition.Kind;
+        }
+
+        if (!World.TryGet(entity, out Interactable interactable) || interactable.Definition.Length == 0 || FindData() is not { } data)
+        {
+            return Tag.None;
+        }
+
+        try
+        {
+            InteractableDefinition definition = data.Load<InteractableDefinition>(interactable.Definition);
+            return definition.Kind;
+        }
+        catch (Exception exception) when (exception is InvalidDataException or IOException)
+        {
+            return Tag.None;
+        }
+    }
+
     /// <summary>Where the entity is used, in the world: its <see cref="UsePoint"/> when it has one, else where it stands.</summary>
     public static Vector3 GetUsePoint(World world, Entity target)
     {

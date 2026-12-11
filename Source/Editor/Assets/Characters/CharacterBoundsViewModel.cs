@@ -2,14 +2,27 @@ using System.Numerics;
 using System.Text.Json.Nodes;
 
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 
 namespace FlickerVoid.Editor.Assets.Characters;
 
 /// <summary>The Character tab's Bounds (board 5): the joints the bounds hold and how far past them they reach.</summary>
 public sealed partial class CharacterBoundsViewModel(CharacterDocument document) : ObservableObject
 {
-    public IReadOnlyList<string> Include => document.File.Bounds.Include;
+    /// <summary>The joints the bounds hold, as their field sets them.</summary>
+    public IReadOnlyList<string> Include
+    {
+        get => document.File.Bounds.Include;
+        set
+        {
+            if (value.SequenceEqual(Include))
+            {
+                return;
+            }
+
+            JsonArray array = [.. value.Select(static joint => (JsonNode)joint)];
+            document.Edit(own => CharacterJson.Child(own, "bounds")["include"] = array);
+        }
+    }
 
     public float ExtendX
     {
@@ -30,39 +43,6 @@ public sealed partial class CharacterBoundsViewModel(CharacterDocument document)
     }
 
     public void Refresh() => OnPropertyChanged(string.Empty);
-
-    /// <summary>Adds the joint to those the bounds hold; one already held is left.</summary>
-    public void AddJoint(string joint)
-    {
-        if (Include.Contains(joint))
-        {
-            return;
-        }
-
-        List<string> joints = [.. Include, joint];
-        WriteInclude(joints);
-    }
-
-    [RelayCommand]
-    private void RemoveJoint(string joint)
-    {
-        List<string> joints = [.. Include];
-        if (joints.Remove(joint))
-        {
-            WriteInclude(joints);
-        }
-    }
-
-    private void WriteInclude(List<string> joints)
-    {
-        JsonArray array = [];
-        foreach (string joint in joints)
-        {
-            array.Add(joint);
-        }
-
-        document.Edit(own => CharacterJson.Child(own, "bounds")["include"] = array);
-    }
 
     private void SetExtend(Vector3 extend)
     {

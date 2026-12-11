@@ -306,15 +306,7 @@ public sealed class ContentCheck
         Type type = asset.GetType();
         JsonTypeInfo typeInfo = _game.Data.Options.GetTypeInfo(type);
         CheckFiles(typeInfo, file, "");
-        if (asset is ICheckedContent checkedAsset)
-        {
-            List<string> problems = [];
-            checkedAsset.Check(problems);
-            foreach (string problem in problems)
-            {
-                Report(problem);
-            }
-        }
+        CheckItself(asset);
     }
 
     private void CheckTable()
@@ -350,12 +342,29 @@ public sealed class ContentCheck
 
     private void CheckValue(JsonTypeInfo typeInfo)
     {
-        if (Parse() is not { } file || Read(file, typeInfo, null) is null)
+        if (Parse() is not { } file || Read(file, typeInfo, null) is not { } value)
         {
             return;
         }
 
         CheckFiles(typeInfo, file, "");
+        CheckItself(value);
+    }
+
+    /// <summary>Reports the mistakes a value that checks itself finds in itself.</summary>
+    private void CheckItself(object value)
+    {
+        if (value is not ICheckedContent checkedValue)
+        {
+            return;
+        }
+
+        List<string> problems = [];
+        checkedValue.Check(problems);
+        foreach (string problem in problems)
+        {
+            Report(problem);
+        }
     }
 
     private void CheckStrings()

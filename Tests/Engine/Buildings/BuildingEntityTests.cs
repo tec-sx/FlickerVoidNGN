@@ -121,6 +121,64 @@ public sealed class BuildingEntityTests : IDisposable
     }
 
     [Fact]
+    public void ASpawnedDoorIsADoorWithAFaceASpanAndASweep()
+    {
+        BuildingFile building = BuildingFileTestsBuilder.WithStoreys(1, cellar: false);
+        _builder.Write(building);
+        Entity inn = _builder.Place();
+        Entity door = _builder.Parts.Find(inn, "storey.0.door.9");
+
+        UsePoint use = _builder.World.Get<UsePoint>(door);
+        UseSweep sweep = _builder.World.Get<UseSweep>(door);
+
+        use.Kind.Should().Be(InteractableKinds.Door);
+        use.TwoSided.Should().BeTrue();
+        use.Face.Y.Should().Be(0);
+        use.Face.Length().Should().BeApproximately(1, 1e-4f);
+        use.Span.Should().BeGreaterThan(0.5f, "a leaf may be touched anywhere up its height");
+        Vector3 along = use.Offset - sweep.Pivot;
+        along.Y = 0;
+        Vector3.Dot(Vector3.Normalize(along), use.Face).Should().BeApproximately(0, 0.05f, "the face looks across the leaf");
+        sweep.Radius.Should().BeGreaterThan(along.Length(), "the handle is in from the free edge");
+        _builder.Game.Services.GetService<InteractionSystem>()!.GetKind(door).Should().Be(InteractableKinds.Door);
+    }
+
+    [Fact]
+    public void ACallButtonIsAButtonFacingTheSideItIsSteppedOntoFrom()
+    {
+        BuildingFile building = BuildingFileTestsBuilder.WithEverything();
+        building.Elevators[0].Heading = 90;
+        BuildingMaker.Make(building, null);
+        _builder.Write(building);
+        Entity inn = _builder.Place();
+        Entity button = _builder.Parts.Find(inn, "elevator.1.call.0");
+
+        UsePoint use = _builder.World.Get<UsePoint>(button);
+        Quaternion turned = _builder.PlaceOf(button).Rotation;
+        Vector3 face = Vector3.Transform(use.Face, turned);
+
+        use.Kind.Should().Be(InteractableKinds.Button);
+        use.TwoSided.Should().BeFalse();
+        face.X.Should().BeApproximately(1, 1e-4f, "an elevator turned a quarter is stepped onto from +X");
+        face.Z.Should().BeApproximately(0, 1e-4f);
+        _builder.Game.Services.GetService<InteractionSystem>()!.GetKind(button).Should().Be(InteractableKinds.Button);
+    }
+
+    [Fact]
+    public void APlatformIsAPlatformStoodOn()
+    {
+        _builder.Write(BuildingFileTestsBuilder.WithEverything());
+        Entity inn = _builder.Place();
+        Entity platform = _builder.Parts.Find(inn, "elevator.1");
+
+        UsePoint use = _builder.World.Get<UsePoint>(platform);
+
+        use.StandOn.Should().BeTrue();
+        use.Kind.Should().Be(InteractableKinds.Platform);
+        _builder.Game.Services.GetService<InteractionSystem>()!.GetKind(platform).Should().Be(InteractableKinds.Platform);
+    }
+
+    [Fact]
     public void ALockedDoorStaysShutUntilUnlockedAndCarriesItsKey()
     {
         BuildingFile building = BuildingFile.Create();

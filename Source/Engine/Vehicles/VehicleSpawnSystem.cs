@@ -105,14 +105,37 @@ internal sealed class VehicleSpawnSystem : BaseSystem<World, GameTime>
             {
                 Toggle toggle = new() { Action = action };
                 data.With(toggle);
-                UsePoint middle = new() { Offset = part.GetMiddle() };
-                data.With(middle);
+                WithUse(data, part);
             }
 
             parts.Add(data);
         }
 
         return parts;
+    }
+
+    /// <summary>A part with a toggle is used as a door: at its handle side and clear of its leaf when it swings on an upright hinge.</summary>
+    private static void WithUse(PartData data, SolidPart part)
+    {
+        if (part.Joint is not { } joint)
+        {
+            UsePoint middle = new() { Offset = part.GetMiddle(), Kind = InteractableKinds.Door };
+            data.With(middle);
+            return;
+        }
+
+        Vector3? handle = null;
+        if (part.Fit is { } fit)
+        {
+            handle = fit.GetGrab();
+        }
+
+        DoorUses.Describe(part, joint, handle, out UsePoint use, out UseSweep? sweep);
+        data.With(use);
+        if (sweep is { } swept)
+        {
+            data.With(swept);
+        }
     }
 
     /// <summary>A standing part's collision is its own triangles, so walls, floors and openings are exact.</summary>

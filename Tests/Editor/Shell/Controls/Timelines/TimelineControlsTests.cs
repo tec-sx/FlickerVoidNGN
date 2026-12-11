@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Input;
 
 using FlickerVoid.Editor.Controls.Timelines;
@@ -85,6 +86,22 @@ public sealed class TimelineControlsTests
             overClip.Should().NotBeSameAs(Cursor.Default, "the clip can be moved");
             _builder.Lanes.Cursor.Should().BeSameAs(Cursor.Default);
             changes().Should().Be(2, "the window sets the system's cursor on each change, so moving over the same thing changes nothing");
+        });
+    }
+
+    [Fact]
+    public async Task ShowsAnItemsWarningAsItsTooltip()
+    {
+        await _builder.Run(() =>
+        {
+            _builder.Clip.Warning = "Door has no Handle, so the clip goes to its Reach.";
+
+            _builder.Move(_builder.Lanes, new Point(150, 40));
+            object? overClip = ToolTip.GetTip(_builder.Lanes);
+            _builder.Move(_builder.Lanes, new Point(400, 40));
+
+            overClip.Should().Be(_builder.Clip.Warning, "rule R15: a warning's colour is never the only signal");
+            ToolTip.GetTip(_builder.Lanes).Should().BeNull();
         });
     }
 

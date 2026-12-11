@@ -70,4 +70,9 @@ public sealed class SmoothBlendNode : PoseNode
         PoseBuffer to = context.Pose(B);
         PoseMath.Blend(from, to, weight, context.Output);
     }
+
+    protected internal override void Report(NodeContext context, NodeReport report)
+    {
+        report.Summary = ReportText.Amount(Ease.InOut(context.Memory[0]));
+    }
 }

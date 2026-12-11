@@ -1,5 +1,7 @@
 using Arch.Core;
 
+using FlickerVoid.Engine.Interaction.Interactables;
+
 using FlickerVoid.Engine.Interaction.Toggles;
 using FlickerVoid.Engine.Physics;
 using FlickerVoid.Engine.Physics.Colliders;
@@ -29,6 +31,23 @@ public sealed class PropEntityTests : IDisposable
         world.Get<RigidBody>(door).Kinematic.Should().BeTrue();
         world.Has<Toggle>(door).Should().BeTrue();
         _builder.Parts.FindAll(box).Should().HaveCount(3);
+    }
+
+    [Fact]
+    public void AHingedDoorIsADoorWithASweep()
+    {
+        _builder.Write(PropFileTestsBuilder.WithDoor());
+
+        Entity box = _builder.Place();
+
+        Entity door = _builder.Parts.Find(box, "door.1");
+        UsePoint use = _builder.World.Get<UsePoint>(door);
+        UseSweep sweep = _builder.World.Get<UseSweep>(door);
+        use.Kind.Should().Be(InteractableKinds.Door);
+        use.TwoSided.Should().BeTrue();
+        use.Face.Length().Should().BeApproximately(1, 1e-4f);
+        sweep.Radius.Should().BeApproximately(0.45f, 1e-3f, "the leaf is hinged at its middle, half its width from either edge");
+        sweep.Front.Should().BeTrue("its joint opens to a positive angle about +Y");
     }
 
     [Fact]

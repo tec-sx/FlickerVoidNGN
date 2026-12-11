@@ -67,4 +67,19 @@ public sealed class FlowCanvasViewTests
 
         view.Zoom.Should().Be(1);
     }
+
+    [Fact]
+    public void ShowsWhatAnotherViewShows()
+    {
+        FlowCanvasView other = new();
+        other.Pan(120, -40);
+        other.ZoomAt(0, 0, 2);
+        FlowCanvasView view = new();
+
+        view.ShowAs(other);
+
+        view.Zoom.Should().Be(other.Zoom);
+        view.OffsetX.Should().Be(other.OffsetX);
+        view.OffsetY.Should().Be(other.OffsetY);
+    }
 }

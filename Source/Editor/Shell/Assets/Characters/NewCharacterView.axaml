@@ -5,6 +5,7 @@
              xmlns:prototypes="using:FlickerVoid.Engine.Animation.Characters"
              xmlns:inspector="using:FlickerVoid.Editor.Inspector"
              xmlns:controls="using:FlickerVoid.Editor.Controls"
+             xmlns:lists="using:FlickerVoid.Editor.Controls.Lists"
              x:Class="FlickerVoid.Editor.Assets.Characters.NewCharacterView"
              x:DataType="characters:NewCharacterViewModel">
   <!-- The New character popover (board 16): the kind as tabs, the generated body's preview playing a take, the kind's settings,
@@ -165,8 +166,8 @@
           </controls:PanelCard>
           <controls:PanelCard Header="Animations" Note="{Binding TakeCount}" Icon="{x:Static shell:LucideIcons.Takes}">
             <StackPanel>
-              <ItemsControl ItemsSource="{Binding Takes}">
-                <ItemsControl.ItemTemplate>
+              <lists:RowList ItemsSource="{Binding Takes}" IsSelectable="False">
+                <lists:RowList.ItemTemplate>
                   <DataTemplate DataType="characters:NewCharacterTakeRow">
                     <Grid Classes="takeRow" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
                       <CheckBox IsChecked="{Binding IsIncluded}" MinWidth="0" VerticalAlignment="Center" />
@@ -174,8 +175,8 @@
                       <TextBlock Grid.Column="2" Text="{Binding Detail}" Classes="muted" VerticalAlignment="Center" />
                     </Grid>
                   </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
+                </lists:RowList.ItemTemplate>
+              </lists:RowList>
               <controls:PanelRow Label="Clips in">
                 <TextBox Text="{Binding ClipsIn}">
                   <TextBox.InnerRightContent>

@@ -22,6 +22,9 @@ public class PanelRow : ContentControl
     /// <summary>What a value keeps as the panel narrows: its width beside the longest label at the side panel's default width.</summary>
     public const double ValueWidth = 124;
 
+    /// <summary>The narrowest a label is cut to, so a value keeps its width in the narrowest side panel.</summary>
+    public const double ShortestLabel = 64;
+
     public static readonly StyledProperty<string?> LabelProperty = AvaloniaProperty.Register<PanelRow, string?>(nameof(Label));
 
     public static readonly StyledProperty<bool> IsNestedProperty = AvaloniaProperty.Register<PanelRow, bool>(nameof(IsNested));
@@ -37,6 +40,7 @@ public class PanelRow : ContentControl
     private const double LongestLabel = 170;
 
     private TextBlock? _label;
+    private ColumnDefinition? _labelColumn;
 
     public string? Label
     {
@@ -62,6 +66,7 @@ public class PanelRow : ContentControl
     {
         base.OnApplyTemplate(e);
         _label = e.NameScope.Find<TextBlock>(LabelPart);
+        _labelColumn = e.NameScope.Find<Grid>("PART_Grid")?.ColumnDefinitions[0];
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -84,11 +89,18 @@ public class PanelRow : ContentControl
         {
             double gap = _label.Margin.Left + _label.Margin.Right;
             double room = availableSize.Width - ValueWidth - gap;
-            double width = Math.Clamp(room, LabelColumn - gap, LongestLabel);
+            double width = Math.Clamp(room, ShortestLabel, LongestLabel);
             // Set only when it changes: each change measures the row again, and every row of every panel is measured often.
             if (_label.MaxWidth != width)
             {
                 _label.MaxWidth = width;
+            }
+
+            // The column keeps its 96 px until the panel is too narrow for it beside a value's width.
+            double column = Math.Min(LabelColumn, width + gap);
+            if (_labelColumn is not null && _labelColumn.MinWidth != column)
+            {
+                _labelColumn.MinWidth = column;
             }
         }
 

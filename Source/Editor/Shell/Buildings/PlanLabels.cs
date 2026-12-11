@@ -11,11 +11,11 @@ namespace FlickerVoid.Editor.Buildings;
 public sealed class PlanLabels : ObservableCollection<PlanLabelView>
 {
     /// <summary>Shows a label as the one at an index, adding it when the index is past the labels shown.</summary>
-    public void Place(int index, double x, double y, string title, string detail, PlanLabelKind kind)
+    public void Place(int index, double x, double y, string title, string detail, PlanLabelKind kind, Avalonia.Media.Geometry? icon = null)
     {
         if (index >= Count)
         {
-            Add(new PlanLabelView(x, y, title, detail, kind));
+            Add(new PlanLabelView(x, y, title, detail, kind) { Icon = icon });
             return;
         }
 
@@ -25,6 +25,7 @@ public sealed class PlanLabels : ObservableCollection<PlanLabelView>
         label.Title = title;
         label.Detail = detail;
         label.Kind = kind;
+        label.Icon = icon;
     }
 
     /// <summary>Removes the labels past the first <paramref name="count"/>.</summary>

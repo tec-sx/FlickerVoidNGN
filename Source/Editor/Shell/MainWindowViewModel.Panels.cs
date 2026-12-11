@@ -212,6 +212,8 @@ public sealed partial class MainWindowViewModel
                 new("Open or close the content drawer", ToggleContent, "View", "Folder", "Ctrl+Space"),
                 new("Swap the outliner and the context panel", SwapPanels, "View", "Swap"),
             ];
+            IReadOnlyList<MenuChoice> setup = FindSetupChoices();
+            choices.InsertRange(0, setup);
             foreach (AssetEntry asset in Assets.FindFiles())
             {
                 string path = asset.Path;
@@ -327,6 +329,7 @@ public sealed partial class MainWindowViewModel
         OnPropertyChanged(nameof(ShowsClip));
         OnPropertyChanged(nameof(ShowsPreset));
         OnPropertyChanged(nameof(ShowsBlendSpace));
+        OnPropertyChanged(nameof(ShowsSetup));
         OnPropertyChanged(nameof(HasContext));
     }
 

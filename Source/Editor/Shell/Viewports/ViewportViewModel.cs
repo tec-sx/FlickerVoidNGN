@@ -313,6 +313,12 @@ public sealed partial class ViewportViewModel : ObservableObject
             return;
         }
 
+        if (key == ViewportKey.Escape && IsPickingJoint)
+        {
+            PickJoint(null);
+            return;
+        }
+
         if (Creator is not null && PressMeshKey(key, ctrl))
         {
             return;
@@ -348,8 +354,9 @@ public sealed partial class ViewportViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Moves the camera, still looking the same way, so the selection fills the view (F): meshes by their boxes, anything else
-    /// as a small sphere round its place. With nothing selected it frames every entity of the scene, and in the creator the creation.
+    /// Moves the camera, still looking the same way, so the selection fills the view (F), or what a graph beside it leaves of it:
+    /// meshes by their boxes, anything else as a small sphere round its place. With nothing selected it frames every entity of the
+    /// scene, and in the creator the creation.
     /// </summary>
     [RelayCommand]
     public void FrameSelected()
@@ -400,7 +407,8 @@ public sealed partial class ViewportViewModel : ObservableObject
 
         Vector3 center = (min + max) / 2;
         float radius = Vector3.Distance(min, max) / 2;
-        Camera.Frame(center, radius);
+        float aspect = GetFramedAspect();
+        Camera.Frame(center, radius, aspect);
     }
 
     /// <summary>

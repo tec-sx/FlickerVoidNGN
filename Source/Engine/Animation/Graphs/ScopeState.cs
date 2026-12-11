@@ -22,6 +22,8 @@ internal struct ScopeState
     /// <summary>The seconds of the cross-fade gone.</summary>
     public float Faded;
 
+    public FadeCurve Curve;
+
     /// <summary>
     /// Whether the cross-fade is from the scope's held pose (<see cref="PoseGraphInstance"/> keeps it) rather than from
     /// <see cref="Previous"/>: the pose shown when what played changed during a fade, or the rest pose when nothing played.

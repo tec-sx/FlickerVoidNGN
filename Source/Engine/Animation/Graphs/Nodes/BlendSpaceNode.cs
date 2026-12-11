@@ -1,4 +1,5 @@
 using FlickerVoid.Engine.Animation.BlendSpaces;
+using FlickerVoid.Engine.Runtime.Components;
 
 namespace FlickerVoid.Engine.Animation.Graphs.Nodes;
 
@@ -11,6 +12,7 @@ public sealed class BlendSpaceNode : PoseNode
     private const int RatePin = 0;
 
     /// <summary>The content path of the blend space.</summary>
+    [ContentFile(BlendSpaceFile.Extension)]
     public string BlendSpace { get; set; } = "";
 
     public float Rate { get; set; } = 1;
@@ -63,5 +65,11 @@ public sealed class BlendSpaceNode : PoseNode
         {
             point[axis] = context.Value(RatePin + 1 + axis);
         }
+    }
+
+    protected internal override void Report(NodeContext context, NodeReport report)
+    {
+        report.Summary = ReportText.Seconds(context.Memory[0]);
+        report.Add("Time", report.Summary);
     }
 }

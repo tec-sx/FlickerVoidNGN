@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 
 using FlickerVoid.Engine.Gameplay.Localization;
 using FlickerVoid.Engine.Runtime.Components;
+using FlickerVoid.Engine.Runtime.Content;
 
 namespace FlickerVoid.Engine.Runtime.Tests.Content;
 
@@ -44,11 +45,19 @@ public sealed class FareRow
     public string Journey { get; set; } = "";
 }
 
-/// <summary>A file kind a module registers (<c>.fvtrail</c>), holding one value.</summary>
-public sealed class Trail
+/// <summary>A file kind a module registers (<c>.fvtrail</c>), holding one value, which says it goes nowhere without a journey.</summary>
+public sealed class Trail : ICheckedContent
 {
     [ContentFile(".fvdata")]
     public string Journey { get; set; } = "";
+
+    public void Check(ICollection<string> problems)
+    {
+        if (Journey.Length == 0)
+        {
+            problems.Add("The trail goes nowhere.");
+        }
+    }
 }
 
 /// <summary>A data asset of another type than a journey.</summary>

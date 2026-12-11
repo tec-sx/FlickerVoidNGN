@@ -53,6 +53,9 @@ public sealed class TimelineItem
     /// <summary>Whether a triangle at its top right opens a list to pick another in its place, as a clip lists its layer's sounds.</summary>
     public bool HasChoices { get; set; }
 
+    /// <summary>Why it can do nothing as it stands, drawn as a corner in the warning colour with this as its tooltip; empty for none.</summary>
+    public string Warning { get; set; } = "";
+
     /// <summary>Drawn as an outline only, as a marker that will not be sent where it is.</summary>
     public bool IsHollow { get; set; }
 

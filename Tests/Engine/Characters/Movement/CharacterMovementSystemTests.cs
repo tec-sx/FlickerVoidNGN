@@ -42,6 +42,25 @@ public sealed class CharacterMovementSystemTests : IDisposable
         _builder.Game.World.Has<Destination>(hero).Should().BeFalse();
     }
 
+    [Fact]
+    public void TakesTheRootMotionItsAnimationHandsItOnItsNextStep()
+    {
+        _builder.Build();
+        Entity hero = _builder.Spawn(Walker)[0];
+        _builder.Run(0.02f);
+        Quaternion quarter = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2);
+        ref RootMotionHandover handover = ref _builder.Game.World.Get<RootMotionHandover>(hero);
+        handover.Moved = new Vector3(0.5f, 0, 0.25f);
+        handover.Turned = quarter;
+
+        _builder.Run(0.02f);
+
+        Transform transform = _builder.Game.World.Get<Transform>(hero);
+        Vector3.Distance(transform.Position, new Vector3(0.5f, 0, 0.25f)).Should().BeLessThan(1e-5f);
+        MathF.Abs(Quaternion.Dot(transform.Rotation, quarter)).Should().BeApproximately(1, 1e-5f);
+        _builder.Game.World.Get<RootMotionHandover>(hero).IsEmpty.Should().BeTrue();
+    }
+
     [Theory]
     [InlineData(false, 2)]
     [InlineData(true, 5)]
@@ -150,6 +169,55 @@ public sealed class CharacterMovementSystemTests : IDisposable
         forward.X.Should().BeApproximately(-1, 1e-3f);
         transform.Position.Should().Be(Vector3.Zero);
         _builder.Game.World.Has<Facing>(hero).Should().BeFalse();
+    }
+
+    [Fact]
+    public void SendsFacedOnceItFacesThePoint()
+    {
+        _builder.Build();
+        Entity hero = _builder.Spawn("""{ "name": "Hero", "components": { "transform": {}, "characterMover": { "turnSpeed": 90 } } }""")[0];
+        List<FacedEvent> faced = [];
+        _builder.Game.Events.Handle((in FacedEvent sent) => faced.Add(sent));
+        _builder.Game.Events.Send(new FaceCommand(hero, new Vector3(-3, 0, 0)));
+
+        _builder.Run(0.5f);
+        int halfway = faced.Count;
+        _builder.Run(0.6f);
+
+        halfway.Should().Be(0, "it is still turning");
+        faced.Should().ContainSingle().Which.Should().Be(new FacedEvent(hero));
+    }
+
+    [Fact]
+    public void SendsFacedAtOnceWhenItFacesThePointAlready()
+    {
+        _builder.Build();
+        Entity hero = _builder.Spawn("""{ "name": "Hero", "components": { "transform": {}, "characterMover": {} } }""")[0];
+        List<FacedEvent> faced = [];
+        _builder.Game.Events.Handle((in FacedEvent sent) => faced.Add(sent));
+
+        _builder.Game.Events.Send(new FaceCommand(hero, new Vector3(0, 0, 4)));
+        _builder.Game.Events.Send(new FaceCommand(hero, Vector3.Zero));
+        _builder.Game.Events.Dispatch();
+        _builder.Game.Events.Dispatch();
+
+        faced.Should().HaveCount(2, "it faces a point ahead of it, and a point where it stands needs no turn");
+    }
+
+    [Fact]
+    public void SendsNoFacedWhenAMoveInterruptsTheTurn()
+    {
+        _builder.Build();
+        Entity hero = _builder.Spawn("""{ "name": "Hero", "components": { "transform": {}, "characterMover": { "turnSpeed": 90 } } }""")[0];
+        List<FacedEvent> faced = [];
+        _builder.Game.Events.Handle((in FacedEvent sent) => faced.Add(sent));
+        _builder.Game.Events.Send(new FaceCommand(hero, new Vector3(-3, 0, 0)));
+        _builder.Run(0.2f);
+
+        _builder.Game.Events.Send(new MoveCommand(hero, new Vector3(0, 0, -5)));
+        _builder.Run(2);
+
+        faced.Should().BeEmpty();
     }
 
     [Fact]

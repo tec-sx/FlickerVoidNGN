@@ -4,6 +4,7 @@
              xmlns:blendSpaces="using:FlickerVoid.Editor.Assets.BlendSpaces"
              xmlns:characters="using:FlickerVoid.Editor.Assets.Characters"
              xmlns:controls="using:FlickerVoid.Editor.Controls"
+             xmlns:lists="using:FlickerVoid.Editor.Controls.Lists"
              xmlns:timelines="using:FlickerVoid.Editor.Controls.Timelines"
              xmlns:inspector="using:FlickerVoid.Editor.Inspector"
              x:Class="FlickerVoid.Editor.Assets.BlendSpaces.BlendSpaceToolView"
@@ -46,34 +47,30 @@
         </controls:PanelCard>
         <controls:PanelCard Header="Examples" Note="{Binding Examples.Count}" Icon="{x:Static shell:LucideIcons.Takes}">
           <StackPanel>
-            <Grid ColumnDefinitions="*,60,60" Margin="8,0,8,2">
-              <TextBlock Text="Clip" Classes="faint small" />
-              <TextBlock Grid.Column="1" Text="{Binding Axes[0].Heading, FallbackValue=''}" Classes="faint small" HorizontalAlignment="Right" />
-              <TextBlock Grid.Column="2" Text="{Binding Axes[1].Heading, FallbackValue=''}" Classes="faint small" HorizontalAlignment="Right" IsVisible="{Binding HasSecondAxis}" />
-            </Grid>
-            <ListBox Classes="partsTree" ItemsSource="{Binding Examples}" SelectedItem="{Binding Selected}">
-              <ListBox.ItemTemplate>
+            <lists:RowList x:Name="Examples" ItemsSource="{Binding Examples}" SelectedItem="{Binding Selected}" AddText="Add example">
+              <lists:RowList.Header>
+                <Grid ColumnDefinitions="*,60,60">
+                  <TextBlock Text="Clip" Classes="faint small" />
+                  <TextBlock Grid.Column="1" Text="{Binding FirstAxis.Heading, FallbackValue=''}" Classes="faint small" HorizontalAlignment="Right" />
+                  <TextBlock Grid.Column="2" Text="{Binding SecondAxis.Heading, FallbackValue=''}" Classes="faint small" HorizontalAlignment="Right" IsVisible="{Binding HasSecondAxis}" />
+                </Grid>
+              </lists:RowList.Header>
+              <lists:RowList.AddFlyout>
+                <Flyout Placement="BottomEdgeAlignedLeft">
+                  <characters:ClipPickerView DataContext="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).ClipPicker}" Tapped="HandleExampleTapped" />
+                </Flyout>
+              </lists:RowList.AddFlyout>
+              <lists:RowList.ItemTemplate>
                 <DataTemplate x:DataType="blendSpaces:BlendSpaceExampleRow">
                   <Grid ColumnDefinitions="*,60,60">
                     <TextBlock Text="{Binding Name}" Classes.faint="{Binding IsCopy}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     <TextBlock Grid.Column="1" Text="{Binding XText}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                     <TextBlock Grid.Column="2" Text="{Binding YText}" HorizontalAlignment="Right" VerticalAlignment="Center"
-                               IsVisible="{Binding $parent[ListBox].((blendSpaces:BlendSpaceToolViewModel)DataContext).HasSecondAxis}" />
+                               IsVisible="{Binding $parent[lists:RowList].((blendSpaces:BlendSpaceToolViewModel)DataContext).HasSecondAxis}" />
                   </Grid>
                 </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
-            <Button Classes="addRow" x:Name="AddExample">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" />
-                <TextBlock Text="Add example" />
-              </StackPanel>
-              <Button.Flyout>
-                <Flyout Placement="BottomEdgeAlignedLeft">
-                  <characters:ClipPickerView DataContext="{Binding $parent[UserControl].((characters:CharacterToolViewModel)DataContext).ClipPicker}" Tapped="HandleExampleTapped" />
-                </Flyout>
-              </Button.Flyout>
-            </Button>
+              </lists:RowList.ItemTemplate>
+            </lists:RowList>
           </StackPanel>
         </controls:PanelCard>
         <controls:PanelCard Header="{Binding Selected.Name, FallbackValue=''}" Icon="{x:Static shell:LucideIcons.Film}" IsVisible="{Binding HasSelected}">
@@ -83,8 +80,8 @@
             </controls:PanelRow>
             <controls:PanelRow Label="Position">
               <UniformGrid Rows="1" ColumnSpacing="6">
-                <inspector:DragNumberBox Value="{Binding SelectedX}" Step="0.1" Axis="{Binding Axes[0].Unit, FallbackValue=''}" />
-                <inspector:DragNumberBox Value="{Binding SelectedY}" Step="0.05" Axis="{Binding Axes[1].Unit, FallbackValue=''}" IsVisible="{Binding HasSecondAxis}" />
+                <inspector:DragNumberBox Value="{Binding SelectedX}" Step="0.1" Axis="{Binding FirstAxis.Unit, FallbackValue=''}" />
+                <inspector:DragNumberBox Value="{Binding SelectedY}" Step="0.05" Axis="{Binding SecondAxis.Unit, FallbackValue=''}" IsVisible="{Binding HasSecondAxis}" />
               </UniformGrid>
             </controls:PanelRow>
             <controls:PanelRow Label="Measured" IsVisible="{Binding CanMeasure}">

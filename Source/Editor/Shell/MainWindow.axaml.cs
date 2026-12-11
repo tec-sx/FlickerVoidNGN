@@ -15,6 +15,7 @@ using FlickerVoid.Editor.Controls;
 using FlickerVoid.Editor.Core.Menus;
 using FlickerVoid.Editor.Core.Environments;
 using FlickerVoid.Editor.Core.Flows;
+using FlickerVoid.Editor.Core.Setups;
 using FlickerVoid.Editor.Core.Music;
 using FlickerVoid.Editor.Music;
 using FlickerVoid.Editor.Core.Settings;
@@ -22,6 +23,7 @@ using FlickerVoid.Editor.Core.Undo;
 using FlickerVoid.Editor.Documents;
 using FlickerVoid.Editor.Environments;
 using FlickerVoid.Editor.Flows;
+using FlickerVoid.Editor.Setups;
 using FlickerVoid.Editor.Inspector;
 using FlickerVoid.Editor.Materials;
 using FlickerVoid.Editor.Persistence.Projects;
@@ -98,13 +100,15 @@ public sealed partial class MainWindow : Window
         NewCharacterView newCharacter = this.GetControl<NewCharacterView>("NewCharacter");
         _newCharacterPlacement = new ImportPopupPlacement(newCharacterLayer, newCharacter, null, drawer, static () => null);
         Border blendSpacePane = this.GetControl<Border>("BlendSpacePane");
-        blendSpacePane.SizeChanged += HandleBlendSpacePaneResized;
+        blendSpacePane.SizeChanged += HandleGraphPaneResized;
+        Border setupPane = this.GetControl<Border>("CharacterSetupPane");
+        setupPane.SizeChanged += HandleGraphPaneResized;
     }
 
-    /// <summary>Tells the viewport how wide the blend space's graph is, so the character stands beside it.</summary>
-    private void HandleBlendSpacePaneResized(object? sender, SizeChangedEventArgs e)
+    /// <summary>Tells the viewport how wide the graph shown beside the character is, the blend space's or the setup's, so the character stands beside it.</summary>
+    private void HandleGraphPaneResized(object? sender, SizeChangedEventArgs e)
     {
-        if (DataContext is MainWindowViewModel main)
+        if (DataContext is MainWindowViewModel main && sender is Control { IsEffectivelyVisible: true })
         {
             main.Viewport.GraphWidth = e.NewSize.Width;
         }
@@ -180,6 +184,7 @@ public sealed partial class MainWindow : Window
         {
             main.MaterialRequested += ShowMaterial;
             main.FlowRequested += ShowFlow;
+            main.SetupRequested += ShowSetup;
             main.ReferencesRequested += ShowReferences;
             main.MusicRequested += ShowMusic;
             main.EnvironmentRequested += ShowEnvironment;
@@ -198,6 +203,14 @@ public sealed partial class MainWindow : Window
                 if (args.PropertyName is nameof(MainWindowViewModel.Music) or nameof(MainWindowViewModel.NeedsFrames))
                 {
                     RequestMusicFrame();
+                }
+
+                if (args.PropertyName == nameof(MainWindowViewModel.CharacterSetup) && main.CharacterSetup is { } setup)
+                {
+                    SetupEditorView view = this.GetControl<SetupEditorView>("CharacterSetupView");
+                    view.History = main.GetSetupHistory(setup.Path);
+                    view.ReplayFolder = static () => MainWindowViewModel.ReplayFolder;
+                    view.Status = text => main.Viewport.Status = text;
                 }
             };
         }
@@ -381,6 +394,43 @@ public sealed partial class MainWindow : Window
         FlowEditorView view = new() { DataContext = graph, History = main.GetFlowHistory(path) };
         FlowSideView side = new() { DataContext = graph };
         EditorDocument created = new(path, graph.Title, view, () => main.CloseFlow(path), icon: "Flow") { Side = side };
+        main.Documents.Show(created);
+    }
+
+    /// <summary>Shows the setup in its file's document tab, opening one unless the file has one already.</summary>
+    /// <summary>The character stands in the middle of what the viewport shows of it: beside the graph, or in the middle once it has the whole width.</summary>
+    private void HandleCharacterSplitToggled(SplitChevrons chevrons)
+    {
+        if (DataContext is MainWindowViewModel main)
+        {
+            main.Viewport.IsBesideGraph = chevrons.Full != 2;
+        }
+    }
+
+    private void ShowSetup(string path, SetupEditorViewModel editor)
+    {
+        if (DataContext is not MainWindowViewModel main)
+        {
+            return;
+        }
+
+        if (main.Documents.Find(path) is { Content: SetupEditorView open } document)
+        {
+            open.DataContext = editor;
+            if (document.Side is Control shownSide)
+            {
+                shownSide.DataContext = editor;
+            }
+
+            main.Documents.Show(document);
+            return;
+        }
+
+        SetupEditorView view = new() { DataContext = editor, History = main.GetSetupHistory(path) };
+        view.ReplayFolder = static () => MainWindowViewModel.ReplayFolder;
+        view.Status = text => main.Viewport.Status = text;
+        SetupSideView side = new() { DataContext = editor };
+        EditorDocument created = new(path, editor.Title, view, () => main.CloseSetup(path), icon: "Network") { Side = side };
         main.Documents.Show(created);
     }
 

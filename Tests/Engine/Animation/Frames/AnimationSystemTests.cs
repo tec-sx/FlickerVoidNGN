@@ -430,6 +430,24 @@ public sealed class AnimationSystemTests : IDisposable
     }
 
     [Fact]
+    public void HandsTheRootMotionToTheCharactersMoverInPlaceOfMovingItsTransform()
+    {
+        _builder.WithClip(Walk, Walking(RootMotionMode.Animation));
+        Transform start = new() { Position = new Vector3(1, 0, 0), Rotation = FacingX, Scale = new Vector3(2) };
+        _builder.WithAnimator(Body, Plays(Walk), out Entity hero, start);
+        _builder.World.Add(hero, new RootMotionHandover());
+        AnimationSystem system = _builder.Build();
+
+        system.Play(0.25f);
+        system.Play(0.25f);
+
+        _builder.TransformOf(hero).Position.Should().Be(new Vector3(1, 0, 0));
+        RootMotionHandover handover = _builder.World.Get<RootMotionHandover>(hero);
+        handover.Moved.Should().BeApproximately(new Vector3(1.5f, 0, 0), 0.002f, "the walk's half second, as it would have moved the transform");
+        handover.Turned.Should().BeApproximately(Quaternion.Identity, 1e-4f);
+    }
+
+    [Fact]
     public void SendsThePassedEventsOnTheGamesEventsInTheOrderThatTheyWerePassed()
     {
         _builder.WithClip(Walk, Walking(RootMotionMode.Mover));

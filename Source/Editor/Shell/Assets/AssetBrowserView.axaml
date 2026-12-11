@@ -12,7 +12,13 @@
   <DockPanel controls:EditorMenus.AddChoices="{Binding NewChoices}" Background="{DynamicResource EditorPanelBrush}">
     <Border DockPanel.Dock="Top" Classes="drawerHeader">
       <DockPanel>
-        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="10,0,12,0">
+        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="6,0,12,0">
+          <Button Classes="icon" Command="{Binding BackCommand}" ToolTip.Tip="Back">
+            <PathIcon Data="{x:Static shell:LucideIcons.GoBack}" />
+          </Button>
+          <Button Classes="icon" Command="{Binding UpCommand}" ToolTip.Tip="Up (Backspace)" Margin="0,0,8,0">
+            <PathIcon Data="{x:Static shell:LucideIcons.Up}" />
+          </Button>
           <PathIcon Classes="muted" Data="{x:Static shell:LucideIcons.Folder}" Margin="0,0,7,0" />
           <TextBlock Text="{Binding FolderTrail}" Classes="muted" VerticalAlignment="Center" />
           <TextBlock Text="{Binding FolderName}" FontWeight="SemiBold" VerticalAlignment="Center" />

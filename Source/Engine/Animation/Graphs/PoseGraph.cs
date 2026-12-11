@@ -1,4 +1,7 @@
+using FlickerVoid.Engine.Animation.Logic;
 using FlickerVoid.Engine.Animation.Skeletons;
+
+using FlickerVoid.Engine.Animation.Timelines;
 
 namespace FlickerVoid.Engine.Animation.Graphs;
 
@@ -28,6 +31,15 @@ public sealed class PoseGraph
 
     /// <summary>The names game code stores poses under for the graph's stored pose nodes.</summary>
     public required IReadOnlyList<string> StoredPoses { get; init; }
+
+    /// <summary>The setup's state machines, compiled.</summary>
+    public IReadOnlyList<StateMachine> Machines { get; init; } = [];
+
+    /// <summary>The setup's own parameters, with their defaults and bindings.</summary>
+    public IReadOnlyDictionary<string, SetupParameter> SetupParameters { get; init; } = new Dictionary<string, SetupParameter>();
+
+    /// <summary>The setup's timelines, checked, by name.</summary>
+    public IReadOnlyDictionary<string, Timeline> Timelines { get; init; } = new Dictionary<string, Timeline>();
 
     /// <summary>The pose nodes in the order they run, each once; a fused chain of blends is one node.</summary>
     internal IReadOnlyList<GraphNode> Schedule => Order.Select(node => Nodes[node]).ToArray();
@@ -85,6 +97,27 @@ public sealed class PoseGraph
     {
         PoseGraphCompiler compiler = new(file, body, assets);
         return compiler.Compile();
+    }
+
+    /// <summary>How many pose nodes run each frame at most, the output's source last.</summary>
+    public int RunCount => Order.Length;
+
+    /// <summary>The ids of the graph's nodes, as its file names them.</summary>
+    public IReadOnlyCollection<string> NodeIds => Ids.Keys;
+
+    /// <summary>Whether the graph has a node of that id.</summary>
+    public bool HasNode(string id) => Ids.ContainsKey(id);
+
+    /// <summary>Where the pose node of that id runs in the graph's order, from 1; 0 for a value node, the output, or one nothing reads.</summary>
+    public int GetOrder(string id)
+    {
+        if (!Ids.TryGetValue(id, out int node))
+        {
+            return 0;
+        }
+
+        int place = Array.IndexOf(Order, node);
+        return place + 1;
     }
 
     /// <summary>The slot of the parameter of that name, or -1.</summary>

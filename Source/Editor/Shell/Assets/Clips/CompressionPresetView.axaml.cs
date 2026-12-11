@@ -3,18 +3,22 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 
+using FlickerVoid.Editor.Controls.Lists;
+
 namespace FlickerVoid.Editor.Assets.Clips;
 
 /// <summary>Shows the Compression dock's chosen preset in the Preset tab; Add mask offers the skeletons' masks or a name typed.</summary>
 public sealed partial class CompressionPresetView : UserControl
 {
-    private readonly Button _addMask;
+    private readonly RowList _masks;
+    private readonly RowList _appliesTo;
     private readonly TextBox _maskName;
 
     public CompressionPresetView()
     {
         AvaloniaXamlLoader.Load(this);
-        _addMask = this.GetControl<Button>("AddMask");
+        _masks = this.GetControl<RowList>("Masks");
+        _appliesTo = this.GetControl<RowList>("AppliesTo");
         _maskName = this.GetControl<TextBox>("MaskName");
     }
 
@@ -43,7 +47,7 @@ public sealed partial class CompressionPresetView : UserControl
     private void AddChosenMask(string mask)
     {
         Preset?.AddMaskCommand.Execute(mask);
-        _addMask.Flyout?.Hide();
+        _masks.AddFlyout?.Hide();
     }
 
     private void HandleAppliesToKeyDown(object? sender, KeyEventArgs e)
@@ -55,6 +59,7 @@ public sealed partial class CompressionPresetView : UserControl
 
         Preset?.AddAppliesToCommand.Execute(entry.Trim());
         box.Text = "";
+        _appliesTo.AddFlyout?.Hide();
         e.Handled = true;
     }
 }

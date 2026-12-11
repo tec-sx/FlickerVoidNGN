@@ -182,6 +182,24 @@ public sealed class VehicleEntityTests : IDisposable
     }
 
     [Fact]
+    public void AHingedDoorIsADoorWithASweep()
+    {
+        VehicleFile car = VehicleFileTestsBuilder.WithDoor();
+        _builder.WithVehicle(Van, car).Build();
+        Entity van = _builder.Place(Van);
+        World world = _builder.Game.World;
+
+        Entity door = _builder.Parts.Find(van, "door.1");
+
+        UsePoint use = world.Get<UsePoint>(door);
+        UseSweep sweep = world.Get<UseSweep>(door);
+        use.Kind.Should().Be(InteractableKinds.Door);
+        use.TwoSided.Should().BeTrue();
+        sweep.Pivot.Should().Be(new Vector3(1, 0, 1), "the hinge stands at the joint's pivot, at the leaf's foot");
+        sweep.Radius.Should().BeGreaterThan(1, "the leaf's far edge is beyond its pivot");
+    }
+
+    [Fact]
     public void StandingPartsGetStaticTriangleBodiesAndADoorAKinematicHull()
     {
         VehicleFile car = VehicleFileTestsBuilder.WithDoor();
@@ -225,7 +243,7 @@ public sealed class VehicleEntityTests : IDisposable
         _builder.Game.Events.Send(new InteractionInput(fox, use, InputPhase.Released));
         _builder.Game.Tick(TimeSpan.FromSeconds(0.1));
 
-        middle.Should().Be(new Vector3(0, 0.5f, 0), "the door's box stands on its pivot");
+        middle.Y.Should().BeApproximately(0.5f, 1e-5f, "the door's box stands on its pivot, and is reached half way up");
         world.Get<Toggle>(door).Open.Should().BeTrue();
     }
 

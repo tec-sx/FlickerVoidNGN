@@ -116,4 +116,22 @@ public sealed class SkinPaletteTests
         _palette.Scales.IsEmpty.Should().BeTrue();
         _palette.TryGet(1, out _).Should().BeFalse();
     }
+
+    [Fact]
+    public void TellsWhichSkinsTheLastDrawnFramesViewsSaw()
+    {
+        _palette.Begin();
+        _palette.WasSeen(4).Should().BeTrue("nothing drawn yet puts it off screen");
+        _palette.MarkDrawn();
+        _palette.MarkSeen(4);
+
+        _palette.Begin();
+
+        _palette.WasSeen(4).Should().BeTrue();
+        _palette.WasSeen(9).Should().BeFalse();
+
+        _palette.Begin();
+
+        _palette.WasSeen(9).Should().BeTrue("the frame between drew no view");
+    }
 }

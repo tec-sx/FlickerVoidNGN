@@ -109,6 +109,37 @@ public sealed class EditorLayout
         }
     }
 
+    /// <summary>The entity the binding of the setup's timeline is previewed with, or null when none was chosen.</summary>
+    public TimelineStandIn? GetStandIn(string setup, string timeline, string binding)
+    {
+        if (!_layout.TimelineStandIns.TryGetValue(setup, out Dictionary<string, Dictionary<string, TimelineStandIn>>? timelines)
+            || !timelines.TryGetValue(timeline, out Dictionary<string, TimelineStandIn>? bindings))
+        {
+            return null;
+        }
+
+        return bindings.GetValueOrDefault(binding);
+    }
+
+    /// <summary>Keeps the entity the binding of the setup's timeline is previewed with; saved at once.</summary>
+    public void SetStandIn(string setup, string timeline, string binding, TimelineStandIn standIn)
+    {
+        if (!_layout.TimelineStandIns.TryGetValue(setup, out Dictionary<string, Dictionary<string, TimelineStandIn>>? timelines))
+        {
+            timelines = [];
+            _layout.TimelineStandIns[setup] = timelines;
+        }
+
+        if (!timelines.TryGetValue(timeline, out Dictionary<string, TimelineStandIn>? bindings))
+        {
+            bindings = [];
+            timelines[timeline] = bindings;
+        }
+
+        bindings[binding] = standIn;
+        Save();
+    }
+
     public static string GetDefaultFile()
     {
         string data = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);

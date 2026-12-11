@@ -54,6 +54,7 @@ public sealed partial class InteractionSystem : BaseSystem<World, GameTime>
         ArrayRegistry.Add<ActiveInteractable>();
         ArrayRegistry.Add<ActiveInteractor>();
         ArrayRegistry.Add<UsePoint>();
+        ArrayRegistry.Add<UseSweep>();
         ArrayRegistry.Add<InteractorFocus>();
         ArrayRegistry.Add<InteractionCommit>();
         game.Lifecycle.OnActivate((Entity entity, ref Interactable interactable) => Activate(entity, interactable));

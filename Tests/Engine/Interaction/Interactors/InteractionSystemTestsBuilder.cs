@@ -71,6 +71,19 @@ internal sealed class InteractionSystemTestsBuilder : IDisposable
         return Game.Spawner.Spawn(scene, Game.World);
     }
 
+    /// <summary>What the content check's entity rules say of an entity of these components, written as scene JSON.</summary>
+    public IReadOnlyList<string> Check(string componentsJson)
+    {
+        Dictionary<string, JsonElement> components = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(componentsJson)!;
+        List<string> problems = [];
+        foreach (EntityCheck check in Game.Schemas.EntityChecks)
+        {
+            check(components, problems);
+        }
+
+        return problems;
+    }
+
     /// <summary>Sends an event and delivers it, as the game does after each group of systems.</summary>
     public void Send<T>(in T value)
         where T : struct

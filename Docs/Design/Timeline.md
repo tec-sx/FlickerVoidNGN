@@ -25,7 +25,8 @@ The design of everything with time in the editor (rule R28 of `EditorUi.md`, own
 - A lane is 84 px, a sub lane 30 px. Rows carry the scale's grid: sections at full line colour, majors at 55%, minors at 22%.
 - Clip: 5 px inset, radius 3, a 14 px title strip; body 20% of the tint, border 55%, title 42%; a repeated pass of a loop at 72%; the waveform in the tint.
 - Fill: 3 px inset, 5 px stripes at 135 degrees, its name bold and centred with a halo; a 2 px ring when selected.
-- Marker: a 9 px diamond with its label. Key: a diamond on the lane's middle.
+- Marker: a 9 px diamond with its label, its icon (10 px) before the label when it has one. Key: a diamond on the lane's middle.
+- A warning (`TimelineItem.Warning`, the reason an item can do nothing as it stands): a 9 px triangle in the warning yellow filling the item's bottom right corner, and the reason as the lanes' tooltip while the pointer is over it (R15).
 - Bands over the lanes: a live region 9% of its tint with an inner outline; a queued one dashed 2 px with a glow that pulses on the beat; an idle one at 55% of the base with a 38% tab.
 - Lane header: a 3 px edge in the lane's tint, icon, title semibold, note, buttons, and its own rows under them; a sub lane indents 22 px and hides its rows.
 

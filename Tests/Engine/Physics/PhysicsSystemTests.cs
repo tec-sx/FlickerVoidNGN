@@ -172,6 +172,30 @@ public sealed class PhysicsSystemTests : IDisposable
     }
 
     [Fact]
+    public void FindsTheGroundUnderACharactersFootPastItsOwnBody()
+    {
+        IReadOnlyList<Entity> entities = Spawn("""
+            { "name": "Guard", "components": {
+                "transform": {},
+                "rigidBody": { "kinematic": true, "collider": { "type": "box", "size": [1, 2, 1], "offset": [0, 1, 0] } } } },
+            { "name": "Step", "components": {
+                "transform": { "position": [0, 0.1, 0] },
+                "staticBody": { "collider": { "type": "box", "size": [4, 0.2, 4] } } } }
+            """);
+        Step();
+        IGroundProbe probe = (IGroundProbe)_physics;
+        Ray down = new(new Vector3(0.1f, 0.6f, 0), -Vector3.UnitY);
+
+        bool found = probe.FindGround(down, 1.2f, entities[0], out Vector3 point, out Vector3 normal);
+        bool tooFar = probe.FindGround(down, 0.3f, entities[0], out _, out _);
+
+        found.Should().BeTrue();
+        point.Y.Should().BeApproximately(0.2f, 1e-3f);
+        normal.Y.Should().BeApproximately(1, 1e-3f);
+        tooFar.Should().BeFalse();
+    }
+
+    [Fact]
     public void BodiesComeToRestOnStaticBodies()
     {
         IReadOnlyList<Entity> entities = Spawn("""

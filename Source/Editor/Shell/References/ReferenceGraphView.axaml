@@ -162,80 +162,83 @@
           <shellrefs:ReferenceWires x:Name="Marks" Graph="{Binding}" DrawsMarks="True" IsHitTestVisible="False" />
         </Panel>
       </Panel>
-      <!-- History, how far each side goes, which names show, and framing. -->
-      <Border Classes="viewportBar" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12">
-        <StackPanel Orientation="Horizontal">
-          <Button Classes="viewportIcon" Command="{Binding BackCommand}" IsEnabled="{Binding CanGoBack}" ToolTip.Tip="Back (Alt+Left)">
-            <PathIcon Data="{x:Static shell:LucideIcons.GoBack}" />
-          </Button>
-          <Button Classes="viewportIcon" Command="{Binding ForwardCommand}" IsEnabled="{Binding CanGoForward}" ToolTip.Tip="Forward (Alt+Right)">
-            <PathIcon Data="{x:Static shell:LucideIcons.GoForward}" />
-          </Button>
-          <Border Classes="vsep" Margin="4,0" />
-          <TextBlock Text="Used by" Classes="muted" VerticalAlignment="Center" Margin="6,0" />
-          <Button Classes="viewportIcon" Command="{Binding ShowFewerUsedByCommand}" IsEnabled="{Binding CanShowFewerUsedBy}" ToolTip.Tip="One step fewer">
-            <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Minus}" />
-          </Button>
-          <TextBlock Text="{Binding UsedByDepth}" VerticalAlignment="Center" MinWidth="14" TextAlignment="Center" />
-          <Button Classes="viewportIcon" Command="{Binding ShowMoreUsedByCommand}" IsEnabled="{Binding CanShowMoreUsedBy}" ToolTip.Tip="One step more">
-            <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" />
-          </Button>
-          <TextBlock Text="Uses" Classes="muted" VerticalAlignment="Center" Margin="10,0,6,0" />
-          <Button Classes="viewportIcon" Command="{Binding ShowFewerUsesCommand}" IsEnabled="{Binding CanShowFewerUses}" ToolTip.Tip="One step fewer">
-            <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Minus}" />
-          </Button>
-          <TextBlock Text="{Binding UsesDepth}" VerticalAlignment="Center" MinWidth="14" TextAlignment="Center" />
-          <Button Classes="viewportIcon" Command="{Binding ShowMoreUsesCommand}" IsEnabled="{Binding CanShowMoreUses}" ToolTip.Tip="One step more">
-            <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" />
-          </Button>
-          <Border Classes="vsep" Margin="4,0" />
-          <ToggleButton Classes="viewportIcon text" IsChecked="{Binding ShowsIds}" ToolTip.Tip="Data assets named by their id">
-            <StackPanel Orientation="Horizontal" Spacing="5">
-              <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Id}" />
-              <TextBlock Text="By id" VerticalAlignment="Center" />
-            </StackPanel>
-          </ToggleButton>
-          <ToggleButton Classes="viewportIcon text" IsChecked="{Binding ShowsCode}" ToolTip.Tip="Code naming files in its text">
-            <StackPanel Orientation="Horizontal" Spacing="5">
-              <PathIcon Classes="small" Data="{Binding Source={x:Static assets:AssetTypes.Code}, Converter={x:Static assets:AssetTypeLooks.Icon}}" />
-              <TextBlock Text="Code" VerticalAlignment="Center" />
-            </StackPanel>
-          </ToggleButton>
-          <ToggleButton Classes="viewportIcon text" IsChecked="{Binding ShowsEngine}" ToolTip.Tip="The engine's own content">
-            <StackPanel Orientation="Horizontal" Spacing="5">
-              <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Engine}" />
-              <TextBlock Text="Engine" VerticalAlignment="Center" />
-            </StackPanel>
-          </ToggleButton>
-          <Border Classes="vsep" Margin="4,0" />
-          <Button Classes="viewportIcon" Click="HandleFitClick" ToolTip.Tip="Frame every card (F)">
-            <PathIcon Data="{x:Static shell:LucideIcons.Fit}" />
-          </Button>
-          <TextBlock Text="{Binding View.ZoomText}" Classes="muted" VerticalAlignment="Center" Margin="2,0,8,0" MinWidth="34" />
-        </StackPanel>
-      </Border>
-      <!-- Which kinds of file show, and finding a card by name. -->
-      <Border Classes="viewportBar" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12">
-        <StackPanel Orientation="Horizontal">
-          <timelines:ButtonGroup ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" Classes="chips" VerticalAlignment="Center">
-            <timelines:ButtonGroup.ItemTemplate>
-              <DataTemplate DataType="assets:AssetFilter">
-                <StackPanel Orientation="Horizontal" Spacing="5">
-                  <Border Width="7" Height="7" CornerRadius="2" VerticalAlignment="Center" IsVisible="{Binding !IsAll}"
-                          Background="{Binding Color, Converter={x:Static assets:AssetTypeLooks.HexBrush}}" />
-                  <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
-                </StackPanel>
-              </DataTemplate>
-            </timelines:ButtonGroup.ItemTemplate>
-          </timelines:ButtonGroup>
-          <Border Classes="vsep" Margin="4,0" />
-          <controls:SearchBox x:Name="FindBox" Width="150" Height="22" PlaceholderText="Find a card" VerticalAlignment="Center"
-                              IsVisible="{Binding #FindToggle.IsChecked}" KeyDown="HandleFindKeyDown" />
-          <ToggleButton x:Name="FindToggle" Classes="viewportIcon" ToolTip.Tip="Find a card (Ctrl+F)" IsCheckedChanged="HandleFindToggled">
-            <PathIcon Data="{x:Static shell:LucideIcons.Search}" />
-          </ToggleButton>
-        </StackPanel>
-      </Border>
+      <!-- The bars along the top (rule R30), wrapping rather than covering each other as the view narrows. -->
+      <controls:OverlayBars VerticalAlignment="Top" Margin="12">
+        <!-- History, how far each side goes, which names show, and framing. -->
+        <Border Classes="viewportBar">
+          <StackPanel Orientation="Horizontal">
+            <Button Classes="viewportIcon" Command="{Binding BackCommand}" IsEnabled="{Binding CanGoBack}" ToolTip.Tip="Back (Alt+Left)">
+              <PathIcon Data="{x:Static shell:LucideIcons.GoBack}" />
+            </Button>
+            <Button Classes="viewportIcon" Command="{Binding ForwardCommand}" IsEnabled="{Binding CanGoForward}" ToolTip.Tip="Forward (Alt+Right)">
+              <PathIcon Data="{x:Static shell:LucideIcons.GoForward}" />
+            </Button>
+            <Border Classes="vsep" Margin="4,0" />
+            <TextBlock Text="Used by" Classes="muted" VerticalAlignment="Center" Margin="6,0" />
+            <Button Classes="viewportIcon" Command="{Binding ShowFewerUsedByCommand}" IsEnabled="{Binding CanShowFewerUsedBy}" ToolTip.Tip="One step fewer">
+              <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Minus}" />
+            </Button>
+            <TextBlock Text="{Binding UsedByDepth}" VerticalAlignment="Center" MinWidth="14" TextAlignment="Center" />
+            <Button Classes="viewportIcon" Command="{Binding ShowMoreUsedByCommand}" IsEnabled="{Binding CanShowMoreUsedBy}" ToolTip.Tip="One step more">
+              <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" />
+            </Button>
+            <TextBlock Text="Uses" Classes="muted" VerticalAlignment="Center" Margin="10,0,6,0" />
+            <Button Classes="viewportIcon" Command="{Binding ShowFewerUsesCommand}" IsEnabled="{Binding CanShowFewerUses}" ToolTip.Tip="One step fewer">
+              <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Minus}" />
+            </Button>
+            <TextBlock Text="{Binding UsesDepth}" VerticalAlignment="Center" MinWidth="14" TextAlignment="Center" />
+            <Button Classes="viewportIcon" Command="{Binding ShowMoreUsesCommand}" IsEnabled="{Binding CanShowMoreUses}" ToolTip.Tip="One step more">
+              <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" />
+            </Button>
+            <Border Classes="vsep" Margin="4,0" />
+            <ToggleButton Classes="viewportIcon text" IsChecked="{Binding ShowsIds}" ToolTip.Tip="Data assets named by their id">
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Id}" />
+                <TextBlock Text="By id" VerticalAlignment="Center" />
+              </StackPanel>
+            </ToggleButton>
+            <ToggleButton Classes="viewportIcon text" IsChecked="{Binding ShowsCode}" ToolTip.Tip="Code naming files in its text">
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <PathIcon Classes="small" Data="{Binding Source={x:Static assets:AssetTypes.Code}, Converter={x:Static assets:AssetTypeLooks.Icon}}" />
+                <TextBlock Text="Code" VerticalAlignment="Center" />
+              </StackPanel>
+            </ToggleButton>
+            <ToggleButton Classes="viewportIcon text" IsChecked="{Binding ShowsEngine}" ToolTip.Tip="The engine's own content">
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Engine}" />
+                <TextBlock Text="Engine" VerticalAlignment="Center" />
+              </StackPanel>
+            </ToggleButton>
+            <Border Classes="vsep" Margin="4,0" />
+            <Button Classes="viewportIcon" Click="HandleFitClick" ToolTip.Tip="Frame every card (F)">
+              <PathIcon Data="{x:Static shell:LucideIcons.Fit}" />
+            </Button>
+            <TextBlock Text="{Binding View.ZoomText}" Classes="muted" VerticalAlignment="Center" Margin="2,0,8,0" MinWidth="34" />
+          </StackPanel>
+        </Border>
+        <!-- Which kinds of file show, and finding a card by name. -->
+        <Border Classes="viewportBar" controls:OverlayBars.Side="Right">
+          <StackPanel Orientation="Horizontal">
+            <timelines:ButtonGroup ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" Classes="chips" VerticalAlignment="Center">
+              <timelines:ButtonGroup.ItemTemplate>
+                <DataTemplate DataType="assets:AssetFilter">
+                  <StackPanel Orientation="Horizontal" Spacing="5">
+                    <Border Width="7" Height="7" CornerRadius="2" VerticalAlignment="Center" IsVisible="{Binding !IsAll}"
+                            Background="{Binding Color, Converter={x:Static assets:AssetTypeLooks.HexBrush}}" />
+                    <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </DataTemplate>
+              </timelines:ButtonGroup.ItemTemplate>
+            </timelines:ButtonGroup>
+            <Border Classes="vsep" Margin="4,0" />
+            <controls:SearchBox x:Name="FindBox" Width="150" Height="22" PlaceholderText="Find a card" VerticalAlignment="Center"
+                                IsVisible="{Binding #FindToggle.IsChecked}" KeyDown="HandleFindKeyDown" />
+            <ToggleButton x:Name="FindToggle" Classes="viewportIcon" ToolTip.Tip="Find a card (Ctrl+F)" IsCheckedChanged="HandleFindToggled">
+              <PathIcon Data="{x:Static shell:LucideIcons.Search}" />
+            </ToggleButton>
+          </StackPanel>
+        </Border>
+      </controls:OverlayBars>
       <Border Classes="minimap" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="12">
         <shellflows:FlowMinimap x:Name="Map" Graph="{Binding}" />
       </Border>

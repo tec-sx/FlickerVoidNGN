@@ -1,6 +1,7 @@
 using System.Numerics;
 
 using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.Tools.Builder.Animation;
 
 namespace FlickerVoid.Tools.Builder.Tests.Animation;
 
@@ -13,6 +14,15 @@ public sealed class ClipImporterTests : IDisposable
     public void Dispose()
     {
         _builder.Dispose();
+    }
+
+    [Fact]
+    public void ItsVersionCarriesTheBuiltClipsFormatSoAChangeBuildsClipsAgain()
+    {
+        int version = new ClipImporter().Version;
+
+        (version % 100).Should().Be(ClipBinary.Version);
+        (version / 100).Should().Be(ClipImporter.OwnVersion);
     }
 
     [Fact]
@@ -33,6 +43,19 @@ public sealed class ClipImporterTests : IDisposable
         clip.Joints.Should().Equal("Root", "Moving");
         clip.Events.Should().ContainSingle().Which.Should().Be(new ClipEvent("Step", 0.5f));
         clip.Tags.Should().Equal("Walk");
+    }
+
+    [Fact]
+    public void LeavesTheClipFileBesideTheBakedClipForTheEditorToRead()
+    {
+        const string json = """{ "source": "Walker.glb#Move", "loop": true }""";
+        _builder.WithModel("Walker.glb", static model => model.WithTriangle().WithMovingJoint(1 / 24f, Slide));
+        _builder.WithClip("Slide.fvclip", json);
+        AssetBuilder builder = _builder.Build();
+
+        _builder.BuildAll(builder);
+
+        _builder.ReadOutputText("Slide.fvclip").Should().Be(json);
     }
 
     [Fact]

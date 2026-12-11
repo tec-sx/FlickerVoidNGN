@@ -40,6 +40,14 @@ public sealed partial class FlowCanvasView : ObservableObject
         return new FlowPoint((canvasX * Zoom) + OffsetX, (canvasY * Zoom) + OffsetY);
     }
 
+    /// <summary>Shows the part of the canvas the other view shows, as when an editor is made anew for the same file.</summary>
+    public void ShowAs(FlowCanvasView other)
+    {
+        Zoom = other.Zoom;
+        OffsetX = other.OffsetX;
+        OffsetY = other.OffsetY;
+    }
+
     public void Pan(double screenX, double screenY)
     {
         OffsetX += screenX;

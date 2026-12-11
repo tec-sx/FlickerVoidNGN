@@ -68,6 +68,9 @@ public sealed class Clip
 
     public ClipEvent[] Events { get; init; } = [];
 
+    /// <summary>The windows in which the game's targets warp the clip, by their start.</summary>
+    public ClipWarp[] Warps { get; init; } = [];
+
     public ClipCurve[] Curves { get; init; } = [];
 
     public string[] Tags { get; init; } = [];

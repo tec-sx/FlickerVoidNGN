@@ -36,7 +36,12 @@
     <SolidColorBrush x:Key="EditorControlBrush" Color="#2A2119" />
     <SolidColorBrush x:Key="EditorHoverBrush" Color="#34291F" />
     <SolidColorBrush x:Key="EditorRowHoverBrush" Color="#241B13" />
+    <!-- A list's well: a shade under the panel, so a list stands apart from the settings round it (rule R29). -->
+    <SolidColorBrush x:Key="EditorListBrush" Color="#16100B" />
     <SolidColorBrush x:Key="EditorLineBrush" Color="#3A2F26" />
+    <!-- Notes on a graph, and the groups of a state machine: a faint warm wash. -->
+    <SolidColorBrush x:Key="EditorNoteBrush" Color="#14F5E6D3" />
+    <SolidColorBrush x:Key="EditorGroupBrush" Color="#06F5E6D3" />
     <SolidColorBrush x:Key="EditorTextBrush" Color="#EDE5D8" />
     <SolidColorBrush x:Key="EditorMutedTextBrush" Color="#B6AB99" />
     <SolidColorBrush x:Key="EditorHintBrush" Color="#8F8372" />
@@ -63,12 +68,20 @@
     <SolidColorBrush x:Key="EditorScrimBrush" Color="#52000000" />
     <!-- Meaning: done, warning, destructive, information; and the axes. -->
     <SolidColorBrush x:Key="EditorPlayBrush" Color="#A6C33F" />
+    <SolidColorBrush x:Key="EditorPlayRowBrush" Color="#1FA6C33F" />
+    <SolidColorBrush x:Key="EditorPlayFillBrush" Color="#26A6C33F" />
+    <!-- The glow round what plays live, as a box shadow: 0 0 14 0 #55A6C33F. -->
+    <Color x:Key="EditorPlayGlowColor">#55A6C33F</Color>
     <SolidColorBrush x:Key="EditorSaveBrush" Color="#5BA3D0" />
     <SolidColorBrush x:Key="EditorDeleteBrush" Color="#E0664A" />
     <SolidColorBrush x:Key="EditorBakeBrush" Color="#E0AC2C" />
+    <!-- The warning yellow: what can do nothing as it stands, always with a tooltip saying why (rule R15). -->
+    <StaticResource x:Key="EditorWarningBrush" ResourceKey="EditorBakeBrush" />
     <SolidColorBrush x:Key="EditorAxisXBrush" Color="#E0664A" />
     <StaticResource x:Key="EditorAxisYBrush" ResourceKey="EditorPlayBrush" />
     <SolidColorBrush x:Key="EditorAxisZBrush" Color="#5B9BE0" />
+    <!-- The body drawn round a character's bones on the Timelines view's stage. -->
+    <SolidColorBrush x:Key="EditorFigureBrush" Color="#4E4137" />
     <!-- The bar of every other number box, which drags like the axes do. -->
     <SolidColorBrush x:Key="EditorValueBrush" Color="#D9B23A" />
 
@@ -89,6 +102,24 @@
     <SolidColorBrush x:Key="FlowConditionIconBrush" Color="#5FB8A8" />
     <SolidColorBrush x:Key="FlowEffectHeaderBrush" Color="#3A2F26" />
     <SolidColorBrush x:Key="FlowEffectIconBrush" Color="#B6AB99" />
+    <SolidColorBrush x:Key="FlowSetupLoopHeaderBrush" Color="#22302C" />
+    <SolidColorBrush x:Key="FlowSetupLoopIconBrush" Color="#5FB8A8" />
+    <SolidColorBrush x:Key="FlowSetupActionHeaderBrush" Color="#3E2C17" />
+    <SolidColorBrush x:Key="FlowSetupActionIconBrush" Color="#F5A639" />
+    <SolidColorBrush x:Key="FlowSetupTagHeaderBrush" Color="#30283E" />
+    <SolidColorBrush x:Key="FlowSetupTagIconBrush" Color="#B48EC9" />
+    <SolidColorBrush x:Key="FlowGraphSampleHeaderBrush" Color="#263331" />
+    <SolidColorBrush x:Key="FlowGraphSampleIconBrush" Color="#5FB8A8" />
+    <SolidColorBrush x:Key="FlowGraphCombineHeaderBrush" Color="#22302C" />
+    <SolidColorBrush x:Key="FlowGraphCombineIconBrush" Color="#6FB98A" />
+    <SolidColorBrush x:Key="FlowGraphModifyHeaderBrush" Color="#3E2C17" />
+    <SolidColorBrush x:Key="FlowGraphModifyIconBrush" Color="#F5A639" />
+    <SolidColorBrush x:Key="FlowGraphShapeHeaderBrush" Color="#30283E" />
+    <SolidColorBrush x:Key="FlowGraphShapeIconBrush" Color="#B48EC9" />
+    <SolidColorBrush x:Key="FlowGraphValuesHeaderBrush" Color="#22303A" />
+    <SolidColorBrush x:Key="FlowGraphValuesIconBrush" Color="#7FA9CC" />
+    <SolidColorBrush x:Key="FlowGraphOutputHeaderBrush" Color="#36302A" />
+    <SolidColorBrush x:Key="FlowGraphOutputIconBrush" Color="#EDE5D8" />
     <SolidColorBrush x:Key="FlowWireBrush" Color="#8F8372" />
     <SolidColorBrush x:Key="FlowDotBrush" Color="#2E241B" />
     <SolidColorBrush x:Key="FlowMapNodeBrush" Color="#4A3D31" />
@@ -134,6 +165,9 @@
     <BoxShadows x:Key="EditorPopupShadow">0 8 28 0 #99000000</BoxShadows>
     <BoxShadows x:Key="EditorDrawerShadow">0 -12 32 0 #73000000</BoxShadows>
     <BoxShadows x:Key="EditorSelectedBar">inset 2 0 0 0 #F5A639</BoxShadows>
+    <!-- What the pointer is over elsewhere lights this: a node, a row or a card header (the hover links). -->
+    <BoxShadows x:Key="EditorLitGlow">inset 0 0 12 1 #66F5A639</BoxShadows>
+    <SolidColorBrush x:Key="EditorAccentWashBrush" Color="#33F5A639" />
     <BoxShadows x:Key="EditorTabTopBar">inset 0 2 0 0 #F5A639</BoxShadows>
     <BoxShadows x:Key="EditorTabBottomBar">inset 0 -2 0 0 #F5A639</BoxShadows>
 
@@ -557,32 +591,36 @@
     <ControlTheme x:Key="{x:Type controls:PanelCard}" TargetType="controls:PanelCard">
       <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="Foreground" Value="{StaticResource EditorTextBrush}" />
-      <Setter Property="Padding" Value="10,5,8,7" />
+      <Setter Property="Padding" Value="26,5,8,7" />
       <Setter Property="Template">
         <ControlTemplate>
           <DockPanel>
-            <ToggleButton x:Name="PART_Header" DockPanel.Dock="Top" Theme="{StaticResource PanelCardHeader}"
-                          IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}">
-              <DockPanel>
-                <Panel DockPanel.Dock="Left" Width="14" Margin="0,0,6,0">
-                  <PathIcon x:Name="PART_Closed" Classes="small faint" Data="{x:Static shell:LucideIcons.Next}" />
-                  <PathIcon x:Name="PART_Opened" Classes="small faint" Data="{x:Static shell:LucideIcons.Expand}" />
-                </Panel>
-                <PathIcon x:Name="PART_Icon" DockPanel.Dock="Left" Classes="muted" Data="{TemplateBinding Icon}" Margin="0,0,7,0"
-                          IsVisible="{TemplateBinding Icon, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                <Button x:Name="PART_More" DockPanel.Dock="Right" Classes="icon small" Flyout="{TemplateBinding Menu}" ToolTip.Tip="More">
-                  <PathIcon Data="{x:Static shell:LucideIcons.More}" />
-                </Button>
-                <ContentPresenter x:Name="PART_Actions" DockPanel.Dock="Right" Content="{TemplateBinding Actions}" VerticalAlignment="Center" />
-                <ContentPresenter x:Name="PART_HeaderPresenter" DockPanel.Dock="Left" Content="{TemplateBinding Header}"
-                                  ContentTemplate="{TemplateBinding HeaderTemplate}" VerticalAlignment="Center" />
-                <TextBlock x:Name="PART_Note" DockPanel.Dock="Left" Classes="faint small" Text="{TemplateBinding Note}" FontWeight="Normal"
-                           VerticalAlignment="Center" Margin="7,0,0,0"
-                           IsVisible="{TemplateBinding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                <TextBlock x:Name="PART_Summary" Classes="faint small" Text="{TemplateBinding Summary}" FontWeight="Normal"
-                           VerticalAlignment="Center" Margin="7,0,0,0" TextTrimming="CharacterEllipsis" />
-              </DockPanel>
-            </ToggleButton>
+            <Panel DockPanel.Dock="Top">
+              <ToggleButton x:Name="PART_Header" Theme="{StaticResource PanelCardHeader}"
+                            IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}">
+                <DockPanel>
+                  <Panel DockPanel.Dock="Left" Width="14" Margin="0,0,6,0">
+                    <PathIcon x:Name="PART_Closed" Classes="small faint" Data="{x:Static shell:LucideIcons.Next}" />
+                    <PathIcon x:Name="PART_Opened" Classes="small faint" Data="{x:Static shell:LucideIcons.Expand}" />
+                  </Panel>
+                  <PathIcon x:Name="PART_Icon" DockPanel.Dock="Left" Classes="muted" Data="{TemplateBinding Icon}" Margin="0,0,7,0"
+                            IsVisible="{TemplateBinding Icon, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                  <Button x:Name="PART_More" DockPanel.Dock="Right" Classes="icon small" Flyout="{TemplateBinding Menu}" ToolTip.Tip="More">
+                    <PathIcon Data="{x:Static shell:LucideIcons.More}" />
+                  </Button>
+                  <ContentPresenter x:Name="PART_Actions" DockPanel.Dock="Right" Content="{TemplateBinding Actions}" VerticalAlignment="Center" />
+                  <ContentPresenter x:Name="PART_HeaderPresenter" DockPanel.Dock="Left" Content="{TemplateBinding Header}"
+                                    ContentTemplate="{TemplateBinding HeaderTemplate}" VerticalAlignment="Center" />
+                  <TextBlock x:Name="PART_Note" DockPanel.Dock="Left" Classes="faint small" Text="{TemplateBinding Note}" FontWeight="Normal"
+                             VerticalAlignment="Center" Margin="7,0,0,0"
+                             IsVisible="{TemplateBinding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  <TextBlock x:Name="PART_Summary" Classes="faint small" Text="{TemplateBinding Summary}" FontWeight="Normal"
+                             VerticalAlignment="Center" Margin="7,0,0,0" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+              </ToggleButton>
+              <Border x:Name="PART_Light" IsHitTestVisible="False" IsVisible="False" Background="{StaticResource EditorAccentWashBrush}"
+                      BorderBrush="{StaticResource EditorAccentBrush}" BorderThickness="1" />
+            </Panel>
             <Border x:Name="PART_Body" Padding="{TemplateBinding Padding}" Grid.IsSharedSizeScope="True"
                     BorderBrush="{StaticResource EditorLineBrush}" BorderThickness="0,0,0,1">
               <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
@@ -617,6 +655,53 @@
       </Style>
       <Style Selector="^ /template/ ContentPresenter#PART_HeaderPresenter > TextBlock">
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+      </Style>
+      <!-- A section the shown setup has no node for: dimmed, its header still offering the node. -->
+      <Style Selector="^.unused /template/ Border#PART_Body">
+        <Setter Property="Opacity" Value="0.45" />
+      </Style>
+      <Style Selector="^.unused /template/ ContentPresenter#PART_HeaderPresenter">
+        <Setter Property="Opacity" Value="0.55" />
+      </Style>
+      <!-- A section lit by what the pointer is over: a node of the setup reading it, or its bones. -->
+      <Style Selector="^.lit /template/ Border#PART_Light">
+        <Setter Property="IsVisible" Value="True" />
+      </Style>
+      <Style Selector="^.lit /template/ PathIcon#PART_Icon">
+        <Setter Property="Foreground" Value="{StaticResource EditorAccentBrush}" />
+      </Style>
+    </ControlTheme>
+    <!-- A tool waiting on something not made yet: its content dimmed and switched off under a card naming what is missing. -->
+    <ControlTheme x:Key="{x:Type controls:Prerequisite}" TargetType="controls:Prerequisite">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Panel>
+            <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+            <Border x:Name="PART_Unmet" Background="{StaticResource EditorOverlayBrush}">
+              <Border Background="{StaticResource EditorPanelBrush}" BorderBrush="{StaticResource EditorLineBrush}" BorderThickness="1"
+                      CornerRadius="3" Padding="12,8" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <StackPanel Spacing="8" HorizontalAlignment="Center">
+                  <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center">
+                    <PathIcon Classes="small" Foreground="{StaticResource EditorAccentBrush}" Data="{x:Static shell:LucideIcons.Info}" />
+                    <TextBlock Text="{TemplateBinding Missing}" VerticalAlignment="Center" />
+                  </StackPanel>
+                  <Button x:Name="PART_Action" Content="{TemplateBinding Action}" Command="{TemplateBinding Command}" HorizontalAlignment="Center"
+                          IsVisible="{TemplateBinding Command, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </StackPanel>
+              </Border>
+            </Border>
+          </Panel>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^ /template/ Border#PART_Unmet">
+        <Setter Property="IsVisible" Value="False" />
+      </Style>
+      <Style Selector="^:unmet /template/ Border#PART_Unmet">
+        <Setter Property="IsVisible" Value="True" />
+      </Style>
+      <Style Selector="^:unmet /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="IsEnabled" Value="False" />
       </Style>
     </ControlTheme>
     <!-- The timeline kit (rule R28, Docs/Design/Timeline.md). A lane header: a 3 px edge in the lane's colour, the icon in that
@@ -723,6 +808,10 @@
             <DockPanel>
               <ContentPresenter x:Name="PART_Tools" DockPanel.Dock="Right" Content="{TemplateBinding Tools}" VerticalAlignment="Center" />
               <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                <Button x:Name="PART_Start" Theme="{StaticResource TransportButton}" ToolTip.Tip="To the start" Command="{TemplateBinding StartCommand}"
+                        IsVisible="{TemplateBinding StartCommand, Converter={x:Static ObjectConverters.IsNotNull}}">
+                  <PathIcon Data="{x:Static shell:LucideIcons.SkipBack}" />
+                </Button>
                 <Button x:Name="PART_Play" Theme="{StaticResource TransportButton}" Classes="play" ToolTip.Tip="Play or pause (Space)">
                   <Panel>
                     <PathIcon Classes="filled" Data="{x:Static shell:LucideIcons.Play}"
@@ -876,7 +965,7 @@
       <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="Template">
         <ControlTemplate>
-          <Grid RowDefinitions="Auto,Auto">
+          <Grid x:Name="PART_Grid" RowDefinitions="Auto,Auto">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="Auto" MinWidth="{x:Static controls:PanelRow.LabelColumn}" SharedSizeGroup="FieldLabel" />
               <ColumnDefinition Width="*" />
@@ -902,7 +991,40 @@
         <Setter Property="Grid.Row" Value="1" />
         <Setter Property="Grid.Column" Value="0" />
         <Setter Property="Grid.ColumnSpan" Value="2" />
-        <Setter Property="Margin" Value="10,2,0,0" />
+        <Setter Property="Margin" Value="20,2,0,0" />
+      </Style>
+    </ControlTheme>
+    <!-- A list in a panel (rule R29): the rows on a darker well, the button adding one at its foot. -->
+    <ControlTheme x:Key="{x:Type lists:RowList}" TargetType="lists:RowList">
+      <Setter Property="Background" Value="{StaticResource EditorListBrush}" />
+      <Setter Property="CornerRadius" Value="3" />
+      <Setter Property="Padding" Value="0,2" />
+      <Setter Property="Margin" Value="0,2,0,6" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}" ClipToBounds="True">
+            <DockPanel>
+              <Button x:Name="PART_Add" DockPanel.Dock="Bottom" Classes="rowListAdd" Command="{TemplateBinding AddCommand}"
+                      Flyout="{TemplateBinding AddFlyout}"
+                      IsVisible="{TemplateBinding AddText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Add}" />
+                  <TextBlock Text="{TemplateBinding AddText}" />
+                </StackPanel>
+              </Button>
+              <ContentPresenter x:Name="PART_Header" DockPanel.Dock="Top" Content="{TemplateBinding Header}" Padding="8,4,8,1"
+                                IsVisible="{TemplateBinding Header, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <ItemsPresenter x:Name="PART_ItemsPresenter" Margin="{TemplateBinding Padding}" ItemsPanel="{TemplateBinding ItemsPanel}" />
+            </DockPanel>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:not(:filled) /template/ ItemsPresenter#PART_ItemsPresenter">
+        <Setter Property="Margin" Value="0" />
+      </Style>
+      <Style Selector="^:filled /template/ Button#PART_Add">
+        <Setter Property="BorderThickness" Value="0,1,0,0" />
       </Style>
     </ControlTheme>
 
@@ -1293,6 +1415,47 @@
   <Style Selector="Button.delete">
     <Setter Property="Foreground" Value="{StaticResource EditorDeleteBrush}" />
   </Style>
+  <!-- A setup node named on a section's header: a small chip; red when it names what the character has not; dashed to add one. -->
+  <!-- A Character tab row lit by what the pointer is over: washed in the accent, with a bar on its left. -->
+  <Style Selector="Border.litRow">
+    <Setter Property="Margin" Value="-8,0" />
+    <Setter Property="Height" Value="{StaticResource EditorRowHeight}" />
+    <Setter Property="Background" Value="{StaticResource EditorAccentWashBrush}" />
+    <Setter Property="BoxShadow" Value="{StaticResource EditorSelectedBar}" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+  </Style>
+  <Style Selector="Button.nodeLink">
+    <Setter Property="Height" Value="18" />
+    <Setter Property="MinHeight" Value="18" />
+    <Setter Property="Padding" Value="6,0" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{StaticResource EditorMutedTextBrush}" />
+  </Style>
+  <Style Selector="Button.nodeLink /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource EditorHoverBrush}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="9" />
+  </Style>
+  <Style Selector="Button.nodeLink:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource EditorLineBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource EditorTextBrush}" />
+  </Style>
+  <Style Selector="Button.nodeLink.lit /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource EditorAccentBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource EditorAccentInkBrush}" />
+  </Style>
+  <Style Selector="Button.nodeLink.problem /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="{StaticResource EditorDeleteBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource EditorDeleteBrush}" />
+  </Style>
+  <Style Selector="Button.nodeLink.add /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{StaticResource EditorAccentLineBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource EditorAccentBrush}" />
+  </Style>
   <!-- Quiet: no box until hovered; the bars' and headers' buttons. -->
   <Style Selector=":is(Button).quiet, :is(Button).icon">
     <Setter Property="Background" Value="Transparent" />
@@ -1313,6 +1476,14 @@
   <Style Selector=":is(Button).icon.small PathIcon, PathIcon.small">
     <Setter Property="Width" Value="12" />
     <Setter Property="Height" Value="12" />
+  </Style>
+  <!-- The chevrons on a split's splitter that give one pane the whole width. -->
+  <Style Selector="Button.icon.splitChevron">
+    <Setter Property="Width" Value="16" />
+    <Setter Property="Height" Value="22" />
+    <Setter Property="Background" Value="{StaticResource EditorPanelBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource EditorLineBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
   </Style>
   <Style Selector="ToggleButton.icon:checked, ToggleButton.quiet:checked">
     <Setter Property="Foreground" Value="{StaticResource EditorAccentInkBrush}" />
@@ -1788,6 +1959,17 @@
     <Setter Property="BorderThickness" Value="0,0,1,0" />
     <Setter Property="Padding" Value="0,5" />
   </Style>
+  <!-- The title of what a rail shows beside it: the chosen category's name over its cards. -->
+  <Style Selector="Border.railTitle">
+    <Setter Property="Height" Value="28" />
+    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="BorderBrush" Value="{StaticResource EditorLineBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+  <Style Selector="Border.railTitle > TextBlock">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
   <Style Selector=":is(Button).railButton">
     <Setter Property="Width" Value="24" />
     <Setter Property="Height" Value="24" />
@@ -1849,6 +2031,34 @@
   </Style>
   <Style Selector="ListBox.iconChoices ListBoxItem:selected">
     <Setter Property="Foreground" Value="{StaticResource EditorAccentBrush}" />
+  </Style>
+  <!-- A row list's add button: quiet, across the well's foot, a hairline over it once the list has rows. -->
+  <Style Selector="Button.rowListAdd">
+    <Setter Property="Height" Value="24" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="Foreground" Value="{StaticResource EditorMutedTextBrush}" />
+  </Style>
+  <Style Selector="Button.rowListAdd /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{StaticResource EditorLineBrush}" />
+    <Setter Property="CornerRadius" Value="0" />
+  </Style>
+  <Style Selector="Button.rowListAdd:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource EditorRowHoverBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource EditorTextBrush}" />
+  </Style>
+  <!-- A row list's row of values: no hover or choice, the values it holds edit in place. -->
+  <Style Selector="ListBoxItem.value">
+    <Setter Property="Focusable" Value="False" />
+  </Style>
+  <Style Selector="ListBoxItem.value:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="ListBoxItem.value:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BoxShadow" Value="none" />
   </Style>
   <Style Selector="Button.addRow">
     <Setter Property="Height" Value="26" />
@@ -2025,6 +2235,17 @@
     <Setter Property="BoxShadow" Value="{StaticResource EditorFloatShadow}" />
     <Setter Property="Padding" Value="3,2" />
     <Setter Property="Height" Value="28" />
+  </Style>
+
+  <!-- A bar too wide for its view folds to its icons (OverlayBars, rule R30): its buttons' words and its faint labels go, their tips stay. -->
+  <Style Selector="Border.viewportBar.compact :is(Button).text > StackPanel > TextBlock">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="Border.viewportBar.compact StackPanel > TextBlock.faint">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="Border.viewportBar.compact">
+    <Setter Property="ClipToBounds" Value="True" />
   </Style>
 
   <!-- A bar along the viewport's bottom shows its tips above it: below the pointer they have no room, and a tip over the pointer takes the click. -->
@@ -2301,6 +2522,10 @@
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="TextAlignment" Value="Center" />
     <Setter Property="Foreground" Value="{StaticResource EditorDeleteBrush}" />
+  </Style>
+  <!-- A number box whose rows differ, which a Mixed over it stands for until it is given a value. -->
+  <Style Selector="TextBox.drag.mixed:not(:focus-within)">
+    <Setter Property="Foreground" Value="Transparent" />
   </Style>
   <Style Selector="TextBlock.numberUnit">
     <Setter Property="Margin" Value="0,0,6,0" />
