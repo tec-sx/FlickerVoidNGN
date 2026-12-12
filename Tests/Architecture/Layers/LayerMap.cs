@@ -100,7 +100,8 @@ public sealed class LayerMap(
 
         foreach (JsonElement name in array.EnumerateArray())
         {
-            names.Add(name.GetString()!);
+            string value = name.GetString()!;
+            names.Add(value);
         }
 
         return names;

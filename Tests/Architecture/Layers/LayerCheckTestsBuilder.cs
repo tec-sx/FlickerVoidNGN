@@ -68,7 +68,8 @@ internal sealed class LayerCheckTestsBuilder
         foreach (KeyValuePair<string, string[]> layer in _layers)
         {
             HashSet<string> uses = [.. layer.Value];
-            layers[layer.Key] = new LayerRule(uses, _kitLayers.Contains(layer.Key));
+            bool holdsKits = _kitLayers.Contains(layer.Key);
+            layers[layer.Key] = new LayerRule(uses, holdsKits);
         }
 
         Dictionary<string, IReadOnlySet<string>> kits = [];

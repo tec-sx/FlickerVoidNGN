@@ -102,7 +102,8 @@ public sealed class LayerCheck(LayerMap map)
             if (!done)
             {
                 int start = path.IndexOf(kit);
-                string circle = string.Join(", ", path.Skip(start));
+                IEnumerable<string> members = path.Skip(start);
+                string circle = string.Join(", ", members);
                 problems.Add(new LayerProblem(LayerProblemKind.KitNeeds, path[^1], kit,
                     $"The kits {circle} need each other in a circle. Needs go one way: take one of them out in Layers.json."));
             }

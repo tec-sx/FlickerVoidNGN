@@ -34,7 +34,8 @@ public sealed class ProjectGraph
                 }
 
                 string project = ToRootPath(fullRoot, solutionFolder, path);
-                graph.Add(project, ReadReferences(fullRoot, project));
+                List<string> references = ReadReferences(fullRoot, project);
+                graph.Add(project, references);
             }
         }
 
