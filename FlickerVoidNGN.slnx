@@ -1,88 +1,103 @@
 <Solution>
-  <Folder Name="/Benchmarks/">
-    <Project Path="Benchmarks/FlickerVoid.Engine.Benchmarks.csproj" />
+  <Folder Name="/Foundation/">
+    <Project Path="Source/Engine/Runtime/FlickerVoid.Engine.Runtime.csproj" />
+    <Project Path="Source/Engine/Gameplay/FlickerVoid.Engine.Gameplay.csproj" />
+    <Project Path="Source/Engine/Platform/FlickerVoid.Engine.Platform.csproj" />
+    <Project Path="Source/Engine/Graphics/FlickerVoid.Engine.Graphics.csproj" />
+    <Project Path="Source/Engine/Graphics.Vulkan/FlickerVoid.Engine.Graphics.Vulkan.csproj" />
+    <Project Path="Source/Engine/Physics/FlickerVoid.Engine.Physics.csproj" />
   </Folder>
-  <Folder Name="/Source/" />
-  <Folder Name="/Source/Editor/">
-    <Project Path="Source/Editor/Assets/FlickerVoid.Editor.Assets.csproj" />
-    <Project Path="Source/Editor/Core/FlickerVoid.Editor.Core.csproj" />
-    <Project Path="Source/Editor/Persistence/FlickerVoid.Editor.Persistence.csproj" />
-    <Project Path="Source/Editor/Shell/FlickerVoid.Editor.csproj" />
-  </Folder>
-  <Folder Name="/Source/Engine/">
-    <Project Path="Source/Engine/Abilities/FlickerVoid.Engine.Abilities.csproj" />
-    <Project Path="Source/Engine/Animation/FlickerVoid.Engine.Animation.csproj" />
+  <Folder Name="/Core/">
+    <Project Path="Source/Engine/Hosting/FlickerVoid.Engine.Hosting.csproj" />
+    <Project Path="Source/Engine/Debug/FlickerVoid.Engine.Debug.csproj" />
+    <Project Path="Source/Engine/Ui/FlickerVoid.Engine.Ui.csproj" />
+    <Project Path="Source/Engine/Flow/FlickerVoid.Engine.Flow.csproj" />
+    <Project Path="Source/Engine/Characters/FlickerVoid.Engine.Characters.csproj" />
     <Project Path="Source/Engine/Ai/FlickerVoid.Engine.Ai.csproj" />
-    <Project Path="Source/Engine/Attributes/FlickerVoid.Engine.Attributes.csproj" />
+    <Project Path="Source/Engine/Creations/FlickerVoid.Engine.Creations.csproj" />
+    <Project Path="Source/Engine/Rendering/FlickerVoid.Engine.Rendering.csproj" />
+    <Project Path="Source/Engine/Animation/FlickerVoid.Engine.Animation.csproj" />
     <Project Path="Source/Engine/Audio/FlickerVoid.Engine.Audio.csproj" />
     <Project Path="Source/Engine/Cameras/FlickerVoid.Engine.Cameras.csproj" />
-    <Project Path="Source/Engine/Characters/FlickerVoid.Engine.Characters.csproj" />
-    <Project Path="Source/Engine/Creations/FlickerVoid.Engine.Creations.csproj" />
-    <Project Path="Source/Engine/Interaction/FlickerVoid.Engine.Interaction.csproj" />
-    <Project Path="Source/Engine/Inventory/FlickerVoid.Engine.Inventory.csproj" />
-    <Project Path="Source/Engine/Maps/FlickerVoid.Engine.Maps.csproj" />
-    <Project Path="Source/Engine/Debug/FlickerVoid.Engine.Debug.csproj" />
-    <Project Path="Source/Engine/Dialogue/FlickerVoid.Engine.Dialogue.csproj" />
-    <Project Path="Source/Engine/Flow/FlickerVoid.Engine.Flow.csproj" />
-    <Project Path="Source/Engine/Gameplay/FlickerVoid.Engine.Gameplay.csproj" />
-    <Project Path="Source/Engine/Graphics.Vulkan/FlickerVoid.Engine.Graphics.Vulkan.csproj" />
-    <Project Path="Source/Engine/Graphics/FlickerVoid.Engine.Graphics.csproj" />
-    <Project Path="Source/Engine/Hosting/FlickerVoid.Engine.Hosting.csproj" />
-    <Project Path="Source/Engine/Physics/FlickerVoid.Engine.Physics.csproj" />
-    <Project Path="Source/Engine/Platform/FlickerVoid.Engine.Platform.csproj" />
-    <Project Path="Source/Engine/Rendering/FlickerVoid.Engine.Rendering.csproj" />
-    <Project Path="Source/Engine/Runtime/FlickerVoid.Engine.Runtime.csproj" />
-    <Project Path="Source/Engine/Story/FlickerVoid.Engine.Story.csproj" />
-    <Project Path="Source/Engine/Ui/FlickerVoid.Engine.Ui.csproj" />
-    <Project Path="Source/Engine/Vehicles/FlickerVoid.Engine.Vehicles.csproj" />
-    <Project Path="Source/Engine/Buildings/FlickerVoid.Engine.Buildings.csproj" />
-    <Project Path="Source/Engine/Props/FlickerVoid.Engine.Props.csproj" />
-    <Project Path="Source/Engine/Foliage/FlickerVoid.Engine.Foliage.csproj" />
   </Folder>
-  <Folder Name="/Source/Tools/">
+  <Folder Name="/Kit material/" />
+  <Folder Name="/Kit material/Environment/">
+    <Project Path="Source/Engine/Buildings/FlickerVoid.Engine.Buildings.csproj" />
+    <Project Path="Source/Engine/Foliage/FlickerVoid.Engine.Foliage.csproj" />
+    <Project Path="Source/Engine/Maps/FlickerVoid.Engine.Maps.csproj" />
+  </Folder>
+  <Folder Name="/Kit material/Narrative/">
+    <Project Path="Source/Engine/Story/FlickerVoid.Engine.Story.csproj" />
+    <Project Path="Source/Engine/Dialogue/FlickerVoid.Engine.Dialogue.csproj" />
+  </Folder>
+  <Folder Name="/Kit material/Objects/">
+    <Project Path="Source/Engine/Interaction/FlickerVoid.Engine.Interaction.csproj" />
+    <Project Path="Source/Engine/Props/FlickerVoid.Engine.Props.csproj" />
+    <Project Path="Source/Engine/Vehicles/FlickerVoid.Engine.Vehicles.csproj" />
+  </Folder>
+  <Folder Name="/Kit material/Protagonist/">
+    <Project Path="Source/Engine/Attributes/FlickerVoid.Engine.Attributes.csproj" />
+    <Project Path="Source/Engine/Abilities/FlickerVoid.Engine.Abilities.csproj" />
+    <Project Path="Source/Engine/Inventory/FlickerVoid.Engine.Inventory.csproj" />
+  </Folder>
+  <Folder Name="/Tools/">
     <Project Path="Source/Tools/Builder/FlickerVoid.Tools.Builder.csproj" />
     <Project Path="Source/Tools/Generators/FlickerVoid.Tools.Generators.csproj" />
     <Project Path="Source/Tools/ShaderCompiler/FlickerVoid.Tools.ShaderCompiler.csproj" />
   </Folder>
-  <Folder Name="/Tests/" />
-  <Folder Name="/Tests/Editor/">
-    <Project Path="Tests/Editor/Assets/FlickerVoid.Editor.Assets.Tests.csproj" />
-    <Project Path="Tests/Editor/Core/FlickerVoid.Editor.Core.Tests.csproj" />
-    <Project Path="Tests/Editor/Persistence/FlickerVoid.Editor.Persistence.Tests.csproj" />
-    <Project Path="Tests/Editor/Shell/FlickerVoid.Editor.Tests.csproj" />
+  <Folder Name="/Editor/">
+    <Project Path="Source/Editor/Shell/FlickerVoid.Editor.csproj" />
+    <Project Path="Source/Editor/Core/FlickerVoid.Editor.Core.csproj" />
+    <Project Path="Source/Editor/Assets/FlickerVoid.Editor.Assets.csproj" />
+    <Project Path="Source/Editor/Persistence/FlickerVoid.Editor.Persistence.csproj" />
   </Folder>
-  <Folder Name="/Tests/Engine/">
-    <Project Path="Tests/Engine/Abilities/FlickerVoid.Engine.Abilities.Tests.csproj" />
-    <Project Path="Tests/Engine/Animation/FlickerVoid.Engine.Animation.Tests.csproj" />
+  <Folder Name="/Programs/">
+    <Project Path="Benchmarks/FlickerVoid.Engine.Benchmarks.csproj" />
+  </Folder>
+  <Folder Name="/Tests/" />
+  <Folder Name="/Tests/Foundation/">
+    <Project Path="Tests/Engine/Runtime/FlickerVoid.Engine.Runtime.Tests.csproj" />
+    <Project Path="Tests/Engine/Gameplay/FlickerVoid.Engine.Gameplay.Tests.csproj" />
+    <Project Path="Tests/Engine/Platform/FlickerVoid.Engine.Platform.Tests.csproj" />
+    <Project Path="Tests/Engine/Graphics/FlickerVoid.Engine.Graphics.Tests.csproj" />
+    <Project Path="Tests/Engine/Physics/FlickerVoid.Engine.Physics.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Tests/Core/">
+    <Project Path="Tests/Engine/Hosting/FlickerVoid.Engine.Hosting.Tests.csproj" />
+    <Project Path="Tests/Engine/Debug/FlickerVoid.Engine.Debug.Tests.csproj" />
+    <Project Path="Tests/Engine/Ui/FlickerVoid.Engine.Ui.Tests.csproj" />
+    <Project Path="Tests/Engine/Flow/FlickerVoid.Engine.Flow.Tests.csproj" />
+    <Project Path="Tests/Engine/Characters/FlickerVoid.Engine.Characters.Tests.csproj" />
     <Project Path="Tests/Engine/Ai/FlickerVoid.Engine.Ai.Tests.csproj" />
-    <Project Path="Tests/Engine/Attributes/FlickerVoid.Engine.Attributes.Tests.csproj" />
+    <Project Path="Tests/Engine/Creations/FlickerVoid.Engine.Creations.Tests.csproj" />
+    <Project Path="Tests/Engine/Rendering/FlickerVoid.Engine.Rendering.Tests.csproj" />
+    <Project Path="Tests/Engine/Animation/FlickerVoid.Engine.Animation.Tests.csproj" />
     <Project Path="Tests/Engine/Audio/FlickerVoid.Engine.Audio.Tests.csproj" />
     <Project Path="Tests/Engine/Cameras/FlickerVoid.Engine.Cameras.Tests.csproj" />
-    <Project Path="Tests/Engine/Characters/FlickerVoid.Engine.Characters.Tests.csproj" />
-    <Project Path="Tests/Engine/Creations/FlickerVoid.Engine.Creations.Tests.csproj" />
-    <Project Path="Tests/Engine/Interaction/FlickerVoid.Engine.Interaction.Tests.csproj" />
-    <Project Path="Tests/Engine/Inventory/FlickerVoid.Engine.Inventory.Tests.csproj" />
-    <Project Path="Tests/Engine/Maps/FlickerVoid.Engine.Maps.Tests.csproj" />
-    <Project Path="Tests/Engine/Debug/FlickerVoid.Engine.Debug.Tests.csproj" />
-    <Project Path="Tests/Engine/Dialogue/FlickerVoid.Engine.Dialogue.Tests.csproj" />
-    <Project Path="Tests/Engine/Flow/FlickerVoid.Engine.Flow.Tests.csproj" />
-    <Project Path="Tests/Engine/Gameplay/FlickerVoid.Engine.Gameplay.Tests.csproj" />
-    <Project Path="Tests/Engine/Graphics/FlickerVoid.Engine.Graphics.Tests.csproj" />
-    <Project Path="Tests/Engine/Hosting/FlickerVoid.Engine.Hosting.Tests.csproj" />
-    <Project Path="Tests/Engine/Physics/FlickerVoid.Engine.Physics.Tests.csproj" />
-    <Project Path="Tests/Engine/Platform/FlickerVoid.Engine.Platform.Tests.csproj" />
-    <Project Path="Tests/Engine/Rendering/FlickerVoid.Engine.Rendering.Tests.csproj" />
-    <Project Path="Tests/Engine/Runtime/FlickerVoid.Engine.Runtime.Tests.csproj" />
-    <Project Path="Tests/Engine/Story/FlickerVoid.Engine.Story.Tests.csproj" />
-    <Project Path="Tests/Engine/Ui/FlickerVoid.Engine.Ui.Tests.csproj" />
-    <Project Path="Tests/Engine/Vehicles/FlickerVoid.Engine.Vehicles.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Tests/Kit material/">
     <Project Path="Tests/Engine/Buildings/FlickerVoid.Engine.Buildings.Tests.csproj" />
-    <Project Path="Tests/Engine/Props/FlickerVoid.Engine.Props.Tests.csproj" />
     <Project Path="Tests/Engine/Foliage/FlickerVoid.Engine.Foliage.Tests.csproj" />
+    <Project Path="Tests/Engine/Maps/FlickerVoid.Engine.Maps.Tests.csproj" />
+    <Project Path="Tests/Engine/Story/FlickerVoid.Engine.Story.Tests.csproj" />
+    <Project Path="Tests/Engine/Dialogue/FlickerVoid.Engine.Dialogue.Tests.csproj" />
+    <Project Path="Tests/Engine/Interaction/FlickerVoid.Engine.Interaction.Tests.csproj" />
+    <Project Path="Tests/Engine/Props/FlickerVoid.Engine.Props.Tests.csproj" />
+    <Project Path="Tests/Engine/Vehicles/FlickerVoid.Engine.Vehicles.Tests.csproj" />
+    <Project Path="Tests/Engine/Attributes/FlickerVoid.Engine.Attributes.Tests.csproj" />
+    <Project Path="Tests/Engine/Abilities/FlickerVoid.Engine.Abilities.Tests.csproj" />
+    <Project Path="Tests/Engine/Inventory/FlickerVoid.Engine.Inventory.Tests.csproj" />
   </Folder>
   <Folder Name="/Tests/Tools/">
     <Project Path="Tests/Tools/Builder/FlickerVoid.Tools.Builder.Tests.csproj" />
     <Project Path="Tests/Tools/Generators/FlickerVoid.Tools.Generators.Tests.csproj" />
     <Project Path="Tests/Tools/ShaderCompiler/FlickerVoid.Tools.ShaderCompiler.Tests.csproj" />
+    <Project Path="Tests/Architecture/FlickerVoid.Architecture.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Tests/Editor/">
+    <Project Path="Tests/Editor/Shell/FlickerVoid.Editor.Tests.csproj" />
+    <Project Path="Tests/Editor/Core/FlickerVoid.Editor.Core.Tests.csproj" />
+    <Project Path="Tests/Editor/Assets/FlickerVoid.Editor.Assets.Tests.csproj" />
+    <Project Path="Tests/Editor/Persistence/FlickerVoid.Editor.Persistence.Tests.csproj" />
   </Folder>
 </Solution>

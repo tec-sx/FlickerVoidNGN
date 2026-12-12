@@ -1,0 +1,150 @@
+{
+  "about": "Where every project of the engine sits: its layer, its node of the engine tree and, for kit material, the kit it will join. Docs/Layers.md explains the layers and Docs/Tree.md the tree; Tests/Architecture fails the build when a reference crosses a layer the wrong way. A project file's own ProjectReference items are checked; references that imported targets add (the content builder's build order) are not.",
+  "layers": {
+    "foundation": {
+      "uses": [ "foundation" ],
+      "about": "Off the tree: entities and systems, scenes, saves, content loading, the rules vocabulary, the graphics device, the window and input devices, physics. Serves every node and is met by nobody."
+    },
+    "core": {
+      "uses": [ "foundation", "core" ],
+      "about": "Levels 1 to 3 of the tree: the game root and its nine nodes. Knows no game and nothing a player could name (item, quest, door, health)."
+    },
+    "kit": {
+      "uses": [ "foundation", "core", "kit" ],
+      "kits": true,
+      "about": "Kit material: engine code that moves into one of the eight kits in steps 3 to 5 (#413 to #415). It uses another kit's code only when its kit needs that kit."
+    },
+    "tools": {
+      "uses": [ "foundation", "core", "tools" ],
+      "about": "The content builder, the shader compiler, the source generators and this check."
+    },
+    "editor": {
+      "uses": [ "foundation", "core", "tools", "editor" ],
+      "about": "The editor. Kit tools reach it through the editor tools API (#412); the editor never names a kit."
+    },
+    "program": {
+      "uses": [ "foundation", "core", "kit", "tools" ],
+      "about": "Programs on top of the engine, as a game is: the samples and the benchmarks."
+    }
+  },
+  "kits": {
+    "Interface": { "node": "Interface", "needs": [ "Protagonist", "Objects", "Environment", "Narrative" ] },
+    "Controls": { "node": "Interface/Input and Gameplay/Protagonist", "needs": [ "Objects" ] },
+    "Protagonist": { "node": "Gameplay/Protagonist", "needs": [ "Objects" ] },
+    "Environment": { "node": "Gameplay/World/Environment", "needs": [ "Objects" ] },
+    "Objects": { "node": "Gameplay/World/Objects", "needs": [] },
+    "Society": { "node": "Gameplay/World/Society", "needs": [ "Objects" ] },
+    "Narrative": { "node": "Gameplay/Narrative", "needs": [] },
+    "Presentation": { "node": "Presentation", "needs": [] }
+  },
+  "tests": {
+    "uses": [ "tools" ],
+    "about": "A test project (Tests/X/Name.Tests.csproj) sits with the project it tests (Source/X/Name.csproj) and may also use tools."
+  },
+  "projects": {
+    "Source/Engine/Runtime/FlickerVoid.Engine.Runtime.csproj": { "layer": "foundation", "note": "Entities and systems, events, scenes, saves, content, localisation, settings, jobs." },
+    "Source/Engine/Gameplay/FlickerVoid.Engine.Gameplay.csproj": { "layer": "foundation", "note": "The rules vocabulary (tags, facts, conditions, effects), which scenes and saves need; the Narrative core runs it." },
+    "Source/Engine/Platform/FlickerVoid.Engine.Platform.csproj": { "layer": "foundation", "note": "The window and input devices. Its Input folder (maps, actions, contexts, bindings) is the Interface/Input core node's code, which every layer may use from here." },
+    "Source/Engine/Graphics/FlickerVoid.Engine.Graphics.csproj": { "layer": "foundation", "note": "The graphics device's interface." },
+    "Source/Engine/Graphics.Vulkan/FlickerVoid.Engine.Graphics.Vulkan.csproj": { "layer": "foundation", "note": "The Vulkan device." },
+    "Source/Engine/Physics/FlickerVoid.Engine.Physics.csproj": { "layer": "foundation", "note": "Bodies, colliders and traces on Jolt." },
+
+    "Source/Engine/Hosting/FlickerVoid.Engine.Hosting.csproj": { "layer": "core", "node": "Game", "note": "Runs a game in a window: the root that composes the nine nodes." },
+    "Source/Engine/Debug/FlickerVoid.Engine.Debug.csproj": { "layer": "core", "node": "Game", "note": "Development panels over every node; release builds leave it out." },
+    "Source/Engine/Ui/FlickerVoid.Engine.Ui.csproj": { "layer": "core", "node": "Interface/Menus and Interface/HUD", "note": "The view host, stages, page slider, navigation and focus. Gains the menu stack in step 4 (#414)." },
+    "Source/Engine/Flow/FlickerVoid.Engine.Flow.csproj": { "layer": "core", "node": "Gameplay/Narrative", "note": "Flow graphs." },
+    "Source/Engine/Characters/FlickerVoid.Engine.Characters.csproj": { "layer": "core", "node": "Gameplay/World", "note": "Point and click movement and bodies." },
+    "Source/Engine/Ai/FlickerVoid.Engine.Ai.csproj": { "layer": "core", "node": "Gameplay/World", "note": "Paths are World core; its Senses folder is Society kit material." },
+    "Source/Engine/Creations/FlickerVoid.Engine.Creations.csproj": { "layer": "core", "node": "Gameplay/World", "note": "The parts of creations (kinds, spawning under a placed entity, patching by part id), which character bodies use too. Its door parts (DoorUses, PartOffers, PartToggleSaves, the toggle in JointSystem) are Objects kit material." },
+    "Source/Engine/Rendering/FlickerVoid.Engine.Rendering.csproj": { "layer": "core", "node": "Presentation/Graphics" },
+    "Source/Engine/Animation/FlickerVoid.Engine.Animation.csproj": { "layer": "core", "node": "Presentation/Graphics", "note": "The named locomotion style presets and the prototype kinds are Society kit material." },
+    "Source/Engine/Audio/FlickerVoid.Engine.Audio.csproj": { "layer": "core", "node": "Presentation/Audio" },
+    "Source/Engine/Cameras/FlickerVoid.Engine.Cameras.csproj": { "layer": "core", "node": "Presentation/Direction", "note": "Its trigger areas belong to Gameplay/World and move there in a later step." },
+
+    "Source/Engine/Interaction/FlickerVoid.Engine.Interaction.csproj": { "layer": "kit", "kit": "Objects", "node": "Gameplay/World/Objects" },
+    "Source/Engine/Props/FlickerVoid.Engine.Props.csproj": { "layer": "kit", "kit": "Objects", "node": "Gameplay/World/Objects" },
+    "Source/Engine/Vehicles/FlickerVoid.Engine.Vehicles.csproj": { "layer": "kit", "kit": "Objects", "node": "Gameplay/World/Objects" },
+    "Source/Engine/Buildings/FlickerVoid.Engine.Buildings.csproj": { "layer": "kit", "kit": "Environment", "node": "Gameplay/World/Environment" },
+    "Source/Engine/Foliage/FlickerVoid.Engine.Foliage.csproj": { "layer": "kit", "kit": "Environment", "node": "Gameplay/World/Environment" },
+    "Source/Engine/Maps/FlickerVoid.Engine.Maps.csproj": { "layer": "kit", "kit": "Environment", "node": "Gameplay/World/Environment" },
+    "Source/Engine/Attributes/FlickerVoid.Engine.Attributes.csproj": { "layer": "kit", "kit": "Protagonist", "node": "Gameplay/Protagonist" },
+    "Source/Engine/Abilities/FlickerVoid.Engine.Abilities.csproj": { "layer": "kit", "kit": "Protagonist", "node": "Gameplay/Protagonist" },
+    "Source/Engine/Inventory/FlickerVoid.Engine.Inventory.csproj": { "layer": "kit", "kit": "Protagonist", "node": "Gameplay/Protagonist" },
+    "Source/Engine/Story/FlickerVoid.Engine.Story.csproj": { "layer": "kit", "kit": "Narrative", "node": "Gameplay/Narrative" },
+    "Source/Engine/Dialogue/FlickerVoid.Engine.Dialogue.csproj": { "layer": "kit", "kit": "Narrative", "node": "Gameplay/Narrative" },
+
+    "Source/Tools/Builder/FlickerVoid.Tools.Builder.csproj": { "layer": "tools" },
+    "Source/Tools/Generators/FlickerVoid.Tools.Generators.csproj": { "layer": "tools" },
+    "Source/Tools/ShaderCompiler/FlickerVoid.Tools.ShaderCompiler.csproj": { "layer": "tools" },
+    "Tests/Architecture/FlickerVoid.Architecture.Tests.csproj": { "layer": "tools", "note": "This check." },
+
+    "Source/Editor/Shell/FlickerVoid.Editor.csproj": { "layer": "editor" },
+    "Source/Editor/Core/FlickerVoid.Editor.Core.csproj": { "layer": "editor" },
+    "Source/Editor/Assets/FlickerVoid.Editor.Assets.csproj": { "layer": "editor" },
+    "Source/Editor/Persistence/FlickerVoid.Editor.Persistence.csproj": { "layer": "editor" },
+
+    "Benchmarks/FlickerVoid.Engine.Benchmarks.csproj": { "layer": "program" },
+    "Samples/Crowd/FlickerVoid.Samples.Crowd.csproj": { "layer": "program" },
+    "Samples/FallingBodies/FlickerVoid.Samples.FallingBodies.csproj": { "layer": "program" },
+    "Samples/SceneViewer/FlickerVoid.Samples.SceneViewer.csproj": { "layer": "program" },
+    "Samples/TexturedMesh/FlickerVoid.Samples.TexturedMesh.csproj": { "layer": "program" },
+    "Samples/Window/FlickerVoid.Samples.Window.csproj": { "layer": "program" }
+  },
+  "known": [
+    {
+      "from": "Source/Engine/Creations/FlickerVoid.Engine.Creations.csproj",
+      "to": "Source/Engine/Interaction/FlickerVoid.Engine.Interaction.csproj",
+      "reason": "Door parts use Interaction's toggles, offers and use points (a door's toggle moves its joint). They move to the Objects kit in step 4 (#414)."
+    },
+    {
+      "from": "Source/Engine/Debug/FlickerVoid.Engine.Debug.csproj",
+      "to": "Source/Engine/Interaction/FlickerVoid.Engine.Interaction.csproj",
+      "reason": "The Interaction window. It moves into the Objects kit with Interaction in step 4 (#414)."
+    },
+    {
+      "from": "Source/Editor/Core/FlickerVoid.Editor.Core.csproj",
+      "to": "Source/Engine/Buildings/FlickerVoid.Engine.Buildings.csproj",
+      "reason": "The editor's scene adds the building module, and the building creator's Walk plays a building. The creator moves into the Environment kit on the editor tools API in step 5 (#415)."
+    },
+    {
+      "from": "Source/Editor/Core/FlickerVoid.Editor.Core.csproj",
+      "to": "Source/Engine/Foliage/FlickerVoid.Engine.Foliage.csproj",
+      "reason": "The editor's scene adds the foliage module. Kits add their modules to the editor in step 5 (#415)."
+    },
+    {
+      "from": "Source/Editor/Core/FlickerVoid.Editor.Core.csproj",
+      "to": "Source/Engine/Props/FlickerVoid.Engine.Props.csproj",
+      "reason": "The editor's scene adds the prop module. Kits add their modules to the editor in step 5 (#415)."
+    },
+    {
+      "from": "Source/Editor/Core/FlickerVoid.Editor.Core.csproj",
+      "to": "Source/Engine/Vehicles/FlickerVoid.Engine.Vehicles.csproj",
+      "reason": "The editor's scene adds the vehicle module. Kits add their modules to the editor in step 5 (#415)."
+    },
+    {
+      "from": "Source/Editor/Assets/FlickerVoid.Editor.Assets.csproj",
+      "to": "Source/Engine/Buildings/FlickerVoid.Engine.Buildings.csproj",
+      "reason": "The building creator (document, panel, tools). It moves into the Environment kit in step 5 (#415)."
+    },
+    {
+      "from": "Source/Editor/Assets/FlickerVoid.Editor.Assets.csproj",
+      "to": "Source/Engine/Foliage/FlickerVoid.Engine.Foliage.csproj",
+      "reason": "The foliage creator (document, panel). It moves into the Environment kit in step 5 (#415)."
+    },
+    {
+      "from": "Source/Editor/Assets/FlickerVoid.Editor.Assets.csproj",
+      "to": "Source/Engine/Props/FlickerVoid.Engine.Props.csproj",
+      "reason": "The prop creator (document, panel). It moves into the Objects kit in step 5 (#415)."
+    },
+    {
+      "from": "Source/Editor/Assets/FlickerVoid.Editor.Assets.csproj",
+      "to": "Source/Engine/Vehicles/FlickerVoid.Engine.Vehicles.csproj",
+      "reason": "The vehicle creator (document, panel, looks and the Blender round trip). It moves into the Objects kit in step 5 (#415)."
+    },
+    {
+      "from": "Tests/Engine/Interaction/FlickerVoid.Engine.Interaction.Tests.csproj",
+      "to": "Source/Engine/Abilities/FlickerVoid.Engine.Abilities.csproj",
+      "reason": "Tests that an offer triggers an ability through the gameplayEvent effect (Objects using Protagonist, which Objects does not need). The test moves to the Protagonist kit's tests in step 4 (#414)."
+    }
+  ]
+}
