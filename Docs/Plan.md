@@ -23,6 +23,7 @@ Decided with the owner on 2026-11-18. Each roadmap stage ends in something that 
 ## Architecture
 
 - Runtime, builder and editor are separate programs that share asset schemas. The runtime never references the editor.
+- The engine follows the ontology tree and its layers (owner, 2026-12-06 and 2026-12-07): [Tree](Tree.md) is the tree of kinds (Game, then Interface, Gameplay and Presentation, then nine nodes), [Layers](Layers.md) what the foundation, the core, the kits and the game may each know. `Layers.json` places every project and `Tests/Architecture` checks every reference against it.
 - The source is split three ways (owner, 2026-11-20): `Source/Engine` holds the modules games ship with, `Source/Tools` the content tools (Builder and ShaderCompiler), and `Source/Editor` the editor, itself four projects so that only its shell uses Avalonia. Engine sources never reference Tools or Editor; engine tests may use Tools to compile shaders.
 
 ```mermaid
@@ -80,6 +81,8 @@ A camera director arrived during stage 7 (owner, 2026-11-22; design: the "Camera
 Sound arrived after stage 7 (owner, 2026-11-27; design: the "Audio system base: design" doc): the engine mixes itself (`Source/Engine/Audio`, played through SDL2), so music can be made of bar-synced loop layers with fill-ins and fill-outs driven by areas, and a DAW-like editor can come later; Steam Audio (Apache 2.0) gives 3D sound, with the listener at the player character. Four steps: sound out (done), the music and ambience layers (done: `music` arrangements of layers, clips and fills on the grid, looping cues asked for by tags, shots and markers, music areas, the stack; rebuilt as cues on a timeline in 2026-11-28, issue #376), Steam Audio, rooms. FMOD stays a possible backend behind `IAudioEngine`.
 
 Character animation arrives after stage 7 (owner, 2026-12-02; design: the animation system design linked from issue #399): Unreal-style logic in bindings, conditions and C#, skeletons on the UE5 Mannequin's hierarchy with Mixamo's beside it, and crowds of 1,000 to 2,000, in four milestones of one pull request each (issues #399 to #402): the core (`Source/Engine/Animation`: jobs, skeletons, compressed clips, skinning with eight weights as dual quaternions, morphs, mesh levels of detail and instanced skins, compiled pose graphs, blend spaces, the frame's phases on worker threads, benchmarks and the `Samples/Crowd` stress scene; `Docs/Modules/Animation.md`), the Character Tool, logic and procedural motion with the setup editor, then scale with crowds and the geometry cache.
+
+The engine re-plan (owner, 2026-12-06 and 2026-12-07; [Tree](Tree.md), [Layers](Layers.md)): the engine is a foundation plus the core, the nine nodes of the tree, and knows no game; kits, one per designed system, are the gameplay layer, shipped by the engine and copied into each game. Five steps of one pull request each (issues #411 to #415): the line and its check, the kit mechanism, the Controls pilot with the `control` core, the gameplay kits, then the interface and environment kits with the creators.
 
 Stage 1 runs in parallel with stages 2 and 3.
 
