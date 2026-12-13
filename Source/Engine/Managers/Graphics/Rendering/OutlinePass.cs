@@ -93,7 +93,7 @@ internal sealed class OutlinePass : IDisposable
         for (int draw = 0; draw < draws.Count; draw++)
         {
             int row = draws.Row[draw];
-            if (draws.InView[draw] && outlines[row].W > 0)
+            if (row >= 0 && draws.InView[draw] && outlines[row].W > 0)
             {
                 return true;
             }
@@ -113,7 +113,7 @@ internal sealed class OutlinePass : IDisposable
         {
             int row = draws.Row[draw];
             GpuBuffer? indices = draws.Indices[draw];
-            if (!draws.InView[draw] || outlines[row].W <= 0 || indices == null)
+            if (row < 0 || !draws.InView[draw] || outlines[row].W <= 0 || indices == null)
             {
                 continue;
             }

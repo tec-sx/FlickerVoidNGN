@@ -50,8 +50,9 @@ internal sealed class TransparentPass : IDisposable
                 continue;
             }
 
+            // Batches' copies are never glass.
             int row = draws.Row[draw];
-            if ((meshFlags[row] & Unseen) != 0 || draws.Master[draw] == MaterialTable.NoMaster || draws.Indices[draw] == null)
+            if (row < 0 || (meshFlags[row] & Unseen) != 0 || draws.Master[draw] == MaterialTable.NoMaster || draws.Indices[draw] == null)
             {
                 continue;
             }

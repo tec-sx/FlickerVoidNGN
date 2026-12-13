@@ -263,6 +263,7 @@ internal sealed class FrameDataWriter : IDisposable
         MaterialTable materials = context.Materials;
         TextureTable textures = context.Textures;
         Matrix4x4[] previousWorlds = context.PreviousWorlds;
+        ReadOnlySpan<BatchDraw> batches = context.Batches;
         uint white = context.White.BindlessIndex;
         uint sampler = context.Sampler.BindlessIndex;
         for (int index = 0; index < list.Count; index++)
@@ -273,18 +274,34 @@ internal sealed class FrameDataWriter : IDisposable
             ReadOnlySpan<MeshPart> parts = meshTable.GetParts(mesh);
             ref readonly MeshBuffers buffers = ref meshTable.GetBuffers(mesh);
             MeshPart part = parts[partNumber];
-            Matrix4x4 world = meshes.World[row];
-
             Bounds box = list.Box[index];
             ref GpuDraw record = ref _draws[index];
-            record.World = world;
-            record.PreviousWorld = previousWorlds[row];
             record.BaseColor = part.BaseColor;
             record.OutlineColor = Vector4.Zero;
-            Vector4 outline = meshes.Outline[row];
-            if (outline.W > 0)
+            record.Scales = 0;
+            uint flags = 0;
+            int batchIndex = list.Batch[index];
+            if (batchIndex >= 0)
             {
-                record.OutlineColor = new Vector4(outline.X, outline.Y, outline.Z, 1);
+                // Each copy places the part's own box, so its centre stays the mesh's and the shader moves it.
+                BatchDraw batch = batches[batchIndex];
+                Matrix4x4 sized = Matrix4x4.CreateScale(batch.MiddleScale);
+                ReadOnlySpan<Bounds> partBoxes = meshTable.GetPartBoxes(mesh);
+                box = partBoxes[partNumber].Transform(sized);
+                record.World = Matrix4x4.Identity;
+                record.PreviousWorld = Matrix4x4.Identity;
+                record.Scales = batch.Scales;
+            }
+            else
+            {
+                record.World = meshes.World[row];
+                record.PreviousWorld = previousWorlds[row];
+                flags = (uint)meshes.Flags[row];
+                Vector4 outline = meshes.Outline[row];
+                if (outline.W > 0)
+                {
+                    record.OutlineColor = new Vector4(outline.X, outline.Y, outline.Z, 1);
+                }
             }
 
             record.Vertices = buffers.PositionsIndex;
@@ -299,9 +316,8 @@ internal sealed class FrameDataWriter : IDisposable
 
             record.Sampler = sampler;
             record.Material = materials.GetIndex(list.Material[index]);
-            record.Flags = (uint)meshes.Flags[row];
+            record.Flags = flags;
             record.Indices = buffers.IndicesIndex;
-            record.Scales = 0;
             record.Center = box.Center;
             record.Wholeness = ObjectDepth.Wholeness(box, viewDirection);
             record.Skin = GpuLight.None;

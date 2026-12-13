@@ -25,6 +25,8 @@ public sealed class RenderContext
     private int[] _rowDrawCount = new int[256];
     private ShadowView[] _shadowViews = new ShadowView[16];
     private GpuShadow[] _shadows = new GpuShadow[16];
+    private BatchDraw[] _batches = new BatchDraw[16];
+    private int _batchCount;
     private int[] _casterRows = new int[256];
 
     internal RenderContext(MeshTable meshes, MaterialTable materials, TextureTable textures, ScreenTargets targets)
@@ -280,9 +282,31 @@ public sealed class RenderContext
         return new Span<int>(_visibleMeshes, 0, meshes);
     }
 
+    /// <summary>The instance batches drawn this frame, which batch draws name by their place here.</summary>
+    internal ReadOnlySpan<BatchDraw> Batches
+    {
+        get { return new ReadOnlySpan<BatchDraw>(_batches, 0, _batchCount); }
+    }
+
+    /// <summary>How many of the draws are the meshes'; the batches' follow them.</summary>
+    public int MeshDrawCount { get; internal set; }
+
+    internal void AddBatch(in BatchDraw batch)
+    {
+        if (_batchCount == _batches.Length)
+        {
+            Array.Resize(ref _batches, _batchCount * 2);
+        }
+
+        _batches[_batchCount] = batch;
+        _batchCount++;
+    }
+
     /// <summary>Forgets what the last frame's passes worked out.</summary>
     internal void Reset()
     {
+        _batchCount = 0;
+        MeshDrawCount = 0;
         LightCount = 0;
         VisibleCount = 0;
         ShadowViewCount = 0;

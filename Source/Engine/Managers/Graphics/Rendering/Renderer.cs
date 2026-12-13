@@ -59,6 +59,7 @@ public sealed class Renderer : IDisposable
     private readonly WeatherPass _weather;
     private readonly OutlinePass _outlines;
     private readonly DebugViewPass _debugView;
+    private readonly InstancingPass _instancing;
     private readonly LightCullPass _lightCull;
     private readonly TransparentPass _transparent;
     private readonly DepthFadePass _depthFade;
@@ -100,6 +101,7 @@ public sealed class Renderer : IDisposable
         _weather = new WeatherPass(device, shaders);
         _outlines = new OutlinePass(device, shaders, colorFormat);
         _debugView = new DebugViewPass(device, shaders, colorFormat);
+        _instancing = new InstancingPass(device, shaders, meshes, materials, framesInFlight);
         _lightCull = new LightCullPass(device, shaders, framesInFlight);
         _transparent = new TransparentPass(device, shaders, resources, materials);
         _depthFade = new DepthFadePass(device, shaders);
@@ -201,6 +203,7 @@ public sealed class Renderer : IDisposable
         _weather.Dispose();
         _outlines.Dispose();
         _debugView.Dispose();
+        _instancing.Dispose();
         _fog.Dispose();
         _lightCull.Dispose();
         _transparent.Dispose();
@@ -270,6 +273,7 @@ public sealed class Renderer : IDisposable
         context.FrameSlot = _frameData.Advance();
 
         CullView(context);
+        _instancing.Cull(context);
         _lightGather.Prepare(context);
         if (context.ShadowViewCount > 0)
         {
@@ -278,6 +282,7 @@ public sealed class Renderer : IDisposable
 
         CullCasters(context);
         GatherDraws(context);
+        _instancing.AddDraws(context);
         _transparent.Prepare(context);
         _lightCull.Prepare(context);
         _fog.Prepare(context);
@@ -292,6 +297,7 @@ public sealed class Renderer : IDisposable
         context.FrameBuffer = frame.BindlessIndex;
 
         _lightCull.Execute(context);
+        _instancing.Execute(context);
         _shadows.Execute(context);
         _geometry.Execute(context);
         _screenShadows.Execute(context);
@@ -462,6 +468,7 @@ public sealed class Renderer : IDisposable
                 draws.IndexCount[draw] = part.IndexCount;
                 draws.InView[draw] = inView;
                 draws.Posed[draw] = false;
+                draws.Casts[draw] = (draws.MaterialFlags[draw] & MaterialFlags.Transparent) == 0 && (meshes.Flags[row] & MeshFlags.OutlineOnly) == 0;
                 draws.Box[draw] = boxes[partNumber].Transform(world);
             }
 

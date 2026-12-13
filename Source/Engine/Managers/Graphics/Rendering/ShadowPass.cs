@@ -113,18 +113,6 @@ internal sealed class ShadowPass : IDisposable
         return ((tile.Y / ShadowAtlas.TileSize) * TilesPerRow) + (tile.X / ShadowAtlas.TileSize);
     }
 
-    /// <summary>Whether the draw casts a shadow: not glass, which light passes through, nor an outline alone.</summary>
-    private static bool Casts(DrawList draws, MeshFlags[] meshFlags, int draw)
-    {
-        if ((draws.MaterialFlags[draw] & MaterialFlags.Transparent) != 0)
-        {
-            return false;
-        }
-
-        int row = draws.Row[draw];
-        return (meshFlags[row] & MeshFlags.OutlineOnly) == 0;
-    }
-
     /// <summary>
     /// Which tiles draw their still casters again, which scroll, which are copied and which have posed casters, by what is in each
     /// view and how it moved.
@@ -210,7 +198,6 @@ internal sealed class ShadowPass : IDisposable
         HashCode still = new HashCode();
         posed = false;
         DrawList draws = context.Draws;
-        MeshFlags[] meshFlags = context.Scene.Meshes.Flags;
         ReadOnlySpan<int> rows = context.CasterRows.Slice(view.FirstCaster, view.CasterCount);
         int[] firstDraw = context.RowFirstDraw;
         int[] drawCount = context.RowDrawCount;
@@ -220,7 +207,7 @@ internal sealed class ShadowPass : IDisposable
             int end = firstDraw[row] + drawCount[row];
             for (int draw = firstDraw[row]; draw < end; draw++)
             {
-                if (!Casts(draws, meshFlags, draw))
+                if (!draws.Casts[draw])
                 {
                     continue;
                 }
@@ -239,6 +226,27 @@ internal sealed class ShadowPass : IDisposable
                     still.Add(draws.Material[draw].Value.Value);
                 }
             }
+        }
+
+        // Batches are still: their copies move only when their owner rewrites them, which moves their version on.
+        InstanceBatches batches = context.Scene.InstanceBatches;
+        ReadOnlySpan<BatchDraw> frameBatches = context.Batches;
+        for (int draw = context.MeshDrawCount; draw < draws.Count; draw++)
+        {
+            if (!draws.Casts[draw] || !frustum.Intersects(draws.Box[draw]))
+            {
+                continue;
+            }
+
+            BatchDraw batch = frameBatches[draws.Batch[draw]];
+            int row = batch.Row;
+            still.Add(batches.Id[row]);
+            still.Add(batches.Version[row]);
+            still.Add(batch.CopyCount);
+            still.Add(batch.Scales);
+            still.Add(draws.Mesh[draw].Value.Value);
+            still.Add(draws.Part[draw]);
+            still.Add(draws.Material[draw].Value.Value);
         }
 
         return still.ToHashCode();
@@ -464,7 +472,7 @@ internal sealed class ShadowPass : IDisposable
             int end = firstDraw[row] + drawCount[row];
             for (int draw = firstDraw[row]; draw < end; draw++)
             {
-                if (!Casts(draws, meshes.Flags, draw) || draws.Posed[draw] != posed || !frustum.Intersects(draws.Box[draw]))
+                if (!draws.Casts[draw] || draws.Posed[draw] != posed || !frustum.Intersects(draws.Box[draw]))
                 {
                     continue;
                 }
@@ -505,6 +513,53 @@ internal sealed class ShadowPass : IDisposable
                 commands.PushConstants(constants);
                 commands.DrawIndexed(draws.IndexCount[draw], 1, draws.FirstIndex[draw]);
             }
+        }
+
+        if (posed)
+        {
+            return;
+        }
+
+        // A batch's shadow draws every copy, placed by the vertex shader, as the view's cull kept only those the camera sees.
+        ReadOnlySpan<BatchDraw> batches = context.Batches;
+        for (int draw = context.MeshDrawCount; draw < draws.Count; draw++)
+        {
+            GpuBuffer? indices = draws.Indices[draw];
+            if (!draws.Casts[draw] || indices == null || !frustum.Intersects(draws.Box[draw]))
+            {
+                continue;
+            }
+
+            statistics.ShadowDrawn++;
+            GpuPipeline pipeline = _solid;
+            if ((draws.MaterialFlags[draw] & MaterialFlags.Cutout) != 0)
+            {
+                pipeline = _cutout;
+            }
+
+            if (!ReferenceEquals(pipeline, current))
+            {
+                commands.SetPipeline(pipeline);
+                current = pipeline;
+            }
+
+            if (!ReferenceEquals(indices, boundIndices))
+            {
+                commands.SetIndexBuffer(indices, IndexFormat.UInt32);
+                boundIndices = indices;
+            }
+
+            BatchDraw batch = batches[draws.Batch[draw]];
+            ref readonly MeshBuffers buffers = ref meshTable.GetBuffers(draws.Mesh[draw]);
+            ShadowConstants constants = new ShadowConstants();
+            constants.WorldViewProjection = view.ViewProjection;
+            constants.Vertices = buffers.PositionsIndex;
+            constants.Frame = context.FrameBuffer;
+            constants.Draw = (uint)draw;
+            constants.Copies = batch.Copies.BindlessIndex;
+            constants.Attributes = buffers.AttributesIndex;
+            commands.PushConstants(constants);
+            commands.DrawIndexed(draws.IndexCount[draw], batch.CopyCount, draws.FirstIndex[draw]);
         }
     }
 

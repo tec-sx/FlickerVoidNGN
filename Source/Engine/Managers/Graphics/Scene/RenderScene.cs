@@ -15,6 +15,7 @@ public sealed class RenderScene
     public readonly PointLights PointLights = new PointLights();
     public readonly SpotLights SpotLights = new SpotLights();
     public readonly FogVolumes FogVolumes = new FogVolumes();
+    public readonly InstanceBatches InstanceBatches = new InstanceBatches();
 
     /// <summary>The cameras the scene names, the first drawn when the renderer is given none.</summary>
     public CameraSetup[] Cameras = new CameraSetup[4];
@@ -51,6 +52,7 @@ public sealed class RenderScene
         PointLights.Clear();
         SpotLights.Clear();
         FogVolumes.Clear();
+        InstanceBatches.Clear();
         CameraCount = 0;
         HasFocus = false;
         Focus = Vector3.Zero;
@@ -66,6 +68,7 @@ public sealed class RenderScene
         PointLights.CopyFrom(other.PointLights);
         SpotLights.CopyFrom(other.SpotLights);
         FogVolumes.CopyFrom(other.FogVolumes);
+        InstanceBatches.CopyFrom(other.InstanceBatches);
         TableArrays.Copy(other.Cameras, ref Cameras, other.CameraCount);
         CameraCount = other.CameraCount;
         HasFocus = other.HasFocus;

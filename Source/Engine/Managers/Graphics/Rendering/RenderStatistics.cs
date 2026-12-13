@@ -20,6 +20,16 @@ public sealed class RenderStatistics
     public int ShadowTilesScrolled;
     public int ShadowTilesKept;
 
+    /// <summary>Instance batches the camera sees, and those it doesn't.</summary>
+    public int BatchesDrawn;
+    public int BatchesCulled;
+
+    /// <summary>The copies of the batches the camera sees, before the GPU culls them one by one.</summary>
+    public int CopiesSubmitted;
+
+    /// <summary>The copies the GPU kept, read back a few frames late, as the frame's slot comes round again.</summary>
+    public int CopiesDrawn;
+
     public void Reset()
     {
         Meshes = 0;
@@ -29,5 +39,8 @@ public sealed class RenderStatistics
         ShadowTilesDrawn = 0;
         ShadowTilesScrolled = 0;
         ShadowTilesKept = 0;
+        BatchesDrawn = 0;
+        BatchesCulled = 0;
+        CopiesSubmitted = 0;
     }
 }

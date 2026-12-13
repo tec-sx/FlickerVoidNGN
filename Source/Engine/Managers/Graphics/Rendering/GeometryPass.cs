@@ -98,7 +98,7 @@ internal sealed class GeometryPass : IDisposable
             }
 
             int row = draws.Row[draw];
-            if ((meshFlags[row] & Unseen) != 0)
+            if (row >= 0 && (meshFlags[row] & Unseen) != 0)
             {
                 continue;
             }
@@ -128,6 +128,19 @@ internal sealed class GeometryPass : IDisposable
 
             context.Statistics.Drawn++;
             SceneConstants constants = new SceneConstants(context.FrameBuffer, (uint)draw);
+            int batchIndex = draws.Batch[draw];
+            if (batchIndex >= 0)
+            {
+                // The copies the view's cull kept, as many as it wrote into the part's arguments.
+                BatchDraw batch = context.Batches[batchIndex];
+                constants.Copies = batch.Copies.BindlessIndex;
+                constants.Visible = batch.Visible.BindlessIndex;
+                commands.PushConstants(constants);
+                long offset = BatchBuffers.ArgumentsOffset(draws.Part[draw]);
+                commands.DrawIndexedIndirect(batch.Arguments, offset);
+                continue;
+            }
+
             commands.PushConstants(constants);
             commands.DrawIndexed(draws.IndexCount[draw], 1, draws.FirstIndex[draw]);
         }

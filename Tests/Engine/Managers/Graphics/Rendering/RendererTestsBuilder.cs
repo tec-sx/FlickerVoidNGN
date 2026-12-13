@@ -137,6 +137,21 @@ internal sealed class RendererTestsBuilder : IDisposable
         return Scene.Meshes.Add(id, world, mesh, bounds);
     }
 
+    /// <summary>A batch of the mesh with a copy at each position, every copy at the scale given, and returns its row.</summary>
+    public int AddBatch(MeshHandle mesh, int id, float scale, Vector3[] positions)
+    {
+        Instance[] copies = new Instance[positions.Length];
+        for (int index = 0; index < positions.Length; index++)
+        {
+            copies[index] = new Instance(positions[index], 0, 0, 0, 0);
+        }
+
+        int row = Scene.InstanceBatches.Add(id, mesh, copies, copies.Length, 1);
+        Scene.InstanceBatches.MinScale[row] = scale;
+        Scene.InstanceBatches.MaxScale[row] = scale;
+        return row;
+    }
+
     /// <summary>Draws the scene, waits for the GPU and reads the target back, a row after another from the top, as RGBA bytes packed in a uint.</summary>
     public uint[] Render()
     {

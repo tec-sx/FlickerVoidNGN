@@ -15,8 +15,11 @@ public sealed class DrawList
 {
     public int Count;
 
-    /// <summary>The mesh's row in the scene's <c>MeshInstances</c>.</summary>
+    /// <summary>The mesh's row in the scene's <c>MeshInstances</c>, or -1 for an instance batch's draw.</summary>
     public int[] Row = Array.Empty<int>();
+
+    /// <summary>The instance batch the draw draws copies of, by its place among the frame's batches; -1 for a mesh's draw.</summary>
+    public int[] Batch = Array.Empty<int>();
 
     /// <summary>The part's number in its mesh.</summary>
     public int[] Part = Array.Empty<int>();
@@ -36,7 +39,10 @@ public sealed class DrawList
     /// <summary>Whether a pose moves the part, so what is drawn of it, such as its shadow, is drawn anew every frame.</summary>
     public bool[] Posed = Array.Empty<bool>();
 
-    /// <summary>The box round the part in the world.</summary>
+    /// <summary>Whether the part is drawn into shadows.</summary>
+    public bool[] Casts = Array.Empty<bool>();
+
+    /// <summary>The box round the part in the world, or round every copy of a batch.</summary>
     public Bounds[] Box = Array.Empty<Bounds>();
 
     public int Capacity
@@ -61,6 +67,7 @@ public sealed class DrawList
         }
 
         Row[draw] = row;
+        Batch[draw] = -1;
         Part[draw] = part;
         Mesh[draw] = mesh;
         Material[draw] = material;
@@ -73,6 +80,8 @@ public sealed class DrawList
         int least = Math.Max(wanted, 64);
         int capacity = Math.Max(Row.Length * 2, least);
         Array.Resize(ref Row, capacity);
+        Array.Resize(ref Batch, capacity);
+        Array.Resize(ref Casts, capacity);
         Array.Resize(ref Part, capacity);
         Array.Resize(ref Mesh, capacity);
         Array.Resize(ref Material, capacity);

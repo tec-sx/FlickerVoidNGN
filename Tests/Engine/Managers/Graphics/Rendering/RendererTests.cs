@@ -487,6 +487,99 @@ public sealed class RendererTests : IDisposable
     }
 
     [Fact]
+    public void DrawsEveryCopyOfAnInstanceBatch()
+    {
+        Renderer renderer = _builder.Build();
+        MeshHandle floor = _builder.AddFloorMesh("Floor", false);
+        Vector3[] places = new Vector3[] { new Vector3(-1, 0, 0), new Vector3(1, 0, 0) };
+        _builder.AddBatch(floor, 1, 0.25f, places);
+
+        uint[] pixels = _builder.Render();
+
+        // Each copy is half a unit square, 8 pixels, centred 16 pixels either side of the middle.
+        RedAt(pixels, Middle - 16).Should().BeGreaterThan(60, "the left copy stands here");
+        RedAt(pixels, Middle + 16).Should().BeGreaterThan(60, "the right copy stands here");
+        RedAt(pixels, Middle).Should().BeLessThan(20, "nothing stands between them");
+        renderer.Statistics.BatchesDrawn.Should().Be(1);
+        renderer.Statistics.CopiesSubmitted.Should().Be(2);
+    }
+
+    [Fact]
+    public void CullsTheCopiesOfABatchTheViewMissesOnTheGpu()
+    {
+        Renderer renderer = _builder.Build();
+        MeshHandle floor = _builder.AddFloorMesh("Floor", false);
+        Vector3[] places = new Vector3[] { Vector3.Zero, new Vector3(10, 0, 0), new Vector3(20, 0, 0) };
+        _builder.AddBatch(floor, 1, 0.25f, places);
+
+        for (int frame = 0; frame < 4; frame++)
+        {
+            _builder.Render();
+        }
+
+        renderer.Statistics.CopiesSubmitted.Should().Be(3, "the batch's box reaches into the view");
+        renderer.Statistics.CopiesDrawn.Should().Be(1, "only the copy at the middle is in the view");
+    }
+
+    [Fact]
+    public void LeavesOutABatchWhollyOutsideTheView()
+    {
+        Renderer renderer = _builder.Build();
+        MeshHandle floor = _builder.AddFloorMesh("Floor", false);
+        Vector3[] places = new Vector3[] { new Vector3(100, 0, 0) };
+        _builder.AddBatch(floor, 1, 1, places);
+
+        _builder.Render();
+
+        renderer.Statistics.BatchesCulled.Should().Be(1);
+        renderer.Statistics.Drawn.Should().Be(0);
+    }
+
+    [Fact]
+    public void DrawsABatchsStandInBeyondItsDistance()
+    {
+        Renderer renderer = _builder.Build();
+        MeshHandle floor = _builder.AddFloorMesh("Floor", false);
+        MeshHandle coarse = _builder.AddFloorMesh("Coarse floor", false);
+        Vector3[] places = new Vector3[] { Vector3.Zero };
+        int row = _builder.AddBatch(floor, 1, 1, places);
+        _builder.Scene.InstanceBatches.StandIn[row] = coarse;
+        _builder.Scene.InstanceBatches.StandInDistance[row] = 5;
+
+        _builder.Render();
+        MeshHandle near = renderer.Context.Draws.Mesh[renderer.Context.MeshDrawCount];
+        renderer.Focus = new Vector3(0, 0, 20);
+        _builder.Render();
+        MeshHandle far = renderer.Context.Draws.Mesh[renderer.Context.MeshDrawCount];
+
+        (near == coarse).Should().BeTrue("the camera is 10 units from the batch, past its stand-in distance");
+        (far == coarse).Should().BeTrue();
+        renderer.Focus = Vector3.Zero;
+        _builder.Render();
+        MeshHandle close = renderer.Context.Draws.Mesh[renderer.Context.MeshDrawCount];
+        (close == floor).Should().BeTrue("the focus stands inside the batch's box");
+    }
+
+    [Fact]
+    public void ShadowsWhatABatchHidesFromTheSun()
+    {
+        Renderer renderer = _builder.Build();
+        renderer.Mood.SunDirection = Vector3.Normalize(new Vector3(1, -1, 0));
+        MeshHandle floor = _builder.AddFloorMesh("Floor", false);
+        _builder.Place(floor, 1, Vector3.Zero);
+        Vector3[] places = new Vector3[] { new Vector3(0, 0.5f, 0) };
+        _builder.AddBatch(floor, 2, 0.25f, places);
+
+        uint[] shadowed = _builder.Render();
+        renderer.Mood.SunShadowDistance = 0;
+        uint[] unshadowed = _builder.Render();
+
+        int behind = RedAt(shadowed, BehindBlocker);
+        int behindUnshadowed = RedAt(unshadowed, BehindBlocker);
+        behind.Should().BeLessThan(behindUnshadowed - 20, "the batch's copy half a unit up hides this from the slanted sun");
+    }
+
+    [Fact]
     public void DrawsAFrameLikeTheLastWithoutAllocating()
     {
         Renderer renderer = _builder.Build();
@@ -497,6 +590,8 @@ public sealed class RendererTests : IDisposable
         _builder.Scene.PointLights.Add(new Vector3(0, 1, 0), lamp);
         FogVolume mist = FogVolume.Default();
         _builder.Scene.FogVolumes.Add(Vector3.Zero, Quaternion.Identity, mist);
+        Vector3[] places = new Vector3[] { new Vector3(0, 0.5f, 0) };
+        _builder.AddBatch(floor, 2, 0.25f, places);
         renderer.Mood.BeamIntensity = 1;
         for (int frame = 0; frame < 4; frame++)
         {
