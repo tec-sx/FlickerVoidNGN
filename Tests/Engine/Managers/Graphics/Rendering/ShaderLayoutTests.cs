@@ -64,6 +64,7 @@ public sealed class ShaderLayoutTests
         Marshal.OffsetOf<FlareConstants>("EdgeColor").ToInt32().Should().Be(80);
         Marshal.SizeOf<GlareConstants>().Should().Be(40);
         Marshal.SizeOf<GpuFlareGhost>().Should().Be(GpuFlareGhost.Size);
+        Marshal.SizeOf<GpuIndoor>().Should().Be(GpuIndoor.Size);
     }
 
     [Fact]

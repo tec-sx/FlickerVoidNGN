@@ -28,6 +28,7 @@ internal sealed class FrameDataWriter : IDisposable
     private readonly LightClusters _clusters = new LightClusters();
     private readonly FrameBufferRing _frames;
     private GpuDraw[] _draws = new GpuDraw[256];
+    private GpuIndoor[] _indoors = new GpuIndoor[16];
     private Matrix4x4 _previousViewProjection;
     private Vector2 _previousJitter;
     private Vector4 _previousDepthAxis;
@@ -72,13 +73,16 @@ internal sealed class FrameDataWriter : IDisposable
         int clustersOffset = shadowsOffset + shadowBytes.Length;
         int indicesOffset = clustersOffset + rangeBytes.Length;
         int indoorsOffset = indicesOffset + indexBytes.Length;
+        int indoorCount = CollectIndoors(context.Scene.Indoors);
+        ReadOnlySpan<GpuIndoor> indoors = new ReadOnlySpan<GpuIndoor>(_indoors, 0, indoorCount);
+        ReadOnlySpan<byte> indoorBytes = MemoryMarshal.AsBytes(indoors);
 
         Vector4 depthAxis = view.DepthAxis;
         Vector3 viewDirection = new Vector3(depthAxis.X, depthAxis.Y, depthAxis.Z);
         int drawCount = CollectDraws(context, viewDirection);
         ReadOnlySpan<GpuDraw> draws = new ReadOnlySpan<GpuDraw>(_draws, 0, drawCount);
         ReadOnlySpan<byte> drawBytes = MemoryMarshal.AsBytes(draws);
-        int drawsOffset = AlignUp(indoorsOffset, DrawAlignment);
+        int drawsOffset = AlignUp(indoorsOffset + indoorBytes.Length, DrawAlignment);
         int size = drawsOffset + drawBytes.Length;
 
         if (context.ResetsHistory)
@@ -102,8 +106,9 @@ internal sealed class FrameDataWriter : IDisposable
         }
 
         _number++;
-        data.IndoorCount = 0;
+        data.IndoorCount = (uint)indoorCount;
         data.IndoorsOffset = (uint)indoorsOffset;
+        WriteCutaway(ref data, context.Scene);
         data.DrawsOffset = (uint)drawsOffset;
         _previousDepthAxis = depthAxis;
         _previousViewProjection = view.ViewProjection;
@@ -117,6 +122,7 @@ internal sealed class FrameDataWriter : IDisposable
         frame.Write(shadowBytes, shadowsOffset);
         frame.Write(rangeBytes, clustersOffset);
         frame.Write(indexBytes, indicesOffset);
+        frame.Write(indoorBytes, indoorsOffset);
         frame.Write(drawBytes, drawsOffset);
         return frame;
     }
@@ -124,6 +130,42 @@ internal sealed class FrameDataWriter : IDisposable
     public void Dispose()
     {
         _frames.Dispose();
+    }
+
+    private int CollectIndoors(IndoorVolumes table)
+    {
+        int count = table.Count;
+        if (_indoors.Length < count)
+        {
+            int capacity = TableArrays.Grown(_indoors.Length, count);
+            _indoors = new GpuIndoor[capacity];
+        }
+
+        for (int row = 0; row < count; row++)
+        {
+            _indoors[row].Min = table.Min[row];
+            _indoors[row].Ambient = table.Ambient[row];
+            _indoors[row].Max = table.Max[row];
+            _indoors[row].Padding = 0;
+        }
+
+        return count;
+    }
+
+    private static void WriteCutaway(ref FrameData data, RenderScene scene)
+    {
+        int row = scene.Cutaway;
+        IndoorVolumes indoors = scene.Indoors;
+        if (row < 0 || row >= indoors.Count)
+        {
+            data.Cut = 0;
+            return;
+        }
+
+        data.Cut = 1;
+        data.CutMin = indoors.Min[row];
+        data.CutMax = indoors.Max[row];
+        data.CutMuted = indoors.OutsideMuted[row];
     }
 
     private void WriteView(ref FrameData data, RenderContext context, Vector4 depthAxis, ClusterSlicing slicing)

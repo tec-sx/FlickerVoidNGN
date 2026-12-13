@@ -17,6 +17,14 @@ public sealed class RenderScene
     public readonly FogVolumes FogVolumes = new FogVolumes();
     public readonly ProbeVolumes ProbeVolumes = new ProbeVolumes();
     public readonly InstanceBatches InstanceBatches = new InstanceBatches();
+    public readonly IndoorVolumes Indoors = new IndoorVolumes();
+
+    /// <summary>
+    /// The row of <see cref="Indoors"/> the camera looks into, or -1: whatever stands between the camera and its box is cut away from
+    /// the view (never from shadows) but for meshes marked <see cref="MeshFlags.Uncut"/>, and the world outside it is muted by its
+    /// <see cref="IndoorVolumes.OutsideMuted"/>.
+    /// </summary>
+    public int Cutaway = -1;
 
     /// <summary>The poses the mesh rows name; begun each frame by whatever animates, never by <see cref="Clear"/>.</summary>
     public readonly SkinPalette Skins = new SkinPalette();
@@ -58,6 +66,8 @@ public sealed class RenderScene
         FogVolumes.Clear();
         ProbeVolumes.Clear();
         InstanceBatches.Clear();
+        Indoors.Clear();
+        Cutaway = -1;
         CameraCount = 0;
         HasFocus = false;
         Focus = Vector3.Zero;
@@ -75,6 +85,8 @@ public sealed class RenderScene
         FogVolumes.CopyFrom(other.FogVolumes);
         ProbeVolumes.CopyFrom(other.ProbeVolumes);
         InstanceBatches.CopyFrom(other.InstanceBatches);
+        Indoors.CopyFrom(other.Indoors);
+        Cutaway = other.Cutaway;
         Skins.CopyFrom(other.Skins);
         TableArrays.Copy(other.Cameras, ref Cameras, other.CameraCount);
         CameraCount = other.CameraCount;
