@@ -11,8 +11,16 @@
     <Project Path="../Source/EngineLegacy/Runtime/FlickerVoid.EngineLegacy.Runtime.csproj" />
     <Project Path="../Source/Tools/ShaderCompiler/FlickerVoid.Tools.ShaderCompiler.csproj" />
   </Folder>
+  <Folder Name="/Straylight/">
+    <Project Path="../Source/Engine/Core/Straylight.Engine.csproj" />
+    <Project Path="../Source/Engine/Services/Straylight.Engine.Services.csproj" />
+    <Project Path="../Source/Engine/Managers/Graphics/Straylight.Engine.Managers.Graphics.csproj" />
+    <Project Path="../Source/Engine/Managers/Input/Straylight.Engine.Managers.Input.csproj" />
+    <Project Path="../Source/Engine/Managers/Threads/Straylight.Engine.Managers.Threads.csproj" />
+  </Folder>
   <Project Path="Crowd/FlickerVoid.Samples.Crowd.csproj" />
   <Project Path="FallingBodies/FlickerVoid.Samples.FallingBodies.csproj" />
+  <Project Path="InputBoard/Straylight.Samples.InputBoard.csproj" />
   <Project Path="SceneViewer/FlickerVoid.Samples.SceneViewer.csproj" />
   <Project Path="TexturedMesh/FlickerVoid.Samples.TexturedMesh.csproj" />
   <Project Path="Window/FlickerVoid.Samples.Window.csproj" />

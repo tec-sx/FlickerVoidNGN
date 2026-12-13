@@ -1,0 +1,40 @@
+using Straylight.Engine.Managers.Graphics;
+using Straylight.Engine.Services.Logging;
+using Straylight.Engine.Services.Memory;
+using Straylight.Engine.Services.Resources;
+
+namespace Straylight.Engine;
+
+/// <summary>The recipe for an engine: which parts it makes and with what, filled in before <see cref="EngineCore.Create"/>.</summary>
+public sealed class EngineOptions
+{
+    public LogOptions Log;
+    public MemoryOptions Memory;
+    public ResourceOptions Resources;
+
+    /// <summary>Null: no window and no GPU, as for tools and most tests.</summary>
+    public GraphicsOptions? Graphics;
+
+    /// <summary>Keyboard, mouse and gamepads; the window feeds them when there is one.</summary>
+    public bool Input;
+
+    /// <summary>Worker threads; -1 is all cores but two, 0 runs every job on the caller, as tests want.</summary>
+    public int Workers;
+
+    /// <summary>The clock moves only when a test moves it.</summary>
+    public bool ManualTime;
+
+    /// <summary>The game's settings, a path for the Resource Manager, read before the managers start; null for none.</summary>
+    public string? SettingsFile;
+
+    /// <summary>The player's settings, read over the game's; null for none.</summary>
+    public string? UserSettingsFile;
+
+    public EngineOptions()
+    {
+        Log = new LogOptions();
+        Memory = new MemoryOptions();
+        Resources = new ResourceOptions();
+        Workers = -1;
+    }
+}

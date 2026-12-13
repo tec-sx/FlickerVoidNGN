@@ -41,7 +41,8 @@ public sealed class GraphicsManager : IDisposable
     private bool _disposed;
 
     /// <summary>
-    /// Opens what the options ask for; the window writes what the devices do into <paramref name="input"/> when it is given, and its
+    /// Opens what the options ask for, the window in the mode and at the size <c>window.Mode</c> and <c>window.Size</c> give, which
+    /// settings applied before may have set; the window writes what the devices do into <paramref name="input"/> when it is given, and its
     /// variables join <paramref name="configuration"/>.
     /// </summary>
     public GraphicsManager(GraphicsOptions options, ConfigurationManager configuration, InputEvents? input, LogCategory log)
@@ -49,9 +50,15 @@ public sealed class GraphicsManager : IDisposable
         _log = log;
         if (options.Window != null)
         {
-            Window = new Window(options.Window, input, log);
+            // The variables join first, taking what the settings files gave, so the window opens as they say.
             WindowSettings = new WindowSettings(options.Window.Mode, options.Window.Size);
             WindowSettings.Register(configuration);
+            WindowOptions opened = new WindowOptions();
+            opened.Title = options.Window.Title;
+            opened.Visible = options.Window.Visible;
+            opened.Mode = WindowSettings.CurrentMode;
+            opened.Size = WindowSettings.CurrentSize;
+            Window = new Window(opened, input, log);
             WindowSettings.Changed += ApplyWindowSettings;
             Window.Resized += OnResized;
         }

@@ -1,0 +1,197 @@
+using Silk.NET.SDL;
+
+using Straylight.Engine.Managers.Graphics.Commands;
+using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Engine.Managers.Graphics.Windowing;
+using Straylight.Engine.Managers.Input;
+using Straylight.Engine.Managers.Threads;
+using Straylight.Engine.Services.Configuration;
+
+namespace Straylight.Engine.Tests;
+
+public sealed class EngineCoreTests : IDisposable
+{
+    private readonly EngineCoreTestsBuilder _builder = new EngineCoreTestsBuilder();
+
+    [Fact]
+    public void MakesEveryServiceAndOnlyTheManagersAskedFor()
+    {
+        EngineCore engine = _builder.Build();
+
+        engine.Log.Should().NotBeNull();
+        engine.Configuration.Should().NotBeNull();
+        engine.Time.Should().NotBeNull();
+        engine.Memory.Should().NotBeNull();
+        engine.Resources.Should().NotBeNull();
+        engine.Threads.Should().NotBeNull();
+        engine.Input.Should().BeNull("no input was asked for");
+        engine.Graphics.Should().BeNull("no graphics were asked for");
+    }
+
+    [Fact]
+    public void StartsAllCoresButTwoAsWorkersUnlessToldHowMany()
+    {
+        EngineCore engine = _builder.WithWorkers(-1).Build();
+
+        engine.Threads.WorkerCount.Should().Be(ThreadManager.DefaultWorkerCount(Environment.ProcessorCount));
+    }
+
+    [Fact]
+    public void AppliesTheGamesSettingsAndThePlayersOverThem()
+    {
+        EngineCore engine = _builder.WithSettings("""{ "test.Speed": 2, "test.Name": "Game" }""", """{ "test.Speed": 3 }""").Build();
+        ConfigVariable speed = ConfigVariable.CreateNumber("test.Speed", "How fast.", 1);
+        ConfigVariable name = ConfigVariable.CreateText("test.Name", "What it is called.", "Default");
+
+        engine.Configuration.Add(speed);
+        engine.Configuration.Add(name);
+
+        speed.Number.Should().Be(3, "the player's settings are laid over the game's");
+        name.Text.Should().Be("Game");
+    }
+
+    [Fact]
+    public void AppliesTheFramesInputWhenTheFrameBegins()
+    {
+        EngineCore engine = _builder.WithInput().Build();
+        InputManager input = engine.Input!;
+
+        input.Events.Add(InputEvent.KeyDown(Key.A));
+        input.IsDown(Key.A).Should().BeFalse("events wait for the frame to begin");
+        engine.BeginFrame();
+        bool pressed = input.WasPressed(Key.A);
+        engine.EndFrame();
+        engine.BeginFrame();
+
+        pressed.Should().BeTrue();
+        input.WasPressed(Key.A).Should().BeFalse("a press lasts one frame");
+        input.IsDown(Key.A).Should().BeTrue();
+        engine.EndFrame();
+    }
+
+    [Fact]
+    public void MovesAManualClockOnlyAsTheTestMovesIt()
+    {
+        EngineCore engine = _builder.Build();
+
+        engine.Time.Advance(TimeSpan.FromMilliseconds(16));
+        engine.BeginFrame();
+        engine.EndFrame();
+        engine.BeginFrame();
+
+        engine.Time.Total.Should().Be(TimeSpan.FromMilliseconds(16));
+        engine.Time.Elapsed.Should().Be(TimeSpan.Zero);
+        engine.Time.FrameCount.Should().Be(2);
+        engine.EndFrame();
+    }
+
+    [Fact]
+    public void TellsOfChangedFilesWhenTheFrameBegins()
+    {
+        EngineCore engine = _builder.Build();
+        List<string> changed = new List<string>();
+        engine.Resources.Changed += changed.Add;
+
+        engine.Resources.NotifyChanged("Moods/Dusk.fvmood");
+        int before = changed.Count;
+        engine.BeginFrame();
+
+        before.Should().Be(0);
+        changed.Should().Equal("Moods/Dusk.fvmood");
+        engine.EndFrame();
+    }
+
+    [Fact]
+    public void EmptiesTheFrameArenaWhenTheFrameEnds()
+    {
+        EngineCore engine = _builder.Build();
+        engine.BeginFrame();
+        engine.Memory.Frame.Allocate<int>(1024);
+        long used = engine.Memory.Frame.Used;
+
+        engine.EndFrame();
+
+        used.Should().BeGreaterThanOrEqualTo(4096);
+        engine.Memory.Frame.Used.Should().Be(0);
+    }
+
+    [Fact]
+    public void AFrameAllocatesNothing()
+    {
+        EngineCore engine = _builder.WithInput().Build();
+        engine.BeginFrame();
+        engine.EndFrame();
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int frame = 0; frame < 100; frame++)
+        {
+            engine.Input!.Events.Add(InputEvent.KeyDown(Key.Space));
+            engine.BeginFrame();
+            engine.EndFrame();
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        allocated.Should().Be(0);
+    }
+
+    [Fact]
+    public void BeginsNoFrameOnceExitWasAsked()
+    {
+        EngineCore engine = _builder.Build();
+        bool first = engine.BeginFrame();
+        engine.EndFrame();
+
+        engine.RequestExit();
+
+        first.Should().BeTrue();
+        engine.BeginFrame().Should().BeFalse();
+    }
+
+    [Fact]
+    public void OpensTheWindowAtTheSizeTheSettingsAskFor()
+    {
+        EngineCore engine = _builder.WithWindow(64, 32).WithSettings("""{ "window.Size": "96x40" }""", null).Build();
+        Straylight.Engine.Managers.Graphics.Windowing.Window window = engine.Graphics!.Window!;
+
+        engine.BeginFrame();
+        CommandList? commands = engine.Graphics.BeginFrame(out GpuTexture? target);
+        TextureDescription backBuffer = target!.Description;
+        commands!.Barrier(target, ResourceState.RenderTarget);
+        engine.Graphics.EndFrame();
+        engine.EndFrame();
+
+        window.Size.Should().Be(new WindowSize(96, 40));
+        backBuffer.Width.Should().Be(96);
+        backBuffer.Height.Should().Be(40);
+    }
+
+    [Fact]
+    public void ReadsWhatTheWindowHeardBeforeInputAppliesIt()
+    {
+        EngineCore engine = _builder.WithWindow(64, 32).WithInput().Build();
+        engine.BeginFrame();
+        engine.EndFrame();
+
+        EngineCoreTestsBuilder.PushKeyDown(Scancode.ScancodeW);
+        engine.BeginFrame();
+
+        engine.Input!.WasPressed(Key.W).Should().BeTrue("the window's events reach Input in the frame they were read");
+        engine.EndFrame();
+    }
+
+    [Fact]
+    public void BeginsNoFrameOnceTheWindowIsClosing()
+    {
+        EngineCore engine = _builder.WithWindow(64, 32).Build();
+
+        engine.Graphics!.Window!.Close();
+
+        engine.BeginFrame().Should().BeFalse();
+    }
+
+    public void Dispose()
+    {
+        _builder.Dispose();
+    }
+}

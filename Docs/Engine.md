@@ -17,9 +17,9 @@ The engine book, in the project's shared files (`engine-replan/book/`), explains
 | Resources | `.Services.Resources` | `ResourceManager` over `IFileSource`s (`FolderSource`, `MemoryFileSource`), kinds of files declared by their owners, `JsonFiles` | yes; the builder's source paths and schemas come with the content tools |
 | Threads | `Straylight.Engine.Managers.Threads` | `ThreadManager`: worker threads running range jobs, which are structs | yes; background jobs come with streaming |
 | Input | `.Managers.Input` | `InputManager`, its event buffer (`InputEvents`) the window writes into, keys, mouse buttons and up to four gamepads | yes |
-| Graphics | `.Managers.Graphics` | `GraphicsManager`: the window, the Vulkan device, the swapchain, GPU objects and command lists; then the tables of what is drawn and the renderer's passes | the window, the device and GPU objects; the tables and passes come after `EngineCore` |
-| Sound | `.Managers.Sound` | the mixer, the device, 3D sound, decoding | later |
-| `EngineCore` | `Straylight.Engine` | creates the parts in order and runs `BeginFrame` and `EndFrame` | next |
+| Graphics | `.Managers.Graphics` | `GraphicsManager`: the window, the Vulkan device, the swapchain, GPU objects and command lists; then the tables of what is drawn and the renderer's passes | the window, the device and GPU objects; the tables and passes come after Sound |
+| Sound | `.Managers.Sound` | the mixer, the device, 3D sound, decoding | next |
+| `EngineCore` | `Straylight.Engine` | creates the parts in order and runs `BeginFrame` and `EndFrame` | yes |
 
 The namespace of the math library is `SLMath` because a namespace named `Math` hides `System.Math`.
 
@@ -45,6 +45,34 @@ The namespace of the math library is `SLMath` because a namespace named `Math` h
 ## Build settings
 
 `Source/Engine/Directory.Build.props` and `Source/Engine/.editorconfig` apply to every Engine project on top of the repository's own: no implicit usings (every namespace a file uses is at its top, `System.Linq` never by default), unsafe code allowed, AOT compatible, locals not cleared (`SkipLocalsInit`, through the linked `EngineModule.cs`), and the speed analyzers (static members, sealed classes, concrete local types, span-based string calls) as errors. `BannedSymbols.txt` bans `System.Linq`, `ConcurrentBag`, `GC.Collect`, holding the collector outside the Memory Manager, `Enum.ToString` and `GetType`.
+
+## EngineCore
+
+```csharp
+EngineOptions options = new EngineOptions();
+options.Log.Outputs = new ILogOutput[] { new ConsoleLogOutput() };
+options.Resources.Sources = new IFileSource[] { new FolderSource(contentFolder) };
+options.SettingsFile = "Settings.fvsettings";
+options.Input = true;
+options.Graphics = new GraphicsOptions();
+options.Graphics.Window = new WindowOptions();
+options.Graphics.Window.Title = "Bleeders";
+
+EngineCore engine = EngineCore.Create(options);
+while (engine.BeginFrame())
+{
+    // Framework's frame: its steps and systems, then engine.Graphics.BeginFrame, drawing, engine.Graphics.EndFrame.
+    engine.EndFrame();
+}
+
+engine.Dispose();
+```
+
+`EngineCore.Create` makes the parts in the order Log, Memory, Time, Configuration, Resources, Threads, Input, Graphics; the game's settings file and then the player's (`UserSettingsFile`, both paths for the Resource Manager) are applied right after Resources, so every variable a manager declares starts at its saved value, and the window opens in the mode and at the size `window.Mode` and `window.Size` give. `Input` and `Graphics` are null unless asked for; `Workers` is all cores but two unless set, and 0 runs every job on the caller. If a part fails, the parts made before it are taken down and the exception goes on to the caller. `Dispose` takes them down in reverse.
+
+`BeginFrame` reads the clock, pumps the window's events into Input's buffer, lets Input apply them and delivers the files that changed; it returns false, with no frame to run, once `RequestExit` was called or the window is closing. `EndFrame` lets Input forget the frame's presses, empties the frame arena and closes the clock's frame. Neither allocates. The loop is the program's own; drawing is Framework's, through `engine.Graphics`.
+
+`Samples/InputBoard` (`Straylight.Samples.InputBoard`) is a program on the engine alone: a window whose board lights up with what the keyboard, the mouse and a gamepad do, drawn as cleared rectangles, with the frame's time as a bar. Escape quits, F11 switches between windowed and borderless, F10 turns v-sync on and off; `--frames N` and `--validation` are for CI.
 
 ## Services
 
@@ -102,7 +130,7 @@ The window writes what the devices did into `input.Events` as 12-byte `InputEven
 
 **GPU objects.** `GpuBuffer`, `GpuTexture`, `GpuSampler`, `GpuPipeline` and `GpuAccelerationStructure` are sealed classes made by the device from description structs (`BufferDescription`, `TextureDescription` and so on). Buffers live in GPU, upload or readback memory; uploads and readbacks are mapped once and stay mapped. Disposing one frees nothing at once: its handles and slots go into a ring of pending releases, plain structs with the submission value they wait for, and `Submit` and `WaitIdle` destroy those the GPU has passed. No closure or delegate is made for a release. The device counts its memory (`GetInfo`: allocated bytes and allocations) and reports anything left at its own disposal through validation.
 
-**Command lists.** `CommandList` records barriers by `ResourceState` (each state's Vulkan stage, access and layout come from one table), copies, rendering into color and depth targets, pipelines, index buffers, push constants, draws, dispatches and acceleration structure builds. Bottom-level builds go out in one batch, with their scratch memory from the list's own buffer and their descriptions in arrays the list keeps, so a frame of builds allocates nothing. GPU timers (`BeginTimer`, `EndTimer`, nested, 128 a list) are read back when the list begins again, as `Timings`. `CommandListRing` gives each frame in flight its own list, so beginning a frame waits only for the frame that used that list last.
+**Command lists.** `CommandList` records barriers by `ResourceState` (each state's Vulkan stage, access and layout come from one table), copies, rendering into color and depth targets, clearing rectangles of them (`ClearColor`, `ClearDepth`), pipelines, index buffers, push constants, draws, dispatches and acceleration structure builds. Bottom-level builds go out in one batch, with their scratch memory from the list's own buffer and their descriptions in arrays the list keeps, so a frame of builds allocates nothing. GPU timers (`BeginTimer`, `EndTimer`, nested, 128 a list) are read back when the list begins again, as `Timings`. `CommandListRing` gives each frame in flight its own list, so beginning a frame waits only for the frame that used that list last.
 
 **Swapchain.** Back buffers in `Bgra8UNormSrgb`, as shaders write linear light. With `VSync` it presents in FIFO; without, in mailbox or immediate where the surface has them. The submission after an acquire waits for it on the GPU, so drawing into a back buffer starts only once the display has let go of it.
 

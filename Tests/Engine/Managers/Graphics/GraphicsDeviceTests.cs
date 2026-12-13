@@ -129,6 +129,38 @@ public sealed class GraphicsDeviceTests : IDisposable
     }
 
     [Fact]
+    public void ClearsARectangleOfTheColorBeingDrawn()
+    {
+        using GraphicsDevice device = CreateDevice();
+        using GpuTexture target = GraphicsDeviceTestsBuilder.CreateTarget(device);
+        using CommandList commands = device.CreateCommandList();
+
+        commands.Begin();
+        GraphicsDeviceTestsBuilder.BeginRendering(commands, target, Red);
+        commands.ClearColor(1, 2, 2, 1, Blue);
+        commands.EndRendering();
+        commands.End();
+        device.Submit(commands);
+
+        uint[] pixels = GraphicsDeviceTestsBuilder.ReadPixels(device, target);
+        int size = GraphicsDeviceTestsBuilder.TargetSize;
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                bool inside = y == 2 && x >= 1 && x < 3;
+                uint expected = RedPixel;
+                if (inside)
+                {
+                    expected = BluePixel;
+                }
+
+                pixels[y * size + x].Should().Be(expected, "pixel ({0}, {1}) is {2} the rectangle", x, y, inside ? "inside" : "outside");
+            }
+        }
+    }
+
+    [Fact]
     public void CopiesATextureIntoOneOfTheSameSizeAndAnotherFormatOfTheSameBytes()
     {
         using GraphicsDevice device = CreateDevice();

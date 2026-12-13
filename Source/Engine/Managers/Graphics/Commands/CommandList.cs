@@ -343,6 +343,16 @@ public sealed unsafe class CommandList : IDisposable
         _vk.CmdEndRendering(Handle);
     }
 
+    /// <summary>Clears a rectangle of the first color target being drawn, in pixels from its top left.</summary>
+    public void ClearColor(int x, int y, int width, int height, in Vector4 color)
+    {
+        ClearValue value = new ClearValue(new ClearColorValue(color.X, color.Y, color.Z, color.W));
+        ClearAttachment attachment = new ClearAttachment(ImageAspectFlags.ColorBit, 0, value);
+        Rect2D area = new Rect2D(new Offset2D(x, y), new Extent2D((uint)width, (uint)height));
+        ClearRect rect = new ClearRect(area, 0, 1);
+        _vk.CmdClearAttachments(Handle, 1, &attachment, 1, &rect);
+    }
+
     public void ClearDepth(int x, int y, int width, int height, float depth = 1)
     {
         ClearValue value = new ClearValue(depthStencil: new ClearDepthStencilValue(depth, 0));
