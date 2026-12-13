@@ -19,6 +19,12 @@ public sealed class RenderContext
     private GpuLight[] _lights = new GpuLight[64];
     private BoundingSphere[] _lightSpheres = new BoundingSphere[64];
     private Matrix4x4[] _previousWorlds = new Matrix4x4[256];
+    private byte[] _rowUse = new byte[256];
+    private int[] _rowFirstDraw = new int[256];
+    private int[] _rowDrawCount = new int[256];
+    private ShadowView[] _shadowViews = new ShadowView[16];
+    private GpuShadow[] _shadows = new GpuShadow[16];
+    private int[] _casterRows = new int[256];
 
     internal RenderContext(MeshTable meshes, MaterialTable materials, TextureTable textures, ScreenTargets targets)
     {
@@ -128,6 +134,42 @@ public sealed class RenderContext
     /// <summary>Clamps; screen textures sample with it.</summary>
     public GpuSampler ClampSampler { get; internal set; } = null!;
 
+    /// <summary>The box round every mesh of the scene but those drawn only as outlines, the space shadows can fall in.</summary>
+    public Bounds World { get; internal set; }
+
+    /// <summary>The views the shadow pass draws, the sun's first when it casts one.</summary>
+    public ReadOnlySpan<ShadowView> ShadowViews
+    {
+        get { return new ReadOnlySpan<ShadowView>(_shadowViews, 0, ShadowViewCount); }
+    }
+
+    public int ShadowViewCount { get; private set; }
+
+    /// <summary>The shadows as the lighting shaders read them, by number: the sun's, then each lamp's tiles.</summary>
+    public ReadOnlySpan<GpuShadow> Shadows
+    {
+        get { return new ReadOnlySpan<GpuShadow>(_shadows, 0, ShadowCount); }
+    }
+
+    public int ShadowCount { get; private set; }
+
+    /// <summary>The sun's shadow's number among <see cref="Shadows"/>, or <see cref="GpuLight.None"/>.</summary>
+    public uint SunShadow { get; internal set; } = GpuLight.None;
+
+    /// <summary>The bindless index of the shadow atlas, or <see cref="GpuLight.None"/> without shadows.</summary>
+    public uint ShadowAtlas { get; internal set; } = GpuLight.None;
+
+    /// <summary>The rows of the scene's meshes in each shadow view, the run each view's <see cref="ShadowView.FirstCaster"/> names.</summary>
+    public ReadOnlySpan<int> CasterRows
+    {
+        get { return new ReadOnlySpan<int>(_casterRows, 0, CasterRowCount); }
+    }
+
+    internal int CasterRowCount;
+
+    /// <summary>What the last frame drew and culled.</summary>
+    public RenderStatistics Statistics { get; } = new RenderStatistics();
+
     /// <summary>The frame's lights as the shaders read them, in the order of the frame buffer's lights.</summary>
     public ReadOnlySpan<GpuLight> Lights
     {
@@ -155,7 +197,58 @@ public sealed class RenderContext
         LightCount++;
     }
 
-    /// <summary>Where each visible mesh stood the frame before, by its row; its own place for one that was not drawn then.</summary>
+    /// <summary>Adds a view for the shadow pass and its shadow for the shaders, and returns the shadow's number.</summary>
+    internal uint AddShadow(in ShadowView view, in GpuShadow shadow)
+    {
+        if (ShadowViewCount == _shadowViews.Length)
+        {
+            Array.Resize(ref _shadowViews, _shadowViews.Length * 2);
+            Array.Resize(ref _shadows, _shadows.Length * 2);
+        }
+
+        _shadowViews[ShadowViewCount] = view;
+        _shadows[ShadowCount] = shadow;
+        ShadowViewCount++;
+        ShadowCount++;
+        return (uint)(ShadowCount - 1);
+    }
+
+    internal ref ShadowView GetShadowView(int view)
+    {
+        return ref _shadowViews[view];
+    }
+
+    /// <summary>Room for this many more caster rows after those found so far.</summary>
+    internal Span<int> GetCasterRoom(int rows)
+    {
+        int wanted = CasterRowCount + rows;
+        if (_casterRows.Length < wanted)
+        {
+            int size = (int)BitOperations.RoundUpToPowerOf2((uint)wanted);
+            Array.Resize(ref _casterRows, size);
+        }
+
+        return new Span<int>(_casterRows, CasterRowCount, rows);
+    }
+
+    /// <summary>What each row is drawn for this frame: 1 in the view, 2 in a shadow, both or none.</summary>
+    internal byte[] RowUse
+    {
+        get { return _rowUse; }
+    }
+
+    /// <summary>The first of each drawn row's draws and how many it has, by row.</summary>
+    internal int[] RowFirstDraw
+    {
+        get { return _rowFirstDraw; }
+    }
+
+    internal int[] RowDrawCount
+    {
+        get { return _rowDrawCount; }
+    }
+
+    /// <summary>Where each drawn mesh stood the frame before, by its row; its own place for one that was not drawn then.</summary>
     internal Matrix4x4[] PreviousWorlds
     {
         get { return _previousWorlds; }
@@ -169,6 +262,9 @@ public sealed class RenderContext
             int size = (int)BitOperations.RoundUpToPowerOf2((uint)meshes);
             _visibleMeshes = new int[size];
             _previousWorlds = new Matrix4x4[size];
+            _rowUse = new byte[size];
+            _rowFirstDraw = new int[size];
+            _rowDrawCount = new int[size];
         }
 
         return new Span<int>(_visibleMeshes, 0, meshes);
@@ -179,6 +275,13 @@ public sealed class RenderContext
     {
         LightCount = 0;
         VisibleCount = 0;
+        ShadowViewCount = 0;
+        ShadowCount = 0;
+        CasterRowCount = 0;
+        SunShadow = GpuLight.None;
+        ShadowAtlas = GpuLight.None;
+        World = Bounds.Empty;
+        Statistics.Reset();
         Draws.Clear();
         FrameBuffer = 0;
     }

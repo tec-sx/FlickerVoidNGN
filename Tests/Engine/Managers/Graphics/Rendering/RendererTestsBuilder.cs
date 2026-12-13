@@ -126,6 +126,17 @@ internal sealed class RendererTestsBuilder : IDisposable
         return Scene.Meshes.Add(id, world, mesh, bounds);
     }
 
+    /// <summary>Places the mesh scaled about its origin, then moved, and returns its row.</summary>
+    public int Place(MeshHandle mesh, int id, Vector3 position, float scale)
+    {
+        Matrix4x4 sized = Matrix4x4.CreateScale(scale);
+        Matrix4x4 moved = Matrix4x4.CreateTranslation(position);
+        Matrix4x4 world = sized * moved;
+        BoundingSphere local = Graphics.Meshes.GetBounds(mesh);
+        BoundingSphere bounds = local.Transform(world);
+        return Scene.Meshes.Add(id, world, mesh, bounds);
+    }
+
     /// <summary>Draws the scene, waits for the GPU and reads the target back, a row after another from the top, as RGBA bytes packed in a uint.</summary>
     public uint[] Render()
     {

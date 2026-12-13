@@ -16,6 +16,12 @@ public sealed class RendererTests : IDisposable
     private const int Middle = RendererTestsBuilder.Size / 2;
     private const int Corner = 4;
 
+    // Columns of the floor, 16 pixels a unit from x = 0 at the middle: half a unit right, where the blocker's shadow from a sun
+    // slanted to +x falls, half a unit left, beside the blocker, and 0.6 right, behind it from a lamp 1 unit up at x = -0.5.
+    private const int BehindBlocker = 40;
+    private const int BesideBlocker = 24;
+    private const int PointShadowed = 42;
+
     private readonly RendererTestsBuilder _builder = new RendererTestsBuilder();
 
     public void Dispose()
@@ -167,12 +173,106 @@ public sealed class RendererTests : IDisposable
     }
 
     [Fact]
+    public void ShadowsWhatAMeshHidesFromTheSun()
+    {
+        Renderer renderer = _builder.Build();
+        renderer.Mood.SunDirection = Vector3.Normalize(new Vector3(1, -1, 0));
+        PlaceFloorAndBlocker();
+
+        uint[] shadowed = _builder.Render();
+        renderer.Mood.SunShadowDistance = 0;
+        uint[] unshadowed = _builder.Render();
+
+        int behind = RedAt(shadowed, BehindBlocker);
+        int behindUnshadowed = RedAt(unshadowed, BehindBlocker);
+        int beside = RedAt(shadowed, BesideBlocker);
+        int besideUnshadowed = RedAt(unshadowed, BesideBlocker);
+        behind.Should().BeLessThan(behindUnshadowed - 20, "the blocker half a unit up hides this from the slanted sun");
+        beside.Should().BeCloseTo(besideUnshadowed, 2, "the sun still reaches the floor on the blocker's other side");
+    }
+
+    [Fact]
+    public void KeepsTheSunsShadowWhileNothingMoves()
+    {
+        Renderer renderer = _builder.Build();
+        renderer.Mood.SunDirection = Vector3.Normalize(new Vector3(1, -1, 0));
+        int blocker = PlaceFloorAndBlocker();
+
+        _builder.Render();
+        int firstDrawn = renderer.Statistics.ShadowTilesDrawn;
+        _builder.Render();
+        int kept = renderer.Statistics.ShadowTilesKept;
+        int keptDrawn = renderer.Statistics.ShadowTilesDrawn;
+        Matrix4x4 sized = Matrix4x4.CreateScale(0.25f);
+        Matrix4x4 raised = Matrix4x4.CreateTranslation(0, 0.6f, 0);
+        Matrix4x4 lifted = sized * raised;
+        _builder.Scene.Meshes.World[blocker] = lifted;
+        _builder.Render();
+        int movedDrawn = renderer.Statistics.ShadowTilesDrawn;
+
+        firstDrawn.Should().Be(1, "the first frame draws the sun's tile");
+        kept.Should().Be(1, "nothing moved, so the tile drawn the frame before still holds");
+        keptDrawn.Should().Be(0);
+        movedDrawn.Should().Be(1, "a caster moved, so its tile is drawn again");
+    }
+
+    [Fact]
+    public void ShadowsWhatAMeshHidesFromAPointLight()
+    {
+        Renderer renderer = _builder.Build();
+        TurnOffTheSky(renderer);
+        PlaceFloorAndBlocker();
+        PointLight lamp = PointLight.Default();
+        lamp.Intensity = 4;
+        lamp.Range = 3;
+        lamp.CastsShadows = true;
+        int row = _builder.Scene.PointLights.Add(new Vector3(-0.5f, 1, 0), lamp);
+
+        uint[] shadowed = _builder.Render();
+        int views = renderer.Context.ShadowViewCount;
+        _builder.Scene.PointLights.CastsShadows[row] = false;
+        uint[] unshadowed = _builder.Render();
+
+        views.Should().Be(ShadowProjections.PointFaces, "a point light draws its shadow as six faces of a cube");
+        int behind = RedAt(shadowed, PointShadowed);
+        int behindUnshadowed = RedAt(unshadowed, PointShadowed);
+        behind.Should().BeLessThan(behindUnshadowed - 20, "the blocker stands between the lamp and this part of the floor");
+    }
+
+    [Fact]
+    public void ShadowsWhatAMeshHidesFromASpotLight()
+    {
+        Renderer renderer = _builder.Build();
+        TurnOffTheSky(renderer);
+        PlaceFloorAndBlocker();
+        SpotLight spot = SpotLight.Default();
+        spot.Intensity = 4;
+        spot.Range = 3;
+        spot.InnerConeAngle = 60;
+        spot.OuterConeAngle = 70;
+        spot.CastsShadows = true;
+        Quaternion down = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathF.PI / 2);
+        int row = _builder.Scene.SpotLights.Add(new Vector3(-0.5f, 1, 0), down, spot);
+
+        uint[] shadowed = _builder.Render();
+        int views = renderer.Context.ShadowViewCount;
+        _builder.Scene.SpotLights.CastsShadows[row] = false;
+        uint[] unshadowed = _builder.Render();
+
+        views.Should().Be(1, "a spot light draws its shadow in one tile");
+        int behind = RedAt(shadowed, PointShadowed);
+        int behindUnshadowed = RedAt(unshadowed, PointShadowed);
+        behind.Should().BeLessThan(behindUnshadowed - 20, "the blocker stands between the spot and this part of the floor");
+    }
+
+    [Fact]
     public void DrawsAFrameLikeTheLastWithoutAllocating()
     {
         Renderer renderer = _builder.Build();
         MeshHandle floor = _builder.AddFloorMesh("Floor", false);
         _builder.Place(floor, 1, Vector3.Zero);
         PointLight lamp = PointLight.Default();
+        lamp.CastsShadows = true;
         _builder.Scene.PointLights.Add(new Vector3(0, 1, 0), lamp);
         for (int frame = 0; frame < 4; frame++)
         {
@@ -182,5 +282,27 @@ public sealed class RendererTests : IDisposable
         long allocated = _builder.MeasureRender();
 
         allocated.Should().Be(0, "a frame like the last reuses everything it made");
+    }
+
+    /// <summary>The 2 unit floor at the origin and a half unit square of it half a unit above its middle, returning the square's row.</summary>
+    private int PlaceFloorAndBlocker()
+    {
+        MeshHandle floor = _builder.AddFloorMesh("Floor", false);
+        _builder.Place(floor, 1, Vector3.Zero);
+        return _builder.Place(floor, 2, new Vector3(0, 0.5f, 0), 0.25f);
+    }
+
+    /// <summary>The red of the pixel in the column on the middle row.</summary>
+    private static int RedAt(uint[] pixels, int column)
+    {
+        uint pixel = RendererTestsBuilder.Pixel(pixels, column, Middle);
+        return RendererTestsBuilder.Red(pixel);
+    }
+
+    private static void TurnOffTheSky(Renderer renderer)
+    {
+        renderer.Mood.SunIntensity = 0;
+        renderer.Mood.MoonIntensity = 0;
+        renderer.Mood.Ambient = 0;
     }
 }

@@ -57,9 +57,10 @@ internal sealed class FrameDataWriter : IDisposable
         ReadOnlySpan<byte> rangeBytes = MemoryMarshal.AsBytes(_clusters.Ranges);
         ReadOnlySpan<byte> indexBytes = MemoryMarshal.AsBytes(_clusters.Indices);
         ReadOnlySpan<byte> lightBytes = MemoryMarshal.AsBytes(context.Lights);
+        ReadOnlySpan<byte> shadowBytes = MemoryMarshal.AsBytes(context.Shadows);
         int lightsOffset = FrameData.Size;
         int shadowsOffset = lightsOffset + lightBytes.Length;
-        int clustersOffset = shadowsOffset;
+        int clustersOffset = shadowsOffset + shadowBytes.Length;
         int indicesOffset = clustersOffset + rangeBytes.Length;
         int indoorsOffset = indicesOffset + indexBytes.Length;
 
@@ -95,6 +96,7 @@ internal sealed class FrameDataWriter : IDisposable
         ReadOnlySpan<byte> headerBytes = MemoryMarshal.AsBytes(header);
         frame.Write(headerBytes);
         frame.Write(lightBytes, lightsOffset);
+        frame.Write(shadowBytes, shadowsOffset);
         frame.Write(rangeBytes, clustersOffset);
         frame.Write(indexBytes, indicesOffset);
         frame.Write(drawBytes, drawsOffset);
@@ -163,8 +165,8 @@ internal sealed class FrameDataWriter : IDisposable
         data.IndicesOffset = (uint)indicesOffset;
         data.ShadowsOffset = (uint)shadowsOffset;
         data.ClusterBuffer = GpuLight.None;
-        data.SunShadow = GpuLight.None;
-        data.ShadowAtlas = GpuLight.None;
+        data.SunShadow = context.SunShadow;
+        data.ShadowAtlas = context.ShadowAtlas;
         data.ShadowColor = mood.ShadowColor;
         data.ShadowDarkness = mood.ShadowDarkness;
         data.Probes = GpuLight.None;
@@ -241,12 +243,11 @@ internal sealed class FrameDataWriter : IDisposable
             int partNumber = list.Part[index];
             MeshHandle mesh = list.Mesh[index];
             ReadOnlySpan<MeshPart> parts = meshTable.GetParts(mesh);
-            ReadOnlySpan<Bounds> boxes = meshTable.GetPartBoxes(mesh);
             ref readonly MeshBuffers buffers = ref meshTable.GetBuffers(mesh);
             MeshPart part = parts[partNumber];
             Matrix4x4 world = meshes.World[row];
 
-            Bounds box = boxes[partNumber].Transform(world);
+            Bounds box = list.Box[index];
             ref GpuDraw record = ref _draws[index];
             record.World = world;
             record.PreviousWorld = previousWorlds[row];

@@ -3,11 +3,12 @@ using System;
 using Straylight.Engine.Managers.Graphics.Buffers;
 using Straylight.Engine.Managers.Graphics.Materials;
 using Straylight.Engine.Managers.Graphics.Meshes;
+using Straylight.Engine.Services.SLMath;
 
 namespace Straylight.Engine.Managers.Graphics.Rendering;
 
 /// <summary>
-/// The frame's draws, one for each part a visible mesh draws at its level of detail, one array per field; a draw's number is its
+/// The frame's draws, one for each part a mesh the camera or a shadow sees draws at its level of detail, one array per field; a draw's number is its
 /// place here and its record's place among the frame buffer's draws. Made once and refilled every frame.
 /// </summary>
 public sealed class DrawList
@@ -28,6 +29,15 @@ public sealed class DrawList
     public GpuBuffer?[] Indices = Array.Empty<GpuBuffer?>();
     public int[] FirstIndex = Array.Empty<int>();
     public int[] IndexCount = Array.Empty<int>();
+
+    /// <summary>Whether the camera sees the part; the rest are drawn only into shadows.</summary>
+    public bool[] InView = Array.Empty<bool>();
+
+    /// <summary>Whether a pose moves the part, so what is drawn of it, such as its shadow, is drawn anew every frame.</summary>
+    public bool[] Posed = Array.Empty<bool>();
+
+    /// <summary>The box round the part in the world.</summary>
+    public Bounds[] Box = Array.Empty<Bounds>();
 
     public int Capacity
     {
@@ -71,5 +81,8 @@ public sealed class DrawList
         Array.Resize(ref Indices, capacity);
         Array.Resize(ref FirstIndex, capacity);
         Array.Resize(ref IndexCount, capacity);
+        Array.Resize(ref InView, capacity);
+        Array.Resize(ref Posed, capacity);
+        Array.Resize(ref Box, capacity);
     }
 }

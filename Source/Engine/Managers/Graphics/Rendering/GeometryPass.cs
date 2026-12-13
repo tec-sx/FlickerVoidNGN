@@ -92,7 +92,7 @@ internal sealed class GeometryPass : IDisposable
         GpuBuffer? boundIndices = null;
         for (int draw = 0; draw < draws.Count; draw++)
         {
-            if ((draws.MaterialFlags[draw] & MaterialFlags.Transparent) != 0)
+            if (!draws.InView[draw] || (draws.MaterialFlags[draw] & MaterialFlags.Transparent) != 0)
             {
                 continue;
             }
@@ -126,6 +126,7 @@ internal sealed class GeometryPass : IDisposable
                 boundIndices = indices;
             }
 
+            context.Statistics.Drawn++;
             SceneConstants constants = new SceneConstants(context.FrameBuffer, (uint)draw);
             commands.PushConstants(constants);
             commands.DrawIndexed(draws.IndexCount[draw], 1, draws.FirstIndex[draw]);

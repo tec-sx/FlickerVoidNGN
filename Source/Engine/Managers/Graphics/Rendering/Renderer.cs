@@ -30,6 +30,10 @@ public sealed class Renderer : IDisposable
 
     private static readonly Vector4 Background = new Vector4(0, 0, 0, 1);
 
+    // What a row is drawn for this frame, in RenderContext.RowUse.
+    private const byte InView = 1;
+    private const byte InShadow = 2;
+
     public readonly GraphicsDevice Device;
 
     /// <summary>The format of the color targets it draws into.</summary>
@@ -44,6 +48,8 @@ public sealed class Renderer : IDisposable
     private readonly FrameDataWriter _frameData;
     private readonly MeshHistory _history = new MeshHistory();
     private readonly RenderContext _context;
+    private readonly LightGatherPass _lightGather = new LightGatherPass();
+    private readonly ShadowPass _shadows;
     private readonly GeometryPass _geometry;
     private readonly ScreenShadowPass _screenShadows;
     private readonly LightingPass _lighting;
@@ -76,6 +82,7 @@ public sealed class Renderer : IDisposable
         _context.White = _white;
         _context.Sampler = _sampler;
         _context.ClampSampler = _clampSampler;
+        _shadows = new ShadowPass(device, shaders);
         _geometry = new GeometryPass(device, shaders, resources, materials);
         _screenShadows = new ScreenShadowPass(device, shaders);
         _lighting = new LightingPass(device, shaders);
@@ -109,6 +116,12 @@ public sealed class Renderer : IDisposable
 
     /// <summary>The world point the depth fade is measured from in place of the scene's; null keeps the scene's.</summary>
     public Vector3? Focus { get; set; }
+
+    /// <summary>What the last frame drew and culled.</summary>
+    public RenderStatistics Statistics
+    {
+        get { return _context.Statistics; }
+    }
 
     /// <summary>What the last frame's passes shared, for tests and tools that look into a frame.</summary>
     public RenderContext Context
@@ -162,6 +175,7 @@ public sealed class Renderer : IDisposable
         _lighting.Dispose();
         _screenShadows.Dispose();
         _geometry.Dispose();
+        _shadows.Dispose();
         _frameData.Dispose();
         _targets.Dispose();
         _clampSampler.Dispose();
@@ -221,8 +235,15 @@ public sealed class Renderer : IDisposable
         context.Time = Advance();
         context.FrameSlot = _frameData.Advance();
 
+        CullView(context);
+        _lightGather.Prepare(context);
+        if (context.ShadowViewCount > 0)
+        {
+            context.ShadowAtlas = _shadows.Atlas.BindlessIndex;
+        }
+
+        CullCasters(context);
         GatherDraws(context);
-        LightGatherPass.Prepare(context);
         for (int index = 0; index < _added.Count; index++)
         {
             _added[index].Prepare(context);
@@ -231,6 +252,7 @@ public sealed class Renderer : IDisposable
         GpuBuffer frame = _frameData.Write(context);
         context.FrameBuffer = frame.BindlessIndex;
 
+        _shadows.Execute(context);
         _geometry.Execute(context);
         _screenShadows.Execute(context);
         _lighting.Execute(context);
@@ -243,29 +265,102 @@ public sealed class Renderer : IDisposable
     }
 
     /// <summary>
-    /// Culls the scene's meshes against the view, picks each visible one's level of detail (its row's, or by its size on screen
-    /// within the margin of the level it drew at before), notes where it stood the frame before, and lists the parts its level draws.
+    /// Culls the scene's meshes against the view, marks the rows the camera sees, and finds the box round every mesh but outlines,
+    /// which the sun's shadow is fitted to.
     /// </summary>
-    private void GatherDraws(RenderContext context)
+    private static void CullView(RenderContext context)
     {
         MeshInstances meshes = context.Scene.Meshes;
         int count = meshes.Count;
         Span<int> visible = context.GetVisibleRoom(count);
-        CameraView view = context.View;
-        Frustum frustum = new Frustum(view.ViewProjection);
+        byte[] use = context.RowUse;
+        Array.Clear(use, 0, count);
+        Frustum frustum = new Frustum(context.View.ViewProjection);
         ReadOnlySpan<float> x = new ReadOnlySpan<float>(meshes.BoundsX, 0, count);
         ReadOnlySpan<float> y = new ReadOnlySpan<float>(meshes.BoundsY, 0, count);
         ReadOnlySpan<float> z = new ReadOnlySpan<float>(meshes.BoundsZ, 0, count);
         ReadOnlySpan<float> radius = new ReadOnlySpan<float>(meshes.BoundsRadius, 0, count);
         int visibleCount = frustum.CullSpheres(x, y, z, radius, visible);
         context.VisibleCount = visibleCount;
-        _history.Begin(visibleCount);
+        for (int index = 0; index < visibleCount; index++)
+        {
+            use[visible[index]] = InView;
+        }
+
+        Vector3 min = new Vector3(float.MaxValue);
+        Vector3 max = new Vector3(float.MinValue);
+        MeshFlags[] flags = meshes.Flags;
+        for (int row = 0; row < count; row++)
+        {
+            if ((flags[row] & MeshFlags.OutlineOnly) != 0)
+            {
+                continue;
+            }
+
+            Vector3 center = new Vector3(x[row], y[row], z[row]);
+            Vector3 reach = new Vector3(radius[row]);
+            min = Vector3.Min(min, center - reach);
+            max = Vector3.Max(max, center + reach);
+        }
+
+        context.World = new Bounds(min, max);
+        context.Statistics.Meshes = count;
+        context.Statistics.Visible = visibleCount;
+    }
+
+    /// <summary>Finds the rows in each shadow view, one run of the caster rows a view, and marks them drawn into shadows.</summary>
+    private static void CullCasters(RenderContext context)
+    {
+        MeshInstances meshes = context.Scene.Meshes;
+        int count = meshes.Count;
+        ReadOnlySpan<float> x = new ReadOnlySpan<float>(meshes.BoundsX, 0, count);
+        ReadOnlySpan<float> y = new ReadOnlySpan<float>(meshes.BoundsY, 0, count);
+        ReadOnlySpan<float> z = new ReadOnlySpan<float>(meshes.BoundsZ, 0, count);
+        ReadOnlySpan<float> radius = new ReadOnlySpan<float>(meshes.BoundsRadius, 0, count);
+        byte[] use = context.RowUse;
+        for (int view = 0; view < context.ShadowViewCount; view++)
+        {
+            ref ShadowView shadow = ref context.GetShadowView(view);
+            Span<int> room = context.GetCasterRoom(count);
+            Frustum frustum = new Frustum(shadow.ViewProjection);
+            int found = frustum.CullSpheres(x, y, z, radius, room);
+            shadow.FirstCaster = context.CasterRowCount;
+            shadow.CasterCount = found;
+            context.CasterRowCount += found;
+            for (int index = 0; index < found; index++)
+            {
+                int row = room[index];
+                use[row] = (byte)(use[row] | InShadow);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Lists the parts of every row the camera or a shadow sees, in row order: picks each row's level of detail (its own, or by its
+    /// size on screen within the margin of the level it drew at before), notes where it stood the frame before, and places each
+    /// part's box in the world.
+    /// </summary>
+    private void GatherDraws(RenderContext context)
+    {
+        MeshInstances meshes = context.Scene.Meshes;
+        int count = meshes.Count;
+        CameraView view = context.View;
+        byte[] use = context.RowUse;
+        int[] firstDraw = context.RowFirstDraw;
+        int[] drawCount = context.RowDrawCount;
         Matrix4x4[] previousWorlds = context.PreviousWorlds;
         DrawList draws = context.Draws;
         bool resets = context.ResetsHistory;
-        for (int index = 0; index < visibleCount; index++)
+        _history.Begin(count);
+        for (int row = 0; row < count; row++)
         {
-            int row = visible[index];
+            firstDraw[row] = draws.Count;
+            drawCount[row] = 0;
+            if (use[row] == 0)
+            {
+                continue;
+            }
+
             MeshHandle mesh = meshes.Mesh[row];
             int levels = _meshes.GetLevelCount(mesh);
             if (levels == 0)
@@ -274,12 +369,13 @@ public sealed class Renderer : IDisposable
             }
 
             int id = meshes.Id[row];
+            Matrix4x4 world = meshes.World[row];
             Matrix4x4 before;
             int levelBefore;
             bool known = _history.TryGetBefore(id, out before, out levelBefore);
             if (!known || resets)
             {
-                before = meshes.World[row];
+                before = world;
             }
 
             previousWorlds[row] = before;
@@ -295,8 +391,10 @@ public sealed class Renderer : IDisposable
                 level = LevelOfDetail.Pick(size, levelBefore, levels);
             }
 
-            _history.Keep(id, meshes.World[row], level);
+            _history.Keep(id, world, level);
+            bool inView = (use[row] & InView) != 0;
             ReadOnlySpan<MeshPart> parts = _meshes.GetParts(mesh);
+            ReadOnlySpan<Bounds> boxes = _meshes.GetPartBoxes(mesh);
             ReadOnlySpan<int> levelParts = _meshes.GetLevelParts(mesh, level);
             ref readonly MeshBuffers buffers = ref _meshes.GetBuffers(mesh);
             for (int at = 0; at < levelParts.Length; at++)
@@ -315,7 +413,12 @@ public sealed class Renderer : IDisposable
                 draws.Indices[draw] = buffers.Indices;
                 draws.FirstIndex[draw] = part.FirstIndex;
                 draws.IndexCount[draw] = part.IndexCount;
+                draws.InView[draw] = inView;
+                draws.Posed[draw] = false;
+                draws.Box[draw] = boxes[partNumber].Transform(world);
             }
+
+            drawCount[row] = draws.Count - firstDraw[row];
         }
     }
 
