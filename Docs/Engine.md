@@ -1,8 +1,8 @@
 # The Straylight Engine
 
-The new low layer of the engine, built beside the old one (`Source/EngineLegacy`) and taking its place part by part (owner, 2026-12-13). It is one object, `Straylight.Engine.EngineCore`, that owns seven services and four managers. Everything that touches the machine (files, memory, time, threads, input, the GPU and the window, sound) goes through them. Framework (entities, scenes, physics, gameplay), Kits and the game sit above it and reach the machine only through it. The Engine knows no entities, no physics and no game.
+The low layer of the engine. It is one object, `Straylight.Engine.EngineCore`, that owns seven services and four managers. Everything that touches the machine (files, memory, time, threads, input, the GPU and the window, sound) goes through them. Framework (entities, scenes, physics, gameplay), Kits and the game sit above it and reach the machine only through it. The Engine knows no entities, no physics and no game.
 
-The design, decided with the owner on 2026-12-13, is in the project's shared files, `engine-replan/structure/`: the map (`01-Engine.png`), the plan (`02-Engine-plan`), every class with its members (`03-Engine-classes`), the class diagrams (`04-Engine-classes.drawio`) and the research on speed (`05-Engine-speed`). The engine book (`engine-replan/book/`) explains each part as built, with the choices made and why.
+The engine book, in the project's shared files (`engine-replan/book/`), explains each part with its schematics, the choices made and why.
 
 ## Parts
 
@@ -66,7 +66,7 @@ The frame arena hands out 16-byte aligned native memory that lasts until `EndFra
 
 ### Math
 
-Readonly structs over `System.Numerics`. `Frustum.CullSpheres` tests many spheres at once from one array per field, eight at a time where the processor has AVX2. `SeededRandom` rolls the same numbers as the old engine's `GameRandom`, so saved seeds keep their results.
+Readonly structs over `System.Numerics`. `Frustum.CullSpheres` tests many spheres at once from one array per field, eight at a time where the processor has AVX2. `SeededRandom` (SplitMix64 with Lemire's range reduction) rolls the same numbers from the same seed on every machine, so saved seeds keep their results.
 
 ### Common
 
