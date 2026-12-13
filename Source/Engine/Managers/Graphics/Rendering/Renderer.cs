@@ -56,6 +56,7 @@ public sealed class Renderer : IDisposable
     private readonly SkyPass _sky;
     private readonly FogVolumePass _fog;
     private readonly LightBeamPass _beams;
+    private readonly WeatherPass _weather;
     private readonly LightCullPass _lightCull;
     private readonly TransparentPass _transparent;
     private readonly DepthFadePass _depthFade;
@@ -94,6 +95,7 @@ public sealed class Renderer : IDisposable
         _sky = new SkyPass(device, shaders, framesInFlight);
         _fog = new FogVolumePass(device, shaders, framesInFlight);
         _beams = new LightBeamPass(device, shaders);
+        _weather = new WeatherPass(device, shaders);
         _lightCull = new LightCullPass(device, shaders, framesInFlight);
         _transparent = new TransparentPass(device, shaders, resources, materials);
         _depthFade = new DepthFadePass(device, shaders);
@@ -186,6 +188,7 @@ public sealed class Renderer : IDisposable
         _post.Dispose();
         _depthFade.Dispose();
         _beams.Dispose();
+        _weather.Dispose();
         _fog.Dispose();
         _lightCull.Dispose();
         _transparent.Dispose();
@@ -267,6 +270,7 @@ public sealed class Renderer : IDisposable
         _lightCull.Prepare(context);
         _fog.Prepare(context);
         _beams.Prepare(context);
+        _weather.Prepare(context);
         for (int index = 0; index < _added.Count; index++)
         {
             _added[index].Prepare(context);
@@ -283,6 +287,7 @@ public sealed class Renderer : IDisposable
         _lighting.Execute(context);
         _sky.Execute(context);
         _transparent.Execute(context);
+        _weather.Execute(context);
         _beams.Execute(context);
         _depthFade.Execute(context);
         _post.Execute(context);

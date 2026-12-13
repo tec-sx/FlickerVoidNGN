@@ -383,6 +383,30 @@ public sealed class RendererTests : IDisposable
     }
 
     [Fact]
+    public void LetsRainFallRoundTheCamera()
+    {
+        Renderer renderer = _builder.Build();
+        _builder.LookAhead();
+
+        uint[] dry = _builder.Render();
+        renderer.Mood.Rain = 1;
+        uint[] wet = _builder.Render();
+
+        int streaked = 0;
+        for (int index = 0; index < dry.Length; index++)
+        {
+            int before = RendererTestsBuilder.Red(dry[index]);
+            int after = RendererTestsBuilder.Red(wet[index]);
+            if (after > before)
+            {
+                streaked++;
+            }
+        }
+
+        streaked.Should().BeGreaterThan(20, "rain streaks fall across the view");
+    }
+
+    [Fact]
     public void MeltsWhatLiesBeyondTheHazesStartIntoItsColour()
     {
         Renderer renderer = _builder.Build();
