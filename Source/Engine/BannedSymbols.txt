@@ -5,3 +5,6 @@ M:System.GC.Collect(System.Int32);Collections go through MemoryManager.CollectNo
 M:System.GC.Collect(System.Int32,System.GCCollectionMode);Collections go through MemoryManager.CollectNow, where a pause cannot be seen
 M:System.Enum.ToString;Allocates and reflects; keep names in a table
 M:System.Object.GetType;Rigid code knows its types
+M:System.GC.Collect(System.Int32,System.GCCollectionMode,System.Boolean);Collections go through MemoryManager.CollectNow, where a pause cannot be seen
+M:System.GC.Collect(System.Int32,System.GCCollectionMode,System.Boolean,System.Boolean);Collections go through MemoryManager.CollectNow, where a pause cannot be seen
+M:System.GC.TryStartNoGCRegion(System.Int64,System.Boolean);The collector is held through MemoryManager.HoldCollector
