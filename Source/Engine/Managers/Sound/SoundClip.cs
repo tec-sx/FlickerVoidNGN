@@ -1,0 +1,83 @@
+using System;
+
+using Straylight.Engine.Managers.Sound.Clips;
+using Straylight.Engine.Services.Memory;
+
+namespace Straylight.Engine.Managers.Sound;
+
+/// <summary>
+/// Decoded sound in memory the collector never sees, one or two channels interleaved, which the mixer reads itself. Disposing it
+/// while voices play it frees it once the last of them has ended; the Sound Manager frees every clip left when it is disposed.
+/// </summary>
+public sealed class SoundClip : IDisposable
+{
+    public readonly int Channels;
+    public readonly int SampleRate;
+    public readonly int Frames;
+
+    private readonly ClipStore _store;
+    private NativeBuffer<float> _samples;
+    private int _voices;
+    private bool _disposed;
+
+    internal SoundClip(ClipStore store, NativeBuffer<float> samples, int channels, int sampleRate)
+    {
+        _store = store;
+        _samples = samples;
+        Channels = channels;
+        SampleRate = sampleRate;
+        Frames = samples.Length / channels;
+    }
+
+    /// <summary>The samples, interleaved by channel; empty once freed.</summary>
+    public NativeBuffer<float> Samples => _samples;
+
+    public double Seconds
+    {
+        get
+        {
+            return Frames / (double)SampleRate;
+        }
+    }
+
+    /// <summary>Whether it was disposed; its samples may still be playing out.</summary>
+    public bool IsDisposed => _disposed;
+
+    /// <summary>The voices playing it now, as the main thread counts them.</summary>
+    internal int Voices => _voices;
+
+    /// <summary>Frees the samples now, or once the last voice playing them has ended (at the Update that tells of it).</summary>
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        if (_voices == 0)
+        {
+            _store.Free(this);
+        }
+    }
+
+    internal void AddVoice()
+    {
+        _voices++;
+    }
+
+    internal void RemoveVoice()
+    {
+        _voices--;
+        if (_voices == 0 && _disposed)
+        {
+            _store.Free(this);
+        }
+    }
+
+    internal void FreeSamples(MemoryManager memory)
+    {
+        _disposed = true;
+        memory.Free(ref _samples);
+    }
+}

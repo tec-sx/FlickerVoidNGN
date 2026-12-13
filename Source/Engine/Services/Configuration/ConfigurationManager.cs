@@ -41,9 +41,21 @@ public sealed class ConfigurationManager
     /// <summary>Raised after any variable's value changed, by the console, a settings file or its owner.</summary>
     public event Action<ConfigVariable>? Changed;
 
-    public ReadOnlySpan<ConfigVariable> Variables => System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_variables);
+    public ReadOnlySpan<ConfigVariable> Variables
+    {
+        get
+        {
+            return System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_variables);
+        }
+    }
 
-    public ReadOnlySpan<ConfigCommand> Commands => System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_commands);
+    public ReadOnlySpan<ConfigCommand> Commands
+    {
+        get
+        {
+            return System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_commands);
+        }
+    }
 
     /// <summary>Declares a variable; a value the settings already hold for its name is applied now. Throws when the name is taken.</summary>
     public void Add(ConfigVariable variable)

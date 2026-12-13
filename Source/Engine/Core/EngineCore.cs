@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Straylight.Engine.Managers.Graphics;
 using Straylight.Engine.Managers.Graphics.Windowing;
 using Straylight.Engine.Managers.Input;
+using Straylight.Engine.Managers.Sound;
 using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Configuration;
 using Straylight.Engine.Services.Logging;
@@ -32,6 +33,9 @@ public sealed class EngineCore : IDisposable
 
     /// <summary>Null when no graphics were asked for.</summary>
     public readonly GraphicsManager? Graphics;
+
+    /// <summary>Null when no sound was asked for.</summary>
+    public readonly SoundManager? Sound;
 
     private readonly LogCategory _log;
     private readonly Window? _window;
@@ -66,6 +70,11 @@ public sealed class EngineCore : IDisposable
                 Graphics = new GraphicsManager(options.Graphics, Configuration, events, Log.Category("Graphics"));
                 _window = Graphics.Window;
             }
+
+            if (options.Sound != null)
+            {
+                Sound = new SoundManager(options.Sound, Resources, Configuration, Memory, Log.Category("Sound"));
+            }
         }
         catch (Exception exception)
         {
@@ -79,7 +88,7 @@ public sealed class EngineCore : IDisposable
         }
     }
 
-    /// <summary>Makes every part the options ask for, in the order Log, Memory, Time, Configuration, Resources, Threads, Input, Graphics.</summary>
+    /// <summary>Makes every part the options ask for, in the order Log, Memory, Time, Configuration, Resources, Threads, Input, Graphics, Sound.</summary>
     public static EngineCore Create(EngineOptions options)
     {
         return new EngineCore(options);
@@ -116,9 +125,17 @@ public sealed class EngineCore : IDisposable
         return true;
     }
 
-    /// <summary>Ends a frame: input forgets the frame's presses, the frame arena empties, and the clock closes the frame's timings.</summary>
+    /// <summary>
+    /// Ends a frame: sound takes the voices that ended, input forgets the frame's presses, the frame arena empties, and the clock
+    /// closes the frame's timings.
+    /// </summary>
     public void EndFrame()
     {
+        if (Sound != null)
+        {
+            Sound.Update();
+        }
+
         if (Input != null)
         {
             Input.EndFrame();
@@ -191,6 +208,11 @@ public sealed class EngineCore : IDisposable
     // Parts the constructor did not reach are null, so a failed start takes down only what it made.
     private void DisposeParts()
     {
+        if (Sound != null)
+        {
+            Sound.Dispose();
+        }
+
         if (Graphics != null)
         {
             Graphics.Dispose();

@@ -1,0 +1,105 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+
+using Straylight.Engine.Services.Memory;
+
+namespace Straylight.Engine.Managers.Sound.Clips;
+
+/// <summary>Makes the clips and keeps the ones not freed yet, so none outlives the Sound Manager; clips may be made on any thread.</summary>
+internal sealed class ClipStore
+{
+    private readonly MemoryManager _memory;
+    private readonly List<SoundClip> _clips = new List<SoundClip>();
+    private readonly Lock _lock = new Lock();
+
+    public ClipStore(MemoryManager memory)
+    {
+        _memory = memory;
+    }
+
+    public int Count
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _clips.Count;
+            }
+        }
+    }
+
+    /// <summary>Room for a clip's samples, which <see cref="Adopt"/> then makes a clip of.</summary>
+    public NativeBuffer<float> Allocate(int samples)
+    {
+        return _memory.AllocateUncleared<float>(samples, MemoryTagType.Sound);
+    }
+
+    /// <summary>Gives back room taken by <see cref="Allocate"/> that never became a clip.</summary>
+    public void Discard(ref NativeBuffer<float> samples)
+    {
+        _memory.Free(ref samples);
+    }
+
+    /// <summary>Makes a clip of samples it now owns.</summary>
+    public SoundClip Adopt(NativeBuffer<float> samples, int channels, int sampleRate)
+    {
+        SoundClip clip = new SoundClip(this, samples, channels, sampleRate);
+        lock (_lock)
+        {
+            _clips.Add(clip);
+        }
+
+        return clip;
+    }
+
+    /// <summary>A clip holding a copy of the samples, interleaved by channel.</summary>
+    public SoundClip Create(ReadOnlySpan<float> samples, int channels, int sampleRate)
+    {
+        if (channels != 1 && channels != 2)
+        {
+            throw new ArgumentOutOfRangeException(nameof(channels), "A clip has one channel or two.");
+        }
+
+        if (sampleRate <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(sampleRate), "A clip's rate is above 0.");
+        }
+
+        if (samples.Length % channels != 0)
+        {
+            throw new ArgumentException("A stereo clip has a sample for each ear in every frame.", nameof(samples));
+        }
+
+        NativeBuffer<float> buffer = Allocate(samples.Length);
+        Span<float> into = buffer.AsSpan();
+        samples.CopyTo(into);
+        return Adopt(buffer, channels, sampleRate);
+    }
+
+    public void Free(SoundClip clip)
+    {
+        lock (_lock)
+        {
+            _clips.Remove(clip);
+        }
+
+        clip.FreeSamples(_memory);
+    }
+
+    /// <summary>Frees every clip left, whoever still holds it.</summary>
+    public void FreeAll()
+    {
+        SoundClip[] left;
+        lock (_lock)
+        {
+            left = _clips.ToArray();
+            _clips.Clear();
+        }
+
+        for (int index = 0; index < left.Length; index++)
+        {
+            left[index].FreeSamples(_memory);
+        }
+    }
+}

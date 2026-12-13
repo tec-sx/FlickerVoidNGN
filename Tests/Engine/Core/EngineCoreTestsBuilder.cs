@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Straylight.Engine.Managers.Graphics;
 using Straylight.Engine.Managers.Graphics.Devices;
 using Straylight.Engine.Managers.Graphics.Windowing;
+using Straylight.Engine.Managers.Sound;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 
@@ -35,6 +36,13 @@ internal sealed unsafe class EngineCoreTestsBuilder : IDisposable
     public EngineCoreTestsBuilder WithInput()
     {
         _options.Input = true;
+        return this;
+    }
+
+    /// <summary>Sound without a device: the test pulls it with Render.</summary>
+    public EngineCoreTestsBuilder WithSound()
+    {
+        _options.Sound = new SoundOptions();
         return this;
     }
 

@@ -16,6 +16,7 @@
   <Folder Name="/Source/Engine/Managers/">
     <Project Path="Source/Engine/Managers/Graphics/Straylight.Engine.Managers.Graphics.csproj" />
     <Project Path="Source/Engine/Managers/Input/Straylight.Engine.Managers.Input.csproj" />
+    <Project Path="Source/Engine/Managers/Sound/Straylight.Engine.Managers.Sound.csproj" />
     <Project Path="Source/Engine/Managers/Threads/Straylight.Engine.Managers.Threads.csproj" />
   </Folder>
   <Folder Name="/Source/EngineLegacy/">
@@ -67,6 +68,7 @@
   <Folder Name="/Tests/Engine/Managers/">
     <Project Path="Tests/Engine/Managers/Graphics/Straylight.Engine.Managers.Graphics.Tests.csproj" />
     <Project Path="Tests/Engine/Managers/Input/Straylight.Engine.Managers.Input.Tests.csproj" />
+    <Project Path="Tests/Engine/Managers/Sound/Straylight.Engine.Managers.Sound.Tests.csproj" />
     <Project Path="Tests/Engine/Managers/Threads/Straylight.Engine.Managers.Threads.Tests.csproj" />
   </Folder>
   <Folder Name="/Tests/EngineLegacy/">

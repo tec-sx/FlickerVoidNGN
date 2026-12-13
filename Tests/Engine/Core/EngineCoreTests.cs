@@ -4,6 +4,7 @@ using Straylight.Engine.Managers.Graphics.Commands;
 using Straylight.Engine.Managers.Graphics.Textures;
 using Straylight.Engine.Managers.Graphics.Windowing;
 using Straylight.Engine.Managers.Input;
+using Straylight.Engine.Managers.Sound;
 using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Configuration;
 
@@ -26,6 +27,7 @@ public sealed class EngineCoreTests : IDisposable
         engine.Threads.Should().NotBeNull();
         engine.Input.Should().BeNull("no input was asked for");
         engine.Graphics.Should().BeNull("no graphics were asked for");
+        engine.Sound.Should().BeNull("no sound was asked for");
     }
 
     [Fact]
@@ -116,9 +118,34 @@ public sealed class EngineCoreTests : IDisposable
     }
 
     [Fact]
+    public void TellsOfTheVoicesThatEndedWhenTheFrameEnds()
+    {
+        EngineCore engine = _builder.WithSound().Build();
+        float[] samples = new float[100];
+        SoundClip clip = engine.Sound!.CreateClip(samples, 1, AudioFormat.SampleRate);
+        VoiceDescription voice = new VoiceDescription(AudioBusType.Effects);
+        VoiceHandle handle = engine.Sound.Play(clip, in voice);
+        float[] output = new float[AudioFormat.BlockFrames * 2];
+        engine.BeginFrame();
+        engine.Sound.Render(output);
+
+        engine.EndFrame();
+
+        engine.Sound.Finished.ToArray().Should().Equal(handle);
+    }
+
+    [Fact]
+    public void AppliesTheAudioVolumesTheSettingsGive()
+    {
+        EngineCore engine = _builder.WithSound().WithSettings("{ \"audio.Music\": 0.25 }", null).Build();
+
+        engine.Sound!.Settings.Music.Number.Should().Be(0.25f);
+    }
+
+    [Fact]
     public void AFrameAllocatesNothing()
     {
-        EngineCore engine = _builder.WithInput().Build();
+        EngineCore engine = _builder.WithInput().WithSound().Build();
         engine.BeginFrame();
         engine.EndFrame();
 

@@ -1,4 +1,5 @@
 using Straylight.Engine.Managers.Graphics;
+using Straylight.Engine.Managers.Sound;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Memory;
 using Straylight.Engine.Services.Resources;
@@ -14,6 +15,9 @@ public sealed class EngineOptions
 
     /// <summary>Null: no window and no GPU, as for tools and most tests.</summary>
     public GraphicsOptions? Graphics;
+
+    /// <summary>Null: no sound. Without a device, the program pulls the sound itself, as tests do.</summary>
+    public SoundOptions? Sound;
 
     /// <summary>Keyboard, mouse and gamepads; the window feeds them when there is one.</summary>
     public bool Input;

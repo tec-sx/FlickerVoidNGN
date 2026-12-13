@@ -16,6 +16,7 @@
     <Project Path="../Source/Engine/Services/Straylight.Engine.Services.csproj" />
     <Project Path="../Source/Engine/Managers/Graphics/Straylight.Engine.Managers.Graphics.csproj" />
     <Project Path="../Source/Engine/Managers/Input/Straylight.Engine.Managers.Input.csproj" />
+    <Project Path="../Source/Engine/Managers/Sound/Straylight.Engine.Managers.Sound.csproj" />
     <Project Path="../Source/Engine/Managers/Threads/Straylight.Engine.Managers.Threads.csproj" />
   </Folder>
   <Project Path="Crowd/FlickerVoid.Samples.Crowd.csproj" />
