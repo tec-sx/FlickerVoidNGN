@@ -54,6 +54,7 @@ public sealed class ShaderLayoutTests
         Marshal.SizeOf<LightCullConstants>().Should().Be(80);
         Marshal.SizeOf<LightBeamConstants>().Should().Be(32);
         Marshal.SizeOf<WeatherConstants>().Should().Be(64);
+        Marshal.SizeOf<OutlineConstants>().Should().Be(8);
     }
 
     [Fact]

@@ -407,6 +407,26 @@ public sealed class RendererTests : IDisposable
     }
 
     [Fact]
+    public void DrawsALineRoundAnOutlinedMesh()
+    {
+        _builder.Build();
+        MeshHandle floor = _builder.AddFloorMesh("Floor", false);
+        int row = _builder.Place(floor, 1, Vector3.Zero);
+
+        uint[] plain = _builder.Render();
+        _builder.Scene.Meshes.Outline[row] = new Vector4(1, 0, 0, 1);
+        uint[] outlined = _builder.Render();
+
+        // The floor spans columns 16 to 47; the line lies just outside it.
+        int before = RedAt(plain, 15);
+        int after = RedAt(outlined, 15);
+        uint line = RendererTestsBuilder.Pixel(outlined, 15, Middle);
+        before.Should().BeLessThan(20, "nothing stands beside the floor");
+        after.Should().BeGreaterThan(150, "a red line runs round the floor");
+        RendererTestsBuilder.Green(line).Should().BeLessThan(40);
+    }
+
+    [Fact]
     public void MeltsWhatLiesBeyondTheHazesStartIntoItsColour()
     {
         Renderer renderer = _builder.Build();
