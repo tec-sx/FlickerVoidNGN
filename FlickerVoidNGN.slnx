@@ -12,6 +12,10 @@
   <Folder Name="/Source/Engine/">
     <Project Path="Source/Engine/Services/Straylight.Engine.Services.csproj" />
   </Folder>
+  <Folder Name="/Source/Engine/Managers/">
+    <Project Path="Source/Engine/Managers/Input/Straylight.Engine.Managers.Input.csproj" />
+    <Project Path="Source/Engine/Managers/Threads/Straylight.Engine.Managers.Threads.csproj" />
+  </Folder>
   <Folder Name="/Source/EngineLegacy/">
     <Project Path="Source/EngineLegacy/Abilities/FlickerVoid.EngineLegacy.Abilities.csproj" />
     <Project Path="Source/EngineLegacy/Animation/FlickerVoid.EngineLegacy.Animation.csproj" />
@@ -56,6 +60,10 @@
   </Folder>
   <Folder Name="/Tests/Engine/">
     <Project Path="Tests/Engine/Services/Straylight.Engine.Services.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Tests/Engine/Managers/">
+    <Project Path="Tests/Engine/Managers/Input/Straylight.Engine.Managers.Input.Tests.csproj" />
+    <Project Path="Tests/Engine/Managers/Threads/Straylight.Engine.Managers.Threads.Tests.csproj" />
   </Folder>
   <Folder Name="/Tests/EngineLegacy/">
     <Project Path="Tests/EngineLegacy/Abilities/FlickerVoid.EngineLegacy.Abilities.Tests.csproj" />
