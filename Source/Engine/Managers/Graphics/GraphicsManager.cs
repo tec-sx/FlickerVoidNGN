@@ -9,6 +9,7 @@ using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Managers.Graphics.Pipelines;
 using Straylight.Engine.Managers.Graphics.Presentation;
 using Straylight.Engine.Managers.Graphics.Rendering;
+using Straylight.Engine.Managers.Graphics.Scene;
 using Straylight.Engine.Managers.Graphics.Textures;
 using Straylight.Engine.Managers.Graphics.Windowing;
 using Straylight.Engine.Managers.Input;
@@ -123,6 +124,10 @@ public sealed class GraphicsManager : IDisposable
         Textures = new TextureTable(Device, resources, memory, log);
         Materials = new MaterialTable(Device, resources, Textures, Shaders, log);
         Meshes = new MeshTable(Device, resources, memory, Textures, log);
+        IrradianceProbesLoader probes = new IrradianceProbesLoader(resources, memory);
+        string[] probeExtensions = new string[] { ".fvprobes" };
+        ResourceType<IrradianceProbes> probeKind = ResourceType.Binary("Irradiance probes", probes, probeExtensions);
+        resources.Register(probeKind);
     }
 
     /// <summary>A renderer for one view, such as the game's or an editor viewport's, drawing into targets of the format; dispose it before the manager.</summary>

@@ -19,7 +19,7 @@ public sealed class SoundClipLoaderTests : IDisposable
     {
         _builder.Files.Add("Sounds/Pair.wav", WavFile.Pcm16(2, 44100, 0.5f, -0.5f, 0.25f, -0.25f));
 
-        SoundClip clip = _builder.Sound.LoadClip("Sounds/Pair.wav");
+        SoundClip clip = _builder.Resources.Load<SoundClip>("Sounds/Pair.wav");
 
         clip.Channels.Should().Be(2);
         clip.SampleRate.Should().Be(44100);
@@ -39,7 +39,7 @@ public sealed class SoundClipLoaderTests : IDisposable
         writer.Flush();
         _builder.Files.Add("Floats.wav", stream.ToArray());
 
-        SoundClip clip = _builder.Sound.LoadClip("Floats.wav");
+        SoundClip clip = _builder.Resources.Load<SoundClip>("Floats.wav");
 
         clip.Samples.AsSpan().ToArray().Should().Equal(0.75f, -0.125f);
     }
@@ -61,8 +61,8 @@ public sealed class SoundClipLoaderTests : IDisposable
         _builder.Files.Add("Eight.wav", eight.ToArray());
         _builder.Files.Add("TwentyFour.wav", twentyFour.ToArray());
 
-        SoundClip low = _builder.Sound.LoadClip("Eight.wav");
-        SoundClip high = _builder.Sound.LoadClip("TwentyFour.wav");
+        SoundClip low = _builder.Resources.Load<SoundClip>("Eight.wav");
+        SoundClip high = _builder.Resources.Load<SoundClip>("TwentyFour.wav");
 
         low.Samples.AsSpan().ToArray().Should().Equal(0, 0.5f);
         high.Samples.AsSpan().ToArray().Should().Equal(-0.5f);
@@ -78,7 +78,7 @@ public sealed class SoundClipLoaderTests : IDisposable
         file.AddRange(plain.AsSpan(12).ToArray());
         _builder.Files.Add("Listed.wav", file.ToArray());
 
-        SoundClip clip = _builder.Sound.LoadClip("Listed.wav");
+        SoundClip clip = _builder.Resources.Load<SoundClip>("Listed.wav");
 
         clip.Frames.Should().Be(1);
     }
@@ -100,7 +100,7 @@ public sealed class SoundClipLoaderTests : IDisposable
         string path = Path.Combine(AppContext.BaseDirectory, "Clips", "Tone.ogg");
         _builder.Files.Add("Tone.ogg", File.ReadAllBytes(path));
 
-        SoundClip clip = _builder.Sound.LoadClip("Tone.ogg");
+        SoundClip clip = _builder.Resources.Load<SoundClip>("Tone.ogg");
 
         clip.Channels.Should().Be(2);
         clip.SampleRate.Should().Be(44100);
@@ -120,12 +120,40 @@ public sealed class SoundClipLoaderTests : IDisposable
     {
         _builder.Files.Add("Half.wav", WavFile.Constant(100, 0.5f));
 
-        SoundClip first = _builder.Sound.LoadClip("Half.wav");
-        SoundClip second = _builder.Sound.LoadClip("Half.wav");
+        SoundClip first = _builder.Resources.Load<SoundClip>("Half.wav");
+        SoundClip second = _builder.Resources.Load<SoundClip>("Half.wav");
         _builder.Play(first);
         float[] heard = _builder.Render(4);
 
         second.Should().BeSameAs(first);
         heard[0].Should().BeApproximately(0.5f, 0.001f);
+    }
+
+    [Fact]
+    public void ReadsAClipAgainOnceItWasDisposed()
+    {
+        _builder.Files.Add("Half.wav", WavFile.Constant(100, 0.5f));
+        SoundClip first = _builder.Resources.Load<SoundClip>("Half.wav");
+
+        first.Dispose();
+        SoundClip second = _builder.Resources.Load<SoundClip>("Half.wav");
+
+        first.IsDisposed.Should().BeTrue();
+        second.Should().NotBeSameAs(first, "the Resource Manager forgets a clip as it is disposed");
+        second.IsDisposed.Should().BeFalse();
+        second.Frames.Should().Be(100);
+    }
+
+    [Fact]
+    public void FreesAClipTheResourceManagerUnloads()
+    {
+        _builder.Files.Add("Half.wav", WavFile.Constant(100, 0.5f));
+        SoundClip clip = _builder.Resources.Load<SoundClip>("Half.wav");
+
+        bool unloaded = _builder.Resources.Unload("Half.wav");
+
+        unloaded.Should().BeTrue();
+        clip.IsDisposed.Should().BeTrue();
+        clip.Samples.Length.Should().Be(0);
     }
 }

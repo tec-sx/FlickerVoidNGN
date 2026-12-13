@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Numerics;
 using System.Runtime.InteropServices;
 
@@ -21,8 +22,10 @@ namespace Straylight.Engine.Managers.Graphics.Meshes;
 /// <summary>
 /// The meshes on the GPU, once per device, each a row reached by a <see cref="MeshHandle"/>: its positions, the rest of its
 /// vertices and its indices in three buffers, its parts as runs of the indices, its levels of detail, its skins and the ball and
-/// box around it. Names are for loading; drawing goes by handle. A model file is read the first time it is loaded and again into
-/// the same row when the content build writes it anew; a mesh somebody made is handed over whole and replaced whole.
+/// box around it. The table is only pushed to: model files come in through the Resource Manager (<c>Resources.Load&lt;Mesh&gt;</c>),
+/// which hands them to the table's loader, read the first time and again into the same row when the content build writes them
+/// anew; a mesh somebody made is handed over whole and replaced whole. Each row's <see cref="Mesh"/> carries what the CPU needs.
+/// The renderer reads the rows; loading happens on the main thread, as it uploads.
 /// </summary>
 public sealed class MeshTable : IDisposable
 {
@@ -47,6 +50,7 @@ public sealed class MeshTable : IDisposable
     private readonly BoundingSphere[] _spheres = new BoundingSphere[Capacity];
     private readonly string?[] _names = new string?[Capacity];
     private readonly bool[] _fromFile = new bool[Capacity];
+    private readonly Mesh?[] _objects = new Mesh?[Capacity];
     private readonly Dictionary<string, int> _rowOfName = new Dictionary<string, int>(ResourcePath.Comparer);
     private readonly List<string> _readMorphs = new List<string>();
     private readonly List<ModelFilePart> _readParts = new List<ModelFilePart>();
@@ -63,6 +67,10 @@ public sealed class MeshTable : IDisposable
         _textures = textures;
         _log = log;
         _boxes[0] = Bounds.Empty;
+        MeshLoader loader = new MeshLoader(this);
+        string[] extensions = new string[] { ModelFile.Extension };
+        ResourceType<Mesh> kind = ResourceType.Binary("Model", loader, extensions);
+        resources.Register(kind);
         _resources.Changed += OnFileChanged;
     }
 
@@ -90,49 +98,8 @@ public sealed class MeshTable : IDisposable
         return string.Concat(stem, ModelFile.Extension);
     }
 
-    /// <summary>A model the content build baked: read the first time, the same handle after. Throws a <see cref="ResourceException"/> when it can't be read.</summary>
-    public MeshHandle Load(string path)
-    {
-        MeshHandle mesh;
-        string? problem;
-        if (!TryLoad(path, out mesh, out problem))
-        {
-            string built = GetBuiltPath(path);
-            throw new ResourceException(built, problem!, null);
-        }
-
-        return mesh;
-    }
-
-    /// <summary>A model the content build baked; false with the reason when it is missing or broken.</summary>
-    public bool TryLoad(string path, out MeshHandle mesh, out string? problem)
-    {
-        string built = GetBuiltPath(path);
-        int row;
-        if (_rowOfName.TryGetValue(built, out row))
-        {
-            mesh = HandleOf(row);
-            problem = null;
-            return true;
-        }
-
-        row = TakeRow();
-        if (!ReadFile(row, built, out problem))
-        {
-            _rows.Free(row);
-            mesh = MeshHandle.None;
-            return false;
-        }
-
-        _names[row] = built;
-        _fromFile[row] = true;
-        _rowOfName.Add(built, row);
-        mesh = HandleOf(row);
-        return true;
-    }
-
     /// <summary>A mesh somebody made, such as a greybox, a building or a plant; the table copies it to the GPU. Throws when the data doesn't hold together.</summary>
-    public MeshHandle Add(string name, in MeshData data)
+    public Mesh Add(string name, in MeshData data)
     {
         if (_rowOfName.ContainsKey(name))
         {
@@ -150,14 +117,39 @@ public sealed class MeshTable : IDisposable
         _names[row] = name;
         _fromFile[row] = false;
         _rowOfName.Add(name, row);
-        return HandleOf(row);
+        MeshHandle handle = HandleOf(row);
+        Mesh mesh = new Mesh(this, handle, name);
+        _objects[row] = mesh;
+        Describe(row);
+        return mesh;
     }
 
-    public bool TryFind(string name, out MeshHandle mesh)
+    /// <summary>
+    /// New contents behind the same handle, such as an edit; the old buffers are released once the GPU is done with them. A mesh read
+    /// from a file changes only with its file.
+    /// </summary>
+    public void Update(Mesh mesh, in MeshData data)
+    {
+        int row = GetRow(mesh.Handle);
+        if (_fromFile[row])
+        {
+            throw new ArgumentException(mesh.Name + " was read from a file and changes with it.", nameof(mesh));
+        }
+
+        string? problem = Check(data);
+        if (problem != null)
+        {
+            throw new ArgumentException(_names[row] + ": " + problem, nameof(data));
+        }
+
+        Store(row, data, ReadOnlySpan<float>.Empty, null, null, _names[row]!);
+        Describe(row);
+    }
+
+    internal bool TryFind(string name, out MeshHandle mesh)
     {
         int row;
-        string built = GetBuiltPath(name);
-        if (_rowOfName.TryGetValue(name, out row) || _rowOfName.TryGetValue(built, out row))
+        if (_rowOfName.TryGetValue(name, out row))
         {
             mesh = HandleOf(row);
             return true;
@@ -167,114 +159,135 @@ public sealed class MeshTable : IDisposable
         return false;
     }
 
-    /// <summary>New contents behind the same handle, such as an edit; the old buffers are released once the GPU is done with them.</summary>
-    public void Update(MeshHandle mesh, in MeshData data)
+    /// <summary>
+    /// The loader's work: a model file read into a new row, or again into its row when it changed, so every handle to it draws the
+    /// new one (a broken file then keeps the last). Throws a <see cref="ResourceException"/> for a new file that can't be read.
+    /// </summary>
+    internal Mesh LoadFile(Stream file, string path)
     {
-        int row = GetRow(mesh);
-        string? problem = Check(data);
-        if (problem != null)
+        if (_disposed)
         {
-            throw new ArgumentException(_names[row] + ": " + problem, nameof(data));
+            throw new ResourceException(path, path + ": the graphics manager is gone.", null);
         }
 
-        if (_fromFile[row])
+        NativeBuffer<byte> bytes = _resources.ReadNative(file, path, MemoryTagType.Meshes);
+        try
         {
-            ReleaseTextures(row);
-            _fromFile[row] = false;
-        }
+            ReadOnlySpan<byte> read = bytes.AsSpan();
+            string? problem;
+            int row;
+            if (_rowOfName.TryGetValue(path, out row))
+            {
+                Mesh? kept = _objects[row];
+                if (!_fromFile[row] || kept == null)
+                {
+                    throw new ResourceException(path, path + ": a mesh made in code has that name already.", null);
+                }
 
-        Store(row, data, ReadOnlySpan<float>.Empty, null, null, _names[row]!);
+                if (!Read(row, path, read, out problem))
+                {
+                    if (_log.IsOn(LogLevel.Warning))
+                    {
+                        _log.Write(LogLevel.Warning, problem! + " The mesh keeps its last contents.");
+                    }
+
+                    return kept;
+                }
+
+                Describe(row);
+                return kept;
+            }
+
+            row = TakeRow();
+            if (!Read(row, path, read, out problem))
+            {
+                _rows.Free(row);
+                throw new ResourceException(path, problem!, null);
+            }
+
+            _names[row] = path;
+            _fromFile[row] = true;
+            _rowOfName.Add(path, row);
+            MeshHandle handle = HandleOf(row);
+            Mesh mesh = new Mesh(this, handle, path);
+            _objects[row] = mesh;
+            Describe(row);
+            return mesh;
+        }
+        finally
+        {
+            _memory.Free(ref bytes);
+        }
     }
 
-    /// <summary>Takes a mesh out of the table and releases its buffers; its handle names nothing from now.</summary>
-    public void Release(MeshHandle mesh)
+    /// <summary>Takes a disposed mesh out of the table and releases its buffers; its handle names nothing from now, and the Resource Manager forgets its file.</summary>
+    internal void Release(Mesh mesh)
     {
-        int row = GetRow(mesh);
-        string? name = _names[row];
-        if (name != null)
+        int row = mesh.Handle.Value.Index;
+        if (_disposed || mesh.Handle.IsNone || _generation[row] != mesh.Handle.Value.Generation || _objects[row] != mesh)
         {
-            _rowOfName.Remove(name);
+            return;
         }
 
-        if (_fromFile[row])
+        bool fromFile = _fromFile[row];
+        ReleaseRow(row);
+        if (fromFile)
         {
-            ReleaseTextures(row);
+            _resources.Forget(mesh.Name, mesh);
         }
-
-        ReleaseBuffers(row);
-        _buffers[row] = new MeshBuffers();
-        _parts[row] = null;
-        _partBoxes[row] = null;
-        _skins[row] = null;
-        _levelParts[row] = null;
-        _levelStarts[row] = null;
-        _morphs[row] = null;
-        _boxes[row] = Bounds.Empty;
-        _spheres[row] = new BoundingSphere();
-        _names[row] = null;
-        _fromFile[row] = false;
-        byte generation = _generation[row];
-        generation++;
-        if (generation == 0)
-        {
-            generation = 1;
-        }
-
-        _generation[row] = generation;
-        _rows.Free(row);
     }
 
     /// <summary>The ball around the mesh in its own space, grown by as far as its morphs can move it; none for none.</summary>
-    public BoundingSphere GetBounds(MeshHandle mesh)
+    internal BoundingSphere GetBounds(MeshHandle mesh)
     {
         int row = GetRowOrNone(mesh);
         return _spheres[row];
     }
 
     /// <summary>The box around the mesh in its own space, grown by as far as its morphs can move it; empty for none.</summary>
-    public Bounds GetBox(MeshHandle mesh)
+    internal Bounds GetBox(MeshHandle mesh)
     {
         int row = GetRowOrNone(mesh);
         return _boxes[row];
     }
 
     /// <summary>The mesh's buffers; empty ones for none or a released mesh.</summary>
-    public ref readonly MeshBuffers GetBuffers(MeshHandle mesh)
+    internal ref readonly MeshBuffers GetBuffers(MeshHandle mesh)
     {
         int row = GetRowOrNone(mesh);
         return ref _buffers[row];
     }
 
     /// <summary>The mesh's parts; none for none or a released mesh.</summary>
-    public ReadOnlySpan<MeshPart> GetParts(MeshHandle mesh)
+    internal ReadOnlySpan<MeshPart> GetParts(MeshHandle mesh)
     {
         int row = GetRowOrNone(mesh);
         return _parts[row];
     }
 
     /// <summary>The box around each part's vertices in the mesh's own space, by the part's number.</summary>
-    public ReadOnlySpan<Bounds> GetPartBoxes(MeshHandle mesh)
+    internal ReadOnlySpan<Bounds> GetPartBoxes(MeshHandle mesh)
     {
         int row = GetRowOrNone(mesh);
         return _partBoxes[row];
     }
 
     /// <summary>The joints and weights of each part, by the part's number; none for a mesh without skins.</summary>
-    public ReadOnlySpan<PartSkin> GetSkins(MeshHandle mesh)
+    internal ReadOnlySpan<PartSkin> GetSkins(MeshHandle mesh)
     {
         int row = GetRowOrNone(mesh);
         return _skins[row];
     }
 
     /// <summary>The names of the model's morphs, which its skins' moves number and a pose weighs in the same order.</summary>
-    public ReadOnlySpan<string> GetMorphs(MeshHandle mesh)
+    internal ReadOnlySpan<string> GetMorphs(MeshHandle mesh)
     {
         int row = GetRowOrNone(mesh);
         return _morphs[row];
     }
 
     /// <summary>The mesh's levels of detail; 1 for a mesh without, 0 for none.</summary>
-    public int GetLevelCount(MeshHandle mesh)
+    internal int GetLevelCount(MeshHandle mesh)
     {
         int row = GetRowOrNone(mesh);
         int[]? starts = _levelStarts[row];
@@ -287,7 +300,7 @@ public sealed class MeshTable : IDisposable
     }
 
     /// <summary>The parts a level draws, by number.</summary>
-    public ReadOnlySpan<int> GetLevelParts(MeshHandle mesh, int level)
+    internal ReadOnlySpan<int> GetLevelParts(MeshHandle mesh, int level)
     {
         int row = GetRowOrNone(mesh);
         int[]? starts = _levelStarts[row];
@@ -301,7 +314,7 @@ public sealed class MeshTable : IDisposable
         return new ReadOnlySpan<int>(_levelParts[row], start, end - start);
     }
 
-    public string? GetName(MeshHandle mesh)
+    internal string? GetName(MeshHandle mesh)
     {
         int row = GetRowOrNone(mesh);
         return _names[row];
@@ -319,6 +332,12 @@ public sealed class MeshTable : IDisposable
         for (int row = 1; row < Capacity; row++)
         {
             ReleaseBuffers(row);
+            Mesh? mesh = _objects[row];
+            if (mesh != null)
+            {
+                mesh.MarkDisposed();
+                _objects[row] = null;
+            }
         }
 
         _rowOfName.Clear();
@@ -526,43 +545,53 @@ public sealed class MeshTable : IDisposable
         _spheres[row] = new BoundingSphere(center, MathF.Sqrt(farthest));
     }
 
-    private bool ReadFile(int row, string built, out string? problem)
+    private bool Read(int row, string built, ReadOnlySpan<byte> bytes, out string? problem)
     {
-        if (!_resources.Exists(built))
+        if (!ModelFile.TryRead(bytes, _readMorphs, _readParts, out problem))
         {
-            problem = built + " doesn't exist; models are made by the content build.";
+            problem = built + ": " + problem + ".";
             return false;
         }
 
-        NativeBuffer<byte> file = _resources.ReadNative(built, MemoryTagType.Meshes);
-        try
+        problem = CheckIndices(bytes);
+        if (problem != null)
         {
-            ReadOnlySpan<byte> bytes = file.AsSpan();
-            if (!ModelFile.TryRead(bytes, _readMorphs, _readParts, out problem))
-            {
-                problem = built + ": " + problem + ".";
-                return false;
-            }
-
-            problem = CheckIndices(bytes);
-            if (problem != null)
-            {
-                problem = built + ": " + problem;
-                return false;
-            }
-
-            if (_fromFile[row])
-            {
-                ReleaseTextures(row);
-            }
-
-            Unpack(row, built, bytes);
-            return true;
+            problem = built + ": " + problem;
+            return false;
         }
-        finally
+
+        if (_fromFile[row])
         {
-            _memory.Free(ref file);
+            ReleaseTextures(row);
         }
+
+        Unpack(row, built, bytes);
+        return true;
+    }
+
+    // What the CPU keeps of the row on its mesh: the bounds, the counts and the morphs' names.
+    private void Describe(int row)
+    {
+        Mesh mesh = _objects[row]!;
+        int jointCount = 0;
+        PartSkin[]? skins = _skins[row];
+        if (skins != null)
+        {
+            for (int index = 0; index < skins.Length; index++)
+            {
+                jointCount = Math.Max(jointCount, skins[index].JointCount);
+            }
+        }
+
+        string[]? morphs = _morphs[row];
+        if (morphs == null)
+        {
+            morphs = Array.Empty<string>();
+        }
+
+        int[] starts = _levelStarts[row]!;
+        int partCount = _parts[row]!.Length;
+        mesh.Describe(_boxes[row], _spheres[row], partCount, starts.Length - 1, jointCount, morphs);
     }
 
     private string? CheckIndices(ReadOnlySpan<byte> file)
@@ -745,7 +774,8 @@ public sealed class MeshTable : IDisposable
         description.Name = name;
         ReadOnlySpan<byte> data = image.Slice(DdsFile.HeaderSize);
         GpuTexture texture = _device.CreateTexture(description, data);
-        return _textures.Add(name, texture);
+        Texture painting = _textures.Add(name, texture);
+        return painting.Handle;
     }
 
     // The skin's bytes, a mixed part's blend bytes from the next 4-byte boundary, then the morphs' moves from the next: where the
@@ -838,6 +868,43 @@ public sealed class MeshTable : IDisposable
         }
 
         return count;
+    }
+
+    private void ReleaseRow(int row)
+    {
+        string? name = _names[row];
+        if (name != null)
+        {
+            _rowOfName.Remove(name);
+        }
+
+        if (_fromFile[row])
+        {
+            ReleaseTextures(row);
+        }
+
+        ReleaseBuffers(row);
+        _buffers[row] = new MeshBuffers();
+        _parts[row] = null;
+        _partBoxes[row] = null;
+        _skins[row] = null;
+        _levelParts[row] = null;
+        _levelStarts[row] = null;
+        _morphs[row] = null;
+        _boxes[row] = Bounds.Empty;
+        _spheres[row] = new BoundingSphere();
+        _names[row] = null;
+        _fromFile[row] = false;
+        _objects[row] = null;
+        byte generation = _generation[row];
+        generation++;
+        if (generation == 0)
+        {
+            generation = 1;
+        }
+
+        _generation[row] = generation;
+        _rows.Free(row);
     }
 
     private void ReleaseTextures(int row)
@@ -937,8 +1004,8 @@ public sealed class MeshTable : IDisposable
         return row;
     }
 
-    // A model the content build wrote anew is read again into its row, so every handle to it draws the new one; a broken one
-    // keeps the last.
+    // A model the content build wrote anew is read again into its row through the Resource Manager, which keeps the same mesh for
+    // it; a broken one keeps the last (the loader tells of it).
     private void OnFileChanged(string path)
     {
         int row;
@@ -947,8 +1014,9 @@ public sealed class MeshTable : IDisposable
             return;
         }
 
+        Mesh? mesh;
         string? problem;
-        if (!ReadFile(row, path, out problem) && _log.IsOn(LogLevel.Warning))
+        if (!_resources.TryLoad<Mesh>(path, out mesh, out problem) && _log.IsOn(LogLevel.Warning))
         {
             _log.Write(LogLevel.Warning, problem! + " The mesh keeps its last contents.");
         }

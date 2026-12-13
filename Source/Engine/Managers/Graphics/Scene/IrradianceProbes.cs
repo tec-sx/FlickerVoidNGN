@@ -10,7 +10,8 @@ namespace Straylight.Engine.Managers.Graphics.Scene;
 /// <summary>
 /// A volume's grid of irradiance probes: each probe's light, and how far it sees in each direction, which keeps its light from
 /// passing through walls. Baked by <see cref="Rendering.IrradianceBaker"/> and kept in a <c>.fvprobes</c> file, or traced live by
-/// the renderer, which hold the same data.
+/// the renderer, which hold the same data. A baked grid is read and written through the Resource Manager
+/// (<c>Resources.Load&lt;IrradianceProbes&gt;</c>, <c>Resources.Save</c>).
 /// </summary>
 public sealed class IrradianceProbes
 {
@@ -96,7 +97,7 @@ public sealed class IrradianceProbes
     }
 
     /// <summary>Writes the <c>.fvprobes</c> file: a magic number, the version, the three counts, then the bytes of <see cref="WriteTo"/>.</summary>
-    public void Save(Stream stream)
+    internal void Save(Stream stream)
     {
         byte[] bytes = new byte[20 + ByteCount];
         Span<byte> header = new Span<byte>(bytes, 0, 20);
@@ -111,7 +112,7 @@ public sealed class IrradianceProbes
     }
 
     /// <summary>Reads a <c>.fvprobes</c> file's bytes, as <see cref="Save"/> wrote them.</summary>
-    public static IrradianceProbes Load(ReadOnlySpan<byte> file)
+    internal static IrradianceProbes Load(ReadOnlySpan<byte> file)
     {
         if (file.Length < 20 || BinaryPrimitives.ReadUInt32LittleEndian(file) != Magic)
         {

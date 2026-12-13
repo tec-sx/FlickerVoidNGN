@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 
 using Straylight.Engine.Services.Memory;
+using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Engine.Managers.Sound.Clips;
 
@@ -10,12 +11,14 @@ namespace Straylight.Engine.Managers.Sound.Clips;
 internal sealed class ClipStore
 {
     private readonly MemoryManager _memory;
+    private readonly ResourceManager _resources;
     private readonly List<SoundClip> _clips = new List<SoundClip>();
     private readonly Lock _lock = new Lock();
 
-    public ClipStore(MemoryManager memory)
+    public ClipStore(MemoryManager memory, ResourceManager resources)
     {
         _memory = memory;
+        _resources = resources;
     }
 
     public int Count
@@ -75,6 +78,12 @@ internal sealed class ClipStore
         Span<float> into = buffer.AsSpan();
         samples.CopyTo(into);
         return Adopt(buffer, channels, sampleRate);
+    }
+
+    /// <summary>Has the Resource Manager forget a clip read from a file as it is disposed, so the next load reads the file again.</summary>
+    public void Forget(string path, SoundClip clip)
+    {
+        _resources.Forget(path, clip);
     }
 
     public void Free(SoundClip clip)

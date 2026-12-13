@@ -1,7 +1,10 @@
 using System.Numerics;
 
 using Straylight.Engine.Managers.Graphics.Commands;
+using Straylight.Engine.Managers.Graphics.Meshes;
+using Straylight.Engine.Managers.Graphics.Scene;
 using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Engine.Managers.Graphics.Tests;
 
@@ -92,6 +95,37 @@ public sealed class GraphicsManagerTests : IDisposable
 
         opened.Should().BeTrue("the settings file asked for v-sync before the window opened");
         graphics.Swapchain.VSync.Should().BeFalse();
+    }
+
+    [Fact]
+    public void ReadsBakedProbesThroughTheResourceManager()
+    {
+        IrradianceProbes baked = new IrradianceProbes(2, 1, 1);
+        Array.Fill(baked.Distances, new Vector2(0.25f, 0.5f));
+        MemoryStream stream = new MemoryStream();
+        baked.Save(stream);
+        _builder.Files.Add("Probes/Inn.fvprobes", stream.ToArray());
+        _builder.Build();
+
+        IrradianceProbes loaded = _builder.Resources.Load<IrradianceProbes>("Probes/Inn.fvprobes");
+
+        loaded.CountX.Should().Be(2);
+        loaded.Distances.Should().Equal(baked.Distances);
+    }
+
+    [Fact]
+    public void LoadsNothingOnceItIsDisposed()
+    {
+        _builder.Files.Add("Crate.fvmodel", new byte[] { 1, 2, 3, 4 });
+        GraphicsManager graphics = _builder.Build();
+        graphics.Dispose();
+
+        Mesh? mesh;
+        string? problem;
+        bool loaded = _builder.Resources.TryLoad<Mesh>("Crate.fvmodel", out mesh, out problem);
+
+        loaded.Should().BeFalse();
+        problem.Should().Contain("graphics manager");
     }
 
     [Fact]

@@ -31,7 +31,6 @@ public sealed class SoundManager : IDisposable
     public readonly SoundSettings Settings;
 
     private readonly LogCategory _log;
-    private readonly ResourceManager _resources;
     private readonly ClipStore _clips;
     private readonly Spatializer _spatializer;
     private readonly Mixer _mixer;
@@ -55,15 +54,14 @@ public sealed class SoundManager : IDisposable
     public SoundManager(SoundOptions options, ResourceManager resources, ConfigurationManager configuration, MemoryManager memory, LogCategory log)
     {
         _log = log;
-        _resources = resources;
         for (int bus = 0; bus < BusCount; bus++)
         {
             _busGain[bus] = 1;
             _busCutoff[bus] = AudioFormat.NoCutoff;
         }
 
-        _clips = new ClipStore(memory);
-        SoundClipLoader loader = new SoundClipLoader(_clips, memory);
+        _clips = new ClipStore(memory, resources);
+        SoundClipLoader loader = new SoundClipLoader(_clips, resources, memory);
         string[] extensions = new string[] { ".wav", ".ogg" };
         ResourceType<SoundClip> clipType = ResourceType.Binary("Sound", loader, extensions);
         resources.Register(clipType);
@@ -125,12 +123,6 @@ public sealed class SoundManager : IDisposable
         {
             return new ReadOnlySpan<VoiceHandle>(_finished, 0, _finishedCount);
         }
-    }
-
-    /// <summary>A <c>.wav</c> or <c>.ogg</c> file decoded into memory, read the first time and kept by the Resource Manager.</summary>
-    public SoundClip LoadClip(string path)
-    {
-        return _resources.Load<SoundClip>(path);
     }
 
     /// <summary>A clip holding a copy of the samples: one channel, or two interleaved.</summary>

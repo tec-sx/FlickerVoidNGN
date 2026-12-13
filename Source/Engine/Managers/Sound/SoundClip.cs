@@ -6,8 +6,10 @@ using Straylight.Engine.Services.Memory;
 namespace Straylight.Engine.Managers.Sound;
 
 /// <summary>
-/// Decoded sound in memory the collector never sees, one or two channels interleaved, which the mixer reads itself. Disposing it
-/// while voices play it frees it once the last of them has ended; the Sound Manager frees every clip left when it is disposed.
+/// Decoded sound in memory the collector never sees, one or two channels interleaved, which the mixer reads itself. A <c>.wav</c> or
+/// <c>.ogg</c> file's clip comes from the Resource Manager (<c>Resources.Load&lt;SoundClip&gt;</c>), one made of samples from
+/// <see cref="SoundManager.CreateClip"/>. Disposing it while voices play it frees it once the last of them has ended, and has the
+/// Resource Manager forget its file at once; the Sound Manager frees every clip left when it is disposed.
 /// </summary>
 public sealed class SoundClip : IDisposable
 {
@@ -17,6 +19,7 @@ public sealed class SoundClip : IDisposable
 
     private readonly ClipStore _store;
     private NativeBuffer<float> _samples;
+    private string? _path;
     private int _voices;
     private bool _disposed;
 
@@ -59,6 +62,17 @@ public sealed class SoundClip : IDisposable
         {
             _store.Free(this);
         }
+
+        if (_path != null)
+        {
+            _store.Forget(_path, this);
+        }
+    }
+
+    /// <summary>Names the file it was read from, as its loader does.</summary>
+    internal void ReadFrom(string path)
+    {
+        _path = path;
     }
 
     internal void AddVoice()

@@ -14,9 +14,10 @@ using Straylight.Engine.Services.Resources;
 namespace Straylight.Engine.Managers.Graphics.Textures;
 
 /// <summary>
-/// The textures on the GPU, once per device, each a row reached by a <see cref="TextureHandle"/>. A texture file is named by its
-/// source image (<c>Paper.png</c>); the table loads what the content build made of it (<c>Paper.dds</c>) the first time and gives the
-/// same handle after, and when that file changes it loads it again into the same row. Names are for loading; drawing goes by handle.
+/// The textures on the GPU, once per device, each a row reached by a <see cref="TextureHandle"/>. The table is only pushed to: what
+/// the content build made of a source image (<c>Paper.png</c> becomes <c>Paper.dds</c>) comes in through the Resource Manager
+/// (<c>Resources.Load&lt;Texture&gt;</c>), which hands the file to the table's loader, read the first time and again into the same row
+/// when it changes; a texture made on the GPU is handed over with <see cref="Add"/>. Loading happens on the main thread, as it uploads.
 /// </summary>
 public sealed class TextureTable : IDisposable
 {
@@ -33,6 +34,7 @@ public sealed class TextureTable : IDisposable
     private readonly uint[] _indices = new uint[Capacity];
     private readonly string?[] _names = new string?[Capacity];
     private readonly bool[] _fromFile = new bool[Capacity];
+    private readonly Texture?[] _objects = new Texture?[Capacity];
     private readonly Dictionary<string, int> _rowOfName = new Dictionary<string, int>(ResourcePath.Comparer);
     private bool _disposed;
 
@@ -42,6 +44,10 @@ public sealed class TextureTable : IDisposable
         _resources = resources;
         _memory = memory;
         _log = log;
+        TextureLoader loader = new TextureLoader(this);
+        string[] extensions = new string[] { DdsFile.Extension };
+        ResourceType<Texture> kind = ResourceType.Binary("Texture", loader, extensions);
+        resources.Register(kind);
         _resources.Changed += OnFileChanged;
     }
 
@@ -57,7 +63,7 @@ public sealed class TextureTable : IDisposable
     /// <summary>The file the content build makes of a texture's source image.</summary>
     public static string GetBuiltPath(string path)
     {
-        return Path.ChangeExtension(path, ".dds");
+        return Path.ChangeExtension(path, DdsFile.Extension);
     }
 
     /// <summary>The file the content build makes of a painting's impasto, when it has any.</summary>
@@ -66,56 +72,8 @@ public sealed class TextureTable : IDisposable
         return Path.ChangeExtension(path, ".relief.dds");
     }
 
-    /// <summary>The texture built from a source image, loaded the first time; throws a <see cref="ResourceException"/> when it can't be.</summary>
-    public TextureHandle Load(string path)
-    {
-        TextureHandle texture;
-        string? problem;
-        if (!TryLoad(path, out texture, out problem))
-        {
-            string built = GetBuiltPath(path);
-            throw new ResourceException(built, problem!, null);
-        }
-
-        return texture;
-    }
-
-    /// <summary>The texture built from a source image, loaded the first time; false with the reason when the file is missing or broken.</summary>
-    public bool TryLoad(string path, out TextureHandle texture, out string? problem)
-    {
-        string normal = ResourcePath.Normalize(path);
-        string built = GetBuiltPath(normal);
-        return TryLoadBuilt(built, out texture, out problem);
-    }
-
-    /// <summary>The relief baked from a painting's impasto, or none when the build made none.</summary>
-    public TextureHandle LoadRelief(string path)
-    {
-        string normal = ResourcePath.Normalize(path);
-        string relief = GetReliefPath(normal);
-        int row;
-        if (_rowOfName.TryGetValue(relief, out row))
-        {
-            return HandleOf(row);
-        }
-
-        if (!_resources.Exists(relief))
-        {
-            return TextureHandle.None;
-        }
-
-        TextureHandle texture;
-        string? problem;
-        if (!TryLoadBuilt(relief, out texture, out problem) && _log.IsOn(LogLevel.Warning))
-        {
-            _log.Write(LogLevel.Warning, relief + ": " + problem);
-        }
-
-        return texture;
-    }
-
-    /// <summary>A texture somebody made, such as a baked picture; the table owns it from now and disposes it on release.</summary>
-    public TextureHandle Add(string name, GpuTexture texture)
+    /// <summary>A texture somebody made, such as a baked picture; the table owns it from now and disposes it with the returned texture.</summary>
+    public Texture Add(string name, GpuTexture texture)
     {
         if (_rowOfName.ContainsKey(name))
         {
@@ -123,10 +81,10 @@ public sealed class TextureTable : IDisposable
         }
 
         int row = TakeRow(name, texture, false);
-        return HandleOf(row);
+        return _objects[row]!;
     }
 
-    public bool TryFind(string name, out TextureHandle texture)
+    internal bool TryFind(string name, out TextureHandle texture)
     {
         int row;
         if (_rowOfName.TryGetValue(name, out row))
@@ -139,21 +97,73 @@ public sealed class TextureTable : IDisposable
         return false;
     }
 
-    /// <summary>Puts new contents behind the same handle; the old texture is released once the GPU is done with it.</summary>
-    public void Update(TextureHandle texture, GpuTexture contents)
+    /// <summary>
+    /// Puts new contents behind the same handle; the old texture is released once the GPU is done with it. A texture read from a file
+    /// changes only with its file.
+    /// </summary>
+    public void Update(Texture texture, GpuTexture contents)
     {
-        int row = GetRow(texture);
-        GpuTexture? old = _textures[row];
-        _textures[row] = contents;
-        _indices[row] = contents.BindlessIndex;
-        if (old != null)
+        int row = GetRow(texture.Handle);
+        if (_fromFile[row])
         {
-            old.Dispose();
+            throw new ArgumentException(texture.Name + " was read from a file and changes with it.", nameof(texture));
         }
+
+        Swap(row, contents);
+    }
+
+    /// <summary>
+    /// The loader's work: a built image read into a new row, or again into its row when it changed, so every handle to it shows the
+    /// new picture (a broken file then keeps the last). Throws a <see cref="ResourceException"/> for a new file that can't be read.
+    /// </summary>
+    internal Texture LoadFile(Stream file, string path)
+    {
+        if (_disposed)
+        {
+            throw new ResourceException(path, path + ": the graphics manager is gone.", null);
+        }
+
+        string? problem;
+        GpuTexture? contents = Read(file, path, out problem);
+        int row;
+        if (_rowOfName.TryGetValue(path, out row))
+        {
+            Texture? kept = _objects[row];
+            if (!_fromFile[row] || kept == null)
+            {
+                if (contents != null)
+                {
+                    contents.Dispose();
+                }
+
+                throw new ResourceException(path, path + ": a texture made on the GPU has that name already.", null);
+            }
+
+            if (contents == null)
+            {
+                if (_log.IsOn(LogLevel.Warning))
+                {
+                    _log.Write(LogLevel.Warning, problem! + " The texture keeps its last picture.");
+                }
+
+                return kept;
+            }
+
+            Swap(row, contents);
+            return kept;
+        }
+
+        if (contents == null)
+        {
+            throw new ResourceException(path, problem!, null);
+        }
+
+        row = TakeRow(path, contents, true);
+        return _objects[row]!;
     }
 
     /// <summary>The texture a handle names, or null for none or a released one.</summary>
-    public GpuTexture? Get(TextureHandle texture)
+    internal GpuTexture? Get(TextureHandle texture)
     {
         int row = texture.Value.Index;
         if (texture.IsNone || _generation[row] != texture.Value.Generation)
@@ -165,7 +175,7 @@ public sealed class TextureTable : IDisposable
     }
 
     /// <summary>Where shaders read the texture: its bindless index, the placeholder's for none or a released one.</summary>
-    public uint GetIndex(TextureHandle texture)
+    internal uint GetIndex(TextureHandle texture)
     {
         int row = texture.Value.Index;
         if (_generation[row] != texture.Value.Generation)
@@ -176,7 +186,7 @@ public sealed class TextureTable : IDisposable
         return _indices[row];
     }
 
-    public string? GetName(TextureHandle texture)
+    internal string? GetName(TextureHandle texture)
     {
         int row = texture.Value.Index;
         if (texture.IsNone || _generation[row] != texture.Value.Generation)
@@ -187,10 +197,39 @@ public sealed class TextureTable : IDisposable
         return _names[row];
     }
 
-    /// <summary>Takes a texture out of the table and releases it; its handle names nothing from now.</summary>
-    public void Release(TextureHandle texture)
+    /// <summary>Takes a disposed texture out of the table and releases it; its handle names nothing from now, and the Resource Manager forgets its file.</summary>
+    internal void Release(Texture texture)
+    {
+        int row = texture.Handle.Value.Index;
+        if (_disposed || texture.Handle.IsNone || _generation[row] != texture.Handle.Value.Generation || _objects[row] != texture)
+        {
+            return;
+        }
+
+        bool fromFile = _fromFile[row];
+        ReleaseRow(row);
+        if (fromFile)
+        {
+            _resources.Forget(texture.Name, texture);
+        }
+    }
+
+    /// <summary>Releases a texture by its handle, as a mesh does with its parts' paintings.</summary>
+    internal void Release(TextureHandle texture)
     {
         int row = GetRow(texture);
+        Texture? made = _objects[row];
+        if (made != null)
+        {
+            made.Dispose();
+            return;
+        }
+
+        ReleaseRow(row);
+    }
+
+    private void ReleaseRow(int row)
+    {
         GpuTexture? old = _textures[row];
         string? name = _names[row];
         if (name != null)
@@ -202,6 +241,7 @@ public sealed class TextureTable : IDisposable
         _indices[row] = BindlessIndex.None;
         _names[row] = null;
         _fromFile[row] = false;
+        _objects[row] = null;
         byte generation = _generation[row];
         generation++;
         if (generation == 0)
@@ -234,45 +274,24 @@ public sealed class TextureTable : IDisposable
                 texture.Dispose();
                 _textures[row] = null;
             }
+
+            Texture? made = _objects[row];
+            if (made != null)
+            {
+                made.MarkDisposed();
+                _objects[row] = null;
+            }
         }
 
         _rowOfName.Clear();
     }
 
-    private bool TryLoadBuilt(string built, out TextureHandle texture, out string? problem)
+    private GpuTexture? Read(Stream file, string built, out string? problem)
     {
-        int row;
-        if (_rowOfName.TryGetValue(built, out row))
-        {
-            texture = HandleOf(row);
-            problem = null;
-            return true;
-        }
-
-        GpuTexture? contents = Read(built, out problem);
-        if (contents == null)
-        {
-            texture = TextureHandle.None;
-            return false;
-        }
-
-        row = TakeRow(built, contents, true);
-        texture = HandleOf(row);
-        return true;
-    }
-
-    private GpuTexture? Read(string built, out string? problem)
-    {
-        if (!_resources.Exists(built))
-        {
-            problem = built + " doesn't exist; textures are made by the content build.";
-            return null;
-        }
-
-        NativeBuffer<byte> file = _resources.ReadNative(built, MemoryTagType.Textures);
+        NativeBuffer<byte> read = _resources.ReadNative(file, built, MemoryTagType.Textures);
         try
         {
-            ReadOnlySpan<byte> bytes = file.AsSpan();
+            ReadOnlySpan<byte> bytes = read.AsSpan();
             TextureDescription description;
             if (!DdsFile.TryRead(bytes, out description, out problem))
             {
@@ -287,7 +306,25 @@ public sealed class TextureTable : IDisposable
         }
         finally
         {
-            _memory.Free(ref file);
+            _memory.Free(ref read);
+        }
+    }
+
+    // The new contents first, then the old let go, so a row is never without a picture; its texture takes the new size.
+    private void Swap(int row, GpuTexture contents)
+    {
+        GpuTexture? old = _textures[row];
+        _textures[row] = contents;
+        _indices[row] = contents.BindlessIndex;
+        Texture? made = _objects[row];
+        if (made != null)
+        {
+            made.Describe(contents.Description.Width, contents.Description.Height);
+        }
+
+        if (old != null)
+        {
+            old.Dispose();
         }
     }
 
@@ -304,6 +341,10 @@ public sealed class TextureTable : IDisposable
         _names[row] = name;
         _fromFile[row] = fromFile;
         _rowOfName.Add(name, row);
+        TextureHandle handle = HandleOf(row);
+        Texture made = new Texture(this, handle, name);
+        made.Describe(texture.Description.Width, texture.Description.Height);
+        _objects[row] = made;
         return row;
     }
 
@@ -324,7 +365,8 @@ public sealed class TextureTable : IDisposable
         return row;
     }
 
-    // A built file that changed is read again into its row, so every handle to it shows the new picture.
+    // A built file that changed is read again into its row through the Resource Manager, which keeps the same texture for it, so
+    // every handle to it shows the new picture; a broken one keeps the last (the loader tells of it).
     private void OnFileChanged(string path)
     {
         int row;
@@ -333,24 +375,11 @@ public sealed class TextureTable : IDisposable
             return;
         }
 
+        Texture? texture;
         string? problem;
-        GpuTexture? contents = Read(path, out problem);
-        if (contents == null)
+        if (!_resources.TryLoad<Texture>(path, out texture, out problem) && _log.IsOn(LogLevel.Warning))
         {
-            if (_log.IsOn(LogLevel.Warning))
-            {
-                _log.Write(LogLevel.Warning, problem! + " The texture keeps its last picture.");
-            }
-
-            return;
-        }
-
-        GpuTexture? old = _textures[row];
-        _textures[row] = contents;
-        _indices[row] = contents.BindlessIndex;
-        if (old != null)
-        {
-            old.Dispose();
+            _log.Write(LogLevel.Warning, problem! + " The texture keeps its last picture.");
         }
     }
 }

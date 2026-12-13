@@ -39,8 +39,9 @@ public sealed class MeshTableTests : IDisposable
         _builder.Files.Add("Props/Crate.fvmodel", model.Write());
         GraphicsManager graphics = _builder.Build();
 
-        MeshHandle crate = graphics.Meshes.Load("Props/Crate.glb");
+        Mesh loaded = _builder.Resources.Load<Mesh>("Props/Crate.fvmodel");
 
+        MeshHandle crate = loaded.Handle;
         ref readonly MeshBuffers buffers = ref graphics.Meshes.GetBuffers(crate);
         buffers.VertexCount.Should().Be(7);
         buffers.IndexCount.Should().Be(9);
@@ -65,29 +66,40 @@ public sealed class MeshTableTests : IDisposable
         graphics.Meshes.GetLevelParts(crate, 0).ToArray().Should().Equal(0, 1);
         graphics.Meshes.GetSkins(crate).IsEmpty.Should().BeTrue();
         graphics.Meshes.Count.Should().Be(1);
+        loaded.Name.Should().Be("Props/Crate.fvmodel");
+        loaded.PartCount.Should().Be(2);
+        loaded.LevelCount.Should().Be(1);
+        loaded.JointCount.Should().Be(0);
+        loaded.Morphs.IsEmpty.Should().BeTrue();
     }
 
     [Fact]
-    public void GivesTheSameHandleTheNextTime()
+    public void GivesTheSameMeshTheNextTime()
     {
         ModelFileWriter model = new ModelFileWriter();
         model.Add(Quad, QuadIndices);
         _builder.Files.Add("Crate.fvmodel", model.Write());
         MeshTable meshes = _builder.Build().Meshes;
 
-        MeshHandle first = meshes.Load("Crate.glb");
-        MeshHandle second = meshes.Load("./Crate.gltf");
-        MeshHandle bySource;
-        MeshHandle byBuilt;
-        bool foundSource = meshes.TryFind("Crate.glb", out bySource);
-        bool foundBuilt = meshes.TryFind("Crate.fvmodel", out byBuilt);
+        Mesh first = _builder.Resources.Load<Mesh>("Crate.fvmodel");
+        Mesh second = _builder.Resources.Load<Mesh>("./Crate.fvmodel");
+        MeshHandle found;
+        bool known = meshes.TryFind("Crate.fvmodel", out found);
 
-        second.Should().Be(first);
-        foundSource.Should().BeTrue();
-        foundBuilt.Should().BeTrue();
-        bySource.Should().Be(first);
-        byBuilt.Should().Be(first);
+        second.Should().BeSameAs(first);
+        known.Should().BeTrue();
+        found.Should().Be(first.Handle);
         meshes.Count.Should().Be(1);
+    }
+
+    [Fact]
+    public void GivesTheBuiltFileOfAModelsSource()
+    {
+        string glb = MeshTable.GetBuiltPath("Props/Crate.glb");
+        string gltf = MeshTable.GetBuiltPath("./Props/Crate.gltf");
+
+        glb.Should().Be("Props/Crate.fvmodel");
+        gltf.Should().Be("Props/Crate.fvmodel");
     }
 
     [Fact]
@@ -103,8 +115,9 @@ public sealed class MeshTableTests : IDisposable
         _builder.Files.Add("Head.fvmodel", model.Write());
         MeshTable meshes = _builder.Build().Meshes;
 
-        MeshHandle head = meshes.Load("Head.glb");
+        Mesh loaded = _builder.Resources.Load<Mesh>("Head.fvmodel");
 
+        MeshHandle head = loaded.Handle;
         Bounds box = meshes.GetBox(head);
         box.Min.Should().Be(new Vector3(-1, 0, -2), "the morph can move the vertex at (1, 2, 0) two units every way");
         box.Max.Should().Be(new Vector3(3, 4, 2));
@@ -113,6 +126,10 @@ public sealed class MeshTableTests : IDisposable
         float farthest = Vector3.Distance(new Vector3(0, 0, 1), box.Center);
         ball.Radius.Should().BeApproximately(farthest, 1e-4f, "the quad's far corner lies farther than the morphed vertex reaches");
         meshes.GetMorphs(head).ToArray().Should().Equal("Smile");
+        loaded.Box.Should().Be(box);
+        loaded.Sphere.Should().Be(ball);
+        loaded.Morphs.ToArray().Should().Equal("Smile");
+        loaded.JointCount.Should().Be(3, "the face's vertices name joints 0 to 2");
     }
 
     [Fact]
@@ -126,7 +143,10 @@ public sealed class MeshTableTests : IDisposable
         _builder.Files.Add("Statue.fvmodel", model.Write());
         MeshTable meshes = _builder.Build().Meshes;
 
-        MeshHandle statue = meshes.Load("Statue.glb");
+        Mesh loaded = _builder.Resources.Load<Mesh>("Statue.fvmodel");
+
+        MeshHandle statue = loaded.Handle;
+        loaded.LevelCount.Should().Be(3);
 
         meshes.GetLevelCount(statue).Should().Be(3);
         meshes.GetLevelParts(statue, 0).ToArray().Should().Equal(0, 2);
@@ -143,10 +163,10 @@ public sealed class MeshTableTests : IDisposable
         _builder.Files.Add("Crate.fvmodel", model.Write());
         GraphicsManager graphics = _builder.Build();
 
-        MeshHandle crate = graphics.Meshes.Load("Crate.glb");
-        TextureHandle painting = graphics.Meshes.GetParts(crate)[0].Texture;
+        Mesh crate = _builder.Resources.Load<Mesh>("Crate.fvmodel");
+        TextureHandle painting = graphics.Meshes.GetParts(crate.Handle)[0].Texture;
         GpuTexture texture = graphics.Textures.Get(painting)!;
-        graphics.Meshes.Release(crate);
+        crate.Dispose();
 
         texture.Description.Width.Should().Be(4);
         texture.Description.Height.Should().Be(2);
@@ -170,9 +190,9 @@ public sealed class MeshTableTests : IDisposable
         _builder.Files.Add("Face.fvmodel", model.Write());
         GraphicsManager graphics = _builder.Build();
 
-        MeshHandle head = graphics.Meshes.Load("Face.glb");
+        Mesh head = _builder.Resources.Load<Mesh>("Face.fvmodel");
 
-        PartSkin skin = graphics.Meshes.GetSkins(head)[0];
+        PartSkin skin = graphics.Meshes.GetSkins(head.Handle)[0];
         skin.IsSkinned.Should().BeTrue();
         skin.Influences.Should().Be(4);
         skin.Method.Should().Be(SkinMethod.Mixed);
@@ -188,6 +208,8 @@ public sealed class MeshTableTests : IDisposable
         BitConverter.ToInt32(bytes, 44 + 12).Should().Be(2, "the last start is one past the last move");
         BitConverter.ToInt32(bytes, (int)deltas).Should().Be(1);
         bytes.Length.Should().Be((int)deltas + 56);
+        head.JointCount.Should().Be(6);
+        head.Morphs.ToArray().Should().Equal("Blink", "Smile");
     }
 
     [Fact]
@@ -206,19 +228,19 @@ public sealed class MeshTableTests : IDisposable
         _builder.Files.Add("Notes.fvmodel", new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 });
         MeshTable meshes = _builder.Build().Meshes;
 
-        string[] paths = new string[] { "Missing.glb", "Old.glb", "Wrong.glb", "Short.glb", "Notes.glb" };
+        string[] paths = new string[] { "Missing.fvmodel", "Old.fvmodel", "Wrong.fvmodel", "Short.fvmodel", "Notes.fvmodel" };
         string?[] problems = new string?[paths.Length];
         for (int index = 0; index < paths.Length; index++)
         {
-            MeshHandle mesh;
-            bool loaded = meshes.TryLoad(paths[index], out mesh, out problems[index]);
+            Mesh? mesh;
+            bool loaded = _builder.Resources.TryLoad<Mesh>(paths[index], out mesh, out problems[index]);
             loaded.Should().BeFalse();
-            mesh.IsNone.Should().BeTrue();
+            mesh.Should().BeNull();
         }
 
-        Action load = () => meshes.Load("Missing.glb");
+        Action load = () => _builder.Resources.Load<Mesh>("Missing.fvmodel");
 
-        problems[0].Should().Contain("Missing.fvmodel").And.Contain("content build");
+        problems[0].Should().Contain("Missing.fvmodel").And.Contain("no such file");
         problems[1].Should().Contain("version 3");
         problems[2].Should().Contain("vertex 3");
         problems[3].Should().Contain("ends");
@@ -235,7 +257,8 @@ public sealed class MeshTableTests : IDisposable
         lid.Texture = MakeImage(2, 2);
         _builder.Files.Add("Crate.fvmodel", first.Write());
         GraphicsManager graphics = _builder.Build();
-        MeshHandle crate = graphics.Meshes.Load("Crate.glb");
+        Mesh loaded = _builder.Resources.Load<Mesh>("Crate.fvmodel");
+        MeshHandle crate = loaded.Handle;
         TextureHandle oldPainting = graphics.Meshes.GetParts(crate)[0].Texture;
 
         ModelFileWriter second = new ModelFileWriter();
@@ -252,6 +275,9 @@ public sealed class MeshTableTests : IDisposable
         graphics.Textures.Get(oldPainting).Should().BeNull();
         graphics.Textures.Get(parts[1].Texture)!.Description.Width.Should().Be(8);
         graphics.Textures.Count.Should().Be(1);
+        _builder.Resources.Load<Mesh>("Crate.fvmodel").Should().BeSameAs(loaded, "the Resource Manager keeps the mesh it was read into again");
+        loaded.PartCount.Should().Be(2);
+        loaded.Box.Max.Y.Should().Be(3, "the new triangle reaches up to 3");
     }
 
     [Fact]
@@ -261,7 +287,8 @@ public sealed class MeshTableTests : IDisposable
         model.Add(Quad, QuadIndices);
         _builder.Files.Add("Crate.fvmodel", model.Write());
         GraphicsManager graphics = _builder.Build();
-        MeshHandle crate = graphics.Meshes.Load("Crate.glb");
+        Mesh loaded = _builder.Resources.Load<Mesh>("Crate.fvmodel");
+        MeshHandle crate = loaded.Handle;
 
         _builder.Files.Add("Crate.fvmodel", new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 });
         _builder.Resources.NotifyChanged("Crate.fvmodel");
@@ -269,6 +296,8 @@ public sealed class MeshTableTests : IDisposable
 
         graphics.Meshes.GetBuffers(crate).VertexCount.Should().Be(4);
         graphics.Meshes.GetParts(crate).Length.Should().Be(1);
+        _builder.Resources.Load<Mesh>("Crate.fvmodel").Should().BeSameAs(loaded);
+        loaded.PartCount.Should().Be(1);
     }
 
     [Fact]
@@ -284,7 +313,7 @@ public sealed class MeshTableTests : IDisposable
         floor.Indices = QuadIndices;
         floor.Parts = parts;
 
-        MeshHandle made = meshes.Add("Greybox 12", floor);
+        Mesh made = meshes.Add("Greybox 12", floor);
         MeshData raised = floor;
         Vector3[] higher = new Vector3[] { new Vector3(0, 1, 0), new Vector3(1, 1, 0), new Vector3(1, 1, 1), new Vector3(0, 1, 1) };
         raised.Positions = higher;
@@ -293,10 +322,34 @@ public sealed class MeshTableTests : IDisposable
         bool known = meshes.TryFind("Greybox 12", out found);
 
         known.Should().BeTrue();
-        found.Should().Be(made);
-        meshes.GetBox(made).Min.Y.Should().Be(1);
-        meshes.GetLevelParts(made, 0).ToArray().Should().Equal(0);
-        meshes.GetName(made).Should().Be("Greybox 12");
+        found.Should().Be(made.Handle);
+        meshes.GetBox(made.Handle).Min.Y.Should().Be(1);
+        meshes.GetLevelParts(made.Handle, 0).ToArray().Should().Equal(0);
+        meshes.GetName(made.Handle).Should().Be("Greybox 12");
+        made.Name.Should().Be("Greybox 12");
+        made.Box.Min.Y.Should().Be(1, "the edit's facts come with the mesh too");
+        made.Sphere.Should().Be(meshes.GetBounds(made.Handle));
+        made.PartCount.Should().Be(1);
+    }
+
+    [Fact]
+    public void LeavesAMeshReadFromAFileToItsFile()
+    {
+        ModelFileWriter model = new ModelFileWriter();
+        model.Add(Quad, QuadIndices);
+        _builder.Files.Add("Crate.fvmodel", model.Write());
+        MeshTable meshes = _builder.Build().Meshes;
+        Mesh crate = _builder.Resources.Load<Mesh>("Crate.fvmodel");
+        VertexAttributes up = new VertexAttributes(Vector3.UnitY, Vector2.Zero);
+        VertexAttributes[] attributes = new VertexAttributes[] { up, up, up, up };
+        MeshPart[] parts = new MeshPart[] { new MeshPart(0, 6, 0, 4) };
+        int[] none = Array.Empty<int>();
+
+        Action edit = () => meshes.Update(crate, Make(Quad, attributes, parts, none, none, false));
+        Action clash = () => meshes.Add("Crate.fvmodel", Make(Quad, attributes, parts, none, none, false));
+
+        edit.Should().Throw<ArgumentException>().WithMessage("*file*");
+        clash.Should().Throw<ArgumentException>();
     }
 
     [Fact]
@@ -322,18 +375,20 @@ public sealed class MeshTableTests : IDisposable
     }
 
     [Fact]
-    public void ForgetsAReleasedMeshAndReadsNothingForIt()
+    public void ForgetsADisposedMeshAndReadsNothingForIt()
     {
         ModelFileWriter model = new ModelFileWriter();
         model.Add(Quad, QuadIndices);
         _builder.Files.Add("Crate.fvmodel", model.Write());
         MeshTable meshes = _builder.Build().Meshes;
-        MeshHandle crate = meshes.Load("Crate.glb");
+        Mesh loaded = _builder.Resources.Load<Mesh>("Crate.fvmodel");
+        MeshHandle crate = loaded.Handle;
 
-        meshes.Release(crate);
-        MeshHandle again = meshes.Load("Crate.glb");
-        Action releaseTwice = () => meshes.Release(crate);
+        loaded.Dispose();
+        loaded.Dispose();
+        Mesh again = _builder.Resources.Load<Mesh>("Crate.fvmodel");
 
+        loaded.IsDisposed.Should().BeTrue();
         meshes.GetParts(crate).IsEmpty.Should().BeTrue();
         meshes.GetBuffers(crate).Positions.Should().BeNull();
         meshes.GetBuffers(crate).PositionsIndex.Should().Be(BindlessIndex.None);
@@ -341,9 +396,27 @@ public sealed class MeshTableTests : IDisposable
         meshes.GetLevelCount(crate).Should().Be(0);
         meshes.GetName(crate).Should().BeNull();
         meshes.GetParts(MeshHandle.None).IsEmpty.Should().BeTrue();
-        again.Should().NotBe(crate);
-        again.Value.Index.Should().Be(crate.Value.Index, "the row is given out again, with the next generation");
-        releaseTwice.Should().Throw<ArgumentException>();
+        again.Should().NotBeSameAs(loaded, "the Resource Manager forgot the disposed mesh and read the file again");
+        again.Handle.Should().NotBe(crate);
+        again.Handle.Value.Index.Should().Be(crate.Value.Index, "the row is given out again, with the next generation");
+        meshes.Count.Should().Be(1);
+    }
+
+    [Fact]
+    public void FreesAMeshTheResourceManagerUnloads()
+    {
+        ModelFileWriter model = new ModelFileWriter();
+        model.Add(Quad, QuadIndices);
+        _builder.Files.Add("Crate.fvmodel", model.Write());
+        MeshTable meshes = _builder.Build().Meshes;
+        Mesh crate = _builder.Resources.Load<Mesh>("Crate.fvmodel");
+
+        bool unloaded = _builder.Resources.Unload("Crate.fvmodel");
+
+        unloaded.Should().BeTrue();
+        crate.IsDisposed.Should().BeTrue();
+        meshes.GetParts(crate.Handle).IsEmpty.Should().BeTrue();
+        meshes.Count.Should().Be(0);
     }
 
     private static MeshData Make(Vector3[] positions, VertexAttributes[] attributes, MeshPart[] parts, int[] levelParts, int[] levelStarts, bool levels)

@@ -11,6 +11,8 @@ public static class DdsFile
 {
     public const int HeaderSize = 4 + 124 + 20;
 
+    public const string Extension = ".dds";
+
     private const uint Magic = 0x20534444;
     private const uint MainHeaderSize = 124;
     private const uint Dx10FourCc = 0x30315844;

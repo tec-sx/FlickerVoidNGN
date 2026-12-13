@@ -9,6 +9,7 @@ using Straylight.Engine.Managers.Graphics.Rendering;
 using Straylight.Engine.Managers.Graphics.Scene;
 using Straylight.Engine.Managers.Graphics.Tests.Meshes;
 using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Engine.Services.Resources;
 using Straylight.Engine.Services.SLMath;
 
 namespace Straylight.Engine.Managers.Graphics.Tests.Rendering;
@@ -37,6 +38,14 @@ internal sealed class RendererTestsBuilder : IDisposable
     private CommandList? _commands;
 
     public RenderScene Scene { get; } = new RenderScene();
+
+    public ResourceManager Resources
+    {
+        get
+        {
+            return _graphics.Resources;
+        }
+    }
 
     public GraphicsManager Graphics
     {
@@ -162,7 +171,8 @@ internal sealed class RendererTestsBuilder : IDisposable
             data.Parts = new MeshPart[] { parts[0] };
         }
 
-        return Graphics.Meshes.Add(name, data);
+        Mesh mesh = Graphics.Meshes.Add(name, data);
+        return mesh.Handle;
     }
 
     /// <summary>Adds the 2 unit floor, facing up, to the model as a part of its own, and returns the part.</summary>
@@ -171,12 +181,13 @@ internal sealed class RendererTestsBuilder : IDisposable
         return model.Add(FloorCorners, FloorIndices);
     }
 
-    /// <summary>Writes the model as its built file and loads it into the mesh table.</summary>
+    /// <summary>Writes the model as its built file and loads it through the Resource Manager.</summary>
     public MeshHandle LoadModel(string name, ModelFileWriter model)
     {
         byte[] bytes = model.Write();
         _graphics.Files.Add(name + ".fvmodel", bytes);
-        return Graphics.Meshes.Load(name + ".glb");
+        Mesh mesh = _graphics.Resources.Load<Mesh>(name + ".fvmodel");
+        return mesh.Handle;
     }
 
     /// <summary>Places the mesh in the scene with its table's bounds, and returns its row.</summary>

@@ -10,11 +10,13 @@ namespace Straylight.Engine.Managers.Sound.Clips;
 internal sealed class SoundClipLoader : IResourceLoader<SoundClip>
 {
     private readonly ClipStore _store;
+    private readonly ResourceManager _resources;
     private readonly MemoryManager _memory;
 
-    public SoundClipLoader(ClipStore store, MemoryManager memory)
+    public SoundClipLoader(ClipStore store, ResourceManager resources, MemoryManager memory)
     {
         _store = store;
+        _resources = resources;
         _memory = memory;
     }
 
@@ -28,12 +30,18 @@ internal sealed class SoundClipLoader : IResourceLoader<SoundClip>
 
     public SoundClip Load(Stream file, string path)
     {
+        SoundClip clip;
         if (path.EndsWith(".wav", StringComparison.OrdinalIgnoreCase))
         {
-            return LoadWav(file);
+            clip = LoadWav(file, path);
+        }
+        else
+        {
+            clip = OggDecoder.Decode(file, _store);
         }
 
-        return OggDecoder.Decode(file, _store);
+        clip.ReadFrom(path);
+        return clip;
     }
 
     public void Save(SoundClip resource, Stream file)
@@ -42,35 +50,12 @@ internal sealed class SoundClipLoader : IResourceLoader<SoundClip>
     }
 
     /// <summary>Reads the whole file into native memory, decodes it and gives the bytes back.</summary>
-    private SoundClip LoadWav(Stream file)
+    private SoundClip LoadWav(Stream file, string path)
     {
-        if (!file.CanSeek)
-        {
-            MemoryStream copy = new MemoryStream();
-            file.CopyTo(copy);
-            copy.Position = 0;
-            file = copy;
-        }
-
-        int length = (int)(file.Length - file.Position);
-        NativeBuffer<byte> bytes = _memory.AllocateUncleared<byte>(length, MemoryTagType.Sound);
+        NativeBuffer<byte> bytes = _resources.ReadNative(file, path, MemoryTagType.Sound);
         try
         {
-            Span<byte> into = bytes.AsSpan();
-            int done = 0;
-            while (done < length)
-            {
-                Span<byte> rest = into.Slice(done);
-                int read = file.Read(rest);
-                if (read <= 0)
-                {
-                    break;
-                }
-
-                done += read;
-            }
-
-            ReadOnlySpan<byte> whole = into.Slice(0, done);
+            ReadOnlySpan<byte> whole = bytes.AsSpan();
             return WavDecoder.Decode(whole, _store);
         }
         finally

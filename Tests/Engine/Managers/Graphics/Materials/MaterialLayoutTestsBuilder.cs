@@ -35,8 +35,8 @@ internal sealed class MaterialLayoutTestsBuilder
 
     public static MaterialFile Material(string json)
     {
-        MaterialFileLoader loader = new MaterialFileLoader();
-        return loader.Load(Open(json), "Test.fvmat");
+        MemoryStream file = Open(json);
+        return MaterialTable.Parse(file, "Test.fvmat");
     }
 
     private static MemoryStream Open(string json)

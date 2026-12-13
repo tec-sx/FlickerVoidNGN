@@ -20,9 +20,16 @@ internal sealed partial class TestJsonContext : JsonSerializerContext
 }
 
 /// <summary>A binary file kind for the tests: the file's text, upper-cased, counting how often it was read.</summary>
-public sealed class Shout
+public sealed class Shout : IDisposable
 {
     public string Text { get; set; } = "";
+
+    public bool IsDisposed { get; private set; }
+
+    public void Dispose()
+    {
+        IsDisposed = true;
+    }
 }
 
 internal sealed class ShoutLoader : IResourceLoader<Shout>

@@ -159,14 +159,50 @@ public sealed class ResourceManager : IDisposable
         return resource is not null;
     }
 
-    /// <summary>Forgets the kept object of a file, so the next load reads it again.</summary>
+    /// <summary>
+    /// Forgets the kept object of a file and disposes it when it is disposable (a mesh's buffers, a clip's samples), so the next load
+    /// reads the file again.
+    /// </summary>
     public bool Unload(string path)
+    {
+        string normal = ResourcePath.Normalize(path);
+        object? kept;
+        lock (_lock)
+        {
+            if (!_loaded.Remove(normal, out kept))
+            {
+                return false;
+            }
+        }
+
+        IDisposable? disposable = kept as IDisposable;
+        if (disposable != null)
+        {
+            disposable.Dispose();
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Forgets the kept object of a file without disposing it, but only while it is this one: what an object read from a file calls
+    /// as it is disposed, so the next load reads the file again.
+    /// </summary>
+    public bool Forget(string path, object resource)
     {
         string normal = ResourcePath.Normalize(path);
         lock (_lock)
         {
-            return _loaded.Remove(normal);
+            object? kept;
+            if (!_loaded.TryGetValue(normal, out kept) || !ReferenceEquals(kept, resource))
+            {
+                return false;
+            }
+
+            _loaded.Remove(normal);
         }
+
+        return true;
     }
 
     public bool Exists(string path)
@@ -229,36 +265,54 @@ public sealed class ResourceManager : IDisposable
         Stream file = OpenFile(source, normal);
         try
         {
-            if (!file.CanSeek)
+            return ReadNative(file, normal, tag);
+        }
+        finally
+        {
+            file.Dispose();
+        }
+    }
+
+    /// <summary>The rest of an opened file read into native memory, as a kind's loader reads a large file it was handed; the caller frees it.</summary>
+    public NativeBuffer<byte> ReadNative(Stream file, string path, MemoryTagType tag)
+    {
+        Stream whole = file;
+        MemoryStream? copy = null;
+        if (!file.CanSeek)
+        {
+            copy = new MemoryStream();
+            file.CopyTo(copy);
+            copy.Position = 0;
+            whole = copy;
+        }
+
+        try
+        {
+            long length = whole.Length - whole.Position;
+            if (length > int.MaxValue)
             {
-                MemoryStream copy = new MemoryStream();
-                file.CopyTo(copy);
-                file.Dispose();
-                copy.Position = 0;
-                file = copy;
+                throw new ResourceException(path, path + ": a file larger than 2 GB can't be read whole.", null);
             }
 
-            if (file.Length > int.MaxValue)
-            {
-                throw new ResourceException(normal, normal + ": a file larger than 2 GB can't be read whole.", null);
-            }
-
-            NativeBuffer<byte> buffer = _memory.AllocateUncleared<byte>((int)file.Length, tag);
+            NativeBuffer<byte> buffer = _memory.AllocateUncleared<byte>((int)length, tag);
             try
             {
-                file.ReadExactly(buffer.AsSpan());
+                whole.ReadExactly(buffer.AsSpan());
             }
             catch (IOException exception)
             {
                 _memory.Free(ref buffer);
-                throw new ResourceException(normal, normal + ": " + exception.Message, exception);
+                throw new ResourceException(path, path + ": " + exception.Message, exception);
             }
 
             return buffer;
         }
         finally
         {
-            file.Dispose();
+            if (copy != null)
+            {
+                copy.Dispose();
+            }
         }
     }
 

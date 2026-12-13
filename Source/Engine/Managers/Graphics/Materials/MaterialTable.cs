@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 
@@ -17,9 +18,11 @@ namespace Straylight.Engine.Managers.Graphics.Materials;
 
 /// <summary>
 /// The materials on the GPU, once per device, each a row reached by a <see cref="MaterialHandle"/>: a buffer of its packed values
-/// (<see cref="MaterialLayout"/>) whose bindless index draws carry, its flags and its master. A material file is flattened with its
-/// parents and packed the first time it is loaded, and packed again into the same row when it, a parent, its master or a texture it
-/// names changes. Masters are numbered as they are first used, so a pass keeps one pipeline per master in an array.
+/// (<see cref="MaterialLayout"/>) whose bindless index draws carry, its flags and its master. The table is only pushed to: material
+/// files come in through the Resource Manager (<c>Resources.Load&lt;Material&gt;</c>), which hands them to the table's loader, flattened
+/// with their parents (each loaded the same way) and packed the first time, and packed again into the same row when it, a parent, its
+/// master or a texture it names changes. Masters are numbered as they are first used, so a pass keeps one pipeline per master in an
+/// array. Loading happens on the main thread, as it uploads.
 /// </summary>
 public sealed class MaterialTable : IDisposable
 {
@@ -45,6 +48,8 @@ public sealed class MaterialTable : IDisposable
     private readonly short[] _master = new short[Capacity];
     private readonly string?[] _names = new string?[Capacity];
     private readonly uint[]?[] _values = new uint[]?[Capacity];
+    private readonly Material?[] _objects = new Material?[Capacity];
+    private readonly HashSet<string> _packing = new HashSet<string>(ResourcePath.Comparer);
     private readonly Dictionary<string, int> _rowOfName = new Dictionary<string, int>(ResourcePath.Comparer);
     private readonly Dictionary<string, List<int>> _rowsUsing = new Dictionary<string, List<int>>(ResourcePath.Comparer);
     private readonly List<string> _masterPaths = new List<string>();
@@ -61,7 +66,7 @@ public sealed class MaterialTable : IDisposable
         _resources = resources;
         _textures = textures;
         _log = log;
-        RegisterKinds(resources);
+        RegisterKinds();
         string parametersPath = string.Concat(shaders.Folder, "/Scene", ShaderParameters.Extension);
         _scene = new List<ShaderParameter>();
         if (resources.Exists(parametersPath))
@@ -85,7 +90,7 @@ public sealed class MaterialTable : IDisposable
     public readonly MaterialHandle Default;
 
     /// <summary>The parameters every material packs first, as the scene shader declares them.</summary>
-    public IReadOnlyList<ShaderParameter> SceneParameters
+    internal IReadOnlyList<ShaderParameter> SceneParameters
     {
         get
         {
@@ -111,59 +116,7 @@ public sealed class MaterialTable : IDisposable
         }
     }
 
-    /// <summary>A material file, flattened and packed the first time; <see cref="Default"/> for none. Throws a <see cref="ResourceException"/> when it can't be.</summary>
-    public MaterialHandle Load(string? path)
-    {
-        MaterialHandle material;
-        string? problem;
-        if (!TryLoad(path, out material, out problem))
-        {
-            throw new ResourceException(path!, problem!, null);
-        }
-
-        return material;
-    }
-
-    /// <summary>A material file, flattened and packed the first time; false with the reason when it, a parent or its master is missing or broken.</summary>
-    public bool TryLoad(string? path, out MaterialHandle material, out string? problem)
-    {
-        if (string.IsNullOrEmpty(path))
-        {
-            material = Default;
-            problem = null;
-            return true;
-        }
-
-        string normal = ResourcePath.Normalize(path);
-        int row;
-        if (_rowOfName.TryGetValue(normal, out row))
-        {
-            material = HandleOf(row);
-            problem = null;
-            return true;
-        }
-
-        row = _rows.Allocate();
-        if (_generation[row] == 0)
-        {
-            _generation[row] = 1;
-        }
-
-        if (!Pack(row, normal, out problem))
-        {
-            ClearUses(row);
-            _rows.Free(row);
-            material = MaterialHandle.None;
-            return false;
-        }
-
-        _names[row] = normal;
-        _rowOfName.Add(normal, row);
-        material = HandleOf(row);
-        return true;
-    }
-
-    public bool TryFind(string path, out MaterialHandle material)
+    internal bool TryFind(string path, out MaterialHandle material)
     {
         string normal = ResourcePath.Normalize(path);
         int row;
@@ -177,27 +130,86 @@ public sealed class MaterialTable : IDisposable
         return false;
     }
 
+    /// <summary>
+    /// The loader's work: a material file flattened and packed into a new row, or again into its row when it changed (a broken file
+    /// then keeps the last values). Throws a <see cref="ResourceException"/> when a new file, a parent or its master is missing or
+    /// broken, or its parents come back to it.
+    /// </summary>
+    internal Material LoadFile(Stream file, string path)
+    {
+        if (_disposed)
+        {
+            throw new ResourceException(path, path + ": the graphics manager is gone.", null);
+        }
+
+        if (_packing.Contains(path))
+        {
+            throw new ResourceException(path, path + ": its parents come back to it.", null);
+        }
+
+        MaterialFile read = Parse(file, path);
+        string? problem;
+        int row;
+        if (_rowOfName.TryGetValue(path, out row))
+        {
+            Material kept = _objects[row]!;
+            if (!Pack(row, path, read, out problem))
+            {
+                if (_log.IsOn(LogLevel.Warning))
+                {
+                    _log.Write(LogLevel.Warning, problem! + " The material keeps its last values.");
+                }
+
+                return kept;
+            }
+
+            kept.Describe(read, _flags[row]);
+            return kept;
+        }
+
+        row = _rows.Allocate();
+        if (_generation[row] == 0)
+        {
+            _generation[row] = 1;
+        }
+
+        if (!Pack(row, path, read, out problem))
+        {
+            ClearUses(row);
+            _rows.Free(row);
+            throw new ResourceException(path, problem!, null);
+        }
+
+        _names[row] = path;
+        _rowOfName.Add(path, row);
+        MaterialHandle handle = HandleOf(row);
+        Material material = new Material(this, handle, path, read);
+        material.Describe(read, _flags[row]);
+        _objects[row] = material;
+        return material;
+    }
+
     /// <summary>Where shaders read the material's values: its buffer's bindless index; the default's for none or a released one.</summary>
-    public uint GetIndex(MaterialHandle material)
+    internal uint GetIndex(MaterialHandle material)
     {
         int row = GetRowOrDefault(material);
         return _indices[row];
     }
 
-    public MaterialFlags GetFlags(MaterialHandle material)
+    internal MaterialFlags GetFlags(MaterialHandle material)
     {
         int row = GetRowOrDefault(material);
         return _flags[row];
     }
 
     /// <summary>The number of the master whose geometry pass draws the material, or <see cref="NoMaster"/> for the scene shader's own.</summary>
-    public int GetMaster(MaterialHandle material)
+    internal int GetMaster(MaterialHandle material)
     {
         int row = GetRowOrDefault(material);
         return _master[row];
     }
 
-    public string? GetName(MaterialHandle material)
+    internal string? GetName(MaterialHandle material)
     {
         int row = material.Value.Index;
         if (material.IsNone || _generation[row] != material.Value.Generation)
@@ -215,29 +227,29 @@ public sealed class MaterialTable : IDisposable
         return _values[row];
     }
 
-    public string GetMasterPath(int master)
+    internal string GetMasterPath(int master)
     {
         return _masterPaths[master];
     }
 
-    public MasterFile GetMasterFile(int master)
+    internal MasterFile GetMasterFile(int master)
     {
         return _masterFiles[master];
     }
 
     /// <summary>Goes up when the master's file or its compiled shader changes; a pass makes its pipeline again when it sees a new one.</summary>
-    public int GetMasterVersion(int master)
+    internal int GetMasterVersion(int master)
     {
         return _masterVersions[master];
     }
 
-    /// <summary>Takes a material out of the table; its handle names the default from now.</summary>
-    public void Release(MaterialHandle material)
+    /// <summary>Takes a disposed material out of the table; its handle names the default from now, and the Resource Manager forgets its file.</summary>
+    internal void Release(Material material)
     {
-        int row = material.Value.Index;
-        if (material.IsNone || row == _defaultRow || _generation[row] != material.Value.Generation || _buffers[row] == null)
+        int row = material.Handle.Value.Index;
+        if (_disposed || material.Handle.IsNone || _generation[row] != material.Handle.Value.Generation || _objects[row] != material)
         {
-            throw new ArgumentException("The handle names no material the table can release.", nameof(material));
+            return;
         }
 
         string? name = _names[row];
@@ -253,6 +265,7 @@ public sealed class MaterialTable : IDisposable
         _indices[row] = 0;
         _flags[row] = MaterialFlags.None;
         _names[row] = null;
+        _objects[row] = null;
         byte generation = _generation[row];
         generation++;
         if (generation == 0)
@@ -266,6 +279,8 @@ public sealed class MaterialTable : IDisposable
         {
             buffer.Dispose();
         }
+
+        _resources.Forget(material.Name, material);
     }
 
     public void Dispose()
@@ -285,26 +300,49 @@ public sealed class MaterialTable : IDisposable
                 buffer.Dispose();
                 _buffers[row] = null;
             }
+
+            Material? material = _objects[row];
+            if (material != null)
+            {
+                material.MarkDisposed();
+                _objects[row] = null;
+            }
         }
     }
 
-    private static void RegisterKinds(ResourceManager resources)
+    private void RegisterKinds()
     {
-        ResourceType<MaterialFile> materials = ResourceType.Binary("Material", new MaterialFileLoader(), new string[] { MaterialFile.Extension });
+        MaterialLoader loader = new MaterialLoader(this);
+        ResourceType<Material> materials = ResourceType.Binary("Material", loader, new string[] { MaterialFile.Extension });
         ResourceType<MasterFile> masters = ResourceType.Binary("Master material", new MasterFileLoader(), new string[] { MasterFile.Extension });
         ResourceType<ShaderParameters> parameters = ResourceType.Binary("Shader parameters", new ShaderParametersLoader(), new string[] { ShaderParameters.Extension });
-        resources.Register(materials);
-        resources.Register(masters);
-        resources.Register(parameters);
+        _resources.Register(materials);
+        _resources.Register(masters);
+        _resources.Register(parameters);
     }
 
-    private bool Pack(int row, string path, out string? problem)
+    /// <summary>A material file's own values and parent, as written.</summary>
+    internal static MaterialFile Parse(Stream file, string path)
     {
+        JsonDocument document = MaterialJson.Parse(file, path);
+        try
+        {
+            return MaterialJson.ReadMaterial(document.RootElement, path);
+        }
+        finally
+        {
+            document.Dispose();
+        }
+    }
+
+    private bool Pack(int row, string path, MaterialFile file, out string? problem)
+    {
+        _packing.Add(path);
         try
         {
             ClearUses(row);
             AddUse(path, row);
-            MaterialFile material = Flatten(path, row);
+            MaterialFile material = Flatten(path, file, row);
             MasterFile? master = null;
             int masterNumber = NoMaster;
             if (material.Parent != null)
@@ -326,16 +364,16 @@ public sealed class MaterialTable : IDisposable
                     continue;
                 }
 
-                TextureHandle image = _textures.Load(texturePath);
-                TextureHandle relief = _textures.LoadRelief(texturePath);
                 string built = TextureTable.GetBuiltPath(texturePath);
                 string reliefPath = TextureTable.GetReliefPath(texturePath);
                 AddUse(built, row);
                 AddUse(reliefPath, row);
-                textures[index * 2] = _textures.GetIndex(image);
-                if (!relief.IsNone)
+                Texture image = _resources.Load<Texture>(built);
+                textures[index * 2] = _textures.GetIndex(image.Handle);
+                Texture? relief = LoadRelief(reliefPath);
+                if (relief != null)
                 {
-                    textures[index * 2 + 1] = _textures.GetIndex(relief);
+                    textures[index * 2 + 1] = _textures.GetIndex(relief.Handle);
                 }
             }
 
@@ -367,12 +405,33 @@ public sealed class MaterialTable : IDisposable
             problem = path + ": " + exception.Message;
             return false;
         }
+        finally
+        {
+            _packing.Remove(path);
+        }
     }
 
-    /// <summary>The material with its parents' values where it sets none, its parent the chain's master or none.</summary>
-    private MaterialFile Flatten(string path, int row)
+    // The relief the build baked from a painting's impasto, or none where it made none; a broken one is told and left out.
+    private Texture? LoadRelief(string path)
     {
-        MaterialFile material = _resources.Load<MaterialFile>(path);
+        if (!_resources.Exists(path))
+        {
+            return null;
+        }
+
+        Texture? relief;
+        string? problem;
+        if (!_resources.TryLoad<Texture>(path, out relief, out problem) && _log.IsOn(LogLevel.Warning))
+        {
+            _log.Write(LogLevel.Warning, problem!);
+        }
+
+        return relief;
+    }
+
+    /// <summary>The material with its parents' values where it sets none, its parent the chain's master or none; each parent is a material of its own.</summary>
+    private MaterialFile Flatten(string path, MaterialFile material, int row)
+    {
         if (material.Parent == null || MasterFile.IsMaster(material.Parent))
         {
             return material;
@@ -390,13 +449,14 @@ public sealed class MaterialTable : IDisposable
             }
 
             AddUse(parentPath, row);
-            MaterialFile parent = _resources.Load<MaterialFile>(parentPath);
-            foreach (KeyValuePair<string, JsonElement> pair in parent.Parameters)
+            Material parent = _resources.Load<Material>(parentPath);
+            MaterialFile parentFile = parent.File;
+            foreach (KeyValuePair<string, JsonElement> pair in parentFile.Parameters)
             {
                 parameters.TryAdd(pair.Key, pair.Value);
             }
 
-            parentPath = parent.Parent;
+            parentPath = parentFile.Parent;
         }
 
         MaterialFile flat = new MaterialFile();
@@ -516,8 +576,9 @@ public sealed class MaterialTable : IDisposable
         return row;
     }
 
-    // A changed file packs again every material that read it, into the same row; a master's file or shader also bumps its version so the
-    // passes make its pipeline again. The texture table, made first, has already read a changed texture into its row.
+    // A changed material file is read again through the Resource Manager, which keeps the same material for it; then every other
+    // material that read the file packs again, into its own row. A master's file or shader also bumps its version so the passes make
+    // its pipeline again. The texture table, made first, has already read a changed texture into its row.
     private void OnFileChanged(string path)
     {
         int master;
@@ -543,6 +604,17 @@ public sealed class MaterialTable : IDisposable
             _masterVersions[master] = _masterVersions[master] + 1;
         }
 
+        int own;
+        if (_rowOfName.TryGetValue(path, out own))
+        {
+            Material? material;
+            string? problem;
+            if (!_resources.TryLoad<Material>(path, out material, out problem) && _log.IsOn(LogLevel.Warning))
+            {
+                _log.Write(LogLevel.Warning, problem! + " The material keeps its last values.");
+            }
+        }
+
         List<int>? rows;
         if (!_rowsUsing.TryGetValue(path, out rows) || rows.Count == 0)
         {
@@ -554,16 +626,24 @@ public sealed class MaterialTable : IDisposable
         {
             int row = packing[index];
             string? name = _names[row];
-            if (name == null)
+            Material? material = _objects[row];
+            if (name == null || material == null || ResourcePath.Comparer.Equals(name, path))
             {
                 continue;
             }
 
             string? problem;
-            if (!Pack(row, name, out problem) && _log.IsOn(LogLevel.Warning))
+            if (!Pack(row, name, material.File, out problem))
             {
-                _log.Write(LogLevel.Warning, problem! + " The material keeps its last values.");
+                if (_log.IsOn(LogLevel.Warning))
+                {
+                    _log.Write(LogLevel.Warning, problem! + " The material keeps its last values.");
+                }
+
+                continue;
             }
+
+            material.Describe(material.File, _flags[row]);
         }
     }
 

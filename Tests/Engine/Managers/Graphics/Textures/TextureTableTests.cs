@@ -23,8 +23,9 @@ public sealed class TextureTableTests : IDisposable
         _builder.Files.Add("Paintings/Paper.dds", MakeFile(4, 2));
         TextureTable textures = _builder.Build().Textures;
 
-        TextureHandle paper = textures.Load("Paintings/Paper.png");
+        Texture loaded = _builder.Resources.Load<Texture>("Paintings/Paper.dds");
 
+        TextureHandle paper = loaded.Handle;
         GpuTexture texture = textures.Get(paper)!;
         texture.Description.Width.Should().Be(4);
         texture.Description.Height.Should().Be(2);
@@ -32,18 +33,31 @@ public sealed class TextureTableTests : IDisposable
         textures.GetIndex(paper).Should().Be(texture.BindlessIndex).And.NotBe(BindlessIndex.None);
         textures.GetName(paper).Should().Be("Paintings/Paper.dds");
         textures.Count.Should().Be(1);
+        loaded.Name.Should().Be("Paintings/Paper.dds");
+        loaded.Width.Should().Be(4);
+        loaded.Height.Should().Be(2);
     }
 
     [Fact]
-    public void GivesTheSameHandleTheNextTime()
+    public void GivesTheBuiltFilesOfAnImage()
+    {
+        string built = TextureTable.GetBuiltPath("Paintings/Paper.png");
+        string relief = TextureTable.GetReliefPath("Paintings/Paper.png");
+
+        built.Should().Be("Paintings/Paper.dds");
+        relief.Should().Be("Paintings/Paper.relief.dds");
+    }
+
+    [Fact]
+    public void GivesTheSameTextureTheNextTime()
     {
         _builder.Files.Add("Paper.dds", MakeFile(2, 2));
         TextureTable textures = _builder.Build().Textures;
 
-        TextureHandle first = textures.Load("Paper.png");
-        TextureHandle second = textures.Load("./Paper.png");
+        Texture first = _builder.Resources.Load<Texture>("Paper.dds");
+        Texture second = _builder.Resources.Load<Texture>("./Paper.dds");
 
-        second.Should().Be(first);
+        second.Should().BeSameAs(first);
         textures.Count.Should().Be(1);
     }
 
@@ -53,37 +67,22 @@ public sealed class TextureTableTests : IDisposable
         _builder.Files.Add("Broken.dds", new byte[] { 1, 2, 3, 4 });
         TextureTable textures = _builder.Build().Textures;
 
-        TextureHandle missing;
+        Texture? missing;
         string? missingProblem;
-        bool foundMissing = textures.TryLoad("Missing.png", out missing, out missingProblem);
-        TextureHandle broken;
+        bool foundMissing = _builder.Resources.TryLoad<Texture>("Missing.dds", out missing, out missingProblem);
+        Texture? broken;
         string? brokenProblem;
-        bool foundBroken = textures.TryLoad("Broken.png", out broken, out brokenProblem);
-        Action load = () => textures.Load("Missing.png");
+        bool foundBroken = _builder.Resources.TryLoad<Texture>("Broken.dds", out broken, out brokenProblem);
+        Action load = () => _builder.Resources.Load<Texture>("Missing.dds");
 
         foundMissing.Should().BeFalse();
-        missing.IsNone.Should().BeTrue();
-        missingProblem.Should().Contain("Missing.dds").And.Contain("content build");
+        missing.Should().BeNull();
+        missingProblem.Should().Contain("Missing.dds").And.Contain("no such file");
         foundBroken.Should().BeFalse();
+        broken.Should().BeNull();
         brokenProblem.Should().Contain("not a DDS file");
         load.Should().Throw<ResourceException>().Where(exception => exception.Path == "Missing.dds");
         textures.Count.Should().Be(0);
-    }
-
-    [Fact]
-    public void LoadsAReliefOnlyWhereTheBuildMadeOne()
-    {
-        _builder.Files.Add("Wall.dds", MakeFile(2, 2));
-        _builder.Files.Add("Wall.relief.dds", MakeFile(2, 2));
-        _builder.Files.Add("Floor.dds", MakeFile(2, 2));
-        TextureTable textures = _builder.Build().Textures;
-
-        TextureHandle wall = textures.LoadRelief("Wall.png");
-        TextureHandle floor = textures.LoadRelief("Floor.png");
-
-        wall.IsNone.Should().BeFalse();
-        textures.GetName(wall).Should().Be("Wall.relief.dds");
-        floor.IsNone.Should().BeTrue();
     }
 
     [Fact]
@@ -91,7 +90,8 @@ public sealed class TextureTableTests : IDisposable
     {
         _builder.Files.Add("Paper.dds", MakeFile(2, 2));
         GraphicsManager graphics = _builder.Build();
-        TextureHandle paper = graphics.Textures.Load("Paper.png");
+        Texture loaded = _builder.Resources.Load<Texture>("Paper.dds");
+        TextureHandle paper = loaded.Handle;
 
         _builder.Files.Add("Paper.dds", MakeFile(8, 4));
         _builder.Resources.NotifyChanged("Paper.dds");
@@ -101,23 +101,29 @@ public sealed class TextureTableTests : IDisposable
         texture.Description.Width.Should().Be(8);
         texture.Description.Height.Should().Be(4);
         graphics.Textures.GetIndex(paper).Should().Be(texture.BindlessIndex);
+        _builder.Resources.Load<Texture>("Paper.dds").Should().BeSameAs(loaded);
+        loaded.Width.Should().Be(8);
+        loaded.Height.Should().Be(4);
     }
 
     [Fact]
-    public void ForgetsAReleasedTextureAndReadsThePlaceholderForIt()
+    public void ForgetsADisposedTextureAndReadsThePlaceholderForIt()
     {
         _builder.Files.Add("Paper.dds", MakeFile(2, 2));
         TextureTable textures = _builder.Build().Textures;
-        TextureHandle paper = textures.Load("Paper.png");
+        Texture loaded = _builder.Resources.Load<Texture>("Paper.dds");
+        TextureHandle paper = loaded.Handle;
 
-        textures.Release(paper);
-        TextureHandle again = textures.Load("Paper.png");
+        loaded.Dispose();
+        Texture again = _builder.Resources.Load<Texture>("Paper.dds");
 
+        loaded.IsDisposed.Should().BeTrue();
         textures.Get(paper).Should().BeNull();
         textures.GetIndex(paper).Should().Be(BindlessIndex.None);
-        again.Should().NotBe(paper);
-        again.Value.Index.Should().Be(paper.Value.Index, "the row is given out again, with the next generation");
-        textures.Get(again).Should().NotBeNull();
+        again.Should().NotBeSameAs(loaded);
+        again.Handle.Should().NotBe(paper);
+        again.Handle.Value.Index.Should().Be(paper.Value.Index, "the row is given out again, with the next generation");
+        textures.Get(again.Handle).Should().NotBeNull();
     }
 
     [Fact]
@@ -127,15 +133,37 @@ public sealed class TextureTableTests : IDisposable
         TextureDescription description = new TextureDescription(2, 2, PixelFormat.Rgba8UNorm, TextureUsage.ShaderRead);
         GpuTexture made = graphics.Device.CreateTexture(description);
 
-        TextureHandle baked = graphics.Textures.Add("Baked/Probe", made);
+        Texture baked = graphics.Textures.Add("Baked/Probe", made);
         TextureHandle found;
         bool known = graphics.Textures.TryFind("Baked/Probe", out found);
         Action twice = () => graphics.Textures.Add("Baked/Probe", made);
 
         known.Should().BeTrue();
-        found.Should().Be(baked);
-        graphics.Textures.Get(baked).Should().BeSameAs(made);
+        found.Should().Be(baked.Handle);
+        graphics.Textures.Get(baked.Handle).Should().BeSameAs(made);
+        baked.Width.Should().Be(2);
         twice.Should().Throw<ArgumentException>();
+    }
+
+    [Fact]
+    public void PutsNewContentsBehindATextureSomebodyMade()
+    {
+        GraphicsManager graphics = _builder.Build();
+        TextureDescription small = new TextureDescription(2, 2, PixelFormat.Rgba8UNorm, TextureUsage.ShaderRead);
+        TextureDescription large = new TextureDescription(8, 4, PixelFormat.Rgba8UNorm, TextureUsage.ShaderRead);
+        GpuTexture smaller = graphics.Device.CreateTexture(small);
+        Texture baked = graphics.Textures.Add("Baked/Probe", smaller);
+        GpuTexture larger = graphics.Device.CreateTexture(large);
+        _builder.Files.Add("Paper.dds", MakeFile(2, 2));
+        Texture paper = _builder.Resources.Load<Texture>("Paper.dds");
+
+        graphics.Textures.Update(baked, larger);
+        Action fromFile = () => graphics.Textures.Update(paper, larger);
+
+        graphics.Textures.Get(baked.Handle).Should().BeSameAs(larger);
+        baked.Width.Should().Be(8);
+        baked.Height.Should().Be(4);
+        fromFile.Should().Throw<ArgumentException>().WithMessage("*file*");
     }
 
     [Fact]

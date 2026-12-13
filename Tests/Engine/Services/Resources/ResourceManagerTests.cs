@@ -122,6 +122,77 @@ public sealed class ResourceManagerTests : IDisposable
     }
 
     [Fact]
+    public void ReadsTheRestOfAnOpenedFileIntoNativeMemory()
+    {
+        MemoryFileSource files = new MemoryFileSource("Game");
+        byte[] bytes = new byte[100];
+        for (int index = 0; index < bytes.Length; index++)
+        {
+            bytes[index] = (byte)index;
+        }
+
+        files.Add("Models/Crate.fvmodel", bytes);
+        ResourceManager resources = _builder.WithSource(files).Build();
+        Stream file = resources.Open("Models/Crate.fvmodel");
+        file.Position = 10;
+
+        NativeBuffer<byte> buffer = resources.ReadNative(file, "Models/Crate.fvmodel", MemoryTagType.Meshes);
+        file.Dispose();
+        MemoryStatistics statistics = new MemoryStatistics();
+        _builder.Memory.GetStatistics(ref statistics);
+
+        buffer.Length.Should().Be(90);
+        buffer.AsSpan()[0].Should().Be(10);
+        statistics.GetNativeBytes(MemoryTagType.Meshes).Should().Be(90);
+        _builder.Memory.Free(ref buffer);
+    }
+
+    [Fact]
+    public void UnloadingDisposesWhatItKeptSoTheNextLoadReadsAgain()
+    {
+        MemoryFileSource files = new MemoryFileSource("Game");
+        files.Add("Hello.shout", "hello");
+        ResourceManager resources = _builder.WithSource(files).Build();
+        Shout first = resources.Load<Shout>("Hello.shout");
+
+        bool unloaded = resources.Unload("Hello.shout");
+        bool again = resources.Unload("Hello.shout");
+        Shout second = resources.Load<Shout>("Hello.shout");
+
+        unloaded.Should().BeTrue();
+        again.Should().BeFalse();
+        first.IsDisposed.Should().BeTrue();
+        second.Should().NotBeSameAs(first);
+        second.IsDisposed.Should().BeFalse();
+        _builder.Shouts.Loads.Should().Be(2);
+    }
+
+    [Fact]
+    public void ForgetsAnObjectOnlyWhileItIsTheOneKept()
+    {
+        MemoryFileSource files = new MemoryFileSource("Game");
+        files.Add("Hello.shout", "hello");
+        ResourceManager resources = _builder.WithSource(files).Build();
+        Shout first = resources.Load<Shout>("Hello.shout");
+        files.Change("Hello.shout", "again");
+        resources.DeliverChanges();
+        Shout second = resources.Load<Shout>("Hello.shout");
+
+        bool forgotFirst = resources.Forget("Hello.shout", first);
+        Shout kept = resources.Load<Shout>("Hello.shout");
+        bool forgotSecond = resources.Forget("Hello.shout", second);
+        Shout third = resources.Load<Shout>("Hello.shout");
+
+        forgotFirst.Should().BeFalse("another object is kept for the file now");
+        kept.Should().BeSameAs(second);
+        forgotSecond.Should().BeTrue();
+        second.IsDisposed.Should().BeFalse("forgetting leaves the object to whoever disposes it");
+        first.IsDisposed.Should().BeFalse("a change drops the kept object without disposing it");
+        third.Should().NotBeSameAs(second);
+        _builder.Shouts.Loads.Should().Be(3);
+    }
+
+    [Fact]
     public void WritesIntoTheLastWritableSourceAndTellsAtTheNextFrame()
     {
         MemoryFileSource engine = new MemoryFileSource("Engine", false);

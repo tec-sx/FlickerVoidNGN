@@ -92,7 +92,7 @@ public sealed class RendererTests : IDisposable
         Renderer renderer = _builder.Build();
         MeshHandle floor = _builder.AddFloorMesh("Floor", false);
         int row = _builder.Place(floor, 1, Vector3.Zero);
-        MaterialHandle wood = _builder.Graphics.Materials.Load("Engine/Rendering/Materials/Wood.fvmat");
+        MaterialHandle wood = _builder.Resources.Load<Material>("Engine/Rendering/Materials/Wood.fvmat").Handle;
         MaterialHandle[] materials = new MaterialHandle[] { wood };
         _builder.Scene.Meshes.SetMaterials(row, materials);
 
@@ -311,7 +311,7 @@ public sealed class RendererTests : IDisposable
         Renderer renderer = _builder.Build();
         renderer.Mood.SunDirection = Vector3.Normalize(new Vector3(1, -1, 0));
         int pane = PlaceFloorAndBlocker();
-        MaterialHandle bottle = _builder.Graphics.Materials.Load("Engine/Rendering/Materials/Bottle.fvmat");
+        MaterialHandle bottle = _builder.Resources.Load<Material>("Engine/Rendering/Materials/Bottle.fvmat").Handle;
         MaterialHandle[] materials = new MaterialHandle[] { bottle };
         _builder.Scene.Meshes.SetMaterials(pane, materials);
 
