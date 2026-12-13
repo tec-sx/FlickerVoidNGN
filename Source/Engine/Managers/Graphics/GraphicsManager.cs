@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 
 using Straylight.Engine.Managers.Graphics.Commands;
 using Straylight.Engine.Managers.Graphics.Devices;
+using Straylight.Engine.Managers.Graphics.Materials;
 using Straylight.Engine.Managers.Graphics.Pipelines;
 using Straylight.Engine.Managers.Graphics.Presentation;
 using Straylight.Engine.Managers.Graphics.Textures;
@@ -41,6 +42,9 @@ public sealed class GraphicsManager : IDisposable
 
     /// <summary>The textures on the GPU, by handle.</summary>
     public readonly TextureTable Textures;
+
+    /// <summary>The materials on the GPU, by handle.</summary>
+    public readonly MaterialTable Materials;
 
     private readonly LogCategory _log;
     private readonly CommandListRing _commands;
@@ -102,6 +106,7 @@ public sealed class GraphicsManager : IDisposable
 
         _commands = new CommandListRing(Device, options.FramesInFlight);
         Textures = new TextureTable(Device, resources, memory, log);
+        Materials = new MaterialTable(Device, resources, Textures, Shaders, log);
     }
 
     /// <summary>Raised when the window's size in pixels changed; the back buffers follow at the next frame.</summary>
@@ -176,6 +181,7 @@ public sealed class GraphicsManager : IDisposable
 
         _disposed = true;
         Device.WaitIdle();
+        Materials.Dispose();
         Textures.Dispose();
         _commands.Dispose();
         if (Swapchain != null)
