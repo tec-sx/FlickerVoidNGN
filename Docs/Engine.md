@@ -15,9 +15,9 @@ The engine book, in the project's shared files (`engine-replan/book/`), explains
 | Math | `.Services.SLMath` | `Bounds`, `Frustum` (with `CullSpheres` over one array per field), `Ray`, `DualQuaternion`, `SeededRandom` | yes; curves, rails and polygons come with their first user |
 | Common | `.Services.Common` | `Handle` (four bytes: a 24-bit row and an 8-bit generation), `HandleMap`, `HandleTable<T>`, `SlotAllocator` | yes; the ring buffer comes with its first user |
 | Resources | `.Services.Resources` | `ResourceManager` over `IFileSource`s (`FolderSource`, `MemoryFileSource`), kinds of files declared by their owners, `JsonFiles` | yes; the builder's source paths and schemas come with the content tools |
-| Threads | `Straylight.Engine.Managers.Threads` | `ThreadManager`, jobs over ranges | next |
-| Input | `.Managers.Input` | `InputManager`, its event buffer the window writes into, key and button names | next |
-| Graphics | `.Managers.Graphics` | the window, the Vulkan device, the swapchain, GPU objects, then the tables of what is drawn and the renderer's passes | later |
+| Threads | `Straylight.Engine.Managers.Threads` | `ThreadManager`: worker threads running range jobs, which are structs | yes; background jobs come with streaming |
+| Input | `.Managers.Input` | `InputManager`, its event buffer (`InputEvents`) the window writes into, keys, mouse buttons and up to four gamepads | yes |
+| Graphics | `.Managers.Graphics` | the window, the Vulkan device, the swapchain, GPU objects, then the tables of what is drawn and the renderer's passes | next |
 | Sound | `.Managers.Sound` | the mixer, the device, 3D sound, decoding | later |
 | `EngineCore` | `Straylight.Engine` | creates the parts in order and runs `BeginFrame` and `EndFrame` | later |
 
@@ -79,3 +79,13 @@ The `ResourceManager` reads every file through one set of relative paths (forwar
 `Write`, `WriteText` and `Save<T>` (through the kind's loader) write into the last writable source; `Delete` and `Move` work on files and whole folders. Every change, from a write here, a `NotifyChanged` or a file saved on disk, waits for the start of the next frame: `DeliverChanges` drops the kept objects of the changed files and raises `Changed` once for each, on the main thread. A watching `FolderSource` reports files other programs saved once their writes have settled (100 ms) and they can be read, retries a file another program holds after 500 ms, and does not report its own writes back. `MemoryFileSource` holds files for tests and tools.
 
 `JsonFiles` is the one way the engine reads and writes JSON: comments and trailing commas allowed, a broken file named at the front of the message, writing indented, and `Merge` and `Diff` for settings laid over each other.
+
+## Managers
+
+### Threads
+
+`new ThreadManager(workers, log)` starts the worker threads; `ThreadManager.DefaultWorkerCount(cores)` leaves two cores for the main and sound threads, and 0 workers runs every job on the caller, as tests want. A job is a struct that meets `IRangeJob`: `For(ref job, count, batch)` splits 0 to `count` into ranges of `batch`, the workers and the caller take ranges from one counter, and the call returns when all are done, with the job as the ranges left it. The manager calls the struct's own `Execute` through a function pointer to a generic runner made for that struct, so no call goes through the interface and running a job allocates nothing. Each range must touch only its own indices. A failure in a range is thrown on the caller once every range has run. A `For` called inside a job, or from a second thread while one runs, runs on its own thread. `IsMainThread` tells the thread that made the manager, and `AssertMainThread` checks it in development builds only.
+
+### Input
+
+The window writes what the devices did into `input.Events` as 12-byte `InputEvent`s (`InputEvent.KeyDown(Key.Space)`, `MouseMoved`, `GamepadAxisMoved` and so on; a gamepad's name comes with `Events.ConnectGamepad`), and a test or a recording writes its own the same way. `BeginFrame` applies them in order and `EndFrame` forgets the frame's presses, releases, movement, scrolling and typed text. Every question after (`IsDown`, `WasPressed`, `WasReleased` for keys, mouse buttons and gamepad buttons, `MousePosition`, `MouseDelta`, `ScrollDelta`, `TypedText`, `GetAxis`) reads bits and numbers held in the manager. A key held down repeats, but only its first down is a press; a press and a release in one frame count as both. Losing focus releases everything held, and a gamepad that goes away lets go of its buttons and sticks. `Key` numbers are the window library's, so the window turns one into the other with a cast; gamepad buttons are named by place (`South`, `East`, `West`, `North`). Sticks read 0 inside `GamepadDeadZone` (0.15), and what is past it is spread over the whole range. Actions, maps, contexts, bindings and the names keys are shown by are Framework's, over this.
