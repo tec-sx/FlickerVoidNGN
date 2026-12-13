@@ -27,7 +27,7 @@ public sealed class GraphicsManager : IDisposable
     /// <summary>What the device is, as it was opened.</summary>
     public readonly GraphicsInfo Info;
 
-    /// <summary>The window. variables; null without a window.</summary>
+    /// <summary>The <c>window.</c> variables; null without a window.</summary>
     public readonly WindowSettings? WindowSettings;
 
     /// <summary>The window's back buffers; null without a window, or where nothing can be drawn into it (SDL's dummy driver).</summary>

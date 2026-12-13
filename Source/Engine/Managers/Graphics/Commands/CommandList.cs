@@ -354,7 +354,7 @@ public sealed unsafe class CommandList : IDisposable
 
     public void SetViewport(in Viewport viewport)
     {
-        // A negative height flips y, so clip space is y-up and the image matches Direct3D's (core since Vulkan 1.1).
+        // A negative height flips y, so clip space is y-up, as the HLSL shaders expect (core since Vulkan 1.1).
         Silk.NET.Vulkan.Viewport flipped = new Silk.NET.Vulkan.Viewport(viewport.X, viewport.Y + viewport.Height, viewport.Width, -viewport.Height, viewport.MinDepth, viewport.MaxDepth);
         _vk.CmdSetViewport(Handle, 0, 1, &flipped);
     }

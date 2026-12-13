@@ -1,6 +1,6 @@
 namespace Straylight.Engine.Managers.Graphics.Devices;
 
-/// <summary>Limits every backend meets, so code that stays within them runs on all of them.</summary>
+/// <summary>Limits every supported GPU meets, so code that stays within them runs on all of them.</summary>
 public static class GraphicsLimits
 {
     /// <summary>Bytes of push constants a draw gets; the minimum Vulkan guarantees.</summary>

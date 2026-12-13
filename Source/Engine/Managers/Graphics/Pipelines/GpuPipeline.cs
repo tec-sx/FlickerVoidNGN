@@ -173,7 +173,7 @@ public sealed unsafe class GpuPipeline : IDisposable
             ScissorCount = 1,
         };
 
-        // The viewport is flipped (CommandList.SetViewport), so the image and its winding match Direct3D's: front faces are clockwise.
+        // The viewport is flipped (CommandList.SetViewport), so clip space is y-up and front faces wind clockwise on screen.
         PipelineRasterizationStateCreateInfo rasterization = new PipelineRasterizationStateCreateInfo
         {
             SType = StructureType.PipelineRasterizationStateCreateInfo,
