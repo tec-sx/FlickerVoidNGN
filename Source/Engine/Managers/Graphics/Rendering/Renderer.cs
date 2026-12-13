@@ -54,6 +54,7 @@ public sealed class Renderer : IDisposable
     private readonly ScreenShadowPass _screenShadows;
     private readonly LightingPass _lighting;
     private readonly SkyPass _sky;
+    private readonly LightCullPass _lightCull;
     private readonly TransparentPass _transparent;
     private readonly DepthFadePass _depthFade;
     private readonly PostProcessPass _post;
@@ -89,6 +90,7 @@ public sealed class Renderer : IDisposable
         _screenShadows = new ScreenShadowPass(device, shaders);
         _lighting = new LightingPass(device, shaders);
         _sky = new SkyPass(device, shaders, framesInFlight);
+        _lightCull = new LightCullPass(device, shaders, framesInFlight);
         _transparent = new TransparentPass(device, shaders, resources, materials);
         _depthFade = new DepthFadePass(device, shaders);
         _post = new PostProcessPass(device, shaders, colorFormat);
@@ -99,6 +101,9 @@ public sealed class Renderer : IDisposable
 
     /// <summary>Whether point and spot lights light the scene; switch it off to judge the sun and ambient light alone.</summary>
     public bool LocalLights { get; set; } = true;
+
+    /// <summary>Whether the GPU sorts the lights into the light clusters each frame, else the CPU.</summary>
+    public bool GpuLightClusters { get; set; } = true;
 
     /// <summary>
     /// Whether a sky gradient fills what the scene leaves empty; the game's window and the editor's views draw it, while stages,
@@ -176,6 +181,7 @@ public sealed class Renderer : IDisposable
         _added.Clear();
         _post.Dispose();
         _depthFade.Dispose();
+        _lightCull.Dispose();
         _transparent.Dispose();
         _sky.Dispose();
         _lighting.Dispose();
@@ -213,6 +219,7 @@ public sealed class Renderer : IDisposable
         context.View = CameraView.Create(camera, width, height);
         context.Mood = Mood;
         context.LocalLights = LocalLights;
+        context.GpuLightClusters = GpuLightClusters;
         context.FlatLook = FlatLook;
         context.Sky = Sky;
         context.DepthFade = new DepthFade();
@@ -251,6 +258,7 @@ public sealed class Renderer : IDisposable
         CullCasters(context);
         GatherDraws(context);
         _transparent.Prepare(context);
+        _lightCull.Prepare(context);
         for (int index = 0; index < _added.Count; index++)
         {
             _added[index].Prepare(context);
@@ -259,6 +267,7 @@ public sealed class Renderer : IDisposable
         GpuBuffer frame = _frameData.Write(context);
         context.FrameBuffer = frame.BindlessIndex;
 
+        _lightCull.Execute(context);
         _shadows.Execute(context);
         _geometry.Execute(context);
         _screenShadows.Execute(context);

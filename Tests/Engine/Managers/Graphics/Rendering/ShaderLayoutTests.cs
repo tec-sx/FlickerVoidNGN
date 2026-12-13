@@ -51,6 +51,7 @@ public sealed class ShaderLayoutTests
         Marshal.SizeOf<SkyConstants>().Should().Be(72);
         Marshal.SizeOf<ShadowConstants>().Should().Be(84);
         Marshal.SizeOf<DepthFadeConstants>().Should().Be(40);
+        Marshal.SizeOf<LightCullConstants>().Should().Be(80);
     }
 
     [Fact]

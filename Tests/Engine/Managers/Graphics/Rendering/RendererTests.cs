@@ -173,6 +173,46 @@ public sealed class RendererTests : IDisposable
     }
 
     [Fact]
+    public void LightsTheSameWhetherTheGpuOrTheCpuSortsTheLights()
+    {
+        Renderer renderer = _builder.Build();
+        TurnOffTheSky(renderer);
+        MeshHandle floor = _builder.AddFloorMesh("Floor", false);
+        _builder.Place(floor, 1, Vector3.Zero);
+        for (int index = 0; index < 5; index++)
+        {
+            PointLight lamp = PointLight.Default();
+            lamp.Color = new Vector3(1, 0.3f * index, 1 - (0.2f * index));
+            lamp.Intensity = 3;
+            lamp.Range = 0.8f;
+            Vector3 place = new Vector3(-0.8f + (0.4f * index), 0.3f, 0.5f - (0.25f * index));
+            _builder.Scene.PointLights.Add(place, lamp);
+        }
+
+        uint[] gpu = _builder.Render();
+        renderer.GpuLightClusters = false;
+        uint[] cpu = _builder.Render();
+
+        renderer.Context.LightClusterBuffer.Should().BeNull("the CPU sorted the lights of the last frame");
+        int lit = 0;
+        for (int index = 0; index < gpu.Length; index++)
+        {
+            int red = RendererTestsBuilder.Red(gpu[index]);
+            int cpuRed = RendererTestsBuilder.Red(cpu[index]);
+            int blue = RendererTestsBuilder.Blue(gpu[index]);
+            int cpuBlue = RendererTestsBuilder.Blue(cpu[index]);
+            red.Should().BeCloseTo(cpuRed, 1);
+            blue.Should().BeCloseTo(cpuBlue, 1);
+            if (red > 30)
+            {
+                lit++;
+            }
+        }
+
+        lit.Should().BeGreaterThan(100, "the lamps light the floor");
+    }
+
+    [Fact]
     public void ShadowsWhatAMeshHidesFromTheSun()
     {
         Renderer renderer = _builder.Build();

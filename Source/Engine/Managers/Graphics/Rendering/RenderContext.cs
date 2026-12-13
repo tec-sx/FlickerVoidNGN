@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 
+using Straylight.Engine.Managers.Graphics.Buffers;
 using Straylight.Engine.Managers.Graphics.Cameras;
 using Straylight.Engine.Managers.Graphics.Commands;
 using Straylight.Engine.Managers.Graphics.Materials;
@@ -98,6 +99,12 @@ public sealed class RenderContext
 
     /// <summary>Whether point and spot lights light the scene.</summary>
     public bool LocalLights { get; internal set; } = true;
+
+    /// <summary>Whether the GPU sorts the lights into the light clusters, else the CPU.</summary>
+    public bool GpuLightClusters { get; internal set; } = true;
+
+    /// <summary>This frame's buffer of light clusters sorted on the GPU, or null when the CPU sorts them into the frame buffer.</summary>
+    public GpuBuffer? LightClusterBuffer { get; internal set; }
 
     /// <summary>Whether the sky fills what the scene leaves empty.</summary>
     public bool Sky { get; internal set; }

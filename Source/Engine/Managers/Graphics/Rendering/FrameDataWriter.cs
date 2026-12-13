@@ -52,10 +52,17 @@ internal sealed class FrameDataWriter : IDisposable
     {
         CameraSetup camera = context.Camera;
         CameraView view = context.View;
-        _clusters.Build(camera.Projection, view, context.LightSpheres);
-        ClusterSlicing slicing = _clusters.Slicing;
-        ReadOnlySpan<byte> rangeBytes = MemoryMarshal.AsBytes(_clusters.Ranges);
-        ReadOnlySpan<byte> indexBytes = MemoryMarshal.AsBytes(_clusters.Indices);
+        ClusterSlicing slicing = ClusterSlicing.Of(camera.Projection);
+        ReadOnlySpan<byte> rangeBytes = ReadOnlySpan<byte>.Empty;
+        ReadOnlySpan<byte> indexBytes = ReadOnlySpan<byte>.Empty;
+        GpuBuffer? culled = context.LightClusterBuffer;
+        if (culled == null)
+        {
+            _clusters.Build(camera.Projection, view, context.LightSpheres);
+            slicing = _clusters.Slicing;
+            rangeBytes = MemoryMarshal.AsBytes(_clusters.Ranges);
+            indexBytes = MemoryMarshal.AsBytes(_clusters.Indices);
+        }
         ReadOnlySpan<byte> lightBytes = MemoryMarshal.AsBytes(context.Lights);
         ReadOnlySpan<byte> shadowBytes = MemoryMarshal.AsBytes(context.Shadows);
         int lightsOffset = FrameData.Size;
@@ -165,6 +172,16 @@ internal sealed class FrameDataWriter : IDisposable
         data.IndicesOffset = (uint)indicesOffset;
         data.ShadowsOffset = (uint)shadowsOffset;
         data.ClusterBuffer = GpuLight.None;
+
+        // The light cull pass's clusters start its buffer, ranges and then lights; the CPU's follow the shadows in this one.
+        GpuBuffer? culled = context.LightClusterBuffer;
+        if (culled != null)
+        {
+            data.ClusterBuffer = culled.BindlessIndex;
+            data.ClustersOffset = 0;
+            data.IndicesOffset = LightCullPass.IndicesOffset;
+        }
+
         data.SunShadow = context.SunShadow;
         data.ShadowAtlas = context.ShadowAtlas;
         data.ShadowColor = mood.ShadowColor;
