@@ -93,6 +93,9 @@ public sealed class RenderContext
     /// <summary>Whether point and spot lights light the scene.</summary>
     public bool LocalLights { get; internal set; } = true;
 
+    /// <summary>Whether the sky fills what the scene leaves empty.</summary>
+    public bool Sky { get; internal set; }
+
     /// <summary>Whether opaque surfaces are drawn flat instead of lit.</summary>
     public bool FlatLook { get; internal set; }
 

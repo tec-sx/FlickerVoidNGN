@@ -98,6 +98,23 @@ public sealed class RendererTests : IDisposable
     }
 
     [Fact]
+    public void FillsWhatTheSceneLeavesEmptyWithTheSky()
+    {
+        Renderer renderer = _builder.Build();
+        _builder.LookAhead();
+
+        uint[] black = _builder.Render();
+        renderer.Sky = true;
+        uint[] sky = _builder.Render();
+
+        uint top = RendererTestsBuilder.Pixel(sky, Middle, Corner);
+        uint bottom = RendererTestsBuilder.Pixel(sky, Middle, RendererTestsBuilder.Size - Corner);
+        RendererTestsBuilder.Pixel(black, Middle, Corner).Should().Be(0u, "the sky is off by default, leaving the background clear");
+        RendererTestsBuilder.Blue(top).Should().BeGreaterThan(RendererTestsBuilder.Red(top), "the zenith is blue");
+        RendererTestsBuilder.Blue(top).Should().BeGreaterThan(RendererTestsBuilder.Blue(bottom), "the ground under the horizon is darker");
+    }
+
+    [Fact]
     public void CullsMeshesOutsideTheView()
     {
         Renderer renderer = _builder.Build();

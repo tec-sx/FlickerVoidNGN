@@ -23,6 +23,10 @@ public sealed class RenderScene
     public bool HasFocus;
     public Vector3 Focus;
 
+    /// <summary>Whether the sky is painted by <see cref="Sky"/>'s mask; without one it is the mood's plain gradient.</summary>
+    public bool HasSky;
+    public RenderSky Sky;
+
     /// <summary>How many times the first camera has cut to a new view, so effects that build on earlier frames start afresh when it changes.</summary>
     public uint Cuts;
 
@@ -49,6 +53,8 @@ public sealed class RenderScene
         HasFocus = false;
         Focus = Vector3.Zero;
         Cuts = 0;
+        HasSky = false;
+        Sky = new RenderSky();
     }
 
     /// <summary>Holds what <paramref name="other"/> holds from now, such as a dissolve drawing another renderer's scene.</summary>
@@ -62,5 +68,7 @@ public sealed class RenderScene
         HasFocus = other.HasFocus;
         Focus = other.Focus;
         Cuts = other.Cuts;
+        HasSky = other.HasSky;
+        Sky = other.Sky;
     }
 }

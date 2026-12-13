@@ -48,5 +48,12 @@ public sealed class ShaderLayoutTests
         Marshal.SizeOf<Grading>().Should().Be(32);
         Marshal.SizeOf<PostConstants>().Should().Be(124);
         Marshal.SizeOf<BloomConstants>().Should().Be(32);
+        Marshal.SizeOf<SkyConstants>().Should().Be(72);
+    }
+
+    [Fact]
+    public void TheSkyIsTheSizeSkyHlslReads()
+    {
+        Marshal.SizeOf<GpuSky>().Should().Be(GpuSky.Size).And.Be(160);
     }
 }

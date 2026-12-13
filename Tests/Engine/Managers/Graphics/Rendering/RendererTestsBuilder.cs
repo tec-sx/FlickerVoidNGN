@@ -65,6 +65,15 @@ internal sealed class RendererTestsBuilder : IDisposable
         Scene.AddCamera(camera);
     }
 
+    /// <summary>Points the scene's camera level along -Z through a 90 degree lens, so the upper half sees sky and the lower ground.</summary>
+    public void LookAhead()
+    {
+        CameraProjection lens = CameraProjection.Perspective(90, 0.1f, 50);
+        CameraSetup camera = CameraSetup.FromPose(lens, new Vector3(0, 1, 0), Quaternion.Identity);
+        Scene.CameraCount = 0;
+        Scene.AddCamera(camera);
+    }
+
     /// <summary>A floor 2 units square, facing up, as one part, or as two levels of detail that each draw one part of it.</summary>
     public MeshHandle AddFloorMesh(string name, bool twoLevels)
     {

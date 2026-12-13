@@ -47,6 +47,7 @@ public sealed class Renderer : IDisposable
     private readonly GeometryPass _geometry;
     private readonly ScreenShadowPass _screenShadows;
     private readonly LightingPass _lighting;
+    private readonly SkyPass _sky;
     private readonly PostProcessPass _post;
     private readonly List<IRenderPass> _added = new List<IRenderPass>();
     private readonly ColorTarget[] _clear = new ColorTarget[1];
@@ -78,6 +79,7 @@ public sealed class Renderer : IDisposable
         _geometry = new GeometryPass(device, shaders, resources, materials);
         _screenShadows = new ScreenShadowPass(device, shaders);
         _lighting = new LightingPass(device, shaders);
+        _sky = new SkyPass(device, shaders, framesInFlight);
         _post = new PostProcessPass(device, shaders, colorFormat);
     }
 
@@ -86,6 +88,12 @@ public sealed class Renderer : IDisposable
 
     /// <summary>Whether point and spot lights light the scene; switch it off to judge the sun and ambient light alone.</summary>
     public bool LocalLights { get; set; } = true;
+
+    /// <summary>
+    /// Whether a sky gradient fills what the scene leaves empty; the game's window and the editor's views draw it, while stages,
+    /// previews and probe bakes leave the background empty.
+    /// </summary>
+    public bool Sky { get; set; }
 
     /// <summary>
     /// Whether opaque surfaces are drawn flat instead of lit: each face one tone by the way it faces, with a thin line where faces and
@@ -150,6 +158,7 @@ public sealed class Renderer : IDisposable
 
         _added.Clear();
         _post.Dispose();
+        _sky.Dispose();
         _lighting.Dispose();
         _screenShadows.Dispose();
         _geometry.Dispose();
@@ -185,6 +194,7 @@ public sealed class Renderer : IDisposable
         context.Mood = Mood;
         context.LocalLights = LocalLights;
         context.FlatLook = FlatLook;
+        context.Sky = Sky;
         context.DepthFade = new DepthFade();
         if (DepthFades)
         {
@@ -224,6 +234,7 @@ public sealed class Renderer : IDisposable
         _geometry.Execute(context);
         _screenShadows.Execute(context);
         _lighting.Execute(context);
+        _sky.Execute(context);
         _post.Execute(context);
         for (int index = 0; index < _added.Count; index++)
         {
