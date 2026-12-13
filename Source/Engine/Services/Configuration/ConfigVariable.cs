@@ -52,7 +52,13 @@ public sealed class ConfigVariable
     public event Action<ConfigVariable>? Changed;
 
     /// <summary>A switch's value.</summary>
-    public bool Boolean => _integer != 0;
+    public bool Boolean
+    {
+        get
+        {
+            return _integer != 0;
+        }
+    }
 
     /// <summary>A whole number's value, or the number of the chosen enum value for a choice, which its owner casts back.</summary>
     public int Integer => _integer;

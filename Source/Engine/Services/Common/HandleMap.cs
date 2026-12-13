@@ -33,7 +33,13 @@ public sealed class HandleMap
     /// <summary>Live rows, side by side from 0.</summary>
     public int Count => _count;
 
-    public int Capacity => _indexOf.Length;
+    public int Capacity
+    {
+        get
+        {
+            return _indexOf.Length;
+        }
+    }
 
     /// <summary>A new row at the end, row <see cref="Count"/> minus one; the arrays it names must be at least <see cref="Capacity"/> long.</summary>
     public Handle Add()

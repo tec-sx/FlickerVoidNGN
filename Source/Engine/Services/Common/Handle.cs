@@ -43,7 +43,13 @@ public readonly struct Handle : IEquatable<Handle>
         }
     }
 
-    public bool IsNone => Value == 0;
+    public bool IsNone
+    {
+        get
+        {
+            return Value == 0;
+        }
+    }
 
     /// <summary>A handle from its four bytes, such as one a file or the GPU held.</summary>
     public static Handle FromValue(uint value)

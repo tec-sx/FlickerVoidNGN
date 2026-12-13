@@ -30,7 +30,13 @@ public sealed unsafe class ArenaAllocator
     }
 
     /// <summary>Bytes given out this frame.</summary>
-    public long Used => _used + _overflowBytes;
+    public long Used
+    {
+        get
+        {
+            return _used + _overflowBytes;
+        }
+    }
 
     /// <summary>The most bytes any frame used.</summary>
     public long Peak => _peak;

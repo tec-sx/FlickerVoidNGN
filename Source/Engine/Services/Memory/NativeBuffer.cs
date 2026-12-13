@@ -20,10 +20,22 @@ public readonly unsafe struct NativeBuffer<T>
         Tag = tag;
     }
 
-    public bool IsEmpty => Pointer == null;
+    public bool IsEmpty
+    {
+        get
+        {
+            return Pointer == null;
+        }
+    }
 
     /// <summary>The bytes the buffer holds.</summary>
-    public long ByteLength => (long)Length * sizeof(T);
+    public long ByteLength
+    {
+        get
+        {
+            return (long)Length * sizeof(T);
+        }
+    }
 
     /// <summary>An item; the index is checked in development builds only.</summary>
     public ref T this[int index]

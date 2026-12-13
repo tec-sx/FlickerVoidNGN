@@ -16,10 +16,22 @@ public sealed class HandleTable<T>
         _items = new T[Math.Max(capacity, 1)];
     }
 
-    public int Count => _map.Count;
+    public int Count
+    {
+        get
+        {
+            return _map.Count;
+        }
+    }
 
     /// <summary>Every live item, in a row.</summary>
-    public Span<T> Items => new Span<T>(_items, 0, _map.Count);
+    public Span<T> Items
+    {
+        get
+        {
+            return new Span<T>(_items, 0, _map.Count);
+        }
+    }
 
     public Handle Add(in T item)
     {

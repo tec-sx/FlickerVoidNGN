@@ -35,7 +35,13 @@ public sealed class Log : IDisposable
     }
 
     /// <summary>Every category made so far, in the order they were made.</summary>
-    public ReadOnlySpan<LogCategory> Categories => CollectionsMarshal.AsSpan(_categories);
+    public ReadOnlySpan<LogCategory> Categories
+    {
+        get
+        {
+            return CollectionsMarshal.AsSpan(_categories);
+        }
+    }
 
     /// <summary>The level of categories that set none of their own.</summary>
     public LogLevel Level
