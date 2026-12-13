@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 using Straylight.Engine.Managers.Graphics.Buffers;
 using Straylight.Engine.Managers.Graphics.Cameras;
@@ -36,10 +37,16 @@ public sealed class Renderer : IDisposable
     private const byte InShadow = 2;
     private const byte InRays = 4;
 
+    // Recent frames whose GPU timers wait to be read, a few more than frames are ever in flight.
+    private const int TimedFrames = 8;
+
     public readonly GraphicsDevice Device;
 
     /// <summary>The format of the color targets it draws into.</summary>
     public readonly PixelFormat ColorFormat;
+
+    /// <summary>What each step of its frames took, while <see cref="Profiling"/> is on.</summary>
+    public readonly RenderProfile Profile;
 
     private readonly MeshTable _meshes;
     private readonly MaterialTable _materials;
@@ -75,6 +82,17 @@ public sealed class Renderer : IDisposable
     private Upscaler? _upscaler;
     private GpuSampler? _sharpSampler;
     private readonly List<IRenderPass> _added = new List<IRenderPass>();
+    private readonly List<int> _addedRows = new List<int>();
+
+    // The command lists recent frames were timed in, which of their recordings, and where the frame's timers start and how many they
+    // are: their timings come back when the list is begun again.
+    private readonly CommandList?[] _timedLists = new CommandList?[TimedFrames];
+    private readonly int[] _timedRecordings = new int[TimedFrames];
+    private readonly int[] _timedFirst = new int[TimedFrames];
+    private readonly int[] _timedCount = new int[TimedFrames];
+    private int _nextTimed;
+    private bool _profiling;
+    private long _lap;
     private readonly ColorTarget[] _clear = new ColorTarget[1];
     private uint _cuts;
     private bool _drawn;
@@ -85,6 +103,7 @@ public sealed class Renderer : IDisposable
     {
         Device = device;
         ColorFormat = colorFormat;
+        Profile = new RenderProfile(RenderProfile.DefaultWindow, RenderSteps.Names);
         _meshes = meshes;
         _materials = materials;
         _targets = new ScreenTargets(device);
@@ -213,16 +232,29 @@ public sealed class Renderer : IDisposable
         get { return _context; }
     }
 
+    /// <summary>Times each frame's steps into <see cref="Profile"/>, on the CPU and, with GPU timers round its passes, on the GPU.</summary>
+    public bool Profiling { get; set; }
+
     /// <summary>A pass from above the Engine, drawn after the built-in ones, such as the editor's grid and overlay; the renderer disposes it.</summary>
     public void AddPass(IRenderPass pass)
     {
         _added.Add(pass);
+        int row = Profile.Row(pass.Name);
+        _addedRows.Add(row);
     }
 
     /// <summary>Takes an added pass out, without disposing it; false when it was not added.</summary>
     public bool RemovePass(IRenderPass pass)
     {
-        return _added.Remove(pass);
+        int index = _added.IndexOf(pass);
+        if (index < 0)
+        {
+            return false;
+        }
+
+        _added.RemoveAt(index);
+        _addedRows.RemoveAt(index);
+        return true;
     }
 
     /// <summary>Draws the scene from its first camera into the color target, or clears it without one; leaves it in the RenderTarget state.</summary>
@@ -293,6 +325,19 @@ public sealed class Renderer : IDisposable
 
     private void RenderView(CommandList commands, RenderScene scene, GpuTexture colorTarget, in CameraSetup camera)
     {
+        bool profiling = Profiling;
+        _profiling = profiling;
+        long frameStart = 0;
+        int firstTimer = 0;
+        if (profiling)
+        {
+            ReadTimers(commands);
+            frameStart = Stopwatch.GetTimestamp();
+            _lap = frameStart;
+            firstTimer = commands.TimerCount;
+            commands.BeginTimer(RenderProfile.FrameTimer);
+        }
+
         int width = colorTarget.Description.Width;
         int height = colorTarget.Description.Height;
         bool rayTracing = RayTracing && (Device.Features & GraphicsFeatures.RayQueries) != 0;
@@ -376,10 +421,13 @@ public sealed class Renderer : IDisposable
 
         context.Time = Advance();
         context.FrameSlot = _frameData.Advance();
+        Lap(RenderSteps.Setup);
 
         CullView(context);
         _instancing.Cull(context);
+        Lap(RenderSteps.Culling);
         _lightGather.Prepare(context);
+        Lap(RenderSteps.Lights);
         ProbePass? probesFrom = null;
         Renderer? owner = ProbesFrom;
         if (owner != null)
@@ -393,56 +441,212 @@ public sealed class Renderer : IDisposable
             context.ShadowAtlas = _shadows.Atlas.BindlessIndex;
         }
 
+        Lap(RenderSteps.Probes);
         CullCasters(context);
         CullTraced(context);
+        Lap(RenderSteps.Culling);
         _skinning.Prepare(context);
+        Lap(RenderSteps.Skinning);
         GatherDraws(context);
         _skinning.AddDraws(context);
         _instancing.AddDraws(context);
+        Lap(RenderSteps.Draws);
         _rayTracing.Prepare(context);
+        Lap(RenderSteps.RayTracing);
         _shadowRays.Prepare(context);
+        Lap(RenderSteps.ShadowRays);
         _transparent.Prepare(context);
+        Lap(RenderSteps.Glass);
         _lightCull.Prepare(context);
+        Lap(RenderSteps.LightCulling);
         _fog.Prepare(context);
+        Lap(RenderSteps.Fog);
         _beams.Prepare(context);
+        Lap(RenderSteps.Beams);
         _weather.Prepare(context);
+        Lap(RenderSteps.Weather);
         _upscale.Prepare(context);
+        Lap(RenderSteps.Upscale);
         for (int index = 0; index < _added.Count; index++)
         {
             _added[index].Prepare(context);
+            Lap(_addedRows[index]);
         }
 
         GpuBuffer frame = _frameData.Write(context);
         context.FrameBuffer = frame.BindlessIndex;
+        Lap(RenderSteps.FrameData);
 
+        RecordPasses(context, commands);
+        if (profiling)
+        {
+            commands.EndTimer();
+            KeepTimers(commands, firstTimer);
+            long frameEnd = Stopwatch.GetTimestamp();
+            Profile.AddFrame(frameEnd - frameStart);
+            Profile.EndFrame();
+        }
+    }
+
+    /// <summary>Records the passes in their fixed order, then the added ones, each in a GPU timer of its own while profiling.</summary>
+    private void RecordPasses(RenderContext context, CommandList commands)
+    {
+        BeginStep(commands, RenderSteps.Skinning);
         _skinning.Execute(context);
+        EndStep(commands, RenderSteps.Skinning);
+        BeginStep(commands, RenderSteps.RayTracing);
         _rayTracing.Execute(context);
+        EndStep(commands, RenderSteps.RayTracing);
+        BeginStep(commands, RenderSteps.Probes);
         _probes.Execute(context);
+        EndStep(commands, RenderSteps.Probes);
+        BeginStep(commands, RenderSteps.LightCulling);
         _lightCull.Execute(context);
+        EndStep(commands, RenderSteps.LightCulling);
+        BeginStep(commands, RenderSteps.Instancing);
         _instancing.Execute(context);
+        EndStep(commands, RenderSteps.Instancing);
+        BeginStep(commands, RenderSteps.Shadows);
         _shadows.Execute(context);
+        EndStep(commands, RenderSteps.Shadows);
+        BeginStep(commands, RenderSteps.Geometry);
         _geometry.Execute(context);
+        EndStep(commands, RenderSteps.Geometry);
         if (context.RayShadows == null)
         {
+            BeginStep(commands, RenderSteps.ScreenShadows);
             _screenShadows.Execute(context);
+            EndStep(commands, RenderSteps.ScreenShadows);
         }
 
+        BeginStep(commands, RenderSteps.ShadowRays);
         _shadowRays.Execute(context);
+        EndStep(commands, RenderSteps.ShadowRays);
+        BeginStep(commands, RenderSteps.Fog);
         _fog.Execute(context);
+        EndStep(commands, RenderSteps.Fog);
+        BeginStep(commands, RenderSteps.Lighting);
         _lighting.Execute(context);
+        EndStep(commands, RenderSteps.Lighting);
+        BeginStep(commands, RenderSteps.Sky);
         _sky.Execute(context);
+        EndStep(commands, RenderSteps.Sky);
+        BeginStep(commands, RenderSteps.Glass);
         _transparent.Execute(context);
+        EndStep(commands, RenderSteps.Glass);
+        BeginStep(commands, RenderSteps.Weather);
         _weather.Execute(context);
+        EndStep(commands, RenderSteps.Weather);
+        BeginStep(commands, RenderSteps.Beams);
         _beams.Execute(context);
+        EndStep(commands, RenderSteps.Beams);
+        BeginStep(commands, RenderSteps.DepthFade);
         _depthFade.Execute(context);
+        EndStep(commands, RenderSteps.DepthFade);
+        BeginStep(commands, RenderSteps.Upscale);
         _upscale.Execute(context);
+        EndStep(commands, RenderSteps.Upscale);
+        BeginStep(commands, RenderSteps.Post);
         _post.Execute(context);
+        EndStep(commands, RenderSteps.Post);
+        BeginStep(commands, RenderSteps.DebugView);
         _debugView.Execute(context, DebugView);
+        EndStep(commands, RenderSteps.DebugView);
+        BeginStep(commands, RenderSteps.Outlines);
         _outlines.Execute(context, OutlineWidth);
+        EndStep(commands, RenderSteps.Outlines);
         for (int index = 0; index < _added.Count; index++)
         {
+            int row = _addedRows[index];
+            BeginStep(commands, row);
             _added[index].Execute(context);
+            EndStep(commands, row);
         }
+    }
+
+    /// <summary>While profiling, adds the CPU time since the last lap to the step's row and starts the next lap.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void Lap(int row)
+    {
+        if (!_profiling)
+        {
+            return;
+        }
+
+        long now = Stopwatch.GetTimestamp();
+        Profile.AddCpu(row, now - _lap);
+        _lap = now;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void BeginStep(CommandList commands, int row)
+    {
+        if (_profiling && row >= 0)
+        {
+            string name = Profile.NameOf(row);
+            commands.BeginTimer(name);
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void EndStep(CommandList commands, int row)
+    {
+        if (_profiling && row >= 0)
+        {
+            commands.EndTimer();
+        }
+
+        Lap(row);
+    }
+
+    /// <summary>
+    /// Adds the GPU timings of the frames last timed in this command list, now that it was begun again and holds those of its last
+    /// submission, and forgets them; a frame timed in this very recording waits for the next.
+    /// </summary>
+    private void ReadTimers(CommandList commands)
+    {
+        int recording = commands.Recordings;
+        ReadOnlySpan<GpuTiming> timings = commands.Timings;
+        for (int slot = 0; slot < TimedFrames; slot++)
+        {
+            if (_timedLists[slot] != commands)
+            {
+                continue;
+            }
+
+            int recorded = _timedRecordings[slot];
+            if (recorded == recording)
+            {
+                continue;
+            }
+
+            int first = _timedFirst[slot];
+            int count = _timedCount[slot];
+            if (recorded + 1 == recording && first + count <= timings.Length)
+            {
+                ReadOnlySpan<GpuTiming> frame = timings.Slice(first, count);
+                Profile.AddGpu(frame);
+            }
+
+            _timedLists[slot] = null;
+        }
+    }
+
+    /// <summary>Notes where this frame's timers are in the command list, to read them when it comes round again.</summary>
+    private void KeepTimers(CommandList commands, int firstTimer)
+    {
+        int count = commands.TimerCount - firstTimer;
+        if (count <= 0)
+        {
+            return;
+        }
+
+        int slot = _nextTimed;
+        _nextTimed = (slot + 1) % TimedFrames;
+        _timedLists[slot] = commands;
+        _timedRecordings[slot] = commands.Recordings;
+        _timedFirst[slot] = firstTimer;
+        _timedCount[slot] = count;
     }
 
     /// <summary>

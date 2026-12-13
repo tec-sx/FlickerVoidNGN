@@ -11,7 +11,7 @@ public sealed class GraphicsOptions
 
     public GraphicsDeviceOptions Device = new GraphicsDeviceOptions();
 
-    /// <summary>Whether presenting waits for the display's refresh at first.</summary>
+    /// <summary>Whether presenting waits for the display's refresh, the default of <c>r.VSync</c>, which settings files may change.</summary>
     public bool VSync = true;
 
     /// <summary>Frames the CPU records while the GPU draws earlier ones; each has its command list.</summary>

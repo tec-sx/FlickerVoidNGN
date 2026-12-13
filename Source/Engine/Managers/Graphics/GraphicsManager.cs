@@ -36,6 +36,9 @@ public sealed class GraphicsManager : IDisposable
     /// <summary>The <c>window.</c> variables; null without a window.</summary>
     public readonly WindowSettings? WindowSettings;
 
+    /// <summary>The <c>r.</c> variables, which a program applies to its renderers; the manager follows <c>r.VSync</c> itself.</summary>
+    public readonly GraphicsSettings Settings;
+
     /// <summary>The window's back buffers; null without a window, or where nothing can be drawn into it (SDL's dummy driver).</summary>
     public readonly Swapchain? Swapchain;
 
@@ -61,9 +64,9 @@ public sealed class GraphicsManager : IDisposable
     private bool _disposed;
 
     /// <summary>
-    /// Opens what the options ask for, the window in the mode and at the size <c>window.Mode</c> and <c>window.Size</c> give, which
-    /// settings applied before may have set; the window writes what the devices do into <paramref name="input"/> when it is given, and its
-    /// variables join <paramref name="configuration"/>.
+    /// Opens what the options ask for, the window in the mode and at the size <c>window.Mode</c> and <c>window.Size</c> give and its
+    /// back buffers waiting for the display as <c>r.VSync</c> says, which settings applied before may have set; the window writes what
+    /// the devices do into <paramref name="input"/> when it is given, and the variables join <paramref name="configuration"/>.
     /// </summary>
     public GraphicsManager(GraphicsOptions options, ResourceManager resources, ConfigurationManager configuration, MemoryManager memory, InputEvents? input, LogCategory log)
     {
@@ -71,6 +74,9 @@ public sealed class GraphicsManager : IDisposable
         _resources = resources;
         _framesInFlight = options.FramesInFlight;
         Shaders = new ShaderLibrary(resources, ShaderLibrary.EngineFolder);
+        Settings = new GraphicsSettings(options.VSync);
+        Settings.Register(configuration);
+        Settings.Changed += ApplySettings;
         if (options.Window != null)
         {
             // The variables join first, taking what the settings files gave, so the window opens as they say.
@@ -104,7 +110,7 @@ public sealed class GraphicsManager : IDisposable
         if (Window != null && Window.Handles.System != WindowSystem.None && Device.CanPresent)
         {
             SwapchainDescription description = new SwapchainDescription(Window.Handles, Window.Size.Width, Window.Size.Height);
-            description.VSync = options.VSync;
+            description.VSync = Settings.VSync.Boolean;
             description.Name = "Window";
             Swapchain = Device.CreateSwapchain(description);
         }
@@ -215,7 +221,22 @@ public sealed class GraphicsManager : IDisposable
 
     private void ApplyWindowSettings()
     {
+        if (_disposed)
+        {
+            return;
+        }
+
         WindowSettings!.Apply(Window!);
+    }
+
+    private void ApplySettings()
+    {
+        if (_disposed || Swapchain == null)
+        {
+            return;
+        }
+
+        Swapchain.VSync = Settings.VSync.Boolean;
     }
 
     private void OnResized(WindowSize size)

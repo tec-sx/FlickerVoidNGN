@@ -38,6 +38,9 @@ public sealed unsafe class CommandList : IDisposable
     /// <summary>The device timeline value its last submission signals; 0 before the first.</summary>
     internal ulong SubmissionValue;
 
+    /// <summary>How many times it was begun, so a reader of <see cref="Timings"/> can tell which recording they are of: the one before.</summary>
+    internal int Recordings;
+
     private readonly GraphicsDevice _device;
     private readonly Vk _vk;
     private readonly CommandPool _pool;
@@ -123,10 +126,17 @@ public sealed unsafe class CommandList : IDisposable
         }
     }
 
+    /// <summary>The timers opened since <see cref="Begin"/>, but those past the capacity, which time nothing.</summary>
+    internal int TimerCount
+    {
+        get { return _timerCount; }
+    }
+
     public void Begin()
     {
         _device.WaitFor(SubmissionValue);
         ReadTimings();
+        Recordings++;
         ReleaseReplacedScratch();
         VulkanResult.Check(_vk.ResetCommandPool(_device.Handle, _pool, 0));
         CommandBufferBeginInfo info = new CommandBufferBeginInfo

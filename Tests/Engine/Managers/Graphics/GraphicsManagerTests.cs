@@ -73,6 +73,28 @@ public sealed class GraphicsManagerTests : IDisposable
     }
 
     [Fact]
+    public void HoldsTheRendererVariablesInTheConfiguration()
+    {
+        GraphicsManager graphics = _builder.Build();
+
+        _builder.Configuration.FindVariable("r.RayTracing").Should().BeSameAs(graphics.Settings.RayTracing);
+        graphics.Settings.VSync.Boolean.Should().BeFalse("the options asked for no v-sync");
+    }
+
+    [Fact]
+    public void WaitsForTheDisplayAsTheSettingsSay()
+    {
+        _builder.Configuration.Apply("{ \"r.VSync\": true }");
+        GraphicsManager graphics = _builder.WithHiddenWindow(64, 32).Build();
+        bool opened = graphics.Swapchain!.VSync;
+
+        _builder.Configuration.Execute("r.VSync false");
+
+        opened.Should().BeTrue("the settings file asked for v-sync before the window opened");
+        graphics.Swapchain.VSync.Should().BeFalse();
+    }
+
+    [Fact]
     public void RefusesAFrameThatWasNotBegunOrOneBegunTwice()
     {
         GraphicsManager graphics = _builder.Build();
