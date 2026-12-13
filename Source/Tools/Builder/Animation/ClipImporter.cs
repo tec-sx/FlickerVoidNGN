@@ -1,10 +1,10 @@
 using System.Text.Json;
 
-using FlickerVoid.Engine.Animation.Clips;
-using FlickerVoid.Engine.Animation.Compression;
-using FlickerVoid.Engine.Animation.Serialization;
-using FlickerVoid.Engine.Animation.Skeletons;
-using FlickerVoid.Engine.Rendering.Meshes;
+using FlickerVoid.EngineLegacy.Animation.Clips;
+using FlickerVoid.EngineLegacy.Animation.Compression;
+using FlickerVoid.EngineLegacy.Animation.Serialization;
+using FlickerVoid.EngineLegacy.Animation.Skeletons;
+using FlickerVoid.EngineLegacy.Rendering.Meshes;
 using FlickerVoid.Tools.Builder.Importing;
 using FlickerVoid.Tools.Builder.Models;
 

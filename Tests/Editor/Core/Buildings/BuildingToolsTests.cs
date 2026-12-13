@@ -2,8 +2,8 @@ using System.Numerics;
 
 using FlickerVoid.Editor.Core.Buildings;
 using FlickerVoid.Editor.Core.Meshes.Booleans;
-using FlickerVoid.Engine.Buildings;
-using FlickerVoid.Engine.Buildings.Plans;
+using FlickerVoid.EngineLegacy.Buildings;
+using FlickerVoid.EngineLegacy.Buildings.Plans;
 
 namespace FlickerVoid.Editor.Core.Tests.Buildings;
 

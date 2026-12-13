@@ -1,7 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
 using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.Engine.Audio.Sounds;
+using FlickerVoid.EngineLegacy.Audio.Sounds;
 
 namespace FlickerVoid.Editor.Assets;
 

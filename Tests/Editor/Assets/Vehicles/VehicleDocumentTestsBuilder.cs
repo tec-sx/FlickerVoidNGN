@@ -1,8 +1,8 @@
 using System.Text.Json;
 
 using FlickerVoid.Editor.Assets.Vehicles;
-using FlickerVoid.Engine.Vehicles;
-using FlickerVoid.Engine.Vehicles.Serialization;
+using FlickerVoid.EngineLegacy.Vehicles;
+using FlickerVoid.EngineLegacy.Vehicles.Serialization;
 
 namespace FlickerVoid.Editor.Assets.Tests.Vehicles;
 

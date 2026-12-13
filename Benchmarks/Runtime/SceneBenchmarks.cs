@@ -6,14 +6,14 @@ using Arch.Core;
 
 using BenchmarkDotNet.Attributes;
 
-using FlickerVoid.Engine.Rendering;
-using FlickerVoid.Engine.Runtime.Loop;
-using FlickerVoid.Engine.Runtime.Scenes;
-using FlickerVoid.Engine.Runtime.Serialization;
+using FlickerVoid.EngineLegacy.Rendering;
+using FlickerVoid.EngineLegacy.Runtime.Loop;
+using FlickerVoid.EngineLegacy.Runtime.Scenes;
+using FlickerVoid.EngineLegacy.Runtime.Serialization;
 
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace FlickerVoid.Engine.Benchmarks.Runtime;
+namespace FlickerVoid.EngineLegacy.Benchmarks.Runtime;
 
 /// <summary>Reads, spawns and captures a scene of meshes and point lights, as loading a scene and saving it in the editor do.</summary>
 [MemoryDiagnoser]

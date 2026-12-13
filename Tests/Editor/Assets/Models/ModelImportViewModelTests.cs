@@ -1,7 +1,7 @@
 using FlickerVoid.Editor.Assets.Buildings.Rows;
 using FlickerVoid.Editor.Assets.Models;
-using FlickerVoid.Engine.Rendering.Meshes;
-using FlickerVoid.Engine.Runtime.Content;
+using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using FlickerVoid.EngineLegacy.Runtime.Content;
 
 namespace FlickerVoid.Editor.Assets.Tests.Models;
 

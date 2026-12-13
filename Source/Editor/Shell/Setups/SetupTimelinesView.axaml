@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:setuptimelines="using:FlickerVoid.Editor.Core.Setups.Timelines"
-             xmlns:animation="using:FlickerVoid.Engine.Animation.Timelines"
+             xmlns:animation="using:FlickerVoid.EngineLegacy.Animation.Timelines"
              xmlns:kit="using:FlickerVoid.Editor.Core.Timelines"
              xmlns:timelines="using:FlickerVoid.Editor.Controls.Timelines"
              xmlns:controls="using:FlickerVoid.Editor.Controls"

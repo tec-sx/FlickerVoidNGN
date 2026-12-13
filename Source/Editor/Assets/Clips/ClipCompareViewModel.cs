@@ -2,7 +2,7 @@ using System.Globalization;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.EngineLegacy.Animation.Clips;
 
 namespace FlickerVoid.Editor.Assets.Clips;
 

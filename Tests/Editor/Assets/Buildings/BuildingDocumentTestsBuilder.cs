@@ -2,8 +2,8 @@ using System.Text.Json;
 
 using FlickerVoid.Editor.Assets.Buildings;
 using FlickerVoid.Editor.Core.Buildings;
-using FlickerVoid.Engine.Buildings;
-using FlickerVoid.Engine.Buildings.Serialization;
+using FlickerVoid.EngineLegacy.Buildings;
+using FlickerVoid.EngineLegacy.Buildings.Serialization;
 
 namespace FlickerVoid.Editor.Assets.Tests.Buildings;
 

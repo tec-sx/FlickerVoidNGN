@@ -1,8 +1,8 @@
 using System.Text.Json;
 
-using FlickerVoid.Engine.Graphics.Textures;
-using FlickerVoid.Engine.Rendering.Materials;
-using FlickerVoid.Engine.Rendering.Serialization;
+using FlickerVoid.EngineLegacy.Graphics.Textures;
+using FlickerVoid.EngineLegacy.Rendering.Materials;
+using FlickerVoid.EngineLegacy.Rendering.Serialization;
 using FlickerVoid.Tools.Builder.Importing;
 
 using StbImageSharp;

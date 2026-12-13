@@ -19,7 +19,7 @@ internal sealed class EntityClassGeneratorTestsBuilder
         CSharpParseOptions options = new(LanguageVersion.Latest);
         IEnumerable<SyntaxTree> trees = _sources.Select(source => CSharpSyntaxTree.ParseText(source, options));
         string[] platform = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator);
-        string[] engine = [typeof(Engine.Runtime.Entities.EntityClassAttribute).Assembly.Location, typeof(Arch.Core.World).Assembly.Location];
+        string[] engine = [typeof(EngineLegacy.Runtime.Entities.EntityClassAttribute).Assembly.Location, typeof(Arch.Core.World).Assembly.Location];
         List<MetadataReference> references = [.. platform.Concat(engine).Distinct().Select(static path => MetadataReference.CreateFromFile(path))];
         CSharpCompilation compilation = CSharpCompilation.Create(
             "Game.Gameplay",

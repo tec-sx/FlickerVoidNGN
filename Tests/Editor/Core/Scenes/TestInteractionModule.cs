@@ -1,5 +1,5 @@
-using FlickerVoid.Engine.Interaction;
-using FlickerVoid.Engine.Runtime.Loop;
+using FlickerVoid.EngineLegacy.Interaction;
+using FlickerVoid.EngineLegacy.Runtime.Loop;
 
 namespace FlickerVoid.Editor.Core.Tests.Scenes;
 

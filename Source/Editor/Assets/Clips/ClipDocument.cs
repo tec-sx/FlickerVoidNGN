@@ -2,8 +2,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using FlickerVoid.Editor.Core.Undo;
-using FlickerVoid.Engine.Animation.Clips;
-using FlickerVoid.Engine.Animation.Serialization;
+using FlickerVoid.EngineLegacy.Animation.Clips;
+using FlickerVoid.EngineLegacy.Animation.Serialization;
 
 namespace FlickerVoid.Editor.Assets.Clips;
 

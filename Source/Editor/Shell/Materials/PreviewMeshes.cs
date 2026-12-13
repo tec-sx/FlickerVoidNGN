@@ -1,8 +1,8 @@
 using System.Numerics;
 
 using FlickerVoid.Editor.Assets.Materials;
-using FlickerVoid.Engine.Rendering.Materials;
-using FlickerVoid.Engine.Rendering.Meshes;
+using FlickerVoid.EngineLegacy.Rendering.Materials;
+using FlickerVoid.EngineLegacy.Rendering.Meshes;
 
 namespace FlickerVoid.Editor.Materials;
 

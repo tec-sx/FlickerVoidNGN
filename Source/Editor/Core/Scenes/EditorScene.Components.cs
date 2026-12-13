@@ -2,10 +2,10 @@ using System.Text.Json;
 
 using Arch.Core;
 
-using FlickerVoid.Engine.Runtime.Components;
-using FlickerVoid.Engine.Runtime.Entities;
-using FlickerVoid.Engine.Runtime.Loop;
-using FlickerVoid.Engine.Runtime.Scenes;
+using FlickerVoid.EngineLegacy.Runtime.Components;
+using FlickerVoid.EngineLegacy.Runtime.Entities;
+using FlickerVoid.EngineLegacy.Runtime.Loop;
+using FlickerVoid.EngineLegacy.Runtime.Scenes;
 
 namespace FlickerVoid.Editor.Core.Scenes;
 

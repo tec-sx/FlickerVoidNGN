@@ -1,7 +1,7 @@
 using System.Reflection;
 using System.Runtime.Loader;
 
-using FlickerVoid.Engine.Runtime.Loop;
+using FlickerVoid.EngineLegacy.Runtime.Loop;
 
 namespace FlickerVoid.Editor.Core.Projects;
 

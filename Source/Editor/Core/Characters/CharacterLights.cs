@@ -1,5 +1,5 @@
-using FlickerVoid.Engine.Animation.Characters;
-using FlickerVoid.Engine.Animation.Skeletons;
+using FlickerVoid.EngineLegacy.Animation.Characters;
+using FlickerVoid.EngineLegacy.Animation.Skeletons;
 
 namespace FlickerVoid.Editor.Core.Characters;
 

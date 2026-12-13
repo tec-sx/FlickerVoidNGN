@@ -2,7 +2,7 @@ using System.Collections.ObjectModel;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.Engine.Runtime.Curves;
+using FlickerVoid.EngineLegacy.Runtime.Curves;
 
 namespace FlickerVoid.Editor.Core.Curves;
 

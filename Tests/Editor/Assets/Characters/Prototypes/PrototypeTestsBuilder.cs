@@ -2,9 +2,9 @@ using System.Numerics;
 using System.Text.Json;
 
 using FlickerVoid.Editor.Assets.Characters.Prototypes;
-using FlickerVoid.Engine.Animation.Characters;
-using FlickerVoid.Engine.Animation.Serialization;
-using FlickerVoid.Engine.Animation.Skeletons;
+using FlickerVoid.EngineLegacy.Animation.Characters;
+using FlickerVoid.EngineLegacy.Animation.Serialization;
+using FlickerVoid.EngineLegacy.Animation.Skeletons;
 
 namespace FlickerVoid.Editor.Assets.Tests.Characters.Prototypes;
 

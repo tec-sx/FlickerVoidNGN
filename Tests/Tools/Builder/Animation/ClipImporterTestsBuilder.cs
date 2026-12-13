@@ -1,9 +1,9 @@
 using System.Numerics;
 
-using FlickerVoid.Engine.Animation.Clips;
-using FlickerVoid.Engine.Animation.Poses;
-using FlickerVoid.Engine.Animation.Skeletons;
-using FlickerVoid.Engine.Rendering.Meshes;
+using FlickerVoid.EngineLegacy.Animation.Clips;
+using FlickerVoid.EngineLegacy.Animation.Poses;
+using FlickerVoid.EngineLegacy.Animation.Skeletons;
+using FlickerVoid.EngineLegacy.Rendering.Meshes;
 using FlickerVoid.Tools.Builder.Animation;
 using FlickerVoid.Tools.Builder.Tests.Models;
 

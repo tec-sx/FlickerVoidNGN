@@ -1,7 +1,7 @@
 using System.Globalization;
 
-using FlickerVoid.Engine.Audio.Music;
-using FlickerVoid.Engine.Gameplay.Tags;
+using FlickerVoid.EngineLegacy.Audio.Music;
+using FlickerVoid.EngineLegacy.Gameplay.Tags;
 
 namespace FlickerVoid.Editor.Core.Music.Arrangements;
 

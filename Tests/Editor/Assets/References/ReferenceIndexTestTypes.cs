@@ -1,8 +1,8 @@
 using System.Text.Json.Serialization;
 
-using FlickerVoid.Engine.Gameplay.Tags;
-using FlickerVoid.Engine.Runtime.Components;
-using FlickerVoid.Engine.Runtime.Serialization;
+using FlickerVoid.EngineLegacy.Gameplay.Tags;
+using FlickerVoid.EngineLegacy.Runtime.Components;
+using FlickerVoid.EngineLegacy.Runtime.Serialization;
 
 namespace FlickerVoid.Editor.Assets.Tests.References;
 

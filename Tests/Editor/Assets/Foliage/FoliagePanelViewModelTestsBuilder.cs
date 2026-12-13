@@ -1,5 +1,5 @@
 using FlickerVoid.Editor.Assets.Foliage;
-using FlickerVoid.Engine.Foliage;
+using FlickerVoid.EngineLegacy.Foliage;
 
 namespace FlickerVoid.Editor.Assets.Tests.Foliage;
 

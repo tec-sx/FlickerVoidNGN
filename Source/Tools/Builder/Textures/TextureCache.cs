@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 
-using FlickerVoid.Engine.Graphics.Textures;
+using FlickerVoid.EngineLegacy.Graphics.Textures;
 
 using StbImageSharp;
 

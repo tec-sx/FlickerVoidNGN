@@ -4,13 +4,13 @@ using Arch.Core;
 
 using BenchmarkDotNet.Attributes;
 
-using FlickerVoid.Engine.Rendering.Cameras;
-using FlickerVoid.Engine.Rendering.Extraction;
-using FlickerVoid.Engine.Rendering.Instancing;
-using FlickerVoid.Engine.Rendering.Meshes;
-using FlickerVoid.Engine.Runtime.Components;
+using FlickerVoid.EngineLegacy.Rendering.Cameras;
+using FlickerVoid.EngineLegacy.Rendering.Extraction;
+using FlickerVoid.EngineLegacy.Rendering.Instancing;
+using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using FlickerVoid.EngineLegacy.Runtime.Components;
 
-namespace FlickerVoid.Engine.Benchmarks.Rendering;
+namespace FlickerVoid.EngineLegacy.Benchmarks.Rendering;
 
 /// <summary>
 /// Copies a field of plants into a render scene, as every frame does before drawing: each plant its own mesh entity, or all of

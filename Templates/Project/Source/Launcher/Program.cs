@@ -1,8 +1,8 @@
-using FlickerVoid.Engine.Buildings;
-using FlickerVoid.Engine.Foliage;
-using FlickerVoid.Engine.Hosting;
-using FlickerVoid.Engine.Props;
-using FlickerVoid.Engine.Vehicles;
+using FlickerVoid.EngineLegacy.Buildings;
+using FlickerVoid.EngineLegacy.Foliage;
+using FlickerVoid.EngineLegacy.Hosting;
+using FlickerVoid.EngineLegacy.Props;
+using FlickerVoid.EngineLegacy.Vehicles;
 
 using Microsoft.Extensions.Logging;
 

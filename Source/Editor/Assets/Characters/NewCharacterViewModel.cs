@@ -6,12 +6,12 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 using FlickerVoid.Editor.Assets.Characters.Prototypes;
-using FlickerVoid.Engine.Animation.Characters;
-using FlickerVoid.Engine.Animation.Clips;
-using FlickerVoid.Engine.Animation.Serialization;
-using FlickerVoid.Engine.Animation.Skeletons;
-using FlickerVoid.Engine.Rendering.Meshes;
-using FlickerVoid.Engine.Runtime.Content;
+using FlickerVoid.EngineLegacy.Animation.Characters;
+using FlickerVoid.EngineLegacy.Animation.Clips;
+using FlickerVoid.EngineLegacy.Animation.Serialization;
+using FlickerVoid.EngineLegacy.Animation.Skeletons;
+using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using FlickerVoid.EngineLegacy.Runtime.Content;
 
 namespace FlickerVoid.Editor.Assets.Characters;
 

@@ -1,4 +1,4 @@
-using FlickerVoid.Engine.Animation.BlendSpaces;
+using FlickerVoid.EngineLegacy.Animation.BlendSpaces;
 
 namespace FlickerVoid.Editor.Assets.BlendSpaces;
 

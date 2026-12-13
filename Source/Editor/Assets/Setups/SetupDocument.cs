@@ -1,5 +1,5 @@
-using FlickerVoid.Engine.Animation.Graphs;
-using FlickerVoid.Engine.Runtime.Data;
+using FlickerVoid.EngineLegacy.Animation.Graphs;
+using FlickerVoid.EngineLegacy.Runtime.Data;
 
 namespace FlickerVoid.Editor.Assets.Setups;
 

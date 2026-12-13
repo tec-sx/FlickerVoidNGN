@@ -1,7 +1,7 @@
 using FlickerVoid.Editor.Assets;
 using FlickerVoid.Editor.Core.Inspector;
 using FlickerVoid.Editor.Core.Undo;
-using FlickerVoid.Engine.Rendering.Lighting;
+using FlickerVoid.EngineLegacy.Rendering.Lighting;
 
 namespace FlickerVoid.Editor.Tests;
 

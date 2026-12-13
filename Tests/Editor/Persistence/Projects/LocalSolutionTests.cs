@@ -4,7 +4,7 @@ namespace FlickerVoid.Editor.Persistence.Tests.Projects;
 
 public sealed class LocalSolutionTests : IDisposable
 {
-    private const string Runtime = """<ProjectReference Include="$(FlickerVoidEngine)Source/Engine/Runtime/FlickerVoid.Engine.Runtime.csproj" />""";
+    private const string Runtime = """<ProjectReference Include="$(FlickerVoidEngine)Source/EngineLegacy/Runtime/FlickerVoid.EngineLegacy.Runtime.csproj" />""";
 
     private readonly LocalSolutionTestsBuilder _builder = new();
 
@@ -16,13 +16,13 @@ public sealed class LocalSolutionTests : IDisposable
         _builder
             .WithSolution("Source/Launcher/Hollow.Launcher.csproj")
             .WithGameProject("Source/Launcher/Hollow.Launcher.csproj", Runtime)
-            .WithEngineProject("Source/Engine/Runtime/FlickerVoid.Engine.Runtime.csproj");
+            .WithEngineProject("Source/EngineLegacy/Runtime/FlickerVoid.EngineLegacy.Runtime.csproj");
 
         string local = _builder.Write();
 
         local.Should().Be(Path.Combine(_builder.GameFolder, "Hollow.Local.slnx"));
         _builder.ListProjects(local, "/Source/").Should().Equal("Source/Launcher/Hollow.Launcher.csproj");
-        _builder.EngineProjects(local).Should().Equal("../Engine/Source/Engine/Runtime/FlickerVoid.Engine.Runtime.csproj");
+        _builder.EngineProjects(local).Should().Equal("../Engine/Source/EngineLegacy/Runtime/FlickerVoid.EngineLegacy.Runtime.csproj");
     }
 
     [Fact]
@@ -30,15 +30,15 @@ public sealed class LocalSolutionTests : IDisposable
     {
         _builder
             .WithSolution("Source/Launcher/Hollow.Launcher.csproj")
-            .WithGameProject("Source/Launcher/Hollow.Launcher.csproj", """<ProjectReference Include="$(FlickerVoidEngine)Source/Engine/Hosting/FlickerVoid.Engine.Hosting.csproj" />""")
-            .WithEngineProject("Source/Engine/Hosting/FlickerVoid.Engine.Hosting.csproj", """<ProjectReference Include="../Runtime/FlickerVoid.Engine.Runtime.csproj" />""")
-            .WithEngineProject("Source/Engine/Runtime/FlickerVoid.Engine.Runtime.csproj");
+            .WithGameProject("Source/Launcher/Hollow.Launcher.csproj", """<ProjectReference Include="$(FlickerVoidEngine)Source/EngineLegacy/Hosting/FlickerVoid.EngineLegacy.Hosting.csproj" />""")
+            .WithEngineProject("Source/EngineLegacy/Hosting/FlickerVoid.EngineLegacy.Hosting.csproj", """<ProjectReference Include="../Runtime/FlickerVoid.EngineLegacy.Runtime.csproj" />""")
+            .WithEngineProject("Source/EngineLegacy/Runtime/FlickerVoid.EngineLegacy.Runtime.csproj");
 
         string local = _builder.Write();
 
         _builder.EngineProjects(local).Should().Equal(
-            "../Engine/Source/Engine/Hosting/FlickerVoid.Engine.Hosting.csproj",
-            "../Engine/Source/Engine/Runtime/FlickerVoid.Engine.Runtime.csproj");
+            "../Engine/Source/EngineLegacy/Hosting/FlickerVoid.EngineLegacy.Hosting.csproj",
+            "../Engine/Source/EngineLegacy/Runtime/FlickerVoid.EngineLegacy.Runtime.csproj");
     }
 
     [Fact]
@@ -61,21 +61,21 @@ public sealed class LocalSolutionTests : IDisposable
         _builder
             .WithSolution("Source/Launcher/Hollow.Launcher.csproj")
             .WithGameProject("Source/Launcher/Hollow.Launcher.csproj", Runtime)
-            .WithEngineProject("Source/Engine/Runtime/FlickerVoid.Engine.Runtime.csproj")
+            .WithEngineProject("Source/EngineLegacy/Runtime/FlickerVoid.EngineLegacy.Runtime.csproj")
             .WithEngineProject("Source/Editor/Shell/FlickerVoid.Editor.csproj");
 
         string local = _builder.Write();
 
-        _builder.EngineProjects(local).Should().Equal("../Engine/Source/Engine/Runtime/FlickerVoid.Engine.Runtime.csproj");
+        _builder.EngineProjects(local).Should().Equal("../Engine/Source/EngineLegacy/Runtime/FlickerVoid.EngineLegacy.Runtime.csproj");
     }
 
     [Fact]
     public void ListsAnEngineProjectTheSolutionAlreadyHasOnlyOnce()
     {
         _builder
-            .WithSolution("Source/Launcher/Hollow.Launcher.csproj", "../Engine/Source/Engine/Runtime/FlickerVoid.Engine.Runtime.csproj")
+            .WithSolution("Source/Launcher/Hollow.Launcher.csproj", "../Engine/Source/EngineLegacy/Runtime/FlickerVoid.EngineLegacy.Runtime.csproj")
             .WithGameProject("Source/Launcher/Hollow.Launcher.csproj", Runtime)
-            .WithEngineProject("Source/Engine/Runtime/FlickerVoid.Engine.Runtime.csproj");
+            .WithEngineProject("Source/EngineLegacy/Runtime/FlickerVoid.EngineLegacy.Runtime.csproj");
 
         string local = _builder.Write();
 
@@ -89,7 +89,7 @@ public sealed class LocalSolutionTests : IDisposable
         _builder
             .WithSolution("Source/Launcher/Hollow.Launcher.csproj")
             .WithGameProject("Source/Launcher/Hollow.Launcher.csproj", Runtime)
-            .WithEngineProject("Source/Engine/Runtime/FlickerVoid.Engine.Runtime.csproj");
+            .WithEngineProject("Source/EngineLegacy/Runtime/FlickerVoid.EngineLegacy.Runtime.csproj");
         string local = _builder.Write();
         DateTime written = new(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         File.SetLastWriteTimeUtc(local, written);

@@ -1,6 +1,6 @@
 using System.Numerics;
 
-using FlickerVoid.Engine.Animation.Animators;
+using FlickerVoid.EngineLegacy.Animation.Animators;
 
 namespace FlickerVoid.Editor.Core.Tests.Characters;
 

@@ -1,9 +1,9 @@
 using System.Text.Json;
 
 using FlickerVoid.Tools.Builder.Importing;
-using FlickerVoid.Engine.Animation.Skeletons;
-using FlickerVoid.Engine.Rendering.Meshes;
-using FlickerVoid.Engine.Rendering.Serialization;
+using FlickerVoid.EngineLegacy.Animation.Skeletons;
+using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using FlickerVoid.EngineLegacy.Rendering.Serialization;
 
 using SharpGLTF.Schema2;
 

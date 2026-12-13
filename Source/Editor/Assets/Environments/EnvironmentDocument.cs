@@ -1,5 +1,5 @@
-using FlickerVoid.Engine.Rendering.Moods;
-using FlickerVoid.Engine.Rendering.Serialization;
+using FlickerVoid.EngineLegacy.Rendering.Moods;
+using FlickerVoid.EngineLegacy.Rendering.Serialization;
 
 namespace FlickerVoid.Editor.Assets.Environments;
 

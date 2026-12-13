@@ -1,7 +1,7 @@
 using System.Numerics;
 
-using FlickerVoid.Engine.Animation.Clips;
-using FlickerVoid.Engine.Animation.Skeletons;
+using FlickerVoid.EngineLegacy.Animation.Clips;
+using FlickerVoid.EngineLegacy.Animation.Skeletons;
 
 namespace FlickerVoid.Editor.Assets.Tests.Clips;
 

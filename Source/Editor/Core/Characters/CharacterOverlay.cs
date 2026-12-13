@@ -4,10 +4,10 @@ using System.Numerics;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 using FlickerVoid.Editor.Core.Overlays;
-using FlickerVoid.Engine.Animation.Characters;
-using FlickerVoid.Engine.Animation.Skeletons;
-using FlickerVoid.Engine.Rendering.Meshes;
-using FlickerVoid.Engine.Runtime.Components;
+using FlickerVoid.EngineLegacy.Animation.Characters;
+using FlickerVoid.EngineLegacy.Animation.Skeletons;
+using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using FlickerVoid.EngineLegacy.Runtime.Components;
 
 namespace FlickerVoid.Editor.Core.Characters;
 

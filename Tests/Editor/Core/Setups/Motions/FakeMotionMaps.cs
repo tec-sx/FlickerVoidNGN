@@ -1,5 +1,5 @@
 using FlickerVoid.Editor.Core.Setups.Motions;
-using FlickerVoid.Engine.Animation.Logic;
+using FlickerVoid.EngineLegacy.Animation.Logic;
 
 namespace FlickerVoid.Editor.Core.Tests.Setups.Motions;
 

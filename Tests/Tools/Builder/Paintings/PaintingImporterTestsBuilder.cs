@@ -3,7 +3,7 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Text;
 
-using FlickerVoid.Engine.Graphics.Textures;
+using FlickerVoid.EngineLegacy.Graphics.Textures;
 using FlickerVoid.Tools.Builder.Paintings;
 
 namespace FlickerVoid.Tools.Builder.Tests.Paintings;

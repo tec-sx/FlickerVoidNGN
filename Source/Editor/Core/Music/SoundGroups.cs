@@ -2,9 +2,9 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-using FlickerVoid.Engine.Audio.Music;
-using FlickerVoid.Engine.Audio.Sounds;
-using FlickerVoid.Engine.Gameplay.Tags;
+using FlickerVoid.EngineLegacy.Audio.Music;
+using FlickerVoid.EngineLegacy.Audio.Sounds;
+using FlickerVoid.EngineLegacy.Gameplay.Tags;
 
 namespace FlickerVoid.Editor.Core.Music;
 

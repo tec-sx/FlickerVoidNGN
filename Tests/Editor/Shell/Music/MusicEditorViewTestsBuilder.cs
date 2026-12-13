@@ -12,10 +12,10 @@ using Avalonia.VisualTree;
 using FlickerVoid.Editor.Core.Music;
 using FlickerVoid.Editor.Core.Tags;
 using FlickerVoid.Editor.Music;
-using FlickerVoid.Engine.Audio.Music;
-using FlickerVoid.Engine.Audio.Serialization;
-using FlickerVoid.Engine.Gameplay.Tags;
-using FlickerVoid.Engine.Runtime.Loop;
+using FlickerVoid.EngineLegacy.Audio.Music;
+using FlickerVoid.EngineLegacy.Audio.Serialization;
+using FlickerVoid.EngineLegacy.Gameplay.Tags;
+using FlickerVoid.EngineLegacy.Runtime.Loop;
 
 using Microsoft.Extensions.Logging.Abstractions;
 

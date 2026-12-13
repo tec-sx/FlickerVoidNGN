@@ -4,9 +4,9 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 using FlickerVoid.Editor.Core.Music.Arrangements;
-using FlickerVoid.Engine.Audio.Music;
-using FlickerVoid.Engine.Audio.Sounds;
-using FlickerVoid.Engine.Gameplay.Tags;
+using FlickerVoid.EngineLegacy.Audio.Music;
+using FlickerVoid.EngineLegacy.Audio.Sounds;
+using FlickerVoid.EngineLegacy.Gameplay.Tags;
 
 namespace FlickerVoid.Editor.Core.Music;
 

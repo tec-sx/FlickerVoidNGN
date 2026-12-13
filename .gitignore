@@ -21,8 +21,8 @@ mono_crash.*
 
 # Build results
 [Dd]ebug/
-!Source/Engine/Debug/
-!Tests/Engine/Debug/
+!Source/EngineLegacy/Debug/
+!Tests/EngineLegacy/Debug/
 [Dd]ebugPublic/
 [Rr]elease/
 [Rr]eleases/

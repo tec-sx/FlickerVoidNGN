@@ -1,7 +1,7 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
-using FlickerVoid.Engine.Flow.Graphs;
+using FlickerVoid.EngineLegacy.Flow.Graphs;
 
 namespace FlickerVoid.Tools.Generators.Tests;
 
@@ -22,7 +22,7 @@ internal sealed class FlowNodeTypesGeneratorTestsBuilder
         string[] assemblies = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator);
         List<MetadataReference> references = [.. assemblies.Select(static path => MetadataReference.CreateFromFile(path))];
         references.Add(MetadataReference.CreateFromFile(typeof(FlowNode).Assembly.Location));
-        references.Add(MetadataReference.CreateFromFile(typeof(FlickerVoid.Engine.Runtime.Data.DataTypes).Assembly.Location));
+        references.Add(MetadataReference.CreateFromFile(typeof(FlickerVoid.EngineLegacy.Runtime.Data.DataTypes).Assembly.Location));
         CSharpCompilation compilation = CSharpCompilation.Create(
             "Game.Gameplay",
             trees,

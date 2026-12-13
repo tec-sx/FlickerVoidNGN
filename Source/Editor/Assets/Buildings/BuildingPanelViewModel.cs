@@ -3,8 +3,8 @@ using CommunityToolkit.Mvvm.Input;
 
 using FlickerVoid.Editor.Assets.Creators;
 using FlickerVoid.Editor.Core.Buildings;
-using FlickerVoid.Engine.Buildings;
-using FlickerVoid.Engine.Buildings.Plans;
+using FlickerVoid.EngineLegacy.Buildings;
+using FlickerVoid.EngineLegacy.Buildings.Plans;
 
 namespace FlickerVoid.Editor.Assets.Buildings;
 

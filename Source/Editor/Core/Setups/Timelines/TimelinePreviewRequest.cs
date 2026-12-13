@@ -1,5 +1,5 @@
-using FlickerVoid.Engine.Animation.Graphs;
-using FlickerVoid.Engine.Animation.Timelines;
+using FlickerVoid.EngineLegacy.Animation.Graphs;
+using FlickerVoid.EngineLegacy.Animation.Timelines;
 
 namespace FlickerVoid.Editor.Core.Setups.Timelines;
 

@@ -1,7 +1,7 @@
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
 
-using FlickerVoid.Engine.Runtime.Data;
+using FlickerVoid.EngineLegacy.Runtime.Data;
 
 namespace FlickerVoid.Editor.Assets.Data;
 

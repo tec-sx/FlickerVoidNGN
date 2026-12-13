@@ -1,7 +1,7 @@
 using FlickerVoid.Editor.Core.Data;
 using FlickerVoid.Editor.Core.Inspector;
 using FlickerVoid.Editor.Core.Tags;
-using FlickerVoid.Engine.Gameplay.Tags;
+using FlickerVoid.EngineLegacy.Gameplay.Tags;
 
 namespace FlickerVoid.Editor.Core.Tests.Data;
 

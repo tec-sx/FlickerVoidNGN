@@ -1,8 +1,8 @@
 using System.Numerics;
 
 using FlickerVoid.Editor.Core.Cameras;
-using FlickerVoid.Engine.Runtime.Geometry;
-using FlickerVoid.Engine.Runtime.Solids;
+using FlickerVoid.EngineLegacy.Runtime.Geometry;
+using FlickerVoid.EngineLegacy.Runtime.Solids;
 
 namespace FlickerVoid.Editor.Core.Meshes;
 

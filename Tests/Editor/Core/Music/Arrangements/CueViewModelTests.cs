@@ -1,6 +1,6 @@
 using FlickerVoid.Editor.Core.Music;
 using FlickerVoid.Editor.Core.Music.Arrangements;
-using FlickerVoid.Engine.Audio.Music;
+using FlickerVoid.EngineLegacy.Audio.Music;
 
 namespace FlickerVoid.Editor.Core.Tests.Music.Arrangements;
 

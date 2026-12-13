@@ -2,7 +2,7 @@ using System.Collections.ObjectModel;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.Engine.Animation.Characters;
+using FlickerVoid.EngineLegacy.Animation.Characters;
 
 namespace FlickerVoid.Editor.Assets.Characters;
 
@@ -36,7 +36,7 @@ public sealed partial class CharacterFilesViewModel(CharacterDocument document) 
     public void Refresh()
     {
         Changes.Clear();
-        foreach (Engine.Animation.Characters.CharacterChange change in document.Changes)
+        foreach (EngineLegacy.Animation.Characters.CharacterChange change in document.Changes)
         {
             Changes.Add(new CharacterChangeRow(change, document.Reset));
         }

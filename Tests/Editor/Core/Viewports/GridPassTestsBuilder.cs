@@ -3,20 +3,20 @@ using System.Runtime.InteropServices;
 
 using FlickerVoid.Editor.Core.Cameras;
 using FlickerVoid.Editor.Core.Viewports;
-using FlickerVoid.Engine.Graphics.Buffers;
-using FlickerVoid.Engine.Graphics.Commands;
-using FlickerVoid.Engine.Graphics.Devices;
-using FlickerVoid.Engine.Graphics.Pipelines;
-using FlickerVoid.Engine.Graphics.Textures;
-using FlickerVoid.Engine.Graphics.Vulkan.Devices;
-using FlickerVoid.Engine.Rendering;
-using FlickerVoid.Engine.Rendering.Cameras;
-using FlickerVoid.Engine.Rendering.Lighting;
-using FlickerVoid.Engine.Rendering.PostProcessing;
-using FlickerVoid.Engine.Runtime.Components;
-using FlickerVoid.Engine.Runtime.Content;
-using FlickerVoid.Engine.Runtime.Greyboxes;
-using FlickerVoid.Engine.Runtime.Loop;
+using FlickerVoid.EngineLegacy.Graphics.Buffers;
+using FlickerVoid.EngineLegacy.Graphics.Commands;
+using FlickerVoid.EngineLegacy.Graphics.Devices;
+using FlickerVoid.EngineLegacy.Graphics.Pipelines;
+using FlickerVoid.EngineLegacy.Graphics.Textures;
+using FlickerVoid.EngineLegacy.Graphics.Vulkan.Devices;
+using FlickerVoid.EngineLegacy.Rendering;
+using FlickerVoid.EngineLegacy.Rendering.Cameras;
+using FlickerVoid.EngineLegacy.Rendering.Lighting;
+using FlickerVoid.EngineLegacy.Rendering.PostProcessing;
+using FlickerVoid.EngineLegacy.Runtime.Components;
+using FlickerVoid.EngineLegacy.Runtime.Content;
+using FlickerVoid.EngineLegacy.Runtime.Greyboxes;
+using FlickerVoid.EngineLegacy.Runtime.Loop;
 
 using Microsoft.Extensions.Logging;
 

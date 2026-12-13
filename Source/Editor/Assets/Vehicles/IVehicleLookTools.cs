@@ -1,4 +1,4 @@
-using FlickerVoid.Engine.Vehicles;
+using FlickerVoid.EngineLegacy.Vehicles;
 
 namespace FlickerVoid.Editor.Assets.Vehicles;
 

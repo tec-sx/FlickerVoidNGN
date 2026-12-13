@@ -3,13 +3,13 @@ using System.Text.Json;
 
 using Arch.Core;
 
-using FlickerVoid.Engine.Runtime.Components;
-using FlickerVoid.Engine.Runtime.Loop;
-using FlickerVoid.Engine.Runtime.Saves;
-using FlickerVoid.Engine.Runtime.Scenes;
-using FlickerVoid.Engine.Runtime.Serialization;
+using FlickerVoid.EngineLegacy.Runtime.Components;
+using FlickerVoid.EngineLegacy.Runtime.Loop;
+using FlickerVoid.EngineLegacy.Runtime.Saves;
+using FlickerVoid.EngineLegacy.Runtime.Scenes;
+using FlickerVoid.EngineLegacy.Runtime.Serialization;
 
-using EntityData = FlickerVoid.Engine.Runtime.Scenes.EntityData;
+using EntityData = FlickerVoid.EngineLegacy.Runtime.Scenes.EntityData;
 
 namespace FlickerVoid.Editor.Core.Scenes;
 

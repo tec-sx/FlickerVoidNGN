@@ -4,10 +4,10 @@ using Arch.Core;
 
 using FlickerVoid.Editor.Core.Creators;
 using FlickerVoid.Editor.Core.Meshes;
-using FlickerVoid.Engine.Rendering.Extraction;
-using FlickerVoid.Engine.Runtime.Geometry;
-using FlickerVoid.Engine.Runtime.Greyboxes;
-using FlickerVoid.Engine.Runtime.Solids;
+using FlickerVoid.EngineLegacy.Rendering.Extraction;
+using FlickerVoid.EngineLegacy.Runtime.Geometry;
+using FlickerVoid.EngineLegacy.Runtime.Greyboxes;
+using FlickerVoid.EngineLegacy.Runtime.Solids;
 
 namespace FlickerVoid.Editor.Core.Tests.Creators;
 

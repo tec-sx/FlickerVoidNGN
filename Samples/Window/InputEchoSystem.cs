@@ -2,8 +2,8 @@ using Arch.System;
 
 using Silk.NET.Input;
 
-using FlickerVoid.Engine.Platform.Windowing;
-using FlickerVoid.Engine.Runtime.Loop;
+using FlickerVoid.EngineLegacy.Platform.Windowing;
+using FlickerVoid.EngineLegacy.Runtime.Loop;
 
 namespace FlickerVoid.Samples.Window;
 

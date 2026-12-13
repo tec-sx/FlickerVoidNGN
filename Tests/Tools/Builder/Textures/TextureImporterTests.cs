@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 using BCnEncoder.Decoder;
 using BCnEncoder.Shared;
 
-using FlickerVoid.Engine.Graphics.Textures;
+using FlickerVoid.EngineLegacy.Graphics.Textures;
 
 namespace FlickerVoid.Tools.Builder.Tests.Textures;
 

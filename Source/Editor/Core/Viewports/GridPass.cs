@@ -1,11 +1,11 @@
 using System.Numerics;
 
-using FlickerVoid.Engine.Graphics.Commands;
-using FlickerVoid.Engine.Graphics.Devices;
-using FlickerVoid.Engine.Graphics.Pipelines;
-using FlickerVoid.Engine.Graphics.Textures;
-using FlickerVoid.Engine.Rendering;
-using FlickerVoid.Engine.Rendering.Pipeline;
+using FlickerVoid.EngineLegacy.Graphics.Commands;
+using FlickerVoid.EngineLegacy.Graphics.Devices;
+using FlickerVoid.EngineLegacy.Graphics.Pipelines;
+using FlickerVoid.EngineLegacy.Graphics.Textures;
+using FlickerVoid.EngineLegacy.Rendering;
+using FlickerVoid.EngineLegacy.Rendering.Pipeline;
 
 namespace FlickerVoid.Editor.Core.Viewports;
 

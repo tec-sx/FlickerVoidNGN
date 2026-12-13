@@ -3,11 +3,11 @@ using System.Numerics;
 using Arch.Core;
 
 using FlickerVoid.Editor.Core.Scenes;
-using FlickerVoid.Engine.Animation.Animators;
-using FlickerVoid.Engine.Animation.Frames;
-using FlickerVoid.Engine.Animation.Skeletons;
-using FlickerVoid.Engine.Rendering.Meshes;
-using FlickerVoid.Engine.Runtime.Components;
+using FlickerVoid.EngineLegacy.Animation.Animators;
+using FlickerVoid.EngineLegacy.Animation.Frames;
+using FlickerVoid.EngineLegacy.Animation.Skeletons;
+using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using FlickerVoid.EngineLegacy.Runtime.Components;
 
 namespace FlickerVoid.Editor.Core.Tests.Scenes;
 

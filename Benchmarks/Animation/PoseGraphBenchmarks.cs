@@ -1,12 +1,12 @@
 using BenchmarkDotNet.Attributes;
 
-using FlickerVoid.Engine.Animation.Animators;
-using FlickerVoid.Engine.Animation.BlendSpaces;
-using FlickerVoid.Engine.Animation.Clips;
-using FlickerVoid.Engine.Animation.Graphs;
-using FlickerVoid.Engine.Animation.Playables;
+using FlickerVoid.EngineLegacy.Animation.Animators;
+using FlickerVoid.EngineLegacy.Animation.BlendSpaces;
+using FlickerVoid.EngineLegacy.Animation.Clips;
+using FlickerVoid.EngineLegacy.Animation.Graphs;
+using FlickerVoid.EngineLegacy.Animation.Playables;
 
-namespace FlickerVoid.Engine.Benchmarks.Animation;
+namespace FlickerVoid.EngineLegacy.Benchmarks.Animation;
 
 /// <summary>
 /// Updates and evaluates a humanoid's setup for a frame, as a character's play does on the workers: the walk and run blended by

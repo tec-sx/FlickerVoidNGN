@@ -14,7 +14,7 @@ using FlickerVoid.Editor.Core.Menus;
 using FlickerVoid.Editor.Core.Setups;
 using FlickerVoid.Editor.Core.Setups.Graphs;
 using FlickerVoid.Editor.Core.Undo;
-using FlickerVoid.Engine.Animation.Graphs;
+using FlickerVoid.EngineLegacy.Animation.Graphs;
 
 namespace FlickerVoid.Editor.Setups;
 

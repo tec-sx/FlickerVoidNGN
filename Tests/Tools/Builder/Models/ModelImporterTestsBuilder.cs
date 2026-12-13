@@ -1,6 +1,6 @@
 using FlickerVoid.Tools.Builder.Models;
-using FlickerVoid.Engine.Animation.Skeletons;
-using FlickerVoid.Engine.Rendering.Meshes;
+using FlickerVoid.EngineLegacy.Animation.Skeletons;
+using FlickerVoid.EngineLegacy.Rendering.Meshes;
 
 using SharpGLTF.Schema2;
 using SharpGLTF.Validation;

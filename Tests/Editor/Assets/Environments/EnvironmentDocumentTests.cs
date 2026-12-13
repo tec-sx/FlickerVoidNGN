@@ -1,5 +1,5 @@
-using FlickerVoid.Engine.Rendering.Moods;
-using FlickerVoid.Engine.Runtime.Curves;
+using FlickerVoid.EngineLegacy.Rendering.Moods;
+using FlickerVoid.EngineLegacy.Runtime.Curves;
 
 namespace FlickerVoid.Editor.Assets.Tests.Environments;
 

@@ -4,11 +4,11 @@ using Arch.Core;
 
 using FlickerVoid.Editor.Core.Buildings;
 using FlickerVoid.Editor.Core.Meshes.Booleans;
-using FlickerVoid.Engine.Buildings;
-using FlickerVoid.Engine.Buildings.Plans;
-using FlickerVoid.Engine.Creations;
-using FlickerVoid.Engine.Interaction.Toggles;
-using FlickerVoid.Engine.Runtime.Components;
+using FlickerVoid.EngineLegacy.Buildings;
+using FlickerVoid.EngineLegacy.Buildings.Plans;
+using FlickerVoid.EngineLegacy.Creations;
+using FlickerVoid.EngineLegacy.Interaction.Toggles;
+using FlickerVoid.EngineLegacy.Runtime.Components;
 
 namespace FlickerVoid.Editor.Core.Tests.Buildings;
 
@@ -34,8 +34,8 @@ public sealed class BuildingWalkSessionTests : IDisposable
     {
         BuildingFile building = BuildingFile.Create();
         BuildingWalk walk = _builder.Build(building);
-        FlickerVoid.Engine.Rendering.Extraction.RenderCamera view = walk.View!.Value;
-        FlickerVoid.Engine.Rendering.Cameras.CameraView drawn = FlickerVoid.Engine.Rendering.Cameras.CameraView.Create(view.Camera, view.Transform, 800, 600);
+        FlickerVoid.EngineLegacy.Rendering.Extraction.RenderCamera view = walk.View!.Value;
+        FlickerVoid.EngineLegacy.Rendering.Cameras.CameraView drawn = FlickerVoid.EngineLegacy.Rendering.Cameras.CameraView.Create(view.Camera, view.Transform, 800, 600);
 
         Vector4 walker = Vector4.Transform(new Vector4(_builder.PlaceOf(walk), 1), drawn.ViewProjection);
         Vector4 middle = Vector4.Transform(new Vector4(0, 1, 0, 1), drawn.ViewProjection);

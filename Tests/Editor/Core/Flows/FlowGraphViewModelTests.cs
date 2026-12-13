@@ -1,7 +1,7 @@
 using FlickerVoid.Editor.Core.Flows;
 using FlickerVoid.Editor.Core.Menus;
-using FlickerVoid.Engine.Flow.Graphs;
-using FlickerVoid.Engine.Flow.Nodes;
+using FlickerVoid.EngineLegacy.Flow.Graphs;
+using FlickerVoid.EngineLegacy.Flow.Nodes;
 
 namespace FlickerVoid.Editor.Core.Tests.Flows;
 

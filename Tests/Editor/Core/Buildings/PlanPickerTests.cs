@@ -1,9 +1,9 @@
 using System.Numerics;
 
 using FlickerVoid.Editor.Core.Buildings;
-using FlickerVoid.Engine.Buildings;
-using FlickerVoid.Engine.Buildings.Plans;
-using FlickerVoid.Engine.Runtime.Geometry;
+using FlickerVoid.EngineLegacy.Buildings;
+using FlickerVoid.EngineLegacy.Buildings.Plans;
+using FlickerVoid.EngineLegacy.Runtime.Geometry;
 
 namespace FlickerVoid.Editor.Core.Tests.Buildings;
 

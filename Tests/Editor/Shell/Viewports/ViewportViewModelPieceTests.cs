@@ -2,7 +2,7 @@ using Arch.Core;
 
 using FlickerVoid.Editor.Core.Meshes.Booleans;
 using FlickerVoid.Editor.Viewports;
-using FlickerVoid.Engine.Runtime.Greyboxes;
+using FlickerVoid.EngineLegacy.Runtime.Greyboxes;
 
 namespace FlickerVoid.Editor.Tests.Viewports;
 

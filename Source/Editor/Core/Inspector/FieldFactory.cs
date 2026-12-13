@@ -3,8 +3,8 @@ using System.Numerics;
 using System.Text.Json.Serialization.Metadata;
 
 using FlickerVoid.Editor.Core.Data;
-using FlickerVoid.Engine.Gameplay.Tags;
-using FlickerVoid.Engine.Runtime.Components;
+using FlickerVoid.EngineLegacy.Gameplay.Tags;
+using FlickerVoid.EngineLegacy.Runtime.Components;
 
 namespace FlickerVoid.Editor.Core.Inspector;
 

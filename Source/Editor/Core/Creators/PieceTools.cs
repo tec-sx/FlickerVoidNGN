@@ -4,9 +4,9 @@ using Arch.Core;
 
 using FlickerVoid.Editor.Core.Meshes.Booleans;
 using FlickerVoid.Editor.Core.Scenes;
-using FlickerVoid.Engine.Runtime.Components;
-using FlickerVoid.Engine.Runtime.Greyboxes;
-using FlickerVoid.Engine.Runtime.Solids;
+using FlickerVoid.EngineLegacy.Runtime.Components;
+using FlickerVoid.EngineLegacy.Runtime.Greyboxes;
+using FlickerVoid.EngineLegacy.Runtime.Solids;
 
 namespace FlickerVoid.Editor.Core.Creators;
 

@@ -1,14 +1,14 @@
-using FlickerVoid.Engine.Graphics.Vulkan.Devices;
+using FlickerVoid.EngineLegacy.Graphics.Vulkan.Devices;
 
-using FlickerVoid.Engine.Graphics.Textures;
+using FlickerVoid.EngineLegacy.Graphics.Textures;
 
-using FlickerVoid.Engine.Graphics.Devices;
+using FlickerVoid.EngineLegacy.Graphics.Devices;
 
-using FlickerVoid.Engine.Platform.Windowing;
+using FlickerVoid.EngineLegacy.Platform.Windowing;
 
-using FlickerVoid.Engine.Runtime.Loop;
+using FlickerVoid.EngineLegacy.Runtime.Loop;
 
-using FlickerVoid.Engine.Debug;
+using FlickerVoid.EngineLegacy.Debug;
 using FlickerVoid.Samples.TexturedMesh;
 
 using Microsoft.Extensions.Logging;

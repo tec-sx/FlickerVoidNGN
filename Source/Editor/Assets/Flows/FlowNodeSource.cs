@@ -68,7 +68,7 @@ public static partial class FlowNodeSource
         string space = GetNamespace(project, fullFolder);
         string typeId = GetTypeId(typeName);
         string text = $$"""
-            using FlickerVoid.Engine.Flow.Graphs;
+            using FlickerVoid.EngineLegacy.Flow.Graphs;
 
             namespace {{space}};
 

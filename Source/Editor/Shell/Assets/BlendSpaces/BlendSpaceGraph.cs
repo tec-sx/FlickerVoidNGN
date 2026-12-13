@@ -12,7 +12,7 @@ using Avalonia.Controls.Primitives;
 using FlickerVoid.Editor.Assets.Characters;
 using FlickerVoid.Editor.Controls;
 using FlickerVoid.Editor.Music;
-using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.EngineLegacy.Animation.Clips;
 
 namespace FlickerVoid.Editor.Assets.BlendSpaces;
 

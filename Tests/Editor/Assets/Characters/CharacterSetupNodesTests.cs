@@ -1,8 +1,8 @@
 using FlickerVoid.Editor.Assets.Characters;
 using FlickerVoid.Editor.Core.Characters;
-using FlickerVoid.Engine.Animation.Characters;
-using FlickerVoid.Engine.Animation.Graphs;
-using FlickerVoid.Engine.Animation.Graphs.Nodes;
+using FlickerVoid.EngineLegacy.Animation.Characters;
+using FlickerVoid.EngineLegacy.Animation.Graphs;
+using FlickerVoid.EngineLegacy.Animation.Graphs.Nodes;
 
 namespace FlickerVoid.Editor.Assets.Tests.Characters;
 

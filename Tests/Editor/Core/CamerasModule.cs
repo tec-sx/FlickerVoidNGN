@@ -1,5 +1,5 @@
-using FlickerVoid.Engine.Cameras;
-using FlickerVoid.Engine.Runtime.Loop;
+using FlickerVoid.EngineLegacy.Cameras;
+using FlickerVoid.EngineLegacy.Runtime.Loop;
 
 namespace FlickerVoid.Editor.Core.Tests;
 

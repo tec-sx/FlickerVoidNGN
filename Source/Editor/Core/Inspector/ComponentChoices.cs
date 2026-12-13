@@ -1,5 +1,5 @@
 using FlickerVoid.Editor.Core.Menus;
-using FlickerVoid.Engine.Runtime.Scenes;
+using FlickerVoid.EngineLegacy.Runtime.Scenes;
 
 namespace FlickerVoid.Editor.Core.Inspector;
 
@@ -75,11 +75,11 @@ public static class ComponentChoices
         return [.. choices.OrderBy(choice => choice.Group, StringComparer.Ordinal).ThenBy(choice => choice.Name, StringComparer.Ordinal)];
     }
 
-    /// <summary>The module from the namespace: Rendering for <c>FlickerVoid.Engine.Rendering.Lighting</c>, Gameplay for <c>Bleeders.Gameplay.Doors</c>.</summary>
+    /// <summary>The module from the namespace: Rendering for <c>FlickerVoid.EngineLegacy.Rendering.Lighting</c>, Gameplay for <c>Bleeders.Gameplay.Doors</c>.</summary>
     internal static string GetModule(Type type)
     {
         string[] parts = (type.Namespace ?? "").Split('.');
-        if (parts.Length >= 3 && parts[0] == "FlickerVoid" && parts[1] == "Engine")
+        if (parts.Length >= 3 && parts[0] == "FlickerVoid" && parts[1] == "EngineLegacy")
         {
             return parts[2];
         }

@@ -16,7 +16,7 @@ namespace FlickerVoid.Tools.Generators;
 [Generator(LanguageNames.CSharp)]
 public sealed class EntityClassGenerator : IIncrementalGenerator
 {
-    private const string AttributeName = "FlickerVoid.Engine.Runtime.Entities.EntityClassAttribute";
+    private const string AttributeName = "FlickerVoid.EngineLegacy.Runtime.Entities.EntityClassAttribute";
     private const string Category = "FlickerVoid";
 
     private static readonly DiagnosticDescriptor NotAComponent = new(
@@ -130,7 +130,7 @@ public sealed class EntityClassGenerator : IIncrementalGenerator
         }
 
         text.AppendLine();
-        text.AppendLine($"partial struct {found.Name} : global::FlickerVoid.Engine.Runtime.Entities.IEntityClass<{found.FullName}>");
+        text.AppendLine($"partial struct {found.Name} : global::FlickerVoid.EngineLegacy.Runtime.Entities.IEntityClass<{found.FullName}>");
         text.AppendLine("{");
         text.AppendLine($"    private static readonly global::System.Type[] ComponentTypes = [{typeofs}];");
         text.AppendLine();

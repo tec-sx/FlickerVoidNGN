@@ -3,13 +3,13 @@ using System.Numerics;
 using Arch.Core;
 
 using FlickerVoid.Editor.Core.Cameras;
-using FlickerVoid.Engine.Cameras.Triggers;
-using FlickerVoid.Engine.Rendering;
-using FlickerVoid.Engine.Rendering.Cameras;
-using FlickerVoid.Engine.Rendering.GlobalIllumination;
-using FlickerVoid.Engine.Rendering.Lighting;
-using FlickerVoid.Engine.Runtime.Components;
-using FlickerVoid.Engine.Runtime.Loop;
+using FlickerVoid.EngineLegacy.Cameras.Triggers;
+using FlickerVoid.EngineLegacy.Rendering;
+using FlickerVoid.EngineLegacy.Rendering.Cameras;
+using FlickerVoid.EngineLegacy.Rendering.GlobalIllumination;
+using FlickerVoid.EngineLegacy.Rendering.Lighting;
+using FlickerVoid.EngineLegacy.Runtime.Components;
+using FlickerVoid.EngineLegacy.Runtime.Loop;
 
 using Microsoft.Extensions.Logging.Abstractions;
 

@@ -1,9 +1,9 @@
 using System.Text.Json.Serialization.Metadata;
 
 using FlickerVoid.Editor.Core.Inspector;
-using FlickerVoid.Engine.Rendering.Lighting;
-using FlickerVoid.Engine.Rendering.Serialization;
-using FlickerVoid.Engine.Runtime.Serialization;
+using FlickerVoid.EngineLegacy.Rendering.Lighting;
+using FlickerVoid.EngineLegacy.Rendering.Serialization;
+using FlickerVoid.EngineLegacy.Runtime.Serialization;
 
 namespace FlickerVoid.Editor.Core.Viewports;
 

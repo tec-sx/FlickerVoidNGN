@@ -1,10 +1,10 @@
 using System.Text.Json;
 
 using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.Engine.Audio.Sounds;
-using FlickerVoid.Engine.Runtime.Content;
-using FlickerVoid.Engine.Vehicles;
-using FlickerVoid.Engine.Vehicles.Serialization;
+using FlickerVoid.EngineLegacy.Audio.Sounds;
+using FlickerVoid.EngineLegacy.Runtime.Content;
+using FlickerVoid.EngineLegacy.Vehicles;
+using FlickerVoid.EngineLegacy.Vehicles.Serialization;
 
 namespace FlickerVoid.Editor.Assets.Tests;
 

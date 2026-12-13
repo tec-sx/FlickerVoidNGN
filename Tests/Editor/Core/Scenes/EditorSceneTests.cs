@@ -4,15 +4,15 @@ using Arch.Core;
 
 using FlickerVoid.Editor.Core.Scenes;
 using FlickerVoid.Editor.Core.Tests.Projects;
-using FlickerVoid.Engine.Audio.Music;
-using FlickerVoid.Engine.Cameras.Triggers;
-using FlickerVoid.Engine.Rendering.Lighting;
-using FlickerVoid.Engine.Runtime.Components;
-using FlickerVoid.Engine.Runtime.Entities;
-using FlickerVoid.Engine.Runtime.Saves;
-using FlickerVoid.Engine.Runtime.Scenes;
+using FlickerVoid.EngineLegacy.Audio.Music;
+using FlickerVoid.EngineLegacy.Cameras.Triggers;
+using FlickerVoid.EngineLegacy.Rendering.Lighting;
+using FlickerVoid.EngineLegacy.Runtime.Components;
+using FlickerVoid.EngineLegacy.Runtime.Entities;
+using FlickerVoid.EngineLegacy.Runtime.Saves;
+using FlickerVoid.EngineLegacy.Runtime.Scenes;
 
-using EntityData = FlickerVoid.Engine.Runtime.Scenes.EntityData;
+using EntityData = FlickerVoid.EngineLegacy.Runtime.Scenes.EntityData;
 
 namespace FlickerVoid.Editor.Core.Tests.Scenes;
 
@@ -213,7 +213,7 @@ public sealed class EditorSceneTests : IDisposable
     [Fact]
     public void CannotAddAnEntityWithoutAScene()
     {
-        Action add = () => _builder.Scene.AddEntity(new FlickerVoid.Engine.Runtime.Scenes.EntityData { Name = "Box" });
+        Action add = () => _builder.Scene.AddEntity(new FlickerVoid.EngineLegacy.Runtime.Scenes.EntityData { Name = "Box" });
 
         add.Should().Throw<InvalidOperationException>();
     }

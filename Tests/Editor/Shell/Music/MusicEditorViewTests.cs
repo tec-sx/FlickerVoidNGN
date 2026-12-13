@@ -143,7 +143,7 @@ public sealed class MusicEditorViewTests
 
             _builder.DoubleClick(lanes, free);
 
-            Engine.Audio.Music.MusicClip made = _builder.Arrangement.Layers[1].Clips.Should().ContainSingle().Subject;
+            EngineLegacy.Audio.Music.MusicClip made = _builder.Arrangement.Layers[1].Clips.Should().ContainSingle().Subject;
             (made.Sound, made.Bar, made.Bars).Should().Be(("", 3.0, 1.0));
             _builder.RightClick(lanes, new Point(range.ToX(2.5), drums.Top + 40));
             _builder.View.ShownMenu!.Items.OfType<MenuItem>().Select(item => (item.Header, item.InputGesture?.ToString())).Should().Equal(

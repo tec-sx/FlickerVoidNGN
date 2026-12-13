@@ -2,7 +2,7 @@ using System.Numerics;
 
 using FlickerVoid.Editor.Core.Setups.Live;
 using FlickerVoid.Editor.Core.Setups.Timelines;
-using FlickerVoid.Engine.Animation.Timelines;
+using FlickerVoid.EngineLegacy.Animation.Timelines;
 
 namespace FlickerVoid.Editor.Core.Tests.Setups.Timelines;
 

@@ -11,12 +11,12 @@ using FlickerVoid.Editor.Assets.Clips;
 using FlickerVoid.Editor.Core.Characters;
 using FlickerVoid.Editor.Core.Creators;
 using FlickerVoid.Editor.Core.Undo;
-using FlickerVoid.Engine.Animation.Animators;
-using FlickerVoid.Engine.Animation.BlendSpaces;
-using FlickerVoid.Engine.Animation.Characters;
-using FlickerVoid.Engine.Animation.Clips;
-using FlickerVoid.Engine.Animation.Graphs;
-using FlickerVoid.Engine.Rendering.Meshes;
+using FlickerVoid.EngineLegacy.Animation.Animators;
+using FlickerVoid.EngineLegacy.Animation.BlendSpaces;
+using FlickerVoid.EngineLegacy.Animation.Characters;
+using FlickerVoid.EngineLegacy.Animation.Clips;
+using FlickerVoid.EngineLegacy.Animation.Graphs;
+using FlickerVoid.EngineLegacy.Rendering.Meshes;
 
 namespace FlickerVoid.Editor;
 

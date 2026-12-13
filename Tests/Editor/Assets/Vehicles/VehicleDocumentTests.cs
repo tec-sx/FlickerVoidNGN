@@ -1,8 +1,8 @@
 using FlickerVoid.Editor.Assets.Vehicles;
 using FlickerVoid.Editor.Core.Undo;
 using FlickerVoid.Editor.Core.Meshes.Doors;
-using FlickerVoid.Engine.Runtime.Solids;
-using FlickerVoid.Engine.Vehicles;
+using FlickerVoid.EngineLegacy.Runtime.Solids;
+using FlickerVoid.EngineLegacy.Vehicles;
 
 namespace FlickerVoid.Editor.Assets.Tests.Vehicles;
 
@@ -93,7 +93,7 @@ public sealed class VehicleDocumentTests : IDisposable
         SolidMesh body = document.Vehicle.Body.Mesh;
         float side = body.Points.Max(point => point.X);
         float floor = body.Points.Min(point => point.Y);
-        Engine.Creations.DoorFit fit = new() { Wall = "body", Centre = new System.Numerics.Vector3(side, floor + 0.1f, 0), Normal = System.Numerics.Vector3.UnitX, Right = -System.Numerics.Vector3.UnitZ, Width = 0.4f, Height = 0.4f };
+        EngineLegacy.Creations.DoorFit fit = new() { Wall = "body", Centre = new System.Numerics.Vector3(side, floor + 0.1f, 0), Normal = System.Numerics.Vector3.UnitX, Right = -System.Numerics.Vector3.UnitZ, Width = 0.4f, Height = 0.4f };
 
         string? id = document.PlaceDoor(fit);
 

@@ -4,11 +4,11 @@ using Arch.Core;
 
 using FlickerVoid.Editor.Core.Scenes;
 using FlickerVoid.Editor.Core.Shots;
-using FlickerVoid.Engine.Cameras;
-using FlickerVoid.Engine.Runtime.Content;
-using FlickerVoid.Engine.Runtime.Loop;
-using FlickerVoid.Engine.Runtime.Scenes;
-using FlickerVoid.Engine.Runtime.Serialization;
+using FlickerVoid.EngineLegacy.Cameras;
+using FlickerVoid.EngineLegacy.Runtime.Content;
+using FlickerVoid.EngineLegacy.Runtime.Loop;
+using FlickerVoid.EngineLegacy.Runtime.Scenes;
+using FlickerVoid.EngineLegacy.Runtime.Serialization;
 
 using Microsoft.Extensions.Logging.Abstractions;
 

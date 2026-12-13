@@ -2,8 +2,8 @@ using System.Globalization;
 using System.Numerics;
 
 using FlickerVoid.Editor.Core.Overlays;
-using FlickerVoid.Engine.Animation.Skeletons;
-using FlickerVoid.Engine.Runtime.Components;
+using FlickerVoid.EngineLegacy.Animation.Skeletons;
+using FlickerVoid.EngineLegacy.Runtime.Components;
 
 namespace FlickerVoid.Editor.Core.Characters;
 

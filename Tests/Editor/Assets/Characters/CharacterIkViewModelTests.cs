@@ -1,7 +1,7 @@
 using System.Text.Json.Nodes;
 
 using FlickerVoid.Editor.Assets.Characters;
-using FlickerVoid.Engine.Animation.Characters;
+using FlickerVoid.EngineLegacy.Animation.Characters;
 
 namespace FlickerVoid.Editor.Assets.Tests.Characters;
 

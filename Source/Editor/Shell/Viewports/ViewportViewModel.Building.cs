@@ -8,9 +8,9 @@ using FlickerVoid.Editor.Buildings;
 using FlickerVoid.Editor.Core.Buildings;
 using FlickerVoid.Editor.Core.Cameras;
 using FlickerVoid.Editor.Core.Gizmos;
-using FlickerVoid.Engine.Rendering.Cameras;
-using FlickerVoid.Engine.Rendering.Extraction;
-using FlickerVoid.Engine.Runtime.Components;
+using FlickerVoid.EngineLegacy.Rendering.Cameras;
+using FlickerVoid.EngineLegacy.Rendering.Extraction;
+using FlickerVoid.EngineLegacy.Runtime.Components;
 
 namespace FlickerVoid.Editor.Viewports;
 

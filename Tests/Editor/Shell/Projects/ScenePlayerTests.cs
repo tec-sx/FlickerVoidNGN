@@ -5,10 +5,10 @@ using Arch.Core;
 
 using FlickerVoid.Editor.Persistence.Projects;
 using FlickerVoid.Editor.Projects;
-using FlickerVoid.Engine.Rendering.Lighting;
-using FlickerVoid.Engine.Rendering.PostProcessing;
-using FlickerVoid.Engine.Rendering.Serialization;
-using FlickerVoid.Engine.Runtime.Components;
+using FlickerVoid.EngineLegacy.Rendering.Lighting;
+using FlickerVoid.EngineLegacy.Rendering.PostProcessing;
+using FlickerVoid.EngineLegacy.Rendering.Serialization;
+using FlickerVoid.EngineLegacy.Runtime.Components;
 
 namespace FlickerVoid.Editor.Tests.Projects;
 

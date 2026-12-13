@@ -1,9 +1,9 @@
 using System.Numerics;
 
 using FlickerVoid.Editor.Core.Cameras;
-using FlickerVoid.Engine.Runtime.Geometry;
+using FlickerVoid.EngineLegacy.Runtime.Geometry;
 using FlickerVoid.Editor.Core.Overlays;
-using FlickerVoid.Engine.Runtime.Components;
+using FlickerVoid.EngineLegacy.Runtime.Components;
 
 namespace FlickerVoid.Editor.Core.Gizmos;
 

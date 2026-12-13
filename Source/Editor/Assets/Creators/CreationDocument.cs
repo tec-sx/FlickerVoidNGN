@@ -1,8 +1,8 @@
 using System.Text.Json.Serialization.Metadata;
 
 using FlickerVoid.Editor.Core.Meshes.Doors;
-using FlickerVoid.Engine.Creations;
-using FlickerVoid.Engine.Runtime.Solids;
+using FlickerVoid.EngineLegacy.Creations;
+using FlickerVoid.EngineLegacy.Runtime.Solids;
 
 namespace FlickerVoid.Editor.Assets.Creators;
 

@@ -7,14 +7,14 @@ using FlickerVoid.Editor.Core.Scenes;
 using FlickerVoid.Editor.Core.Viewports;
 using FlickerVoid.Editor.Scenes;
 using FlickerVoid.Editor.Viewports;
-using FlickerVoid.Engine.Cameras.Shots;
-using FlickerVoid.Engine.Rendering.Cameras;
-using FlickerVoid.Engine.Rendering.Lighting;
-using FlickerVoid.Engine.Runtime.Components;
+using FlickerVoid.EngineLegacy.Cameras.Shots;
+using FlickerVoid.EngineLegacy.Rendering.Cameras;
+using FlickerVoid.EngineLegacy.Rendering.Lighting;
+using FlickerVoid.EngineLegacy.Runtime.Components;
 
-using FlickerVoid.Engine.Runtime.Content;
-using FlickerVoid.Engine.Vehicles;
-using FlickerVoid.Engine.Vehicles.Serialization;
+using FlickerVoid.EngineLegacy.Runtime.Content;
+using FlickerVoid.EngineLegacy.Vehicles;
+using FlickerVoid.EngineLegacy.Vehicles.Serialization;
 
 using Microsoft.Extensions.Logging.Abstractions;
 

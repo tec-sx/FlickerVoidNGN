@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:shell="using:FlickerVoid.Editor"
              xmlns:assetClips="using:FlickerVoid.Editor.Assets.Clips"
-             xmlns:clips="using:FlickerVoid.Engine.Animation.Clips"
+             xmlns:clips="using:FlickerVoid.EngineLegacy.Animation.Clips"
              xmlns:characters="using:FlickerVoid.Editor.Assets.Characters"
              xmlns:tags="using:FlickerVoid.Editor.Tags"
              xmlns:controls="using:FlickerVoid.Editor.Controls"

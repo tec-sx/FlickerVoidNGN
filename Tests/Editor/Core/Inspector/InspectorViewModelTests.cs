@@ -5,16 +5,16 @@ using Arch.Core;
 
 using FlickerVoid.Editor.Core.Inspector;
 using FlickerVoid.Editor.Core.Tags;
-using FlickerVoid.Engine.Cameras.Directing;
-using FlickerVoid.Engine.Cameras.Shots;
-using FlickerVoid.Engine.Cameras.Triggers;
-using FlickerVoid.Engine.Gameplay.Tags;
-using FlickerVoid.Engine.Physics;
-using FlickerVoid.Engine.Physics.Colliders;
-using FlickerVoid.Engine.Rendering.Cameras;
-using FlickerVoid.Engine.Rendering.Lighting;
-using FlickerVoid.Engine.Rendering.Meshes;
-using FlickerVoid.Engine.Runtime.Components;
+using FlickerVoid.EngineLegacy.Cameras.Directing;
+using FlickerVoid.EngineLegacy.Cameras.Shots;
+using FlickerVoid.EngineLegacy.Cameras.Triggers;
+using FlickerVoid.EngineLegacy.Gameplay.Tags;
+using FlickerVoid.EngineLegacy.Physics;
+using FlickerVoid.EngineLegacy.Physics.Colliders;
+using FlickerVoid.EngineLegacy.Rendering.Cameras;
+using FlickerVoid.EngineLegacy.Rendering.Lighting;
+using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using FlickerVoid.EngineLegacy.Runtime.Components;
 
 namespace FlickerVoid.Editor.Core.Tests.Inspector;
 
@@ -145,7 +145,7 @@ public sealed class InspectorViewModelTests : IDisposable
     public void AddsAndRemovesComponents()
     {
         Entity lamp = _builder.Select("Lamp", new Transform(), new PointLight());
-        FlickerVoid.Engine.Runtime.Scenes.SceneComponent spot = _builder.ViewModel.AddableComponents.Single(component => component.Name == "spotLight");
+        FlickerVoid.EngineLegacy.Runtime.Scenes.SceneComponent spot = _builder.ViewModel.AddableComponents.Single(component => component.Name == "spotLight");
 
         _builder.ViewModel.AddComponentCommand.Execute(spot);
         _builder.ViewModel.RemoveComponentCommand.Execute(_builder.Component("Point Light"));

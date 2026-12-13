@@ -1,10 +1,10 @@
 using FlickerVoid.Editor.Core.Setups.Graphs;
 using FlickerVoid.Editor.Core.Setups.Live;
-using FlickerVoid.Engine.Animation;
-using FlickerVoid.Engine.Animation.Graphs;
-using FlickerVoid.Engine.Animation.Graphs.Nodes;
-using FlickerVoid.Engine.Animation.Logic;
-using FlickerVoid.Engine.Runtime.Data;
+using FlickerVoid.EngineLegacy.Animation;
+using FlickerVoid.EngineLegacy.Animation.Graphs;
+using FlickerVoid.EngineLegacy.Animation.Graphs.Nodes;
+using FlickerVoid.EngineLegacy.Animation.Logic;
+using FlickerVoid.EngineLegacy.Runtime.Data;
 
 namespace FlickerVoid.Editor.Core.Tests.Setups.Graphs;
 

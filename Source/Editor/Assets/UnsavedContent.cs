@@ -2,18 +2,18 @@ using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
 using FlickerVoid.Editor.Core.Undo;
-using FlickerVoid.Engine.Runtime.Content;
-using FlickerVoid.Engine.Animation.BlendSpaces;
-using FlickerVoid.Engine.Animation.Characters;
-using FlickerVoid.Engine.Animation.Clips;
-using FlickerVoid.Engine.Animation.Compression;
-using FlickerVoid.Engine.Animation.Graphs;
-using FlickerVoid.Engine.Animation.Logic;
-using FlickerVoid.Engine.Rendering.Meshes;
-using FlickerVoid.Engine.Buildings;
-using FlickerVoid.Engine.Props;
-using FlickerVoid.Engine.Foliage;
-using FlickerVoid.Engine.Vehicles;
+using FlickerVoid.EngineLegacy.Runtime.Content;
+using FlickerVoid.EngineLegacy.Animation.BlendSpaces;
+using FlickerVoid.EngineLegacy.Animation.Characters;
+using FlickerVoid.EngineLegacy.Animation.Clips;
+using FlickerVoid.EngineLegacy.Animation.Compression;
+using FlickerVoid.EngineLegacy.Animation.Graphs;
+using FlickerVoid.EngineLegacy.Animation.Logic;
+using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using FlickerVoid.EngineLegacy.Buildings;
+using FlickerVoid.EngineLegacy.Props;
+using FlickerVoid.EngineLegacy.Foliage;
+using FlickerVoid.EngineLegacy.Vehicles;
 
 namespace FlickerVoid.Editor.Assets;
 

@@ -1,17 +1,17 @@
 using System.Numerics;
 using System.Text.Json;
 
-using FlickerVoid.Engine.Animation.Animators;
-using FlickerVoid.Engine.Animation.BlendSpaces;
-using FlickerVoid.Engine.Animation.Clips;
-using FlickerVoid.Engine.Animation.Compression;
-using FlickerVoid.Engine.Animation.Graphs;
-using FlickerVoid.Engine.Animation.Graphs.Nodes;
-using FlickerVoid.Engine.Animation.Serialization;
-using FlickerVoid.Engine.Animation.Skeletons;
-using FlickerVoid.Engine.Runtime.Data;
+using FlickerVoid.EngineLegacy.Animation.Animators;
+using FlickerVoid.EngineLegacy.Animation.BlendSpaces;
+using FlickerVoid.EngineLegacy.Animation.Clips;
+using FlickerVoid.EngineLegacy.Animation.Compression;
+using FlickerVoid.EngineLegacy.Animation.Graphs;
+using FlickerVoid.EngineLegacy.Animation.Graphs.Nodes;
+using FlickerVoid.EngineLegacy.Animation.Serialization;
+using FlickerVoid.EngineLegacy.Animation.Skeletons;
+using FlickerVoid.EngineLegacy.Runtime.Data;
 
-namespace FlickerVoid.Engine.Benchmarks.Animation;
+namespace FlickerVoid.EngineLegacy.Benchmarks.Animation;
 
 /// <summary>
 /// The engine's default humanoid with clips made for measuring, compressed as the content build compresses them: a walk at

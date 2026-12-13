@@ -1,6 +1,6 @@
 using FlickerVoid.Editor.Assets;
 using FlickerVoid.Editor.Assets.Characters;
-using FlickerVoid.Engine.Rendering.Meshes;
+using FlickerVoid.EngineLegacy.Rendering.Meshes;
 
 namespace FlickerVoid.Editor.Assets.Tests.Characters;
 

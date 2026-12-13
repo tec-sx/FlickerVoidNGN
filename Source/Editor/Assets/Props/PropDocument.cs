@@ -1,8 +1,8 @@
 using System.Numerics;
 
 using FlickerVoid.Editor.Assets.Creators;
-using FlickerVoid.Engine.Props;
-using FlickerVoid.Engine.Props.Serialization;
+using FlickerVoid.EngineLegacy.Props;
+using FlickerVoid.EngineLegacy.Props.Serialization;
 
 namespace FlickerVoid.Editor.Assets.Props;
 

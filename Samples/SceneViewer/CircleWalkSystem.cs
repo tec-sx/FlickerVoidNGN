@@ -3,9 +3,9 @@ using System.Numerics;
 using Arch.Core;
 using Arch.System;
 
-using FlickerVoid.Engine.Animation.Animators;
-using FlickerVoid.Engine.Runtime.Components;
-using FlickerVoid.Engine.Runtime.Loop;
+using FlickerVoid.EngineLegacy.Animation.Animators;
+using FlickerVoid.EngineLegacy.Runtime.Components;
+using FlickerVoid.EngineLegacy.Runtime.Loop;
 
 namespace FlickerVoid.Samples.SceneViewer;
 

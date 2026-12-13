@@ -4,7 +4,7 @@ using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using FlickerVoid.Engine.Animation.Logic;
+using FlickerVoid.EngineLegacy.Animation.Logic;
 
 namespace FlickerVoid.Editor.Core.Setups.Live;
 

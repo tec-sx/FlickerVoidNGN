@@ -1,6 +1,6 @@
 using FlickerVoid.Editor.Core.Setups.Motions;
-using FlickerVoid.Engine.Animation.Logic;
-using FlickerVoid.Engine.Runtime.Content;
+using FlickerVoid.EngineLegacy.Animation.Logic;
+using FlickerVoid.EngineLegacy.Runtime.Content;
 
 namespace FlickerVoid.Editor.Assets.Setups;
 

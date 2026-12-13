@@ -2,7 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 
 using FlickerVoid.Editor.Assets.Characters;
-using FlickerVoid.Engine.Animation.Skeletons;
+using FlickerVoid.EngineLegacy.Animation.Skeletons;
 
 namespace FlickerVoid.Editor.Tests.Assets.Characters;
 

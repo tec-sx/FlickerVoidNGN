@@ -4,8 +4,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 using FlickerVoid.Editor.Core.Scenes;
-using FlickerVoid.Engine.Runtime.Debugging;
-using FlickerVoid.Engine.Runtime.Settings;
+using FlickerVoid.EngineLegacy.Runtime.Debugging;
+using FlickerVoid.EngineLegacy.Runtime.Settings;
 
 namespace FlickerVoid.Editor.Core.Settings;
 

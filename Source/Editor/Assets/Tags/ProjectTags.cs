@@ -3,8 +3,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using FlickerVoid.Editor.Core.Tags;
-using FlickerVoid.Engine.Runtime.Content;
-using FlickerVoid.Engine.Runtime.Loop;
+using FlickerVoid.EngineLegacy.Runtime.Content;
+using FlickerVoid.EngineLegacy.Runtime.Loop;
 
 namespace FlickerVoid.Editor.Assets.Tags;
 

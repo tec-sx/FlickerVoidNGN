@@ -1,7 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
 using FlickerVoid.Editor.Core.Flows;
-using FlickerVoid.Engine.Animation.Graphs;
+using FlickerVoid.EngineLegacy.Animation.Graphs;
 
 namespace FlickerVoid.Editor.Core.Setups.Graphs;
 

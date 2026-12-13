@@ -1,9 +1,9 @@
 using System.Numerics;
 
 using FlickerVoid.Editor.Core.Meshes.Booleans;
-using FlickerVoid.Engine.Creations;
-using FlickerVoid.Engine.Gameplay.Tags;
-using FlickerVoid.Engine.Runtime.Solids;
+using FlickerVoid.EngineLegacy.Creations;
+using FlickerVoid.EngineLegacy.Gameplay.Tags;
+using FlickerVoid.EngineLegacy.Runtime.Solids;
 
 namespace FlickerVoid.Editor.Core.Meshes.Doors;
 

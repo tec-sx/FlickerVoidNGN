@@ -8,7 +8,7 @@ using Avalonia.Media;
 
 using FlickerVoid.Editor.Core.Curves;
 using FlickerVoid.Editor.Core.Timelines;
-using FlickerVoid.Engine.Runtime.Curves;
+using FlickerVoid.EngineLegacy.Runtime.Curves;
 
 namespace FlickerVoid.Editor.Curves;
 

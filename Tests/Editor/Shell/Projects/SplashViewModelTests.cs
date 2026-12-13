@@ -12,9 +12,9 @@ public sealed class SplashViewModelTests
     {
         SplashViewModel splash = _builder.Build();
 
-        splash.Show(new BuildProgress(9, 27, "Building FlickerVoid.Engine.Runtime"));
+        splash.Show(new BuildProgress(9, 27, "Building FlickerVoid.EngineLegacy.Runtime"));
 
-        splash.Status.Should().Be("Building FlickerVoid.Engine.Runtime");
+        splash.Status.Should().Be("Building FlickerVoid.EngineLegacy.Runtime");
         splash.Percent.Should().BeApproximately(33.3, 0.1);
         splash.IsIndeterminate.Should().BeFalse();
     }

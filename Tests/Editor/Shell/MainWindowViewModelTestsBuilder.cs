@@ -11,16 +11,16 @@ using FlickerVoid.Editor.Persistence.Layout;
 using FlickerVoid.Editor.Persistence.Projects;
 using FlickerVoid.Editor.Projects;
 using FlickerVoid.Editor.Viewports;
-using FlickerVoid.Engine.Rendering.Materials;
-using FlickerVoid.Engine.Rendering.Meshes;
-using FlickerVoid.Engine.Runtime.Content;
-using FlickerVoid.Engine.Runtime.Scenes;
-using FlickerVoid.Engine.Buildings;
-using FlickerVoid.Engine.Buildings.Serialization;
-using FlickerVoid.Engine.Foliage;
-using FlickerVoid.Engine.Foliage.Serialization;
-using FlickerVoid.Engine.Vehicles;
-using FlickerVoid.Engine.Vehicles.Serialization;
+using FlickerVoid.EngineLegacy.Rendering.Materials;
+using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using FlickerVoid.EngineLegacy.Runtime.Content;
+using FlickerVoid.EngineLegacy.Runtime.Scenes;
+using FlickerVoid.EngineLegacy.Buildings;
+using FlickerVoid.EngineLegacy.Buildings.Serialization;
+using FlickerVoid.EngineLegacy.Foliage;
+using FlickerVoid.EngineLegacy.Foliage.Serialization;
+using FlickerVoid.EngineLegacy.Vehicles;
+using FlickerVoid.EngineLegacy.Vehicles.Serialization;
 
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -149,7 +149,7 @@ internal sealed class MainWindowViewModelTestsBuilder : IDisposable
         Entity entity = Find(name);
         World world = _scene.Game.World;
         _scene.Picker.TryGetBounds(world, entity, out Vector3 low, out Vector3 high).Should().BeTrue();
-        Matrix4x4 matrix = world.Get<Engine.Runtime.Components.Transform>(entity).ToMatrix();
+        Matrix4x4 matrix = world.Get<EngineLegacy.Runtime.Components.Transform>(entity).ToMatrix();
         Vector3 middle = (low + high) / 2;
         return Vector3.Transform(middle, matrix);
     }
@@ -203,7 +203,7 @@ internal sealed class MainWindowViewModelTestsBuilder : IDisposable
     public void EditScene()
     {
         Entity lamp = _scene.Entities[0];
-        Engine.Runtime.Components.Transform moved = new() { Position = new System.Numerics.Vector3(4, 0, 0) };
+        EngineLegacy.Runtime.Components.Transform moved = new() { Position = new System.Numerics.Vector3(4, 0, 0) };
         _scene.SetComponent(lamp, moved);
     }
 
@@ -212,7 +212,7 @@ internal sealed class MainWindowViewModelTestsBuilder : IDisposable
     {
         Entity lamp = _scene.Entities[0];
         SceneComponent component = _scene.Game.Spawner.Components.Single(candidate => candidate.Name == "sceneMood");
-        _scene.SetComponent(lamp, component, new Engine.Rendering.Lighting.SceneMood { Mood = mood });
+        _scene.SetComponent(lamp, component, new EngineLegacy.Rendering.Lighting.SceneMood { Mood = mood });
     }
 
     public void EditMaterial()
@@ -259,7 +259,7 @@ internal sealed class MainWindowViewModelTestsBuilder : IDisposable
         Dictionary<string, string> values = new() { [component] = json };
         EntityPreset preset = new(name, ["transform", component]) { Values = values };
         Vector3 position = new(4, 0, 6);
-        FlickerVoid.Engine.Runtime.Scenes.EntityData data = preset.Create(_scene.Game.World, _scene.Entities, position);
+        FlickerVoid.EngineLegacy.Runtime.Scenes.EntityData data = preset.Create(_scene.Game.World, _scene.Entities, position);
         Entity entity = _scene.AddEntity(data);
         ViewModel.Viewport.Camera.LookAt(position, yaw: 0.6f, pitch: -0.4f, distance: 6);
         return entity;

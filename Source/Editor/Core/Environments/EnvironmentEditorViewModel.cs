@@ -9,10 +9,10 @@ using CommunityToolkit.Mvvm.Input;
 using FlickerVoid.Editor.Core.Curves;
 using FlickerVoid.Editor.Core.Inspector;
 using FlickerVoid.Editor.Core.Timelines;
-using FlickerVoid.Engine.Rendering.Lighting;
-using FlickerVoid.Engine.Rendering.Moods;
-using FlickerVoid.Engine.Rendering.Serialization;
-using FlickerVoid.Engine.Runtime.Curves;
+using FlickerVoid.EngineLegacy.Rendering.Lighting;
+using FlickerVoid.EngineLegacy.Rendering.Moods;
+using FlickerVoid.EngineLegacy.Rendering.Serialization;
+using FlickerVoid.EngineLegacy.Runtime.Curves;
 
 namespace FlickerVoid.Editor.Core.Environments;
 

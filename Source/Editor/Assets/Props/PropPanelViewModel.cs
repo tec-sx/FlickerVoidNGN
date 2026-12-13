@@ -4,7 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 using FlickerVoid.Editor.Assets.Creators;
-using FlickerVoid.Engine.Props;
+using FlickerVoid.EngineLegacy.Props;
 
 namespace FlickerVoid.Editor.Assets.Props;
 

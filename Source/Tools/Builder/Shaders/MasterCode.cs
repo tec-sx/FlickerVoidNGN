@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-using FlickerVoid.Engine.Rendering.Materials;
+using FlickerVoid.EngineLegacy.Rendering.Materials;
 
 namespace FlickerVoid.Tools.Builder.Shaders;
 

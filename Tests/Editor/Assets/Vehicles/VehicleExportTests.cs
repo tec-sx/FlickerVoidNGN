@@ -2,9 +2,9 @@ using System.Numerics;
 using System.Text.Json.Nodes;
 
 using FlickerVoid.Editor.Assets.Vehicles;
-using FlickerVoid.Engine.Rendering.Meshes;
-using FlickerVoid.Engine.Runtime.Solids;
-using FlickerVoid.Engine.Vehicles;
+using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using FlickerVoid.EngineLegacy.Runtime.Solids;
+using FlickerVoid.EngineLegacy.Vehicles;
 using FlickerVoid.Tools.Builder.Models;
 
 using SharpGLTF.Schema2;

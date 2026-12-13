@@ -1,7 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
 using KitLane = FlickerVoid.Editor.Core.Timelines.TimelineLane;
-using TimelineLane = FlickerVoid.Engine.Animation.Timelines.TimelineLane;
+using TimelineLane = FlickerVoid.EngineLegacy.Animation.Timelines.TimelineLane;
 
 namespace FlickerVoid.Editor.Core.Setups.Timelines;
 

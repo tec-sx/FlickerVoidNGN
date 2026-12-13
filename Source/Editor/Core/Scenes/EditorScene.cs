@@ -2,22 +2,22 @@ using Arch.Core;
 
 using FlickerVoid.Editor.Core.Selection;
 using FlickerVoid.Editor.Core.Undo;
-using FlickerVoid.Engine.Animation;
-using FlickerVoid.Engine.Animation.Frames;
-using FlickerVoid.Engine.Animation.Graphs;
-using FlickerVoid.Engine.Flow;
-using FlickerVoid.Engine.Platform.Input;
-using FlickerVoid.Engine.Rendering;
-using FlickerVoid.Engine.Rendering.Meshes;
-using FlickerVoid.Engine.Runtime.Components;
-using FlickerVoid.Engine.Runtime.Content;
-using FlickerVoid.Engine.Runtime.Loop;
-using FlickerVoid.Engine.Runtime.Scenes;
-using FlickerVoid.Engine.Runtime.Settings;
-using FlickerVoid.Engine.Buildings;
-using FlickerVoid.Engine.Props;
-using FlickerVoid.Engine.Foliage;
-using FlickerVoid.Engine.Vehicles;
+using FlickerVoid.EngineLegacy.Animation;
+using FlickerVoid.EngineLegacy.Animation.Frames;
+using FlickerVoid.EngineLegacy.Animation.Graphs;
+using FlickerVoid.EngineLegacy.Flow;
+using FlickerVoid.EngineLegacy.Platform.Input;
+using FlickerVoid.EngineLegacy.Rendering;
+using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using FlickerVoid.EngineLegacy.Runtime.Components;
+using FlickerVoid.EngineLegacy.Runtime.Content;
+using FlickerVoid.EngineLegacy.Runtime.Loop;
+using FlickerVoid.EngineLegacy.Runtime.Scenes;
+using FlickerVoid.EngineLegacy.Runtime.Settings;
+using FlickerVoid.EngineLegacy.Buildings;
+using FlickerVoid.EngineLegacy.Props;
+using FlickerVoid.EngineLegacy.Foliage;
+using FlickerVoid.EngineLegacy.Vehicles;
 
 using Microsoft.Extensions.Logging;
 

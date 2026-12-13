@@ -5,7 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 
 using FlickerVoid.Editor.Assets.Models;
 using FlickerVoid.Editor.Core.Menus;
-using FlickerVoid.Engine.Runtime.Content;
+using FlickerVoid.EngineLegacy.Runtime.Content;
 
 namespace FlickerVoid.Editor.Assets;
 

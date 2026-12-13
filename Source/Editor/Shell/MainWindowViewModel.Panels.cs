@@ -10,7 +10,7 @@ using FlickerVoid.Editor.Core.Menus;
 using FlickerVoid.Editor.Core.Scenes;
 using FlickerVoid.Editor.Persistence.Layout;
 using FlickerVoid.Editor.Viewports;
-using FlickerVoid.Engine.Runtime.Components;
+using FlickerVoid.EngineLegacy.Runtime.Components;
 
 namespace FlickerVoid.Editor;
 

@@ -19,7 +19,7 @@ public sealed class EntityClassGeneratorTests
     {
         const string door = """
             using Arch.Core;
-            using FlickerVoid.Engine.Runtime.Entities;
+            using FlickerVoid.EngineLegacy.Runtime.Entities;
 
             namespace Game.Gameplay.World;
 
@@ -53,7 +53,7 @@ public sealed class EntityClassGeneratorTests
         (string generated, IReadOnlyList<Diagnostic> errors) = _builder.WithSource(Components).WithSource(door).Run();
 
         errors.Should().BeEmpty();
-        generated.Should().Contain("partial struct Door : global::FlickerVoid.Engine.Runtime.Entities.IEntityClass<global::Game.Gameplay.World.Door>")
+        generated.Should().Contain("partial struct Door : global::FlickerVoid.EngineLegacy.Runtime.Entities.IEntityClass<global::Game.Gameplay.World.Door>")
             .And.Contain("public static string? Template => null;")
             .And.Contain("WithAll<global::Game.Gameplay.World.Lock, global::Game.Gameplay.World.Toggle>()");
     }
@@ -62,7 +62,7 @@ public sealed class EntityClassGeneratorTests
     public void NamesTheTemplateTheClassSpawnsFrom()
     {
         const string door = """
-            using FlickerVoid.Engine.Runtime.Entities;
+            using FlickerVoid.EngineLegacy.Runtime.Entities;
 
             namespace Game.Gameplay.World;
 
@@ -83,7 +83,7 @@ public sealed class EntityClassGeneratorTests
     public void ReportsAPartialPropertyThatIsNotAComponentByRef()
     {
         const string door = """
-            using FlickerVoid.Engine.Runtime.Entities;
+            using FlickerVoid.EngineLegacy.Runtime.Entities;
 
             namespace Game.Gameplay.World;
 
@@ -103,7 +103,7 @@ public sealed class EntityClassGeneratorTests
     public void ReportsAClassOfComponentsThatAreNotStructs()
     {
         const string door = """
-            using FlickerVoid.Engine.Runtime.Entities;
+            using FlickerVoid.EngineLegacy.Runtime.Entities;
 
             namespace Game.Gameplay.World;
 
@@ -123,7 +123,7 @@ public sealed class EntityClassGeneratorTests
     public void ReportsAClassWithoutComponents()
     {
         const string door = """
-            using FlickerVoid.Engine.Runtime.Entities;
+            using FlickerVoid.EngineLegacy.Runtime.Entities;
 
             namespace Game.Gameplay.World;
 
@@ -140,7 +140,7 @@ public sealed class EntityClassGeneratorTests
     public void ReportsANestedClass()
     {
         const string door = """
-            using FlickerVoid.Engine.Runtime.Entities;
+            using FlickerVoid.EngineLegacy.Runtime.Entities;
 
             namespace Game.Gameplay.World;
 

@@ -1,7 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
 using FlickerVoid.Editor.Core.Inspector;
-using FlickerVoid.Engine.Rendering.Moods;
+using FlickerVoid.EngineLegacy.Rendering.Moods;
 
 namespace FlickerVoid.Editor.Core.Environments;
 

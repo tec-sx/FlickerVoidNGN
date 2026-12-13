@@ -5,7 +5,7 @@ using FlickerVoid.Editor.Assets.Tests.Materials;
 using FlickerVoid.Editor.Core.Inspector;
 using FlickerVoid.Editor.Inspector;
 using FlickerVoid.Editor.Materials;
-using FlickerVoid.Engine.Rendering.Materials;
+using FlickerVoid.EngineLegacy.Rendering.Materials;
 
 using NSubstitute;
 

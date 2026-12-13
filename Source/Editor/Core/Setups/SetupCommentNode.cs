@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.Engine.Animation.Logic;
+using FlickerVoid.EngineLegacy.Animation.Logic;
 
 namespace FlickerVoid.Editor.Core.Setups;
 

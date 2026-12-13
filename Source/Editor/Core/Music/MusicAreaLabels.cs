@@ -3,9 +3,9 @@ using System.Numerics;
 using Arch.Core;
 
 using FlickerVoid.Editor.Core.Cameras;
-using FlickerVoid.Engine.Audio.Music;
-using FlickerVoid.Engine.Cameras.Triggers;
-using FlickerVoid.Engine.Runtime.Components;
+using FlickerVoid.EngineLegacy.Audio.Music;
+using FlickerVoid.EngineLegacy.Cameras.Triggers;
+using FlickerVoid.EngineLegacy.Runtime.Components;
 
 namespace FlickerVoid.Editor.Core.Music;
 

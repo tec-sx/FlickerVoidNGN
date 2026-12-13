@@ -1,8 +1,8 @@
 using FlickerVoid.Editor.Core.Scenes;
 using FlickerVoid.Editor.Core.Settings;
-using FlickerVoid.Engine.Rendering.Pipeline;
-using FlickerVoid.Engine.Runtime.Content;
-using FlickerVoid.Engine.Runtime.Settings;
+using FlickerVoid.EngineLegacy.Rendering.Pipeline;
+using FlickerVoid.EngineLegacy.Runtime.Content;
+using FlickerVoid.EngineLegacy.Runtime.Settings;
 
 using Microsoft.Extensions.Logging.Abstractions;
 

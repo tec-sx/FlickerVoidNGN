@@ -1,8 +1,8 @@
 using System.Text.Json;
 
 using FlickerVoid.Editor.Assets.Foliage;
-using FlickerVoid.Engine.Foliage;
-using FlickerVoid.Engine.Foliage.Serialization;
+using FlickerVoid.EngineLegacy.Foliage;
+using FlickerVoid.EngineLegacy.Foliage.Serialization;
 
 namespace FlickerVoid.Editor.Assets.Tests.Foliage;
 

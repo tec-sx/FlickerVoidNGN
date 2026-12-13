@@ -1,6 +1,6 @@
 using FlickerVoid.Editor.Core.Settings;
-using FlickerVoid.Engine.Graphics.Upscaling;
-using FlickerVoid.Engine.Rendering.Pipeline;
+using FlickerVoid.EngineLegacy.Graphics.Upscaling;
+using FlickerVoid.EngineLegacy.Rendering.Pipeline;
 
 namespace FlickerVoid.Editor.Core.Tests.Settings;
 

@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../../Source/EngineLegacy/Ai/FlickerVoid.EngineLegacy.Ai.csproj" />
+  </ItemGroup>
+</Project>

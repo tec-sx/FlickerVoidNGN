@@ -1,7 +1,7 @@
 using System.Text.Json;
 
-using FlickerVoid.Engine.Rendering.Materials;
-using FlickerVoid.Engine.Rendering.Serialization;
+using FlickerVoid.EngineLegacy.Rendering.Materials;
+using FlickerVoid.EngineLegacy.Rendering.Serialization;
 using FlickerVoid.Tools.Builder.Shaders;
 
 namespace FlickerVoid.Tools.Builder.Tests.Shaders;

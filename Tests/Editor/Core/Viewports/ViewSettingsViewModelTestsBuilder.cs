@@ -1,6 +1,6 @@
 using FlickerVoid.Editor.Core.Inspector;
 using FlickerVoid.Editor.Core.Viewports;
-using FlickerVoid.Engine.Rendering.Lighting;
+using FlickerVoid.EngineLegacy.Rendering.Lighting;
 
 namespace FlickerVoid.Editor.Core.Tests.Viewports;
 

@@ -3,13 +3,13 @@ using System.Numerics;
 
 using Arch.Core;
 
-using FlickerVoid.Engine.Graphics.Devices;
-using FlickerVoid.Engine.Rendering;
-using FlickerVoid.Engine.Rendering.GlobalIllumination;
-using FlickerVoid.Engine.Rendering.Lighting;
-using FlickerVoid.Engine.Rendering.Meshes;
-using FlickerVoid.Engine.Runtime.Components;
-using FlickerVoid.Engine.Runtime.Content;
+using FlickerVoid.EngineLegacy.Graphics.Devices;
+using FlickerVoid.EngineLegacy.Rendering;
+using FlickerVoid.EngineLegacy.Rendering.GlobalIllumination;
+using FlickerVoid.EngineLegacy.Rendering.Lighting;
+using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using FlickerVoid.EngineLegacy.Runtime.Components;
+using FlickerVoid.EngineLegacy.Runtime.Content;
 
 namespace FlickerVoid.Samples.SceneViewer;
 

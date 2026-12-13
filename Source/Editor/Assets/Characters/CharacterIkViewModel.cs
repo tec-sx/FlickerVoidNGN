@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using FlickerVoid.Engine.Animation.Characters;
+using FlickerVoid.EngineLegacy.Animation.Characters;
 
 namespace FlickerVoid.Editor.Assets.Characters;
 

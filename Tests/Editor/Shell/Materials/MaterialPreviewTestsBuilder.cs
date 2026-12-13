@@ -1,8 +1,8 @@
 using FlickerVoid.Editor.Assets.Materials;
 using FlickerVoid.Editor.Assets.Tests.Materials;
 using FlickerVoid.Editor.Materials;
-using FlickerVoid.Engine.Graphics.Devices;
-using FlickerVoid.Engine.Graphics.Textures;
+using FlickerVoid.EngineLegacy.Graphics.Devices;
+using FlickerVoid.EngineLegacy.Graphics.Textures;
 
 using Microsoft.Extensions.Logging.Abstractions;
 

@@ -4,14 +4,14 @@ using Arch.Core;
 
 using FlickerVoid.Editor.Core.Overlays;
 using FlickerVoid.Editor.Core.Shots;
-using FlickerVoid.Engine.Audio.Music;
-using FlickerVoid.Engine.Cameras.Shots;
-using FlickerVoid.Engine.Cameras.Triggers;
-using FlickerVoid.Engine.Rendering.Cameras;
-using FlickerVoid.Engine.Rendering.Extraction;
-using FlickerVoid.Engine.Rendering.GlobalIllumination;
-using FlickerVoid.Engine.Rendering.Lighting;
-using FlickerVoid.Engine.Runtime.Components;
+using FlickerVoid.EngineLegacy.Audio.Music;
+using FlickerVoid.EngineLegacy.Cameras.Shots;
+using FlickerVoid.EngineLegacy.Cameras.Triggers;
+using FlickerVoid.EngineLegacy.Rendering.Cameras;
+using FlickerVoid.EngineLegacy.Rendering.Extraction;
+using FlickerVoid.EngineLegacy.Rendering.GlobalIllumination;
+using FlickerVoid.EngineLegacy.Rendering.Lighting;
+using FlickerVoid.EngineLegacy.Runtime.Components;
 
 namespace FlickerVoid.Editor.Viewports;
 
@@ -227,7 +227,7 @@ public sealed partial class ViewportViewModel
             DrawCone(overlay, transform, spot);
         }
 
-        if (world.TryGet(selected, out FlickerVoid.Engine.Rendering.Cameras.Camera camera))
+        if (world.TryGet(selected, out FlickerVoid.EngineLegacy.Rendering.Cameras.Camera camera))
         {
             DrawFrustum(overlay, transform, camera);
         }
