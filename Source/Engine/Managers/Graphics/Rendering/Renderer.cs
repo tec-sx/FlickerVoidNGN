@@ -13,6 +13,7 @@ using Straylight.Engine.Managers.Graphics.Pipelines;
 using Straylight.Engine.Managers.Graphics.Samplers;
 using Straylight.Engine.Managers.Graphics.Scene;
 using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Engine.Managers.Graphics.Upscaling;
 using Straylight.Engine.Services.Resources;
 using Straylight.Engine.Services.SLMath;
 
@@ -68,7 +69,11 @@ public sealed class Renderer : IDisposable
     private readonly LightCullPass _lightCull;
     private readonly TransparentPass _transparent;
     private readonly DepthFadePass _depthFade;
+    private readonly UpscalePass _upscale;
     private readonly PostProcessPass _post;
+    private readonly JitterSequence _jitter = new JitterSequence();
+    private Upscaler? _upscaler;
+    private GpuSampler? _sharpSampler;
     private readonly List<IRenderPass> _added = new List<IRenderPass>();
     private readonly ColorTarget[] _clear = new ColorTarget[1];
     private uint _cuts;
@@ -96,6 +101,7 @@ public sealed class Renderer : IDisposable
         _context.White = _white;
         _context.Sampler = _sampler;
         _context.ClampSampler = _clampSampler;
+        _context.MaterialSampler = _sampler;
         _shadows = new ShadowPass(device, shaders);
         _geometry = new GeometryPass(device, shaders, resources, materials);
         _screenShadows = new ScreenShadowPass(device, shaders);
@@ -114,6 +120,7 @@ public sealed class Renderer : IDisposable
         _lightCull = new LightCullPass(device, shaders, framesInFlight);
         _transparent = new TransparentPass(device, shaders, resources, materials);
         _depthFade = new DepthFadePass(device, shaders);
+        _upscale = new UpscalePass(device, shaders);
         _post = new PostProcessPass(device, shaders, colorFormat);
     }
 
@@ -137,6 +144,21 @@ public sealed class Renderer : IDisposable
     /// and the ambient light's occlusion, in place of shadow maps and screen shadows; on by default.
     /// </summary>
     public bool RayTracing { get; set; } = true;
+
+    /// <summary>
+    /// How DLSS fills the output: off draws at the output's size, Quality draws at about two thirds of it and upscales, DLAA draws
+    /// at its size and smooths; off where the device has no DLSS.
+    /// </summary>
+    public UpscaleMode Upscaling { get; set; }
+
+    /// <summary>Whether DLSS Ray Reconstruction denoises the traced shadows and occlusion while it upscales a frame that traces rays, in place of the renderer's own filter; on by default, where the device has it.</summary>
+    public bool RayReconstruction { get; set; } = true;
+
+    /// <summary>The upscaler the last frame was drawn for, or null while frames are drawn at the output's size.</summary>
+    internal Upscaler? ActiveUpscaler
+    {
+        get { return _upscaler; }
+    }
 
     /// <summary>Whether the scene's irradiance probes light it; on by default.</summary>
     public bool Probes { get; set; } = true;
@@ -233,6 +255,17 @@ public sealed class Renderer : IDisposable
 
         _added.Clear();
         _post.Dispose();
+        _upscale.Dispose();
+        if (_upscaler != null)
+        {
+            _upscaler.Dispose();
+        }
+
+        if (_sharpSampler != null)
+        {
+            _sharpSampler.Dispose();
+        }
+
         _depthFade.Dispose();
         _beams.Dispose();
         _weather.Dispose();
@@ -262,7 +295,26 @@ public sealed class Renderer : IDisposable
     {
         int width = colorTarget.Description.Width;
         int height = colorTarget.Description.Height;
-        bool newTargets = _targets.Ensure(width, height, width, height);
+        bool rayTracing = RayTracing && (Device.Features & GraphicsFeatures.RayQueries) != 0;
+        bool newUpscaler = EnsureUpscaler(width, height, rayTracing);
+        int renderWidth = width;
+        int renderHeight = height;
+        Vector2 jitter = Vector2.Zero;
+        GpuSampler materialSampler = _sampler;
+        bool denoises = false;
+        Upscaler? upscaler = _upscaler;
+        if (upscaler != null)
+        {
+            renderWidth = upscaler.RenderWidth;
+            renderHeight = upscaler.RenderHeight;
+            denoises = upscaler.Description.Denoises;
+            int phases = JitterSequence.Phases(renderWidth, width, denoises);
+            jitter = _jitter.Next(phases);
+            materialSampler = _sharpSampler!;
+        }
+
+        bool upscaled = upscaler != null;
+        bool newTargets = _targets.Ensure(renderWidth, renderHeight, width, height, upscaled);
         bool cut = scene.Cuts != _cuts;
         _cuts = scene.Cuts;
 
@@ -273,17 +325,27 @@ public sealed class Renderer : IDisposable
         context.ColorTarget = colorTarget;
         context.Width = width;
         context.Height = height;
-        context.RenderWidth = width;
-        context.RenderHeight = height;
-        context.Jitter = Vector2.Zero;
-        context.ResetsHistory = !_drawn || newTargets || cut;
+        context.RenderWidth = renderWidth;
+        context.RenderHeight = renderHeight;
+        context.Jitter = jitter;
+        context.Upscaler = upscaler;
+        context.Denoises = denoises;
+        context.MaterialSampler = materialSampler;
+        context.ResetsHistory = !_drawn || newUpscaler || newTargets || cut;
         _drawn = true;
+        RenderStatistics statistics = context.Statistics;
+        statistics.RenderWidth = renderWidth;
+        statistics.RenderHeight = renderHeight;
+        statistics.OutputWidth = width;
+        statistics.OutputHeight = height;
+        statistics.Upscaled = upscaled;
+        statistics.Denoised = denoises;
         context.Camera = camera;
         context.View = CameraView.Create(camera, width, height);
         context.Mood = Mood;
         context.LocalLights = LocalLights;
         context.GpuLightClusters = GpuLightClusters;
-        context.RayTracing = RayTracing && (Device.Features & GraphicsFeatures.RayQueries) != 0;
+        context.RayTracing = rayTracing;
         context.LightsByProbes = Probes;
         context.LiveProbes = LiveProbes;
         context.MaxSkinWeights = Math.Clamp(MaxSkinWeights, 1, SkinningPass.MostWeights);
@@ -344,6 +406,7 @@ public sealed class Renderer : IDisposable
         _fog.Prepare(context);
         _beams.Prepare(context);
         _weather.Prepare(context);
+        _upscale.Prepare(context);
         for (int index = 0; index < _added.Count; index++)
         {
             _added[index].Prepare(context);
@@ -372,6 +435,7 @@ public sealed class Renderer : IDisposable
         _weather.Execute(context);
         _beams.Execute(context);
         _depthFade.Execute(context);
+        _upscale.Execute(context);
         _post.Execute(context);
         _debugView.Execute(context, DebugView);
         _outlines.Execute(context, OutlineWidth);
@@ -379,6 +443,56 @@ public sealed class Renderer : IDisposable
         {
             _added[index].Execute(context);
         }
+    }
+
+    /// <summary>
+    /// Makes an upscaler, with a sampler sharpening textures by its mip bias, when the mode, the output's size or whether it
+    /// denoises the frame's traced rays changed, or drops them while upscaling is off or the device has no DLSS; says whether it
+    /// made one.
+    /// </summary>
+    private bool EnsureUpscaler(int width, int height, bool rayTracing)
+    {
+        UpscaleMode mode = Upscaling;
+        GraphicsFeatures features = Device.Features;
+        if ((features & GraphicsFeatures.Dlss) == 0)
+        {
+            mode = UpscaleMode.Off;
+        }
+
+        bool denoises = mode != UpscaleMode.Off && rayTracing && RayReconstruction && (features & GraphicsFeatures.RayReconstruction) != 0;
+        UpscalerDescription description = new UpscalerDescription(mode, width, height);
+        description.Denoises = denoises;
+        Upscaler? existing = _upscaler;
+        if (existing != null && existing.Description.Equals(description))
+        {
+            return false;
+        }
+
+        if (existing == null && mode == UpscaleMode.Off)
+        {
+            return false;
+        }
+
+        if (existing != null)
+        {
+            existing.Dispose();
+            _upscaler = null;
+            _sharpSampler!.Dispose();
+            _sharpSampler = null;
+        }
+
+        if (mode == UpscaleMode.Off)
+        {
+            return false;
+        }
+
+        Upscaler made = Device.CreateUpscaler(description)!;
+        _upscaler = made;
+        float renderShare = (float)made.RenderWidth / width;
+        SamplerDescription sharp = new SamplerDescription(SamplerFilter.Linear, SamplerAddressMode.Wrap);
+        sharp.MipBias = MathF.Log2(renderShare) - 1;
+        _sharpSampler = Device.CreateSampler(sharp);
+        return true;
     }
 
     /// <summary>

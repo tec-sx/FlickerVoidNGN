@@ -37,6 +37,16 @@ public sealed class RenderStatistics
     /// <summary>The copies the GPU kept, read back a few frames late, as the frame's slot comes round again.</summary>
     public int CopiesDrawn;
 
+    /// <summary>The size the scene was drawn at, and the output's; they differ while an upscaler fills the output.</summary>
+    public int RenderWidth;
+    public int RenderHeight;
+    public int OutputWidth;
+    public int OutputHeight;
+
+    /// <summary>Whether DLSS filled the output, and whether it also denoised the traced rays.</summary>
+    public bool Upscaled;
+    public bool Denoised;
+
     public void Reset()
     {
         Meshes = 0;

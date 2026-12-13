@@ -353,6 +353,27 @@ public sealed unsafe class CommandList : IDisposable
         _vk.CmdClearAttachments(Handle, 1, &attachment, 1, &rect);
     }
 
+    /// <summary>Fills every pixel of the texture's first level with the colour, outside rendering; the texture must be in CopyDestination.</summary>
+    /// <summary>Stretches the source over the whole destination, taking the nearest texel; the source must be in CopySource and the destination in CopyDestination.</summary>
+    internal void BlitNearest(GpuTexture source, GpuTexture destination)
+    {
+        ImageSubresourceLayers fromLevel = new ImageSubresourceLayers(source.Aspect, 0, 0, 1);
+        ImageSubresourceLayers toLevel = new ImageSubresourceLayers(destination.Aspect, 0, 0, 1);
+        ImageBlit region = new ImageBlit();
+        region.SrcSubresource = fromLevel;
+        region.DstSubresource = toLevel;
+        region.SrcOffsets.Element1 = new Offset3D(source.Description.Width, source.Description.Height, 1);
+        region.DstOffsets.Element1 = new Offset3D(destination.Description.Width, destination.Description.Height, 1);
+        _vk.CmdBlitImage(Handle, source.Handle, ImageLayout.TransferSrcOptimal, destination.Handle, ImageLayout.TransferDstOptimal, 1, &region, Filter.Nearest);
+    }
+
+    internal void ClearImage(GpuTexture texture, in Vector4 color)
+    {
+        ClearColorValue value = new ClearColorValue(color.X, color.Y, color.Z, color.W);
+        ImageSubresourceRange range = new ImageSubresourceRange(ImageAspectFlags.ColorBit, 0, 1, 0, 1);
+        _vk.CmdClearColorImage(Handle, texture.Handle, ImageLayout.TransferDstOptimal, &value, 1, &range);
+    }
+
     public void ClearDepth(int x, int y, int width, int height, float depth = 1)
     {
         ClearValue value = new ClearValue(depthStencil: new ClearDepthStencilValue(depth, 0));

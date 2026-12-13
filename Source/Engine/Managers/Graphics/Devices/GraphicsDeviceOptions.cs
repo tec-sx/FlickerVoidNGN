@@ -7,5 +7,11 @@ public sealed class GraphicsDeviceOptions
     public bool Validation;
 
     /// <summary>The features to turn on where the GPU has them; leaving one out runs as on a GPU without it.</summary>
-    public GraphicsFeatures Features = GraphicsFeatures.RayQueries;
+    public GraphicsFeatures Features = GraphicsFeatures.RayQueries | GraphicsFeatures.Dlss | GraphicsFeatures.RayReconstruction;
+
+    /// <summary>
+    /// For tests on GPUs without DLSS: the device says it has <see cref="GraphicsFeatures.Dlss"/> and its upscalers stand in for it,
+    /// drawing frames at two thirds of the output's size for Quality and filling the output from the nearest drawn pixel.
+    /// </summary>
+    internal bool StandInUpscaler;
 }

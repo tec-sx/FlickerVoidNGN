@@ -57,6 +57,8 @@ public sealed class ShaderLayoutTests
         Marshal.SizeOf<OutlineConstants>().Should().Be(8);
         Marshal.SizeOf<DebugViewConstants>().Should().Be(16);
         Marshal.SizeOf<SkinningConstants>().Should().Be(64);
+        Marshal.SizeOf<UpscaleMaskConstants>().Should().Be(32);
+        Marshal.SizeOf<DenoiseGuideConstants>().Should().Be(16);
     }
 
     [Fact]

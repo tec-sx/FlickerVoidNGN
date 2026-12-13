@@ -20,6 +20,7 @@ using Straylight.Engine.Managers.Graphics.Presentation;
 using Straylight.Engine.Managers.Graphics.Resources;
 using Straylight.Engine.Managers.Graphics.Samplers;
 using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Engine.Managers.Graphics.Upscaling;
 using Straylight.Engine.Managers.Graphics.Vulkan;
 using Straylight.Engine.Services.Logging;
 
@@ -79,6 +80,8 @@ public sealed unsafe class GraphicsDevice : IDisposable
     private readonly GpuBuffer _placeholderBuffer;
     private readonly GpuSampler _placeholderSampler;
     private readonly GpuAccelerationStructure? _placeholderScene;
+    private readonly Dlss? _dlss;
+    private readonly bool _standInUpscaler;
     private long _allocatedBytes;
     private ulong _submitted;
     private ulong _acquireValue;
@@ -100,7 +103,20 @@ public sealed unsafe class GraphicsDevice : IDisposable
             _log.Write(LogLevel.Warning, "The Vulkan validation layer (VK_LAYER_KHRONOS_validation) is not installed; running without validation.");
         }
 
-        Instance = CreateInstance(validation);
+        Dlss? dlss = null;
+        if ((options.Features & GraphicsFeatures.Dlss) != 0)
+        {
+            bool rayReconstruction = (options.Features & GraphicsFeatures.RayReconstruction) != 0;
+            dlss = Dlss.TryLoad(Vk, _log, rayReconstruction);
+        }
+
+        string[] dlssInstanceExtensions = Array.Empty<string>();
+        if (dlss != null)
+        {
+            dlssInstanceExtensions = dlss.InstanceExtensions;
+        }
+
+        Instance = CreateInstance(validation, dlssInstanceExtensions);
         if (validation && Vk.TryGetInstanceExtension(Instance, out ExtDebugUtils debugUtils))
         {
             _debugUtils = debugUtils;
@@ -125,7 +141,39 @@ public sealed unsafe class GraphicsDevice : IDisposable
         }
 
         bool rayQueries = (Features & GraphicsFeatures.RayQueries) != 0;
-        Handle = CreateDevice(rayQueries);
+        string[]? dlssDeviceExtensions = null;
+        if (dlss != null)
+        {
+            dlssDeviceExtensions = dlss.GetDeviceExtensions(Vk, Instance, PhysicalDevice);
+        }
+
+        string[] deviceExtensions = Array.Empty<string>();
+        if (dlssDeviceExtensions != null)
+        {
+            deviceExtensions = dlssDeviceExtensions;
+        }
+
+        Handle = CreateDevice(rayQueries, deviceExtensions);
+        if (dlss != null && dlssDeviceExtensions != null && dlss.Start(Vk, Instance, PhysicalDevice, Handle))
+        {
+            _dlss = dlss;
+            Features |= GraphicsFeatures.Dlss;
+            if (dlss.HasRayReconstruction)
+            {
+                Features |= GraphicsFeatures.RayReconstruction;
+            }
+        }
+        else if (dlss != null)
+        {
+            dlss.Dispose();
+        }
+
+        if (_dlss == null && options.StandInUpscaler)
+        {
+            _standInUpscaler = true;
+            Features |= GraphicsFeatures.Dlss;
+        }
+
         Vk.GetDeviceQueue(Handle, QueueFamily, 0, out Queue);
         _timeline = CreateTimeline();
 
@@ -269,6 +317,27 @@ public sealed unsafe class GraphicsDevice : IDisposable
         return GpuAccelerationStructure.CreateTopLevel(this, description);
     }
 
+    /// <summary>A DLSS upscaler for the description, or null where DLSS cannot run or the mode is <see cref="UpscaleMode.Off"/>.</summary>
+    public Upscaler? CreateUpscaler(in UpscalerDescription description)
+    {
+        if ((Features & GraphicsFeatures.Dlss) == 0 || description.Mode == UpscaleMode.Off)
+        {
+            return null;
+        }
+
+        if (description.Denoises && (Features & GraphicsFeatures.RayReconstruction) == 0)
+        {
+            throw new NotSupportedException(AdapterName + " has no Ray Reconstruction; check Features first.");
+        }
+
+        if (_dlss == null)
+        {
+            return new Upscaler(this, description);
+        }
+
+        return new Upscaler(this, _dlss, description);
+    }
+
     public CommandList CreateCommandList()
     {
         return new CommandList(this);
@@ -361,6 +430,11 @@ public sealed unsafe class GraphicsDevice : IDisposable
         _uploadCommands.Dispose();
         VulkanResult.Check(Vk.DeviceWaitIdle(Handle));
         RunReleases(ulong.MaxValue);
+        if (_dlss != null)
+        {
+            _dlss.Dispose();
+        }
+
         Bindless.Dispose();
         if (_accelerationStructures != null)
         {
@@ -573,6 +647,16 @@ public sealed unsafe class GraphicsDevice : IDisposable
             text.Append(", with ray queries");
         }
 
+        if ((Features & GraphicsFeatures.Dlss) != 0)
+        {
+            text.Append(", DLSS");
+        }
+
+        if ((Features & GraphicsFeatures.RayReconstruction) != 0)
+        {
+            text.Append(", Ray Reconstruction");
+        }
+
         _log.Write(LogLevel.Information, text.AsSpan());
     }
 
@@ -602,10 +686,11 @@ public sealed unsafe class GraphicsDevice : IDisposable
     }
 
     /// <summary>The instance, with every window surface extension the loader has, so the device presents to a window of any kind.</summary>
-    private Instance CreateInstance(bool validation)
+    private Instance CreateInstance(bool validation, string[] wanted)
     {
         List<string> layers = new List<string>();
         List<string> extensions = new List<string>();
+        AddMissing(extensions, wanted);
         if (validation)
         {
             layers.Add(ValidationLayer);
@@ -620,7 +705,7 @@ public sealed unsafe class GraphicsDevice : IDisposable
             surfaces |= AddIfPresent(extensions, WaylandSurfaceExtension);
             if (surfaces)
             {
-                extensions.Add(KhrSurface.ExtensionName);
+                AddMissing(extensions, KhrSurface.ExtensionName);
             }
         }
 
@@ -659,6 +744,22 @@ public sealed unsafe class GraphicsDevice : IDisposable
         }
     }
 
+    private static void AddMissing(List<string> extensions, string extension)
+    {
+        if (!extensions.Contains(extension))
+        {
+            extensions.Add(extension);
+        }
+    }
+
+    private static void AddMissing(List<string> extensions, string[] wanted)
+    {
+        for (int index = 0; index < wanted.Length; index++)
+        {
+            AddMissing(extensions, wanted[index]);
+        }
+    }
+
     private bool AddIfPresent(List<string> extensions, string extension)
     {
         if (!Vk.IsInstanceExtensionPresent(extension))
@@ -666,7 +767,7 @@ public sealed unsafe class GraphicsDevice : IDisposable
             return false;
         }
 
-        extensions.Add(extension);
+        AddMissing(extensions, extension);
         return true;
     }
 
@@ -835,7 +936,7 @@ public sealed unsafe class GraphicsDevice : IDisposable
     }
 
     /// <summary>Creates the device with the features and extensions the engine uses.</summary>
-    private Device CreateDevice(bool rayQueries)
+    private Device CreateDevice(bool rayQueries, string[] wanted)
     {
         float priority = 1;
         DeviceQueueCreateInfo queue = new DeviceQueueCreateInfo();
@@ -889,15 +990,23 @@ public sealed unsafe class GraphicsDevice : IDisposable
         {
             features13.PNext = &structures;
             features12.BufferDeviceAddress = true;
-            extensions.Add(KhrAccelerationStructure.ExtensionName);
-            extensions.Add(RayQueryExtension);
-            extensions.Add(KhrDeferredHostOperations.ExtensionName);
+            AddMissing(extensions, KhrAccelerationStructure.ExtensionName);
+            AddMissing(extensions, RayQueryExtension);
+            AddMissing(extensions, KhrDeferredHostOperations.ExtensionName);
         }
+
+        // NGX asks for buffer device addresses; Vulkan 1.2 has them.
+        if (wanted.Length > 0)
+        {
+            features12.BufferDeviceAddress = true;
+        }
+
+        AddMissing(extensions, wanted);
 
         _canPresent = _canPresent && Vk.IsDeviceExtensionPresent(PhysicalDevice, KhrSwapchain.ExtensionName);
         if (_canPresent)
         {
-            extensions.Add(KhrSwapchain.ExtensionName);
+            AddMissing(extensions, KhrSwapchain.ExtensionName);
         }
 
         nint extensionNames = SilkMarshal.StringArrayToPtr(extensions);
@@ -1042,6 +1151,9 @@ public sealed unsafe class GraphicsDevice : IDisposable
                 break;
             case ReleaseKind.SamplerSlot:
                 Bindless.Samplers.Free((int)handle);
+                break;
+            case ReleaseKind.DlssFeature:
+                _dlss!.ReleaseFeature((nint)handle);
                 break;
             case ReleaseKind.AccelerationStructureSlot:
                 Bindless.AccelerationStructures!.Free((int)handle);

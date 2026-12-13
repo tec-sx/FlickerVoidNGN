@@ -19,6 +19,7 @@ internal sealed class GraphicsManagerTestsBuilder : IDisposable
     private readonly MemoryLogOutput _output = new MemoryLogOutput(256, 65536);
     private readonly Log _log;
     private WindowOptions? _window;
+    private bool _standInUpscaler;
     private GraphicsManager? _graphics;
 
     public GraphicsManagerTestsBuilder()
@@ -54,11 +55,19 @@ internal sealed class GraphicsManagerTestsBuilder : IDisposable
         return this;
     }
 
+    /// <summary>Has upscalers stand in for DLSS where the device has none.</summary>
+    public GraphicsManagerTestsBuilder WithStandInUpscaler()
+    {
+        _standInUpscaler = true;
+        return this;
+    }
+
     public GraphicsManager Build()
     {
         GraphicsOptions options = new GraphicsOptions();
         options.Window = _window;
         options.Device.Validation = true;
+        options.Device.StandInUpscaler = _standInUpscaler;
         options.VSync = false;
         try
         {

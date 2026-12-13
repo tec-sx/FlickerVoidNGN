@@ -11,7 +11,9 @@ namespace Straylight.Engine.Managers.Graphics.Rendering;
 /// <summary>
 /// Traces the shadows of the sun and of the lamps given a channel, and the ambient light's occlusion, while the frame traces rays:
 /// a ray a pixel each frame for each, from the surfaces the geometry pass drew, filtered with the frames before into the traced
-/// shadows and occlusion the lighting pass reads. Its pipelines and textures exist only while frames trace rays.
+/// shadows and occlusion the lighting pass reads. Its pipelines and textures exist only while frames trace rays. While the upscaler
+/// denoises the frame (<see cref="RenderContext.Denoises"/>), the lighting pass reads the frame's own rays instead, unfiltered, and
+/// the filter's textures are let go.
 /// </summary>
 internal sealed class ShadowRayPass : IDisposable
 {
@@ -52,7 +54,15 @@ internal sealed class ShadowRayPass : IDisposable
             return;
         }
 
-        Ensure(context.RenderWidth, context.RenderHeight);
+        bool filters = !context.Denoises;
+        Ensure(context.RenderWidth, context.RenderHeight, filters);
+        if (!filters)
+        {
+            context.RayShadows = _raw;
+            context.RayOcclusion = _rawOcclusion;
+            return;
+        }
+
         if (context.ResetsHistory)
         {
             _historyKept = false;
@@ -74,9 +84,8 @@ internal sealed class ShadowRayPass : IDisposable
         ScreenTargets targets = context.Targets;
         GpuTexture raw = _raw!;
         GpuTexture rawOcclusion = _rawOcclusion!;
-        GpuTexture visibility = _visibility[_current]!;
-        GpuTexture history = _history[_current]!;
-        ShadowRayConstants constants = CreateConstants(context);
+        bool filters = !context.Denoises;
+        ShadowRayConstants constants = CreateConstants(context, filters);
         commands.Barrier(targets.Depth, ResourceState.ShaderRead);
         commands.Barrier(targets.GBuffer.Normal, ResourceState.ShaderRead);
         commands.Barrier(targets.GBuffer.Motion, ResourceState.ShaderRead);
@@ -89,6 +98,14 @@ internal sealed class ShadowRayPass : IDisposable
         commands.Dispatch(groupsX, groupsY);
         commands.Barrier(raw, ResourceState.ShaderRead);
         commands.Barrier(rawOcclusion, ResourceState.ShaderRead);
+        _number++;
+        if (!filters)
+        {
+            return;
+        }
+
+        GpuTexture visibility = _visibility[_current]!;
+        GpuTexture history = _history[_current]!;
         commands.Barrier(visibility, ResourceState.ShaderWrite);
         commands.Barrier(history, ResourceState.ShaderWrite);
         commands.SetPipeline(_filter!);
@@ -96,7 +113,6 @@ internal sealed class ShadowRayPass : IDisposable
         commands.Dispatch(groupsX, groupsY);
         commands.Barrier(visibility, ResourceState.ShaderRead);
         commands.Barrier(history, ResourceState.ShaderRead);
-        _number++;
         _previousDepthAxis = context.View.DepthAxis;
         _historyKept = true;
     }
@@ -106,18 +122,25 @@ internal sealed class ShadowRayPass : IDisposable
         Release();
     }
 
-    private ShadowRayConstants CreateConstants(RenderContext context)
+    /// <summary>The trace's constants, and the filter's when it filters; without the filter, its textures are none.</summary>
+    private ShadowRayConstants CreateConstants(RenderContext context, bool filters)
     {
         ShadowRayConstants constants = new ShadowRayConstants();
         constants.PreviousDepthAxis = _previousDepthAxis;
         constants.Frame = context.FrameBuffer;
         constants.Raw = _raw!.BindlessIndex;
         constants.RawOcclusion = _rawOcclusion!.BindlessIndex;
-        constants.Visibility = _visibility[_current]!.BindlessIndex;
-        constants.History = _history[_current]!.BindlessIndex;
+        constants.Visibility = GpuLight.None;
+        constants.History = GpuLight.None;
         constants.PreviousVisibility = GpuLight.None;
         constants.PreviousHistory = GpuLight.None;
-        if (_historyKept)
+        if (filters)
+        {
+            constants.Visibility = _visibility[_current]!.BindlessIndex;
+            constants.History = _history[_current]!.BindlessIndex;
+        }
+
+        if (filters && _historyKept)
         {
             int previous = 1 - _current;
             constants.PreviousVisibility = _visibility[previous]!.BindlessIndex;
@@ -133,8 +156,11 @@ internal sealed class ShadowRayPass : IDisposable
         return constants;
     }
 
-    /// <summary>Creates the pipelines the first time frames trace rays, and the textures at the frame's size; new textures start without history.</summary>
-    private void Ensure(int width, int height)
+    /// <summary>
+    /// Creates the pipelines the first time frames trace rays, and the textures at the frame's size, the filter's only while it
+    /// filters; new textures start without history.
+    /// </summary>
+    private void Ensure(int width, int height, bool filters)
     {
         if (_trace == null)
         {
@@ -148,16 +174,27 @@ internal sealed class ShadowRayPass : IDisposable
             _filter = _device.CreateComputePipeline(filterDescription);
         }
 
-        if (_raw != null && width == _width && height == _height)
+        if (_raw == null || width != _width || height != _height)
+        {
+            ReleaseTextures();
+            _width = width;
+            _height = height;
+            _raw = CreateTexture(PixelFormat.Rgba8UNorm, "Shadow rays");
+            _rawOcclusion = CreateTexture(PixelFormat.Rgba8UNorm, "Occlusion rays");
+        }
+
+        bool filtered = _visibility[0] != null;
+        if (filters == filtered)
         {
             return;
         }
 
-        ReleaseTextures();
-        _width = width;
-        _height = height;
-        _raw = CreateTexture(PixelFormat.Rgba8UNorm, "Shadow rays");
-        _rawOcclusion = CreateTexture(PixelFormat.Rgba8UNorm, "Occlusion rays");
+        ReleaseFiltered();
+        if (!filters)
+        {
+            return;
+        }
+
         _visibility[0] = CreateTexture(PixelFormat.Rgba16Float, "Traced shadows 0");
         _visibility[1] = CreateTexture(PixelFormat.Rgba16Float, "Traced shadows 1");
         _history[0] = CreateTexture(PixelFormat.Rgba16Float, "Traced shadow history 0");
@@ -182,6 +219,16 @@ internal sealed class ShadowRayPass : IDisposable
         _raw = null;
         _rawOcclusion!.Dispose();
         _rawOcclusion = null;
+        ReleaseFiltered();
+    }
+
+    private void ReleaseFiltered()
+    {
+        if (_visibility[0] == null)
+        {
+            return;
+        }
+
         for (int index = 0; index < 2; index++)
         {
             _visibility[index]!.Dispose();

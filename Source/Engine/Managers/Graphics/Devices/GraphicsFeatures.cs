@@ -16,4 +16,16 @@ public enum GraphicsFeatures : byte
     /// asked for. Without it timers record nothing.
     /// </summary>
     Timestamps = 2,
+
+    /// <summary>
+    /// NVIDIA's DLSS upscales frames (<see cref="GraphicsDevice.CreateUpscaler"/>): an RTX GPU, with the engine's DLSS library beside
+    /// the program.
+    /// </summary>
+    Dlss = 4,
+
+    /// <summary>
+    /// DLSS Ray Reconstruction denoises traced light as it upscales: asked for with <see cref="Dlss"/>, where NVIDIA's Ray
+    /// Reconstruction runtime is beside the program and runs on the GPU.
+    /// </summary>
+    RayReconstruction = 8,
 }

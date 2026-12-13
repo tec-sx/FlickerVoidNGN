@@ -17,6 +17,7 @@ internal enum ReleaseKind : byte
     ResourceSlot,
     SamplerSlot,
     AccelerationStructureSlot,
+    DlssFeature,
 }
 
 /// <summary>A Vulkan object or a bindless slot to let go of once the GPU has passed a timeline value.</summary>

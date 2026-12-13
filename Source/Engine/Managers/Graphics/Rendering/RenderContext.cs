@@ -10,6 +10,7 @@ using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Managers.Graphics.Samplers;
 using Straylight.Engine.Managers.Graphics.Scene;
 using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Engine.Managers.Graphics.Upscaling;
 using Straylight.Engine.Services.SLMath;
 
 namespace Straylight.Engine.Managers.Graphics.Rendering;
@@ -186,8 +187,17 @@ public sealed class RenderContext
     /// <summary>A white pixel, drawn where a part has no painting.</summary>
     public GpuTexture White { get; internal set; } = null!;
 
-    /// <summary>Wraps; materials and canvases sample with it.</summary>
+    /// <summary>Wraps; canvases and reflections sample with it.</summary>
     public GpuSampler Sampler { get; internal set; } = null!;
+
+    /// <summary>What materials sample their textures with: <see cref="Sampler"/>, or while upscaling one sharpened by the upscaler's mip bias.</summary>
+    public GpuSampler MaterialSampler { get; internal set; } = null!;
+
+    /// <summary>The upscaler that fills the output's size from the frame drawn at the render size, or null while the frame is drawn at the output's.</summary>
+    public Upscaler? Upscaler { get; internal set; }
+
+    /// <summary>Whether the upscaler also denoises the frame's traced rays, which are then read unfiltered.</summary>
+    public bool Denoises { get; internal set; }
 
     /// <summary>Clamps; screen textures sample with it.</summary>
     public GpuSampler ClampSampler { get; internal set; } = null!;

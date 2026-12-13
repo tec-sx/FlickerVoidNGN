@@ -31,6 +31,7 @@ internal sealed class FrameDataWriter : IDisposable
     private Matrix4x4 _previousViewProjection;
     private Vector2 _previousJitter;
     private Vector4 _previousDepthAxis;
+    private uint _number;
 
     public FrameDataWriter(GraphicsDevice device, int framesInFlight)
     {
@@ -92,6 +93,15 @@ internal sealed class FrameDataWriter : IDisposable
         WriteLights(ref data, context, lightsOffset, shadowsOffset, clustersOffset, indicesOffset);
         WriteAir(ref data, context);
         WriteTargets(ref data, context);
+
+        // Ray Reconstruction asks for samples that hold no pattern, so a denoised frame's noise is drawn afresh by its number.
+        data.NoiseFrame = GpuLight.None;
+        if (context.Denoises)
+        {
+            data.NoiseFrame = _number;
+        }
+
+        _number++;
         data.IndoorCount = 0;
         data.IndoorsOffset = (uint)indoorsOffset;
         data.DrawsOffset = (uint)drawsOffset;
@@ -158,7 +168,6 @@ internal sealed class FrameDataWriter : IDisposable
         data.FarStart = fade.FarStart;
         data.FarEnd = fade.FarEnd;
         data.FarAmount = fade.FarAmount;
-        data.NoiseFrame = GpuLight.None;
     }
 
     private static void WriteLights(ref FrameData data, RenderContext context, int lightsOffset, int shadowsOffset, int clustersOffset, int indicesOffset)
@@ -296,7 +305,7 @@ internal sealed class FrameDataWriter : IDisposable
         Matrix4x4[] previousWorlds = context.PreviousWorlds;
         ReadOnlySpan<BatchDraw> batches = context.Batches;
         uint white = context.White.BindlessIndex;
-        uint sampler = context.Sampler.BindlessIndex;
+        uint sampler = context.MaterialSampler.BindlessIndex;
         for (int index = 0; index < list.Count; index++)
         {
             int row = list.Row[index];

@@ -45,6 +45,13 @@ internal sealed class RendererTestsBuilder : IDisposable
 
     public CameraProjection Lens { get; set; } = CameraProjection.Orthographic(4, 0.1f, 50);
 
+    /// <summary>Has upscalers stand in for DLSS where the device has none, filling the output from the nearest drawn pixel.</summary>
+    public RendererTestsBuilder WithStandInUpscaler()
+    {
+        _graphics.WithStandInUpscaler();
+        return this;
+    }
+
     public Renderer Build()
     {
         _manager = _graphics.Build();

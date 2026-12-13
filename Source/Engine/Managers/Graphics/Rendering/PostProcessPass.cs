@@ -44,7 +44,7 @@ internal sealed class PostProcessPass : IDisposable
         ScreenTargets targets = context.Targets;
         LightingMood mood = context.Mood;
         GpuSampler clamp = context.ClampSampler;
-        GpuTexture lit = targets.Hdr;
+        GpuTexture lit = targets.Lit;
         commands.Barrier(lit, ResourceState.ShaderRead);
         uint dirt = LightGatherPass.GetIndexOrNone(context.Textures, mood.Dirt);
         float dirtAmount = mood.DirtAmount;

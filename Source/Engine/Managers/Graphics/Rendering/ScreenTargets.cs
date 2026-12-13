@@ -6,8 +6,8 @@ using Straylight.Engine.Managers.Graphics.Textures;
 namespace Straylight.Engine.Managers.Graphics.Rendering;
 
 /// <summary>
-/// The textures the renderer draws through on the way to its output: the scene's at the render size, and the bloom at the output's
-/// size; remade when either size changes.
+/// The textures the renderer draws through on the way to its output: the scene's at the render size, and the bloom and the upscaled
+/// scene at the output's size; remade when either size changes or upscaling starts or stops.
 /// </summary>
 public sealed class ScreenTargets : IDisposable
 {
@@ -45,6 +45,23 @@ public sealed class ScreenTargets : IDisposable
     /// <summary>Ambient occlusion in red and contact shadows in green.</summary>
     public GpuTexture ScreenShadows { get; private set; } = null!;
 
+    /// <summary>The lit scene filled to the output's size by the upscaler; null while the scene is drawn at the output's size.</summary>
+    public GpuTexture? Upscaled { get; private set; }
+
+    /// <summary>The lit scene at the output's size, which post-processing reads: <see cref="Upscaled"/>, or <see cref="Hdr"/> without it.</summary>
+    public GpuTexture Lit
+    {
+        get
+        {
+            if (Upscaled != null)
+            {
+                return Upscaled;
+            }
+
+            return Hdr;
+        }
+    }
+
     /// <summary>A copy of the lit scene for glass to see through, made the first frame glass is in view; null until then.</summary>
     public GpuTexture? Behind { get; private set; }
 
@@ -64,9 +81,10 @@ public sealed class ScreenTargets : IDisposable
     }
 
     /// <summary>Remakes the textures when a size changes and says whether it did; the device releases old ones once the GPU is done with them.</summary>
-    public bool Ensure(int width, int height, int outputWidth, int outputHeight)
+    public bool Ensure(int width, int height, int outputWidth, int outputHeight, bool upscaled)
     {
-        if (width == Width && height == Height && outputWidth == OutputWidth && outputHeight == OutputHeight)
+        bool wasUpscaled = Upscaled != null;
+        if (width == Width && height == Height && outputWidth == OutputWidth && outputHeight == OutputHeight && upscaled == wasUpscaled)
         {
             return false;
         }
@@ -82,6 +100,11 @@ public sealed class ScreenTargets : IDisposable
         Depth = Create(width, height, DepthFormat, TextureUsage.DepthStencil | TextureUsage.ShaderRead, "Scene depth");
         GBuffer = new GBuffer(_device, width, height);
         ScreenShadows = Create(width, height, PixelFormat.Rgba8UNorm, readWrite, "Screen shadows");
+        if (upscaled)
+        {
+            Upscaled = Create(outputWidth, outputHeight, HdrFormat, readWrite | TextureUsage.CopyDestination, "Upscaled HDR");
+        }
+
         int bloomLevels = BloomLevelsFor(outputHeight);
         _bloom = new GpuTexture[bloomLevels];
         for (int level = 0; level < bloomLevels; level++)
@@ -112,6 +135,12 @@ public sealed class ScreenTargets : IDisposable
         {
             Behind.Dispose();
             Behind = null;
+        }
+
+        if (Upscaled != null)
+        {
+            Upscaled.Dispose();
+            Upscaled = null;
         }
 
         for (int level = 0; level < _bloom.Length; level++)
