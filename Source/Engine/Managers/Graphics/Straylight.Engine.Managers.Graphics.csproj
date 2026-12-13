@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Silk.NET.SDL" />
+    <PackageReference Include="Silk.NET.Vulkan" />
+    <PackageReference Include="Silk.NET.Vulkan.Extensions.EXT" />
+    <PackageReference Include="Silk.NET.Vulkan.Extensions.KHR" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Services/Straylight.Engine.Services.csproj" />
+    <ProjectReference Include="../Input/Straylight.Engine.Managers.Input.csproj" />
+  </ItemGroup>
+</Project>

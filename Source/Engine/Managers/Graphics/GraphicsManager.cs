@@ -1,0 +1,187 @@
+using System;
+
+using Microsoft.Extensions.Logging;
+
+using Straylight.Engine.Managers.Graphics.Commands;
+using Straylight.Engine.Managers.Graphics.Devices;
+using Straylight.Engine.Managers.Graphics.Presentation;
+using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Engine.Managers.Graphics.Windowing;
+using Straylight.Engine.Managers.Input;
+using Straylight.Engine.Services.Configuration;
+using Straylight.Engine.Services.Logging;
+
+namespace Straylight.Engine.Managers.Graphics;
+
+/// <summary>
+/// The window, the GPU and the frame: it opens the window (or none, to draw off screen), the device and the window's swapchain, and
+/// hands out each frame's command list and back buffer between <see cref="BeginFrame"/> and <see cref="EndFrame"/>.
+/// </summary>
+public sealed class GraphicsManager : IDisposable
+{
+    /// <summary>Null when drawing off screen.</summary>
+    public readonly Window? Window;
+
+    public readonly GraphicsDevice Device;
+
+    /// <summary>What the device is, as it was opened.</summary>
+    public readonly GraphicsInfo Info;
+
+    /// <summary>The window. variables; null without a window.</summary>
+    public readonly WindowSettings? WindowSettings;
+
+    /// <summary>The window's back buffers; null without a window, or where nothing can be drawn into it (SDL's dummy driver).</summary>
+    public readonly Swapchain? Swapchain;
+
+    private readonly LogCategory _log;
+    private readonly CommandListRing _commands;
+    private CommandList? _frame;
+    private GpuTexture? _target;
+    private bool _resized;
+    private bool _disposed;
+
+    /// <summary>
+    /// Opens what the options ask for; the window writes what the devices do into <paramref name="input"/> when it is given, and its
+    /// variables join <paramref name="configuration"/>.
+    /// </summary>
+    public GraphicsManager(GraphicsOptions options, ConfigurationManager configuration, InputEvents? input, LogCategory log)
+    {
+        _log = log;
+        if (options.Window != null)
+        {
+            Window = new Window(options.Window, input, log);
+            WindowSettings = new WindowSettings(options.Window.Mode, options.Window.Size);
+            WindowSettings.Register(configuration);
+            WindowSettings.Changed += ApplyWindowSettings;
+            Window.Resized += OnResized;
+        }
+
+        try
+        {
+            Device = new GraphicsDevice(options.Device, log);
+        }
+        catch
+        {
+            if (Window != null)
+            {
+                Window.Dispose();
+            }
+
+            throw;
+        }
+
+        Info = Device.GetInfo();
+        if (Window != null && Window.Handles.System != WindowSystem.None && Device.CanPresent)
+        {
+            SwapchainDescription description = new SwapchainDescription(Window.Handles, Window.Size.Width, Window.Size.Height);
+            description.VSync = options.VSync;
+            description.Name = "Window";
+            Swapchain = Device.CreateSwapchain(description);
+        }
+        else if (Window != null && _log.IsOn(LogLevel.Warning))
+        {
+            _log.Write(LogLevel.Warning, "Nothing can be drawn into this window; frames are recorded and shown nowhere.");
+        }
+
+        _commands = new CommandListRing(Device, options.FramesInFlight);
+    }
+
+    /// <summary>Raised when the window's size in pixels changed; the back buffers follow at the next frame.</summary>
+    public event Action<WindowSize>? Resized;
+
+    /// <summary>
+    /// Starts a frame: the command list to record it in, begun, and the back buffer to draw into (null off screen). Returns null, with
+    /// no frame to record, while the window is minimized.
+    /// </summary>
+    public CommandList? BeginFrame(out GpuTexture? target)
+    {
+        target = null;
+        if (_frame != null)
+        {
+            throw new InvalidOperationException("End the frame before beginning the next.");
+        }
+
+        if (Window != null && Window.IsMinimized)
+        {
+            return null;
+        }
+
+        CommandList commands = _commands.Next();
+        commands.Begin();
+        if (Swapchain != null)
+        {
+            if (_resized)
+            {
+                _resized = false;
+                Swapchain.Resize(Window!.Size.Width, Window.Size.Height);
+            }
+
+            target = Swapchain.AcquireNextTexture();
+        }
+
+        _frame = commands;
+        _target = target;
+        return commands;
+    }
+
+    /// <summary>Ends the frame's command list, moves the back buffer to be shown, submits the list and shows the frame.</summary>
+    public void EndFrame()
+    {
+        CommandList? commands = _frame;
+        if (commands == null)
+        {
+            throw new InvalidOperationException("No frame was begun.");
+        }
+
+        if (_target != null)
+        {
+            commands.Barrier(_target, ResourceState.Present);
+        }
+
+        commands.End();
+        Device.Submit(commands);
+        if (_target != null)
+        {
+            Swapchain!.Present();
+        }
+
+        _frame = null;
+        _target = null;
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        Device.WaitIdle();
+        _commands.Dispose();
+        if (Swapchain != null)
+        {
+            Swapchain.Dispose();
+        }
+
+        Device.Dispose();
+        if (Window != null)
+        {
+            Window.Dispose();
+        }
+    }
+
+    private void ApplyWindowSettings()
+    {
+        WindowSettings!.Apply(Window!);
+    }
+
+    private void OnResized(WindowSize size)
+    {
+        _resized = true;
+        if (Resized != null)
+        {
+            Resized(size);
+        }
+    }
+}

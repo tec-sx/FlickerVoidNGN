@@ -14,7 +14,8 @@ namespace Straylight.Engine.Managers.Input;
 /// </summary>
 public sealed class InputManager
 {
-    private const int MaxKeys = 512;
+    private const int MaxKeys = 256;
+    private const int KeyWords = MaxKeys / 64;
     private const int MaxTyped = 64;
 
     /// <summary>Where the window, or a test, puts what happened.</summary>
@@ -205,7 +206,7 @@ public sealed class InputManager
     /// <summary>At the end of a frame: forgets this frame's presses, releases, movement, scrolling and typed text.</summary>
     public void EndFrame()
     {
-        for (int index = 0; index < 8; index++)
+        for (int index = 0; index < KeyWords; index++)
         {
             _keysPressed[index] = 0;
             _keysReleased[index] = 0;
@@ -228,7 +229,7 @@ public sealed class InputManager
     /// <summary>Releases every key and button, for when the window loses focus and would miss their releases.</summary>
     public void ReleaseAll()
     {
-        for (int index = 0; index < 8; index++)
+        for (int index = 0; index < KeyWords; index++)
         {
             _keysReleased[index] |= _keysDown[index];
             _keysDown[index] = 0;

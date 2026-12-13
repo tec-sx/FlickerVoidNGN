@@ -74,14 +74,14 @@ public class InputManagerTests
     {
         InputManager input = _builder.Build();
 
-        input.Events.Add(InputEvent.KeyDown(Key.Menu));
+        input.Events.Add(InputEvent.KeyDown(Key.SuperRight));
         input.Events.Add(InputEvent.KeyDown(Key.A));
         input.BeginFrame();
 
-        input.IsDown(Key.Menu).Should().BeTrue();
+        input.IsDown(Key.SuperRight).Should().BeTrue();
         input.IsDown(Key.A).Should().BeTrue();
         input.IsDown(Key.B).Should().BeFalse();
-        input.IsDown(Key.SuperRight).Should().BeFalse();
+        input.IsDown(Key.Menu).Should().BeFalse();
     }
 
     [Fact]
@@ -212,13 +212,15 @@ public class InputManagerTests
     }
 
     [Fact]
-    public void AnEventIsTwelveBytesAndAKeyKeepsTheWindowLibrarysNumber()
+    public void AnEventIsTwelveBytesAndKeysAndButtonsKeepSdlsNumbers()
     {
         int size = Unsafe.SizeOf<InputEvent>();
 
         size.Should().Be(12);
-        ((int)Key.A).Should().Be(65);
-        ((int)Key.Escape).Should().Be(256);
-        ((int)Key.Menu).Should().Be(348);
+        ((int)Key.A).Should().Be(4);
+        ((int)Key.Escape).Should().Be(41);
+        ((int)Key.SuperRight).Should().Be(231);
+        ((int)MouseButton.Right).Should().Be(3);
+        ((int)GamepadButton.DPadRight).Should().Be(14);
     }
 }
