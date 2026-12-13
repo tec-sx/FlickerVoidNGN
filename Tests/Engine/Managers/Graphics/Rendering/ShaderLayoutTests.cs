@@ -59,6 +59,11 @@ public sealed class ShaderLayoutTests
         Marshal.SizeOf<SkinningConstants>().Should().Be(64);
         Marshal.SizeOf<UpscaleMaskConstants>().Should().Be(32);
         Marshal.SizeOf<DenoiseGuideConstants>().Should().Be(16);
+        Marshal.SizeOf<FlareConstants>().Should().Be(100);
+        Marshal.OffsetOf<FlareConstants>("CenterColor").ToInt32().Should().Be(64);
+        Marshal.OffsetOf<FlareConstants>("EdgeColor").ToInt32().Should().Be(80);
+        Marshal.SizeOf<GlareConstants>().Should().Be(40);
+        Marshal.SizeOf<GpuFlareGhost>().Should().Be(GpuFlareGhost.Size);
     }
 
     [Fact]

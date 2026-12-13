@@ -121,7 +121,7 @@ public sealed class Renderer : IDisposable
         _transparent = new TransparentPass(device, shaders, resources, materials);
         _depthFade = new DepthFadePass(device, shaders);
         _upscale = new UpscalePass(device, shaders);
-        _post = new PostProcessPass(device, shaders, colorFormat);
+        _post = new PostProcessPass(device, shaders, colorFormat, framesInFlight);
     }
 
     /// <summary>How the scene is lit and graded.</summary>

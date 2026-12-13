@@ -9,7 +9,10 @@ using Straylight.Engine.Managers.Graphics.Textures;
 
 namespace Straylight.Engine.Managers.Graphics.Rendering;
 
-/// <summary>Blurs the lit scene into bloom and grades it into the output over the mood's canvas, as the mood says; leaves the output in the RenderTarget state.</summary>
+/// <summary>
+/// Blurs the lit scene into bloom, draws the lens's flare from its first level, and grades it into the output over the mood's
+/// canvas, as the mood says; leaves the output in the RenderTarget state.
+/// </summary>
 internal sealed class PostProcessPass : IDisposable
 {
     private const int GroupSize = 8;
@@ -18,9 +21,11 @@ internal sealed class PostProcessPass : IDisposable
     private readonly GpuPipeline _up;
     private readonly GpuPipeline _composite;
     private readonly ColorTarget[] _output = new ColorTarget[1];
+    private readonly LensFlarePass _flares;
 
-    public PostProcessPass(GraphicsDevice device, ShaderLibrary shaders, PixelFormat outputFormat)
+    public PostProcessPass(GraphicsDevice device, ShaderLibrary shaders, PixelFormat outputFormat, int framesInFlight)
     {
+        _flares = new LensFlarePass(device, shaders, framesInFlight);
         ShaderBytecode downShader = shaders.Load("Bloom", "DownMain");
         ComputePipelineDescription down = new ComputePipelineDescription(downShader);
         down.Name = "Bloom down";
@@ -59,9 +64,31 @@ internal sealed class PostProcessPass : IDisposable
         }
 
         uint bloom = GpuLight.None;
-        if (mood.Bloom > 0 || dirt != GpuLight.None)
+        uint flareIndex = GpuLight.None;
+        bool blooms = mood.Bloom > 0 || dirt != GpuLight.None;
+        LensFlare? flare = mood.Flare;
+        if (mood.FlareIntensity <= 0)
+        {
+            flare = null;
+        }
+
+        if (blooms || flare != null)
         {
             DrawDown(commands, targets, lit, clamp);
+        }
+
+        if (flare != null)
+        {
+            GpuTexture flared = _flares.Run(commands, targets.Bloom[0], flare, mood, clamp, targets.OutputWidth, targets.OutputHeight);
+            flareIndex = flared.BindlessIndex;
+        }
+        else
+        {
+            _flares.Release();
+        }
+
+        if (blooms)
+        {
             DrawUp(commands, targets, clamp, mood.BloomRadius);
             bloom = targets.Bloom[0].BindlessIndex;
         }
@@ -97,7 +124,7 @@ internal sealed class PostProcessPass : IDisposable
         constants.VignetteRoundness = mood.VignetteRoundness;
         constants.DirtAmount = dirtAmount;
         constants.Dirt = dirt;
-        constants.Flare = GpuLight.None;
+        constants.Flare = flareIndex;
         constants.VignetteColor = mood.VignetteColor;
         commands.PushConstants(constants);
         commands.Draw(3);
@@ -106,6 +133,7 @@ internal sealed class PostProcessPass : IDisposable
 
     public void Dispose()
     {
+        _flares.Dispose();
         _composite.Dispose();
         _up.Dispose();
         _down.Dispose();

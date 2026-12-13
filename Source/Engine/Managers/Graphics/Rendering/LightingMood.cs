@@ -223,6 +223,9 @@ public sealed class LightingMood
     /// <summary>What the vignette fades the paint toward, in linear light.</summary>
     public Vector3 VignetteColor = Vector3.Zero;
 
+    /// <summary>The lens's flare; null draws none.</summary>
+    public LensFlare? Flare;
+
     /// <summary>How strongly the flare adds to the image.</summary>
     public float FlareIntensity = 1;
 
@@ -309,6 +312,7 @@ public sealed class LightingMood
         copy.Tint = Vector3.One;
         copy.Tonemapper = Tonemapper.None;
         copy.Canvas = TextureHandle.None;
+        copy.Flare = null;
         copy.DepthNearAmount = 0;
         copy.DepthNearBurn = 0;
         copy.DepthFarAmount = 0;
