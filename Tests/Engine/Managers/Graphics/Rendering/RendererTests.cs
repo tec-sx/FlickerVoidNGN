@@ -427,6 +427,24 @@ public sealed class RendererTests : IDisposable
     }
 
     [Fact]
+    public void ShowsTheNormalsInPlaceOfTheLitFrame()
+    {
+        Renderer renderer = _builder.Build();
+        MeshHandle floor = _builder.AddFloorMesh("Floor", false);
+        _builder.Place(floor, 1, Vector3.Zero);
+        renderer.DebugView = DebugView.Normal;
+
+        uint[] pixels = _builder.Render();
+
+        // The floor faces +Y: half of each axis plus half is (0.5, 1, 0.5).
+        uint normal = RendererTestsBuilder.Pixel(pixels, Middle, Middle);
+        uint empty = RendererTestsBuilder.Pixel(pixels, Corner, Corner);
+        RendererTestsBuilder.Green(normal).Should().BeGreaterThan(RendererTestsBuilder.Red(normal) + 40, "the floor's normal points up");
+        RendererTestsBuilder.Red(normal).Should().BeCloseTo(RendererTestsBuilder.Blue(normal), 4);
+        RendererTestsBuilder.Green(empty).Should().BeLessThan(10, "nothing was drawn at the corner");
+    }
+
+    [Fact]
     public void MeltsWhatLiesBeyondTheHazesStartIntoItsColour()
     {
         Renderer renderer = _builder.Build();

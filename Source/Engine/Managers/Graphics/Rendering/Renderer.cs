@@ -58,6 +58,7 @@ public sealed class Renderer : IDisposable
     private readonly LightBeamPass _beams;
     private readonly WeatherPass _weather;
     private readonly OutlinePass _outlines;
+    private readonly DebugViewPass _debugView;
     private readonly LightCullPass _lightCull;
     private readonly TransparentPass _transparent;
     private readonly DepthFadePass _depthFade;
@@ -98,6 +99,7 @@ public sealed class Renderer : IDisposable
         _beams = new LightBeamPass(device, shaders);
         _weather = new WeatherPass(device, shaders);
         _outlines = new OutlinePass(device, shaders, colorFormat);
+        _debugView = new DebugViewPass(device, shaders, colorFormat);
         _lightCull = new LightCullPass(device, shaders, framesInFlight);
         _transparent = new TransparentPass(device, shaders, resources, materials);
         _depthFade = new DepthFadePass(device, shaders);
@@ -109,6 +111,9 @@ public sealed class Renderer : IDisposable
 
     /// <summary>Whether point and spot lights light the scene; switch it off to judge the sun and ambient light alone.</summary>
     public bool LocalLights { get; set; } = true;
+
+    /// <summary>What the frame shows: the lit scene, or one of the G-buffer's targets or the depth in its place.</summary>
+    public DebugView DebugView { get; set; }
 
     /// <summary>How far the line drawn round an outlined mesh reaches from its silhouette, in output pixels.</summary>
     public int OutlineWidth { get; set; } = 2;
@@ -195,6 +200,7 @@ public sealed class Renderer : IDisposable
         _beams.Dispose();
         _weather.Dispose();
         _outlines.Dispose();
+        _debugView.Dispose();
         _fog.Dispose();
         _lightCull.Dispose();
         _transparent.Dispose();
@@ -297,6 +303,7 @@ public sealed class Renderer : IDisposable
         _beams.Execute(context);
         _depthFade.Execute(context);
         _post.Execute(context);
+        _debugView.Execute(context, DebugView);
         _outlines.Execute(context, OutlineWidth);
         for (int index = 0; index < _added.Count; index++)
         {
