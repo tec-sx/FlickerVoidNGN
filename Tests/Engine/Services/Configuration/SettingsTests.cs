@@ -1,0 +1,224 @@
+using System.Text.Json.Nodes;
+
+using Straylight.Engine.Services.Configuration;
+
+namespace Straylight.Engine.Services.Tests.Configuration;
+
+public class SettingsTests
+{
+    private enum Quality
+    {
+        Low,
+        High,
+    }
+
+    private readonly ConfigurationManagerTestsBuilder _builder = new ConfigurationManagerTestsBuilder();
+
+    [Fact]
+    public void AppliesTheValuesItNames()
+    {
+        ConfigVariable rayTracing = ConfigVariable.CreateBoolean("r.RayTracing", "Traces rays.", true);
+        ConfigVariable quality = ConfigVariable.CreateChoice("r.Quality", "How good.", Quality.Low);
+        ConfigVariable scale = ConfigVariable.CreateNumber("time.Scale", "Game speed.", 1f);
+        ConfigVariable cascades = ConfigVariable.CreateInteger("r.Cascades", "Shadow cascades.", 4);
+        ConfigurationManager configuration = _builder.WithVariable(rayTracing).WithVariable(quality).WithVariable(scale).WithVariable(cascades).Build();
+
+        string[] problems = configuration.Apply("""
+            {
+              "$schema": ".schemas/settings.schema.json",
+              // a comment
+              "r.RayTracing": false,
+              "R.QUALITY": "high",
+              "time.Scale": 0.5,
+              "r.Cascades": 2,
+            }
+            """);
+
+        problems.Should().BeEmpty();
+        rayTracing.Boolean.Should().BeFalse();
+        quality.Integer.Should().Be((int)Quality.High);
+        scale.Number.Should().Be(0.5f);
+        cascades.Integer.Should().Be(2);
+    }
+
+    [Fact]
+    public void ResetsTheSavedValuesItLeavesOut()
+    {
+        ConfigVariable rayTracing = ConfigVariable.CreateBoolean("r.RayTracing", "Traces rays.", true);
+        ConfigurationManager configuration = _builder.WithVariable(rayTracing).Build();
+        rayTracing.Set(false);
+
+        string[] problems = configuration.Apply("{}");
+
+        problems.Should().BeEmpty();
+        rayTracing.Boolean.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ReportsAndSkipsBadValues()
+    {
+        ConfigVariable rayTracing = ConfigVariable.CreateBoolean("r.RayTracing", "Traces rays.", true);
+        ConfigVariable quality = ConfigVariable.CreateChoice("r.Quality", "How good.", Quality.Low);
+        ConfigurationManager configuration = _builder.WithVariable(rayTracing).WithVariable(quality).Build();
+
+        string[] problems = configuration.Apply("""{ "r.RayTracing": false, "r.Quality": "Ultra", "r.Size": [1, 2] }""");
+
+        problems.Should().Equal(
+            "'Ultra' is not one of Low, High for r.Quality.",
+            "r.Size must be a boolean, a number or a string.");
+        rayTracing.Boolean.Should().BeFalse();
+        quality.Integer.Should().Be((int)Quality.Low);
+        _builder.Output.Count.Should().Be(2, "each problem is logged as well");
+    }
+
+    [Fact]
+    public void KeepsValuesForVariablesDeclaredLater()
+    {
+        ConfigurationManager configuration = _builder.Build();
+
+        string[] problems = configuration.Apply("""{ "audio.Volume": 0.25 }""");
+        string[] waiting = configuration.GetUnclaimed();
+        ConfigVariable volume = ConfigVariable.CreateNumber("audio.Volume", "How loud.", 1f);
+        configuration.Add(volume);
+
+        problems.Should().BeEmpty();
+        waiting.Should().Equal("audio.Volume");
+        volume.Number.Should().Be(0.25f);
+        configuration.GetUnclaimed().Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ReportsAMalformedFileAndLeavesTheDefaults()
+    {
+        ConfigVariable rayTracing = ConfigVariable.CreateBoolean("r.RayTracing", "Traces rays.", true);
+        ConfigurationManager configuration = _builder.WithVariable(rayTracing).Build();
+        rayTracing.Set(false);
+
+        string[] problems = configuration.Apply("{ not json");
+
+        problems.Should().ContainSingle().Which.Should().StartWith("The settings are not valid JSON:");
+        rayTracing.Boolean.Should().BeTrue();
+    }
+
+    [Fact]
+    public void WritesOnlyTheSavedValuesThatDifferFromTheirDefaults()
+    {
+        ConfigVariable rayTracing = ConfigVariable.CreateBoolean("r.RayTracing", "Traces rays.", true);
+        ConfigVariable quality = ConfigVariable.CreateChoice("r.Quality", "How good.", Quality.Low);
+        ConfigVariable scale = ConfigVariable.CreateNumber("time.Scale", "Game speed.", 1f);
+        ConfigVariable debugView = ConfigVariable.CreateInteger("r.DebugView", "What to show.", 0, false);
+        ConfigVariable cascades = ConfigVariable.CreateInteger("r.Cascades", "Shadow cascades.", 4);
+        ConfigurationManager configuration = _builder.WithVariable(rayTracing).WithVariable(quality).WithVariable(scale).WithVariable(debugView).WithVariable(cascades).Build();
+        rayTracing.Set(false);
+        quality.Set((int)Quality.High);
+        debugView.Set(3);
+        cascades.Set(2);
+
+        string json = configuration.Write(".schemas/settings.schema.json");
+
+        json.ReplaceLineEndings("\n").Should().Be("""
+            {
+              "$schema": ".schemas/settings.schema.json",
+              "r.Cascades": 2,
+              "r.Quality": "High",
+              "r.RayTracing": false
+            }
+
+            """);
+    }
+
+    [Fact]
+    public void WhatItWritesReadsBack()
+    {
+        ConfigVariable scale = ConfigVariable.CreateNumber("time.Scale", "Game speed.", 1f);
+        ConfigurationManager configuration = _builder.WithVariable(scale).Build();
+        scale.Set(0.25f);
+        string json = configuration.Write(null);
+        scale.Reset();
+
+        string[] problems = configuration.Apply(json);
+
+        problems.Should().BeEmpty();
+        scale.Number.Should().Be(0.25f);
+    }
+
+    [Fact]
+    public void ItsSchemaListsTheSavedVariablesWithTheirHelpAndValues()
+    {
+        ConfigVariable rayTracing = ConfigVariable.CreateBoolean("r.RayTracing", "Traces rays.", true);
+        ConfigVariable quality = ConfigVariable.CreateChoice("r.Quality", "How good.", Quality.Low);
+        ConfigVariable cascades = ConfigVariable.CreateInteger("r.Cascades", "Shadow cascades.", 4);
+        ConfigVariable debugView = ConfigVariable.CreateInteger("r.DebugView", "What to show.", 0, false);
+        ConfigurationManager configuration = _builder.WithVariable(rayTracing).WithVariable(quality).WithVariable(cascades).WithVariable(debugView).Build();
+
+        JsonObject schema = configuration.CreateSchema();
+
+        JsonObject properties = schema["properties"]!.AsObject();
+        properties.Count.Should().Be(4);
+        properties["r.RayTracing"]!.ToJsonString().Should().Be("""{"description":"Traces rays.","type":"boolean","default":true}""");
+        properties["r.Quality"]!.ToJsonString().Should().Be("""{"description":"How good.","type":"string","enum":["Low","High"],"default":"Low"}""");
+        properties["r.Cascades"]!.ToJsonString().Should().Be("""{"description":"Shadow cascades.","type":"integer","default":4}""");
+        schema["additionalProperties"]!.GetValue<bool>().Should().BeFalse();
+    }
+
+    [Fact]
+    public void ReadsThePlayersSettingsOverTheGames()
+    {
+        ConfigVariable volume = ConfigVariable.CreateNumber("audio.Volume", "How loud.", 1f);
+        ConfigVariable vsync = ConfigVariable.CreateBoolean("window.VSync", "Waits for the screen.", false);
+        ConfigurationManager configuration = _builder.WithVariable(volume).WithVariable(vsync).Build();
+        configuration.Apply("""{ "audio.Volume": 0.5 }""");
+
+        string[] problems = configuration.ApplyPlayer("""{ "window.VSync": true }""");
+
+        problems.Should().BeEmpty();
+        volume.Number.Should().Be(0.5f, "what the player never set stays as the game says");
+        vsync.Boolean.Should().BeTrue();
+    }
+
+    [Fact]
+    public void WritesOnlyWhatThePlayerSetApartFromTheGame()
+    {
+        ConfigVariable volume = ConfigVariable.CreateNumber("audio.Volume", "How loud.", 1f);
+        ConfigVariable vsync = ConfigVariable.CreateBoolean("window.VSync", "Waits for the screen.", false);
+        ConfigurationManager configuration = _builder.WithVariable(volume).WithVariable(vsync).Build();
+        configuration.Apply("""{ "audio.Volume": 0.5 }""");
+        configuration.ApplyPlayer("{}");
+        vsync.Set(true);
+
+        string? json = configuration.WritePlayer();
+
+        JsonObject written = JsonNode.Parse(json!)!.AsObject();
+        written.Count.Should().Be(1);
+        written["window.VSync"]!.GetValue<bool>().Should().BeTrue();
+    }
+
+    [Fact]
+    public void WritesNoPlayersSettingsWhenTheyMatchTheGames()
+    {
+        ConfigVariable volume = ConfigVariable.CreateNumber("audio.Volume", "How loud.", 1f);
+        ConfigurationManager configuration = _builder.WithVariable(volume).Build();
+        configuration.Apply("""{ "audio.Volume": 0.5 }""");
+        configuration.ApplyPlayer("""{ "audio.Volume": 0.8 }""");
+        volume.Set(0.5f);
+
+        string? json = configuration.WritePlayer();
+
+        json.Should().BeNull("the player's file can go");
+    }
+
+    [Fact]
+    public void ThePlayersValueForALaterVariableWinsOverTheGames()
+    {
+        ConfigurationManager configuration = _builder.Build();
+        configuration.Apply("""{ "audio.Volume": 0.5 }""");
+        configuration.ApplyPlayer("""{ "audio.Volume": 0.8 }""");
+        ConfigVariable volume = ConfigVariable.CreateNumber("audio.Volume", "How loud.", 1f);
+
+        configuration.Add(volume);
+        volume.Set(0.5f);
+        string? json = configuration.WritePlayer();
+
+        json.Should().BeNull("the game's value, which the player's file set over, is known for a variable declared late");
+    }
+}

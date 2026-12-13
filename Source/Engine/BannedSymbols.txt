@@ -1,0 +1,7 @@
+N:System.Linq;The Engine loops over spans: LINQ allocates and runs through interfaces, 5 to 9 times slower under NativeAOT (Docs/Engine.md)
+T:System.Collections.Concurrent.ConcurrentBag`1;Allocates on every add; use a manager's own queue
+M:System.GC.Collect;Collections go through MemoryManager.CollectNow, where a pause cannot be seen
+M:System.GC.Collect(System.Int32);Collections go through MemoryManager.CollectNow, where a pause cannot be seen
+M:System.GC.Collect(System.Int32,System.GCCollectionMode);Collections go through MemoryManager.CollectNow, where a pause cannot be seen
+M:System.Enum.ToString;Allocates and reflects; keep names in a table
+M:System.Object.GetType;Rigid code knows its types
