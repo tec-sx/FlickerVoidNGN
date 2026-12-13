@@ -214,6 +214,11 @@ internal sealed class FrameDataWriter : IDisposable
         data.GBufferObjectDepth = gBuffer.ObjectDepth.BindlessIndex;
         data.GBufferMotion = gBuffer.Motion.BindlessIndex;
         data.Behind = GpuLight.None;
+        GpuTexture? behind = targets.Behind;
+        if (behind != null)
+        {
+            data.Behind = behind.BindlessIndex;
+        }
     }
 
     private static int AlignUp(int offset, int alignment)

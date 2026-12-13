@@ -45,6 +45,9 @@ public sealed class ScreenTargets : IDisposable
     /// <summary>Ambient occlusion in red and contact shadows in green.</summary>
     public GpuTexture ScreenShadows { get; private set; } = null!;
 
+    /// <summary>A copy of the lit scene for glass to see through, made the first frame glass is in view; null until then.</summary>
+    public GpuTexture? Behind { get; private set; }
+
     /// <summary>Half the output's size, then halving again; the first ends up holding the whole glow.</summary>
     public ReadOnlySpan<GpuTexture> Bloom
     {
@@ -91,8 +94,26 @@ public sealed class ScreenTargets : IDisposable
         return true;
     }
 
+    /// <summary>Makes <see cref="Behind"/> at the render size when it is not yet made.</summary>
+    internal void EnsureBehind()
+    {
+        if (Behind != null)
+        {
+            return;
+        }
+
+        TextureUsage usage = TextureUsage.ShaderRead | TextureUsage.CopyDestination;
+        Behind = Create(Width, Height, HdrFormat, usage, "Behind glass");
+    }
+
     public void Dispose()
     {
+        if (Behind != null)
+        {
+            Behind.Dispose();
+            Behind = null;
+        }
+
         for (int level = 0; level < _bloom.Length; level++)
         {
             _bloom[level].Dispose();

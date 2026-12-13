@@ -266,6 +266,27 @@ public sealed class RendererTests : IDisposable
     }
 
     [Fact]
+    public void TintsWhatIsSeenThroughGlass()
+    {
+        Renderer renderer = _builder.Build();
+        renderer.Mood.SunDirection = Vector3.Normalize(new Vector3(1, -1, 0));
+        int pane = PlaceFloorAndBlocker();
+        MaterialHandle bottle = _builder.Graphics.Materials.Load("Engine/Rendering/Materials/Bottle.fvmat");
+        MaterialHandle[] materials = new MaterialHandle[] { bottle };
+        _builder.Scene.Meshes.SetMaterials(pane, materials);
+
+        uint[] pixels = _builder.Render();
+
+        uint through = RendererTestsBuilder.Pixel(pixels, Middle, Middle);
+        uint beside = RendererTestsBuilder.Pixel(pixels, BesideBlocker, Middle);
+        uint behind = RendererTestsBuilder.Pixel(pixels, BehindBlocker, Middle);
+        RendererTestsBuilder.Green(through).Should().BeGreaterThan(RendererTestsBuilder.Red(through) + 20, "the white floor shows through green bottle glass");
+        RendererTestsBuilder.Green(beside).Should().Be(RendererTestsBuilder.Red(beside), "beside the pane the floor stays grey");
+        RendererTestsBuilder.Red(behind).Should().BeCloseTo(RendererTestsBuilder.Red(beside), 2, "glass casts no shadow where the slanted sun would lay it");
+        renderer.Context.Targets.Behind.Should().NotBeNull("glass sees a copy of the scene behind it");
+    }
+
+    [Fact]
     public void MeltsWhatLiesBeyondTheHazesStartIntoItsColour()
     {
         Renderer renderer = _builder.Build();
