@@ -4,12 +4,15 @@ using Microsoft.Extensions.Logging;
 
 using Straylight.Engine.Managers.Graphics.Commands;
 using Straylight.Engine.Managers.Graphics.Devices;
+using Straylight.Engine.Managers.Graphics.Pipelines;
 using Straylight.Engine.Managers.Graphics.Presentation;
 using Straylight.Engine.Managers.Graphics.Textures;
 using Straylight.Engine.Managers.Graphics.Windowing;
 using Straylight.Engine.Managers.Input;
 using Straylight.Engine.Services.Configuration;
 using Straylight.Engine.Services.Logging;
+using Straylight.Engine.Services.Memory;
+using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Engine.Managers.Graphics;
 
@@ -33,6 +36,12 @@ public sealed class GraphicsManager : IDisposable
     /// <summary>The window's back buffers; null without a window, or where nothing can be drawn into it (SDL's dummy driver).</summary>
     public readonly Swapchain? Swapchain;
 
+    /// <summary>The engine's compiled shaders, in <see cref="ShaderLibrary.EngineFolder"/>.</summary>
+    public readonly ShaderLibrary Shaders;
+
+    /// <summary>The textures on the GPU, by handle.</summary>
+    public readonly TextureTable Textures;
+
     private readonly LogCategory _log;
     private readonly CommandListRing _commands;
     private CommandList? _frame;
@@ -45,9 +54,10 @@ public sealed class GraphicsManager : IDisposable
     /// settings applied before may have set; the window writes what the devices do into <paramref name="input"/> when it is given, and its
     /// variables join <paramref name="configuration"/>.
     /// </summary>
-    public GraphicsManager(GraphicsOptions options, ConfigurationManager configuration, InputEvents? input, LogCategory log)
+    public GraphicsManager(GraphicsOptions options, ResourceManager resources, ConfigurationManager configuration, MemoryManager memory, InputEvents? input, LogCategory log)
     {
         _log = log;
+        Shaders = new ShaderLibrary(resources, ShaderLibrary.EngineFolder);
         if (options.Window != null)
         {
             // The variables join first, taking what the settings files gave, so the window opens as they say.
@@ -91,6 +101,7 @@ public sealed class GraphicsManager : IDisposable
         }
 
         _commands = new CommandListRing(Device, options.FramesInFlight);
+        Textures = new TextureTable(Device, resources, memory, log);
     }
 
     /// <summary>Raised when the window's size in pixels changed; the back buffers follow at the next frame.</summary>
@@ -165,6 +176,7 @@ public sealed class GraphicsManager : IDisposable
 
         _disposed = true;
         Device.WaitIdle();
+        Textures.Dispose();
         _commands.Dispose();
         if (Swapchain != null)
         {

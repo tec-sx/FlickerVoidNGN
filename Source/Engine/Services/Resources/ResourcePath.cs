@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Straylight.Engine.Services.Resources;
 
 /// <summary>Paths as the Resource Manager keeps them: relative, forward slashes, never leading outside.</summary>
-internal static class ResourcePath
+public static class ResourcePath
 {
     /// <summary>Compares paths as the file system does: ignoring case on Windows.</summary>
     public static readonly StringComparer Comparer = CreateComparer();

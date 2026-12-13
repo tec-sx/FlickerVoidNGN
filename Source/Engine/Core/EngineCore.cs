@@ -67,7 +67,7 @@ public sealed class EngineCore : IDisposable
                     events = Input.Events;
                 }
 
-                Graphics = new GraphicsManager(options.Graphics, Configuration, events, Log.Category("Graphics"));
+                Graphics = new GraphicsManager(options.Graphics, Resources, Configuration, Memory, events, Log.Category("Graphics"));
                 _window = Graphics.Window;
             }
 

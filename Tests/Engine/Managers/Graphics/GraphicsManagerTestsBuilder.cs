@@ -5,6 +5,8 @@ using Straylight.Engine.Managers.Graphics.Windowing;
 using Straylight.Engine.Managers.Input;
 using Straylight.Engine.Services.Configuration;
 using Straylight.Engine.Services.Logging;
+using Straylight.Engine.Services.Memory;
+using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Engine.Managers.Graphics.Tests;
 
@@ -25,7 +27,19 @@ internal sealed class GraphicsManagerTestsBuilder : IDisposable
         options.Outputs = new ILogOutput[] { _output };
         _log = new Log(options);
         Configuration = new ConfigurationManager(_log.Category("Configuration"));
+        Memory = new MemoryManager(new MemoryOptions(), _log.Category("Memory"));
+        string content = Path.Combine(AppContext.BaseDirectory, "Content");
+        ResourceOptions resourceOptions = new ResourceOptions();
+        resourceOptions.Sources = new IFileSource[] { Files, new FolderSource(content) };
+        Resources = new ResourceManager(resourceOptions, _log.Category("Resources"), Memory);
     }
+
+    /// <summary>The test's own files, found before the engine's built content.</summary>
+    public MemoryFileSource Files { get; } = new MemoryFileSource("Test files");
+
+    public MemoryManager Memory { get; }
+
+    public ResourceManager Resources { get; }
 
     public ConfigurationManager Configuration { get; }
 
@@ -48,7 +62,7 @@ internal sealed class GraphicsManagerTestsBuilder : IDisposable
         options.VSync = false;
         try
         {
-            _graphics = new GraphicsManager(options, Configuration, Events, _log.Category("Graphics"));
+            _graphics = new GraphicsManager(options, Resources, Configuration, Memory, Events, _log.Category("Graphics"));
         }
         catch (GraphicsUnavailableException exception)
         {
@@ -77,6 +91,8 @@ internal sealed class GraphicsManagerTestsBuilder : IDisposable
             _graphics.Dispose();
         }
 
+        Resources.Dispose();
+        Memory.Dispose();
         _log.Flush();
         List<string> errors = new List<string>();
         for (int index = 0; index < _output.Count; index++)
