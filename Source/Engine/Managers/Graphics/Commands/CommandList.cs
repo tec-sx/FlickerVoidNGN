@@ -477,7 +477,7 @@ public sealed unsafe class CommandList : IDisposable
                     PGeometries = geometries + index,
                     ScratchData = new DeviceOrHostAddressKHR { DeviceAddress = scratch + _buildScratchOffsets[index] },
                 };
-                ranges[index] = new AccelerationStructureBuildRangeInfoKHR { PrimitiveCount = (uint)(geometry.IndexCount / 3) };
+                ranges[index] = new AccelerationStructureBuildRangeInfoKHR { PrimitiveCount = (uint)(geometry.IndexCount / 3), PrimitiveOffset = (uint)(geometry.FirstIndex * sizeof(uint)) };
                 rangePointers[index] = ranges + index;
             }
 
@@ -653,6 +653,12 @@ public sealed unsafe class CommandList : IDisposable
         if (geometry.VertexCount > build.Structure.VertexCount || geometry.IndexCount > build.Structure.IndexCount || geometry.IndexCount % 3 != 0)
         {
             throw new ArgumentException($"The structure holds up to {build.Structure.VertexCount} vertices and {build.Structure.IndexCount} indices of whole triangles; got {geometry.VertexCount} and {geometry.IndexCount}.", nameof(build));
+        }
+
+        long lastIndex = ((long)geometry.FirstIndex + geometry.IndexCount) * sizeof(uint);
+        if (geometry.FirstIndex < 0 || lastIndex > geometry.Indices.Description.Size)
+        {
+            throw new ArgumentException($"The indices from {geometry.FirstIndex} on run past the end of their buffer.", nameof(build));
         }
 
         if (geometry.Vertices.DeviceAddress == 0 || geometry.Indices.DeviceAddress == 0)

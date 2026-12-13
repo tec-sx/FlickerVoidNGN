@@ -10,7 +10,8 @@ namespace Straylight.Engine.Managers.Graphics.Rendering;
 /// <summary>
 /// Turns the scene's point and spot lights into the lights the shaders read, with the ball each reaches, in scene order: points,
 /// then spots; and hands out their shadows: the sun's first, then shadow atlas tiles to the shadow-casting lamps in scene order
-/// while tiles last, six for a point light, one for a spot.
+/// while tiles last, six for a point light, one for a spot. While the frame traces rays, the first shadow-casting lamps take the
+/// traced shadows' channels after the sun's, and the sun and those lamps draw no shadow map unless the air needs one.
 /// </summary>
 internal sealed class LightGatherPass
 {
@@ -46,7 +47,12 @@ internal sealed class LightGatherPass
             Matrix4x4 sun;
             if (ShadowProjections.TryFitSun(context.Camera.Projection, context.View, sunDirection, mood.SunShadowDistance, SunCasterReach, context.World, out sun))
             {
-                context.SunShadow = AddShadow(context, sun, ShadowAtlas.Sun, true);
+                context.SunReach = sun;
+                context.HasSunReach = context.RayTracing;
+                if (MapsShadows(context, false))
+                {
+                    context.SunShadow = AddShadow(context, sun, ShadowAtlas.Sun, true);
+                }
             }
         }
 
@@ -78,7 +84,9 @@ internal sealed class LightGatherPass
             Vector3 position = new Vector3(points.X[row], points.Y[row], points.Z[row]);
             float range = points.Range[row];
             uint shadow = GpuLight.None;
-            if (points.CastsShadows[row] && _atlas.FreeTiles >= ShadowProjections.PointFaces)
+            uint raySlot = TakeRaySlot(context, points.CastsShadows[row]);
+            bool mapped = MapsShadows(context, raySlot == GpuLight.None);
+            if (points.CastsShadows[row] && mapped && _atlas.FreeTiles >= ShadowProjections.PointFaces)
             {
                 shadow = (uint)context.ShadowCount;
                 for (int face = 0; face < ShadowProjections.PointFaces; face++)
@@ -101,7 +109,7 @@ internal sealed class LightGatherPass
             light.Cookie = GpuLight.None;
             light.Shadow = shadow;
             light.SourceRadius = points.SourceRadius[row];
-            light.RayShadow = GpuLight.None;
+            light.RayShadow = raySlot;
             BoundingSphere sphere = new BoundingSphere(position, range);
             context.AddLight(light, sphere);
         }
@@ -116,8 +124,10 @@ internal sealed class LightGatherPass
             Quaternion rotation = spots.Rotation[row];
             float range = spots.Range[row];
             uint shadow = GpuLight.None;
+            uint raySlot = TakeRaySlot(context, spots.CastsShadows[row]);
+            bool mapped = MapsShadows(context, raySlot == GpuLight.None);
             ShadowTile tile;
-            if (spots.CastsShadows[row] && _atlas.TryAllocate(out tile))
+            if (spots.CastsShadows[row] && mapped && _atlas.TryAllocate(out tile))
             {
                 Matrix4x4 spotView = ShadowProjections.Spot(position, rotation, spots.OuterConeAngle[row], range);
                 shadow = AddShadow(context, spotView, tile, false);
@@ -136,10 +146,33 @@ internal sealed class LightGatherPass
             light.Cookie = GetIndexOrNone(context.Textures, spots.Cookie[row]);
             light.Shadow = shadow;
             light.SourceRadius = spots.SourceRadius[row];
-            light.RayShadow = GpuLight.None;
+            light.RayShadow = raySlot;
             BoundingSphere sphere = new BoundingSphere(position, range);
             context.AddLight(light, sphere);
         }
+    }
+
+    /// <summary>
+    /// Whether a light's shadow is drawn into the atlas: always while it isn't traced, and while it is, still for the fog and the
+    /// sun's beams, which read the atlas as they walk through the air.
+    /// </summary>
+    private static bool MapsShadows(RenderContext context, bool untraced)
+    {
+        return untraced || !context.RayTracing || FogVolumePass.HasFog(context) || context.Mood.BeamIntensity > 0;
+    }
+
+    /// <summary>
+    /// The next light's channel of the traced shadows (the sun's is 0) while the frame traces rays and lamp channels are free, else
+    /// <see cref="GpuLight.None"/>.
+    /// </summary>
+    private static uint TakeRaySlot(RenderContext context, bool castsShadows)
+    {
+        if (!castsShadows || !context.RayTracing || context.RayShadowLampCount >= ShadowRayPass.LampSlots)
+        {
+            return GpuLight.None;
+        }
+
+        return context.AddRayShadowLamp((uint)context.LightCount);
     }
 
     /// <summary>The direction the sun's shadow is drawn along: the sun's own once it has turned far enough from the last one.</summary>

@@ -49,7 +49,7 @@ bool IsPainted(FrameData frame, uint drawIndex, uint triangleIndex, float2 baryc
 {
     Draw draw = LoadDraw(frame, drawIndex);
     Material material = LoadMaterial(draw.Material);
-    uint3 corners = Buffers[NonUniformResourceIndex(draw.Indices)].Load3(triangleIndex * 12);
+    uint3 corners = Buffers[NonUniformResourceIndex(draw.Indices)].Load3((draw.FirstIndex * 4) + (triangleIndex * 12));
     float3 weights = CornerWeights(barycentrics);
     float2 uv = BlendCorners2(Buffers[NonUniformResourceIndex(draw.Attributes)], corners, AttributeUv, weights);
     float4 paint = SamplePaint(draw, material, uv);
@@ -148,7 +148,7 @@ HitSurface LoadHitSurface(FrameData frame, RayHit hit, float3 origin, float3 dir
 {
     Draw draw = LoadDraw(frame, hit.Draw);
     Material material = LoadMaterial(draw.Material);
-    uint3 corners = Buffers[NonUniformResourceIndex(draw.Indices)].Load3(hit.Triangle * 12);
+    uint3 corners = Buffers[NonUniformResourceIndex(draw.Indices)].Load3((draw.FirstIndex * 4) + (hit.Triangle * 12));
     ByteAddressBuffer attributes = Buffers[NonUniformResourceIndex(draw.Attributes)];
     float3 weights = CornerWeights(hit.Barycentrics);
     float3 normal = BlendCorners3(attributes, corners, AttributeNormal, weights);

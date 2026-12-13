@@ -4,7 +4,8 @@ namespace Straylight.Engine.Managers.Graphics.AccelerationStructures;
 
 /// <summary>
 /// The triangles a bottom-level acceleration structure is built from: vertices with a float3 position at their start, every
-/// <see cref="VertexStride"/> bytes, and 32-bit indices, three a triangle. Both buffers need
+/// <see cref="VertexStride"/> bytes, and 32-bit indices, three a triangle, from <see cref="FirstIndex"/> on, such as one part's
+/// run in a mesh's index buffer; the indices count vertices from the buffer's start. Both buffers need
 /// <see cref="BufferUsage.AccelerationStructureInput"/>.
 /// </summary>
 public struct BottomLevelGeometry
@@ -14,6 +15,7 @@ public struct BottomLevelGeometry
     public int VertexStride;
     public GpuBuffer Indices;
     public int IndexCount;
+    public int FirstIndex;
 
     public BottomLevelGeometry(GpuBuffer vertices, int vertexCount, int vertexStride, GpuBuffer indices, int indexCount)
     {
@@ -22,5 +24,6 @@ public struct BottomLevelGeometry
         VertexStride = vertexStride;
         Indices = indices;
         IndexCount = indexCount;
+        FirstIndex = 0;
     }
 }

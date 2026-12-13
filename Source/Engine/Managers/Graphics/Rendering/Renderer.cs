@@ -33,6 +33,7 @@ public sealed class Renderer : IDisposable
     // What a row is drawn for this frame, in RenderContext.RowUse.
     private const byte InView = 1;
     private const byte InShadow = 2;
+    private const byte InRays = 4;
 
     public readonly GraphicsDevice Device;
 
@@ -60,6 +61,8 @@ public sealed class Renderer : IDisposable
     private readonly OutlinePass _outlines;
     private readonly DebugViewPass _debugView;
     private readonly SkinningPass _skinning;
+    private readonly RayTracingPass _rayTracing;
+    private readonly ShadowRayPass _shadowRays;
     private readonly InstancingPass _instancing;
     private readonly LightCullPass _lightCull;
     private readonly TransparentPass _transparent;
@@ -103,6 +106,8 @@ public sealed class Renderer : IDisposable
         _outlines = new OutlinePass(device, shaders, colorFormat);
         _debugView = new DebugViewPass(device, shaders, colorFormat);
         _skinning = new SkinningPass(device, shaders, meshes, _history, framesInFlight);
+        _rayTracing = new RayTracingPass(device, meshes, _skinning, framesInFlight);
+        _shadowRays = new ShadowRayPass(device, shaders);
         _instancing = new InstancingPass(device, shaders, meshes, materials, framesInFlight);
         _lightCull = new LightCullPass(device, shaders, framesInFlight);
         _transparent = new TransparentPass(device, shaders, resources, materials);
@@ -124,6 +129,12 @@ public sealed class Renderer : IDisposable
 
     /// <summary>The most joints that move a skinned vertex, 1 to 8; a skin made with more uses its strongest, and far levels half as many a level.</summary>
     public int MaxSkinWeights { get; set; } = SkinningPass.MostWeights;
+
+    /// <summary>
+    /// Whether frames trace rays where the device has ray queries: the shadows of the sun and of the first three shadow-casting lamps,
+    /// and the ambient light's occlusion, in place of shadow maps and screen shadows; on by default.
+    /// </summary>
+    public bool RayTracing { get; set; } = true;
 
     /// <summary>Whether the GPU sorts the lights into the light clusters each frame, else the CPU.</summary>
     public bool GpuLightClusters { get; set; } = true;
@@ -209,6 +220,8 @@ public sealed class Renderer : IDisposable
         _outlines.Dispose();
         _debugView.Dispose();
         _instancing.Dispose();
+        _shadowRays.Dispose();
+        _rayTracing.Dispose();
         _skinning.Dispose();
         _fog.Dispose();
         _lightCull.Dispose();
@@ -250,6 +263,7 @@ public sealed class Renderer : IDisposable
         context.Mood = Mood;
         context.LocalLights = LocalLights;
         context.GpuLightClusters = GpuLightClusters;
+        context.RayTracing = RayTracing && (Device.Features & GraphicsFeatures.RayQueries) != 0;
         context.MaxSkinWeights = Math.Clamp(MaxSkinWeights, 1, SkinningPass.MostWeights);
         context.FlatLook = FlatLook;
         context.Sky = Sky;
@@ -288,10 +302,13 @@ public sealed class Renderer : IDisposable
         }
 
         CullCasters(context);
+        CullTraced(context);
         _skinning.Prepare(context);
         GatherDraws(context);
         _skinning.AddDraws(context);
         _instancing.AddDraws(context);
+        _rayTracing.Prepare(context);
+        _shadowRays.Prepare(context);
         _transparent.Prepare(context);
         _lightCull.Prepare(context);
         _fog.Prepare(context);
@@ -306,11 +323,17 @@ public sealed class Renderer : IDisposable
         context.FrameBuffer = frame.BindlessIndex;
 
         _skinning.Execute(context);
+        _rayTracing.Execute(context);
         _lightCull.Execute(context);
         _instancing.Execute(context);
         _shadows.Execute(context);
         _geometry.Execute(context);
-        _screenShadows.Execute(context);
+        if (context.RayShadows == null)
+        {
+            _screenShadows.Execute(context);
+        }
+
+        _shadowRays.Execute(context);
         _fog.Execute(context);
         _lighting.Execute(context);
         _sky.Execute(context);
@@ -394,6 +417,59 @@ public sealed class Renderer : IDisposable
             {
                 int row = room[index];
                 use[row] = (byte)(use[row] | InShadow);
+            }
+        }
+    }
+
+    /// <summary>
+    /// While the frame traces rays, marks the rows rays may meet that neither the camera nor a shadow map sees: those within the
+    /// sun's shadow reach and those within the reach of a traced lamp.
+    /// </summary>
+    private static void CullTraced(RenderContext context)
+    {
+        if (!context.RayTracing)
+        {
+            return;
+        }
+
+        MeshInstances meshes = context.Scene.Meshes;
+        int count = meshes.Count;
+        ReadOnlySpan<float> x = new ReadOnlySpan<float>(meshes.BoundsX, 0, count);
+        ReadOnlySpan<float> y = new ReadOnlySpan<float>(meshes.BoundsY, 0, count);
+        ReadOnlySpan<float> z = new ReadOnlySpan<float>(meshes.BoundsZ, 0, count);
+        ReadOnlySpan<float> radius = new ReadOnlySpan<float>(meshes.BoundsRadius, 0, count);
+        MeshFlags[] flags = meshes.Flags;
+        byte[] use = context.RowUse;
+        if (context.HasSunReach)
+        {
+            // The caster rows' room past the last shadow view's run, which no view keeps.
+            Span<int> room = context.GetCasterRoom(count);
+            Frustum frustum = new Frustum(context.SunReach);
+            int found = frustum.CullSpheres(x, y, z, radius, room);
+            for (int index = 0; index < found; index++)
+            {
+                int row = room[index];
+                if ((flags[row] & MeshFlags.OutlineOnly) == 0)
+                {
+                    use[row] = (byte)(use[row] | InRays);
+                }
+            }
+        }
+
+        ReadOnlySpan<BoundingSphere> lights = context.LightSpheres;
+        for (int slot = 0; slot < context.RayShadowLampCount; slot++)
+        {
+            BoundingSphere reach = lights[(int)context.GetRayShadowLamp(slot)];
+            for (int row = 0; row < count; row++)
+            {
+                float dx = x[row] - reach.Center.X;
+                float dy = y[row] - reach.Center.Y;
+                float dz = z[row] - reach.Center.Z;
+                float touch = radius[row] + reach.Radius;
+                if ((dx * dx) + (dy * dy) + (dz * dz) <= touch * touch && (flags[row] & MeshFlags.OutlineOnly) == 0)
+                {
+                    use[row] = (byte)(use[row] | InRays);
+                }
             }
         }
     }

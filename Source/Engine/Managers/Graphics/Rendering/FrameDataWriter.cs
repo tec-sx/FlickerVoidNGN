@@ -2,6 +2,7 @@ using System;
 using System.Numerics;
 using System.Runtime.InteropServices;
 
+using Straylight.Engine.Managers.Graphics.AccelerationStructures;
 using Straylight.Engine.Managers.Graphics.Buffers;
 using Straylight.Engine.Managers.Graphics.Cameras;
 using Straylight.Engine.Managers.Graphics.Devices;
@@ -190,6 +191,15 @@ internal sealed class FrameDataWriter : IDisposable
         data.RayShadows = GpuLight.None;
         data.RayOcclusion = GpuLight.None;
         data.AccelerationStructure = BindlessIndex.None;
+        GpuTexture? rayShadows = context.RayShadows;
+        GpuTexture? rayOcclusion = context.RayOcclusion;
+        GpuAccelerationStructure? scene = context.AccelerationStructure;
+        if (rayShadows != null && rayOcclusion != null && scene != null)
+        {
+            data.RayShadows = rayShadows.BindlessIndex;
+            data.RayOcclusion = rayOcclusion.BindlessIndex;
+            data.AccelerationStructure = scene.BindlessIndex;
+        }
         data.AmbientOcclusion = mood.AmbientOcclusion;
         data.AmbientOcclusionRadius = mood.AmbientOcclusionRadius;
         data.ContactShadowLength = mood.ContactShadowLength;
@@ -358,7 +368,7 @@ internal sealed class FrameDataWriter : IDisposable
             record.Indices = buffers.IndicesIndex;
             record.Center = box.Center;
             record.Wholeness = ObjectDepth.Wholeness(box, viewDirection);
-            record.Padding = 0;
+            record.FirstIndex = (uint)list.FirstIndex[index];
         }
 
         return list.Count;

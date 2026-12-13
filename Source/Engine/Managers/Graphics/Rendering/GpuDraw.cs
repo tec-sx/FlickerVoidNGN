@@ -8,7 +8,8 @@ namespace Straylight.Engine.Managers.Graphics.Rendering;
 /// frame before, its positions then and now, its looks, its outline's colour (none when transparent), its flags, its indices for
 /// rays to find a hit triangle's corners, the centre of its box with how wholly it takes that depth for the depth tone, for a
 /// batch's part its copies' smallest and largest size as two halves, for a gathering of instanced skins its part's skin, its
-/// first copy and its morph moves (None for none), then its attributes stream and its part's first vertex. 240 bytes.
+/// first copy and its morph moves (None for none), then its attributes stream, its part's first vertex and its part's first index
+/// in the mesh's indices, which rays add to the triangle they hit. 240 bytes.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct GpuDraw
@@ -36,5 +37,5 @@ internal struct GpuDraw
     public uint Morphs;
     public uint Attributes;
     public uint FirstVertex;
-    public uint Padding;
+    public uint FirstIndex;
 }

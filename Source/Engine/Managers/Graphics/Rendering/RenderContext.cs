@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 
+using Straylight.Engine.Managers.Graphics.AccelerationStructures;
 using Straylight.Engine.Managers.Graphics.Buffers;
 using Straylight.Engine.Managers.Graphics.Cameras;
 using Straylight.Engine.Managers.Graphics.Commands;
@@ -29,6 +30,8 @@ public sealed class RenderContext
     private int _batchCount;
     private SkinnedCopyDraw[] _skinnedCopies = new SkinnedCopyDraw[16];
     private int _skinnedCopyCount;
+    private readonly uint[] _rayShadowLamps = new uint[ShadowRayPass.LampSlots];
+    private int _rayShadowLampCount;
     private int[] _casterRows = new int[256];
 
     internal RenderContext(MeshTable meshes, MaterialTable materials, TextureTable textures, ScreenTargets targets)
@@ -109,6 +112,29 @@ public sealed class RenderContext
 
     /// <summary>This frame's buffer of light clusters sorted on the GPU, or null when the CPU sorts them into the frame buffer.</summary>
     public GpuBuffer? LightClusterBuffer { get; internal set; }
+
+    /// <summary>Whether the frame traces rays: the renderer asks for it and the device has ray queries.</summary>
+    public bool RayTracing { get; internal set; }
+
+    /// <summary>
+    /// While the frame traces rays, where the sun's shadow reaches, as a view and projection: the rows within it are traced though
+    /// neither the camera nor a shadow map sees them.
+    /// </summary>
+    public Matrix4x4 SunReach { get; internal set; }
+    public bool HasSunReach { get; internal set; }
+
+    /// <summary>The scene as rays see it while the frame traces rays, else null.</summary>
+    public GpuAccelerationStructure? AccelerationStructure { get; internal set; }
+
+    /// <summary>The traced shadows of the sun and the lamps given a channel, and the traced occlusion, while the frame traces rays; else null.</summary>
+    public GpuTexture? RayShadows { get; internal set; }
+    public GpuTexture? RayOcclusion { get; internal set; }
+
+    /// <summary>How many lamps have a channel of the traced shadows this frame.</summary>
+    public int RayShadowLampCount
+    {
+        get { return _rayShadowLampCount; }
+    }
 
     /// <summary>The frame's joints, which skinning reads, and those of the frame before; null when nothing is posed.</summary>
     public GpuBuffer? Joints { get; internal set; }
@@ -325,6 +351,25 @@ public sealed class RenderContext
         return true;
     }
 
+    /// <summary>The place among the frame's lights of the lamp traced in the slot, or <see cref="GpuLight.None"/>.</summary>
+    internal uint GetRayShadowLamp(int slot)
+    {
+        if (slot >= _rayShadowLampCount)
+        {
+            return GpuLight.None;
+        }
+
+        return _rayShadowLamps[slot];
+    }
+
+    /// <summary>Gives the light at that place among the frame's lights the next lamp channel, and returns the channel.</summary>
+    internal uint AddRayShadowLamp(uint light)
+    {
+        _rayShadowLamps[_rayShadowLampCount] = light;
+        _rayShadowLampCount++;
+        return (uint)_rayShadowLampCount;
+    }
+
     internal void AddSkinnedCopies(in SkinnedCopyDraw copies)
     {
         if (_skinnedCopyCount == _skinnedCopies.Length)
@@ -352,6 +397,11 @@ public sealed class RenderContext
     {
         _batchCount = 0;
         _skinnedCopyCount = 0;
+        _rayShadowLampCount = 0;
+        HasSunReach = false;
+        AccelerationStructure = null;
+        RayShadows = null;
+        RayOcclusion = null;
         SkinDrawStart = 0;
         BatchDrawStart = 0;
         LightCount = 0;

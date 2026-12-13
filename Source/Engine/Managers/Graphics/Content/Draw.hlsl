@@ -14,8 +14,8 @@ static const uint FlagInstancedSkin = 32;
 // color, its MeshFlags, its indices, for a batch's part its copies' smallest and largest size as two halves, the centre of
 // its box with how wholly it takes that depth for the depth tone, and for a part's instanced skins its skin (the buffer, its
 // influences, method and most weights packed, and where a mixed part's blends start), its first copy and where its morph moves
-// start in the skin; then its attributes stream and the first of its part's vertices in the mesh's streams, which its skin's
-// vertices count from.
+// start in the skin; then its attributes stream, the first of its part's vertices in the mesh's streams, which its skin's
+// vertices count from, and the first of its part's indices, which a ray's hit triangle counts from.
 struct Draw
 {
     float4x4 World;
@@ -39,6 +39,7 @@ struct Draw
     uint Morphs;
     uint Attributes;
     uint FirstVertex;
+    uint FirstIndex;
 };
 
 static const uint DrawSize = 240;
@@ -79,6 +80,7 @@ Draw LoadDraw(FrameData frame, uint index)
     draw.Morphs = buffer.Load<uint>(offset + 224);
     draw.Attributes = buffer.Load<uint>(offset + 228);
     draw.FirstVertex = buffer.Load<uint>(offset + 232);
+    draw.FirstIndex = buffer.Load<uint>(offset + 236);
     return draw;
 }
 

@@ -3,6 +3,7 @@ using System.Numerics;
 
 using Straylight.Engine.Managers.Graphics.Cameras;
 using Straylight.Engine.Managers.Graphics.Commands;
+using Straylight.Engine.Managers.Graphics.Devices;
 using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Managers.Graphics.Rendering;
 using Straylight.Engine.Managers.Graphics.Scene;
@@ -14,8 +15,8 @@ namespace Straylight.Engine.Managers.Graphics.Tests.Rendering;
 
 /// <summary>
 /// Builds a renderer drawing into a 64 by 64 target, with a scene whose camera looks straight down from 10 units up, orthographic
-/// and 4 units across, so the 2 unit floor it can add fills the middle half of the picture. Disposing it fails the test on any
-/// error the device logged, validation's included.
+/// and 4 units across, so the 2 unit floor it can add fills the middle half of the picture; the renderer traces no rays unless a
+/// test asks it to. Disposing it fails the test on any error the device logged, validation's included.
 /// </summary>
 internal sealed class RendererTestsBuilder : IDisposable
 {
@@ -33,6 +34,7 @@ internal sealed class RendererTestsBuilder : IDisposable
     private GraphicsManager? _manager;
     private Renderer? _renderer;
     private GpuTexture? _target;
+    private CommandList? _commands;
 
     public RenderScene Scene { get; } = new RenderScene();
 
@@ -47,14 +49,39 @@ internal sealed class RendererTestsBuilder : IDisposable
     {
         _manager = _graphics.Build();
         _renderer = _manager.CreateRenderer(PixelFormat.Rgba8UNorm);
+        _renderer.RayTracing = false;
         TextureDescription description = new TextureDescription(Size, Size, PixelFormat.Rgba8UNorm, TextureUsage.RenderTarget | TextureUsage.CopySource);
         description.Name = "Renderer test target";
         _target = _manager.Device.CreateTexture(description);
+        _commands = _manager.Device.CreateCommandList();
         LightingMood mood = new LightingMood();
         mood.SunDirection = -Vector3.UnitY;
         _renderer.Mood = mood;
         AddCamera();
         return _renderer;
+    }
+
+    /// <summary>Has the renderer trace rays, skipping the test where the device has no ray queries.</summary>
+    public void TraceRays()
+    {
+        if ((_manager!.Device.Features & GraphicsFeatures.RayQueries) == 0)
+        {
+            Assert.Skip("The device has no ray queries.");
+        }
+
+        _renderer!.RayTracing = true;
+    }
+
+    /// <summary>Draws the scene that many times, as the traced shadows settle over frames, and returns the last frame's pixels.</summary>
+    public uint[] RenderFrames(int frames)
+    {
+        uint[] pixels = Render();
+        for (int frame = 1; frame < frames; frame++)
+        {
+            pixels = Render();
+        }
+
+        return pixels;
     }
 
     /// <summary>Points the scene's camera straight down at the floor from 10 units up.</summary>
@@ -167,10 +194,13 @@ internal sealed class RendererTestsBuilder : IDisposable
         return row;
     }
 
-    /// <summary>Draws the scene, waits for the GPU and reads the target back, a row after another from the top, as RGBA bytes packed in a uint.</summary>
+    /// <summary>
+    /// Draws the scene in the one command list every frame reuses, as a frame in flight does, waits for the GPU and reads the target
+    /// back, a row after another from the top, as RGBA bytes packed in a uint.
+    /// </summary>
     public uint[] Render()
     {
-        using CommandList commands = Graphics.Device.CreateCommandList();
+        CommandList commands = _commands!;
         commands.Begin();
         _renderer!.Render(commands, Scene, _target!);
         commands.End();
@@ -182,7 +212,7 @@ internal sealed class RendererTestsBuilder : IDisposable
     /// <summary>Draws the scene and returns the bytes the renderer allocated while recording it.</summary>
     public long MeasureRender()
     {
-        using CommandList commands = Graphics.Device.CreateCommandList();
+        CommandList commands = _commands!;
         commands.Begin();
         long before = GC.GetAllocatedBytesForCurrentThread();
         _renderer!.Render(commands, Scene, _target!);
@@ -215,6 +245,11 @@ internal sealed class RendererTestsBuilder : IDisposable
 
     public void Dispose()
     {
+        if (_commands != null)
+        {
+            _commands.Dispose();
+        }
+
         if (_target != null)
         {
             _target.Dispose();

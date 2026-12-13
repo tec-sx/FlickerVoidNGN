@@ -235,6 +235,20 @@ internal sealed class SkinningPass : IDisposable
         _copies.AddDraws(context);
     }
 
+    /// <summary>The positions the mesh of that id is drawn from this frame in its pose; false for a mesh not posed.</summary>
+    public bool TryGetPositions(int id, out GpuBuffer? positions)
+    {
+        positions = null;
+        PosedMesh? posed;
+        if (!_posed.TryGetValue(id, out posed) || !posed.Posed)
+        {
+            return false;
+        }
+
+        positions = posed.Positions[posed.Current];
+        return true;
+    }
+
     /// <summary>Releases the buffers of meshes no longer posed, then poses every queued part from the frame's joints.</summary>
     public void Execute(RenderContext context)
     {

@@ -168,6 +168,26 @@ public sealed class RendererSkinningTests : IDisposable
     }
 
     [Fact]
+    public void TracesWhatAPosedMeshHidesFromTheSunInItsPose()
+    {
+        Renderer renderer = _builder.Build();
+        _builder.TraceRays();
+        renderer.Mood.SunDirection = Vector3.Normalize(new Vector3(1, -1, 0));
+        MeshHandle floor = _builder.AddFloorMesh("Floor", false);
+        _builder.Place(floor, 1, Vector3.Zero);
+        int blocker = PlaceSkinnedFloor(2, new Vector3(0, 0.5f, 0), 1, 0.25f);
+
+        _builder.Scene.Meshes.Pose[blocker] = Pose(Vector3.Zero, true);
+        uint[] still = _builder.Render();
+        _builder.Scene.Meshes.Pose[blocker] = Pose(new Vector3(-4, 0, 0), true);
+        uint[] moved = _builder.Render();
+
+        renderer.Context.ShadowViewCount.Should().Be(0, "rays trace the sun's shadow, so no map is drawn");
+        RedAt(still, RightOfMiddle).Should().BeLessThan(RedAt(moved, RightOfMiddle) - 20, "rays meet the posed square before it moves");
+        RedAt(moved, HalfLeft).Should().BeLessThan(RedAt(still, HalfLeft) - 20, "posed a unit left, rays meet it there at once");
+    }
+
+    [Fact]
     public void MovesAPosedMeshsMotionWithItsPose()
     {
         Renderer renderer = _builder.Build();
