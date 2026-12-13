@@ -19,4 +19,10 @@ public enum MeshFlags : byte
 
     /// <summary>Drawn black and white.</summary>
     Greyed = 8,
+
+    /// <summary>
+    /// Skinned as it is drawn, its skinned parts in one instanced draw with every other mesh's of the same part, material, outline
+    /// and flags: for crowds, whose many poses would each take a skinning dispatch and buffers of their own.
+    /// </summary>
+    InstancedSkin = 32,
 }

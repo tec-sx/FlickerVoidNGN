@@ -12,6 +12,13 @@ public sealed class RenderStatistics
     /// <summary>The parts drawn into the view.</summary>
     public int Drawn;
 
+    /// <summary>The meshes drawn in a pose, and those of them skinned this frame, as their pose changed.</summary>
+    public int Posed;
+    public int Skinned;
+
+    /// <summary>The meshes whose skinned parts were drawn as instanced skins, posed as they are drawn.</summary>
+    public int InstancedSkins;
+
     /// <summary>The parts drawn into shadow tiles, once per tile.</summary>
     public int ShadowDrawn;
 
@@ -35,6 +42,9 @@ public sealed class RenderStatistics
         Meshes = 0;
         Visible = 0;
         Drawn = 0;
+        Posed = 0;
+        Skinned = 0;
+        InstancedSkins = 0;
         ShadowDrawn = 0;
         ShadowTilesDrawn = 0;
         ShadowTilesScrolled = 0;

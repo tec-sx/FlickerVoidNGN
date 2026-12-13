@@ -56,6 +56,13 @@ public sealed class ShaderLayoutTests
         Marshal.SizeOf<WeatherConstants>().Should().Be(64);
         Marshal.SizeOf<OutlineConstants>().Should().Be(8);
         Marshal.SizeOf<DebugViewConstants>().Should().Be(16);
+        Marshal.SizeOf<SkinningConstants>().Should().Be(64);
+    }
+
+    [Fact]
+    public void SkinnedCopiesAreTheSizeSkinnedCopyHlslReads()
+    {
+        Marshal.SizeOf<GpuSkinnedCopy>().Should().Be(GpuSkinnedCopy.Size).And.Be(120);
     }
 
     [Fact]

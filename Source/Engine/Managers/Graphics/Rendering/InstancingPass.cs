@@ -128,7 +128,7 @@ internal sealed class InstancingPass : IDisposable
     {
         DrawList draws = context.Draws;
         InstanceBatches batches = context.Scene.InstanceBatches;
-        context.MeshDrawCount = draws.Count;
+        context.BatchDrawStart = draws.Count;
         ReadOnlySpan<BatchDraw> frameBatches = context.Batches;
         for (int index = 0; index < frameBatches.Length; index++)
         {
@@ -282,6 +282,9 @@ internal sealed class InstancingPass : IDisposable
             draws.IndexCount[draw] = part.IndexCount;
             draws.InView[draw] = drawn && batch.InView;
             draws.Posed[draw] = false;
+            draws.Positions[draw] = buffers.PositionsIndex;
+            draws.PreviousPositions[draw] = buffers.PositionsIndex;
+            draws.Attributes[draw] = buffers.AttributesIndex;
             draws.Casts[draw] = casts && (flags & MaterialFlags.Transparent) == 0;
             draws.Batch[draw] = batchIndex;
             draws.Box[draw] = batch.Box;

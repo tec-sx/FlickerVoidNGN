@@ -36,6 +36,15 @@ public sealed class MeshInstances
     /// <summary>The colour of the line drawn around the mesh over whatever stands in front of it; a w of 0 draws none.</summary>
     public Vector4[] Outline = Array.Empty<Vector4>();
 
+    /// <summary>
+    /// The pose in the scene's <see cref="SkinPalette"/> that moves the mesh's skinned parts, whose ball must hold them in it; -1
+    /// draws them in their bind pose.
+    /// </summary>
+    public int[] Pose = Array.Empty<int>();
+
+    /// <summary>How the skinned parts blend their joints whatever each part says, as a <see cref="SkinMethod"/>; -1 keeps each part's own.</summary>
+    public sbyte[] Method = Array.Empty<sbyte>();
+
     /// <summary>The materials of all rows, one after another.</summary>
     public MaterialHandle[] Materials = Array.Empty<MaterialHandle>();
     public int MaterialTotal;
@@ -48,7 +57,7 @@ public sealed class MeshInstances
         }
     }
 
-    /// <summary>Adds a row with no flags, no outline, no materials and its level by size, and returns it so the caller can set the rest.</summary>
+    /// <summary>Adds a row with no flags, no outline, no materials, no pose and its level by size, and returns it so the caller can set the rest.</summary>
     public int Add(int id, in Matrix4x4 world, MeshHandle mesh, in BoundingSphere bounds)
     {
         int row = Count;
@@ -70,6 +79,8 @@ public sealed class MeshInstances
         Flags[row] = MeshFlags.None;
         Level[row] = -1;
         Outline[row] = Vector4.Zero;
+        Pose[row] = -1;
+        Method[row] = -1;
         Count = row + 1;
         return row;
     }
@@ -124,6 +135,8 @@ public sealed class MeshInstances
         TableArrays.Resize(ref Flags, rows);
         TableArrays.Resize(ref Level, rows);
         TableArrays.Resize(ref Outline, rows);
+        TableArrays.Resize(ref Pose, rows);
+        TableArrays.Resize(ref Method, rows);
         TableArrays.Resize(ref Materials, materials);
     }
 
@@ -142,6 +155,8 @@ public sealed class MeshInstances
         TableArrays.Copy(other.Flags, ref Flags, count);
         TableArrays.Copy(other.Level, ref Level, count);
         TableArrays.Copy(other.Outline, ref Outline, count);
+        TableArrays.Copy(other.Pose, ref Pose, count);
+        TableArrays.Copy(other.Method, ref Method, count);
         TableArrays.Copy(other.Materials, ref Materials, other.MaterialTotal);
         Count = count;
         MaterialTotal = other.MaterialTotal;

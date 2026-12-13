@@ -5,8 +5,9 @@ using System.Runtime.CompilerServices;
 namespace Straylight.Engine.Managers.Graphics.Rendering;
 
 /// <summary>
-/// Where each mesh stood and the level of detail it drew at in the frame before, by the id its row carries, so its motion and its
-/// level's margin carry over; a mesh not drawn in a frame is forgotten. Two open-addressed tables of ids, swapped each frame.
+/// Where each mesh stood, the level of detail it drew at and where its pose's joints lay in the frame before, by the id its row
+/// carries, so its motion and its level's margin carry over; a mesh not drawn in a frame is forgotten. Two open-addressed tables
+/// of ids, swapped each frame.
 /// </summary>
 internal sealed class MeshHistory
 {
@@ -44,6 +45,35 @@ internal sealed class MeshHistory
         int slot = _now.Insert(id);
         _now.World[slot] = world;
         _now.Level[slot] = (sbyte)level;
+        _now.PoseFrame[slot] = -1;
+    }
+
+    /// <summary>Keeps, after <see cref="Keep"/>, where the mesh's pose lies in the joints uploaded for the palette's frame given, in bytes.</summary>
+    public void KeepPose(int id, int frame, uint joints, uint scales, uint morphs)
+    {
+        int slot = _now.Find(id);
+        _now.PoseFrame[slot] = frame;
+        _now.Joints[slot] = joints;
+        _now.Scales[slot] = scales;
+        _now.Morphs[slot] = morphs;
+    }
+
+    /// <summary>Where the mesh's pose lay in the joints of the palette's frame just before the one given; false when it was not posed then.</summary>
+    public bool TryGetPoseBefore(int id, int frame, out uint joints, out uint scales, out uint morphs)
+    {
+        joints = JointBuffers.None;
+        scales = JointBuffers.None;
+        morphs = JointBuffers.None;
+        int slot = _before.Find(id);
+        if (slot < 0 || _before.PoseFrame[slot] != frame - 1)
+        {
+            return false;
+        }
+
+        joints = _before.Joints[slot];
+        scales = _before.Scales[slot];
+        morphs = _before.Morphs[slot];
+        return true;
     }
 
     private sealed class Table
@@ -52,6 +82,10 @@ internal sealed class MeshHistory
         public bool[] Used;
         public Matrix4x4[] World;
         public sbyte[] Level;
+        public int[] PoseFrame;
+        public uint[] Joints;
+        public uint[] Scales;
+        public uint[] Morphs;
         private int _mask;
         private int _count;
 
@@ -61,6 +95,10 @@ internal sealed class MeshHistory
             Used = new bool[capacity];
             World = new Matrix4x4[capacity];
             Level = new sbyte[capacity];
+            PoseFrame = new int[capacity];
+            Joints = new uint[capacity];
+            Scales = new uint[capacity];
+            Morphs = new uint[capacity];
             _mask = capacity - 1;
         }
 
@@ -75,6 +113,10 @@ internal sealed class MeshHistory
                 Used = new bool[wanted];
                 World = new Matrix4x4[wanted];
                 Level = new sbyte[wanted];
+                PoseFrame = new int[wanted];
+                Joints = new uint[wanted];
+                Scales = new uint[wanted];
+                Morphs = new uint[wanted];
                 _mask = wanted - 1;
             }
             else
@@ -131,11 +173,19 @@ internal sealed class MeshHistory
             bool[] used = Used;
             Matrix4x4[] world = World;
             sbyte[] level = Level;
+            int[] poseFrame = PoseFrame;
+            uint[] joints = Joints;
+            uint[] scales = Scales;
+            uint[] morphs = Morphs;
             int size = Ids.Length * 2;
             Ids = new int[size];
             Used = new bool[size];
             World = new Matrix4x4[size];
             Level = new sbyte[size];
+            PoseFrame = new int[size];
+            Joints = new uint[size];
+            Scales = new uint[size];
+            Morphs = new uint[size];
             _mask = size - 1;
             _count = 0;
             for (int old = 0; old < ids.Length; old++)
@@ -148,6 +198,10 @@ internal sealed class MeshHistory
                 int slot = Insert(ids[old]);
                 World[slot] = world[old];
                 Level[slot] = level[old];
+                PoseFrame[slot] = poseFrame[old];
+                Joints[slot] = joints[old];
+                Scales[slot] = scales[old];
+                Morphs[slot] = morphs[old];
             }
         }
 

@@ -228,10 +228,19 @@ internal sealed class ShadowPass : IDisposable
             }
         }
 
+        // Instanced skins move with their poses, so they are drawn every frame, as posed rows are.
+        for (int draw = context.SkinDrawStart; draw < context.BatchDrawStart; draw++)
+        {
+            if (draws.Casts[draw])
+            {
+                posed = posed || frustum.Intersects(draws.Box[draw]);
+            }
+        }
+
         // Batches are still: their copies move only when their owner rewrites them, which moves their version on.
         InstanceBatches batches = context.Scene.InstanceBatches;
         ReadOnlySpan<BatchDraw> frameBatches = context.Batches;
-        for (int draw = context.MeshDrawCount; draw < draws.Count; draw++)
+        for (int draw = context.BatchDrawStart; draw < draws.Count; draw++)
         {
             if (!draws.Casts[draw] || !frustum.Intersects(draws.Box[draw]))
             {
@@ -459,7 +468,6 @@ internal sealed class ShadowPass : IDisposable
         CommandList commands = context.Commands;
         DrawList draws = context.Draws;
         MeshInstances meshes = context.Scene.Meshes;
-        MeshTable meshTable = context.Meshes;
         RenderStatistics statistics = context.Statistics;
         ReadOnlySpan<int> rows = context.CasterRows.Slice(view.FirstCaster, view.CasterCount);
         int[] firstDraw = context.RowFirstDraw;
@@ -502,14 +510,13 @@ internal sealed class ShadowPass : IDisposable
                     boundIndices = indices;
                 }
 
-                ref readonly MeshBuffers buffers = ref meshTable.GetBuffers(draws.Mesh[draw]);
                 ShadowConstants constants = new ShadowConstants();
                 constants.WorldViewProjection = meshes.World[row] * view.ViewProjection;
-                constants.Vertices = buffers.PositionsIndex;
+                constants.Vertices = draws.Positions[draw];
                 constants.Frame = context.FrameBuffer;
                 constants.Draw = (uint)draw;
                 constants.Copies = GpuLight.None;
-                constants.Attributes = buffers.AttributesIndex;
+                constants.Attributes = draws.Attributes[draw];
                 commands.PushConstants(constants);
                 commands.DrawIndexed(draws.IndexCount[draw], 1, draws.FirstIndex[draw]);
             }
@@ -517,12 +524,13 @@ internal sealed class ShadowPass : IDisposable
 
         if (posed)
         {
+            DrawSkinnedCasters(context, view, frustum, ref current, ref boundIndices);
             return;
         }
 
         // A batch's shadow draws every copy, placed by the vertex shader, as the view's cull kept only those the camera sees.
         ReadOnlySpan<BatchDraw> batches = context.Batches;
-        for (int draw = context.MeshDrawCount; draw < draws.Count; draw++)
+        for (int draw = context.BatchDrawStart; draw < draws.Count; draw++)
         {
             GpuBuffer? indices = draws.Indices[draw];
             if (!draws.Casts[draw] || indices == null || !frustum.Intersects(draws.Box[draw]))
@@ -550,16 +558,61 @@ internal sealed class ShadowPass : IDisposable
             }
 
             BatchDraw batch = batches[draws.Batch[draw]];
-            ref readonly MeshBuffers buffers = ref meshTable.GetBuffers(draws.Mesh[draw]);
             ShadowConstants constants = new ShadowConstants();
             constants.WorldViewProjection = view.ViewProjection;
-            constants.Vertices = buffers.PositionsIndex;
+            constants.Vertices = draws.Positions[draw];
             constants.Frame = context.FrameBuffer;
             constants.Draw = (uint)draw;
             constants.Copies = batch.Copies.BindlessIndex;
-            constants.Attributes = buffers.AttributesIndex;
+            constants.Attributes = draws.Attributes[draw];
             commands.PushConstants(constants);
             commands.DrawIndexed(draws.IndexCount[draw], batch.CopyCount, draws.FirstIndex[draw]);
+        }
+    }
+
+    /// <summary>Draws every copy of the instanced skins in the frustum, each posed by the vertex shader, as shadows see past the view.</summary>
+    private void DrawSkinnedCasters(RenderContext context, in ShadowView view, in Frustum frustum, ref GpuPipeline? current, ref GpuBuffer? boundIndices)
+    {
+        CommandList commands = context.Commands;
+        DrawList draws = context.Draws;
+        ReadOnlySpan<SkinnedCopyDraw> skinned = context.SkinnedCopies;
+        for (int index = 0; index < skinned.Length; index++)
+        {
+            int draw = context.SkinDrawStart + index;
+            GpuBuffer? indices = draws.Indices[draw];
+            if (!draws.Casts[draw] || indices == null || !frustum.Intersects(draws.Box[draw]))
+            {
+                continue;
+            }
+
+            context.Statistics.ShadowDrawn++;
+            GpuPipeline pipeline = _solid;
+            if ((draws.MaterialFlags[draw] & MaterialFlags.Cutout) != 0)
+            {
+                pipeline = _cutout;
+            }
+
+            if (!ReferenceEquals(pipeline, current))
+            {
+                commands.SetPipeline(pipeline);
+                current = pipeline;
+            }
+
+            if (!ReferenceEquals(indices, boundIndices))
+            {
+                commands.SetIndexBuffer(indices, IndexFormat.UInt32);
+                boundIndices = indices;
+            }
+
+            ShadowConstants constants = new ShadowConstants();
+            constants.WorldViewProjection = view.ViewProjection;
+            constants.Vertices = draws.Positions[draw];
+            constants.Frame = context.FrameBuffer;
+            constants.Draw = (uint)draw;
+            constants.Copies = skinned[index].Copies.BindlessIndex;
+            constants.Attributes = draws.Attributes[draw];
+            commands.PushConstants(constants);
+            commands.DrawIndexed(draws.IndexCount[draw], skinned[index].Count, draws.FirstIndex[draw]);
         }
     }
 

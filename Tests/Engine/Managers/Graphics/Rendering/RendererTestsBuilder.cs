@@ -6,6 +6,7 @@ using Straylight.Engine.Managers.Graphics.Commands;
 using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Managers.Graphics.Rendering;
 using Straylight.Engine.Managers.Graphics.Scene;
+using Straylight.Engine.Managers.Graphics.Tests.Meshes;
 using Straylight.Engine.Managers.Graphics.Textures;
 using Straylight.Engine.Services.SLMath;
 
@@ -115,6 +116,20 @@ internal sealed class RendererTestsBuilder : IDisposable
         }
 
         return Graphics.Meshes.Add(name, data);
+    }
+
+    /// <summary>Adds the 2 unit floor, facing up, to the model as a part of its own, and returns the part.</summary>
+    public static ModelFileWriter.Part AddFloor(ModelFileWriter model)
+    {
+        return model.Add(FloorCorners, FloorIndices);
+    }
+
+    /// <summary>Writes the model as its built file and loads it into the mesh table.</summary>
+    public MeshHandle LoadModel(string name, ModelFileWriter model)
+    {
+        byte[] bytes = model.Write();
+        _graphics.Files.Add(name + ".fvmodel", bytes);
+        return Graphics.Meshes.Load(name + ".glb");
     }
 
     /// <summary>Places the mesh in the scene with its table's bounds, and returns its row.</summary>

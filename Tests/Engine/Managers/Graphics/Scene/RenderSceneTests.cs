@@ -40,6 +40,8 @@ public sealed class RenderSceneTests
         meshes.Mesh[row].Should().Be(Crate);
         meshes.Level[row].Should().Be(-1);
         meshes.Outline[row].W.Should().Be(0);
+        meshes.Pose[row].Should().Be(-1, "a row draws in its bind pose until it names a pose");
+        meshes.Method[row].Should().Be((sbyte)-1);
         meshes.GetMaterial(row, 0).Should().Be(Wood);
         meshes.GetMaterial(row, 1).Should().Be(Brass);
         meshes.GetMaterial(row, 2).IsNone.Should().BeTrue("a part beyond the row's materials draws with the default");

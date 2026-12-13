@@ -141,6 +141,16 @@ internal sealed class GeometryPass : IDisposable
                 continue;
             }
 
+            // A part's instanced skins: the copies the camera sees, which lie first.
+            SkinnedCopyDraw skinned;
+            if (context.TryGetSkinnedCopies(draw, out skinned))
+            {
+                constants.Copies = skinned.Copies.BindlessIndex;
+                commands.PushConstants(constants);
+                commands.DrawIndexed(draws.IndexCount[draw], skinned.InView, draws.FirstIndex[draw]);
+                continue;
+            }
+
             commands.PushConstants(constants);
             commands.DrawIndexed(draws.IndexCount[draw], 1, draws.FirstIndex[draw]);
         }

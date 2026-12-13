@@ -99,6 +99,15 @@ internal sealed class OutlinePass : IDisposable
             }
         }
 
+        ReadOnlySpan<SkinnedCopyDraw> skinned = context.SkinnedCopies;
+        for (int index = 0; index < skinned.Length; index++)
+        {
+            if (skinned[index].InView > 0 && skinned[index].Outline.W > 0)
+            {
+                return true;
+            }
+        }
+
         return false;
     }
 
@@ -113,7 +122,25 @@ internal sealed class OutlinePass : IDisposable
         {
             int row = draws.Row[draw];
             GpuBuffer? indices = draws.Indices[draw];
-            if (row < 0 || !draws.InView[draw] || outlines[row].W <= 0 || indices == null)
+            if (!draws.InView[draw] || indices == null)
+            {
+                continue;
+            }
+
+            SceneConstants constants = new SceneConstants(context.FrameBuffer, (uint)draw);
+            int instances = 1;
+            SkinnedCopyDraw skinned;
+            if (context.TryGetSkinnedCopies(draw, out skinned))
+            {
+                if (skinned.Outline.W <= 0)
+                {
+                    continue;
+                }
+
+                constants.Copies = skinned.Copies.BindlessIndex;
+                instances = skinned.InView;
+            }
+            else if (row < 0 || outlines[row].W <= 0)
             {
                 continue;
             }
@@ -124,9 +151,8 @@ internal sealed class OutlinePass : IDisposable
                 boundIndices = indices;
             }
 
-            SceneConstants constants = new SceneConstants(context.FrameBuffer, (uint)draw);
             commands.PushConstants(constants);
-            commands.DrawIndexed(draws.IndexCount[draw], 1, draws.FirstIndex[draw]);
+            commands.DrawIndexed(draws.IndexCount[draw], instances, draws.FirstIndex[draw]);
         }
     }
 

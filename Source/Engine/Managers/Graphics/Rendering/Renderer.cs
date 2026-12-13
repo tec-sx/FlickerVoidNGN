@@ -59,6 +59,7 @@ public sealed class Renderer : IDisposable
     private readonly WeatherPass _weather;
     private readonly OutlinePass _outlines;
     private readonly DebugViewPass _debugView;
+    private readonly SkinningPass _skinning;
     private readonly InstancingPass _instancing;
     private readonly LightCullPass _lightCull;
     private readonly TransparentPass _transparent;
@@ -101,6 +102,7 @@ public sealed class Renderer : IDisposable
         _weather = new WeatherPass(device, shaders);
         _outlines = new OutlinePass(device, shaders, colorFormat);
         _debugView = new DebugViewPass(device, shaders, colorFormat);
+        _skinning = new SkinningPass(device, shaders, meshes, _history, framesInFlight);
         _instancing = new InstancingPass(device, shaders, meshes, materials, framesInFlight);
         _lightCull = new LightCullPass(device, shaders, framesInFlight);
         _transparent = new TransparentPass(device, shaders, resources, materials);
@@ -119,6 +121,9 @@ public sealed class Renderer : IDisposable
 
     /// <summary>How far the line drawn round an outlined mesh reaches from its silhouette, in output pixels.</summary>
     public int OutlineWidth { get; set; } = 2;
+
+    /// <summary>The most joints that move a skinned vertex, 1 to 8; a skin made with more uses its strongest, and far levels half as many a level.</summary>
+    public int MaxSkinWeights { get; set; } = SkinningPass.MostWeights;
 
     /// <summary>Whether the GPU sorts the lights into the light clusters each frame, else the CPU.</summary>
     public bool GpuLightClusters { get; set; } = true;
@@ -204,6 +209,7 @@ public sealed class Renderer : IDisposable
         _outlines.Dispose();
         _debugView.Dispose();
         _instancing.Dispose();
+        _skinning.Dispose();
         _fog.Dispose();
         _lightCull.Dispose();
         _transparent.Dispose();
@@ -244,6 +250,7 @@ public sealed class Renderer : IDisposable
         context.Mood = Mood;
         context.LocalLights = LocalLights;
         context.GpuLightClusters = GpuLightClusters;
+        context.MaxSkinWeights = Math.Clamp(MaxSkinWeights, 1, SkinningPass.MostWeights);
         context.FlatLook = FlatLook;
         context.Sky = Sky;
         context.DepthFade = new DepthFade();
@@ -281,7 +288,9 @@ public sealed class Renderer : IDisposable
         }
 
         CullCasters(context);
+        _skinning.Prepare(context);
         GatherDraws(context);
+        _skinning.AddDraws(context);
         _instancing.AddDraws(context);
         _transparent.Prepare(context);
         _lightCull.Prepare(context);
@@ -296,6 +305,7 @@ public sealed class Renderer : IDisposable
         GpuBuffer frame = _frameData.Write(context);
         context.FrameBuffer = frame.BindlessIndex;
 
+        _skinning.Execute(context);
         _lightCull.Execute(context);
         _instancing.Execute(context);
         _shadows.Execute(context);
@@ -390,8 +400,8 @@ public sealed class Renderer : IDisposable
 
     /// <summary>
     /// Lists the parts of every row the camera or a shadow sees, in row order: picks each row's level of detail (its own, or by its
-    /// size on screen within the margin of the level it drew at before), notes where it stood the frame before, and places each
-    /// part's box in the world.
+    /// size on screen within the margin of the level it drew at before), notes where it stood the frame before, poses the skinned
+    /// parts of a row that names a pose (or gathers them into the frame's instanced skins), and places each part's box in the world.
     /// </summary>
     private void GatherDraws(RenderContext context)
     {
@@ -405,12 +415,18 @@ public sealed class Renderer : IDisposable
         DrawList draws = context.Draws;
         bool resets = context.ResetsHistory;
         _history.Begin(count);
+        int[] poses = meshes.Pose;
         for (int row = 0; row < count; row++)
         {
             firstDraw[row] = draws.Count;
             drawCount[row] = 0;
             if (use[row] == 0)
             {
+                if (poses[row] >= 0)
+                {
+                    _skinning.Keep(meshes.Id[row]);
+                }
+
                 continue;
             }
 
@@ -450,11 +466,39 @@ public sealed class Renderer : IDisposable
             ReadOnlySpan<Bounds> boxes = _meshes.GetPartBoxes(mesh);
             ReadOnlySpan<int> levelParts = _meshes.GetLevelParts(mesh, level);
             ref readonly MeshBuffers buffers = ref _meshes.GetBuffers(mesh);
+            PosedVertices posedVertices = new PosedVertices();
+            bool posed = false;
+            bool instanced = false;
+            if (poses[row] >= 0 && (meshes.Flags[row] & MeshFlags.InstancedSkin) != 0)
+            {
+                instanced = _skinning.TryAddCopies(context, row, mesh, level, inView, world, before);
+            }
+
+            if (poses[row] >= 0 && !instanced)
+            {
+                posed = _skinning.TryPose(context, row, mesh, level, inView, out posedVertices);
+            }
+
+            ReadOnlySpan<PartSkin> skins = _meshes.GetSkins(mesh);
+            Bounds reach = Bounds.Empty;
+            if (posed)
+            {
+                // A pose may carry a part past its own box, so its box is the one round the row's ball, which holds the pose.
+                Vector3 center = new Vector3(meshes.BoundsX[row], meshes.BoundsY[row], meshes.BoundsZ[row]);
+                Vector3 radius = new Vector3(meshes.BoundsRadius[row]);
+                reach = new Bounds(center - radius, center + radius);
+            }
             for (int at = 0; at < levelParts.Length; at++)
             {
                 int partNumber = levelParts[at];
                 MeshPart part = parts[partNumber];
                 if (part.IndexCount == 0)
+                {
+                    continue;
+                }
+
+                bool partSkinned = partNumber < skins.Length && skins[partNumber].IsSkinned;
+                if (instanced && partSkinned)
                 {
                     continue;
                 }
@@ -467,9 +511,23 @@ public sealed class Renderer : IDisposable
                 draws.FirstIndex[draw] = part.FirstIndex;
                 draws.IndexCount[draw] = part.IndexCount;
                 draws.InView[draw] = inView;
-                draws.Posed[draw] = false;
                 draws.Casts[draw] = (draws.MaterialFlags[draw] & MaterialFlags.Transparent) == 0 && (meshes.Flags[row] & MeshFlags.OutlineOnly) == 0;
-                draws.Box[draw] = boxes[partNumber].Transform(world);
+                bool partPosed = posed && partSkinned;
+                draws.Posed[draw] = partPosed;
+                if (partPosed)
+                {
+                    draws.Positions[draw] = posedVertices.Positions;
+                    draws.PreviousPositions[draw] = posedVertices.PreviousPositions;
+                    draws.Attributes[draw] = posedVertices.Attributes;
+                    draws.Box[draw] = reach;
+                }
+                else
+                {
+                    draws.Positions[draw] = buffers.PositionsIndex;
+                    draws.PreviousPositions[draw] = buffers.PositionsIndex;
+                    draws.Attributes[draw] = buffers.AttributesIndex;
+                    draws.Box[draw] = boxes[partNumber].Transform(world);
+                }
             }
 
             drawCount[row] = draws.Count - firstDraw[row];

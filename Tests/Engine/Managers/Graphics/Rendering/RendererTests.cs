@@ -547,16 +547,16 @@ public sealed class RendererTests : IDisposable
         _builder.Scene.InstanceBatches.StandInDistance[row] = 5;
 
         _builder.Render();
-        MeshHandle near = renderer.Context.Draws.Mesh[renderer.Context.MeshDrawCount];
+        MeshHandle near = renderer.Context.Draws.Mesh[renderer.Context.BatchDrawStart];
         renderer.Focus = new Vector3(0, 0, 20);
         _builder.Render();
-        MeshHandle far = renderer.Context.Draws.Mesh[renderer.Context.MeshDrawCount];
+        MeshHandle far = renderer.Context.Draws.Mesh[renderer.Context.BatchDrawStart];
 
         (near == coarse).Should().BeTrue("the camera is 10 units from the batch, past its stand-in distance");
         (far == coarse).Should().BeTrue();
         renderer.Focus = Vector3.Zero;
         _builder.Render();
-        MeshHandle close = renderer.Context.Draws.Mesh[renderer.Context.MeshDrawCount];
+        MeshHandle close = renderer.Context.Draws.Mesh[renderer.Context.BatchDrawStart];
         (close == floor).Should().BeTrue("the focus stands inside the batch's box");
     }
 

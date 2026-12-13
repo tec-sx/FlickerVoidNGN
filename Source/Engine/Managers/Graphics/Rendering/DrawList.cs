@@ -39,6 +39,14 @@ public sealed class DrawList
     /// <summary>Whether a pose moves the part, so what is drawn of it, such as its shadow, is drawn anew every frame.</summary>
     public bool[] Posed = Array.Empty<bool>();
 
+    /// <summary>
+    /// Where the draw reads its vertices, by bindless index: its positions now and the frame before, and its attributes; a posed
+    /// part's are its pose's, the rest its mesh's own.
+    /// </summary>
+    public uint[] Positions = Array.Empty<uint>();
+    public uint[] PreviousPositions = Array.Empty<uint>();
+    public uint[] Attributes = Array.Empty<uint>();
+
     /// <summary>Whether the part is drawn into shadows.</summary>
     public bool[] Casts = Array.Empty<bool>();
 
@@ -92,6 +100,9 @@ public sealed class DrawList
         Array.Resize(ref IndexCount, capacity);
         Array.Resize(ref InView, capacity);
         Array.Resize(ref Posed, capacity);
+        Array.Resize(ref Positions, capacity);
+        Array.Resize(ref PreviousPositions, capacity);
+        Array.Resize(ref Attributes, capacity);
         Array.Resize(ref Box, capacity);
     }
 }

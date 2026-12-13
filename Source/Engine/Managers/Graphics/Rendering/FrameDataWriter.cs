@@ -198,6 +198,17 @@ internal sealed class FrameDataWriter : IDisposable
         data.ReflectionIntensity = mood.ReflectionIntensity;
         data.Joints = GpuLight.None;
         data.PreviousJoints = GpuLight.None;
+        GpuBuffer? joints = context.Joints;
+        GpuBuffer? previousJoints = context.PreviousJoints;
+        if (joints != null)
+        {
+            data.Joints = joints.BindlessIndex;
+        }
+
+        if (previousJoints != null)
+        {
+            data.PreviousJoints = previousJoints.BindlessIndex;
+        }
     }
 
     private static void WriteAir(ref FrameData data, RenderContext context)
@@ -281,7 +292,34 @@ internal sealed class FrameDataWriter : IDisposable
             record.Scales = 0;
             uint flags = 0;
             int batchIndex = list.Batch[index];
-            if (batchIndex >= 0)
+            record.Skin = GpuLight.None;
+            record.SkinShape = 0;
+            record.BlendsOffset = 0;
+            record.FirstCopy = 0;
+            record.Morphs = GpuLight.None;
+            SkinnedCopyDraw skinned;
+            if (context.TryGetSkinnedCopies(index, out skinned))
+            {
+                // Each copy places the part's own box, as for a batch; the vertex shader poses the part by the copy's joints.
+                ReadOnlySpan<Bounds> partBoxes = meshTable.GetPartBoxes(mesh);
+                ReadOnlySpan<PartSkin> skins = meshTable.GetSkins(mesh);
+                ref readonly PartSkin skin = ref skins[partNumber];
+                box = partBoxes[partNumber];
+                record.World = Matrix4x4.Identity;
+                record.PreviousWorld = Matrix4x4.Identity;
+                flags = (uint)skinned.Flags;
+                if (skinned.Outline.W > 0)
+                {
+                    record.OutlineColor = new Vector4(skinned.Outline.X, skinned.Outline.Y, skinned.Outline.Z, 1);
+                }
+
+                record.Skin = skin.Buffer!.BindlessIndex;
+                record.SkinShape = (uint)skin.Influences | ((uint)skin.Method << 8) | ((uint)skinned.MaxWeights << 16);
+                record.BlendsOffset = skin.BlendsOffset;
+                record.FirstCopy = (uint)skinned.First;
+                record.Morphs = skin.MorphsOffset;
+            }
+            else if (batchIndex >= 0)
             {
                 // Each copy places the part's own box, so its centre stays the mesh's and the shader moves it.
                 BatchDraw batch = batches[batchIndex];
@@ -304,9 +342,9 @@ internal sealed class FrameDataWriter : IDisposable
                 }
             }
 
-            record.Vertices = buffers.PositionsIndex;
-            record.PreviousVertices = buffers.PositionsIndex;
-            record.Attributes = buffers.AttributesIndex;
+            record.Vertices = list.Positions[index];
+            record.PreviousVertices = list.PreviousPositions[index];
+            record.Attributes = list.Attributes[index];
             record.FirstVertex = (uint)part.FirstVertex;
             record.Texture = white;
             if (!part.Texture.IsNone)
@@ -320,11 +358,6 @@ internal sealed class FrameDataWriter : IDisposable
             record.Indices = buffers.IndicesIndex;
             record.Center = box.Center;
             record.Wholeness = ObjectDepth.Wholeness(box, viewDirection);
-            record.Skin = GpuLight.None;
-            record.SkinShape = 0;
-            record.BlendsOffset = 0;
-            record.FirstCopy = 0;
-            record.Morphs = GpuLight.None;
             record.Padding = 0;
         }
 

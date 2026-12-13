@@ -50,9 +50,15 @@ internal sealed class TransparentPass : IDisposable
                 continue;
             }
 
-            // Batches' copies are never glass.
+            // Batches' copies are never glass; instanced skins may be, drawn in view or not by their gathering.
             int row = draws.Row[draw];
-            if (row < 0 || (meshFlags[row] & Unseen) != 0 || draws.Master[draw] == MaterialTable.NoMaster || draws.Indices[draw] == null)
+            bool skinned = draw >= context.SkinDrawStart && draw < context.BatchDrawStart;
+            if ((row < 0 && !skinned) || draws.Master[draw] == MaterialTable.NoMaster || draws.Indices[draw] == null)
+            {
+                continue;
+            }
+
+            if (row >= 0 && (meshFlags[row] & Unseen) != 0)
             {
                 continue;
             }
@@ -125,8 +131,16 @@ internal sealed class TransparentPass : IDisposable
 
             context.Statistics.Drawn++;
             SceneConstants constants = new SceneConstants(context.FrameBuffer, (uint)draw);
+            int instances = 1;
+            SkinnedCopyDraw skinned;
+            if (context.TryGetSkinnedCopies(draw, out skinned))
+            {
+                constants.Copies = skinned.Copies.BindlessIndex;
+                instances = skinned.InView;
+            }
+
             commands.PushConstants(constants);
-            commands.DrawIndexed(draws.IndexCount[draw], 1, draws.FirstIndex[draw]);
+            commands.DrawIndexed(draws.IndexCount[draw], instances, draws.FirstIndex[draw]);
         }
 
         commands.EndRendering();

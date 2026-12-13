@@ -17,6 +17,9 @@ public sealed class RenderScene
     public readonly FogVolumes FogVolumes = new FogVolumes();
     public readonly InstanceBatches InstanceBatches = new InstanceBatches();
 
+    /// <summary>The poses the mesh rows name; begun each frame by whatever animates, never by <see cref="Clear"/>.</summary>
+    public readonly SkinPalette Skins = new SkinPalette();
+
     /// <summary>The cameras the scene names, the first drawn when the renderer is given none.</summary>
     public CameraSetup[] Cameras = new CameraSetup[4];
     public int CameraCount;
@@ -45,7 +48,7 @@ public sealed class RenderScene
         CameraCount = index + 1;
     }
 
-    /// <summary>Sets every count to 0; no memory is given back.</summary>
+    /// <summary>Sets every count to 0 but the poses'; no memory is given back.</summary>
     public void Clear()
     {
         Meshes.Clear();
@@ -69,6 +72,7 @@ public sealed class RenderScene
         SpotLights.CopyFrom(other.SpotLights);
         FogVolumes.CopyFrom(other.FogVolumes);
         InstanceBatches.CopyFrom(other.InstanceBatches);
+        Skins.CopyFrom(other.Skins);
         TableArrays.Copy(other.Cameras, ref Cameras, other.CameraCount);
         CameraCount = other.CameraCount;
         HasFocus = other.HasFocus;

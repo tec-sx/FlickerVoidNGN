@@ -27,6 +27,8 @@ public sealed class RenderContext
     private GpuShadow[] _shadows = new GpuShadow[16];
     private BatchDraw[] _batches = new BatchDraw[16];
     private int _batchCount;
+    private SkinnedCopyDraw[] _skinnedCopies = new SkinnedCopyDraw[16];
+    private int _skinnedCopyCount;
     private int[] _casterRows = new int[256];
 
     internal RenderContext(MeshTable meshes, MaterialTable materials, TextureTable textures, ScreenTargets targets)
@@ -107,6 +109,13 @@ public sealed class RenderContext
 
     /// <summary>This frame's buffer of light clusters sorted on the GPU, or null when the CPU sorts them into the frame buffer.</summary>
     public GpuBuffer? LightClusterBuffer { get; internal set; }
+
+    /// <summary>The frame's joints, which skinning reads, and those of the frame before; null when nothing is posed.</summary>
+    public GpuBuffer? Joints { get; internal set; }
+    public GpuBuffer? PreviousJoints { get; internal set; }
+
+    /// <summary>The most joints that move a skinned vertex, 1 to 8; a skin made with more uses its strongest.</summary>
+    public int MaxSkinWeights { get; internal set; } = SkinningPass.MostWeights;
 
     /// <summary>The lit fog integrated front to back, while the mood or a fog volume has fog, which the lighting pass reads; else null.</summary>
     public GpuBuffer? FogVolume { get; internal set; }
@@ -288,8 +297,44 @@ public sealed class RenderContext
         get { return new ReadOnlySpan<BatchDraw>(_batches, 0, _batchCount); }
     }
 
-    /// <summary>How many of the draws are the meshes'; the batches' follow them.</summary>
-    public int MeshDrawCount { get; internal set; }
+    /// <summary>The draws of instanced skins this frame, the draws from <see cref="SkinDrawStart"/> on in order.</summary>
+    internal ReadOnlySpan<SkinnedCopyDraw> SkinnedCopies
+    {
+        get { return new ReadOnlySpan<SkinnedCopyDraw>(_skinnedCopies, 0, _skinnedCopyCount); }
+    }
+
+    /// <summary>
+    /// How many of the draws are the mesh rows'; the instanced skins' follow them, then from <see cref="BatchDrawStart"/> the
+    /// instance batches'.
+    /// </summary>
+    public int SkinDrawStart { get; internal set; }
+
+    public int BatchDrawStart { get; internal set; }
+
+    /// <summary>The instanced skins the draw draws; false for a draw of anything else.</summary>
+    internal bool TryGetSkinnedCopies(int draw, out SkinnedCopyDraw copies)
+    {
+        int index = draw - SkinDrawStart;
+        if (draw < SkinDrawStart || draw >= BatchDrawStart)
+        {
+            copies = new SkinnedCopyDraw();
+            return false;
+        }
+
+        copies = _skinnedCopies[index];
+        return true;
+    }
+
+    internal void AddSkinnedCopies(in SkinnedCopyDraw copies)
+    {
+        if (_skinnedCopyCount == _skinnedCopies.Length)
+        {
+            Array.Resize(ref _skinnedCopies, _skinnedCopyCount * 2);
+        }
+
+        _skinnedCopies[_skinnedCopyCount] = copies;
+        _skinnedCopyCount++;
+    }
 
     internal void AddBatch(in BatchDraw batch)
     {
@@ -306,7 +351,9 @@ public sealed class RenderContext
     internal void Reset()
     {
         _batchCount = 0;
-        MeshDrawCount = 0;
+        _skinnedCopyCount = 0;
+        SkinDrawStart = 0;
+        BatchDrawStart = 0;
         LightCount = 0;
         VisibleCount = 0;
         ShadowViewCount = 0;
