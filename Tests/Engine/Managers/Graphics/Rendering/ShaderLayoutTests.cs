@@ -49,6 +49,14 @@ public sealed class ShaderLayoutTests
         Marshal.SizeOf<PostConstants>().Should().Be(124);
         Marshal.SizeOf<BloomConstants>().Should().Be(32);
         Marshal.SizeOf<SkyConstants>().Should().Be(72);
+        Marshal.SizeOf<ShadowConstants>().Should().Be(84);
+        Marshal.SizeOf<DepthFadeConstants>().Should().Be(40);
+    }
+
+    [Fact]
+    public void AShadowIsTheSizeShadowHlslReads()
+    {
+        Marshal.SizeOf<GpuShadow>().Should().Be(GpuShadow.Size).And.Be(96);
     }
 
     [Fact]

@@ -266,6 +266,48 @@ public sealed class RendererTests : IDisposable
     }
 
     [Fact]
+    public void MeltsWhatLiesBeyondTheHazesStartIntoItsColour()
+    {
+        Renderer renderer = _builder.Build();
+        MeshHandle floor = _builder.AddFloorMesh("Floor", false);
+        _builder.Place(floor, 1, Vector3.Zero);
+
+        uint[] clear = _builder.Render();
+        renderer.Mood.HazeDensity = 1;
+        renderer.Mood.HazeStart = 2;
+        renderer.Mood.HazeColor = new Vector3(0.8f, 0.1f, 0.1f);
+        renderer.Mood.HazeFromSky = 0;
+        uint[] hazy = _builder.Render();
+
+        uint before = RendererTestsBuilder.Pixel(clear, Middle, Middle);
+        uint after = RendererTestsBuilder.Pixel(hazy, Middle, Middle);
+        RendererTestsBuilder.Red(before).Should().Be(RendererTestsBuilder.Green(before), "the white floor is grey without haze");
+        RendererTestsBuilder.Red(after).Should().BeGreaterThan(RendererTestsBuilder.Green(after) + 50, "the floor lies 8 units past the haze's start");
+    }
+
+    [Fact]
+    public void BurnsWhatStandsNearerThanTheFocus()
+    {
+        Renderer renderer = _builder.Build();
+        MeshHandle floor = _builder.AddFloorMesh("Floor", false);
+        _builder.Place(floor, 1, Vector3.Zero);
+        renderer.Mood.SunIntensity = 0;
+        renderer.Mood.MoonIntensity = 0;
+        renderer.DepthFades = false;
+
+        uint[] plain = _builder.Render();
+        renderer.DepthFades = true;
+        renderer.DepthFade = new DepthFade(0, 1, 0, 1, 0, 0, 0);
+        renderer.Focus = new Vector3(0, -5, 0);
+        uint[] burned = _builder.Render();
+
+        int before = RedAt(plain, Middle);
+        int after = RedAt(burned, Middle);
+        before.Should().BeGreaterThan(20, "the ambient light shows the floor, in mid-tones a burn sinks");
+        after.Should().BeLessThan(before - 10, "the floor stands 5 units nearer the camera than the focus");
+    }
+
+    [Fact]
     public void DrawsAFrameLikeTheLastWithoutAllocating()
     {
         Renderer renderer = _builder.Build();

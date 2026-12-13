@@ -54,6 +54,7 @@ public sealed class Renderer : IDisposable
     private readonly ScreenShadowPass _screenShadows;
     private readonly LightingPass _lighting;
     private readonly SkyPass _sky;
+    private readonly DepthFadePass _depthFade;
     private readonly PostProcessPass _post;
     private readonly List<IRenderPass> _added = new List<IRenderPass>();
     private readonly ColorTarget[] _clear = new ColorTarget[1];
@@ -87,6 +88,7 @@ public sealed class Renderer : IDisposable
         _screenShadows = new ScreenShadowPass(device, shaders);
         _lighting = new LightingPass(device, shaders);
         _sky = new SkyPass(device, shaders, framesInFlight);
+        _depthFade = new DepthFadePass(device, shaders);
         _post = new PostProcessPass(device, shaders, colorFormat);
     }
 
@@ -171,6 +173,7 @@ public sealed class Renderer : IDisposable
 
         _added.Clear();
         _post.Dispose();
+        _depthFade.Dispose();
         _sky.Dispose();
         _lighting.Dispose();
         _screenShadows.Dispose();
@@ -257,6 +260,7 @@ public sealed class Renderer : IDisposable
         _screenShadows.Execute(context);
         _lighting.Execute(context);
         _sky.Execute(context);
+        _depthFade.Execute(context);
         _post.Execute(context);
         for (int index = 0; index < _added.Count; index++)
         {
