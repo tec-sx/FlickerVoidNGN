@@ -11,6 +11,9 @@ namespace Straylight.Engine.Services.Resources;
 /// </summary>
 public sealed class FolderSource : IFileSource, IDisposable
 {
+    /// <summary>The folder's full path.</summary>
+    public readonly string Root;
+
     private readonly string _root;
     private readonly FolderWatcher? _watcher;
     private readonly Lock _lock;
@@ -19,9 +22,10 @@ public sealed class FolderSource : IFileSource, IDisposable
     private readonly Dictionary<string, DateTime> _written;
     private readonly List<string> _saved;
 
-    public FolderSource(string root, bool watch)
+    public FolderSource(string root, bool watch = false)
     {
         _root = Path.GetFullPath(root);
+        Root = _root;
         _lock = new Lock();
         _written = new Dictionary<string, DateTime>(StringComparer.Ordinal);
         _saved = new List<string>();

@@ -45,6 +45,15 @@ public sealed class ResourceManager : IDisposable
         _sources = (IFileSource[])options.Sources.Clone();
     }
 
+    /// <summary>Where files come from, the last winning.</summary>
+    public ReadOnlySpan<IFileSource> Sources
+    {
+        get
+        {
+            return _sources;
+        }
+    }
+
     /// <summary>A file changed, by its relative path; raised at the start of a frame, after the kept object was dropped.</summary>
     public event Action<string>? Changed;
 
@@ -254,7 +263,7 @@ public sealed class ResourceManager : IDisposable
     }
 
     /// <summary>The paths of the files under the folder, in its subfolders too, that match the pattern (such as "*.fvmood"), sorted, each once.</summary>
-    public string[] List(string folder, string pattern)
+    public string[] List(string folder, string pattern = "*")
     {
         string normal = ResourcePath.Normalize(folder);
         IFileSource[] sources = _sources;
