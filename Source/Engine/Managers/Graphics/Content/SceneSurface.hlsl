@@ -79,17 +79,20 @@ VertexOutput Project(FrameData frame, uint vertexId, uint instanceId)
         previousPlacement = placement;
     }
 
-    ByteAddressBuffer vertices = Buffers[draw.Vertices];
-    uint offset = vertexId * VertexStride;
-    float3 position = vertices.Load<float3>(offset);
-    float3 normal = vertices.Load<float3>(offset + 12);
+    ByteAddressBuffer positions = Buffers[draw.Vertices];
+    ByteAddressBuffer attributes = Buffers[draw.Attributes];
+    uint offset = vertexId * PositionStride;
+    uint attributeOffset = vertexId * AttributeStride;
+    float3 position = positions.Load<float3>(offset);
+    float3 normal = attributes.Load<float3>(attributeOffset + AttributeNormal);
     float3 previousPosition;
     if (skinned)
     {
         float3 bindPosition = position;
         float3 bindNormal = normal;
-        SkinCopyVertex(frame, draw, copy, vertexId, position, normal);
-        previousPosition = SkinCopyPreviousPosition(frame, draw, copy, vertexId, bindPosition, bindNormal, position);
+        uint skinVertex = vertexId - draw.FirstVertex;
+        SkinCopyVertex(frame, draw, copy, skinVertex, position, normal);
+        previousPosition = SkinCopyPreviousPosition(frame, draw, copy, skinVertex, bindPosition, bindNormal, position);
     }
     else
     {
@@ -107,7 +110,7 @@ VertexOutput Project(FrameData frame, uint vertexId, uint instanceId)
     output.Position = mul(world, frame.ViewProjection);
     output.WorldPosition = world.xyz;
     output.Normal = mul(normal, cofactor) * mirror;
-    output.Uv = vertices.Load<float2>(offset + VertexUv);
+    output.Uv = attributes.Load<float2>(attributeOffset + AttributeUv);
     float4 previousWorld = mul(float4(previousPosition, 1), previousPlacement);
     output.PreviousClip = mul(previousWorld, frame.PreviousViewProjection);
     output.Center = center;

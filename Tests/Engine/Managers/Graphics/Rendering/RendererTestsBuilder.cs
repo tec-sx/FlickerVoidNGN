@@ -1,0 +1,180 @@
+using System;
+using System.Numerics;
+
+using Straylight.Engine.Managers.Graphics.Cameras;
+using Straylight.Engine.Managers.Graphics.Commands;
+using Straylight.Engine.Managers.Graphics.Meshes;
+using Straylight.Engine.Managers.Graphics.Rendering;
+using Straylight.Engine.Managers.Graphics.Scene;
+using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Engine.Services.SLMath;
+
+namespace Straylight.Engine.Managers.Graphics.Tests.Rendering;
+
+/// <summary>
+/// Builds a renderer drawing into a 64 by 64 target, with a scene whose camera looks straight down from 10 units up, orthographic
+/// and 4 units across, so the 2 unit floor it can add fills the middle half of the picture. Disposing it fails the test on any
+/// error the device logged, validation's included.
+/// </summary>
+internal sealed class RendererTestsBuilder : IDisposable
+{
+    public const int Size = 64;
+
+    private static readonly Vector3[] FloorCorners = new Vector3[]
+    {
+        new Vector3(-1, 0, -1), new Vector3(1, 0, -1), new Vector3(1, 0, 1), new Vector3(-1, 0, 1),
+    };
+
+    // Clockwise seen from above, where the camera looks from.
+    private static readonly uint[] FloorIndices = new uint[] { 0, 1, 2, 0, 2, 3 };
+
+    private readonly GraphicsManagerTestsBuilder _graphics = new GraphicsManagerTestsBuilder();
+    private GraphicsManager? _manager;
+    private Renderer? _renderer;
+    private GpuTexture? _target;
+
+    public RenderScene Scene { get; } = new RenderScene();
+
+    public GraphicsManager Graphics
+    {
+        get { return _manager!; }
+    }
+
+    public CameraProjection Lens { get; set; } = CameraProjection.Orthographic(4, 0.1f, 50);
+
+    public Renderer Build()
+    {
+        _manager = _graphics.Build();
+        _renderer = _manager.CreateRenderer(PixelFormat.Rgba8UNorm);
+        TextureDescription description = new TextureDescription(Size, Size, PixelFormat.Rgba8UNorm, TextureUsage.RenderTarget | TextureUsage.CopySource);
+        description.Name = "Renderer test target";
+        _target = _manager.Device.CreateTexture(description);
+        LightingMood mood = new LightingMood();
+        mood.SunDirection = -Vector3.UnitY;
+        _renderer.Mood = mood;
+        AddCamera();
+        return _renderer;
+    }
+
+    /// <summary>Points the scene's camera straight down at the floor from 10 units up.</summary>
+    public void AddCamera()
+    {
+        Quaternion down = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathF.PI / 2);
+        CameraSetup camera = CameraSetup.FromPose(Lens, new Vector3(0, 10, 0), down);
+        Scene.CameraCount = 0;
+        Scene.AddCamera(camera);
+    }
+
+    /// <summary>A floor 2 units square, facing up, as one part, or as two levels of detail that each draw one part of it.</summary>
+    public MeshHandle AddFloorMesh(string name, bool twoLevels)
+    {
+        VertexAttributes[] attributes = new VertexAttributes[8];
+        Vector3[] positions = new Vector3[8];
+        uint[] indices = new uint[12];
+        for (int corner = 0; corner < 8; corner++)
+        {
+            positions[corner] = FloorCorners[corner % 4];
+            Vector2 uv = new Vector2((positions[corner].X + 1) / 2, (positions[corner].Z + 1) / 2);
+            attributes[corner] = new VertexAttributes(Vector3.UnitY, uv);
+        }
+
+        for (int index = 0; index < 12; index++)
+        {
+            uint offset = 0;
+            if (index >= 6)
+            {
+                offset = 4;
+            }
+
+            indices[index] = FloorIndices[index % 6] + offset;
+        }
+
+        MeshPart[] parts = new MeshPart[] { new MeshPart(0, 6, 0, 4), new MeshPart(6, 6, 4, 4) };
+        MeshData data = new MeshData();
+        data.Positions = positions;
+        data.Attributes = attributes;
+        data.Indices = indices;
+        data.Parts = parts;
+        if (twoLevels)
+        {
+            data.LevelParts = new int[] { 0, 1 };
+            data.LevelStarts = new int[] { 0, 1, 2 };
+        }
+        else
+        {
+            data.Parts = new MeshPart[] { parts[0] };
+        }
+
+        return Graphics.Meshes.Add(name, data);
+    }
+
+    /// <summary>Places the mesh in the scene with its table's bounds, and returns its row.</summary>
+    public int Place(MeshHandle mesh, int id, Vector3 position)
+    {
+        Matrix4x4 world = Matrix4x4.CreateTranslation(position);
+        BoundingSphere local = Graphics.Meshes.GetBounds(mesh);
+        BoundingSphere bounds = local.Transform(world);
+        return Scene.Meshes.Add(id, world, mesh, bounds);
+    }
+
+    /// <summary>Draws the scene, waits for the GPU and reads the target back, a row after another from the top, as RGBA bytes packed in a uint.</summary>
+    public uint[] Render()
+    {
+        using CommandList commands = Graphics.Device.CreateCommandList();
+        commands.Begin();
+        _renderer!.Render(commands, Scene, _target!);
+        commands.End();
+        Graphics.Device.Submit(commands);
+        Graphics.Device.WaitIdle();
+        return GraphicsDeviceTestsBuilder.ReadPixels(Graphics.Device, _target!);
+    }
+
+    /// <summary>Draws the scene and returns the bytes the renderer allocated while recording it.</summary>
+    public long MeasureRender()
+    {
+        using CommandList commands = Graphics.Device.CreateCommandList();
+        commands.Begin();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        _renderer!.Render(commands, Scene, _target!);
+        long after = GC.GetAllocatedBytesForCurrentThread();
+        commands.End();
+        Graphics.Device.Submit(commands);
+        Graphics.Device.WaitIdle();
+        return after - before;
+    }
+
+    public static uint Pixel(uint[] pixels, int x, int y)
+    {
+        return pixels[(y * Size) + x];
+    }
+
+    public static int Red(uint pixel)
+    {
+        return (int)(pixel & 0xFF);
+    }
+
+    public static int Green(uint pixel)
+    {
+        return (int)((pixel >> 8) & 0xFF);
+    }
+
+    public static int Blue(uint pixel)
+    {
+        return (int)((pixel >> 16) & 0xFF);
+    }
+
+    public void Dispose()
+    {
+        if (_target != null)
+        {
+            _target.Dispose();
+        }
+
+        if (_renderer != null)
+        {
+            _renderer.Dispose();
+        }
+
+        _graphics.Dispose();
+    }
+}

@@ -8,6 +8,7 @@ using Straylight.Engine.Managers.Graphics.Materials;
 using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Managers.Graphics.Pipelines;
 using Straylight.Engine.Managers.Graphics.Presentation;
+using Straylight.Engine.Managers.Graphics.Rendering;
 using Straylight.Engine.Managers.Graphics.Textures;
 using Straylight.Engine.Managers.Graphics.Windowing;
 using Straylight.Engine.Managers.Input;
@@ -51,6 +52,8 @@ public sealed class GraphicsManager : IDisposable
     public readonly MeshTable Meshes;
 
     private readonly LogCategory _log;
+    private readonly ResourceManager _resources;
+    private readonly int _framesInFlight;
     private readonly CommandListRing _commands;
     private CommandList? _frame;
     private GpuTexture? _target;
@@ -65,6 +68,8 @@ public sealed class GraphicsManager : IDisposable
     public GraphicsManager(GraphicsOptions options, ResourceManager resources, ConfigurationManager configuration, MemoryManager memory, InputEvents? input, LogCategory log)
     {
         _log = log;
+        _resources = resources;
+        _framesInFlight = options.FramesInFlight;
         Shaders = new ShaderLibrary(resources, ShaderLibrary.EngineFolder);
         if (options.Window != null)
         {
@@ -112,6 +117,12 @@ public sealed class GraphicsManager : IDisposable
         Textures = new TextureTable(Device, resources, memory, log);
         Materials = new MaterialTable(Device, resources, Textures, Shaders, log);
         Meshes = new MeshTable(Device, resources, memory, Textures, log);
+    }
+
+    /// <summary>A renderer for one view, such as the game's or an editor viewport's, drawing into targets of the format; dispose it before the manager.</summary>
+    public Renderer CreateRenderer(PixelFormat colorFormat)
+    {
+        return new Renderer(Device, _resources, Shaders, Meshes, Materials, Textures, colorFormat, _framesInFlight);
     }
 
     /// <summary>Raised when the window's size in pixels changed; the back buffers follow at the next frame.</summary>

@@ -1,0 +1,52 @@
+using System.Runtime.InteropServices;
+
+using AwesomeAssertions;
+
+using Straylight.Engine.Managers.Graphics.Rendering;
+
+namespace Straylight.Engine.Managers.Graphics.Tests.Rendering;
+
+/// <summary>The structs the renderer writes for its shaders hold the bytes the shaders read, in the sizes their HLSL counterparts expect.</summary>
+public sealed class ShaderLayoutTests
+{
+    [Fact]
+    public void FrameDataIsTheSizeFrameHlslReads()
+    {
+        Marshal.SizeOf<FrameData>().Should().Be(FrameData.Size).And.Be(640);
+        Marshal.OffsetOf<FrameData>("AccelerationStructure").ToInt32().Should().Be(508);
+        Marshal.OffsetOf<FrameData>("Behind").ToInt32().Should().Be(592);
+        Marshal.OffsetOf<FrameData>("SunShadow").ToInt32().Should().Be(132);
+        Marshal.OffsetOf<FrameData>("Probes").ToInt32().Should().Be(156);
+        Marshal.OffsetOf<FrameData>("Joints").ToInt32().Should().Be(624);
+    }
+
+    [Fact]
+    public void ADrawRecordIsTheSizeDrawHlslReads()
+    {
+        Marshal.SizeOf<GpuDraw>().Should().Be(GpuDraw.Size).And.Be(240);
+        Marshal.OffsetOf<GpuDraw>("Vertices").ToInt32().Should().Be(160);
+        Marshal.OffsetOf<GpuDraw>("Center").ToInt32().Should().Be(192);
+        Marshal.OffsetOf<GpuDraw>("Skin").ToInt32().Should().Be(208);
+        Marshal.OffsetOf<GpuDraw>("Morphs").ToInt32().Should().Be(224);
+        Marshal.OffsetOf<GpuDraw>("Attributes").ToInt32().Should().Be(228);
+        Marshal.OffsetOf<GpuDraw>("FirstVertex").ToInt32().Should().Be(232);
+    }
+
+    [Fact]
+    public void ALightIsTheSizeLightHlslReads()
+    {
+        Marshal.SizeOf<GpuLight>().Should().Be(GpuLight.Size).And.Be(80);
+        Marshal.SizeOf<ClusterRange>().Should().Be(8);
+    }
+
+    [Fact]
+    public void PushConstantsAreTheSizeTheirShadersRead()
+    {
+        Marshal.SizeOf<SceneConstants>().Should().Be(16);
+        Marshal.SizeOf<LightingConstants>().Should().Be(40);
+        Marshal.SizeOf<ScreenShadowConstants>().Should().Be(8);
+        Marshal.SizeOf<Grading>().Should().Be(32);
+        Marshal.SizeOf<PostConstants>().Should().Be(124);
+        Marshal.SizeOf<BloomConstants>().Should().Be(32);
+    }
+}

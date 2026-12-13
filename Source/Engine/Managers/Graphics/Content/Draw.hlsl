@@ -1,5 +1,6 @@
-// A draw's record among the frame buffer's draws (GpuDraw.cs), read by the draw's number, the layout of the vertices draws pull
-// from bindless buffers (float3 position, float3 normal, float2 uv), and the painting a draw shows.
+// A draw's record among the frame buffer's draws (GpuDraw.cs), read by the draw's number, the layout of the two vertex streams
+// draws pull from bindless buffers (positions, float3 each; attributes, a float3 normal and a float2 uv each), and the painting
+// a draw shows.
 
 #pragma once
 
@@ -13,7 +14,8 @@ static const uint FlagInstancedSkin = 32;
 // color, its MeshFlags, its indices, for a batch's part its copies' smallest and largest size as two halves, the centre of
 // its box with how wholly it takes that depth for the depth tone, and for a part's instanced skins its skin (the buffer, its
 // influences, method and most weights packed, and where a mixed part's blends start), its first copy and where its morph moves
-// start in the skin.
+// start in the skin; then its attributes stream and the first of its part's vertices in the mesh's streams, which its skin's
+// vertices count from.
 struct Draw
 {
     float4x4 World;
@@ -35,15 +37,19 @@ struct Draw
     uint BlendsOffset;
     uint FirstCopy;
     uint Morphs;
+    uint Attributes;
+    uint FirstVertex;
 };
 
 static const uint DrawSize = 240;
 
-static const uint VertexStride = 32;
+static const uint PositionStride = 12;
 
-static const uint VertexNormal = 12;
+static const uint AttributeStride = 20;
 
-static const uint VertexUv = 24;
+static const uint AttributeNormal = 0;
+
+static const uint AttributeUv = 12;
 
 // The draw's record; its matrices are the rows of System.Numerics matrices, which multiply row vectors.
 Draw LoadDraw(FrameData frame, uint index)
@@ -71,6 +77,8 @@ Draw LoadDraw(FrameData frame, uint index)
     draw.BlendsOffset = skin.z;
     draw.FirstCopy = skin.w;
     draw.Morphs = buffer.Load<uint>(offset + 224);
+    draw.Attributes = buffer.Load<uint>(offset + 228);
+    draw.FirstVertex = buffer.Load<uint>(offset + 232);
     return draw;
 }
 

@@ -1,0 +1,324 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Numerics;
+
+using Straylight.Engine.Managers.Graphics.Buffers;
+using Straylight.Engine.Managers.Graphics.Cameras;
+using Straylight.Engine.Managers.Graphics.Commands;
+using Straylight.Engine.Managers.Graphics.Devices;
+using Straylight.Engine.Managers.Graphics.Materials;
+using Straylight.Engine.Managers.Graphics.Meshes;
+using Straylight.Engine.Managers.Graphics.Pipelines;
+using Straylight.Engine.Managers.Graphics.Samplers;
+using Straylight.Engine.Managers.Graphics.Scene;
+using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Engine.Services.Resources;
+using Straylight.Engine.Services.SLMath;
+
+namespace Straylight.Engine.Managers.Graphics.Rendering;
+
+/// <summary>
+/// Draws one view of a <see cref="RenderScene"/>: culls its meshes, picks each one's level of detail and lists the parts to draw,
+/// gathers its lights, writes the frame's data, then records its passes in a fixed order, each a field of its own: the depth and
+/// G-buffer, the screen shadows, the lighting into HDR and the post-processing into the output, graded as the <see cref="Mood"/>
+/// says; passes added from above the Engine follow them.
+/// </summary>
+public sealed class Renderer : IDisposable
+{
+    private const double MaxTimeStep = 0.1;
+
+    private static readonly Vector4 Background = new Vector4(0, 0, 0, 1);
+
+    public readonly GraphicsDevice Device;
+
+    /// <summary>The format of the color targets it draws into.</summary>
+    public readonly PixelFormat ColorFormat;
+
+    private readonly MeshTable _meshes;
+    private readonly MaterialTable _materials;
+    private readonly ScreenTargets _targets;
+    private readonly GpuTexture _white;
+    private readonly GpuSampler _sampler;
+    private readonly GpuSampler _clampSampler;
+    private readonly FrameDataWriter _frameData;
+    private readonly MeshHistory _history = new MeshHistory();
+    private readonly RenderContext _context;
+    private readonly GeometryPass _geometry;
+    private readonly ScreenShadowPass _screenShadows;
+    private readonly LightingPass _lighting;
+    private readonly PostProcessPass _post;
+    private readonly List<IRenderPass> _added = new List<IRenderPass>();
+    private readonly ColorTarget[] _clear = new ColorTarget[1];
+    private uint _cuts;
+    private bool _drawn;
+    private long _lastTimestamp;
+    private double _time;
+
+    internal Renderer(GraphicsDevice device, ResourceManager resources, ShaderLibrary shaders, MeshTable meshes, MaterialTable materials, TextureTable textures, PixelFormat colorFormat, int framesInFlight)
+    {
+        Device = device;
+        ColorFormat = colorFormat;
+        _meshes = meshes;
+        _materials = materials;
+        _targets = new ScreenTargets(device);
+        TextureDescription whiteDescription = new TextureDescription(1, 1, PixelFormat.Rgba8UNorm, TextureUsage.ShaderRead);
+        whiteDescription.Name = "White";
+        byte[] whitePixel = new byte[] { 255, 255, 255, 255 };
+        _white = device.CreateTexture(whiteDescription, whitePixel);
+        SamplerDescription wrap = new SamplerDescription(SamplerFilter.Linear, SamplerAddressMode.Wrap);
+        _sampler = device.CreateSampler(wrap);
+        SamplerDescription clamp = new SamplerDescription(SamplerFilter.Linear, SamplerAddressMode.Clamp);
+        _clampSampler = device.CreateSampler(clamp);
+        _frameData = new FrameDataWriter(device, framesInFlight);
+        _context = new RenderContext(meshes, materials, textures, _targets);
+        _context.White = _white;
+        _context.Sampler = _sampler;
+        _context.ClampSampler = _clampSampler;
+        _geometry = new GeometryPass(device, shaders, resources, materials);
+        _screenShadows = new ScreenShadowPass(device, shaders);
+        _lighting = new LightingPass(device, shaders);
+        _post = new PostProcessPass(device, shaders, colorFormat);
+    }
+
+    /// <summary>How the scene is lit and graded.</summary>
+    public LightingMood Mood { get; set; } = new LightingMood();
+
+    /// <summary>Whether point and spot lights light the scene; switch it off to judge the sun and ambient light alone.</summary>
+    public bool LocalLights { get; set; } = true;
+
+    /// <summary>
+    /// Whether opaque surfaces are drawn flat instead of lit: each face one tone by the way it faces, with a thin line where faces and
+    /// objects meet, as the editor's creators show what is being made.
+    /// </summary>
+    public bool FlatLook { get; set; }
+
+    /// <summary>Whether the depth fade is drawn; on by default.</summary>
+    public bool DepthFades { get; set; } = true;
+
+    /// <summary>The depth fade drawn in place of the mood's, such as a camera preview's in an editor; null draws the mood's.</summary>
+    public DepthFade? DepthFade { get; set; }
+
+    /// <summary>The world point the depth fade is measured from in place of the scene's; null keeps the scene's.</summary>
+    public Vector3? Focus { get; set; }
+
+    /// <summary>What the last frame's passes shared, for tests and tools that look into a frame.</summary>
+    public RenderContext Context
+    {
+        get { return _context; }
+    }
+
+    /// <summary>A pass from above the Engine, drawn after the built-in ones, such as the editor's grid and overlay; the renderer disposes it.</summary>
+    public void AddPass(IRenderPass pass)
+    {
+        _added.Add(pass);
+    }
+
+    /// <summary>Takes an added pass out, without disposing it; false when it was not added.</summary>
+    public bool RemovePass(IRenderPass pass)
+    {
+        return _added.Remove(pass);
+    }
+
+    /// <summary>Draws the scene from its first camera into the color target, or clears it without one; leaves it in the RenderTarget state.</summary>
+    public void Render(CommandList commands, RenderScene scene, GpuTexture colorTarget)
+    {
+        if (scene.CameraCount == 0)
+        {
+            commands.Barrier(colorTarget, ResourceState.RenderTarget);
+            _clear[0] = new ColorTarget(colorTarget, LoadAction.Clear, Background);
+            commands.BeginRendering(_clear);
+            commands.EndRendering();
+            return;
+        }
+
+        RenderView(commands, scene, colorTarget, scene.Cameras[0]);
+    }
+
+    /// <summary>Draws the scene through the given camera; leaves the target in the RenderTarget state.</summary>
+    public void Render(CommandList commands, RenderScene scene, GpuTexture colorTarget, in CameraSetup camera)
+    {
+        RenderView(commands, scene, colorTarget, camera);
+    }
+
+    public void Dispose()
+    {
+        for (int index = 0; index < _added.Count; index++)
+        {
+            _added[index].Dispose();
+        }
+
+        _added.Clear();
+        _post.Dispose();
+        _lighting.Dispose();
+        _screenShadows.Dispose();
+        _geometry.Dispose();
+        _frameData.Dispose();
+        _targets.Dispose();
+        _clampSampler.Dispose();
+        _sampler.Dispose();
+        _white.Dispose();
+    }
+
+    private void RenderView(CommandList commands, RenderScene scene, GpuTexture colorTarget, in CameraSetup camera)
+    {
+        int width = colorTarget.Description.Width;
+        int height = colorTarget.Description.Height;
+        bool newTargets = _targets.Ensure(width, height, width, height);
+        bool cut = scene.Cuts != _cuts;
+        _cuts = scene.Cuts;
+
+        RenderContext context = _context;
+        context.Reset();
+        context.Scene = scene;
+        context.Commands = commands;
+        context.ColorTarget = colorTarget;
+        context.Width = width;
+        context.Height = height;
+        context.RenderWidth = width;
+        context.RenderHeight = height;
+        context.Jitter = Vector2.Zero;
+        context.ResetsHistory = !_drawn || newTargets || cut;
+        _drawn = true;
+        context.Camera = camera;
+        context.View = CameraView.Create(camera, width, height);
+        context.Mood = Mood;
+        context.LocalLights = LocalLights;
+        context.FlatLook = FlatLook;
+        context.DepthFade = new DepthFade();
+        if (DepthFades)
+        {
+            DepthFade? own = DepthFade;
+            if (own.HasValue)
+            {
+                context.DepthFade = own.Value;
+            }
+            else
+            {
+                context.DepthFade = Mood.ToDepthFade();
+            }
+        }
+
+        Vector3? focus = Focus;
+        context.HasFocus = scene.HasFocus;
+        context.Focus = scene.Focus;
+        if (focus.HasValue)
+        {
+            context.HasFocus = true;
+            context.Focus = focus.Value;
+        }
+
+        context.Time = Advance();
+        context.FrameSlot = _frameData.Advance();
+
+        GatherDraws(context);
+        LightGatherPass.Prepare(context);
+        for (int index = 0; index < _added.Count; index++)
+        {
+            _added[index].Prepare(context);
+        }
+
+        GpuBuffer frame = _frameData.Write(context);
+        context.FrameBuffer = frame.BindlessIndex;
+
+        _geometry.Execute(context);
+        _screenShadows.Execute(context);
+        _lighting.Execute(context);
+        _post.Execute(context);
+        for (int index = 0; index < _added.Count; index++)
+        {
+            _added[index].Execute(context);
+        }
+    }
+
+    /// <summary>
+    /// Culls the scene's meshes against the view, picks each visible one's level of detail (its row's, or by its size on screen
+    /// within the margin of the level it drew at before), notes where it stood the frame before, and lists the parts its level draws.
+    /// </summary>
+    private void GatherDraws(RenderContext context)
+    {
+        MeshInstances meshes = context.Scene.Meshes;
+        int count = meshes.Count;
+        Span<int> visible = context.GetVisibleRoom(count);
+        CameraView view = context.View;
+        Frustum frustum = new Frustum(view.ViewProjection);
+        ReadOnlySpan<float> x = new ReadOnlySpan<float>(meshes.BoundsX, 0, count);
+        ReadOnlySpan<float> y = new ReadOnlySpan<float>(meshes.BoundsY, 0, count);
+        ReadOnlySpan<float> z = new ReadOnlySpan<float>(meshes.BoundsZ, 0, count);
+        ReadOnlySpan<float> radius = new ReadOnlySpan<float>(meshes.BoundsRadius, 0, count);
+        int visibleCount = frustum.CullSpheres(x, y, z, radius, visible);
+        context.VisibleCount = visibleCount;
+        _history.Begin(visibleCount);
+        Matrix4x4[] previousWorlds = context.PreviousWorlds;
+        DrawList draws = context.Draws;
+        bool resets = context.ResetsHistory;
+        for (int index = 0; index < visibleCount; index++)
+        {
+            int row = visible[index];
+            MeshHandle mesh = meshes.Mesh[row];
+            int levels = _meshes.GetLevelCount(mesh);
+            if (levels == 0)
+            {
+                continue;
+            }
+
+            int id = meshes.Id[row];
+            Matrix4x4 before;
+            int levelBefore;
+            bool known = _history.TryGetBefore(id, out before, out levelBefore);
+            if (!known || resets)
+            {
+                before = meshes.World[row];
+            }
+
+            previousWorlds[row] = before;
+            int level = meshes.Level[row];
+            if (level >= 0)
+            {
+                level = Math.Min(level, levels - 1);
+            }
+            else
+            {
+                Vector3 center = new Vector3(meshes.BoundsX[row], meshes.BoundsY[row], meshes.BoundsZ[row]);
+                float size = LevelOfDetail.SizeOnScreen(center, meshes.BoundsRadius[row], view);
+                level = LevelOfDetail.Pick(size, levelBefore, levels);
+            }
+
+            _history.Keep(id, meshes.World[row], level);
+            ReadOnlySpan<MeshPart> parts = _meshes.GetParts(mesh);
+            ReadOnlySpan<int> levelParts = _meshes.GetLevelParts(mesh, level);
+            ref readonly MeshBuffers buffers = ref _meshes.GetBuffers(mesh);
+            for (int at = 0; at < levelParts.Length; at++)
+            {
+                int partNumber = levelParts[at];
+                MeshPart part = parts[partNumber];
+                if (part.IndexCount == 0)
+                {
+                    continue;
+                }
+
+                MaterialHandle material = meshes.GetMaterial(row, partNumber);
+                int draw = draws.Add(row, partNumber, mesh, material);
+                draws.Master[draw] = _materials.GetMaster(material);
+                draws.MaterialFlags[draw] = _materials.GetFlags(material);
+                draws.Indices[draw] = buffers.Indices;
+                draws.FirstIndex[draw] = part.FirstIndex;
+                draws.IndexCount[draw] = part.IndexCount;
+            }
+        }
+    }
+
+    /// <summary>Moves the renderer's time on by the time since the last frame, at most <see cref="MaxTimeStep"/>, so a stall doesn't jump it.</summary>
+    private float Advance()
+    {
+        long now = Stopwatch.GetTimestamp();
+        if (_lastTimestamp != 0)
+        {
+            TimeSpan elapsed = Stopwatch.GetElapsedTime(_lastTimestamp, now);
+            _time += Math.Min(elapsed.TotalSeconds, MaxTimeStep);
+        }
+
+        _lastTimestamp = now;
+        return (float)_time;
+    }
+}

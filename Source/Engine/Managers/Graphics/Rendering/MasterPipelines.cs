@@ -1,0 +1,98 @@
+using System;
+
+using Straylight.Engine.Managers.Graphics.Devices;
+using Straylight.Engine.Managers.Graphics.Materials;
+using Straylight.Engine.Managers.Graphics.Pipelines;
+using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Engine.Services.Resources;
+
+namespace Straylight.Engine.Managers.Graphics.Rendering;
+
+/// <summary>
+/// The pipelines a pass draws masters' materials with, one a master by its number in the material table, made from the master's
+/// compiled pixel shader the first time it is asked for, without culling when it is two-sided, and made again once the table's
+/// version of the master moves on (its file or its shader changed).
+/// </summary>
+internal sealed class MasterPipelines : IDisposable
+{
+    private readonly GraphicsDevice _device;
+    private readonly ResourceManager _resources;
+    private readonly MaterialTable _materials;
+    private readonly ShaderBytecode _vertexShader;
+    private readonly PixelFormat[] _colorFormats;
+    private readonly PixelFormat _depthFormat;
+    private readonly DepthState _depth;
+    private readonly string _name;
+    private GpuPipeline?[] _pipelines = new GpuPipeline?[8];
+    private int[] _versions = new int[8];
+
+    public MasterPipelines(GraphicsDevice device, ResourceManager resources, MaterialTable materials, ShaderBytecode vertexShader, PixelFormat[] colorFormats, PixelFormat depthFormat, DepthState depth, string name)
+    {
+        _device = device;
+        _resources = resources;
+        _materials = materials;
+        _vertexShader = vertexShader;
+        _colorFormats = colorFormats;
+        _depthFormat = depthFormat;
+        _depth = depth;
+        _name = name;
+    }
+
+    public GpuPipeline Get(int master)
+    {
+        if (master >= _pipelines.Length)
+        {
+            int size = Math.Max(_pipelines.Length * 2, master + 1);
+            Array.Resize(ref _pipelines, size);
+            Array.Resize(ref _versions, size);
+        }
+
+        int version = _materials.GetMasterVersion(master);
+        GpuPipeline? made = _pipelines[master];
+        if (made != null && _versions[master] == version)
+        {
+            return made;
+        }
+
+        // The device destroys a replaced pipeline once the GPU is done with it.
+        if (made != null)
+        {
+            made.Dispose();
+        }
+
+        string masterPath = _materials.GetMasterPath(master);
+        MasterFile file = _materials.GetMasterFile(master);
+        string entryPoint = file.EntryPoint;
+        string shaderPath = MasterFile.GetShaderPath(masterPath, entryPoint);
+        byte[] code = _resources.ReadBytes(shaderPath);
+        ShaderBytecode pixelShader = new ShaderBytecode(code, entryPoint);
+        GraphicsPipelineDescription description = new GraphicsPipelineDescription(_vertexShader, pixelShader, _colorFormats);
+        description.DepthFormat = _depthFormat;
+        description.Depth = _depth;
+        description.CullMode = CullMode.Back;
+        if (file.TwoSided)
+        {
+            description.CullMode = CullMode.None;
+        }
+
+        description.Name = string.Concat(_name, " ", masterPath);
+        GpuPipeline pipeline = _device.CreateGraphicsPipeline(description);
+        _pipelines[master] = pipeline;
+        _versions[master] = version;
+        return pipeline;
+    }
+
+    public void Dispose()
+    {
+        for (int master = 0; master < _pipelines.Length; master++)
+        {
+            GpuPipeline? pipeline = _pipelines[master];
+            if (pipeline != null)
+            {
+                pipeline.Dispose();
+            }
+
+            _pipelines[master] = null;
+        }
+    }
+}

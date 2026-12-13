@@ -43,6 +43,7 @@ public sealed class MeshTable : IDisposable
     private readonly int[]?[] _levelStarts = new int[]?[Capacity];
     private readonly string[]?[] _morphs = new string[]?[Capacity];
     private readonly Bounds[] _boxes = new Bounds[Capacity];
+    private readonly Bounds[]?[] _partBoxes = new Bounds[]?[Capacity];
     private readonly BoundingSphere[] _spheres = new BoundingSphere[Capacity];
     private readonly string?[] _names = new string?[Capacity];
     private readonly bool[] _fromFile = new bool[Capacity];
@@ -203,6 +204,7 @@ public sealed class MeshTable : IDisposable
         ReleaseBuffers(row);
         _buffers[row] = new MeshBuffers();
         _parts[row] = null;
+        _partBoxes[row] = null;
         _skins[row] = null;
         _levelParts[row] = null;
         _levelStarts[row] = null;
@@ -248,6 +250,13 @@ public sealed class MeshTable : IDisposable
     {
         int row = GetRowOrNone(mesh);
         return _parts[row];
+    }
+
+    /// <summary>The box around each part's vertices in the mesh's own space, by the part's number.</summary>
+    public ReadOnlySpan<Bounds> GetPartBoxes(MeshHandle mesh)
+    {
+        int row = GetRowOrNone(mesh);
+        return _partBoxes[row];
     }
 
     /// <summary>The joints and weights of each part, by the part's number; none for a mesh without skins.</summary>
@@ -441,6 +450,36 @@ public sealed class MeshTable : IDisposable
         }
 
         Enclose(row, data.Positions, reach);
+        EncloseParts(row, data.Positions, data.Parts, reach);
+    }
+
+    // Each part's box around its run of vertices, grown by their reach, for what tones or culls a part on its own.
+    private void EncloseParts(int row, ReadOnlySpan<Vector3> positions, ReadOnlySpan<MeshPart> parts, ReadOnlySpan<float> reach)
+    {
+        Bounds[] boxes = new Bounds[parts.Length];
+        bool reaches = reach.Length == positions.Length;
+        for (int part = 0; part < parts.Length; part++)
+        {
+            Vector3 min = new Vector3(float.MaxValue);
+            Vector3 max = new Vector3(float.MinValue);
+            int first = Math.Max(parts[part].FirstVertex, 0);
+            int end = Math.Min(first + parts[part].VertexCount, positions.Length);
+            for (int vertex = first; vertex < end; vertex++)
+            {
+                Vector3 grown = Vector3.Zero;
+                if (reaches)
+                {
+                    grown = new Vector3(reach[vertex]);
+                }
+
+                min = Vector3.Min(min, positions[vertex] - grown);
+                max = Vector3.Max(max, positions[vertex] + grown);
+            }
+
+            boxes[part] = new Bounds(min, max);
+        }
+
+        _partBoxes[row] = boxes;
     }
 
     // The box around the vertices, each grown by its reach, and the ball from the box's centre through the farthest of them.

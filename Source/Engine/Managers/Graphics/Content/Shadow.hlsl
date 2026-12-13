@@ -1,4 +1,4 @@
-// Draws a mesh part's depth into a shadow atlas tile; vertices are pulled from a bindless buffer as in Scene.hlsl. CutoutMain,
+// Draws a mesh part's depth into a shadow atlas tile; vertices are pulled from the two bindless streams as in Scene.hlsl. CutoutMain,
 // for parts in a cutout material, reads the paint's coverage through the draw's record and leaves out its holes, where the
 // coverage falls below the material's cutoff, so a card casts the shape of its paint. A batch's part draws every copy, an
 // instance each, placed as the copy says (Instance.hlsl), its draw's world being the identity; so do a part's instanced skins,
@@ -16,6 +16,7 @@ struct ShadowConstants
     uint Draw;
     // A batch's copies, or the frame's skinned copies for a part's instanced skins, else None.
     uint Copies;
+    uint Attributes;
 };
 
 [[vk::push_constant]] ConstantBuffer<ShadowConstants> Shadow : register(b0, space0);
@@ -28,8 +29,10 @@ struct ShadowVertex
 
 ShadowVertex VertexMain(uint vertexId : SV_VertexID, uint instanceId : SV_InstanceID)
 {
-    ByteAddressBuffer vertices = Buffers[Shadow.Vertices];
-    float4 position = float4(vertices.Load<float3>(vertexId * VertexStride), 1);
+    ByteAddressBuffer positions = Buffers[Shadow.Vertices];
+    ByteAddressBuffer attributes = Buffers[Shadow.Attributes];
+    uint attributeOffset = vertexId * AttributeStride;
+    float4 position = float4(positions.Load<float3>(vertexId * PositionStride), 1);
     if (Shadow.Copies != None)
     {
         FrameData frame = LoadFrame(Shadow.Frame);
@@ -38,8 +41,8 @@ ShadowVertex VertexMain(uint vertexId : SV_VertexID, uint instanceId : SV_Instan
         {
             SkinnedCopy skin = LoadSkinnedCopy(Buffers[Shadow.Copies], draw.FirstCopy + instanceId);
             float3 posed = position.xyz;
-            float3 normal = vertices.Load<float3>(vertexId * VertexStride + VertexNormal);
-            SkinCopyVertex(frame, draw, skin, vertexId, posed, normal);
+            float3 normal = attributes.Load<float3>(attributeOffset + AttributeNormal);
+            SkinCopyVertex(frame, draw, skin, vertexId - draw.FirstVertex, posed, normal);
             position = mul(float4(posed, 1), skin.World);
         }
         else
@@ -53,7 +56,7 @@ ShadowVertex VertexMain(uint vertexId : SV_VertexID, uint instanceId : SV_Instan
 
     ShadowVertex output;
     output.Position = mul(position, Shadow.WorldViewProjection);
-    output.Uv = vertices.Load<float2>(vertexId * VertexStride + VertexUv);
+    output.Uv = attributes.Load<float2>(attributeOffset + AttributeUv);
     return output;
 }
 
