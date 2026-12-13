@@ -216,6 +216,7 @@ public sealed class RendererRayTracingTests : IDisposable
         _builder.Scene.PointLights.Add(new Vector3(0, 1, 0), lamp);
         Vector3[] places = new Vector3[] { new Vector3(0.5f, 0.5f, 0.5f) };
         _builder.AddBatch(floor, 3, 0.25f, places);
+        _builder.Scene.ProbeVolumes.Add(1, new Vector3(0, 0.5f, 0), new Vector3(2, 1, 2), 2, 1, 2);
         for (int frame = 0; frame < 4; frame++)
         {
             _builder.Render();
@@ -223,7 +224,8 @@ public sealed class RendererRayTracingTests : IDisposable
 
         long allocated = _builder.MeasureRender();
 
-        allocated.Should().Be(0, "a traced frame like the last reuses every structure it built");
+        renderer.Context.TracesProbes.Should().BeTrue();
+        allocated.Should().Be(0, "a traced frame like the last reuses every structure it built and its live probes");
     }
 
     /// <summary>The 2 unit floor at the origin, returning its mesh.</summary>

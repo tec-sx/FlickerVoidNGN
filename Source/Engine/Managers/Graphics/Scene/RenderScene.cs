@@ -15,6 +15,7 @@ public sealed class RenderScene
     public readonly PointLights PointLights = new PointLights();
     public readonly SpotLights SpotLights = new SpotLights();
     public readonly FogVolumes FogVolumes = new FogVolumes();
+    public readonly ProbeVolumes ProbeVolumes = new ProbeVolumes();
     public readonly InstanceBatches InstanceBatches = new InstanceBatches();
 
     /// <summary>The poses the mesh rows name; begun each frame by whatever animates, never by <see cref="Clear"/>.</summary>
@@ -55,6 +56,7 @@ public sealed class RenderScene
         PointLights.Clear();
         SpotLights.Clear();
         FogVolumes.Clear();
+        ProbeVolumes.Clear();
         InstanceBatches.Clear();
         CameraCount = 0;
         HasFocus = false;
@@ -71,6 +73,7 @@ public sealed class RenderScene
         PointLights.CopyFrom(other.PointLights);
         SpotLights.CopyFrom(other.SpotLights);
         FogVolumes.CopyFrom(other.FogVolumes);
+        ProbeVolumes.CopyFrom(other.ProbeVolumes);
         InstanceBatches.CopyFrom(other.InstanceBatches);
         Skins.CopyFrom(other.Skins);
         TableArrays.Copy(other.Cameras, ref Cameras, other.CameraCount);

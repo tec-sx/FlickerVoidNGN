@@ -63,6 +63,7 @@ public sealed class Renderer : IDisposable
     private readonly SkinningPass _skinning;
     private readonly RayTracingPass _rayTracing;
     private readonly ShadowRayPass _shadowRays;
+    private readonly ProbePass _probes;
     private readonly InstancingPass _instancing;
     private readonly LightCullPass _lightCull;
     private readonly TransparentPass _transparent;
@@ -108,6 +109,7 @@ public sealed class Renderer : IDisposable
         _skinning = new SkinningPass(device, shaders, meshes, _history, framesInFlight);
         _rayTracing = new RayTracingPass(device, meshes, _skinning, framesInFlight);
         _shadowRays = new ShadowRayPass(device, shaders);
+        _probes = new ProbePass(device, shaders);
         _instancing = new InstancingPass(device, shaders, meshes, materials, framesInFlight);
         _lightCull = new LightCullPass(device, shaders, framesInFlight);
         _transparent = new TransparentPass(device, shaders, resources, materials);
@@ -135,6 +137,23 @@ public sealed class Renderer : IDisposable
     /// and the ambient light's occlusion, in place of shadow maps and screen shadows; on by default.
     /// </summary>
     public bool RayTracing { get; set; } = true;
+
+    /// <summary>Whether the scene's irradiance probes light it; on by default.</summary>
+    public bool Probes { get; set; } = true;
+
+    /// <summary>Whether frames that trace rays trace the scene's first irradiance volume's probes live; on by default.</summary>
+    public bool LiveProbes { get; set; } = true;
+
+    /// <summary>
+    /// Another renderer whose live probes this one lights with, such as the game view's for an editor's preview of the same scene;
+    /// while that one traces none, this one lights with the baked probes. Null traces its own.
+    /// </summary>
+    public Renderer? ProbesFrom { get; set; }
+
+    internal ProbePass ProbePass
+    {
+        get { return _probes; }
+    }
 
     /// <summary>Whether the GPU sorts the lights into the light clusters each frame, else the CPU.</summary>
     public bool GpuLightClusters { get; set; } = true;
@@ -220,6 +239,7 @@ public sealed class Renderer : IDisposable
         _outlines.Dispose();
         _debugView.Dispose();
         _instancing.Dispose();
+        _probes.Dispose();
         _shadowRays.Dispose();
         _rayTracing.Dispose();
         _skinning.Dispose();
@@ -264,6 +284,8 @@ public sealed class Renderer : IDisposable
         context.LocalLights = LocalLights;
         context.GpuLightClusters = GpuLightClusters;
         context.RayTracing = RayTracing && (Device.Features & GraphicsFeatures.RayQueries) != 0;
+        context.LightsByProbes = Probes;
+        context.LiveProbes = LiveProbes;
         context.MaxSkinWeights = Math.Clamp(MaxSkinWeights, 1, SkinningPass.MostWeights);
         context.FlatLook = FlatLook;
         context.Sky = Sky;
@@ -296,6 +318,14 @@ public sealed class Renderer : IDisposable
         CullView(context);
         _instancing.Cull(context);
         _lightGather.Prepare(context);
+        ProbePass? probesFrom = null;
+        Renderer? owner = ProbesFrom;
+        if (owner != null)
+        {
+            probesFrom = owner.ProbePass;
+        }
+
+        _probes.Prepare(context, probesFrom);
         if (context.ShadowViewCount > 0)
         {
             context.ShadowAtlas = _shadows.Atlas.BindlessIndex;
@@ -324,6 +354,7 @@ public sealed class Renderer : IDisposable
 
         _skinning.Execute(context);
         _rayTracing.Execute(context);
+        _probes.Execute(context);
         _lightCull.Execute(context);
         _instancing.Execute(context);
         _shadows.Execute(context);
@@ -423,7 +454,8 @@ public sealed class Renderer : IDisposable
 
     /// <summary>
     /// While the frame traces rays, marks the rows rays may meet that neither the camera nor a shadow map sees: those within the
-    /// sun's shadow reach and those within the reach of a traced lamp.
+    /// sun's shadow reach, within the reach of a traced lamp, and within the box of the probes it traces (every row while it bakes
+    /// them, as a bake's rays look everywhere).
     /// </summary>
     private static void CullTraced(RenderContext context)
     {
@@ -450,6 +482,35 @@ public sealed class Renderer : IDisposable
             {
                 int row = room[index];
                 if ((flags[row] & MeshFlags.OutlineOnly) == 0)
+                {
+                    use[row] = (byte)(use[row] | InRays);
+                }
+            }
+        }
+
+        if (context.BakesProbes)
+        {
+            for (int row = 0; row < count; row++)
+            {
+                if ((flags[row] & MeshFlags.OutlineOnly) == 0)
+                {
+                    use[row] = (byte)(use[row] | InRays);
+                }
+            }
+
+            return;
+        }
+
+        if (context.TracesProbes)
+        {
+            ProbeGrid grid = context.Probes;
+            Vector3 boxMax = grid.Min + grid.Size;
+            for (int row = 0; row < count; row++)
+            {
+                Vector3 center = new Vector3(x[row], y[row], z[row]);
+                Vector3 nearest = Vector3.Clamp(center, grid.Min, boxMax);
+                float distance = Vector3.DistanceSquared(center, nearest);
+                if (distance <= radius[row] * radius[row] && (flags[row] & MeshFlags.OutlineOnly) == 0)
                 {
                     use[row] = (byte)(use[row] | InRays);
                 }

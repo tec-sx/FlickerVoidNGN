@@ -123,6 +123,17 @@ public sealed class RenderContext
     public Matrix4x4 SunReach { get; internal set; }
     public bool HasSunReach { get; internal set; }
 
+    /// <summary>Whether irradiance probes may light the frame, and whether they may be traced live while it traces rays.</summary>
+    public bool LightsByProbes { get; internal set; }
+    public bool LiveProbes { get; internal set; }
+
+    /// <summary>Whether probes light the frame (<see cref="Probes"/>), whether the frame traces them, and whether it bakes them.</summary>
+    public bool HasProbes { get; internal set; }
+    public bool TracesProbes { get; internal set; }
+    public bool BakesProbes { get; internal set; }
+
+    internal ProbeGrid Probes { get; set; }
+
     /// <summary>The scene as rays see it while the frame traces rays, else null.</summary>
     public GpuAccelerationStructure? AccelerationStructure { get; internal set; }
 
@@ -399,6 +410,10 @@ public sealed class RenderContext
         _skinnedCopyCount = 0;
         _rayShadowLampCount = 0;
         HasSunReach = false;
+        HasProbes = false;
+        TracesProbes = false;
+        BakesProbes = false;
+        Probes = new ProbeGrid();
         AccelerationStructure = null;
         RayShadows = null;
         RayOcclusion = null;

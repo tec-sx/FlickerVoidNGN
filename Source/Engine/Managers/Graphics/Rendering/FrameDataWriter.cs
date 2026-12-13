@@ -188,6 +188,16 @@ internal sealed class FrameDataWriter : IDisposable
         data.ShadowColor = mood.ShadowColor;
         data.ShadowDarkness = mood.ShadowDarkness;
         data.Probes = GpuLight.None;
+        ProbeGrid probes = context.Probes;
+        if (context.HasProbes && probes.Buffer != null)
+        {
+            data.Probes = probes.Buffer.BindlessIndex;
+            data.ProbeMin = probes.Min;
+            data.ProbeSize = probes.Size;
+            data.ProbeCountX = (uint)probes.CountX;
+            data.ProbeCountY = (uint)probes.CountY;
+            data.ProbeCountZ = (uint)probes.CountZ;
+        }
         data.RayShadows = GpuLight.None;
         data.RayOcclusion = GpuLight.None;
         data.AccelerationStructure = BindlessIndex.None;

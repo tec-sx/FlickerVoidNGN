@@ -105,6 +105,17 @@ internal sealed class RendererTestsBuilder : IDisposable
     /// <summary>A floor 2 units square, facing up, as one part, or as two levels of detail that each draw one part of it.</summary>
     public MeshHandle AddFloorMesh(string name, bool twoLevels)
     {
+        return AddFloorMesh(name, twoLevels, Vector4.One);
+    }
+
+    /// <summary>The 2 unit floor as one part of that base colour.</summary>
+    public MeshHandle AddFloorMesh(string name, Vector4 baseColor)
+    {
+        return AddFloorMesh(name, false, baseColor);
+    }
+
+    private MeshHandle AddFloorMesh(string name, bool twoLevels, Vector4 baseColor)
+    {
         VertexAttributes[] attributes = new VertexAttributes[8];
         Vector3[] positions = new Vector3[8];
         uint[] indices = new uint[12];
@@ -127,6 +138,8 @@ internal sealed class RendererTestsBuilder : IDisposable
         }
 
         MeshPart[] parts = new MeshPart[] { new MeshPart(0, 6, 0, 4), new MeshPart(6, 6, 4, 4) };
+        parts[0].BaseColor = baseColor;
+        parts[1].BaseColor = baseColor;
         MeshData data = new MeshData();
         data.Positions = positions;
         data.Attributes = attributes;
@@ -177,6 +190,26 @@ internal sealed class RendererTestsBuilder : IDisposable
         BoundingSphere local = Graphics.Meshes.GetBounds(mesh);
         BoundingSphere bounds = local.Transform(world);
         return Scene.Meshes.Add(id, world, mesh, bounds);
+    }
+
+    /// <summary>Places the mesh where the world matrix puts it, and returns its row.</summary>
+    public int Place(MeshHandle mesh, int id, in Matrix4x4 world)
+    {
+        BoundingSphere local = Graphics.Meshes.GetBounds(mesh);
+        BoundingSphere bounds = local.Transform(world);
+        return Scene.Meshes.Add(id, world, mesh, bounds);
+    }
+
+    /// <summary>Draws the scene with another renderer of the same graphics into a target of the same size, and reads it back.</summary>
+    public uint[] RenderWith(Renderer other)
+    {
+        CommandList commands = _commands!;
+        commands.Begin();
+        other.Render(commands, Scene, _target!);
+        commands.End();
+        Graphics.Device.Submit(commands);
+        Graphics.Device.WaitIdle();
+        return GraphicsDeviceTestsBuilder.ReadPixels(Graphics.Device, _target!);
     }
 
     /// <summary>A batch of the mesh with a copy at each position, every copy at the scale given, and returns its row.</summary>
