@@ -106,6 +106,9 @@ public sealed class RenderContext
     /// <summary>This frame's buffer of light clusters sorted on the GPU, or null when the CPU sorts them into the frame buffer.</summary>
     public GpuBuffer? LightClusterBuffer { get; internal set; }
 
+    /// <summary>The lit fog integrated front to back, while the mood or a fog volume has fog, which the lighting pass reads; else null.</summary>
+    public GpuBuffer? FogVolume { get; internal set; }
+
     /// <summary>Whether the sky fills what the scene leaves empty.</summary>
     public bool Sky { get; internal set; }
 

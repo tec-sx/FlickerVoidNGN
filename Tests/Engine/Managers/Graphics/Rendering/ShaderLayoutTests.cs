@@ -52,6 +52,14 @@ public sealed class ShaderLayoutTests
         Marshal.SizeOf<ShadowConstants>().Should().Be(84);
         Marshal.SizeOf<DepthFadeConstants>().Should().Be(40);
         Marshal.SizeOf<LightCullConstants>().Should().Be(80);
+        Marshal.SizeOf<LightBeamConstants>().Should().Be(32);
+    }
+
+    [Fact]
+    public void FogIsTheSizeLightingHlslReads()
+    {
+        Marshal.SizeOf<GpuFogHeader>().Should().Be(GpuFogHeader.Size).And.Be(32);
+        Marshal.SizeOf<GpuFogVolume>().Should().Be(GpuFogVolume.Size).And.Be(96);
     }
 
     [Fact]

@@ -327,6 +327,62 @@ public sealed class RendererTests : IDisposable
     }
 
     [Fact]
+    public void LightsTheFogOfAFogVolume()
+    {
+        Renderer renderer = _builder.Build();
+        MeshHandle floor = _builder.AddFloorMesh("Floor", false);
+        _builder.Place(floor, 1, Vector3.Zero);
+        FogVolume mist = FogVolume.Default();
+        mist.Size = new Vector3(2, 2, 2);
+        mist.Density = 2;
+        mist.Color = new Vector3(1, 0.2f, 0.2f);
+        mist.EdgeSoftness = 0;
+
+        uint[] clear = _builder.Render();
+        bool clearFog = renderer.Context.FogVolume != null;
+        _builder.Scene.FogVolumes.Add(Vector3.Zero, Quaternion.Identity, mist);
+        uint[] misty = _builder.Render();
+        bool mistyFog = renderer.Context.FogVolume != null;
+
+        uint before = RendererTestsBuilder.Pixel(clear, Middle, Middle);
+        uint after = RendererTestsBuilder.Pixel(misty, Middle, Middle);
+        clearFog.Should().BeFalse("neither the mood nor the scene has fog");
+        mistyFog.Should().BeTrue();
+        RendererTestsBuilder.Red(before).Should().Be(RendererTestsBuilder.Green(before));
+        RendererTestsBuilder.Red(after).Should().BeGreaterThan(RendererTestsBuilder.Green(after) + 20, "the sun lights the red mist over the floor");
+    }
+
+    [Fact]
+    public void DrawsTheSunsBeamsThroughTheAir()
+    {
+        Renderer renderer = _builder.Build();
+        renderer.Mood.SunDirection = Vector3.Normalize(new Vector3(1, -1, 0));
+        renderer.Mood.SunIntensity = 0.5f;
+        PlaceFloorAndBlocker();
+        renderer.Focus = Vector3.Zero;
+
+        uint[] plain = _builder.Render();
+        renderer.Mood.BeamIntensity = 1;
+        uint[] beams = _builder.Render();
+
+        int brighter = 0;
+        int most = 0;
+        for (int index = 0; index < plain.Length; index++)
+        {
+            int before = RendererTestsBuilder.Red(plain[index]);
+            int after = RendererTestsBuilder.Red(beams[index]);
+            most = Math.Max(most, after - before);
+            if (after > before + 2)
+            {
+                brighter++;
+            }
+        }
+
+        most.Should().BeGreaterThan(10, "the blocker's shade beside the lit air shows the sun's beams");
+        brighter.Should().BeGreaterThan(1000, "the sun lights the air between the camera and the floor");
+    }
+
+    [Fact]
     public void MeltsWhatLiesBeyondTheHazesStartIntoItsColour()
     {
         Renderer renderer = _builder.Build();
@@ -377,6 +433,9 @@ public sealed class RendererTests : IDisposable
         PointLight lamp = PointLight.Default();
         lamp.CastsShadows = true;
         _builder.Scene.PointLights.Add(new Vector3(0, 1, 0), lamp);
+        FogVolume mist = FogVolume.Default();
+        _builder.Scene.FogVolumes.Add(Vector3.Zero, Quaternion.Identity, mist);
+        renderer.Mood.BeamIntensity = 1;
         for (int frame = 0; frame < 4; frame++)
         {
             _builder.Render();

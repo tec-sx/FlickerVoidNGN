@@ -89,7 +89,7 @@ internal sealed class FrameDataWriter : IDisposable
         FrameData data = new FrameData();
         WriteView(ref data, context, depthAxis, slicing);
         WriteLights(ref data, context, lightsOffset, shadowsOffset, clustersOffset, indicesOffset);
-        WriteAir(ref data, context.Mood);
+        WriteAir(ref data, context);
         WriteTargets(ref data, context);
         data.IndoorCount = 0;
         data.IndoorsOffset = (uint)indoorsOffset;
@@ -200,8 +200,9 @@ internal sealed class FrameDataWriter : IDisposable
         data.PreviousJoints = GpuLight.None;
     }
 
-    private static void WriteAir(ref FrameData data, LightingMood mood)
+    private static void WriteAir(ref FrameData data, RenderContext context)
     {
+        LightingMood mood = context.Mood;
         data.FogColor = mood.FogColor;
         data.FogDensity = mood.FogDensity;
         data.FogAnisotropy = mood.FogAnisotropy;
@@ -209,6 +210,11 @@ internal sealed class FrameDataWriter : IDisposable
         data.FogHeightFalloff = mood.FogHeightFalloff;
         data.FogRange = mood.FogRange;
         data.FogVolume = GpuLight.None;
+        GpuBuffer? fogVolume = context.FogVolume;
+        if (fogVolume != null)
+        {
+            data.FogVolume = fogVolume.BindlessIndex;
+        }
         data.Rain = mood.Rain;
         data.HazeColor = Vector3.Lerp(mood.HazeColor, mood.SkyHorizon, mood.HazeFromSky);
         data.HazeDensity = mood.HazeDensity;

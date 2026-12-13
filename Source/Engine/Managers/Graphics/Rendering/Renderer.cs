@@ -54,6 +54,8 @@ public sealed class Renderer : IDisposable
     private readonly ScreenShadowPass _screenShadows;
     private readonly LightingPass _lighting;
     private readonly SkyPass _sky;
+    private readonly FogVolumePass _fog;
+    private readonly LightBeamPass _beams;
     private readonly LightCullPass _lightCull;
     private readonly TransparentPass _transparent;
     private readonly DepthFadePass _depthFade;
@@ -90,6 +92,8 @@ public sealed class Renderer : IDisposable
         _screenShadows = new ScreenShadowPass(device, shaders);
         _lighting = new LightingPass(device, shaders);
         _sky = new SkyPass(device, shaders, framesInFlight);
+        _fog = new FogVolumePass(device, shaders, framesInFlight);
+        _beams = new LightBeamPass(device, shaders);
         _lightCull = new LightCullPass(device, shaders, framesInFlight);
         _transparent = new TransparentPass(device, shaders, resources, materials);
         _depthFade = new DepthFadePass(device, shaders);
@@ -181,6 +185,8 @@ public sealed class Renderer : IDisposable
         _added.Clear();
         _post.Dispose();
         _depthFade.Dispose();
+        _beams.Dispose();
+        _fog.Dispose();
         _lightCull.Dispose();
         _transparent.Dispose();
         _sky.Dispose();
@@ -259,6 +265,8 @@ public sealed class Renderer : IDisposable
         GatherDraws(context);
         _transparent.Prepare(context);
         _lightCull.Prepare(context);
+        _fog.Prepare(context);
+        _beams.Prepare(context);
         for (int index = 0; index < _added.Count; index++)
         {
             _added[index].Prepare(context);
@@ -271,9 +279,11 @@ public sealed class Renderer : IDisposable
         _shadows.Execute(context);
         _geometry.Execute(context);
         _screenShadows.Execute(context);
+        _fog.Execute(context);
         _lighting.Execute(context);
         _sky.Execute(context);
         _transparent.Execute(context);
+        _beams.Execute(context);
         _depthFade.Execute(context);
         _post.Execute(context);
         for (int index = 0; index < _added.Count; index++)

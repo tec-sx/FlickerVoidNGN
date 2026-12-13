@@ -14,6 +14,7 @@ public sealed class RenderScene
     public readonly MeshInstances Meshes = new MeshInstances();
     public readonly PointLights PointLights = new PointLights();
     public readonly SpotLights SpotLights = new SpotLights();
+    public readonly FogVolumes FogVolumes = new FogVolumes();
 
     /// <summary>The cameras the scene names, the first drawn when the renderer is given none.</summary>
     public CameraSetup[] Cameras = new CameraSetup[4];
@@ -49,6 +50,7 @@ public sealed class RenderScene
         Meshes.Clear();
         PointLights.Clear();
         SpotLights.Clear();
+        FogVolumes.Clear();
         CameraCount = 0;
         HasFocus = false;
         Focus = Vector3.Zero;
@@ -63,6 +65,7 @@ public sealed class RenderScene
         Meshes.CopyFrom(other.Meshes);
         PointLights.CopyFrom(other.PointLights);
         SpotLights.CopyFrom(other.SpotLights);
+        FogVolumes.CopyFrom(other.FogVolumes);
         TableArrays.Copy(other.Cameras, ref Cameras, other.CameraCount);
         CameraCount = other.CameraCount;
         HasFocus = other.HasFocus;
