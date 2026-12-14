@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Logging;
 
@@ -133,15 +135,39 @@ internal struct SummingJob : IRangeJob
     }
 }
 
-/// <summary>Notes whether it ran on the manager's main thread.</summary>
+/// <summary>
+/// Notes whether it ran on the manager's main thread. The first range on the main thread waits for a worker's first range and a
+/// worker's for the main thread's, so both take part however the system hands out its cores.
+/// </summary>
 internal struct MainThreadJob : IRangeJob
 {
+    private const int MainSide = 0;
+    private const int WorkerSide = 1;
+    private const int WaitSeconds = 10;
+
     public ThreadManager Threads;
     public int[] OnMain;
+    public int[] Started;
 
     public void Execute(int start, int end)
     {
-        if (Threads.IsMainThread)
+        bool onMain = Threads.IsMainThread;
+        int mine = WorkerSide;
+        int other = MainSide;
+        if (onMain)
+        {
+            mine = MainSide;
+            other = WorkerSide;
+        }
+
+        Volatile.Write(ref Started[mine], 1);
+        long giveUp = Stopwatch.GetTimestamp() + Stopwatch.Frequency * WaitSeconds;
+        while (Volatile.Read(ref Started[other]) == 0 && Stopwatch.GetTimestamp() < giveUp)
+        {
+            Thread.Yield();
+        }
+
+        if (onMain)
         {
             Interlocked.Increment(ref OnMain[0]);
         }
