@@ -2,7 +2,7 @@ using Arch.Core;
 
 using FlickerVoid.Editor.Core.Undo;
 
-using EntityData = FlickerVoid.Engine.Runtime.Scenes.EntityData;
+using EntityData = FlickerVoid.EngineLegacy.Runtime.Scenes.EntityData;
 
 namespace FlickerVoid.Editor.Core.Scenes;
 

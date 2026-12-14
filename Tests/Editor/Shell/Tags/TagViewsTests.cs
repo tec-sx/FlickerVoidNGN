@@ -2,7 +2,7 @@ using Avalonia.Controls;
 
 using FlickerVoid.Editor.Core.Tags;
 using FlickerVoid.Editor.Tags;
-using FlickerVoid.Engine.Gameplay.Tags;
+using FlickerVoid.EngineLegacy.Gameplay.Tags;
 
 namespace FlickerVoid.Editor.Tests.Tags;
 

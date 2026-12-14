@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-using FlickerVoid.Engine.Graphics.Textures;
+using FlickerVoid.EngineLegacy.Graphics.Textures;
 
 using StbImageSharp;
 

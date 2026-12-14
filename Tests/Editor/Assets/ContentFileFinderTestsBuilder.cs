@@ -1,5 +1,5 @@
 using FlickerVoid.Editor.Assets;
-using FlickerVoid.Engine.Runtime.Content;
+using FlickerVoid.EngineLegacy.Runtime.Content;
 
 namespace FlickerVoid.Editor.Assets.Tests;
 

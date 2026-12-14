@@ -1,11 +1,11 @@
 using Arch.Core;
 
 using FlickerVoid.Editor.Core.Scenes;
-using FlickerVoid.Engine.Animation.Animators;
-using FlickerVoid.Engine.Animation.Characters;
-using FlickerVoid.Engine.Animation.Frames;
-using FlickerVoid.Engine.Animation.Graphs;
-using FlickerVoid.Engine.Animation.Graphs.Nodes;
+using FlickerVoid.EngineLegacy.Animation.Animators;
+using FlickerVoid.EngineLegacy.Animation.Characters;
+using FlickerVoid.EngineLegacy.Animation.Frames;
+using FlickerVoid.EngineLegacy.Animation.Graphs;
+using FlickerVoid.EngineLegacy.Animation.Graphs.Nodes;
 
 namespace FlickerVoid.Editor.Core.Characters;
 

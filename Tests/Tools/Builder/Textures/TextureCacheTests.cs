@@ -1,4 +1,4 @@
-using FlickerVoid.Engine.Graphics.Textures;
+using FlickerVoid.EngineLegacy.Graphics.Textures;
 using FlickerVoid.Tools.Builder.Textures;
 
 namespace FlickerVoid.Tools.Builder.Tests.Textures;

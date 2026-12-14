@@ -5,11 +5,11 @@ using Arch.Core;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.Engine.Rendering.Cameras;
-using FlickerVoid.Engine.Rendering.Lighting;
-using FlickerVoid.Engine.Rendering.Moods;
-using FlickerVoid.Engine.Rendering.Serialization;
-using FlickerVoid.Engine.Rendering.Sky;
+using FlickerVoid.EngineLegacy.Rendering.Cameras;
+using FlickerVoid.EngineLegacy.Rendering.Lighting;
+using FlickerVoid.EngineLegacy.Rendering.Moods;
+using FlickerVoid.EngineLegacy.Rendering.Serialization;
+using FlickerVoid.EngineLegacy.Rendering.Sky;
 
 namespace FlickerVoid.Editor.Viewports;
 

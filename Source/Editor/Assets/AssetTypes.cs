@@ -1,26 +1,26 @@
 using System.Text;
 using System.Text.Json;
 
-using FlickerVoid.Engine.Audio.Mixing;
-using FlickerVoid.Engine.Audio.Music;
-using FlickerVoid.Engine.Audio.Serialization;
-using FlickerVoid.Engine.Audio.Sounds;
-using FlickerVoid.Engine.Flow.Graphs;
-using FlickerVoid.Engine.Rendering.Materials;
-using FlickerVoid.Engine.Rendering.Meshes;
-using FlickerVoid.Engine.Rendering.Moods;
-using FlickerVoid.Engine.Runtime.Data;
+using FlickerVoid.EngineLegacy.Audio.Mixing;
+using FlickerVoid.EngineLegacy.Audio.Music;
+using FlickerVoid.EngineLegacy.Audio.Serialization;
+using FlickerVoid.EngineLegacy.Audio.Sounds;
+using FlickerVoid.EngineLegacy.Flow.Graphs;
+using FlickerVoid.EngineLegacy.Rendering.Materials;
+using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using FlickerVoid.EngineLegacy.Rendering.Moods;
+using FlickerVoid.EngineLegacy.Runtime.Data;
 using FlickerVoid.Editor.Core.Buildings;
-using FlickerVoid.Engine.Buildings;
-using FlickerVoid.Engine.Buildings.Serialization;
-using FlickerVoid.Engine.Props;
-using FlickerVoid.Engine.Props.Serialization;
-using FlickerVoid.Engine.Foliage;
-using FlickerVoid.Engine.Foliage.Serialization;
-using FlickerVoid.Engine.Animation.Characters;
-using FlickerVoid.Engine.Animation.Logic;
-using FlickerVoid.Engine.Vehicles;
-using FlickerVoid.Engine.Vehicles.Serialization;
+using FlickerVoid.EngineLegacy.Buildings;
+using FlickerVoid.EngineLegacy.Buildings.Serialization;
+using FlickerVoid.EngineLegacy.Props;
+using FlickerVoid.EngineLegacy.Props.Serialization;
+using FlickerVoid.EngineLegacy.Foliage;
+using FlickerVoid.EngineLegacy.Foliage.Serialization;
+using FlickerVoid.EngineLegacy.Animation.Characters;
+using FlickerVoid.EngineLegacy.Animation.Logic;
+using FlickerVoid.EngineLegacy.Vehicles;
+using FlickerVoid.EngineLegacy.Vehicles.Serialization;
 
 namespace FlickerVoid.Editor.Assets;
 

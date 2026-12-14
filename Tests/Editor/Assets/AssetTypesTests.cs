@@ -1,8 +1,8 @@
-using FlickerVoid.Engine.Audio.Mixing;
-using FlickerVoid.Engine.Audio.Music;
-using FlickerVoid.Engine.Audio.Serialization;
-using FlickerVoid.Engine.Rendering.Moods;
-using FlickerVoid.Engine.Rendering.Serialization;
+using FlickerVoid.EngineLegacy.Audio.Mixing;
+using FlickerVoid.EngineLegacy.Audio.Music;
+using FlickerVoid.EngineLegacy.Audio.Serialization;
+using FlickerVoid.EngineLegacy.Rendering.Moods;
+using FlickerVoid.EngineLegacy.Rendering.Serialization;
 
 namespace FlickerVoid.Editor.Assets.Tests;
 

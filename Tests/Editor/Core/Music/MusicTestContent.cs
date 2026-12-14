@@ -1,5 +1,5 @@
 using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.Engine.Runtime.Content;
+using FlickerVoid.EngineLegacy.Runtime.Content;
 
 namespace FlickerVoid.Editor.Core.Tests.Music;
 

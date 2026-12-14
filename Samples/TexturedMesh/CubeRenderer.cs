@@ -1,12 +1,12 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 
-using FlickerVoid.Engine.Graphics.Buffers;
-using FlickerVoid.Engine.Graphics.Commands;
-using FlickerVoid.Engine.Graphics.Devices;
-using FlickerVoid.Engine.Graphics.Pipelines;
-using FlickerVoid.Engine.Graphics.Samplers;
-using FlickerVoid.Engine.Graphics.Textures;
+using FlickerVoid.EngineLegacy.Graphics.Buffers;
+using FlickerVoid.EngineLegacy.Graphics.Commands;
+using FlickerVoid.EngineLegacy.Graphics.Devices;
+using FlickerVoid.EngineLegacy.Graphics.Pipelines;
+using FlickerVoid.EngineLegacy.Graphics.Samplers;
+using FlickerVoid.EngineLegacy.Graphics.Textures;
 
 namespace FlickerVoid.Samples.TexturedMesh;
 

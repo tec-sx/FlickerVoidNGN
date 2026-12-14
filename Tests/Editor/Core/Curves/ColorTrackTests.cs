@@ -1,7 +1,7 @@
 using System.Numerics;
 
 using FlickerVoid.Editor.Core.Curves;
-using FlickerVoid.Engine.Runtime.Curves;
+using FlickerVoid.EngineLegacy.Runtime.Curves;
 
 namespace FlickerVoid.Editor.Core.Tests.Curves;
 

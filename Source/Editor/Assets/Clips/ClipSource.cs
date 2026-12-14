@@ -1,11 +1,11 @@
 using System.Text.Json;
 
-using FlickerVoid.Engine.Animation.Clips;
-using FlickerVoid.Engine.Animation.Serialization;
-using FlickerVoid.Engine.Animation.Skeletons;
-using FlickerVoid.Engine.Rendering.Meshes;
-using FlickerVoid.Engine.Rendering.Serialization;
-using FlickerVoid.Engine.Runtime.Content;
+using FlickerVoid.EngineLegacy.Animation.Clips;
+using FlickerVoid.EngineLegacy.Animation.Serialization;
+using FlickerVoid.EngineLegacy.Animation.Skeletons;
+using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using FlickerVoid.EngineLegacy.Rendering.Serialization;
+using FlickerVoid.EngineLegacy.Runtime.Content;
 using FlickerVoid.Tools.Builder.Models;
 
 using SharpGLTF.Schema2;

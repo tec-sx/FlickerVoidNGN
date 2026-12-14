@@ -1,4 +1,4 @@
-using FlickerVoid.Engine.Audio.Sounds;
+using FlickerVoid.EngineLegacy.Audio.Sounds;
 
 namespace FlickerVoid.Editor.Core.Music;
 

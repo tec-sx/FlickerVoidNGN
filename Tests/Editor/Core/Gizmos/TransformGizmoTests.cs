@@ -1,7 +1,7 @@
 using System.Numerics;
 
 using FlickerVoid.Editor.Core.Gizmos;
-using FlickerVoid.Engine.Runtime.Components;
+using FlickerVoid.EngineLegacy.Runtime.Components;
 
 namespace FlickerVoid.Editor.Core.Tests.Gizmos;
 

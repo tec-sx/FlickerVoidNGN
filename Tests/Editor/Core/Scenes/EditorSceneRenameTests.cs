@@ -1,8 +1,8 @@
 using Arch.Core;
 
-using FlickerVoid.Engine.Cameras.Shots;
-using FlickerVoid.Engine.Cameras.Triggers;
-using FlickerVoid.Engine.Runtime.Components;
+using FlickerVoid.EngineLegacy.Cameras.Shots;
+using FlickerVoid.EngineLegacy.Cameras.Triggers;
+using FlickerVoid.EngineLegacy.Runtime.Components;
 
 namespace FlickerVoid.Editor.Core.Tests.Scenes;
 

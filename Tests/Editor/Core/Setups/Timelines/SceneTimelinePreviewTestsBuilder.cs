@@ -7,14 +7,14 @@ using Arch.Core;
 using FlickerVoid.Editor.Core.Buildings;
 using FlickerVoid.Editor.Core.Setups.Timelines;
 using FlickerVoid.Editor.Core.Tests.Scenes;
-using FlickerVoid.Engine.Animation.Frames;
-using FlickerVoid.Engine.Animation.Graphs;
-using FlickerVoid.Engine.Animation.Graphs.Nodes;
-using FlickerVoid.Engine.Animation.Timelines;
-using FlickerVoid.Engine.Buildings;
-using FlickerVoid.Engine.Buildings.Serialization;
-using FlickerVoid.Engine.Gameplay.Facts;
-using FlickerVoid.Engine.Gameplay.Tags;
+using FlickerVoid.EngineLegacy.Animation.Frames;
+using FlickerVoid.EngineLegacy.Animation.Graphs;
+using FlickerVoid.EngineLegacy.Animation.Graphs.Nodes;
+using FlickerVoid.EngineLegacy.Animation.Timelines;
+using FlickerVoid.EngineLegacy.Buildings;
+using FlickerVoid.EngineLegacy.Buildings.Serialization;
+using FlickerVoid.EngineLegacy.Gameplay.Facts;
+using FlickerVoid.EngineLegacy.Gameplay.Tags;
 
 namespace FlickerVoid.Editor.Core.Tests.Setups.Timelines;
 
@@ -130,7 +130,7 @@ internal sealed class SceneTimelinePreviewTestsBuilder : IDisposable
             return found;
         }
 
-        Engine.Creations.CreationParts parts = _scene.Scene.Game.Services.GetService<Engine.Creations.CreationParts>()!;
+        EngineLegacy.Creations.CreationParts parts = _scene.Scene.Game.Services.GetService<EngineLegacy.Creations.CreationParts>()!;
         return parts.Find(found, choice.Part);
     }
 
@@ -148,7 +148,7 @@ internal sealed class SceneTimelinePreviewTestsBuilder : IDisposable
     public Vector3 FindUsePoint(TimelineChoice target)
     {
         Entity found = Find(target);
-        return Engine.Interaction.Interactors.InteractionSystem.GetUsePoint(Level, found);
+        return EngineLegacy.Interaction.Interactors.InteractionSystem.GetUsePoint(Level, found);
     }
 
     public void Dispose()
@@ -229,7 +229,7 @@ internal sealed class SceneTimelinePreviewTestsBuilder : IDisposable
         TimelineLane reaching = new() { Binding = "Reacher", Kind = TimelineLaneKind.Reach };
         reaching.Clips.Add(new ReachClip { Limb = EditorSceneTestsBuilder.ReacherLimb, Start = 0, Length = 1, Target = reach });
         TimelineLane events = new() { Binding = "Reacher", Kind = TimelineLaneKind.Events };
-        events.Events.Add(new TimelineEvent { Name = Engine.Animation.Timelines.Timeline.UseEvent, Time = 0.5f });
+        events.Events.Add(new TimelineEvent { Name = EngineLegacy.Animation.Timelines.Timeline.UseEvent, Time = 0.5f });
         timeline.Lanes.AddRange([reaching, events]);
         return timeline;
     }

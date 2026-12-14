@@ -3,7 +3,7 @@ using System.Globalization;
 using Avalonia.Data;
 using Avalonia.Data.Converters;
 
-using FlickerVoid.Engine.Gameplay.Conditions;
+using FlickerVoid.EngineLegacy.Gameplay.Conditions;
 
 namespace FlickerVoid.Editor.Setups;
 

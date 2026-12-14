@@ -5,10 +5,10 @@ using Arch.Core;
 
 using FlickerVoid.Editor.Core.Buildings;
 using FlickerVoid.Editor.Core.Scenes;
-using FlickerVoid.Engine.Buildings;
-using FlickerVoid.Engine.Buildings.Serialization;
-using FlickerVoid.Engine.Creations;
-using FlickerVoid.Engine.Runtime.Geometry;
+using FlickerVoid.EngineLegacy.Buildings;
+using FlickerVoid.EngineLegacy.Buildings.Serialization;
+using FlickerVoid.EngineLegacy.Creations;
+using FlickerVoid.EngineLegacy.Runtime.Geometry;
 
 namespace FlickerVoid.Editor.Core.Tests.Scenes;
 

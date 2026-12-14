@@ -1,7 +1,7 @@
 using FlickerVoid.Editor.Assets.Buildings;
 using FlickerVoid.Editor.Core.Undo;
-using FlickerVoid.Engine.Buildings;
-using FlickerVoid.Engine.Runtime.Solids;
+using FlickerVoid.EngineLegacy.Buildings;
+using FlickerVoid.EngineLegacy.Runtime.Solids;
 
 namespace FlickerVoid.Editor.Assets.Tests.Buildings;
 
@@ -28,7 +28,7 @@ public sealed class BuildingDocumentTests : IDisposable
     {
         BuildingDocument document = _builder.Build();
 
-        document.Change(static building => building.Storeys[0].Pillars.Add(new FlickerVoid.Engine.Buildings.Plans.PlanPillar { Id = 40, X = 1, Z = 1 }));
+        document.Change(static building => building.Storeys[0].Pillars.Add(new FlickerVoid.EngineLegacy.Buildings.Plans.PlanPillar { Id = 40, X = 1, Z = 1 }));
 
         _builder.Load().GetParts().Select(static part => part.Id).Should().Contain("storey.0.pillar.40");
         UndoHistory history = _builder.Content.GetHistory(BuildingDocumentTestsBuilder.House);

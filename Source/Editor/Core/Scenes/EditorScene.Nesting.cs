@@ -1,9 +1,9 @@
 using Arch.Core;
 
-using FlickerVoid.Engine.Creations;
-using FlickerVoid.Engine.Rendering.Extraction;
-using FlickerVoid.Engine.Runtime.Components;
-using FlickerVoid.Engine.Runtime.Loop;
+using FlickerVoid.EngineLegacy.Creations;
+using FlickerVoid.EngineLegacy.Rendering.Extraction;
+using FlickerVoid.EngineLegacy.Runtime.Components;
+using FlickerVoid.EngineLegacy.Runtime.Loop;
 
 namespace FlickerVoid.Editor.Core.Scenes;
 

@@ -1,13 +1,13 @@
 using System.Runtime;
 
-using FlickerVoid.Engine.Audio;
-using FlickerVoid.Engine.Audio.Devices;
-using FlickerVoid.Engine.Audio.Mixing;
-using FlickerVoid.Engine.Audio.Music;
-using FlickerVoid.Engine.Audio.Sounds;
-using FlickerVoid.Engine.Runtime.Content;
-using FlickerVoid.Engine.Runtime.Data;
-using FlickerVoid.Engine.Runtime.Loop;
+using FlickerVoid.EngineLegacy.Audio;
+using FlickerVoid.EngineLegacy.Audio.Devices;
+using FlickerVoid.EngineLegacy.Audio.Mixing;
+using FlickerVoid.EngineLegacy.Audio.Music;
+using FlickerVoid.EngineLegacy.Audio.Sounds;
+using FlickerVoid.EngineLegacy.Runtime.Content;
+using FlickerVoid.EngineLegacy.Runtime.Data;
+using FlickerVoid.EngineLegacy.Runtime.Loop;
 
 using Microsoft.Extensions.Logging.Abstractions;
 

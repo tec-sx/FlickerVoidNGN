@@ -1,12 +1,12 @@
 using BCnEncoder.Encoder;
 using BCnEncoder.Shared;
 
-using FlickerVoid.Engine.Graphics.Textures;
+using FlickerVoid.EngineLegacy.Graphics.Textures;
 
 using StbImageSharp;
 
 using EncoderPixelFormat = BCnEncoder.Encoder.PixelFormat;
-using PixelFormat = FlickerVoid.Engine.Graphics.Textures.PixelFormat;
+using PixelFormat = FlickerVoid.EngineLegacy.Graphics.Textures.PixelFormat;
 
 namespace FlickerVoid.Tools.Builder.Textures;
 

@@ -1,0 +1,259 @@
+using System;
+using System.Numerics;
+
+using AwesomeAssertions;
+
+using Straylight.Engine.Managers.Graphics.Meshes;
+using Straylight.Engine.Managers.Graphics.Rendering;
+using Straylight.Engine.Managers.Graphics.Scene;
+using Straylight.Engine.Services.SLMath;
+
+namespace Straylight.Engine.Managers.Graphics.Tests.Rendering;
+
+public sealed class RendererRayTracingTests : IDisposable
+{
+    private const int Middle = RendererTestsBuilder.Size / 2;
+
+    // Columns of the floor, 16 pixels a unit from x = 0 at the middle: half a unit right, where the blocker's shadow from a sun
+    // slanted to +x falls, half a unit left, beside the blocker, and 0.6 right, behind it from a lamp 1 unit up at x = -0.5.
+    private const int BehindBlocker = 40;
+    private const int BesideBlocker = 24;
+    private const int LampShadowed = 42;
+
+    private readonly RendererTestsBuilder _builder = new RendererTestsBuilder();
+
+    public void Dispose()
+    {
+        _builder.Dispose();
+    }
+
+    [Fact]
+    public void TracesTheSunsShadowInPlaceOfItsMap()
+    {
+        Renderer renderer = _builder.Build();
+        _builder.TraceRays();
+        renderer.Mood.SunDirection = Vector3.Normalize(new Vector3(1, -1, 0));
+        PlaceFloorAndBlocker();
+
+        uint[] pixels = _builder.RenderFrames(4);
+
+        renderer.Context.RayShadows.Should().NotBeNull();
+        renderer.Context.ShadowViewCount.Should().Be(0, "rays trace the sun's shadow, so its map isn't drawn");
+        RedAt(pixels, BehindBlocker).Should().BeLessThan(RedAt(pixels, BesideBlocker) - 20, "the blocker half a unit up hides this from the slanted sun");
+    }
+
+    [Fact]
+    public void TracesTheShadowOfAMeshNeitherTheCameraNorAMapSees()
+    {
+        Renderer renderer = _builder.Build();
+        _builder.TraceRays();
+        renderer.Mood.SunDirection = Vector3.Normalize(new Vector3(1, -1, 0));
+        MeshHandle floor = _builder.AddFloorMesh("Floor", false);
+        _builder.Place(floor, 1, Vector3.Zero);
+        _builder.Place(floor, 2, new Vector3(-3, 3.5f, 0), 0.25f);
+
+        uint[] pixels = _builder.RenderFrames(4);
+
+        renderer.Statistics.Visible.Should().Be(1, "the blocker stands outside the view");
+        renderer.Context.ShadowViewCount.Should().Be(0);
+        RedAt(pixels, BehindBlocker).Should().BeLessThan(RedAt(pixels, BesideBlocker) - 20, "the sun's ray from here meets the blocker up to the left");
+    }
+
+    [Fact]
+    public void TracesTheShadowOfAPointLightInPlaceOfItsMap()
+    {
+        Renderer renderer = _builder.Build();
+        _builder.TraceRays();
+        TurnOffTheSky(renderer);
+        PlaceFloorAndBlocker();
+        PointLight lamp = PointLight.Default();
+        lamp.Intensity = 4;
+        lamp.Range = 3;
+        lamp.CastsShadows = true;
+        int row = _builder.Scene.PointLights.Add(new Vector3(-0.5f, 1, 0), lamp);
+
+        uint[] shadowed = _builder.RenderFrames(4);
+        int views = renderer.Context.ShadowViewCount;
+        int lamps = renderer.Context.RayShadowLampCount;
+        _builder.Scene.PointLights.CastsShadows[row] = false;
+        uint[] unshadowed = _builder.RenderFrames(4);
+
+        views.Should().Be(0, "rays trace the lamp's shadow, so its six faces aren't drawn");
+        lamps.Should().Be(1);
+        RedAt(shadowed, LampShadowed).Should().BeLessThan(RedAt(unshadowed, LampShadowed) - 20, "the blocker stands between the lamp and this part of the floor");
+    }
+
+    [Fact]
+    public void TracesTheShadowOfASpotLightInPlaceOfItsMap()
+    {
+        Renderer renderer = _builder.Build();
+        _builder.TraceRays();
+        TurnOffTheSky(renderer);
+        PlaceFloorAndBlocker();
+        SpotLight spot = SpotLight.Default();
+        spot.Intensity = 4;
+        spot.Range = 3;
+        spot.InnerConeAngle = 60;
+        spot.OuterConeAngle = 70;
+        spot.CastsShadows = true;
+        Quaternion down = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathF.PI / 2);
+        int row = _builder.Scene.SpotLights.Add(new Vector3(-0.5f, 1, 0), down, spot);
+
+        uint[] shadowed = _builder.RenderFrames(4);
+        int views = renderer.Context.ShadowViewCount;
+        _builder.Scene.SpotLights.CastsShadows[row] = false;
+        uint[] unshadowed = _builder.RenderFrames(4);
+
+        views.Should().Be(0, "rays trace the spot's shadow, so its tile isn't drawn");
+        RedAt(shadowed, LampShadowed).Should().BeLessThan(RedAt(unshadowed, LampShadowed) - 20, "the blocker stands between the spot and this part of the floor");
+    }
+
+    [Fact]
+    public void TracesTheFirstThreeLampsShadowsAndMapsTheRest()
+    {
+        Renderer renderer = _builder.Build();
+        _builder.TraceRays();
+        TurnOffTheSky(renderer);
+        PlaceFloorAndBlocker();
+        for (int index = 0; index < 4; index++)
+        {
+            PointLight lamp = PointLight.Default();
+            lamp.CastsShadows = true;
+            Vector3 place = new Vector3(-0.6f + (0.4f * index), 1, 0);
+            _builder.Scene.PointLights.Add(place, lamp);
+        }
+
+        _builder.Render();
+
+        renderer.Context.RayShadowLampCount.Should().Be(ShadowRayPass.LampSlots, "a frame traces three lamps' shadows");
+        renderer.Context.ShadowViewCount.Should().Be(ShadowProjections.PointFaces, "the fourth lamp's shadow is drawn as six faces of a cube");
+    }
+
+    [Fact]
+    public void StillDrawsTheSunsMapForTheBeamsWhileTracing()
+    {
+        Renderer renderer = _builder.Build();
+        _builder.TraceRays();
+        renderer.Mood.SunDirection = Vector3.Normalize(new Vector3(1, -1, 0));
+        renderer.Mood.BeamIntensity = 1;
+        PlaceFloorAndBlocker();
+
+        _builder.Render();
+
+        renderer.Context.ShadowViewCount.Should().Be(1, "the beams walk through the air by the sun's map");
+        renderer.Context.RayShadows.Should().NotBeNull("the surfaces still take the traced shadow");
+    }
+
+    [Fact]
+    public void TracesTheShadowOfABatchsCopies()
+    {
+        Renderer renderer = _builder.Build();
+        _builder.TraceRays();
+        renderer.Mood.SunDirection = Vector3.Normalize(new Vector3(1, -1, 0));
+        MeshHandle floor = _builder.AddFloorMesh("Floor", false);
+        _builder.Place(floor, 1, Vector3.Zero);
+        Vector3[] places = new Vector3[] { new Vector3(0, 0.5f, 0) };
+        _builder.AddBatch(floor, 2, 0.25f, places);
+
+        uint[] pixels = _builder.RenderFrames(4);
+
+        RedAt(pixels, BehindBlocker).Should().BeLessThan(RedAt(pixels, BesideBlocker) - 20, "the batch's copy half a unit up hides this from the slanted sun");
+    }
+
+    [Fact]
+    public void LetsRaysPassThroughOutlineOnlyMeshes()
+    {
+        Renderer renderer = _builder.Build();
+        _builder.TraceRays();
+        renderer.Mood.SunDirection = Vector3.Normalize(new Vector3(1, -1, 0));
+        int blocker = PlaceFloorAndBlocker();
+        _builder.Scene.Meshes.Flags[blocker] = MeshFlags.OutlineOnly;
+
+        uint[] pixels = _builder.RenderFrames(4);
+
+        RedAt(pixels, BehindBlocker).Should().BeCloseTo(RedAt(pixels, BesideBlocker), 2, "an outline casts no shadow");
+    }
+
+    [Fact]
+    public void TracesTheAmbientOcclusionOfAPlankTheViewCannotSee()
+    {
+        Renderer renderer = _builder.Build();
+        TurnOffTheSky(renderer);
+        renderer.Mood.Ambient = 1;
+        renderer.Mood.AmbientOcclusion = 1;
+        renderer.Mood.AmbientOcclusionRadius = 0.5f;
+        MeshHandle floor = _builder.AddFloorMesh("Floor", false);
+        _builder.Place(floor, 1, Vector3.Zero);
+
+        // Turned to face the floor, so the camera above sees only its back, which isn't drawn.
+        Matrix4x4 sized = Matrix4x4.CreateScale(0.25f);
+        Matrix4x4 turned = Matrix4x4.CreateRotationX(MathF.PI);
+        Matrix4x4 raised = Matrix4x4.CreateTranslation(0.5f, 0.3f, 0);
+        Matrix4x4 facingDown = sized * turned;
+        Matrix4x4 world = facingDown * raised;
+        BoundingSphere local = _builder.Graphics.Meshes.GetBounds(floor);
+        BoundingSphere bounds = local.Transform(world);
+        _builder.Scene.Meshes.Add(2, world, floor, bounds);
+
+        uint[] screen = _builder.RenderFrames(4);
+        _builder.TraceRays();
+        uint[] traced = _builder.RenderFrames(16);
+
+        RedAt(screen, BehindBlocker).Should().BeCloseTo(RedAt(screen, BesideBlocker), 2, "the screen holds nothing of the plank for its occlusion to find");
+        RedAt(traced, BehindBlocker).Should().BeLessThan(RedAt(traced, BesideBlocker) - 20, "rays from the floor meet the plank over it");
+    }
+
+    [Fact]
+    public void DrawsATracedFrameLikeTheLastWithoutAllocating()
+    {
+        Renderer renderer = _builder.Build();
+        _builder.TraceRays();
+        renderer.Mood.SunDirection = Vector3.Normalize(new Vector3(1, -1, 0));
+        MeshHandle floor = PlaceFloor();
+        _builder.Place(floor, 2, new Vector3(0, 0.5f, 0), 0.25f);
+        PointLight lamp = PointLight.Default();
+        lamp.CastsShadows = true;
+        _builder.Scene.PointLights.Add(new Vector3(0, 1, 0), lamp);
+        Vector3[] places = new Vector3[] { new Vector3(0.5f, 0.5f, 0.5f) };
+        _builder.AddBatch(floor, 3, 0.25f, places);
+        _builder.Scene.ProbeVolumes.Add(1, new Vector3(0, 0.5f, 0), new Vector3(2, 1, 2), 2, 1, 2);
+        for (int frame = 0; frame < 4; frame++)
+        {
+            _builder.Render();
+        }
+
+        long allocated = _builder.MeasureRender();
+
+        renderer.Context.TracesProbes.Should().BeTrue();
+        allocated.Should().Be(0, "a traced frame like the last reuses every structure it built and its live probes");
+    }
+
+    /// <summary>The 2 unit floor at the origin, returning its mesh.</summary>
+    private MeshHandle PlaceFloor()
+    {
+        MeshHandle floor = _builder.AddFloorMesh("Floor", false);
+        _builder.Place(floor, 1, Vector3.Zero);
+        return floor;
+    }
+
+    /// <summary>The 2 unit floor at the origin and a half unit square of it half a unit above its middle, returning the square's row.</summary>
+    private int PlaceFloorAndBlocker()
+    {
+        MeshHandle floor = PlaceFloor();
+        return _builder.Place(floor, 2, new Vector3(0, 0.5f, 0), 0.25f);
+    }
+
+    /// <summary>The red of the pixel in the column on the middle row.</summary>
+    private static int RedAt(uint[] pixels, int column)
+    {
+        uint pixel = RendererTestsBuilder.Pixel(pixels, column, Middle);
+        return RendererTestsBuilder.Red(pixel);
+    }
+
+    private static void TurnOffTheSky(Renderer renderer)
+    {
+        renderer.Mood.SunIntensity = 0;
+        renderer.Mood.MoonIntensity = 0;
+        renderer.Mood.Ambient = 0;
+    }
+}

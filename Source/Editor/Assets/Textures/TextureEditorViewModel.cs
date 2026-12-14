@@ -7,10 +7,10 @@ using CommunityToolkit.Mvvm.Input;
 
 using FlickerVoid.Editor.Core.Inspector;
 using FlickerVoid.Editor.Core.Undo;
-using FlickerVoid.Engine.Rendering.Materials;
-using FlickerVoid.Engine.Rendering.PostProcessing;
-using FlickerVoid.Engine.Rendering.Serialization;
-using FlickerVoid.Engine.Runtime.Serialization;
+using FlickerVoid.EngineLegacy.Rendering.Materials;
+using FlickerVoid.EngineLegacy.Rendering.PostProcessing;
+using FlickerVoid.EngineLegacy.Rendering.Serialization;
+using FlickerVoid.EngineLegacy.Runtime.Serialization;
 
 using StbImageSharp;
 
@@ -100,7 +100,7 @@ public sealed partial class TextureEditorViewModel : ObservableObject, IDisposab
     private void HandleRestored(string fullPath)
     {
         string settings = _content.GetFullPath(_settingsPath);
-        if (Engine.Runtime.Content.ContentManager.PathComparer.Equals(settings, fullPath))
+        if (EngineLegacy.Runtime.Content.ContentManager.PathComparer.Equals(settings, fullPath))
         {
             Load();
         }

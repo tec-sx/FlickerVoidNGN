@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Numerics;
 
-using FlickerVoid.Engine.Rendering.Meshes;
-using FlickerVoid.Engine.Runtime.Content;
-using FlickerVoid.Engine.Runtime.Solids;
+using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using FlickerVoid.EngineLegacy.Runtime.Content;
+using FlickerVoid.EngineLegacy.Runtime.Solids;
 
 namespace FlickerVoid.Editor.Core.Tests.Selection;
 

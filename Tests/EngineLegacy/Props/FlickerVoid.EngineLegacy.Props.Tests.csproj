@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../../Source/EngineLegacy/Props/FlickerVoid.EngineLegacy.Props.csproj" />
+    <ProjectReference Include="../../../Source/EngineLegacy/Interaction/FlickerVoid.EngineLegacy.Interaction.csproj" />
+  </ItemGroup>
+</Project>

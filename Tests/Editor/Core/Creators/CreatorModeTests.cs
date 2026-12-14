@@ -5,13 +5,13 @@ using FlickerVoid.Editor.Core.Meshes.Doors;
 using Arch.Core;
 
 using FlickerVoid.Editor.Core.Creators;
-using FlickerVoid.Engine.Rendering.Extraction;
-using FlickerVoid.Engine.Rendering.Lighting;
-using FlickerVoid.Engine.Runtime.Components;
-using FlickerVoid.Engine.Runtime.Geometry;
-using FlickerVoid.Engine.Runtime.Greyboxes;
-using FlickerVoid.Engine.Runtime.Solids;
-using FlickerVoid.Engine.Vehicles;
+using FlickerVoid.EngineLegacy.Rendering.Extraction;
+using FlickerVoid.EngineLegacy.Rendering.Lighting;
+using FlickerVoid.EngineLegacy.Runtime.Components;
+using FlickerVoid.EngineLegacy.Runtime.Geometry;
+using FlickerVoid.EngineLegacy.Runtime.Greyboxes;
+using FlickerVoid.EngineLegacy.Runtime.Solids;
+using FlickerVoid.EngineLegacy.Vehicles;
 
 namespace FlickerVoid.Editor.Core.Tests.Creators;
 
@@ -583,7 +583,7 @@ public sealed class CreatorModeTests : IDisposable
         mode.SelectPart("body");
         mode.EnterMesh();
         mode.MeshSelection!.SetElement(FlickerVoid.Editor.Core.Meshes.MeshElement.Edge);
-        mode.MeshSelection.Select(FlickerVoid.Editor.Core.Meshes.MeshHit.OfEdge(FlickerVoid.Engine.Runtime.Solids.SolidEdge.Of(0, 1)), additive: false);
+        mode.MeshSelection.Select(FlickerVoid.Editor.Core.Meshes.MeshHit.OfEdge(FlickerVoid.EngineLegacy.Runtime.Solids.SolidEdge.Of(0, 1)), additive: false);
         int faces = _builder.FindMesh("body")!.Faces.Count;
 
         bool beveled = mode.BevelMesh(0.1f, 2, round: true);
@@ -621,7 +621,7 @@ public sealed class CreatorModeTests : IDisposable
 
         mode.MoveMesh(new Vector3(0.2f, 0, 0));
 
-        FlickerVoid.Engine.Runtime.Solids.SolidMesh body = _builder.FindMesh("body")!;
+        FlickerVoid.EngineLegacy.Runtime.Solids.SolidMesh body = _builder.FindMesh("body")!;
         body.Points[0].X.Should().BeApproximately(-body.Points[1].X, 1e-4f);
     }
 

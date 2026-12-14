@@ -22,12 +22,12 @@ using FlickerVoid.Editor.Core.Tags;
 using FlickerVoid.Editor.Core.Undo;
 using FlickerVoid.Editor.Core.Viewports;
 using FlickerVoid.Editor.Materials;
-using FlickerVoid.Engine.Audio.Mixing;
-using FlickerVoid.Engine.Audio.Music;
-using FlickerVoid.Engine.Audio.Sounds.Readers;
-using FlickerVoid.Engine.Graphics.Devices;
-using FlickerVoid.Engine.Runtime.Content;
-using FlickerVoid.Engine.Runtime.Data;
+using FlickerVoid.EngineLegacy.Audio.Mixing;
+using FlickerVoid.EngineLegacy.Audio.Music;
+using FlickerVoid.EngineLegacy.Audio.Sounds.Readers;
+using FlickerVoid.EngineLegacy.Graphics.Devices;
+using FlickerVoid.EngineLegacy.Runtime.Content;
+using FlickerVoid.EngineLegacy.Runtime.Data;
 
 namespace FlickerVoid.Editor;
 
@@ -313,9 +313,9 @@ public sealed partial class MainWindowViewModel
         world.Query(in query, (Arch.Core.Entity entity, ref MusicArea area) =>
         {
             string name = "Music area";
-            if (world.Has<FlickerVoid.Engine.Runtime.Components.EntityName>(entity))
+            if (world.Has<FlickerVoid.EngineLegacy.Runtime.Components.EntityName>(entity))
             {
-                name = world.Get<FlickerVoid.Engine.Runtime.Components.EntityName>(entity).Value;
+                name = world.Get<FlickerVoid.EngineLegacy.Runtime.Components.EntityName>(entity).Value;
             }
 
             found.Add(new MusicAreaAsks(name, scene, [.. area.Asks.Select(tag => tag.Name)]));

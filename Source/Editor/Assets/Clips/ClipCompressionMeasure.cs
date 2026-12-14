@@ -1,9 +1,9 @@
 using System.Numerics;
 
-using FlickerVoid.Engine.Animation.Clips;
-using FlickerVoid.Engine.Animation.Compression;
-using FlickerVoid.Engine.Animation.Poses;
-using FlickerVoid.Engine.Animation.Skeletons;
+using FlickerVoid.EngineLegacy.Animation.Clips;
+using FlickerVoid.EngineLegacy.Animation.Compression;
+using FlickerVoid.EngineLegacy.Animation.Poses;
+using FlickerVoid.EngineLegacy.Animation.Skeletons;
 
 namespace FlickerVoid.Editor.Assets.Clips;
 

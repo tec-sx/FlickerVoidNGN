@@ -22,10 +22,10 @@ using FlickerVoid.Editor.Persistence.Layout;
 using FlickerVoid.Editor.Persistence.Projects;
 using FlickerVoid.Editor.Projects;
 using FlickerVoid.Editor.Viewports;
-using FlickerVoid.Engine.Rendering.Lighting;
-using FlickerVoid.Engine.Runtime.Content;
+using FlickerVoid.EngineLegacy.Rendering.Lighting;
+using FlickerVoid.EngineLegacy.Runtime.Content;
 
-using EntityData = FlickerVoid.Engine.Runtime.Scenes.EntityData;
+using EntityData = FlickerVoid.EngineLegacy.Runtime.Scenes.EntityData;
 
 namespace FlickerVoid.Editor;
 

@@ -10,10 +10,10 @@ using CommunityToolkit.Mvvm.Input;
 using FlickerVoid.Editor.Core.Cameras;
 using FlickerVoid.Editor.Core.Scenes;
 using FlickerVoid.Editor.Core.Timelines;
-using FlickerVoid.Engine.Cameras.Shots;
-using FlickerVoid.Engine.Rendering.Cameras;
-using FlickerVoid.Engine.Rendering.Extraction;
-using FlickerVoid.Engine.Runtime.Components;
+using FlickerVoid.EngineLegacy.Cameras.Shots;
+using FlickerVoid.EngineLegacy.Rendering.Cameras;
+using FlickerVoid.EngineLegacy.Rendering.Extraction;
+using FlickerVoid.EngineLegacy.Runtime.Components;
 
 namespace FlickerVoid.Editor.Core.Shots;
 

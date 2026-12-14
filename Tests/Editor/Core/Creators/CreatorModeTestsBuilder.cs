@@ -10,10 +10,10 @@ using FlickerVoid.Editor.Core.Meshes.Doors;
 using FlickerVoid.Editor.Core.Scenes;
 using FlickerVoid.Editor.Core.Tests.Scenes;
 using FlickerVoid.Editor.Core.Undo;
-using FlickerVoid.Engine.Creations;
-using FlickerVoid.Engine.Runtime.Solids;
-using FlickerVoid.Engine.Vehicles;
-using FlickerVoid.Engine.Vehicles.Serialization;
+using FlickerVoid.EngineLegacy.Creations;
+using FlickerVoid.EngineLegacy.Runtime.Solids;
+using FlickerVoid.EngineLegacy.Vehicles;
+using FlickerVoid.EngineLegacy.Vehicles.Serialization;
 
 namespace FlickerVoid.Editor.Core.Tests.Creators;
 

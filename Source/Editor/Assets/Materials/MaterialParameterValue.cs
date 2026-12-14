@@ -4,8 +4,8 @@ using System.Numerics;
 using System.Text.Json;
 
 using FlickerVoid.Editor.Core.Inspector;
-using FlickerVoid.Engine.Rendering.Materials;
-using FlickerVoid.Engine.Runtime.Components;
+using FlickerVoid.EngineLegacy.Rendering.Materials;
+using FlickerVoid.EngineLegacy.Runtime.Components;
 
 namespace FlickerVoid.Editor.Assets.Materials;
 

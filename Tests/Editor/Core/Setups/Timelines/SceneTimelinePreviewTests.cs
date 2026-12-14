@@ -1,8 +1,8 @@
 using System.Numerics;
 
 using FlickerVoid.Editor.Core.Setups.Timelines;
-using FlickerVoid.Engine.Animation.Timelines;
-using FlickerVoid.Engine.Gameplay.Tags;
+using FlickerVoid.EngineLegacy.Animation.Timelines;
+using FlickerVoid.EngineLegacy.Gameplay.Tags;
 
 using static FlickerVoid.Editor.Core.Tests.Setups.Timelines.SceneTimelinePreviewTestsBuilder;
 

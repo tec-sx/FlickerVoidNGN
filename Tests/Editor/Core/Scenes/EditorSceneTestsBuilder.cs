@@ -4,15 +4,15 @@ using System.Text.Json;
 using Arch.Core;
 
 using FlickerVoid.Editor.Core.Scenes;
-using FlickerVoid.Engine.Animation.Characters;
-using FlickerVoid.Engine.Animation.Clips;
-using FlickerVoid.Engine.Animation.Compression;
-using FlickerVoid.Engine.Animation.Serialization;
-using FlickerVoid.Engine.Animation.Skeletons;
+using FlickerVoid.EngineLegacy.Animation.Characters;
+using FlickerVoid.EngineLegacy.Animation.Clips;
+using FlickerVoid.EngineLegacy.Animation.Compression;
+using FlickerVoid.EngineLegacy.Animation.Serialization;
+using FlickerVoid.EngineLegacy.Animation.Skeletons;
 
-using FlickerVoid.Engine.Runtime.Content;
-using FlickerVoid.Engine.Runtime.Loop;
-using FlickerVoid.Engine.Runtime.Scenes;
+using FlickerVoid.EngineLegacy.Runtime.Content;
+using FlickerVoid.EngineLegacy.Runtime.Loop;
+using FlickerVoid.EngineLegacy.Runtime.Scenes;
 
 using Microsoft.Extensions.Logging.Abstractions;
 

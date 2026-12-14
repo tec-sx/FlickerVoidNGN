@@ -4,21 +4,21 @@ using System.Text.Json;
 
 using Arch.Core;
 
-using FlickerVoid.Engine.Ai;
-using FlickerVoid.Engine.Ai.Paths;
-using FlickerVoid.Engine.Buildings;
-using FlickerVoid.Engine.Buildings.Serialization;
-using FlickerVoid.Engine.Cameras;
-using FlickerVoid.Engine.Creations;
-using FlickerVoid.Engine.Characters;
-using FlickerVoid.Engine.Interaction;
-using FlickerVoid.Engine.Physics;
-using FlickerVoid.Engine.Rendering;
-using FlickerVoid.Engine.Runtime.Components;
-using FlickerVoid.Engine.Runtime.Content;
-using FlickerVoid.Engine.Runtime.Loop;
-using FlickerVoid.Engine.Runtime.Scenes;
-using FlickerVoid.Engine.Runtime.Serialization;
+using FlickerVoid.EngineLegacy.Ai;
+using FlickerVoid.EngineLegacy.Ai.Paths;
+using FlickerVoid.EngineLegacy.Buildings;
+using FlickerVoid.EngineLegacy.Buildings.Serialization;
+using FlickerVoid.EngineLegacy.Cameras;
+using FlickerVoid.EngineLegacy.Creations;
+using FlickerVoid.EngineLegacy.Characters;
+using FlickerVoid.EngineLegacy.Interaction;
+using FlickerVoid.EngineLegacy.Physics;
+using FlickerVoid.EngineLegacy.Rendering;
+using FlickerVoid.EngineLegacy.Runtime.Components;
+using FlickerVoid.EngineLegacy.Runtime.Content;
+using FlickerVoid.EngineLegacy.Runtime.Loop;
+using FlickerVoid.EngineLegacy.Runtime.Scenes;
+using FlickerVoid.EngineLegacy.Runtime.Serialization;
 
 using Microsoft.Extensions.Logging.Abstractions;
 

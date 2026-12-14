@@ -3,17 +3,17 @@ using System.Numerics;
 using Arch.Core;
 
 using FlickerVoid.Editor.Core.Scenes;
-using FlickerVoid.Engine.Animation.Animators;
-using FlickerVoid.Engine.Animation.BlendSpaces;
-using FlickerVoid.Engine.Animation.Clips;
-using FlickerVoid.Engine.Animation.Frames;
-using FlickerVoid.Engine.Animation.Graphs;
-using FlickerVoid.Engine.Animation.Logic;
-using FlickerVoid.Engine.Animation.Poses;
-using FlickerVoid.Engine.Animation.Skeletons;
-using FlickerVoid.Engine.Gameplay.Tags;
-using FlickerVoid.Engine.Runtime.Components;
-using FlickerVoid.Engine.Runtime.Content;
+using FlickerVoid.EngineLegacy.Animation.Animators;
+using FlickerVoid.EngineLegacy.Animation.BlendSpaces;
+using FlickerVoid.EngineLegacy.Animation.Clips;
+using FlickerVoid.EngineLegacy.Animation.Frames;
+using FlickerVoid.EngineLegacy.Animation.Graphs;
+using FlickerVoid.EngineLegacy.Animation.Logic;
+using FlickerVoid.EngineLegacy.Animation.Poses;
+using FlickerVoid.EngineLegacy.Animation.Skeletons;
+using FlickerVoid.EngineLegacy.Gameplay.Tags;
+using FlickerVoid.EngineLegacy.Runtime.Components;
+using FlickerVoid.EngineLegacy.Runtime.Content;
 
 namespace FlickerVoid.Editor.Core.Setups.Live;
 

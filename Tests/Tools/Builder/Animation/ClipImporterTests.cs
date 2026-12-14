@@ -1,6 +1,6 @@
 using System.Numerics;
 
-using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.EngineLegacy.Animation.Clips;
 using FlickerVoid.Tools.Builder.Animation;
 
 namespace FlickerVoid.Tools.Builder.Tests.Animation;

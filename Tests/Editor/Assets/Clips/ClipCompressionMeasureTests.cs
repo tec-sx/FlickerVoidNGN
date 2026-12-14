@@ -1,6 +1,6 @@
 using FlickerVoid.Editor.Assets.Clips;
-using FlickerVoid.Engine.Animation.Clips;
-using FlickerVoid.Engine.Animation.Compression;
+using FlickerVoid.EngineLegacy.Animation.Clips;
+using FlickerVoid.EngineLegacy.Animation.Compression;
 
 namespace FlickerVoid.Editor.Assets.Tests.Clips;
 

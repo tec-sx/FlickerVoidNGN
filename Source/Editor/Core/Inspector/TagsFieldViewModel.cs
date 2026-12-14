@@ -3,7 +3,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.Input;
 
 using FlickerVoid.Editor.Core.Tags;
-using FlickerVoid.Engine.Gameplay.Tags;
+using FlickerVoid.EngineLegacy.Gameplay.Tags;
 
 namespace FlickerVoid.Editor.Core.Inspector;
 

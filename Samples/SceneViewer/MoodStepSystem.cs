@@ -1,9 +1,9 @@
 using Arch.System;
 
-using FlickerVoid.Engine.Gameplay.Facts;
-using FlickerVoid.Engine.Gameplay.Tags;
-using FlickerVoid.Engine.Platform.Windowing;
-using FlickerVoid.Engine.Runtime.Loop;
+using FlickerVoid.EngineLegacy.Gameplay.Facts;
+using FlickerVoid.EngineLegacy.Gameplay.Tags;
+using FlickerVoid.EngineLegacy.Platform.Windowing;
+using FlickerVoid.EngineLegacy.Runtime.Loop;
 
 using Silk.NET.Input;
 

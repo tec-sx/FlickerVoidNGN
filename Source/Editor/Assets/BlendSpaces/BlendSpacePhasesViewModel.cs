@@ -3,8 +3,8 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 using FlickerVoid.Editor.Core.Timelines;
-using FlickerVoid.Engine.Animation.BlendSpaces;
-using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.EngineLegacy.Animation.BlendSpaces;
+using FlickerVoid.EngineLegacy.Animation.Clips;
 
 namespace FlickerVoid.Editor.Assets.BlendSpaces;
 

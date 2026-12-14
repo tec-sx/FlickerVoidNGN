@@ -8,11 +8,11 @@
     <WarningsNotAsErrors>$(WarningsNotAsErrors);IL2104;IL3053;IL3000;IL3002</WarningsNotAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="$(FlickerVoidEngine)Source/Engine/Hosting/FlickerVoid.Engine.Hosting.csproj" />
-    <ProjectReference Include="$(FlickerVoidEngine)Source/Engine/Vehicles/FlickerVoid.Engine.Vehicles.csproj" />
-    <ProjectReference Include="$(FlickerVoidEngine)Source/Engine/Buildings/FlickerVoid.Engine.Buildings.csproj" />
-    <ProjectReference Include="$(FlickerVoidEngine)Source/Engine/Props/FlickerVoid.Engine.Props.csproj" />
-    <ProjectReference Include="$(FlickerVoidEngine)Source/Engine/Foliage/FlickerVoid.Engine.Foliage.csproj" />
+    <ProjectReference Include="$(FlickerVoidEngine)Source/EngineLegacy/Hosting/FlickerVoid.EngineLegacy.Hosting.csproj" />
+    <ProjectReference Include="$(FlickerVoidEngine)Source/EngineLegacy/Vehicles/FlickerVoid.EngineLegacy.Vehicles.csproj" />
+    <ProjectReference Include="$(FlickerVoidEngine)Source/EngineLegacy/Buildings/FlickerVoid.EngineLegacy.Buildings.csproj" />
+    <ProjectReference Include="$(FlickerVoidEngine)Source/EngineLegacy/Props/FlickerVoid.EngineLegacy.Props.csproj" />
+    <ProjectReference Include="$(FlickerVoidEngine)Source/EngineLegacy/Foliage/FlickerVoid.EngineLegacy.Foliage.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Logging.Console" />

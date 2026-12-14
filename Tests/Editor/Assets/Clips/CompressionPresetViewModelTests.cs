@@ -1,8 +1,8 @@
 using System.Text.Json;
 
 using FlickerVoid.Editor.Assets.Clips;
-using FlickerVoid.Engine.Animation.Compression;
-using FlickerVoid.Engine.Animation.Serialization;
+using FlickerVoid.EngineLegacy.Animation.Compression;
+using FlickerVoid.EngineLegacy.Animation.Serialization;
 
 namespace FlickerVoid.Editor.Assets.Tests.Clips;
 

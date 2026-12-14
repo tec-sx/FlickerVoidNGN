@@ -6,8 +6,8 @@ Decided with the owner on 2026-11-20: everything in the Unreal project moves to 
 
 | Unreal layer | NGN layer | Where |
 | --- | --- | --- |
-| Engine features (GAS, Mover, StateTree, CommonUI, Enhanced Input) | engine modules, ours or from libraries | `Source/Engine/<Module>` |
-| FVFramework and the FV*System plugins | engine modules, generic, no game rules | `Source/Engine/<Module>` |
+| Engine features (GAS, Mover, StateTree, CommonUI, Enhanced Input) | engine modules, ours or from libraries | `Source/EngineLegacy/<Module>` |
+| FVFramework and the FV*System plugins | engine modules, generic, no game rules | `Source/EngineLegacy/<Module>` |
 | Game module C++ (`Source/FV*`): setup, shapes, hosts | project code: components, definitions, systems | Bleeders `Source/<Module>/<ontology path>` |
 | AngelScript (`Script/`) | project entity classes and systems | Bleeders `Source/<Module>/<ontology path>` |
 | Content: data assets, Blueprints for looks, widgets | `.fvdata`, `.fvtable`, `.fventity`, `.fvflow`, scenes, UI files | Bleeders `Content` |

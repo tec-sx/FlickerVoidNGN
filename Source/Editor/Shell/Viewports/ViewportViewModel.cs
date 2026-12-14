@@ -15,21 +15,21 @@ using FlickerVoid.Editor.Core.Scenes;
 using FlickerVoid.Editor.Core.Selection;
 using FlickerVoid.Editor.Core.Shots;
 using FlickerVoid.Editor.Core.Viewports;
-using FlickerVoid.Engine.Animation.Characters;
-using FlickerVoid.Engine.Cameras.Shots;
-using FlickerVoid.Engine.Graphics.Devices;
-using FlickerVoid.Engine.Graphics.Vulkan.Devices;
-using FlickerVoid.Engine.Rendering.Cameras;
-using FlickerVoid.Engine.Rendering.Lighting;
-using FlickerVoid.Engine.Runtime.Components;
-using FlickerVoid.Engine.Runtime.Geometry;
-using FlickerVoid.Engine.Buildings;
-using FlickerVoid.Engine.Props;
-using FlickerVoid.Engine.Foliage;
-using FlickerVoid.Engine.Foliage.Serialization;
-using FlickerVoid.Engine.Vehicles;
+using FlickerVoid.EngineLegacy.Animation.Characters;
+using FlickerVoid.EngineLegacy.Cameras.Shots;
+using FlickerVoid.EngineLegacy.Graphics.Devices;
+using FlickerVoid.EngineLegacy.Graphics.Vulkan.Devices;
+using FlickerVoid.EngineLegacy.Rendering.Cameras;
+using FlickerVoid.EngineLegacy.Rendering.Lighting;
+using FlickerVoid.EngineLegacy.Runtime.Components;
+using FlickerVoid.EngineLegacy.Runtime.Geometry;
+using FlickerVoid.EngineLegacy.Buildings;
+using FlickerVoid.EngineLegacy.Props;
+using FlickerVoid.EngineLegacy.Foliage;
+using FlickerVoid.EngineLegacy.Foliage.Serialization;
+using FlickerVoid.EngineLegacy.Vehicles;
 
-using EntityData = FlickerVoid.Engine.Runtime.Scenes.EntityData;
+using EntityData = FlickerVoid.EngineLegacy.Runtime.Scenes.EntityData;
 
 namespace FlickerVoid.Editor.Viewports;
 

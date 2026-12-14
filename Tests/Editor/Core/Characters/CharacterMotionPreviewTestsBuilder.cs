@@ -4,9 +4,9 @@ using Arch.Core;
 
 using FlickerVoid.Editor.Core.Characters;
 using FlickerVoid.Editor.Core.Tests.Scenes;
-using FlickerVoid.Engine.Animation.Characters;
-using FlickerVoid.Engine.Animation.Frames;
-using FlickerVoid.Engine.Animation.Skeletons;
+using FlickerVoid.EngineLegacy.Animation.Characters;
+using FlickerVoid.EngineLegacy.Animation.Frames;
+using FlickerVoid.EngineLegacy.Animation.Skeletons;
 
 namespace FlickerVoid.Editor.Core.Tests.Characters;
 

@@ -3,8 +3,8 @@ using System.Text.Json;
 using FlickerVoid.Editor.Assets.Materials;
 using FlickerVoid.Editor.Assets.Tests.Materials;
 using FlickerVoid.Editor.Materials;
-using FlickerVoid.Engine.Rendering.Materials;
-using FlickerVoid.Engine.Rendering.Serialization;
+using FlickerVoid.EngineLegacy.Rendering.Materials;
+using FlickerVoid.EngineLegacy.Rendering.Serialization;
 
 namespace FlickerVoid.Editor.Tests.Materials;
 

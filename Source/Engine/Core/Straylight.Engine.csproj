@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Straylight.Engine</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Services/Straylight.Engine.Services.csproj" />
+    <ProjectReference Include="../Managers/Threads/Straylight.Engine.Managers.Threads.csproj" />
+    <ProjectReference Include="../Managers/Input/Straylight.Engine.Managers.Input.csproj" />
+    <ProjectReference Include="../Managers/Graphics/Straylight.Engine.Managers.Graphics.csproj" />
+    <ProjectReference Include="../Managers/Sound/Straylight.Engine.Managers.Sound.csproj" />
+  </ItemGroup>
+</Project>

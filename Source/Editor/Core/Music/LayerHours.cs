@@ -1,6 +1,6 @@
-using FlickerVoid.Engine.Gameplay.Conditions;
-using FlickerVoid.Engine.Gameplay.Facts;
-using FlickerVoid.Engine.Runtime.Loop;
+using FlickerVoid.EngineLegacy.Gameplay.Conditions;
+using FlickerVoid.EngineLegacy.Gameplay.Facts;
+using FlickerVoid.EngineLegacy.Runtime.Loop;
 
 namespace FlickerVoid.Editor.Core.Music;
 

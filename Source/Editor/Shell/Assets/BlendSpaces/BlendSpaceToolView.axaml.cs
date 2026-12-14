@@ -4,7 +4,7 @@ using Avalonia.Markup.Xaml;
 
 using FlickerVoid.Editor.Assets.Characters;
 using FlickerVoid.Editor.Controls.Lists;
-using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.EngineLegacy.Animation.Clips;
 
 namespace FlickerVoid.Editor.Assets.BlendSpaces;
 

@@ -3,14 +3,14 @@ using System.Numerics;
 
 using Arch.Core;
 
-using FlickerVoid.Engine.Animation.Frames;
-using FlickerVoid.Engine.Debug;
-using FlickerVoid.Engine.Graphics.Textures;
-using FlickerVoid.Engine.Hosting;
-using FlickerVoid.Engine.Rendering;
-using FlickerVoid.Engine.Rendering.Cameras;
-using FlickerVoid.Engine.Runtime.Components;
-using FlickerVoid.Engine.Runtime.Loop;
+using FlickerVoid.EngineLegacy.Animation.Frames;
+using FlickerVoid.EngineLegacy.Debug;
+using FlickerVoid.EngineLegacy.Graphics.Textures;
+using FlickerVoid.EngineLegacy.Hosting;
+using FlickerVoid.EngineLegacy.Rendering;
+using FlickerVoid.EngineLegacy.Rendering.Cameras;
+using FlickerVoid.EngineLegacy.Runtime.Components;
+using FlickerVoid.EngineLegacy.Runtime.Loop;
 using FlickerVoid.Samples.Crowd;
 
 using Microsoft.Extensions.Logging;

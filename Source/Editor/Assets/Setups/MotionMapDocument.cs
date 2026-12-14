@@ -1,5 +1,5 @@
-using FlickerVoid.Engine.Animation.Logic;
-using FlickerVoid.Engine.Animation.Serialization;
+using FlickerVoid.EngineLegacy.Animation.Logic;
+using FlickerVoid.EngineLegacy.Animation.Serialization;
 
 namespace FlickerVoid.Editor.Assets.Setups;
 

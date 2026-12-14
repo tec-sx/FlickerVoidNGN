@@ -10,12 +10,12 @@ using FlickerVoid.Editor.Core.Flows;
 using FlickerVoid.Editor.Core.Inspector;
 using FlickerVoid.Editor.Core.Menus;
 using FlickerVoid.Editor.Core.Setups.Live;
-using FlickerVoid.Engine.Animation.BlendSpaces;
-using FlickerVoid.Engine.Animation.Clips;
-using FlickerVoid.Engine.Animation.Graphs;
-using FlickerVoid.Engine.Animation.Graphs.Nodes;
-using FlickerVoid.Engine.Animation.Logic;
-using FlickerVoid.Engine.Runtime.Data;
+using FlickerVoid.EngineLegacy.Animation.BlendSpaces;
+using FlickerVoid.EngineLegacy.Animation.Clips;
+using FlickerVoid.EngineLegacy.Animation.Graphs;
+using FlickerVoid.EngineLegacy.Animation.Graphs.Nodes;
+using FlickerVoid.EngineLegacy.Animation.Logic;
+using FlickerVoid.EngineLegacy.Runtime.Data;
 
 namespace FlickerVoid.Editor.Core.Setups.Graphs;
 

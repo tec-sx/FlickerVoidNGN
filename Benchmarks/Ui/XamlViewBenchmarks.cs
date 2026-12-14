@@ -2,9 +2,9 @@ using BenchmarkDotNet.Attributes;
 
 using Microsoft.Extensions.Logging.Abstractions;
 
-using FlickerVoid.Engine.Ui.Xaml;
+using FlickerVoid.EngineLegacy.Ui.Xaml;
 
-namespace FlickerVoid.Engine.Benchmarks.Ui;
+namespace FlickerVoid.EngineLegacy.Benchmarks.Ui;
 
 /// <summary>
 /// The CPU side of a frame of the game's interface on Noesis at 1080p, the same controls the Avalonia interface was timed with (82 µs a frame): the

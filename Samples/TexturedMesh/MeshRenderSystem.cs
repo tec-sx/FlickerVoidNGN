@@ -1,12 +1,12 @@
 using Arch.System;
 
-using FlickerVoid.Engine.Debug;
-using FlickerVoid.Engine.Graphics.Commands;
-using FlickerVoid.Engine.Graphics.Devices;
-using FlickerVoid.Engine.Graphics.Presentation;
-using FlickerVoid.Engine.Graphics.Textures;
-using FlickerVoid.Engine.Platform.Windowing;
-using FlickerVoid.Engine.Runtime.Loop;
+using FlickerVoid.EngineLegacy.Debug;
+using FlickerVoid.EngineLegacy.Graphics.Commands;
+using FlickerVoid.EngineLegacy.Graphics.Devices;
+using FlickerVoid.EngineLegacy.Graphics.Presentation;
+using FlickerVoid.EngineLegacy.Graphics.Textures;
+using FlickerVoid.EngineLegacy.Platform.Windowing;
+using FlickerVoid.EngineLegacy.Runtime.Loop;
 
 using Silk.NET.Input;
 using Silk.NET.Maths;

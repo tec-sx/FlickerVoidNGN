@@ -7,12 +7,12 @@ using FlickerVoid.Editor.Core.Buildings;
 using FlickerVoid.Editor.Core.Characters;
 using FlickerVoid.Editor.Core.Creators;
 using FlickerVoid.Editor.Core.Overlays;
-using FlickerVoid.Engine.Animation.Characters;
-using FlickerVoid.Engine.Animation.Frames;
-using FlickerVoid.Engine.Animation.Skeletons;
-using FlickerVoid.Engine.Rendering.Cameras;
-using FlickerVoid.Engine.Rendering.Meshes;
-using FlickerVoid.Engine.Runtime.Components;
+using FlickerVoid.EngineLegacy.Animation.Characters;
+using FlickerVoid.EngineLegacy.Animation.Frames;
+using FlickerVoid.EngineLegacy.Animation.Skeletons;
+using FlickerVoid.EngineLegacy.Rendering.Cameras;
+using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using FlickerVoid.EngineLegacy.Runtime.Components;
 
 namespace FlickerVoid.Editor.Viewports;
 

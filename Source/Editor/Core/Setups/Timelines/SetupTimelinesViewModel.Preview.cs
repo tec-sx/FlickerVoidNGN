@@ -3,7 +3,7 @@ using System.Text.Json;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.Engine.Animation.Timelines;
+using FlickerVoid.EngineLegacy.Animation.Timelines;
 
 namespace FlickerVoid.Editor.Core.Setups.Timelines;
 

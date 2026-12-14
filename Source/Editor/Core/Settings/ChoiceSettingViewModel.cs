@@ -1,4 +1,4 @@
-using FlickerVoid.Engine.Runtime.Debugging;
+using FlickerVoid.EngineLegacy.Runtime.Debugging;
 
 namespace FlickerVoid.Editor.Core.Settings;
 

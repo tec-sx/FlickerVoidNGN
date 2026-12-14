@@ -2,10 +2,10 @@ using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
 using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.Engine.Audio.Mixing;
-using FlickerVoid.Engine.Audio.Music;
-using FlickerVoid.Engine.Audio.Serialization;
-using FlickerVoid.Engine.Runtime.Loop;
+using FlickerVoid.EngineLegacy.Audio.Mixing;
+using FlickerVoid.EngineLegacy.Audio.Music;
+using FlickerVoid.EngineLegacy.Audio.Serialization;
+using FlickerVoid.EngineLegacy.Runtime.Loop;
 
 using Microsoft.Extensions.Logging.Abstractions;
 

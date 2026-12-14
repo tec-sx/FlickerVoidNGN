@@ -4,9 +4,9 @@ using System.Text.Json;
 
 using Arch.Core;
 
-using FlickerVoid.Engine.Runtime.Components;
+using FlickerVoid.EngineLegacy.Runtime.Components;
 
-using EntityData = FlickerVoid.Engine.Runtime.Scenes.EntityData;
+using EntityData = FlickerVoid.EngineLegacy.Runtime.Scenes.EntityData;
 
 namespace FlickerVoid.Editor.Core.Scenes;
 

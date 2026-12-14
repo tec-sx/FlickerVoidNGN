@@ -1,0 +1,118 @@
+using Microsoft.Extensions.Logging;
+
+using Straylight.Engine.Managers.Graphics.Devices;
+using Straylight.Engine.Managers.Graphics.Windowing;
+using Straylight.Engine.Managers.Input;
+using Straylight.Engine.Services.Configuration;
+using Straylight.Engine.Services.Logging;
+using Straylight.Engine.Services.Memory;
+using Straylight.Engine.Services.Resources;
+
+namespace Straylight.Engine.Managers.Graphics.Tests;
+
+/// <summary>
+/// Builds the graphics manager under test with validation on, off screen or with a hidden window, skipping the test where the
+/// machine has no Vulkan 1.3 GPU or no display. Disposing it fails the test on any error logged.
+/// </summary>
+internal sealed class GraphicsManagerTestsBuilder : IDisposable
+{
+    private readonly MemoryLogOutput _output = new MemoryLogOutput(256, 65536);
+    private readonly Log _log;
+    private WindowOptions? _window;
+    private bool _standInUpscaler;
+    private GraphicsManager? _graphics;
+
+    public GraphicsManagerTestsBuilder()
+    {
+        LogOptions options = new LogOptions();
+        options.Outputs = new ILogOutput[] { _output };
+        _log = new Log(options);
+        Configuration = new ConfigurationManager(_log.Category("Configuration"));
+        Memory = new MemoryManager(new MemoryOptions(), _log.Category("Memory"));
+        string content = Path.Combine(AppContext.BaseDirectory, "Content");
+        ResourceOptions resourceOptions = new ResourceOptions();
+        resourceOptions.Sources = new IFileSource[] { Files, new FolderSource(content) };
+        Resources = new ResourceManager(resourceOptions, _log.Category("Resources"), Memory);
+    }
+
+    /// <summary>The test's own files, found before the engine's built content.</summary>
+    public MemoryFileSource Files { get; } = new MemoryFileSource("Test files");
+
+    public MemoryManager Memory { get; }
+
+    public ResourceManager Resources { get; }
+
+    public ConfigurationManager Configuration { get; }
+
+    public InputEvents Events { get; } = new InputEvents();
+
+    public GraphicsManagerTestsBuilder WithHiddenWindow(int width, int height)
+    {
+        _window = new WindowOptions();
+        _window.Title = "Graphics manager test";
+        _window.Size = new WindowSize(width, height);
+        _window.Visible = false;
+        return this;
+    }
+
+    /// <summary>Has upscalers stand in for DLSS where the device has none.</summary>
+    public GraphicsManagerTestsBuilder WithStandInUpscaler()
+    {
+        _standInUpscaler = true;
+        return this;
+    }
+
+    public GraphicsManager Build()
+    {
+        GraphicsOptions options = new GraphicsOptions();
+        options.Window = _window;
+        options.Device.Validation = true;
+        options.Device.StandInUpscaler = _standInUpscaler;
+        options.VSync = false;
+        try
+        {
+            _graphics = new GraphicsManager(options, Resources, Configuration, Memory, Events, _log.Category("Graphics"));
+        }
+        catch (GraphicsUnavailableException exception)
+        {
+            Assert.Skip(exception.Message);
+            throw;
+        }
+        catch (InvalidOperationException exception)
+        {
+            Assert.Skip(exception.Message);
+            throw;
+        }
+
+        if (_window != null && _graphics.Swapchain == null)
+        {
+            _graphics.Dispose();
+            Assert.Skip("Nothing can be drawn into a window here.");
+        }
+
+        return _graphics;
+    }
+
+    public void Dispose()
+    {
+        if (_graphics != null)
+        {
+            _graphics.Dispose();
+        }
+
+        Resources.Dispose();
+        Memory.Dispose();
+        _log.Flush();
+        List<string> errors = new List<string>();
+        for (int index = 0; index < _output.Count; index++)
+        {
+            if (_output.GetLevel(index) >= LogLevel.Error)
+            {
+                errors.Add(new string(_output.GetText(index)));
+            }
+        }
+
+        _log.Dispose();
+        errors.Should().BeEmpty("nothing logged an error");
+    }
+}

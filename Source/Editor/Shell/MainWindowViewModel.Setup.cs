@@ -7,13 +7,13 @@ using FlickerVoid.Editor.Core.Setups.Live;
 using FlickerVoid.Editor.Core.Setups.Timelines;
 using FlickerVoid.Editor.Core.Undo;
 using FlickerVoid.Editor.Setups;
-using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.EngineLegacy.Animation.Clips;
 
 namespace FlickerVoid.Editor;
 
 public sealed partial class MainWindowViewModel
 {
-    private readonly Dictionary<string, SetupEditorViewModel> _openSetups = new(Engine.Runtime.Content.ContentManager.PathComparer);
+    private readonly Dictionary<string, SetupEditorViewModel> _openSetups = new(EngineLegacy.Runtime.Content.ContentManager.PathComparer);
 
     /// <summary>Raised to show an animation setup opened in the content browser in the setup editor.</summary>
     public event Action<string, SetupEditorViewModel>? SetupRequested;

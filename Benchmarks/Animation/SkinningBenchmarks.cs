@@ -2,11 +2,11 @@ using System.Numerics;
 
 using BenchmarkDotNet.Attributes;
 
-using FlickerVoid.Engine.Animation.Clips;
-using FlickerVoid.Engine.Animation.Poses;
-using FlickerVoid.Engine.Animation.Skeletons;
+using FlickerVoid.EngineLegacy.Animation.Clips;
+using FlickerVoid.EngineLegacy.Animation.Poses;
+using FlickerVoid.EngineLegacy.Animation.Skeletons;
 
-namespace FlickerVoid.Engine.Benchmarks.Animation;
+namespace FlickerVoid.EngineLegacy.Benchmarks.Animation;
 
 /// <summary>
 /// Turns a humanoid's pose into what its skin is drawn from, as each character does on the workers once its pose changed: from

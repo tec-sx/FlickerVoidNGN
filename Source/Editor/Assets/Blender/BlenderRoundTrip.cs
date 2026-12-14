@@ -1,8 +1,8 @@
 using System.Reflection;
 
 using FlickerVoid.Editor.Assets.Vehicles;
-using FlickerVoid.Engine.Runtime.Content;
-using FlickerVoid.Engine.Vehicles;
+using FlickerVoid.EngineLegacy.Runtime.Content;
+using FlickerVoid.EngineLegacy.Vehicles;
 
 namespace FlickerVoid.Editor.Assets.Blender;
 

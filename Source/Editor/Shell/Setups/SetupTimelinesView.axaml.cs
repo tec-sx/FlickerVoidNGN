@@ -9,9 +9,9 @@ using Avalonia.Threading;
 
 using FlickerVoid.Editor.Core.Setups.Timelines;
 using FlickerVoid.Editor.Core.Timelines;
-using FlickerVoid.Engine.Animation.Timelines;
+using FlickerVoid.EngineLegacy.Animation.Timelines;
 
-using TimelineLane = FlickerVoid.Engine.Animation.Timelines.TimelineLane;
+using TimelineLane = FlickerVoid.EngineLegacy.Animation.Timelines.TimelineLane;
 
 namespace FlickerVoid.Editor.Setups;
 

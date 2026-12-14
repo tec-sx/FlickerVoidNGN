@@ -4,9 +4,9 @@ using FlickerVoid.Editor.Core.Cameras;
 using FlickerVoid.Editor.Core.Meshes;
 using FlickerVoid.Editor.Core.Meshes.Doors;
 using FlickerVoid.Editor.Core.Overlays;
-using FlickerVoid.Engine.Creations;
-using FlickerVoid.Engine.Runtime.Geometry;
-using FlickerVoid.Engine.Runtime.Solids;
+using FlickerVoid.EngineLegacy.Creations;
+using FlickerVoid.EngineLegacy.Runtime.Geometry;
+using FlickerVoid.EngineLegacy.Runtime.Solids;
 
 namespace FlickerVoid.Editor.Core.Creators;
 

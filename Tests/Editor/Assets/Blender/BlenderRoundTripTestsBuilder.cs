@@ -1,6 +1,6 @@
 using FlickerVoid.Editor.Assets.Blender;
-using FlickerVoid.Engine.Runtime.Content;
-using FlickerVoid.Engine.Vehicles;
+using FlickerVoid.EngineLegacy.Runtime.Content;
+using FlickerVoid.EngineLegacy.Vehicles;
 
 namespace FlickerVoid.Editor.Assets.Tests.Blender;
 

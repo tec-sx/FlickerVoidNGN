@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Physics/FlickerVoid.EngineLegacy.Physics.csproj" />
+    <ProjectReference Include="../Platform/FlickerVoid.EngineLegacy.Platform.csproj" />
+    <ProjectReference Include="../Rendering/FlickerVoid.EngineLegacy.Rendering.csproj" />
+  </ItemGroup>
+
+</Project>

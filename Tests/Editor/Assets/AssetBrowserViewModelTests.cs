@@ -1,7 +1,7 @@
 using FlickerVoid.Editor.Core.Menus;
 using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.Engine.Audio.Sounds;
-using FlickerVoid.Engine.Vehicles;
+using FlickerVoid.EngineLegacy.Audio.Sounds;
+using FlickerVoid.EngineLegacy.Vehicles;
 
 namespace FlickerVoid.Editor.Assets.Tests;
 

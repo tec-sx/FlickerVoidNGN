@@ -1,10 +1,10 @@
 using FlickerVoid.Editor.Core.Setups.Timelines;
 using FlickerVoid.Editor.Core.Timelines;
-using FlickerVoid.Engine.Animation.Clips;
-using FlickerVoid.Engine.Animation.Graphs;
-using FlickerVoid.Engine.Animation.Timelines;
+using FlickerVoid.EngineLegacy.Animation.Clips;
+using FlickerVoid.EngineLegacy.Animation.Graphs;
+using FlickerVoid.EngineLegacy.Animation.Timelines;
 
-using TimelineLane = FlickerVoid.Engine.Animation.Timelines.TimelineLane;
+using TimelineLane = FlickerVoid.EngineLegacy.Animation.Timelines.TimelineLane;
 
 namespace FlickerVoid.Editor.Core.Tests.Setups.Timelines;
 

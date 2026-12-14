@@ -4,10 +4,10 @@ using Arch.Core;
 
 using FlickerVoid.Editor.Core.Cameras;
 using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.Engine.Audio.Music;
-using FlickerVoid.Engine.Cameras.Triggers;
-using FlickerVoid.Engine.Gameplay.Tags;
-using FlickerVoid.Engine.Runtime.Components;
+using FlickerVoid.EngineLegacy.Audio.Music;
+using FlickerVoid.EngineLegacy.Cameras.Triggers;
+using FlickerVoid.EngineLegacy.Gameplay.Tags;
+using FlickerVoid.EngineLegacy.Runtime.Components;
 
 namespace FlickerVoid.Editor.Core.Tests.Music;
 

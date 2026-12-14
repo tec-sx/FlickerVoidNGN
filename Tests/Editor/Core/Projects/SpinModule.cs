@@ -1,4 +1,4 @@
-using FlickerVoid.Engine.Runtime.Loop;
+using FlickerVoid.EngineLegacy.Runtime.Loop;
 
 namespace FlickerVoid.Editor.Core.Tests.Projects;
 

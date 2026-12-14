@@ -1,7 +1,7 @@
 using System.Text.Json;
 
-using FlickerVoid.Engine.Runtime.Content;
-using FlickerVoid.Engine.Runtime.Loop;
+using FlickerVoid.EngineLegacy.Runtime.Content;
+using FlickerVoid.EngineLegacy.Runtime.Loop;
 
 namespace FlickerVoid.Editor.Assets.References;
 

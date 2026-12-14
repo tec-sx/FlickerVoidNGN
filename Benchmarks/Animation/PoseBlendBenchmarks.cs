@@ -1,10 +1,10 @@
 using BenchmarkDotNet.Attributes;
 
-using FlickerVoid.Engine.Animation.Clips;
-using FlickerVoid.Engine.Animation.Poses;
-using FlickerVoid.Engine.Animation.Skeletons;
+using FlickerVoid.EngineLegacy.Animation.Clips;
+using FlickerVoid.EngineLegacy.Animation.Poses;
+using FlickerVoid.EngineLegacy.Animation.Skeletons;
 
-namespace FlickerVoid.Engine.Benchmarks.Animation;
+namespace FlickerVoid.EngineLegacy.Benchmarks.Animation;
 
 /// <summary>
 /// Blends two of the humanoid's poses, the walk's and the run's, half and half: over the whole body, as a blend space or a

@@ -3,13 +3,13 @@ using System.Numerics;
 
 using Arch.Core;
 
-using FlickerVoid.Engine.Creations;
-using FlickerVoid.Engine.Rendering.Extraction;
-using FlickerVoid.Engine.Runtime.Geometry;
-using FlickerVoid.Engine.Rendering.Meshes;
-using FlickerVoid.Engine.Runtime.Components;
-using FlickerVoid.Engine.Runtime.Content;
-using FlickerVoid.Engine.Runtime.Greyboxes;
+using FlickerVoid.EngineLegacy.Creations;
+using FlickerVoid.EngineLegacy.Rendering.Extraction;
+using FlickerVoid.EngineLegacy.Runtime.Geometry;
+using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using FlickerVoid.EngineLegacy.Runtime.Components;
+using FlickerVoid.EngineLegacy.Runtime.Content;
+using FlickerVoid.EngineLegacy.Runtime.Greyboxes;
 
 namespace FlickerVoid.Editor.Core.Selection;
 

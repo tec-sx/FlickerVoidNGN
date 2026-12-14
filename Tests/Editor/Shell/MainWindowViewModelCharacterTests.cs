@@ -10,8 +10,8 @@ using FlickerVoid.Editor.Core.Characters;
 using FlickerVoid.Editor.Core.Setups;
 using FlickerVoid.Editor.Core.Setups.Graphs;
 using FlickerVoid.Editor.Viewports;
-using FlickerVoid.Engine.Animation.Animators;
-using FlickerVoid.Engine.Animation.Graphs.Nodes;
+using FlickerVoid.EngineLegacy.Animation.Animators;
+using FlickerVoid.EngineLegacy.Animation.Graphs.Nodes;
 
 namespace FlickerVoid.Editor.Tests;
 

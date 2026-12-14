@@ -4,7 +4,7 @@ using FlickerVoid.Editor.Assets.Buildings;
 using FlickerVoid.Editor.Core.Buildings;
 using FlickerVoid.Editor.Core.Cameras;
 using FlickerVoid.Editor.Core.Undo;
-using FlickerVoid.Engine.Buildings;
+using FlickerVoid.EngineLegacy.Buildings;
 
 namespace FlickerVoid.Editor.Assets.Tests.Buildings;
 

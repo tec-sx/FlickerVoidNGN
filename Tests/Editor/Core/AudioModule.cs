@@ -1,5 +1,5 @@
-using FlickerVoid.Engine.Audio;
-using FlickerVoid.Engine.Runtime.Loop;
+using FlickerVoid.EngineLegacy.Audio;
+using FlickerVoid.EngineLegacy.Runtime.Loop;
 
 namespace FlickerVoid.Editor.Core.Tests;
 

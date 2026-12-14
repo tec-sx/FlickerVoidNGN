@@ -14,7 +14,7 @@ namespace FlickerVoid.Tools.Generators;
 [Generator(LanguageNames.CSharp)]
 public sealed class FlowNodeTypesGenerator : IIncrementalGenerator
 {
-    private const string AttributeName = "FlickerVoid.Engine.Flow.Graphs.FlowNodeTypeAttribute";
+    private const string AttributeName = "FlickerVoid.EngineLegacy.Flow.Graphs.FlowNodeTypeAttribute";
 
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
@@ -46,11 +46,11 @@ public sealed class FlowNodeTypesGenerator : IIncrementalGenerator
         text.AppendLine("/// <summary>Registers this project's flow node types, the classes marked [FlowNodeType].</summary>");
         text.AppendLine("internal static class FlowNodeTypes");
         text.AppendLine("{");
-        text.AppendLine("    public static void Register(global::FlickerVoid.Engine.Runtime.Data.DataTypes data)");
+        text.AppendLine("    public static void Register(global::FlickerVoid.EngineLegacy.Runtime.Data.DataTypes data)");
         text.AppendLine("    {");
         foreach (NodeType type in types.OrderBy(static type => type.Name, System.StringComparer.Ordinal))
         {
-            text.AppendLine($"        data.RegisterDerived<global::FlickerVoid.Engine.Flow.Graphs.FlowNode, {type.FullName}>(\"{type.Name}\");");
+            text.AppendLine($"        data.RegisterDerived<global::FlickerVoid.EngineLegacy.Flow.Graphs.FlowNode, {type.FullName}>(\"{type.Name}\");");
         }
 
         text.AppendLine("    }");

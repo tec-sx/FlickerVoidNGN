@@ -4,12 +4,12 @@ using Arch.Core;
 
 using FlickerVoid.Editor.Core.Buildings;
 using FlickerVoid.Editor.Core.Meshes.Booleans;
-using FlickerVoid.Engine.Buildings;
-using FlickerVoid.Engine.Buildings.Plans;
-using FlickerVoid.Engine.Characters.Movement;
-using FlickerVoid.Engine.Gameplay.Tags;
-using FlickerVoid.Engine.Interaction;
-using FlickerVoid.Engine.Interaction.Interactors;
+using FlickerVoid.EngineLegacy.Buildings;
+using FlickerVoid.EngineLegacy.Buildings.Plans;
+using FlickerVoid.EngineLegacy.Characters.Movement;
+using FlickerVoid.EngineLegacy.Gameplay.Tags;
+using FlickerVoid.EngineLegacy.Interaction;
+using FlickerVoid.EngineLegacy.Interaction.Interactors;
 
 namespace FlickerVoid.Editor.Core.Tests.Buildings;
 

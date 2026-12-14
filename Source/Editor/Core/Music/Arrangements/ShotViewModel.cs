@@ -4,8 +4,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 using FlickerVoid.Editor.Core.Data;
 using FlickerVoid.Editor.Core.Inspector;
-using FlickerVoid.Engine.Audio.Mixing;
-using FlickerVoid.Engine.Audio.Music;
+using FlickerVoid.EngineLegacy.Audio.Mixing;
+using FlickerVoid.EngineLegacy.Audio.Music;
 
 namespace FlickerVoid.Editor.Core.Music.Arrangements;
 

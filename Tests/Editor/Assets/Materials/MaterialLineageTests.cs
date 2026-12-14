@@ -2,7 +2,7 @@ using System.Numerics;
 using System.Text.Json;
 
 using FlickerVoid.Editor.Assets.Materials;
-using FlickerVoid.Engine.Rendering.Materials;
+using FlickerVoid.EngineLegacy.Rendering.Materials;
 
 namespace FlickerVoid.Editor.Assets.Tests.Materials;
 

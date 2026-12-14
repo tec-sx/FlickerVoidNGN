@@ -5,7 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 using FlickerVoid.Editor.Core.Timelines;
 using FlickerVoid.Editor.Core.Undo;
-using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.EngineLegacy.Animation.Clips;
 
 namespace FlickerVoid.Editor.Assets.Clips;
 

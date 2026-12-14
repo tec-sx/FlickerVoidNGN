@@ -2,8 +2,8 @@ using System.Collections.ObjectModel;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.Engine.Animation.Graphs;
-using FlickerVoid.Engine.Animation.Logic;
+using FlickerVoid.EngineLegacy.Animation.Graphs;
+using FlickerVoid.EngineLegacy.Animation.Logic;
 
 namespace FlickerVoid.Editor.Core.Setups;
 

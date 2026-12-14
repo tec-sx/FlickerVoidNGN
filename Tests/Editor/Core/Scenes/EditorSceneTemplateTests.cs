@@ -2,8 +2,8 @@ using System.Numerics;
 
 using Arch.Core;
 
-using FlickerVoid.Engine.Rendering.Lighting;
-using FlickerVoid.Engine.Runtime.Components;
+using FlickerVoid.EngineLegacy.Rendering.Lighting;
+using FlickerVoid.EngineLegacy.Runtime.Components;
 
 namespace FlickerVoid.Editor.Core.Tests.Scenes;
 

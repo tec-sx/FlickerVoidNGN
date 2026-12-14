@@ -17,11 +17,14 @@
   </ItemGroup>
 
   <ItemGroup>
-    <FlickerVoidEngineContent Include="$(MSBuildThisFileDirectory)../../Engine/Rendering/Shaders" Assembly="FlickerVoid.Engine.Rendering" OutputFolder="Engine/Rendering" />
-    <FlickerVoidEngineContent Include="$(MSBuildThisFileDirectory)../../Engine/Animation/Content" Assembly="FlickerVoid.Engine.Animation" OutputFolder="Engine/Animation" />
-    <FlickerVoidEngineContent Include="$(MSBuildThisFileDirectory)../../Engine/Cameras/Shaders" Assembly="FlickerVoid.Engine.Cameras" OutputFolder="Engine/Cameras" />
-    <FlickerVoidEngineContent Include="$(MSBuildThisFileDirectory)../../Engine/Debug/Shaders" Assembly="FlickerVoid.Engine.Debug" OutputFolder="Engine/Debug" />
-    <FlickerVoidEngineContent Include="$(MSBuildThisFileDirectory)../../Engine/Ui/Shaders" Assembly="FlickerVoid.Engine.Ui" OutputFolder="Engine/Ui" />
+    <FlickerVoidEngineContent Include="$(MSBuildThisFileDirectory)../../EngineLegacy/Rendering/Shaders" Assembly="FlickerVoid.EngineLegacy.Rendering" OutputFolder="Engine/Rendering" />
+    <FlickerVoidEngineContent Include="$(MSBuildThisFileDirectory)../../EngineLegacy/Animation/Content" Assembly="FlickerVoid.EngineLegacy.Animation" OutputFolder="Engine/Animation" />
+    <FlickerVoidEngineContent Include="$(MSBuildThisFileDirectory)../../EngineLegacy/Cameras/Shaders" Assembly="FlickerVoid.EngineLegacy.Cameras" OutputFolder="Engine/Cameras" />
+    <FlickerVoidEngineContent Include="$(MSBuildThisFileDirectory)../../EngineLegacy/Debug/Shaders" Assembly="FlickerVoid.EngineLegacy.Debug" OutputFolder="Engine/Debug" />
+    <FlickerVoidEngineContent Include="$(MSBuildThisFileDirectory)../../EngineLegacy/Ui/Shaders" Assembly="FlickerVoid.EngineLegacy.Ui" OutputFolder="Engine/Ui" />
+    <!-- The Straylight Engine's graphics content goes to the same folder as the old renderer's, so content naming Engine/Rendering
+         keeps its paths; a program references one engine or the other. -->
+    <FlickerVoidEngineContent Include="$(MSBuildThisFileDirectory)../../Engine/Managers/Graphics/Content" Assembly="Straylight.Engine.Managers.Graphics" OutputFolder="Engine/Rendering" />
   </ItemGroup>
 
   <Target Name="BuildFlickerVoidContent" AfterTargets="ResolveReferences">

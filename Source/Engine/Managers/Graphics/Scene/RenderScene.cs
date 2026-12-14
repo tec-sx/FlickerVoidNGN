@@ -1,0 +1,99 @@
+using System.Numerics;
+
+using Straylight.Engine.Managers.Graphics.Cameras;
+
+namespace Straylight.Engine.Managers.Graphics.Scene;
+
+/// <summary>
+/// The frame's data: its cameras, lights and everything to draw, with no entities and no names. What comes in thousands is a
+/// table with one array per field; what comes in ones and tens is a short array. Framework fills it each frame and the renderer
+/// draws it; its arrays are made once and reused, so a frame that holds no more than the last allocates nothing.
+/// </summary>
+public sealed class RenderScene
+{
+    public readonly MeshInstances Meshes = new MeshInstances();
+    public readonly PointLights PointLights = new PointLights();
+    public readonly SpotLights SpotLights = new SpotLights();
+    public readonly FogVolumes FogVolumes = new FogVolumes();
+    public readonly ProbeVolumes ProbeVolumes = new ProbeVolumes();
+    public readonly InstanceBatches InstanceBatches = new InstanceBatches();
+    public readonly IndoorVolumes Indoors = new IndoorVolumes();
+
+    /// <summary>
+    /// The row of <see cref="Indoors"/> the camera looks into, or -1: whatever stands between the camera and its box is cut away from
+    /// the view (never from shadows) but for meshes marked <see cref="MeshFlags.Uncut"/>, and the world outside it is muted by its
+    /// <see cref="IndoorVolumes.OutsideMuted"/>.
+    /// </summary>
+    public int Cutaway = -1;
+
+    /// <summary>The poses the mesh rows name; begun each frame by whatever animates, never by <see cref="Clear"/>.</summary>
+    public readonly SkinPalette Skins = new SkinPalette();
+
+    /// <summary>The cameras the scene names, the first drawn when the renderer is given none.</summary>
+    public CameraSetup[] Cameras = new CameraSetup[4];
+    public int CameraCount;
+
+    /// <summary>Whether the depth fade is measured from <see cref="Focus"/>, a point in the world, rather than from the camera.</summary>
+    public bool HasFocus;
+    public Vector3 Focus;
+
+    /// <summary>Whether the sky is painted by <see cref="Sky"/>'s mask; without one it is the mood's plain gradient.</summary>
+    public bool HasSky;
+    public RenderSky Sky;
+
+    /// <summary>How many times the first camera has cut to a new view, so effects that build on earlier frames start afresh when it changes.</summary>
+    public uint Cuts;
+
+    public void AddCamera(in CameraSetup camera)
+    {
+        int index = CameraCount;
+        if (index == Cameras.Length)
+        {
+            int capacity = TableArrays.Grown(Cameras.Length, index + 1);
+            TableArrays.Resize(ref Cameras, capacity);
+        }
+
+        Cameras[index] = camera;
+        CameraCount = index + 1;
+    }
+
+    /// <summary>Sets every count to 0 but the poses'; no memory is given back.</summary>
+    public void Clear()
+    {
+        Meshes.Clear();
+        PointLights.Clear();
+        SpotLights.Clear();
+        FogVolumes.Clear();
+        ProbeVolumes.Clear();
+        InstanceBatches.Clear();
+        Indoors.Clear();
+        Cutaway = -1;
+        CameraCount = 0;
+        HasFocus = false;
+        Focus = Vector3.Zero;
+        Cuts = 0;
+        HasSky = false;
+        Sky = new RenderSky();
+    }
+
+    /// <summary>Holds what <paramref name="other"/> holds from now, such as a dissolve drawing another renderer's scene.</summary>
+    public void CopyFrom(RenderScene other)
+    {
+        Meshes.CopyFrom(other.Meshes);
+        PointLights.CopyFrom(other.PointLights);
+        SpotLights.CopyFrom(other.SpotLights);
+        FogVolumes.CopyFrom(other.FogVolumes);
+        ProbeVolumes.CopyFrom(other.ProbeVolumes);
+        InstanceBatches.CopyFrom(other.InstanceBatches);
+        Indoors.CopyFrom(other.Indoors);
+        Cutaway = other.Cutaway;
+        Skins.CopyFrom(other.Skins);
+        TableArrays.Copy(other.Cameras, ref Cameras, other.CameraCount);
+        CameraCount = other.CameraCount;
+        HasFocus = other.HasFocus;
+        Focus = other.Focus;
+        Cuts = other.Cuts;
+        HasSky = other.HasSky;
+        Sky = other.Sky;
+    }
+}

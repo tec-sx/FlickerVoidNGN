@@ -6,8 +6,8 @@ using CommunityToolkit.Mvvm.Input;
 
 using FlickerVoid.Editor.Core.Menus;
 using FlickerVoid.Editor.Core.Scenes;
-using FlickerVoid.Engine.Runtime.Components;
-using FlickerVoid.Engine.Runtime.Scenes;
+using FlickerVoid.EngineLegacy.Runtime.Components;
+using FlickerVoid.EngineLegacy.Runtime.Scenes;
 
 namespace FlickerVoid.Editor.Core.Inspector;
 

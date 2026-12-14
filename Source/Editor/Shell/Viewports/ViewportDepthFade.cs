@@ -1,6 +1,6 @@
 using System.Numerics;
 
-using FlickerVoid.Engine.Rendering.Cameras;
+using FlickerVoid.EngineLegacy.Rendering.Cameras;
 
 namespace FlickerVoid.Editor.Viewports;
 

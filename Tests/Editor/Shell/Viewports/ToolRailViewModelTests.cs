@@ -43,7 +43,7 @@ public sealed class ToolRailViewModelTests : IDisposable
     [Fact]
     public void ACreatorDrawsOnADarkBackgroundWithNoSky()
     {
-        FlickerVoid.Engine.Rendering.Lighting.LightingMood workshop = FlickerVoid.Editor.Viewports.ViewportViewModel.GetWorkshopMood();
+        FlickerVoid.EngineLegacy.Rendering.Lighting.LightingMood workshop = FlickerVoid.Editor.Viewports.ViewportViewModel.GetWorkshopMood();
 
         workshop.SunIntensity.Should().Be(0);
         workshop.StarIntensity.Should().Be(0);

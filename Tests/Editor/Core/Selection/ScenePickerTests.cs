@@ -2,8 +2,8 @@ using System.Numerics;
 
 using Arch.Core;
 
-using FlickerVoid.Engine.Runtime.Geometry;
-using FlickerVoid.Engine.Runtime.Greyboxes;
+using FlickerVoid.EngineLegacy.Runtime.Geometry;
+using FlickerVoid.EngineLegacy.Runtime.Greyboxes;
 using FlickerVoid.Editor.Core.Selection;
 
 namespace FlickerVoid.Editor.Core.Tests.Selection;

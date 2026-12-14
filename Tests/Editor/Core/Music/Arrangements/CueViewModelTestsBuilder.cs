@@ -3,9 +3,9 @@ using System.Text.Json.Serialization.Metadata;
 
 using FlickerVoid.Editor.Core.Music;
 using FlickerVoid.Editor.Core.Music.Arrangements;
-using FlickerVoid.Engine.Audio.Music;
-using FlickerVoid.Engine.Audio.Serialization;
-using FlickerVoid.Engine.Runtime.Loop;
+using FlickerVoid.EngineLegacy.Audio.Music;
+using FlickerVoid.EngineLegacy.Audio.Serialization;
+using FlickerVoid.EngineLegacy.Runtime.Loop;
 
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -33,7 +33,7 @@ internal sealed class CueViewModelTestsBuilder
 
     public CueViewModelTestsBuilder WithCue(string name, double bar, double bars, params string[] triggers)
     {
-        Arrangement.Cues.Add(new MusicCue { Name = name, Bar = bar, Bars = bars, Triggers = [.. triggers.Select(tag => new Engine.Gameplay.Tags.Tag(tag))] });
+        Arrangement.Cues.Add(new MusicCue { Name = name, Bar = bar, Bars = bars, Triggers = [.. triggers.Select(tag => new EngineLegacy.Gameplay.Tags.Tag(tag))] });
         return this;
     }
 

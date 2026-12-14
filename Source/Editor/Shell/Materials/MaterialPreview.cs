@@ -4,20 +4,20 @@ using System.Text.Json;
 using Arch.Core;
 
 using FlickerVoid.Editor.Assets.Materials;
-using FlickerVoid.Engine.Graphics.Buffers;
-using FlickerVoid.Engine.Graphics.Commands;
-using FlickerVoid.Engine.Graphics.Devices;
-using FlickerVoid.Engine.Graphics.Textures;
-using FlickerVoid.Engine.Graphics.Vulkan.Devices;
-using FlickerVoid.Engine.Rendering;
-using FlickerVoid.Engine.Rendering.Cameras;
-using FlickerVoid.Engine.Rendering.Lighting;
-using FlickerVoid.Engine.Rendering.Materials;
-using FlickerVoid.Engine.Rendering.Meshes;
-using FlickerVoid.Engine.Rendering.Serialization;
-using FlickerVoid.Engine.Runtime.Components;
-using FlickerVoid.Engine.Runtime.Content;
-using FlickerVoid.Engine.Runtime.Loop;
+using FlickerVoid.EngineLegacy.Graphics.Buffers;
+using FlickerVoid.EngineLegacy.Graphics.Commands;
+using FlickerVoid.EngineLegacy.Graphics.Devices;
+using FlickerVoid.EngineLegacy.Graphics.Textures;
+using FlickerVoid.EngineLegacy.Graphics.Vulkan.Devices;
+using FlickerVoid.EngineLegacy.Rendering;
+using FlickerVoid.EngineLegacy.Rendering.Cameras;
+using FlickerVoid.EngineLegacy.Rendering.Lighting;
+using FlickerVoid.EngineLegacy.Rendering.Materials;
+using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using FlickerVoid.EngineLegacy.Rendering.Serialization;
+using FlickerVoid.EngineLegacy.Runtime.Components;
+using FlickerVoid.EngineLegacy.Runtime.Content;
+using FlickerVoid.EngineLegacy.Runtime.Loop;
 
 using Microsoft.Extensions.Logging;
 

@@ -1,7 +1,7 @@
 using FlickerVoid.Editor.Core.Setups.Graphs;
 using FlickerVoid.Editor.Core.Setups.Live;
-using FlickerVoid.Engine.Animation.Graphs;
-using FlickerVoid.Engine.Animation.Graphs.Nodes;
+using FlickerVoid.EngineLegacy.Animation.Graphs;
+using FlickerVoid.EngineLegacy.Animation.Graphs.Nodes;
 
 namespace FlickerVoid.Editor.Core.Tests.Setups.Graphs;
 

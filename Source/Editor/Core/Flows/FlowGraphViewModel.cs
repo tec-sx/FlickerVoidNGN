@@ -7,8 +7,8 @@ using CommunityToolkit.Mvvm.Input;
 using FlickerVoid.Editor.Core.Data;
 using FlickerVoid.Editor.Core.Inspector;
 using FlickerVoid.Editor.Core.Menus;
-using FlickerVoid.Engine.Flow.Graphs;
-using FlickerVoid.Engine.Runtime.Data;
+using FlickerVoid.EngineLegacy.Flow.Graphs;
+using FlickerVoid.EngineLegacy.Runtime.Data;
 
 namespace FlickerVoid.Editor.Core.Flows;
 
@@ -358,7 +358,7 @@ public sealed partial class FlowGraphViewModel : ObservableObject, ICanvasGraph
         return pins.Count > 0;
     }
 
-    /// <summary>The module that defines a node type, from its namespace: Flow for <c>FlickerVoid.Engine.Flow.Nodes</c>.</summary>
+    /// <summary>The module that defines a node type, from its namespace: Flow for <c>FlickerVoid.EngineLegacy.Flow.Nodes</c>.</summary>
     private static string GetGroup(Type nodeType)
     {
         string space = nodeType.Namespace ?? "";
@@ -369,7 +369,7 @@ public sealed partial class FlowGraphViewModel : ObservableObject, ICanvasGraph
             index++;
         }
 
-        if (index < parts.Length && parts[index] == "Engine")
+        if (index < parts.Length && parts[index] == "EngineLegacy")
         {
             index++;
         }

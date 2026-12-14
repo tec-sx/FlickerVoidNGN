@@ -19,12 +19,12 @@ using FlickerVoid.Editor.Core.Creators;
 using FlickerVoid.Editor.Core.Meshes.Doors;
 using FlickerVoid.Editor.Core.Scenes;
 using FlickerVoid.Editor.Core.Undo;
-using FlickerVoid.Engine.Buildings;
-using FlickerVoid.Engine.Props;
-using FlickerVoid.Engine.Foliage;
-using FlickerVoid.Engine.Runtime.Components;
-using FlickerVoid.Engine.Runtime.Solids;
-using FlickerVoid.Engine.Vehicles;
+using FlickerVoid.EngineLegacy.Buildings;
+using FlickerVoid.EngineLegacy.Props;
+using FlickerVoid.EngineLegacy.Foliage;
+using FlickerVoid.EngineLegacy.Runtime.Components;
+using FlickerVoid.EngineLegacy.Runtime.Solids;
+using FlickerVoid.EngineLegacy.Vehicles;
 
 namespace FlickerVoid.Editor;
 

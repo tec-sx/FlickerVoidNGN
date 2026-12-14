@@ -4,10 +4,10 @@ using Arch.Core;
 
 using BenchmarkDotNet.Attributes;
 
-using FlickerVoid.Engine.Runtime.Components;
-using FlickerVoid.Engine.Runtime.Entities;
+using FlickerVoid.EngineLegacy.Runtime.Components;
+using FlickerVoid.EngineLegacy.Runtime.Entities;
 
-namespace FlickerVoid.Engine.Benchmarks.Runtime;
+namespace FlickerVoid.EngineLegacy.Benchmarks.Runtime;
 
 /// <summary>Moves nested entities with their moving parents, as the game does after each fixed step and before each frame: a tenth of the named entities are parents of nine children each.</summary>
 [MemoryDiagnoser]

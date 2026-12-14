@@ -1,7 +1,7 @@
 using System.Numerics;
 
 using FlickerVoid.Editor.Core.Cameras;
-using FlickerVoid.Engine.Runtime.Solids;
+using FlickerVoid.EngineLegacy.Runtime.Solids;
 
 namespace FlickerVoid.Editor.Core.Tests.Meshes;
 

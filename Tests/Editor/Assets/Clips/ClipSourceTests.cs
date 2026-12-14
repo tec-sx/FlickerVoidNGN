@@ -1,5 +1,5 @@
 using FlickerVoid.Editor.Assets.Clips;
-using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.EngineLegacy.Animation.Clips;
 
 namespace FlickerVoid.Editor.Assets.Tests.Clips;
 

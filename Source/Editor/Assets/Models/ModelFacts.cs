@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
 
-using FlickerVoid.Engine.Rendering.Meshes;
+using FlickerVoid.EngineLegacy.Rendering.Meshes;
 
 using SharpGLTF.Schema2;
 using SharpGLTF.Validation;

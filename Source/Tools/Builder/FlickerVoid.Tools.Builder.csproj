@@ -12,11 +12,11 @@
   </ItemGroup>
   <!-- Masters include the engine's rendering shaders, from the engine the builder was built in. -->
   <ItemGroup>
-    <AssemblyMetadata Include="EngineShaders" Value="$(MSBuildThisFileDirectory)../../Engine/Rendering/Shaders" />
+    <AssemblyMetadata Include="EngineShaders" Value="$(MSBuildThisFileDirectory)../../EngineLegacy/Rendering/Shaders" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="../../Engine/Animation/FlickerVoid.Engine.Animation.csproj" />
-    <ProjectReference Include="../../Engine/Rendering/FlickerVoid.Engine.Rendering.csproj" />
+    <ProjectReference Include="../../EngineLegacy/Animation/FlickerVoid.EngineLegacy.Animation.csproj" />
+    <ProjectReference Include="../../EngineLegacy/Rendering/FlickerVoid.EngineLegacy.Rendering.csproj" />
     <ProjectReference Include="../ShaderCompiler/FlickerVoid.Tools.ShaderCompiler.csproj" />
   </ItemGroup>
   <!-- meshoptimizer, whose simplifier makes levels of detail, built on the first build; MeshOptimizerNative finds it in artifacts/native. -->

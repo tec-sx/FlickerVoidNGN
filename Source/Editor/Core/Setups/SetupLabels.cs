@@ -1,7 +1,7 @@
 using System.Globalization;
 
-using FlickerVoid.Engine.Animation.Logic;
-using FlickerVoid.Engine.Gameplay.Conditions;
+using FlickerVoid.EngineLegacy.Animation.Logic;
+using FlickerVoid.EngineLegacy.Gameplay.Conditions;
 
 namespace FlickerVoid.Editor.Core.Setups;
 

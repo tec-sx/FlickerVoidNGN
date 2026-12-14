@@ -8,12 +8,12 @@ using CommunityToolkit.Mvvm.Input;
 using FlickerVoid.Editor.Core.Cameras;
 using FlickerVoid.Editor.Core.Creators;
 using FlickerVoid.Editor.Core.Meshes;
-using FlickerVoid.Engine.Runtime.Geometry;
-using FlickerVoid.Engine.Runtime.Greyboxes;
-using FlickerVoid.Engine.Buildings;
-using FlickerVoid.Engine.Props;
-using FlickerVoid.Engine.Foliage;
-using FlickerVoid.Engine.Vehicles;
+using FlickerVoid.EngineLegacy.Runtime.Geometry;
+using FlickerVoid.EngineLegacy.Runtime.Greyboxes;
+using FlickerVoid.EngineLegacy.Buildings;
+using FlickerVoid.EngineLegacy.Props;
+using FlickerVoid.EngineLegacy.Foliage;
+using FlickerVoid.EngineLegacy.Vehicles;
 
 namespace FlickerVoid.Editor.Viewports;
 

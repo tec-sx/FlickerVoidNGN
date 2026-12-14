@@ -1,7 +1,7 @@
 using FlickerVoid.Editor.Core.Scenes;
 using FlickerVoid.Editor.Core.Tests.Scenes;
 using FlickerVoid.Editor.Scenes;
-using FlickerVoid.Engine.Rendering.GlobalIllumination;
+using FlickerVoid.EngineLegacy.Rendering.GlobalIllumination;
 
 namespace FlickerVoid.Editor.Tests.Scenes;
 

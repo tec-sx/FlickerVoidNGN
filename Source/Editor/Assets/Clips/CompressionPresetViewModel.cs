@@ -6,8 +6,8 @@ using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using FlickerVoid.Engine.Animation.Compression;
-using FlickerVoid.Engine.Animation.Serialization;
+using FlickerVoid.EngineLegacy.Animation.Compression;
+using FlickerVoid.EngineLegacy.Animation.Serialization;
 
 namespace FlickerVoid.Editor.Assets.Clips;
 

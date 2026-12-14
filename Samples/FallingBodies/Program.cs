@@ -1,14 +1,14 @@
-using FlickerVoid.Engine.Runtime.Loop;
+using FlickerVoid.EngineLegacy.Runtime.Loop;
 
 using System.Text;
 
 using Arch.Core;
 
-using FlickerVoid.Engine.Physics;
-using FlickerVoid.Engine.Runtime.Components;
-using FlickerVoid.Engine.Runtime.Content;
-using FlickerVoid.Engine.Runtime.Scenes;
-using FlickerVoid.Engine.Runtime.Serialization;
+using FlickerVoid.EngineLegacy.Physics;
+using FlickerVoid.EngineLegacy.Runtime.Components;
+using FlickerVoid.EngineLegacy.Runtime.Content;
+using FlickerVoid.EngineLegacy.Runtime.Scenes;
+using FlickerVoid.EngineLegacy.Runtime.Serialization;
 
 using Microsoft.Extensions.Logging;
 

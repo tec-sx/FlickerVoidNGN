@@ -1,9 +1,9 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
 using FlickerVoid.Editor.Core.Lists;
-using FlickerVoid.Engine.Animation.BlendSpaces;
-using FlickerVoid.Engine.Animation.Clips;
-using FlickerVoid.Engine.Runtime.Content;
+using FlickerVoid.EngineLegacy.Animation.BlendSpaces;
+using FlickerVoid.EngineLegacy.Animation.Clips;
+using FlickerVoid.EngineLegacy.Runtime.Content;
 
 namespace FlickerVoid.Editor.Assets.Characters;
 

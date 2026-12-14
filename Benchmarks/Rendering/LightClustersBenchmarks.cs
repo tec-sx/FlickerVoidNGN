@@ -2,11 +2,11 @@ using System.Numerics;
 
 using BenchmarkDotNet.Attributes;
 
-using FlickerVoid.Engine.Rendering.Cameras;
-using FlickerVoid.Engine.Rendering.Lighting;
-using FlickerVoid.Engine.Runtime.Components;
+using FlickerVoid.EngineLegacy.Rendering.Cameras;
+using FlickerVoid.EngineLegacy.Rendering.Lighting;
+using FlickerVoid.EngineLegacy.Runtime.Components;
 
-namespace FlickerVoid.Engine.Benchmarks.Rendering;
+namespace FlickerVoid.EngineLegacy.Benchmarks.Rendering;
 
 /// <summary>Sorts lights scattered through a 1600x900 view into the clusters, as every frame does on the CPU: the same lights again, which keeps the last build, and lights that moved.</summary>
 [MemoryDiagnoser]

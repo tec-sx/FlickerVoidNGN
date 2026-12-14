@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-using FlickerVoid.Engine.Runtime.Data;
+using FlickerVoid.EngineLegacy.Runtime.Data;
 
 namespace FlickerVoid.Editor.Assets.Tests.Data;
 

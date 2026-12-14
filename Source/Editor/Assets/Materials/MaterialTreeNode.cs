@@ -1,4 +1,4 @@
-using FlickerVoid.Engine.Rendering.Materials;
+using FlickerVoid.EngineLegacy.Rendering.Materials;
 
 namespace FlickerVoid.Editor.Assets.Materials;
 

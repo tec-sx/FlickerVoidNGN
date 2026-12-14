@@ -2,12 +2,12 @@ using System.Numerics;
 
 using Arch.Core;
 
-using FlickerVoid.Engine.Debug;
-using FlickerVoid.Engine.Gameplay.Facts;
-using FlickerVoid.Engine.Rendering;
-using FlickerVoid.Engine.Rendering.Cameras;
-using FlickerVoid.Engine.Rendering.Lighting;
-using FlickerVoid.Engine.Runtime.Components;
+using FlickerVoid.EngineLegacy.Debug;
+using FlickerVoid.EngineLegacy.Gameplay.Facts;
+using FlickerVoid.EngineLegacy.Rendering;
+using FlickerVoid.EngineLegacy.Rendering.Cameras;
+using FlickerVoid.EngineLegacy.Rendering.Lighting;
+using FlickerVoid.EngineLegacy.Runtime.Components;
 
 using Hexa.NET.ImGui;
 

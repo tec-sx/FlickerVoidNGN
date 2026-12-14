@@ -3,11 +3,11 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using FlickerVoid.Tools.Builder.Textures;
-using FlickerVoid.Engine.Animation.Clips;
-using FlickerVoid.Engine.Animation.Skeletons;
-using FlickerVoid.Engine.Graphics.Textures;
-using FlickerVoid.Engine.Rendering.Materials;
-using FlickerVoid.Engine.Rendering.Meshes;
+using FlickerVoid.EngineLegacy.Animation.Clips;
+using FlickerVoid.EngineLegacy.Animation.Skeletons;
+using FlickerVoid.EngineLegacy.Graphics.Textures;
+using FlickerVoid.EngineLegacy.Rendering.Materials;
+using FlickerVoid.EngineLegacy.Rendering.Meshes;
 
 using SharpGLTF.Memory;
 using SharpGLTF.Schema2;

@@ -10,9 +10,9 @@ using FlickerVoid.Editor.Core.Inspector;
 using FlickerVoid.Editor.Core.Music.Arrangements;
 using FlickerVoid.Editor.Core.Timelines;
 using FlickerVoid.Editor.Core.Undo;
-using FlickerVoid.Engine.Audio.Music;
-using FlickerVoid.Engine.Audio.Sounds;
-using FlickerVoid.Engine.Gameplay.Tags;
+using FlickerVoid.EngineLegacy.Audio.Music;
+using FlickerVoid.EngineLegacy.Audio.Sounds;
+using FlickerVoid.EngineLegacy.Gameplay.Tags;
 
 namespace FlickerVoid.Editor.Core.Music;
 

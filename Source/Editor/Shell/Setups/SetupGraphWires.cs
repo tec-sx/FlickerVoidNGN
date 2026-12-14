@@ -7,7 +7,7 @@ using Avalonia.Media;
 
 using FlickerVoid.Editor.Core.Flows;
 using FlickerVoid.Editor.Core.Setups.Graphs;
-using FlickerVoid.Engine.Animation.Graphs;
+using FlickerVoid.EngineLegacy.Animation.Graphs;
 
 namespace FlickerVoid.Editor.Setups;
 

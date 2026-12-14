@@ -1,6 +1,6 @@
 using FlickerVoid.Editor.Core.Setups.Motions;
-using FlickerVoid.Engine.Animation.Logic;
-using FlickerVoid.Engine.Gameplay.Tags;
+using FlickerVoid.EngineLegacy.Animation.Logic;
+using FlickerVoid.EngineLegacy.Gameplay.Tags;
 
 using B = FlickerVoid.Editor.Core.Tests.Setups.Motions.SetupMotionMapViewModelTestsBuilder;
 

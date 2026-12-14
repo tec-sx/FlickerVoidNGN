@@ -1,4 +1,4 @@
-using FlickerVoid.Engine.Debug;
+using FlickerVoid.EngineLegacy.Debug;
 
 using Hexa.NET.ImGui;
 

@@ -2,8 +2,8 @@ using System.Text.Json;
 
 using FlickerVoid.Editor.Core.Scenes;
 using FlickerVoid.Editor.Persistence.Projects;
-using FlickerVoid.Engine.Rendering.Lighting;
-using FlickerVoid.Engine.Rendering.Serialization;
+using FlickerVoid.EngineLegacy.Rendering.Lighting;
+using FlickerVoid.EngineLegacy.Rendering.Serialization;
 
 namespace FlickerVoid.Editor.Projects;
 

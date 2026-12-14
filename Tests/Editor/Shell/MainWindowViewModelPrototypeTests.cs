@@ -4,8 +4,8 @@ using FlickerVoid.Editor.Core.Cameras;
 using FlickerVoid.Editor.Core.Overlays;
 using FlickerVoid.Editor.Viewports;
 using Arch.Core;
-using FlickerVoid.Engine.Animation.Characters;
-using FlickerVoid.Engine.Rendering.Extraction;
+using FlickerVoid.EngineLegacy.Animation.Characters;
+using FlickerVoid.EngineLegacy.Rendering.Extraction;
 
 namespace FlickerVoid.Editor.Tests;
 

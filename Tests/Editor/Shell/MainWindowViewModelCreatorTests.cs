@@ -12,11 +12,11 @@ using FlickerVoid.Editor.Core.Creators;
 using FlickerVoid.Editor.Core.Menus;
 using FlickerVoid.Editor.Core.Meshes;
 using FlickerVoid.Editor.Viewports;
-using FlickerVoid.Engine.Creations;
-using FlickerVoid.Engine.Foliage;
-using FlickerVoid.Engine.Rendering.Extraction;
-using FlickerVoid.Engine.Runtime.Greyboxes;
-using FlickerVoid.Engine.Vehicles;
+using FlickerVoid.EngineLegacy.Creations;
+using FlickerVoid.EngineLegacy.Foliage;
+using FlickerVoid.EngineLegacy.Rendering.Extraction;
+using FlickerVoid.EngineLegacy.Runtime.Greyboxes;
+using FlickerVoid.EngineLegacy.Vehicles;
 
 namespace FlickerVoid.Editor.Tests;
 
@@ -700,7 +700,7 @@ public sealed class MainWindowViewModelCreatorTests : IDisposable
         CreationParts parts = _builder.Scene.Game.Services.GetService<CreationParts>()!;
         Entity walls = parts.Find(Viewport.Creator!.Root, "storey.0.walls");
         _builder.Scene.Picker.TryGetBounds(_builder.Scene.Game.World, walls, out Vector3 low, out Vector3 high);
-        int east = FlickerVoid.Engine.Buildings.BuildingFile.Create().Storeys[0].Walls[1].Id;
+        int east = FlickerVoid.EngineLegacy.Buildings.BuildingFile.Create().Storeys[0].Walls[1].Id;
 
         Viewport.Building!.Editor.Push(0, east, 1);
         Viewport.Building.Editor.Apply();

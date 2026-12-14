@@ -8,10 +8,10 @@ using FlickerVoid.Editor.Assets;
 using FlickerVoid.Editor.Assets.Materials;
 using FlickerVoid.Editor.Core.Inspector;
 using FlickerVoid.Editor.Core.Undo;
-using FlickerVoid.Engine.Graphics.Pipelines;
-using FlickerVoid.Engine.Rendering.Materials;
-using FlickerVoid.Engine.Rendering.Serialization;
-using FlickerVoid.Engine.Runtime.Content;
+using FlickerVoid.EngineLegacy.Graphics.Pipelines;
+using FlickerVoid.EngineLegacy.Rendering.Materials;
+using FlickerVoid.EngineLegacy.Rendering.Serialization;
+using FlickerVoid.EngineLegacy.Runtime.Content;
 
 namespace FlickerVoid.Editor.Materials;
 

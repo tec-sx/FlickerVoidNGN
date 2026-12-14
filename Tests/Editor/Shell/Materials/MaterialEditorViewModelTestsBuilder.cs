@@ -4,9 +4,9 @@ using FlickerVoid.Editor.Assets.Tests.Materials;
 using FlickerVoid.Editor.Core.Scenes;
 using FlickerVoid.Editor.Materials;
 using FlickerVoid.Editor.Scenes;
-using FlickerVoid.Engine.Rendering.Materials;
+using FlickerVoid.EngineLegacy.Rendering.Materials;
 
-using FlickerVoid.Engine.Runtime.Content;
+using FlickerVoid.EngineLegacy.Runtime.Content;
 
 using Microsoft.Extensions.Logging.Abstractions;
 

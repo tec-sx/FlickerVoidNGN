@@ -1,7 +1,7 @@
 using System.Numerics;
 
 using FlickerVoid.Editor.Assets.Characters.Prototypes;
-using FlickerVoid.Engine.Animation.Skeletons;
+using FlickerVoid.EngineLegacy.Animation.Skeletons;
 using FlickerVoid.Tools.Builder.Models;
 
 using SharpGLTF.Schema2;

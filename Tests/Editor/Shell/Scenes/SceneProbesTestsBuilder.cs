@@ -7,14 +7,14 @@ using FlickerVoid.Editor.Core.Scenes;
 using FlickerVoid.Editor.Core.Tests.Scenes;
 using FlickerVoid.Editor.Materials;
 using FlickerVoid.Editor.Scenes;
-using FlickerVoid.Engine.Graphics.Devices;
-using FlickerVoid.Engine.Graphics.Vulkan.Devices;
-using FlickerVoid.Engine.Rendering.GlobalIllumination;
-using FlickerVoid.Engine.Rendering.Lighting;
-using FlickerVoid.Engine.Rendering.Meshes;
-using FlickerVoid.Engine.Runtime.Components;
+using FlickerVoid.EngineLegacy.Graphics.Devices;
+using FlickerVoid.EngineLegacy.Graphics.Vulkan.Devices;
+using FlickerVoid.EngineLegacy.Rendering.GlobalIllumination;
+using FlickerVoid.EngineLegacy.Rendering.Lighting;
+using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using FlickerVoid.EngineLegacy.Runtime.Components;
 
-using FlickerVoid.Engine.Runtime.Content;
+using FlickerVoid.EngineLegacy.Runtime.Content;
 
 using Microsoft.Extensions.Logging.Abstractions;
 

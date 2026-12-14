@@ -3,7 +3,7 @@ namespace FlickerVoid.Editor;
 /// <summary>What the editor opens and how, from its command line.</summary>
 public sealed record EditorOptions
 {
-    public const string Usage = "Usage: FlickerVoid.Engine.Editor [<project.fvproject> | --content <built content folder>] [--scene <scene file in the content>] [--validation]";
+    public const string Usage = "Usage: FlickerVoid.EngineLegacy.Editor [<project.fvproject> | --content <built content folder>] [--scene <scene file in the content>] [--validation]";
 
     /// <summary>A built content folder, which the scene and the files it names are in; null opens an empty world.</summary>
     public string? Content { get; init; }

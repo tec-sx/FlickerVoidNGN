@@ -3,7 +3,7 @@ using System.Numerics;
 using FlickerVoid.Editor.Core.Environments;
 using FlickerVoid.Editor.Core.Inspector;
 using FlickerVoid.Editor.Core.Timelines;
-using FlickerVoid.Engine.Runtime.Curves;
+using FlickerVoid.EngineLegacy.Runtime.Curves;
 
 namespace FlickerVoid.Editor.Core.Tests.Environments;
 

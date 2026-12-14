@@ -1,8 +1,8 @@
-using FlickerVoid.Engine.Platform.Windowing;
+using FlickerVoid.EngineLegacy.Platform.Windowing;
 
-using FlickerVoid.Engine.Runtime.Loop;
+using FlickerVoid.EngineLegacy.Runtime.Loop;
 
-using FlickerVoid.Engine.Runtime.Debugging;
+using FlickerVoid.EngineLegacy.Runtime.Debugging;
 using FlickerVoid.Samples.Window;
 
 using Microsoft.Extensions.Logging;

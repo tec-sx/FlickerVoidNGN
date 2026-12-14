@@ -9,8 +9,8 @@ using FlickerVoid.Editor.Core.Scenes;
 using FlickerVoid.Editor.Core.Selection;
 using FlickerVoid.Editor.Core.Shots;
 using FlickerVoid.Editor.Core.Undo;
-using FlickerVoid.Engine.Runtime.Components;
-using FlickerVoid.Engine.Runtime.Geometry;
+using FlickerVoid.EngineLegacy.Runtime.Components;
+using FlickerVoid.EngineLegacy.Runtime.Geometry;
 
 namespace FlickerVoid.Editor.Core.Viewports;
 

@@ -2,9 +2,9 @@ using System.Collections.ObjectModel;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.Engine.Animation.Timelines;
+using FlickerVoid.EngineLegacy.Animation.Timelines;
 
-using TimelineLane = FlickerVoid.Engine.Animation.Timelines.TimelineLane;
+using TimelineLane = FlickerVoid.EngineLegacy.Animation.Timelines.TimelineLane;
 
 namespace FlickerVoid.Editor.Core.Setups.Timelines;
 

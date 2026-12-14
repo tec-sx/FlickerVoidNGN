@@ -1,7 +1,7 @@
 using System.Diagnostics;
 
 using FlickerVoid.Tools.Builder.Watching;
-using FlickerVoid.Engine.Runtime.Content;
+using FlickerVoid.EngineLegacy.Runtime.Content;
 
 namespace FlickerVoid.Tools.Builder.Tests.Watching;
 

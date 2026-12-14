@@ -1,7 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-using FlickerVoid.Engine.Animation.Graphs.Nodes;
-using FlickerVoid.Engine.Animation.Timelines;
+using FlickerVoid.EngineLegacy.Animation.Graphs.Nodes;
+using FlickerVoid.EngineLegacy.Animation.Timelines;
 
 namespace FlickerVoid.Editor.Core.Setups.Timelines;
 

@@ -1,8 +1,8 @@
 using BenchmarkDotNet.Attributes;
 
-using FlickerVoid.Engine.Audio.Mixing;
+using FlickerVoid.EngineLegacy.Audio.Mixing;
 
-namespace FlickerVoid.Engine.Benchmarks.Audio;
+namespace FlickerVoid.EngineLegacy.Benchmarks.Audio;
 
 /// <summary>
 /// Mixes a second of sound, as the audio thread does in blocks: loops on the music grid, each through its voice's filter, its bus

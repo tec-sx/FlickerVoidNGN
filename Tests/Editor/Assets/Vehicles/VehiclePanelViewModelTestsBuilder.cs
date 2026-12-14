@@ -1,9 +1,9 @@
 using System.Numerics;
 
 using FlickerVoid.Editor.Assets.Vehicles;
-using FlickerVoid.Engine.Rendering.Materials;
-using FlickerVoid.Engine.Rendering.Meshes;
-using FlickerVoid.Engine.Vehicles;
+using FlickerVoid.EngineLegacy.Rendering.Materials;
+using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using FlickerVoid.EngineLegacy.Vehicles;
 
 namespace FlickerVoid.Editor.Assets.Tests.Vehicles;
 

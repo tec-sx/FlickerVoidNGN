@@ -4,10 +4,10 @@ using System.Text.Json;
 using Arch.Core;
 
 using FlickerVoid.Editor.Core.Scenes;
-using FlickerVoid.Engine.Creations;
-using FlickerVoid.Engine.Foliage;
-using FlickerVoid.Engine.Foliage.Serialization;
-using FlickerVoid.Engine.Runtime.Geometry;
+using FlickerVoid.EngineLegacy.Creations;
+using FlickerVoid.EngineLegacy.Foliage;
+using FlickerVoid.EngineLegacy.Foliage.Serialization;
+using FlickerVoid.EngineLegacy.Runtime.Geometry;
 
 namespace FlickerVoid.Editor.Core.Tests.Scenes;
 

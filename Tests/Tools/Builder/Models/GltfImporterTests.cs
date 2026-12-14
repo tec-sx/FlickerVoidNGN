@@ -4,10 +4,10 @@ using BCnEncoder.Decoder;
 using BCnEncoder.Shared;
 
 using FlickerVoid.Tools.Builder.Models;
-using FlickerVoid.Engine.Animation.Clips;
-using FlickerVoid.Engine.Animation.Skeletons;
-using FlickerVoid.Engine.Graphics.Textures;
-using FlickerVoid.Engine.Rendering.Meshes;
+using FlickerVoid.EngineLegacy.Animation.Clips;
+using FlickerVoid.EngineLegacy.Animation.Skeletons;
+using FlickerVoid.EngineLegacy.Graphics.Textures;
+using FlickerVoid.EngineLegacy.Rendering.Meshes;
 
 using SharpGLTF.Schema2;
 

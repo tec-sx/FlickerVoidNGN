@@ -1,9 +1,9 @@
 using BenchmarkDotNet.Attributes;
 
-using FlickerVoid.Engine.Animation.Clips;
-using FlickerVoid.Engine.Animation.Poses;
+using FlickerVoid.EngineLegacy.Animation.Clips;
+using FlickerVoid.EngineLegacy.Animation.Poses;
 
-namespace FlickerVoid.Engine.Benchmarks.Animation;
+namespace FlickerVoid.EngineLegacy.Benchmarks.Animation;
 
 /// <summary>
 /// Decodes a compressed clip into a pose, as every playing clip does each frame: the humanoid's walk, which turns all 93 joints,

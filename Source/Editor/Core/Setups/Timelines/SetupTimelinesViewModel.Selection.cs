@@ -5,14 +5,14 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 using FlickerVoid.Editor.Core.Data;
 using FlickerVoid.Editor.Core.Timelines;
-using FlickerVoid.Engine.Animation.Clips;
-using FlickerVoid.Engine.Animation.Graphs;
-using FlickerVoid.Engine.Animation.Graphs.Nodes;
-using FlickerVoid.Engine.Animation.Logic;
-using FlickerVoid.Engine.Animation.Timelines;
-using FlickerVoid.Engine.Gameplay.Tags;
+using FlickerVoid.EngineLegacy.Animation.Clips;
+using FlickerVoid.EngineLegacy.Animation.Graphs;
+using FlickerVoid.EngineLegacy.Animation.Graphs.Nodes;
+using FlickerVoid.EngineLegacy.Animation.Logic;
+using FlickerVoid.EngineLegacy.Animation.Timelines;
+using FlickerVoid.EngineLegacy.Gameplay.Tags;
 
-using TimelineLane = FlickerVoid.Engine.Animation.Timelines.TimelineLane;
+using TimelineLane = FlickerVoid.EngineLegacy.Animation.Timelines.TimelineLane;
 
 namespace FlickerVoid.Editor.Core.Setups.Timelines;
 

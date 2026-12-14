@@ -6,9 +6,9 @@ using FlickerVoid.Editor.Core.Creators;
 using FlickerVoid.Editor.Core.Meshes.Booleans;
 using FlickerVoid.Editor.Core.Scenes;
 using FlickerVoid.Editor.Core.Tests.Scenes;
-using FlickerVoid.Engine.Runtime.Geometry;
-using FlickerVoid.Engine.Runtime.Greyboxes;
-using FlickerVoid.Engine.Runtime.Solids;
+using FlickerVoid.EngineLegacy.Runtime.Geometry;
+using FlickerVoid.EngineLegacy.Runtime.Greyboxes;
+using FlickerVoid.EngineLegacy.Runtime.Solids;
 
 namespace FlickerVoid.Editor.Core.Tests.Creators;
 
@@ -49,7 +49,7 @@ public sealed class PieceToolsTests : IDisposable
         shape!.Faces.Count.Should().BeGreaterThan(6, "the hill has a tunnel through it");
         world.IsAlive(tunnel).Should().BeTrue();
         world.Get<Greybox>(tunnel).Mesh.Should().BeNull("the cutter is left as it was");
-        Scene.Game.World.Add<Engine.Rendering.Extraction.Hidden>(tunnel);
+        Scene.Game.World.Add<EngineLegacy.Rendering.Extraction.Hidden>(tunnel);
         Ray through = new(new Vector3(0, 1, 10), -Vector3.UnitZ);
         Scene.Picker.Pick(world, through).Should().BeNull("the ray passes through the tunnel");
     }

@@ -1,7 +1,7 @@
 using System.Text;
 
 using FlickerVoid.Editor.Assets.Moods;
-using FlickerVoid.Engine.Rendering.Lighting;
+using FlickerVoid.EngineLegacy.Rendering.Lighting;
 
 namespace FlickerVoid.Editor.Assets.Tests.Moods;
 

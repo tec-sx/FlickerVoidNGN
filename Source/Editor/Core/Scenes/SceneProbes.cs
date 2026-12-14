@@ -2,10 +2,10 @@ using System.Numerics;
 
 using Arch.Core;
 
-using FlickerVoid.Engine.Graphics.Devices;
-using FlickerVoid.Engine.Rendering.GlobalIllumination;
-using FlickerVoid.Engine.Rendering.Lighting;
-using FlickerVoid.Engine.Runtime.Components;
+using FlickerVoid.EngineLegacy.Graphics.Devices;
+using FlickerVoid.EngineLegacy.Rendering.GlobalIllumination;
+using FlickerVoid.EngineLegacy.Rendering.Lighting;
+using FlickerVoid.EngineLegacy.Runtime.Components;
 
 namespace FlickerVoid.Editor.Core.Scenes;
 

@@ -1,6 +1,6 @@
 using FlickerVoid.Editor.Assets.Creators;
-using FlickerVoid.Engine.Vehicles;
-using FlickerVoid.Engine.Vehicles.Serialization;
+using FlickerVoid.EngineLegacy.Vehicles;
+using FlickerVoid.EngineLegacy.Vehicles.Serialization;
 
 namespace FlickerVoid.Editor.Assets.Vehicles;
 

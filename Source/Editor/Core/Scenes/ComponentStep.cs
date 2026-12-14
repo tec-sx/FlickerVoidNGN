@@ -3,7 +3,7 @@ using System.Text.Json;
 using Arch.Core;
 
 using FlickerVoid.Editor.Core.Undo;
-using FlickerVoid.Engine.Runtime.Scenes;
+using FlickerVoid.EngineLegacy.Runtime.Scenes;
 
 namespace FlickerVoid.Editor.Core.Scenes;
 

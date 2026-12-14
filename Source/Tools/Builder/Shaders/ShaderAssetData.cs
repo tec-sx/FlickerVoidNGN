@@ -1,4 +1,4 @@
-using FlickerVoid.Engine.Rendering.Materials;
+using FlickerVoid.EngineLegacy.Rendering.Materials;
 using FlickerVoid.Tools.ShaderCompiler;
 
 namespace FlickerVoid.Tools.Builder.Shaders;

@@ -7,10 +7,10 @@ using CommunityToolkit.Mvvm.Input;
 
 using FlickerVoid.Editor.Core.Music;
 using FlickerVoid.Editor.Core.Scenes;
-using FlickerVoid.Engine.Audio.Music;
-using FlickerVoid.Engine.Runtime.Components;
+using FlickerVoid.EngineLegacy.Audio.Music;
+using FlickerVoid.EngineLegacy.Runtime.Components;
 
-using EntityData = FlickerVoid.Engine.Runtime.Scenes.EntityData;
+using EntityData = FlickerVoid.EngineLegacy.Runtime.Scenes.EntityData;
 
 namespace FlickerVoid.Editor.Viewports;
 

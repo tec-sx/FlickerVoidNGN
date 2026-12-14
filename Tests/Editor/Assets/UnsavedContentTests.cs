@@ -1,7 +1,7 @@
 using System.Text;
 
-using FlickerVoid.Engine.Rendering.Materials;
-using FlickerVoid.Engine.Rendering.Serialization;
+using FlickerVoid.EngineLegacy.Rendering.Materials;
+using FlickerVoid.EngineLegacy.Rendering.Serialization;
 
 namespace FlickerVoid.Editor.Assets.Tests;
 

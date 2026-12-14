@@ -1,4 +1,4 @@
-using FlickerVoid.Engine.Animation.Graphs;
+using FlickerVoid.EngineLegacy.Animation.Graphs;
 
 namespace FlickerVoid.Editor.Core.Setups.Live;
 

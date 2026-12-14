@@ -8,14 +8,14 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using FlickerVoid.Editor.Core.Inspector;
 using FlickerVoid.Editor.Core.Menus;
 using FlickerVoid.Editor.Core.Timelines;
-using FlickerVoid.Engine.Animation.Graphs;
-using FlickerVoid.Engine.Animation.Graphs.Nodes;
-using FlickerVoid.Engine.Animation.Timelines;
-using FlickerVoid.Engine.Runtime.Data;
+using FlickerVoid.EngineLegacy.Animation.Graphs;
+using FlickerVoid.EngineLegacy.Animation.Graphs.Nodes;
+using FlickerVoid.EngineLegacy.Animation.Timelines;
+using FlickerVoid.EngineLegacy.Runtime.Data;
 
-using CompiledTimeline = FlickerVoid.Engine.Animation.Timelines.Timeline;
+using CompiledTimeline = FlickerVoid.EngineLegacy.Animation.Timelines.Timeline;
 using KitLane = FlickerVoid.Editor.Core.Timelines.TimelineLane;
-using TimelineLane = FlickerVoid.Engine.Animation.Timelines.TimelineLane;
+using TimelineLane = FlickerVoid.EngineLegacy.Animation.Timelines.TimelineLane;
 
 namespace FlickerVoid.Editor.Core.Setups.Timelines;
 

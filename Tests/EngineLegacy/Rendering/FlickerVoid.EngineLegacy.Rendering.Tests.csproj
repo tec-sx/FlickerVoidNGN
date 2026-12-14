@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Logging" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../Source/EngineLegacy/Graphics.Vulkan/FlickerVoid.EngineLegacy.Graphics.Vulkan.csproj" />
+    <ProjectReference Include="../../../Source/EngineLegacy/Rendering/FlickerVoid.EngineLegacy.Rendering.csproj" />
+  </ItemGroup>
+  <!-- Builds the engine's shaders into Content/Engine, where the renderer loads them, and the tests' own into Content/Tests. -->
+  <ItemGroup>
+    <FlickerVoidContent Include="Shaders" OutputFolder="Tests" />
+  </ItemGroup>
+  <Import Project="../../../Source/Tools/Builder/FlickerVoid.Tools.Builder.targets" />
+</Project>

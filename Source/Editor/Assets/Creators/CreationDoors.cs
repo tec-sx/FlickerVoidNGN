@@ -1,6 +1,6 @@
 using FlickerVoid.Editor.Core.Creators;
 using FlickerVoid.Editor.Core.Meshes.Doors;
-using FlickerVoid.Engine.Creations;
+using FlickerVoid.EngineLegacy.Creations;
 
 namespace FlickerVoid.Editor.Assets.Creators;
 

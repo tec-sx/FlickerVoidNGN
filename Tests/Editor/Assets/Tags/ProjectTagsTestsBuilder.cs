@@ -1,8 +1,8 @@
 using FlickerVoid.Editor.Assets.Tags;
 using FlickerVoid.Editor.Core.Tags;
-using FlickerVoid.Engine.Cameras.Serialization;
-using FlickerVoid.Engine.Runtime.Content;
-using FlickerVoid.Engine.Runtime.Loop;
+using FlickerVoid.EngineLegacy.Cameras.Serialization;
+using FlickerVoid.EngineLegacy.Runtime.Content;
+using FlickerVoid.EngineLegacy.Runtime.Loop;
 
 using Microsoft.Extensions.Logging.Abstractions;
 

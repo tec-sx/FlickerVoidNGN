@@ -2,10 +2,10 @@
   <!-- The project's content files as assets: browsing, creating, renaming and deleting them, and editing materials. No Avalonia. -->
   <ItemGroup>
     <ProjectReference Include="../Core/FlickerVoid.Editor.Core.csproj" />
-    <ProjectReference Include="../../Engine/Vehicles/FlickerVoid.Engine.Vehicles.csproj" />
-    <ProjectReference Include="../../Engine/Buildings/FlickerVoid.Engine.Buildings.csproj" />
-    <ProjectReference Include="../../Engine/Props/FlickerVoid.Engine.Props.csproj" />
-    <ProjectReference Include="../../Engine/Foliage/FlickerVoid.Engine.Foliage.csproj" />
+    <ProjectReference Include="../../EngineLegacy/Vehicles/FlickerVoid.EngineLegacy.Vehicles.csproj" />
+    <ProjectReference Include="../../EngineLegacy/Buildings/FlickerVoid.EngineLegacy.Buildings.csproj" />
+    <ProjectReference Include="../../EngineLegacy/Props/FlickerVoid.EngineLegacy.Props.csproj" />
+    <ProjectReference Include="../../EngineLegacy/Foliage/FlickerVoid.EngineLegacy.Foliage.csproj" />
     <!-- The builder's glTF importer reads a clip's source take, which the Compression dock compresses with each preset. -->
     <ProjectReference Include="../../Tools/Builder/FlickerVoid.Tools.Builder.csproj" />
     <PackageReference Include="StbImageSharp" />

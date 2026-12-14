@@ -3,7 +3,7 @@ namespace FlickerVoid.Tools.Generators.Tests;
 public sealed class FlowNodeTypesGeneratorTests
 {
     private const string Gate = """
-        using FlickerVoid.Engine.Flow.Graphs;
+        using FlickerVoid.EngineLegacy.Flow.Graphs;
 
         namespace Game.Gameplay.World;
 
@@ -15,7 +15,7 @@ public sealed class FlowNodeTypesGeneratorTests
         """;
 
     private const string Bell = """
-        using FlickerVoid.Engine.Flow.Graphs;
+        using FlickerVoid.EngineLegacy.Flow.Graphs;
 
         namespace Game.Gameplay;
 

@@ -3,8 +3,8 @@ using System.Numerics;
 using FlickerVoid.Editor.Assets.Foliage;
 using FlickerVoid.Editor.Core.Meshes.Doors;
 using FlickerVoid.Editor.Core.Undo;
-using FlickerVoid.Engine.Foliage;
-using FlickerVoid.Engine.Runtime.Solids;
+using FlickerVoid.EngineLegacy.Foliage;
+using FlickerVoid.EngineLegacy.Runtime.Solids;
 
 namespace FlickerVoid.Editor.Assets.Tests.Foliage;
 

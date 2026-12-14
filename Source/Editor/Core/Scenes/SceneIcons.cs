@@ -1,6 +1,6 @@
 using Arch.Core;
 
-using FlickerVoid.Engine.Runtime.Scenes;
+using FlickerVoid.EngineLegacy.Runtime.Scenes;
 
 namespace FlickerVoid.Editor.Core.Scenes;
 

@@ -3,7 +3,7 @@ using Avalonia.Media;
 
 using FlickerVoid.Editor.Controls.Timelines;
 using FlickerVoid.Editor.Core.Timelines;
-using FlickerVoid.Engine.Animation.Clips;
+using FlickerVoid.EngineLegacy.Animation.Clips;
 
 namespace FlickerVoid.Editor.Assets.Clips;
 

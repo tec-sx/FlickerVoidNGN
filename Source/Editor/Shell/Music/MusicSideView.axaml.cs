@@ -8,7 +8,7 @@ using Avalonia.VisualTree;
 using Avalonia.Media;
 
 using FlickerVoid.Editor.Core.Music;
-using FlickerVoid.Engine.Gameplay.Tags;
+using FlickerVoid.EngineLegacy.Gameplay.Tags;
 
 namespace FlickerVoid.Editor.Music;
 

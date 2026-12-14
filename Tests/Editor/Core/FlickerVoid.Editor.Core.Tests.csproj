@@ -5,13 +5,13 @@
   <ItemGroup>
     <ProjectReference Include="../../../Source/Editor/Core/FlickerVoid.Editor.Core.csproj" />
     <!-- The editor's render passes are tested on a real device. -->
-    <ProjectReference Include="../../../Source/Engine/Graphics.Vulkan/FlickerVoid.Engine.Graphics.Vulkan.csproj" />
+    <ProjectReference Include="../../../Source/EngineLegacy/Graphics.Vulkan/FlickerVoid.EngineLegacy.Graphics.Vulkan.csproj" />
     <!-- The inspector's tests suggest content files through the asset library's finder, as the editor does. -->
     <ProjectReference Include="../../../Source/Editor/Assets/FlickerVoid.Editor.Assets.csproj" />
     <!-- The inspector's tests edit a body's polymorphic collider. -->
-    <ProjectReference Include="../../../Source/Engine/Physics/FlickerVoid.Engine.Physics.csproj" />
+    <ProjectReference Include="../../../Source/EngineLegacy/Physics/FlickerVoid.EngineLegacy.Physics.csproj" />
     <!-- The building tools' tests walk a character up the stairs they add. -->
-    <ProjectReference Include="../../../Source/Engine/Ai/FlickerVoid.Engine.Ai.csproj" />
+    <ProjectReference Include="../../../Source/EngineLegacy/Ai/FlickerVoid.EngineLegacy.Ai.csproj" />
   </ItemGroup>
   <!-- Builds the engine's and the editor's shaders and icons into Content/Engine, where the renderer and the editor's passes load them. -->
   <ItemGroup>

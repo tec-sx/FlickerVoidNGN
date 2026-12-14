@@ -1,7 +1,7 @@
 using FlickerVoid.Editor.Assets.Clips;
 using FlickerVoid.Editor.Core.Timelines;
-using FlickerVoid.Engine.Animation.Clips;
-using FlickerVoid.Engine.Animation.Tests.Clips;
+using FlickerVoid.EngineLegacy.Animation.Clips;
+using FlickerVoid.EngineLegacy.Animation.Tests.Clips;
 
 namespace FlickerVoid.Editor.Assets.Tests.Clips;
 

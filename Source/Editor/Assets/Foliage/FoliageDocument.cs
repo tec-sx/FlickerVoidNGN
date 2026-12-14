@@ -1,8 +1,8 @@
 using FlickerVoid.Editor.Assets.Creators;
 using FlickerVoid.Editor.Core.Meshes.Doors;
-using FlickerVoid.Engine.Foliage;
-using FlickerVoid.Engine.Foliage.Serialization;
-using FlickerVoid.Engine.Runtime.Solids;
+using FlickerVoid.EngineLegacy.Foliage;
+using FlickerVoid.EngineLegacy.Foliage.Serialization;
+using FlickerVoid.EngineLegacy.Runtime.Solids;
 
 namespace FlickerVoid.Editor.Assets.Foliage;
 

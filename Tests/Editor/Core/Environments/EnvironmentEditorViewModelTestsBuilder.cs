@@ -1,8 +1,8 @@
 using System.Text.Json;
 
 using FlickerVoid.Editor.Core.Environments;
-using FlickerVoid.Engine.Rendering.Moods;
-using FlickerVoid.Engine.Rendering.Serialization;
+using FlickerVoid.EngineLegacy.Rendering.Moods;
+using FlickerVoid.EngineLegacy.Rendering.Serialization;
 
 namespace FlickerVoid.Editor.Core.Tests.Environments;
 
