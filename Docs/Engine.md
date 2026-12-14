@@ -101,7 +101,7 @@ Readonly structs over `System.Numerics`. `Frustum.CullSpheres` tests many sphere
 
 ### Common
 
-`Handle` names a row of a manager's table: a 24-bit row and an 8-bit generation, zero for none, so a stale handle is caught. `HandleMap` gives handles out for rows a manager keeps in its own arrays: new rows go at the end, a removal says which row moves into the gap so the manager moves its fields the same way, and a row number is reused only after 1024 others were freed. `HandleTable<T>` does the same for whole structs, and `SlotAllocator` numbers slots, such as the bindless descriptor indices.
+`Handle` names a row of a manager's table: a 24-bit row and an 8-bit generation, zero for none, so a stale handle is caught. `HandleMap` gives handles out for rows a manager keeps in its own arrays: new rows go at the end, a removal says which row moves into the gap so the manager moves its fields the same way, and a row number is reused only after 1024 others were freed. `HandleTable<T>` does the same for whole structs, and `SlotAllocator` numbers slots, such as the bindless descriptor indices and the rows of the graphics tables; given `Handle.ReuseAfter`, as the tables are, a freed slot waits behind 1024 others before it is given out again, so a stale handle stays stale.
 
 ### Resources
 

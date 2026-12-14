@@ -28,7 +28,7 @@ public sealed class TextureTable : IDisposable
     private readonly ResourceManager _resources;
     private readonly MemoryManager _memory;
     private readonly LogCategory _log;
-    private readonly SlotAllocator _rows = new SlotAllocator(1, Capacity);
+    private readonly SlotAllocator _rows = new SlotAllocator(1, Capacity, Handle.ReuseAfter);
     private readonly byte[] _generation = new byte[Capacity];
     private readonly GpuTexture?[] _textures = new GpuTexture?[Capacity];
     private readonly uint[] _indices = new uint[Capacity];

@@ -37,7 +37,7 @@ public sealed class MeshTable : IDisposable
     private readonly MemoryManager _memory;
     private readonly TextureTable _textures;
     private readonly LogCategory _log;
-    private readonly SlotAllocator _rows = new SlotAllocator(1, Capacity);
+    private readonly SlotAllocator _rows = new SlotAllocator(1, Capacity, Handle.ReuseAfter);
     private readonly byte[] _generation = new byte[Capacity];
     private readonly MeshBuffers[] _buffers = new MeshBuffers[Capacity];
     private readonly MeshPart[]?[] _parts = new MeshPart[]?[Capacity];

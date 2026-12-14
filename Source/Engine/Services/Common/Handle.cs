@@ -11,6 +11,12 @@ public readonly struct Handle : IEquatable<Handle>
 {
     public const int MaxIndex = (1 << 24) - 1;
 
+    /// <summary>
+    /// How many other rows a table frees before a freed row's number is given out again. A stale handle could match again only once its
+    /// row was given out 255 more times, so this puts at least 255 times this many frees between them.
+    /// </summary>
+    public const int ReuseAfter = 1024;
+
     public static readonly Handle None;
 
     public readonly uint Value;

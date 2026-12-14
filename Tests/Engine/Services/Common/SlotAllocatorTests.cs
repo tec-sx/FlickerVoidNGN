@@ -31,6 +31,37 @@ public class SlotAllocatorTests
     }
 
     [Fact]
+    public void GivesAFreedSlotOutOnlyOnceMoreThanTheDelayWaitBehindIt()
+    {
+        SlotAllocator slots = new SlotAllocator(1, 16, 2);
+        int first = slots.Allocate();
+        int second = slots.Allocate();
+        int third = slots.Allocate();
+
+        slots.Free(first);
+        int fresh = slots.Allocate();
+        slots.Free(second);
+        slots.Free(third);
+        int oldest = slots.Allocate();
+
+        fresh.Should().Be(4, "one freed slot is not more than the two that must wait");
+        oldest.Should().Be(first, "with three waiting the oldest comes back first");
+    }
+
+    [Fact]
+    public void GivesAFreedSlotOutEarlyWhenNoNewOneIsLeft()
+    {
+        SlotAllocator slots = new SlotAllocator(1, 3, Handle.ReuseAfter);
+        int first = slots.Allocate();
+        slots.Allocate();
+
+        slots.Free(first);
+        int again = slots.Allocate();
+
+        again.Should().Be(first);
+    }
+
+    [Fact]
     public void ThrowsWhenEverySlotIsTaken()
     {
         SlotAllocator slots = new SlotAllocator(1, 3);

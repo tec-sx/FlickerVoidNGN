@@ -333,6 +333,33 @@ public sealed class MeshTableTests : IDisposable
     }
 
     [Fact]
+    public void NeverLetsAnOldHandleNameAMeshMadeLater()
+    {
+        MeshTable meshes = _builder.Build().Meshes;
+        VertexAttributes up = new VertexAttributes(Vector3.UnitY, Vector2.Zero);
+        VertexAttributes[] attributes = new VertexAttributes[] { up, up, up, up };
+        MeshPart[] parts = new MeshPart[] { new MeshPart(0, 6, 0, 4) };
+        int[] none = Array.Empty<int>();
+        Mesh first = meshes.Add("Spark", Make(Quad, attributes, parts, none, none, false));
+        MeshHandle old = first.Handle;
+        first.Dispose();
+
+        int named = 0;
+        for (int round = 0; round < 300; round++)
+        {
+            Mesh made = meshes.Add("Spark", Make(Quad, attributes, parts, none, none, false));
+            if (meshes.GetName(old) != null)
+            {
+                named++;
+            }
+
+            made.Dispose();
+        }
+
+        named.Should().Be(0, "an 8-bit generation comes round to the old one after 255 reuses of its row");
+    }
+
+    [Fact]
     public void LeavesAMeshReadFromAFileToItsFile()
     {
         ModelFileWriter model = new ModelFileWriter();
@@ -398,7 +425,7 @@ public sealed class MeshTableTests : IDisposable
         meshes.GetParts(MeshHandle.None).IsEmpty.Should().BeTrue();
         again.Should().NotBeSameAs(loaded, "the Resource Manager forgot the disposed mesh and read the file again");
         again.Handle.Should().NotBe(crate);
-        again.Handle.Value.Index.Should().Be(crate.Value.Index, "the row is given out again, with the next generation");
+        again.Handle.Value.Index.Should().NotBe(crate.Value.Index, "a freed row waits behind 1024 others before it is given out again");
         meshes.Count.Should().Be(1);
     }
 

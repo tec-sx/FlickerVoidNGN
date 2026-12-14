@@ -122,7 +122,7 @@ public sealed class TextureTableTests : IDisposable
         textures.GetIndex(paper).Should().Be(BindlessIndex.None);
         again.Should().NotBeSameAs(loaded);
         again.Handle.Should().NotBe(paper);
-        again.Handle.Value.Index.Should().Be(paper.Value.Index, "the row is given out again, with the next generation");
+        again.Handle.Value.Index.Should().NotBe(paper.Value.Index, "a freed row waits behind 1024 others before it is given out again");
         textures.Get(again.Handle).Should().NotBeNull();
     }
 

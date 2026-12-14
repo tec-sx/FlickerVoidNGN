@@ -40,7 +40,7 @@ public sealed class MaterialTable : IDisposable
     private readonly TextureTable _textures;
     private readonly LogCategory _log;
     private readonly List<ShaderParameter> _scene;
-    private readonly SlotAllocator _rows = new SlotAllocator(1, Capacity);
+    private readonly SlotAllocator _rows = new SlotAllocator(1, Capacity, Handle.ReuseAfter);
     private readonly byte[] _generation = new byte[Capacity];
     private readonly GpuBuffer?[] _buffers = new GpuBuffer?[Capacity];
     private readonly uint[] _indices = new uint[Capacity];

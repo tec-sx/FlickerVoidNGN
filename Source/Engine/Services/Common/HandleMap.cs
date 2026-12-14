@@ -10,7 +10,7 @@ namespace Straylight.Engine.Services.Common;
 /// </summary>
 public sealed class HandleMap
 {
-    private const int MinimumFree = 1024;
+    private const int MinimumFree = Handle.ReuseAfter;
 
     private int[] _slotOf;
     private byte[] _generationOf;

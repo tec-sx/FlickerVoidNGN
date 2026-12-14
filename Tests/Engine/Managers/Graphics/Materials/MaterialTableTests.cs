@@ -257,7 +257,7 @@ public sealed class MaterialTableTests : IDisposable
         materials.GetName(wood).Should().BeNull();
         again.Should().NotBeSameAs(loaded);
         again.Handle.Should().NotBe(wood);
-        again.Handle.Value.Index.Should().Be(wood.Value.Index, "the row is given out again, with the next generation");
+        again.Handle.Value.Index.Should().NotBe(wood.Value.Index, "a freed row waits behind 1024 others before it is given out again");
         materials.GetName(again.Handle).Should().Be(Wood);
     }
 
