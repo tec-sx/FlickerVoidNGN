@@ -9,6 +9,9 @@
     <Project Path="Source/EditorLegacy/Persistence/FlickerVoid.EditorLegacy.Persistence.csproj" />
     <Project Path="Source/EditorLegacy/Shell/FlickerVoid.EditorLegacy.csproj" />
   </Folder>
+  <Folder Name="/Source/Framework/">
+    <Project Path="Source/Framework/Root/Straylight.Framework.csproj" />
+  </Folder>
   <Folder Name="/Source/Engine/">
     <Project Path="Source/Engine/Core/Straylight.Engine.csproj" />
     <Project Path="Source/Engine/Services/Straylight.Engine.Services.csproj" />
@@ -60,6 +63,9 @@
     <Project Path="Tests/EditorLegacy/Core/FlickerVoid.EditorLegacy.Core.Tests.csproj" />
     <Project Path="Tests/EditorLegacy/Persistence/FlickerVoid.EditorLegacy.Persistence.Tests.csproj" />
     <Project Path="Tests/EditorLegacy/Shell/FlickerVoid.EditorLegacy.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Tests/Framework/">
+    <Project Path="Tests/Framework/Root/Straylight.Framework.Tests.csproj" />
   </Folder>
   <Folder Name="/Tests/Engine/">
     <Project Path="Tests/Engine/Core/Straylight.Engine.Tests.csproj" />
