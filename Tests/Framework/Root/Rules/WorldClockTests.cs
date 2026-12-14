@@ -1,0 +1,81 @@
+using Straylight.Framework.Rules;
+
+namespace Straylight.Framework.Tests.Rules;
+
+public class WorldClockTests
+{
+    [Fact]
+    public void RunsAtItsSpeedInGameHoursForEachRealHour()
+    {
+        WorldClock clock = new WorldClock();
+        clock.Set(0, 18f);
+        clock.Speed = 24f;
+
+        clock.Update(150f);
+
+        clock.Hour.Should().BeApproximately(19f, 0.0001f);
+        clock.Day.Should().Be(0);
+    }
+
+    [Fact]
+    public void HeldAtSpeedZero()
+    {
+        WorldClock clock = new WorldClock();
+        clock.Set(2, 6f);
+
+        clock.Update(3600f);
+
+        clock.Hour.Should().Be(6f);
+        clock.Day.Should().Be(2);
+    }
+
+    [Fact]
+    public void PassingMidnightStartsTheNextDay()
+    {
+        WorldClock clock = new WorldClock();
+        clock.Set(0, 23.5f);
+
+        clock.Advance(25f);
+
+        clock.Day.Should().Be(2);
+        clock.Hour.Should().BeApproximately(0.5f, 0.0001f);
+    }
+
+    [Fact]
+    public void SettingPastADayCountsTheDays()
+    {
+        WorldClock clock = new WorldClock();
+
+        clock.Set(1, 30f);
+
+        clock.Day.Should().Be(2);
+        clock.Hour.Should().BeApproximately(6f, 0.0001f);
+    }
+
+    [Fact]
+    public void NeverRunsBack()
+    {
+        WorldClock clock = new WorldClock();
+        clock.Set(3, 12f);
+
+        clock.Advance(-5f);
+
+        clock.Day.Should().Be(3);
+        clock.Hour.Should().Be(12f);
+    }
+
+    [Fact]
+    public void KeepsSmallStepsOverALongEvening()
+    {
+        WorldClock clock = new WorldClock();
+        clock.Set(0, 18f);
+        clock.Speed = 1f;
+
+        for (int frame = 0; frame < 60 * 60 * 60; frame++)
+        {
+            clock.Update(1f / 60f);
+        }
+
+        clock.Hour.Should().BeApproximately(19f, 0.001f);
+    }
+}

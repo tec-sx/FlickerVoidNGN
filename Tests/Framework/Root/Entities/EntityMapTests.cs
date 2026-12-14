@@ -106,6 +106,19 @@ public class EntityMapTests
     }
 
     [Fact]
+    public void NoneHasNoRow()
+    {
+        EntityMap map = new EntityMap();
+        map.Add(new Entity(1, 1));
+
+        Action add = () => map.Add(Entity.None);
+
+        add.Should().Throw<ArgumentException>();
+        map.GetRow(Entity.None).Should().Be(-1);
+        map.Has(Entity.None).Should().BeFalse();
+    }
+
+    [Fact]
     public void GrowsPastItsFirstSize()
     {
         EntityMap map = new EntityMap(2);

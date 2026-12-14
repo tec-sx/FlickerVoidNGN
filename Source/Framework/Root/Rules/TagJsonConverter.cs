@@ -1,0 +1,32 @@
+using System;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Straylight.Framework.Rules;
+
+/// <summary>Reads and writes a <see cref="Tag"/> by its name, for kits' generated JSON code; files never hold a tag's number.</summary>
+public sealed class TagJsonConverter : JsonConverter<Tag>
+{
+    private readonly TagRegistry _tags;
+
+    public TagJsonConverter(TagRegistry tags)
+    {
+        _tags = tags;
+    }
+
+    public override Tag Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        string? name = reader.GetString();
+        if (string.IsNullOrEmpty(name))
+        {
+            return Tag.None;
+        }
+
+        return _tags.Get(name);
+    }
+
+    public override void Write(Utf8JsonWriter writer, Tag value, JsonSerializerOptions options)
+    {
+        writer.WriteStringValue(_tags.GetName(value));
+    }
+}

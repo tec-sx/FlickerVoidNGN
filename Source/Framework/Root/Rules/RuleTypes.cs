@@ -1,0 +1,228 @@
+using System;
+using System.Collections.Generic;
+using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
+using Straylight.Framework.Texts;
+
+namespace Straylight.Framework.Rules;
+
+/// <summary>
+/// The kinds of condition and effect there are, by the name files use in <c>"type"</c>. The root declares its own (hasTag, fact;
+/// setFact, addFact, grantTag, revokeTag); kits declare theirs, read through their generated JSON code. Looked up while loading,
+/// never in a frame. Pattern: Registry.
+/// </summary>
+public sealed class RuleTypes
+{
+    private readonly TagRegistry _tags;
+    private readonly Dictionary<string, Func<JsonElement, Condition>> _conditions = new Dictionary<string, Func<JsonElement, Condition>>(StringComparer.Ordinal);
+    private readonly Dictionary<string, Func<JsonElement, Effect>> _effects = new Dictionary<string, Func<JsonElement, Effect>>(StringComparer.Ordinal);
+
+    public RuleTypes(TagRegistry tags)
+    {
+        _tags = tags;
+        RegisterCondition("hasTag", ReadHasTag);
+        RegisterCondition("fact", ReadFactIs);
+        RegisterEffect("setFact", ReadSetFact);
+        RegisterEffect("addFact", ReadAddFact);
+        RegisterEffect("grantTag", ReadGrantTag);
+        RegisterEffect("revokeTag", ReadRevokeTag);
+    }
+
+    /// <summary>
+    /// Options for a kit's generated JSON context (<c>new KitJson(rules.CreateJsonOptions())</c>): names in camel case, fields
+    /// included, tags read by name and keyed texts as their objects.
+    /// </summary>
+    public JsonSerializerOptions CreateJsonOptions()
+    {
+        JsonSerializerOptions options = new JsonSerializerOptions();
+        options.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+        options.IncludeFields = true;
+        options.Converters.Add(new TagJsonConverter(_tags));
+        options.Converters.Add(new LocalizedTextJsonConverter());
+        return options;
+    }
+
+    public void RegisterCondition<T>(string name, JsonTypeInfo<T> json) where T : Condition
+    {
+        RegisterCondition(name, new JsonReader<T>(json).ReadCondition);
+    }
+
+    public void RegisterCondition(string name, Func<JsonElement, Condition> read)
+    {
+        if (!_conditions.TryAdd(name, read))
+        {
+            throw new InvalidOperationException("The condition '" + name + "' was declared twice.");
+        }
+    }
+
+    public void RegisterEffect<T>(string name, JsonTypeInfo<T> json) where T : Effect
+    {
+        RegisterEffect(name, new JsonReader<T>(json).ReadEffect);
+    }
+
+    public void RegisterEffect(string name, Func<JsonElement, Effect> read)
+    {
+        if (!_effects.TryAdd(name, read))
+        {
+            throw new InvalidOperationException("The effect '" + name + "' was declared twice.");
+        }
+    }
+
+    /// <summary>A condition as files write it, its kind named by <c>"type"</c>; an unknown kind throws, naming it.</summary>
+    public Condition ReadCondition(JsonElement data)
+    {
+        string type = ReadType(data);
+        if (!_conditions.TryGetValue(type, out Func<JsonElement, Condition>? read))
+        {
+            throw new JsonException("No condition is named '" + type + "'.");
+        }
+
+        return read(data);
+    }
+
+    public Effect ReadEffect(JsonElement data)
+    {
+        string type = ReadType(data);
+        if (!_effects.TryGetValue(type, out Func<JsonElement, Effect>? read))
+        {
+            throw new JsonException("No effect is named '" + type + "'.");
+        }
+
+        return read(data);
+    }
+
+    /// <summary>An array of conditions that must all hold, or <c>{ "mode": "any", "conditions": [ ... ] }</c>.</summary>
+    public ConditionSet ReadConditions(JsonElement data)
+    {
+        ConditionSet set = new ConditionSet();
+        JsonElement list = data;
+        if (data.ValueKind == JsonValueKind.Object)
+        {
+            if (data.TryGetProperty("mode", out JsonElement mode) && string.Equals(mode.GetString(), "any", StringComparison.OrdinalIgnoreCase))
+            {
+                set.Mode = ConditionModeType.Any;
+            }
+
+            if (!data.TryGetProperty("conditions", out list))
+            {
+                return set;
+            }
+        }
+
+        Condition[] conditions = new Condition[list.GetArrayLength()];
+        int i = 0;
+        foreach (JsonElement condition in list.EnumerateArray())
+        {
+            conditions[i] = ReadCondition(condition);
+            i++;
+        }
+
+        set.Conditions = conditions;
+        return set;
+    }
+
+    /// <summary>An array of effects, applied in order.</summary>
+    public EffectList ReadEffects(JsonElement data)
+    {
+        EffectList list = new EffectList();
+        Effect[] effects = new Effect[data.GetArrayLength()];
+        int i = 0;
+        foreach (JsonElement effect in data.EnumerateArray())
+        {
+            effects[i] = ReadEffect(effect);
+            i++;
+        }
+
+        list.Effects = effects;
+        return list;
+    }
+
+    /// <summary><c>{ "conditions": [ ... ], "check": "Check.Lockpick", "needs": { "key": ..., "text": ... } }</c></summary>
+    public Requirement ReadRequirement(JsonElement data)
+    {
+        Requirement requirement = new Requirement();
+        if (data.TryGetProperty("conditions", out JsonElement conditions))
+        {
+            requirement.Conditions = ReadConditions(conditions);
+        }
+
+        requirement.Check = RuleReading.ReadTag(data, "check", _tags);
+        requirement.Needs = RuleReading.ReadText(data, "needs");
+        return requirement;
+    }
+
+    private static string ReadType(JsonElement data)
+    {
+        if (data.ValueKind == JsonValueKind.Object && data.TryGetProperty("type", out JsonElement type))
+        {
+            string? name = type.GetString();
+            if (name != null)
+            {
+                return name;
+            }
+        }
+
+        throw new JsonException("A rule names its kind in \"type\".");
+    }
+
+    private Condition ReadHasTag(JsonElement data)
+    {
+        return HasTag.Read(data, _tags);
+    }
+
+    private Condition ReadFactIs(JsonElement data)
+    {
+        return FactIs.Read(data, _tags);
+    }
+
+    private Effect ReadSetFact(JsonElement data)
+    {
+        return SetFact.Read(data, _tags);
+    }
+
+    private Effect ReadAddFact(JsonElement data)
+    {
+        return AddFact.Read(data, _tags);
+    }
+
+    private Effect ReadGrantTag(JsonElement data)
+    {
+        return GrantTag.Read(data, _tags, false);
+    }
+
+    private Effect ReadRevokeTag(JsonElement data)
+    {
+        return GrantTag.Read(data, _tags, true);
+    }
+
+    private sealed class JsonReader<T> where T : class
+    {
+        private readonly JsonTypeInfo<T> _json;
+
+        public JsonReader(JsonTypeInfo<T> json)
+        {
+            _json = json;
+        }
+
+        public Condition ReadCondition(JsonElement data)
+        {
+            return (Condition)(object)Read(data);
+        }
+
+        public Effect ReadEffect(JsonElement data)
+        {
+            return (Effect)(object)Read(data);
+        }
+
+        private T Read(JsonElement data)
+        {
+            T? value = data.Deserialize(_json);
+            if (value == null)
+            {
+                throw new JsonException("A rule was written as null.");
+            }
+
+            return value;
+        }
+    }
+}

@@ -4,13 +4,14 @@ using System.Runtime.CompilerServices;
 namespace Straylight.Framework.Entities;
 
 /// <summary>
-/// The rows of one table: from an entity to its row in one array read, from a row to its entity, and the rows packed with no gaps.
-/// Removing a row moves the last row into the gap, and the table's owner moves each of its own arrays the same way (Bitsquid's
-/// packed array with an index, Niklas Gray, 2014).
+/// The rows of one table: from an entity to its row in one read, from a row to its entity, and the rows packed with no gaps. Each
+/// index keeps its row beside the entity that has it, so one eight-byte read finds the row and tells a past life of the index from
+/// the present one. Removing a row moves the last row into the gap, and the table's owner moves each of its own arrays the same way
+/// (Bitsquid's packed array with an index, Niklas Gray, 2014).
 /// </summary>
 public sealed class EntityMap
 {
-    private int[] _rowOf;
+    private Slot[] _slots;
     private Entity[] _entities;
     private int _count;
 
@@ -22,8 +23,8 @@ public sealed class EntityMap
     public EntityMap(int capacity)
     {
         int size = Math.Max(capacity, 1);
-        _rowOf = new int[size];
-        Array.Fill(_rowOf, -1);
+        _slots = new Slot[size];
+        Array.Fill(_slots, Slot.Empty);
         _entities = new Entity[size];
     }
 
@@ -56,12 +57,17 @@ public sealed class EntityMap
     /// <summary>The new row, at the end. An entity has one row at most.</summary>
     public int Add(Entity entity)
     {
+        if (entity.IsNone)
+        {
+            throw new ArgumentException("None has no row.", nameof(entity));
+        }
+
         int index = entity.Index;
-        if (index >= _rowOf.Length)
+        if (index >= _slots.Length)
         {
             GrowIndices(index);
         }
-        else if (_rowOf[index] >= 0 && _entities[_rowOf[index]] == entity)
+        else if (_slots[index].Value == entity.Value)
         {
             throw new InvalidOperationException("The entity already has a row in this table.");
         }
@@ -73,7 +79,7 @@ public sealed class EntityMap
 
         int row = _count;
         _entities[row] = entity;
-        _rowOf[index] = row;
+        _slots[index] = new Slot(row, entity.Value);
         _count++;
         return row;
     }
@@ -94,8 +100,8 @@ public sealed class EntityMap
         int last = _count - 1;
         Entity moved = _entities[last];
         _entities[row] = moved;
-        _rowOf[moved.Index] = row;
-        _rowOf[entity.Index] = -1;
+        _slots[moved.Index].Row = row;
+        _slots[entity.Index] = Slot.Empty;
         _count = last;
         movedRow = last;
         return true;
@@ -106,12 +112,13 @@ public sealed class EntityMap
     public int GetRow(Entity entity)
     {
         int index = entity.Index;
-        if (index < _rowOf.Length)
+        Slot[] slots = _slots;
+        if ((uint)index < (uint)slots.Length)
         {
-            int row = _rowOf[index];
-            if (row >= 0 && _entities[row].Value == entity.Value)
+            ref Slot slot = ref slots[index];
+            if (slot.Value == entity.Value)
             {
-                return row;
+                return slot.Row;
             }
         }
 
@@ -141,32 +148,47 @@ public sealed class EntityMap
     {
         for (int row = 0; row < _count; row++)
         {
-            _rowOf[_entities[row].Index] = newRows[row];
+            _slots[_entities[row].Index].Row = newRows[row];
         }
 
         for (int row = 0; row < _count; row++)
         {
-            int target = _rowOf[_entities[row].Index];
+            int target = _slots[_entities[row].Index].Row;
             while (target != row)
             {
                 Entity moved = _entities[target];
                 _entities[target] = _entities[row];
                 _entities[row] = moved;
-                target = _rowOf[moved.Index];
+                target = _slots[moved.Index].Row;
             }
         }
     }
 
     private void GrowIndices(int index)
     {
-        int size = _rowOf.Length;
+        int size = _slots.Length;
         while (size <= index)
         {
             size *= 2;
         }
 
-        int old = _rowOf.Length;
-        Array.Resize(ref _rowOf, Math.Min(size, Entity.MaxIndex + 1));
-        Array.Fill(_rowOf, -1, old, _rowOf.Length - old);
+        int old = _slots.Length;
+        Array.Resize(ref _slots, Math.Min(size, Entity.MaxIndex + 1));
+        Array.Fill(_slots, Slot.Empty, old, _slots.Length - old);
+    }
+
+    // An index's row and the entity that has it; an index with no row keeps -1 beside the value of none, so asking for none finds no row.
+    private struct Slot
+    {
+        public static readonly Slot Empty = new Slot(-1, 0);
+
+        public int Row;
+        public uint Value;
+
+        public Slot(int row, uint value)
+        {
+            Row = row;
+            Value = value;
+        }
     }
 }
