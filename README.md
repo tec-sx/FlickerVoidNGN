@@ -30,7 +30,7 @@ A project outside this repository finds the engine through the `FLICKERVOID_ENGI
 Set `FLICKERVOID_ENGINE` to the engine repository's folder, then create a project from the template (project names are C# identifiers, without spaces):
 
 ```
-dotnet new install ./Templates/Project
+dotnet new install ./Templates/ProjectLegacy
 dotnet new flickervoid -n MyGame -o ~/Documents/FlickerVoid/MyGame --engine "$FLICKERVOID_ENGINE"
 dotnet build ~/Documents/FlickerVoid/MyGame/MyGame.slnx
 ```

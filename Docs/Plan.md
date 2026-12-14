@@ -15,7 +15,7 @@ Decided with the owner on 2026-11-18. Each roadmap stage ends in something that 
 | Shaders | HLSL, compiled by DXC to SPIR-V |
 | Entities | Arch (archetype ECS, NativeAOT friendly) |
 | Asset text | JSON through System.Text.Json source generation |
-| Editor | Avalonia on Windows and Linux, on Avalonia's Vulkan backend: the viewport shares a Vulkan texture and semaphores with it through Avalonia's GPU interop (`Source/Editor`) |
+| Editor | Avalonia on Windows and Linux, on Avalonia's Vulkan backend: the viewport shares a Vulkan texture and semaphores with it through Avalonia's GPU interop (`Source/EditorLegacy`) |
 | Platforms | One codebase for Windows and Linux; OS-specific work for Windows first, with a TODO on the Linux side |
 | Gameplay | The Unreal project is the reference; NGN ports from it |
 | Projects | `Documents/FlickerVoid/<Project>`; the game is Bleeders, in its own repository (`tec-sx/Bleeders`) building against the engine `FLICKERVOID_ENGINE` names |
@@ -23,7 +23,7 @@ Decided with the owner on 2026-11-18. Each roadmap stage ends in something that 
 ## Architecture
 
 - Runtime, builder and editor are separate programs that share asset schemas. The runtime never references the editor.
-- The source is split three ways (owner, 2026-11-20): `Source/EngineLegacy` holds the modules games ship with, `Source/Tools` the content tools (Builder and ShaderCompiler), and `Source/Editor` the editor, itself four projects so that only its shell uses Avalonia. Engine sources never reference Tools or Editor; engine tests may use Tools to compile shaders.
+- The source is split three ways (owner, 2026-11-20): `Source/EngineLegacy` holds the modules games ship with, `Source/Tools` the content tools (Builder and ShaderCompiler), and `Source/EditorLegacy` the editor, itself four projects so that only its shell uses Avalonia. Engine sources never reference Tools or Editor; engine tests may use Tools to compile shaders.
 
 ```mermaid
 graph TD
@@ -79,7 +79,7 @@ A camera director arrived during stage 7 (owner, 2026-11-22; design: the "Camera
 
 Sound arrived after stage 7 (owner, 2026-11-27; design: the "Audio system base: design" doc): the engine mixes itself (`Source/EngineLegacy/Audio`, played through SDL2), so music can be made of bar-synced loop layers with fill-ins and fill-outs driven by areas, and a DAW-like editor can come later; Steam Audio (Apache 2.0) gives 3D sound, with the listener at the player character. Four steps: sound out (done), the music and ambience layers (done: `music` arrangements of layers, clips and fills on the grid, looping cues asked for by tags, shots and markers, music areas, the stack; rebuilt as cues on a timeline in 2026-11-28, issue #376), Steam Audio, rooms. FMOD stays a possible backend behind `IAudioEngine`.
 
-Character animation arrives after stage 7 (owner, 2026-12-02; design: the animation system design linked from issue #399): Unreal-style logic in bindings, conditions and C#, skeletons on the UE5 Mannequin's hierarchy with Mixamo's beside it, and crowds of 1,000 to 2,000, in four milestones of one pull request each (issues #399 to #402): the core (`Source/EngineLegacy/Animation`: jobs, skeletons, compressed clips, skinning with eight weights as dual quaternions, morphs, mesh levels of detail and instanced skins, compiled pose graphs, blend spaces, the frame's phases on worker threads, benchmarks and the `Samples/Crowd` stress scene; `Docs/Modules/Animation.md`), the Character Tool, logic and procedural motion with the setup editor, then scale with crowds and the geometry cache.
+Character animation arrives after stage 7 (owner, 2026-12-02; design: the animation system design linked from issue #399): Unreal-style logic in bindings, conditions and C#, skeletons on the UE5 Mannequin's hierarchy with Mixamo's beside it, and crowds of 1,000 to 2,000, in four milestones of one pull request each (issues #399 to #402): the core (`Source/EngineLegacy/Animation`: jobs, skeletons, compressed clips, skinning with eight weights as dual quaternions, morphs, mesh levels of detail and instanced skins, compiled pose graphs, blend spaces, the frame's phases on worker threads, benchmarks and the `Samples/CrowdLegacy` stress scene; `Docs/Modules/Animation.md`), the Character Tool, logic and procedural motion with the setup editor, then scale with crowds and the geometry cache.
 
 Stage 1 runs in parallel with stages 2 and 3.
 

@@ -40,7 +40,7 @@ Stride's `ServiceRegistry` carries a further notice from SharpDX (Copyright (c) 
 
 https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox
 
-Used in: `Samples/SceneViewer/Content/Fox.glb` and `Samples/Crowd/Content/Fox.glb`, unchanged.
+Used in: `Samples/SceneViewerLegacy/Content/Fox.glb` and `Samples/CrowdLegacy/Content/Fox.glb`, unchanged.
 
 - Model by PixelMannen, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/legalcode).
 - Rigging and animation by tomkranis on Sketchfab, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode).
@@ -58,7 +58,7 @@ Released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/legal
 
 https://github.com/google/material-design-icons
 
-Used in: `Source/Editor/Icons/*.png`, the Rounded filled glyphs `lightbulb`, `highlight`, `videocam` and `blur_on`, rasterised to 64 px white PNGs.
+Used in: `Source/EditorLegacy/Icons/*.png`, the Rounded filled glyphs `lightbulb`, `highlight`, `videocam` and `blur_on`, rasterised to 64 px white PNGs.
 
 Licensed under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0), Copyright Google LLC.
 
@@ -66,25 +66,25 @@ Licensed under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-
 
 https://lucide.dev (v1.81.0)
 
-Used in: `Source/Editor/Shell/LucideIcons.cs` (the editor's icons, their paths copied by `icons.py` from `lucide-static`). Lucide is licensed under the [ISC License](https://github.com/lucide-icons/lucide/blob/main/LICENSE), Copyright Lucide Contributors; the icons it took from Feather are MIT, Copyright Cole Bemis.
+Used in: `Source/EditorLegacy/Shell/LucideIcons.cs` (the editor's icons, their paths copied by `icons.py` from `lucide-static`). Lucide is licensed under the [ISC License](https://github.com/lucide-icons/lucide/blob/main/LICENSE), Copyright Lucide Contributors; the icons it took from Feather are MIT, Copyright Cole Bemis.
 
 ## Avalonia
 
 https://github.com/AvaloniaUI/Avalonia (12.1.6)
 
-Used in: `Source/Editor/Shell/Themes/EditorTheme.axaml` (the window decorations' control theme, adapted from the Fluent theme's so no title is drawn over the top bar). Avalonia is licensed under the [MIT License](https://github.com/AvaloniaUI/Avalonia/blob/master/licence.md), Copyright The Avalonia Project.
+Used in: `Source/EditorLegacy/Shell/Themes/EditorTheme.axaml` (the window decorations' control theme, adapted from the Fluent theme's so no title is drawn over the top bar). Avalonia is licensed under the [MIT License](https://github.com/AvaloniaUI/Avalonia/blob/master/licence.md), Copyright The Avalonia Project.
 
 ## Inter
 
 https://rsms.me/inter (through the `Avalonia.Fonts.Inter` package, MIT)
 
-Used in: the editor's text (`Source/Editor/Shell/Program.cs`, `WithInterFont`). Inter is licensed under the [SIL Open Font License 1.1](https://openfontlicense.org), Copyright the Inter Project Authors.
+Used in: the editor's text (`Source/EditorLegacy/Shell/Program.cs`, `WithInterFont`). Inter is licensed under the [SIL Open Font License 1.1](https://openfontlicense.org), Copyright the Inter Project Authors.
 
 ## Simple Icons
 
 https://simpleicons.org (v9.21.0)
 
-Used in: `Source/Editor/Shell/LucideIcons.cs` (the Visual Studio logo of the editor's Open in Visual Studio button). Simple Icons are released under CC0 1.0 Universal; the logo is a trademark of Microsoft, used only to name the program the button opens.
+Used in: `Source/EditorLegacy/Shell/LucideIcons.cs` (the Visual Studio logo of the editor's Open in Visual Studio button). Simple Icons are released under CC0 1.0 Universal; the logo is a trademark of Microsoft, used only to name the program the button opens.
 
 ## NVIDIA DLSS SDK
 
@@ -96,7 +96,7 @@ Used in: `Source/Native/Dlss` (the engine's DLSS library links the SDK's NGX sta
 
 https://github.com/elalish/manifold (v3.5.5)
 
-Used in: `Source/Native/Manifold` and `Source/Editor/Core/Meshes/Booleans` (the editor's mesh Booleans call its C binding). Nothing of it is in this repository: the build scripts fetch and build it. Licensed under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0), Copyright The Manifold Authors.
+Used in: `Source/Native/Manifold` and `Source/EditorLegacy/Core/Meshes/Booleans` (the editor's mesh Booleans call its C binding). Nothing of it is in this repository: the build scripts fetch and build it. Licensed under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0), Copyright The Manifold Authors.
 
 ## meshoptimizer
 

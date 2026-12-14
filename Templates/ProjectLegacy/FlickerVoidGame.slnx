@@ -1,0 +1,36 @@
+<Solution>
+  <Folder Name="/Engine/">
+    <Project Path="ENGINE_FOLDER_PATH/Source/Tools/Builder/FlickerVoid.Tools.Builder.csproj" />
+    <Project Path="ENGINE_FOLDER_PATH/Source/EngineLegacy/Abilities/FlickerVoid.EngineLegacy.Abilities.csproj" />
+    <Project Path="ENGINE_FOLDER_PATH/Source/EngineLegacy/Ai/FlickerVoid.EngineLegacy.Ai.csproj" />
+    <Project Path="ENGINE_FOLDER_PATH/Source/EngineLegacy/Attributes/FlickerVoid.EngineLegacy.Attributes.csproj" />
+    <Project Path="ENGINE_FOLDER_PATH/Source/EngineLegacy/Cameras/FlickerVoid.EngineLegacy.Cameras.csproj" />
+    <Project Path="ENGINE_FOLDER_PATH/Source/EngineLegacy/Characters/FlickerVoid.EngineLegacy.Characters.csproj" />
+    <Project Path="ENGINE_FOLDER_PATH/Source/EngineLegacy/Creations/FlickerVoid.EngineLegacy.Creations.csproj" />
+    <Project Path="ENGINE_FOLDER_PATH/Source/EngineLegacy/Interaction/FlickerVoid.EngineLegacy.Interaction.csproj" />
+    <Project Path="ENGINE_FOLDER_PATH/Source/EngineLegacy/Inventory/FlickerVoid.EngineLegacy.Inventory.csproj" />
+    <Project Path="ENGINE_FOLDER_PATH/Source/EngineLegacy/Maps/FlickerVoid.EngineLegacy.Maps.csproj" />
+    <Project Path="ENGINE_FOLDER_PATH/Source/EngineLegacy/Debug/FlickerVoid.EngineLegacy.Debug.csproj" />
+    <Project Path="ENGINE_FOLDER_PATH/Source/EngineLegacy/Dialogue/FlickerVoid.EngineLegacy.Dialogue.csproj" />
+    <Project Path="ENGINE_FOLDER_PATH/Source/EditorLegacy/Assets/FlickerVoid.EditorLegacy.Assets.csproj" />
+    <Project Path="ENGINE_FOLDER_PATH/Source/EditorLegacy/Core/FlickerVoid.EditorLegacy.Core.csproj" />
+    <Project Path="ENGINE_FOLDER_PATH/Source/EditorLegacy/Persistence/FlickerVoid.EditorLegacy.Persistence.csproj" />
+    <Project Path="ENGINE_FOLDER_PATH/Source/EditorLegacy/Shell/FlickerVoid.EditorLegacy.csproj" />
+    <Project Path="ENGINE_FOLDER_PATH/Source/EngineLegacy/Flow/FlickerVoid.EngineLegacy.Flow.csproj" />
+    <Project Path="ENGINE_FOLDER_PATH/Source/EngineLegacy/Gameplay/FlickerVoid.EngineLegacy.Gameplay.csproj" />
+    <Project Path="ENGINE_FOLDER_PATH/Source/EngineLegacy/Graphics/FlickerVoid.EngineLegacy.Graphics.csproj" />
+    <Project Path="ENGINE_FOLDER_PATH/Source/EngineLegacy/Graphics.Vulkan/FlickerVoid.EngineLegacy.Graphics.Vulkan.csproj" />
+    <Project Path="ENGINE_FOLDER_PATH/Source/EngineLegacy/Hosting/FlickerVoid.EngineLegacy.Hosting.csproj" />
+    <Project Path="ENGINE_FOLDER_PATH/Source/EngineLegacy/Physics/FlickerVoid.EngineLegacy.Physics.csproj" />
+    <Project Path="ENGINE_FOLDER_PATH/Source/EngineLegacy/Platform/FlickerVoid.EngineLegacy.Platform.csproj" />
+    <Project Path="ENGINE_FOLDER_PATH/Source/EngineLegacy/Rendering/FlickerVoid.EngineLegacy.Rendering.csproj" />
+    <Project Path="ENGINE_FOLDER_PATH/Source/EngineLegacy/Runtime/FlickerVoid.EngineLegacy.Runtime.csproj" />
+    <Project Path="ENGINE_FOLDER_PATH/Source/EngineLegacy/Story/FlickerVoid.EngineLegacy.Story.csproj" />
+    <Project Path="ENGINE_FOLDER_PATH/Source/EngineLegacy/Ui/FlickerVoid.EngineLegacy.Ui.csproj" />
+    <Project Path="ENGINE_FOLDER_PATH/Source/EngineLegacy/Vehicles/FlickerVoid.EngineLegacy.Vehicles.csproj" />
+    <Project Path="ENGINE_FOLDER_PATH/Source/Tools/ShaderCompiler/FlickerVoid.Tools.ShaderCompiler.csproj" />
+  </Folder>
+  <Folder Name="/Source/">
+    <Project Path="Source/Launcher/FlickerVoidGame.Launcher.csproj" />
+  </Folder>
+</Solution>

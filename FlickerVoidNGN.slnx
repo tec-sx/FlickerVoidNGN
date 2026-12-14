@@ -3,11 +3,11 @@
     <Project Path="Benchmarks/FlickerVoid.EngineLegacy.Benchmarks.csproj" />
   </Folder>
   <Folder Name="/Source/" />
-  <Folder Name="/Source/Editor/">
-    <Project Path="Source/Editor/Assets/FlickerVoid.Editor.Assets.csproj" />
-    <Project Path="Source/Editor/Core/FlickerVoid.Editor.Core.csproj" />
-    <Project Path="Source/Editor/Persistence/FlickerVoid.Editor.Persistence.csproj" />
-    <Project Path="Source/Editor/Shell/FlickerVoid.Editor.csproj" />
+  <Folder Name="/Source/EditorLegacy/">
+    <Project Path="Source/EditorLegacy/Assets/FlickerVoid.EditorLegacy.Assets.csproj" />
+    <Project Path="Source/EditorLegacy/Core/FlickerVoid.EditorLegacy.Core.csproj" />
+    <Project Path="Source/EditorLegacy/Persistence/FlickerVoid.EditorLegacy.Persistence.csproj" />
+    <Project Path="Source/EditorLegacy/Shell/FlickerVoid.EditorLegacy.csproj" />
   </Folder>
   <Folder Name="/Source/Engine/">
     <Project Path="Source/Engine/Core/Straylight.Engine.csproj" />
@@ -51,15 +51,15 @@
   </Folder>
   <Folder Name="/Source/Tools/">
     <Project Path="Source/Tools/Builder/FlickerVoid.Tools.Builder.csproj" />
-    <Project Path="Source/Tools/Generators/FlickerVoid.Tools.Generators.csproj" />
+    <Project Path="Source/Tools/GeneratorsLegacy/FlickerVoid.Tools.GeneratorsLegacy.csproj" />
     <Project Path="Source/Tools/ShaderCompiler/FlickerVoid.Tools.ShaderCompiler.csproj" />
   </Folder>
   <Folder Name="/Tests/" />
-  <Folder Name="/Tests/Editor/">
-    <Project Path="Tests/Editor/Assets/FlickerVoid.Editor.Assets.Tests.csproj" />
-    <Project Path="Tests/Editor/Core/FlickerVoid.Editor.Core.Tests.csproj" />
-    <Project Path="Tests/Editor/Persistence/FlickerVoid.Editor.Persistence.Tests.csproj" />
-    <Project Path="Tests/Editor/Shell/FlickerVoid.Editor.Tests.csproj" />
+  <Folder Name="/Tests/EditorLegacy/">
+    <Project Path="Tests/EditorLegacy/Assets/FlickerVoid.EditorLegacy.Assets.Tests.csproj" />
+    <Project Path="Tests/EditorLegacy/Core/FlickerVoid.EditorLegacy.Core.Tests.csproj" />
+    <Project Path="Tests/EditorLegacy/Persistence/FlickerVoid.EditorLegacy.Persistence.Tests.csproj" />
+    <Project Path="Tests/EditorLegacy/Shell/FlickerVoid.EditorLegacy.Tests.csproj" />
   </Folder>
   <Folder Name="/Tests/Engine/">
     <Project Path="Tests/Engine/Core/Straylight.Engine.Tests.csproj" />
@@ -102,7 +102,7 @@
   </Folder>
   <Folder Name="/Tests/Tools/">
     <Project Path="Tests/Tools/Builder/FlickerVoid.Tools.Builder.Tests.csproj" />
-    <Project Path="Tests/Tools/Generators/FlickerVoid.Tools.Generators.Tests.csproj" />
+    <Project Path="Tests/Tools/GeneratorsLegacy/FlickerVoid.Tools.GeneratorsLegacy.Tests.csproj" />
     <Project Path="Tests/Tools/ShaderCompiler/FlickerVoid.Tools.ShaderCompiler.Tests.csproj" />
   </Folder>
 </Solution>

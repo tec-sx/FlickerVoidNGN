@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The editor program: Avalonia views, the viewport's GPU interop and the composition of the editor's libraries. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+  <!-- Debug runs JIT everything; without the instrumented tier each method compiles twice, not three times (66 thousand compilations a session in the 2026-11-29 profile). -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+    <TieredPGO>false</TieredPGO>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Controls.ColorPicker" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Fonts.Inter" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Console" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../EngineLegacy/Graphics.Vulkan/FlickerVoid.EngineLegacy.Graphics.Vulkan.csproj" />
+    <ProjectReference Include="../Core/FlickerVoid.EditorLegacy.Core.csproj" />
+    <ProjectReference Include="../Assets/FlickerVoid.EditorLegacy.Assets.csproj" />
+    <ProjectReference Include="../Persistence/FlickerVoid.EditorLegacy.Persistence.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="FlickerVoid.EditorLegacy.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <AvaloniaResource Include="Projects/DefaultSplash.jpg" />
+  </ItemGroup>
+  <!-- The editor's own shaders and icons (Material Symbols, Apache-2.0), kept in Core, go beside the engine modules' shaders in Content/Engine. -->
+  <ItemGroup>
+    <FlickerVoidContent Include="../Core/Shaders" OutputFolder="Engine/Editor" />
+    <FlickerVoidContent Include="../Core/Icons" OutputFolder="Engine/EditorIcons" />
+  </ItemGroup>
+  <Import Project="../../Tools/Builder/FlickerVoid.Tools.Builder.targets" />
+</Project>

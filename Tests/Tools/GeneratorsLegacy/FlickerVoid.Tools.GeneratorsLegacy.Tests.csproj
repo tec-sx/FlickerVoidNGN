@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../../Source/Tools/GeneratorsLegacy/FlickerVoid.Tools.GeneratorsLegacy.csproj" />
+    <ProjectReference Include="../../../Source/EngineLegacy/Flow/FlickerVoid.EngineLegacy.Flow.csproj" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+  </ItemGroup>
+</Project>

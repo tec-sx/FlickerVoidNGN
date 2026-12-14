@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../../Source/EditorLegacy/Persistence/FlickerVoid.EditorLegacy.Persistence.csproj" />
+  </ItemGroup>
+</Project>
