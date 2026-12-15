@@ -5,7 +5,7 @@ using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Engine.Managers.Graphics.Scene;
 
-/// <summary>Reads and writes <c>.fvprobes</c> files for the Resource Manager: a baked grid of probes, which a render scene's probe volume takes.</summary>
+/// <summary>Reads and writes <c>.slprobes</c> files for the Resource Manager: a baked grid of probes, which a render scene's probe volume takes.</summary>
 internal sealed class IrradianceProbesLoader : IResourceLoader<IrradianceProbes>
 {
     private readonly ResourceManager _resources;

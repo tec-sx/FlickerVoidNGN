@@ -14,7 +14,7 @@ public class BehaviourManagerTests
     {
         using BehaviourManagerTestsBuilder builder = new BehaviourManagerTestsBuilder();
         BehaviourManager behaviour = builder.Build();
-        StateTree tree = behaviour.LoadTree("Trees/Resident.fvstates");
+        StateTree tree = behaviour.LoadTree("Trees/Resident.slstates");
         Entity resident = builder.CreateAgent(1);
 
         behaviour.Add(resident, tree);
@@ -34,7 +34,7 @@ public class BehaviourManagerTests
     {
         using BehaviourManagerTestsBuilder builder = new BehaviourManagerTestsBuilder();
         BehaviourManager behaviour = builder.Build();
-        StateTree tree = behaviour.LoadTree("Trees/Resident.fvstates");
+        StateTree tree = behaviour.LoadTree("Trees/Resident.slstates");
         Entity resident = builder.CreateAgent(1);
         behaviour.Add(resident, tree);
 
@@ -54,7 +54,7 @@ public class BehaviourManagerTests
     {
         using BehaviourManagerTestsBuilder builder = new BehaviourManagerTestsBuilder();
         BehaviourManager behaviour = builder.Build();
-        StateTree tree = behaviour.LoadTree("Trees/Resident.fvstates");
+        StateTree tree = behaviour.LoadTree("Trees/Resident.slstates");
         Tag seen = builder.Tags.Get("Signal.Seen");
         Entity[] residents = new Entity[100];
         for (int i = 0; i < residents.Length; i++)
@@ -78,7 +78,7 @@ public class BehaviourManagerTests
     {
         using BehaviourManagerTestsBuilder builder = new BehaviourManagerTestsBuilder();
         BehaviourManager behaviour = builder.Build();
-        StateTree tree = behaviour.LoadTree("Trees/Resident.fvstates");
+        StateTree tree = behaviour.LoadTree("Trees/Resident.slstates");
         Entity resident = builder.CreateAgent(1);
         behaviour.Add(resident, tree);
         builder.Facts.Set(builder.Tags.Get("Status.Drunk"), FactValue.From(true));
@@ -96,7 +96,7 @@ public class BehaviourManagerTests
     {
         using BehaviourManagerTestsBuilder builder = new BehaviourManagerTestsBuilder();
         BehaviourManager behaviour = builder.Build();
-        StateTree tree = behaviour.LoadTree("Trees/Resident.fvstates");
+        StateTree tree = behaviour.LoadTree("Trees/Resident.slstates");
         Entity resident = builder.CreateAgent(1);
         behaviour.Add(resident, tree);
         behaviour.Update(0.1f);
@@ -114,7 +114,7 @@ public class BehaviourManagerTests
     {
         using BehaviourManagerTestsBuilder builder = new BehaviourManagerTestsBuilder();
         BehaviourManager behaviour = builder.Build();
-        StateTree tree = behaviour.LoadTree("Trees/Resident.fvstates");
+        StateTree tree = behaviour.LoadTree("Trees/Resident.slstates");
         Entity first = builder.CreateAgent(1);
         Entity second = builder.CreateAgent(2);
         behaviour.Add(first, tree);
@@ -136,7 +136,7 @@ public class BehaviourManagerTests
     {
         using BehaviourManagerTestsBuilder builder = new BehaviourManagerTestsBuilder();
         BehaviourManager behaviour = builder.Build();
-        StateTree tree = behaviour.LoadTree("Trees/Resident.fvstates");
+        StateTree tree = behaviour.LoadTree("Trees/Resident.slstates");
         Entity resident = builder.CreateAgent(1);
         behaviour.Add(resident, tree);
         behaviour.Update(0.1f);
@@ -161,9 +161,9 @@ public class BehaviourManagerTests
               ]
             }
             """;
-        using BehaviourManagerTestsBuilder builder = new BehaviourManagerTestsBuilder().WithFile("Trees/Door.fvstates", waiting);
+        using BehaviourManagerTestsBuilder builder = new BehaviourManagerTestsBuilder().WithFile("Trees/Door.slstates", waiting);
         BehaviourManager behaviour = builder.Build();
-        StateTree tree = behaviour.LoadTree("Trees/Door.fvstates");
+        StateTree tree = behaviour.LoadTree("Trees/Door.slstates");
         behaviour.DecisionsPerFrame = 3;
         Entity[] doors = new Entity[10];
         for (int i = 0; i < doors.Length; i++)
@@ -192,7 +192,7 @@ public class BehaviourManagerTests
     {
         using BehaviourManagerTestsBuilder builder = new BehaviourManagerTestsBuilder();
         BehaviourManager behaviour = builder.Build();
-        StateTree tree = behaviour.LoadTree("Trees/Resident.fvstates");
+        StateTree tree = behaviour.LoadTree("Trees/Resident.slstates");
         Entity resident = builder.CreateAgent(1);
         Entity fox = builder.CreateAgent(2);
         behaviour.Add(resident, tree);
@@ -214,7 +214,7 @@ public class BehaviourManagerTests
     {
         using BehaviourManagerTestsBuilder builder = new BehaviourManagerTestsBuilder();
         BehaviourManager behaviour = builder.Build();
-        StateTree tree = behaviour.LoadTree("Trees/Resident.fvstates");
+        StateTree tree = behaviour.LoadTree("Trees/Resident.slstates");
         Entity resident = builder.CreateAgent(1);
         Entity other = builder.CreateAgent(2);
         behaviour.Add(resident, tree);
@@ -239,7 +239,7 @@ public class BehaviourManagerTests
     {
         using BehaviourManagerTestsBuilder builder = new BehaviourManagerTestsBuilder();
         BehaviourManager behaviour = builder.Build();
-        StateTree tree = behaviour.LoadTree("Trees/Resident.fvstates");
+        StateTree tree = behaviour.LoadTree("Trees/Resident.slstates");
         Entity first = builder.CreateAgent(1);
         Entity second = builder.CreateAgent(2);
         behaviour.Add(first, tree);
@@ -260,7 +260,7 @@ public class BehaviourManagerTests
     {
         using BehaviourManagerTestsBuilder builder = new BehaviourManagerTestsBuilder();
         BehaviourManager behaviour = builder.Build();
-        StateTree tree = behaviour.LoadTree("Trees/Resident.fvstates");
+        StateTree tree = behaviour.LoadTree("Trees/Resident.slstates");
         Entity resident = builder.CreateAgent(1);
         Entity fox = builder.CreateAgent(2);
         behaviour.Add(resident, tree);
@@ -292,7 +292,7 @@ public class BehaviourManagerTests
     {
         using BehaviourManagerTestsBuilder builder = new BehaviourManagerTestsBuilder();
         BehaviourManager behaviour = builder.Build();
-        StateTree tree = behaviour.LoadTree("Trees/Resident.fvstates");
+        StateTree tree = behaviour.LoadTree("Trees/Resident.slstates");
         Entity resident = builder.CreateAgent(1);
         behaviour.Add(resident, tree);
         builder.Facts.Set(builder.Tags.Get("Status.Drunk"), FactValue.From(true));
@@ -316,10 +316,10 @@ public class BehaviourManagerTests
               ]
             }
             """;
-        using BehaviourManagerTestsBuilder builder = new BehaviourManagerTestsBuilder().WithFile("Trees/Guard.fvstates", tree);
+        using BehaviourManagerTestsBuilder builder = new BehaviourManagerTestsBuilder().WithFile("Trees/Guard.slstates", tree);
         BehaviourManager behaviour = builder.Build();
         Entity guard = builder.CreateAgent(1);
-        behaviour.Add(guard, behaviour.LoadTree("Trees/Guard.fvstates"));
+        behaviour.Add(guard, behaviour.LoadTree("Trees/Guard.slstates"));
 
         behaviour.Update(0.1f);
 
@@ -335,11 +335,11 @@ public class BehaviourManagerTests
         string task = """
             { "states": [ { "name": "Guard.Idle", "tasks": [ { "type": "dance" } ] } ] }
             """;
-        using BehaviourManagerTestsBuilder builder = new BehaviourManagerTestsBuilder().WithFile("Trees/Guard.fvstates", tree).WithFile("Trees/Dancer.fvstates", task);
+        using BehaviourManagerTestsBuilder builder = new BehaviourManagerTestsBuilder().WithFile("Trees/Guard.slstates", tree).WithFile("Trees/Dancer.slstates", task);
         BehaviourManager behaviour = builder.Build();
 
-        Action state = () => behaviour.LoadTree("Trees/Guard.fvstates");
-        Action kind = () => behaviour.LoadTree("Trees/Dancer.fvstates");
+        Action state = () => behaviour.LoadTree("Trees/Guard.slstates");
+        Action kind = () => behaviour.LoadTree("Trees/Dancer.slstates");
 
         state.Should().Throw<ResourceException>().WithMessage("*Guard.Dance*");
         kind.Should().Throw<ResourceException>().WithMessage("*dance*");
@@ -351,7 +351,7 @@ public class BehaviourManagerTests
         using BehaviourManagerTestsBuilder builder = new BehaviourManagerTestsBuilder();
         BehaviourManager behaviour = builder.Build();
 
-        StateTree tree = behaviour.LoadTree("Trees/Resident.fvstates");
+        StateTree tree = behaviour.LoadTree("Trees/Resident.slstates");
 
         tree.Count.Should().Be(5);
         int watch = tree.Find(builder.Tags.Get("Resident.Watch"));

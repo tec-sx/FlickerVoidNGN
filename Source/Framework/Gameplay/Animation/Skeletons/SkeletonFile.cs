@@ -7,13 +7,13 @@ using System.Text.Json;
 namespace Straylight.Framework.Gameplay.Animation.Skeletons;
 
 /// <summary>
-/// A <c>Name.fvskeleton</c> file: the joints in parent-first order with their rest pose, the named masks that pick parts of
+/// A <c>Name.slskeleton</c> file: the joints in parent-first order with their rest pose, the named masks that pick parts of
 /// the body with soft weights, how the joints mirror, and which joints take their clips' translations. <see cref="Skeleton"/>
 /// reads it.
 /// </summary>
 public sealed class SkeletonFile
 {
-    public const string Extension = ".fvskeleton";
+    public const string Extension = ".slskeleton";
 
     private static readonly string[] MirrorAxes = new string[] { "X", "Y", "Z" };
 

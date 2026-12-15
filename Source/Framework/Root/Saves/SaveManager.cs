@@ -16,7 +16,7 @@ namespace Straylight.Framework.Saves;
 /// </summary>
 public sealed class SaveManager
 {
-    public const string Extension = ".fvsave";
+    public const string Extension = ".slsave";
 
     private const int FormatVersion = 1;
     private static readonly byte[] Magic = new byte[] { (byte)'F', (byte)'V', (byte)'S', (byte)'V' };

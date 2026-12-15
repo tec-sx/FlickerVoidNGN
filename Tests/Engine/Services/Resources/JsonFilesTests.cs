@@ -45,11 +45,11 @@ public class JsonFilesTests
         writer.Flush();
         file.Position = 0;
 
-        Mood mood = JsonFiles.Read(file, TestJsonContext.Default.Mood, "Dusk.fvmood");
+        Mood mood = JsonFiles.Read(file, TestJsonContext.Default.Mood, "Dusk.slmood");
         MemoryStream written = new MemoryStream();
         JsonFiles.Write(written, mood, TestJsonContext.Default.Mood);
         written.Position = 0;
-        Mood again = JsonFiles.Read(written, TestJsonContext.Default.Mood, "Dusk.fvmood");
+        Mood again = JsonFiles.Read(written, TestJsonContext.Default.Mood, "Dusk.slmood");
 
         mood.Name.Should().Be("Dusk");
         again.Exposure.Should().Be(0.25f);

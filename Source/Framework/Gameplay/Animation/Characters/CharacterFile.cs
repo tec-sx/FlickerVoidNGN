@@ -6,13 +6,13 @@ using Straylight.Framework.Gameplay.Animation.Skeletons;
 namespace Straylight.Framework.Gameplay.Animation.Characters;
 
 /// <summary>
-/// A <c>Name.fvcharacter</c> file: one character's skeleton, setup, motion maps, parts, sockets, levels of detail, IK, jiggle,
+/// A <c>Name.slcharacter</c> file: one character's skeleton, setup, motion maps, parts, sockets, levels of detail, IK, jiggle,
 /// impulses, bounds and skinning, CRYENGINE's chrparams and character definition in one. A file can extend another and keep only
 /// what differs; <see cref="CharacterFiles"/> lays it over its parents.
 /// </summary>
 public sealed class CharacterFile : IAnimationData
 {
-    public const string Extension = ".fvcharacter";
+    public const string Extension = ".slcharacter";
 
     /// <summary>The newest format the Framework reads.</summary>
     public const int CurrentFormat = 1;
@@ -26,13 +26,13 @@ public sealed class CharacterFile : IAnimationData
     /// <summary>The character file this one extends; empty for none.</summary>
     public string Extends = "";
 
-    /// <summary>The skeleton the character is posed on (<c>.fvskeleton</c>).</summary>
+    /// <summary>The skeleton the character is posed on (<c>.slskeleton</c>).</summary>
     public string Skeleton = "";
 
-    /// <summary>The animation setup (<c>.fvanim</c>) the character plays.</summary>
+    /// <summary>The animation setup (<c>.slanim</c>) the character plays.</summary>
     public string Setup = "";
 
-    /// <summary>The motion maps (<c>.fvmotions</c>), the first one asked first.</summary>
+    /// <summary>The motion maps (<c>.slmotions</c>), the first one asked first.</summary>
     public List<string> Motions = new List<string>();
 
     /// <summary>How the character walks, which a setup's locomotion style node lays over its clips; none walks as animated.</summary>

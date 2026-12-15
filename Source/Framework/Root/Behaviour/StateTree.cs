@@ -7,7 +7,7 @@ using Straylight.Framework.Rules;
 namespace Straylight.Framework.Behaviour;
 
 /// <summary>
-/// A tree of states as read from its file (<c>.fvstates</c>), shared by every agent that runs it: states in a hierarchy, each with
+/// A tree of states as read from its file (<c>.slstates</c>), shared by every agent that runs it: states in a hierarchy, each with
 /// its tasks, the conditions to be chosen and its transitions. The states are laid out in tree order, so everything under a state is
 /// the run from its number to its end. A flat tree is a state machine; choosing the first child whose conditions hold makes the
 /// choices of a behaviour tree (Epic's State Tree, 2022).

@@ -7,7 +7,7 @@ using System.Text;
 namespace Straylight.Engine.Managers.Graphics.Meshes;
 
 /// <summary>
-/// Writes a model file as the content build bakes it (<c>Name.fvmodel</c>), for models a program or a test makes in code: its
+/// Writes a model file as the content build bakes it (<c>Name.slmodel</c>), for models a program or a test makes in code: its
 /// morphs' names, then each part's vertices, indices, skin, morph moves, colour, painting and nodes. A part's normals default to
 /// straight up and its texture coordinates to its positions' x and z.
 /// </summary>

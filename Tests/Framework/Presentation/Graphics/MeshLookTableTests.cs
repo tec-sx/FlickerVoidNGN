@@ -10,8 +10,8 @@ namespace Straylight.Framework.Presentation.Graphics.Tests;
 
 public sealed class MeshLookTableTests : IDisposable
 {
-    private const string Wood = "Engine/Rendering/Materials/Wood.fvmat";
-    private const string Plaster = "Engine/Rendering/Materials/Plaster.fvmat";
+    private const string Wood = "Engine/Rendering/Materials/Wood.slmat";
+    private const string Plaster = "Engine/Rendering/Materials/Plaster.slmat";
 
     private readonly RenderManagerTestsBuilder _builder = new RenderManagerTestsBuilder();
 

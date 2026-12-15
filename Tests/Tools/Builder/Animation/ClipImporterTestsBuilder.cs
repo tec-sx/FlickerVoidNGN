@@ -31,10 +31,10 @@ internal sealed class ClipImporterTestsBuilder : IDisposable
         return this;
     }
 
-    /// <summary>Writes the model's import settings (<c>Name.glb.fvimport</c>).</summary>
+    /// <summary>Writes the model's import settings (<c>Name.glb.slimport</c>).</summary>
     public ClipImporterTestsBuilder WithModelSettings(string modelPath, string json)
     {
-        string path = ModelImportSettings.GetPath(modelPath);
+        string path = modelPath + ContentFiles.ModelSettings;
         _files.WriteSource(path, json);
         return this;
     }
@@ -52,7 +52,7 @@ internal sealed class ClipImporterTestsBuilder : IDisposable
     /// <summary>Reads the clip built from the clip file at <paramref name="path"/>.</summary>
     public Clip ReadClip(string path)
     {
-        string builtPath = path + ClipBinary.BuiltSuffix;
+        string builtPath = path + ContentFiles.BuiltClipSuffix;
         string fullPath = Path.Combine(_files.OutputDirectory, builtPath);
         using FileStream stream = File.OpenRead(fullPath);
         return ClipBinary.Read(stream);

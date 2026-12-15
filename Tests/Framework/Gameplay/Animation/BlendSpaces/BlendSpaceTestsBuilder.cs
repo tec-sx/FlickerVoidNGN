@@ -20,7 +20,7 @@ namespace Straylight.Framework.Gameplay.Animation.Tests.BlendSpaces;
 /// </summary>
 internal sealed class BlendSpaceTestsBuilder : IAnimationAssets
 {
-    public const string SpacePath = "Test.fvblend";
+    public const string SpacePath = "Test.slblend";
 
     private readonly BlendSpaceFile _file = new();
     private readonly Dictionary<string, Clip> _clips = new(StringComparer.Ordinal);
@@ -91,7 +91,7 @@ internal sealed class BlendSpaceTestsBuilder : IAnimationAssets
         foreach (float[] point in points)
         {
             float?[] position = [.. point.Select(static value => (float?)value)];
-            WithExample($"Example{_file.Examples.Count}.fvclip", position);
+            WithExample($"Example{_file.Examples.Count}.slclip", position);
         }
 
         return this;
@@ -110,7 +110,7 @@ internal sealed class BlendSpaceTestsBuilder : IAnimationAssets
         switch (fault)
         {
             case "NoAxes":
-                return WithExample("Idle.fvclip");
+                return WithExample("Idle.slclip");
             case "FourAxes":
                 return WithAxis("A").WithAxis("B").WithAxis("C").WithAxis("D").WithExamplesAt([0, 0, 0, 0], [1, 1, 1, 1]);
             case "SameAxis":
@@ -118,10 +118,10 @@ internal sealed class BlendSpaceTestsBuilder : IAnimationAssets
             case "NoExamples":
                 return WithAxis("Speed");
             case "MissingClip":
-                _file.Examples.Add(new BlendSpaceExample { Clip = "Missing.fvclip", Position = [0] });
+                _file.Examples.Add(new BlendSpaceExample { Clip = "Missing.slclip", Position = [0] });
                 return WithAxis("Speed").WithExamplesAt([1]);
             case "Unmeasured":
-                return WithAxis("Lean").WithExample("Idle.fvclip").WithExamplesAt([1]);
+                return WithAxis("Lean").WithExample("Idle.slclip").WithExamplesAt([1]);
             case "TooManyPlaces":
                 return WithAxis("Speed").WithExamplesAt([0, 1], [1]);
             case "SamePlace":
@@ -152,7 +152,7 @@ internal sealed class BlendSpaceTestsBuilder : IAnimationAssets
     /// <summary>A graph of one scope to play blend spaces into.</summary>
     public PoseGraphInstance BuildScopeGraph()
     {
-        PoseGraphFile file = new() { Skeleton = "Body.fvskeleton", Scopes = ["FullBody"] };
+        PoseGraphFile file = new() { Skeleton = "Body.slskeleton", Scopes = ["FullBody"] };
         file.Nodes.Add(new ScopeNode { Id = "body", Scope = "FullBody" });
         file.Nodes.Add(new OutputNode { Id = "output" });
         file.Links.Add(new GraphLink { From = "body", To = "output", Input = "Pose" });
@@ -163,7 +163,7 @@ internal sealed class BlendSpaceTestsBuilder : IAnimationAssets
     /// <summary>A graph playing the blend space in a node, each of its axes read from the parameter of the axis's name.</summary>
     public PoseGraphInstance BuildNodeGraph()
     {
-        PoseGraphFile file = new() { Skeleton = "Body.fvskeleton" };
+        PoseGraphFile file = new() { Skeleton = "Body.slskeleton" };
         file.Nodes.Add(new BlendSpaceNode { Id = "space", BlendSpace = SpacePath });
         foreach (BlendSpaceAxis axis in _file.Axes)
         {

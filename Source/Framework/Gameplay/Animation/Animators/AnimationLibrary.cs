@@ -26,8 +26,8 @@ namespace Straylight.Framework.Gameplay.Animation.Animators;
 /// </summary>
 public sealed class AnimationLibrary : IAnimationAssets, IDisposable
 {
-    /// <summary>A clip's source file; the content build makes <c>Name.fvclip.bin</c> beside it, which is what is played.</summary>
-    public const string ClipExtension = ".fvclip";
+    /// <summary>A clip's source file; the content build makes <c>Name.slclip.bin</c> beside it, which is what is played.</summary>
+    public const string ClipExtension = ".slclip";
 
     /// <summary>What the content build adds to a clip's path for the clip it builds from it.</summary>
     public const string BuiltClipSuffix = ".bin";
@@ -77,7 +77,7 @@ public sealed class AnimationLibrary : IAnimationAssets, IDisposable
         _resources.Changed -= HandleChanged;
     }
 
-    /// <summary>The model's rig (<c>Model.fvrig</c> beside it), or null for a model without one.</summary>
+    /// <summary>The model's rig (<c>Model.slrig</c> beside it), or null for a model without one.</summary>
     public Rig? FindRig(string model)
     {
         Rig? rig;
@@ -108,7 +108,7 @@ public sealed class AnimationLibrary : IAnimationAssets, IDisposable
         return skeleton;
     }
 
-    /// <summary>A built clip (<c>Walk.fvclip</c>), a model's take (<c>Fox.glb#Walk</c>) or a model's first take (<c>Fox.glb</c>).</summary>
+    /// <summary>A built clip (<c>Walk.slclip</c>), a model's take (<c>Fox.glb#Walk</c>) or a model's first take (<c>Fox.glb</c>).</summary>
     public Clip? FindClip(string path)
     {
         Clip? clip;

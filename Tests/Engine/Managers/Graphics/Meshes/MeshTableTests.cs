@@ -36,10 +36,10 @@ public sealed class MeshTableTests : IDisposable
         model.Add(Quad, QuadIndices, "Lid");
         ModelFileWriter.Part handle = model.Add(Triangle, TriangleIndices, "Handle");
         handle.Color = new Vector4(1, 0, 0, 1);
-        _builder.Files.Add("Props/Crate.fvmodel", model.Write());
+        _builder.Files.Add("Props/Crate.slmodel", model.Write());
         GraphicsManager graphics = _builder.Build();
 
-        Mesh loaded = _builder.Resources.Load<Mesh>("Props/Crate.fvmodel");
+        Mesh loaded = _builder.Resources.Load<Mesh>("Props/Crate.slmodel");
 
         MeshHandle crate = loaded.Handle;
         ref readonly MeshBuffers buffers = ref graphics.Meshes.GetBuffers(crate);
@@ -61,12 +61,12 @@ public sealed class MeshTableTests : IDisposable
         attributes[5].Uv.Should().Be(new Vector2(1, 0));
         uint[] indices = ReadBack<uint>(graphics.Device, buffers.Indices!);
         indices.Should().Equal(0u, 1u, 2u, 0u, 2u, 3u, 4u, 5u, 6u);
-        graphics.Meshes.GetName(crate).Should().Be("Props/Crate.fvmodel");
+        graphics.Meshes.GetName(crate).Should().Be("Props/Crate.slmodel");
         graphics.Meshes.GetLevelCount(crate).Should().Be(1);
         graphics.Meshes.GetLevelParts(crate, 0).ToArray().Should().Equal(0, 1);
         graphics.Meshes.GetSkins(crate).IsEmpty.Should().BeTrue();
         graphics.Meshes.Count.Should().Be(1);
-        loaded.Name.Should().Be("Props/Crate.fvmodel");
+        loaded.Name.Should().Be("Props/Crate.slmodel");
         loaded.PartCount.Should().Be(2);
         loaded.LevelCount.Should().Be(1);
         loaded.JointCount.Should().Be(0);
@@ -78,13 +78,13 @@ public sealed class MeshTableTests : IDisposable
     {
         ModelFileWriter model = new ModelFileWriter();
         model.Add(Quad, QuadIndices);
-        _builder.Files.Add("Crate.fvmodel", model.Write());
+        _builder.Files.Add("Crate.slmodel", model.Write());
         MeshTable meshes = _builder.Build().Meshes;
 
-        Mesh first = _builder.Resources.Load<Mesh>("Crate.fvmodel");
-        Mesh second = _builder.Resources.Load<Mesh>("./Crate.fvmodel");
+        Mesh first = _builder.Resources.Load<Mesh>("Crate.slmodel");
+        Mesh second = _builder.Resources.Load<Mesh>("./Crate.slmodel");
         MeshHandle found;
-        bool known = meshes.TryFind("Crate.fvmodel", out found);
+        bool known = meshes.TryFind("Crate.slmodel", out found);
 
         second.Should().BeSameAs(first);
         known.Should().BeTrue();
@@ -98,8 +98,8 @@ public sealed class MeshTableTests : IDisposable
         string glb = MeshTable.GetBuiltPath("Props/Crate.glb");
         string gltf = MeshTable.GetBuiltPath("./Props/Crate.gltf");
 
-        glb.Should().Be("Props/Crate.fvmodel");
-        gltf.Should().Be("Props/Crate.fvmodel");
+        glb.Should().Be("Props/Crate.slmodel");
+        gltf.Should().Be("Props/Crate.slmodel");
     }
 
     [Fact]
@@ -112,10 +112,10 @@ public sealed class MeshTableTests : IDisposable
         face.Skin = MakeSkin(3, 0, 1, 2);
         face.MorphStarts = new int[] { 0, 0, 1, 1 };
         face.Deltas.Add(new ModelFileWriter.Delta(0, new Vector3(0, 0, 2)));
-        _builder.Files.Add("Head.fvmodel", model.Write());
+        _builder.Files.Add("Head.slmodel", model.Write());
         MeshTable meshes = _builder.Build().Meshes;
 
-        Mesh loaded = _builder.Resources.Load<Mesh>("Head.fvmodel");
+        Mesh loaded = _builder.Resources.Load<Mesh>("Head.slmodel");
 
         MeshHandle head = loaded.Handle;
         Bounds box = meshes.GetBox(head);
@@ -140,10 +140,10 @@ public sealed class MeshTableTests : IDisposable
         model.Add(Quad, QuadIndices, "Body_LOD1", "Root");
         model.Add(Triangle, TriangleIndices, "Hat");
         model.Add(Triangle, TriangleIndices, "Mesh", "Body_LOD2");
-        _builder.Files.Add("Statue.fvmodel", model.Write());
+        _builder.Files.Add("Statue.slmodel", model.Write());
         MeshTable meshes = _builder.Build().Meshes;
 
-        Mesh loaded = _builder.Resources.Load<Mesh>("Statue.fvmodel");
+        Mesh loaded = _builder.Resources.Load<Mesh>("Statue.slmodel");
 
         MeshHandle statue = loaded.Handle;
         loaded.LevelCount.Should().Be(3);
@@ -160,10 +160,10 @@ public sealed class MeshTableTests : IDisposable
         ModelFileWriter model = new ModelFileWriter();
         ModelFileWriter.Part lid = model.Add(Quad, QuadIndices);
         lid.Texture = MakeImage(4, 2);
-        _builder.Files.Add("Crate.fvmodel", model.Write());
+        _builder.Files.Add("Crate.slmodel", model.Write());
         GraphicsManager graphics = _builder.Build();
 
-        Mesh crate = _builder.Resources.Load<Mesh>("Crate.fvmodel");
+        Mesh crate = _builder.Resources.Load<Mesh>("Crate.slmodel");
         TextureHandle painting = graphics.Meshes.GetParts(crate.Handle)[0].Texture;
         GpuTexture texture = graphics.Textures.Get(painting)!;
         crate.Dispose();
@@ -187,10 +187,10 @@ public sealed class MeshTableTests : IDisposable
         face.MorphStarts = new int[] { 0, 1, 1, 2 };
         face.Deltas.Add(new ModelFileWriter.Delta(1, new Vector3(0, 0.1f, 0)));
         face.Deltas.Add(new ModelFileWriter.Delta(0, new Vector3(0.1f, 0, 0)));
-        _builder.Files.Add("Face.fvmodel", model.Write());
+        _builder.Files.Add("Face.slmodel", model.Write());
         GraphicsManager graphics = _builder.Build();
 
-        Mesh head = _builder.Resources.Load<Mesh>("Face.fvmodel");
+        Mesh head = _builder.Resources.Load<Mesh>("Face.slmodel");
 
         PartSkin skin = graphics.Meshes.GetSkins(head.Handle)[0];
         skin.IsSkinned.Should().BeTrue();
@@ -222,13 +222,13 @@ public sealed class MeshTableTests : IDisposable
         ModelFileWriter whole = new ModelFileWriter();
         whole.Add(Quad, QuadIndices);
         byte[] written = whole.Write();
-        _builder.Files.Add("Old.fvmodel", old.Write());
-        _builder.Files.Add("Wrong.fvmodel", wrong.Write());
-        _builder.Files.Add("Short.fvmodel", written.AsSpan(0, written.Length - 12).ToArray());
-        _builder.Files.Add("Notes.fvmodel", new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 });
+        _builder.Files.Add("Old.slmodel", old.Write());
+        _builder.Files.Add("Wrong.slmodel", wrong.Write());
+        _builder.Files.Add("Short.slmodel", written.AsSpan(0, written.Length - 12).ToArray());
+        _builder.Files.Add("Notes.slmodel", new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 });
         MeshTable meshes = _builder.Build().Meshes;
 
-        string[] paths = new string[] { "Missing.fvmodel", "Old.fvmodel", "Wrong.fvmodel", "Short.fvmodel", "Notes.fvmodel" };
+        string[] paths = new string[] { "Missing.slmodel", "Old.slmodel", "Wrong.slmodel", "Short.slmodel", "Notes.slmodel" };
         string?[] problems = new string?[paths.Length];
         for (int index = 0; index < paths.Length; index++)
         {
@@ -238,14 +238,14 @@ public sealed class MeshTableTests : IDisposable
             mesh.Should().BeNull();
         }
 
-        Action load = () => _builder.Resources.Load<Mesh>("Missing.fvmodel");
+        Action load = () => _builder.Resources.Load<Mesh>("Missing.slmodel");
 
-        problems[0].Should().Contain("Missing.fvmodel").And.Contain("no such file");
+        problems[0].Should().Contain("Missing.slmodel").And.Contain("no such file");
         problems[1].Should().Contain("version 3");
         problems[2].Should().Contain("vertex 3");
         problems[3].Should().Contain("ends");
         problems[4].Should().Contain("not a model file");
-        load.Should().Throw<ResourceException>().Where(exception => exception.Path == "Missing.fvmodel");
+        load.Should().Throw<ResourceException>().Where(exception => exception.Path == "Missing.slmodel");
         meshes.Count.Should().Be(0);
     }
 
@@ -255,9 +255,9 @@ public sealed class MeshTableTests : IDisposable
         ModelFileWriter first = new ModelFileWriter();
         ModelFileWriter.Part lid = first.Add(Quad, QuadIndices);
         lid.Texture = MakeImage(2, 2);
-        _builder.Files.Add("Crate.fvmodel", first.Write());
+        _builder.Files.Add("Crate.slmodel", first.Write());
         GraphicsManager graphics = _builder.Build();
-        Mesh loaded = _builder.Resources.Load<Mesh>("Crate.fvmodel");
+        Mesh loaded = _builder.Resources.Load<Mesh>("Crate.slmodel");
         MeshHandle crate = loaded.Handle;
         TextureHandle oldPainting = graphics.Meshes.GetParts(crate)[0].Texture;
 
@@ -265,8 +265,8 @@ public sealed class MeshTableTests : IDisposable
         second.Add(Triangle, TriangleIndices);
         ModelFileWriter.Part painted = second.Add(Quad, QuadIndices);
         painted.Texture = MakeImage(8, 8);
-        _builder.Files.Add("Crate.fvmodel", second.Write());
-        _builder.Resources.NotifyChanged("Crate.fvmodel");
+        _builder.Files.Add("Crate.slmodel", second.Write());
+        _builder.Resources.NotifyChanged("Crate.slmodel");
         _builder.Resources.DeliverChanges();
 
         graphics.Meshes.GetBuffers(crate).VertexCount.Should().Be(7);
@@ -275,7 +275,7 @@ public sealed class MeshTableTests : IDisposable
         graphics.Textures.Get(oldPainting).Should().BeNull();
         graphics.Textures.Get(parts[1].Texture)!.Description.Width.Should().Be(8);
         graphics.Textures.Count.Should().Be(1);
-        _builder.Resources.Load<Mesh>("Crate.fvmodel").Should().BeSameAs(loaded, "the Resource Manager keeps the mesh it was read into again");
+        _builder.Resources.Load<Mesh>("Crate.slmodel").Should().BeSameAs(loaded, "the Resource Manager keeps the mesh it was read into again");
         loaded.PartCount.Should().Be(2);
         loaded.Box.Max.Y.Should().Be(3, "the new triangle reaches up to 3");
     }
@@ -285,18 +285,18 @@ public sealed class MeshTableTests : IDisposable
     {
         ModelFileWriter model = new ModelFileWriter();
         model.Add(Quad, QuadIndices);
-        _builder.Files.Add("Crate.fvmodel", model.Write());
+        _builder.Files.Add("Crate.slmodel", model.Write());
         GraphicsManager graphics = _builder.Build();
-        Mesh loaded = _builder.Resources.Load<Mesh>("Crate.fvmodel");
+        Mesh loaded = _builder.Resources.Load<Mesh>("Crate.slmodel");
         MeshHandle crate = loaded.Handle;
 
-        _builder.Files.Add("Crate.fvmodel", new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 });
-        _builder.Resources.NotifyChanged("Crate.fvmodel");
+        _builder.Files.Add("Crate.slmodel", new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 });
+        _builder.Resources.NotifyChanged("Crate.slmodel");
         _builder.Resources.DeliverChanges();
 
         graphics.Meshes.GetBuffers(crate).VertexCount.Should().Be(4);
         graphics.Meshes.GetParts(crate).Length.Should().Be(1);
-        _builder.Resources.Load<Mesh>("Crate.fvmodel").Should().BeSameAs(loaded);
+        _builder.Resources.Load<Mesh>("Crate.slmodel").Should().BeSameAs(loaded);
         loaded.PartCount.Should().Be(1);
     }
 
@@ -364,16 +364,16 @@ public sealed class MeshTableTests : IDisposable
     {
         ModelFileWriter model = new ModelFileWriter();
         model.Add(Quad, QuadIndices);
-        _builder.Files.Add("Crate.fvmodel", model.Write());
+        _builder.Files.Add("Crate.slmodel", model.Write());
         MeshTable meshes = _builder.Build().Meshes;
-        Mesh crate = _builder.Resources.Load<Mesh>("Crate.fvmodel");
+        Mesh crate = _builder.Resources.Load<Mesh>("Crate.slmodel");
         VertexAttributes up = new VertexAttributes(Vector3.UnitY, Vector2.Zero);
         VertexAttributes[] attributes = new VertexAttributes[] { up, up, up, up };
         MeshPart[] parts = new MeshPart[] { new MeshPart(0, 6, 0, 4) };
         int[] none = Array.Empty<int>();
 
         Action edit = () => meshes.Update(crate, Make(Quad, attributes, parts, none, none, false));
-        Action clash = () => meshes.Add("Crate.fvmodel", Make(Quad, attributes, parts, none, none, false));
+        Action clash = () => meshes.Add("Crate.slmodel", Make(Quad, attributes, parts, none, none, false));
 
         edit.Should().Throw<ArgumentException>().WithMessage("*file*");
         clash.Should().Throw<ArgumentException>();
@@ -406,14 +406,14 @@ public sealed class MeshTableTests : IDisposable
     {
         ModelFileWriter model = new ModelFileWriter();
         model.Add(Quad, QuadIndices);
-        _builder.Files.Add("Crate.fvmodel", model.Write());
+        _builder.Files.Add("Crate.slmodel", model.Write());
         MeshTable meshes = _builder.Build().Meshes;
-        Mesh loaded = _builder.Resources.Load<Mesh>("Crate.fvmodel");
+        Mesh loaded = _builder.Resources.Load<Mesh>("Crate.slmodel");
         MeshHandle crate = loaded.Handle;
 
         loaded.Dispose();
         loaded.Dispose();
-        Mesh again = _builder.Resources.Load<Mesh>("Crate.fvmodel");
+        Mesh again = _builder.Resources.Load<Mesh>("Crate.slmodel");
 
         loaded.IsDisposed.Should().BeTrue();
         meshes.GetParts(crate).IsEmpty.Should().BeTrue();
@@ -434,11 +434,11 @@ public sealed class MeshTableTests : IDisposable
     {
         ModelFileWriter model = new ModelFileWriter();
         model.Add(Quad, QuadIndices);
-        _builder.Files.Add("Crate.fvmodel", model.Write());
+        _builder.Files.Add("Crate.slmodel", model.Write());
         MeshTable meshes = _builder.Build().Meshes;
-        Mesh crate = _builder.Resources.Load<Mesh>("Crate.fvmodel");
+        Mesh crate = _builder.Resources.Load<Mesh>("Crate.slmodel");
 
-        bool unloaded = _builder.Resources.Unload("Crate.fvmodel");
+        bool unloaded = _builder.Resources.Unload("Crate.slmodel");
 
         unloaded.Should().BeTrue();
         crate.IsDisposed.Should().BeTrue();

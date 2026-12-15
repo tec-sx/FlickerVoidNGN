@@ -19,13 +19,13 @@ namespace Straylight.Framework.Gameplay.Animation.Tests.BlendSpaces;
 
 public class BlendSpaceTests
 {
-    private const string Idle = "Idle.fvclip";
-    private const string Walk = "Walk.fvclip";
-    private const string Run = "Run.fvclip";
-    private const string Forward = "Forward.fvclip";
-    private const string Left = "Left.fvclip";
-    private const string Right = "Right.fvclip";
-    private const string Back = "Back.fvclip";
+    private const string Idle = "Idle.slclip";
+    private const string Walk = "Walk.slclip";
+    private const string Run = "Run.slclip";
+    private const string Forward = "Forward.slclip";
+    private const string Left = "Left.slclip";
+    private const string Right = "Right.slclip";
+    private const string Back = "Back.slclip";
 
     private readonly BlendSpaceTestsBuilder _builder = new();
 
@@ -526,10 +526,10 @@ public class BlendSpaceTests
     {
         const string Json = """
             {
-              "skeleton": "Body.fvskeleton",
+              "skeleton": "Body.slskeleton",
               "nodes": [
                 { "type": "parameter", "id": "speed", "name": "Pace" },
-                { "type": "blendSpace", "id": "move", "blendSpace": "Test.fvblend", "rate": 2 },
+                { "type": "blendSpace", "id": "move", "blendSpace": "Test.slblend", "rate": 2 },
                 { "type": "output", "id": "output" }
               ],
               "links": [
@@ -566,9 +566,9 @@ public class BlendSpaceTests
                 { "name": "Direction", "measure": "direction" }
               ],
               "examples": [
-                { "clip": "Animations/Idle.fvclip", "position": [0, 0] },
-                { "clip": "Animations/Walk.fvclip" },
-                { "clip": "Animations/WalkLeft.fvclip", "position": [null, 90], "rate": 1.25 }
+                { "clip": "Animations/Idle.slclip", "position": [0, 0] },
+                { "clip": "Animations/Walk.slclip" },
+                { "clip": "Animations/WalkLeft.slclip", "position": [null, 90], "rate": 1.25 }
               ],
               "faces": [[0, 1, 2]],
               "grid": [32, 16],
@@ -623,10 +623,10 @@ public class BlendSpaceTests
     [InlineData("FourAxes", "4 axes")]
     [InlineData("SameAxis", "axis Speed twice")]
     [InlineData("NoExamples", "no examples")]
-    [InlineData("MissingClip", "Missing.fvclip, which can't be found")]
-    [InlineData("Unmeasured", "Idle.fvclip no place on the axis Lean")]
+    [InlineData("MissingClip", "Missing.slclip, which can't be found")]
+    [InlineData("Unmeasured", "Idle.slclip no place on the axis Lean")]
     [InlineData("TooManyPlaces", "on 2 axes")]
-    [InlineData("SamePlace", "Example1.fvclip and Example2.fvclip at the same place")]
+    [InlineData("SamePlace", "Example1.slclip and Example2.slclip at the same place")]
     [InlineData("OneLine", "one line")]
     [InlineData("OnePlace", "every example at the same place on the axis Direction")]
     [InlineData("FaceSize", "face of 2 examples")]

@@ -8,11 +8,11 @@ namespace Straylight.Framework.Rules;
 
 /// <summary>
 /// Every definition, by kind and by its tag. A kit declares its kinds of definition with the name files give in <c>"type"</c>;
-/// <see cref="LoadFolder"/> reads every <c>.fvdata</c> file under a folder and keeps those of declared kinds. Pattern: Registry.
+/// <see cref="LoadFolder"/> reads every <c>.sldata</c> file under a folder and keeps those of declared kinds. Pattern: Registry.
 /// </summary>
 public sealed class DefinitionLibrary
 {
-    public const string Extension = ".fvdata";
+    public const string Extension = ".sldata";
 
     private readonly ResourceManager? _resources;
     private readonly Dictionary<string, Kind> _byName = new Dictionary<string, Kind>(StringComparer.Ordinal);
@@ -43,7 +43,7 @@ public sealed class DefinitionLibrary
         _byType.Add(typeof(T), kind);
     }
 
-    /// <summary>Every <c>.fvdata</c> file under the folder whose <c>"type"</c> is a declared kind; returns how many were kept.</summary>
+    /// <summary>Every <c>.sldata</c> file under the folder whose <c>"type"</c> is a declared kind; returns how many were kept.</summary>
     public int LoadFolder(string path)
     {
         if (_resources == null)

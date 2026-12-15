@@ -25,13 +25,13 @@ internal sealed class CharacterLogicTestsBuilder : IDisposable
 
     public const string Upper = "Gestures";
 
-    public const string Map = "Hero.fvmotions";
+    public const string Map = "Hero.slmotions";
 
-    public const string Setup = "Logic.fvanim";
+    public const string Setup = "Logic.slanim";
 
     public const ulong HeroId = 7;
 
-    private const string CharacterPath = "Hero.fvcharacter";
+    private const string CharacterPath = "Hero.slcharacter";
 
     private readonly AnimationManagerTestsBuilder _manager = new AnimationManagerTestsBuilder();
     private readonly AnimatorDescription _animator = new AnimatorDescription();
@@ -52,12 +52,12 @@ internal sealed class CharacterLogicTestsBuilder : IDisposable
         ClipOptions once = new ClipOptions();
         once.RootMotion = RootMotionMode.None;
         once.Loop = false;
-        _manager.WithClip("Idle.fvclip", clip => clip.WithFrames(31).WithHeld("spine", Vector3.UnitX, 0.1f));
-        _manager.WithClip("Walk.fvclip", clip => clip.WithFrames(31).WithSwing("leg_l", Vector3.UnitX, 0.5f, 1));
-        _manager.WithClip("Drunk Walk.fvclip", clip => clip.WithFrames(31).WithSwing("leg_l", Vector3.UnitX, 0.8f, 1));
-        _manager.WithClip("Start.fvclip", clip => clip.WithFrames(11).WithHeld("spine", Vector3.UnitX, 0.2f).WithOptions(once));
-        _manager.WithClip("Stop.fvclip", clip => clip.WithFrames(11).WithHeld("spine", Vector3.UnitX, -0.2f).WithOptions(once));
-        _manager.WithClip("Wave.fvclip", clip => clip.WithFrames(31).WithSwing("hand_l", Vector3.UnitZ, 0.5f, 2).WithOptions(once));
+        _manager.WithClip("Idle.slclip", clip => clip.WithFrames(31).WithHeld("spine", Vector3.UnitX, 0.1f));
+        _manager.WithClip("Walk.slclip", clip => clip.WithFrames(31).WithSwing("leg_l", Vector3.UnitX, 0.5f, 1));
+        _manager.WithClip("Drunk Walk.slclip", clip => clip.WithFrames(31).WithSwing("leg_l", Vector3.UnitX, 0.8f, 1));
+        _manager.WithClip("Start.slclip", clip => clip.WithFrames(11).WithHeld("spine", Vector3.UnitX, 0.2f).WithOptions(once));
+        _manager.WithClip("Stop.slclip", clip => clip.WithFrames(11).WithHeld("spine", Vector3.UnitX, -0.2f).WithOptions(once));
+        _manager.WithClip("Wave.slclip", clip => clip.WithFrames(31).WithSwing("hand_l", Vector3.UnitZ, 0.5f, 2).WithOptions(once));
         _manager.Tags.Declare("Status.Drunk");
         _manager.Tags.Declare("Status.Falling");
         _manager.Tags.Declare("Gesture.Wave");
@@ -136,7 +136,7 @@ internal sealed class CharacterLogicTestsBuilder : IDisposable
         return Character.IsPlaying(scope, path);
     }
 
-    /// <summary>A state of the machine; <paramref name="json"/> is the state's own fields, as <c>{ "plays": "Wave.fvclip" }</c>.</summary>
+    /// <summary>A state of the machine; <paramref name="json"/> is the state's own fields, as <c>{ "plays": "Wave.slclip" }</c>.</summary>
     public CharacterLogicTestsBuilder WithState(string name, string json = "{}")
     {
         _states.Add(Quote(name) + ": " + json);
@@ -195,7 +195,7 @@ internal sealed class CharacterLogicTestsBuilder : IDisposable
         string json = Quote(timeline) + """
             : {
               "bindings": [ { "name": "Actor", "source": "player" } ],
-              "lanes": [ { "binding": "Actor", "kind": "play", "scope": "FullBody", "clips": [ { "type": "play", "plays": "Wave.fvclip", "length": LENGTH, "blendIn": 0, "blendOut": 0 } ] } ]
+              "lanes": [ { "binding": "Actor", "kind": "play", "scope": "FullBody", "clips": [ { "type": "play", "plays": "Wave.slclip", "length": LENGTH, "blendIn": 0, "blendOut": 0 } ] } ]
             }
             """;
         string text = seconds.ToString(System.Globalization.CultureInfo.InvariantCulture);

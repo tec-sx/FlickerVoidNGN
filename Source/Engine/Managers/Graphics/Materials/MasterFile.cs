@@ -4,13 +4,13 @@ using System.Collections.Generic;
 namespace Straylight.Engine.Managers.Graphics.Materials;
 
 /// <summary>
-/// A <c>Name.fvmaster</c> file, a master material: how light treats its surfaces and the parameters of its own that its instances
+/// A <c>Name.slmaster</c> file, a master material: how light treats its surfaces and the parameters of its own that its instances
 /// set, after the scene shader's, read by the <c>SurfaceOf</c> function of the <c>Name.hlsl</c> beside it, which the content build
 /// compiles into the master's geometry pass (<c>Name.GeometryMain.spv</c>), or for glass its transparent pass (<c>Name.TransparentMain.spv</c>).
 /// </summary>
 public sealed class MasterFile
 {
-    public const string Extension = ".fvmaster";
+    public const string Extension = ".slmaster";
 
     public const string GeometryEntryPoint = "GeometryMain";
 

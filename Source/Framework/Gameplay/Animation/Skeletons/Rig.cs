@@ -5,7 +5,7 @@ using Straylight.Framework.Gameplay.Animation.Clips;
 namespace Straylight.Framework.Gameplay.Animation.Skeletons;
 
 /// <summary>
-/// A skinned model's rig, as the content build bakes it beside the model (<c>Name.fvrig</c>): its joints, each after its parent,
+/// A skinned model's rig, as the content build bakes it beside the model (<c>Name.slrig</c>): its joints, each after its parent,
 /// in the order its skin names them; their rest pose in parent space; the inverse of each joint's place in the model's bind pose,
 /// which takes a vertex from the bind pose into the joint's space; how far each joint's skin reaches; the names of the model's
 /// morphs, which a body on the rig has channels for; the model's own takes, compressed; and the skeleton its import settings pose
@@ -13,7 +13,7 @@ namespace Straylight.Framework.Gameplay.Animation.Skeletons;
 /// </summary>
 public sealed class Rig
 {
-    public const string Extension = ".fvrig";
+    public const string Extension = ".slrig";
 
     public string[] Names = Array.Empty<string>();
 
@@ -35,7 +35,7 @@ public sealed class Rig
 
     public Clip[] Takes = Array.Empty<Clip>();
 
-    /// <summary>The skeleton (<c>.fvskeleton</c>) a character on the mesh is posed on when neither its animator nor its setup names one; empty for its own joints.</summary>
+    /// <summary>The skeleton (<c>.slskeleton</c>) a character on the mesh is posed on when neither its animator nor its setup names one; empty for its own joints.</summary>
     public string Skeleton = "";
 
     public int JointCount
@@ -46,7 +46,7 @@ public sealed class Rig
         }
     }
 
-    /// <summary>The rig's file beside a model: <c>Fox.glb</c>'s is <c>Fox.fvrig</c>.</summary>
+    /// <summary>The rig's file beside a model: <c>Fox.glb</c>'s is <c>Fox.slrig</c>.</summary>
     public static string GetPath(string model)
     {
         return Path.ChangeExtension(model, Extension);

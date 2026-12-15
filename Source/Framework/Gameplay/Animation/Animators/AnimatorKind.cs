@@ -11,7 +11,7 @@ using Straylight.Framework.Scenes;
 namespace Straylight.Framework.Gameplay.Animation.Animators;
 
 /// <summary>
-/// Animators in scene files: <c>"animator": { "character": "Characters/Keeper.fvcharacter", "plays": { "FullBody": "Animations/Idle.fvclip" },
+/// Animators in scene files: <c>"animator": { "character": "Characters/Keeper.slcharacter", "plays": { "FullBody": "Animations/Idle.slclip" },
 /// "parameters": { "Sitting": 1 } }</c>, or a <c>setup</c>, <c>skeleton</c> and <c>model</c> of its own, with <c>motions</c> pushed
 /// over the character's, the <c>fade</c> between plays, its <c>speed</c> and whether it measures its motion (<c>measureMotion</c>);
 /// all may be left out but a character or a model. Saves keep what each character plays and where in it, its machines, the values

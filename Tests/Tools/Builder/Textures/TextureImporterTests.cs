@@ -54,7 +54,7 @@ public sealed class TextureImporterTests : IDisposable
     {
         ushort[] greys = [0, 1000, 32768, 65535];
         _files.WithGreyPng16("Sky.png", 4, 1, greys);
-        _files.WithSource("Sky.png.fvtexture", """{ "mask": true }""");
+        _files.WithSource("Sky.png.sltexture", """{ "mask": true }""");
 
         DdsImage image = BuildOne("Sky.dds");
 
@@ -73,7 +73,7 @@ public sealed class TextureImporterTests : IDisposable
     public void CropsTheImageToThePartItsSettingsKeep()
     {
         _files.WithImage("Paint.tga", 8, 4, HalfRedHalfBlue());
-        _files.WithSource("Paint.tga.fvtexture", """{ "cropX": 4, "cropWidth": 4 }""");
+        _files.WithSource("Paint.tga.sltexture", """{ "cropX": 4, "cropWidth": 4 }""");
 
         DdsImage image = BuildOne();
 
@@ -87,7 +87,7 @@ public sealed class TextureImporterTests : IDisposable
     public void HalvesTheImageUntilItFitsTheSizeLimit()
     {
         _files.WithImage("Paint.tga", 8, 4, HalfRedHalfBlue());
-        _files.WithSource("Paint.tga.fvtexture", """{ "maxSize": 3 }""");
+        _files.WithSource("Paint.tga.sltexture", """{ "maxSize": 3 }""");
 
         DdsImage image = BuildOne();
 
@@ -99,7 +99,7 @@ public sealed class TextureImporterTests : IDisposable
     public void TintsTheImage()
     {
         _files.WithImage("Paint.tga", 8, 4, HalfRedHalfBlue());
-        _files.WithSource("Paint.tga.fvtexture", """{ "tint": [0.5, 1, 1], "compression": "None" }""");
+        _files.WithSource("Paint.tga.sltexture", """{ "tint": [0.5, 1, 1], "compression": "None" }""");
 
         DdsImage image = BuildOne();
 
@@ -111,7 +111,7 @@ public sealed class TextureImporterTests : IDisposable
     public void RaisesAReliefFromTheImagesBrightness()
     {
         _files.WithImage("Paint.tga", 8, 4, HalfWhiteHalfBlack());
-        _files.WithSource("Paint.tga.fvtexture", """{ "relief": true }""");
+        _files.WithSource("Paint.tga.sltexture", """{ "relief": true }""");
 
         DdsImage relief = BuildOne("Paint.relief.dds");
 
@@ -135,7 +135,7 @@ public sealed class TextureImporterTests : IDisposable
     public void KeepsEveryTexelWhenUncompressed()
     {
         _files.WithImage("Paint.tga", 8, 4, HalfRedHalfBlue());
-        _files.WithSource("Paint.tga.fvtexture", """{ "compression": "None" }""");
+        _files.WithSource("Paint.tga.sltexture", """{ "compression": "None" }""");
 
         DdsImage image = BuildOne();
 
@@ -151,7 +151,7 @@ public sealed class TextureImporterTests : IDisposable
         _files.WithImage("Paint.tga", 8, 4, HalfRedHalfBlue());
         AssetBuilder builder = _files.Build();
         _files.BuildAll(builder);
-        _files.WithSource("Paint.tga.fvtexture", """{ "maxSize": 4 }""");
+        _files.WithSource("Paint.tga.sltexture", """{ "maxSize": 4 }""");
 
         BuildReport report = _files.BuildAll(builder);
 

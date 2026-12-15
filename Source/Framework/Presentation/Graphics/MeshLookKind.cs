@@ -11,7 +11,7 @@ using Straylight.Framework.Scenes;
 namespace Straylight.Framework.Presentation.Graphics;
 
 /// <summary>
-/// Looks in scene files: <c>"meshLook": { "mesh": "Models/Cart.glb", "materials": [ "Materials/Wood.fvmat" ], "flags": [ "uncut" ],
+/// Looks in scene files: <c>"meshLook": { "mesh": "Models/Cart.glb", "materials": [ "Materials/Wood.slmat" ], "flags": [ "uncut" ],
 /// "visible": true, "layer": 0 }</c>, everything but the mesh left out at will; an animated entity's look may leave the mesh out too
 /// and takes its animator's model. Flags are <c>shadowOnly</c>, <c>outlineOnly</c>, <c>uncut</c>, <c>greyed</c> and
 /// <c>instancedSkin</c>. Saves keep the looks hidden or shown since they were read.

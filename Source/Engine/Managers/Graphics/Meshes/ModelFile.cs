@@ -9,13 +9,13 @@ using Straylight.Engine.Managers.Graphics.Textures;
 namespace Straylight.Engine.Managers.Graphics.Meshes;
 
 /// <summary>
-/// Reads a model as the content build bakes it (<c>Name.fvmodel</c>), little-endian: its morphs' names, then each part's
+/// Reads a model as the content build bakes it (<c>Name.slmodel</c>), little-endian: its morphs' names, then each part's
 /// vertices (position, normal and texture coordinates, 32 bytes), indices, skin, morph moves, colour with its painting as a DDS
 /// image, and the names of the nodes it hangs under, innermost first. Reading finds where each part's data lies and copies nothing.
 /// </summary>
 internal static class ModelFile
 {
-    public const string Extension = ".fvmodel";
+    public const string Extension = ".slmodel";
 
     public const uint Magic = 0x444D5646;
 

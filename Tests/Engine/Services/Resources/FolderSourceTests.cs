@@ -11,7 +11,7 @@ public sealed class FolderSourceTests : IDisposable
     public FolderSourceTests()
     {
         Directory.CreateDirectory(Path.Combine(_root, "Moods"));
-        File.WriteAllText(Path.Combine(_root, "Moods", "Dusk.fvmood"), "{}");
+        File.WriteAllText(Path.Combine(_root, "Moods", "Dusk.slmood"), "{}");
     }
 
     [Fact]
@@ -19,13 +19,13 @@ public sealed class FolderSourceTests : IDisposable
     {
         using FolderSource source = new FolderSource(_root, false);
 
-        bool exists = source.Exists("Moods/Dusk.fvmood");
+        bool exists = source.Exists("Moods/Dusk.slmood");
         List<string> listed = new List<string>();
         source.List("Moods", "*", listed);
 
         exists.Should().BeTrue();
-        listed.Should().Equal("Moods/Dusk.fvmood");
-        source.GetFullPath("Moods/Dusk.fvmood").Should().Be(Path.Combine(_root, "Moods", "Dusk.fvmood"));
+        listed.Should().Equal("Moods/Dusk.slmood");
+        source.GetFullPath("Moods/Dusk.slmood").Should().Be(Path.Combine(_root, "Moods", "Dusk.slmood"));
     }
 
     [Fact]
@@ -48,7 +48,7 @@ public sealed class FolderSourceTests : IDisposable
         using FolderSource source = new FolderSource(_root, true);
         List<string> changed = new List<string>();
 
-        File.WriteAllText(Path.Combine(_root, "Moods", "Dusk.fvmood"), """{ "name": "Dusk" }""");
+        File.WriteAllText(Path.Combine(_root, "Moods", "Dusk.slmood"), """{ "name": "Dusk" }""");
         DateTime until = DateTime.UtcNow.AddSeconds(5);
         while (changed.Count == 0 && DateTime.UtcNow < until)
         {
@@ -56,7 +56,7 @@ public sealed class FolderSourceTests : IDisposable
             source.CollectChanges(changed);
         }
 
-        changed.Should().Equal("Moods/Dusk.fvmood");
+        changed.Should().Equal("Moods/Dusk.slmood");
     }
 
     [Fact]
@@ -65,13 +65,13 @@ public sealed class FolderSourceTests : IDisposable
         using FolderSource source = new FolderSource(_root, true);
         List<string> changed = new List<string>();
 
-        using (Stream file = source.OpenWrite("Moods/Noon.fvmood"))
+        using (Stream file = source.OpenWrite("Moods/Noon.slmood"))
         {
             byte[] bytes = Encoding.UTF8.GetBytes("{}");
             file.Write(bytes);
         }
 
-        File.WriteAllText(Path.Combine(_root, "Moods", "Dusk.fvmood"), "{ }");
+        File.WriteAllText(Path.Combine(_root, "Moods", "Dusk.slmood"), "{ }");
         DateTime until = DateTime.UtcNow.AddSeconds(1);
         while (DateTime.UtcNow < until)
         {
@@ -79,7 +79,7 @@ public sealed class FolderSourceTests : IDisposable
             source.CollectChanges(changed);
         }
 
-        changed.Should().Equal("Moods/Dusk.fvmood");
+        changed.Should().Equal("Moods/Dusk.slmood");
     }
 
     public void Dispose()

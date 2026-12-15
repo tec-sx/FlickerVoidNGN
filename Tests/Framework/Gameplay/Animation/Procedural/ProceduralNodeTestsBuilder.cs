@@ -27,7 +27,7 @@ internal sealed class ProceduralNodeTestsBuilder : IAnimationAssets
 {
     public const string Scope = "FullBody";
 
-    private readonly PoseGraphFile _file = new() { Skeleton = "Humanoid.fvskeleton", Scopes = [Scope] };
+    private readonly PoseGraphFile _file = new() { Skeleton = "Humanoid.slskeleton", Scopes = [Scope] };
     private readonly Dictionary<string, Clip> _clips = new(StringComparer.Ordinal);
     private readonly List<TurnJointNode> _turns = [];
     private float _drivenWeight = 1;
@@ -37,7 +37,7 @@ internal sealed class ProceduralNodeTestsBuilder : IAnimationAssets
 
     public CharacterFile Character { get; } = new()
     {
-        Skeleton = "Humanoid.fvskeleton",
+        Skeleton = "Humanoid.slskeleton",
         Ik = new CharacterIk
         {
             Limbs =

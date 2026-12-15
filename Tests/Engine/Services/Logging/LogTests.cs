@@ -96,10 +96,10 @@ public class LogTests
         RecordingOutput recording = new RecordingOutput();
         log.AddOutput(recording);
 
-        resources.Write(LogLevel.Error, "Could not read Sky.fvenv.", problem);
+        resources.Write(LogLevel.Error, "Could not read Sky.slenv.", problem);
 
         recording.Exception.Should().BeSameAs(problem);
-        recording.Message.Should().Be("Could not read Sky.fvenv.");
+        recording.Message.Should().Be("Could not read Sky.slenv.");
     }
 
     [Fact]

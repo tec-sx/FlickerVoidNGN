@@ -12,7 +12,7 @@ namespace Straylight.Framework.Presentation.Graphics;
 /// <summary>
 /// Volumes in scene files, one kind each: <c>"fogVolume": { "shape": "box", "size": [4, 3, 4], "density": 0.2, "color": [1, 1, 1],
 /// "edgeSoftness": 0.3, "heightFalloff": 0, "noise": 0 }</c> (shape <c>box</c> or <c>ball</c>), <c>"indoorVolume": { "size": [6, 3, 6],
-/// "ambient": 0.2, "outsideMuted": 0.8 }</c> and <c>"probeVolume": { "size": [6, 3, 6], "counts": [3, 2, 3], "baked": "Light/Hall.fvprobes" }</c>,
+/// "ambient": 0.2, "outsideMuted": 0.8 }</c> and <c>"probeVolume": { "size": [6, 3, 6], "counts": [3, 2, 3], "baked": "Light/Hall.slprobes" }</c>,
 /// each with a <c>layer</c> at will. Not saved: nothing about a volume changes while playing.
 /// </summary>
 internal sealed class VolumeKind : ComponentKind

@@ -59,7 +59,7 @@ public sealed class MaterialTable : IDisposable
     private readonly int _defaultRow;
     private bool _disposed;
 
-    /// <summary>Reads the scene shader's parameters from <paramref name="shaders"/> (<c>Scene.fvparams</c>) and packs the defaults.</summary>
+    /// <summary>Reads the scene shader's parameters from <paramref name="shaders"/> (<c>Scene.slparams</c>) and packs the defaults.</summary>
     public MaterialTable(GraphicsDevice device, ResourceManager resources, TextureTable textures, ShaderLibrary shaders, LogCategory log)
     {
         _device = device;

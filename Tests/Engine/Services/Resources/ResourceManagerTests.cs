@@ -13,11 +13,11 @@ public sealed class ResourceManagerTests : IDisposable
     public void ReadsAFileOnceAndGivesTheSameObjectAfter()
     {
         MemoryFileSource files = new MemoryFileSource("Game");
-        files.Add("Moods/Dusk.fvmood", """{ "name": "Dusk", "exposure": 0.5 }""");
+        files.Add("Moods/Dusk.slmood", """{ "name": "Dusk", "exposure": 0.5 }""");
         ResourceManager resources = _builder.WithSource(files).Build();
 
-        Mood first = resources.Load<Mood>("Moods/Dusk.fvmood");
-        Mood second = resources.Load<Mood>("moods/../Moods/Dusk.fvmood".Replace("moods/../", ""));
+        Mood first = resources.Load<Mood>("Moods/Dusk.slmood");
+        Mood second = resources.Load<Mood>("moods/../Moods/Dusk.slmood".Replace("moods/../", ""));
 
         first.Name.Should().Be("Dusk");
         first.Exposure.Should().Be(0.5f);
@@ -42,14 +42,14 @@ public sealed class ResourceManagerTests : IDisposable
     public void ALaterSourceWinsOverAnEarlierOne()
     {
         MemoryFileSource engine = new MemoryFileSource("Engine");
-        engine.Add("Moods/Dusk.fvmood", """{ "name": "Engine's" }""");
-        engine.Add("Moods/Noon.fvmood", """{ "name": "Noon" }""");
+        engine.Add("Moods/Dusk.slmood", """{ "name": "Engine's" }""");
+        engine.Add("Moods/Noon.slmood", """{ "name": "Noon" }""");
         MemoryFileSource game = new MemoryFileSource("Game");
-        game.Add("Moods/Dusk.fvmood", """{ "name": "Game's" }""");
+        game.Add("Moods/Dusk.slmood", """{ "name": "Game's" }""");
         ResourceManager resources = _builder.WithSource(engine).WithSource(game).Build();
 
-        Mood dusk = resources.Load<Mood>("Moods/Dusk.fvmood");
-        Mood noon = resources.Load<Mood>("Moods/Noon.fvmood");
+        Mood dusk = resources.Load<Mood>("Moods/Dusk.slmood");
+        Mood noon = resources.Load<Mood>("Moods/Noon.slmood");
 
         dusk.Name.Should().Be("Game's");
         noon.Name.Should().Be("Noon");
@@ -59,18 +59,18 @@ public sealed class ResourceManagerTests : IDisposable
     public void AMissingOrBrokenFileThrowsWithItsPath()
     {
         MemoryFileSource files = new MemoryFileSource("Game");
-        files.Add("Broken.fvmood", "{ not json");
+        files.Add("Broken.slmood", "{ not json");
         ResourceManager resources = _builder.WithSource(files).Build();
 
-        Action missing = () => resources.Load<Mood>("Missing.fvmood");
-        Action broken = () => resources.Load<Mood>("Broken.fvmood");
-        bool loaded = resources.TryLoad("Broken.fvmood", out Mood? mood, out string? problem);
+        Action missing = () => resources.Load<Mood>("Missing.slmood");
+        Action broken = () => resources.Load<Mood>("Broken.slmood");
+        bool loaded = resources.TryLoad("Broken.slmood", out Mood? mood, out string? problem);
 
-        missing.Should().Throw<ResourceException>().Which.Path.Should().Be("Missing.fvmood");
-        broken.Should().Throw<ResourceException>().Which.Path.Should().Be("Broken.fvmood");
+        missing.Should().Throw<ResourceException>().Which.Path.Should().Be("Missing.slmood");
+        broken.Should().Throw<ResourceException>().Which.Path.Should().Be("Broken.slmood");
         loaded.Should().BeFalse();
         mood.Should().BeNull();
-        problem.Should().StartWith("Broken.fvmood:");
+        problem.Should().StartWith("Broken.slmood:");
     }
 
     [Fact]
@@ -131,12 +131,12 @@ public sealed class ResourceManagerTests : IDisposable
             bytes[index] = (byte)index;
         }
 
-        files.Add("Models/Crate.fvmodel", bytes);
+        files.Add("Models/Crate.slmodel", bytes);
         ResourceManager resources = _builder.WithSource(files).Build();
-        Stream file = resources.Open("Models/Crate.fvmodel");
+        Stream file = resources.Open("Models/Crate.slmodel");
         file.Position = 10;
 
-        NativeBuffer<byte> buffer = resources.ReadNative(file, "Models/Crate.fvmodel", MemoryTagType.Meshes);
+        NativeBuffer<byte> buffer = resources.ReadNative(file, "Models/Crate.slmodel", MemoryTagType.Meshes);
         file.Dispose();
         MemoryStatistics statistics = new MemoryStatistics();
         _builder.Memory.GetStatistics(ref statistics);
@@ -265,17 +265,17 @@ public sealed class ResourceManagerTests : IDisposable
     public void ListsTheFilesOfEverySourceOnce()
     {
         MemoryFileSource engine = new MemoryFileSource("Engine");
-        engine.Add("Moods/Dusk.fvmood", "{}");
-        engine.Add("Moods/Noon.fvmood", "{}");
+        engine.Add("Moods/Dusk.slmood", "{}");
+        engine.Add("Moods/Noon.slmood", "{}");
         engine.Add("Skies/Clear.png", "x");
         MemoryFileSource game = new MemoryFileSource("Game");
-        game.Add("Moods/Dusk.fvmood", "{}");
-        game.Add("Moods/Night.fvmood", "{}");
+        game.Add("Moods/Dusk.slmood", "{}");
+        game.Add("Moods/Night.slmood", "{}");
         ResourceManager resources = _builder.WithSource(engine).WithSource(game).Build();
 
-        string[] moods = resources.List("Moods", "*.fvmood");
+        string[] moods = resources.List("Moods", "*.slmood");
 
-        moods.Should().Equal("Moods/Dusk.fvmood", "Moods/Night.fvmood", "Moods/Noon.fvmood");
+        moods.Should().Equal("Moods/Dusk.slmood", "Moods/Night.slmood", "Moods/Noon.slmood");
     }
 
     [Fact]

@@ -12,7 +12,7 @@
   </ItemGroup>
   <!-- Masters include the engine's rendering shaders, from the engine the builder was built in. -->
   <ItemGroup>
-    <AssemblyMetadata Include="EngineShaders" Value="$(MSBuildThisFileDirectory)../../EngineLegacy/Rendering/Shaders" />
+    <AssemblyMetadata Include="EngineShaders" Value="$(MSBuildThisFileDirectory)../../Engine/Managers/Graphics/Content" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../EngineLegacy/Animation/FlickerVoid.EngineLegacy.Animation.csproj" />

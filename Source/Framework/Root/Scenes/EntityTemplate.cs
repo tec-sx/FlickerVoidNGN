@@ -5,7 +5,7 @@ using Straylight.Framework.Entities;
 namespace Straylight.Framework.Scenes;
 
 /// <summary>
-/// A small scene with one root, placed as often as wanted (<c>.fventity</c>). Its entries carry local ids: a placed copy's root takes
+/// A small scene with one root, placed as often as wanted (<c>.slentity</c>). Its entries carry local ids: a placed copy's root takes
 /// the placement's id, and each other part the placement's id combined with its local one, so a copy's parts keep the same ids on
 /// every run. Pattern: Prototype.
 /// </summary>

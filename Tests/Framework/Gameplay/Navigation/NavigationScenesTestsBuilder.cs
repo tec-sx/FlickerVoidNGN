@@ -63,34 +63,34 @@ public sealed class NavigationScenesTestsBuilder
 
     public NavigationScenesTestsBuilder WithTree(string json)
     {
-        Files.Add("Trees/Keeper.fvstates", json);
+        Files.Add("Trees/Keeper.slstates", json);
         return this;
     }
 
     public Game Build()
     {
-        return Build("Scenes/Yard.fvscene");
+        return Build("Scenes/Yard.slscene");
     }
 
     public Game Build(string startScene)
     {
-        if (!Files.Exists("Scenes/Yard.fvscene"))
+        if (!Files.Exists("Scenes/Yard.slscene"))
         {
-            Files.Add("Scenes/Yard.fvscene", YardScene);
+            Files.Add("Scenes/Yard.slscene", YardScene);
         }
 
-        if (!Files.Exists("Trees/Keeper.fvstates"))
+        if (!Files.Exists("Trees/Keeper.slstates"))
         {
-            Files.Add("Trees/Keeper.fvstates", KeeperTree);
+            Files.Add("Trees/Keeper.slstates", KeeperTree);
         }
 
-        Files.Add("Tags.fvtags", Tags);
+        Files.Add("Tags.sltags", Tags);
         GameOptions options = new GameOptions();
         options.Engine.ManualTime = true;
         options.Engine.Workers = 0;
         options.Engine.Log.Outputs = new ILogOutput[] { Output };
         options.Engine.Resources.Sources = new IFileSource[] { Files };
-        options.TagsFile = "Tags.fvtags";
+        options.TagsFile = "Tags.sltags";
         options.StartScene = startScene;
         options.Saves = SavesFolder;
         options.Seed = 7;
@@ -106,7 +106,7 @@ public sealed class NavigationScenesTestsBuilder
     public static void StartKeeper(Game game)
     {
         Entity keeper = Find(game, Keeper);
-        game.Behaviour.Add(keeper, game.Behaviour.LoadTree("Trees/Keeper.fvstates"));
+        game.Behaviour.Add(keeper, game.Behaviour.LoadTree("Trees/Keeper.slstates"));
     }
 
     /// <summary>Every line logged, one after another.</summary>

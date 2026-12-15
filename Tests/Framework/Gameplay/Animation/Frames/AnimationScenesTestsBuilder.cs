@@ -25,7 +25,7 @@ public sealed class AnimationScenesTestsBuilder
         {
           "entities": [
             { "id": "0000000000000001", "name": "Hero", "transform": { "position": [0, 0, 0] },
-              "animator": { "model": "Body.glb", "skeleton": "Body.fvskeleton", "setup": "Hero.fvanim", "plays": { "FullBody": "Idle.fvclip" }, "parameters": { "Mood": 0.5 } } },
+              "animator": { "model": "Body.glb", "skeleton": "Body.slskeleton", "setup": "Hero.slanim", "plays": { "FullBody": "Idle.slclip" }, "parameters": { "Mood": 0.5 } } },
             { "id": "0000000000000002", "name": "Lantern", "transform": { "position": [0, 0, 0] },
               "socket": { "joint": "hand_l", "carrier": "0000000000000001", "offset": [0, -0.1, 0], "rotation": [0, 0, 0, 1] } },
             { "id": "0000000000000003", "name": "Door", "transform": { "position": [1, 0, 0] }, "tags": [ "Interactable.Door" ],
@@ -54,7 +54,7 @@ public sealed class AnimationScenesTestsBuilder
         "Use.Door": {
           "bindings": [ { "name": "Actor", "source": "player" }, { "name": "Door", "source": "target", "accepts": "Interactable.Door" } ],
           "lanes": [
-            { "binding": "Actor", "kind": "play", "scope": "FullBody", "clips": [ { "type": "play", "plays": "Open.fvclip", "start": 0, "length": 1, "blendIn": 0, "blendOut": 0 } ] },
+            { "binding": "Actor", "kind": "play", "scope": "FullBody", "clips": [ { "type": "play", "plays": "Open.slclip", "start": 0, "length": 1, "blendIn": 0, "blendOut": 0 } ] },
             { "binding": "Actor", "kind": "events", "events": [ { "name": "Use", "time": 0.5 } ] }
           ]
         }
@@ -78,45 +78,45 @@ public sealed class AnimationScenesTestsBuilder
 
     public AnimationScenesTestsBuilder WithTree(string json)
     {
-        Files.Add("Trees/Hero.fvstates", json);
+        Files.Add("Trees/Hero.slstates", json);
         return this;
     }
 
     public Game Build()
     {
-        return Build("Scenes/Room.fvscene");
+        return Build("Scenes/Room.slscene");
     }
 
     public Game Build(string startScene)
     {
-        if (!Files.Exists("Scenes/Room.fvscene"))
+        if (!Files.Exists("Scenes/Room.slscene"))
         {
-            Files.Add("Scenes/Room.fvscene", RoomScene);
+            Files.Add("Scenes/Room.slscene", RoomScene);
         }
 
-        if (!Files.Exists("Trees/Hero.fvstates"))
+        if (!Files.Exists("Trees/Hero.slstates"))
         {
-            Files.Add("Trees/Hero.fvstates", HeroTree);
+            Files.Add("Trees/Hero.slstates", HeroTree);
         }
 
-        Files.Add("Tags.fvtags", Tags);
+        Files.Add("Tags.sltags", Tags);
         Files.Add(Rig.GetPath(AnimationManagerTestsBuilder.Body), RigBytes());
         Files.Add(AnimationManagerTestsBuilder.BodySkeleton, AnimationManagerTestsBuilder.BodySkeletonJson());
         string timelines = ",\n  \"timelines\": { " + UseDoor + " }";
-        Files.Add("Hero.fvanim", AnimationManagerTestsBuilder.LayeredSetupJson(AnimationManagerTestsBuilder.BodySkeleton, timelines));
+        Files.Add("Hero.slanim", AnimationManagerTestsBuilder.LayeredSetupJson(AnimationManagerTestsBuilder.BodySkeleton, timelines));
         ClipOptions once = new ClipOptions();
         once.RootMotion = RootMotionMode.None;
         once.Loop = false;
         Clip idle = new ClipCompressorTestsBuilder().WithFrames(31).WithHeld("spine", Vector3.UnitX, 0.1f).Build();
         Clip open = new ClipCompressorTestsBuilder().WithFrames(31).WithSwing("arm_l", Vector3.UnitY, 0.5f, 1).WithOptions(once).Build();
-        Files.Add("Idle.fvclip" + AnimationLibrary.BuiltClipSuffix, ClipBytes(idle));
-        Files.Add("Open.fvclip" + AnimationLibrary.BuiltClipSuffix, ClipBytes(open));
+        Files.Add("Idle.slclip" + AnimationLibrary.BuiltClipSuffix, ClipBytes(idle));
+        Files.Add("Open.slclip" + AnimationLibrary.BuiltClipSuffix, ClipBytes(open));
         GameOptions options = new GameOptions();
         options.Engine.ManualTime = true;
         options.Engine.Workers = 0;
         options.Engine.Log.Outputs = new ILogOutput[] { Output };
         options.Engine.Resources.Sources = new IFileSource[] { Files };
-        options.TagsFile = "Tags.fvtags";
+        options.TagsFile = "Tags.sltags";
         options.StartScene = startScene;
         options.Saves = SavesFolder;
         options.Seed = 7;
@@ -133,7 +133,7 @@ public sealed class AnimationScenesTestsBuilder
     {
         Entity hero = Find(game, Hero);
         Entity door = Find(game, Door);
-        StateTree tree = game.Behaviour.LoadTree("Trees/Hero.fvstates");
+        StateTree tree = game.Behaviour.LoadTree("Trees/Hero.slstates");
         Tag key = game.Tags.Get("Hero.Door");
         game.Behaviour.Add(hero, tree);
         game.Behaviour.SetValue(hero, key, BehaviourValue.From(door));

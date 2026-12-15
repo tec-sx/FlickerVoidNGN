@@ -65,8 +65,8 @@ public sealed class SceneManager
         _context = new SceneContext(resources, tags, names, log);
         SceneFileLoader sceneLoader = new SceneFileLoader();
         EntityTemplateLoader templateLoader = new EntityTemplateLoader();
-        resources.Register(ResourceType.Binary<SceneFile>("scene", sceneLoader, new string[] { ".fvscene" }));
-        resources.Register(ResourceType.Binary<EntityTemplate>("template", templateLoader, new string[] { ".fventity" }));
+        resources.Register(ResourceType.Binary<SceneFile>("scene", sceneLoader, new string[] { ".slscene" }));
+        resources.Register(ResourceType.Binary<EntityTemplate>("template", templateLoader, new string[] { ".slentity" }));
     }
 
     /// <summary>The loaded scenes, the main one first.</summary>

@@ -13,12 +13,12 @@ namespace Straylight.Framework.Gameplay.Animation.Tests.Frames;
 public sealed class AnimationManagerProceduralTests : IDisposable
 {
     private const string Body = AnimationManagerTestsBuilder.Body;
-    private const string Hero = "Hero.fvcharacter";
-    private const string Layered = "Layered.fvanim";
-    private const string Standing = "Standing.fvanim";
+    private const string Hero = "Hero.slcharacter";
+    private const string Layered = "Layered.slanim";
+    private const string Standing = "Standing.slanim";
     private const string StandingSetup = """
         {
-          "skeleton": "Body.fvskeleton",
+          "skeleton": "Body.slskeleton",
           "scopes": ["FullBody"],
           "nodes": [ { "type": "scope", "id": "full", "scope": "FullBody" }, { "type": "feet", "id": "feet" }, { "type": "output", "id": "output" } ],
           "links": [ { "from": "full", "to": "feet", "input": "Pose" }, { "from": "feet", "to": "output", "input": "Pose" } ]

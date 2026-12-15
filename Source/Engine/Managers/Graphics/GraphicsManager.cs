@@ -125,7 +125,7 @@ public sealed class GraphicsManager : IDisposable
         Materials = new MaterialTable(Device, resources, Textures, Shaders, log);
         Meshes = new MeshTable(Device, resources, memory, Textures, log);
         IrradianceProbesLoader probes = new IrradianceProbesLoader(resources, memory);
-        string[] probeExtensions = new string[] { ".fvprobes" };
+        string[] probeExtensions = new string[] { ".slprobes" };
         ResourceType<IrradianceProbes> probeKind = ResourceType.Binary("Irradiance probes", probes, probeExtensions);
         resources.Register(probeKind);
     }

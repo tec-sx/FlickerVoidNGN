@@ -36,7 +36,7 @@ public class FlowManagerTests
     {
         using FlowManagerTestsBuilder builder = NewBuilder();
         FlowManager flow = builder.Build();
-        FlowGraph graph = flow.Load("Quests/Cellar.fvflow");
+        FlowGraph graph = flow.Load("Quests/Cellar.slflow");
 
         FlowRun run = flow.Start(graph, builder.Context());
         bool givenBeforeTheUpdate = builder.Facts.GetBool(builder.Tags.Get("Quest.Cellar.Given"));
@@ -64,7 +64,7 @@ public class FlowManagerTests
     {
         using FlowManagerTestsBuilder builder = NewBuilder();
         FlowManager flow = builder.Build();
-        FlowGraph graph = flow.Load("Quests/Cellar.fvflow");
+        FlowGraph graph = flow.Load("Quests/Cellar.slflow");
         builder.Facts.Set(builder.Tags.Get("Status.Drunk"), FactValue.From(true));
         builder.Facts.Set(builder.Tags.Get("Found.CellarKey"), FactValue.From(true));
 
@@ -83,9 +83,9 @@ public class FlowManagerTests
             { "nodes": [ { "type": "start", "id": "start" }, { "type": "watch", "id": "watch" } ],
               "links": [ { "from": "start", "to": "watch" } ] }
             """;
-        using FlowManagerTestsBuilder builder = NewBuilder().WithFile("Watch.fvflow", graphText);
+        using FlowManagerTestsBuilder builder = NewBuilder().WithFile("Watch.slflow", graphText);
         FlowManager flow = builder.Build();
-        FlowGraph graph = flow.Load("Watch.fvflow");
+        FlowGraph graph = flow.Load("Watch.slflow");
         flow.Start(graph, builder.Context());
 
         builder.Step(flow, 0.1f);
@@ -113,9 +113,9 @@ public class FlowManagerTests
               "links": [ { "from": "start", "to": "ask" }, { "from": "ask", "output": "first", "to": "first" },
                          { "from": "ask", "output": "second", "to": "second" } ] }
             """;
-        using FlowManagerTestsBuilder builder = NewBuilder().WithFile("Ask.fvflow", graphText);
+        using FlowManagerTestsBuilder builder = NewBuilder().WithFile("Ask.slflow", graphText);
         FlowManager flow = builder.Build();
-        FlowGraph graph = flow.Load("Ask.fvflow");
+        FlowGraph graph = flow.Load("Ask.slflow");
         FlowRun run = flow.Start(graph, builder.Context());
         builder.Step(flow, 0.1f);
         builder.Step(flow, 0.1f);
@@ -136,9 +136,9 @@ public class FlowManagerTests
             { "nodes": [ { "type": "start", "id": "start" }, { "type": "choice", "id": "a" }, { "type": "choice", "id": "b" } ],
               "links": [ { "from": "start", "to": "a" }, { "from": "start", "to": "b" } ] }
             """;
-        using FlowManagerTestsBuilder builder = NewBuilder().WithFile("Both.fvflow", graphText);
+        using FlowManagerTestsBuilder builder = NewBuilder().WithFile("Both.slflow", graphText);
         FlowManager flow = builder.Build();
-        FlowGraph graph = flow.Load("Both.fvflow");
+        FlowGraph graph = flow.Load("Both.slflow");
         FlowRun run = flow.Start(graph, builder.Context());
         builder.Step(flow, 0.1f);
         bool bothLive = run.IsLive(graph.Find("a")) && run.IsLive(graph.Find("b"));
@@ -159,15 +159,15 @@ public class FlowManagerTests
                          { "type": "applyEffects", "id": "again", "effects": [ { "type": "addFact", "fact": "Money.Gold", "amount": 1 } ] } ],
               "links": [ { "from": "start", "to": "again" }, { "from": "again", "to": "again" } ] }
             """;
-        using FlowManagerTestsBuilder builder = NewBuilder().WithFile("Loop.fvflow", graphText);
+        using FlowManagerTestsBuilder builder = NewBuilder().WithFile("Loop.slflow", graphText);
         builder.Tags.Declare("Money.Gold");
         FlowManager flow = builder.Build();
-        FlowGraph graph = flow.Load("Loop.fvflow");
+        FlowGraph graph = flow.Load("Loop.slflow");
         flow.Start(graph, builder.Context());
 
         builder.Step(flow, 0.1f);
 
-        builder.CountWarnings("Loop.fvflow").Should().Be(1);
+        builder.CountWarnings("Loop.slflow").Should().Be(1);
         builder.Facts.GetInt(builder.Tags.Get("Money.Gold")).Should().BeLessThan(2000);
     }
 
@@ -175,10 +175,10 @@ public class FlowManagerTests
     public void AGraphWithANodeNobodyDeclaredIsNotLoaded()
     {
         string graphText = """{ "nodes": [ { "type": "start", "id": "start" }, { "type": "dance", "id": "dance" } ], "links": [] }""";
-        using FlowManagerTestsBuilder builder = NewBuilder().WithFile("Dance.fvflow", graphText);
+        using FlowManagerTestsBuilder builder = NewBuilder().WithFile("Dance.slflow", graphText);
         FlowManager flow = builder.Build();
 
-        Action load = () => flow.Load("Dance.fvflow");
+        Action load = () => flow.Load("Dance.slflow");
 
         load.Should().Throw<ResourceException>().WithMessage("*dance*");
     }
@@ -188,7 +188,7 @@ public class FlowManagerTests
     {
         using FlowManagerTestsBuilder builder = NewBuilder();
         FlowManager flow = builder.Build();
-        FlowGraph graph = flow.Load("Quests/Cellar.fvflow");
+        FlowGraph graph = flow.Load("Quests/Cellar.slflow");
         Entity innkeeper = builder.Entities.Create();
         builder.Names.Set(innkeeper, new EntityId(0xa5), "Innkeeper");
         RuleContext context = new RuleContext(innkeeper, Entity.None, builder.Facts, builder.EntityTags, builder.Entities);
@@ -215,7 +215,7 @@ public class FlowManagerTests
 
     private static FlowManagerTestsBuilder NewBuilder()
     {
-        FlowManagerTestsBuilder builder = new FlowManagerTestsBuilder().WithFile("Quests/Cellar.fvflow", Quest);
+        FlowManagerTestsBuilder builder = new FlowManagerTestsBuilder().WithFile("Quests/Cellar.slflow", Quest);
         builder.Tags.Declare("Quest.Cellar.Given");
         builder.Tags.Declare("Quest.Cellar.Sober");
         builder.Tags.Declare("Found.CellarKey");

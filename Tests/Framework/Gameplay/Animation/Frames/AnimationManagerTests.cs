@@ -16,10 +16,10 @@ public sealed class AnimationManagerTests : IDisposable
 {
     private const string Slider = AnimationManagerTestsBuilder.Slider;
     private const string Body = AnimationManagerTestsBuilder.Body;
-    private const string Wave = "Wave.fvclip";
-    private const string Walk = "Walk.fvclip";
-    private const string Run = "Run.fvclip";
-    private const string Move = "Move.fvblend";
+    private const string Wave = "Wave.slclip";
+    private const string Walk = "Walk.slclip";
+    private const string Run = "Run.slclip";
+    private const string Move = "Move.slblend";
 
     private static readonly Vector3 Tip = new Vector3(0, 2, 0);
     private static readonly Vector3 LeftHand = new Vector3(0.7f, 1.5f, 0);
@@ -221,13 +221,13 @@ public sealed class AnimationManagerTests : IDisposable
     [InlineData(true)]
     public void WeighsTheModelsMorphsByTheCurvesOfTheClipsItsSetupPlays(bool onSkeleton)
     {
-        AnimatorDescription description = Plays("Face.glb", "Smile.fvclip");
+        AnimatorDescription description = Plays("Face.glb", "Smile.slclip");
         if (onSkeleton)
         {
             description.Skeleton = AnimationManagerTestsBuilder.BodySkeleton;
         }
 
-        _builder.WithRig("Face.glb", AnimationManagerTestsBuilder.BodyRig(1, "Blink", "Smile")).WithClip("Smile.fvclip", static clip => clip.WithFrames(31).WithCurve("Smile", static time => time));
+        _builder.WithRig("Face.glb", AnimationManagerTestsBuilder.BodyRig(1, "Blink", "Smile")).WithClip("Smile.slclip", static clip => clip.WithFrames(31).WithCurve("Smile", static time => time));
         AnimationManager animation = _builder.Build();
         Entity hero = _builder.Character(description);
 
@@ -541,11 +541,11 @@ public sealed class AnimationManagerTests : IDisposable
     {
         Func<ClipCompressorTestsBuilder, ClipCompressorTestsBuilder> travelling = static clip => clip.WithFrames(31).WithRootTravel(new Vector3(0, 0, 1.5f)).WithSwing("arm_l", Vector3.UnitZ, 1, 1);
         Func<ClipCompressorTestsBuilder, ClipCompressorTestsBuilder> waving = static clip => clip.WithFrames(31).WithSwing("arm_r", Vector3.UnitZ, 1, 1);
-        _builder.WithClip(Walk, travelling).WithClip(Wave, waving).WithFile("Body.fvanim", AnimationManagerTestsBuilder.LayeredSetupJson());
+        _builder.WithClip(Walk, travelling).WithClip(Wave, waving).WithFile("Body.slanim", AnimationManagerTestsBuilder.LayeredSetupJson());
         _builder.Build();
         AnimatorDescription description = new AnimatorDescription();
         description.Model = Body;
-        description.Setup = "Body.fvanim";
+        description.Setup = "Body.slanim";
         description.Plays[AnimatorDescription.FullBody] = Walk;
         description.Plays["UpperBody"] = Wave;
         Entity hero = _builder.Character(description);
@@ -578,11 +578,11 @@ public sealed class AnimationManagerTests : IDisposable
     public void PosesAModelOnTheSkeletonItsRigNamesWhenItsAnimatorAndSetupNameNone()
     {
         Rig named = AnimationManagerTestsBuilder.BodyRig().WithSkeleton(AnimationManagerTestsBuilder.BodySkeleton);
-        _builder.WithRig("Named.glb", named).WithFile("Layered.fvanim", AnimationManagerTestsBuilder.LayeredSetupJson(""));
+        _builder.WithRig("Named.glb", named).WithFile("Layered.slanim", AnimationManagerTestsBuilder.LayeredSetupJson(""));
         AnimationManager animation = _builder.Build();
         AnimatorDescription description = new AnimatorDescription();
         description.Model = "Named.glb";
-        description.Setup = "Layered.fvanim";
+        description.Setup = "Layered.slanim";
         Entity hero = _builder.Character(description);
 
         _builder.Frame(0.1f);
@@ -596,7 +596,7 @@ public sealed class AnimationManagerTests : IDisposable
         _builder.WithClip(Wave, Waving);
         AnimationManager animation = _builder.Build();
         AnimatorDescription description = Plays(Body, Wave);
-        description.Setup = "Missing.fvanim";
+        description.Setup = "Missing.slanim";
         Entity hero = _builder.Character(description);
 
         _builder.Frame(0.1f);
@@ -643,7 +643,7 @@ public sealed class AnimationManagerTests : IDisposable
     }
 
     private const string MoveSpace = """
-        { "axes": [{ "name": "Speed", "measure": "speed" }], "examples": [{ "clip": "Walk.fvclip" }, { "clip": "Run.fvclip" }] }
+        { "axes": [{ "name": "Speed", "measure": "speed" }], "examples": [{ "clip": "Walk.slclip" }, { "clip": "Run.slclip" }] }
         """;
 
     /// <summary>The walk, the run and a blend space between them by speed.</summary>

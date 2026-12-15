@@ -16,11 +16,11 @@ namespace Straylight.Samples.Courtyard;
 /// </summary>
 public static class KeeperBody
 {
-    public const string SkeletonPath = "Characters/Keeper.fvskeleton";
+    public const string SkeletonPath = "Characters/Keeper.slskeleton";
     public const string Model = "Models/Keeper.glb";
-    public const string Idle = "Clips/Idle.fvclip";
-    public const string Walk = "Clips/Walk.fvclip";
-    public const string Bow = "Clips/Bow.fvclip";
+    public const string Idle = "Clips/Idle.slclip";
+    public const string Walk = "Clips/Walk.slclip";
+    public const string Bow = "Clips/Bow.slclip";
     public const string StepEvent = "Step";
 
     private const float FrameRate = 30;

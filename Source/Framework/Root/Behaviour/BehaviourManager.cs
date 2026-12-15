@@ -20,7 +20,7 @@ namespace Straylight.Framework.Behaviour;
 /// </summary>
 public sealed class BehaviourManager
 {
-    public const string Extension = ".fvstates";
+    public const string Extension = ".slstates";
 
     /// <summary>Turns a frame when nobody says otherwise.</summary>
     public const int DefaultDecisionsPerFrame = 256;

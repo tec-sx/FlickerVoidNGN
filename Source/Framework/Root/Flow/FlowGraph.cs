@@ -6,7 +6,7 @@ using System.Text.Json;
 namespace Straylight.Framework.Flow;
 
 /// <summary>
-/// A graph as read from its file (<c>.fvflow</c>): nodes, each with an id and a type, and links from a node's output to a node.
+/// A graph as read from its file (<c>.slflow</c>): nodes, each with an id and a type, and links from a node's output to a node.
 /// The links are kept sorted by the node they leave, so following an output is a short walk. Read once, run by many.
 /// </summary>
 public sealed class FlowGraph

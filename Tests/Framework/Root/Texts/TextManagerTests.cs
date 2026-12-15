@@ -22,7 +22,7 @@ public class TextManagerTests
     [Fact]
     public void ShowsTheChosenLanguagesWords()
     {
-        using TextManagerTestsBuilder builder = new TextManagerTestsBuilder().WithFile("Localization/Polish.fvstrings", Polish);
+        using TextManagerTestsBuilder builder = new TextManagerTestsBuilder().WithFile("Localization/Polish.slstrings", Polish);
         TextManager texts = builder.Build();
         texts.LoadTables("Localization");
         LocalizedText ale = new LocalizedText("Item.Ale.Name", "Ale", null);
@@ -41,8 +41,8 @@ public class TextManagerTests
     public void TablesOfOneLanguageAddUp()
     {
         using TextManagerTestsBuilder builder = new TextManagerTestsBuilder()
-            .WithFile("Localization/A.fvstrings", Polish)
-            .WithFile("Localization/B.fvstrings", MorePolish)
+            .WithFile("Localization/A.slstrings", Polish)
+            .WithFile("Localization/B.slstrings", MorePolish)
             .WithFile("Localization/Readme.txt", "words");
         builder.Resources.Configuration.Add(ConfigVariable.CreateText(TextManager.CultureVariable, "Language", "pl"));
         TextManager texts = builder.Build();

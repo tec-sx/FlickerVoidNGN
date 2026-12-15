@@ -7,13 +7,13 @@ using Straylight.Framework.Gameplay.Animation.Clips;
 namespace Straylight.Framework.Gameplay.Animation.BlendSpaces;
 
 /// <summary>
-/// A blend space file (<c>.fvblend</c>): one to three axes, the examples placed on them, and optionally the faces between the
+/// A blend space file (<c>.slblend</c>): one to three axes, the examples placed on them, and optionally the faces between the
 /// examples, each listing one example more than there are axes; without faces the examples are joined by Delaunay's. Its grid,
 /// sync, phases and root motion say how it weighs and plays. Built into a <see cref="BlendSpace"/> by <see cref="BlendSpace.Build"/>.
 /// </summary>
 public sealed class BlendSpaceFile : IAnimationData
 {
-    public const string Extension = ".fvblend";
+    public const string Extension = ".slblend";
 
     /// <summary>The phases measured from the clips' foot plants rather than their events.</summary>
     public const string Footsteps = "Footsteps";

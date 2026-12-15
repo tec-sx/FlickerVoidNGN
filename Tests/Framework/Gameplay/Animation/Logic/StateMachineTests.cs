@@ -72,7 +72,7 @@ public sealed class StateMachineTests
     {
         const string Json = """
             {
-              "skeleton": "Body.fvskeleton",
+              "skeleton": "Body.slskeleton",
               "scopes": ["FullBody"],
               "nodes": [
                 { "type": "scope", "id": "body", "scope": "FullBody" },
@@ -85,7 +85,7 @@ public sealed class StateMachineTests
               "machines": {
                 "Locomotion": {
                   "scope": "FullBody",
-                  "states": { "Idle": {}, "Move": { "blendIn": 0.3 }, "Wave": { "plays": "Wave.fvclip", "whenBusy": "queue" } },
+                  "states": { "Idle": {}, "Move": { "blendIn": 0.3 }, "Wave": { "plays": "Wave.slclip", "whenBusy": "queue" } },
                   "transitions": [
                     { "from": "Idle", "to": "Move", "conditions": [{ "type": "parameter", "parameter": "Gait", "compare": "greater", "value": 0.1 }], "heldFor": 0.1, "curve": "linear", "sync": "phase" },
                     { "to": "Wave", "conditions": [{ "type": "animationTag", "tag": "Gesture.Wave" }, { "type": "fact", "fact": "Hero.Awake" }], "priority": 2 },

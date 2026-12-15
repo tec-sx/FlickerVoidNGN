@@ -33,7 +33,7 @@ public sealed class RenderManagerTestsBuilder : IDisposable
         """;
 
     public const string ArmModel = "Models/Arm.glb";
-    public const string ArmSkeleton = "Models/Arm.fvskeleton";
+    public const string ArmSkeleton = "Models/Arm.slskeleton";
 
     private readonly List<string> _scenes = new List<string>();
     private bool _graphics = true;
@@ -91,7 +91,7 @@ public sealed class RenderManagerTestsBuilder : IDisposable
 
     public Game Build()
     {
-        Files.Add("Tags.fvtags", Tags);
+        Files.Add("Tags.sltags", Tags);
         ArmFiles.Add(Files);
         string content = Path.Combine(AppContext.BaseDirectory, "Content");
         GameOptions options = new GameOptions();
@@ -108,7 +108,7 @@ public sealed class RenderManagerTestsBuilder : IDisposable
         }
 
         options.MainView = new RenderViewDescription(Size, Size, RenderLayers.World);
-        options.TagsFile = "Tags.fvtags";
+        options.TagsFile = "Tags.sltags";
         options.Saves = SavesFolder;
         options.Seed = 3;
         if (_scenes.Count > 0)

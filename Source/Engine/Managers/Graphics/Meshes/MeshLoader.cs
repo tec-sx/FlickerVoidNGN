@@ -5,7 +5,7 @@ using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Engine.Managers.Graphics.Meshes;
 
-/// <summary>Reads <c>.fvmodel</c> files for the Resource Manager straight into the mesh table, so a mesh is on the GPU once it is loaded.</summary>
+/// <summary>Reads <c>.slmodel</c> files for the Resource Manager straight into the mesh table, so a mesh is on the GPU once it is loaded.</summary>
 internal sealed class MeshLoader : IResourceLoader<Mesh>
 {
     private readonly MeshTable _table;

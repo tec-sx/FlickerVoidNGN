@@ -54,23 +54,23 @@ public sealed class PhysicsScenesTestsBuilder
     /// <summary>The game with the yard loaded, or with the scene given instead.</summary>
     public Game Build()
     {
-        return Build("Scenes/Yard.fvscene");
+        return Build("Scenes/Yard.slscene");
     }
 
     public Game Build(string startScene)
     {
-        if (!Files.Exists("Scenes/Yard.fvscene"))
+        if (!Files.Exists("Scenes/Yard.slscene"))
         {
-            Files.Add("Scenes/Yard.fvscene", YardScene);
+            Files.Add("Scenes/Yard.slscene", YardScene);
         }
 
-        Files.Add("Tags.fvtags", Tags);
+        Files.Add("Tags.sltags", Tags);
         GameOptions options = new GameOptions();
         options.Engine.ManualTime = true;
         options.Engine.Workers = 0;
         options.Engine.Log.Outputs = new ILogOutput[] { Output };
         options.Engine.Resources.Sources = new IFileSource[] { Files };
-        options.TagsFile = "Tags.fvtags";
+        options.TagsFile = "Tags.sltags";
         options.StartScene = startScene;
         options.StartPlaying = _playing;
         options.Saves = SavesFolder;

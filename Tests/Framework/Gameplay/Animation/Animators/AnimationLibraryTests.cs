@@ -8,7 +8,7 @@ namespace Straylight.Framework.Gameplay.Animation.Tests.Animators;
 
 public sealed class AnimationLibraryTests : IDisposable
 {
-    private const string Walk = "Animations/Walk.fvclip";
+    private const string Walk = "Animations/Walk.slclip";
 
     private readonly AnimationManagerTestsBuilder _builder = new AnimationManagerTestsBuilder();
 
@@ -24,8 +24,8 @@ public sealed class AnimationLibraryTests : IDisposable
         AnimationLibrary library = _builder.Build().Library;
         Clip? read = library.FindClip(Walk);
 
-        Changed("Animations/Move.fvblend");
-        Changed("Animations/Hero.fvanim");
+        Changed("Animations/Move.slblend");
+        Changed("Animations/Hero.slanim");
         Clip? kept = library.FindClip(Walk);
         int version = library.Version;
         Changed(Walk + AnimationLibrary.BuiltClipSuffix);

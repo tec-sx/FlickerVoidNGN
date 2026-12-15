@@ -18,22 +18,22 @@ public sealed class AnimatorDescription
     /// <summary>The parameter measured motion sets to the degrees from straight ahead it goes.</summary>
     public const string DirectionParameter = "Direction";
 
-    /// <summary>The character file (<c>.fvcharacter</c>); empty for a character of a setup and model alone.</summary>
+    /// <summary>The character file (<c>.slcharacter</c>); empty for a character of a setup and model alone.</summary>
     public string Character = "";
 
-    /// <summary>The setup (<c>.fvanim</c>); empty takes the character file's, else plays the <see cref="FullBody"/> scope alone.</summary>
+    /// <summary>The setup (<c>.slanim</c>); empty takes the character file's, else plays the <see cref="FullBody"/> scope alone.</summary>
     public string Setup = "";
 
-    /// <summary>The skeleton (<c>.fvskeleton</c>); empty takes the character file's, else the setup's, else the model's rig's, else the rig itself.</summary>
+    /// <summary>The skeleton (<c>.slskeleton</c>); empty takes the character file's, else the setup's, else the model's rig's, else the rig itself.</summary>
     public string Skeleton = "";
 
-    /// <summary>The model whose rig (<c>.fvrig</c>) is skinned; empty takes the character file's body.</summary>
+    /// <summary>The model whose rig (<c>.slrig</c>) is skinned; empty takes the character file's body.</summary>
     public string Model = "";
 
     /// <summary>What plays in each scope no machine plays into, by the scope's name: a clip, a model's take (<c>Fox.glb#Walk</c>) or a blend space.</summary>
     public Dictionary<string, string> Plays = new Dictionary<string, string>();
 
-    /// <summary>The motion maps (<c>.fvmotions</c>) pushed over the character file's, the top first.</summary>
+    /// <summary>The motion maps (<c>.slmotions</c>) pushed over the character file's, the top first.</summary>
     public List<string> Motions = new List<string>();
 
     /// <summary>The seconds a scope cross-fades over when what plays in it changes.</summary>

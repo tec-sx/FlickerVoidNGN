@@ -18,7 +18,7 @@ public interface IFileSource
     /// <summary>Throws <see cref="FileNotFoundException"/> when the file is not here.</summary>
     Stream OpenRead(string path);
 
-    /// <summary>Adds the paths of the files under the folder, in its subfolders too, that match the pattern, such as "*.fvmood".</summary>
+    /// <summary>Adds the paths of the files under the folder, in its subfolders too, that match the pattern, such as "*.slmood".</summary>
     void List(string folder, string pattern, List<string> paths);
 
     /// <summary>A new file, or one emptied, in folders made as needed.</summary>

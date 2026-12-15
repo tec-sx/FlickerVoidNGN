@@ -15,12 +15,12 @@ public class SaveManagerTests
         quests.Value = 7;
 
         bool asked = saves.Write("Save1", SaveKindType.Manual);
-        bool writtenAtOnce = builder.Folder.Exists("Save1.fvsave");
+        bool writtenAtOnce = builder.Folder.Exists("Save1.slsave");
         saves.Update();
 
         asked.Should().BeTrue();
         writtenAtOnce.Should().BeFalse();
-        builder.Folder.Exists("Save1.fvsave").Should().BeTrue();
+        builder.Folder.Exists("Save1.slsave").Should().BeTrue();
         saves.Events.Length.Should().Be(1);
         saves.Events[0].Type.Should().Be(SaveEventType.Written);
         saves.Events[0].Slot.Should().Be("Save1");
@@ -102,7 +102,7 @@ public class SaveManagerTests
     public void AMissingOrBrokenSaveIsAProblem()
     {
         using SaveManagerTestsBuilder builder = new SaveManagerTestsBuilder();
-        builder.Folder.Add("Broken.fvsave", "not a save");
+        builder.Folder.Add("Broken.slsave", "not a save");
         SaveManager saves = builder.Build();
 
         bool missing = saves.Load("Nothing", out string missingProblem);
@@ -120,7 +120,7 @@ public class SaveManagerTests
         using SaveManagerTestsBuilder builder = new SaveManagerTestsBuilder();
         SaveManager saves = builder.Build();
         saves.About = "The cellar key";
-        saves.Scene = "Scenes/Inn.fvscene";
+        saves.Scene = "Scenes/Inn.slscene";
         saves.PlaySeconds = 60;
         saves.Write("Save1", SaveKindType.Manual);
         saves.Update();
@@ -139,7 +139,7 @@ public class SaveManagerTests
         list[0].About.Should().Be("Upstairs");
         list[0].PlaySeconds.Should().Be(90);
         list[1].Slot.Should().Be("Save1");
-        list[1].Scene.Should().Be("Scenes/Inn.fvscene");
+        list[1].Scene.Should().Be("Scenes/Inn.slscene");
         list[1].Written.Should().BeBefore(list[0].Written);
     }
 
@@ -173,7 +173,7 @@ public class SaveManagerTests
 
         saves.Delete("Save1");
 
-        builder.Folder.Exists("Save1.fvsave").Should().BeFalse();
+        builder.Folder.Exists("Save1.slsave").Should().BeFalse();
         saves.List(new SaveInfo[2]).Should().Be(0);
     }
 

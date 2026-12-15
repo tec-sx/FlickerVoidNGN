@@ -35,7 +35,7 @@ public sealed class AnimationManagerTestsBuilder : IDisposable
 
     public const string Body = "Body.glb";
 
-    public const string BodySkeleton = "Body.fvskeleton";
+    public const string BodySkeleton = "Body.slskeleton";
 
     private const string AnimatorKindName = "animator";
 
@@ -130,7 +130,7 @@ public sealed class AnimationManagerTestsBuilder : IDisposable
         return this;
     }
 
-    /// <summary>Writes the clip where the content build puts a built <c>.fvclip</c>, beside it with <c>.bin</c> added.</summary>
+    /// <summary>Writes the clip where the content build puts a built <c>.slclip</c>, beside it with <c>.bin</c> added.</summary>
     public AnimationManagerTestsBuilder WithClip(string path, Clip clip)
     {
         using MemoryStream stream = new MemoryStream();

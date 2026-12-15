@@ -10,8 +10,8 @@ namespace Straylight.Framework.Gameplay.Animation.Tests.Procedural;
 
 public sealed class WarpNodeTests
 {
-    private const string Sit = "Sit.fvclip";
-    private const string Grab = "Grab.fvclip";
+    private const string Sit = "Sit.slclip";
+    private const string Grab = "Grab.slclip";
 
     [Fact]
     public void BringsTheRootOntoTheTargetWhenTheWindowCloses()

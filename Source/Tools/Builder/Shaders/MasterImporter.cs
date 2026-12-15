@@ -10,7 +10,7 @@ using FlickerVoid.Tools.ShaderCompiler;
 namespace FlickerVoid.Tools.Builder.Shaders;
 
 /// <summary>
-/// Builds <c>Name.fvmaster</c> master materials: copies the file, which the renderer reads for the master's parameters, and
+/// Builds <c>Name.slmaster</c> master materials: copies the file, which the renderer reads for the master's parameters, and
 /// compiles the geometry pass of <c>Name.hlsl</c>'s <c>SurfaceOf</c> (<see cref="MasterCode"/>) into
 /// <c>Name.GeometryMain.spv</c>, its includes found beside it and then among the engine's rendering shaders.
 /// </summary>
@@ -18,9 +18,9 @@ public sealed class MasterImporter(IShaderCompiler compiler, string engineShader
 {
     public string Name => "Master";
 
-    public int Version => 3;
+    public int Version => 4;
 
-    public IReadOnlyList<string> Extensions { get; } = [MasterFile.Extension];
+    public IReadOnlyList<string> Extensions { get; } = [ContentFiles.Master];
 
     /// <summary>The engine's rendering shaders the builder was built beside, which masters include.</summary>
     public static string EngineShaders
@@ -38,8 +38,8 @@ public sealed class MasterImporter(IShaderCompiler compiler, string engineShader
         byte[] json = File.ReadAllBytes(context.SourceFullPath);
         MasterFile master = JsonSerializer.Deserialize(json, RenderingJsonContext.Default.MasterFile)
             ?? throw new InvalidDataException($"{context.SourcePath} is empty.");
-        string name = context.SourcePath[..^MasterFile.Extension.Length];
-        string hlslPath = context.SourceFullPath[..^MasterFile.Extension.Length] + ".hlsl";
+        string name = context.SourcePath[..^ContentFiles.Master.Length];
+        string hlslPath = context.SourceFullPath[..^ContentFiles.Master.Length] + ".hlsl";
         if (!File.Exists(hlslPath))
         {
             throw new InvalidDataException($"{context.SourcePath} has no {Path.GetFileName(hlslPath)} beside it.");
@@ -79,7 +79,7 @@ public sealed class MasterImporter(IShaderCompiler compiler, string engineShader
     /// <summary>Where a master's parameters start in a material's buffer: after the scene shader's and the shading model's.</summary>
     private int GetSceneParametersSize(AssetImportContext context)
     {
-        string scenePath = Path.Combine(engineShaders, "Scene.fvshader");
+        string scenePath = Path.Combine(engineShaders, "Scene" + ContentFiles.Shader);
         context.AddEngineDependency(scenePath);
         string json = File.ReadAllText(scenePath);
         ShaderAssetData scene = JsonSerializer.Deserialize(json, BuilderJsonContext.Default.ShaderAssetData)

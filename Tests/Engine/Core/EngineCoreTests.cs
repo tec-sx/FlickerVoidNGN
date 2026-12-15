@@ -94,12 +94,12 @@ public sealed class EngineCoreTests : IDisposable
         List<string> changed = new List<string>();
         engine.Resources.Changed += changed.Add;
 
-        engine.Resources.NotifyChanged("Moods/Dusk.fvmood");
+        engine.Resources.NotifyChanged("Moods/Dusk.slmood");
         int before = changed.Count;
         engine.BeginFrame();
 
         before.Should().Be(0);
-        changed.Should().Equal("Moods/Dusk.fvmood");
+        changed.Should().Equal("Moods/Dusk.slmood");
         engine.EndFrame();
     }
 

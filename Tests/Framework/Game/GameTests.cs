@@ -178,7 +178,7 @@ public class GameTests
     public void TheFrameEndTakesDestroyedEntitiesOutOfEveryTable()
     {
         string tree = """{ "states": [ { "name": "Door.Closed" } ] }""";
-        GameTestsBuilder builder = new GameTestsBuilder().WithStartScene().WithFile("Trees/Door.fvstates", tree);
+        GameTestsBuilder builder = new GameTestsBuilder().WithStartScene().WithFile("Trees/Door.slstates", tree);
         GameTestsBuilder.TestKit kit = new GameTestsBuilder.TestKit("Objects", builder.Calls);
         GameTestsBuilder.MarkerKind markers = new GameTestsBuilder.MarkerKind(builder.Calls);
         kit.OnLoad = game => game.Components.Register(markers);
@@ -186,7 +186,7 @@ public class GameTests
         using Game game = builder.Build();
         Entity door = game.Names.Find(new EntityId(1));
         Entity lamp = game.Names.Find(new EntityId(2));
-        game.Behaviour.Add(door, game.Behaviour.LoadTree("Trees/Door.fvstates"));
+        game.Behaviour.Add(door, game.Behaviour.LoadTree("Trees/Door.slstates"));
         GameTestsBuilder.Step(game, 0.1f);
 
         game.Entities.Destroy(door);
@@ -222,10 +222,10 @@ public class GameTests
         builder.CountSaves(game).Should().Be(1);
         Span<SaveInfo> saves = new SaveInfo[1];
         game.Saves.List(saves);
-        saves[0].Scene.Should().Be("Scenes/Start.fvscene");
+        saves[0].Scene.Should().Be("Scenes/Start.slscene");
         game.Facts.Get(found).AsBool.Should().BeTrue();
         game.Clock.Day.Should().Be(2);
-        game.Scenes.Main!.Path.Should().Be("Scenes/Start.fvscene");
+        game.Scenes.Main!.Path.Should().Be("Scenes/Start.slscene");
     }
 
     [Fact]
@@ -286,15 +286,15 @@ public class GameTests
     public void ArgumentsChooseTheSceneTheFramesAndTheSavesFolder()
     {
         GameOptions defaults = new GameOptions();
-        defaults.StartScene = "Scenes/Title.fvscene";
+        defaults.StartScene = "Scenes/Title.slscene";
 
-        GameOptions options = GameOptions.FromArguments(new string[] { "--scene", "Scenes/Main.fvscene", "--frames", "120", "--saves", "/tmp/saves" }, defaults);
+        GameOptions options = GameOptions.FromArguments(new string[] { "--scene", "Scenes/Main.slscene", "--frames", "120", "--saves", "/tmp/saves" }, defaults);
         GameOptions none = GameOptions.FromArguments(Array.Empty<string>(), defaults);
 
-        options.StartScene.Should().Be("Scenes/Main.fvscene");
+        options.StartScene.Should().Be("Scenes/Main.slscene");
         options.FrameLimit.Should().Be(120);
         options.SavesFolder.Should().Be("/tmp/saves");
-        none.StartScene.Should().Be("Scenes/Title.fvscene");
+        none.StartScene.Should().Be("Scenes/Title.slscene");
         none.FrameLimit.Should().Be(0);
     }
 }

@@ -45,8 +45,8 @@ public static class Program
         defaults.Engine.Workers = 0;
         defaults.Engine.Log.Outputs = new ILogOutput[] { new ConsoleLogOutput() };
         defaults.Engine.Resources.Sources = new IFileSource[] { files, made };
-        defaults.TagsFile = "Tags.fvtags";
-        defaults.StartScene = "Scenes/Courtyard.fvscene";
+        defaults.TagsFile = "Tags.sltags";
+        defaults.StartScene = "Scenes/Courtyard.slscene";
         defaults.Kits = new Kit[] { new CourtyardKit() };
         defaults.FrameLimit = 600;
         defaults.Seed = 1;
@@ -83,7 +83,7 @@ public static class Program
             LookAtCourtyard(game.Graphics.MainView);
         }
 
-        FlowGraph bell = game.Flow.Load("Flows/Bell.fvflow");
+        FlowGraph bell = game.Flow.Load("Flows/Bell.slflow");
         game.Flow.Start(bell, game.Flow.CreateContext(Entity.None, Entity.None));
         TimeSpan step = TimeSpan.FromSeconds(1.0 / 60);
         int frame = 0;

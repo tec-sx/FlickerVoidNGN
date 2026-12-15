@@ -35,12 +35,12 @@ public sealed class ModelImporterTests : IDisposable
         BuildReport report = _files.BuildAll(builder);
 
         report.Failed.Should().BeEmpty();
-        ModelData model = _files.ReadOutput("Props/Crate.fvmodel");
+        ModelData model = _files.ReadOutput("Props/Crate.slmodel");
         MeshPart part = model.Parts.Should().ContainSingle().Subject;
         part.Indices.Should().HaveCount(6);
         part.Skin!.VertexCount.Should().Be(part.Vertices.Length);
         part.Material.BaseColor.Should().Be(orange);
-        Rig rig = _files.ReadRig("Props/Crate.fvrig");
+        Rig rig = _files.ReadRig("Props/Crate.slrig");
         rig.Names.Should().Equal("Root", "Moving");
         rig.Takes.Should().ContainSingle().Which.Name.Should().Be("Move");
         rig.Radii.Should().Equal([0, MathF.Sqrt(2)], static (radius, expected) => MathF.Abs(radius - expected) < 1e-5f, "only the moving joint weighs the quad, whose corners lie a diagonal from it");
@@ -55,7 +55,7 @@ public sealed class ModelImporterTests : IDisposable
         BuildReport report = _files.BuildAll(builder);
 
         report.Failed.Should().BeEmpty("exporters often leave weights a little off one, which the skin scales back");
-        ModelData model = _files.ReadOutput("Worker.fvmodel");
+        ModelData model = _files.ReadOutput("Worker.slmodel");
         model.Parts[0].Skin!.GetWeight(0, 0).Should().Be(1);
     }
 
@@ -67,10 +67,10 @@ public sealed class ModelImporterTests : IDisposable
 
         _files.BuildAll(builder);
 
-        Rig rig = _files.ReadRig("Face.fvrig");
+        Rig rig = _files.ReadRig("Face.slrig");
         rig.Morphs.Should().Equal("Smile");
         rig.Radii[1].Should().BeApproximately(2 * MathF.Sqrt(2), 1e-5f, "the smile moves the corner a diagonal farther from the joint");
-        _files.ReadOutput("Face.fvmodel").Morphs.Should().Equal("Smile");
+        _files.ReadOutput("Face.slmodel").Morphs.Should().Equal("Smile");
     }
 
     [Fact]
@@ -81,8 +81,8 @@ public sealed class ModelImporterTests : IDisposable
 
         _files.BuildAll(builder);
 
-        _files.HasOutput("Props/Crate.fvmodel").Should().BeTrue();
-        _files.HasOutput("Props/Crate.fvrig").Should().BeFalse();
+        _files.HasOutput("Props/Crate.slmodel").Should().BeTrue();
+        _files.HasOutput("Props/Crate.slrig").Should().BeFalse();
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public sealed class ModelImporterTests : IDisposable
 
         _files.BuildAll(builder);
 
-        ModelData model = _files.ReadOutput("Props/Roof.fvmodel");
+        ModelData model = _files.ReadOutput("Props/Roof.slmodel");
         model.Parts[0].Vertices.Should().HaveCount(6, "flat normals split the ridge the file's normals shared");
     }
 
@@ -107,7 +107,7 @@ public sealed class ModelImporterTests : IDisposable
 
         _files.BuildAll(builder);
 
-        ModelData model = _files.ReadOutput("Hero.fvmodel");
+        ModelData model = _files.ReadOutput("Hero.slmodel");
         model.Parts.Select(static part => part.Nodes[0]).Should().Equal("Body", "Body_LOD1", "Body_LOD2");
         IReadOnlyList<IReadOnlyList<string>> nodes = [.. model.Parts.Select(static part => part.Nodes)];
         MeshLods.Plan(nodes).Count.Should().Be(3);
@@ -122,7 +122,7 @@ public sealed class ModelImporterTests : IDisposable
 
         _files.BuildAll(builder);
 
-        ModelData model = _files.ReadOutput("Crate.fvmodel");
+        ModelData model = _files.ReadOutput("Crate.slmodel");
         IReadOnlyList<IReadOnlyList<string>> nodes = [.. model.Parts.Select(static part => part.Nodes)];
         MeshLevels levels = MeshLods.Plan(nodes);
         levels.PartsAt(0).ToArray().Should().Equal(0);
@@ -133,17 +133,17 @@ public sealed class ModelImporterTests : IDisposable
     public void ScalesTheModelSkipsTakesAndNamesTheSkeletonAsTheSettingsSay()
     {
         _files.WithGlb("Worker.glb", static model => model.WithQuad(1).WithMovingJoint(Vector3.Zero, Vector3.UnitX, 1));
-        _files.WithSettings("Worker.glb", """{ "scale": 0.5, "skeleton": "Engine/Animation/Humanoid.fvskeleton", "skippedTakes": ["Move"] }""");
+        _files.WithSettings("Worker.glb", """{ "scale": 0.5, "skeleton": "Engine/Animation/Humanoid.slskeleton", "skippedTakes": ["Move"] }""");
         AssetBuilder builder = _files.Build();
 
         _files.BuildAll(builder);
 
-        ModelData model = _files.ReadOutput("Worker.fvmodel");
+        ModelData model = _files.ReadOutput("Worker.slmodel");
         float widest = model.Parts[0].Vertices.Max(static vertex => MathF.Abs(vertex.Position.X));
         widest.Should().BeApproximately(0.5f, 1e-5f, "the quad is 2 wide in the file and half that in the game");
-        Rig rig = _files.ReadRig("Worker.fvrig");
+        Rig rig = _files.ReadRig("Worker.slrig");
         rig.Takes.Should().BeEmpty();
-        rig.Skeleton.Should().Be("Engine/Animation/Humanoid.fvskeleton");
+        rig.Skeleton.Should().Be("Engine/Animation/Humanoid.slskeleton");
     }
 
     [Fact]

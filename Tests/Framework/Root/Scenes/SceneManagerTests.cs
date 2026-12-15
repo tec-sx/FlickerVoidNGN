@@ -35,9 +35,9 @@ public class SceneManagerTests
     private const string Street = """
         {
           "entities": [
-            { "id": "00000000000000b1", "name": "Front Door", "template": "Door.fventity", "transform": { "position": [5, 0, 0] },
+            { "id": "00000000000000b1", "name": "Front Door", "template": "Door.slentity", "transform": { "position": [5, 0, 0] },
               "doorSwing": { "locked": true } },
-            { "id": "00000000000000b2", "name": "Back Door", "template": "Door.fventity", "transform": { "position": [-5, 0, 0] } }
+            { "id": "00000000000000b2", "name": "Back Door", "template": "Door.slentity", "transform": { "position": [-5, 0, 0] } }
           ]
         }
         """;
@@ -45,11 +45,11 @@ public class SceneManagerTests
     [Fact]
     public void LoadingMakesAnEntityForEveryEntryWithItsIdAndName()
     {
-        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.fvscene", Inn);
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.slscene", Inn);
         builder.Tags.Declare("Interactable.Door");
         SceneManager scenes = builder.Build();
 
-        Scene scene = scenes.Load("Scenes/Inn.fvscene");
+        Scene scene = scenes.Load("Scenes/Inn.slscene");
 
         scene.Entities.Length.Should().Be(4);
         scene.IsLoaded.Should().BeTrue();
@@ -63,11 +63,11 @@ public class SceneManagerTests
     [Fact]
     public void EveryEntityHasAPlaceUnderItsParentEvenWhenWrittenBeforeIt()
     {
-        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.fvscene", Inn);
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.slscene", Inn);
         builder.Tags.Declare("Interactable.Door");
         SceneManager scenes = builder.Build();
 
-        scenes.Load("Scenes/Inn.fvscene");
+        scenes.Load("Scenes/Inn.slscene");
 
         Entity inn = builder.Find(0xa1);
         Entity door = builder.Find(0xa2);
@@ -84,11 +84,11 @@ public class SceneManagerTests
     [Fact]
     public void EachKindReadsAllItsRowsInOneCallInTheKindsOrder()
     {
-        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.fvscene", Inn);
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.slscene", Inn);
         builder.Tags.Declare("Interactable.Door");
         SceneManager scenes = builder.Build();
 
-        scenes.Load("Scenes/Inn.fvscene");
+        scenes.Load("Scenes/Inn.slscene");
 
         builder.Calls.Should().Equal("doorSwing.Read 2", "target.Read 1");
         builder.Swings.Get(builder.Find(0xa2)).Locked.Should().BeTrue();
@@ -98,11 +98,11 @@ public class SceneManagerTests
     [Fact]
     public void AReferenceToAnotherEntityOfTheSceneResolves()
     {
-        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.fvscene", Inn);
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.slscene", Inn);
         builder.Tags.Declare("Interactable.Door");
         SceneManager scenes = builder.Build();
 
-        scenes.Load("Scenes/Inn.fvscene");
+        scenes.Load("Scenes/Inn.slscene");
 
         builder.Targets.GetTarget(builder.Find(0xa3)).Should().Be(builder.Find(0xa2));
     }
@@ -110,11 +110,11 @@ public class SceneManagerTests
     [Fact]
     public void AKindNobodyDeclaredIsSkippedWithOneWarningAndKept()
     {
-        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.fvscene", Inn);
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.slscene", Inn);
         builder.Tags.Declare("Interactable.Door");
         SceneManager scenes = builder.Build();
 
-        Scene scene = scenes.Load("Scenes/Inn.fvscene");
+        Scene scene = scenes.Load("Scenes/Inn.slscene");
 
         builder.CountWarnings("haunting").Should().Be(1);
         scene.UnknownKinds.ToArray().Should().Equal("haunting");
@@ -123,12 +123,12 @@ public class SceneManagerTests
     [Fact]
     public void AKindTheGameLeavesOutIsKeptWithNoWarning()
     {
-        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.fvscene", Inn);
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.slscene", Inn);
         builder.Tags.Declare("Interactable.Door");
         builder.Kinds.LeaveOut("haunting");
         SceneManager scenes = builder.Build();
 
-        Scene scene = scenes.Load("Scenes/Inn.fvscene");
+        Scene scene = scenes.Load("Scenes/Inn.slscene");
 
         builder.CountWarnings("haunting").Should().Be(0);
         scene.UnknownKinds.ToArray().Should().Equal("haunting");
@@ -146,10 +146,10 @@ public class SceneManagerTests
     [Fact]
     public void ATagNobodyDeclaredIsAProblemAndTheSceneStillLoads()
     {
-        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.fvscene", Inn);
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.slscene", Inn);
         SceneManager scenes = builder.Build();
 
-        Scene scene = scenes.Load("Scenes/Inn.fvscene");
+        Scene scene = scenes.Load("Scenes/Inn.slscene");
 
         scene.Entities.Length.Should().Be(4);
         builder.CountWarnings("Interactable.Door").Should().Be(1);
@@ -161,11 +161,11 @@ public class SceneManagerTests
         const string escaped = """
             { "entities": [ { "id": "00000000000000b1", "tags": ["Interactable\u002EDoor", "Interactable.Door"] } ] }
             """;
-        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Escaped.fvscene", escaped);
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Escaped.slscene", escaped);
         SceneManager scenes = builder.Build();
         Tag door = builder.Tags.Declare("Interactable.Door");
 
-        scenes.Load("Scenes/Escaped.fvscene");
+        scenes.Load("Scenes/Escaped.slscene");
 
         builder.EntityTags.Has(builder.Find(0xb1), door).Should().BeTrue();
         builder.EntityTags.Get(builder.Find(0xb1)).Length.Should().Be(1);
@@ -176,11 +176,11 @@ public class SceneManagerTests
     public void APlacedTemplateGivesItsRootThePlacementsIdAndItsPartsCombinedIds()
     {
         using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder()
-            .WithFile("Scenes/Street.fvscene", Street)
-            .WithFile("Door.fventity", Door);
+            .WithFile("Scenes/Street.slscene", Street)
+            .WithFile("Door.slentity", Door);
         SceneManager scenes = builder.Build();
 
-        Scene scene = scenes.Load("Scenes/Street.fvscene");
+        Scene scene = scenes.Load("Scenes/Street.slscene");
 
         scene.Entities.Length.Should().Be(4);
         Entity front = builder.Find(0xb1);
@@ -197,11 +197,11 @@ public class SceneManagerTests
     public void APlacedCopyLaysItsValuesOverItsTemplates()
     {
         using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder()
-            .WithFile("Scenes/Street.fvscene", Street)
-            .WithFile("Door.fventity", Door);
+            .WithFile("Scenes/Street.slscene", Street)
+            .WithFile("Door.slentity", Door);
         SceneManager scenes = builder.Build();
 
-        scenes.Load("Scenes/Street.fvscene");
+        scenes.Load("Scenes/Street.slscene");
 
         SceneManagerTestsBuilder.Swing front = builder.Swings.Get(builder.Find(0xb1));
         SceneManagerTestsBuilder.Swing back = builder.Swings.Get(builder.Find(0xb2));
@@ -215,11 +215,11 @@ public class SceneManagerTests
     public void AReferenceInsideATemplatePointsIntoTheSameCopy()
     {
         using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder()
-            .WithFile("Scenes/Street.fvscene", Street)
-            .WithFile("Door.fventity", Door);
+            .WithFile("Scenes/Street.slscene", Street)
+            .WithFile("Door.slentity", Door);
         SceneManager scenes = builder.Build();
 
-        scenes.Load("Scenes/Street.fvscene");
+        scenes.Load("Scenes/Street.slscene");
 
         Entity backHandle = builder.Names.Find(new EntityId(0xb2).Combine(new EntityId(2)));
         builder.Targets.GetTarget(backHandle).Should().Be(builder.Find(0xb2));
@@ -229,12 +229,12 @@ public class SceneManagerTests
     public void ASpawnedCopyStandsAtItsPlaceUnderItsParent()
     {
         using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder()
-            .WithFile("Scenes/Inn.fvscene", Inn)
-            .WithFile("Door.fventity", Door);
+            .WithFile("Scenes/Inn.slscene", Inn)
+            .WithFile("Door.slentity", Door);
         builder.Tags.Declare("Interactable.Door");
         SceneManager scenes = builder.Build();
-        Scene scene = scenes.Load("Scenes/Inn.fvscene");
-        EntityTemplate template = scenes.GetTemplate("Door.fventity");
+        Scene scene = scenes.Load("Scenes/Inn.slscene");
+        EntityTemplate template = scenes.GetTemplate("Door.slentity");
         Transform place = Transform.Identity;
         place.Position = new Vector3(1, 0, 0);
 
@@ -252,9 +252,9 @@ public class SceneManagerTests
     [Fact]
     public void SpawningManyCopiesReadsEachKindOnce()
     {
-        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Door.fventity", Door);
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Door.slentity", Door);
         SceneManager scenes = builder.Build();
-        EntityTemplate template = scenes.GetTemplate("Door.fventity");
+        EntityTemplate template = scenes.GetTemplate("Door.slentity");
         Transform[] places = new Transform[100];
         for (int i = 0; i < places.Length; i++)
         {
@@ -275,12 +275,12 @@ public class SceneManagerTests
     [Fact]
     public void ASceneWhoseIdsAreLoadedAlreadyIsNotLoadedTwice()
     {
-        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.fvscene", Inn);
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.slscene", Inn);
         builder.Tags.Declare("Interactable.Door");
         SceneManager scenes = builder.Build();
-        scenes.Load("Scenes/Inn.fvscene");
+        scenes.Load("Scenes/Inn.slscene");
 
-        bool loaded = scenes.TryLoad("Scenes/Inn.fvscene", out Scene? again, out string problem);
+        bool loaded = scenes.TryLoad("Scenes/Inn.slscene", out Scene? again, out string problem);
 
         loaded.Should().BeFalse();
         again.Should().BeNull();
@@ -291,29 +291,29 @@ public class SceneManagerTests
     [Fact]
     public void AMissingOrBrokenFileIsAProblem()
     {
-        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Broken.fvscene", "{ \"entities\": [ { ");
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Broken.slscene", "{ \"entities\": [ { ");
         SceneManager scenes = builder.Build();
 
-        bool missing = scenes.TryLoad("Scenes/Gone.fvscene", out Scene? none, out string missingProblem);
-        bool broken = scenes.TryLoad("Scenes/Broken.fvscene", out Scene? stillNone, out string brokenProblem);
+        bool missing = scenes.TryLoad("Scenes/Gone.slscene", out Scene? none, out string missingProblem);
+        bool broken = scenes.TryLoad("Scenes/Broken.slscene", out Scene? stillNone, out string brokenProblem);
 
         missing.Should().BeFalse();
-        missingProblem.Should().Contain("Scenes/Gone.fvscene");
+        missingProblem.Should().Contain("Scenes/Gone.slscene");
         broken.Should().BeFalse();
-        brokenProblem.Should().Contain("Scenes/Broken.fvscene");
+        brokenProblem.Should().Contain("Scenes/Broken.slscene");
     }
 
     [Fact]
     public void UnloadingDestroysItsEntitiesAndTheSceneLoadsAgainAtOnce()
     {
-        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.fvscene", Inn);
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.slscene", Inn);
         builder.Tags.Declare("Interactable.Door");
         SceneManager scenes = builder.Build();
-        Scene first = scenes.Load("Scenes/Inn.fvscene");
+        Scene first = scenes.Load("Scenes/Inn.slscene");
         Entity oldDoor = first.Find(new EntityId(0xa2));
 
         scenes.Unload(first);
-        Scene second = scenes.Load("Scenes/Inn.fvscene");
+        Scene second = scenes.Load("Scenes/Inn.slscene");
         builder.EndFrame(scenes);
 
         first.IsLoaded.Should().BeFalse();
@@ -329,10 +329,10 @@ public class SceneManagerTests
     [Fact]
     public void WhatHappenedIsListedAtTheFramesEndForTheNextFrame()
     {
-        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.fvscene", Inn);
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.slscene", Inn);
         builder.Tags.Declare("Interactable.Door");
         SceneManager scenes = builder.Build();
-        Scene scene = scenes.Load("Scenes/Inn.fvscene");
+        Scene scene = scenes.Load("Scenes/Inn.slscene");
         int duringTheFrame = scenes.Events.Length;
 
         builder.EndFrame(scenes);
@@ -350,16 +350,16 @@ public class SceneManagerTests
     public void PlayingActivatesTheRowsAndLaterLoadsActivateAtOnce()
     {
         using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder()
-            .WithFile("Scenes/Inn.fvscene", Inn)
-            .WithFile("Scenes/Street.fvscene", Street)
-            .WithFile("Door.fventity", Door);
+            .WithFile("Scenes/Inn.slscene", Inn)
+            .WithFile("Scenes/Street.slscene", Street)
+            .WithFile("Door.slentity", Door);
         builder.Tags.Declare("Interactable.Door");
         SceneManager scenes = builder.Build();
-        scenes.Load("Scenes/Inn.fvscene");
+        scenes.Load("Scenes/Inn.slscene");
         builder.Calls.Clear();
 
         scenes.Play();
-        scenes.Load("Scenes/Street.fvscene");
+        scenes.Load("Scenes/Street.slscene");
         scenes.Stop();
 
         scenes.IsPlaying.Should().BeFalse();
@@ -386,25 +386,25 @@ public class SceneManagerTests
             }
             """;
         using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder()
-            .WithFile("Scenes/Street.fvscene", Street)
-            .WithFile("Scenes/Cellar.fvscene", cellar)
-            .WithFile("Door.fventity", Door);
+            .WithFile("Scenes/Street.slscene", Street)
+            .WithFile("Scenes/Cellar.slscene", cellar)
+            .WithFile("Door.slentity", Door);
         Tag arrival = builder.Tags.Declare("Arrival.Stairs");
         SceneManager scenes = builder.Build();
-        Scene street = scenes.Load("Scenes/Street.fvscene");
+        Scene street = scenes.Load("Scenes/Street.slscene");
         builder.EndFrame(scenes);
         Entity fox = builder.Find(0xb1);
         Entity handle = builder.Transforms.GetFirstChild(fox);
         scenes.SetTraveller(fox, true);
 
-        scenes.Travel("Scenes/Cellar.fvscene", arrival);
+        scenes.Travel("Scenes/Cellar.slscene", arrival);
         bool stillThere = street.IsLoaded;
         builder.EndFrame(scenes);
 
         stillThere.Should().BeTrue();
         street.IsLoaded.Should().BeFalse();
         Scene now = scenes.Loaded[0];
-        now.Path.Should().Be("Scenes/Cellar.fvscene");
+        now.Path.Should().Be("Scenes/Cellar.slscene");
         builder.Entities.IsAlive(fox).Should().BeTrue();
         builder.Entities.IsAlive(handle).Should().BeTrue();
         builder.Entities.IsAlive(builder.Find(0xb2)).Should().BeFalse();
@@ -425,19 +425,19 @@ public class SceneManagerTests
     public void SavingASceneWritesWhatLoadsTheSameAgain()
     {
         using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder()
-            .WithFile("Scenes/Inn.fvscene", Inn)
-            .WithFile("Scenes/Street.fvscene", Street)
-            .WithFile("Door.fventity", Door);
+            .WithFile("Scenes/Inn.slscene", Inn)
+            .WithFile("Scenes/Street.slscene", Street)
+            .WithFile("Door.slentity", Door);
         builder.Tags.Declare("Interactable.Door");
         SceneManager scenes = builder.Build();
-        Scene inn = scenes.Load("Scenes/Inn.fvscene");
-        Scene street = scenes.Load("Scenes/Street.fvscene");
+        Scene inn = scenes.Load("Scenes/Inn.slscene");
+        Scene street = scenes.Load("Scenes/Street.slscene");
         builder.Swings.Get(builder.Find(0xa4)).Angle = 30;
 
-        scenes.Save(inn, "Scenes/InnCopy.fvscene");
-        scenes.Save(street, "Scenes/StreetCopy.fvscene");
+        scenes.Save(inn, "Scenes/InnCopy.slscene");
+        scenes.Save(street, "Scenes/StreetCopy.slscene");
 
-        SceneFile innCopy = ReadWritten(builder, "Scenes/InnCopy.fvscene");
+        SceneFile innCopy = ReadWritten(builder, "Scenes/InnCopy.slscene");
         innCopy.Count.Should().Be(4);
         int crate = innCopy.Find(new EntityId(0xa4));
         innCopy.GetRow(crate, "doorSwing").GetProperty("angle").GetSingle().Should().Be(30);
@@ -446,11 +446,11 @@ public class SceneManagerTests
         innCopy.Parents[door].Should().Be(new EntityId(0xa1));
         innCopy.Names[door].Should().Be("Cellar Door");
         innCopy.GetRow(door, "tags")[0].GetString().Should().Be("Interactable.Door");
-        SceneFile streetCopy = ReadWritten(builder, "Scenes/StreetCopy.fvscene");
+        SceneFile streetCopy = ReadWritten(builder, "Scenes/StreetCopy.slscene");
         streetCopy.Count.Should().Be(2);
         int front = streetCopy.Find(new EntityId(0xb1));
         int back = streetCopy.Find(new EntityId(0xb2));
-        streetCopy.Templates[front].Should().Be("Door.fventity");
+        streetCopy.Templates[front].Should().Be("Door.slentity");
         JsonElement frontSwing = streetCopy.GetRow(front, "doorSwing");
         frontSwing.GetProperty("locked").GetBoolean().Should().BeTrue();
         frontSwing.TryGetProperty("angle", out JsonElement _).Should().BeFalse();

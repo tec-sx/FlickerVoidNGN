@@ -129,7 +129,7 @@ public sealed class RenderManagerTests : IDisposable
     [Fact]
     public void AGameWithoutGraphicsHasNoRenderManagerAndKeepsItsLooksQuietly()
     {
-        _builder.WithoutGraphics().WithScene("Scenes/Yard.fvscene", """
+        _builder.WithoutGraphics().WithScene("Scenes/Yard.slscene", """
             { "entities": [ { "id": "0000000000000001", "transform": { }, "meshLook": { "mesh": "Models/Arm.glb" },
               "pointLight": { "intensity": 2 } } ] }
             """);

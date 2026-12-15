@@ -83,7 +83,7 @@ public sealed class MeshTable : IDisposable
         }
     }
 
-    /// <summary>The file the content build bakes a model's source into: <c>Room.glb</c> is read from <c>Room.fvmodel</c>.</summary>
+    /// <summary>The file the content build bakes a model's source into: <c>Room.glb</c> is read from <c>Room.slmodel</c>.</summary>
     public static string GetBuiltPath(string path)
     {
         string normal = ResourcePath.Normalize(path);

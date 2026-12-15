@@ -1,0 +1,39 @@
+{
+  "skeleton": "Characters/Keeper.slskeleton",
+  "scopes": ["FullBody"],
+  "nodes": [
+    { "type": "scope", "id": "body", "scope": "FullBody" },
+    { "type": "output", "id": "output" }
+  ],
+  "links": [
+    { "from": "body", "to": "output", "input": "Pose" }
+  ],
+  "parameters": {
+    "Speed": { "default": 0 }
+  },
+  "machines": {
+    "Body": {
+      "scope": "FullBody",
+      "entry": "Idle",
+      "states": {
+        "Idle": { "plays": "Clips/Idle.slclip" },
+        "Walk": { "plays": "Clips/Walk.slclip" }
+      },
+      "transitions": [
+        { "from": "Idle", "to": "Walk", "conditions": [ { "type": "parameter", "parameter": "Speed", "compare": "greater", "value": 0.3 } ] },
+        { "from": "Walk", "to": "Idle", "conditions": [ { "type": "parameter", "parameter": "Speed", "compare": "less", "value": 0.2 } ], "heldFor": 0.1 }
+      ]
+    }
+  },
+  "timelines": {
+    "Keeper.Bow": {
+      "bindings": [ { "name": "Keeper", "source": "player" } ],
+      "lanes": [
+        { "binding": "Keeper", "kind": "play", "scope": "FullBody",
+          "clips": [ { "type": "play", "plays": "Clips/Bow.slclip", "start": 0, "length": 1.2, "blendIn": 0.2, "blendOut": 0.3 } ] },
+        { "binding": "Keeper", "kind": "events",
+          "events": [ { "name": "Bow", "time": 0.6, "effects": [ { "type": "addFact", "fact": "Keeper.Bows", "amount": 1 } ] } ] }
+      ]
+    }
+  }
+}

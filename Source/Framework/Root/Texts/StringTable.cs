@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace Straylight.Framework.Texts;
 
 /// <summary>
-/// One language's texts by key, read from a <c>.fvstrings</c> file:
+/// One language's texts by key, read from a <c>.slstrings</c> file:
 /// <c>{ "culture": "pl", "texts": { "Hub.Close": { "text": "Zamknij", "source": "Close" } } }</c>.
 /// </summary>
 public sealed class StringTable

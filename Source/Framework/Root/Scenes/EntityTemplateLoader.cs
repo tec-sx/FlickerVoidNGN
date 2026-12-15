@@ -4,7 +4,7 @@ using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Framework.Scenes;
 
-/// <summary>Reads <c>.fventity</c> files for the Resource Manager.</summary>
+/// <summary>Reads <c>.slentity</c> files for the Resource Manager.</summary>
 internal sealed class EntityTemplateLoader : IResourceLoader<EntityTemplate>
 {
     public bool CanSave

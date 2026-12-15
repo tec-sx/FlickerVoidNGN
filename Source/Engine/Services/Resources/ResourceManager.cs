@@ -316,7 +316,7 @@ public sealed class ResourceManager : IDisposable
         }
     }
 
-    /// <summary>The paths of the files under the folder, in its subfolders too, that match the pattern (such as "*.fvmood"), sorted, each once.</summary>
+    /// <summary>The paths of the files under the folder, in its subfolders too, that match the pattern (such as "*.slmood"), sorted, each once.</summary>
     public string[] List(string folder, string pattern = "*")
     {
         string normal = ResourcePath.Normalize(folder);
@@ -634,7 +634,7 @@ public sealed class ResourceManager : IDisposable
         return resource;
     }
 
-    /// <summary>The kind of the file by its extension: "Walk.fvclip.bin" tries ".fvclip.bin", then ".bin".</summary>
+    /// <summary>The kind of the file by its extension: "Walk.slclip.bin" tries ".slclip.bin", then ".bin".</summary>
     private ResourceType<T>? FindType<T>(string normal, out string? problem)
         where T : class
     {

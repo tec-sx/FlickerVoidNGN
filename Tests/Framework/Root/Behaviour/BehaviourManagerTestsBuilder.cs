@@ -43,7 +43,7 @@ public sealed class BehaviourManagerTestsBuilder : IDisposable
         Tags.Declare("Signal.Lost");
         Tags.Declare("Signal.Gone");
         Tags.Declare("Signal.Heard");
-        Resources.Files.Add("Trees/Resident.fvstates", Resident);
+        Resources.Files.Add("Trees/Resident.slstates", Resident);
     }
 
     public TestResources Resources { get; }

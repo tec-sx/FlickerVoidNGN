@@ -11,14 +11,14 @@ namespace FlickerVoid.Tools.Builder.Textures;
 
 /// <summary>
 /// Makes an image (PNG, JPEG, TGA or BMP) an sRGB texture with its full mip chain, in <c>Name.dds</c>: as its
-/// <c>Name.png.fvtexture</c> settings say, when it has them (cropped, shrunk, tinted, BC7 or uncompressed, or a 16-bit linear
+/// <c>Name.png.sltexture</c> settings say, when it has them (cropped, shrunk, tinted, BC7 or uncompressed, or a 16-bit linear
 /// mask), else whole as BC7; and its relief from its brightness, in <c>Name.relief.dds</c>, when its settings ask for one.
 /// </summary>
 public sealed class TextureImporter : IAssetImporter
 {
     public string Name => "Texture";
 
-    public int Version => 4;
+    public int Version => 5;
 
     public IReadOnlyList<string> Extensions { get; } = [".png", ".jpg", ".jpeg", ".tga", ".bmp"];
 
@@ -84,7 +84,7 @@ public sealed class TextureImporter : IAssetImporter
     /// <summary>The image's settings, recorded as a dependency whether or not they exist, so adding them builds it again.</summary>
     private static TextureSettings ReadSettings(AssetImportContext context)
     {
-        string fullPath = TextureSettings.GetPath(context.SourceFullPath);
+        string fullPath = context.SourceFullPath + ContentFiles.TextureSettings;
         context.AddDependency(fullPath);
         if (!File.Exists(fullPath))
         {

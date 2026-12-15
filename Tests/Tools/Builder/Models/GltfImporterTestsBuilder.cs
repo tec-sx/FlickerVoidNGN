@@ -105,7 +105,7 @@ internal sealed class GltfImporterTestsBuilder
         return this;
     }
 
-    /// <summary>Imports with these settings, as a model's <c>.fvimport</c> file gives them.</summary>
+    /// <summary>Imports with these settings, as a model's <c>.slimport</c> file gives them.</summary>
     public GltfImporterTestsBuilder WithSettings(ModelImportSettings settings)
     {
         _settings = settings;

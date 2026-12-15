@@ -12,8 +12,8 @@ namespace Straylight.Engine.Managers.Graphics.Tests.Materials;
 
 public sealed class MaterialTableTests : IDisposable
 {
-    private const string Wood = "Engine/Rendering/Materials/Wood.fvmat";
-    private const string Surface = "Engine/Rendering/Masters/Surface.fvmaster";
+    private const string Wood = "Engine/Rendering/Materials/Wood.slmat";
+    private const string Surface = "Engine/Rendering/Masters/Surface.slmaster";
 
     private readonly GraphicsManagerTestsBuilder _builder = new GraphicsManagerTestsBuilder();
 
@@ -64,7 +64,7 @@ public sealed class MaterialTableTests : IDisposable
         MaterialTable materials = _builder.Build().Materials;
 
         Material first = _builder.Resources.Load<Material>(Wood);
-        Material second = _builder.Resources.Load<Material>("Engine/Rendering/./Materials/Wood.fvmat");
+        Material second = _builder.Resources.Load<Material>("Engine/Rendering/./Materials/Wood.slmat");
         MaterialHandle found;
         bool known = materials.TryFind(Wood, out found);
 
@@ -77,12 +77,12 @@ public sealed class MaterialTableTests : IDisposable
     [Fact]
     public void TakesWhatAMaterialLeavesFromItsParents()
     {
-        _builder.Files.Add("Mine/Dark Wood.fvmat", """{ "parent": "Engine/Rendering/Materials/Wood.fvmat", "parameters": { "tint": [0.2, 0.1, 0.05] } }""");
-        _builder.Files.Add("Mine/Darker Wood.fvmat", """{ "parent": "Mine/Dark Wood.fvmat", "parameters": { "specular": 0.1 } }""");
+        _builder.Files.Add("Mine/Dark Wood.slmat", """{ "parent": "Engine/Rendering/Materials/Wood.slmat", "parameters": { "tint": [0.2, 0.1, 0.05] } }""");
+        _builder.Files.Add("Mine/Darker Wood.slmat", """{ "parent": "Mine/Dark Wood.slmat", "parameters": { "specular": 0.1 } }""");
         MaterialTable materials = _builder.Build().Materials;
 
         MaterialHandle wood = _builder.Resources.Load<Material>(Wood).Handle;
-        MaterialHandle darker = _builder.Resources.Load<Material>("Mine/Darker Wood.fvmat").Handle;
+        MaterialHandle darker = _builder.Resources.Load<Material>("Mine/Darker Wood.slmat").Handle;
 
         int tint = Offset(materials, "tint");
         int specular = Offset(materials, "specular");
@@ -103,8 +103,8 @@ public sealed class MaterialTableTests : IDisposable
         MaterialTable materials = _builder.Build().Materials;
 
         Material wood = _builder.Resources.Load<Material>(Wood);
-        Material leaves = _builder.Resources.Load<Material>("Engine/Rendering/Materials/Leaves.fvmat");
-        Material window = _builder.Resources.Load<Material>("Engine/Rendering/Materials/Dirty Window.fvmat");
+        Material leaves = _builder.Resources.Load<Material>("Engine/Rendering/Materials/Leaves.slmat");
+        Material window = _builder.Resources.Load<Material>("Engine/Rendering/Materials/Dirty Window.slmat");
 
         materials.GetFlags(wood.Handle).Should().Be(MaterialFlags.None);
         materials.GetFlags(leaves.Handle).Should().HaveFlag(MaterialFlags.Cutout);
@@ -118,15 +118,15 @@ public sealed class MaterialTableTests : IDisposable
     [Fact]
     public void TellsWhyAMaterialCannotBeLoaded()
     {
-        _builder.Files.Add("Loop A.fvmat", """{ "parent": "Loop B.fvmat" }""");
-        _builder.Files.Add("Loop B.fvmat", """{ "parent": "Loop A.fvmat" }""");
-        _builder.Files.Add("Shiny.fvmat", """{ "parent": "Engine/Rendering/Masters/Surface.fvmaster", "parameters": { "shine": 1 } }""");
-        _builder.Files.Add("Lost.fvmat", """{ "parent": "Nowhere.fvmaster" }""");
+        _builder.Files.Add("Loop A.slmat", """{ "parent": "Loop B.slmat" }""");
+        _builder.Files.Add("Loop B.slmat", """{ "parent": "Loop A.slmat" }""");
+        _builder.Files.Add("Shiny.slmat", """{ "parent": "Engine/Rendering/Masters/Surface.slmaster", "parameters": { "shine": 1 } }""");
+        _builder.Files.Add("Lost.slmat", """{ "parent": "Nowhere.slmaster" }""");
         MaterialTable materials = _builder.Build().Materials;
 
         List<string?> problems = new List<string?>();
         List<bool> loaded = new List<bool>();
-        string[] paths = new string[] { "Missing.fvmat", "Loop A.fvmat", "Shiny.fvmat", "Lost.fvmat" };
+        string[] paths = new string[] { "Missing.slmat", "Loop A.slmat", "Shiny.slmat", "Lost.slmat" };
         for (int index = 0; index < paths.Length; index++)
         {
             Material? material;
@@ -137,13 +137,13 @@ public sealed class MaterialTableTests : IDisposable
             material.Should().BeNull();
         }
 
-        Action load = () => _builder.Resources.Load<Material>("Missing.fvmat");
+        Action load = () => _builder.Resources.Load<Material>("Missing.slmat");
 
         loaded.Should().AllSatisfy(found => found.Should().BeFalse());
-        problems[0].Should().Contain("Missing.fvmat");
+        problems[0].Should().Contain("Missing.slmat");
         problems[1].Should().Contain("come back to");
         problems[2].Should().Contain("'shine'");
-        problems[3].Should().Contain("Nowhere.fvmaster");
+        problems[3].Should().Contain("Nowhere.slmaster");
         load.Should().Throw<ResourceException>();
         materials.Count.Should().Be(1);
     }
@@ -151,39 +151,39 @@ public sealed class MaterialTableTests : IDisposable
     [Fact]
     public void PacksAMaterialAgainWhenAParentChanges()
     {
-        _builder.Files.Add("Base.fvmat", """{ "parent": "Engine/Rendering/Masters/Surface.fvmaster", "parameters": { "tint": [1, 0, 0] } }""");
-        _builder.Files.Add("Child.fvmat", """{ "parent": "Base.fvmat" }""");
+        _builder.Files.Add("Base.slmat", """{ "parent": "Engine/Rendering/Masters/Surface.slmaster", "parameters": { "tint": [1, 0, 0] } }""");
+        _builder.Files.Add("Child.slmat", """{ "parent": "Base.slmat" }""");
         GraphicsManager graphics = _builder.Build();
-        Material loaded = _builder.Resources.Load<Material>("Child.fvmat");
+        Material loaded = _builder.Resources.Load<Material>("Child.slmat");
         MaterialHandle child = loaded.Handle;
 
-        _builder.Files.Change("Base.fvmat", """{ "parent": "Engine/Rendering/Masters/Surface.fvmaster", "parameters": { "tint": [0, 1, 0] } }""");
-        _builder.Resources.NotifyChanged("Base.fvmat");
+        _builder.Files.Change("Base.slmat", """{ "parent": "Engine/Rendering/Masters/Surface.slmaster", "parameters": { "tint": [0, 1, 0] } }""");
+        _builder.Resources.NotifyChanged("Base.slmat");
         _builder.Resources.DeliverChanges();
 
         int tint = Offset(graphics.Materials, "tint");
         graphics.Materials.GetValues(child).Slice(tint, 3).ToArray().Should().Equal(0, Bits(1), 0);
-        graphics.Materials.GetName(child).Should().Be("Child.fvmat");
-        _builder.Resources.Load<Material>("Child.fvmat").Should().BeSameAs(loaded);
+        graphics.Materials.GetName(child).Should().Be("Child.slmat");
+        _builder.Resources.Load<Material>("Child.slmat").Should().BeSameAs(loaded);
     }
 
     [Fact]
     public void PacksAMaterialAgainBehindTheSameHandleWhenItsFileChanges()
     {
-        _builder.Files.Add("Shiny.fvmat", """{ "parent": "Engine/Rendering/Masters/Surface.fvmaster", "parameters": { "tint": [1, 0, 0] } }""");
-        _builder.Files.Add("Shinier.fvmat", """{ "parent": "Shiny.fvmat" }""");
+        _builder.Files.Add("Shiny.slmat", """{ "parent": "Engine/Rendering/Masters/Surface.slmaster", "parameters": { "tint": [1, 0, 0] } }""");
+        _builder.Files.Add("Shinier.slmat", """{ "parent": "Shiny.slmat" }""");
         GraphicsManager graphics = _builder.Build();
-        Material shiny = _builder.Resources.Load<Material>("Shiny.fvmat");
-        Material shinier = _builder.Resources.Load<Material>("Shinier.fvmat");
+        Material shiny = _builder.Resources.Load<Material>("Shiny.slmat");
+        Material shinier = _builder.Resources.Load<Material>("Shinier.slmat");
 
-        _builder.Files.Change("Shiny.fvmat", """{ "parent": "Engine/Rendering/Masters/Surface.fvmaster", "parameters": { "tint": [0, 0, 1] } }""");
-        _builder.Resources.NotifyChanged("Shiny.fvmat");
+        _builder.Files.Change("Shiny.slmat", """{ "parent": "Engine/Rendering/Masters/Surface.slmaster", "parameters": { "tint": [0, 0, 1] } }""");
+        _builder.Resources.NotifyChanged("Shiny.slmat");
         _builder.Resources.DeliverChanges();
 
         int tint = Offset(graphics.Materials, "tint");
         graphics.Materials.GetValues(shiny.Handle).Slice(tint, 3).ToArray().Should().Equal(0, 0, Bits(1));
         graphics.Materials.GetValues(shinier.Handle).Slice(tint, 3).ToArray().Should().Equal(0, 0, Bits(1));
-        _builder.Resources.Load<Material>("Shiny.fvmat").Should().BeSameAs(shiny);
+        _builder.Resources.Load<Material>("Shiny.slmat").Should().BeSameAs(shiny);
     }
 
     [Fact]
@@ -191,10 +191,10 @@ public sealed class MaterialTableTests : IDisposable
     {
         _builder.Files.Add("Wall.dds", MakeTexture(2, 2));
         _builder.Files.Add("Wall.relief.dds", MakeTexture(2, 2));
-        _builder.Files.Add("Walled.fvmat", """{ "parameters": { "texture": "Wall.png" } }""");
+        _builder.Files.Add("Walled.slmat", """{ "parameters": { "texture": "Wall.png" } }""");
         GraphicsManager graphics = _builder.Build();
 
-        Material walled = _builder.Resources.Load<Material>("Walled.fvmat");
+        Material walled = _builder.Resources.Load<Material>("Walled.slmat");
 
         Texture wall = _builder.Resources.Load<Texture>("Wall.dds");
         Texture relief = _builder.Resources.Load<Texture>("Wall.relief.dds");
@@ -209,9 +209,9 @@ public sealed class MaterialTableTests : IDisposable
     public void PacksAMaterialAgainWhenItsTextureChanges()
     {
         _builder.Files.Add("Paper.dds", MakeTexture(2, 2));
-        _builder.Files.Add("Papered.fvmat", """{ "parameters": { "texture": "Paper.png" } }""");
+        _builder.Files.Add("Papered.slmat", """{ "parameters": { "texture": "Paper.png" } }""");
         GraphicsManager graphics = _builder.Build();
-        MaterialHandle papered = _builder.Resources.Load<Material>("Papered.fvmat").Handle;
+        MaterialHandle papered = _builder.Resources.Load<Material>("Papered.slmat").Handle;
         TextureHandle paper = _builder.Resources.Load<Texture>("Paper.dds").Handle;
         int texture = Offset(graphics.Materials, "texture");
         uint before = graphics.Materials.GetValues(papered)[texture];

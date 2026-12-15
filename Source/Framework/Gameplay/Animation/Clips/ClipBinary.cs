@@ -7,10 +7,10 @@ using Straylight.Framework.Gameplay.Animation.Skeletons;
 
 namespace Straylight.Framework.Gameplay.Animation.Clips;
 
-/// <summary>Reads and writes compressed clips, as the content build writes them into <c>Name.fvclip.bin</c> and a rig's takes, little-endian.</summary>
+/// <summary>Reads and writes compressed clips, as the content build writes them into <c>Name.slclip.bin</c> and a rig's takes, little-endian.</summary>
 public static class ClipBinary
 {
-    /// <summary>What the content build adds to a <c>.fvclip</c> file's name for the clip it builds.</summary>
+    /// <summary>What the content build adds to a <c>.slclip</c> file's name for the clip it builds.</summary>
     public const string BuiltSuffix = ".bin";
 
     private const uint Magic = 0x504C4346;

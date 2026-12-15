@@ -16,9 +16,9 @@ public sealed class GraphicsScenesTests : IDisposable
         {
           "entities": [
             { "id": "0000000000000001", "name": "Cart", "transform": { "position": [1, 0, 0] },
-              "meshLook": { "mesh": "Models/Arm.glb", "materials": [ "Engine/Rendering/Materials/Wood.fvmat" ], "flags": [ "uncut" ] } },
+              "meshLook": { "mesh": "Models/Arm.glb", "materials": [ "Engine/Rendering/Materials/Wood.slmat" ], "flags": [ "uncut" ] } },
             { "id": "0000000000000002", "name": "Arm", "transform": { "position": [0, 0, 2] },
-              "animator": { "model": "Models/Arm.glb", "skeleton": "Models/Arm.fvskeleton", "plays": { "FullBody": "Arm/Swing.fvclip" } },
+              "animator": { "model": "Models/Arm.glb", "skeleton": "Models/Arm.slskeleton", "plays": { "FullBody": "Arm/Swing.slclip" } },
               "meshLook": { } },
             { "id": "0000000000000003", "name": "Lamp", "transform": { "position": [0, 3, 0] },
               "pointLight": { "color": [1, 0.8, 0.6], "intensity": 6, "range": 9, "castsShadows": true } },
@@ -46,7 +46,7 @@ public sealed class GraphicsScenesTests : IDisposable
     [Fact]
     public void ReadsLooksLightsVolumesAndBatchesFromASceneFile()
     {
-        _builder.WithScene("Scenes/Yard.fvscene", Yard);
+        _builder.WithScene("Scenes/Yard.slscene", Yard);
         Game game = _builder.Build();
         _builder.Run(2);
 
@@ -56,7 +56,7 @@ public sealed class GraphicsScenesTests : IDisposable
         Entity arm = Find(game, 2);
         scene.Meshes.Count.Should().Be(2);
         graphics.Meshes.GetFlags(cart).Should().Be(MeshFlags.Uncut);
-        graphics.Meshes.GetMaterial(cart, 0)!.Name.Should().Be("Engine/Rendering/Materials/Wood.fvmat");
+        graphics.Meshes.GetMaterial(cart, 0)!.Name.Should().Be("Engine/Rendering/Materials/Wood.slmat");
         graphics.Meshes.GetMesh(arm)!.Name.Should().Be(MeshTable.GetBuiltPath("Models/Arm.glb"));
         scene.PointLights.Count.Should().Be(1);
         scene.PointLights.Intensity[0].Should().Be(6);
@@ -80,10 +80,10 @@ public sealed class GraphicsScenesTests : IDisposable
     [Fact]
     public void WritesEachRowBackAsItWasRead()
     {
-        _builder.WithScene("Scenes/Yard.fvscene", Yard);
+        _builder.WithScene("Scenes/Yard.slscene", Yard);
         Game game = _builder.Build();
 
-        Written(game, "meshLook", 1).Should().Be("""{"mesh":"Models/Arm.glb","materials":["Engine/Rendering/Materials/Wood.fvmat"],"flags":["uncut"]}""");
+        Written(game, "meshLook", 1).Should().Be("""{"mesh":"Models/Arm.glb","materials":["Engine/Rendering/Materials/Wood.slmat"],"flags":["uncut"]}""");
         Written(game, "meshLook", 2).Should().Be("{}");
         Written(game, "pointLight", 3).Should().Be("""{"color":[1,0.8,0.6],"intensity":6,"range":9,"sourceRadius":0.05,"castsShadows":true}""");
         Written(game, "spotLight", 4).Should().Be("""{"color":[1,1,1],"intensity":3,"range":5,"innerAngle":10,"outerAngle":25,"sourceRadius":0.05,"on":false}""");
@@ -94,7 +94,7 @@ public sealed class GraphicsScenesTests : IDisposable
     [Fact]
     public void ASaveKeepsWhatWasHiddenAndWhichLightsWereOnOrRecoloured()
     {
-        _builder.WithScene("Scenes/Yard.fvscene", Yard);
+        _builder.WithScene("Scenes/Yard.slscene", Yard);
         Game game = _builder.Build();
         RenderManager graphics = game.Graphics!;
         Entity cart = Find(game, 1);

@@ -44,8 +44,8 @@ public sealed class NavigationScenesTests
         NavigationScenesTestsBuilder builder = new NavigationScenesTestsBuilder();
         using Game game = builder.Build();
 
-        game.Scenes.Save(game.Scenes.Main!, "Scenes/Written.fvscene");
-        using Stream stream = builder.Files.OpenRead("Scenes/Written.fvscene");
+        game.Scenes.Save(game.Scenes.Main!, "Scenes/Written.slscene");
+        using Stream stream = builder.Files.OpenRead("Scenes/Written.slscene");
         using StreamReader reader = new StreamReader(stream, Encoding.UTF8);
         string written = reader.ReadToEnd();
 
@@ -65,8 +65,8 @@ public sealed class NavigationScenesTests
               ]
             }
             """;
-        NavigationScenesTestsBuilder builder = new NavigationScenesTestsBuilder().WithScene("Scenes/Bad.fvscene", scene);
-        using Game game = builder.Build("Scenes/Bad.fvscene");
+        NavigationScenesTestsBuilder builder = new NavigationScenesTestsBuilder().WithScene("Scenes/Bad.slscene", scene);
+        using Game game = builder.Build("Scenes/Bad.slscene");
 
         string told = builder.Told();
         told.Should().Contain("its mover is not an object.");

@@ -388,13 +388,13 @@ public sealed class GltfImporterTests
     [Fact]
     public void LeavesOutOfTheRigTheTakesTheSettingsSkipAndNamesTheirSkeleton()
     {
-        ModelImportSettings settings = new() { SkippedTakes = ["Move"], Skeleton = "Engine/Animation/Humanoid.fvskeleton" };
+        ModelImportSettings settings = new() { SkippedTakes = ["Move"], Skeleton = "Engine/Animation/Humanoid.slskeleton" };
         ModelRoot model = _builder.WithTriangle().WithMovingJoint(Vector3.Zero, Vector3.UnitX, 1).BuildModel();
 
         Rig rig = GltfImporter.ImportRig(model, settings: settings)!;
 
         rig.Takes.Should().BeEmpty();
-        rig.Skeleton.Should().Be("Engine/Animation/Humanoid.fvskeleton");
+        rig.Skeleton.Should().Be("Engine/Animation/Humanoid.slskeleton");
     }
 
     [Fact]

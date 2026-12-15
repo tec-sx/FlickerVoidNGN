@@ -25,7 +25,7 @@ namespace Straylight.Framework.Gameplay.Animation.Tests.Timelines;
 /// </summary>
 internal sealed class TimelineTestsBuilder : IDisposable
 {
-    public const string Setup = "Timelines.fvanim";
+    public const string Setup = "Timelines.slanim";
 
     public const string Name = "Use.Door";
 
@@ -39,11 +39,11 @@ internal sealed class TimelineTestsBuilder : IDisposable
 
     public const ulong KeyId = 4;
 
-    private const string Character = "Hero.fvcharacter";
+    private const string Character = "Hero.slcharacter";
 
     private const string ScaledBody = "Scaled.glb";
 
-    private const string ScaledSkeleton = "Scaled.fvskeleton";
+    private const string ScaledSkeleton = "Scaled.slskeleton";
 
     private readonly AnimationManagerTestsBuilder _manager = new AnimationManagerTestsBuilder();
     private readonly List<string> _timelines = new List<string>();
@@ -64,10 +64,10 @@ internal sealed class TimelineTestsBuilder : IDisposable
         ClipOptions once = new ClipOptions();
         once.RootMotion = RootMotionMode.None;
         once.Loop = false;
-        _manager.WithClip("Idle.fvclip", clip => clip.WithFrames(31).WithHeld("spine", Vector3.UnitX, 0.1f));
-        _manager.WithClip("Reach.fvclip", clip => clip.WithFrames(16).WithHeld("arm_l", Vector3.UnitZ, 0.5f).WithOptions(once));
-        _manager.WithClip("Open.fvclip", clip => clip.WithFrames(31).WithSwing("arm_l", Vector3.UnitY, 0.5f, 1).WithOptions(once));
-        _manager.WithClip("Swing.fvclip", clip => clip.WithFrames(31).WithSwing("spine", Vector3.UnitY, 0.5f, 1).WithOptions(once));
+        _manager.WithClip("Idle.slclip", clip => clip.WithFrames(31).WithHeld("spine", Vector3.UnitX, 0.1f));
+        _manager.WithClip("Reach.slclip", clip => clip.WithFrames(16).WithHeld("arm_l", Vector3.UnitZ, 0.5f).WithOptions(once));
+        _manager.WithClip("Open.slclip", clip => clip.WithFrames(31).WithSwing("arm_l", Vector3.UnitY, 0.5f, 1).WithOptions(once));
+        _manager.WithClip("Swing.slclip", clip => clip.WithFrames(31).WithSwing("spine", Vector3.UnitY, 0.5f, 1).WithOptions(once));
         string[] tags = new string[] { "Interactable.Door.Locked.Cellar", "Interactable.Pickup", "Interactable.Button", "Use.Door", "Door.Pushed" };
         for (int index = 0; index < tags.Length; index++)
         {
@@ -77,7 +77,7 @@ internal sealed class TimelineTestsBuilder : IDisposable
         _animator.Setup = Setup;
         _animator.Skeleton = AnimationManagerTestsBuilder.BodySkeleton;
         _animator.Model = AnimationManagerTestsBuilder.Body;
-        _animator.Plays[AnimatorDescription.FullBody] = "Idle.fvclip";
+        _animator.Plays[AnimatorDescription.FullBody] = "Idle.slclip";
         Door = _manager.Place(AnimationManagerTestsBuilder.At(new Vector3(1, 0, 0), Quaternion.Identity), DoorId);
         Key = _manager.Place(AnimationManagerTestsBuilder.At(new Vector3(5, 0, 5), Quaternion.Identity), KeyId);
     }
@@ -338,7 +338,7 @@ internal sealed class TimelineTestsBuilder : IDisposable
         innkeeper.Setup = Setup;
         innkeeper.Skeleton = AnimationManagerTestsBuilder.BodySkeleton;
         innkeeper.Model = AnimationManagerTestsBuilder.Body;
-        innkeeper.Plays[AnimatorDescription.FullBody] = "Idle.fvclip";
+        innkeeper.Plays[AnimatorDescription.FullBody] = "Idle.slclip";
         _innkeeper = _manager.Character(innkeeper, AnimationManagerTestsBuilder.At(new Vector3(0, 0, 2), Quaternion.Identity), InnkeeperId);
         ReachPlace handle = new ReachPlace();
         handle.Name = "Handle";
@@ -440,7 +440,7 @@ internal sealed class TimelineTestsBuilder : IDisposable
         json.Append(", { \"from\": ").Append(Quote(last)).Append(", \"to\": \"output\", \"input\": \"Pose\" } ]");
         if (_machine)
         {
-            json.Append(", \"machines\": { \"Locomotion\": { \"scope\": \"FullBody\", \"entry\": \"Idle\", \"states\": { \"Idle\": { \"plays\": \"Idle.fvclip\" } } } }");
+            json.Append(", \"machines\": { \"Locomotion\": { \"scope\": \"FullBody\", \"entry\": \"Idle\", \"states\": { \"Idle\": { \"plays\": \"Idle.slclip\" } } } }");
         }
 
         json.Append(", \"timelines\": { ").Append(string.Join(", ", _timelines)).Append(" } }");

@@ -17,8 +17,8 @@ namespace Straylight.Framework.Presentation.Graphics.Tests;
 /// </summary>
 public static class ArmFiles
 {
-    public const string Still = "Arm/Still.fvclip";
-    public const string Swing = "Arm/Swing.fvclip";
+    public const string Still = "Arm/Still.slclip";
+    public const string Swing = "Arm/Swing.slclip";
 
     // The farthest corner of a joint's 0.4 m box from the joint.
     private const float BoxReach = 0.3465f;

@@ -39,11 +39,11 @@ public sealed class TimelineTests : IDisposable
         _builder.Start();
 
         _builder.Play(Frame);
-        bool reaching = _builder.IsPlaying(_builder.Hero, "Reach.fvclip");
+        bool reaching = _builder.IsPlaying(_builder.Hero, "Reach.slclip");
         _builder.Play(Frame, 15);
 
         reaching.Should().BeTrue();
-        _builder.IsPlaying(_builder.Hero, "Open.fvclip").Should().BeTrue();
+        _builder.IsPlaying(_builder.Hero, "Open.slclip").Should().BeTrue();
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public sealed class TimelineTests : IDisposable
 
         _builder.Play(Frame, 50);
 
-        _builder.IsPlaying(_builder.Hero, "Idle.fvclip").Should().BeTrue();
+        _builder.IsPlaying(_builder.Hero, "Idle.slclip").Should().BeTrue();
         _builder.Timelines.Find(_builder.Hero).Should().BeNull();
         TimelineEndedEvent ended = _builder.Ended.Should().ContainSingle().Subject;
         ended.Player.Should().Be(_builder.Hero);
@@ -71,13 +71,13 @@ public sealed class TimelineTests : IDisposable
         _builder.Start();
 
         _builder.Play(Frame, 3);
-        bool reaching = _builder.IsPlaying(_builder.Hero, "Reach.fvclip");
+        bool reaching = _builder.IsPlaying(_builder.Hero, "Reach.slclip");
         string state = _builder.Find(_builder.Hero).Logic!.GetState("Locomotion");
         _builder.Play(Frame, 50);
 
         reaching.Should().BeTrue();
         state.Should().Be("Idle");
-        _builder.IsPlaying(_builder.Hero, "Idle.fvclip").Should().BeTrue();
+        _builder.IsPlaying(_builder.Hero, "Idle.slclip").Should().BeTrue();
     }
 
     [Fact]
@@ -88,13 +88,13 @@ public sealed class TimelineTests : IDisposable
 
         _builder.Play(Frame, 60);
         bool holding = _builder.Timelines.Find(_builder.Hero)!.IsHolding;
-        bool opening = _builder.IsPlaying(_builder.Hero, "Open.fvclip");
+        bool opening = _builder.IsPlaying(_builder.Hero, "Open.slclip");
         _builder.Timelines.Stop(_builder.Hero);
         _builder.Play(Frame);
 
         holding.Should().BeTrue();
         opening.Should().BeTrue();
-        _builder.IsPlaying(_builder.Hero, "Idle.fvclip").Should().BeTrue();
+        _builder.IsPlaying(_builder.Hero, "Idle.slclip").Should().BeTrue();
         _builder.Ended.Should().ContainSingle().Which.Cut.Should().BeTrue();
         _builder.Timelines.GetStatus(_builder.Hero, Name).Should().Be(TimelineStatusType.Cut);
     }
@@ -161,12 +161,12 @@ public sealed class TimelineTests : IDisposable
     [Fact]
     public void PlaysSeveralCharactersInStep()
     {
-        Build(Timeline(PlayLane("Actor", Plays("Open.fvclip", 0, 1)), PlayLane("Innkeeper", Plays("Swing.fvclip", 0, 1))));
+        Build(Timeline(PlayLane("Actor", Plays("Open.slclip", 0, 1)), PlayLane("Innkeeper", Plays("Swing.slclip", 0, 1))));
         _builder.Start();
 
         _builder.Play(Frame, 10);
 
-        _builder.IsPlaying(_builder.Innkeeper, "Swing.fvclip").Should().BeTrue();
+        _builder.IsPlaying(_builder.Innkeeper, "Swing.slclip").Should().BeTrue();
         float hero = _builder.HeroInstance.GetPlayState("FullBody").Time;
         float innkeeper = _builder.InnkeeperInstance.GetPlayState("FullBody").Time;
         innkeeper.Should().Be(hero);
@@ -176,7 +176,7 @@ public sealed class TimelineTests : IDisposable
     [Fact]
     public void SendsItsEventsOnTheLanesEntityOnce()
     {
-        Build(Timeline(EventLane("Door", Event("Door.Opened", 0.5f)), PlayLane("Actor", Plays("Open.fvclip", 0, 1))));
+        Build(Timeline(EventLane("Door", Event("Door.Opened", 0.5f)), PlayLane("Actor", Plays("Open.slclip", 0, 1))));
         _builder.Start();
 
         _builder.Play(Frame, 40);
@@ -190,7 +190,7 @@ public sealed class TimelineTests : IDisposable
     public void AppliesItsEventsEffectsForThePlayerOnTheLanesEntity()
     {
         string pushed = Event("Interact.Use", 0.3f, """{ "type": "addFact", "fact": "Door.Pushed" }""");
-        Build(Timeline(EventLane("Door", pushed), PlayLane("Actor", Plays("Open.fvclip", 0, 1))));
+        Build(Timeline(EventLane("Door", pushed), PlayLane("Actor", Plays("Open.slclip", 0, 1))));
         _builder.Start();
 
         _builder.Play(Frame, 40);
@@ -208,7 +208,7 @@ public sealed class TimelineTests : IDisposable
 
         bool early = _builder.Timelines.Cut(_builder.Hero);
         _builder.Play(Frame);
-        bool idle = _builder.IsPlaying(_builder.Hero, "Idle.fvclip");
+        bool idle = _builder.IsPlaying(_builder.Hero, "Idle.slclip");
         _builder.Start();
         _builder.Play(Frame, 25);
         bool late = _builder.Timelines.Cut(_builder.Hero);
@@ -232,7 +232,7 @@ public sealed class TimelineTests : IDisposable
 
         cut.Should().BeFalse();
         _builder.Timelines.Find(_builder.Hero).Should().BeNull();
-        _builder.IsPlaying(_builder.Hero, "Idle.fvclip").Should().BeTrue();
+        _builder.IsPlaying(_builder.Hero, "Idle.slclip").Should().BeTrue();
     }
 
     [Fact]
@@ -284,7 +284,7 @@ public sealed class TimelineTests : IDisposable
     public void HangsAnItemOnAJointWhileTheClipLastsAndLeavesItThere()
     {
         string attach = Clip("attach", 0, 0.5f, "\"item\": \"Key\", \"socket\": \"hand_l\"");
-        Build(Timeline(Lane("Actor", "attach", attach), PlayLane("Actor", Plays("Open.fvclip", 0, 1))));
+        Build(Timeline(Lane("Actor", "attach", attach), PlayLane("Actor", Plays("Open.slclip", 0, 1))));
         _builder.Start();
 
         _builder.Play(Frame, 3);
@@ -301,7 +301,7 @@ public sealed class TimelineTests : IDisposable
     [Fact]
     public void PlaysItsSoundsOnTheLanesEntityOnce()
     {
-        string creak = Clip("sound", 0.2f, 0.1f, "\"sound\": \"Sounds/Creak.fvsound\"");
+        string creak = Clip("sound", 0.2f, 0.1f, "\"sound\": \"Sounds/Creak.slsound\"");
         Build(Timeline(Lane("Door", "sound", creak)));
         _builder.Start();
 
@@ -309,7 +309,7 @@ public sealed class TimelineTests : IDisposable
 
         AnimationSound sound = _builder.Sounds.Should().ContainSingle().Subject;
         sound.Entity.Should().Be(_builder.Door);
-        sound.Sound.Should().Be("Sounds/Creak.fvsound");
+        sound.Sound.Should().Be("Sounds/Creak.slsound");
     }
 
     [Fact]
@@ -330,7 +330,7 @@ public sealed class TimelineTests : IDisposable
         timeline.Timeline.Should().Be(Name);
         TimelinePlay play = _builder.Timelines.Find(_builder.Hero)!;
         play.Time.Should().BeApproximately(timeline.Time + Frame, 1e-4f);
-        _builder.IsPlaying(_builder.Hero, "Open.fvclip").Should().BeTrue();
+        _builder.IsPlaying(_builder.Hero, "Open.slclip").Should().BeTrue();
         float time = _builder.HeroInstance.GetPlayState("FullBody").Time;
         time.Should().BeApproximately(animation.Scopes["FullBody"].Time + Frame, 1e-4f);
     }
@@ -348,7 +348,7 @@ public sealed class TimelineTests : IDisposable
     [Fact]
     public void RefusesALaneBoundToANameItHasNot()
     {
-        TimelineFile timeline = ReadTimeline(Timeline(PlayLane("Chair", Plays("Open.fvclip", 0, 1))));
+        TimelineFile timeline = ReadTimeline(Timeline(PlayLane("Chair", Plays("Open.slclip", 0, 1))));
 
         Action compile = () => CompiledTimeline.Compile("Bad", timeline, FullBody, NoNodes);
 
@@ -358,7 +358,7 @@ public sealed class TimelineTests : IDisposable
     [Fact]
     public void RefusesAPlayersScopeTheSetupHasNot()
     {
-        string lane = "{ \"binding\": \"Actor\", \"kind\": \"play\", \"scope\": \"Face\", \"clips\": [ " + Plays("Open.fvclip", 0, 1) + " ] }";
+        string lane = "{ \"binding\": \"Actor\", \"kind\": \"play\", \"scope\": \"Face\", \"clips\": [ " + Plays("Open.slclip", 0, 1) + " ] }";
         TimelineFile timeline = ReadTimeline(Timeline(lane));
 
         Action compile = () => CompiledTimeline.Compile("Bad", timeline, FullBody, NoNodes);
@@ -618,7 +618,7 @@ public sealed class TimelineTests : IDisposable
     [Fact]
     public void TellsOfTheUseOnceAsTheUseEventPasses()
     {
-        Build(Timeline(EventLane("Actor", Event(CompiledTimeline.UseEvent, 0.2f)), PlayLane("Actor", Plays("Open.fvclip", 0, 1))));
+        Build(Timeline(EventLane("Actor", Event(CompiledTimeline.UseEvent, 0.2f)), PlayLane("Actor", Plays("Open.slclip", 0, 1))));
         _builder.Start();
 
         _builder.Play(Frame, 3);
@@ -639,7 +639,7 @@ public sealed class TimelineTests : IDisposable
         _builder.WithTimeline("Use.Locked", Using("Interactable.Door.Locked"));
         _builder.WithTimeline("Use.Quiet", Timeline());
         _builder.WithTimeline("Use.Any.Door", Using("Interactable.Door"));
-        _builder.WithTimeline("Use.Talk", Timeline(PlayLane("Actor", Plays("Open.fvclip", 0, 1))));
+        _builder.WithTimeline("Use.Talk", Timeline(PlayLane("Actor", Plays("Open.slclip", 0, 1))));
         Build(Using("Interactable.Pickup"));
         Entity cellar = Carrying("Interactable.Door.Locked.Cellar");
         Entity door = Carrying("Interactable.Door");
@@ -669,7 +669,7 @@ public sealed class TimelineTests : IDisposable
     [Fact]
     public void PlaysOnFromASaveWithItsTarget()
     {
-        string lanes = PlayLane("Actor", Plays("Reach.fvclip", 0, 0.5f), Plays("Open.fvclip", 0.5f, 1));
+        string lanes = PlayLane("Actor", Plays("Reach.slclip", 0, 0.5f), Plays("Open.slclip", 0.5f, 1));
         Build(Timeline(EventLane("Actor", Event(CompiledTimeline.UseEvent, 1.2f)), lanes));
         _builder.Start();
         _builder.Play(Frame, 22);
@@ -751,14 +751,14 @@ public sealed class TimelineTests : IDisposable
     {
         Build(UseDoor());
 
-        _builder.WithTimeline("Use.Lever", Timeline(PlayLane("Actor", Plays("Swing.fvclip", 0, 1))));
+        _builder.WithTimeline("Use.Lever", Timeline(PlayLane("Actor", Plays("Swing.slclip", 0, 1))));
         _builder.ChangeSetup();
         _builder.Play(Frame);
         _builder.Start("Use.Lever");
         _builder.Play(Frame, 2);
 
         _builder.Timelines.Find(_builder.Hero)!.Timeline.Name.Should().Be("Use.Lever");
-        _builder.IsPlaying(_builder.Hero, "Swing.fvclip").Should().BeTrue();
+        _builder.IsPlaying(_builder.Hero, "Swing.slclip").Should().BeTrue();
     }
 
     /// <summary>How much the Hero's procedural target of the name counts this frame, 0 for none.</summary>
@@ -829,7 +829,7 @@ public sealed class TimelineTests : IDisposable
     /// <summary>The hero reaches for half a second and opens for a second.</summary>
     private static string UseDoorLane()
     {
-        return PlayLane("Actor", Plays("Reach.fvclip", 0, 0.5f), Plays("Open.fvclip", 0.5f, 1));
+        return PlayLane("Actor", Plays("Reach.slclip", 0, 0.5f), Plays("Open.slclip", 0.5f, 1));
     }
 
     private static string UseDoor()

@@ -184,8 +184,8 @@ internal sealed class RendererTestsBuilder : IDisposable
     public MeshHandle LoadModel(string name, ModelFileWriter model)
     {
         byte[] bytes = model.Write();
-        _graphics.Files.Add(name + ".fvmodel", bytes);
-        Mesh mesh = _graphics.Resources.Load<Mesh>(name + ".fvmodel");
+        _graphics.Files.Add(name + ".slmodel", bytes);
+        Mesh mesh = _graphics.Resources.Load<Mesh>(name + ".slmodel");
         return mesh.Handle;
     }
 

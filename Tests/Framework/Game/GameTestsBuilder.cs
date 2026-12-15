@@ -40,8 +40,8 @@ public sealed class GameTestsBuilder
 
     public GameTestsBuilder WithStartScene()
     {
-        Files.Add("Scenes/Start.fvscene", StartScene);
-        _startScene = "Scenes/Start.fvscene";
+        Files.Add("Scenes/Start.slscene", StartScene);
+        _startScene = "Scenes/Start.slscene";
         return this;
     }
 

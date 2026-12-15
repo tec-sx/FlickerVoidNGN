@@ -48,7 +48,7 @@ public sealed class TagRegistry
         }
     }
 
-    /// <summary>The project's declared tags, a <c>.fvtags</c> file: <c>{ "tags": [ "Kind.Resident", ... ] }</c>.</summary>
+    /// <summary>The project's declared tags, a <c>.sltags</c> file: <c>{ "tags": [ "Kind.Resident", ... ] }</c>.</summary>
     public void Load(string path)
     {
         if (_resources == null)

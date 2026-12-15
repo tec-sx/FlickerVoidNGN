@@ -22,7 +22,7 @@ internal sealed class MaterialLayoutTestsBuilder
     public MaterialLayoutTestsBuilder()
     {
         ShaderParametersLoader loader = new ShaderParametersLoader();
-        Parameters = loader.Load(Open(Declared), "Test.fvparams").Parameters;
+        Parameters = loader.Load(Open(Declared), "Test.slparams").Parameters;
     }
 
     public List<ShaderParameter> Parameters { get; }
@@ -30,13 +30,13 @@ internal sealed class MaterialLayoutTestsBuilder
     public static MasterFile Master(string json)
     {
         MasterFileLoader loader = new MasterFileLoader();
-        return loader.Load(Open(json), "Test.fvmaster");
+        return loader.Load(Open(json), "Test.slmaster");
     }
 
     public static MaterialFile Material(string json)
     {
         MemoryStream file = Open(json);
-        return MaterialTable.Parse(file, "Test.fvmat");
+        return MaterialTable.Parse(file, "Test.slmat");
     }
 
     private static MemoryStream Open(string json)

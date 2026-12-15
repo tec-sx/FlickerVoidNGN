@@ -28,8 +28,8 @@ public sealed class AnimationScenesTests
         game.Animation.Reaches.TryGet(door, out ReachPoint point).Should().BeTrue();
 
         description.Model.Should().Be("Body.glb");
-        description.Setup.Should().Be("Hero.fvanim");
-        description.Plays[AnimatorDescription.FullBody].Should().Be("Idle.fvclip");
+        description.Setup.Should().Be("Hero.slanim");
+        description.Plays[AnimatorDescription.FullBody].Should().Be("Idle.slclip");
         game.Animation.Animators.GetParameter(hero, "Mood").Should().Be(0.5f);
         game.Animation.Sockets.GetCarrier(lantern).Should().Be(hero);
         game.Animation.Sockets.GetJoint(lantern).Should().Be("hand_l");
@@ -47,12 +47,12 @@ public sealed class AnimationScenesTests
         AnimationScenesTestsBuilder builder = new AnimationScenesTestsBuilder();
         using Game game = builder.Build();
 
-        game.Scenes.Save(game.Scenes.Main!, "Scenes/Written.fvscene");
-        using Stream stream = builder.Files.OpenRead("Scenes/Written.fvscene");
+        game.Scenes.Save(game.Scenes.Main!, "Scenes/Written.slscene");
+        using Stream stream = builder.Files.OpenRead("Scenes/Written.slscene");
         using StreamReader reader = new StreamReader(stream, Encoding.UTF8);
         string written = reader.ReadToEnd();
 
-        written.Should().Contain("\"animator\":{\"character\":\"\",\"setup\":\"Hero.fvanim\",\"skeleton\":\"Body.fvskeleton\",\"model\":\"Body.glb\",\"plays\":{\"FullBody\":\"Idle.fvclip\"},\"motions\":[],\"fade\":0.2,\"speed\":1,\"measureMotion\":true,\"parameters\":{\"Mood\":0.5}}");
+        written.Should().Contain("\"animator\":{\"character\":\"\",\"setup\":\"Hero.slanim\",\"skeleton\":\"Body.slskeleton\",\"model\":\"Body.glb\",\"plays\":{\"FullBody\":\"Idle.slclip\"},\"motions\":[],\"fade\":0.2,\"speed\":1,\"measureMotion\":true,\"parameters\":{\"Mood\":0.5}}");
         written.Should().Contain("\"socket\":{\"joint\":\"hand_l\",\"carrier\":\"0000000000000001\",\"offset\":[0,-0.1,0],\"rotation\":[0,0,0,1]}");
         written.Should().Contain("\"reach\":{\"point\":[0,1.2,0],\"span\":0.5,\"face\":[0,0,1],\"twoSided\":true,\"places\":{\"Handle\":{\"position\":[0,1,0.5],\"rotation\":[0,0,0,1]}}}");
     }
@@ -63,13 +63,13 @@ public sealed class AnimationScenesTests
         string scene = """
             {
               "entities": [
-                { "id": "0000000000000001", "name": "Bad", "transform": { "position": [0, 0, 0] }, "animator": { "setup": "Hero.fvanim" }, "socket": { "carrier": "0000000000000001" } },
+                { "id": "0000000000000001", "name": "Bad", "transform": { "position": [0, 0, 0] }, "animator": { "setup": "Hero.slanim" }, "socket": { "carrier": "0000000000000001" } },
                 { "id": "0000000000000002", "name": "Worse", "transform": { "position": [0, 0, 0] }, "animator": 3, "socket": { "joint": "hand_l", "carrier": "00000000000000ff" }, "reach": [] }
               ]
             }
             """;
-        AnimationScenesTestsBuilder builder = new AnimationScenesTestsBuilder().WithScene("Scenes/Bad.fvscene", scene);
-        using Game game = builder.Build("Scenes/Bad.fvscene");
+        AnimationScenesTestsBuilder builder = new AnimationScenesTestsBuilder().WithScene("Scenes/Bad.slscene", scene);
+        using Game game = builder.Build("Scenes/Bad.slscene");
 
         string told = builder.Told();
         told.Should().Contain("its animator names no character and no model.");

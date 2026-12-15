@@ -12,7 +12,7 @@ namespace Straylight.Framework.Texts;
 public sealed class TextManager
 {
     public const string CultureVariable = "loc.Culture";
-    public const string Extension = ".fvstrings";
+    public const string Extension = ".slstrings";
 
     private readonly ResourceManager? _resources;
     private readonly ConfigVariable _culture;
@@ -78,7 +78,7 @@ public sealed class TextManager
         _declared[text.Key] = text.Text;
     }
 
-    /// <summary>Every <c>.fvstrings</c> table in the folder.</summary>
+    /// <summary>Every <c>.slstrings</c> table in the folder.</summary>
     public void LoadTables(string folder)
     {
         if (_resources == null)

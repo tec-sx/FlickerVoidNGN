@@ -4,7 +4,7 @@ using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Framework.Scenes;
 
-/// <summary>Reads <c>.fvscene</c> files for the Resource Manager; scenes are written by <see cref="SceneManager.Save"/>.</summary>
+/// <summary>Reads <c>.slscene</c> files for the Resource Manager; scenes are written by <see cref="SceneManager.Save"/>.</summary>
 internal sealed class SceneFileLoader : IResourceLoader<SceneFile>
 {
     public bool CanSave

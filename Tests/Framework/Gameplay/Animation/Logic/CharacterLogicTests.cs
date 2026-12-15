@@ -23,19 +23,19 @@ public sealed class CharacterLogicTests : IDisposable
     [Fact]
     public void EntersTheFirstStateOnTheFirstFramePlayingItsMotionsEntry()
     {
-        _builder.WithState("Idle").WithState("Walk").WithMotion("Idle", "Idle", "Idle.fvclip").Build();
+        _builder.WithState("Idle").WithState("Walk").WithMotion("Idle", "Idle", "Idle.slclip").Build();
 
         _builder.Play(0.1f);
 
         _builder.Logic.GetState(Machine).Should().Be("Idle");
         _builder.Logic.GetPlaying(Machine).Should().Be("Idle");
-        _builder.IsPlaying("FullBody", "Idle.fvclip").Should().BeTrue();
+        _builder.IsPlaying("FullBody", "Idle.slclip").Should().BeTrue();
     }
 
     [Fact]
     public void EntersTheStateTheMachineNamesAsItsEntry()
     {
-        _builder.WithState("Idle").WithState("Walk").WithEntryState("Walk").WithMotion("Walk", "Walk", "Walk.fvclip").Build();
+        _builder.WithState("Idle").WithState("Walk").WithEntryState("Walk").WithMotion("Walk", "Walk", "Walk.slclip").Build();
 
         _builder.Play(0.1f);
 
@@ -45,19 +45,19 @@ public sealed class CharacterLogicTests : IDisposable
     [Fact]
     public void PlaysTheFileAStateNamesStraight()
     {
-        _builder.WithState("Wave", """{ "plays": "Wave.fvclip" }""").Build();
+        _builder.WithState("Wave", """{ "plays": "Wave.slclip" }""").Build();
 
         _builder.Play(0.1f);
 
-        _builder.Logic.GetPlaying(Machine).Should().Be("Wave.fvclip");
-        _builder.IsPlaying("FullBody", "Wave.fvclip").Should().BeTrue();
+        _builder.Logic.GetPlaying(Machine).Should().Be("Wave.slclip");
+        _builder.IsPlaying("FullBody", "Wave.slclip").Should().BeTrue();
     }
 
     [Fact]
     public void TakesATransitionOnceItsConditionsHold()
     {
         _builder.WithState("Idle").WithState("Walk").WithTransition("Idle", "Walk", CharacterLogicTestsBuilder.Faster(0.5f));
-        _builder.WithMotion("Idle", "Idle", "Idle.fvclip").WithMotion("Walk", "Walk", "Walk.fvclip").Build();
+        _builder.WithMotion("Idle", "Idle", "Idle.slclip").WithMotion("Walk", "Walk", "Walk.slclip").Build();
         _builder.Play(0.1f);
 
         _builder.Play(0.1f);
@@ -66,7 +66,7 @@ public sealed class CharacterLogicTests : IDisposable
         _builder.SetParameter("Speed", 1);
         _builder.Play(0.1f);
         _builder.Logic.GetState(Machine).Should().Be("Walk");
-        _builder.IsPlaying("FullBody", "Walk.fvclip").Should().BeTrue();
+        _builder.IsPlaying("FullBody", "Walk.slclip").Should().BeTrue();
     }
 
     [Fact]
@@ -136,14 +136,14 @@ public sealed class CharacterLogicTests : IDisposable
     [Fact]
     public void PicksTheEntryForTheTagsTheGameGrantsTheCharacterAndPicksAgainWhenTheyChange()
     {
-        _builder.WithState("Walk").WithMotion("Walk", "Walk", "Walk.fvclip").WithMotion("Walk", "Drunk Walk", "Drunk Walk.fvclip", Drunk).Build();
+        _builder.WithState("Walk").WithMotion("Walk", "Walk", "Walk.slclip").WithMotion("Walk", "Drunk Walk", "Drunk Walk.slclip", Drunk).Build();
         _builder.Play(0.1f);
         _builder.Logic.GetPlaying(Machine).Should().Be("Walk");
 
         _builder.GrantTags(Drunk);
         _builder.Play(0.1f);
         _builder.Logic.GetPlaying(Machine).Should().Be("Drunk Walk", "a drunk modifier grants the tag");
-        _builder.IsPlaying("FullBody", "Drunk Walk.fvclip").Should().BeTrue();
+        _builder.IsPlaying("FullBody", "Drunk Walk.slclip").Should().BeTrue();
 
         _builder.GrantTags();
         _builder.Play(0.1f);
@@ -153,8 +153,8 @@ public sealed class CharacterLogicTests : IDisposable
     [Fact]
     public void PicksFromTheMapTheGamePushedOverTheCharactersOwnBetweenEntriesOfAsManyTags()
     {
-        _builder.WithState("Walk").WithMotion("Walk", "Walk", "Walk.fvclip").WithMotion("Walk", "Drunk Walk", "Drunk Walk.fvclip", Drunk);
-        _builder.WithPushedMap("Sword.fvmotions", "Walk", "Sword Walk", "Idle.fvclip").Build();
+        _builder.WithState("Walk").WithMotion("Walk", "Walk", "Walk.slclip").WithMotion("Walk", "Drunk Walk", "Drunk Walk.slclip", Drunk);
+        _builder.WithPushedMap("Sword.slmotions", "Walk", "Sword Walk", "Idle.slclip").Build();
         _builder.Play(0.1f);
         _builder.Logic.GetPlaying(Machine).Should().Be("Sword Walk");
 
@@ -172,24 +172,24 @@ public sealed class CharacterLogicTests : IDisposable
     public void PlaysTheTransitionBetweenMotionsFirstThenTheEntry()
     {
         _builder.WithState("Idle").WithState("Walk").WithTransition("Idle", "Walk", CharacterLogicTestsBuilder.Faster(0.5f));
-        _builder.WithMotion("Idle", "Idle", "Idle.fvclip").WithMotion("Walk", "Walk", "Walk.fvclip");
-        _builder.WithMotionTransition("Idle", "Walk", "Start.fvclip").Build();
+        _builder.WithMotion("Idle", "Idle", "Idle.slclip").WithMotion("Walk", "Walk", "Walk.slclip");
+        _builder.WithMotionTransition("Idle", "Walk", "Start.slclip").Build();
         _builder.Play(0.1f);
         _builder.SetParameter("Speed", 1);
 
         _builder.Play(0.1f);
-        _builder.Logic.GetPlaying(Machine).Should().Be("Start.fvclip");
-        _builder.IsPlaying("FullBody", "Start.fvclip").Should().BeTrue();
+        _builder.Logic.GetPlaying(Machine).Should().Be("Start.slclip");
+        _builder.IsPlaying("FullBody", "Start.slclip").Should().BeTrue();
 
         _builder.Play(0.1f, frames: 5);
         _builder.Logic.GetPlaying(Machine).Should().Be("Walk");
-        _builder.IsPlaying("FullBody", "Walk.fvclip").Should().BeTrue();
+        _builder.IsPlaying("FullBody", "Walk.slclip").Should().BeTrue();
     }
 
     [Fact]
     public void QueuesTransitionsUntilAQueuingStatesPlayIsDone()
     {
-        _builder.WithState("Wave", """{ "plays": "Wave.fvclip", "whenBusy": "queue" }""").WithState("Idle");
+        _builder.WithState("Wave", """{ "plays": "Wave.slclip", "whenBusy": "queue" }""").WithState("Idle");
         _builder.WithTransition("Wave", "Idle").Build();
 
         _builder.Play(0.1f, frames: 8);
@@ -202,7 +202,7 @@ public sealed class CharacterLogicTests : IDisposable
     [Fact]
     public void LeavesWhenItsPlayIsDoneOnTheDoneCondition()
     {
-        _builder.WithState("Stop", """{ "plays": "Stop.fvclip" }""").WithState("Idle");
+        _builder.WithState("Stop", """{ "plays": "Stop.slclip" }""").WithState("Idle");
         _builder.WithTransition("Stop", "Idle", CharacterLogicTestsBuilder.Done()).Build();
 
         _builder.Play(0.1f, frames: 2);
@@ -215,31 +215,31 @@ public sealed class CharacterLogicTests : IDisposable
     [Fact]
     public void LeavesTheMachinesScopeToItAndPlaysWhatTheAnimatorAsksInTheOthers()
     {
-        _builder.WithState("Idle").WithMotion("Idle", "Idle", "Idle.fvclip");
-        _builder.WithPlays("FullBody", "Walk.fvclip").WithPlays("UpperBody", "Wave.fvclip").Build();
+        _builder.WithState("Idle").WithMotion("Idle", "Idle", "Idle.slclip");
+        _builder.WithPlays("FullBody", "Walk.slclip").WithPlays("UpperBody", "Wave.slclip").Build();
 
         _builder.Play(0.1f, frames: 2);
 
-        _builder.IsPlaying("FullBody", "Idle.fvclip").Should().BeTrue();
-        _builder.IsPlaying("UpperBody", "Wave.fvclip").Should().BeTrue();
+        _builder.IsPlaying("FullBody", "Idle.slclip").Should().BeTrue();
+        _builder.IsPlaying("UpperBody", "Wave.slclip").Should().BeTrue();
     }
 
     [Fact]
     public void RunsAMachineInEachOfItsScopes()
     {
         string gestures = """
-            "states": { "Rest": {}, "Wave": { "plays": "Wave.fvclip" } },
+            "states": { "Rest": {}, "Wave": { "plays": "Wave.slclip" } },
             "transitions": [ { "from": "Rest", "to": "Wave", "conditions": [ { "type": "animationTag", "tag": "Gesture.Wave" } ] } ]
             """;
-        _builder.WithState("Idle").WithMotion("Idle", "Idle", "Idle.fvclip").WithUpperMachine(gestures).Build();
+        _builder.WithState("Idle").WithMotion("Idle", "Idle", "Idle.slclip").WithUpperMachine(gestures).Build();
         _builder.Play(0.1f);
 
         _builder.GrantTags("Gesture.Wave");
         _builder.Play(0.1f);
 
         _builder.Logic.GetState(CharacterLogicTestsBuilder.Upper).Should().Be("Wave");
-        _builder.IsPlaying("UpperBody", "Wave.fvclip").Should().BeTrue();
-        _builder.IsPlaying("FullBody", "Idle.fvclip").Should().BeTrue();
+        _builder.IsPlaying("UpperBody", "Wave.slclip").Should().BeTrue();
+        _builder.IsPlaying("FullBody", "Idle.slclip").Should().BeTrue();
     }
 
     [Fact]
@@ -322,7 +322,7 @@ public sealed class CharacterLogicTests : IDisposable
     public void PutsTheMachinesBackAsASnapshotHoldsThem()
     {
         _builder.WithState("Idle").WithState("Walk").WithTransition("Idle", "Walk", CharacterLogicTestsBuilder.Faster(0.5f));
-        _builder.WithMotion("Idle", "Idle", "Idle.fvclip").WithMotion("Walk", "Walk", "Walk.fvclip").Build();
+        _builder.WithMotion("Idle", "Idle", "Idle.slclip").WithMotion("Walk", "Walk", "Walk.slclip").Build();
         _builder.Play(0.1f);
         LogicSnapshot standing = _builder.Logic.Snapshot();
         PoseGraphSnapshot pose = _builder.Instance.Snapshot();
@@ -336,7 +336,7 @@ public sealed class CharacterLogicTests : IDisposable
 
         _builder.Logic.GetState(Machine).Should().Be("Idle");
         _builder.Logic.GetPlaying(Machine).Should().Be("Idle");
-        _builder.IsPlaying("FullBody", "Idle.fvclip").Should().BeTrue();
+        _builder.IsPlaying("FullBody", "Idle.slclip").Should().BeTrue();
     }
 
     [Fact]
@@ -344,7 +344,7 @@ public sealed class CharacterLogicTests : IDisposable
     {
         _builder.WithState("Idle").WithState("Walk").WithTransition("Idle", "Walk", CharacterLogicTestsBuilder.Faster(0.5f));
         _builder.WithParameter("Gait", """{ "binding": { "from": "Mover.Gait", "smoothing": 0.5 } }""");
-        _builder.WithMotion("Idle", "Idle", "Idle.fvclip").WithMotion("Walk", "Walk", "Walk.fvclip").WithPlays("UpperBody", "Wave.fvclip").Build();
+        _builder.WithMotion("Idle", "Idle", "Idle.slclip").WithMotion("Walk", "Walk", "Walk.slclip").WithPlays("UpperBody", "Wave.slclip").Build();
         float gait = 1;
         _builder.Animation.Bindings.Add("Mover.Gait", entity => gait);
         _builder.Play(0.1f);
@@ -359,17 +359,17 @@ public sealed class CharacterLogicTests : IDisposable
         description.Plays.Clear();
         _builder.Play(0.1f, frames: 4);
 
-        description.Plays["UpperBody"] = "Wave.fvclip";
+        description.Plays["UpperBody"] = "Wave.slclip";
         _builder.Manager.Load(save);
         gait = gaitThen;
         _builder.Play(0);
 
-        written.Scopes["FullBody"].Plays.Should().Be("Walk.fvclip");
+        written.Scopes["FullBody"].Plays.Should().Be("Walk.slclip");
         written.Scopes["UpperBody"].Time.Should().BeApproximately(0.4f, 1e-5f);
         _builder.Instance.GetParameter("Speed").Should().Be(1, "the speed the game set is saved with the animator");
         _builder.Logic.GetState(Machine).Should().Be("Walk");
-        _builder.IsPlaying("FullBody", "Walk.fvclip").Should().BeTrue();
-        _builder.IsPlaying("UpperBody", "Wave.fvclip").Should().BeTrue();
+        _builder.IsPlaying("FullBody", "Walk.slclip").Should().BeTrue();
+        _builder.IsPlaying("UpperBody", "Wave.slclip").Should().BeTrue();
         _builder.Instance.GetPlayState("UpperBody").Time.Should().BeApproximately(0.4f, 1e-5f, "the wave plays on from where it was saved, not from its start");
         _builder.Instance.GetPlayState("FullBody").Time.Should().BeApproximately(bodyTime, 1e-5f);
     }
@@ -377,7 +377,7 @@ public sealed class CharacterLogicTests : IDisposable
     [Fact]
     public void PlaysTheTimelineAnEntryNamesAndIsDoneOnceItEnds()
     {
-        _builder.WithState("Use").WithState("Idle").WithMotion("Idle", "Idle", "Idle.fvclip").WithTimelineMotion("Use", "Use_Door", "Use.Door", 0.5f);
+        _builder.WithState("Use").WithState("Idle").WithMotion("Idle", "Idle", "Idle.slclip").WithTimelineMotion("Use", "Use_Door", "Use.Door", 0.5f);
         _builder.WithTransition("Use", "Idle", CharacterLogicTestsBuilder.Done()).Build();
 
         _builder.Play(0.1f, frames: 3);
@@ -385,18 +385,18 @@ public sealed class CharacterLogicTests : IDisposable
         _builder.Logic.GetState(Machine).Should().Be("Use");
         _builder.Logic.GetPlaying(Machine).Should().Be("Use_Door");
         _builder.PlayingTimeline.Should().Be("Use.Door");
-        _builder.IsPlaying("FullBody", "Wave.fvclip").Should().BeTrue();
+        _builder.IsPlaying("FullBody", "Wave.slclip").Should().BeTrue();
 
         _builder.Play(0.1f, frames: 5);
 
         _builder.Logic.GetState(Machine).Should().Be("Idle");
-        _builder.IsPlaying("FullBody", "Idle.fvclip").Should().BeTrue();
+        _builder.IsPlaying("FullBody", "Idle.slclip").Should().BeTrue();
     }
 
     [Fact]
     public void CutsTheTimelineOfAnEntryWhenItsStateIsLeft()
     {
-        _builder.WithState("Use").WithState("Idle").WithMotion("Idle", "Idle", "Idle.fvclip").WithTimelineMotion("Use", "Use_Door", "Use.Door", 2);
+        _builder.WithState("Use").WithState("Idle").WithMotion("Idle", "Idle", "Idle.slclip").WithTimelineMotion("Use", "Use_Door", "Use.Door", 2);
         _builder.WithTransition("Use", "Idle", CharacterLogicTestsBuilder.HasTag("Stop")).Build();
         _builder.Play(0.1f, frames: 2);
 
@@ -405,13 +405,13 @@ public sealed class CharacterLogicTests : IDisposable
 
         _builder.Logic.GetState(Machine).Should().Be("Idle");
         _builder.PlayingTimeline.Should().BeEmpty();
-        _builder.IsPlaying("FullBody", "Idle.fvclip").Should().BeTrue();
+        _builder.IsPlaying("FullBody", "Idle.slclip").Should().BeTrue();
     }
 
     [Fact]
     public void CutsTheTimelineOfAnEntryWhenTheTagsPickAnother()
     {
-        _builder.WithState("Use").WithMotion("Use", "Use_Drunk", "Drunk Walk.fvclip", Drunk).WithTimelineMotion("Use", "Use_Door", "Use.Door", 2).Build();
+        _builder.WithState("Use").WithMotion("Use", "Use_Drunk", "Drunk Walk.slclip", Drunk).WithTimelineMotion("Use", "Use_Door", "Use.Door", 2).Build();
         _builder.Play(0.1f, frames: 2);
 
         _builder.GrantTags(Drunk);
@@ -419,13 +419,13 @@ public sealed class CharacterLogicTests : IDisposable
 
         _builder.Logic.GetPlaying(Machine).Should().Be("Use_Drunk");
         _builder.PlayingTimeline.Should().BeEmpty();
-        _builder.IsPlaying("FullBody", "Drunk Walk.fvclip").Should().BeTrue();
+        _builder.IsPlaying("FullBody", "Drunk Walk.slclip").Should().BeTrue();
     }
 
     [Fact]
     public void WaitsForAnEntrysTimelineAgainAfterALoad()
     {
-        _builder.WithState("Use").WithState("Idle").WithMotion("Idle", "Idle", "Idle.fvclip").WithTimelineMotion("Use", "Use_Door", "Use.Door", 0.5f);
+        _builder.WithState("Use").WithState("Idle").WithMotion("Idle", "Idle", "Idle.slclip").WithTimelineMotion("Use", "Use_Door", "Use.Door", 0.5f);
         _builder.WithTransition("Use", "Idle", CharacterLogicTestsBuilder.Done()).Build();
         _builder.Play(0.1f, frames: 3);
         byte[] save = _builder.Manager.Save();

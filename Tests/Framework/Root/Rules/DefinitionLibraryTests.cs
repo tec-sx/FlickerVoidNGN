@@ -14,9 +14,9 @@ public class DefinitionLibraryTests
     public void LoadsTheFilesOfDeclaredKindsUnderAFolder()
     {
         using DefinitionLibraryTestsBuilder builder = new DefinitionLibraryTestsBuilder()
-            .WithFile("Items/Ale.fvdata", Ale)
-            .WithFile("Items/Keys/CellarKey.fvdata", Key)
-            .WithFile("Items/Cellar.fvdata", Quest)
+            .WithFile("Items/Ale.sldata", Ale)
+            .WithFile("Items/Keys/CellarKey.sldata", Key)
+            .WithFile("Items/Cellar.sldata", Quest)
             .WithFile("Items/Notes.txt", "not a definition");
         Tag ale = builder.Tags.Declare("Item.Ale");
         Tag key = builder.Tags.Declare("Item.CellarKey");

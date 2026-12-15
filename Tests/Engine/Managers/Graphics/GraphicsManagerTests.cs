@@ -104,10 +104,10 @@ public sealed class GraphicsManagerTests : IDisposable
         Array.Fill(baked.Distances, new Vector2(0.25f, 0.5f));
         MemoryStream stream = new MemoryStream();
         baked.Save(stream);
-        _builder.Files.Add("Probes/Inn.fvprobes", stream.ToArray());
+        _builder.Files.Add("Probes/Inn.slprobes", stream.ToArray());
         _builder.Build();
 
-        IrradianceProbes loaded = _builder.Resources.Load<IrradianceProbes>("Probes/Inn.fvprobes");
+        IrradianceProbes loaded = _builder.Resources.Load<IrradianceProbes>("Probes/Inn.slprobes");
 
         loaded.CountX.Should().Be(2);
         loaded.Distances.Should().Equal(baked.Distances);
@@ -116,13 +116,13 @@ public sealed class GraphicsManagerTests : IDisposable
     [Fact]
     public void LoadsNothingOnceItIsDisposed()
     {
-        _builder.Files.Add("Crate.fvmodel", new byte[] { 1, 2, 3, 4 });
+        _builder.Files.Add("Crate.slmodel", new byte[] { 1, 2, 3, 4 });
         GraphicsManager graphics = _builder.Build();
         graphics.Dispose();
 
         Mesh? mesh;
         string? problem;
-        bool loaded = _builder.Resources.TryLoad<Mesh>("Crate.fvmodel", out mesh, out problem);
+        bool loaded = _builder.Resources.TryLoad<Mesh>("Crate.slmodel", out mesh, out problem);
 
         loaded.Should().BeFalse();
         problem.Should().Contain("graphics manager");

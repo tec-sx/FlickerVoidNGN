@@ -58,7 +58,7 @@ public sealed class PhysicsScenesTests
     [Fact]
     public void ABodyWithAnUnknownKindOrNoShapeIsToldAndLeftOut()
     {
-        _builder.WithScene("Scenes/Bad.fvscene", """
+        _builder.WithScene("Scenes/Bad.slscene", """
             {
               "entities": [
                 { "id": "0000000000000001", "name": "Floating", "rigidBody": { "kind": "floating", "shape": { "box": [1, 1, 1] } } },
@@ -68,7 +68,7 @@ public sealed class PhysicsScenesTests
             }
             """);
 
-        using Game game = _builder.Build("Scenes/Bad.fvscene");
+        using Game game = _builder.Build("Scenes/Bad.slscene");
 
         game.Physics.BodyCount.Should().Be(0);
         game.Physics.Triggers.Count.Should().Be(0);
@@ -140,9 +140,9 @@ public sealed class PhysicsScenesTests
         using Game game = _builder.NotPlaying().Build();
         Scene yard = game.Scenes.Main!;
 
-        game.Scenes.Save(yard, "Scenes/Copy.fvscene");
-        string written = ReadText("Scenes/Copy.fvscene");
-        using Game copy = new PhysicsScenesTestsBuilder().WithScene("Scenes/Copy.fvscene", written).NotPlaying().Build("Scenes/Copy.fvscene");
+        game.Scenes.Save(yard, "Scenes/Copy.slscene");
+        string written = ReadText("Scenes/Copy.slscene");
+        using Game copy = new PhysicsScenesTestsBuilder().WithScene("Scenes/Copy.slscene", written).NotPlaying().Build("Scenes/Copy.slscene");
 
         written.Should().Contain("\"rigidBody\"").And.Contain("\"trigger\"").And.Contain("\"joint\"");
         copy.Physics.BodyCount.Should().Be(5);

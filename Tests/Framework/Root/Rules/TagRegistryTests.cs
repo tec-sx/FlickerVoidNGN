@@ -123,10 +123,10 @@ public class TagRegistryTests
     public void LoadsTheProjectsTagsFile()
     {
         using TestResources services = new TestResources();
-        services.Files.Add("Tags.fvtags", "{ \"tags\": [ \"Kind.Door\", \"Status.Drunk\" ] }");
+        services.Files.Add("Tags.sltags", "{ \"tags\": [ \"Kind.Door\", \"Status.Drunk\" ] }");
         TagRegistry tags = new TagRegistry(services.Resources);
 
-        tags.Load("Tags.fvtags");
+        tags.Load("Tags.sltags");
 
         tags.Count.Should().Be(4);
         tags.TryGet("Status.Drunk", out Tag _).Should().BeTrue();

@@ -34,10 +34,10 @@ internal sealed class ModelImporterTestsBuilder : IDisposable
         return this;
     }
 
-    /// <summary>Writes the model's import settings, <c>Name.glb.fvimport</c>, beside it.</summary>
+    /// <summary>Writes the model's import settings, <c>Name.glb.slimport</c>, beside it.</summary>
     public ModelImporterTestsBuilder WithSettings(string modelPath, string json)
     {
-        string fullPath = CreateFolderFor(modelPath + ModelImportSettings.Extension);
+        string fullPath = CreateFolderFor(modelPath + ContentFiles.ModelSettings);
         File.WriteAllText(fullPath, json);
         return this;
     }

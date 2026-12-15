@@ -45,7 +45,7 @@ public class SceneSectionTests
         using SceneManagerTestsBuilder builder = NewBuilder();
         SceneManager scenes = builder.Build();
         SaveManager saves = NewSaves(builder, scenes);
-        scenes.Load("Scenes/Inn.fvscene");
+        scenes.Load("Scenes/Inn.slscene");
         Tag open = builder.Tags.Get("Status.Open");
         Entity door = builder.Find(0xa2);
         builder.Swings.Get(door).Locked = false;
@@ -57,7 +57,7 @@ public class SceneSectionTests
         builder.Entities.Destroy(builder.Find(0xa4));
         Transform place = Transform.Identity;
         place.Position = new Vector3(7, 0, 0);
-        EntityTemplate template = scenes.GetTemplate("Door.fventity");
+        EntityTemplate template = scenes.GetTemplate("Door.slentity");
         Entity spawned = scenes.Spawn(template, place, builder.Find(0xa1));
         EntityId spawnedId = builder.Names.GetId(spawned);
         EndFrame(builder, scenes, saves);
@@ -97,23 +97,23 @@ public class SceneSectionTests
         Tag arrival = builder.Tags.Get("Arrival.Stairs");
         SceneManager scenes = builder.Build();
         SaveManager saves = NewSaves(builder, scenes);
-        scenes.Load("Scenes/Inn.fvscene");
+        scenes.Load("Scenes/Inn.slscene");
         Entity fox = builder.Find(0xa4);
         scenes.SetTraveller(fox, true);
-        scenes.Travel("Scenes/Cellar.fvscene", arrival);
+        scenes.Travel("Scenes/Cellar.slscene", arrival);
         EndFrame(builder, scenes, saves);
         builder.Swings.Get(fox).Angle = 45;
         saves.Write("Save1", SaveKindType.Manual);
         EndFrame(builder, scenes, saves);
         scenes.UnloadAll();
-        scenes.Load("Scenes/Inn.fvscene");
+        scenes.Load("Scenes/Inn.slscene");
         EndFrame(builder, scenes, saves);
 
         saves.Load("Save1", out string problem);
         EndFrame(builder, scenes, saves);
 
         Scene scene = scenes.Main!;
-        scene.Path.Should().Be("Scenes/Cellar.fvscene");
+        scene.Path.Should().Be("Scenes/Cellar.slscene");
         Entity foxAgain = scene.Find(new EntityId(0xa4));
         foxAgain.IsNone.Should().BeFalse();
         builder.Names.GetName(foxAgain).Should().Be("Crate");
@@ -129,7 +129,7 @@ public class SceneSectionTests
         using SceneManagerTestsBuilder builder = NewBuilder();
         SceneManager scenes = builder.Build();
         SaveManager saves = NewSaves(builder, scenes);
-        scenes.Load("Scenes/Inn.fvscene");
+        scenes.Load("Scenes/Inn.slscene");
         scenes.Play();
         saves.Write("Save1", SaveKindType.Manual);
         EndFrame(builder, scenes, saves);
@@ -144,9 +144,9 @@ public class SceneSectionTests
     private static SceneManagerTestsBuilder NewBuilder()
     {
         SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder()
-            .WithFile("Scenes/Inn.fvscene", Inn)
-            .WithFile("Scenes/Cellar.fvscene", Cellar)
-            .WithFile("Door.fventity", Door);
+            .WithFile("Scenes/Inn.slscene", Inn)
+            .WithFile("Scenes/Cellar.slscene", Cellar)
+            .WithFile("Door.slentity", Door);
         builder.Tags.Declare("Interactable.Door");
         builder.Tags.Declare("Status.Open");
         builder.Tags.Declare("Arrival.Stairs");

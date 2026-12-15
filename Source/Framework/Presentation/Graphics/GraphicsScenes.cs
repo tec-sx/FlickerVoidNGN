@@ -11,7 +11,7 @@ namespace Straylight.Framework.Presentation.Graphics;
 
 /// <summary>
 /// What the graphics kinds share while reading and writing scenes: meshes named by their source (<c>Models/Cart.glb</c>, read from
-/// its built <c>Models/Cart.fvmodel</c>) and written back by the same name, materials by their files, and numbers, switches and
+/// its built <c>Models/Cart.slmodel</c>) and written back by the same name, materials by their files, and numbers, switches and
 /// vectors each with its default when left out.
 /// </summary>
 internal sealed class GraphicsScenes

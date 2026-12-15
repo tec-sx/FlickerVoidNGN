@@ -1,4 +1,4 @@
-// The material buffer's parameters, as Scene.fvshader declares them and MaterialLayout packs them, and the master's shading model: the geometry pass reads a
+// The material buffer's parameters, as Scene.slshader declares them and MaterialLayout packs them, and the master's shading model: the geometry pass reads a
 // surface's texture, tint, relief and cutoff, the lighting pass and the probes' rays its shading controls, and shadows its
 // cutoff.
 
@@ -12,7 +12,7 @@ static const uint ShadingMetal = 1;
 static const uint ShadingGlow = 2;
 static const uint ShadingSkin = 3;
 
-// The parameters Scene.fvshader declares, in its order, then the master's shading model and the values it reads.
+// The parameters Scene.slshader declares, in its order, then the master's shading model and the values it reads.
 struct Material
 {
     float3 Tint;

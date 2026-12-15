@@ -5,7 +5,7 @@ using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Behaviour;
 
-/// <summary>Reads <c>.fvstates</c> files for the Resource Manager, each task through the kind its type names.</summary>
+/// <summary>Reads <c>.slstates</c> files for the Resource Manager, each task through the kind its type names.</summary>
 internal sealed class StateTreeLoader : IResourceLoader<StateTree>
 {
     private readonly BehaviourTaskTypes _types;

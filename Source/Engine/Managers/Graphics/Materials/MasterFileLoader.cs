@@ -6,7 +6,7 @@ using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Engine.Managers.Graphics.Materials;
 
-/// <summary>Loads <c>.fvmaster</c> files for the Resource Manager.</summary>
+/// <summary>Loads <c>.slmaster</c> files for the Resource Manager.</summary>
 internal sealed class MasterFileLoader : IResourceLoader<MasterFile>
 {
     public bool CanSave

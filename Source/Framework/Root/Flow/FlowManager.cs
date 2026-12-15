@@ -18,7 +18,7 @@ namespace Straylight.Framework.Flow;
 /// </summary>
 public sealed class FlowManager
 {
-    public const string Extension = ".fvflow";
+    public const string Extension = ".slflow";
 
     public readonly FlowNodeTypes Nodes = new FlowNodeTypes();
 

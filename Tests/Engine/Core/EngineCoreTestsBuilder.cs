@@ -54,12 +54,12 @@ internal sealed unsafe class EngineCoreTestsBuilder : IDisposable
 
     public EngineCoreTestsBuilder WithSettings(string gameJson, string? playerJson)
     {
-        _files.Add("Settings.fvsettings", gameJson);
-        _options.SettingsFile = "Settings.fvsettings";
+        _files.Add("Settings.slsettings", gameJson);
+        _options.SettingsFile = "Settings.slsettings";
         if (playerJson != null)
         {
-            _files.Add("Player.fvsettings", playerJson);
-            _options.UserSettingsFile = "Player.fvsettings";
+            _files.Add("Player.slsettings", playerJson);
+            _options.UserSettingsFile = "Player.slsettings";
         }
 
         return this;

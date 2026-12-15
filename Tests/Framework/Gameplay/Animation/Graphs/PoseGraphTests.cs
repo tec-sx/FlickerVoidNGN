@@ -602,11 +602,11 @@ public class PoseGraphTests
     {
         ClipEvent[] events = [new ClipEvent("Left", 0.25f), new ClipEvent("Right", 1.25f)];
         ClipOptions options = new() { RootMotion = RootMotionMode.None, Events = events };
-        _builder.WithClip("Steps.fvclip", clip => clip.WithSwing("leg_l", Vector3.UnitX, 0.5f, 1).WithOptions(options))
+        _builder.WithClip("Steps.slclip", clip => clip.WithSwing("leg_l", Vector3.UnitX, 0.5f, 1).WithOptions(options))
             .With(new ScopeNode { Id = "body", Scope = "FullBody" })
             .WithOutput("body");
         PoseGraphInstance instance = _builder.BuildInstance();
-        instance.Play("FullBody", new ClipPlayable(_builder.Bind("Steps.fvclip")));
+        instance.Play("FullBody", new ClipPlayable(_builder.Bind("Steps.slclip")));
 
         instance.Update(0.5f);
         PassedClipEvent[] first = [.. instance.Events];
@@ -627,11 +627,11 @@ public class PoseGraphTests
     public void AScopeGivesTheMoveOfAClipWhoseRootMotionMovesTheCharacter()
     {
         ClipOptions options = new() { RootMotion = RootMotionMode.Animation };
-        _builder.WithClip("Walk.fvclip", clip => clip.WithRootWalk(1.5f, 0.4f).WithOptions(options))
+        _builder.WithClip("Walk.slclip", clip => clip.WithRootWalk(1.5f, 0.4f).WithOptions(options))
             .With(new ScopeNode { Id = "body", Scope = "FullBody" })
             .WithOutput("body");
         PoseGraphInstance instance = _builder.BuildInstance();
-        instance.Play("FullBody", new ClipPlayable(_builder.Bind("Walk.fvclip")));
+        instance.Play("FullBody", new ClipPlayable(_builder.Bind("Walk.slclip")));
 
         instance.Update(0.5f);
         JointTransform first = instance.RootMotion;
@@ -648,7 +648,7 @@ public class PoseGraphTests
     public void TwoScopesMovingTheCharacterAtOnceMoveItAsOne()
     {
         ClipOptions options = new() { RootMotion = RootMotionMode.Animation };
-        _builder.WithClip("Walk.fvclip", clip => clip.WithRootWalk(1.5f, 0.4f).WithOptions(options))
+        _builder.WithClip("Walk.slclip", clip => clip.WithRootWalk(1.5f, 0.4f).WithOptions(options))
             .With(new ScopeNode { Id = "body", Scope = "FullBody" })
             .With(new ScopeNode { Id = "arms", Scope = "UpperBody" })
             .With(new BlendByMaskNode { Id = "upper", Mask = "Upper" })
@@ -656,8 +656,8 @@ public class PoseGraphTests
             .Link("arms", "upper", "Layer")
             .WithOutput("upper");
         PoseGraphInstance instance = _builder.BuildInstance();
-        instance.Play("FullBody", new ClipPlayable(_builder.Bind("Walk.fvclip")));
-        instance.Play("UpperBody", new ClipPlayable(_builder.Bind("Walk.fvclip")));
+        instance.Play("FullBody", new ClipPlayable(_builder.Bind("Walk.slclip")));
+        instance.Play("UpperBody", new ClipPlayable(_builder.Bind("Walk.slclip")));
 
         instance.Update(0.5f);
 
@@ -715,7 +715,7 @@ public class PoseGraphTests
     [InlineData("Loop", "loops")]
     [InlineData("UnknownNode", "ghost")]
     [InlineData("UnknownMask", "mask Tail")]
-    [InlineData("UnknownClip", "Missing.fvclip")]
+    [InlineData("UnknownClip", "Missing.slclip")]
     [InlineData("UnknownScope", "scope Tail")]
     [InlineData("SameId", "node wave twice")]
     public void AFaultyGraphIsRefusedWithWhatIsWrong(string fault, string message)
@@ -733,13 +733,13 @@ public class PoseGraphTests
         const string Json = """
             {
               "$schema": "https://flickervoid.dev/schemas/anim.json",
-              "skeleton": "Body.fvskeleton",
+              "skeleton": "Body.slskeleton",
               "scopes": ["FullBody"],
               "nodes": [
                 { "type": "scope", "id": "body", "scope": "FullBody" },
-                { "type": "clip", "id": "wave", "clip": "Wave.fvclip", "x": 40, "y": 80 },
+                { "type": "clip", "id": "wave", "clip": "Wave.slclip", "x": 40, "y": 80 },
                 { "type": "blend", "id": "mix", "weight": 0.25 },
-                { "type": "clip", "id": "nod", "clip": "Nod.fvclip" },
+                { "type": "clip", "id": "nod", "clip": "Nod.slclip" },
                 { "type": "additive", "id": "detail", "reference": "none", "weight": 0 },
                 { "type": "output", "id": "output" }
               ],

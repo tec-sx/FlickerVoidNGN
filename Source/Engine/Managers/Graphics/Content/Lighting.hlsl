@@ -1,5 +1,5 @@
 // Lights the G-buffer into the HDR target, a thread a pixel: each surface's color shaded by its material's controls
-// (Scene.fvshader) and lit by the sun, an even ambient light, and the point and spot lights of the pixel's cluster, shadowed by
+// (Scene.slshader) and lit by the sun, an even ambient light, and the point and spot lights of the pixel's cluster, shadowed by
 // traced rays (ShadowRays.hlsl) while the frame traces them, else through the shadow atlas, and tinted by spot light cookies,
 // plus bounced light from irradiance probes (Probes.hlsl), seen through fog lit by the same lights through the shadow atlas. Indoor volumes
 // scale the ambient light inside them, and the world outside the cutaway's box is muted. ScreenShadows.hlsl gives each pixel

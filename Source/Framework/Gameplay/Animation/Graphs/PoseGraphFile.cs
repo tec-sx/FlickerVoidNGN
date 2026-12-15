@@ -8,14 +8,14 @@ using Straylight.Framework.Gameplay.Animation.Timelines;
 namespace Straylight.Framework.Gameplay.Animation.Graphs;
 
 /// <summary>
-/// A pose graph file (<c>.fvanim</c>): the skeleton its poses are of, the scopes game code plays clips and blend spaces into, the
+/// A pose graph file (<c>.slanim</c>): the skeleton its poses are of, the scopes game code plays clips and blend spaces into, the
 /// nodes, each named by <c>type</c>, the links between them, and the logic above them: parameters with their bindings, state
 /// machines and timelines. Read with the kinds of node <see cref="AnimationTypes"/> knows and compiled for a body by
 /// <see cref="PoseGraph.Compile"/>.
 /// </summary>
 public sealed class PoseGraphFile : IAnimationData
 {
-    public const string Extension = ".fvanim";
+    public const string Extension = ".slanim";
 
     /// <summary>The content path of the skeleton file the graph's poses are of.</summary>
     public string Skeleton = "";

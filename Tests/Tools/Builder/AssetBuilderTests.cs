@@ -51,24 +51,24 @@ public sealed class AssetBuilderTests : IDisposable
     [Fact]
     public void LeavesBlenderFilesAndTheirBackupsOut()
     {
-        _files.WithSource("Vans/Van.blend", "b").WithSource("Vans/Van.blend1", "b").WithSource("Vans/Van.fvvehicle", "{}");
+        _files.WithSource("Vans/Van.blend", "b").WithSource("Vans/Van.blend1", "b").WithSource("Vans/Van.slvehicle", "{}");
         AssetBuilder builder = _files.Build();
 
         BuildReport report = _files.BuildAll(builder);
 
-        report.Built.Should().Equal("Vans/Van.fvvehicle");
+        report.Built.Should().Equal("Vans/Van.slvehicle");
     }
 
     [Fact]
     public void CopiesFilesNoImporterTakes()
     {
-        _files.WithSource("Scenes/Room.fvscene", """{ "entities": [] }""");
+        _files.WithSource("Scenes/Room.slscene", """{ "entities": [] }""");
         AssetBuilder builder = _files.Build();
 
         BuildReport report = _files.BuildAll(builder);
 
-        report.Built.Should().Equal("Scenes/Room.fvscene");
-        _files.ReadOutput("Scenes/Room.fvscene").Should().Be("""{ "entities": [] }""");
+        report.Built.Should().Equal("Scenes/Room.slscene");
+        _files.ReadOutput("Scenes/Room.slscene").Should().Be("""{ "entities": [] }""");
     }
 
     [Fact]

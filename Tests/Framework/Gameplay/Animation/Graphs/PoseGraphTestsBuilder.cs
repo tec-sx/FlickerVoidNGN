@@ -21,12 +21,12 @@ namespace Straylight.Framework.Gameplay.Animation.Tests.Graphs;
 /// </summary>
 internal sealed class PoseGraphTestsBuilder : IAnimationAssets
 {
-    public const string Wave = "Wave.fvclip";
-    public const string Nod = "Nod.fvclip";
-    public const string Kick = "Kick.fvclip";
-    public const string Sway = "Sway.fvclip";
+    public const string Wave = "Wave.slclip";
+    public const string Nod = "Nod.slclip";
+    public const string Kick = "Kick.slclip";
+    public const string Sway = "Sway.slclip";
 
-    private readonly PoseGraphFile _file = new() { Skeleton = "Body.fvskeleton", Scopes = ["FullBody", "UpperBody"] };
+    private readonly PoseGraphFile _file = new() { Skeleton = "Body.slskeleton", Scopes = ["FullBody", "UpperBody"] };
     private readonly Dictionary<string, Clip> _clips = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ClipBinding> _bindings = new(StringComparer.Ordinal);
 
@@ -121,7 +121,7 @@ internal sealed class PoseGraphTestsBuilder : IAnimationAssets
             case "UnknownMask":
                 return WithClipNode("wave", Wave).With(new LodMaskNode { Id = "far", Mask = "Tail" }).Link("wave", "far", "Pose").WithOutput("far");
             case "UnknownClip":
-                return WithClipNode("missing", "Missing.fvclip").WithOutput("missing");
+                return WithClipNode("missing", "Missing.slclip").WithOutput("missing");
             case "UnknownScope":
                 return With(new ScopeNode { Id = "tail", Scope = "Tail" }).WithOutput("tail");
             default:

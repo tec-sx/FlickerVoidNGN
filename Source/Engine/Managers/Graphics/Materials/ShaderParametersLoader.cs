@@ -6,7 +6,7 @@ using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Engine.Managers.Graphics.Materials;
 
-/// <summary>Loads the <c>.fvparams</c> files the content build writes beside a shader.</summary>
+/// <summary>Loads the <c>.slparams</c> files the content build writes beside a shader.</summary>
 internal sealed class ShaderParametersLoader : IResourceLoader<ShaderParameters>
 {
     public bool CanSave

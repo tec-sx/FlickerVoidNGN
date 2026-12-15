@@ -1,0 +1,7 @@
+{
+  "skeleton": "Characters/Keeper.slskeleton",
+  "setup": "Animations/Keeper.slanim",
+  "parts": {
+    "Body": { "kind": "skin", "mesh": "Models/Keeper.glb" }
+  }
+}

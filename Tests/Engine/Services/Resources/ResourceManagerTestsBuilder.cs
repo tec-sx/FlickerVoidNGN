@@ -33,7 +33,7 @@ internal sealed class ResourceManagerTestsBuilder : IDisposable
         ResourceOptions options = new ResourceOptions();
         options.Sources = _sources.ToArray();
         ResourceManager resources = new ResourceManager(options, log.Category("Resources"), _memory);
-        ResourceType<Mood> moods = ResourceType.Json(TestJsonContext.Default.Mood, new string[] { ".fvmood" });
+        ResourceType<Mood> moods = ResourceType.Json(TestJsonContext.Default.Mood, new string[] { ".slmood" });
         ResourceType<Shout> shouts = ResourceType.Binary("shout", Shouts, new string[] { ".shout" });
         resources.Register(moods);
         resources.Register(shouts);

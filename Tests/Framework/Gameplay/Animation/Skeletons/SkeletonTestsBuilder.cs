@@ -66,13 +66,13 @@ public sealed class SkeletonTestsBuilder
     /// <summary>The engine's default humanoid, as the content build copies it beside the tests.</summary>
     public static Skeleton LoadHumanoid()
     {
-        return Load("Humanoid.fvskeleton");
+        return Load("Humanoid.slskeleton");
     }
 
     /// <summary>The engine's Mixamo skeleton, as the content build copies it beside the tests.</summary>
     public static Skeleton LoadMixamo()
     {
-        return Load("Mixamo.fvskeleton");
+        return Load("Mixamo.slskeleton");
     }
 
     private static Skeleton Load(string name)

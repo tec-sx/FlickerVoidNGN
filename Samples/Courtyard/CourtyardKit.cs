@@ -16,7 +16,7 @@ namespace Straylight.Samples.Courtyard;
 /// </summary>
 public sealed class CourtyardKit : Kit
 {
-    public const string TreePath = "Trees/Keeper.fvstates";
+    public const string TreePath = "Trees/Keeper.slstates";
 
     public readonly ComponentTable<Walker> Walkers = new ComponentTable<Walker>();
 

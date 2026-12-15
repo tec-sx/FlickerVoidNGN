@@ -4,7 +4,7 @@ using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Framework.Flow;
 
-/// <summary>Reads <c>.fvflow</c> files for the Resource Manager, each node through the kind its type names.</summary>
+/// <summary>Reads <c>.slflow</c> files for the Resource Manager, each node through the kind its type names.</summary>
 internal sealed class FlowGraphLoader : IResourceLoader<FlowGraph>
 {
     private readonly FlowNodeTypes _types;
