@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using Straylight.Engine;
 using Straylight.Engine.Services.Resources;
+using Straylight.Framework.Gameplay.Navigation;
 
 namespace Straylight.Framework;
 
@@ -38,11 +39,15 @@ public sealed class GameOptions
     /// <summary>Frames to run before <see cref="Game.RunFrame"/> answers false; 0 for no end.</summary>
     public int FrameLimit;
 
+    /// <summary>How the walkable ground is built.</summary>
+    public NavigationOptions Navigation;
+
     public GameOptions()
     {
         Engine = new EngineOptions();
         Kits = Array.Empty<Kit>();
         StartPlaying = true;
+        Navigation = new NavigationOptions();
     }
 
     /// <summary>The defaults with what the command line changes: <c>--scene</c>, <c>--frames</c>, <c>--saves</c>, <c>--seed</c>.</summary>
@@ -58,6 +63,7 @@ public sealed class GameOptions
         options.SavesFolder = defaults.SavesFolder;
         options.Saves = defaults.Saves;
         options.Seed = defaults.Seed;
+        options.Navigation = defaults.Navigation;
         options.FrameLimit = defaults.FrameLimit;
         for (int i = 0; i + 1 < arguments.Length; i++)
         {

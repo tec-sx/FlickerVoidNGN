@@ -30,6 +30,7 @@ public sealed class ShapeTable : IDisposable
     private Bounds[] _bounds;
     private Vector3[]?[] _points;
     private int[]?[] _indices;
+    private int[]?[] _solids;
     private readonly List<Jolt.Shape> _released = new List<Jolt.Shape>();
 
     internal ShapeTable()
@@ -42,6 +43,7 @@ public sealed class ShapeTable : IDisposable
         _bounds = new Bounds[_map.Capacity];
         _points = new Vector3[]?[_map.Capacity];
         _indices = new int[]?[_map.Capacity];
+        _solids = new int[]?[_map.Capacity];
     }
 
     public int Count
@@ -190,7 +192,10 @@ public sealed class ShapeTable : IDisposable
             }
 
             int[] kept = parts.Indices.AsSpan(0, parts.IndexCount).ToArray();
-            return Keep(shape, ShapeKindType.Compound, Vector3.Zero, BoundsOf(points), points, kept);
+            int[] solids = parts.Solids.AsSpan(0, parts.SolidCount * 2).ToArray();
+            ShapeHandle handle = Keep(shape, ShapeKindType.Compound, Vector3.Zero, BoundsOf(points), points, kept);
+            _solids[SlotOf(handle)] = solids;
+            return handle;
         }
         finally
         {
@@ -228,18 +233,30 @@ public sealed class ShapeTable : IDisposable
     {
         int slot = SlotOf(shape);
         Bounds bounds = _bounds[slot];
+        int first = into.TriangleCount;
         switch (_kinds[slot])
         {
             case ShapeKindType.Box:
             case ShapeKindType.Hull:
                 WriteBox(bounds, in world, into);
+                into.AddSolid(first, into.TriangleCount - first);
                 break;
             case ShapeKindType.Sphere:
             case ShapeKindType.Capsule:
                 WriteColumn(bounds.Max.X, bounds.Min.Y, bounds.Max.Y, in world, into);
+                into.AddSolid(first, into.TriangleCount - first);
                 break;
             default:
                 WriteMesh(_points[slot]!, _indices[slot]!, in world, into);
+                int[]? solids = _solids[slot];
+                if (solids is not null)
+                {
+                    for (int i = 0; i < solids.Length; i += 2)
+                    {
+                        into.AddSolid(first + solids[i], solids[i + 1]);
+                    }
+                }
+
                 break;
         }
     }
@@ -263,10 +280,12 @@ public sealed class ShapeTable : IDisposable
         _bounds[gap] = _bounds[moved];
         _points[gap] = _points[moved];
         _indices[gap] = _indices[moved];
+        _solids[gap] = _solids[moved];
         _shapes[moved] = null;
         _settings[moved] = null;
         _points[moved] = null;
         _indices[moved] = null;
+        _solids[moved] = null;
         settings?.Dispose();
         if (kept is not null)
         {
@@ -343,6 +362,7 @@ public sealed class ShapeTable : IDisposable
             Array.Resize(ref _bounds, _map.Capacity);
             Array.Resize(ref _points, _map.Capacity);
             Array.Resize(ref _indices, _map.Capacity);
+            Array.Resize(ref _solids, _map.Capacity);
         }
 
         int slot = _map.Count - 1;
@@ -353,6 +373,7 @@ public sealed class ShapeTable : IDisposable
         _bounds[slot] = bounds;
         _points[slot] = points;
         _indices[slot] = indices;
+        _solids[slot] = null;
         return new ShapeHandle(handle);
     }
 

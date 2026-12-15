@@ -8,8 +8,8 @@ using Straylight.Framework.Scenes;
 namespace Straylight.Samples.Courtyard;
 
 /// <summary>
-/// The kind <c>"walker": { "speed": 1.5, "radius": 2, "gather": "&lt;id&gt;" }</c>. Its rows live in the kit's table; as play
-/// begins each walker runs the keeper's tree, its target the one it gathers at.
+/// The kind <c>"walker": { "radius": 2, "gather": "&lt;id&gt;" }</c>. Its rows live in the kit's table; as play begins each
+/// walker runs the keeper's tree, its target the one it gathers at.
 /// </summary>
 public sealed class WalkerKind : ComponentKind
 {
@@ -27,7 +27,6 @@ public sealed class WalkerKind : ComponentKind
         {
             JsonElement row = data[i];
             ref Walker walker = ref _kit.Walkers.Add(entities[i]);
-            walker.Speed = ReadNumber(row, "speed", 1);
             walker.Radius = ReadNumber(row, "radius", 1);
             JsonElement gather;
             if (row.TryGetProperty("gather", out gather))
@@ -51,7 +50,6 @@ public sealed class WalkerKind : ComponentKind
         Walker walker = _kit.Walkers.Get(entity);
         EntityId gather = _kit.Game.Names.GetId(walker.Gather);
         writer.WriteStartObject();
-        writer.WriteNumber("speed", walker.Speed);
         writer.WriteNumber("radius", walker.Radius);
         writer.WriteString("gather", gather.ToString());
         writer.WriteEndObject();

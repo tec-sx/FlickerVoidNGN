@@ -279,7 +279,7 @@ public class GameTests
             profile.GetMilliseconds(i).Should().BeGreaterThanOrEqualTo(0);
         }
 
-        names.Should().ContainInOrder("Flow", "Behaviour", "Physics", "doors", "Transforms", "Frame end");
+        names.Should().ContainInOrder("Flow", "Behaviour", "Physics", "Navigation", "doors", "Transforms", "Frame end");
     }
 
     [Fact]

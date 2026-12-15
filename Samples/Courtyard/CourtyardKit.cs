@@ -9,8 +9,9 @@ using Straylight.Framework.Rules;
 namespace Straylight.Samples.Courtyard;
 
 /// <summary>
-/// A small kit, as the contract asks: it declares a component kind (<c>walker</c>), a task (<c>walkTo</c>), a flow node
-/// (<c>ring</c>) and a system, each to the part that owns that kind of thing, and keeps its walkers in its own table.
+/// A small kit, as the contract asks: it declares a component kind (<c>walker</c>), a task (<c>pickPoint</c>), a flow node
+/// (<c>ring</c>) and a system, each to the part that owns that kind of thing, and keeps its walkers in its own table. Its keepers
+/// walk by the Navigation part's <c>moveTo</c>, round what stands in the courtyard.
 /// </summary>
 public sealed class CourtyardKit : Kit
 {
@@ -36,7 +37,7 @@ public sealed class CourtyardKit : Kit
     {
         Game = game;
         game.Components.Register(new WalkerKind(this));
-        game.Behaviour.Tasks.Register("walkTo", ReadWalkTo);
+        game.Behaviour.Tasks.Register("pickPoint", ReadPickPoint);
         game.Flow.Nodes.Register("ring", ReadRing);
         game.Frame.Add(FramePhaseType.Presentation, new ReportSystem(game));
         GatherKey = game.Tags.Declare("Keeper.Gather");
@@ -49,15 +50,9 @@ public sealed class CourtyardKit : Kit
         Tree = game.Behaviour.LoadTree(TreePath);
     }
 
-    private BehaviourTask ReadWalkTo(JsonElement data)
+    private PickPointTask ReadPickPoint(JsonElement data)
     {
-        string? to = data.GetProperty("to").GetString();
-        if (to != "around" && to != "target")
-        {
-            throw new InvalidDataException("A walkTo task goes to \"around\" or \"target\".");
-        }
-
-        return new WalkToTask(this, to == "target");
+        return new PickPointTask(this);
     }
 
     private FlowNode ReadRing(JsonElement data)

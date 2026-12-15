@@ -7,6 +7,7 @@ namespace Straylight.Framework.Gameplay.Physics;
 /// <summary>
 /// Triangles in world space, three indices each, as the physics world gives the ground and walls under an area: points as x, y, z
 /// in one array, so a mesh builder takes them as they are. A triangle's points go round counter-clockwise seen from the side it faces.
+/// The triangles of a closed shape (a box, a column, a part of a compound) are named as a solid: what lies within them is not ground.
 /// </summary>
 public sealed class TriangleList
 {
@@ -14,6 +15,10 @@ public sealed class TriangleList
     public int[] Indices = new int[3 * 256];
     public int PointCount;
     public int IndexCount;
+
+    /// <summary>Per solid, its first triangle and its number of triangles, one after the other.</summary>
+    public int[] Solids = new int[2 * 32];
+    public int SolidCount;
 
     public int TriangleCount
     {
@@ -27,6 +32,7 @@ public sealed class TriangleList
     {
         PointCount = 0;
         IndexCount = 0;
+        SolidCount = 0;
     }
 
     public int AddPoint(Vector3 point)
@@ -57,6 +63,19 @@ public sealed class TriangleList
         IndexCount += 3;
     }
 
+    /// <summary>Names the triangles from the first given, as many as given, as the faces of one closed shape.</summary>
+    public void AddSolid(int firstTriangle, int triangleCount)
+    {
+        if (SolidCount * 2 + 2 > Solids.Length)
+        {
+            GrowSolids();
+        }
+
+        Solids[SolidCount * 2] = firstTriangle;
+        Solids[SolidCount * 2 + 1] = triangleCount;
+        SolidCount++;
+    }
+
     public Vector3 GetPoint(int index)
     {
         int at = index * 3;
@@ -67,6 +86,12 @@ public sealed class TriangleList
     private void GrowPoints()
     {
         Array.Resize(ref Points, Points.Length * 2);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void GrowSolids()
+    {
+        Array.Resize(ref Solids, Solids.Length * 2);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

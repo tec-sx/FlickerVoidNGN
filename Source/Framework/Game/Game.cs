@@ -7,6 +7,7 @@ using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Events;
 using Straylight.Framework.Flow;
+using Straylight.Framework.Gameplay.Navigation;
 using Straylight.Framework.Gameplay.Physics;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
@@ -41,6 +42,7 @@ public sealed class Game : IDisposable
     public readonly FlowManager Flow;
     public readonly BehaviourManager Behaviour;
     public readonly PhysicsManager Physics;
+    public readonly NavigationManager Navigation;
     public readonly SaveManager Saves;
     public readonly KitList Kits;
     public readonly Frame Frame;
@@ -97,6 +99,7 @@ public sealed class Game : IDisposable
             Flow = new FlowManager(Tags, Rules, Facts, EntityTags, Entities, Names, resources, Engine.Log.Category("Flow"));
             Behaviour = new BehaviourManager(Tags, Rules, Facts, EntityTags, Entities, Names, resources, Engine.Log.Category("Behaviour"));
             Physics = new PhysicsManager(Transforms, Names, Components, Tags, EntityTags, Engine.Threads, Engine.Log.Category("Physics"));
+            Navigation = new NavigationManager(Transforms, Components, Behaviour.Tasks, Tags, Physics, Engine.Threads, options.Navigation, Engine.Log.Category("Navigation"));
             Saves = new SaveManager(ChooseSavesFolder(options, out _savesFolder), Tags, Engine.Log.Category("Saves"));
             _clockSection = new ClockSection(Clock);
             Saves.Register(new SceneSection(Scenes));
@@ -230,6 +233,12 @@ public sealed class Game : IDisposable
         }
 
         Mark("Physics");
+        if (simulating)
+        {
+            Navigation.Update(seconds);
+        }
+
+        Mark("Navigation");
         RunSystems(FramePhaseType.Simulated, in time);
         Transforms.UpdateWorld();
         Mark("Transforms");
@@ -319,6 +328,7 @@ public sealed class Game : IDisposable
         _handledDestroyed = all.Length;
         Scenes.RemoveDestroyed(destroyed);
         Behaviour.RemoveDestroyed(destroyed);
+        Navigation.RemoveDestroyed(destroyed);
         ReadOnlySpan<ComponentKind> kinds = Components.All;
         for (int i = 0; i < kinds.Length; i++)
         {

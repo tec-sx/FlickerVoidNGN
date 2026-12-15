@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../../../Source/Framework/Gameplay/Navigation/Straylight.Framework.Gameplay.Navigation.csproj" />
+    <!-- Scene files and state trees are read through a game, the one place scenes, kinds, trees and saves meet. -->
+    <ProjectReference Include="../../../../Source/Framework/Game/Straylight.Framework.Game.csproj" />
+  </ItemGroup>
+</Project>
