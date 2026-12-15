@@ -780,7 +780,11 @@ public sealed class SceneManager
             }
 
             unknown.Add(rows.Name);
-            _log.Write(LogLevel.Warning, _build.Path + ": no part declared the kind '" + rows.Name + "'; its rows are kept as they are.");
+            if (!_kinds.IsLeftOut(rows.Name))
+            {
+                _log.Write(LogLevel.Warning, _build.Path + ": no part declared the kind '" + rows.Name + "'; its rows are kept as they are.");
+            }
+
             if (scene is null)
             {
                 continue;

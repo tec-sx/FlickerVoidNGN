@@ -78,6 +78,15 @@ public sealed class TransformManager
         }
     }
 
+    /// <summary>Whose world matrix changed since the last call of <see cref="UpdateWorld"/>, each once: what moved after it, for what draws the frame.</summary>
+    public ReadOnlySpan<Entity> Moving
+    {
+        get
+        {
+            return new ReadOnlySpan<Entity>(_moving, 0, _movingCount);
+        }
+    }
+
     /// <summary>The world matrices by row, for readers that walk many.</summary>
     public ReadOnlySpan<Matrix4x4> Worlds
     {

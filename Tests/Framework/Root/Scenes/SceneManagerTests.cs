@@ -121,6 +121,29 @@ public class SceneManagerTests
     }
 
     [Fact]
+    public void AKindTheGameLeavesOutIsKeptWithNoWarning()
+    {
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.fvscene", Inn);
+        builder.Tags.Declare("Interactable.Door");
+        builder.Kinds.LeaveOut("haunting");
+        SceneManager scenes = builder.Build();
+
+        Scene scene = scenes.Load("Scenes/Inn.fvscene");
+
+        builder.CountWarnings("haunting").Should().Be(0);
+        scene.UnknownKinds.ToArray().Should().Equal("haunting");
+    }
+
+    [Fact]
+    public void ALeftOutKindIsKnownByName()
+    {
+        ComponentKinds kinds = new ComponentKinds();
+        kinds.LeaveOut("meshLook");
+        kinds.IsLeftOut("meshLook").Should().BeTrue();
+        kinds.IsLeftOut("haunting").Should().BeFalse();
+    }
+
+    [Fact]
     public void ATagNobodyDeclaredIsAProblemAndTheSceneStillLoads()
     {
         using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.fvscene", Inn);

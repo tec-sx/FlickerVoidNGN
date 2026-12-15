@@ -321,6 +321,18 @@ public sealed class AnimatorTable
         _offScreen[RowOf(entity)] = !onScreen;
     }
 
+    public bool IsOnScreen(Entity entity)
+    {
+        return !_offScreen[RowOf(entity)];
+    }
+
+    /// <summary>Whether its skins need their scales (<see cref="GetScales"/>): its rig, its body, a clip it played or its machines scale a joint.</summary>
+    public bool IsScaled(Entity entity)
+    {
+        AnimatedCharacter? character = _characters[RowOf(entity)];
+        return character is not null && character.Scaled;
+    }
+
     /// <summary>The level of detail it is posed at, 0 the nearest.</summary>
     public void SetLod(Entity entity, int lod)
     {
