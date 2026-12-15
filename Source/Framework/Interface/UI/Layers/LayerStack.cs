@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using Straylight.Framework.Interface.UI.Views;
 
 namespace Straylight.Framework.Interface.UI.Layers;
@@ -19,13 +18,11 @@ public sealed class LayerStack
     /// <summary>The order of the lowest menu; each open menu over it is one higher.</summary>
     public const int MenuOrder = 1000;
 
-    private readonly Noesis.Grid _root;
-    private readonly List<View> _views = new List<View>();
-    private readonly List<int> _orders = new List<int>();
+    private readonly OrderedViews _views;
 
     internal LayerStack(Noesis.Grid root)
     {
-        _root = root;
+        _views = new OrderedViews(root);
     }
 
     public int Count
@@ -52,30 +49,13 @@ public sealed class LayerStack
     /// <summary>Shows the view over the screen at the order; throws when it shows somewhere already.</summary>
     public void Add(View view, int order)
     {
-        int index = _orders.Count;
-        while (index > 0 && _orders[index - 1] > order)
-        {
-            index--;
-        }
-
-        view.Attach(_root, index);
-        _views.Insert(index, view);
-        _orders.Insert(index, order);
+        _views.Add(view, order);
     }
 
     /// <summary>Takes the view off; false when it was not a layer.</summary>
     public bool Remove(View view)
     {
-        int index = _views.IndexOf(view);
-        if (index < 0)
-        {
-            return false;
-        }
-
-        view.Detach();
-        _views.RemoveAt(index);
-        _orders.RemoveAt(index);
-        return true;
+        return _views.Remove(view);
     }
 
     /// <summary>The order the view was added at; throws when it is not a layer.</summary>
@@ -87,19 +67,12 @@ public sealed class LayerStack
             throw new ArgumentException(view.Path + " is not a layer.", nameof(view));
         }
 
-        return _orders[index];
+        return _views.GetOrder(index);
     }
 
     /// <summary>Forgets views disposed while they were layers.</summary>
     internal void RemoveDisposed()
     {
-        for (int i = _views.Count - 1; i >= 0; i--)
-        {
-            if (_views[i].IsDisposed)
-            {
-                _views.RemoveAt(i);
-                _orders.RemoveAt(i);
-            }
-        }
+        _views.RemoveDisposed();
     }
 }

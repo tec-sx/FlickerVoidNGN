@@ -119,6 +119,24 @@ public sealed class PointerTests : IDisposable
     }
 
     [Fact]
+    public void TellsWhichWayAPointBehindTheCameraLies()
+    {
+        Build("00000000000000c2");
+        _builder.Frame();
+
+        bool found = _builder.Input.Pointer.TryGetPixel(new Vector3(3, 12, -1), out Vector2 pixel, out bool behind);
+        bool ahead = _builder.Input.Pointer.TryGetPixel(new Vector3(5, 0, -5), out Vector2 seen, out bool behindToo);
+
+        found.Should().BeTrue();
+        behind.Should().BeTrue();
+        pixel.X.Should().BeGreaterThan(50, "it lies to the camera's right");
+        pixel.Y.Should().BeLessThan(50, "and toward the screen's top");
+        ahead.Should().BeTrue();
+        behindToo.Should().BeFalse();
+        Close(new Vector3(seen, 0), new Vector3(75, 25, 0)).Should().BeTrue();
+    }
+
+    [Fact]
     public void FollowsTheScreensSize()
     {
         Build("00000000000000c1");

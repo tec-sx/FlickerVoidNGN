@@ -173,7 +173,7 @@ public sealed class Game : IDisposable
                     Input.LoadMap(options.InputMap);
                 }
 
-                UI = new UIManager(Graphics, Engine.Graphics, Input, Engine.Input, Texts, Engine.Configuration, Engine.Log.Category("UI"));
+                UI = new UIManager(Graphics, Engine.Graphics, Input, Engine.Input, Transforms, Texts, Engine.Configuration, Engine.Log.Category("UI"));
             }
 
             Saves = new SaveManager(ChooseSavesFolder(options, out _savesFolder), Tags, Engine.Log.Category("Saves"));
@@ -465,6 +465,11 @@ public sealed class Game : IDisposable
         if (Graphics is not null)
         {
             Graphics.RemoveDestroyed(destroyed);
+        }
+
+        if (UI is not null)
+        {
+            UI.RemoveDestroyed(destroyed);
         }
 
         ReadOnlySpan<ComponentKind> kinds = Components.All;

@@ -54,7 +54,7 @@ internal sealed class UIPass : IRenderPass
 
     public void Execute(RenderContext context)
     {
-        if (!_screen.HasLayers)
+        if (!_screen.HasVisibleLayers)
         {
             return;
         }

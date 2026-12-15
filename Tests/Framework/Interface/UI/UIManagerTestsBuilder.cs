@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Straylight.Engine.Managers.Input;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
+using Straylight.Framework.Entities;
 using Straylight.Framework.Interface.UI.Layers;
 using Straylight.Framework.Interface.UI.Views;
 using Straylight.Framework.Rules;
@@ -33,6 +34,7 @@ public sealed class UIManagerTestsBuilder : IDisposable
 
     private bool _interface = true;
     private bool _problemsExpected;
+    private string? _scene;
     private Game? _game;
 
     public MemoryFileSource Files { get; } = new MemoryFileSource("content");
@@ -61,6 +63,14 @@ public sealed class UIManagerTestsBuilder : IDisposable
         return this;
     }
 
+    /// <summary>The scene the game starts in.</summary>
+    public UIManagerTestsBuilder WithScene(string json)
+    {
+        Files.Add("Start.slscene", json);
+        _scene = "Start.slscene";
+        return this;
+    }
+
     /// <summary>Warnings and errors are what the test looks for: they fail nothing.</summary>
     public UIManagerTestsBuilder ExpectingProblems()
     {
@@ -80,6 +90,7 @@ public sealed class UIManagerTestsBuilder : IDisposable
         options.Interface = _interface;
         options.InputMap = MapPath;
         options.Seed = 5;
+        options.StartScene = _scene;
         _game = Game.Create(options);
         if (_game.UI is not null)
         {
@@ -92,6 +103,14 @@ public sealed class UIManagerTestsBuilder : IDisposable
     public Tag Tag(string name)
     {
         return _game!.Tags.Get(name);
+    }
+
+    /// <summary>The entity of the started scene by its id.</summary>
+    public Entity Find(string id)
+    {
+        EntityId parsed;
+        EntityId.TryParse(id, out parsed);
+        return _game!.Names.Find(parsed);
     }
 
     /// <summary>The XAML as a view over the screen at the order, bound to the view model.</summary>

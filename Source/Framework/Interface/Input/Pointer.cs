@@ -159,7 +159,24 @@ public sealed class Pointer
     /// </summary>
     public bool TryGetPixel(Vector3 point, out Vector2 pixel)
     {
+        bool behind;
+        if (!TryGetPixel(point, out pixel, out behind) || behind)
+        {
+            pixel = default;
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Where a point of the world is seen, false only with no camera shown. For a point behind the camera's near plane the pixel is
+    /// on the side the point lies, as if seen with the camera turned round to it, so a marker kept on screen can point the way to turn.
+    /// </summary>
+    public bool TryGetPixel(Vector3 point, out Vector2 pixel, out bool behind)
+    {
         pixel = default;
+        behind = false;
         CameraPose camera;
         if (!TryGetCamera(out camera))
         {
@@ -168,16 +185,13 @@ public sealed class Pointer
 
         Vector3 offset = point - camera.Position;
         float ahead = Vector3.Dot(offset, camera.Forward);
-        if (ahead < camera.Projection.NearPlane)
-        {
-            return false;
-        }
-
+        behind = ahead < camera.Projection.NearPlane;
         float aspect = (float)_width / _height;
         float halfHeight = camera.Projection.OrthographicHeight * 0.5f;
         if (camera.Projection.Kind != ProjectionKind.Orthographic)
         {
-            halfHeight = ahead * MathF.Tan(camera.Projection.FieldOfView * (MathF.PI / 360));
+            float depth = MathF.Max(MathF.Abs(ahead), camera.Projection.NearPlane);
+            halfHeight = depth * MathF.Tan(camera.Projection.FieldOfView * (MathF.PI / 360));
         }
 
         float across = Vector3.Dot(offset, camera.Right) / (halfHeight * aspect);

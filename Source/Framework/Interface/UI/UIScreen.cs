@@ -53,12 +53,22 @@ internal sealed class UIScreen : IDisposable
         }
     }
 
-    /// <summary>Whether any layer lies over the screen.</summary>
-    public bool HasLayers
+    /// <summary>Whether any layer that is not hidden lies over the screen.</summary>
+    public bool HasVisibleLayers
     {
         get
         {
-            return Root.Children.Count > 0;
+            Noesis.UIElementCollection layers = Root.Children;
+            int count = layers.Count;
+            for (int i = 0; i < count; i++)
+            {
+                if (layers[i].Visibility == Noesis.Visibility.Visible)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 

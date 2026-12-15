@@ -6,6 +6,12 @@ public struct UIStatistics
     /// <summary>Layers over the screen.</summary>
     public int Layers;
 
+    /// <summary>Markers over things in the world.</summary>
+    public int Markers;
+
+    /// <summary>Markers moved this frame: a still one is not moved again.</summary>
+    public int MarkersMoved;
+
     /// <summary>XAML files saved and made again this frame.</summary>
     public int Reloaded;
 

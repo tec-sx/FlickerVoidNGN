@@ -7,8 +7,11 @@ using Straylight.Engine.Services.Configuration;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Time;
 using Straylight.Framework.Interface.Input;
+using Straylight.Framework.Entities;
 using Straylight.Framework.Interface.UI.Drawing;
+using Straylight.Framework.Interface.UI.Hud;
 using Straylight.Framework.Interface.UI.Layers;
+using Straylight.Framework.Interface.UI.Markers;
 using Straylight.Framework.Interface.UI.Views;
 using Straylight.Framework.Presentation.Graphics;
 using Straylight.Framework.Texts;
@@ -28,6 +31,8 @@ public sealed class UIManager : IDisposable
 
     public readonly ViewLibrary Views;
     public readonly LayerStack Layers;
+    public readonly HudLayer Hud;
+    public readonly WorldMarkers Markers;
 
     /// <summary>The size the views are laid out for: the screen shows it scaled by the smaller of its width and height over it.</summary>
     public Vector2 LayoutSize = new Vector2(1920, 1080);
@@ -47,7 +52,7 @@ public sealed class UIManager : IDisposable
     private bool _disposed;
 
     /// <summary>With a render manager and the Engine's graphics the views are drawn over the main view; without, they run unseen, as in tests and on a server.</summary>
-    public UIManager(RenderManager? render, GraphicsManager? graphics, ActionManager actions, InputManager input, TextManager texts, ConfigurationManager configuration, LogCategory log)
+    public UIManager(RenderManager? render, GraphicsManager? graphics, ActionManager actions, InputManager input, TransformManager transforms, TextManager texts, ConfigurationManager configuration, LogCategory log)
     {
         _actions = actions;
         _input = input;
@@ -64,6 +69,8 @@ public sealed class UIManager : IDisposable
         Views = new ViewLibrary();
         _screen = new UIScreen(actions.Pointer.ScreenWidth, actions.Pointer.ScreenHeight);
         Layers = new LayerStack(_screen.Root);
+        Hud = new HudLayer(Layers, texts);
+        Markers = new WorldMarkers(Layers, actions.Pointer, transforms);
         UpdateScale();
         if (render is not null && graphics is not null)
         {
@@ -144,15 +151,23 @@ public sealed class UIManager : IDisposable
         }
     }
 
-    /// <summary>Remakes the views whose files were saved, then moves the views' time on: bindings, layout, animations.</summary>
+    /// <summary>
+    /// Remakes the views whose files were saved, lets the notes' time go by, places the markers where the camera sees their things
+    /// this frame, then moves the views' time on: bindings, layout, animations.
+    /// </summary>
     public void Update(float seconds)
     {
         long start = TimeManager.GetTimestamp();
         Statistics.Reloaded = ViewSources.ReloadSaved();
         Layers.RemoveDisposed();
         UpdateScale();
+        float scale = _screen.Scale;
+        Hud.Update(seconds);
+        Markers.Update(scale, new Vector2(_screen.Width / scale, _screen.Height / scale));
         _screen.Update(seconds);
         Statistics.Layers = Layers.Count;
+        Statistics.Markers = Markers.Count;
+        Statistics.MarkersMoved = Markers.Moved;
         if (_pass is not null)
         {
             Statistics.Redrawn = _pass.Redrawn;
@@ -160,6 +175,21 @@ public sealed class UIManager : IDisposable
         }
 
         Statistics.UpdateMilliseconds = TimeManager.GetMilliseconds(start, TimeManager.GetTimestamp());
+    }
+
+    /// <summary>Takes off the markers of the things destroyed.</summary>
+    public void RemoveDestroyed(ReadOnlySpan<Entity> destroyed)
+    {
+        Markers.RemoveDestroyed(destroyed);
+    }
+
+    /// <summary>Whether a layer that is not hidden lies over the screen: with none, nothing is drawn.</summary>
+    internal bool HasVisibleLayers
+    {
+        get
+        {
+            return _screen.HasVisibleLayers;
+        }
     }
 
     /// <summary>Whether the views are drawn: there is a main view to lay them over.</summary>
@@ -213,6 +243,7 @@ public sealed class UIManager : IDisposable
             _pass.Dispose();
         }
 
+        Hud.Dispose();
         _screen.Dispose();
         Views.RemoveSources();
     }
