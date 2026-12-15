@@ -14,9 +14,6 @@ namespace Straylight.Framework.Gameplay.Animation.Clips;
 /// </summary>
 public static class ClipSampler
 {
-    /// <summary>The most bits a component may take for a track's three to be read in one 64-bit word from any bit of a byte.</summary>
-    private const int OneReadBits = 19;
-
     /// <summary>
     /// Writes the clip at <paramref name="time"/> into <paramref name="output"/>, a pose of the binding's body, starting from
     /// the body's rest pose. Joints a non-empty <paramref name="mask"/> weighs at 0 are left at rest and never unpacked.
@@ -180,7 +177,7 @@ public static class ClipSampler
         }
 
         long position = frameStart + segment.TrackOffsets[track];
-        if (bits <= OneReadBits)
+        if (bits <= ClipQuantization.OneReadBits)
         {
             int start = (int)(position >> 3);
             ulong word = BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(start));

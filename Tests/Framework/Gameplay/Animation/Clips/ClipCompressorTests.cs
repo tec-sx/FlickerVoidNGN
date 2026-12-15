@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Numerics;
 using Straylight.Framework.Gameplay.Animation.Clips;
 using Straylight.Framework.Gameplay.Animation.Poses;
@@ -85,6 +86,32 @@ public class ClipCompressorTests
         clip.FrameRate.Should().Be(15);
         clip.FrameCount.Should().Be(31);
         clip.Duration.Should().BeApproximately(2, 1e-5f);
+    }
+
+    [Theory]
+    [InlineData(0.001f)]
+    [InlineData(0.0002f)]
+    [InlineData(0.00005f)]
+    public void GivesAParentMoreBitsBeforeAChildTakesMoreThanOneReadOfThem(float tolerance)
+    {
+        _builder.WithSwing("pelvis", Vector3.UnitZ, 0.5f, 0.7f)
+            .WithSwing("spine", Vector3.UnitX, 0.6f, 0.8f)
+            .WithSwing("arm_l", Vector3.UnitZ, 1.2f, 1.1f)
+            .WithSwing("hand_l", Vector3.UnitY, 0.9f, 2.3f)
+            .WithSwing("arm_r", Vector3.UnitX, 0.4f, 0.5f)
+            .WithSwing("hand_r", Vector3.UnitZ, 1.4f, 1.9f)
+            .WithFrames(91)
+            .WithOptions(new ClipOptions { Loop = false, RootMotion = RootMotionMode.None, Compression = ClipCompressorTestsBuilder.Tolerance(tolerance) });
+
+        Clip clip = _builder.Build();
+
+        List<int> bits = new List<int>();
+        foreach (ClipSegment segment in clip.Segments)
+        {
+            bits.AddRange(segment.Bits.Select(value => (int)value));
+        }
+
+        bits.Should().OnlyContain(value => value <= ClipQuantization.OneReadBits, "a track's three parts are read in one 64-bit word up to that many bits each");
     }
 
     [Fact]

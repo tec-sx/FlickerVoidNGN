@@ -21,6 +21,12 @@ public static class ClipQuantization
 
     public const int WholeFloat = 32;
 
+    /// <summary>The most bits a component may take for a track's three to be read in one 64-bit word from any bit of a byte.</summary>
+    public const int OneReadBits = 19;
+
+    /// <summary>The level of <see cref="OneReadBits"/> in <see cref="Rates"/>.</summary>
+    public const int OneReadLevel = 15;
+
     /// <summary>The value a component unpacks to.</summary>
     public static float Unpack(uint packed, int bits, float clipMinimum, float clipExtent, float segmentMinimum, float segmentExtent)
     {

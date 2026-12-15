@@ -71,6 +71,8 @@ public static class ClipCompressor
         private readonly float[] _constants;
         private readonly int[] _trackOf;
         private readonly List<ClipTrack> _tracks = new List<ClipTrack>();
+        private readonly List<int> _raised = new List<int>();
+        private readonly List<int> _chain = new List<int>();
         private float[] _minimum = Array.Empty<float>();
         private float[] _extent = Array.Empty<float>();
         private JointTransform[]? _rootFrames;
@@ -263,11 +265,26 @@ public static class ClipCompressor
                 List<int> own = OwnTracks(joint);
                 while (true)
                 {
-                    SetLevels(levels, own, top);
-                    float best = MeasureError(segment, joint, exact, lossy);
-                    if (best <= _tolerances[joint] || !RaiseAncestor(levels, joint))
+                    // The ancestors give more bits, up to one read's worth, until the joint keeps within its tolerance at one
+                    // read's worth itself; only where none can does the joint take more, then the ancestors past one read.
+                    SetLevels(levels, own, ClipQuantization.OneReadLevel);
+                    if (MeasureError(segment, joint, exact, lossy) <= _tolerances[joint])
                     {
                         break;
+                    }
+
+                    if (!RaiseAncestor(segment, joint, ClipQuantization.OneReadLevel, exact, lossy))
+                    {
+                        SetLevels(levels, own, top);
+                        if (MeasureError(segment, joint, exact, lossy) <= _tolerances[joint])
+                        {
+                            break;
+                        }
+
+                        if (!RaiseAncestor(segment, joint, top, exact, lossy))
+                        {
+                            break;
+                        }
                     }
 
                     // The ancestors changed, so every joint settled before this one is placed again.
@@ -675,30 +692,82 @@ public static class ClipCompressor
             }
         }
 
-        /// <summary>Gives the nearest ancestor that still has fewer than whole-float bits one level more; false when none can.</summary>
-        private bool RaiseAncestor(int[] levels, int joint)
+        /// <summary>
+        /// Gives one of the joint's ancestors one level more on each of its tracks below <paramref name="limit"/>: of those that
+        /// have one, the ancestor whose raise brings the joint's error lowest. False when none has a track below the limit.
+        /// </summary>
+        private bool RaiseAncestor(SegmentWork segment, int joint, int limit, JointTransform[] exact, JointTransform[] lossy)
         {
-            int top = ClipQuantization.Rates.Length - 1;
+            int[] levels = segment.Levels;
+            int chosen = -1;
+            float lowest = float.MaxValue;
             for (int ancestor = _raw.Parents[joint]; ancestor >= 0; ancestor = _raw.Parents[ancestor])
             {
                 List<int> own = OwnTracks(ancestor);
-                bool raised = false;
+                _raised.Clear();
                 foreach (int track in own)
                 {
-                    if (levels[track] < top)
+                    if (levels[track] < limit)
                     {
                         levels[track]++;
-                        raised = true;
+                        _raised.Add(track);
                     }
                 }
 
-                if (raised)
+                if (_raised.Count == 0)
                 {
-                    return true;
+                    continue;
+                }
+
+                PlaceChain(segment, ancestor, joint, lossy);
+                float error = MeasureError(segment, joint, exact, lossy);
+                foreach (int track in _raised)
+                {
+                    levels[track]--;
+                }
+
+                PlaceChain(segment, ancestor, joint, lossy);
+                if (error < lowest)
+                {
+                    lowest = error;
+                    chosen = ancestor;
                 }
             }
 
-            return false;
+            if (chosen < 0)
+            {
+                return false;
+            }
+
+            List<int> tracks = OwnTracks(chosen);
+            foreach (int track in tracks)
+            {
+                if (levels[track] < limit)
+                {
+                    levels[track]++;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>Places again the joints from <paramref name="ancestor"/> down to the parent of <paramref name="joint"/>, parents first.</summary>
+        private void PlaceChain(SegmentWork segment, int ancestor, int joint, JointTransform[] lossy)
+        {
+            _chain.Clear();
+            for (int above = _raw.Parents[joint]; above >= 0; above = _raw.Parents[above])
+            {
+                _chain.Add(above);
+                if (above == ancestor)
+                {
+                    break;
+                }
+            }
+
+            for (int index = _chain.Count - 1; index >= 0; index--)
+            {
+                Place(segment, _chain[index], lossy);
+            }
         }
 
         private void Place(SegmentWork segment, int joint, JointTransform[] lossy)
