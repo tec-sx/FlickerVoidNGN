@@ -56,6 +56,7 @@ public sealed class PathFinder
     private int[] _route = new int[256];
     private Vector3[] _lefts = new Vector3[256];
     private Vector3[] _rights = new Vector3[256];
+    private Vector3[] _found = new Vector3[64];
     private int _polygonCount;
     private int _builtLastUpdate;
     private double _buildMilliseconds;
@@ -146,10 +147,9 @@ public sealed class PathFinder
     /// </summary>
     public int FindPath(Vector3 from, Vector3 to, Span<Vector3> points)
     {
-        Vector3[] found = Array.Empty<Vector3>();
-        int count = FindPath(from, to, ref found);
+        int count = FindPath(from, to, ref _found);
         int written = Math.Min(count, points.Length);
-        new ReadOnlySpan<Vector3>(found, 0, written).CopyTo(points);
+        new ReadOnlySpan<Vector3>(_found, 0, written).CopyTo(points);
         return written;
     }
 
