@@ -7,15 +7,14 @@ using Straylight.Engine.Services.Resources;
 using Straylight.Engine.Services.SLMath;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Physics;
-using Straylight.Framework.Presentation.Audio.Music;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Presentation.Audio;
 
 /// <summary>
 /// Everything that is heard, turned into voices of the Engine's Sound Manager (named apart from it, as it feeds it): sounds played
-/// at a point, on an entity they follow or flat, emitters on entities, the ears, rooms and the mix states they hold, and the music.
-/// Each frame a placed sound is turned and faded from the ears, only what changed sent; a sound that walls dull casts a ray now and
+/// at a point, on an entity they follow or flat, emitters on entities, the ears, and rooms and the mix states they hold. Each frame
+/// a placed sound is turned and faded from the ears, only what changed sent; a sound that walls dull casts a ray now and
 /// then (four a frame in turn) and is lowered and dulled behind one. Pattern: Facade over the Sound Manager.
 /// </summary>
 public sealed class AudioManager : IDisposable
@@ -42,17 +41,12 @@ public sealed class AudioManager : IDisposable
     public readonly EmitterTable Emitters;
     public readonly RoomTable Rooms;
     public readonly MixStates Mix;
-    public readonly MusicPlayer Music;
 
     /// <summary>The kind under which physics areas are rooms.</summary>
     public readonly Tag RoomKind;
 
-    /// <summary>The kind under which physics areas are music areas: while someone is in one, its kind is asked of the music.</summary>
-    public readonly Tag MusicKind;
-
     private readonly EntityManager _entities;
     private readonly TransformManager _transforms;
-    private readonly TagRegistry _tags;
     private readonly PhysicsManager _physics;
     private readonly SoundManager _sound;
     private readonly SoundVoices _voices = new SoundVoices();
@@ -78,10 +72,7 @@ public sealed class AudioManager : IDisposable
         TransformManager transforms,
         ComponentKinds kinds,
         TagRegistry tags,
-        TagTable entityTags,
-        FactDatabase facts,
         RuleTypes rules,
-        WorldClock clock,
         PhysicsManager physics,
         SoundManager sound,
         ResourceManager resources,
@@ -90,21 +81,17 @@ public sealed class AudioManager : IDisposable
     {
         _entities = entities;
         _transforms = transforms;
-        _tags = tags;
         _physics = physics;
         _sound = sound;
         _random = new SeededRandom(seed ^ 0x9E3779B97F4A7C15UL);
         RoomKind = tags.Declare("Room");
-        MusicKind = tags.Declare("Music");
-        Library = new AudioLibrary(resources, tags, rules, log);
+        Library = new AudioLibrary(resources, tags, log);
         Emitters = new EmitterTable(this, entities);
         Rooms = new RoomTable();
         Mix = new MixStates(sound, Library, tags);
-        Music = new MusicPlayer(this, sound, Library, tags, facts, entityTags, entities, clock, _random.NextUInt64());
         kinds.Register(new SoundEmitterKind(Emitters));
         kinds.Register(new AudioRoomKind(Rooms, tags, Mix.Indoors));
-        kinds.Register(new SceneMusicKind(Music, Library));
-        RegisterEffects(this, rules, tags);
+        RegisterEffects(this, rules);
     }
 
     /// <summary>Where the ears are.</summary>
@@ -124,7 +111,7 @@ public sealed class AudioManager : IDisposable
         }
     }
 
-    /// <summary>Whose ears they are: who the music's layer conditions are about; none for a camera's.</summary>
+    /// <summary>Whose ears they are, which what is heard may be about (the music's layers ask it); none for a camera's.</summary>
     public Entity Listener
     {
         get
@@ -154,12 +141,11 @@ public sealed class AudioManager : IDisposable
     /// For a game without sound: its kinds are read and kept by nothing, quietly, and its effects are read and do nothing, so the
     /// same scenes and scripts load with and without it.
     /// </summary>
-    public static void LeaveOut(ComponentKinds kinds, RuleTypes rules, TagRegistry tags)
+    public static void LeaveOut(ComponentKinds kinds, RuleTypes rules)
     {
         kinds.LeaveOut(SoundEmitterKind.Key);
         kinds.LeaveOut(AudioRoomKind.Key);
-        kinds.LeaveOut(SceneMusicKind.Key);
-        RegisterEffects(null, rules, tags);
+        RegisterEffects(null, rules);
     }
 
     /// <summary>Plays a sound from a point in the world; a flat sound is heard as it is.</summary>
@@ -214,20 +200,14 @@ public sealed class AudioManager : IDisposable
     }
 
     /// <summary>
-    /// Once a frame with its real seconds: voices that ended are let go, emitters follow the game's play and their entities' activity, music areas entered and left are asked and released (only
-    /// while simulating, as physics tells them only then), the room and the pause set the mix, placed sounds are turned and faded
-    /// from the ears, and the music decides its next bars.
+    /// Once a frame with its real seconds: voices that ended are let go, emitters follow the game's play and their entities'
+    /// activity, the room and the pause set the mix, and placed sounds are turned and faded from the ears.
     /// </summary>
     public void Update(float seconds, bool simulating, bool paused)
     {
         _seconds += seconds;
         ReleaseFinished();
         Emitters.Update(simulating || paused);
-        if (simulating)
-        {
-            HearAreas();
-        }
-
         FindRoom();
         Tag roomMix = Tag.None;
         if (!_room.IsNone)
@@ -247,7 +227,6 @@ public sealed class AudioManager : IDisposable
 
         CastRays(seconds);
         PlaceAll();
-        Music.Update(seconds, simulating);
     }
 
     public void GetStatistics(ref AudioStatistics statistics)
@@ -255,15 +234,9 @@ public sealed class AudioManager : IDisposable
         int sounds = 0;
         int placed = 0;
         int occluded = 0;
-        int music = 0;
         for (int slot = 0; slot < SoundManager.MaxVoices; slot++)
         {
-            byte owner = _voices.Owners[slot];
-            if (owner == SoundVoices.Music)
-            {
-                music++;
-            }
-            else if (owner == SoundVoices.Sound)
+            if (_voices.Owners[slot] == SoundVoices.Sound)
             {
                 sounds++;
                 if (_voices.Placed[slot])
@@ -282,10 +255,7 @@ public sealed class AudioManager : IDisposable
         statistics.Occluded = occluded;
         statistics.Rays = _rays;
         statistics.Started = _started;
-        statistics.MusicVoices = music;
         statistics.Emitters = Emitters.Count;
-        statistics.Arrangements = Music.CountArrangements();
-        statistics.StretchedClips = Music.StretchedClips;
     }
 
     /// <summary>Stops every voice it started, at once, and lets go of its files.</summary>
@@ -338,20 +308,10 @@ public sealed class AudioManager : IDisposable
         }
     }
 
-    /// <summary>A voice the music started, kept in its slot's row so its end goes back to the music.</summary>
-    internal void TakeMusicVoice(VoiceHandle voice)
+    private static void RegisterEffects(AudioManager? audio, RuleTypes rules)
     {
-        Take(voice, SoundVoices.Music);
-    }
-
-    private static void RegisterEffects(AudioManager? audio, RuleTypes rules, TagRegistry tags)
-    {
-        EffectReader reader = new EffectReader(audio, tags);
+        EffectReader reader = new EffectReader(audio);
         rules.RegisterEffect(PlaySoundEffect.Name, reader.ReadPlaySound);
-        rules.RegisterEffect(AskMusicEffect.AskName, reader.ReadAsk);
-        rules.RegisterEffect(AskMusicEffect.ReleaseName, reader.ReadRelease);
-        rules.RegisterEffect(PlayMusicEffect.Name, reader.ReadPlayMusic);
-        rules.RegisterEffect(PlayMusicShotEffect.Name, reader.ReadPlayShot);
     }
 
     /// <summary>Within <paramref name="near"/> a sound is whole; beyond it it falls with the square of the way to <paramref name="range"/>, where it is gone.</summary>
@@ -490,12 +450,7 @@ public sealed class AudioManager : IDisposable
 
     private void Release(int slot)
     {
-        byte owner = _voices.Owners[slot];
-        if (owner == SoundVoices.Music)
-        {
-            Music.Ended(slot);
-        }
-        else if (owner == SoundVoices.Sound)
+        if (_voices.Owners[slot] == SoundVoices.Sound)
         {
             Entity emitter = _voices.Emitters[slot];
             if (!emitter.IsNone)
@@ -516,30 +471,6 @@ public sealed class AudioManager : IDisposable
             if (slot >= 0)
             {
                 Release(slot);
-            }
-        }
-    }
-
-    private void HearAreas()
-    {
-        TriggerTable triggers = _physics.Triggers;
-        ReadOnlySpan<TriggerEvent> entered = triggers.Entered;
-        for (int i = 0; i < entered.Length; i++)
-        {
-            Tag kind = entered[i].Kind;
-            if (kind != MusicKind && _tags.IsA(kind, MusicKind))
-            {
-                Music.AskArea(kind);
-            }
-        }
-
-        ReadOnlySpan<TriggerEvent> left = triggers.Left;
-        for (int i = 0; i < left.Length; i++)
-        {
-            Tag kind = left[i].Kind;
-            if (kind != MusicKind && _tags.IsA(kind, MusicKind))
-            {
-                Music.ReleaseArea(kind);
             }
         }
     }
@@ -690,41 +621,19 @@ public sealed class AudioManager : IDisposable
         }
     }
 
-    /// <summary>Reads Audio's effects for the rules, made with the manager or with none for a game without sound.</summary>
+    /// <summary>Reads Audio's effect for the rules, made with the manager or with none for a game without sound.</summary>
     private sealed class EffectReader
     {
         private readonly AudioManager? _audio;
-        private readonly TagRegistry _tags;
 
-        public EffectReader(AudioManager? audio, TagRegistry tags)
+        public EffectReader(AudioManager? audio)
         {
             _audio = audio;
-            _tags = tags;
         }
 
         public PlaySoundEffect ReadPlaySound(JsonElement data)
         {
             return PlaySoundEffect.Read(_audio, data);
-        }
-
-        public AskMusicEffect ReadAsk(JsonElement data)
-        {
-            return AskMusicEffect.Read(_audio, _tags, data, false);
-        }
-
-        public AskMusicEffect ReadRelease(JsonElement data)
-        {
-            return AskMusicEffect.Read(_audio, _tags, data, true);
-        }
-
-        public PlayMusicEffect ReadPlayMusic(JsonElement data)
-        {
-            return PlayMusicEffect.Read(_audio, data);
-        }
-
-        public PlayMusicShotEffect ReadPlayShot(JsonElement data)
-        {
-            return PlayMusicShotEffect.Read(_audio, _tags, data);
         }
     }
 }

@@ -52,7 +52,7 @@ public sealed class Game : IDisposable
     /// <summary>What the world looks like and the views that show it; null without presentation or without the Engine's Graphics.</summary>
     public readonly RenderManager? Graphics;
 
-    /// <summary>The sounds, music and mix the world is heard with; null without presentation or without the Engine's Sound.</summary>
+    /// <summary>The sounds and the mix the world is heard with; null without presentation or without the Engine's Sound.</summary>
     public readonly AudioManager? Audio;
     public readonly SaveManager Saves;
     public readonly ModuleList Modules;
@@ -123,11 +123,11 @@ public sealed class Game : IDisposable
 
             if (options.Presentation && Engine.Sound is not null)
             {
-                Audio = new AudioManager(Entities, Transforms, Components, Tags, EntityTags, Facts, Rules, Clock, Physics, Engine.Sound, resources, Random.Seed, Engine.Log.Category("Audio"));
+                Audio = new AudioManager(Entities, Transforms, Components, Tags, Rules, Physics, Engine.Sound, resources, Random.Seed, Engine.Log.Category("Audio"));
             }
             else
             {
-                AudioManager.LeaveOut(Components, Rules, Tags);
+                AudioManager.LeaveOut(Components, Rules);
             }
 
             Saves = new SaveManager(ChooseSavesFolder(options, out _savesFolder), Tags, Engine.Log.Category("Saves"));
@@ -138,10 +138,6 @@ public sealed class Game : IDisposable
             Saves.Register(new RandomSection(Random));
             Saves.Register(new FlowSection(Flow));
             Saves.Register(new BehaviourSection(Behaviour));
-            if (Audio is not null)
-            {
-                Saves.Register(new AudioSection(Audio));
-            }
 
             Frame = new Frame();
             Pauses = new PauseList();

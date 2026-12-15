@@ -21,7 +21,7 @@ public sealed class AudioManagerTests : IDisposable
     [Fact]
     public void AGameWithoutPresentationOrSoundHasNoAudioAndReadsItsKindsQuietly()
     {
-        string scene = """{ "entities": [ { "id": "0000000000000001", "transform": { }, "soundEmitter": { "sound": "Sounds/Hum.slsound" }, "sceneMusic": { "music": "Street.slmusic" } } ] }""";
+        string scene = """{ "entities": [ { "id": "0000000000000001", "transform": { }, "soundEmitter": { "sound": "Sounds/Hum.slsound" } } ] }""";
         _builder.WithScene(scene).WithoutPresentation();
 
         Game game = _builder.Build();
@@ -316,7 +316,6 @@ public sealed class AudioManagerTests : IDisposable
 
         statistics.Sounds.Should().Be(2);
         statistics.Placed.Should().Be(1);
-        statistics.MusicVoices.Should().Be(0);
     }
 
     [Fact]

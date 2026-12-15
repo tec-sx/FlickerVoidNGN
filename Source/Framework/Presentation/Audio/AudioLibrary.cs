@@ -6,14 +6,12 @@ using Microsoft.Extensions.Logging;
 using Straylight.Engine.Managers.Sound;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
-using Straylight.Framework.Presentation.Audio.Music;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Presentation.Audio;
 
 /// <summary>
-/// Every sound, music and mix file read so far, by path, through the Engine's Resource Manager, which holds each sound file's clip
-/// once. A <c>.wav</c> or <c>.ogg</c> named in place of a <c>.slsound</c> is a sound of its own, heard as it is on the interface bus.
+/// Every sound and mix file read so far, by path, through the Engine's Resource Manager, which holds each sound file's clip once. A <c>.wav</c> or <c>.ogg</c> named in place of a <c>.slsound</c> is a sound of its own, heard as it is on the interface bus.
 /// What can't be found or read is logged once and kept as nothing; a changed file makes the library forget what was read from
 /// files of its kind and moves <see cref="Version"/> on.
 /// </summary>
@@ -23,20 +21,16 @@ public sealed class AudioLibrary : IDisposable
 
     private readonly ResourceManager _resources;
     private readonly TagRegistry _tags;
-    private readonly RuleTypes _rules;
     private readonly LogCategory _log;
     private readonly HashSet<string> _warned = new HashSet<string>(StringComparer.Ordinal);
     private readonly Dictionary<string, SoundDefinition?> _sounds = new Dictionary<string, SoundDefinition?>(ResourcePath.Comparer);
-    private readonly Dictionary<string, MusicArrangement?> _music = new Dictionary<string, MusicArrangement?>(ResourcePath.Comparer);
     private readonly Dictionary<string, SoundClip?> _clips = new Dictionary<string, SoundClip?>(ResourcePath.Comparer);
-    private readonly List<string> _problems = new List<string>();
     private int _version;
 
-    internal AudioLibrary(ResourceManager resources, TagRegistry tags, RuleTypes rules, LogCategory log)
+    internal AudioLibrary(ResourceManager resources, TagRegistry tags, LogCategory log)
     {
         _resources = resources;
         _tags = tags;
-        _rules = rules;
         _log = log;
         _resources.Changed += HandleChanged;
     }
@@ -76,19 +70,7 @@ public sealed class AudioLibrary : IDisposable
         return sound;
     }
 
-    public MusicArrangement? FindMusic(string path)
-    {
-        MusicArrangement? music;
-        if (!_music.TryGetValue(path, out music))
-        {
-            music = ReadMusic(path);
-            _music[path] = music;
-        }
-
-        return music;
-    }
-
-    /// <summary>A sound file's clip, or the first clip of a <c>.slsound</c>, as music plays them; null, logged once, when there is none.</summary>
+    /// <summary>A sound file's clip, or the first clip of a <c>.slsound</c>, as the music plays them; null, logged once, when there is none.</summary>
     public SoundClip? FindClip(string path)
     {
         if (path.Length == 0)
@@ -259,33 +241,6 @@ public sealed class AudioLibrary : IDisposable
         return sound;
     }
 
-    private MusicArrangement? ReadMusic(string path)
-    {
-        if (!Exists(path))
-        {
-            return null;
-        }
-
-        try
-        {
-            using Stream file = _resources.Open(path);
-            using JsonDocument document = AudioReading.Parse(file, path);
-            _problems.Clear();
-            MusicArrangement music = MusicReading.Read(document.RootElement, path, _tags, _rules, _problems);
-            for (int i = 0; i < _problems.Count; i++)
-            {
-                Warn(_problems[i]);
-            }
-
-            return music;
-        }
-        catch (Exception exception) when (exception is InvalidDataException || exception is IOException)
-        {
-            Warn(path + " can't be read, so nothing plays from it: " + exception.Message);
-            return null;
-        }
-    }
-
     private MixState? ReadMixState(JsonElement data, string path)
     {
         Tag name = AudioReading.ReadTag(data, "name"u8, _tags);
@@ -338,15 +293,14 @@ public sealed class AudioLibrary : IDisposable
         }
     }
 
-    // A changed sound file makes every sound read again, as they hold its clip; music holds only paths, so a changed sound file
-    // leaves it, and the next arrangement played loads the new clip.
+    // A changed sound file makes every sound read again, as they hold its clip; what holds only a path, as an arrangement does,
+    // loads the new clip the next time it asks.
     private void HandleChanged(string path)
     {
         bool clip = IsSoundFile(path);
         bool sound = path.EndsWith(SoundDefinition.Extension, StringComparison.OrdinalIgnoreCase);
-        bool music = path.EndsWith(MusicArrangement.Extension, StringComparison.OrdinalIgnoreCase);
         bool mix = path.EndsWith(MixExtension, StringComparison.OrdinalIgnoreCase);
-        if (!clip && !sound && !music && !mix)
+        if (!clip && !sound && !mix)
         {
             return;
         }
@@ -359,11 +313,6 @@ public sealed class AudioLibrary : IDisposable
         if (clip || sound)
         {
             _sounds.Clear();
-        }
-
-        if (music)
-        {
-            _music.Clear();
         }
 
         _warned.Clear();

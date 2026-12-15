@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../../../Source/Extensions/Presentation/Music/Straylight.Extensions.Presentation.Music.csproj" />
+  </ItemGroup>
+</Project>

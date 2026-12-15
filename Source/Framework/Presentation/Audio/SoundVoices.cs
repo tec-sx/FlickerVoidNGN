@@ -5,14 +5,14 @@ using Straylight.Framework.Entities;
 namespace Straylight.Framework.Presentation.Audio;
 
 /// <summary>
-/// The Audio Manager's row for each of the Engine's 64 voice slots: whose voice it is (a sound or the music), and for a sound where
-/// it is heard from, how loud it was asked to be, how much a wall dulls it and what was last sent, so only changes are sent.
+/// The Audio Manager's row for each of the Engine's 64 voice slots: whether a sound of its own holds it, and where that sound is
+/// heard from, how loud it was asked to be, how much a wall dulls it and what was last sent, so only changes are sent. A voice
+/// others start on the Sound Manager, as the music's, has no row here.
 /// </summary>
 internal sealed class SoundVoices
 {
     public const byte Free = 0;
     public const byte Sound = 1;
-    public const byte Music = 2;
 
     public readonly VoiceHandle[] Handles = new VoiceHandle[SoundManager.MaxVoices];
     public readonly byte[] Owners = new byte[SoundManager.MaxVoices];

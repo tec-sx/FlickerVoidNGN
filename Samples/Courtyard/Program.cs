@@ -10,6 +10,7 @@ using Straylight.Engine.Managers.Graphics.Windowing;
 using Straylight.Engine.Managers.Sound;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
+using Straylight.Extensions.Presentation.Music;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Flow;
@@ -22,9 +23,9 @@ using Straylight.Framework.Saves;
 namespace Straylight.Samples.Courtyard;
 
 /// <summary>
-/// The first program on the Straylight Framework: a game with one small kit loads a courtyard, plays it in steps of 1/60 s and
-/// prints what its keepers decide and do. A bell rings after four seconds and they gather and bow; the game is saved at five
-/// seconds and laid back at seven. The keepers' rig, clips and models are made in memory before the game starts
+/// The first program on the Straylight Framework: a game with the Music extension and one small kit loads a courtyard, plays it in
+/// steps of 1/60 s and prints what its keepers decide and do. A bell rings after four seconds and they gather and bow; the game is
+/// saved at five seconds and laid back at seven. The keepers' rig, clips and models are made in memory before the game starts
 /// (<see cref="KeeperBody"/>, <see cref="CourtyardLooks"/>). With no window it draws nothing; <c>--window</c> draws the courtyard
 /// in one, from above at an angle in the evening light, and <c>--validation</c> turns the graphics device's checks on. It is heard
 /// from the middle of the yard, turned as the camera looks: the bell, the keepers' bows, the lantern's hum, the wind and the birds
@@ -52,7 +53,7 @@ public static class Program
         defaults.Engine.Resources.Sources = new IFileSource[] { files, made };
         defaults.TagsFile = "Tags.sltags";
         defaults.StartScene = "Scenes/Courtyard.slscene";
-        defaults.Modules = new GameModule[] { new CourtyardKit() };
+        defaults.Modules = new GameModule[] { new MusicExtension(), new CourtyardKit() };
         defaults.FrameLimit = 600;
         defaults.Seed = 1;
         defaults.Engine.Sound = new SoundOptions();
@@ -205,7 +206,14 @@ public static class Program
         {
             AudioStatistics heard = new AudioStatistics();
             game.Audio.GetStatistics(ref heard);
-            Console.WriteLine("Sounds started: " + heard.Started + "; playing now " + heard.Sounds + " (" + heard.Placed + " placed), " + heard.Emitters + " emitter, " + heard.MusicVoices + " ambience voice");
+            MusicStatistics music = new MusicStatistics();
+            MusicPlayer? player = game.Modules.Get<MusicExtension>().Player;
+            if (player is not null)
+            {
+                player.GetStatistics(ref music);
+            }
+
+            Console.WriteLine("Sounds started: " + heard.Started + "; playing now " + heard.Sounds + " (" + heard.Placed + " placed), " + heard.Emitters + " emitter, " + music.Voices + " ambience voice");
         }
 
         FrameProfile profile = game.Frame.Profile;

@@ -8,7 +8,6 @@ using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Physics;
-using Straylight.Framework.Presentation.Audio.Music;
 
 namespace Straylight.Framework.Presentation.Audio.Tests;
 
@@ -24,7 +23,7 @@ public sealed class AudioManagerTestsBuilder : IDisposable
     public const float FrameSeconds = 0.01f;
 
     public const string Tags = """
-        { "tags": [ "Pause.Test", "Role.Walker", "Time.Dusk", "Mix.Talking", "Area.Other", "Music.Street.Inn" ] }
+        { "tags": [ "Pause.Test", "Role.Walker", "Time.Dusk", "Mix.Talking", "Area.Other" ] }
         """;
 
     private readonly List<float> _heard = new List<float>();
@@ -54,14 +53,6 @@ public sealed class AudioManagerTestsBuilder : IDisposable
         get
         {
             return _game!.Audio!;
-        }
-    }
-
-    public MusicPlayer Music
-    {
-        get
-        {
-            return _game!.Audio!.Music;
         }
     }
 
@@ -109,20 +100,6 @@ public sealed class AudioManagerTestsBuilder : IDisposable
 
         string path = "Sounds/" + name + SoundDefinition.Extension;
         Files.Add(path, "{ \"clips\": [ " + list + " ]" + more + " }");
-        return path;
-    }
-
-    /// <summary>Writes a mono file at 48 kHz holding each value for a bar of 24,000 frames (a bar at 480 beats a minute) and returns its path.</summary>
-    public string WithBars(string name, params float[] bars)
-    {
-        float[] samples = new float[bars.Length * MusicPlayerTestsBuilder.BarFrames];
-        for (int bar = 0; bar < bars.Length; bar++)
-        {
-            Array.Fill(samples, bars[bar], bar * MusicPlayerTestsBuilder.BarFrames, MusicPlayerTestsBuilder.BarFrames);
-        }
-
-        string path = name + ".wav";
-        Files.Add(path, WavFile.Pcm16(1, AudioFormat.SampleRate, samples));
         return path;
     }
 
@@ -247,13 +224,6 @@ public sealed class AudioManagerTestsBuilder : IDisposable
         SoundDefinition? sound = Audio.Library.FindSound(path);
         sound.Should().NotBeNull("the sound " + path + " is read");
         return sound!;
-    }
-
-    public MusicArrangement FindMusic(string path)
-    {
-        MusicArrangement? music = Audio.Library.FindMusic(path);
-        music.Should().NotBeNull("the music " + path + " is read");
-        return music!;
     }
 
     public Entity AddEntity(Vector3 position)

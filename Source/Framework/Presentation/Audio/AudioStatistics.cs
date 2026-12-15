@@ -15,14 +15,7 @@ public struct AudioStatistics
     /// <summary>The rays cast in the last update to find what stands between sounds and the ears.</summary>
     public int Rays;
 
-    /// <summary>The sounds started since the game began, emitters' and scattered ones too; the music's loops, fills and shots not.</summary>
+    /// <summary>The sounds started since the game began, emitters' too; voices others start on the Sound Manager, as the music's loops, not.</summary>
     public long Started;
-
-    /// <summary>The voices the music plays: its loops, fills and shots.</summary>
-    public int MusicVoices;
     public int Emitters;
-
-    /// <summary>The arrangements on every bus's stack, held ones too.</summary>
-    public int Arrangements;
-    public int StretchedClips;
 }

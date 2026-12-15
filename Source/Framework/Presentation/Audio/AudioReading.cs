@@ -7,8 +7,11 @@ using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Presentation.Audio;
 
-/// <summary>Reading the sound, music and mix files' JSON and the audio kinds' scene entries by hand, each value with its default when left out.</summary>
-internal static class AudioReading
+/// <summary>
+/// Reading audio files' JSON and audio kinds' scene entries by hand, each value with its default when left out: Audio's sound and
+/// mix files, and what extensions read the same way, such as the music's arrangements.
+/// </summary>
+public static class AudioReading
 {
     private static readonly JsonDocumentOptions Options = CreateOptions();
 
