@@ -5,7 +5,7 @@ using Straylight.Engine.Managers.Input;
 namespace Straylight.Framework.Interface.Input;
 
 /// <summary>
-/// What drives an action, in eleven bytes: a key, a mouse button or a gamepad's button adds <see cref="Value"/> while it is down, so
+/// What drives an action, in twelve bytes: a key, a mouse button or a gamepad's button adds <see cref="Value"/> while it is down, so
 /// W, A, S and D make a move; the mouse's movement, its wheel, an axis and a stick add what they moved or stand at, scaled by it.
 /// The value of a key or button is also its way, which the player's bindings name to change it.
 /// </summary>
