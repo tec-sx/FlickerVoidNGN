@@ -1,5 +1,4 @@
 using System;
-
 using Straylight.Framework.Gameplay.Animation.Clips;
 using Straylight.Framework.Gameplay.Animation.Poses;
 using Straylight.Framework.Gameplay.Animation.Skeletons;

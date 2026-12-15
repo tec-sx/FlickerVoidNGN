@@ -1,6 +1,5 @@
 using System.IO;
 using System.Text;
-
 using Straylight.Framework.Gameplay.Animation.BlendSpaces;
 using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Rules;

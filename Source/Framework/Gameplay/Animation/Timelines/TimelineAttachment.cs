@@ -1,5 +1,4 @@
 using System.Numerics;
-
 using Straylight.Framework.Entities;
 
 namespace Straylight.Framework.Gameplay.Animation.Timelines;

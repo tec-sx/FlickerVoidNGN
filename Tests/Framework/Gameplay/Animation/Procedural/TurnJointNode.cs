@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Numerics;
-
 using Straylight.Framework.Gameplay.Animation.Graphs;
 
 namespace Straylight.Framework.Gameplay.Animation.Tests.Procedural;

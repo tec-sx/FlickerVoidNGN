@@ -1,7 +1,6 @@
 using System;
 using System.Numerics;
 using System.Text.Json;
-
 using Straylight.Framework.Gameplay.Animation.Procedural;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
 

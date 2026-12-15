@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Services.Logging;
 using Straylight.Framework.Entities;

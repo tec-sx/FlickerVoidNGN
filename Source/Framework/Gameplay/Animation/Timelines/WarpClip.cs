@@ -1,5 +1,4 @@
 using System.Text.Json;
-
 using Straylight.Framework.Gameplay.Animation.Clips;
 
 namespace Straylight.Framework.Gameplay.Animation.Timelines;

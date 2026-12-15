@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Gameplay.Animation.BlendSpaces;
 using Straylight.Framework.Gameplay.Animation.Characters;

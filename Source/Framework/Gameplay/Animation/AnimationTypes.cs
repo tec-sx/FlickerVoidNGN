@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-
 using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
 using Straylight.Framework.Gameplay.Animation.Logic;

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Gameplay.Animation.Logic;

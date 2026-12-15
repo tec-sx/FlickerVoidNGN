@@ -1,5 +1,4 @@
 using System;
-
 using Straylight.Framework.Gameplay.Animation.Poses;
 
 namespace Straylight.Framework.Gameplay.Animation.Playables;

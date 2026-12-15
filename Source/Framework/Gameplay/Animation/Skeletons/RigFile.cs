@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
-
 using Straylight.Framework.Gameplay.Animation.Clips;
 
 namespace Straylight.Framework.Gameplay.Animation.Skeletons;

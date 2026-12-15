@@ -1,5 +1,4 @@
 using System;
-
 using Straylight.Framework.Gameplay.Animation.Clips;
 
 namespace Straylight.Framework.Gameplay.Animation.BlendSpaces;

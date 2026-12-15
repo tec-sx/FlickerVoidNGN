@@ -1,7 +1,6 @@
 using System;
 using System.Numerics;
 using System.Runtime.InteropServices;
-
 using Straylight.Framework.Gameplay.Animation.Skeletons;
 
 namespace Straylight.Framework.Gameplay.Animation.Poses;

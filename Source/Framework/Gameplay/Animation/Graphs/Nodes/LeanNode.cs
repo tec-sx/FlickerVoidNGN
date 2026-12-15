@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Text.Json;
-
 using Straylight.Framework.Gameplay.Animation.Procedural;
 
 namespace Straylight.Framework.Gameplay.Animation.Graphs.Nodes;

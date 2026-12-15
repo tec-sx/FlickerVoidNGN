@@ -1,6 +1,5 @@
 using System;
 using System.Numerics;
-
 using Straylight.Framework.Gameplay.Animation.Timelines;
 
 namespace Straylight.Framework.Gameplay.Animation.Tests.Timelines;

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
-
 using Straylight.Framework.Gameplay.Animation.Poses;
 
 namespace Straylight.Framework.Gameplay.Animation.Graphs.Nodes;

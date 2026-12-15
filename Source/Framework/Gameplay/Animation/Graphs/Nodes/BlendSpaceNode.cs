@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
-
 using Straylight.Framework.Gameplay.Animation.BlendSpaces;
 
 namespace Straylight.Framework.Gameplay.Animation.Graphs.Nodes;

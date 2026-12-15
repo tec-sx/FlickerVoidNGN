@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-
 using Straylight.Framework.Gameplay.Animation.Skeletons;
 
 namespace Straylight.Framework.Gameplay.Animation.Clips;

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-
 using Straylight.Engine.Services.SLMath;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation.Graphs;

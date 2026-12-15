@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using System.Numerics;
-
 using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
 using Straylight.Framework.Gameplay.Animation.Procedural;

@@ -1,6 +1,5 @@
 using System;
 using System.Numerics;
-
 using Straylight.Framework.Gameplay.Animation.Poses;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
 using Straylight.Framework.Gameplay.Animation.Tests.Skeletons;

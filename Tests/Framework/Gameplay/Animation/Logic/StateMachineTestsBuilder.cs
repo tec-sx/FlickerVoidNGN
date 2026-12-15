@@ -1,5 +1,4 @@
 using System;
-
 using Straylight.Framework.Gameplay.Animation.Logic;
 
 namespace Straylight.Framework.Gameplay.Animation.Tests.Logic;

@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using System.Numerics;
-
 using Straylight.Framework.Gameplay.Animation.Skeletons;
 
 namespace Straylight.Framework.Gameplay.Animation.Tests.Skeletons;

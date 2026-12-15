@@ -1,5 +1,4 @@
 using System.Text.Json;
-
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Gameplay.Animation.Characters;

@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using System.Numerics;
-
 using Straylight.Framework.Gameplay.Animation.Characters;
 using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Gameplay.Animation.Graphs.Nodes;

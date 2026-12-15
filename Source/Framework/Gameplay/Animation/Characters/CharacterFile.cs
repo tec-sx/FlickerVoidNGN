@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Text.Json;
-
 using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
 
