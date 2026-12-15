@@ -1,0 +1,1219 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using Straylight.Engine.Managers.Sound;
+using Straylight.Engine.Services.SLMath;
+using Straylight.Framework.Entities;
+using Straylight.Framework.Rules;
+using Straylight.Framework.Saves;
+
+namespace Straylight.Framework.Presentation.Audio.Music;
+
+/// <summary>
+/// Layered music and ambience on a grid of bars, a change waiting for the bar line. Each bus has a stack of arrangements, the top
+/// one heard, each decided by its own <see cref="MusicSequencer"/>. Each update the player gathers the tags asked for (by scripts
+/// and by the music areas someone stands in), tells the top sequencers which cue is wanted (the one nearest the tag asked most
+/// recently) and which layers (asked, passing their conditions), fires the shots under tags newly asked, sends what the sequencers
+/// decided to the Sound Manager and throws the scatter layers' sounds around the ears. An arrangement pushed over another holds it
+/// at the bar it reached, and it continues from there. Saves keep the arrangements, their bars and the tags scripts asked for.
+/// </summary>
+public sealed class MusicPlayer
+{
+    /// <summary>How far ahead of the mixer anything is scheduled by default, so the command is there before its frame.</summary>
+    public const int LookaheadFrames = 1024;
+
+    /// <summary>The frames a stopped clip fades over at least, so it ends without a click.</summary>
+    public const int DeclickFrames = 240;
+
+    private const double HoursInDay = 24;
+    private const int Buses = SoundManager.BusCount;
+
+    /// <summary>
+    /// The frames ahead of the mixer anything is scheduled: more than the longest the program may stall between two updates plus
+    /// the device's buffer, or a late command starts its sound cut short.
+    /// </summary>
+    public int Lookahead = LookaheadFrames;
+
+    private readonly AudioManager _audio;
+    private readonly SoundManager _sound;
+    private readonly AudioLibrary _library;
+    private readonly TagRegistry _tags;
+    private readonly FactDatabase _facts;
+    private readonly TagTable _entityTags;
+    private readonly EntityManager _entities;
+    private readonly WorldClock _clock;
+    private readonly List<Playing>[] _stacks = new List<Playing>[Buses];
+    private readonly Dictionary<Tag, int> _scriptAsks = new Dictionary<Tag, int>();
+    private readonly Dictionary<Tag, int> _areaAsks = new Dictionary<Tag, int>();
+    private readonly List<Asked> _asked = new List<Asked>();
+    private readonly List<Tag> _newlyAsked = new List<Tag>();
+    private readonly MusicSequence _output = new MusicSequence();
+    private readonly List<MusicEvent> _events = new List<MusicEvent>();
+    private readonly Dictionary<StretchKey, SoundClip> _stretched = new Dictionary<StretchKey, SoundClip>();
+    private readonly List<ClipPatternSource> _pool = new List<ClipPatternSource>();
+    private readonly ClipPatternSource?[] _sources = new ClipPatternSource?[SoundManager.MaxVoices];
+    private SeededRandom _random;
+    private long _askCount;
+    private double _seconds;
+    private int _told;
+    private int _scenes;
+    private bool _sceneLeft;
+
+    internal MusicPlayer(AudioManager audio, SoundManager sound, AudioLibrary library, TagRegistry tags, FactDatabase facts, TagTable entityTags, EntityManager entities, WorldClock clock, ulong seed)
+    {
+        _audio = audio;
+        _sound = sound;
+        _library = library;
+        _tags = tags;
+        _facts = facts;
+        _entityTags = entityTags;
+        _entities = entities;
+        _clock = clock;
+        _random = new SeededRandom(seed);
+        for (int bus = 0; bus < Buses; bus++)
+        {
+            _stacks[bus] = new List<Playing>();
+        }
+    }
+
+    /// <summary>What the music did up to the last update (cues queued and started, markers, beats, shots), kept until the next one.</summary>
+    public ReadOnlySpan<MusicEvent> Events
+    {
+        get
+        {
+            return System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_events);
+        }
+    }
+
+    /// <summary>The clips stretched to another tempo and kept, each made once.</summary>
+    public int StretchedClips
+    {
+        get
+        {
+            return _stretched.Count;
+        }
+    }
+
+    private long Horizon
+    {
+        get
+        {
+            return _sound.Position + Lookahead;
+        }
+    }
+
+    /// <summary>Plays an arrangement as its bus's music, in place of the one heard there, on that one's next bar; nothing when it already plays.</summary>
+    public void Play(MusicArrangement arrangement)
+    {
+        List<Playing> stack = _stacks[(int)arrangement.Bus];
+        if (stack.Count > 0 && IsSame(stack[stack.Count - 1].Arrangement, arrangement))
+        {
+            return;
+        }
+
+        Playing playing = CreatePlaying(arrangement);
+        if (stack.Count == 0)
+        {
+            Begin(playing, Horizon, double.NaN, false);
+            stack.Add(playing);
+            return;
+        }
+
+        Playing top = stack[stack.Count - 1];
+        if (top.Held)
+        {
+            playing.Held = true;
+            stack[stack.Count - 1] = playing;
+            return;
+        }
+
+        long at = top.Sequencer.NextLine(Horizon, MusicQuantizeType.Bar);
+        Halt(top, at, false);
+        Begin(playing, at, double.NaN, false);
+        stack[stack.Count - 1] = playing;
+    }
+
+    /// <summary>Plays an arrangement over its bus's music, which is held at the bar line the new one comes in on, its fill-ins leading in.</summary>
+    public void Push(MusicArrangement arrangement)
+    {
+        List<Playing> stack = _stacks[(int)arrangement.Bus];
+        if (arrangement.TempoFromBelow && stack.Count > 0)
+        {
+            arrangement = arrangement.WithGridOf(stack[stack.Count - 1].Arrangement);
+        }
+
+        Playing playing = CreatePlaying(arrangement);
+        long start = Horizon;
+        bool fills = false;
+        if (stack.Count > 0)
+        {
+            Playing top = stack[stack.Count - 1];
+            GatherAsked();
+            UpdateWants(playing, CreateContext());
+            long lead = playing.Sequencer.GetFillInFrames();
+            start = top.Sequencer.NextLine(Horizon + lead, MusicQuantizeType.Bar);
+            top.HeldLayers = CountLayersOn(top);
+            top.HeldBar = Halt(top, start, false);
+            top.Held = true;
+            fills = true;
+        }
+
+        Begin(playing, start, double.NaN, fills);
+        stack.Add(playing);
+    }
+
+    /// <summary>Ends the bus's top arrangement on its next bar with its fill-outs, and the one below continues from the bar it was held at.</summary>
+    public void Pop(AudioBusType bus)
+    {
+        List<Playing> stack = _stacks[(int)bus];
+        if (stack.Count < 2)
+        {
+            Stop(bus);
+            return;
+        }
+
+        Playing top = stack[stack.Count - 1];
+        Playing below = stack[stack.Count - 2];
+        long resume = top.Sequencer.NextLine(Horizon, MusicQuantizeType.Bar);
+        Halt(top, resume, true);
+        below.Held = false;
+        Begin(below, resume, below.HeldBar, false);
+        stack.RemoveAt(stack.Count - 1);
+    }
+
+    /// <summary>Ends the bus's music on its next bar, and what was held under it.</summary>
+    public void Stop(AudioBusType bus)
+    {
+        List<Playing> stack = _stacks[(int)bus];
+        if (stack.Count == 0)
+        {
+            return;
+        }
+
+        Playing top = stack[stack.Count - 1];
+        long at = top.Sequencer.NextLine(Horizon, MusicQuantizeType.Bar);
+        Halt(top, at, false);
+        stack.Clear();
+    }
+
+    /// <summary>Ends the bus's music at once, fills and shots too.</summary>
+    public void StopNow(AudioBusType bus)
+    {
+        List<Playing> stack = _stacks[(int)bus];
+        for (int i = 0; i < stack.Count; i++)
+        {
+            Playing playing = stack[i];
+            playing.Sequencer.Stop(_sound.Position, _output, false, true);
+            Apply(playing);
+        }
+
+        stack.Clear();
+    }
+
+    /// <summary>Asks for the cues and layers under a tag, and fires its shots; each ask is released once. Saves keep these asks.</summary>
+    public void Ask(Tag tag)
+    {
+        Count(_scriptAsks, tag, 1);
+    }
+
+    public void Release(Tag tag)
+    {
+        Count(_scriptAsks, tag, -1);
+    }
+
+    /// <summary>Whether a script asks for the tag now.</summary>
+    public bool IsAsked(Tag tag)
+    {
+        return _scriptAsks.ContainsKey(tag);
+    }
+
+    /// <summary>Plays a cue of the bus's music whatever is asked, through its fills on the bar; none gives the choice back to the asks.</summary>
+    public void SetCue(Tag cue, AudioBusType bus)
+    {
+        List<Playing> stack = _stacks[(int)bus];
+        if (stack.Count == 0)
+        {
+            return;
+        }
+
+        Playing top = stack[stack.Count - 1];
+        List<MusicCue> cues = top.Arrangement.Cues;
+        top.PickedCue = -1;
+        for (int i = 0; i < cues.Count; i++)
+        {
+            if (!cue.IsNone && cues[i].Name == cue)
+            {
+                top.PickedCue = i;
+            }
+        }
+
+        GatherAsked();
+        UpdateWants(top, CreateContext());
+    }
+
+    /// <summary>Fires the shots under a tag of the music heard, or else of the ambience: each queues its next block.</summary>
+    public void Trigger(Tag shot)
+    {
+        if (!Fire(AudioBusType.Music, shot))
+        {
+            Fire(AudioBusType.Ambience, shot);
+        }
+    }
+
+    public MusicArrangement? GetCurrent(AudioBusType bus)
+    {
+        List<Playing> stack = _stacks[(int)bus];
+        if (stack.Count == 0)
+        {
+            return null;
+        }
+
+        return stack[stack.Count - 1].Arrangement;
+    }
+
+    /// <summary>The cue heard on the bus; none without one.</summary>
+    public Tag GetCue(AudioBusType bus)
+    {
+        List<Playing> stack = _stacks[(int)bus];
+        if (stack.Count == 0)
+        {
+            return Tag.None;
+        }
+
+        return stack[stack.Count - 1].Sequencer.GetCue(_sound.Position);
+    }
+
+    /// <summary>The cue a change on the bus waits to enter; none when none does.</summary>
+    public Tag GetQueuedCue(AudioBusType bus)
+    {
+        List<Playing> stack = _stacks[(int)bus];
+        if (stack.Count == 0)
+        {
+            return Tag.None;
+        }
+
+        return stack[stack.Count - 1].Sequencer.GetQueuedCue();
+    }
+
+    public MusicPosition GetPosition(AudioBusType bus)
+    {
+        List<Playing> stack = _stacks[(int)bus];
+        if (stack.Count == 0)
+        {
+            return new MusicPosition(1, 1, 0);
+        }
+
+        return stack[stack.Count - 1].Sequencer.GetPosition(_sound.Position);
+    }
+
+    public bool IsLayerOn(string layer, AudioBusType bus)
+    {
+        List<Playing> stack = _stacks[(int)bus];
+        if (stack.Count == 0)
+        {
+            return false;
+        }
+
+        MusicSequencer sequencer = stack[stack.Count - 1].Sequencer;
+        int index = FindLayer(sequencer, layer);
+        return index >= 0 && sequencer.IsLayerOn(index);
+    }
+
+    /// <summary>The bus's stack from the top down, as many as <paramref name="entries"/> holds; the count written.</summary>
+    public int GetStack(AudioBusType bus, Span<MusicStackEntry> entries)
+    {
+        List<Playing> stack = _stacks[(int)bus];
+        int count = 0;
+        for (int i = stack.Count - 1; i >= 0 && count < entries.Length; i--)
+        {
+            Playing playing = stack[i];
+            if (playing.Held)
+            {
+                entries[count] = new MusicStackEntry(playing.Arrangement, true, playing.HeldBar, playing.HeldLayers);
+            }
+            else
+            {
+                MusicPosition position = playing.Sequencer.GetPosition(_sound.Position);
+                entries[count] = new MusicStackEntry(playing.Arrangement, false, position.Bars + 1, CountLayersOn(playing));
+            }
+
+            count++;
+        }
+
+        return count;
+    }
+
+    /// <summary>The arrangements on every stack.</summary>
+    public int CountArrangements()
+    {
+        int count = 0;
+        for (int bus = 0; bus < Buses; bus++)
+        {
+            count += _stacks[bus].Count;
+        }
+
+        return count;
+    }
+
+    internal void AskArea(Tag tag)
+    {
+        Count(_areaAsks, tag, 1);
+    }
+
+    internal void ReleaseArea(Tag tag)
+    {
+        Count(_areaAsks, tag, -1);
+    }
+
+    internal void EnterScene()
+    {
+        _scenes++;
+    }
+
+    internal void LeaveScene()
+    {
+        _scenes--;
+        _sceneLeft = true;
+    }
+
+    /// <summary>A voice the music started ended: its loop's reader goes back to the pool, as the mixer no longer reads it.</summary>
+    internal void Ended(int slot)
+    {
+        ClipPatternSource? source = _sources[slot];
+        if (source is not null)
+        {
+            _sources[slot] = null;
+            _pool.Add(source);
+        }
+    }
+
+    /// <summary>Once a frame, after the mix: <paramref name="seconds"/> are real ones; scatter layers throw only while simulating.</summary>
+    internal void Update(float seconds, bool simulating)
+    {
+        _events.RemoveRange(0, _told);
+        if (simulating)
+        {
+            _seconds += seconds;
+        }
+
+        if (_sceneLeft)
+        {
+            _sceneLeft = false;
+            if (_scenes <= 0)
+            {
+                Stop(AudioBusType.Music);
+                Stop(AudioBusType.Ambience);
+            }
+        }
+
+        GatherAsked();
+        RuleContext context = CreateContext();
+        long position = _sound.Position;
+        long horizon = Horizon;
+        for (int bus = 0; bus < Buses; bus++)
+        {
+            List<Playing> stack = _stacks[bus];
+            if (stack.Count == 0 || stack[stack.Count - 1].Held)
+            {
+                continue;
+            }
+
+            Playing top = stack[stack.Count - 1];
+            top.Sequencer.Hour = _clock.Hour;
+            UpdateWants(top, context);
+            FireAskedShots(top);
+            top.Sequencer.Advance(position, horizon, _output);
+            Apply(top);
+            if (simulating)
+            {
+                Scatter(top, context);
+            }
+        }
+
+        _newlyAsked.Clear();
+        _told = _events.Count;
+    }
+
+    /// <summary>What a save keeps: the tags scripts asked for, then each stack bottom up with the bar it is at.</summary>
+    internal void Save(SaveWriter writer)
+    {
+        writer.Write(_scriptAsks.Count);
+        foreach (KeyValuePair<Tag, int> ask in _scriptAsks)
+        {
+            writer.Write(ask.Key);
+            writer.Write(ask.Value);
+        }
+
+        writer.Write(CountArrangements());
+        for (int bus = 0; bus < Buses; bus++)
+        {
+            List<Playing> stack = _stacks[bus];
+            for (int i = 0; i < stack.Count; i++)
+            {
+                Playing playing = stack[i];
+                double bar = playing.Sequencer.GetSaveBar(_sound.Position);
+                if (playing.Held)
+                {
+                    bar = Math.Floor(playing.HeldBar);
+                }
+
+                writer.Write(playing.Arrangement.Path);
+                writer.Write(bus);
+                writer.Write(bar);
+            }
+        }
+    }
+
+    /// <summary>Puts a save back: everything stops now, the asks are laid back, and each stack's lower arrangements are held and its top continues from its bar.</summary>
+    internal void Load(ref SaveReader reader)
+    {
+        Reset();
+        int asks = reader.ReadInt();
+        for (int i = 0; i < asks; i++)
+        {
+            Tag tag = reader.ReadTag();
+            int count = reader.ReadInt();
+            if (!tag.IsNone && count > 0)
+            {
+                _scriptAsks[tag] = count;
+            }
+        }
+
+        GatherAsked();
+        long start = Horizon;
+        int arrangements = reader.ReadInt();
+        for (int i = 0; i < arrangements; i++)
+        {
+            string path = reader.ReadText();
+            int bus = reader.ReadInt();
+            double bar = reader.ReadDouble();
+            MusicArrangement? arrangement = _library.FindMusic(path);
+            if (arrangement is null || bus < 0 || bus >= Buses)
+            {
+                continue;
+            }
+
+            List<Playing> stack = _stacks[bus];
+            if (stack.Count > 0)
+            {
+                Playing below = stack[stack.Count - 1];
+                if (!below.Held)
+                {
+                    Halt(below, start, false);
+                }
+
+                below.HeldBar = below.StartBar;
+                below.Held = true;
+            }
+
+            Playing playing = CreatePlaying(arrangement);
+            playing.StartBar = Math.Max(1, bar);
+            Begin(playing, start, playing.StartBar, false);
+            stack.Add(playing);
+        }
+    }
+
+    /// <summary>A new game: every bus stops now and no script asks for anything.</summary>
+    internal void Reset()
+    {
+        for (int bus = 0; bus < Buses; bus++)
+        {
+            StopNow((AudioBusType)bus);
+        }
+
+        _scriptAsks.Clear();
+    }
+
+    private static void Count(Dictionary<Tag, int> asks, Tag tag, int change)
+    {
+        if (tag.IsNone)
+        {
+            return;
+        }
+
+        int count;
+        asks.TryGetValue(tag, out count);
+        count += change;
+        if (count <= 0)
+        {
+            asks.Remove(tag);
+        }
+        else
+        {
+            asks[tag] = count;
+        }
+    }
+
+    private static bool IsSame(MusicArrangement a, MusicArrangement b)
+    {
+        return ReferenceEquals(a, b) || string.Equals(a.Path, b.Path, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static int FindLayer(MusicSequencer sequencer, string layer)
+    {
+        ReadOnlySpan<MusicLayer> layers = sequencer.Layers;
+        for (int i = 0; i < layers.Length; i++)
+        {
+            if (string.Equals(layers[i].Name, layer, StringComparison.OrdinalIgnoreCase))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private static long ClipFrames(SoundClip clip)
+    {
+        double frames = clip.Frames * (double)AudioFormat.SampleRate / clip.SampleRate;
+        return (long)Math.Round(frames);
+    }
+
+    private static int CountLayersOn(Playing playing)
+    {
+        int count = 0;
+        int layers = playing.Arrangement.Layers.Count;
+        for (int layer = 0; layer < layers; layer++)
+        {
+            if (playing.Sequencer.IsLayerOn(layer))
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    private static AudioBusType BusOf(MusicArrangement arrangement, int layer, int shot)
+    {
+        if (layer >= 0)
+        {
+            AudioBusType? own = arrangement.Layers[layer].Bus;
+            if (own.HasValue)
+            {
+                return own.Value;
+            }
+
+            return arrangement.Bus;
+        }
+
+        if (shot >= 0)
+        {
+            AudioBusType? own = arrangement.Shots[shot].Bus;
+            if (own.HasValue)
+            {
+                return own.Value;
+            }
+        }
+
+        return arrangement.Bus;
+    }
+
+    private static float GainOf(MusicArrangement arrangement, int layer, int shot)
+    {
+        if (layer >= 0)
+        {
+            return arrangement.Gain * arrangement.Layers[layer].Gain;
+        }
+
+        if (shot >= 0)
+        {
+            return arrangement.Gain * arrangement.Shots[shot].Gain;
+        }
+
+        return arrangement.Gain;
+    }
+
+    // Every sound the arrangement can play is loaded at once, stretched to its tempo, so the sequencer knows each one's length.
+    private Playing CreatePlaying(MusicArrangement arrangement)
+    {
+        MusicLengths lengths = new MusicLengths(arrangement);
+        int layers = arrangement.Layers.Count;
+        SoundClip?[][] clips = new SoundClip?[layers][];
+        SoundClip?[][] fills = new SoundClip?[layers][];
+        for (int i = 0; i < layers; i++)
+        {
+            MusicLayer layer = arrangement.Layers[i];
+            clips[i] = new SoundClip?[layer.Clips.Count];
+            fills[i] = new SoundClip?[layer.Fills.Count];
+            if (!layer.Scatters)
+            {
+                for (int c = 0; c < layer.Clips.Count; c++)
+                {
+                    SoundClip? clip = LoadClip(arrangement, layer.Tempo, layer.Clips[c].Sound);
+                    clips[i][c] = clip;
+                    lengths.Clips[i][c] = Length(clip);
+                }
+            }
+
+            for (int f = 0; f < layer.Fills.Count; f++)
+            {
+                SoundClip? fill = LoadClip(arrangement, layer.Tempo, layer.Fills[f].Sound);
+                fills[i][f] = fill;
+                lengths.Fills[i][f] = Length(fill);
+            }
+        }
+
+        SoundClip?[] shots = new SoundClip?[arrangement.Shots.Count];
+        for (int s = 0; s < shots.Length; s++)
+        {
+            SoundClip? shot = LoadClip(arrangement, 0, arrangement.Shots[s].Sound);
+            shots[s] = shot;
+            lengths.Shots[s] = Length(shot);
+        }
+
+        MusicSequencer sequencer = new MusicSequencer(arrangement, lengths, DeclickFrames);
+        return new Playing(arrangement, sequencer, clips, fills, shots);
+    }
+
+    private static long Length(SoundClip? clip)
+    {
+        if (clip is null)
+        {
+            return 0;
+        }
+
+        return ClipFrames(clip);
+    }
+
+    /// <summary>A sound's clip, stretched from a layer's own tempo to the arrangement's (each stretch made once and kept).</summary>
+    private SoundClip? LoadClip(MusicArrangement arrangement, float tempo, string sound)
+    {
+        SoundClip? clip = _library.FindClip(sound);
+        if (clip is null || tempo <= 0 || arrangement.BeatsPerMinute <= 0 || MathF.Abs(tempo - arrangement.BeatsPerMinute) < 0.01f)
+        {
+            return clip;
+        }
+
+        double ratio = tempo / (double)arrangement.BeatsPerMinute;
+        StretchKey key = new StretchKey(clip, ratio);
+        SoundClip? stretched;
+        if (!_stretched.TryGetValue(key, out stretched))
+        {
+            stretched = TimeStretch.Stretch(_sound, clip, ratio);
+            _stretched[key] = stretched;
+        }
+
+        return stretched;
+    }
+
+    /// <summary>Starts an arrangement's sequencer on a frame, from a bar or its start, with the layers and cue wanted now.</summary>
+    private void Begin(Playing playing, long frame, double bar, bool fillIns)
+    {
+        GatherAsked();
+        UpdateWants(playing, CreateContext());
+        playing.Sequencer.Hour = _clock.Hour;
+        playing.Sequencer.Start(frame, _output, bar, fillIns);
+        Apply(playing);
+    }
+
+    private double Halt(Playing playing, long frame, bool fillOuts)
+    {
+        double bar = playing.Sequencer.Stop(frame, _output, fillOuts, false);
+        Apply(playing);
+        return bar;
+    }
+
+    private bool Fire(AudioBusType bus, Tag shot)
+    {
+        List<Playing> stack = _stacks[(int)bus];
+        if (stack.Count == 0 || shot.IsNone)
+        {
+            return false;
+        }
+
+        Playing top = stack[stack.Count - 1];
+        List<MusicShot> shots = top.Arrangement.Shots;
+        bool found = false;
+        top.Sequencer.Hour = _clock.Hour;
+        for (int i = 0; i < shots.Count; i++)
+        {
+            if (_tags.IsA(shot, shots[i].Name))
+            {
+                top.Sequencer.FireShot(i, _output);
+                found = true;
+            }
+        }
+
+        if (found)
+        {
+            Apply(top);
+        }
+
+        return found;
+    }
+
+    /// <summary>The tags asked now, by scripts and areas, each newly asked one numbered after the rest and kept for the shots it fires.</summary>
+    private void GatherAsked()
+    {
+        for (int i = _asked.Count - 1; i >= 0; i--)
+        {
+            Tag tag = _asked[i].Tag;
+            if (!_scriptAsks.ContainsKey(tag) && !_areaAsks.ContainsKey(tag))
+            {
+                _asked.RemoveAt(i);
+            }
+        }
+
+        foreach (KeyValuePair<Tag, int> ask in _scriptAsks)
+        {
+            Note(ask.Key);
+        }
+
+        foreach (KeyValuePair<Tag, int> ask in _areaAsks)
+        {
+            Note(ask.Key);
+        }
+    }
+
+    private void Note(Tag tag)
+    {
+        for (int i = 0; i < _asked.Count; i++)
+        {
+            if (_asked[i].Tag == tag)
+            {
+                return;
+            }
+        }
+
+        _askCount++;
+        _asked.Add(new Asked(tag, _askCount));
+        _newlyAsked.Add(tag);
+    }
+
+    /// <summary>Who the layers' conditions are about: the listener.</summary>
+    private RuleContext CreateContext()
+    {
+        return new RuleContext(_audio.Listener, Entity.None, _facts, _entityTags, _entities);
+    }
+
+    /// <summary>Tells a sequencer which of its layers are wanted and which cue: the one set, else the one nearest the tag asked most recently, else its first.</summary>
+    private void UpdateWants(Playing playing, in RuleContext context)
+    {
+        MusicArrangement arrangement = playing.Arrangement;
+        int layers = arrangement.Layers.Count;
+        for (int layer = 0; layer < layers; layer++)
+        {
+            bool wanted = IsWanted(arrangement.Layers[layer], in context);
+            playing.Sequencer.SetLayerWanted(layer, wanted);
+        }
+
+        int cue = -1;
+        long latest = -1;
+        for (int a = 0; a < _asked.Count; a++)
+        {
+            Asked asked = _asked[a];
+            if (asked.Order <= latest)
+            {
+                continue;
+            }
+
+            int nearest = FindCue(arrangement, asked.Tag);
+            if (nearest >= 0)
+            {
+                cue = nearest;
+                latest = asked.Order;
+            }
+        }
+
+        if (playing.PickedCue >= 0)
+        {
+            cue = playing.PickedCue;
+        }
+
+        if (cue != playing.ChosenCue)
+        {
+            playing.ChosenCue = cue;
+            playing.Sequencer.Want(cue);
+        }
+    }
+
+    /// <summary>The cue a tag asks for: of those whose name it is or is under, the one named most nearly; -1 for none.</summary>
+    private int FindCue(MusicArrangement arrangement, Tag tag)
+    {
+        List<MusicCue> cues = arrangement.Cues;
+        int found = -1;
+        for (int i = 0; i < cues.Count; i++)
+        {
+            Tag name = cues[i].Name;
+            if (!_tags.IsA(tag, name))
+            {
+                continue;
+            }
+
+            if (found < 0 || _tags.IsA(name, cues[found].Name))
+            {
+                found = i;
+            }
+        }
+
+        return found;
+    }
+
+    private bool IsWanted(MusicLayer layer, in RuleContext context)
+    {
+        bool asked = layer.Triggers.Count == 0;
+        for (int a = 0; a < _asked.Count && !asked; a++)
+        {
+            Tag tag = _asked[a].Tag;
+            for (int t = 0; t < layer.Triggers.Count; t++)
+            {
+                if (_tags.IsA(tag, layer.Triggers[t]))
+                {
+                    asked = true;
+                    break;
+                }
+            }
+        }
+
+        if (!asked)
+        {
+            return false;
+        }
+
+        return layer.When.Conditions.Length == 0 || layer.When.Evaluate(in context);
+    }
+
+    private void FireAskedShots(Playing playing)
+    {
+        List<MusicShot> shots = playing.Arrangement.Shots;
+        if (shots.Count == 0)
+        {
+            return;
+        }
+
+        for (int a = 0; a < _newlyAsked.Count; a++)
+        {
+            Tag tag = _newlyAsked[a];
+            for (int i = 0; i < shots.Count; i++)
+            {
+                if (_tags.IsA(tag, shots[i].Name))
+                {
+                    playing.Sequencer.FireShot(i, _output);
+                }
+            }
+        }
+    }
+
+    /// <summary>Sends what a sequencer decided to the Sound Manager and its events to the list, and clears it.</summary>
+    private void Apply(Playing playing)
+    {
+        MusicArrangement arrangement = playing.Arrangement;
+        List<MusicVoiceStart> starts = _output.Starts;
+        for (int i = 0; i < starts.Count; i++)
+        {
+            MusicVoiceStart start = starts[i];
+            SoundClip? clip = ClipOf(playing, in start);
+            if (clip is null)
+            {
+                continue;
+            }
+
+            VoiceDescription description = new VoiceDescription(BusOf(arrangement, start.Layer, start.Shot));
+            float gain = GainOf(arrangement, start.Layer, start.Shot);
+            description.Left = gain;
+            description.Right = gain;
+            description.StartFrame = start.Frame;
+            description.FadeInFrames = start.FadeIn;
+            description.CatchUp = true;
+            ClipPatternSource? source = null;
+            VoiceHandle voice;
+            long end = long.MaxValue;
+            if (start.HasPattern)
+            {
+                source = TakeSource();
+                source.Set(clip, in start.Pattern, DeclickFrames);
+                voice = _sound.Play(source, in description);
+            }
+            else
+            {
+                voice = _sound.Play(clip, in description);
+                end = start.Frame + ClipFrames(clip);
+            }
+
+            if (voice.IsNone)
+            {
+                if (source is not null)
+                {
+                    _pool.Add(source);
+                }
+
+                continue;
+            }
+
+            _audio.TakeMusicVoice(voice);
+            _sources[voice.Slot] = source;
+            playing.Voices.Add(new PlayedVoice(start.Id, voice, end));
+        }
+
+        List<MusicVoiceStop> stops = _output.Stops;
+        for (int i = 0; i < stops.Count; i++)
+        {
+            MusicVoiceStop stop = stops[i];
+            int at = playing.FindVoice(stop.Id);
+            if (at >= 0)
+            {
+                _sound.StopAt(playing.Voices[at].Voice, stop.Frame, stop.Fade);
+                playing.Voices.RemoveAt(at);
+            }
+        }
+
+        List<MusicEvent> events = _output.Events;
+        for (int i = 0; i < events.Count; i++)
+        {
+            _events.Add(events[i]);
+        }
+
+        if (_output.HasBeat)
+        {
+            _events.Add(_output.Beat);
+        }
+
+        _output.Clear();
+        long position = _sound.Position;
+        for (int i = playing.Voices.Count - 1; i >= 0; i--)
+        {
+            if (playing.Voices[i].End < position)
+            {
+                playing.Voices.RemoveAt(i);
+            }
+        }
+    }
+
+    private static SoundClip? ClipOf(Playing playing, in MusicVoiceStart start)
+    {
+        if (start.Shot >= 0)
+        {
+            return playing.Shots[start.Shot];
+        }
+
+        if (start.Fill >= 0)
+        {
+            return playing.Fills[start.Layer][start.Fill];
+        }
+
+        return playing.Clips[start.Layer][start.Clip];
+    }
+
+    private ClipPatternSource TakeSource()
+    {
+        int last = _pool.Count - 1;
+        if (last < 0)
+        {
+            return new ClipPatternSource();
+        }
+
+        ClipPatternSource source = _pool[last];
+        _pool.RemoveAt(last);
+        return source;
+    }
+
+    private static double NextWait(MusicLayer layer, ref SeededRandom random)
+    {
+        float longest = MathF.Max(layer.EveryMin, layer.EveryMax);
+        return layer.EveryMin + (random.NextDouble() * (longest - layer.EveryMin));
+    }
+
+    /// <summary>
+    /// Whether the music heard lies in one of a scatter layer's regions (its clips, whose sounds it never plays): their bars, or
+    /// without a tempo their hours of the day (bar 1 is midnight), a region past midnight going on into the next day.
+    /// </summary>
+    private bool IsInRegion(MusicSequencer sequencer, MusicLayer layer)
+    {
+        double at = _clock.Hour;
+        double period = HoursInDay;
+        if (sequencer.HasGrid)
+        {
+            MusicPosition position = sequencer.GetPosition(_sound.Position);
+            at = position.Bars;
+            period = double.PositiveInfinity;
+        }
+
+        for (int i = 0; i < layer.Clips.Count; i++)
+        {
+            MusicClip clip = layer.Clips[i];
+            double start = clip.Bar - 1;
+            double end = start + clip.Bars;
+            bool inside = at >= start && at < end;
+            bool nextDay = at + period >= start && at + period < end;
+            if (inside || nextDay)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Throws the sounds of the scatter layers wanted around the ears, each after a wait, in the layer's order.</summary>
+    private void Scatter(Playing playing, in RuleContext context)
+    {
+        List<MusicLayer> layers = playing.Arrangement.Layers;
+        for (int index = 0; index < layers.Count; index++)
+        {
+            MusicLayer layer = layers[index];
+            ref ScatterState scatter = ref playing.Scatters[index];
+            bool wanted = layer.IsScattering && IsInRegion(playing.Sequencer, layer) && IsWanted(layer, in context);
+            if (!wanted)
+            {
+                scatter.Active = false;
+                continue;
+            }
+
+            if (!scatter.Active)
+            {
+                ulong seed = (ulong)(uint)layer.ScatterSeed;
+                if (layer.ScatterSeed == 0)
+                {
+                    seed = _random.NextUInt64();
+                }
+
+                scatter.Random = new SeededRandom(seed);
+                scatter.Picker = new MusicScatterPicker(layer.ScatterOrder, layer.ScatterSounds.Count);
+                scatter.Next = _seconds + NextWait(layer, ref scatter.Random);
+                scatter.Active = true;
+            }
+
+            if (_seconds < scatter.Next)
+            {
+                continue;
+            }
+
+            scatter.Next = _seconds + NextWait(layer, ref scatter.Random);
+            int pick = scatter.Picker.Next(ref scatter.Random);
+            int last = layer.ScatterSounds.Count - 1;
+            SoundDefinition? sound = _library.FindSound(layer.ScatterSounds[Math.Min(pick, last)]);
+            double angle = scatter.Random.NextDouble() * Math.Tau;
+            float farthest = MathF.Max(layer.NearDistance, layer.FarDistance);
+            float distance = layer.NearDistance + (scatter.Random.NextSingle() * (farthest - layer.NearDistance));
+            if (sound is null)
+            {
+                continue;
+            }
+
+            float x = (float)Math.Cos(angle) * distance;
+            float z = (float)Math.Sin(angle) * distance;
+            Vector3 point = _audio.ListenerPosition + new Vector3(x, 0, z);
+            _audio.Play(sound, point);
+        }
+    }
+
+    /// <summary>A tag asked now and when it was first asked, counted.</summary>
+    private readonly struct Asked
+    {
+        public readonly Tag Tag;
+        public readonly long Order;
+
+        public Asked(Tag tag, long order)
+        {
+            Tag = tag;
+            Order = order;
+        }
+    }
+
+    /// <summary>A clip stretched by a ratio.</summary>
+    private readonly struct StretchKey : IEquatable<StretchKey>
+    {
+        public readonly SoundClip Clip;
+        public readonly double Ratio;
+
+        public StretchKey(SoundClip clip, double ratio)
+        {
+            Clip = clip;
+            Ratio = ratio;
+        }
+
+        public bool Equals(StretchKey other)
+        {
+            return ReferenceEquals(Clip, other.Clip) && Ratio == other.Ratio;
+        }
+
+        public override bool Equals(object? obj)
+        {
+            if (obj is StretchKey other)
+            {
+                return Equals(other);
+            }
+
+            return false;
+        }
+
+        public override int GetHashCode()
+        {
+            return HashCode.Combine(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(Clip), Ratio);
+        }
+    }
+
+    /// <summary>A voice a sequencer started: the sequencer's id for it, the Engine's voice, and when it ends (a loop never does by itself).</summary>
+    private readonly struct PlayedVoice
+    {
+        public readonly int Id;
+        public readonly VoiceHandle Voice;
+        public readonly long End;
+
+        public PlayedVoice(int id, VoiceHandle voice, long end)
+        {
+            Id = id;
+            Voice = voice;
+            End = end;
+        }
+    }
+
+    /// <summary>A scatter layer's random, the picker of its next sound and when it throws it, while it is wanted.</summary>
+    private struct ScatterState
+    {
+        public bool Active;
+        public SeededRandom Random;
+        public MusicScatterPicker Picker;
+        public double Next;
+    }
+
+    /// <summary>An arrangement on a bus's stack: its sequencer, its loaded sounds, the voices it started, and where it was held.</summary>
+    private sealed class Playing
+    {
+        public readonly MusicArrangement Arrangement;
+        public readonly MusicSequencer Sequencer;
+        public readonly SoundClip?[][] Clips;
+        public readonly SoundClip?[][] Fills;
+        public readonly SoundClip?[] Shots;
+        public readonly List<PlayedVoice> Voices = new List<PlayedVoice>();
+        public readonly ScatterState[] Scatters;
+
+        /// <summary>The cue set over the asks, or -1.</summary>
+        public int PickedCue = -1;
+
+        /// <summary>The cue the sequencer was last told; -2 before it was.</summary>
+        public int ChosenCue = -2;
+        public bool Held;
+
+        /// <summary>The bar of the arrangement it was held at, counted from 1, to continue from.</summary>
+        public double HeldBar = 1;
+        public int HeldLayers;
+
+        /// <summary>The bar a restored arrangement started from.</summary>
+        public double StartBar = 1;
+
+        public Playing(MusicArrangement arrangement, MusicSequencer sequencer, SoundClip?[][] clips, SoundClip?[][] fills, SoundClip?[] shots)
+        {
+            Arrangement = arrangement;
+            Sequencer = sequencer;
+            Clips = clips;
+            Fills = fills;
+            Shots = shots;
+            Scatters = new ScatterState[arrangement.Layers.Count];
+        }
+
+        public int FindVoice(int id)
+        {
+            for (int i = 0; i < Voices.Count; i++)
+            {
+                if (Voices[i].Id == id)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+    }
+}
