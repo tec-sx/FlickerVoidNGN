@@ -4,6 +4,7 @@ using Straylight.Engine;
 using Straylight.Engine.Services.Resources;
 using Straylight.Engine.Services.Time;
 using Straylight.Framework.Behaviour;
+using Straylight.Framework.Curves;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Events;
 using Straylight.Framework.Flow;
@@ -32,6 +33,9 @@ public sealed class Game : IDisposable
     public readonly EntityManager Entities;
     public readonly ComponentKinds Components;
     public readonly TransformManager Transforms;
+
+    /// <summary>Rails laid on entities, for whatever rides one: a camera, a tram, a patrol.</summary>
+    public readonly RailTable Rails;
     public readonly EntityNames Names;
     public readonly TagRegistry Tags;
     public readonly TagTable EntityTags;
@@ -106,6 +110,8 @@ public sealed class Game : IDisposable
             Texts = new TextManager(resources, Engine.Configuration);
             Components.Register(new TransformKind(Transforms));
             Components.Register(new TagKind(EntityTags, Tags));
+            Rails = new RailTable(Transforms);
+            Components.Register(new RailKind(Rails));
             Scenes = new SceneManager(Entities, Names, Transforms, Components, Tags, EntityTags, resources, Engine.Log.Category("Scenes"));
             Flow = new FlowManager(Tags, Rules, Facts, EntityTags, Entities, Names, resources, Engine.Log.Category("Flow"));
             Behaviour = new BehaviourManager(Tags, Rules, Facts, EntityTags, Entities, Names, resources, Engine.Log.Category("Behaviour"));
