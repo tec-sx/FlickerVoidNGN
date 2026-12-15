@@ -22,8 +22,8 @@ namespace Straylight.Framework;
 
 /// <summary>
 /// The whole Framework as one object, and the one place its parts are made and wired: the Engine first, then the root's parts, then
-/// the kits, which are sorted by what they require, loaded, and started once the tags are sealed. Its parts are fields set once, so
-/// reaching one is a memory read. <see cref="RunFrame"/> calls the parts in a fixed order, with the kits' systems in five places
+/// the modules, loaded in the order the game lists them and started once the tags are sealed. Its parts are fields set once, so
+/// reaching one is a memory read. <see cref="RunFrame"/> calls the parts in a fixed order, with the modules' systems in six places
 /// between them, and changes structure (saves, travel, destroyed rows) only at the frame's end. Pattern: Facade, Builder.
 /// </summary>
 public sealed class Game : IDisposable
@@ -55,7 +55,7 @@ public sealed class Game : IDisposable
     /// <summary>The sounds, music and mix the world is heard with; null without presentation or without the Engine's Sound.</summary>
     public readonly AudioManager? Audio;
     public readonly SaveManager Saves;
-    public readonly KitList Kits;
+    public readonly ModuleList Modules;
     public readonly Frame Frame;
     public readonly PauseList Pauses;
 
@@ -63,7 +63,7 @@ public sealed class Game : IDisposable
     private readonly FolderSource? _savesFolder;
     private readonly ClockSection _clockSection;
     private readonly int _frameLimit;
-    private readonly int _loadedKits;
+    private readonly int _loadedModules;
     private bool _playing;
     private long _frames;
     private double _total;
@@ -146,18 +146,18 @@ public sealed class Game : IDisposable
             Frame = new Frame();
             Pauses = new PauseList();
             _frameLimit = options.FrameLimit;
-            Kits = new KitList(KitList.Sort(options.Kits));
-            ReadOnlySpan<Kit> kits = Kits.All;
-            for (int i = 0; i < kits.Length; i++)
+            Modules = new ModuleList((GameModule[])options.Modules.Clone());
+            ReadOnlySpan<GameModule> modules = Modules.All;
+            for (int i = 0; i < modules.Length; i++)
             {
-                kits[i].Load(this);
-                _loadedKits = i + 1;
+                modules[i].Load(this);
+                _loadedModules = i + 1;
             }
 
             Tags.Seal();
-            for (int i = 0; i < kits.Length; i++)
+            for (int i = 0; i < modules.Length; i++)
             {
-                kits[i].Start(this);
+                modules[i].Start(this);
             }
 
             if (options.StartScene is not null)
@@ -187,7 +187,7 @@ public sealed class Game : IDisposable
         }
     }
 
-    /// <summary>The Engine first, then the root's parts, then the kits, then the first scene.</summary>
+    /// <summary>The Engine first, then the root's parts, then the modules, then the first scene.</summary>
     public static Game Create(GameOptions options)
     {
         return new Game(options);
@@ -285,7 +285,9 @@ public sealed class Game : IDisposable
         EndFrame(seconds, simulating);
         Mark("Frame end");
 
-        // After the frame's end, so what a load, a travel or a destroy changed is heard in the frame it happened.
+        // After the frame's end, so what a load, a travel or a destroy changed is presented, heard and drawn in the frame it happened.
+        RunSystems(FramePhaseType.Settled, in time);
+        RemoveDestroyed();
         if (Audio is not null)
         {
             PlayTimelineSounds(Audio);
@@ -312,7 +314,7 @@ public sealed class Game : IDisposable
         Engine.RequestExit();
     }
 
-    /// <summary>The kits in the reverse of their load order, then the Engine if this game made it.</summary>
+    /// <summary>The modules in the reverse of their load order, then the Engine if this game made it.</summary>
     public void Dispose()
     {
         if (_disposed)
@@ -421,12 +423,12 @@ public sealed class Game : IDisposable
 
     private void DisposeParts()
     {
-        if (Kits is not null)
+        if (Modules is not null)
         {
-            ReadOnlySpan<Kit> kits = Kits.All;
-            for (int i = _loadedKits - 1; i >= 0; i--)
+            ReadOnlySpan<GameModule> modules = Modules.All;
+            for (int i = _loadedModules - 1; i >= 0; i--)
             {
-                kits[i].Unload(this);
+                modules[i].Unload(this);
             }
         }
 

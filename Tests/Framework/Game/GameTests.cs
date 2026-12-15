@@ -8,50 +8,27 @@ namespace Straylight.Framework.Tests;
 public class GameTests
 {
     [Fact]
-    public void KitsAreLoadedByWhatTheyRequireThenStarted()
+    public void ModulesAreLoadedInTheOrderListedThenStarted()
     {
         GameTestsBuilder builder = new GameTestsBuilder();
-        GameTestsBuilder.TestKit society = new GameTestsBuilder.TestKit("Society", builder.Calls, "Objects");
-        GameTestsBuilder.TestKit objects = new GameTestsBuilder.TestKit("Objects", builder.Calls);
-        builder.WithKit(society).WithKit(objects);
+        GameTestsBuilder.TestModule music = new GameTestsBuilder.TestModule("Music", builder.Calls);
+        GameTestsBuilder.TestModule doors = new GameTestsBuilder.TestModule("Doors", builder.Calls);
+        builder.WithModule(music).WithModule(doors);
 
         using Game game = builder.Build();
 
-        builder.Calls.Should().Equal("Objects.Load", "Society.Load", "Objects.Start", "Society.Start");
-        game.Kits.All.ToArray().Should().Equal(objects, society);
-        game.Kits.Get<GameTestsBuilder.TestKit>().Should().BeSameAs(objects);
-    }
-
-    [Fact]
-    public void AKitThatRequiresAKitTheGameLacksStopsTheGame()
-    {
-        GameTestsBuilder builder = new GameTestsBuilder();
-        builder.WithKit(new GameTestsBuilder.TestKit("Society", builder.Calls, "Objects"));
-
-        Action create = () => builder.Build();
-
-        create.Should().Throw<InvalidOperationException>().WithMessage("*Society*Objects*");
-    }
-
-    [Fact]
-    public void KitsThatRequireEachOtherStopTheGame()
-    {
-        GameTestsBuilder builder = new GameTestsBuilder();
-        builder.WithKit(new GameTestsBuilder.TestKit("Society", builder.Calls, "Objects"));
-        builder.WithKit(new GameTestsBuilder.TestKit("Objects", builder.Calls, "Society"));
-
-        Action create = () => builder.Build();
-
-        create.Should().Throw<InvalidOperationException>().WithMessage("*require each other*");
+        builder.Calls.Should().Equal("Music.Load", "Doors.Load", "Music.Start", "Doors.Start");
+        game.Modules.All.ToArray().Should().Equal(music, doors);
+        game.Modules.Get<GameTestsBuilder.TestModule>().Should().BeSameAs(music);
     }
 
     [Fact]
     public void TheStartSceneLoadsAndPlays()
     {
         GameTestsBuilder builder = new GameTestsBuilder().WithStartScene();
-        GameTestsBuilder.TestKit kit = new GameTestsBuilder.TestKit("Objects", builder.Calls);
-        kit.OnLoad = game => game.Components.Register(new GameTestsBuilder.MarkerKind(builder.Calls));
-        builder.WithKit(kit);
+        GameTestsBuilder.TestModule module = new GameTestsBuilder.TestModule("Objects", builder.Calls);
+        module.OnLoad = game => game.Components.Register(new GameTestsBuilder.MarkerKind(builder.Calls));
+        builder.WithModule(module);
 
         using Game game = builder.Build();
 
@@ -65,11 +42,11 @@ public class GameTests
     public void SystemsRunInTheirPlacesInTheFrameEachInItsOrder()
     {
         GameTestsBuilder builder = new GameTestsBuilder().WithStartScene();
-        GameTestsBuilder.TestKit kit = new GameTestsBuilder.TestKit("Objects", builder.Calls);
+        GameTestsBuilder.TestModule module = new GameTestsBuilder.TestModule("Objects", builder.Calls);
         int movedInSimulated = -1;
         int movedInAnimated = -1;
         bool move = false;
-        kit.OnLoad = game =>
+        module.OnLoad = game =>
         {
             GameTestsBuilder.TestSystem late = new GameTestsBuilder.TestSystem("late", builder.Calls);
             GameTestsBuilder.TestSystem logic = new GameTestsBuilder.TestSystem("logic", builder.Calls);
@@ -89,6 +66,7 @@ public class GameTests
             simulated.OnUpdate = time => movedInSimulated = game.Transforms.Moved.Length;
             GameTestsBuilder.TestSystem animated = new GameTestsBuilder.TestSystem("animated", builder.Calls);
             animated.OnUpdate = time => movedInAnimated = game.Transforms.Moved.Length;
+            game.Frame.Add(FramePhaseType.Settled, new GameTestsBuilder.TestSystem("settled", builder.Calls));
             game.Frame.Add(FramePhaseType.Interface, new GameTestsBuilder.TestSystem("interface", builder.Calls));
             game.Frame.Add(FramePhaseType.Presentation, new GameTestsBuilder.TestSystem("presentation", builder.Calls));
             game.Frame.Add(FramePhaseType.Animated, animated);
@@ -96,7 +74,7 @@ public class GameTests
             game.Frame.Add(FramePhaseType.Logic, late, 10);
             game.Frame.Add(FramePhaseType.Logic, logic);
         };
-        builder.WithKit(kit);
+        builder.WithModule(module);
         using Game game = builder.Build();
         GameTestsBuilder.Step(game, 0.1f);
         GameTestsBuilder.Step(game, 0.1f);
@@ -105,7 +83,7 @@ public class GameTests
 
         GameTestsBuilder.Step(game, 0.1f);
 
-        builder.Calls.Should().Equal("logic.Update", "late.Update", "simulated.Update", "animated.Update", "presentation.Update", "interface.Update");
+        builder.Calls.Should().Equal("logic.Update", "late.Update", "simulated.Update", "animated.Update", "presentation.Update", "interface.Update", "settled.Update");
         movedInSimulated.Should().Be(0);
         movedInAnimated.Should().Be(2);
     }
@@ -114,8 +92,8 @@ public class GameTests
     public void WhileNotPlayingOnlyTheSystemsThatRunWhileEditingRunAndTimeStands()
     {
         GameTestsBuilder builder = new GameTestsBuilder().WithStartScene().NotPlaying();
-        GameTestsBuilder.TestKit kit = new GameTestsBuilder.TestKit("Objects", builder.Calls);
-        kit.OnLoad = game =>
+        GameTestsBuilder.TestModule module = new GameTestsBuilder.TestModule("Objects", builder.Calls);
+        module.OnLoad = game =>
         {
             GameTestsBuilder.TestSystem looks = new GameTestsBuilder.TestSystem("looks", builder.Calls);
             looks.RunsWhileEditing = true;
@@ -123,7 +101,7 @@ public class GameTests
             game.Frame.Add(FramePhaseType.Simulated, new GameTestsBuilder.TestSystem("doors", builder.Calls));
             game.Components.Register(new GameTestsBuilder.MarkerKind(builder.Calls));
         };
-        builder.WithKit(kit);
+        builder.WithModule(module);
         using Game game = builder.Build();
         game.Clock.Speed = 3600;
         builder.Calls.Clear();
@@ -142,10 +120,10 @@ public class GameTests
     public void WhilePausedOnlyTheSystemsThatRunWhilePausedRunWithNoGameTime()
     {
         GameTestsBuilder builder = new GameTestsBuilder();
-        GameTestsBuilder.TestKit kit = new GameTestsBuilder.TestKit("Interface", builder.Calls);
+        GameTestsBuilder.TestModule module = new GameTestsBuilder.TestModule("Interface", builder.Calls);
         float menuSeconds = -1;
         float menuUnscaled = -1;
-        kit.OnLoad = game =>
+        module.OnLoad = game =>
         {
             GameTestsBuilder.TestSystem menu = new GameTestsBuilder.TestSystem("menu", builder.Calls);
             menu.RunsWhilePaused = true;
@@ -157,7 +135,7 @@ public class GameTests
             game.Frame.Add(FramePhaseType.Interface, menu);
             game.Frame.Add(FramePhaseType.Logic, new GameTestsBuilder.TestSystem("quests", builder.Calls));
         };
-        builder.WithKit(kit);
+        builder.WithModule(module);
         using Game game = builder.Build();
         Tag pause = game.Tags.Declare("Pause.Menu");
         game.Clock.Speed = 3600;
@@ -179,10 +157,10 @@ public class GameTests
     {
         string tree = """{ "states": [ { "name": "Door.Closed" } ] }""";
         GameTestsBuilder builder = new GameTestsBuilder().WithStartScene().WithFile("Trees/Door.slstates", tree);
-        GameTestsBuilder.TestKit kit = new GameTestsBuilder.TestKit("Objects", builder.Calls);
+        GameTestsBuilder.TestModule module = new GameTestsBuilder.TestModule("Objects", builder.Calls);
         GameTestsBuilder.MarkerKind markers = new GameTestsBuilder.MarkerKind(builder.Calls);
-        kit.OnLoad = game => game.Components.Register(markers);
-        builder.WithKit(kit);
+        module.OnLoad = game => game.Components.Register(markers);
+        builder.WithModule(module);
         using Game game = builder.Build();
         Entity door = game.Names.Find(new EntityId(1));
         Entity lamp = game.Names.Find(new EntityId(2));
@@ -198,6 +176,72 @@ public class GameTests
         markers.Has(door).Should().BeFalse();
         game.Behaviour.Has(door).Should().BeFalse();
         game.Transforms.GetParent(lamp).IsNone.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ASettledSystemRunsAfterTheFrameEndAndSeesWhatATravelLoaded()
+    {
+        string yard = """{ "entities": [ { "id": "0000000000000003", "name": "Gate" } ] }""";
+        GameTestsBuilder builder = new GameTestsBuilder().WithStartScene().WithFile("Scenes/Yard.slscene", yard);
+        GameTestsBuilder.TestModule module = new GameTestsBuilder.TestModule("Camera", builder.Calls);
+        string presented = "";
+        string settled = "";
+        module.OnLoad = game =>
+        {
+            GameTestsBuilder.TestSystem before = new GameTestsBuilder.TestSystem("presentation", builder.Calls);
+            before.OnUpdate = time => presented = game.Scenes.Main!.Path;
+            GameTestsBuilder.TestSystem after = new GameTestsBuilder.TestSystem("settled", builder.Calls);
+            after.OnUpdate = time => settled = game.Scenes.Main!.Path;
+            game.Frame.Add(FramePhaseType.Presentation, before);
+            game.Frame.Add(FramePhaseType.Settled, after);
+        };
+        builder.WithModule(module);
+        using Game game = builder.Build();
+
+        game.Scenes.Travel("Scenes/Yard.slscene", Tag.None);
+        GameTestsBuilder.Step(game, 0.1f);
+
+        presented.Should().Be("Scenes/Start.slscene");
+        settled.Should().Be("Scenes/Yard.slscene");
+        List<string> names = new List<string>();
+        for (int i = 0; i < game.Frame.Profile.Count; i++)
+        {
+            names.Add(game.Frame.Profile.GetName(i));
+        }
+
+        names.Should().ContainInOrder("presentation", "Frame end", "settled");
+    }
+
+    [Fact]
+    public void WhatASettledSystemDestroysLeavesEveryTableInTheSameFrame()
+    {
+        GameTestsBuilder builder = new GameTestsBuilder().WithStartScene();
+        GameTestsBuilder.TestModule module = new GameTestsBuilder.TestModule("Objects", builder.Calls);
+        GameTestsBuilder.MarkerKind markers = new GameTestsBuilder.MarkerKind(builder.Calls);
+        Entity door = Entity.None;
+        module.OnLoad = game =>
+        {
+            game.Components.Register(markers);
+            GameTestsBuilder.TestSystem breaker = new GameTestsBuilder.TestSystem("breaker", builder.Calls);
+            breaker.OnUpdate = time =>
+            {
+                if (!door.IsNone)
+                {
+                    game.Entities.Destroy(door);
+                }
+            };
+            game.Frame.Add(FramePhaseType.Settled, breaker);
+        };
+        builder.WithModule(module);
+        using Game game = builder.Build();
+        door = game.Names.Find(new EntityId(1));
+
+        GameTestsBuilder.Step(game, 0.1f);
+
+        game.Entities.IsAlive(door).Should().BeFalse();
+        markers.Has(door).Should().BeFalse();
+        game.Transforms.Has(door).Should().BeFalse();
+        game.Names.Find(new EntityId(1)).IsNone.Should().BeTrue();
     }
 
     [Fact]
@@ -247,26 +291,26 @@ public class GameTests
     }
 
     [Fact]
-    public void DisposeUnloadsTheKitsInReverseOrder()
+    public void DisposeUnloadsTheModulesInReverseOrder()
     {
         GameTestsBuilder builder = new GameTestsBuilder();
-        builder.WithKit(new GameTestsBuilder.TestKit("Society", builder.Calls, "Objects"));
-        builder.WithKit(new GameTestsBuilder.TestKit("Objects", builder.Calls));
+        builder.WithModule(new GameTestsBuilder.TestModule("Music", builder.Calls));
+        builder.WithModule(new GameTestsBuilder.TestModule("Doors", builder.Calls));
         Game game = builder.Build();
         builder.Calls.Clear();
 
         game.Dispose();
 
-        builder.Calls.Should().Equal("Society.Unload", "Objects.Unload");
+        builder.Calls.Should().Equal("Doors.Unload", "Music.Unload");
     }
 
     [Fact]
     public void TheProfileHasARowForEachStepAndSystem()
     {
         GameTestsBuilder builder = new GameTestsBuilder();
-        GameTestsBuilder.TestKit kit = new GameTestsBuilder.TestKit("Objects", builder.Calls);
-        kit.OnLoad = game => game.Frame.Add(FramePhaseType.Simulated, new GameTestsBuilder.TestSystem("doors", builder.Calls));
-        builder.WithKit(kit);
+        GameTestsBuilder.TestModule module = new GameTestsBuilder.TestModule("Objects", builder.Calls);
+        module.OnLoad = game => game.Frame.Add(FramePhaseType.Simulated, new GameTestsBuilder.TestSystem("doors", builder.Calls));
+        builder.WithModule(module);
         using Game game = builder.Build();
 
         GameTestsBuilder.Step(game, 0.1f);

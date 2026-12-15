@@ -9,12 +9,12 @@ using Straylight.Framework.Rules;
 namespace Straylight.Samples.Courtyard;
 
 /// <summary>
-/// A small kit, as the contract asks: it declares a component kind (<c>walker</c>), a task (<c>pickPoint</c>), a flow node
+/// A small kit, as the module contract asks: it declares a component kind (<c>walker</c>), a task (<c>pickPoint</c>), a flow node
 /// (<c>ring</c>) and a system, each to the part that owns that kind of thing, and keeps its walkers in its own table. Its keepers
 /// walk by the Navigation part's <c>moveTo</c>, round what stands in the courtyard, and bow to the bell by the Animation part's
 /// <c>playTimeline</c>.
 /// </summary>
-public sealed class CourtyardKit : Kit
+public sealed class CourtyardKit : GameModule
 {
     public const string TreePath = "Trees/Keeper.slstates";
 

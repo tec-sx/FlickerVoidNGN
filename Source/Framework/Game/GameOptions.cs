@@ -7,7 +7,7 @@ using Straylight.Framework.Presentation.Graphics;
 
 namespace Straylight.Framework;
 
-/// <summary>The recipe for a game: how the Engine is made, which kits, where it starts. Plain fields, filled in before <see cref="Game.Create"/>.</summary>
+/// <summary>The recipe for a game: how the Engine is made, which modules, where it starts. Plain fields, filled in before <see cref="Game.Create"/>.</summary>
 public sealed class GameOptions
 {
     /// <summary>How the Engine is made, when the game makes it.</summary>
@@ -16,13 +16,13 @@ public sealed class GameOptions
     /// <summary>An engine already running, as the editor's, which the game uses and leaves running.</summary>
     public EngineCore? ExistingEngine;
 
-    /// <summary>In any order; they are loaded by what they require.</summary>
-    public Kit[] Kits;
+    /// <summary>The extensions and the game's own modules, in the order they load: a module that uses another comes after it.</summary>
+    public GameModule[] Modules;
 
     /// <summary>The project's declared tags, a path for the Resource Manager; null for none.</summary>
     public string? TagsFile;
 
-    /// <summary>The scene loaded once the kits started; null for none.</summary>
+    /// <summary>The scene loaded once the modules started; null for none.</summary>
     public string? StartScene;
 
     /// <summary>False: the editor's state, where looks are attached and nothing is simulated.</summary>
@@ -52,7 +52,7 @@ public sealed class GameOptions
     public GameOptions()
     {
         Engine = new EngineOptions();
-        Kits = Array.Empty<Kit>();
+        Modules = Array.Empty<GameModule>();
         StartPlaying = true;
         Navigation = new NavigationOptions();
         Presentation = true;
@@ -65,7 +65,7 @@ public sealed class GameOptions
         GameOptions options = new GameOptions();
         options.Engine = defaults.Engine;
         options.ExistingEngine = defaults.ExistingEngine;
-        options.Kits = defaults.Kits;
+        options.Modules = defaults.Modules;
         options.TagsFile = defaults.TagsFile;
         options.StartScene = defaults.StartScene;
         options.StartPlaying = defaults.StartPlaying;

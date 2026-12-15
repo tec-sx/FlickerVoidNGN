@@ -1,6 +1,6 @@
 namespace Straylight.Framework;
 
-/// <summary>The places in a frame where kits' systems run, in the frame's order.</summary>
+/// <summary>The places in a frame where modules' systems run, in the frame's order.</summary>
 public enum FramePhaseType : byte
 {
     /// <summary>After input, before the flows and the state trees: what decides.</summary>
@@ -17,4 +17,11 @@ public enum FramePhaseType : byte
 
     /// <summary>Before the UI.</summary>
     Interface,
+
+    /// <summary>
+    /// After the frame's end, once its loads, travel and destroyed rows settled, and before sound and drawing: what presents the frame
+    /// as it now stands, such as the live camera and the music. Structure asked for here changes at the next frame's end; what is
+    /// destroyed here leaves every table before the frame is heard and drawn.
+    /// </summary>
+    Settled,
 }

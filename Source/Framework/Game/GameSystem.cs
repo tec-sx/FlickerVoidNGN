@@ -1,7 +1,7 @@
 namespace Straylight.Framework;
 
 /// <summary>
-/// A kit's piece of per-frame behaviour over tables. It holds the managers and tables it uses in fields, taken when its kit loads,
+/// A module's piece of per-frame behaviour over tables. It holds the managers and tables it uses in fields, taken when its module loads,
 /// and is the one thing the frame calls through a virtual method: once a frame, never once an entity. Pattern: Strategy.
 /// </summary>
 public abstract class GameSystem

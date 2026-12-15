@@ -18,7 +18,7 @@ public sealed class GameTestsBuilder
         }
         """;
 
-    private readonly List<Kit> _kits = new List<Kit>();
+    private readonly List<GameModule> _modules = new List<GameModule>();
     private string? _startScene;
     private bool _playing = true;
     private int _frameLimit;
@@ -29,12 +29,12 @@ public sealed class GameTestsBuilder
 
     public MemoryLogOutput Output { get; } = new MemoryLogOutput(32, 4096);
 
-    /// <summary>What kits, kinds and systems were told, in order: "Gameplay.Load", "logic.Update".</summary>
+    /// <summary>What modules, kinds and systems were told, in order: "Gameplay.Load", "logic.Update".</summary>
     public List<string> Calls { get; } = new List<string>();
 
-    public GameTestsBuilder WithKit(Kit kit)
+    public GameTestsBuilder WithModule(GameModule module)
     {
-        _kits.Add(kit);
+        _modules.Add(module);
         return this;
     }
 
@@ -70,7 +70,7 @@ public sealed class GameTestsBuilder
         options.Engine.Workers = 0;
         options.Engine.Log.Outputs = new ILogOutput[] { Output };
         options.Engine.Resources.Sources = new IFileSource[] { Files };
-        options.Kits = _kits.ToArray();
+        options.Modules = _modules.ToArray();
         options.StartScene = _startScene;
         options.StartPlaying = _playing;
         options.Saves = SavesFolder;
@@ -91,21 +91,19 @@ public sealed class GameTestsBuilder
         return game.RunFrame();
     }
 
-    /// <summary>A kit that says when it is loaded, started and unloaded, and declares what the test hands it.</summary>
-    public sealed class TestKit : Kit
+    /// <summary>A module that says when it is loaded, started and unloaded, and declares what the test hands it.</summary>
+    public sealed class TestModule : GameModule
     {
         private readonly string _name;
-        private readonly string[] _requires;
         private readonly List<string> _calls;
 
-        public TestKit(string name, List<string> calls, params string[] requires)
+        public TestModule(string name, List<string> calls)
         {
             _name = name;
             _calls = calls;
-            _requires = requires;
         }
 
-        /// <summary>Runs as the kit loads, after its call is recorded.</summary>
+        /// <summary>Runs as the module loads, after its call is recorded.</summary>
         public Action<Game>? OnLoad;
 
         public override string Name
@@ -113,14 +111,6 @@ public sealed class GameTestsBuilder
             get
             {
                 return _name;
-            }
-        }
-
-        public override ReadOnlySpan<string> Requires
-        {
-            get
-            {
-                return _requires;
             }
         }
 

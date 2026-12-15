@@ -3,12 +3,12 @@ using System;
 namespace Straylight.Framework;
 
 /// <summary>
-/// The kits' systems in the five places of the frame, each place in order. The managers are called by the game by name; only the
+/// The modules' systems in the six places of the frame, each place in order. The managers are called by the game by name; only the
 /// systems are listed here. A system added or removed while a place runs takes effect from the next time that place runs.
 /// </summary>
 public sealed class Frame
 {
-    private const int PhaseCount = 5;
+    private const int PhaseCount = 6;
 
     /// <summary>Where the last frame's time went, part by part and system by system.</summary>
     public readonly FrameProfile Profile = new FrameProfile();

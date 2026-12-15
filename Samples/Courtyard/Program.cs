@@ -52,7 +52,7 @@ public static class Program
         defaults.Engine.Resources.Sources = new IFileSource[] { files, made };
         defaults.TagsFile = "Tags.sltags";
         defaults.StartScene = "Scenes/Courtyard.slscene";
-        defaults.Kits = new Kit[] { new CourtyardKit() };
+        defaults.Modules = new GameModule[] { new CourtyardKit() };
         defaults.FrameLimit = 600;
         defaults.Seed = 1;
         defaults.Engine.Sound = new SoundOptions();
@@ -179,7 +179,7 @@ public static class Program
 
     private static void PrintEnd(Game game, int frames)
     {
-        CourtyardKit kit = game.Kits.Get<CourtyardKit>();
+        CourtyardKit kit = game.Modules.Get<CourtyardKit>();
         Console.WriteLine();
         Console.WriteLine(frames + " frames played.");
         ReadOnlySpan<Entity> walkers = kit.Walkers.Entities;
