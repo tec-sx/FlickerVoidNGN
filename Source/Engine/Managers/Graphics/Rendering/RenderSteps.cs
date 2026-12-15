@@ -28,11 +28,12 @@ internal static class RenderSteps
     public const int Post = 22;
     public const int DebugView = 23;
     public const int Outlines = 24;
+    public const int Transition = 25;
 
     public static readonly string[] Names = new string[]
     {
         "Setup", "Culling", "Lights", "Draws", "Frame data", "Skinning", "Ray tracing", "Probes", "Light culling", "Instancing", "Shadows",
         "Geometry", "Screen shadows", "Shadow rays", "Fog", "Lighting", "Sky", "Glass", "Weather", "Beams", "Depth fade", "Upscale", "Post",
-        "Debug view", "Outlines",
+        "Debug view", "Outlines", "Transition",
     };
 }

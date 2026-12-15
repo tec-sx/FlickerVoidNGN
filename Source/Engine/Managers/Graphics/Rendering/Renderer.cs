@@ -67,6 +67,7 @@ public sealed class Renderer : IDisposable
     private readonly LightBeamPass _beams;
     private readonly WeatherPass _weather;
     private readonly OutlinePass _outlines;
+    private readonly TransitionPass _transition;
     private readonly DebugViewPass _debugView;
     private readonly SkinningPass _skinning;
     private readonly RayTracingPass _rayTracing;
@@ -130,6 +131,7 @@ public sealed class Renderer : IDisposable
         _beams = new LightBeamPass(device, shaders);
         _weather = new WeatherPass(device, shaders);
         _outlines = new OutlinePass(device, shaders, colorFormat);
+        _transition = new TransitionPass(device, shaders, colorFormat);
         _debugView = new DebugViewPass(device, shaders, colorFormat);
         _skinning = new SkinningPass(device, shaders, meshes, _history, framesInFlight);
         _rayTracing = new RayTracingPass(device, meshes, _skinning, framesInFlight);
@@ -154,6 +156,18 @@ public sealed class Renderer : IDisposable
 
     /// <summary>How far the line drawn round an outlined mesh reaches from its silhouette, in output pixels.</summary>
     public int OutlineWidth { get; set; } = 2;
+
+    /// <summary>What lies over the picture between two shots: a held picture dissolving away and a colour faded over it.</summary>
+    public ScreenTransition Transition;
+
+    /// <summary>Whether a picture is held for a dissolve, from a <see cref="HoldPicture"/> until a frame draws with no dissolve.</summary>
+    public bool HoldsPicture
+    {
+        get
+        {
+            return _transition.Holds;
+        }
+    }
 
     /// <summary>The most joints that move a skinned vertex, 1 to 8; a skin made with more uses its strongest, and far levels half as many a level.</summary>
     public int MaxSkinWeights { get; set; } = SkinningPass.MostWeights;
@@ -278,6 +292,12 @@ public sealed class Renderer : IDisposable
         RenderView(commands, scene, colorTarget, camera);
     }
 
+    /// <summary>Keeps the next picture drawn, before its transition, for the frames after it to dissolve from.</summary>
+    public void HoldPicture()
+    {
+        _transition.Hold();
+    }
+
     public void Dispose()
     {
         for (int index = 0; index < _added.Count; index++)
@@ -302,6 +322,7 @@ public sealed class Renderer : IDisposable
         _beams.Dispose();
         _weather.Dispose();
         _outlines.Dispose();
+        _transition.Dispose();
         _debugView.Dispose();
         _instancing.Dispose();
         _probes.Dispose();
@@ -555,6 +576,9 @@ public sealed class Renderer : IDisposable
         BeginStep(commands, RenderSteps.Outlines);
         _outlines.Execute(context, OutlineWidth);
         EndStep(commands, RenderSteps.Outlines);
+        BeginStep(commands, RenderSteps.Transition);
+        _transition.Execute(context, in Transition);
+        EndStep(commands, RenderSteps.Transition);
         for (int index = 0; index < _added.Count; index++)
         {
             int row = _addedRows[index];
