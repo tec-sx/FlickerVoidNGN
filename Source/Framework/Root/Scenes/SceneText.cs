@@ -22,10 +22,10 @@ internal static class SceneText
     }
 
     /// <summary>The text after the mark some editors write at the start of UTF-8 files.</summary>
-    public static ReadOnlySpan<byte> SkipMark(byte[] bytes)
+    public static ReadOnlyMemory<byte> SkipMark(byte[] bytes)
     {
-        ReadOnlySpan<byte> text = bytes;
-        if (text.Length >= 3 && text[0] == 0xEF && text[1] == 0xBB && text[2] == 0xBF)
+        ReadOnlyMemory<byte> text = bytes;
+        if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
         {
             return text.Slice(3);
         }

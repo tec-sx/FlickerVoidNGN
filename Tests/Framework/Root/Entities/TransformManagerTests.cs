@@ -315,6 +315,23 @@ public class TransformManagerTests
     }
 
     [Fact]
+    public void ASurvivingChildOfADestroyedParentStaysWhereItWas()
+    {
+        TransformManagerTestsBuilder builder = new TransformManagerTestsBuilder();
+        TransformManager transforms = builder.Build();
+        Entity parent = builder.Place(transforms, new Vector3(10, 0, 0), Entity.None);
+        Entity dying = builder.Place(transforms, new Vector3(1, 0, 0), parent);
+        Entity surviving = builder.Place(transforms, new Vector3(0, 2, 0), parent);
+
+        transforms.RemoveDestroyed(new Entity[] { parent, dying });
+
+        transforms.Has(dying).Should().BeFalse();
+        transforms.GetParent(surviving).IsNone.Should().BeTrue();
+        transforms.GetLocal(surviving).Position.Should().Be(new Vector3(10, 2, 0));
+        transforms.WasChanged(surviving).Should().BeTrue();
+    }
+
+    [Fact]
     public void AnEntityWithoutATransformHasRowMinusOne()
     {
         TransformManagerTestsBuilder builder = new TransformManagerTestsBuilder();

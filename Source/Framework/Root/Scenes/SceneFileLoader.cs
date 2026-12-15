@@ -18,7 +18,7 @@ internal sealed class SceneFileLoader : IResourceLoader<SceneFile>
     public SceneFile Load(Stream file, string path)
     {
         byte[] bytes = SceneText.ReadAll(file);
-        ReadOnlySpan<byte> text = SceneText.SkipMark(bytes);
+        ReadOnlyMemory<byte> text = SceneText.SkipMark(bytes);
         return SceneFile.Read(text, path);
     }
 

@@ -15,7 +15,7 @@ public sealed class SceneFile
     /// <summary>The key of the transform's rows; the transform holds the entity's place under its parent.</summary>
     public const string TransformKey = "transform";
 
-    private static readonly JsonReaderOptions ReaderOptions = CreateReaderOptions();
+    private static readonly JsonDocumentOptions DocumentOptions = CreateDocumentOptions();
 
     private readonly EntityId[] _ids;
     private readonly EntityId[] _parents;
@@ -138,14 +138,17 @@ public sealed class SceneFile
         return -1;
     }
 
-    /// <summary>Reads a scene file's text, with comments and trailing commas allowed; a broken one throws <see cref="InvalidDataException"/>.</summary>
-    public static SceneFile Read(ReadOnlySpan<byte> json, string path)
+    /// <summary>
+    /// Reads a scene file's text, with comments and trailing commas allowed; a broken one throws <see cref="InvalidDataException"/>.
+    /// The rows are read from the text where it lies, so the text must not change while the file is kept.
+    /// </summary>
+    public static SceneFile Read(ReadOnlyMemory<byte> json, string path)
     {
         JsonElement root;
         try
         {
-            Utf8JsonReader reader = new Utf8JsonReader(json, ReaderOptions);
-            root = JsonElement.ParseValue(ref reader);
+            JsonDocument document = JsonDocument.Parse(json, DocumentOptions);
+            root = document.RootElement;
         }
         catch (JsonException exception)
         {
@@ -188,24 +191,36 @@ public sealed class SceneFile
                 throw new InvalidDataException("Entity " + entry + " is not an object.");
             }
 
-            ids[entry] = ReadId(element, "id", entry);
-            if (ids[entry].IsNone)
-            {
-                throw new InvalidDataException("Entity " + entry + " has no id.");
-            }
-
-            if (!seen.Add(ids[entry]))
-            {
-                throw new InvalidDataException("Two entities have the id " + ids[entry].ToString() + ".");
-            }
-
-            parents[entry] = ReadId(element, "parent", entry);
-            names[entry] = ReadText(element, "name", entry);
-            templates[entry] = ReadText(element, "template", entry);
+            // One pass over the entry's keys: the entry's own are matched without making their names, a kind's name is made once.
             foreach (JsonProperty property in element.EnumerateObject())
             {
+                JsonElement value = property.Value;
+                if (property.NameEquals("id"u8))
+                {
+                    ids[entry] = ReadId(value, "id", entry);
+                    continue;
+                }
+
+                if (property.NameEquals("parent"u8))
+                {
+                    parents[entry] = ReadId(value, "parent", entry);
+                    continue;
+                }
+
+                if (property.NameEquals("name"u8))
+                {
+                    names[entry] = ReadText(value, "name", entry);
+                    continue;
+                }
+
+                if (property.NameEquals("template"u8))
+                {
+                    templates[entry] = ReadText(value, "template", entry);
+                    continue;
+                }
+
                 string key = property.Name;
-                if (IsEntryKey(key))
+                if (key.Length > 0 && key[0] == '$')
                 {
                     continue;
                 }
@@ -221,7 +236,17 @@ public sealed class SceneFile
                 }
 
                 kindEntries[place].Add(entry);
-                kindRows[place].Add(property.Value);
+                kindRows[place].Add(value);
+            }
+
+            if (ids[entry].IsNone)
+            {
+                throw new InvalidDataException("Entity " + entry + " has no id.");
+            }
+
+            if (!seen.Add(ids[entry]))
+            {
+                throw new InvalidDataException("Two entities have the id " + ids[entry].ToString() + ".");
             }
 
             entry++;
@@ -238,20 +263,9 @@ public sealed class SceneFile
         return new SceneFile(path, schema, ids, parents, names, templates, kinds);
     }
 
-    private static bool IsEntryKey(string key)
+    private static EntityId ReadId(JsonElement value, string key, int entry)
     {
-        if (key.Length > 0 && key[0] == '$')
-        {
-            return true;
-        }
-
-        return key == "id" || key == "name" || key == "parent" || key == "template";
-    }
-
-    private static EntityId ReadId(JsonElement element, string key, int entry)
-    {
-        JsonElement value;
-        if (!element.TryGetProperty(key, out value) || value.ValueKind == JsonValueKind.Null)
+        if (value.ValueKind == JsonValueKind.Null)
         {
             return EntityId.None;
         }
@@ -265,10 +279,9 @@ public sealed class SceneFile
         return id;
     }
 
-    private static string? ReadText(JsonElement element, string key, int entry)
+    private static string? ReadText(JsonElement value, string key, int entry)
     {
-        JsonElement value;
-        if (!element.TryGetProperty(key, out value) || value.ValueKind == JsonValueKind.Null)
+        if (value.ValueKind == JsonValueKind.Null)
         {
             return null;
         }
@@ -281,9 +294,9 @@ public sealed class SceneFile
         return value.GetString();
     }
 
-    private static JsonReaderOptions CreateReaderOptions()
+    private static JsonDocumentOptions CreateDocumentOptions()
     {
-        JsonReaderOptions options = new JsonReaderOptions();
+        JsonDocumentOptions options = new JsonDocumentOptions();
         options.CommentHandling = JsonCommentHandling.Skip;
         options.AllowTrailingCommas = true;
         return options;

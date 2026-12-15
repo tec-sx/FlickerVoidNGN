@@ -35,7 +35,7 @@ public sealed class EntityTemplate
     }
 
     /// <summary>Reads a template file; one that has no entry, or more than one at the top, throws <see cref="InvalidDataException"/>.</summary>
-    public static EntityTemplate Read(ReadOnlySpan<byte> json, string path)
+    public static EntityTemplate Read(ReadOnlyMemory<byte> json, string path)
     {
         SceneFile file = SceneFile.Read(json, path);
         int root = -1;

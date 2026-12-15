@@ -28,6 +28,7 @@ public sealed class TransformManager
     private int[] _previousSibling;
     private int[] _movedStamp;
     private bool[] _changed;
+    private bool[] _dying;
     private int _stamp = 1;
     private Entity[] _moving;
     private int _movingCount;
@@ -55,6 +56,7 @@ public sealed class TransformManager
         _previousSibling = new int[size];
         _movedStamp = new int[size];
         _changed = new bool[size];
+        _dying = new bool[size];
         _moving = new Entity[size];
         _movedList = new Entity[size];
     }
@@ -110,6 +112,7 @@ public sealed class TransformManager
         _previousSibling[row] = None;
         _movedStamp[row] = 0;
         _changed[row] = false;
+        _dying[row] = false;
         if (parentRow != None)
         {
             Link(row, parentRow);
@@ -132,8 +135,12 @@ public sealed class TransformManager
         while (child != None)
         {
             int next = _nextSibling[child];
-            SetLocalFromWorld(child);
-            _changed[child] = true;
+            if (!_dying[child])
+            {
+                SetLocalFromWorld(child);
+                _changed[child] = true;
+            }
+
             _parent[child] = None;
             _nextSibling[child] = None;
             _previousSibling[child] = None;
@@ -150,9 +157,21 @@ public sealed class TransformManager
         }
     }
 
-    /// <summary>At the frame's end, the places of every entity destroyed in it.</summary>
+    /// <summary>
+    /// At the frame's end, the places of every entity destroyed in it. The destroyed are marked first, so a child destroyed with its
+    /// parent is not first given a place of its own.
+    /// </summary>
     public void RemoveDestroyed(ReadOnlySpan<Entity> destroyed)
     {
+        for (int i = 0; i < destroyed.Length; i++)
+        {
+            int row = _map.GetRow(destroyed[i]);
+            if (row >= 0)
+            {
+                _dying[row] = true;
+            }
+        }
+
         for (int i = 0; i < destroyed.Length; i++)
         {
             Remove(destroyed[i]);
@@ -466,6 +485,7 @@ public sealed class TransformManager
         _worldRotation[to] = _worldRotation[from];
         _movedStamp[to] = _movedStamp[from];
         _changed[to] = _changed[from];
+        _dying[to] = _dying[from];
         int parent = _parent[from];
         int previous = _previousSibling[from];
         int next = _nextSibling[from];
@@ -542,5 +562,6 @@ public sealed class TransformManager
         Array.Resize(ref _previousSibling, size);
         Array.Resize(ref _movedStamp, size);
         Array.Resize(ref _changed, size);
+        Array.Resize(ref _dying, size);
     }
 }

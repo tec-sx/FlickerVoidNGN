@@ -203,7 +203,7 @@ public sealed class TransformKind : ComponentKind
 
         Span<float> numbers = stackalloc float[4];
         JsonElement part;
-        if (data.TryGetProperty("position", out part))
+        if (data.TryGetProperty("position"u8, out part))
         {
             if (ReadNumbers(part, numbers.Slice(0, 3)))
             {
@@ -215,7 +215,7 @@ public sealed class TransformKind : ComponentKind
             }
         }
 
-        if (data.TryGetProperty("rotation", out part))
+        if (data.TryGetProperty("rotation"u8, out part))
         {
             if (ReadNumbers(part, numbers))
             {
@@ -227,7 +227,7 @@ public sealed class TransformKind : ComponentKind
             }
         }
 
-        if (data.TryGetProperty("scale", out part))
+        if (data.TryGetProperty("scale"u8, out part))
         {
             if (part.ValueKind == JsonValueKind.Number)
             {

@@ -500,7 +500,8 @@ public sealed class SceneManager
         _build.AddFile(file!, SceneOriginType.Authored);
         if (!carried.IsEmpty)
         {
-            SceneFile travellers = SceneFile.Read(carried, path);
+            byte[] travellersText = carried.ToArray();
+            SceneFile travellers = SceneFile.Read(travellersText, path);
             _build.AddFile(travellers, SceneOriginType.Carried);
         }
 
