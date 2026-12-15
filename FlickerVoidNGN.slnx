@@ -1,14 +1,5 @@
 <Solution>
-  <Folder Name="/Benchmarks/">
-    <Project Path="Benchmarks/FlickerVoid.EngineLegacy.Benchmarks.csproj" />
-  </Folder>
   <Folder Name="/Source/" />
-  <Folder Name="/Source/EditorLegacy/">
-    <Project Path="Source/EditorLegacy/Assets/FlickerVoid.EditorLegacy.Assets.csproj" />
-    <Project Path="Source/EditorLegacy/Core/FlickerVoid.EditorLegacy.Core.csproj" />
-    <Project Path="Source/EditorLegacy/Persistence/FlickerVoid.EditorLegacy.Persistence.csproj" />
-    <Project Path="Source/EditorLegacy/Shell/FlickerVoid.EditorLegacy.csproj" />
-  </Folder>
   <Folder Name="/Source/Extensions/">
     <Project Path="Source/Extensions/Gameplay/Biped/Straylight.Extensions.Gameplay.Biped.csproj" />
     <Project Path="Source/Extensions/Gameplay/Character/Straylight.Extensions.Gameplay.Character.csproj" />
@@ -41,48 +32,11 @@
     <Project Path="Source/Engine/Managers/Sound/Straylight.Engine.Managers.Sound.csproj" />
     <Project Path="Source/Engine/Managers/Threads/Straylight.Engine.Managers.Threads.csproj" />
   </Folder>
-  <Folder Name="/Source/EngineLegacy/">
-    <Project Path="Source/EngineLegacy/Abilities/FlickerVoid.EngineLegacy.Abilities.csproj" />
-    <Project Path="Source/EngineLegacy/Animation/FlickerVoid.EngineLegacy.Animation.csproj" />
-    <Project Path="Source/EngineLegacy/Ai/FlickerVoid.EngineLegacy.Ai.csproj" />
-    <Project Path="Source/EngineLegacy/Attributes/FlickerVoid.EngineLegacy.Attributes.csproj" />
-    <Project Path="Source/EngineLegacy/Audio/FlickerVoid.EngineLegacy.Audio.csproj" />
-    <Project Path="Source/EngineLegacy/Cameras/FlickerVoid.EngineLegacy.Cameras.csproj" />
-    <Project Path="Source/EngineLegacy/Characters/FlickerVoid.EngineLegacy.Characters.csproj" />
-    <Project Path="Source/EngineLegacy/Creations/FlickerVoid.EngineLegacy.Creations.csproj" />
-    <Project Path="Source/EngineLegacy/Interaction/FlickerVoid.EngineLegacy.Interaction.csproj" />
-    <Project Path="Source/EngineLegacy/Inventory/FlickerVoid.EngineLegacy.Inventory.csproj" />
-    <Project Path="Source/EngineLegacy/Maps/FlickerVoid.EngineLegacy.Maps.csproj" />
-    <Project Path="Source/EngineLegacy/Debug/FlickerVoid.EngineLegacy.Debug.csproj" />
-    <Project Path="Source/EngineLegacy/Dialogue/FlickerVoid.EngineLegacy.Dialogue.csproj" />
-    <Project Path="Source/EngineLegacy/Flow/FlickerVoid.EngineLegacy.Flow.csproj" />
-    <Project Path="Source/EngineLegacy/Gameplay/FlickerVoid.EngineLegacy.Gameplay.csproj" />
-    <Project Path="Source/EngineLegacy/Graphics.Vulkan/FlickerVoid.EngineLegacy.Graphics.Vulkan.csproj" />
-    <Project Path="Source/EngineLegacy/Graphics/FlickerVoid.EngineLegacy.Graphics.csproj" />
-    <Project Path="Source/EngineLegacy/Hosting/FlickerVoid.EngineLegacy.Hosting.csproj" />
-    <Project Path="Source/EngineLegacy/Physics/FlickerVoid.EngineLegacy.Physics.csproj" />
-    <Project Path="Source/EngineLegacy/Platform/FlickerVoid.EngineLegacy.Platform.csproj" />
-    <Project Path="Source/EngineLegacy/Rendering/FlickerVoid.EngineLegacy.Rendering.csproj" />
-    <Project Path="Source/EngineLegacy/Runtime/FlickerVoid.EngineLegacy.Runtime.csproj" />
-    <Project Path="Source/EngineLegacy/Story/FlickerVoid.EngineLegacy.Story.csproj" />
-    <Project Path="Source/EngineLegacy/Ui/FlickerVoid.EngineLegacy.Ui.csproj" />
-    <Project Path="Source/EngineLegacy/Vehicles/FlickerVoid.EngineLegacy.Vehicles.csproj" />
-    <Project Path="Source/EngineLegacy/Buildings/FlickerVoid.EngineLegacy.Buildings.csproj" />
-    <Project Path="Source/EngineLegacy/Props/FlickerVoid.EngineLegacy.Props.csproj" />
-    <Project Path="Source/EngineLegacy/Foliage/FlickerVoid.EngineLegacy.Foliage.csproj" />
-  </Folder>
   <Folder Name="/Source/Tools/">
     <Project Path="Source/Tools/Builder/FlickerVoid.Tools.Builder.csproj" />
-    <Project Path="Source/Tools/GeneratorsLegacy/FlickerVoid.Tools.GeneratorsLegacy.csproj" />
     <Project Path="Source/Tools/ShaderCompiler/FlickerVoid.Tools.ShaderCompiler.csproj" />
   </Folder>
   <Folder Name="/Tests/" />
-  <Folder Name="/Tests/EditorLegacy/">
-    <Project Path="Tests/EditorLegacy/Assets/FlickerVoid.EditorLegacy.Assets.Tests.csproj" />
-    <Project Path="Tests/EditorLegacy/Core/FlickerVoid.EditorLegacy.Core.Tests.csproj" />
-    <Project Path="Tests/EditorLegacy/Persistence/FlickerVoid.EditorLegacy.Persistence.Tests.csproj" />
-    <Project Path="Tests/EditorLegacy/Shell/FlickerVoid.EditorLegacy.Tests.csproj" />
-  </Folder>
   <Folder Name="/Tests/Extensions/">
     <Project Path="Tests/Extensions/Gameplay/Biped/Straylight.Extensions.Gameplay.Biped.Tests.csproj" />
     <Project Path="Tests/Extensions/Gameplay/Character/Straylight.Extensions.Gameplay.Character.Tests.csproj" />
@@ -115,38 +69,8 @@
     <Project Path="Tests/Engine/Managers/Sound/Straylight.Engine.Managers.Sound.Tests.csproj" />
     <Project Path="Tests/Engine/Managers/Threads/Straylight.Engine.Managers.Threads.Tests.csproj" />
   </Folder>
-  <Folder Name="/Tests/EngineLegacy/">
-    <Project Path="Tests/EngineLegacy/Abilities/FlickerVoid.EngineLegacy.Abilities.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Animation/FlickerVoid.EngineLegacy.Animation.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Ai/FlickerVoid.EngineLegacy.Ai.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Attributes/FlickerVoid.EngineLegacy.Attributes.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Audio/FlickerVoid.EngineLegacy.Audio.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Cameras/FlickerVoid.EngineLegacy.Cameras.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Characters/FlickerVoid.EngineLegacy.Characters.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Creations/FlickerVoid.EngineLegacy.Creations.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Interaction/FlickerVoid.EngineLegacy.Interaction.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Inventory/FlickerVoid.EngineLegacy.Inventory.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Maps/FlickerVoid.EngineLegacy.Maps.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Debug/FlickerVoid.EngineLegacy.Debug.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Dialogue/FlickerVoid.EngineLegacy.Dialogue.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Flow/FlickerVoid.EngineLegacy.Flow.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Gameplay/FlickerVoid.EngineLegacy.Gameplay.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Graphics/FlickerVoid.EngineLegacy.Graphics.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Hosting/FlickerVoid.EngineLegacy.Hosting.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Physics/FlickerVoid.EngineLegacy.Physics.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Platform/FlickerVoid.EngineLegacy.Platform.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Rendering/FlickerVoid.EngineLegacy.Rendering.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Runtime/FlickerVoid.EngineLegacy.Runtime.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Story/FlickerVoid.EngineLegacy.Story.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Ui/FlickerVoid.EngineLegacy.Ui.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Vehicles/FlickerVoid.EngineLegacy.Vehicles.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Buildings/FlickerVoid.EngineLegacy.Buildings.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Props/FlickerVoid.EngineLegacy.Props.Tests.csproj" />
-    <Project Path="Tests/EngineLegacy/Foliage/FlickerVoid.EngineLegacy.Foliage.Tests.csproj" />
-  </Folder>
   <Folder Name="/Tests/Tools/">
     <Project Path="Tests/Tools/Builder/FlickerVoid.Tools.Builder.Tests.csproj" />
-    <Project Path="Tests/Tools/GeneratorsLegacy/FlickerVoid.Tools.GeneratorsLegacy.Tests.csproj" />
     <Project Path="Tests/Tools/ShaderCompiler/FlickerVoid.Tools.ShaderCompiler.Tests.csproj" />
   </Folder>
 </Solution>

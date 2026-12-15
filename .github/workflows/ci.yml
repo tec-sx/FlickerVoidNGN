@@ -46,7 +46,7 @@ jobs:
         shell: bash
         run: |
           if [ "$RUNNER_OS" = "Windows" ]; then pwsh -File Source/Native/SteamAudio/build.ps1; else bash Source/Native/SteamAudio/build.sh; fi
-      # The editor's mesh Booleans: its tests need the library, so they fail here when it is missing instead of skipping.
+      # The editor's mesh Booleans.
       - name: Build Manifold, the mesh Boolean library
         shell: bash
         run: |
@@ -61,7 +61,6 @@ jobs:
         run: |
           dotnet build FlickerVoidNGN.slnx -c Release
           dotnet build Samples/FlickerVoid.Samples.slnx -c Release
-          dotnet build Samples/FlickerVoid.Samples.Legacy.slnx -c Release
           dotnet pack FlickerVoidNGN.slnx -c Release --no-build
       # The slowest green Windows run takes about 20 minutes. A test program that reports no test for 10 minutes is dumped
       # and stopped, and xUnit names the tests running for over 2 minutes in its diagnostics, so a hang fails with its stacks.
@@ -91,26 +90,9 @@ jobs:
           path: ${{ runner.temp }}/test-results/**/*.dmp
           if-no-files-found: ignore
           retention-days: 7
-      - name: Create a project from the template, build it and run it on lavapipe (under Xvfb on Linux)
-        shell: bash
-        env:
-          FLICKERVOID_ENGINE: ${{ github.workspace }}
-          LP_PERF: no_rast_linear
-        run: |
-          display=""
-          if [ "$RUNNER_OS" = "Linux" ]; then display="xvfb-run -a"; fi
-          dotnet new install ./Templates/ProjectLegacy
-          dotnet new flickervoid -n TemplateCheck -o "$RUNNER_TEMP/TemplateCheck" --engine "$FLICKERVOID_ENGINE"
-          cd "$RUNNER_TEMP/TemplateCheck"
-          bash build.sh --release
-          $display dotnet run --project Source/Launcher -c Release --no-build -- --validation --frames 60
       - name: Publish the samples with NativeAOT
         shell: bash
         run: |
-          dotnet publish Samples/FallingBodiesLegacy -c Release --use-current-runtime -o artifacts/aot/FallingBodiesLegacy
-          dotnet publish Samples/WindowLegacy -c Release --use-current-runtime -o artifacts/aot/WindowLegacy
-          dotnet publish Samples/TexturedMeshLegacy -c Release --use-current-runtime -o artifacts/aot/TexturedMeshLegacy
-          dotnet publish Samples/SceneViewerLegacy -c Release --use-current-runtime -o artifacts/aot/SceneViewerLegacy
           dotnet publish Samples/InputBoard -c Release --use-current-runtime -o artifacts/aot/InputBoard
           dotnet publish Samples/Courtyard -c Release --use-current-runtime -o artifacts/aot/Courtyard
       - name: Run the samples
@@ -118,10 +100,8 @@ jobs:
         env:
           SDL_VIDEODRIVER: dummy
         run: |
-          ./artifacts/aot/FallingBodiesLegacy/FlickerVoid.Samples.FallingBodiesLegacy
-          ./artifacts/aot/WindowLegacy/FlickerVoid.Samples.WindowLegacy --frames 120
           ./artifacts/aot/Courtyard/Straylight.Samples.Courtyard
-      - name: Run the input board, courtyard, textured mesh and scene viewer samples on lavapipe (under Xvfb on Linux)
+      - name: Run the input board and courtyard samples on lavapipe (under Xvfb on Linux)
         shell: bash
         env:
           LP_PERF: no_rast_linear
@@ -130,46 +110,6 @@ jobs:
           if [ "$RUNNER_OS" = "Linux" ]; then display="xvfb-run -a"; fi
           $display ./artifacts/aot/InputBoard/Straylight.Samples.InputBoard --validation --frames 120
           $display ./artifacts/aot/Courtyard/Straylight.Samples.Courtyard --window --validation --frames 120
-          $display ./artifacts/aot/TexturedMeshLegacy/FlickerVoid.Samples.TexturedMeshLegacy --validation --frames 120
-          $display ./artifacts/aot/SceneViewerLegacy/FlickerVoid.Samples.SceneViewerLegacy --validation --frames 120 --lights 8 --moods Moods/Day.fvmood,Moods/Night.fvmood
-          $display ./artifacts/aot/SceneViewerLegacy/FlickerVoid.Samples.SceneViewerLegacy --validation --frames 60 --scene Scenes/PaintedRoom.fvscene --moods Moods/Night.fvmood
-
-  # The game built and tested on the engine as this change leaves it: Bleeders' branch of the same name when there is one, else its main.
-  game:
-    runs-on: ubuntu-latest
-    env:
-      DOTNET_CLI_TELEMETRY_OPTOUT: 1
-      DOTNET_NOLOGO: 1
-      FLICKERVOID_ENGINE: ${{ github.workspace }}/FlickerVoidNGN
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          path: FlickerVoidNGN
-      - name: Find the game's branch
-        id: game
-        shell: bash
-        env:
-          BRANCH: ${{ github.head_ref || github.ref_name }}
-        run: |
-          ref=main
-          if git ls-remote --exit-code --heads https://github.com/tec-sx/Bleeders.git "$BRANCH" > /dev/null; then ref="$BRANCH"; fi
-          echo "ref=$ref" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v6
-        with:
-          repository: tec-sx/Bleeders
-          ref: ${{ steps.game.outputs.ref }}
-          path: Bleeders
-      - uses: actions/setup-dotnet@v5
-        with:
-          global-json-file: Bleeders/global.json
-      # The game's content builds simplified levels of detail where its models' import settings ask for them.
-      - name: Build meshoptimizer, the mesh simplifier
-        run: bash FlickerVoidNGN/Source/Native/MeshOptimizer/build.sh
-      - name: Build and test the game
-        working-directory: Bleeders
-        run: |
-          dotnet build Bleeders.slnx -c Release
-          dotnet test --solution Bleeders.slnx -c Release --no-build
 
   # When main's engine version (Source/Directory.Build.props) has no tag yet, tag the commit v<Version> and pack the engine modules.
   release:
@@ -190,7 +130,6 @@ jobs:
         id: version
         shell: bash
         run: |
-          version=$(dotnet msbuild Source/EngineLegacy/Runtime/FlickerVoid.EngineLegacy.Runtime.csproj -getProperty:Version)
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
           if git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then
             echo "new=false" >> "$GITHUB_OUTPUT"
@@ -208,5 +147,5 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: steps.version.outputs.new == 'true'
         with:
-          name: FlickerVoid.EngineLegacy-${{ steps.version.outputs.tag }}
+          name: Straylight.Engine-${{ steps.version.outputs.tag }}
           path: artifacts/packages/*.nupkg

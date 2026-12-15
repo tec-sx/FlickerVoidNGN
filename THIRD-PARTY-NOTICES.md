@@ -36,21 +36,12 @@ SOFTWARE.
 
 Stride's `ServiceRegistry` carries a further notice from SharpDX (Copyright (c) 2010-2013 SharpDX - Alexandre Mutel, MIT), kept in the adapted file.
 
-## Fox (glTF Sample Assets)
-
-https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox
-
-Used in: `Samples/SceneViewerLegacy/Content/Fox.glb` and `Samples/CrowdLegacy/Content/Fox.glb`, unchanged.
-
-- Model by PixelMannen, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/legalcode).
-- Rigging and animation by tomkranis on Sketchfab, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode).
-- glTF conversion by AsoboStudio and scurest, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode).
 
 ## Poly Haven HDRIs
 
 https://polyhaven.com (`quarry_01`, `moonless_golf` and `venice_sunset`, the 1k HDRIs as mirrored in three.js's examples)
 
-Used in: `Source/EngineLegacy/Rendering/Shaders/Reflections/*.jpg` (Quarry, Moonless Golf, Venice Sunset), tonemapped to 1024 by 512 JPEGs, which moods name as the world glossy surfaces reflect (`LightingMood.Reflection`).
+Used in: `Source/Engine/Managers/Graphics/Content/Reflections/*.jpg` (Quarry, Moonless Golf, Venice Sunset), tonemapped to 1024 by 512 JPEGs, which moods name as the world glossy surfaces reflect (`LightingMood.Reflection`).
 
 Released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/legalcode) (public domain).
 
@@ -106,24 +97,18 @@ Used in: `Source/Native/MeshOptimizer` and `Source/Tools/Builder/Models` (the bu
 
 ## NVorbis
 
-`Source/EngineLegacy/Audio` decodes Ogg Vorbis files through the NVorbis package.
+`Source/Engine/Managers/Sound` decodes Ogg Vorbis files through the NVorbis package.
 
 - Source: https://github.com/NVorbis/NVorbis
 - Licence: MIT
 - Copyright (c) Andrew Ward
 
-## StbImageWriteSharp
-
-`Source/EngineLegacy/Hosting` writes the pictures kept beside saves as JPEGs through the StbImageWriteSharp package, a C# port of Sean Barrett's `stb_image_write.h`.
-
-- Source: https://github.com/StbSharp/StbImageWriteSharp
-- Licence: public domain
 
 ## Steam Audio
 
 https://github.com/ValveSoftware/steam-audio (v4.6.1), Copyright (c) Valve Corporation
 
-Used in: `Source/EngineLegacy/Audio/Spatial` (a thin binding to its C API for head-related 3D sound) and `Source/Native/SteamAudio` (the build script fetches Valve's release and copies `phonon` beside programs). Nothing of it is in this repository. Licence: Apache 2.0.
+Used in: `Source/Engine/Managers/Sound` (a thin binding to its C API for head-related 3D sound) and `Source/Native/SteamAudio` (the build script fetches Valve's release and copies `phonon` beside programs). Nothing of it is in this repository. Licence: Apache 2.0.
 
 
 ## NoesisGUI
@@ -140,7 +125,7 @@ Used in: `Tests/Framework/Interface/UI/Assets/Fonts` (the interface tests' text)
 
 ## Dear ImGui and Hexa.NET.ImGui
 
-`Source/Extensions/Interface/Debug` (and `Source/EngineLegacy/Debug`) draw the debug page with Dear ImGui through the Hexa.NET.ImGui package, which ships its native `cimgui` library.
+`Source/Extensions/Interface/Debug` draw the debug page with Dear ImGui through the Hexa.NET.ImGui package, which ships its native `cimgui` library.
 
 - Source: https://github.com/ocornut/imgui and https://github.com/HexaEngine/Hexa.NET.ImGui
 - Licence: MIT

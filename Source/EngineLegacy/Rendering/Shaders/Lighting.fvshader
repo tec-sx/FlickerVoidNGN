@@ -1,1 +1,0 @@
-{ "entryPoints": { "ComputeMain": "Compute", "FogLightMain": "Compute", "FogIntegrateMain": "Compute" } }

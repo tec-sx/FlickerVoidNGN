@@ -11,7 +11,7 @@ New code goes in four levels. Each one may use only the levels below it.
 3. **Extensions** (`Source/Extensions/<Branch>/<Name>`, `Straylight.Extensions.<Branch>.<Name>`): systems a game switches on by listing them as modules, such as Music, Character, Biped/Quadruped/Volant, Camera, Environment and Debug. Read `Docs/Extensions.md` first.
 4. **Kits**: templates copied into a game and changed there. They are not built yet: discuss and design them with the owner first.
 
-`Legacy` (`Source/EngineLegacy`, `Source/EditorLegacy`, `Samples/*Legacy`, `Templates/ProjectLegacy`, and `Docs/Modules/*.md`, which describe it) is the old engine. It is kept for reference until the refactor ends and may break. Don't extend it.
+`Source/EngineLegacy`, `Source/EditorLegacy`, their tests and `Docs/Modules` are not built: read them only as a reference for the kits and the editor.
 
 ## Stack
 
@@ -34,7 +34,7 @@ New code goes in four levels. Each one may use only the levels below it.
 
 - Work TDD: write the tests first, as the spec. Use xUnit v3, AwesomeAssertions and NSubstitute. Each class under test is built by `<Class>TestsBuilder.cs` beside its tests.
 - Tests mirror the sources under `Tests/`. Graphics tests run on any GPU, including lavapipe in the cloud (set `LP_PERF=no_rast_linear`), and skip when there is none.
-- Build and test with `dotnet build FlickerVoidNGN.slnx` and `dotnet test --solution FlickerVoidNGN.slnx`. Samples: `Samples/FlickerVoid.Samples.slnx` (Straylight; list every project a sample references, or Visual Studio stops on NU1105) and `Samples/FlickerVoid.Samples.Legacy.slnx`.
+- Build and test with `dotnet build FlickerVoidNGN.slnx` and `dotnet test --solution FlickerVoidNGN.slnx`. Samples: `Samples/FlickerVoid.Samples.slnx` (Straylight; list every project a sample references, or Visual Studio stops on NU1105).
 - `Samples/Courtyard` is the gate sample: a small game on every extension, headless by default, with `--window`, `--sound` and `--debug`.
 
 ## Work
