@@ -1,0 +1,15 @@
+{
+  "nodes": [
+    { "id": "start", "type": "start" },
+    { "id": "later", "type": "wait", "seconds": 4 },
+    { "id": "rung", "type": "applyEffects", "effects": [ { "type": "setFact", "fact": "Bell.Rung", "value": true } ] },
+    { "id": "ring", "type": "ring", "signal": "Signal.Bell" },
+    { "id": "end", "type": "end" }
+  ],
+  "links": [
+    { "from": "start", "to": "later" },
+    { "from": "later", "to": "rung" },
+    { "from": "rung", "to": "ring" },
+    { "from": "ring", "to": "end" }
+  ]
+}

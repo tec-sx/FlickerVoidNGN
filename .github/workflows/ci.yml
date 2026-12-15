@@ -111,6 +111,7 @@ jobs:
           dotnet publish Samples/TexturedMeshLegacy -c Release --use-current-runtime -o artifacts/aot/TexturedMeshLegacy
           dotnet publish Samples/SceneViewerLegacy -c Release --use-current-runtime -o artifacts/aot/SceneViewerLegacy
           dotnet publish Samples/InputBoard -c Release --use-current-runtime -o artifacts/aot/InputBoard
+          dotnet publish Samples/Courtyard -c Release --use-current-runtime -o artifacts/aot/Courtyard
       - name: Run the samples
         shell: bash
         env:
@@ -118,6 +119,7 @@ jobs:
         run: |
           ./artifacts/aot/FallingBodiesLegacy/FlickerVoid.Samples.FallingBodiesLegacy
           ./artifacts/aot/WindowLegacy/FlickerVoid.Samples.WindowLegacy --frames 120
+          ./artifacts/aot/Courtyard/Straylight.Samples.Courtyard
       - name: Run the input board, textured mesh and scene viewer samples on lavapipe (under Xvfb on Linux)
         shell: bash
         env:

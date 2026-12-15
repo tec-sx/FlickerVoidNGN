@@ -1,0 +1,15 @@
+{
+  "turnSeconds": 0.5,
+  "keys": [ "Keeper.Gather", "Keeper.Goal" ],
+  "targetKey": "Keeper.Gather",
+  "states": [
+    { "name": "Keeper.Rest", "tasks": [ { "type": "wait", "seconds": 1.5 } ],
+      "transitions": [ { "on": "succeeded", "to": "Keeper.Wander" }, { "signal": "Signal.Bell", "to": "Keeper.Gather" } ] },
+    { "name": "Keeper.Wander", "tasks": [ { "type": "walkTo", "to": "around" } ],
+      "transitions": [ { "on": "completed", "to": "Keeper.Rest" }, { "signal": "Signal.Bell", "to": "Keeper.Gather" } ] },
+    { "name": "Keeper.Gather", "tasks": [ { "type": "walkTo", "to": "target" } ],
+      "transitions": [ { "on": "completed", "to": "Keeper.Listen" } ] },
+    { "name": "Keeper.Listen", "tasks": [ { "type": "wait", "seconds": 2 } ],
+      "transitions": [ { "on": "succeeded", "to": "root" } ] }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "entities": [
+    { "id": "0000000000000001", "name": "Bell", "transform": { "position": [0, 0, 0] } },
+    { "id": "0000000000000002", "name": "Ada", "transform": { "position": [6, 0, 0] }, "walker": { "speed": 1.5, "radius": 2, "gather": "0000000000000001" } },
+    { "id": "0000000000000003", "name": "Bram", "transform": { "position": [-4, 0, 3] }, "walker": { "speed": 1.2, "radius": 3, "gather": "0000000000000001" } },
+    { "id": "0000000000000004", "name": "Cleo", "transform": { "position": [0, 0, -7] }, "walker": { "speed": 1, "radius": 1.5, "gather": "0000000000000001" } }
+  ]
+}

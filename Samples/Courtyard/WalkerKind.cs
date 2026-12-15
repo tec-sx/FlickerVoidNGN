@@ -1,0 +1,109 @@
+using System;
+using System.Text.Json;
+using Straylight.Framework.Behaviour;
+using Straylight.Framework.Entities;
+using Straylight.Framework.Rules;
+using Straylight.Framework.Scenes;
+
+namespace Straylight.Samples.Courtyard;
+
+/// <summary>
+/// The kind <c>"walker": { "speed": 1.5, "radius": 2, "gather": "&lt;id&gt;" }</c>. Its rows live in the kit's table; as play
+/// begins each walker runs the keeper's tree, its target the one it gathers at.
+/// </summary>
+public sealed class WalkerKind : ComponentKind
+{
+    private readonly CourtyardKit _kit;
+
+    public WalkerKind(CourtyardKit kit)
+        : base("walker", 50)
+    {
+        _kit = kit;
+    }
+
+    public override void Read(ReadOnlySpan<Entity> entities, ReadOnlySpan<JsonElement> data, SceneContext context)
+    {
+        for (int i = 0; i < entities.Length; i++)
+        {
+            JsonElement row = data[i];
+            ref Walker walker = ref _kit.Walkers.Add(entities[i]);
+            walker.Speed = ReadNumber(row, "speed", 1);
+            walker.Radius = ReadNumber(row, "radius", 1);
+            JsonElement gather;
+            if (row.TryGetProperty("gather", out gather))
+            {
+                string text = gather.GetString() ?? string.Empty;
+                EntityId id;
+                if (EntityId.TryParse(text, out id))
+                {
+                    walker.Gather = context.Resolve(i, id);
+                }
+                else
+                {
+                    context.Problem(i, "its gather is not an id");
+                }
+            }
+        }
+    }
+
+    public override void Write(Entity entity, Utf8JsonWriter writer)
+    {
+        Walker walker = _kit.Walkers.Get(entity);
+        EntityId gather = _kit.Game.Names.GetId(walker.Gather);
+        writer.WriteStartObject();
+        writer.WriteNumber("speed", walker.Speed);
+        writer.WriteNumber("radius", walker.Radius);
+        writer.WriteString("gather", gather.ToString());
+        writer.WriteEndObject();
+    }
+
+    public override bool Has(Entity entity)
+    {
+        return _kit.Walkers.Has(entity);
+    }
+
+    public override void Remove(Entity entity)
+    {
+        _kit.Walkers.Remove(entity);
+    }
+
+    public override void RemoveDestroyed(ReadOnlySpan<Entity> destroyed)
+    {
+        for (int i = 0; i < destroyed.Length; i++)
+        {
+            _kit.Walkers.Remove(destroyed[i]);
+        }
+    }
+
+    public override void Activate(ReadOnlySpan<Entity> entities)
+    {
+        BehaviourManager behaviour = _kit.Game.Behaviour;
+        TransformManager transforms = _kit.Game.Transforms;
+        for (int i = 0; i < entities.Length; i++)
+        {
+            ref Walker walker = ref _kit.Walkers.Get(entities[i]);
+            walker.Home = transforms.GetWorldPosition(entities[i]);
+            behaviour.Add(entities[i], _kit.Tree);
+            behaviour.SetValue(entities[i], _kit.GatherKey, BehaviourValue.From(walker.Gather));
+        }
+    }
+
+    public override void Deactivate(ReadOnlySpan<Entity> entities)
+    {
+        for (int i = 0; i < entities.Length; i++)
+        {
+            _kit.Game.Behaviour.Remove(entities[i]);
+        }
+    }
+
+    private static float ReadNumber(JsonElement row, string name, float fallback)
+    {
+        JsonElement value;
+        if (row.TryGetProperty(name, out value) && value.ValueKind == JsonValueKind.Number)
+        {
+            return value.GetSingle();
+        }
+
+        return fallback;
+    }
+}
