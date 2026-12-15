@@ -1,26 +1,44 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using Straylight.Framework;
 using Straylight.Framework.Behaviour;
+using Straylight.Framework.Entities;
+using Straylight.Framework.Gameplay.Animation.Animators;
 using Straylight.Framework.Gameplay.Physics;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Samples.Courtyard;
 
 /// <summary>
-/// Prints what happened this frame, with the game's time: each walker entering a state, coming into or leaving an area, and bodies
-/// meeting faster than a metre a second. Who left an area by going with a loaded save is not told.
+/// Prints what happened this frame, with the game's time: each walker entering a state, starting to walk or standing still, bowing,
+/// coming into or leaving an area, and bodies meeting faster than a metre a second; it counts each walker's steps, by the walker's
+/// id, which a loaded save keeps. Who left an area by going with a loaded save is not told.
 /// </summary>
 public sealed class ReportSystem : GameSystem
 {
+    public const string BodyMachine = "Body";
+
     private const float HardSpeed = 1;
 
     private readonly Game _game;
+    private readonly CourtyardKit _kit;
+    private readonly Dictionary<EntityId, string> _bodies = new Dictionary<EntityId, string>();
+    private readonly Dictionary<EntityId, int> _steps = new Dictionary<EntityId, int>();
 
-    public ReportSystem(Game game)
+    public ReportSystem(CourtyardKit kit)
         : base("report")
     {
-        _game = game;
+        _kit = kit;
+        _game = kit.Game;
+    }
+
+    public int GetSteps(Entity walker)
+    {
+        EntityId id = _game.Names.GetId(walker);
+        int steps;
+        _steps.TryGetValue(id, out steps);
+        return steps;
     }
 
     public override void Update(in FrameTime time)
@@ -39,6 +57,8 @@ public sealed class ReportSystem : GameSystem
             Print(time, name.PadRight(5) + " " + state);
         }
 
+        ReportBodies(time);
+        ReportAnimationEvents(time);
         TriggerTable triggers = _game.Physics.Triggers;
         ReadOnlySpan<TriggerEvent> entered = triggers.Entered;
         for (int i = 0; i < entered.Length; i++)
@@ -68,6 +88,68 @@ public sealed class ReportSystem : GameSystem
 
             string speed = contact.Speed.ToString("0.0", CultureInfo.InvariantCulture);
             Print(time, _game.Names.GetName(contact.B).PadRight(5) + " meets " + _game.Names.GetName(contact.A) + " at " + speed + " m/s");
+        }
+    }
+
+    private void ReportBodies(in FrameTime time)
+    {
+        AnimatorTable animators = _game.Animation.Animators;
+        ReadOnlySpan<Entity> walkers = _kit.Walkers.Entities;
+        for (int i = 0; i < walkers.Length; i++)
+        {
+            Entity walker = walkers[i];
+            if (!animators.Has(walker))
+            {
+                continue;
+            }
+
+            EntityId id = _game.Names.GetId(walker);
+            string state = animators.GetState(walker, BodyMachine);
+            string? before;
+            if (_bodies.TryGetValue(id, out before) && before == state)
+            {
+                continue;
+            }
+
+            _bodies[id] = state;
+            if (before is null && state == "Idle")
+            {
+                continue;
+            }
+
+            string doing;
+            switch (state)
+            {
+                case "Walk":
+                    doing = "walks";
+                    break;
+                case "Idle":
+                    doing = "stands";
+                    break;
+                default:
+                    doing = "is in " + state;
+                    break;
+            }
+
+            Print(time, _game.Names.GetName(walker).PadRight(5) + " " + doing);
+        }
+    }
+
+    private void ReportAnimationEvents(in FrameTime time)
+    {
+        ReadOnlySpan<AnimationEvent> events = _game.Animation.Events;
+        for (int i = 0; i < events.Length; i++)
+        {
+            AnimationEvent passed = events[i];
+            if (passed.Name == KeeperBody.StepEvent)
+            {
+                EntityId id = _game.Names.GetId(passed.Character);
+                _steps[id] = GetSteps(passed.Character) + 1;
+            }
+            else if (passed.Name == "Bow")
+            {
+                Print(time, _game.Names.GetName(passed.Character).PadRight(5) + " bows");
+            }
         }
     }
 

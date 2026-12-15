@@ -1,0 +1,24 @@
+// A keeper's body: Y up, facing +Z, +X its left. The root is the middle of the body, where the keeper's capsule has its centre
+// and the keeper its place, so the feet are 0.9 m below it.
+{
+  "translated": ["root", "pelvis"],
+  "joints": [
+    {"name": "root"},
+    {"name": "pelvis", "parent": "root", "translation": [0.0, 0.05, 0.0]},
+    {"name": "spine", "parent": "pelvis", "translation": [0.0, 0.2, 0.0]},
+    {"name": "chest", "parent": "spine", "translation": [0.0, 0.25, 0.0]},
+    {"name": "head", "parent": "chest", "translation": [0.0, 0.3, 0.0]},
+    {"name": "upperarm_l", "parent": "chest", "translation": [0.2, 0.18, 0.0]},
+    {"name": "lowerarm_l", "parent": "upperarm_l", "translation": [0.0, -0.3, 0.0]},
+    {"name": "hand_l", "parent": "lowerarm_l", "translation": [0.0, -0.27, 0.0]},
+    {"name": "upperarm_r", "parent": "chest", "translation": [-0.2, 0.18, 0.0]},
+    {"name": "lowerarm_r", "parent": "upperarm_r", "translation": [0.0, -0.3, 0.0]},
+    {"name": "hand_r", "parent": "lowerarm_r", "translation": [0.0, -0.27, 0.0]},
+    {"name": "thigh_l", "parent": "pelvis", "translation": [0.1, -0.05, 0.0]},
+    {"name": "calf_l", "parent": "thigh_l", "translation": [0.0, -0.42, 0.0]},
+    {"name": "foot_l", "parent": "calf_l", "translation": [0.0, -0.4, 0.0]},
+    {"name": "thigh_r", "parent": "pelvis", "translation": [-0.1, -0.05, 0.0]},
+    {"name": "calf_r", "parent": "thigh_r", "translation": [0.0, -0.42, 0.0]},
+    {"name": "foot_r", "parent": "calf_r", "translation": [0.0, -0.4, 0.0]}
+  ]
+}

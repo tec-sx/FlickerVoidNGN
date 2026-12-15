@@ -11,7 +11,8 @@
       "transitions": [ { "on": "completed", "to": "Keeper.Rest" }, { "signal": "Signal.Bell", "to": "Keeper.Gather" } ] },
     { "name": "Keeper.Gather", "tasks": [ { "type": "moveTo", "to": "Keeper.Gather", "near": 1 } ],
       "transitions": [ { "on": "completed", "to": "Keeper.Listen" } ] },
-    { "name": "Keeper.Listen", "tasks": [ { "type": "face", "to": "Keeper.Gather" }, { "type": "wait", "seconds": 2 } ],
+    { "name": "Keeper.Listen", "tasks": [ { "type": "face", "to": "Keeper.Gather" }, { "type": "playTimeline", "timeline": "Keeper.Bow" },
+        { "type": "wait", "seconds": 2 } ],
       "transitions": [ { "on": "succeeded", "to": "root" } ] }
   ]
 }

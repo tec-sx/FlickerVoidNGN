@@ -1,0 +1,7 @@
+{
+  "skeleton": "Characters/Keeper.fvskeleton",
+  "setup": "Animations/Keeper.fvanim",
+  "parts": {
+    "Body": { "kind": "skin", "mesh": "Models/Keeper.glb" }
+  }
+}

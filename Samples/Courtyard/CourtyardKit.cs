@@ -11,7 +11,8 @@ namespace Straylight.Samples.Courtyard;
 /// <summary>
 /// A small kit, as the contract asks: it declares a component kind (<c>walker</c>), a task (<c>pickPoint</c>), a flow node
 /// (<c>ring</c>) and a system, each to the part that owns that kind of thing, and keeps its walkers in its own table. Its keepers
-/// walk by the Navigation part's <c>moveTo</c>, round what stands in the courtyard.
+/// walk by the Navigation part's <c>moveTo</c>, round what stands in the courtyard, and bow to the bell by the Animation part's
+/// <c>playTimeline</c>.
 /// </summary>
 public sealed class CourtyardKit : Kit
 {
@@ -20,6 +21,7 @@ public sealed class CourtyardKit : Kit
     public readonly ComponentTable<Walker> Walkers = new ComponentTable<Walker>();
 
     public Game Game = null!;
+    public ReportSystem Report = null!;
     public StateTree Tree = null!;
     public Tag GatherKey;
     public Tag GoalKey;
@@ -39,7 +41,8 @@ public sealed class CourtyardKit : Kit
         game.Components.Register(new WalkerKind(this));
         game.Behaviour.Tasks.Register("pickPoint", ReadPickPoint);
         game.Flow.Nodes.Register("ring", ReadRing);
-        game.Frame.Add(FramePhaseType.Presentation, new ReportSystem(game));
+        Report = new ReportSystem(this);
+        game.Frame.Add(FramePhaseType.Presentation, Report);
         GatherKey = game.Tags.Declare("Keeper.Gather");
         GoalKey = game.Tags.Declare("Keeper.Goal");
         RandomStream = game.Tags.Declare("Random.Courtyard");
