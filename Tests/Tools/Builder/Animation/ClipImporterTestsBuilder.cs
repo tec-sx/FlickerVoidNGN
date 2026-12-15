@@ -1,13 +1,14 @@
 using System.Numerics;
 
-using FlickerVoid.EngineLegacy.Animation.Clips;
-using FlickerVoid.EngineLegacy.Animation.Poses;
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
-using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using Straylight.Framework.Gameplay.Animation.Clips;
+using Straylight.Framework.Gameplay.Animation.Skeletons;
+using FlickerVoid.Tools.Builder.Formats;
 using FlickerVoid.Tools.Builder.Animation;
 using FlickerVoid.Tools.Builder.Tests.Models;
 
 using SharpGLTF.Schema2;
+
+using Straylight.Framework.Gameplay.Animation.Poses;
 
 namespace FlickerVoid.Tools.Builder.Tests.Animation;
 

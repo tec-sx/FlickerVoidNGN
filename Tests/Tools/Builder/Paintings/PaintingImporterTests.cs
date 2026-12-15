@@ -1,7 +1,8 @@
 using BCnEncoder.Decoder;
 using BCnEncoder.Shared;
 
-using FlickerVoid.EngineLegacy.Graphics.Textures;
+using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Engine.Managers.Graphics.Textures;
 
 namespace FlickerVoid.Tools.Builder.Tests.Paintings;
 

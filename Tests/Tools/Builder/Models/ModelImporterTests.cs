@@ -1,7 +1,7 @@
 using System.Numerics;
 
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
-using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using Straylight.Framework.Gameplay.Animation.Skeletons;
+using FlickerVoid.Tools.Builder.Formats;
 using FlickerVoid.Tools.Builder.Models;
 
 namespace FlickerVoid.Tools.Builder.Tests.Models;
@@ -109,8 +109,8 @@ public sealed class ModelImporterTests : IDisposable
 
         ModelData model = _files.ReadOutput("Hero.slmodel");
         model.Parts.Select(static part => part.Nodes[0]).Should().Equal("Body", "Body_LOD1", "Body_LOD2");
-        IReadOnlyList<IReadOnlyList<string>> nodes = [.. model.Parts.Select(static part => part.Nodes)];
-        MeshLods.Plan(nodes).Count.Should().Be(3);
+        MeshLods.ReadLevel(model.Parts[2].Nodes, out string name).Should().Be(2);
+        name.Should().Be("Body");
     }
 
     [Fact]
@@ -123,10 +123,9 @@ public sealed class ModelImporterTests : IDisposable
         _files.BuildAll(builder);
 
         ModelData model = _files.ReadOutput("Crate.slmodel");
-        IReadOnlyList<IReadOnlyList<string>> nodes = [.. model.Parts.Select(static part => part.Nodes)];
-        MeshLevels levels = MeshLods.Plan(nodes);
-        levels.PartsAt(0).ToArray().Should().Equal(0);
-        levels.PartsAt(1).ToArray().Should().Equal(1);
+        MeshLods.ReadLevel(model.Parts[0].Nodes, out string first).Should().Be(0);
+        MeshLods.ReadLevel(model.Parts[1].Nodes, out string second).Should().Be(1);
+        second.Should().Be(first);
     }
 
     [Fact]

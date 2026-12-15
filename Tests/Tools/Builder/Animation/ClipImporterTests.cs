@@ -1,6 +1,6 @@
 using System.Numerics;
 
-using FlickerVoid.EngineLegacy.Animation.Clips;
+using Straylight.Framework.Gameplay.Animation.Clips;
 using FlickerVoid.Tools.Builder.Animation;
 
 namespace FlickerVoid.Tools.Builder.Tests.Animation;

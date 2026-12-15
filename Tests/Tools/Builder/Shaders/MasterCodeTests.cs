@@ -1,8 +1,9 @@
 using System.Text.Json;
 
-using FlickerVoid.EngineLegacy.Rendering.Materials;
-using FlickerVoid.EngineLegacy.Rendering.Serialization;
+using FlickerVoid.Tools.Builder.Formats;
 using FlickerVoid.Tools.Builder.Shaders;
+
+using Straylight.Engine.Managers.Graphics.Materials;
 
 namespace FlickerVoid.Tools.Builder.Tests.Shaders;
 
@@ -19,7 +20,7 @@ public sealed class MasterCodeTests
         }
         """;
 
-    private readonly IReadOnlyList<ShaderParameter> _parameters = JsonSerializer.Deserialize(Declared, RenderingJsonContext.Default.ShaderParameters)!.Parameters;
+    private readonly IReadOnlyList<ShaderParameter> _parameters = JsonSerializer.Deserialize(Declared, FormatsJsonContext.Default.ShaderParameters)!.Parameters;
 
     [Fact]
     public void LoadsEachParameterAfterTheSceneShadersInTheOrderTheyPack()

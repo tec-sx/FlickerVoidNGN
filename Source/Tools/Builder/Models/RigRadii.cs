@@ -1,7 +1,7 @@
 using System.Numerics;
 
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
-using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using Straylight.Framework.Gameplay.Animation.Skeletons;
+using FlickerVoid.Tools.Builder.Formats;
 
 namespace FlickerVoid.Tools.Builder.Models;
 

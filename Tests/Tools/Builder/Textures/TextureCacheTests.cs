@@ -1,4 +1,5 @@
-using FlickerVoid.EngineLegacy.Graphics.Textures;
+using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Engine.Managers.Graphics.Textures;
 using FlickerVoid.Tools.Builder.Textures;
 
 namespace FlickerVoid.Tools.Builder.Tests.Textures;

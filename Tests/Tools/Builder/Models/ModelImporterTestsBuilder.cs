@@ -1,6 +1,6 @@
 using FlickerVoid.Tools.Builder.Models;
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
-using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using Straylight.Framework.Gameplay.Animation.Skeletons;
+using FlickerVoid.Tools.Builder.Formats;
 
 using SharpGLTF.Schema2;
 using SharpGLTF.Validation;

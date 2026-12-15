@@ -11,7 +11,7 @@ using SharpGLTF.Scenes;
 using SharpGLTF.Schema2;
 
 using FlickerVoid.Tools.Builder.Models;
-using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using FlickerVoid.Tools.Builder.Formats;
 
 namespace FlickerVoid.Tools.Builder.Tests.Models;
 

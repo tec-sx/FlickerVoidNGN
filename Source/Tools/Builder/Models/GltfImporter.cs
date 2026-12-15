@@ -3,11 +3,11 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using FlickerVoid.Tools.Builder.Textures;
-using FlickerVoid.EngineLegacy.Animation.Clips;
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
-using FlickerVoid.EngineLegacy.Graphics.Textures;
-using FlickerVoid.EngineLegacy.Rendering.Materials;
-using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using Straylight.Framework.Gameplay.Animation.Clips;
+using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Engine.Managers.Graphics.Textures;
+using FlickerVoid.Tools.Builder.Formats;
+using SkinMethod = Straylight.Engine.Managers.Graphics.Meshes.SkinMethod;
 
 using SharpGLTF.Memory;
 using SharpGLTF.Schema2;

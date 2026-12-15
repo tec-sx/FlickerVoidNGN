@@ -1,4 +1,5 @@
-using FlickerVoid.EngineLegacy.Rendering.Materials;
+using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Engine.Managers.Graphics.Materials;
 using FlickerVoid.Tools.ShaderCompiler;
 
 namespace FlickerVoid.Tools.Builder.Shaders;

@@ -1,12 +1,14 @@
 using BCnEncoder.Encoder;
 using BCnEncoder.Shared;
 
-using FlickerVoid.EngineLegacy.Graphics.Textures;
+using Straylight.Engine.Managers.Graphics.Textures;
 
 using StbImageSharp;
 
 using EncoderPixelFormat = BCnEncoder.Encoder.PixelFormat;
-using PixelFormat = FlickerVoid.EngineLegacy.Graphics.Textures.PixelFormat;
+using PixelFormat = Straylight.Engine.Managers.Graphics.Textures.PixelFormat;
+
+using FlickerVoid.Tools.Builder.Formats;
 
 namespace FlickerVoid.Tools.Builder.Textures;
 

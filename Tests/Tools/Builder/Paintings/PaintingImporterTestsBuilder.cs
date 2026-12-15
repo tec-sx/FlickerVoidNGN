@@ -3,7 +3,8 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Text;
 
-using FlickerVoid.EngineLegacy.Graphics.Textures;
+using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Engine.Managers.Graphics.Textures;
 using FlickerVoid.Tools.Builder.Paintings;
 
 namespace FlickerVoid.Tools.Builder.Tests.Paintings;

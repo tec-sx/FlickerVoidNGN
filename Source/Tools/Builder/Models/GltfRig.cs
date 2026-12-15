@@ -1,8 +1,7 @@
 using System.Numerics;
 
-using FlickerVoid.EngineLegacy.Animation.Clips;
-using FlickerVoid.EngineLegacy.Animation.Compression;
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
+using Straylight.Framework.Gameplay.Animation.Clips;
+using Straylight.Framework.Gameplay.Animation.Skeletons;
 
 using SharpGLTF.Animations;
 using SharpGLTF.Schema2;
@@ -92,7 +91,7 @@ internal sealed class GltfRig
             }
 
             JointTransform bind = JointTransform.FromMatrix(inverseBind);
-            inverseBinds[joint] = bind with { Translation = bind.Translation * Scale };
+            inverseBinds[joint] = new JointTransform(bind.Rotation, bind.Translation * Scale, bind.Scale);
         }
 
         Clip[] takes = new Clip[animations.Count];
@@ -331,7 +330,7 @@ internal sealed class GltfRig
     private JointTransform GetLocal(int joint, GltfAnimation? animation, float time)
     {
         JointTransform local = GetFileLocal(joint, animation, time);
-        return local with { Translation = local.Translation * Scale };
+        return new JointTransform(local.Rotation, local.Translation * Scale, local.Scale);
     }
 
     private JointTransform GetFileLocal(int joint, GltfAnimation? animation, float time)

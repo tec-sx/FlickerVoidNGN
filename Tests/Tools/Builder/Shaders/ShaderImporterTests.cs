@@ -1,7 +1,8 @@
 using System.Text.Json;
 
-using FlickerVoid.EngineLegacy.Rendering.Materials;
-using FlickerVoid.EngineLegacy.Rendering.Serialization;
+using FlickerVoid.Tools.Builder.Formats;
+
+using Straylight.Engine.Managers.Graphics.Materials;
 
 namespace FlickerVoid.Tools.Builder.Tests.Shaders;
 
@@ -106,7 +107,7 @@ public sealed class ShaderImporterTests : IDisposable
 
         report.Failed.Should().BeEmpty();
         byte[] json = _files.ReadOutput("Shaders/Lit.slparams");
-        ShaderParameters? parameters = JsonSerializer.Deserialize(json, RenderingJsonContext.Default.ShaderParameters);
+        ShaderParameters? parameters = JsonSerializer.Deserialize(json, FormatsJsonContext.Default.ShaderParameters);
         string[] names = [.. parameters!.Parameters.Select(parameter => parameter.Name)];
         names.Should().Equal("wrap", "emissive");
         parameters.Parameters[0].Maximum.Should().Be(1);

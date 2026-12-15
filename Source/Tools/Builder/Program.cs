@@ -9,7 +9,7 @@ using FlickerVoid.Tools.Builder.Paintings;
 using FlickerVoid.Tools.Builder.Shaders;
 using FlickerVoid.Tools.Builder.Textures;
 using FlickerVoid.Tools.Builder.Watching;
-using FlickerVoid.EngineLegacy.Runtime.Content;
+using FlickerVoid.Tools.Builder.Formats;
 using FlickerVoid.Tools.ShaderCompiler;
 
 // Builds a content folder: FlickerVoid.Tools.Builder <source folder> <output folder>. Exits with 1 when a file fails.

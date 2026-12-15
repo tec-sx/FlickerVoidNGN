@@ -1,10 +1,8 @@
 using System.Text.Json;
 
-using FlickerVoid.EngineLegacy.Animation.Clips;
-using FlickerVoid.EngineLegacy.Animation.Compression;
-using FlickerVoid.EngineLegacy.Animation.Serialization;
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
-using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using Straylight.Framework.Gameplay.Animation.Clips;
+using Straylight.Framework.Gameplay.Animation.Skeletons;
+using FlickerVoid.Tools.Builder.Formats;
 using FlickerVoid.Tools.Builder.Importing;
 using FlickerVoid.Tools.Builder.Models;
 
@@ -34,7 +32,7 @@ public sealed class ClipImporter : IAssetImporter
         ClipFile file;
         using (FileStream input = File.OpenRead(context.SourceFullPath))
         {
-            file = JsonSerializer.Deserialize(input, AnimationJsonContext.Default.ClipFile)
+            file = JsonSerializer.Deserialize(input, FormatsJsonContext.Default.ClipFile)
                 ?? throw new InvalidDataException("The clip file is empty.");
         }
 
@@ -92,7 +90,7 @@ public sealed class ClipImporter : IAssetImporter
 
         string fullPath = context.GetSourceFullPath(presetPath);
         context.AddDependency(fullPath);
-        CompressionPresetFile preset = ReadJson(fullPath, AnimationJsonContext.Default.CompressionPresetFile);
+        CompressionPresetFile preset = ReadJson(fullPath, FormatsJsonContext.Default.CompressionPresetFile);
         Skeleton? skeleton = ReadSkeleton(context, skeletonPath);
         string name = Path.GetFileNameWithoutExtension(presetPath);
         return preset.ToSettings(name, mask => skeleton?.FindMaskJoints(mask) ?? []);
@@ -106,7 +104,7 @@ public sealed class ClipImporter : IAssetImporter
         context.AddDependencyOnEvery(ContentFiles.CompressionPreset);
         foreach (string fullPath in presets)
         {
-            CompressionPresetFile preset = ReadJson(fullPath, AnimationJsonContext.Default.CompressionPresetFile);
+            CompressionPresetFile preset = ReadJson(fullPath, FormatsJsonContext.Default.CompressionPresetFile);
             if (preset.AppliesToClip(context.SourcePath, file.Tags))
             {
                 string relative = Path.GetRelativePath(root, fullPath);
@@ -131,7 +129,8 @@ public sealed class ClipImporter : IAssetImporter
         }
 
         context.AddDependency(fullPath);
-        SkeletonFile skeleton = ReadJson(fullPath, AnimationJsonContext.Default.SkeletonFile);
+        using FileStream input = File.OpenRead(fullPath);
+        SkeletonFile skeleton = SkeletonFile.Read(input, fullPath);
         return Skeleton.FromFile(skeleton);
     }
 

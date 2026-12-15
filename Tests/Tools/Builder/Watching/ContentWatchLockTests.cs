@@ -1,6 +1,6 @@
 using AwesomeAssertions;
 
-using FlickerVoid.EngineLegacy.Runtime.Content;
+using FlickerVoid.Tools.Builder.Formats;
 using FlickerVoid.Tools.Builder.Watching;
 
 using Xunit;

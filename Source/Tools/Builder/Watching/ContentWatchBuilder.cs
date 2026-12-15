@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-using FlickerVoid.EngineLegacy.Runtime.Content;
+using FlickerVoid.Tools.Builder.Formats;
 
 namespace FlickerVoid.Tools.Builder.Watching;
 

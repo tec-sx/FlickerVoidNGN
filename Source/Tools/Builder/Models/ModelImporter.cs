@@ -1,9 +1,8 @@
 using System.Text.Json;
 
 using FlickerVoid.Tools.Builder.Importing;
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
-using FlickerVoid.EngineLegacy.Rendering.Meshes;
-using FlickerVoid.EngineLegacy.Rendering.Serialization;
+using Straylight.Framework.Gameplay.Animation.Skeletons;
+using FlickerVoid.Tools.Builder.Formats;
 
 using SharpGLTF.Schema2;
 
@@ -150,7 +149,7 @@ public sealed class ModelImporter : IAssetImporter
         }
 
         using FileStream stream = File.OpenRead(fullPath);
-        ModelImportSettings? settings = JsonSerializer.Deserialize(stream, RenderingJsonContext.Default.ModelImportSettings);
+        ModelImportSettings? settings = JsonSerializer.Deserialize(stream, FormatsJsonContext.Default.ModelImportSettings);
         return settings ?? new ModelImportSettings();
     }
 }

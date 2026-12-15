@@ -1,8 +1,8 @@
 using System.Text.Json;
 
-using FlickerVoid.EngineLegacy.Graphics.Textures;
-using FlickerVoid.EngineLegacy.Rendering.Materials;
-using FlickerVoid.EngineLegacy.Rendering.Serialization;
+using Straylight.Engine.Managers.Graphics.Textures;
+using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Engine.Managers.Graphics.Materials;
 using FlickerVoid.Tools.Builder.Importing;
 
 using StbImageSharp;
@@ -92,7 +92,7 @@ public sealed class TextureImporter : IAssetImporter
         }
 
         using FileStream stream = File.OpenRead(fullPath);
-        TextureSettings? settings = JsonSerializer.Deserialize(stream, RenderingJsonContext.Default.TextureSettings);
+        TextureSettings? settings = JsonSerializer.Deserialize(stream, FormatsJsonContext.Default.TextureSettings);
         return settings ?? new TextureSettings();
     }
 }

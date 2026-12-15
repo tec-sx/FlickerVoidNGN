@@ -1,9 +1,11 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 
-using FlickerVoid.EngineLegacy.Graphics.Textures;
+using Straylight.Engine.Managers.Graphics.Textures;
 
 using StbImageSharp;
+
+using FlickerVoid.Tools.Builder.Formats;
 
 namespace FlickerVoid.Tools.Builder.Textures;
 

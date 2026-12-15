@@ -1,8 +1,8 @@
 using System.Reflection;
 using System.Text.Json;
 
-using FlickerVoid.EngineLegacy.Rendering.Materials;
-using FlickerVoid.EngineLegacy.Rendering.Serialization;
+using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Engine.Managers.Graphics.Materials;
 using FlickerVoid.Tools.Builder.Caching;
 using FlickerVoid.Tools.Builder.Importing;
 using FlickerVoid.Tools.ShaderCompiler;
@@ -36,7 +36,7 @@ public sealed class MasterImporter(IShaderCompiler compiler, string engineShader
     public void Import(AssetImportContext context)
     {
         byte[] json = File.ReadAllBytes(context.SourceFullPath);
-        MasterFile master = JsonSerializer.Deserialize(json, RenderingJsonContext.Default.MasterFile)
+        MasterFile master = JsonSerializer.Deserialize(json, FormatsJsonContext.Default.MasterFile)
             ?? throw new InvalidDataException($"{context.SourcePath} is empty.");
         string name = context.SourcePath[..^ContentFiles.Master.Length];
         string hlslPath = context.SourceFullPath[..^ContentFiles.Master.Length] + ".hlsl";
@@ -85,6 +85,6 @@ public sealed class MasterImporter(IShaderCompiler compiler, string engineShader
         ShaderAssetData scene = JsonSerializer.Deserialize(json, BuilderJsonContext.Default.ShaderAssetData)
             ?? throw new InvalidDataException($"{scenePath} is empty.");
         List<ShaderParameter> parameters = scene.Parameters ?? [];
-        return MaterialLayout.MasterOffset(parameters);
+        return (MaterialLayout.CountValues(parameters) + MaterialLayout.ModelValues) * sizeof(float);
     }
 }

@@ -2,8 +2,8 @@ using System.Text.Json;
 
 using FlickerVoid.Tools.Builder.Caching;
 using FlickerVoid.Tools.Builder.Importing;
-using FlickerVoid.EngineLegacy.Rendering.Materials;
-using FlickerVoid.EngineLegacy.Rendering.Serialization;
+using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Engine.Managers.Graphics.Materials;
 using FlickerVoid.Tools.ShaderCompiler;
 
 namespace FlickerVoid.Tools.Builder.Shaders;
@@ -48,7 +48,7 @@ public sealed class ShaderImporter(IShaderCompiler compiler) : IAssetImporter
         {
             ShaderParameters declared = new() { Parameters = parameters };
             string parametersPath = context.GetOutputPath(name + ContentFiles.ShaderParameters);
-            byte[] parametersJson = JsonSerializer.SerializeToUtf8Bytes(declared, RenderingJsonContext.Default.ShaderParameters);
+            byte[] parametersJson = JsonSerializer.SerializeToUtf8Bytes(declared, FormatsJsonContext.Default.ShaderParameters);
             File.WriteAllBytes(parametersPath, parametersJson);
         }
     }

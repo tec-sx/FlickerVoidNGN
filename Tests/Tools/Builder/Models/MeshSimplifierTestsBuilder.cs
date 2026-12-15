@@ -1,7 +1,6 @@
 using System.Numerics;
 
-using FlickerVoid.EngineLegacy.Rendering.Materials;
-using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using FlickerVoid.Tools.Builder.Formats;
 using FlickerVoid.Tools.Builder.Models;
 
 namespace FlickerVoid.Tools.Builder.Tests.Models;

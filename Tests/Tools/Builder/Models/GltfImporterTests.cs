@@ -4,12 +4,14 @@ using BCnEncoder.Decoder;
 using BCnEncoder.Shared;
 
 using FlickerVoid.Tools.Builder.Models;
-using FlickerVoid.EngineLegacy.Animation.Clips;
-using FlickerVoid.EngineLegacy.Animation.Skeletons;
-using FlickerVoid.EngineLegacy.Graphics.Textures;
-using FlickerVoid.EngineLegacy.Rendering.Meshes;
+using Straylight.Framework.Gameplay.Animation.Clips;
+using Straylight.Framework.Gameplay.Animation.Skeletons;
+using FlickerVoid.Tools.Builder.Formats;
+using Straylight.Engine.Managers.Graphics.Textures;
 
 using SharpGLTF.Schema2;
+
+using SkinMethod = Straylight.Engine.Managers.Graphics.Meshes.SkinMethod;
 
 namespace FlickerVoid.Tools.Builder.Tests.Models;
 
