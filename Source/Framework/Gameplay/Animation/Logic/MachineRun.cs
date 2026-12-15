@@ -25,14 +25,6 @@ internal sealed class MachineRun
     /// <summary>The timeline the entry plays, by name; empty for an entry that plays a file.</summary>
     public string Timeline = "";
 
-    public bool TimelineEnded;
-
-    /// <summary>Called as the timeline the entry plays ends.</summary>
-    public void EndTimeline()
-    {
-        TimelineEnded = true;
-    }
-
     public MachineSnapshot Snapshot()
     {
         string state = State >= 0 ? Machine.States[State] : "";

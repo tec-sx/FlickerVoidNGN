@@ -482,7 +482,7 @@ public sealed class CharacterLogic : IAnimationView
     {
         if (run.Timeline.Length > 0)
         {
-            return run.TimelineEnded;
+            return HasTimelineEnded(run);
         }
 
         return _instance.IsDone(run.Machine.Scope);
@@ -492,32 +492,37 @@ public sealed class CharacterLogic : IAnimationView
     private void StartTimeline(MachineRun run, string timeline)
     {
         run.Timeline = timeline;
-        run.TimelineEnded = false;
+        TimelinePlayer? timelines = _sources.Timelines;
+        if (timelines is not null)
+        {
+            timelines.Play(_entity, timeline, Entity.None);
+        }
+    }
+
+    /// <summary>Whether the timeline the run's entry plays is no longer asked for or playing: ended, cut, refused or never there.</summary>
+    private bool HasTimelineEnded(MachineRun run)
+    {
         TimelinePlayer? timelines = _sources.Timelines;
         if (timelines is null)
         {
-            run.TimelineEnded = true;
-            return;
+            return true;
         }
 
-        TimelineWait wait = new TimelineWait(run, run.EndTimeline);
-        timelines.Play(_entity, timeline, Entity.None, wait);
+        TimelineStatusType status = timelines.GetStatus(_entity, run.Timeline);
+        return status != TimelineStatusType.Waiting && status != TimelineStatusType.Playing;
     }
 
     /// <summary>Cuts short the timeline the run's entry plays, or takes it back when it has not started yet.</summary>
     private void EndTimeline(MachineRun run)
     {
         string timeline = run.Timeline;
-        bool ended = run.TimelineEnded;
         run.Timeline = "";
-        run.TimelineEnded = false;
         TimelinePlayer? timelines = _sources.Timelines;
-        if (timeline.Length == 0 || ended || timelines is null)
+        if (timeline.Length == 0 || timelines is null)
         {
             return;
         }
 
-        timelines.CancelWaits(run);
         TimelinePlay? play = timelines.Find(_entity);
         if (play is not null && play.Timeline.Name == timeline)
         {
@@ -531,24 +536,14 @@ public sealed class CharacterLogic : IAnimationView
     /// <summary>Waits again for the timeline a restored entry plays, which the save brings back with the character.</summary>
     private void WaitAgain(MachineRun run)
     {
-        TimelinePlayer? timelines = _sources.Timelines;
         run.Timeline = "";
-        run.TimelineEnded = false;
-        if (timelines is null)
-        {
-            return;
-        }
-
-        timelines.CancelWaits(run);
         MotionEntry? entry = run.Entry;
-        if (run.InTransition || entry is null || entry.Timeline.Length == 0)
+        if (_sources.Timelines is null || run.InTransition || entry is null || entry.Timeline.Length == 0)
         {
             return;
         }
 
         run.Timeline = entry.Timeline;
-        TimelineWait wait = new TimelineWait(run, run.EndTimeline);
-        timelines.WhenEnded(_entity, entry.Timeline, wait);
     }
 
     private void Play(string scope, string path, float blend, FadeCurve curve)

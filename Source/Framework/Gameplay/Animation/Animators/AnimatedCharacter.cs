@@ -60,11 +60,11 @@ internal sealed class AnimatedCharacter
     /// <summary>What a stance reads of the character reaching with each limb, measured the first time a stance asks.</summary>
     public readonly Dictionary<string, StanceBody> StanceBodies = new Dictionary<string, StanceBody>(StringComparer.Ordinal);
 
-    /// <summary>The values the game set, by name, which win over the bindings and measured motion each frame until cleared.</summary>
-    public readonly Dictionary<string, float> GameParameters = new Dictionary<string, float>(StringComparer.Ordinal);
+    /// <summary>The values the game set, by name, which win over the bindings and measured motion each frame until cleared; the animator's row keeps them.</summary>
+    public readonly Dictionary<string, float> GameParameters;
 
-    /// <summary>The places the game gives its procedural nodes, by name.</summary>
-    public readonly Dictionary<string, AnimationTarget> GameTargets = new Dictionary<string, AnimationTarget>(StringComparer.Ordinal);
+    /// <summary>The places the game gives its procedural nodes, by name; the animator's row keeps them.</summary>
+    public readonly Dictionary<string, AnimationTarget> GameTargets;
 
     /// <summary>The impulses sent since its last pose, started on its next.</summary>
     public readonly List<StartedImpulse> PendingImpulses = new List<StartedImpulse>();
@@ -86,6 +86,9 @@ internal sealed class AnimatedCharacter
 
     /// <summary>Moves on each frame the pose changed.</summary>
     public int PoseVersion;
+
+    /// <summary>The pose version the frame's end last told of, so a pose that changed is told of once.</summary>
+    public int ToldVersion;
 
     /// <summary>The frame it was last gathered in.</summary>
     public int Frame;
@@ -122,9 +125,11 @@ internal sealed class AnimatedCharacter
     private float _yaw;
     private float _turnRate;
 
-    public AnimatedCharacter(Entity entity, AnimatorDescription description, CharacterSetup setup, CharacterRig? rig, IReadOnlyList<string> fileMotions, LogicSources sources, TagRegistry tags, int version)
+    public AnimatedCharacter(Entity entity, AnimatorDescription description, CharacterSetup setup, CharacterRig? rig, IReadOnlyList<string> fileMotions, LogicSources sources, TagRegistry tags, int version, Dictionary<string, float> parameters, Dictionary<string, AnimationTarget> targets)
     {
         Entity = entity;
+        GameParameters = parameters;
+        GameTargets = targets;
         CharacterPath = description.Character;
         SetupPath = description.Setup;
         SkeletonPath = description.Skeleton;
@@ -398,12 +403,19 @@ internal sealed class AnimatedCharacter
         }
     }
 
-    /// <summary>Starts the impulses sent since its last pose, for this pose alone.</summary>
+    /// <summary>Starts the impulses sent since its last pose, for this pose alone, their world directions turned into skeleton space.</summary>
     public void StartImpulses()
     {
-        List<StartedImpulse> started = Instance.Inputs.Impulses;
+        ProceduralInputs inputs = Instance.Inputs;
+        List<StartedImpulse> started = inputs.Impulses;
         started.Clear();
-        started.AddRange(PendingImpulses);
+        for (int index = 0; index < PendingImpulses.Count; index++)
+        {
+            StartedImpulse impulse = PendingImpulses[index];
+            Vector3 direction = inputs.DirectionToSkeleton(impulse.Direction);
+            started.Add(new StartedImpulse(impulse.Name, direction, impulse.Strength));
+        }
+
         PendingImpulses.Clear();
     }
 

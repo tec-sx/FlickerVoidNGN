@@ -5,7 +5,7 @@ namespace Straylight.Framework.Gameplay.Animation.Timelines;
 
 /// <summary>
 /// A timeline asked to play on a character, started on the next frame its character is known: its name in the character's setup,
-/// what it is played toward, the entities given for its bindings, where a save left it, and who waits for it to end.
+/// what it is played toward, the entities given for its bindings, and where a save left it.
 /// </summary>
 internal sealed class TimelineRequest
 {
@@ -21,9 +21,7 @@ internal sealed class TimelineRequest
 
     public readonly bool Restored;
 
-    public TimelineWait? Wait;
-
-    public TimelineRequest(Entity player, string timeline, Entity target, IReadOnlyDictionary<string, Entity>? given, float time, bool restored, TimelineWait? wait)
+    public TimelineRequest(Entity player, string timeline, Entity target, IReadOnlyDictionary<string, Entity>? given, float time, bool restored)
     {
         Player = player;
         Timeline = timeline;
@@ -31,6 +29,5 @@ internal sealed class TimelineRequest
         Given = given;
         Time = time;
         Restored = restored;
-        Wait = wait;
     }
 }

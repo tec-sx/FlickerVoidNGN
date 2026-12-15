@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Services.Logging;
 using Straylight.Framework.Entities;
@@ -32,10 +33,10 @@ public sealed class TimelinePlayer
     private readonly List<TimelineRequest> _requests = new List<TimelineRequest>();
     private readonly List<TimelineRequest> _starting = new List<TimelineRequest>();
     private readonly List<AnimatedCharacter> _cued = new List<AnimatedCharacter>();
-    private readonly List<PendingWait> _waits = new List<PendingWait>();
-    private readonly List<Action> _done = new List<Action>();
+    private readonly Dictionary<Entity, Outcome> _outcomes = new Dictionary<Entity, Outcome>();
     private readonly HashSet<string> _fellBack = new HashSet<string>(StringComparer.Ordinal);
     private int _frame;
+    private int _endedTold;
 
     internal TimelinePlayer(EntityManager entities, TransformManager transforms, EntityNames names, ReachTable reaches, TagRegistry tags, LogCategory log, Func<Entity, AnimatedCharacter?> find)
     {
@@ -51,15 +52,44 @@ public sealed class TimelinePlayer
     /// <summary>The events passed this frame, in order.</summary>
     internal readonly List<PassedTimelineEvent> Passed = new List<PassedTimelineEvent>();
 
-    internal readonly List<AnimationSound> Sounds = new List<AnimationSound>();
+    internal readonly List<AnimationSound> SoundList = new List<AnimationSound>();
 
-    /// <summary>The <c>Use</c> events passed this frame.</summary>
-    internal readonly List<TimelineUsedEvent> Used = new List<TimelineUsedEvent>();
+    internal readonly List<TimelineUsedEvent> UsedList = new List<TimelineUsedEvent>();
 
-    /// <summary>The timelines that ended this frame.</summary>
-    internal readonly List<TimelineEndedEvent> Ended = new List<TimelineEndedEvent>();
+    /// <summary>The timelines that ended since the last frame's animation was told.</summary>
+    internal readonly List<TimelineEndedEvent> EndedList = new List<TimelineEndedEvent>();
 
     internal readonly List<TimelineAttachment> Attachments = new List<TimelineAttachment>();
+
+    /// <summary>The sounds the timelines asked for this frame, on the entities their lanes bind.</summary>
+    public ReadOnlySpan<AnimationSound> Sounds
+    {
+        get
+        {
+            return CollectionsMarshal.AsSpan(SoundList);
+        }
+    }
+
+    /// <summary>The <c>Use</c> events passed this frame.</summary>
+    public ReadOnlySpan<TimelineUsedEvent> Used
+    {
+        get
+        {
+            return CollectionsMarshal.AsSpan(UsedList);
+        }
+    }
+
+    /// <summary>
+    /// The timelines that ended since the frame before's animation: played to their end or cut short in this frame's, or cut or
+    /// stopped by the game since then.
+    /// </summary>
+    public ReadOnlySpan<TimelineEndedEvent> Ended
+    {
+        get
+        {
+            return CollectionsMarshal.AsSpan(EndedList);
+        }
+    }
 
     public IReadOnlyList<TimelinePlay> Plays
     {
@@ -70,10 +100,45 @@ public sealed class TimelinePlayer
     }
 
     /// <summary>Asks for the timeline of the setup of <paramref name="player"/> to play toward <paramref name="target"/> from the next frame.</summary>
-    public void Play(Entity player, string timeline, Entity target, TimelineWait? wait)
+    public void Play(Entity player, string timeline, Entity target)
     {
-        TimelineRequest request = new TimelineRequest(player, timeline, target, null, 0, false, wait);
+        TimelineRequest request = new TimelineRequest(player, timeline, target, null, 0, false);
         _requests.Add(request);
+    }
+
+    /// <summary>
+    /// Where the timeline of the name stands on the character: asked for and not started, playing, or how it last ended (to its end,
+    /// cut short, refused); <see cref="TimelineStatusType.None"/> when it was never asked for, or another was asked for since.
+    /// </summary>
+    public TimelineStatusType GetStatus(Entity player, string timeline)
+    {
+        for (int i = 0; i < _requests.Count; i++)
+        {
+            TimelineRequest request = _requests[i];
+            if (request.Player == player && string.Equals(request.Timeline, timeline, StringComparison.Ordinal))
+            {
+                return TimelineStatusType.Waiting;
+            }
+        }
+
+        TimelinePlay? play = Find(player);
+        if (play is not null)
+        {
+            if (string.Equals(play.Timeline.Name, timeline, StringComparison.Ordinal))
+            {
+                return TimelineStatusType.Playing;
+            }
+
+            return TimelineStatusType.None;
+        }
+
+        Outcome outcome;
+        if (_outcomes.TryGetValue(player, out outcome) && string.Equals(outcome.Timeline, timeline, StringComparison.Ordinal))
+        {
+            return outcome.Status;
+        }
+
+        return TimelineStatusType.None;
     }
 
     /// <summary>The timeline the character plays now, or null.</summary>
@@ -115,32 +180,6 @@ public sealed class TimelinePlayer
         }
     }
 
-    /// <summary>
-    /// Has <paramref name="wait"/> told once the timeline of the name the character plays, or was asked to play, ends; at once
-    /// when it neither plays nor was asked to play it.
-    /// </summary>
-    public void WhenEnded(Entity player, string timeline, TimelineWait wait)
-    {
-        for (int i = _requests.Count - 1; i >= 0; i--)
-        {
-            TimelineRequest request = _requests[i];
-            if (request.Player == player && request.Timeline == timeline && request.Wait is null)
-            {
-                request.Wait = wait;
-                return;
-            }
-        }
-
-        TimelinePlay? play = Find(player);
-        if (play is not null && play.Timeline.Name == timeline)
-        {
-            _waits.Add(new PendingWait(wait.Owner, play, wait.Done));
-            return;
-        }
-
-        wait.Done();
-    }
-
     /// <summary>Takes back what was asked to play the timeline on the character and has not started yet, telling no one.</summary>
     public void Withdraw(Entity player, string timeline)
     {
@@ -153,34 +192,15 @@ public sealed class TimelinePlayer
         }
     }
 
-    public void CancelWaits(object owner)
-    {
-        for (int i = _waits.Count - 1; i >= 0; i--)
-        {
-            if (Equals(_waits[i].Owner, owner))
-            {
-                _waits.RemoveAt(i);
-            }
-        }
-
-        for (int i = 0; i < _requests.Count; i++)
-        {
-            TimelineWait? wait = _requests[i].Wait;
-            if (wait is not null && Equals(wait.Owner, owner))
-            {
-                _requests[i].Wait = null;
-            }
-        }
-    }
-
     /// <summary>Starts the timelines asked for whose players are known, then steps every timeline on by <paramref name="seconds"/>.</summary>
     internal void Step(float seconds)
     {
         _frame++;
         Passed.Clear();
-        Used.Clear();
-        Ended.Clear();
-        Sounds.Clear();
+        UsedList.Clear();
+        EndedList.RemoveRange(0, _endedTold);
+        _endedTold = 0;
+        SoundList.Clear();
         Attachments.Clear();
         for (int i = 0; i < _cued.Count; i++)
         {
@@ -195,6 +215,12 @@ public sealed class TimelinePlayer
         {
             StepPlay(_stepping[i], seconds);
         }
+    }
+
+    /// <summary>Marks the timelines that ended so far as told, so the next step forgets them and keeps those ended after it.</summary>
+    internal void EndFrame()
+    {
+        _endedTold = EndedList.Count;
     }
 
     /// <summary>The timeline the character plays, as a save keeps it, its bindings by their entities' ids.</summary>
@@ -242,7 +268,7 @@ public sealed class TimelinePlayer
         }
 
         Stop(player);
-        _requests.Add(new TimelineRequest(player, saved.Timeline, Entity.None, given, saved.Time, true, null));
+        _requests.Add(new TimelineRequest(player, saved.Timeline, Entity.None, given, saved.Time, true));
     }
 
     /// <summary>Forgets the plays and requests of destroyed characters, telling whoever waits.</summary>
@@ -251,6 +277,7 @@ public sealed class TimelinePlayer
         for (int i = 0; i < destroyed.Length; i++)
         {
             Stop(destroyed[i]);
+            _outcomes.Remove(destroyed[i]);
         }
     }
 
@@ -445,10 +472,6 @@ public sealed class TimelinePlayer
             play.Used = request.Restored && HasPassed(timeline, Timeline.UseEvent, request.Time);
             FindPlaces(play);
             _plays.Add(play);
-            if (request.Wait is not null)
-            {
-                _waits.Add(new PendingWait(request.Wait.Owner, play, request.Wait.Done));
-            }
         }
     }
 
@@ -466,13 +489,10 @@ public sealed class TimelinePlayer
         }
     }
 
-    /// <summary>Tells whoever waits for a timeline asked for that it won't play.</summary>
-    private static void Refuse(TimelineRequest request)
+    /// <summary>Keeps that the timeline asked for won't play, for whoever asks how it stands.</summary>
+    private void Refuse(TimelineRequest request)
     {
-        if (request.Wait is not null)
-        {
-            request.Wait.Done();
-        }
+        _outcomes[request.Player] = new Outcome(request.Timeline, TimelineStatusType.Refused);
     }
 
     /// <summary>Whether an event of the name comes at or before <paramref name="time"/>; false for no name.</summary>
@@ -810,7 +830,7 @@ public sealed class TimelinePlayer
             SoundClip? sound = track.Clips[i] as SoundClip;
             if (sound is not null && IsPassed(sound.Start, from, now, first) && sound.Sound.Length > 0)
             {
-                Sounds.Add(new AnimationSound(entity, sound.Sound, MathF.Max(0, sound.Start - from)));
+                SoundList.Add(new AnimationSound(entity, sound.Sound, MathF.Max(0, sound.Start - from)));
             }
         }
     }
@@ -841,7 +861,7 @@ public sealed class TimelinePlayer
                     target = play.Entities[bound];
                 }
 
-                Used.Add(new TimelineUsedEvent(play.Player, target, play.Timeline.Name));
+                UsedList.Add(new TimelineUsedEvent(play.Player, target, play.Timeline.Name));
             }
 
             AnimationEvent sent = new AnimationEvent(entity, moment.Name, play.Timeline.Name, MathF.Max(0, moment.Time - from));
@@ -890,21 +910,14 @@ public sealed class TimelinePlayer
 
         play.IsDone = true;
         _plays.Remove(play);
-        Ended.Add(new TimelineEndedEvent(play.Player, timeline.Name, cut));
-        _done.Clear();
-        for (int i = _waits.Count - 1; i >= 0; i--)
+        EndedList.Add(new TimelineEndedEvent(play.Player, timeline.Name, cut));
+        TimelineStatusType status = TimelineStatusType.Ended;
+        if (cut)
         {
-            if (ReferenceEquals(_waits[i].Play, play))
-            {
-                _done.Add(_waits[i].Done);
-                _waits.RemoveAt(i);
-            }
+            status = TimelineStatusType.Cut;
         }
 
-        for (int i = _done.Count - 1; i >= 0; i--)
-        {
-            _done[i]();
-        }
+        _outcomes[play.Player] = new Outcome(timeline.Name, status);
     }
 
     private TimelineCue Take(AnimatedCharacter character)
@@ -1138,17 +1151,15 @@ public sealed class TimelinePlayer
         return depth;
     }
 
-    private readonly struct PendingWait
+    private readonly struct Outcome
     {
-        public readonly object Owner;
-        public readonly TimelinePlay Play;
-        public readonly Action Done;
+        public readonly string Timeline;
+        public readonly TimelineStatusType Status;
 
-        public PendingWait(object owner, TimelinePlay play, Action done)
+        public Outcome(string timeline, TimelineStatusType status)
         {
-            Owner = owner;
-            Play = play;
-            Done = done;
+            Timeline = timeline;
+            Status = status;
         }
     }
 }

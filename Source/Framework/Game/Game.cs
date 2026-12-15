@@ -7,6 +7,7 @@ using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Events;
 using Straylight.Framework.Flow;
+using Straylight.Framework.Gameplay.Animation;
 using Straylight.Framework.Gameplay.Navigation;
 using Straylight.Framework.Gameplay.Physics;
 using Straylight.Framework.Rules;
@@ -43,6 +44,7 @@ public sealed class Game : IDisposable
     public readonly BehaviourManager Behaviour;
     public readonly PhysicsManager Physics;
     public readonly NavigationManager Navigation;
+    public readonly AnimationManager Animation;
     public readonly SaveManager Saves;
     public readonly KitList Kits;
     public readonly Frame Frame;
@@ -100,6 +102,7 @@ public sealed class Game : IDisposable
             Behaviour = new BehaviourManager(Tags, Rules, Facts, EntityTags, Entities, Names, resources, Engine.Log.Category("Behaviour"));
             Physics = new PhysicsManager(Transforms, Names, Components, Tags, EntityTags, Engine.Threads, Engine.Log.Category("Physics"));
             Navigation = new NavigationManager(Transforms, Components, Behaviour.Tasks, Tags, Physics, Engine.Threads, options.Navigation, Engine.Log.Category("Navigation"));
+            Animation = new AnimationManager(Entities, Transforms, Names, Components, Behaviour.Tasks, Tags, EntityTags, Facts, Rules, Physics, Navigation, resources, Engine.Threads, Engine.Log.Category("Animation"));
             Saves = new SaveManager(ChooseSavesFolder(options, out _savesFolder), Tags, Engine.Log.Category("Saves"));
             _clockSection = new ClockSection(Clock);
             Saves.Register(new SceneSection(Scenes));
@@ -240,6 +243,8 @@ public sealed class Game : IDisposable
 
         Mark("Navigation");
         RunSystems(FramePhaseType.Simulated, in time);
+        Animation.Update(seconds);
+        Mark("Animation");
         Transforms.UpdateWorld();
         Mark("Transforms");
         RunSystems(FramePhaseType.Animated, in time);
@@ -329,6 +334,7 @@ public sealed class Game : IDisposable
         Scenes.RemoveDestroyed(destroyed);
         Behaviour.RemoveDestroyed(destroyed);
         Navigation.RemoveDestroyed(destroyed);
+        Animation.RemoveDestroyed(destroyed);
         ReadOnlySpan<ComponentKind> kinds = Components.All;
         for (int i = 0; i < kinds.Length; i++)
         {
@@ -354,6 +360,11 @@ public sealed class Game : IDisposable
             {
                 kits[i].Unload(this);
             }
+        }
+
+        if (Animation is not null)
+        {
+            Animation.Dispose();
         }
 
         if (Physics is not null)

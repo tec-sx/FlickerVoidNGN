@@ -1,0 +1,676 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using Straylight.Engine.Services.SLMath;
+using Straylight.Framework.Entities;
+using Straylight.Framework.Gameplay.Animation.Animators;
+using Straylight.Framework.Gameplay.Animation.Clips;
+using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Gameplay.Animation.Tests.Clips;
+using Straylight.Framework.Gameplay.Animation.Tests.Skeletons;
+using Straylight.Framework.Gameplay.Navigation;
+
+namespace Straylight.Framework.Gameplay.Animation.Tests.Frames;
+
+public sealed class AnimationManagerTests : IDisposable
+{
+    private const string Slider = AnimationManagerTestsBuilder.Slider;
+    private const string Body = AnimationManagerTestsBuilder.Body;
+    private const string Wave = "Wave.fvclip";
+    private const string Walk = "Walk.fvclip";
+    private const string Run = "Run.fvclip";
+    private const string Move = "Move.fvblend";
+
+    private static readonly Vector3 Tip = new Vector3(0, 2, 0);
+    private static readonly Vector3 LeftHand = new Vector3(0.7f, 1.5f, 0);
+    private static readonly Quaternion FacingX = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2);
+    private static readonly Func<ClipCompressorTestsBuilder, ClipCompressorTestsBuilder> Waving = static clip => clip.WithFrames(31).WithSwing("arm_l", Vector3.UnitZ, 1, 1);
+
+    private readonly AnimationManagerTestsBuilder _builder = new AnimationManagerTestsBuilder();
+
+    public void Dispose()
+    {
+        _builder.Dispose();
+    }
+
+    [Fact]
+    public void PlaysEachAnimatorAtItsSpeed()
+    {
+        _builder.Build();
+        Entity first = _builder.Character(Plays(Slider, "Slider.glb#Slide"));
+        AnimatorDescription slow = Plays(Slider, "Slider.glb#Slide");
+        slow.Speed = 0.5f;
+        Entity second = _builder.Character(slow);
+
+        _builder.Frame(0.2f);
+
+        _builder.Skin(first, 1, Tip).Should().BeApproximately(new Vector3(0.2f, 2, 0), 0.001f);
+        _builder.Skin(second, 1, Tip).Should().BeApproximately(new Vector3(0.1f, 2, 0), 0.001f);
+    }
+
+    [Fact]
+    public void HoldsEveryPoseThroughAFrameOfNoTime()
+    {
+        _builder.Build();
+        Entity character = _builder.Character(Plays(Slider, "Slider.glb#Slide"));
+        _builder.Frame(0.2f);
+        Vector3 before = _builder.Skin(character, 1, Tip);
+        int version = _builder.Animation.Animators.GetPoseVersion(character);
+
+        _builder.Frame(0);
+
+        _builder.Skin(character, 1, Tip).Should().Be(before);
+        _builder.Animation.Animators.GetPoseVersion(character).Should().Be(version, "the pose held, so nothing that draws it needs it again");
+        _builder.Animation.Posed.Length.Should().Be(0);
+    }
+
+    [Fact]
+    public void CountsTheCharactersItAnimatedAndThoseWhosePoseChanged()
+    {
+        AnimationManager animation = _builder.Build();
+        _builder.Character(Plays(Slider, "Slider.glb#Slide"));
+        AnimatorDescription standing = Plays(Slider, "Slider.glb#Stand");
+        standing.Speed = 0;
+        _builder.Character(standing);
+        _builder.Frame(0.1f);
+
+        _builder.Frame(0.1f);
+
+        AnimationStatistics statistics = animation.Statistics;
+        statistics.Animators.Should().Be(2);
+        statistics.Animated.Should().Be(2);
+        statistics.Posed.Should().Be(1, "the stopped animator's time does not move");
+        statistics.UpdateMilliseconds.Should().BeGreaterThan(0);
+        statistics.UpdateMilliseconds.Should().BeApproximately(statistics.GatherMilliseconds + statistics.PoseMilliseconds + statistics.FinishMilliseconds, 1e-6);
+    }
+
+    [Fact]
+    public void HoldsASetupStoppedByItsSpeedUntilWhatItReadsChanges()
+    {
+        AnimationManager animation = _builder.Build();
+        AnimatorDescription stopped = Plays(Slider, "Slider.glb#Slide");
+        stopped.Speed = 0;
+        Entity character = _builder.Character(stopped);
+        _builder.Frame(0.1f);
+
+        _builder.Frame(0.1f);
+
+        animation.Statistics.Posed.Should().Be(0, "a stopped animator's time does not move and nothing it plays changed");
+        animation.Animators.GetDescription(character).Plays.Clear();
+        _builder.Frame(0.1f);
+        animation.Statistics.Posed.Should().Be(1, "stopping what plays changes the pose");
+        animation.Posed.ToArray().Should().Equal(character);
+    }
+
+    [Fact]
+    public void SkinsEachCharacterAtItsTime()
+    {
+        AnimationManager animation = _builder.Build();
+        Entity character = _builder.Character(Plays(Slider, "Slider.glb#Slide"));
+
+        _builder.Frame(0.25f);
+
+        animation.Animators.GetPose(character).Length.Should().Be(4, "two joints, each a dual quaternion of two rows");
+        animation.Animators.GetScales(character).ToArray().Should().AllBeEquivalentTo(Vector4.One, "nothing in the rig or the take scales");
+        _builder.Skin(character, 1, Tip).Should().BeApproximately(new Vector3(0.25f, 2, 0), 0.001f);
+        _builder.Skin(character, 0, Vector3.UnitY).Should().BeApproximately(Vector3.UnitY, 1e-5f);
+    }
+
+    [Fact]
+    public void KeepsItsLastPoseInTheSkeletonsSpaceAndPlacesItsJointsInTheWorld()
+    {
+        AnimationManager animation = _builder.Build();
+        Entity character = _builder.Character(Plays(Slider, "Slider.glb#Slide"), AnimationManagerTestsBuilder.At(new Vector3(5, 0, 0), FacingX, 2));
+
+        _builder.Frame(0.5f);
+
+        ReadOnlySpan<JointTransform> pose = animation.Animators.GetModelPose(character);
+        pose[1].Translation.Should().BeApproximately(new Vector3(0.5f, 1, 0), 0.001f);
+        animation.Animators.TryGetJoint(character, "bone", out Vector3 position, out Quaternion _).Should().BeTrue();
+        position.Should().BeApproximately(new Vector3(5, 2, -1), 0.002f, "half a metre along X at twice the size, and the character's X is the world's -Z");
+        animation.Animators.TryGetJoint(character, "tail", out _, out _).Should().BeFalse();
+    }
+
+    [Fact]
+    public void WrapsALoopingTakesTimeAndHoldsAnotherAtItsEnd()
+    {
+        _builder.Build();
+        Entity looping = _builder.Character(Plays(Slider, "Slider.glb#Slide"));
+        Entity once = _builder.Character(Plays(Slider, "Slider.glb#Slide Once"));
+        _builder.Frame(0.9f);
+
+        _builder.Frame(0.2f);
+
+        _builder.Skin(looping, 1, Tip).Should().BeApproximately(new Vector3(0.1f, 2, 0), 0.001f);
+        _builder.Skin(once, 1, Tip).Should().BeApproximately(new Vector3(1, 2, 0), 0.001f);
+    }
+
+    [Fact]
+    public void PlaysAModelsTakeNamedAfterItsModelOrTheFirstForTheModelAlone()
+    {
+        _builder.Build();
+        Entity standing = _builder.Character(Plays(Slider, "Slider.glb#Stand"));
+        Entity sliding = _builder.Character(Plays(Slider, Slider));
+
+        _builder.Frame(0.25f);
+
+        _builder.Skin(standing, 1, Tip).Should().BeApproximately(Tip, 1e-4f);
+        _builder.Skin(sliding, 1, Tip).Should().BeApproximately(new Vector3(0.25f, 2, 0), 0.001f, "Slide is the rig's first take");
+    }
+
+    [Fact]
+    public void HoldsTheRestPoseForATakeTheRigLacks()
+    {
+        _builder.Build();
+        Entity character = _builder.Character(Plays(Slider, "Slider.glb#Jump"));
+
+        _builder.Frame(0.5f);
+
+        _builder.Skin(character, 1, Tip).Should().BeApproximately(Tip, 1e-5f);
+    }
+
+    [Fact]
+    public void WritesScalesBesideTheJointsOfATakeThatScales()
+    {
+        AnimationManager animation = _builder.Build();
+        Entity character = _builder.Character(Plays(Slider, "Slider.glb#Grow"));
+
+        _builder.Frame(0.5f);
+
+        animation.Animators.GetScales(character)[1].X.Should().BeGreaterThan(1);
+        Vector3 near = new Vector3(0, 1.1f, 0);
+        _builder.Skin(character, 1, near).Should().BeApproximately(new Vector3(0, 1.15f, 0), 0.001f, "the bone grew by half, so a point a tenth of a metre out stands half as far again");
+    }
+
+    [Fact]
+    public void WeighsTheModelsMorphsByTheCurvesOfTheTakeItPlays()
+    {
+        Rig rig = new RigTestsBuilder().WithJoint("root", null, Vector3.Zero).WithMorph("Blink").WithMorph("Smile").WithCurveTake("Smile", "Smile", 1).Build();
+        _builder.WithRig("Smiler.glb", rig);
+        AnimationManager animation = _builder.Build();
+        Entity character = _builder.Character(Plays("Smiler.glb", "Smiler.glb#Smile"));
+
+        _builder.Frame(0.25f);
+
+        animation.Animators.GetMorphWeights(character).ToArray().Should().Equal(new float[] { 0, 0.25f }, static (weight, expected) => MathF.Abs(weight - expected) < 1e-3f);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WeighsTheModelsMorphsByTheCurvesOfTheClipsItsSetupPlays(bool onSkeleton)
+    {
+        AnimatorDescription description = Plays("Face.glb", "Smile.fvclip");
+        if (onSkeleton)
+        {
+            description.Skeleton = AnimationManagerTestsBuilder.BodySkeleton;
+        }
+
+        _builder.WithRig("Face.glb", AnimationManagerTestsBuilder.BodyRig(1, "Blink", "Smile")).WithClip("Smile.fvclip", static clip => clip.WithFrames(31).WithCurve("Smile", static time => time));
+        AnimationManager animation = _builder.Build();
+        Entity hero = _builder.Character(description);
+
+        _builder.Frame(0.25f);
+
+        animation.Animators.GetMorphWeights(hero).ToArray().Should().Equal(new float[] { 0, 0.25f }, static (weight, expected) => MathF.Abs(weight - expected) < 1e-3f);
+    }
+
+    [Fact]
+    public void LeavesAModelWithoutARigUnposedAndSaysSoOnce()
+    {
+        AnimationManager animation = _builder.Build();
+        Entity crate = _builder.Character(Plays("Crate.glb", "Crate.glb#Open"));
+
+        _builder.Frame(0.1f);
+        _builder.Frame(0.1f);
+
+        animation.Animators.IsPosed(crate).Should().BeFalse();
+        animation.Animators.GetPose(crate).Length.Should().Be(0);
+        animation.Statistics.Animated.Should().Be(0);
+        string told = _builder.Told();
+        told.Should().Contain("Crate.glb has no rig");
+        told.IndexOf("Crate.glb has no rig", StringComparison.Ordinal).Should().Be(told.LastIndexOf("Crate.glb has no rig", StringComparison.Ordinal), "it is tried again only once a file changes");
+    }
+
+    [Fact]
+    public void HoldsAnInactiveCharacterWhichPlaysOnWhereItStoppedWhenActiveAgain()
+    {
+        AnimationManager animation = _builder.Build();
+        Entity hero = _builder.Character(Plays(Slider, "Slider.glb#Slide"));
+        _builder.Frame(0.25f);
+
+        _builder.Entities.SetActive(hero, false);
+        _builder.Frame(0.25f);
+        animation.Statistics.Animated.Should().Be(0);
+        _builder.Entities.SetActive(hero, true);
+        _builder.Frame(0.25f);
+
+        _builder.Skin(hero, 1, Tip).Should().BeApproximately(new Vector3(0.5f, 2, 0), 0.001f, "the time it was inactive did not pass for it");
+    }
+
+    [Fact]
+    public void ReadsARigAgainWhenItsFileChanges()
+    {
+        _builder.Build();
+        Entity character = _builder.Character(Plays(Slider, "Slider.glb#Slide"));
+        _builder.Frame(0.5f);
+        Rig longer = new RigTestsBuilder().WithJoint("root", null, Vector3.Zero).WithJoint("bone", "root", new Vector3(0, 1, 0)).WithTake("Slide", "bone", new Vector3(2, 0, 0)).Build();
+        _builder.WithRig(Slider, longer);
+
+        _builder.NotifyChanged(Rig.GetPath(Slider));
+        _builder.Frame(0);
+
+        _builder.Skin(character, 1, Tip).Should().BeApproximately(new Vector3(1, 2, 0), 0.001f, "the new take slides twice as far, and the character plays on where it was");
+    }
+
+    [Fact]
+    public void PlaysAClipInTheFullBodyScopeOfAnAnimatorWithoutASetup()
+    {
+        _builder.WithClip(Wave, Waving);
+        AnimationManager animation = _builder.Build();
+        Entity hero = _builder.Character(Plays(Body, Wave));
+
+        _builder.Frame(0.25f);
+
+        JointTransform hand = AnimationManagerTestsBuilder.PlaceIn(Waving, 0.25f, "hand_l");
+        _builder.SkinJoint(hero, "hand_l").Should().BeApproximately(hand.Translation, 1e-4f);
+        _builder.SkinJoint(hero, "hand_r").Should().BeApproximately(new Vector3(-0.7f, 1.5f, 0), 1e-4f);
+        animation.Statistics.Animated.Should().Be(1);
+    }
+
+    [Fact]
+    public void CrossFadesFromWhatPlayedWhenTheAnimatorPlaysSomethingElse()
+    {
+        AnimationManager animation = _builder.Build();
+        Entity hero = _builder.Character(Plays(Slider, "Slider.glb#Slide Once"));
+        _builder.Frame(1);
+
+        animation.Animators.GetDescription(hero).Plays[AnimatorDescription.FullBody] = "Slider.glb#Stand";
+        _builder.Frame(0.1f);
+        Vector3 halfway = _builder.Skin(hero, 1, Tip);
+        _builder.Frame(0.1f);
+
+        halfway.Should().BeApproximately(new Vector3(0.5f, 2, 0), 0.001f, "half the fade has passed");
+        _builder.Skin(hero, 1, Tip).Should().BeApproximately(Tip, 1e-4f);
+    }
+
+    [Fact]
+    public void FadesAScopeToRestWhenNothingPlaysInIt()
+    {
+        AnimationManager animation = _builder.Build();
+        Entity hero = _builder.Character(Plays(Slider, "Slider.glb#Slide Once"));
+        _builder.Frame(1);
+
+        animation.Animators.GetDescription(hero).Plays.Clear();
+        _builder.Frame(0.1f);
+        Vector3 halfway = _builder.Skin(hero, 1, Tip);
+        _builder.Frame(0.1f);
+
+        halfway.Should().BeApproximately(new Vector3(0.5f, 2, 0), 0.001f);
+        _builder.Skin(hero, 1, Tip).Should().BeApproximately(Tip, 1e-4f);
+    }
+
+    [Fact]
+    public void ForgetsACharacterOnceItsAnimatorIsTakenOff()
+    {
+        AnimationManager animation = _builder.Build();
+        Entity hero = _builder.Character(Plays(Slider, "Slider.glb#Slide Once"));
+        _builder.Frame(0.1f);
+
+        animation.Animators.Remove(hero).Should().BeTrue();
+        _builder.Frame(0.1f);
+
+        animation.Animators.Has(hero).Should().BeFalse();
+        animation.Statistics.Animators.Should().Be(0);
+    }
+
+    [Fact]
+    public void ForgetsADestroyedCharacter()
+    {
+        AnimationManager animation = _builder.Build();
+        Entity hero = _builder.Character(Plays(Slider, "Slider.glb#Slide Once"));
+        _builder.Frame(0.1f);
+
+        _builder.Entities.Destroy(hero);
+        animation.RemoveDestroyed(_builder.Entities.Destroyed);
+        _builder.Frame(0.1f);
+
+        animation.Animators.Has(hero).Should().BeFalse();
+    }
+
+    [Fact]
+    public void DrivesABlendSpaceByTheCharactersParameters()
+    {
+        WithLocomotion(RootMotionMode.Mover);
+        AnimationManager animation = _builder.Build();
+        AnimatorDescription description = Plays(Body, Move);
+        description.MeasureMotion = false;
+        Entity hero = _builder.Character(description);
+        animation.Animators.SetParameter(hero, "Speed", 4);
+
+        _builder.Frame(0.2f);
+
+        JointTransform hand = AnimationManagerTestsBuilder.PlaceIn(Running(RootMotionMode.Mover), 0.2f, "hand_r");
+        _builder.SkinJoint(hero, "hand_r").Should().BeApproximately(hand.Translation, 1e-4f, "at the run's own speed only the run plays, 0.2 s into its half-second loop");
+        animation.Animators.GetParameter(hero, "Speed").Should().Be(4);
+    }
+
+    [Fact]
+    public void MeasuresTheSpeedAndDirectionTheCharacterMovesAt()
+    {
+        _builder.WithClip(Wave, Waving);
+        AnimationManager animation = _builder.Build();
+        Entity hero = _builder.Character(Plays(Body, Wave), AnimationManagerTestsBuilder.At(Vector3.Zero, FacingX));
+
+        for (int frame = 0; frame < 40; frame++)
+        {
+            Transform place = _builder.Transforms.GetLocal(hero);
+            place.Position += new Vector3(0, 0, -0.1f);
+            _builder.Transforms.SetLocal(hero, place);
+            _builder.Frame(0.05f);
+        }
+
+        animation.Animators.GetParameter(hero, AnimatorDescription.SpeedParameter).Should().BeApproximately(2, 1e-3f);
+        animation.Animators.GetParameter(hero, AnimatorDescription.DirectionParameter).Should().BeApproximately(90, 0.01f, "facing +X, the character's left is -Z");
+    }
+
+    [Fact]
+    public void MovesTheCharacterByTheRootMotionOfWhatItPlays()
+    {
+        _builder.WithClip(Walk, Walking(RootMotionMode.Animation));
+        AnimationManager animation = _builder.Build();
+        Entity hero = _builder.Character(Plays(Body, Walk), AnimationManagerTestsBuilder.At(new Vector3(1, 0, 0), FacingX, 2));
+
+        _builder.Frame(0.5f);
+
+        _builder.Transforms.GetWorldPosition(hero).Should().BeApproximately(new Vector3(2.5f, 0, 0), 0.002f, "the walk goes 0.75 m forward in its half second, twice that at twice the size, and forward is +X");
+        _builder.Transforms.GetWorldRotation(hero).Should().BeApproximately(FacingX, 1e-4f);
+    }
+
+    [Fact]
+    public void HandsTheRootMotionToTheCharactersMoverInPlaceOfMovingItsTransform()
+    {
+        _builder.WithClip(Walk, static clip => clip.WithFrames(31).WithRootWalk(0, MathF.PI / 2).WithOptions(Options(RootMotionMode.Animation)));
+        AnimationManager animation = _builder.Build();
+        Entity hero = _builder.Character(Plays(Body, Walk), AnimationManagerTestsBuilder.At(new Vector3(1, 0, 0), Quaternion.Identity));
+        MoverDescription mover = MoverDescription.Of(1.4f);
+        mover.UsesRootMotion = true;
+        _builder.Navigation.Movers.Add(hero, mover);
+
+        _builder.Frame(0.5f);
+        _builder.Transforms.GetWorldRotation(hero).Should().BeApproximately(Quaternion.Identity, 1e-5f);
+        _builder.Navigation.Update(0.5f);
+
+        _builder.Transforms.GetWorldPosition(hero).Should().BeApproximately(new Vector3(1, 0, 0), 1e-4f);
+        // The clip turns a quarter turn a second, and a standing mover turns as it says.
+        Quaternion turned = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 4);
+        _builder.Transforms.GetWorldRotation(hero).Should().BeApproximately(turned, 0.002f);
+    }
+
+    [Fact]
+    public void ListsThePassedEventsInTheOrderThatTheyWerePassed()
+    {
+        _builder.WithClip(Walk, Walking(RootMotionMode.Mover));
+        AnimationManager animation = _builder.Build();
+        Entity slow = _builder.Character(Plays(Body, Walk));
+        AnimatorDescription quick = Plays(Body, Walk);
+        quick.Speed = 2;
+        Entity fast = _builder.Character(quick);
+
+        _builder.Frame(0.2f);
+
+        animation.Events.ToArray().Should().Equal(new AnimationEvent(fast, "Step", "Test", 0.05f), new AnimationEvent(slow, "Step", "Test", 0.1f));
+        _builder.Frame(0.2f);
+        animation.Events.Length.Should().Be(0);
+    }
+
+    [Fact]
+    public void HangsOnItsCarrierOnceTheCarrierIsAnimated()
+    {
+        _builder.WithClip(Wave, Waving);
+        AnimationManager animation = _builder.Build();
+        Entity hero = _builder.Place(new Vector3(5, 0, 0));
+        Entity lantern = _builder.Place(Vector3.Zero);
+        animation.Sockets.Add(lantern, hero, "hand_l", Vector3.Zero, Quaternion.Identity);
+        _builder.Frame(0.25f);
+        _builder.Transforms.GetWorldPosition(lantern).Should().Be(Vector3.Zero, "nothing is posed to hang it on");
+
+        animation.Animators.Add(hero, Plays(Body, Wave));
+        _builder.Frame(0.25f);
+
+        _builder.Transforms.GetWorldPosition(lantern).X.Should().BeGreaterThan(4, "the lantern hangs on the hero once it is animated");
+    }
+
+    [Fact]
+    public void PlacesWhatHangsOnASocketAtItsJoint()
+    {
+        _builder.WithClip(Wave, Waving);
+        AnimationManager animation = _builder.Build();
+        Transform placed = AnimationManagerTestsBuilder.At(new Vector3(5, 0, 0), FacingX);
+        Entity hero = _builder.Character(Plays(Body, Wave), placed);
+        Entity lantern = _builder.Place(Vector3.Zero);
+        animation.Sockets.Add(lantern, hero, "hand_l", new Vector3(0, 0.1f, 0), Quaternion.Identity);
+        Entity sword = _builder.Entities.Create();
+        _builder.Transforms.Add(sword, Transform.Identity, hero);
+        animation.Sockets.Add(sword, Entity.None, "hand_r", Vector3.Zero, Quaternion.Identity);
+
+        _builder.Frame(0.25f);
+
+        JointTransform hand = AnimationManagerTestsBuilder.PlaceIn(Waving, 0.25f, "hand_l");
+        Quaternion turned = FacingX * hand.Rotation;
+        Vector3 handPlace = Vector3.Transform(hand.Translation, FacingX);
+        Vector3 above = Vector3.Transform(new Vector3(0, 0.1f, 0), turned);
+        _builder.Transforms.GetWorldPosition(lantern).Should().BeApproximately(placed.Position + handPlace + above, 1e-4f);
+        _builder.Transforms.GetWorldRotation(lantern).Should().BeApproximately(turned, 1e-4f);
+        _builder.Transforms.GetWorldPosition(sword).Should().BeApproximately(new Vector3(5, 1.5f, 0.7f), 1e-4f, "the parent carries a socket that names no carrier");
+    }
+
+    [Fact]
+    public void BoundsEachCharactersPosedSkin()
+    {
+        Rig unmeasured = new RigTestsBuilder().WithJoint("root", null, Vector3.Zero).Build();
+        _builder.WithRig("Unmeasured.glb", unmeasured);
+        AnimationManager animation = _builder.Build();
+        Entity animated = _builder.Character(Plays(Slider, "Slider.glb#Slide Once"));
+        Entity bare = _builder.Character(Plays("Unmeasured.glb", "Unmeasured.glb"));
+
+        _builder.Frame(0.25f);
+
+        Bounds bounds = animation.Animators.GetBounds(animated);
+        bounds.Min.Should().BeApproximately(new Vector3(-0.25f, 0.5f, -0.5f), 0.002f);
+        bounds.Max.Should().BeApproximately(new Vector3(0.75f, 1.5f, 0.5f), 0.002f);
+        animation.Animators.GetBounds(bare).IsEmpty.Should().BeTrue("its rig's reach was never measured, so it is never culled");
+    }
+
+    [Fact]
+    public void ReadsAClipAgainWhenItsFileChanges()
+    {
+        _builder.WithClip(Wave, Waving);
+        _builder.Build();
+        Entity hero = _builder.Character(Plays(Body, Wave));
+        _builder.Frame(0.25f);
+
+        _builder.WithClip(Wave, static clip => clip.WithFrames(31));
+        _builder.NotifyChanged(Wave + AnimationLibrary.BuiltClipSuffix);
+        _builder.Frame(0.25f);
+
+        _builder.SkinJoint(hero, "hand_l").Should().BeApproximately(LeftHand, 1e-4f, "the new clip holds the arm still");
+    }
+
+    [Fact]
+    public void HoldsEveryAnimatorThroughAFrameOfNoTime()
+    {
+        _builder.WithClip(Walk, Walking(RootMotionMode.Animation));
+        AnimationManager animation = _builder.Build();
+        Entity hero = _builder.Character(Plays(Body, Walk));
+        _builder.Frame(0.05f);
+        Vector3 hand = _builder.SkinJoint(hero, "hand_l");
+        Vector3 before = _builder.Transforms.GetWorldPosition(hero);
+
+        _builder.Frame(0);
+
+        _builder.SkinJoint(hero, "hand_l").Should().Be(hand);
+        _builder.Transforms.GetWorldPosition(hero).Should().Be(before);
+        animation.Events.Length.Should().Be(0);
+        animation.Posed.Length.Should().Be(0);
+    }
+
+    [Fact]
+    public void LaysTheSetupsScopesOverEachOtherOnItsSkeleton()
+    {
+        Func<ClipCompressorTestsBuilder, ClipCompressorTestsBuilder> travelling = static clip => clip.WithFrames(31).WithRootTravel(new Vector3(0, 0, 1.5f)).WithSwing("arm_l", Vector3.UnitZ, 1, 1);
+        Func<ClipCompressorTestsBuilder, ClipCompressorTestsBuilder> waving = static clip => clip.WithFrames(31).WithSwing("arm_r", Vector3.UnitZ, 1, 1);
+        _builder.WithClip(Walk, travelling).WithClip(Wave, waving).WithFile("Body.fvanim", AnimationManagerTestsBuilder.LayeredSetupJson());
+        _builder.Build();
+        AnimatorDescription description = new AnimatorDescription();
+        description.Model = Body;
+        description.Setup = "Body.fvanim";
+        description.Plays[AnimatorDescription.FullBody] = Walk;
+        description.Plays["UpperBody"] = Wave;
+        Entity hero = _builder.Character(description);
+
+        _builder.Frame(0.25f);
+
+        Vector3 forward = new Vector3(0, 0, 0.375f);
+        JointTransform waved = AnimationManagerTestsBuilder.PlaceIn(waving, 0.25f, "hand_r");
+        _builder.SkinJoint(hero, "hand_r").Should().BeApproximately(waved.Translation + forward, 0.002f, "the upper body waves");
+        _builder.SkinJoint(hero, "hand_l").Should().BeApproximately(LeftHand + forward, 0.002f, "the walk's swinging arm is under the upper body, but its root carries everything");
+    }
+
+    [Fact]
+    public void FitsTheSkeletonToTheProportionsOfTheModelsRig()
+    {
+        _builder.WithRig("Tall.glb", AnimationManagerTestsBuilder.BodyRig(1.2f));
+        _builder.Build();
+        AnimatorDescription description = new AnimatorDescription();
+        description.Model = "Tall.glb";
+        description.Skeleton = AnimationManagerTestsBuilder.BodySkeleton;
+        Entity hero = _builder.Character(description);
+
+        _builder.Frame(0.1f);
+
+        Vector3 hand = new Vector3(0.7f, 1.7f, 0);
+        _builder.Skin(hero, 4, hand).Should().BeApproximately(hand, 1e-4f, "at rest the skin keeps the model as it was bound");
+    }
+
+    [Fact]
+    public void PosesAModelOnTheSkeletonItsRigNamesWhenItsAnimatorAndSetupNameNone()
+    {
+        Rig named = AnimationManagerTestsBuilder.BodyRig().WithSkeleton(AnimationManagerTestsBuilder.BodySkeleton);
+        _builder.WithRig("Named.glb", named).WithFile("Layered.fvanim", AnimationManagerTestsBuilder.LayeredSetupJson(""));
+        AnimationManager animation = _builder.Build();
+        AnimatorDescription description = new AnimatorDescription();
+        description.Model = "Named.glb";
+        description.Setup = "Layered.fvanim";
+        Entity hero = _builder.Character(description);
+
+        _builder.Frame(0.1f);
+
+        animation.Animators.IsPosed(hero).Should().BeTrue("the setup's UpperBody mask is the named skeleton's, which the model's own joints lack");
+    }
+
+    [Fact]
+    public void LeavesOutACharacterWhoseSetupCannotBeFound()
+    {
+        _builder.WithClip(Wave, Waving);
+        AnimationManager animation = _builder.Build();
+        AnimatorDescription description = Plays(Body, Wave);
+        description.Setup = "Missing.fvanim";
+        Entity hero = _builder.Character(description);
+
+        _builder.Frame(0.1f);
+        _builder.Frame(0.1f);
+
+        animation.Animators.IsPosed(hero).Should().BeFalse();
+        animation.Statistics.Animated.Should().Be(0);
+    }
+
+    [Fact]
+    public void PosesTheSameOnOneThreadAndOnMany()
+    {
+        float[] posed = PoseCrowd(0);
+        float[] threaded = PoseCrowd(3);
+
+        threaded.Should().Equal(posed);
+    }
+
+    private static AnimatorDescription Plays(string model, string path)
+    {
+        return AnimationManagerTestsBuilder.Plays(model, path);
+    }
+
+    private static ClipOptions Options(RootMotionMode mode)
+    {
+        ClipOptions options = new ClipOptions();
+        options.RootMotion = mode;
+        return options;
+    }
+
+    /// <summary>A second's walk forward at 1.5 m/s swinging the left arm, a step 0.1 s in.</summary>
+    private static Func<ClipCompressorTestsBuilder, ClipCompressorTestsBuilder> Walking(RootMotionMode mode)
+    {
+        ClipOptions options = Options(mode);
+        options.Events = new ClipEvent[] { new ClipEvent("Step", 0.1f) };
+        return clip => clip.WithFrames(31).WithRootTravel(new Vector3(0, 0, 1.5f)).WithSwing("arm_l", Vector3.UnitZ, 1, 1).WithOptions(options);
+    }
+
+    /// <summary>Half a second's run forward at 4 m/s swinging the right arm once.</summary>
+    private static Func<ClipCompressorTestsBuilder, ClipCompressorTestsBuilder> Running(RootMotionMode mode)
+    {
+        ClipOptions options = Options(mode);
+        return clip => clip.WithFrames(16).WithRootTravel(new Vector3(0, 0, 4)).WithSwing("arm_r", Vector3.UnitZ, 1, 2).WithOptions(options);
+    }
+
+    private const string MoveSpace = """
+        { "axes": [{ "name": "Speed", "measure": "speed" }], "examples": [{ "clip": "Walk.fvclip" }, { "clip": "Run.fvclip" }] }
+        """;
+
+    /// <summary>The walk, the run and a blend space between them by speed.</summary>
+    private void WithLocomotion(RootMotionMode mode)
+    {
+        _builder.WithClip(Walk, Walking(mode)).WithClip(Run, Running(mode)).WithFile(Move, MoveSpace);
+    }
+
+    /// <summary>Forty walkers on the blend space at their own speeds, half measuring their motion: their events, skins and places over three frames.</summary>
+    private static float[] PoseCrowd(int workers)
+    {
+        using AnimationManagerTestsBuilder builder = new AnimationManagerTestsBuilder();
+        builder.WithWorkers(workers);
+        builder.WithClip(Walk, Walking(RootMotionMode.Animation)).WithClip(Run, Running(RootMotionMode.Animation)).WithFile(Move, MoveSpace);
+        AnimationManager animation = builder.Build();
+        List<Entity> characters = new List<Entity>();
+        for (int index = 0; index < 40; index++)
+        {
+            AnimatorDescription description = Plays(Body, Move);
+            description.Speed = 0.5f + (index * 0.05f);
+            description.MeasureMotion = index % 2 == 0;
+            Entity character = builder.Character(description, AnimationManagerTestsBuilder.At(new Vector3(index, 0, 0), Quaternion.Identity));
+            animation.Animators.SetParameter(character, "Speed", 1 + (index % 7 * 0.5f));
+            characters.Add(character);
+        }
+
+        List<float> results = new List<float>();
+        for (int frame = 0; frame < 3; frame++)
+        {
+            builder.Frame(0.1f);
+            foreach (AnimationEvent passed in animation.Events)
+            {
+                results.Add(passed.Character.Index);
+                results.Add(passed.Delay);
+            }
+        }
+
+        foreach (Entity character in characters)
+        {
+            foreach (Vector4 joint in animation.Animators.GetPose(character))
+            {
+                results.AddRange(new float[] { joint.X, joint.Y, joint.Z, joint.W });
+            }
+
+            Vector3 position = builder.Transforms.GetWorldPosition(character);
+            results.AddRange(new float[] { position.X, position.Z });
+        }
+
+        return results.ToArray();
+    }
+}

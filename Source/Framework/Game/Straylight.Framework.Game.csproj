@@ -6,6 +6,7 @@
     <ProjectReference Include="../Root/Straylight.Framework.csproj" />
     <ProjectReference Include="../Gameplay/Physics/Straylight.Framework.Gameplay.Physics.csproj" />
     <ProjectReference Include="../Gameplay/Navigation/Straylight.Framework.Gameplay.Navigation.csproj" />
+    <ProjectReference Include="../Gameplay/Animation/Straylight.Framework.Gameplay.Animation.csproj" />
     <ProjectReference Include="../../Engine/Core/Straylight.Engine.csproj" />
   </ItemGroup>
 </Project>
