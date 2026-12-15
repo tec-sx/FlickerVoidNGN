@@ -11,6 +11,7 @@
   </Folder>
   <Folder Name="/Source/Framework/">
     <Project Path="Source/Framework/Game/Straylight.Framework.Game.csproj" />
+    <Project Path="Source/Framework/Gameplay/Physics/Straylight.Framework.Gameplay.Physics.csproj" />
     <Project Path="Source/Framework/Root/Straylight.Framework.csproj" />
   </Folder>
   <Folder Name="/Source/Engine/">
@@ -67,6 +68,7 @@
   </Folder>
   <Folder Name="/Tests/Framework/">
     <Project Path="Tests/Framework/Game/Straylight.Framework.Game.Tests.csproj" />
+    <Project Path="Tests/Framework/Gameplay/Physics/Straylight.Framework.Gameplay.Physics.Tests.csproj" />
     <Project Path="Tests/Framework/Root/Straylight.Framework.Tests.csproj" />
   </Folder>
   <Folder Name="/Tests/Engine/">

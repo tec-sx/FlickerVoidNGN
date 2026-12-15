@@ -1,0 +1,151 @@
+using System.Numerics;
+using AwesomeAssertions;
+using Straylight.Framework.Entities;
+using Xunit;
+
+namespace Straylight.Framework.Gameplay.Physics.Tests;
+
+public sealed class JointTableTests : IDisposable
+{
+    private readonly JointTableTestsBuilder _builder = new JointTableTestsBuilder();
+
+    public void Dispose()
+    {
+        _builder.Dispose();
+    }
+
+    [Fact]
+    public void ADoorOnAHingeTurnsToItsTargetAtTheSpeedGiven()
+    {
+        JointTable joints = _builder.Build();
+        Entity door = _builder.AddDoor();
+        JointHandle hinge = joints.AddHinge(door, Entity.None, JointTableTestsBuilder.DoorHinge());
+
+        joints.SetTarget(hinge, MathF.PI / 2, MathF.PI / 2);
+        _builder.Run(0.5f);
+        float halfway = joints.GetValue(hinge);
+        _builder.Run(1);
+
+        halfway.Should().BeApproximately(MathF.PI / 4, 0.05f);
+        joints.GetValue(hinge).Should().BeApproximately(MathF.PI / 2, 0.01f);
+        joints.IsAtTarget(hinge).Should().BeTrue();
+        Quaternion turned = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2);
+        Quaternion rotation = _builder.World.Transforms.GetWorldRotation(door);
+        MathF.Abs(Quaternion.Dot(rotation, turned)).Should().BeApproximately(1, 0.001f);
+        Vector3 edge = _builder.World.Transforms.GetWorldPosition(door);
+        edge.X.Should().BeApproximately(0, 0.02f);
+        edge.Z.Should().BeApproximately(-0.5f, 0.02f);
+    }
+
+    [Fact]
+    public void ATargetWithNoSpeedIsReachedAtOnceByTheMotor()
+    {
+        JointTable joints = _builder.Build();
+        Entity door = _builder.AddDoor();
+        JointHandle hinge = joints.AddHinge(door, Entity.None, JointTableTestsBuilder.DoorHinge());
+
+        joints.SetTarget(hinge, -MathF.PI / 4, 0);
+        _builder.Run(0.5f);
+
+        joints.GetValue(hinge).Should().BeApproximately(-MathF.PI / 4, 0.01f);
+    }
+
+    [Fact]
+    public void ATargetBeyondTheLimitsIsHeldToThem()
+    {
+        JointTable joints = _builder.Build();
+        Entity door = _builder.AddDoor();
+        JointHandle hinge = joints.AddHinge(door, Entity.None, JointTableTestsBuilder.DoorHinge());
+
+        joints.SetTarget(hinge, 3, 1);
+
+        joints.GetTarget(hinge).Should().BeApproximately(MathF.PI / 2, 0.0001f);
+    }
+
+    [Fact]
+    public void APlatformOnASliderLiftsToItsHeightAndHoldsThereAgainstGravity()
+    {
+        JointTable joints = _builder.Build();
+        Entity platform = _builder.AddPlatform();
+        JointHandle lift = joints.AddSlider(platform, Entity.None, JointTableTestsBuilder.Lift());
+
+        joints.SetTarget(lift, 2, 1);
+        _builder.Run(3);
+        float reached = _builder.World.Transforms.GetWorldPosition(platform).Y;
+        _builder.Run(2);
+
+        reached.Should().BeApproximately(3, 0.01f);
+        _builder.World.Transforms.GetWorldPosition(platform).Y.Should().BeApproximately(3, 0.01f);
+        joints.GetValue(lift).Should().BeApproximately(2, 0.01f);
+    }
+
+    [Fact]
+    public void ACrateOnALiftedPlatformRidesUpWithIt()
+    {
+        JointTable joints = _builder.Build();
+        Entity platform = _builder.AddPlatform();
+        JointHandle lift = joints.AddSlider(platform, Entity.None, JointTableTestsBuilder.Lift());
+        Entity crate = _builder.World.Box(new Vector3(0, 1.6f, 0), BodyKindType.Dynamic);
+        _builder.Run(1);
+
+        joints.SetTarget(lift, 2, 1);
+        _builder.Run(4);
+
+        _builder.World.Transforms.GetWorldPosition(crate).Y.Should().BeApproximately(3.6f, 0.03f);
+    }
+
+    [Fact]
+    public void RemovingTheJointLetsThePlatformFall()
+    {
+        JointTable joints = _builder.Build();
+        Entity platform = _builder.AddPlatform();
+        JointHandle lift = joints.AddSlider(platform, Entity.None, JointTableTestsBuilder.Lift());
+        _builder.Run(0.5f);
+
+        joints.Remove(lift);
+        _builder.Run(2);
+
+        joints.Contains(lift).Should().BeFalse();
+        joints.Count.Should().Be(0);
+        _builder.World.Transforms.GetWorldPosition(platform).Y.Should().BeApproximately(0.1f, 0.03f);
+    }
+
+    [Fact]
+    public void RemovingABodyRemovesTheJointsOnIt()
+    {
+        JointTable joints = _builder.Build();
+        Entity door = _builder.AddDoor();
+        JointHandle hinge = joints.AddHinge(door, Entity.None, JointTableTestsBuilder.DoorHinge());
+
+        _builder.World.Physics.RemoveBody(door);
+
+        joints.Contains(hinge).Should().BeFalse();
+    }
+
+    [Fact]
+    public void ADoorHungOnAnotherBodyNamesItAndGoesWhenThatBodyGoes()
+    {
+        JointTable joints = _builder.Build();
+        Entity frame = _builder.World.Box(new Vector3(-0.1f, 1.05f, 0), BodyKindType.Kinematic, new Vector3(0.05f, 1, 0.05f), PhysicsLayerType.Static, 0);
+        Entity door = _builder.AddDoor();
+        JointHandle hinge = joints.AddHinge(door, frame, JointTableTestsBuilder.DoorHinge());
+
+        joints.GetBody(hinge).Should().Be(door);
+        joints.GetParent(hinge).Should().Be(frame);
+        joints.GetKind(hinge).Should().Be(JointKindType.Hinge);
+        _builder.World.Physics.RemoveBody(frame);
+
+        joints.Contains(hinge).Should().BeFalse();
+    }
+
+    [Fact]
+    public void OnlyADynamicBodyHangsOnAJoint()
+    {
+        JointTable joints = _builder.Build();
+        Entity wall = _builder.World.Box(new Vector3(0, 1, 0), BodyKindType.Static);
+
+        Action hang = () => joints.AddHinge(wall, Entity.None, JointTableTestsBuilder.DoorHinge());
+
+        hang.Should().Throw<InvalidOperationException>();
+    }
+}

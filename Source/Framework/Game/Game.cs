@@ -7,6 +7,7 @@ using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Events;
 using Straylight.Framework.Flow;
+using Straylight.Framework.Gameplay.Physics;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
@@ -39,6 +40,7 @@ public sealed class Game : IDisposable
     public readonly SceneManager Scenes;
     public readonly FlowManager Flow;
     public readonly BehaviourManager Behaviour;
+    public readonly PhysicsManager Physics;
     public readonly SaveManager Saves;
     public readonly KitList Kits;
     public readonly Frame Frame;
@@ -94,6 +96,7 @@ public sealed class Game : IDisposable
             Scenes = new SceneManager(Entities, Names, Transforms, Components, Tags, EntityTags, resources, Engine.Log.Category("Scenes"));
             Flow = new FlowManager(Tags, Rules, Facts, EntityTags, Entities, Names, resources, Engine.Log.Category("Flow"));
             Behaviour = new BehaviourManager(Tags, Rules, Facts, EntityTags, Entities, Names, resources, Engine.Log.Category("Behaviour"));
+            Physics = new PhysicsManager(Transforms, Names, Components, Tags, EntityTags, Engine.Threads, Engine.Log.Category("Physics"));
             Saves = new SaveManager(ChooseSavesFolder(options, out _savesFolder), Tags, Engine.Log.Category("Saves"));
             _clockSection = new ClockSection(Clock);
             Saves.Register(new SceneSection(Scenes));
@@ -221,6 +224,12 @@ public sealed class Game : IDisposable
         }
 
         Mark("Behaviour");
+        if (simulating)
+        {
+            Physics.Step(seconds);
+        }
+
+        Mark("Physics");
         RunSystems(FramePhaseType.Simulated, in time);
         Transforms.UpdateWorld();
         Mark("Transforms");
@@ -335,6 +344,11 @@ public sealed class Game : IDisposable
             {
                 kits[i].Unload(this);
             }
+        }
+
+        if (Physics is not null)
+        {
+            Physics.Dispose();
         }
 
         if (_savesFolder is not null)

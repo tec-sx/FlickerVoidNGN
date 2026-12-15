@@ -3,12 +3,14 @@ using System.Numerics;
 using Straylight.Engine.Services.SLMath;
 using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Gameplay.Physics;
 
 namespace Straylight.Samples.Courtyard;
 
 /// <summary>
 /// Walks each agent to a point and succeeds there: <c>{ "type": "walkTo", "to": "around" }</c> picks a point within the walker's
 /// radius of home, <c>"target"</c> a step short of whom the tree's target names. The point is kept in the agent's <c>Keeper.Goal</c>.
+/// A walker with a kinematic body is moved through the physics, so it pushes what it walks into and areas notice it.
 /// </summary>
 public sealed class WalkToTask : BehaviourTask
 {
@@ -35,8 +37,11 @@ public sealed class WalkToTask : BehaviourTask
             {
                 Vector3 here = transforms.GetWorldPosition(agents[i]);
                 Vector3 target = transforms.GetWorldPosition(context.Behaviour.GetTarget(agents[i]));
-                Vector3 away = Vector3.Normalize(here - target);
+                Vector3 away = here - target;
+                away.Y = 0;
+                away = Vector3.Normalize(away);
                 goal = target + away * StandOff;
+                goal.Y = here.Y;
             }
             else
             {
@@ -52,6 +57,7 @@ public sealed class WalkToTask : BehaviourTask
     public override void Update(ReadOnlySpan<Entity> agents, Span<TaskStatusType> status, in BehaviourContext context)
     {
         TransformManager transforms = _kit.Game.Transforms;
+        PhysicsManager physics = _kit.Game.Physics;
         for (int i = 0; i < agents.Length; i++)
         {
             if (status[i] != TaskStatusType.Running)
@@ -75,7 +81,14 @@ public sealed class WalkToTask : BehaviourTask
                 place.Position += left * (step / distance);
             }
 
-            transforms.SetLocal(agent, place);
+            if (physics.HasBody(agent))
+            {
+                physics.MoveKinematic(agent, place.Position, place.Rotation);
+            }
+            else
+            {
+                transforms.SetLocal(agent, place);
+            }
         }
     }
 }

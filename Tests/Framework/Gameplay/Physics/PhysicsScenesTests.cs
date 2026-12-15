@@ -1,0 +1,186 @@
+using System.Numerics;
+using System.Text;
+using AwesomeAssertions;
+using Straylight.Framework.Entities;
+using Straylight.Framework.Rules;
+using Straylight.Framework.Saves;
+using Straylight.Framework.Scenes;
+using Xunit;
+
+namespace Straylight.Framework.Gameplay.Physics.Tests;
+
+public sealed class PhysicsScenesTests
+{
+    private readonly PhysicsScenesTestsBuilder _builder = new PhysicsScenesTestsBuilder();
+
+    [Fact]
+    public void AScenesBodiesAreasAndJointsAreRead()
+    {
+        using Game game = _builder.Build();
+        PhysicsManager physics = game.Physics;
+
+        Entity ground = PhysicsScenesTestsBuilder.Find(game, PhysicsScenesTestsBuilder.Ground);
+        Entity crate = PhysicsScenesTestsBuilder.Find(game, PhysicsScenesTestsBuilder.Crate);
+        Entity second = PhysicsScenesTestsBuilder.Find(game, PhysicsScenesTestsBuilder.Second);
+        Entity keeper = PhysicsScenesTestsBuilder.Find(game, PhysicsScenesTestsBuilder.Keeper);
+        Entity yard = PhysicsScenesTestsBuilder.Find(game, PhysicsScenesTestsBuilder.Yard);
+        Entity door = PhysicsScenesTestsBuilder.Find(game, PhysicsScenesTestsBuilder.Door);
+        physics.GetKind(ground).Should().Be(BodyKindType.Static);
+        physics.GetLayer(ground).Should().Be(PhysicsLayerType.Static);
+        physics.IsObstacle(ground).Should().BeTrue();
+        physics.GetKind(crate).Should().Be(BodyKindType.Dynamic);
+        physics.GetDescription(crate).Mass.Should().Be(20);
+        physics.GetDescription(second).Friction.Should().Be(0.8f);
+        physics.GetDescription(second).Restitution.Should().Be(0.1f);
+        physics.GetKind(keeper).Should().Be(BodyKindType.Kinematic);
+        physics.GetLayer(keeper).Should().Be(PhysicsLayerType.Character);
+        physics.IsObstacle(keeper).Should().BeTrue();
+        physics.Shapes.GetSize(physics.GetShape(keeper)).Should().Be(new Vector3(0.3f, 1.8f, 0));
+        physics.Triggers.GetKind(yard).Should().Be(game.Tags.Get("Area.Yard"));
+        physics.Triggers.GetActivatedBy(yard).Should().Be(game.Tags.Get("Role.Keeper"));
+        physics.Joints.GetKind(physics.GetJoint(door)).Should().Be(JointKindType.Hinge);
+        physics.BodyCount.Should().Be(5);
+    }
+
+    [Fact]
+    public void BodiesOfTheSameSizeShareOneShape()
+    {
+        using Game game = _builder.Build();
+        PhysicsManager physics = game.Physics;
+
+        ShapeHandle crate = physics.GetShape(PhysicsScenesTestsBuilder.Find(game, PhysicsScenesTestsBuilder.Crate));
+        ShapeHandle second = physics.GetShape(PhysicsScenesTestsBuilder.Find(game, PhysicsScenesTestsBuilder.Second));
+
+        crate.Should().Be(second);
+        physics.Shapes.Count.Should().Be(5);
+    }
+
+    [Fact]
+    public void ABodyWithAnUnknownKindOrNoShapeIsToldAndLeftOut()
+    {
+        _builder.WithScene("Scenes/Bad.fvscene", """
+            {
+              "entities": [
+                { "id": "0000000000000001", "name": "Floating", "rigidBody": { "kind": "floating", "shape": { "box": [1, 1, 1] } } },
+                { "id": "0000000000000002", "name": "Shapeless", "rigidBody": { "kind": "dynamic" } },
+                { "id": "0000000000000003", "name": "Nowhere", "trigger": { "kind": "Area.Nowhere", "shape": { "sphere": 1 } } }
+              ]
+            }
+            """);
+
+        using Game game = _builder.Build("Scenes/Bad.fvscene");
+
+        game.Physics.BodyCount.Should().Be(0);
+        game.Physics.Triggers.Count.Should().Be(0);
+        string told = _builder.Told();
+        told.Should().Contain("Floating").And.Contain("Shapeless").And.Contain("Nowhere");
+    }
+
+    [Fact]
+    public void BodiesStandStillWhileTheGameIsNotPlaying()
+    {
+        using Game game = _builder.NotPlaying().Build();
+        Entity crate = PhysicsScenesTestsBuilder.Find(game, PhysicsScenesTestsBuilder.Crate);
+
+        PhysicsScenesTestsBuilder.Run(game, 1);
+        float stood = game.Transforms.GetWorldPosition(crate).Y;
+        game.Play();
+        PhysicsScenesTestsBuilder.Run(game, 2);
+
+        stood.Should().Be(3);
+        game.Transforms.GetWorldPosition(crate).Y.Should().BeApproximately(0.4f, 0.025f);
+    }
+
+    [Fact]
+    public void ASaveKeepsWhereTheBodiesWereHowFastTheyMovedAndWhereTheJointsWereGoing()
+    {
+        using Game game = _builder.Build();
+        Entity door = PhysicsScenesTestsBuilder.Find(game, PhysicsScenesTestsBuilder.Door);
+        game.Physics.Joints.SetTarget(game.Physics.GetJoint(door), 1.2f, 1);
+        PhysicsScenesTestsBuilder.Run(game, 0.4f);
+        game.Saves.Write("Test", SaveKindType.Manual);
+        PhysicsScenesTestsBuilder.Run(game, 1.0f / 60);
+        Entity crate = PhysicsScenesTestsBuilder.Find(game, PhysicsScenesTestsBuilder.Crate);
+        Vector3 place = game.Transforms.GetWorldPosition(crate);
+        Vector3 velocity = game.Physics.GetVelocity(crate);
+        PhysicsScenesTestsBuilder.Run(game, 1.5f);
+        game.Physics.Joints.SetTarget(game.Physics.GetJoint(door), 0, 0);
+
+        game.Saves.Load("Test", out string problem).Should().BeTrue(problem);
+        PhysicsScenesTestsBuilder.Run(game, 1.0f / 60);
+
+        Entity laidCrate = PhysicsScenesTestsBuilder.Find(game, PhysicsScenesTestsBuilder.Crate);
+        JointHandle laidHinge = game.Physics.GetJoint(PhysicsScenesTestsBuilder.Find(game, PhysicsScenesTestsBuilder.Door));
+        velocity.Y.Should().BeLessThan(-2);
+        game.Transforms.GetWorldPosition(laidCrate).Should().Be(place);
+        game.Physics.GetVelocity(laidCrate).Y.Should().BeApproximately(velocity.Y, 0.0001f);
+        game.Physics.Joints.GetTarget(laidHinge).Should().BeApproximately(1.2f, 0.0001f);
+        game.Physics.Joints.GetSpeed(laidHinge).Should().Be(1);
+    }
+
+    [Fact]
+    public void AKeeperInTheYardIsHeardThereAgainAfterASaveIsLaidBack()
+    {
+        using Game game = _builder.Build();
+        PhysicsScenesTestsBuilder.Run(game, 0.1f);
+        bool inside = game.Physics.Triggers.IsInside(PhysicsScenesTestsBuilder.Find(game, PhysicsScenesTestsBuilder.Yard), PhysicsScenesTestsBuilder.Find(game, PhysicsScenesTestsBuilder.Keeper));
+        game.Saves.Write("Test", SaveKindType.Manual);
+        PhysicsScenesTestsBuilder.Run(game, 1.0f / 60);
+
+        game.Saves.Load("Test", out string problem).Should().BeTrue(problem);
+        PhysicsScenesTestsBuilder.Run(game, 0.1f);
+
+        inside.Should().BeTrue();
+        game.Physics.Triggers.IsInside(PhysicsScenesTestsBuilder.Find(game, PhysicsScenesTestsBuilder.Yard), PhysicsScenesTestsBuilder.Find(game, PhysicsScenesTestsBuilder.Keeper)).Should().BeTrue();
+    }
+
+    [Fact]
+    public void ASceneWrittenBackReadsAsTheSameBodiesAreasAndJoints()
+    {
+        using Game game = _builder.NotPlaying().Build();
+        Scene yard = game.Scenes.Main!;
+
+        game.Scenes.Save(yard, "Scenes/Copy.fvscene");
+        string written = ReadText("Scenes/Copy.fvscene");
+        using Game copy = new PhysicsScenesTestsBuilder().WithScene("Scenes/Copy.fvscene", written).NotPlaying().Build("Scenes/Copy.fvscene");
+
+        written.Should().Contain("\"rigidBody\"").And.Contain("\"trigger\"").And.Contain("\"joint\"");
+        copy.Physics.BodyCount.Should().Be(5);
+        copy.Physics.Triggers.Count.Should().Be(1);
+        copy.Physics.Joints.Count.Should().Be(1);
+        Entity keeper = PhysicsScenesTestsBuilder.Find(copy, PhysicsScenesTestsBuilder.Keeper);
+        copy.Physics.GetLayer(keeper).Should().Be(PhysicsLayerType.Character);
+        copy.Physics.GetDescription(PhysicsScenesTestsBuilder.Find(copy, PhysicsScenesTestsBuilder.Second)).Friction.Should().Be(0.8f);
+        copy.Physics.Joints.GetDescription(copy.Physics.GetJoint(PhysicsScenesTestsBuilder.Find(copy, PhysicsScenesTestsBuilder.Door)), out Vector3 point, out Vector3 axis, out float min, out float max, out float _);
+        point.Should().Be(new Vector3(-0.5f, 0, 0));
+        axis.Should().Be(Vector3.UnitY);
+        min.Should().BeApproximately(-MathF.PI / 2, 0.0001f);
+        max.Should().BeApproximately(MathF.PI / 2, 0.0001f);
+    }
+
+    [Fact]
+    public void ADestroyedEntityLeavesThePhysicsAtTheFramesEnd()
+    {
+        using Game game = _builder.Build();
+        Entity crate = PhysicsScenesTestsBuilder.Find(game, PhysicsScenesTestsBuilder.Crate);
+        Entity door = PhysicsScenesTestsBuilder.Find(game, PhysicsScenesTestsBuilder.Door);
+        Entity yard = PhysicsScenesTestsBuilder.Find(game, PhysicsScenesTestsBuilder.Yard);
+
+        game.Entities.Destroy(crate);
+        game.Entities.Destroy(door);
+        game.Entities.Destroy(yard);
+        PhysicsScenesTestsBuilder.Run(game, 1.0f / 60);
+
+        game.Physics.HasBody(crate).Should().BeFalse();
+        game.Physics.HasBody(door).Should().BeFalse();
+        game.Physics.Joints.Count.Should().Be(0);
+        game.Physics.Triggers.Has(yard).Should().BeFalse();
+    }
+
+    private string ReadText(string path)
+    {
+        using Stream stream = _builder.Files.OpenRead(path);
+        using StreamReader reader = new StreamReader(stream, Encoding.UTF8);
+        return reader.ReadToEnd();
+    }
+}
