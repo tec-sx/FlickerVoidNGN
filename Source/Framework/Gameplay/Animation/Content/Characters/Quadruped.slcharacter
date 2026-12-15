@@ -1,0 +1,8 @@
+// The Framework's default four-legged character, a dog: a box on each main bone of the Quadruped skeleton, in one part
+// painted from a palette.
+{
+  "skeleton": "Engine/Animation/Quadruped.slskeleton",
+  "parts": {
+    "Body": { "kind": "skin", "mesh": "Engine/Animation/Characters/Quadruped.glb" }
+  }
+}

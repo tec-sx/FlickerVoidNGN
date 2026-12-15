@@ -25,6 +25,8 @@
     <!-- The Straylight Engine's graphics content goes to the same folder as the old renderer's, so content naming Engine/Rendering
          keeps its paths; a program references one engine or the other. -->
     <FlickerVoidEngineContent Include="$(MSBuildThisFileDirectory)../../Engine/Managers/Graphics/Content" Assembly="Straylight.Engine.Managers.Graphics" OutputFolder="Engine/Rendering" />
+    <!-- The Framework's animation content (skeletons and the default characters) goes to the old animation's folder likewise. -->
+    <FlickerVoidEngineContent Include="$(MSBuildThisFileDirectory)../../Framework/Gameplay/Animation/Content" Assembly="Straylight.Framework.Gameplay.Animation" OutputFolder="Engine/Animation" />
   </ItemGroup>
 
   <Target Name="BuildFlickerVoidContent" AfterTargets="ResolveReferences">
