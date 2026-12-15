@@ -8,6 +8,7 @@
     <ProjectReference Include="../../Source/Extensions/Presentation/Music/Straylight.Extensions.Presentation.Music.csproj" />
     <ProjectReference Include="../../Source/Extensions/Presentation/Camera/Straylight.Extensions.Presentation.Camera.csproj" />
     <ProjectReference Include="../../Source/Extensions/Presentation/Environment/Straylight.Extensions.Presentation.Environment.csproj" />
+    <ProjectReference Include="../../Source/Extensions/Interface/Debug/Straylight.Extensions.Interface.Debug.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Content/**" CopyToOutputDirectory="PreserveNewest" />

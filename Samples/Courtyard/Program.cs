@@ -10,6 +10,7 @@ using Straylight.Engine.Managers.Sound;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Extensions.Gameplay.Character;
+using Straylight.Extensions.Interface.Debug;
 using Straylight.Extensions.Presentation.Camera;
 using Straylight.Extensions.Presentation.Environment;
 using Straylight.Extensions.Presentation.Music;
@@ -63,7 +64,7 @@ public static class Program
         defaults.Engine.Resources.Sources = new IFileSource[] { files, made };
         defaults.TagsFile = "Tags.sltags";
         defaults.StartScene = "Scenes/Courtyard.slscene";
-        defaults.Modules = new GameModule[] { new MusicExtension(), new CameraExtension(), new EnvironmentExtension(), new CharacterExtension(), new CourtyardKit() };
+        defaults.Modules = new GameModule[] { new MusicExtension(), new CameraExtension(), new EnvironmentExtension(), new CharacterExtension(), new DebugExtension(HasSwitch(args, "--debug")), new CourtyardKit() };
         defaults.FrameLimit = 600;
         defaults.Seed = 1;
         defaults.Engine.Input = true;

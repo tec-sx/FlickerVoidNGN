@@ -17,6 +17,7 @@
     <Project Path="Source/Extensions/Presentation/Camera/Straylight.Extensions.Presentation.Camera.csproj" />
     <Project Path="Source/Extensions/Presentation/Environment/Straylight.Extensions.Presentation.Environment.csproj" />
     <Project Path="Source/Extensions/Presentation/Music/Straylight.Extensions.Presentation.Music.csproj" />
+    <Project Path="Source/Extensions/Interface/Debug/Straylight.Extensions.Interface.Debug.csproj" />
   </Folder>
   <Folder Name="/Source/Framework/">
     <Project Path="Source/Framework/Game/Straylight.Framework.Game.csproj" />
@@ -88,6 +89,7 @@
     <Project Path="Tests/Extensions/Gameplay/Quadruped/Straylight.Extensions.Gameplay.Quadruped.Tests.csproj" />
     <Project Path="Tests/Extensions/Gameplay/Volant/Straylight.Extensions.Gameplay.Volant.Tests.csproj" />
     <Project Path="Tests/Extensions/Presentation/Camera/Straylight.Extensions.Presentation.Camera.Tests.csproj" />
+    <Project Path="Tests/Extensions/Interface/Debug/Straylight.Extensions.Interface.Debug.Tests.csproj" />
     <Project Path="Tests/Extensions/Presentation/Environment/Straylight.Extensions.Presentation.Environment.Tests.csproj" />
     <Project Path="Tests/Extensions/Presentation/Music/Straylight.Extensions.Presentation.Music.Tests.csproj" />
   </Folder>

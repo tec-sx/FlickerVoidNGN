@@ -137,3 +137,11 @@ Used in: `Source/Framework/Interface/UI` (the Framework's interface: its views, 
 Rajdhani by the Indian Type Foundry, Copyright (c) 2014, under the SIL Open Font License 1.1; the licence text is beside the font.
 
 Used in: `Tests/Framework/Interface/UI/Assets/Fonts` (the interface tests' text) and `Samples/Courtyard/Interface/Fonts` (the courtyard's notes, marker and portrait).
+
+## Dear ImGui and Hexa.NET.ImGui
+
+`Source/Extensions/Interface/Debug` (and `Source/EngineLegacy/Debug`) draw the debug page with Dear ImGui through the Hexa.NET.ImGui package, which ships its native `cimgui` library.
+
+- Source: https://github.com/ocornut/imgui and https://github.com/HexaEngine/Hexa.NET.ImGui
+- Licence: MIT
+- Copyright (c) 2014-2025 Omar Cornut; Copyright (c) 2024 Juna Meinhold

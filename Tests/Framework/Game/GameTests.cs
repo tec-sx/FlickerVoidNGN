@@ -327,6 +327,31 @@ public class GameTests
     }
 
     [Fact]
+    public void TheProfileKeepsTheFrameBeforeWholeWhileThisOneIsMeasured()
+    {
+        GameTestsBuilder builder = new GameTestsBuilder();
+        List<int> seen = new List<int>();
+        GameTestsBuilder.TestModule module = new GameTestsBuilder.TestModule("Objects", builder.Calls);
+        module.OnLoad = game =>
+        {
+            GameTestsBuilder.TestSystem doors = new GameTestsBuilder.TestSystem("doors", builder.Calls);
+            doors.OnUpdate = time => seen.Add(game.Frame.Profile.PreviousCount);
+            game.Frame.Add(FramePhaseType.Simulated, doors);
+        };
+        builder.WithModule(module);
+        using Game game = builder.Build();
+
+        GameTestsBuilder.Step(game, 0.1f);
+        GameTestsBuilder.Step(game, 0.1f);
+
+        FrameProfile profile = game.Frame.Profile;
+        seen[1].Should().Be(profile.Count, "a system measuring this frame reads the last one whole");
+        profile.PreviousCount.Should().Be(profile.Count);
+        profile.GetPreviousName(0).Should().Be(profile.GetName(0));
+        profile.GetPreviousMilliseconds(0).Should().BeGreaterThanOrEqualTo(0);
+    }
+
+    [Fact]
     public void ArgumentsChooseTheSceneTheFramesAndTheSavesFolder()
     {
         GameOptions defaults = new GameOptions();
