@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using Straylight.Engine;
+using Straylight.Engine.Managers.Graphics.Windowing;
 using Straylight.Engine.Services.Resources;
 using Straylight.Engine.Services.Time;
 using Straylight.Framework.Behaviour;
@@ -12,6 +13,7 @@ using Straylight.Framework.Gameplay.Animation;
 using Straylight.Framework.Gameplay.Animation.Animators;
 using Straylight.Framework.Gameplay.Navigation;
 using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Interface.Input;
 using Straylight.Framework.Presentation.Audio;
 using Straylight.Framework.Presentation.Direction;
 using Straylight.Framework.Presentation.Graphics;
@@ -62,6 +64,9 @@ public sealed class Game : IDisposable
 
     /// <summary>Cameras and their tools, sequences and the mood; null without presentation.</summary>
     public readonly DirectionManager? Direction;
+
+    /// <summary>What the player means, from the devices; null without an interface or without the Engine's Input.</summary>
+    public readonly ActionManager? Input;
     public readonly SaveManager Saves;
     public readonly ModuleList Modules;
     public readonly Frame Frame;
@@ -69,6 +74,7 @@ public sealed class Game : IDisposable
 
     private readonly bool _ownsEngine;
     private readonly FolderSource? _savesFolder;
+    private readonly Window? _window;
     private readonly ClockSection _clockSection;
     private readonly int _frameLimit;
     private readonly int _loadedModules;
@@ -147,6 +153,21 @@ public sealed class Game : IDisposable
             else
             {
                 DirectionManager.LeaveOut(Components, Rules);
+            }
+
+            if (options.Interface && Engine.Input is not null)
+            {
+                Input = new ActionManager(Engine.Input, Tags, Texts, Physics, Direction, resources, options.UserBindingsFile, Engine.Log.Category("Input"));
+                Input.Pointer.SetScreen(options.MainView.Width, options.MainView.Height);
+                if (Engine.Graphics is not null && Engine.Graphics.Window is not null)
+                {
+                    _window = Engine.Graphics.Window;
+                }
+
+                if (options.InputMap is not null)
+                {
+                    Input.LoadMap(options.InputMap);
+                }
             }
 
             Saves = new SaveManager(ChooseSavesFolder(options, out _savesFolder), Tags, Engine.Log.Category("Saves"));
@@ -264,6 +285,18 @@ public sealed class Game : IDisposable
         _total += seconds;
         _frames++;
         FrameTime time = new FrameTime(seconds, unscaled, _total, _frames);
+        if (Input is not null)
+        {
+            if (_window is not null)
+            {
+                WindowSize size = _window.Size;
+                Input.Pointer.SetScreen(size.Width, size.Height);
+            }
+
+            Input.Update(unscaled);
+            Mark("Input");
+        }
+
         RunSystems(FramePhaseType.Logic, in time);
         Facts.Update();
         EntityTags.Update();
@@ -461,6 +494,11 @@ public sealed class Game : IDisposable
             {
                 modules[i].Unload(this);
             }
+        }
+
+        if (Input is not null)
+        {
+            Input.Dispose();
         }
 
         if (Direction is not null)

@@ -1,0 +1,10 @@
+{
+  "actions": [
+    { "id": "Input.Point", "bindings": [ { "button": "Left" }, { "gamepad": "South" } ] },
+    { "id": "Input.Quit", "bindings": [ { "key": "Escape" }, { "gamepad": "Start" } ] }
+  ],
+  "contexts": [
+    { "id": "Input.Context.Yard", "actions": [ "Input.Point", "Input.Quit" ] }
+  ],
+  "world": "Input.Context.Yard"
+}

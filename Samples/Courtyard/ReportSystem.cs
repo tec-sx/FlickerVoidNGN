@@ -153,7 +153,8 @@ public sealed class ReportSystem : GameSystem
         }
     }
 
-    private static void Print(in FrameTime time, string text)
+    /// <summary>A line with the game's time in front.</summary>
+    public static void Print(in FrameTime time, string text)
     {
         string seconds = time.Total.ToString("0.00", CultureInfo.InvariantCulture);
         Console.WriteLine(seconds.PadLeft(6) + " s  " + text);

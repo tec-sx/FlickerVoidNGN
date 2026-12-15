@@ -49,6 +49,15 @@ public sealed class GameOptions
     /// <summary>The main view's layer, and its size when it draws into a texture rather than the window.</summary>
     public RenderViewDescription MainView;
 
+    /// <summary>False: no actions and no interface, as a server's game; true reads actions when the Engine has an Input Manager.</summary>
+    public bool Interface;
+
+    /// <summary>The project's input map, an <c>.slinput</c> path for the Resource Manager; null for no actions.</summary>
+    public string? InputMap;
+
+    /// <summary>The player's key bindings, a path for the Resource Manager in a writable folder of the player's; null keeps them only while the game runs.</summary>
+    public string? UserBindingsFile;
+
     public GameOptions()
     {
         Engine = new EngineOptions();
@@ -57,6 +66,7 @@ public sealed class GameOptions
         Navigation = new NavigationOptions();
         Presentation = true;
         MainView = new RenderViewDescription(1280, 720, RenderLayers.World);
+        Interface = true;
     }
 
     /// <summary>The defaults with what the command line changes: <c>--scene</c>, <c>--frames</c>, <c>--saves</c>, <c>--seed</c>.</summary>
@@ -76,6 +86,9 @@ public sealed class GameOptions
         options.FrameLimit = defaults.FrameLimit;
         options.Presentation = defaults.Presentation;
         options.MainView = defaults.MainView;
+        options.Interface = defaults.Interface;
+        options.InputMap = defaults.InputMap;
+        options.UserBindingsFile = defaults.UserBindingsFile;
         for (int i = 0; i + 1 < arguments.Length; i++)
         {
             string value = arguments[i + 1];

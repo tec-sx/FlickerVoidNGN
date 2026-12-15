@@ -5,6 +5,7 @@ using System.Numerics;
 using Straylight.Engine.Managers.Graphics;
 using Straylight.Engine.Managers.Graphics.Devices;
 using Straylight.Engine.Managers.Graphics.Windowing;
+using Straylight.Engine.Managers.Input;
 using Straylight.Engine.Managers.Sound;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
@@ -33,12 +34,14 @@ namespace Straylight.Samples.Courtyard;
 /// nothing; <c>--window</c> draws the courtyard in one, and <c>--validation</c> turns the graphics device's checks on. It is heard
 /// from the middle of the yard, turned as the camera looks: the bell, the keepers' bows, the lantern's hum, the wind and the birds
 /// of the evening; with no device the program mixes the sound itself, and <c>--sound</c> plays it on the machine's.
-/// <c>--frames N</c> plays N frames (600 when not given, 0 for no end), <c>--seed N</c> changes their walks.
+/// It reads the player's hand through the input map <c>Input/Courtyard.slinput</c>: a click tells what is under the pointer and Escape
+/// ends the game; with no window the program clicks on a keeper itself at 4.5 seconds. <c>--frames N</c> plays N frames (600 when not given, 0 for no end), <c>--seed N</c> changes their walks.
 /// </summary>
 public static class Program
 {
     private const int SaveFrame = 300;
     private const int LoadFrame = 420;
+    private const int PointFrame = 270;
     private const int FramesPerStep = AudioFormat.SampleRate / 60;
 
     public static int Main(string[] args)
@@ -59,6 +62,8 @@ public static class Program
         defaults.Modules = new GameModule[] { new MusicExtension(), new CharacterExtension(), new CourtyardKit() };
         defaults.FrameLimit = 600;
         defaults.Seed = 1;
+        defaults.Engine.Input = true;
+        defaults.InputMap = "Input/Courtyard.slinput";
         defaults.Engine.Sound = new SoundOptions();
         defaults.Engine.Sound.OpenDevice = HasSwitch(args, "--sound");
         if (HasSwitch(args, "--window"))
@@ -107,9 +112,19 @@ public static class Program
         TimeSpan step = TimeSpan.FromSeconds(1.0 / 60);
         float[] mixed = new float[FramesPerStep * AudioFormat.Channels];
         bool mixing = game.Engine.Sound is not null && !game.Engine.Sound.HasDevice;
+        bool clicking = game.Engine.Graphics is null && game.Engine.Input is not null;
         int frame = 0;
         while (true)
         {
+            if (clicking && frame + 1 == PointFrame)
+            {
+                ClickOn(game, new EntityId(4));
+            }
+            else if (clicking && frame == PointFrame)
+            {
+                game.Engine.Input!.Events.Add(InputEvent.ButtonUp(MouseButton.Left));
+            }
+
             game.Engine.Time.Advance(step);
             if (!game.RunFrame())
             {
@@ -142,6 +157,21 @@ public static class Program
 
         PrintEnd(game, frame);
         return 0;
+    }
+
+    // With no window nobody clicks, so the program does as a hand would: the pointer to where the keeper is seen, and a press.
+    private static void ClickOn(Game game, EntityId id)
+    {
+        Entity keeper = game.Names.Find(id);
+        Vector3 place = game.Transforms.GetWorldPosition(keeper);
+        Vector2 pixel;
+        if (game.Input is null || !game.Input.Pointer.TryGetPixel(place, out pixel))
+        {
+            return;
+        }
+
+        game.Engine.Input!.Events.Add(InputEvent.MouseMoved(pixel.X, pixel.Y));
+        game.Engine.Input.Events.Add(InputEvent.ButtonDown(MouseButton.Left));
     }
 
     private static bool HasSwitch(string[] args, string name)

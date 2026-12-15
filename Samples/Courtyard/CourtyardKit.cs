@@ -12,7 +12,8 @@ namespace Straylight.Samples.Courtyard;
 /// A small kit, as the module contract asks: it declares a component kind (<c>walker</c>), a task (<c>pickPoint</c>), a flow node
 /// (<c>ring</c>) and a system, each to the part that owns that kind of thing, and keeps its walkers in its own table. Its keepers
 /// walk by the Navigation part's <c>moveTo</c>, round what stands in the courtyard, and bow to the bell by the Animation part's
-/// <c>playTimeline</c>.
+/// <c>playTimeline</c>. Where the game reads input it adds the player's hand (<see cref="ControlSystem"/>): pointing at what is in the
+/// yard, and quitting.
 /// </summary>
 public sealed class CourtyardKit : GameModule
 {
@@ -43,6 +44,11 @@ public sealed class CourtyardKit : GameModule
         game.Flow.Nodes.Register("ring", ReadRing);
         Report = new ReportSystem(this);
         game.Frame.Add(FramePhaseType.Presentation, Report);
+        if (game.Input is not null)
+        {
+            game.Frame.Add(FramePhaseType.Logic, new ControlSystem(game, game.Input));
+        }
+
         GatherKey = game.Tags.Declare("Keeper.Gather");
         GoalKey = game.Tags.Declare("Keeper.Goal");
         RandomStream = game.Tags.Declare("Random.Courtyard");
