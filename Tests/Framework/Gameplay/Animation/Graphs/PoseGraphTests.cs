@@ -752,8 +752,7 @@ public class PoseGraphTests
               ]
             }
             """;
-        
-PoseGraphFile file = AnimationTestFiles.ReadGraph(Json);
+        PoseGraphFile file = AnimationTestFiles.ReadGraph(Json);
         PoseGraphInstance instance = new(PoseGraph.Compile(file, _builder.Body, new TestAssets(_builder)));
         instance.Update(0.2f);
         PoseBuffer pose = instance.Evaluate();

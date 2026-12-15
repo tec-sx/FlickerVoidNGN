@@ -77,17 +77,20 @@ public static class ClipQuantization
     }
 
     /// <summary>A segment's range inside the clip's, each end rounded outward to 255ths: its lowest value and its extent.</summary>
-    public static (byte Minimum, byte Extent) RangeInClip(float lowest, float highest, float clipMinimum, float clipExtent)
+    public static void RangeInClip(float lowest, float highest, float clipMinimum, float clipExtent, out byte minimum, out byte extent)
     {
+        minimum = 0;
+        extent = 0;
         if (clipExtent <= 0)
         {
-            return (0, 0);
+            return;
         }
 
         float low = (lowest - clipMinimum) / clipExtent;
         float high = (highest - clipMinimum) / clipExtent;
-        int minimum = Math.Clamp((int)MathF.Floor(low * 255), 0, 255);
-        int maximum = Math.Clamp((int)MathF.Ceiling(high * 255), minimum, 255);
-        return ((byte)minimum, (byte)(maximum - minimum));
+        int lowestStep = Math.Clamp((int)MathF.Floor(low * 255), 0, 255);
+        int highestStep = Math.Clamp((int)MathF.Ceiling(high * 255), lowestStep, 255);
+        minimum = (byte)lowestStep;
+        extent = (byte)(highestStep - lowestStep);
     }
 }

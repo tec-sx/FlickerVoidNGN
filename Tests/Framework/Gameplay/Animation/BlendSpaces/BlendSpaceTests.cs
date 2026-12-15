@@ -542,8 +542,7 @@ public class BlendSpaceTests
             .WithWalk(Walk, new Vector3(0, 0, 1.5f))
             .WithWalk(Run, new Vector3(0, 0, 4), frames: 16)
             .WithExample(Walk).WithExample(Run);
-        
-PoseGraphFile file = AnimationTestFiles.ReadGraph(Json);
+        PoseGraphFile file = AnimationTestFiles.ReadGraph(Json);
         PoseGraphInstance instance = new(PoseGraph.Compile(file, _builder.Body, _builder));
         BlendSpaceBinding binding = _builder.Bind();
         PoseBuffer expected = _builder.Body.CreatePose();

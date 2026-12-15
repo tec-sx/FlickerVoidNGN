@@ -1,5 +1,4 @@
 using System;
-using System.Text.Json;
 using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
 
@@ -30,10 +29,5 @@ public sealed class StopTask : BehaviourTask
     public override void Update(ReadOnlySpan<Entity> agents, Span<TaskStatusType> status, in BehaviourContext context)
     {
         status.Fill(TaskStatusType.Succeeded);
-    }
-
-    internal static Func<JsonElement, BehaviourTask> Reader(NavigationManager navigation)
-    {
-        return data => new StopTask(navigation);
     }
 }

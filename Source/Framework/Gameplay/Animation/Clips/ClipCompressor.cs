@@ -246,7 +246,9 @@ public static class ClipCompressor
                     }
 
                     int range = (track * 3) + component;
-                    (byte minimum, byte extent) = ClipQuantization.RangeInClip(lowest, highest, _minimum[range], _extent[range]);
+                    byte minimum;
+                    byte extent;
+                    ClipQuantization.RangeInClip(lowest, highest, _minimum[range], _extent[range], out minimum, out extent);
                     ranges[range * 2] = minimum;
                     ranges[(range * 2) + 1] = extent;
                 }
@@ -323,7 +325,10 @@ public static class ClipCompressor
 
             int height = Skeleton.FindHeightJoint(_raw.Joints, _raw.Parents);
             JointTransform[] modelRest = ToModel(_raw.Rest, _raw.Parents);
-            (float speed, float turn, float slope) = MeasureRootMotion();
+            float speed;
+            float turn;
+            float slope;
+            MeasureRootMotion(out speed, out turn, out slope);
             List<ClipEvent> events = new List<ClipEvent>(_raw.Events);
             events.AddRange(_options.Events);
             for (int index = 0; index < events.Count; index++)
@@ -332,7 +337,7 @@ public static class ClipCompressor
                 events[index] = new ClipEvent(events[index].Name, time);
             }
 
-            events.Sort(static (first, second) => first.Time.CompareTo(second.Time));
+            events.Sort(CompareEvents);
             List<ClipWarp> warps = new List<ClipWarp>();
             foreach (ClipWarp warp in _options.Warps)
             {
@@ -341,7 +346,7 @@ public static class ClipCompressor
                 warps.Add(new ClipWarp(warp.Joint, warp.Target, from, to, warp.Channels));
             }
 
-            warps.Sort(static (first, second) => first.From.CompareTo(second.From));
+            warps.Sort(CompareWarps);
             return new Clip
             {
                 Name = _raw.Name,
@@ -713,21 +718,36 @@ public static class ClipCompressor
             }
         }
 
-        private (float Speed, float Turn, float Slope) MeasureRootMotion()
+        private void MeasureRootMotion(out float speed, out float turn, out float slope)
         {
+            speed = 0;
+            turn = 0;
+            slope = 0;
             if (_rootFrames is null || _raw.FrameCount < 2 || _raw.Duration <= 0)
             {
-                return (0, 0, 0);
+                return;
             }
 
             JointTransform first = _rootFrames[0];
             JointTransform last = _rootFrames[_rootFrames.Length - 1];
             Vector3 moved = last.Translation - first.Translation;
             float flat = MathF.Sqrt((moved.X * moved.X) + (moved.Z * moved.Z));
-            float speed = flat / _raw.Duration;
-            float turn = MeasureTurn() / _raw.Duration;
-            float slope = flat > 1e-4f ? moved.Y / flat : 0;
-            return (speed, turn, slope);
+            speed = flat / _raw.Duration;
+            turn = MeasureTurn() / _raw.Duration;
+            if (flat > 1e-4f)
+            {
+                slope = moved.Y / flat;
+            }
+        }
+
+        private static int CompareEvents(ClipEvent first, ClipEvent second)
+        {
+            return first.Time.CompareTo(second.Time);
+        }
+
+        private static int CompareWarps(ClipWarp first, ClipWarp second)
+        {
+            return first.From.CompareTo(second.From);
         }
 
         /// <summary>How far the root turns about the up axis over the clip, frame by frame, so a turn past half a circle counts whole.</summary>

@@ -87,12 +87,7 @@ public sealed class FaceTask : BehaviourTask
         }
     }
 
-    internal static Func<JsonElement, BehaviourTask> Reader(NavigationManager navigation, TagRegistry tags)
-    {
-        return data => Read(navigation, tags, data);
-    }
-
-    private static FaceTask Read(NavigationManager navigation, TagRegistry tags, JsonElement data)
+    internal static FaceTask Read(NavigationManager navigation, TagRegistry tags, JsonElement data)
     {
         FaceTask task = new FaceTask(navigation);
         task.Key = NavigationTasks.ReadKey(tags, data, "face");

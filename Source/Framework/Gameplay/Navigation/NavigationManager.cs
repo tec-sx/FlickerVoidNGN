@@ -1,4 +1,5 @@
 using System;
+using System.Text.Json;
 using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Time;
@@ -24,6 +25,7 @@ public sealed class NavigationManager
     public readonly ProximityGrid Proximity;
     public readonly PerceptionTable Perception;
 
+    private readonly TagRegistry _tags;
     private NavigationStatistics _statistics;
 
     public NavigationManager(TransformManager transforms, ComponentKinds kinds, BehaviourTaskTypes tasks, TagRegistry tags, PhysicsManager physics, ThreadManager threads, NavigationOptions options, LogCategory log)
@@ -37,9 +39,10 @@ public sealed class NavigationManager
         kinds.Register(new MoverKind(Movers));
         kinds.Register(new PerceiverKind(Perception));
         kinds.Register(new PerceivableKind(Perception, tags));
-        tasks.Register("moveTo", MoveToTask.Reader(this, tags));
-        tasks.Register("face", FaceTask.Reader(this, tags));
-        tasks.Register("stop", StopTask.Reader(this));
+        _tags = tags;
+        tasks.Register("moveTo", ReadMoveTo);
+        tasks.Register("face", ReadFace);
+        tasks.Register("stop", ReadStop);
     }
 
     public NavigationStatistics Statistics
@@ -78,5 +81,20 @@ public sealed class NavigationManager
         Perception.RemoveDestroyed(destroyed);
         Movers.RemoveDestroyed(destroyed);
         Proximity.RemoveDestroyed(destroyed);
+    }
+
+    private BehaviourTask ReadMoveTo(JsonElement data)
+    {
+        return MoveToTask.Read(this, _tags, data);
+    }
+
+    private BehaviourTask ReadFace(JsonElement data)
+    {
+        return FaceTask.Read(this, _tags, data);
+    }
+
+    private BehaviourTask ReadStop(JsonElement data)
+    {
+        return new StopTask(this);
     }
 }

@@ -38,10 +38,10 @@ public sealed class Timeline
 
     public readonly float Length;
 
-    public int Player { get; private init; }
+    public int Player { get; private set; }
 
     /// <summary>The binding of what it is played toward, -1 for none.</summary>
-    public int Target { get; private init; } = -1;
+    public int Target { get; private set; } = -1;
 
     /// <summary>The kind of interactable its target binding takes; none takes anything.</summary>
     public Tag Accepts
@@ -53,7 +53,7 @@ public sealed class Timeline
     }
 
     /// <summary>Whether it passes the <see cref="UseEvent"/>, at which the game uses its target.</summary>
-    public bool HasUse { get; private init; }
+    public bool HasUse { get; private set; }
 
     public TimelineStance? Stance
     {

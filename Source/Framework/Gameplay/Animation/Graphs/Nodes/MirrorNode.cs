@@ -8,7 +8,13 @@ public sealed class MirrorNode : PoseNode
 {
     private static readonly GraphPin[] InputPins = new GraphPin[] { GraphPin.Pose("Pose") };
 
-    protected internal override bool CanWriteInPlace => false;
+    protected internal override bool CanWriteInPlace
+    {
+        get
+        {
+            return false;
+        }
+    }
 
     protected override IReadOnlyList<GraphPin> Pins => InputPins;
 

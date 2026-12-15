@@ -39,7 +39,7 @@ public sealed class StateMachine
     public readonly int Entry;
 
     /// <summary>The most transitions out of any one state, the room a character's held timers need.</summary>
-    public int MostOutgoing { get; private init; }
+    public int MostOutgoing { get; private set; }
 
     public int FindState(string name)
     {

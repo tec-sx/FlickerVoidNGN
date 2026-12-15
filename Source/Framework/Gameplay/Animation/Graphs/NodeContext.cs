@@ -134,8 +134,15 @@ public readonly struct NodeContext
     /// <summary>How this update moves the character; a node's update may replace it, as a warp does.</summary>
     public JointTransform RootMotion
     {
-        get => _instance.RootMotion;
-        set => _instance.SetRootMotion(value);
+        get
+        {
+            return _instance.RootMotion;
+        }
+
+        set
+        {
+            _instance.SetRootMotion(value);
+        }
     }
 
     /// <summary>The warp windows open in this frame's update: the scopes' found before any node's update, the graph's clip nodes' as they update.</summary>

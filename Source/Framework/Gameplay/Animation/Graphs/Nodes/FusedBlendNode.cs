@@ -34,7 +34,13 @@ internal sealed class FusedBlendNode : PoseNode
 
     protected internal override int MemorySize => _poses;
 
-    internal override bool RunsPerInput => true;
+    internal override bool RunsPerInput
+    {
+        get
+        {
+            return true;
+        }
+    }
 
     protected override IReadOnlyList<GraphPin> Pins => _pins;
 

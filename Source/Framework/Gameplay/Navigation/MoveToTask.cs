@@ -97,12 +97,7 @@ public sealed class MoveToTask : BehaviourTask
         }
     }
 
-    internal static Func<JsonElement, BehaviourTask> Reader(NavigationManager navigation, TagRegistry tags)
-    {
-        return data => Read(navigation, tags, data);
-    }
-
-    private static MoveToTask Read(NavigationManager navigation, TagRegistry tags, JsonElement data)
+    internal static MoveToTask Read(NavigationManager navigation, TagRegistry tags, JsonElement data)
     {
         MoveToTask task = new MoveToTask(navigation);
         task.Key = NavigationTasks.ReadKey(tags, data, "moveTo");

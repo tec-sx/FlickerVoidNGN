@@ -11,10 +11,22 @@ public abstract class PoseNode : GraphNode
     /// Whether the output may be the buffer of an input read for the last time here: true for nodes that read each joint's
     /// values before writing that joint, false for nodes such as a mirror that read other joints.
     /// </summary>
-    protected internal virtual bool CanWriteInPlace => true;
+    protected internal virtual bool CanWriteInPlace
+    {
+        get
+        {
+            return true;
+        }
+    }
 
     /// <summary>Whether the node runs once after each pose input, rather than once after all of them.</summary>
-    internal virtual bool RunsPerInput => false;
+    internal virtual bool RunsPerInput
+    {
+        get
+        {
+            return false;
+        }
+    }
 
     private protected sealed override PinKind Kind
     {
