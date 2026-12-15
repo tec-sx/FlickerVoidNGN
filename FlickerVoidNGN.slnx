@@ -14,6 +14,7 @@
     <Project Path="Source/Framework/Gameplay/Animation/Straylight.Framework.Gameplay.Animation.csproj" />
     <Project Path="Source/Framework/Gameplay/Navigation/Straylight.Framework.Gameplay.Navigation.csproj" />
     <Project Path="Source/Framework/Gameplay/Physics/Straylight.Framework.Gameplay.Physics.csproj" />
+    <Project Path="Source/Framework/Presentation/Graphics/Straylight.Framework.Presentation.Graphics.csproj" />
     <Project Path="Source/Framework/Root/Straylight.Framework.csproj" />
   </Folder>
   <Folder Name="/Source/Engine/">
@@ -73,6 +74,7 @@
     <Project Path="Tests/Framework/Gameplay/Animation/Straylight.Framework.Gameplay.Animation.Tests.csproj" />
     <Project Path="Tests/Framework/Gameplay/Navigation/Straylight.Framework.Gameplay.Navigation.Tests.csproj" />
     <Project Path="Tests/Framework/Gameplay/Physics/Straylight.Framework.Gameplay.Physics.Tests.csproj" />
+    <Project Path="Tests/Framework/Presentation/Graphics/Straylight.Framework.Presentation.Graphics.Tests.csproj" />
     <Project Path="Tests/Framework/Root/Straylight.Framework.Tests.csproj" />
   </Folder>
   <Folder Name="/Tests/Engine/">

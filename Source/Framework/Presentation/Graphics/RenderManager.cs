@@ -1,0 +1,326 @@
+using System;
+using System.Collections.Generic;
+using Straylight.Engine.Managers.Graphics;
+using Straylight.Engine.Managers.Graphics.Commands;
+using Straylight.Engine.Managers.Graphics.Rendering;
+using Straylight.Engine.Managers.Graphics.Scene;
+using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Engine.Services.Logging;
+using Straylight.Engine.Services.Resources;
+using Straylight.Engine.Services.Time;
+using Straylight.Framework.Entities;
+using Straylight.Framework.Gameplay.Animation;
+
+namespace Straylight.Framework.Presentation.Graphics;
+
+/// <summary>
+/// What the world looks like, and the step that shows it. Its tables say which mesh an entity is drawn with, which light it carries,
+/// which volume it marks, which batches of copies stand where and who wants what outlined; each table's rows are rows of the Engine's
+/// render scene of their layer, kept in step, so a frame writes only what moved and copies only the poses that changed. It draws the
+/// views it has: the created ones first, each into its texture, then the main view into the window, the overlays over it. Named apart
+/// from the Engine's GraphicsManager, which it feeds. Pattern: Facade.
+/// </summary>
+public sealed class RenderManager : IDisposable
+{
+    public readonly MeshLookTable Meshes;
+    public readonly LightTable Lights;
+    public readonly VolumeTable Volumes;
+    public readonly InstanceBatchTable Batches;
+    public readonly OutlineRequests Outlines;
+    public readonly RenderView MainView;
+
+    /// <summary>What the last frame drew and what it cost.</summary>
+    public GraphicsStatistics Statistics;
+
+    private readonly EntityManager _entities;
+    private readonly TransformManager _transforms;
+    private readonly AnimationManager _animation;
+    private readonly GraphicsManager _graphics;
+    private readonly LayerScenes _scenes = new LayerScenes();
+    private readonly List<RenderView> _views = new List<RenderView>();
+    private readonly RenderScene _empty = new RenderScene();
+    private readonly bool[] _drawn = new bool[RenderLayers.Count];
+    private RenderView[] _viewArray = Array.Empty<RenderView>();
+    private int _stamp;
+    private bool _disposed;
+
+    /// <summary>The main view draws into the window when there is one and the description doesn't ask otherwise, else into a texture of its size.</summary>
+    public RenderManager(EntityManager entities, TransformManager transforms, ComponentKinds kinds, AnimationManager animation, GraphicsManager graphics, ResourceManager resources, in RenderViewDescription main, LogCategory log)
+    {
+        _entities = entities;
+        _transforms = transforms;
+        _animation = animation;
+        _graphics = graphics;
+        Outlines = new OutlineRequests();
+        Meshes = new MeshLookTable(transforms, entities, _scenes, Outlines, resources, graphics.Materials.Default, log);
+        Lights = new LightTable(transforms, entities, _scenes);
+        Volumes = new VolumeTable(transforms, entities, _scenes);
+        Batches = new InstanceBatchTable(transforms, entities, _scenes, graphics.Materials.Default);
+        if (graphics.Swapchain is not null && !main.OffScreen)
+        {
+            Renderer renderer = graphics.CreateRenderer(graphics.Swapchain.Format);
+            MainView = new RenderView(renderer, null, main.Layer);
+        }
+        else
+        {
+            MainView = MakeView(in main);
+        }
+
+        _scenes.Get(main.Layer);
+        GraphicsScenes scenes = new GraphicsScenes(resources);
+        kinds.Register(new MeshLookKind(this, scenes, animation.Animators));
+        kinds.Register(new LightKind(this, resources, false));
+        kinds.Register(new LightKind(this, resources, true));
+        kinds.Register(new VolumeKind(this, resources, VolumeKind.Fog));
+        kinds.Register(new VolumeKind(this, resources, VolumeKind.Indoor));
+        kinds.Register(new VolumeKind(this, resources, VolumeKind.Probes));
+        kinds.Register(new InstanceBatchKind(this, scenes));
+    }
+
+    /// <summary>
+    /// Declares the kinds a Render Manager reads as left out, for a game with no graphics (a server, a test): its scenes keep
+    /// their looks, lights, volumes and batches and write them back, with no warning.
+    /// </summary>
+    public static void LeaveOutKinds(ComponentKinds kinds)
+    {
+        kinds.LeaveOut(MeshLookKind.Key);
+        kinds.LeaveOut(LightKind.PointKey);
+        kinds.LeaveOut(LightKind.SpotKey);
+        for (int i = 0; i < VolumeKind.Keys.Length; i++)
+        {
+            kinds.LeaveOut(VolumeKind.Keys[i]);
+        }
+
+        kinds.LeaveOut(InstanceBatchKind.Key);
+    }
+
+    /// <summary>The views made with <see cref="CreateView"/>, drawn in the order they were made, before the main view.</summary>
+    public ReadOnlySpan<RenderView> Views
+    {
+        get
+        {
+            return _viewArray;
+        }
+    }
+
+    /// <summary>The layer's render scene, as the tables keep it; made when first asked for.</summary>
+    public RenderScene GetScene(int layer)
+    {
+        return _scenes.Get(layer);
+    }
+
+    /// <summary>A view of its own size and layer, drawing into a texture a UI or another pass may sample; destroy it when done.</summary>
+    public RenderView CreateView(in RenderViewDescription description)
+    {
+        RenderView view = MakeView(in description);
+        _scenes.Get(description.Layer);
+        _views.Add(view);
+        _viewArray = _views.ToArray();
+        return view;
+    }
+
+    /// <summary>Takes the view down once the GPU is done with it; the main view stays.</summary>
+    public void DestroyView(RenderView view)
+    {
+        if (!_views.Remove(view))
+        {
+            throw new ArgumentException("The view was not made here, or was destroyed already.", nameof(view));
+        }
+
+        _viewArray = _views.ToArray();
+        _graphics.Device.WaitIdle();
+        view.Dispose();
+    }
+
+    /// <summary>A pass drawn over the main view after its own, such as the UI or a debug page, in the order added; the view disposes it.</summary>
+    public void AddOverlay(IRenderPass pass)
+    {
+        MainView.Renderer.AddPass(pass);
+    }
+
+    /// <summary>Takes a pass off the main view without disposing it.</summary>
+    public bool RemoveOverlay(IRenderPass pass)
+    {
+        return MainView.Renderer.RemovePass(pass);
+    }
+
+    /// <summary>
+    /// Writes the frame into the tables' scenes: what turned active or inactive, the rows whose entity moved since the last frame
+    /// (published or not yet), the outlines asked for, the cutaway, the materials no row names given back, then the poses.
+    /// </summary>
+    public void Update()
+    {
+        long start = TimeManager.GetTimestamp();
+        _stamp++;
+        ReadOnlySpan<Entity> changed = _entities.ActiveChanged;
+        for (int i = 0; i < changed.Length; i++)
+        {
+            Entity entity = changed[i];
+            if (!_entities.IsAlive(entity))
+            {
+                continue;
+            }
+
+            bool active = _entities.IsActive(entity);
+            Meshes.SetActive(entity, active);
+            Lights.SetActive(entity, active);
+            Volumes.SetActive(entity, active);
+            Batches.SetActive(entity, active);
+        }
+
+        int moved = WriteMoved(_transforms.Moved);
+        moved += WriteMoved(_transforms.Moving);
+        Meshes.WriteOutlines();
+        Volumes.WriteCutaway();
+        Meshes.TrimMaterials();
+        Batches.TrimMaterials();
+        Statistics.PosesCopied = Meshes.WritePoses(_animation.Animators, _stamp);
+        Statistics.Poses = CountPoses();
+        Statistics.MovedRows = moved;
+        Statistics.Looks = Meshes.Count;
+        Statistics.Lights = Lights.Count;
+        Statistics.Volumes = Volumes.Count;
+        Statistics.Batches = Batches.Count;
+        Statistics.WriteMilliseconds = TimeManager.GetMilliseconds(start, TimeManager.GetTimestamp());
+    }
+
+    /// <summary>
+    /// Writes the frame (<see cref="Update"/>), then draws every enabled view, the created ones first and the main view last, and
+    /// tells each animated look's animator whether a view saw it. Nothing is drawn while the window is minimized.
+    /// </summary>
+    public void Render()
+    {
+        Update();
+        long start = TimeManager.GetTimestamp();
+        Array.Clear(_drawn);
+        Statistics.Views = 0;
+        GpuTexture? back;
+        CommandList? commands = _graphics.BeginFrame(out back);
+        if (commands is null)
+        {
+            Meshes.TellSeen(_animation.Animators, _drawn);
+            Statistics.DrawMilliseconds = 0;
+            return;
+        }
+
+        for (int i = 0; i < _viewArray.Length; i++)
+        {
+            RenderView view = _viewArray[i];
+            if (view.Enabled)
+            {
+                Draw(commands, view, view.Target!);
+            }
+        }
+
+        GpuTexture? target = MainView.Target;
+        if (target is null)
+        {
+            target = back;
+        }
+
+        if (target is not null)
+        {
+            if (MainView.Enabled)
+            {
+                Draw(commands, MainView, target);
+            }
+            else
+            {
+                MainView.Renderer.Render(commands, _empty, target);
+            }
+        }
+
+        _graphics.EndFrame();
+        Meshes.TellSeen(_animation.Animators, _drawn);
+        Statistics.DrawMilliseconds = TimeManager.GetMilliseconds(start, TimeManager.GetTimestamp());
+    }
+
+    /// <summary>At the frame's end, every table forgets the destroyed entities.</summary>
+    public void RemoveDestroyed(ReadOnlySpan<Entity> destroyed)
+    {
+        Meshes.RemoveDestroyed(destroyed);
+        Lights.RemoveDestroyed(destroyed);
+        Volumes.RemoveDestroyed(destroyed);
+        Batches.RemoveDestroyed(destroyed);
+        Outlines.RemoveDestroyed(destroyed);
+    }
+
+    /// <summary>Waits for the GPU, then takes the views down; the Graphics Manager outlives it.</summary>
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _graphics.Device.WaitIdle();
+        for (int i = 0; i < _views.Count; i++)
+        {
+            _views[i].Dispose();
+        }
+
+        _views.Clear();
+        MainView.Dispose();
+    }
+
+    private RenderView MakeView(in RenderViewDescription description)
+    {
+        LayerScenes.Check(description.Layer);
+        if (description.Width <= 0 || description.Height <= 0)
+        {
+            throw new ArgumentException("A view is at least one pixel wide and high.", nameof(description));
+        }
+
+        TextureUsage usage = TextureUsage.RenderTarget | TextureUsage.ShaderRead | TextureUsage.CopySource;
+        TextureDescription texture = new TextureDescription(description.Width, description.Height, PixelFormat.Rgba8UNorm, usage);
+        texture.Name = "View";
+        GpuTexture target = _graphics.Device.CreateTexture(texture);
+        Renderer renderer = _graphics.CreateRenderer(PixelFormat.Rgba8UNorm);
+        return new RenderView(renderer, target, description.Layer);
+    }
+
+    private void Draw(CommandList commands, RenderView view, GpuTexture target)
+    {
+        RenderScene scene = _scenes.Get(view.Layer);
+        if (view.Cut)
+        {
+            view.Cut = false;
+            view.Cuts++;
+        }
+
+        scene.Cuts = view.Cuts;
+        view.Renderer.Render(commands, scene, target, in view.Camera);
+        _drawn[view.Layer] = true;
+        Statistics.Views++;
+    }
+
+    private int WriteMoved(ReadOnlySpan<Entity> moved)
+    {
+        if (moved.Length == 0)
+        {
+            return 0;
+        }
+
+        int written = Meshes.WriteMoved(moved, _stamp);
+        written += Lights.WriteMoved(moved);
+        written += Volumes.WriteMoved(moved);
+        written += Batches.WriteMoved(moved);
+        return written;
+    }
+
+    private int CountPoses()
+    {
+        int poses = 0;
+        for (int layer = 0; layer < RenderLayers.Count; layer++)
+        {
+            RenderScene? scene = _scenes.Find(layer);
+            if (scene is not null)
+            {
+                poses += scene.Skins.Count;
+            }
+        }
+
+        return poses;
+    }
+}

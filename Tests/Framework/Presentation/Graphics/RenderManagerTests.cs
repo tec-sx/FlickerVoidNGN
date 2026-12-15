@@ -1,0 +1,180 @@
+using System;
+using System.Numerics;
+using Straylight.Engine.Managers.Graphics.Materials;
+using Straylight.Engine.Managers.Graphics.Meshes;
+using Straylight.Engine.Managers.Graphics.Rendering;
+using Straylight.Engine.Managers.Graphics.Scene;
+using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Framework.Entities;
+
+namespace Straylight.Framework.Presentation.Graphics.Tests;
+
+public sealed class RenderManagerTests : IDisposable
+{
+    private const int Middle = (RenderManagerTestsBuilder.Size / 2 * RenderManagerTestsBuilder.Size) + (RenderManagerTestsBuilder.Size / 2);
+
+    private readonly RenderManagerTestsBuilder _builder = new RenderManagerTestsBuilder();
+
+    public void Dispose()
+    {
+        _builder.Dispose();
+    }
+
+    [Fact]
+    public void DrawsTheMainViewOffScreenWhenTheEngineHasNoWindow()
+    {
+        Game game = _builder.Build();
+        AddFloor(game);
+
+        _builder.Run(1);
+
+        GpuTexture target = game.Graphics!.MainView.Target!;
+        target.Description.Width.Should().Be(RenderManagerTestsBuilder.Size);
+        uint[] pixels = _builder.ReadPixels(target);
+        pixels[Middle].Should().NotBe(pixels[0], "the floor covers the middle and not the corner");
+        game.Graphics.Statistics.Views.Should().Be(1);
+    }
+
+    [Fact]
+    public void AViewDrawsOnlyItsOwnLayer()
+    {
+        Game game = _builder.Build();
+        AddFloor(game);
+        RenderViewDescription description = new RenderViewDescription(RenderManagerTestsBuilder.Size, RenderManagerTestsBuilder.Size, 1);
+        RenderView stage = game.Graphics!.CreateView(in description);
+        stage.Renderer.RayTracing = false;
+        stage.Camera = RenderManagerTestsBuilder.LookingDown();
+
+        _builder.Run(1);
+
+        uint[] world = _builder.ReadPixels(game.Graphics.MainView.Target!);
+        uint[] staged = _builder.ReadPixels(stage.Target!);
+        world[Middle].Should().NotBe(world[0]);
+        staged[Middle].Should().Be(staged[0], "nothing stands on the stage's layer");
+        game.Graphics.Statistics.Views.Should().Be(2);
+    }
+
+    [Fact]
+    public void ADisabledViewIsNotDrawnAndADestroyedOneIsGone()
+    {
+        Game game = _builder.Build();
+        RenderViewDescription description = new RenderViewDescription(32, 32, RenderLayers.World);
+        RenderView second = game.Graphics!.CreateView(in description);
+        second.Enabled = false;
+
+        _builder.Run(1);
+        game.Graphics.Statistics.Views.Should().Be(1);
+
+        game.Graphics.DestroyView(second);
+        game.Graphics.Views.Length.Should().Be(0);
+        _builder.Run(1);
+        game.Graphics.Statistics.Views.Should().Be(1);
+    }
+
+    [Fact]
+    public void ACutCountsOnceInTheScenesCutsAsTheViewIsDrawn()
+    {
+        Game game = _builder.Build();
+        RenderView main = game.Graphics!.MainView;
+
+        main.Cut = true;
+        _builder.Run(1);
+        main.Cut.Should().BeFalse();
+        game.Graphics.GetScene(RenderLayers.World).Cuts.Should().Be(1);
+
+        _builder.Run(1);
+        game.Graphics.GetScene(RenderLayers.World).Cuts.Should().Be(1);
+    }
+
+    [Fact]
+    public void DrawsTheOverlaysAfterTheMainView()
+    {
+        Game game = _builder.Build();
+        CountingPass pass = new CountingPass();
+
+        game.Graphics!.AddOverlay(pass);
+        _builder.Run(2);
+        game.Graphics.RemoveOverlay(pass).Should().BeTrue();
+        _builder.Run(1);
+
+        pass.Executed.Should().Be(2);
+    }
+
+    [Fact]
+    public void TheFrameDrawsOnceItsStructureChanged()
+    {
+        Game game = _builder.Build();
+
+        _builder.Run(1);
+
+        FrameProfile profile = game.Frame.Profile;
+        int graphics = -1;
+        int end = -1;
+        for (int i = 0; i < profile.Count; i++)
+        {
+            if (profile.GetName(i) == "Graphics")
+            {
+                graphics = i;
+            }
+            else if (profile.GetName(i) == "Frame end")
+            {
+                end = i;
+            }
+        }
+
+        graphics.Should().BeGreaterThan(end);
+        end.Should().BeGreaterThan(-1);
+    }
+
+    [Fact]
+    public void AGameWithoutGraphicsHasNoRenderManagerAndKeepsItsLooksQuietly()
+    {
+        _builder.WithoutGraphics().WithScene("Scenes/Yard.fvscene", """
+            { "entities": [ { "id": "0000000000000001", "transform": { }, "meshLook": { "mesh": "Models/Arm.glb" },
+              "pointLight": { "intensity": 2 } } ] }
+            """);
+        Game game = _builder.Build();
+
+        game.Graphics.Should().BeNull();
+        game.Scenes.Main!.UnknownKinds.ToArray().Should().Contain(new string[] { "meshLook", "pointLight" });
+        _builder.CountWarnings().Should().Be(0);
+        _builder.Run(1);
+    }
+
+    private void AddFloor(Game game)
+    {
+        Entity floor = _builder.AddEntity(Vector3.Zero);
+        Mesh box = _builder.MakeBox("Floor", new Vector3(2, 0.1f, 2), 1);
+        game.Graphics!.Meshes.Add(floor, box, ReadOnlySpan<Material>.Empty, MeshFlags.None);
+        Entity lamp = _builder.AddEntity(new Vector3(0, 2, 0));
+        PointLight light = PointLight.Default();
+        light.Intensity = 20;
+        game.Graphics.Lights.AddPoint(lamp, in light);
+    }
+
+    private sealed class CountingPass : IRenderPass
+    {
+        public int Executed;
+
+        public string Name
+        {
+            get
+            {
+                return "Counting";
+            }
+        }
+
+        public void Prepare(RenderContext context)
+        {
+        }
+
+        public void Execute(RenderContext context)
+        {
+            Executed++;
+        }
+
+        public void Dispose()
+        {
+        }
+    }
+}

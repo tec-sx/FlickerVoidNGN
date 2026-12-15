@@ -1,0 +1,105 @@
+using System;
+using System.Numerics;
+using Straylight.Engine.Managers.Graphics.Materials;
+using Straylight.Engine.Managers.Graphics.Meshes;
+using Straylight.Engine.Managers.Graphics.Scene;
+using Straylight.Framework.Entities;
+
+namespace Straylight.Framework.Presentation.Graphics.Tests;
+
+public sealed class InstanceBatchTableTests : IDisposable
+{
+    private readonly RenderManagerTestsBuilder _builder = new RenderManagerTestsBuilder();
+
+    public void Dispose()
+    {
+        _builder.Dispose();
+    }
+
+    [Fact]
+    public void ABatchIsOneRowOfItsCopies()
+    {
+        Game game = _builder.Build();
+        Mesh tuft = _builder.MakeBox("Tuft", new Vector3(0.2f), 1);
+        Instance[] copies = new Instance[] { new Instance(new Vector3(1, 0, 0), 0, 0, 0, 0), new Instance(new Vector3(2, 0, 0), 0, 1, 0, 0) };
+
+        BatchHandle batch = game.Graphics!.Batches.Add(tuft, ReadOnlySpan<Material>.Empty, copies, 0.5f, 1.5f, RenderLayers.World);
+
+        InstanceBatches rows = game.Graphics.GetScene(RenderLayers.World).InstanceBatches;
+        rows.Count.Should().Be(1);
+        int row = game.Graphics.Batches.GetRow(batch);
+        rows.Mesh[row].Should().Be(tuft.Handle);
+        rows.CopyCount[row].Should().Be(2);
+        rows.GetCopies(row)[1].Position.Should().Be(new Vector3(2, 0, 0));
+        rows.MinScale[row].Should().Be(0.5f);
+        rows.MaxScale[row].Should().Be(1.5f);
+    }
+
+    [Fact]
+    public void UpdatingABatchMovesItsVersionOn()
+    {
+        Game game = _builder.Build();
+        Mesh tuft = _builder.MakeBox("Tuft", new Vector3(0.2f), 1);
+        Instance[] one = new Instance[] { new Instance(Vector3.Zero, 0, 0, 0, 0) };
+        Instance[] three = new Instance[] { new Instance(Vector3.UnitX, 0, 0, 0, 0), new Instance(Vector3.UnitY, 0, 0, 0, 0), new Instance(Vector3.UnitZ, 0, 0, 0, 0) };
+        InstanceBatchTable batches = game.Graphics!.Batches;
+        BatchHandle batch = batches.Add(tuft, ReadOnlySpan<Material>.Empty, one, 1, 1, RenderLayers.World);
+        InstanceBatches rows = game.Graphics.GetScene(RenderLayers.World).InstanceBatches;
+        uint version = rows.Version[0];
+
+        batches.Update(batch, three);
+
+        rows.Version[0].Should().NotBe(version);
+        rows.CopyCount[0].Should().Be(3);
+        rows.GetCopies(0)[2].Position.Should().Be(Vector3.UnitZ);
+    }
+
+    [Fact]
+    public void ARemovedBatchsHandleNamesNothing()
+    {
+        Game game = _builder.Build();
+        Mesh tuft = _builder.MakeBox("Tuft", new Vector3(0.2f), 1);
+        Instance[] one = new Instance[] { new Instance(Vector3.Zero, 0, 0, 0, 0) };
+        InstanceBatchTable batches = game.Graphics!.Batches;
+        BatchHandle first = batches.Add(tuft, ReadOnlySpan<Material>.Empty, one, 1, 1, RenderLayers.World);
+        BatchHandle second = batches.Add(tuft, ReadOnlySpan<Material>.Empty, one, 1, 1, RenderLayers.World);
+
+        batches.Remove(first).Should().BeTrue();
+
+        batches.Remove(first).Should().BeFalse();
+        batches.IsValid(first).Should().BeFalse();
+        batches.GetRow(second).Should().Be(0);
+        game.Graphics.GetScene(RenderLayers.World).InstanceBatches.Count.Should().Be(1);
+        BatchHandle third = batches.Add(tuft, ReadOnlySpan<Material>.Empty, one, 1, 1, RenderLayers.World);
+        third.Should().NotBe(first);
+    }
+
+    [Fact]
+    public void AnEntitysBatchPlacesItsCopiesWhereTheEntityStands()
+    {
+        Game game = _builder.Build();
+        Mesh tuft = _builder.MakeBox("Tuft", new Vector3(0.2f), 1);
+        Entity patch = _builder.AddEntity(new Vector3(10, 0, 0));
+        Instance[] copies = new Instance[] { new Instance(new Vector3(1, 0, 0), 0, 0, 0, 0) };
+        InstanceBatchTable batches = game.Graphics!.Batches;
+
+        batches.AddTo(patch, tuft, ReadOnlySpan<Material>.Empty, copies, 1, 1);
+        InstanceBatches rows = game.Graphics.GetScene(RenderLayers.World).InstanceBatches;
+        rows.GetCopies(0)[0].Position.Should().Be(new Vector3(11, 0, 0));
+
+        Transform place = game.Transforms.GetLocal(patch);
+        place.Position = new Vector3(0, 0, 5);
+        place.Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2);
+        game.Transforms.SetLocal(patch, in place);
+        _builder.Run(1);
+
+        Instance moved = rows.GetCopies(0)[0];
+        moved.Position.X.Should().BeApproximately(0, 0.001f);
+        moved.Position.Z.Should().BeApproximately(4, 0.001f);
+        moved.Turn.Should().BeApproximately(MathF.PI / 2, 0.03f);
+        game.Entities.Destroy(patch);
+        _builder.Run(1);
+        batches.Has(patch).Should().BeFalse();
+        rows.Count.Should().Be(0);
+    }
+}

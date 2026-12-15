@@ -1,0 +1,267 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using System.Text.Json;
+using Straylight.Engine.Managers.Graphics.Scene;
+using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Engine.Services.Resources;
+using Straylight.Framework.Entities;
+using Straylight.Framework.Saves;
+using Straylight.Framework.Scenes;
+
+namespace Straylight.Framework.Presentation.Graphics;
+
+/// <summary>
+/// Lights in scene files, one kind each: <c>"pointLight": { "color": [1, 0.8, 0.6], "intensity": 4, "range": 6, "sourceRadius": 0.05,
+/// "castsShadows": true, "on": true, "layer": 0 }</c>, and <c>"spotLight"</c> with <c>innerAngle</c> and <c>outerAngle</c> in degrees
+/// and a <c>cookie</c> texture; everything may be left out for the Engine's defaults. Saves keep which lights were turned on or off
+/// or given another colour since they were read.
+/// </summary>
+internal sealed class LightKind : ComponentKind
+{
+    public const string PointKey = "pointLight";
+    public const string SpotKey = "spotLight";
+
+    private readonly RenderManager _graphics;
+    private readonly ResourceManager _resources;
+    private readonly bool _spot;
+    private readonly Dictionary<TextureHandle, string> _cookies = new Dictionary<TextureHandle, string>();
+
+    public LightKind(RenderManager graphics, ResourceManager resources, bool spot)
+        : base(NameOf(spot), OrderOf(spot))
+    {
+        _graphics = graphics;
+        _resources = resources;
+        _spot = spot;
+    }
+
+    public override bool IsSaved
+    {
+        get
+        {
+            return true;
+        }
+    }
+
+    public override void Read(ReadOnlySpan<Entity> entities, ReadOnlySpan<JsonElement> data, SceneContext context)
+    {
+        LightTable lights = _graphics.Lights;
+        for (int i = 0; i < entities.Length; i++)
+        {
+            JsonElement row = data[i];
+            if (!GraphicsScenes.IsObject(row, context, i, "light"))
+            {
+                continue;
+            }
+
+            int layer;
+            if (!GraphicsScenes.TryReadLayer(row, context, i, out layer))
+            {
+                continue;
+            }
+
+            Entity entity = entities[i];
+            if (_spot)
+            {
+                SpotLight light = ReadSpot(row, context, i);
+                lights.AddSpot(entity, in light);
+            }
+            else
+            {
+                PointLight light = ReadPoint(row);
+                lights.AddPoint(entity, in light);
+            }
+
+            if (!GraphicsScenes.ReadSwitch(row, "on"u8, true))
+            {
+                lights.SetOn(entity, false);
+            }
+
+            lights.SetLayer(entity, layer);
+            lights.ClearChanged(entity);
+        }
+    }
+
+    public override void Write(Entity entity, Utf8JsonWriter writer)
+    {
+        LightTable lights = _graphics.Lights;
+        writer.WriteStartObject();
+        if (_spot)
+        {
+            SpotLight light = lights.GetSpot(entity);
+            GraphicsScenes.WriteVector(writer, "color", light.Color);
+            writer.WriteNumber("intensity", light.Intensity);
+            writer.WriteNumber("range", light.Range);
+            writer.WriteNumber("innerAngle", light.InnerConeAngle);
+            writer.WriteNumber("outerAngle", light.OuterConeAngle);
+            writer.WriteNumber("sourceRadius", light.SourceRadius);
+            WriteShadows(writer, light.CastsShadows);
+            string? cookie;
+            if (!light.Cookie.IsNone && _cookies.TryGetValue(light.Cookie, out cookie))
+            {
+                writer.WriteString("cookie", cookie);
+            }
+        }
+        else
+        {
+            PointLight light = lights.GetPoint(entity);
+            GraphicsScenes.WriteVector(writer, "color", light.Color);
+            writer.WriteNumber("intensity", light.Intensity);
+            writer.WriteNumber("range", light.Range);
+            writer.WriteNumber("sourceRadius", light.SourceRadius);
+            WriteShadows(writer, light.CastsShadows);
+        }
+
+        if (!lights.IsOn(entity))
+        {
+            writer.WriteBoolean("on", false);
+        }
+
+        GraphicsScenes.WriteLayer(writer, lights.GetLayer(entity));
+        writer.WriteEndObject();
+    }
+
+    public override bool Has(Entity entity)
+    {
+        LightTable lights = _graphics.Lights;
+        return lights.Has(entity) && lights.IsSpot(entity) == _spot;
+    }
+
+    public override void Remove(Entity entity)
+    {
+        if (Has(entity))
+        {
+            _graphics.Lights.Remove(entity);
+        }
+    }
+
+    // The Render Manager forgets destroyed entities in all its tables at once.
+    public override void RemoveDestroyed(ReadOnlySpan<Entity> destroyed)
+    {
+    }
+
+    public override void Save(ReadOnlySpan<Entity> entities, EntityNames names, SaveWriter writer)
+    {
+        LightTable lights = _graphics.Lights;
+        for (int i = 0; i < entities.Length; i++)
+        {
+            Entity entity = entities[i];
+            if (!Has(entity) || !lights.WasChanged(entity))
+            {
+                continue;
+            }
+
+            Vector3 color;
+            float intensity;
+            if (_spot)
+            {
+                SpotLight light = lights.GetSpot(entity);
+                color = light.Color;
+                intensity = light.Intensity;
+            }
+            else
+            {
+                PointLight light = lights.GetPoint(entity);
+                color = light.Color;
+                intensity = light.Intensity;
+            }
+
+            writer.Write(names.GetId(entity));
+            writer.Write(lights.IsOn(entity));
+            writer.Write(color.X);
+            writer.Write(color.Y);
+            writer.Write(color.Z);
+            writer.Write(intensity);
+        }
+    }
+
+    public override void Load(ReadOnlySpan<Entity> entities, EntityNames names, ref SaveReader reader)
+    {
+        LightTable lights = _graphics.Lights;
+        while (!reader.IsAtEnd)
+        {
+            EntityId id = reader.ReadId();
+            bool on = reader.ReadBool();
+            float red = reader.ReadNumber();
+            float green = reader.ReadNumber();
+            float blue = reader.ReadNumber();
+            float intensity = reader.ReadNumber();
+            Entity entity = names.Find(id);
+            if (entity.IsNone || !Has(entity))
+            {
+                continue;
+            }
+
+            lights.SetColor(entity, new Vector3(red, green, blue), intensity);
+            lights.SetOn(entity, on);
+        }
+    }
+
+    private static string NameOf(bool spot)
+    {
+        if (spot)
+        {
+            return SpotKey;
+        }
+
+        return PointKey;
+    }
+
+    private static int OrderOf(bool spot)
+    {
+        if (spot)
+        {
+            return 42;
+        }
+
+        return 41;
+    }
+
+    private static PointLight ReadPoint(JsonElement row)
+    {
+        PointLight light = PointLight.Default();
+        light.Color = GraphicsScenes.ReadVector(row, "color"u8, light.Color);
+        light.Intensity = GraphicsScenes.ReadNumber(row, "intensity"u8, light.Intensity);
+        light.Range = GraphicsScenes.ReadNumber(row, "range"u8, light.Range);
+        light.SourceRadius = GraphicsScenes.ReadNumber(row, "sourceRadius"u8, light.SourceRadius);
+        light.CastsShadows = GraphicsScenes.ReadSwitch(row, "castsShadows"u8, light.CastsShadows);
+        return light;
+    }
+
+    private SpotLight ReadSpot(JsonElement row, SceneContext context, int index)
+    {
+        SpotLight light = SpotLight.Default();
+        light.Color = GraphicsScenes.ReadVector(row, "color"u8, light.Color);
+        light.Intensity = GraphicsScenes.ReadNumber(row, "intensity"u8, light.Intensity);
+        light.Range = GraphicsScenes.ReadNumber(row, "range"u8, light.Range);
+        light.InnerConeAngle = GraphicsScenes.ReadNumber(row, "innerAngle"u8, light.InnerConeAngle);
+        light.OuterConeAngle = GraphicsScenes.ReadNumber(row, "outerAngle"u8, light.OuterConeAngle);
+        light.SourceRadius = GraphicsScenes.ReadNumber(row, "sourceRadius"u8, light.SourceRadius);
+        light.CastsShadows = GraphicsScenes.ReadSwitch(row, "castsShadows"u8, light.CastsShadows);
+        string cookie = GraphicsScenes.ReadText(row, "cookie"u8, "");
+        if (cookie.Length > 0)
+        {
+            Texture? texture;
+            string? problem;
+            if (_resources.TryLoad<Texture>(cookie, out texture, out problem))
+            {
+                light.Cookie = texture!.Handle;
+                _cookies[texture.Handle] = cookie;
+            }
+            else
+            {
+                context.Problem(index, "its spot light's cookie " + cookie + " can't be read: " + problem);
+            }
+        }
+
+        return light;
+    }
+
+    private static void WriteShadows(Utf8JsonWriter writer, bool castsShadows)
+    {
+        if (castsShadows)
+        {
+            writer.WriteBoolean("castsShadows", true);
+        }
+    }
+}
