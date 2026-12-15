@@ -10,6 +10,7 @@ using Straylight.Framework.Flow;
 using Straylight.Framework.Gameplay.Animation;
 using Straylight.Framework.Gameplay.Navigation;
 using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Presentation.Graphics;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
@@ -45,6 +46,9 @@ public sealed class Game : IDisposable
     public readonly PhysicsManager Physics;
     public readonly NavigationManager Navigation;
     public readonly AnimationManager Animation;
+
+    /// <summary>What the world looks like and the views that show it; null without presentation or without the Engine's Graphics.</summary>
+    public readonly RenderManager? Graphics;
     public readonly SaveManager Saves;
     public readonly KitList Kits;
     public readonly Frame Frame;
@@ -103,6 +107,15 @@ public sealed class Game : IDisposable
             Physics = new PhysicsManager(Transforms, Names, Components, Tags, EntityTags, Engine.Threads, Engine.Log.Category("Physics"));
             Navigation = new NavigationManager(Transforms, Components, Behaviour.Tasks, Tags, Physics, Engine.Threads, options.Navigation, Engine.Log.Category("Navigation"));
             Animation = new AnimationManager(Entities, Transforms, Names, Components, Behaviour.Tasks, Tags, EntityTags, Facts, Rules, Physics, Navigation, resources, Engine.Threads, Engine.Log.Category("Animation"));
+            if (options.Presentation && Engine.Graphics is not null)
+            {
+                Graphics = new RenderManager(Entities, Transforms, Components, Animation, Engine.Graphics, resources, in options.MainView, Engine.Log.Category("Render"));
+            }
+            else
+            {
+                RenderManager.LeaveOutKinds(Components);
+            }
+
             Saves = new SaveManager(ChooseSavesFolder(options, out _savesFolder), Tags, Engine.Log.Category("Saves"));
             _clockSection = new ClockSection(Clock);
             Saves.Register(new SceneSection(Scenes));
@@ -252,6 +265,15 @@ public sealed class Game : IDisposable
         RunSystems(FramePhaseType.Interface, in time);
         EndFrame(seconds, simulating);
         Mark("Frame end");
+        if (Graphics is not null)
+        {
+            Graphics.Render();
+            Mark("Graphics");
+        }
+
+        // After drawing, which reads the entities turned active or inactive in the frame.
+        Entities.Sweep();
+        _handledDestroyed = 0;
         Engine.EndFrame();
         return true;
     }
@@ -317,8 +339,6 @@ public sealed class Game : IDisposable
         RemoveDestroyed();
         Scenes.Update();
         RemoveDestroyed();
-        Entities.Sweep();
-        _handledDestroyed = 0;
     }
 
     private void RemoveDestroyed()
@@ -335,6 +355,11 @@ public sealed class Game : IDisposable
         Behaviour.RemoveDestroyed(destroyed);
         Navigation.RemoveDestroyed(destroyed);
         Animation.RemoveDestroyed(destroyed);
+        if (Graphics is not null)
+        {
+            Graphics.RemoveDestroyed(destroyed);
+        }
+
         ReadOnlySpan<ComponentKind> kinds = Components.All;
         for (int i = 0; i < kinds.Length; i++)
         {
@@ -360,6 +385,11 @@ public sealed class Game : IDisposable
             {
                 kits[i].Unload(this);
             }
+        }
+
+        if (Graphics is not null)
+        {
+            Graphics.Dispose();
         }
 
         if (Animation is not null)

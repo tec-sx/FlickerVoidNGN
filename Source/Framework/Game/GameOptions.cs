@@ -3,6 +3,7 @@ using System.Globalization;
 using Straylight.Engine;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Gameplay.Navigation;
+using Straylight.Framework.Presentation.Graphics;
 
 namespace Straylight.Framework;
 
@@ -42,12 +43,20 @@ public sealed class GameOptions
     /// <summary>How the walkable ground is built.</summary>
     public NavigationOptions Navigation;
 
+    /// <summary>False: no Graphics, as a server's or a test's game; true draws when the Engine has a Graphics Manager.</summary>
+    public bool Presentation;
+
+    /// <summary>The main view's layer, and its size when it draws into a texture rather than the window.</summary>
+    public RenderViewDescription MainView;
+
     public GameOptions()
     {
         Engine = new EngineOptions();
         Kits = Array.Empty<Kit>();
         StartPlaying = true;
         Navigation = new NavigationOptions();
+        Presentation = true;
+        MainView = new RenderViewDescription(1280, 720, RenderLayers.World);
     }
 
     /// <summary>The defaults with what the command line changes: <c>--scene</c>, <c>--frames</c>, <c>--saves</c>, <c>--seed</c>.</summary>
@@ -65,6 +74,8 @@ public sealed class GameOptions
         options.Seed = defaults.Seed;
         options.Navigation = defaults.Navigation;
         options.FrameLimit = defaults.FrameLimit;
+        options.Presentation = defaults.Presentation;
+        options.MainView = defaults.MainView;
         for (int i = 0; i + 1 < arguments.Length; i++)
         {
             string value = arguments[i + 1];
