@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Straylight.Extensions.Presentation.Camera;
 using Straylight.Framework;
 using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
@@ -43,6 +44,7 @@ public sealed class ReportSystem : GameSystem
 
     public override void Update(in FrameTime time)
     {
+        ReportCameraEvents(time);
         ReadOnlySpan<BehaviourEvent> events = _game.Behaviour.Events;
         for (int i = 0; i < events.Length; i++)
         {
@@ -132,6 +134,25 @@ public sealed class ReportSystem : GameSystem
             }
 
             Print(time, _game.Names.GetName(walker).PadRight(5) + " " + doing);
+        }
+    }
+
+    private void ReportCameraEvents(in FrameTime time)
+    {
+        CameraExtension? camera;
+        if (!_game.Modules.TryGet(out camera) || camera!.Director is null)
+        {
+            return;
+        }
+
+        ReadOnlySpan<CameraEvent> events = camera.Director.Events;
+        for (int i = 0; i < events.Length; i++)
+        {
+            CameraEvent passed = events[i];
+            if (passed.Type == CameraEventType.Live)
+            {
+                Print(time, "the " + _game.Names.GetName(passed.Camera) + " is live");
+            }
         }
     }
 

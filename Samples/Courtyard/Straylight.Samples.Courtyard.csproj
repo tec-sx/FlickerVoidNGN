@@ -6,6 +6,8 @@
     <ProjectReference Include="../../Source/Framework/Game/Straylight.Framework.Game.csproj" />
     <ProjectReference Include="../../Source/Extensions/Gameplay/Character/Straylight.Extensions.Gameplay.Character.csproj" />
     <ProjectReference Include="../../Source/Extensions/Presentation/Music/Straylight.Extensions.Presentation.Music.csproj" />
+    <ProjectReference Include="../../Source/Extensions/Presentation/Camera/Straylight.Extensions.Presentation.Camera.csproj" />
+    <ProjectReference Include="../../Source/Extensions/Presentation/Environment/Straylight.Extensions.Presentation.Environment.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Content/**" CopyToOutputDirectory="PreserveNewest" />

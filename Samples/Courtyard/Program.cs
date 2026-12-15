@@ -10,6 +10,8 @@ using Straylight.Engine.Managers.Sound;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Extensions.Gameplay.Character;
+using Straylight.Extensions.Presentation.Camera;
+using Straylight.Extensions.Presentation.Environment;
 using Straylight.Extensions.Presentation.Music;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
@@ -20,7 +22,6 @@ using Straylight.Framework.Interface.UI.Markers;
 using Straylight.Framework.Interface.UI.Stages;
 using Straylight.Framework.Presentation.Audio;
 using Straylight.Framework.Presentation.Direction;
-using Straylight.Framework.Presentation.Direction.Moods;
 using Straylight.Framework.Presentation.Direction.Sequences;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
@@ -62,7 +63,7 @@ public static class Program
         defaults.Engine.Resources.Sources = new IFileSource[] { files, made };
         defaults.TagsFile = "Tags.sltags";
         defaults.StartScene = "Scenes/Courtyard.slscene";
-        defaults.Modules = new GameModule[] { new MusicExtension(), new CharacterExtension(), new CourtyardKit() };
+        defaults.Modules = new GameModule[] { new MusicExtension(), new CameraExtension(), new EnvironmentExtension(), new CharacterExtension(), new CourtyardKit() };
         defaults.FrameLimit = 600;
         defaults.Seed = 1;
         defaults.Engine.Input = true;
@@ -107,8 +108,6 @@ public static class Program
             HearFromTheYard(game.Audio);
         }
 
-        // An evening, so the birds sing.
-        game.Clock.Set(0, 18);
         Entity bellEntity = game.Names.Find(new EntityId(1));
         FlowGraph bell = game.Flow.Load("Flows/Bell.slflow");
         game.Flow.Start(bell, game.Flow.CreateContext(Entity.None, bellEntity));
@@ -197,22 +196,15 @@ public static class Program
         audio.SetListener(new Vector3(0, 1.6f, 0), turn, Entity.None);
     }
 
-    // The scene's camera is shown (orthographic, 15 m high, on a boom from the south-east and above) and swung by a sequence, in the
-    // evening's light: a low warm sun from the west, laid as the scene's mood.
+    // The scene's start camera (orthographic, 15 m high, on a boom from the south-east and above) is swung by a sequence; the day's
+    // light is the scene's environment, held at 18:00.
     private static void DirectTheYard(DirectionManager direction, EntityNames names)
     {
         Entity camera = names.Find(new EntityId(10));
-        direction.Show(camera);
         Sequence? sweep = direction.Library.FindSequence("Sequences/Sweep.slsequence");
         if (sweep is not null)
         {
             direction.Sequences.Play(sweep, camera);
-        }
-
-        MoodFile? evening = direction.Library.FindMood("Moods/Evening.slmood");
-        if (evening is not null)
-        {
-            direction.Mood.AddLayer(evening, 1, MoodDirector.ScenePriority, 0);
         }
     }
 
@@ -269,7 +261,20 @@ public static class Program
             game.Direction.GetStatistics(ref directed);
             float yaw = game.Direction.Booms.GetShownYaw(game.Direction.Shown);
             string turned = yaw.ToString("0.0", CultureInfo.InvariantCulture);
-            Console.WriteLine("Direction: " + directed.Cameras + " camera on " + directed.Booms + " boom, turned to " + turned + " degrees; " + directed.Sequences + " sequence playing; the mood built " + directed.MoodBuilds + " times");
+            Console.WriteLine("Direction: " + directed.Cameras + " cameras, " + directed.Booms + " booms, the shown one turned to " + turned + " degrees; " + directed.Sequences + " sequence playing; the mood built " + directed.MoodBuilds + " times");
+        }
+
+        CameraDirector? director = game.Modules.Get<CameraExtension>().Director;
+        if (director is not null)
+        {
+            Console.WriteLine("Camera: " + game.Names.GetName(director.Live) + " live, " + director.Count + " on the stack, " + director.Switches + " switches");
+        }
+
+        DayLight? light = game.Modules.Get<EnvironmentExtension>().Light;
+        if (light is not null)
+        {
+            string hour = game.Clock.Hour.ToString("0.00", CultureInfo.InvariantCulture);
+            Console.WriteLine("Environment: day " + game.Clock.Day + " at " + hour + " h, the light written " + light.Writes + " times");
         }
 
         if (game.UI is not null && kit.Interface is not null)

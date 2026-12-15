@@ -19,6 +19,8 @@
     <Project Path="../Source/Engine/Managers/Sound/Straylight.Engine.Managers.Sound.csproj" />
     <Project Path="../Source/Engine/Managers/Threads/Straylight.Engine.Managers.Threads.csproj" />
     <Project Path="../Source/Extensions/Gameplay/Character/Straylight.Extensions.Gameplay.Character.csproj" />
+    <Project Path="../Source/Extensions/Presentation/Camera/Straylight.Extensions.Presentation.Camera.csproj" />
+    <Project Path="../Source/Extensions/Presentation/Environment/Straylight.Extensions.Presentation.Environment.csproj" />
     <Project Path="../Source/Extensions/Presentation/Music/Straylight.Extensions.Presentation.Music.csproj" />
     <Project Path="../Source/Framework/Game/Straylight.Framework.Game.csproj" />
     <Project Path="../Source/Framework/Gameplay/Animation/Straylight.Framework.Gameplay.Animation.csproj" />
