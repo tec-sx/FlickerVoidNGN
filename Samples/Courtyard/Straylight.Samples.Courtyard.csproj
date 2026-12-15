@@ -9,5 +9,8 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="Content/**" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="Interface/**" Exclude="Interface/**/*.txt" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- The views bind to the kit's view models by reflection: NativeAOT keeps the sample's own types whole. -->
+    <TrimmerRootAssembly Include="Straylight.Samples.Courtyard" />
   </ItemGroup>
 </Project>

@@ -3,7 +3,7 @@ using Straylight.Framework.Rules;
 
 namespace Straylight.Samples.Courtyard;
 
-/// <summary>Sends a signal to every walker and goes on: <c>{ "type": "ring", "signal": "Signal.Bell" }</c>.</summary>
+/// <summary>Sends a signal to every walker, tells it in the HUD's notes and goes on: <c>{ "type": "ring", "signal": "Signal.Bell" }</c>.</summary>
 public sealed class RingNode : FlowNode
 {
     private readonly CourtyardKit _kit;
@@ -18,6 +18,10 @@ public sealed class RingNode : FlowNode
     public override FlowStatusType Update(FlowRun run, float seconds)
     {
         _kit.Game.Behaviour.Signal(_kit.Walkers.Entities, _signal);
+        if (_kit.Interface is not null)
+        {
+            _kit.Interface.Ring();
+        }
         return FlowStatusType.Done;
     }
 }

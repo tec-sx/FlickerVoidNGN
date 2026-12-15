@@ -11,6 +11,12 @@ public sealed class View : IDisposable
     /// <summary>The XAML's path in its source.</summary>
     public readonly string Path;
 
+    /// <summary>
+    /// The model of a view that binds nothing of its own, its children bringing theirs. Noesis reads every property of a model,
+    /// and it can't read an indexer by number under NativeAOT, so a view is never its own model.
+    /// </summary>
+    internal static readonly object NoModel = new Unbound();
+
     internal readonly Noesis.FrameworkElement Root;
 
     /// <summary>The element it is added to, or null while it shows nowhere.</summary>
@@ -103,5 +109,10 @@ public sealed class View : IDisposable
 
         parent.Children.Insert(index, Root);
         Parent = parent;
+    }
+
+    /// <summary>A model with nothing to bind.</summary>
+    private sealed class Unbound
+    {
     }
 }

@@ -15,6 +15,9 @@ using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Flow;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Interface.UI;
+using Straylight.Framework.Interface.UI.Markers;
+using Straylight.Framework.Interface.UI.Stages;
 using Straylight.Framework.Presentation.Audio;
 using Straylight.Framework.Presentation.Direction;
 using Straylight.Framework.Presentation.Direction.Moods;
@@ -267,6 +270,20 @@ public static class Program
             float yaw = game.Direction.Booms.GetShownYaw(game.Direction.Shown);
             string turned = yaw.ToString("0.0", CultureInfo.InvariantCulture);
             Console.WriteLine("Direction: " + directed.Cameras + " camera on " + directed.Booms + " boom, turned to " + turned + " degrees; " + directed.Sequences + " sequence playing; the mood built " + directed.MoodBuilds + " times");
+        }
+
+        if (game.UI is not null && kit.Interface is not null)
+        {
+            UIStatistics shown = game.UI.Statistics;
+            string bell = "not seen";
+            MarkerPlace place;
+            if (kit.Interface.TryGetBellPlace(out place) && place.IsShown)
+            {
+                bell = "at " + place.Position.X.ToString("0", CultureInfo.InvariantCulture) + ", " + place.Position.Y.ToString("0", CultureInfo.InvariantCulture);
+            }
+
+            Stage stage = kit.Interface.Stage;
+            Console.WriteLine("Interface: " + shown.Layers + " layers, the bell's marker " + bell + " in the layout; " + shown.StagesShown + " of " + shown.Stages + " stage shown, " + stage.Width + " by " + stage.Height + " pixels");
         }
 
         FrameProfile profile = game.Frame.Profile;

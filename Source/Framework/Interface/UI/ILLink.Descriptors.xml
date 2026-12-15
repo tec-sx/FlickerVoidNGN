@@ -1,0 +1,4 @@
+<!-- NoesisGUI makes the controls a view names and binds to view models' properties by reflection, so NativeAOT keeps this assembly whole. -->
+<linker>
+  <assembly fullname="Straylight.Framework.Interface.UI" preserve="all" />
+</linker>

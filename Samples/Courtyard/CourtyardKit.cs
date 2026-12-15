@@ -13,7 +13,7 @@ namespace Straylight.Samples.Courtyard;
 /// (<c>ring</c>) and a system, each to the part that owns that kind of thing, and keeps its walkers in its own table. Its keepers
 /// walk by the Navigation part's <c>moveTo</c>, round what stands in the courtyard, and bow to the bell by the Animation part's
 /// <c>playTimeline</c>. Where the game reads input it adds the player's hand (<see cref="ControlSystem"/>): pointing at what is in the
-/// yard, and quitting.
+/// yard, and quitting; and its interface (<see cref="CourtyardInterface"/>): notes, a keeper on a stage and a marker over the bell.
 /// </summary>
 public sealed class CourtyardKit : GameModule
 {
@@ -23,6 +23,9 @@ public sealed class CourtyardKit : GameModule
 
     public Game Game = null!;
     public ReportSystem Report = null!;
+
+    /// <summary>The kit's interface; null where the game has none.</summary>
+    public CourtyardInterface? Interface;
     public StateTree Tree = null!;
     public Tag GatherKey;
     public Tag GoalKey;
@@ -57,6 +60,11 @@ public sealed class CourtyardKit : GameModule
     public override void Start(Game game)
     {
         Tree = game.Behaviour.LoadTree(TreePath);
+        if (game.UI is not null)
+        {
+            Interface = new CourtyardInterface(game, game.UI);
+            game.Frame.Add(FramePhaseType.Interface, Interface);
+        }
     }
 
     private PickPointTask ReadPickPoint(JsonElement data)

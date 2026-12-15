@@ -40,7 +40,7 @@ public sealed class WorldMarkers
         _pointer = pointer;
         _transforms = transforms;
         _canvas = new Noesis.Canvas();
-        _view = new View("Markers", _canvas, this);
+        _view = new View("Markers", _canvas, View.NoModel);
     }
 
     /// <summary>How many markers there are.</summary>
