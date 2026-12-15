@@ -1,0 +1,1 @@
+{ "clips": [ "Sounds/Lantern.ogg" ], "bus": "effects", "loops": true, "volume": 0.25, "near": 0.5, "range": 6 }

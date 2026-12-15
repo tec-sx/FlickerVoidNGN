@@ -7,12 +7,14 @@ using Straylight.Engine.Managers.Graphics.Cameras;
 using Straylight.Engine.Managers.Graphics.Devices;
 using Straylight.Engine.Managers.Graphics.Rendering;
 using Straylight.Engine.Managers.Graphics.Windowing;
+using Straylight.Engine.Managers.Sound;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Flow;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Presentation.Audio;
 using Straylight.Framework.Presentation.Graphics;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
@@ -24,13 +26,16 @@ namespace Straylight.Samples.Courtyard;
 /// prints what its keepers decide and do. A bell rings after four seconds and they gather and bow; the game is saved at five
 /// seconds and laid back at seven. The keepers' rig, clips and models are made in memory before the game starts
 /// (<see cref="KeeperBody"/>, <see cref="CourtyardLooks"/>). With no window it draws nothing; <c>--window</c> draws the courtyard
-/// in one, from above at an angle in the evening light, and <c>--validation</c> turns the graphics device's checks on.
+/// in one, from above at an angle in the evening light, and <c>--validation</c> turns the graphics device's checks on. It is heard
+/// from the middle of the yard, turned as the camera looks: the bell, the keepers' bows, the lantern's hum, the wind and the birds
+/// of the evening; with no device the program mixes the sound itself, and <c>--sound</c> plays it on the machine's.
 /// <c>--frames N</c> plays N frames (600 when not given, 0 for no end), <c>--seed N</c> changes their walks.
 /// </summary>
 public static class Program
 {
     private const int SaveFrame = 300;
     private const int LoadFrame = 420;
+    private const int FramesPerStep = AudioFormat.SampleRate / 60;
 
     public static int Main(string[] args)
     {
@@ -50,6 +55,8 @@ public static class Program
         defaults.Kits = new Kit[] { new CourtyardKit() };
         defaults.FrameLimit = 600;
         defaults.Seed = 1;
+        defaults.Engine.Sound = new SoundOptions();
+        defaults.Engine.Sound.OpenDevice = HasSwitch(args, "--sound");
         if (HasSwitch(args, "--window"))
         {
             defaults.Engine.Graphics = new GraphicsOptions();
@@ -83,9 +90,19 @@ public static class Program
             LookAtCourtyard(game.Graphics.MainView);
         }
 
+        if (game.Audio is not null)
+        {
+            HearFromTheYard(game.Audio);
+        }
+
+        // An evening, so the birds sing.
+        game.Clock.Set(0, 18);
+        Entity bellEntity = game.Names.Find(new EntityId(1));
         FlowGraph bell = game.Flow.Load("Flows/Bell.slflow");
-        game.Flow.Start(bell, game.Flow.CreateContext(Entity.None, Entity.None));
+        game.Flow.Start(bell, game.Flow.CreateContext(Entity.None, bellEntity));
         TimeSpan step = TimeSpan.FromSeconds(1.0 / 60);
+        float[] mixed = new float[FramesPerStep * AudioFormat.Channels];
+        bool mixing = game.Engine.Sound is not null && !game.Engine.Sound.HasDevice;
         int frame = 0;
         while (true)
         {
@@ -93,6 +110,11 @@ public static class Program
             if (!game.RunFrame())
             {
                 break;
+            }
+
+            if (mixing)
+            {
+                game.Engine.Sound!.Render(mixed);
             }
 
             frame++;
@@ -129,6 +151,13 @@ public static class Program
         }
 
         return false;
+    }
+
+    // The ears stand in the middle of the yard at a person's height, turned as the camera looks (from the south-east).
+    private static void HearFromTheYard(AudioManager audio)
+    {
+        Quaternion turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 4);
+        audio.SetListener(new Vector3(0, 1.6f, 0), turn, Entity.None);
     }
 
     // Orthographic, 15 m high, from the south-east and above, as the game is seen; a low warm sun from the west.
@@ -171,6 +200,13 @@ public static class Program
 
         Tag bows = game.Tags.Get("Keeper.Bows");
         Console.WriteLine("Bows counted by the timeline's effect: " + game.Facts.GetInt(bows));
+
+        if (game.Audio is not null)
+        {
+            AudioStatistics heard = new AudioStatistics();
+            game.Audio.GetStatistics(ref heard);
+            Console.WriteLine("Sounds started: " + heard.Started + "; playing now " + heard.Sounds + " (" + heard.Placed + " placed), " + heard.Emitters + " emitter, " + heard.MusicVoices + " ambience voice");
+        }
 
         FrameProfile profile = game.Frame.Profile;
         Console.WriteLine("The last frame, in microseconds:");

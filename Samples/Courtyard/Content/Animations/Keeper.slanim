@@ -31,6 +31,8 @@
       "lanes": [
         { "binding": "Keeper", "kind": "play", "scope": "FullBody",
           "clips": [ { "type": "play", "plays": "Clips/Bow.slclip", "start": 0, "length": 1.2, "blendIn": 0.2, "blendOut": 0.3 } ] },
+        { "binding": "Keeper", "kind": "sound",
+          "clips": [ { "type": "sound", "sound": "Sounds/Bow.slsound", "start": 0.25, "length": 0.5 } ] },
         { "binding": "Keeper", "kind": "events",
           "events": [ { "name": "Bow", "time": 0.6, "effects": [ { "type": "addFact", "fact": "Keeper.Bows", "amount": 1 } ] } ] }
       ]

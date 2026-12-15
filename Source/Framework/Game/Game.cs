@@ -8,8 +8,10 @@ using Straylight.Framework.Entities;
 using Straylight.Framework.Events;
 using Straylight.Framework.Flow;
 using Straylight.Framework.Gameplay.Animation;
+using Straylight.Framework.Gameplay.Animation.Animators;
 using Straylight.Framework.Gameplay.Navigation;
 using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Presentation.Audio;
 using Straylight.Framework.Presentation.Graphics;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
@@ -49,6 +51,9 @@ public sealed class Game : IDisposable
 
     /// <summary>What the world looks like and the views that show it; null without presentation or without the Engine's Graphics.</summary>
     public readonly RenderManager? Graphics;
+
+    /// <summary>The sounds, music and mix the world is heard with; null without presentation or without the Engine's Sound.</summary>
+    public readonly AudioManager? Audio;
     public readonly SaveManager Saves;
     public readonly KitList Kits;
     public readonly Frame Frame;
@@ -116,6 +121,15 @@ public sealed class Game : IDisposable
                 RenderManager.LeaveOutKinds(Components);
             }
 
+            if (options.Presentation && Engine.Sound is not null)
+            {
+                Audio = new AudioManager(Entities, Transforms, Components, Tags, EntityTags, Facts, Rules, Clock, Physics, Engine.Sound, resources, Random.Seed, Engine.Log.Category("Audio"));
+            }
+            else
+            {
+                AudioManager.LeaveOut(Components, Rules, Tags);
+            }
+
             Saves = new SaveManager(ChooseSavesFolder(options, out _savesFolder), Tags, Engine.Log.Category("Saves"));
             _clockSection = new ClockSection(Clock);
             Saves.Register(new SceneSection(Scenes));
@@ -124,6 +138,11 @@ public sealed class Game : IDisposable
             Saves.Register(new RandomSection(Random));
             Saves.Register(new FlowSection(Flow));
             Saves.Register(new BehaviourSection(Behaviour));
+            if (Audio is not null)
+            {
+                Saves.Register(new AudioSection(Audio));
+            }
+
             Frame = new Frame();
             Pauses = new PauseList();
             _frameLimit = options.FrameLimit;
@@ -263,6 +282,13 @@ public sealed class Game : IDisposable
         RunSystems(FramePhaseType.Animated, in time);
         RunSystems(FramePhaseType.Presentation, in time);
         RunSystems(FramePhaseType.Interface, in time);
+        if (Audio is not null)
+        {
+            PlayTimelineSounds(Audio);
+            Audio.Update(unscaled, simulating, _playing && Pauses.IsPaused);
+            Mark("Audio");
+        }
+
         EndFrame(seconds, simulating);
         Mark("Frame end");
         if (Graphics is not null)
@@ -376,6 +402,21 @@ public sealed class Game : IDisposable
         _mark = now;
     }
 
+    /// <summary>Plays the sounds the timelines asked for this frame: Audio does not know Animation, so the game passes them on.</summary>
+    private void PlayTimelineSounds(AudioManager audio)
+    {
+        ReadOnlySpan<AnimationSound> sounds = Animation.Timelines.Sounds;
+        for (int i = 0; i < sounds.Length; i++)
+        {
+            ref readonly AnimationSound asked = ref sounds[i];
+            SoundDefinition? sound = audio.Library.FindSound(asked.Sound);
+            if (sound is not null)
+            {
+                audio.Play(sound, asked.Entity, asked.Delay);
+            }
+        }
+    }
+
     private void DisposeParts()
     {
         if (Kits is not null)
@@ -385,6 +426,11 @@ public sealed class Game : IDisposable
             {
                 kits[i].Unload(this);
             }
+        }
+
+        if (Audio is not null)
+        {
+            Audio.Dispose();
         }
 
         if (Graphics is not null)
