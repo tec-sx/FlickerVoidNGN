@@ -1,0 +1,154 @@
+using System.Text.Json;
+using Straylight.Engine.Services.Resources;
+using Straylight.Framework.Entities;
+using Straylight.Framework.Flow;
+using Straylight.Framework.Rules;
+
+namespace Straylight.Framework.Tests.Flow;
+
+public sealed class FlowManagerTestsBuilder : IDisposable
+{
+    public FlowManagerTestsBuilder()
+    {
+        Resources = new TestResources();
+        Tags = new TagRegistry();
+        Rules = new RuleTypes(Tags);
+        Facts = new FactDatabase(Tags);
+        EntityTags = new TagTable(Tags);
+        Entities = new EntityManager();
+        Names = new EntityNames();
+        Calls = new List<string>();
+    }
+
+    public TestResources Resources { get; }
+
+    public TagRegistry Tags { get; }
+
+    public RuleTypes Rules { get; }
+
+    public FactDatabase Facts { get; }
+
+    public TagTable EntityTags { get; }
+
+    public EntityManager Entities { get; }
+
+    public EntityNames Names { get; }
+
+    /// <summary>What the test nodes did, in order: "watch.Update", "choice.Leave".</summary>
+    public List<string> Calls { get; }
+
+    public FlowManagerTestsBuilder WithFile(string path, string json)
+    {
+        Resources.Files.Add(path, json);
+        return this;
+    }
+
+    public FlowManager Build()
+    {
+        FlowManager flow = new FlowManager(Tags, Rules, Facts, EntityTags, Entities, Names, Resources.Resources, Resources.Log.Category("Flow"));
+        flow.Nodes.Register("watch", ReadWatch);
+        flow.Nodes.Register("choice", ReadChoice, new string[] { "first", "second" });
+        return flow;
+    }
+
+    /// <summary>The frame's step for flows: facts and tags publish what changed, then the flows run.</summary>
+    public void Step(FlowManager flow, float seconds)
+    {
+        Facts.Update();
+        EntityTags.Update();
+        flow.Update(seconds);
+    }
+
+    public RuleContext Context()
+    {
+        return new RuleContext(Entity.None, Entity.None, Facts, EntityTags, Entities);
+    }
+
+    public int CountWarnings(string text)
+    {
+        int count = 0;
+        for (int i = 0; i < Resources.Output.Count; i++)
+        {
+            if (Resources.Output.GetText(i).ToString().Contains(text, StringComparison.Ordinal))
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    public void Dispose()
+    {
+        Resources.Dispose();
+    }
+
+    private FlowNode ReadWatch(JsonElement data)
+    {
+        return new WatchNode(Calls);
+    }
+
+    private FlowNode ReadChoice(JsonElement data)
+    {
+        return new ChoiceNode(Calls);
+    }
+
+    /// <summary>Waits on facts and says each time it was asked.</summary>
+    public sealed class WatchNode : FlowNode
+    {
+        private readonly List<string> _calls;
+
+        public WatchNode(List<string> calls)
+        {
+            _calls = calls;
+        }
+
+        public override FlowWaitType WaitsOn
+        {
+            get
+            {
+                return FlowWaitType.Facts;
+            }
+        }
+
+        public override FlowStatusType Update(FlowRun run, float seconds)
+        {
+            _calls.Add("watch.Update");
+            return FlowStatusType.Waiting;
+        }
+    }
+
+    /// <summary>Waits for a choice from outside, as a dialogue does.</summary>
+    public sealed class ChoiceNode : FlowNode
+    {
+        private readonly List<string> _calls;
+
+        public ChoiceNode(List<string> calls)
+        {
+            _calls = calls;
+        }
+
+        public override FlowWaitType WaitsOn
+        {
+            get
+            {
+                return FlowWaitType.Signal;
+            }
+        }
+
+        public override void Enter(FlowRun run)
+        {
+            _calls.Add("choice.Enter");
+        }
+
+        public override FlowStatusType Update(FlowRun run, float seconds)
+        {
+            return FlowStatusType.Waiting;
+        }
+
+        public override void Leave(FlowRun run)
+        {
+            _calls.Add("choice.Leave");
+        }
+    }
+}
