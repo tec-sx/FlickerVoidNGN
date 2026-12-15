@@ -27,6 +27,7 @@ public sealed class TransformManager
     private int[] _nextSibling;
     private int[] _previousSibling;
     private int[] _movedStamp;
+    private bool[] _changed;
     private int _stamp = 1;
     private Entity[] _moving;
     private int _movingCount;
@@ -53,6 +54,7 @@ public sealed class TransformManager
         _nextSibling = new int[size];
         _previousSibling = new int[size];
         _movedStamp = new int[size];
+        _changed = new bool[size];
         _moving = new Entity[size];
         _movedList = new Entity[size];
     }
@@ -107,6 +109,7 @@ public sealed class TransformManager
         _nextSibling[row] = None;
         _previousSibling[row] = None;
         _movedStamp[row] = 0;
+        _changed[row] = false;
         if (parentRow != None)
         {
             Link(row, parentRow);
@@ -130,6 +133,7 @@ public sealed class TransformManager
         {
             int next = _nextSibling[child];
             SetLocalFromWorld(child);
+            _changed[child] = true;
             _parent[child] = None;
             _nextSibling[child] = None;
             _previousSibling[child] = None;
@@ -192,7 +196,14 @@ public sealed class TransformManager
             Link(row, parentRow);
         }
 
+        _changed[row] = true;
         MakeWorlds(row);
+    }
+
+    /// <summary>Whether its place or its parent was set since it was added; saves keep only the places that were.</summary>
+    public bool WasChanged(Entity entity)
+    {
+        return _changed[RowOf(entity)];
     }
 
     public Entity GetParent(Entity entity)
@@ -226,6 +237,7 @@ public sealed class TransformManager
         _position[row] = local.Position;
         _rotation[row] = local.Rotation;
         _scale[row] = local.Scale;
+        _changed[row] = true;
         MakeWorlds(row);
     }
 
@@ -293,6 +305,7 @@ public sealed class TransformManager
             _rotation[row] = Quaternion.Concatenate(rotation, fromParent);
         }
 
+        _changed[row] = true;
         MakeWorlds(row);
     }
 
@@ -452,6 +465,7 @@ public sealed class TransformManager
         _world[to] = _world[from];
         _worldRotation[to] = _worldRotation[from];
         _movedStamp[to] = _movedStamp[from];
+        _changed[to] = _changed[from];
         int parent = _parent[from];
         int previous = _previousSibling[from];
         int next = _nextSibling[from];
@@ -527,5 +541,6 @@ public sealed class TransformManager
         Array.Resize(ref _nextSibling, size);
         Array.Resize(ref _previousSibling, size);
         Array.Resize(ref _movedStamp, size);
+        Array.Resize(ref _changed, size);
     }
 }

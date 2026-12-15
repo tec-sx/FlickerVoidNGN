@@ -51,7 +51,7 @@ public class ComponentKindsTests
         {
         }
 
-        public override void Read(ReadOnlySpan<Entity> entities, ReadOnlySpan<JsonElement> data)
+        public override void Read(ReadOnlySpan<Entity> entities, ReadOnlySpan<JsonElement> data, Straylight.Framework.Scenes.SceneContext context)
         {
         }
 

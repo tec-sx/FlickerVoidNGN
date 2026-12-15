@@ -63,6 +63,24 @@ public sealed class RandomStreams
         }
     }
 
+    internal int Count
+    {
+        get
+        {
+            return _count;
+        }
+    }
+
+    internal Tag GetStreamTag(int slot)
+    {
+        return _streamTags[slot];
+    }
+
+    internal ulong GetState(int slot)
+    {
+        return _streams[slot].State;
+    }
+
     // FNV-1a over the name's characters, mixed with the game's seed.
     private ulong SeedOf(Tag stream)
     {

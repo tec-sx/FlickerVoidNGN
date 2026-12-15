@@ -16,7 +16,7 @@ public class ComponentKindTests
         using JsonDocument document = JsonDocument.Parse("[{\"angle\":90,\"locked\":true},{\"angle\":-45}]");
         JsonElement[] data = new JsonElement[] { document.RootElement[0], document.RootElement[1] };
 
-        kind.Read(entities, data);
+        kind.Read(entities, data, null!);
 
         table.Count.Should().Be(2);
         table.Get(entities[0]).Angle.Should().Be(90);

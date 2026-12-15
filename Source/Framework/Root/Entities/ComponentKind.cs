@@ -1,11 +1,13 @@
 using System;
 using System.Text.Json;
+using Straylight.Framework.Saves;
+using Straylight.Framework.Scenes;
 
 namespace Straylight.Framework.Entities;
 
 /// <summary>
-/// What a table tells the Framework about itself, so that scenes and tools can handle a kind of component they know nothing else
-/// about: its name in scene files, its place in the reading order, and how to read, write and remove its rows.
+/// What a table tells the Framework about itself, so that scenes, saves and tools can handle a kind of component they know nothing
+/// else about: its name in scene files, its place in the reading order, and how to read, write, save and remove its rows.
 /// </summary>
 public abstract class ComponentKind
 {
@@ -21,8 +23,20 @@ public abstract class ComponentKind
         Order = order;
     }
 
-    /// <summary>A whole scene's rows of this kind at once: <paramref name="data"/>[i] is the row of <paramref name="entities"/>[i].</summary>
-    public abstract void Read(ReadOnlySpan<Entity> entities, ReadOnlySpan<JsonElement> data);
+    /// <summary>Whether saves keep this kind's rows; a kind whose rows never change while playing leaves it off.</summary>
+    public virtual bool IsSaved
+    {
+        get
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// A whole scene's rows of this kind at once: <paramref name="data"/>[i] is the row of <paramref name="entities"/>[i], and row
+    /// i is what the <paramref name="context"/> answers about.
+    /// </summary>
+    public abstract void Read(ReadOnlySpan<Entity> entities, ReadOnlySpan<JsonElement> data, SceneContext context);
 
     /// <summary>One row as its scene file writes it, for the editor and for templates.</summary>
     public abstract void Write(Entity entity, Utf8JsonWriter writer);
@@ -34,12 +48,26 @@ public abstract class ComponentKind
     /// <summary>At the frame's end, the rows of every entity destroyed in it; entities without a row are skipped.</summary>
     public abstract void RemoveDestroyed(ReadOnlySpan<Entity> destroyed);
 
-    /// <summary>Play began, or the entities were spawned while playing.</summary>
+    /// <summary>Play began, or the entities were loaded or spawned while playing; each has a row of this kind.</summary>
     public virtual void Activate(ReadOnlySpan<Entity> entities)
     {
     }
 
+    /// <summary>Play stopped; each entity has a row of this kind.</summary>
     public virtual void Deactivate(ReadOnlySpan<Entity> entities)
+    {
+    }
+
+    /// <summary>The state worth keeping of the rows of these entities (a scene's), each after its entity's file id.</summary>
+    public virtual void Save(ReadOnlySpan<Entity> entities, EntityNames names, SaveWriter writer)
+    {
+    }
+
+    /// <summary>
+    /// Lays what <see cref="Save"/> wrote over the rows of a scene loaded as authored, reading to the end of <paramref name="reader"/>;
+    /// <paramref name="entities"/> are the scene's, for rows the save no longer had.
+    /// </summary>
+    public virtual void Load(ReadOnlySpan<Entity> entities, EntityNames names, ref SaveReader reader)
     {
     }
 }

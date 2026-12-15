@@ -206,6 +206,24 @@ public sealed class TagTable
         return new ReadOnlySpan<Tag>(_grantTags, row * _grantStride, _grantTotal[row]);
     }
 
+    /// <summary>How many times the entity was given the tag itself and not yet had it taken back; 0 when it was not.</summary>
+    public int CountGrants(Entity entity, Tag tag)
+    {
+        int row = _map.GetRow(entity);
+        if (row < 0)
+        {
+            return 0;
+        }
+
+        int found = FindGrant(row, tag);
+        if (found < 0)
+        {
+            return 0;
+        }
+
+        return _grantCounts[found];
+    }
+
     /// <summary>The whole question against the entity's row at once, 512 or 256 bits at a time where the processor can.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool Matches(Entity entity, TagQuery query)

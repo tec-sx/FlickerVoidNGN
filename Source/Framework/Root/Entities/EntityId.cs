@@ -82,6 +82,12 @@ public readonly struct EntityId : IEquatable<EntityId>
         return Value.TryFormat(text, out written, "x16", CultureInfo.InvariantCulture);
     }
 
+    /// <summary>Sixteen hex digits, as files write it.</summary>
+    public override string ToString()
+    {
+        return Value.ToString("x16", CultureInfo.InvariantCulture);
+    }
+
     public static bool operator ==(EntityId left, EntityId right)
     {
         return left.Value == right.Value;

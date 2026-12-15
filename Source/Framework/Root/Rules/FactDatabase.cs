@@ -215,6 +215,56 @@ public sealed class FactDatabase
         return _factOf[slot];
     }
 
+    /// <summary>A new game: every game fact back to its declared start, every fact about an entity forgotten.</summary>
+    public void Reset()
+    {
+        for (int slot = 0; slot < _slotCount; slot++)
+        {
+            Set(_factOf[slot], _starts[slot]);
+        }
+
+        for (int index = 1; index < _subjects.Length; index++)
+        {
+            Dictionary<EntityId, FactValue>? table = _subjects[index];
+            if (table == null || table.Count == 0)
+            {
+                continue;
+            }
+
+            Tag fact = new Tag(index);
+            foreach (KeyValuePair<EntityId, FactValue> pair in table)
+            {
+                AddChange(new FactChange(fact, pair.Key, pair.Value, FactValue.None));
+            }
+
+            table.Clear();
+        }
+    }
+
+    internal FactValue GetStart(int slot)
+    {
+        return _starts[slot];
+    }
+
+    /// <summary>The facts about entities of the fact with this tag index, or null; for saves.</summary>
+    internal Dictionary<EntityId, FactValue>? GetSubjects(int index)
+    {
+        if (index >= _subjects.Length)
+        {
+            return null;
+        }
+
+        return _subjects[index];
+    }
+
+    internal int SubjectTableCount
+    {
+        get
+        {
+            return _subjects.Length;
+        }
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private int SlotOf(Tag fact)
     {
