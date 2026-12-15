@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json;
 using Straylight.Framework.Entities;
 
@@ -181,6 +183,7 @@ public sealed class SceneFile
         List<string> kindNames = new List<string>();
         List<List<int>> kindEntries = new List<List<int>>();
         List<List<JsonElement>> kindRows = new List<List<JsonElement>>();
+        List<byte[]> kindKeys = new List<byte[]>();
         Dictionary<string, int> kindPlaces = new Dictionary<string, int>(StringComparer.Ordinal);
         HashSet<EntityId> seen = new HashSet<EntityId>();
         int entry = 0;
@@ -191,7 +194,7 @@ public sealed class SceneFile
                 throw new InvalidDataException("Entity " + entry + " is not an object.");
             }
 
-            // One pass over the entry's keys: the entry's own are matched without making their names, a kind's name is made once.
+            // One pass over the entry's keys: the entry's own and the kinds already met are matched without making their names.
             foreach (JsonProperty property in element.EnumerateObject())
             {
                 JsonElement value = property.Value;
@@ -219,20 +222,30 @@ public sealed class SceneFile
                     continue;
                 }
 
-                string key = property.Name;
-                if (key.Length > 0 && key[0] == '$')
+                int place = FindKind(property, kindKeys);
+                if (place < 0)
                 {
-                    continue;
-                }
+                    ReadOnlySpan<byte> rawName = JsonMarshal.GetRawUtf8PropertyName(property);
+                    if (rawName.Length > 0 && rawName[0] == (byte)'$')
+                    {
+                        continue;
+                    }
 
-                int place;
-                if (!kindPlaces.TryGetValue(key, out place))
-                {
-                    place = kindNames.Count;
-                    kindPlaces.Add(key, place);
-                    kindNames.Add(key);
-                    kindEntries.Add(new List<int>());
-                    kindRows.Add(new List<JsonElement>());
+                    string key = property.Name;
+                    if (key.Length > 0 && key[0] == '$')
+                    {
+                        continue;
+                    }
+
+                    if (!kindPlaces.TryGetValue(key, out place))
+                    {
+                        place = kindNames.Count;
+                        kindPlaces.Add(key, place);
+                        kindNames.Add(key);
+                        kindKeys.Add(Encoding.UTF8.GetBytes(key));
+                        kindEntries.Add(new List<int>());
+                        kindRows.Add(new List<JsonElement>());
+                    }
                 }
 
                 kindEntries[place].Add(entry);
@@ -263,6 +276,19 @@ public sealed class SceneFile
         return new SceneFile(path, schema, ids, parents, names, templates, kinds);
     }
 
+    private static int FindKind(JsonProperty property, List<byte[]> kindKeys)
+    {
+        for (int k = 0; k < kindKeys.Count; k++)
+        {
+            if (property.NameEquals(kindKeys[k]))
+            {
+                return k;
+            }
+        }
+
+        return -1;
+    }
+
     private static EntityId ReadId(JsonElement value, string key, int entry)
     {
         if (value.ValueKind == JsonValueKind.Null)
@@ -271,12 +297,20 @@ public sealed class SceneFile
         }
 
         EntityId id;
-        if (value.ValueKind != JsonValueKind.String || !EntityId.TryParse(value.GetString(), out id))
+        ReadOnlySpan<byte> utf8;
+        if (SceneText.TryGetPlainString(value, out utf8))
         {
-            throw new InvalidDataException("Entity " + entry + "'s " + key + " is not an entity id (sixteen hex digits).");
+            if (EntityId.TryParse(utf8, out id))
+            {
+                return id;
+            }
+        }
+        else if (value.ValueKind == JsonValueKind.String && EntityId.TryParse(value.GetString(), out id))
+        {
+            return id;
         }
 
-        return id;
+        throw new InvalidDataException("Entity " + entry + "'s " + key + " is not an entity id (sixteen hex digits).");
     }
 
     private static string? ReadText(JsonElement value, string key, int entry)

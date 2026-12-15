@@ -34,6 +34,7 @@ public sealed class TagKind : ComponentKind
 
     public override void Read(ReadOnlySpan<Entity> entities, ReadOnlySpan<JsonElement> data, SceneContext context)
     {
+        Span<char> chars = stackalloc char[SceneText.MaxWordLength];
         for (int i = 0; i < entities.Length; i++)
         {
             JsonElement list = data[i];
@@ -45,14 +46,8 @@ public sealed class TagKind : ComponentKind
 
             foreach (JsonElement item in list.EnumerateArray())
             {
-                string? name = null;
-                if (item.ValueKind == JsonValueKind.String)
-                {
-                    name = item.GetString();
-                }
-
                 Tag tag;
-                if (name is null || !_tags.TryGet(name, out tag))
+                if (!TryFind(item, chars, out tag))
                 {
                     context.Problem(i, "the tag '" + item.ToString() + "' was not declared.");
                     continue;
@@ -61,6 +56,29 @@ public sealed class TagKind : ComponentKind
                 _table.Grant(entities[i], tag);
             }
         }
+    }
+
+    private bool TryFind(JsonElement item, Span<char> chars, out Tag tag)
+    {
+        int length = SceneText.CopyPlainString(item, chars);
+        if (length >= 0)
+        {
+            return _tags.TryGet(chars.Slice(0, length), out tag);
+        }
+
+        string? name = null;
+        if (item.ValueKind == JsonValueKind.String)
+        {
+            name = item.GetString();
+        }
+
+        if (name is null)
+        {
+            tag = Tag.None;
+            return false;
+        }
+
+        return _tags.TryGet(name, out tag);
     }
 
     public override void Write(Entity entity, Utf8JsonWriter writer)

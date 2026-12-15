@@ -52,6 +52,18 @@ public class EntityIdTests
     }
 
     [Fact]
+    public void ReadsUtf8TextAsCharactersAre()
+    {
+        EntityId.TryParse("4f2a9c01d3e85b77"u8, out EntityId id).Should().BeTrue();
+        EntityId.TryParse("4f2a9c01d3e85b7"u8, out EntityId tooShort).Should().BeFalse();
+        EntityId.TryParse("4f2a9c01d3e85bzz"u8, out EntityId notHex).Should().BeFalse();
+
+        id.Value.Should().Be(0x4f2a9c01d3e85b77UL);
+        tooShort.IsNone.Should().BeTrue();
+        notHex.IsNone.Should().BeTrue();
+    }
+
+    [Fact]
     public void APlacedPartGetsTheSameIdOnEveryRun()
     {
         EntityId placement = new EntityId(0x1111);

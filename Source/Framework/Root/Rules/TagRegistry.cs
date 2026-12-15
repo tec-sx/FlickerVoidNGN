@@ -14,6 +14,7 @@ public sealed class TagRegistry
 {
     private readonly ResourceManager? _resources;
     private readonly Dictionary<string, Tag> _byName = new Dictionary<string, Tag>(StringComparer.Ordinal);
+    private readonly Dictionary<string, Tag>.AlternateLookup<ReadOnlySpan<char>> _byChars;
     private string[] _names = new string[64];
     private int[] _parent = new int[64];
     private int _count = 1;
@@ -27,6 +28,7 @@ public sealed class TagRegistry
 
     public TagRegistry()
     {
+        _byChars = _byName.GetAlternateLookup<ReadOnlySpan<char>>();
         _names[0] = string.Empty;
     }
 
@@ -126,6 +128,12 @@ public sealed class TagRegistry
     public bool TryGet(string name, out Tag tag)
     {
         return _byName.TryGetValue(name, out tag);
+    }
+
+    /// <summary>The tag of a name held as characters, such as one copied out of a file, found without making a string.</summary>
+    public bool TryGet(ReadOnlySpan<char> name, out Tag tag)
+    {
+        return _byChars.TryGetValue(name, out tag);
     }
 
     public string GetName(Tag tag)

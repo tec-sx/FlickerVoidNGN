@@ -18,6 +18,20 @@ public class TagRegistryTests
     }
 
     [Fact]
+    public void FindsATagByItsNameInCharactersWithoutMakingText()
+    {
+        TagRegistry tags = new TagRegistry();
+        Tag drunk = tags.Declare("Status.Drunk");
+        ReadOnlySpan<char> name = "Status.Drunk.Very".AsSpan(0, 12);
+
+        tags.TryGet(name, out Tag found).Should().BeTrue();
+        tags.TryGet("Status.Sober".AsSpan(), out Tag missing).Should().BeFalse();
+
+        found.Should().Be(drunk);
+        missing.Should().Be(Tag.None);
+    }
+
+    [Fact]
     public void DeclaringAgainGivesTheSameTag()
     {
         TagRegistry tags = new TagRegistry();

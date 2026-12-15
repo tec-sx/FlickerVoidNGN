@@ -133,6 +133,23 @@ public class SceneManagerTests
     }
 
     [Fact]
+    public void ATagWrittenWithEscapesIsTheTagItNames()
+    {
+        const string escaped = """
+            { "entities": [ { "id": "00000000000000b1", "tags": ["Interactable\u002EDoor", "Interactable.Door"] } ] }
+            """;
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Escaped.fvscene", escaped);
+        SceneManager scenes = builder.Build();
+        Tag door = builder.Tags.Declare("Interactable.Door");
+
+        scenes.Load("Scenes/Escaped.fvscene");
+
+        builder.EntityTags.Has(builder.Find(0xb1), door).Should().BeTrue();
+        builder.EntityTags.Get(builder.Find(0xb1)).Length.Should().Be(1);
+        builder.CountWarnings("Interactable").Should().Be(0);
+    }
+
+    [Fact]
     public void APlacedTemplateGivesItsRootThePlacementsIdAndItsPartsCombinedIds()
     {
         using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder()

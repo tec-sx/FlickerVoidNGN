@@ -49,6 +49,25 @@ public class SceneFileTests
     }
 
     [Fact]
+    public void ReadsIdsAndKindsWrittenWithEscapes()
+    {
+        const string escaped = """
+            { "entities": [
+              { "id": "00000000000000\u0061\u0031", "\u0064oorSwing": { "angle": 1 } },
+              { "id": "00000000000000a2", "parent": "\u0030\u0030000000000000a1", "doorSwing": { "angle": 2 } }
+            ] }
+            """;
+
+        SceneFile file = Read(escaped);
+
+        file.Ids.ToArray().Should().Equal(new EntityId(0xa1), new EntityId(0xa2));
+        file.Parents.ToArray().Should().Equal(EntityId.None, new EntityId(0xa1));
+        file.Kinds.Length.Should().Be(1);
+        file.Kinds[0].Kind.Should().Be("doorSwing");
+        file.Kinds[0].Entities.Should().Equal(0, 1);
+    }
+
+    [Fact]
     public void AnEntryWithoutAnIdIsAnError()
     {
         Action read = () => Read("""{ "entities": [ { "name": "Lost" } ] }""");

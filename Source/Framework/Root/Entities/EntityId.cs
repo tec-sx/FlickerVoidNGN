@@ -51,6 +51,19 @@ public readonly struct EntityId : IEquatable<EntityId>
         return false;
     }
 
+    /// <summary>The same as reading characters, from UTF-8 text such as a file's, without making a string.</summary>
+    public static bool TryParse(ReadOnlySpan<byte> utf8, out EntityId id)
+    {
+        if (utf8.Length == TextLength && ulong.TryParse(utf8, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out ulong value))
+        {
+            id = new EntityId(value);
+            return true;
+        }
+
+        id = None;
+        return false;
+    }
+
     /// <summary>
     /// The id of a part inside a placed template: this id, the placement's, mixed with the part's local one. The same pair gives the
     /// same id on every run, and the result is never <see cref="None"/>.
