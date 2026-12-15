@@ -5,6 +5,9 @@ public enum PixelFormat
 {
     None = 0,
     Rgba32Float = 2,
+
+    /// <summary>32-bit float depth and an 8-bit stencil, where a GPU has no 24-bit depth (AMD's).</summary>
+    Depth32FloatStencil8 = 20,
     Rgba16Float = 10,
     Rg11B10Float = 26,
     Rgba8UNorm = 28,

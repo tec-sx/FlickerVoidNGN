@@ -49,6 +49,12 @@ public sealed unsafe class GraphicsDevice : IDisposable
     /// <summary>What it can do beyond what every Vulkan 1.3 GPU does.</summary>
     public readonly GraphicsFeatures Features;
 
+    /// <summary>
+    /// The format with depth and a stencil the GPU draws into: <see cref="PixelFormat.Depth24UNormStencil8"/> where it has it, else
+    /// <see cref="PixelFormat.Depth32FloatStencil8"/> (AMD's GPUs keep no 24-bit depth).
+    /// </summary>
+    public readonly PixelFormat StencilFormat;
+
     internal readonly Vk Vk;
     internal readonly Instance Instance;
     internal readonly PhysicalDevice PhysicalDevice;
@@ -127,6 +133,7 @@ public sealed unsafe class GraphicsDevice : IDisposable
         Vk.GetPhysicalDeviceProperties(PhysicalDevice, out PhysicalDeviceProperties properties);
         AdapterName = SilkMarshal.PtrToString((nint)properties.DeviceName) ?? "Vulkan device";
         Vk.GetPhysicalDeviceMemoryProperties(PhysicalDevice, out _memoryProperties);
+        StencilFormat = ChooseStencilFormat(PhysicalDevice);
         uint timestampBits = GetTimestampBits(PhysicalDevice, QueueFamily);
         if (timestampBits > 0 && properties.Limits.TimestampPeriod > 0)
         {
@@ -469,6 +476,12 @@ public sealed unsafe class GraphicsDevice : IDisposable
     internal void ReleaseLater(ReleaseKind kind, ulong handle)
     {
         _releases.Add(_submitted, kind, handle);
+    }
+
+    /// <summary>Lets go of the object or slot once the GPU has also finished the next submission, which commands being recorded now may use.</summary>
+    internal void ReleaseAfterNext(ReleaseKind kind, ulong handle)
+    {
+        _releases.Add(_submitted + 1, kind, handle);
     }
 
     /// <summary>
@@ -1114,6 +1127,17 @@ public sealed unsafe class GraphicsDevice : IDisposable
         }
     }
 
+    private PixelFormat ChooseStencilFormat(PhysicalDevice device)
+    {
+        Vk.GetPhysicalDeviceFormatProperties(device, Format.D24UnormS8Uint, out FormatProperties properties);
+        if ((properties.OptimalTilingFeatures & FormatFeatureFlags.DepthStencilAttachmentBit) != 0)
+        {
+            return PixelFormat.Depth24UNormStencil8;
+        }
+
+        return PixelFormat.Depth32FloatStencil8;
+    }
+
     private void Release(in PendingRelease release)
     {
         ulong handle = release.Handle;
@@ -1157,6 +1181,12 @@ public sealed unsafe class GraphicsDevice : IDisposable
                 break;
             case ReleaseKind.AccelerationStructureSlot:
                 Bindless.AccelerationStructures!.Free((int)handle);
+                break;
+            case ReleaseKind.RenderPass:
+                Vk.DestroyRenderPass(Handle, new RenderPass(handle), null);
+                break;
+            case ReleaseKind.Framebuffer:
+                Vk.DestroyFramebuffer(Handle, new Framebuffer(handle), null);
                 break;
         }
     }

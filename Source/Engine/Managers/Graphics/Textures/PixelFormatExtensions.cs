@@ -70,12 +70,18 @@ public static class PixelFormatExtensions
 
     public static bool IsDepth(this PixelFormat format)
     {
-        return format == PixelFormat.Depth32Float || format == PixelFormat.Depth24UNormStencil8 || format == PixelFormat.Depth16UNorm;
+        return format == PixelFormat.Depth32Float || format == PixelFormat.Depth16UNorm || format.HasStencil();
     }
 
     public static bool HasStencil(this PixelFormat format)
     {
-        return format == PixelFormat.Depth24UNormStencil8;
+        return format == PixelFormat.Depth24UNormStencil8 || format == PixelFormat.Depth32FloatStencil8;
+    }
+
+    /// <summary>Whether the format stores display colours, which the GPU makes linear as it reads them and back as it writes them.</summary>
+    public static bool IsSrgb(this PixelFormat format)
+    {
+        return format == PixelFormat.Rgba8UNormSrgb || format == PixelFormat.Bgra8UNormSrgb || format == PixelFormat.Bc7UNormSrgb;
     }
 
     /// <summary>Bytes per row in a buffer-texture copy, padded to <see cref="GraphicsLimits.TextureRowPitchAlignment"/>.</summary>
