@@ -101,6 +101,10 @@ public sealed class PhysicsManager : IDisposable
     private int _step = 1;
     private int _frame = 1;
     private int _added;
+    private Bounds[] _surfaceChanges = new Bounds[64];
+    private int _surfaceChangeCount;
+    private Bounds[] _pendingSurfaces = new Bounds[64];
+    private int _pendingSurfaceCount;
     private bool _warned;
     private PhysicsStatistics _statistics;
     private bool _disposed;
@@ -166,6 +170,19 @@ public sealed class PhysicsManager : IDisposable
         get
         {
             return new ReadOnlySpan<ContactEvent>(_contacts, 0, _contactCount);
+        }
+    }
+
+    /// <summary>
+    /// Where the ground and walls changed: the boxes round the surfaces added, removed or put somewhere since the last
+    /// <see cref="Step"/>, and round each that moved in it, before and after. A surface is a body that is an obstacle and not on the
+    /// Character layer; paths are built over the surfaces.
+    /// </summary>
+    public ReadOnlySpan<Bounds> SurfaceChanges
+    {
+        get
+        {
+            return new ReadOnlySpan<Bounds>(_surfaceChanges, 0, _surfaceChangeCount);
         }
     }
 
@@ -267,6 +284,10 @@ public sealed class PhysicsManager : IDisposable
         _dozing[index] = 0;
         _checked[index] = 0;
         _added++;
+        if (IsSurface(row))
+        {
+            AddPendingSurface(BoundsAt(row, position, rotation));
+        }
     }
 
     /// <summary>Takes the body away, and the joints on it; an entity without a body is skipped.</summary>
@@ -279,6 +300,11 @@ public sealed class PhysicsManager : IDisposable
         }
 
         Joints.RemoveOf(entity);
+        if (IsSurface(row))
+        {
+            AddPendingSurface(BoundsAt(row, _table.Positions[row], _table.Rotations[row]));
+        }
+
         Jolt.BodyID id = new Jolt.BodyID(_table.Ids[row]);
         uint index = id.ID & BodyIndexMask;
         if (_dozing[index] > 0)
@@ -580,6 +606,7 @@ public sealed class PhysicsManager : IDisposable
     {
         long start = TimeManager.GetTimestamp();
         _contactCount = 0;
+        PublishSurfaces();
         Triggers.BeginFrame();
         _frame++;
         _movedCount = 0;
@@ -714,6 +741,12 @@ public sealed class PhysicsManager : IDisposable
 
     private void Place(int row, Vector3 position, Quaternion rotation)
     {
+        if (IsSurface(row))
+        {
+            AddPendingSurface(BoundsAt(row, _table.Positions[row], _table.Rotations[row]));
+            AddPendingSurface(BoundsAt(row, position, rotation));
+        }
+
         Jolt.BodyID id = new Jolt.BodyID(_table.Ids[row]);
         Jolt.Activation activation = Jolt.Activation.Activate;
         if (_table.Kinds[row] == BodyKindType.Static)
@@ -727,6 +760,77 @@ public sealed class PhysicsManager : IDisposable
         _table.Positions[row] = position;
         _table.Rotations[row] = rotation;
         _table.HasTarget[row] = false;
+    }
+
+    /// <summary>
+    /// Adds the triangles of every surface whose box meets <paramref name="area"/>, where it stands: what paths are built over.
+    /// </summary>
+    public void GetSurfaces(in Bounds area, TriangleList into)
+    {
+        for (int row = 0; row < _table.Count; row++)
+        {
+            if (!IsSurface(row))
+            {
+                continue;
+            }
+
+            Bounds box = BoundsAt(row, _table.Positions[row], _table.Rotations[row]);
+            if (!box.Intersects(area))
+            {
+                continue;
+            }
+
+            Matrix4x4 world = Matrix4x4.CreateFromQuaternion(_table.Rotations[row]);
+            world.Translation = _table.Positions[row];
+            Shapes.WriteTriangles(_table.Shapes[row], in world, into);
+        }
+    }
+
+    private bool IsSurface(int row)
+    {
+        return _table.Obstacles[row] && _table.Layers[row] != PhysicsLayerType.Character;
+    }
+
+    private Bounds BoundsAt(int row, Vector3 position, Quaternion rotation)
+    {
+        Bounds local = Shapes.GetBounds(_table.Shapes[row]);
+        Matrix4x4 world = Matrix4x4.CreateFromQuaternion(rotation);
+        world.Translation = position;
+        return local.Transform(in world);
+    }
+
+    private void AddPendingSurface(Bounds box)
+    {
+        if (_pendingSurfaceCount == _pendingSurfaces.Length)
+        {
+            Array.Resize(ref _pendingSurfaces, _pendingSurfaces.Length * 2);
+        }
+
+        _pendingSurfaces[_pendingSurfaceCount] = box;
+        _pendingSurfaceCount++;
+    }
+
+    private void AddSurfaceChange(Bounds box)
+    {
+        if (_surfaceChangeCount == _surfaceChanges.Length)
+        {
+            Array.Resize(ref _surfaceChanges, _surfaceChanges.Length * 2);
+        }
+
+        _surfaceChanges[_surfaceChangeCount] = box;
+        _surfaceChangeCount++;
+    }
+
+    // What changed between two steps is told at the next; what moves in a step is added to it as it is read.
+    private void PublishSurfaces()
+    {
+        _surfaceChangeCount = 0;
+        for (int i = 0; i < _pendingSurfaceCount; i++)
+        {
+            AddSurfaceChange(_pendingSurfaces[i]);
+        }
+
+        _pendingSurfaceCount = 0;
     }
 
     // One fixed step; true when it ran on the workers.
@@ -827,6 +931,12 @@ public sealed class PhysicsManager : IDisposable
         _table.Positions[row] = position;
         _table.Rotations[row] = rotation;
         _table.ReadSteps[row] = _step;
+        if (IsSurface(row))
+        {
+            AddSurfaceChange(BoundsAt(row, _table.PreviousPositions[row], _table.PreviousRotations[row]));
+            AddSurfaceChange(BoundsAt(row, position, rotation));
+        }
+
         if (_table.MovedFrames[row] == _frame)
         {
             return;

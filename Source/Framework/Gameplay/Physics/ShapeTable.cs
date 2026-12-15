@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Straylight.Engine.Services.Common;
+using Straylight.Engine.Services.SLMath;
 using Straylight.Framework.Entities;
 using Jolt = JoltPhysicsSharp;
 
@@ -9,17 +10,26 @@ namespace Straylight.Framework.Gameplay.Physics;
 
 /// <summary>
 /// The collision shapes, shared between bodies: a hundred crates of one size are one shape. Releasing a shape forgets it; the bodies
-/// made with it keep it until they are removed, as Jolt counts who holds a shape.
+/// made with it keep it until they are removed, as Jolt counts who holds a shape. Each shape also keeps its bounds and the triangles
+/// that stand for it when the ground is built for paths: a box its faces, a sphere and a capsule an eight-sided column round them,
+/// a hull the box round its points, triangles and compounds their own.
 /// </summary>
 public sealed class ShapeTable : IDisposable
 {
     private const float ConvexRadius = 0.05f;
+    private const int ColumnSides = 8;
+
+    // An eight-sided column round a circle: its corners lie this far out for its sides to touch the circle.
+    private static readonly float ColumnReach = 1 / MathF.Cos(MathF.PI / ColumnSides);
 
     private readonly HandleMap _map;
     private Jolt.Shape?[] _shapes;
     private Jolt.BodyCreationSettings?[] _settings;
     private ShapeKindType[] _kinds;
     private Vector3[] _sizes;
+    private Bounds[] _bounds;
+    private Vector3[]?[] _points;
+    private int[]?[] _indices;
     private readonly List<Jolt.Shape> _released = new List<Jolt.Shape>();
 
     internal ShapeTable()
@@ -29,6 +39,9 @@ public sealed class ShapeTable : IDisposable
         _settings = new Jolt.BodyCreationSettings?[_map.Capacity];
         _kinds = new ShapeKindType[_map.Capacity];
         _sizes = new Vector3[_map.Capacity];
+        _bounds = new Bounds[_map.Capacity];
+        _points = new Vector3[]?[_map.Capacity];
+        _indices = new int[]?[_map.Capacity];
     }
 
     public int Count
@@ -50,7 +63,7 @@ public sealed class ShapeTable : IDisposable
 
         float radius = MathF.Min(ConvexRadius, smallest);
         Jolt.BoxShape shape = new Jolt.BoxShape(halfSize, radius);
-        return Keep(shape, ShapeKindType.Box, halfSize);
+        return Keep(shape, ShapeKindType.Box, halfSize, new Bounds(-halfSize, halfSize), null, null);
     }
 
     public ShapeHandle AddSphere(float radius)
@@ -61,7 +74,8 @@ public sealed class ShapeTable : IDisposable
         }
 
         Jolt.SphereShape shape = new Jolt.SphereShape(radius);
-        return Keep(shape, ShapeKindType.Sphere, new Vector3(radius, 0, 0));
+        Vector3 reach = new Vector3(radius);
+        return Keep(shape, ShapeKindType.Sphere, new Vector3(radius, 0, 0), new Bounds(-reach, reach), null, null);
     }
 
     /// <summary>An upright capsule <paramref name="height"/> tall from end to end, about the body's place; one no taller than its width is a sphere.</summary>
@@ -76,11 +90,13 @@ public sealed class ShapeTable : IDisposable
         if (halfCylinder <= 0)
         {
             Jolt.SphereShape sphere = new Jolt.SphereShape(radius);
-            return Keep(sphere, ShapeKindType.Sphere, new Vector3(radius, 0, 0));
+            Vector3 ball = new Vector3(radius);
+            return Keep(sphere, ShapeKindType.Sphere, new Vector3(radius, 0, 0), new Bounds(-ball, ball), null, null);
         }
 
         Jolt.CapsuleShape shape = new Jolt.CapsuleShape(halfCylinder, radius);
-        return Keep(shape, ShapeKindType.Capsule, new Vector3(radius, height, 0));
+        Vector3 reach = new Vector3(radius, height * 0.5f, radius);
+        return Keep(shape, ShapeKindType.Capsule, new Vector3(radius, height, 0), new Bounds(-reach, reach), null, null);
     }
 
     /// <summary>The smallest convex shape holding the points.</summary>
@@ -95,7 +111,7 @@ public sealed class ShapeTable : IDisposable
         try
         {
             Jolt.Shape shape = settings.Create();
-            return Keep(shape, ShapeKindType.Hull, Vector3.Zero);
+            return Keep(shape, ShapeKindType.Hull, Vector3.Zero, BoundsOf(points), null, null);
         }
         finally
         {
@@ -130,7 +146,8 @@ public sealed class ShapeTable : IDisposable
         try
         {
             Jolt.Shape shape = settings.Create();
-            return Keep(shape, ShapeKindType.Triangles, Vector3.Zero);
+            int[] kept = indices.ToArray();
+            return Keep(shape, ShapeKindType.Triangles, Vector3.Zero, BoundsOf(vertices), vertices, kept);
         }
         finally
         {
@@ -158,7 +175,22 @@ public sealed class ShapeTable : IDisposable
             }
 
             Jolt.Shape shape = settings.Create();
-            return Keep(shape, ShapeKindType.Compound, Vector3.Zero);
+            TriangleList parts = new TriangleList();
+            for (int i = 0; i < shapes.Length; i++)
+            {
+                Matrix4x4 place = Matrix4x4.CreateFromQuaternion(places[i].Rotation);
+                place.Translation = places[i].Position;
+                WriteTriangles(shapes[i], in place, parts);
+            }
+
+            Vector3[] points = new Vector3[parts.PointCount];
+            for (int i = 0; i < points.Length; i++)
+            {
+                points[i] = parts.GetPoint(i);
+            }
+
+            int[] kept = parts.Indices.AsSpan(0, parts.IndexCount).ToArray();
+            return Keep(shape, ShapeKindType.Compound, Vector3.Zero, BoundsOf(points), points, kept);
         }
         finally
         {
@@ -182,6 +214,36 @@ public sealed class ShapeTable : IDisposable
         return _sizes[SlotOf(shape)];
     }
 
+    /// <summary>The box round the shape about the body's place.</summary>
+    public Bounds GetBounds(ShapeHandle shape)
+    {
+        return _bounds[SlotOf(shape)];
+    }
+
+    /// <summary>
+    /// Adds the triangles that stand for the shape when the ground is built, placed by <paramref name="world"/>: a box's faces, an
+    /// eight-sided column round a sphere or a capsule, the box round a hull's points, a mesh's or a compound's own triangles.
+    /// </summary>
+    public void WriteTriangles(ShapeHandle shape, in Matrix4x4 world, TriangleList into)
+    {
+        int slot = SlotOf(shape);
+        Bounds bounds = _bounds[slot];
+        switch (_kinds[slot])
+        {
+            case ShapeKindType.Box:
+            case ShapeKindType.Hull:
+                WriteBox(bounds, in world, into);
+                break;
+            case ShapeKindType.Sphere:
+            case ShapeKindType.Capsule:
+                WriteColumn(bounds.Max.X, bounds.Min.Y, bounds.Max.Y, in world, into);
+                break;
+            default:
+                WriteMesh(_points[slot]!, _indices[slot]!, in world, into);
+                break;
+        }
+    }
+
     /// <summary>Forgets the shape; the bodies made with it keep it.</summary>
     public void Release(ShapeHandle shape)
     {
@@ -198,8 +260,13 @@ public sealed class ShapeTable : IDisposable
         _settings[gap] = _settings[moved];
         _kinds[gap] = _kinds[moved];
         _sizes[gap] = _sizes[moved];
+        _bounds[gap] = _bounds[moved];
+        _points[gap] = _points[moved];
+        _indices[gap] = _indices[moved];
         _shapes[moved] = null;
         _settings[moved] = null;
+        _points[moved] = null;
+        _indices[moved] = null;
         settings?.Dispose();
         if (kept is not null)
         {
@@ -264,7 +331,7 @@ public sealed class ShapeTable : IDisposable
         return slot;
     }
 
-    private ShapeHandle Keep(Jolt.Shape shape, ShapeKindType kind, Vector3 size)
+    private ShapeHandle Keep(Jolt.Shape shape, ShapeKindType kind, Vector3 size, Bounds bounds, Vector3[]? points, int[]? indices)
     {
         Handle handle = _map.Add();
         if (_shapes.Length < _map.Capacity)
@@ -273,6 +340,9 @@ public sealed class ShapeTable : IDisposable
             Array.Resize(ref _settings, _map.Capacity);
             Array.Resize(ref _kinds, _map.Capacity);
             Array.Resize(ref _sizes, _map.Capacity);
+            Array.Resize(ref _bounds, _map.Capacity);
+            Array.Resize(ref _points, _map.Capacity);
+            Array.Resize(ref _indices, _map.Capacity);
         }
 
         int slot = _map.Count - 1;
@@ -280,6 +350,117 @@ public sealed class ShapeTable : IDisposable
         _settings[slot] = null;
         _kinds[slot] = kind;
         _sizes[slot] = size;
+        _bounds[slot] = bounds;
+        _points[slot] = points;
+        _indices[slot] = indices;
         return new ShapeHandle(handle);
+    }
+
+    private static Bounds BoundsOf(ReadOnlySpan<Vector3> points)
+    {
+        Vector3 min = new Vector3(float.MaxValue);
+        Vector3 max = new Vector3(float.MinValue);
+        for (int i = 0; i < points.Length; i++)
+        {
+            min = Vector3.Min(min, points[i]);
+            max = Vector3.Max(max, points[i]);
+        }
+
+        return new Bounds(min, max);
+    }
+
+    // Corner i has +x when bit 0 is set, +y with bit 1, +z with bit 2; each face goes round counter-clockwise seen from outside.
+    private static void WriteBox(in Bounds box, in Matrix4x4 world, TriangleList into)
+    {
+        int first = into.PointCount;
+        for (int corner = 0; corner < 8; corner++)
+        {
+            float x = box.Min.X;
+            float y = box.Min.Y;
+            float z = box.Min.Z;
+            if ((corner & 1) != 0)
+            {
+                x = box.Max.X;
+            }
+
+            if ((corner & 2) != 0)
+            {
+                y = box.Max.Y;
+            }
+
+            if ((corner & 4) != 0)
+            {
+                z = box.Max.Z;
+            }
+
+            Vector3 placed = Vector3.Transform(new Vector3(x, y, z), world);
+            into.AddPoint(placed);
+        }
+
+        AddQuad(into, first, 2, 6, 7, 3);
+        AddQuad(into, first, 0, 1, 5, 4);
+        AddQuad(into, first, 1, 3, 7, 5);
+        AddQuad(into, first, 0, 4, 6, 2);
+        AddQuad(into, first, 4, 5, 7, 6);
+        AddQuad(into, first, 0, 2, 3, 1);
+    }
+
+    private static void AddQuad(TriangleList into, int first, int a, int b, int c, int d)
+    {
+        into.AddTriangle(first + a, first + b, first + c);
+        into.AddTriangle(first + a, first + c, first + d);
+    }
+
+    // Points 0 and 1 are the bottom's and the top's middles; then the bottom ring, then the top ring.
+    private static void WriteColumn(float radius, float bottom, float top, in Matrix4x4 world, TriangleList into)
+    {
+        int first = into.PointCount;
+        float reach = radius * ColumnReach;
+        Vector3 low = Vector3.Transform(new Vector3(0, bottom, 0), world);
+        Vector3 high = Vector3.Transform(new Vector3(0, top, 0), world);
+        into.AddPoint(low);
+        into.AddPoint(high);
+        for (int ring = 0; ring < 2; ring++)
+        {
+            float y = bottom;
+            if (ring == 1)
+            {
+                y = top;
+            }
+
+            for (int side = 0; side < ColumnSides; side++)
+            {
+                float angle = side * MathF.Tau / ColumnSides;
+                Vector3 local = new Vector3(MathF.Cos(angle) * reach, y, MathF.Sin(angle) * reach);
+                Vector3 placed = Vector3.Transform(local, world);
+                into.AddPoint(placed);
+            }
+        }
+
+        int bottomRing = first + 2;
+        int topRing = bottomRing + ColumnSides;
+        for (int side = 0; side < ColumnSides; side++)
+        {
+            int next = (side + 1) % ColumnSides;
+            into.AddTriangle(first, bottomRing + side, bottomRing + next);
+            into.AddTriangle(first + 1, topRing + next, topRing + side);
+            into.AddTriangle(bottomRing + side, topRing + side, topRing + next);
+            into.AddTriangle(bottomRing + side, topRing + next, bottomRing + next);
+        }
+    }
+
+    private static void WriteMesh(Vector3[] points, int[] indices, in Matrix4x4 world, TriangleList into)
+    {
+        int first = into.PointCount;
+        for (int i = 0; i < points.Length; i++)
+        {
+            Vector3 placed = Vector3.Transform(points[i], world);
+            into.AddPoint(placed);
+        }
+
+        for (int i = 0; i < indices.Length; i += 3)
+        {
+            into.AddTriangle(first + indices[i], first + indices[i + 1], first + indices[i + 2]);
+        }
     }
 }
