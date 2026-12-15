@@ -1,0 +1,224 @@
+using System;
+using System.Numerics;
+using Straylight.Engine.Managers.Graphics.Cameras;
+using Straylight.Framework.Entities;
+using Straylight.Framework.Presentation.Direction.Cameras;
+using Straylight.Framework.Presentation.Direction.Moods;
+
+namespace Straylight.Framework.Presentation.Direction.Tests;
+
+public sealed class DirectionManagerTests : IDisposable
+{
+    private const string Yard = """
+        {
+          "entities": [
+            { "id": "00000000000000a1", "name": "Keeper", "transform": { "position": [0, 0, 0] } },
+            { "id": "00000000000000c1", "name": "Wide", "transform": { "position": [0, 5, 10] }, "camera": { "lens": "Cameras/Wide.sllens" },
+              "follow": { "target": "00000000000000a1", "offset": [0, 5, 10], "look": "target" } },
+            { "id": "00000000000000c2", "name": "Close", "transform": { "position": [0, 2, 3] }, "camera": { "lens": "Cameras/Close.sllens" },
+              "boom": { "target": "00000000000000a1" } },
+            { "id": "00000000000000b1", "name": "Track", "transform": { "position": [0, 0, 0] }, "rail": { "points": [[0, 0, 0], [5, 0, 0]] } },
+            { "id": "00000000000000c3", "name": "Dolly", "transform": { "position": [0, 0, 0] }, "cameraRail": { "rail": "00000000000000b1" } }
+          ]
+        }
+        """;
+
+    private const string Slide = """
+        { "tracks": [ { "target": "Track.Position.X",
+            "value": { "keys": [ { "time": 0, "value": 0, "ease": "linear" }, { "time": 1, "value": 10, "ease": "linear" } ] } } ] }
+        """;
+
+    private readonly DirectionManagerTestsBuilder _builder = new DirectionManagerTestsBuilder();
+
+    public void Dispose()
+    {
+        _builder.Dispose();
+    }
+
+    [Fact]
+    public void AGameWithoutPresentationHasNoDirectionAndReadsItsKindsAndEffectsQuietly()
+    {
+        _builder.WithScene(Yard).WithoutPresentation().Build();
+
+        _builder.Apply("{ \"type\": \"shakeCamera\", \"strength\": 1 }", Entity.None, Entity.None);
+        _builder.Apply("{ \"type\": \"punchCamera\" }", Entity.None, Entity.None);
+        _builder.Apply("{ \"type\": \"playSequence\", \"sequence\": \"Sequences/Slide.slsequence\" }", Entity.None, Entity.None);
+        _builder.Run();
+
+        _builder.Game.Direction.Should().BeNull();
+        _builder.CountWarnings().Should().Be(0, _builder.LogText());
+    }
+
+    [Fact]
+    public void TheShownCamerasLensFinishesTheMoodAndChangesWithTheCameraShown()
+    {
+        _builder.WithScene(Yard)
+            .WithFile("Cameras/Wide.sllens", "{ \"bloom\": 0.5 }")
+            .WithFile("Cameras/Close.sllens", "{ \"bloom\": 0.9, \"exposure\": 2 }")
+            .Build();
+        DirectionManager direction = _builder.Direction;
+        float bloom = direction.Mood.Current.Bloom;
+
+        direction.Show(_builder.Find("00000000000000c1"));
+        _builder.Run();
+        float wide = direction.Mood.Current.Bloom;
+        direction.Show(_builder.Find("00000000000000c2"));
+        _builder.Run();
+        float close = direction.Mood.Current.Bloom;
+        direction.Show(Entity.None);
+        _builder.Run();
+
+        wide.Should().Be(0.5f);
+        close.Should().Be(0.9f);
+        direction.Mood.Current.Bloom.Should().Be(bloom);
+        direction.Shown.IsNone.Should().BeTrue();
+        _builder.LogText().Should().Contain("exposure").And.Contain("world's light", "a lens names only the lens's values");
+    }
+
+    [Fact]
+    public void EffectsShakeAndPunchTheShownCameraOrTheOneNamed()
+    {
+        _builder.WithScene(Yard).Build();
+        DirectionManager direction = _builder.Direction;
+        Entity wide = _builder.Find("00000000000000c1");
+        Entity close = _builder.Find("00000000000000c2");
+        direction.Show(wide);
+
+        _builder.Apply("{ \"type\": \"shakeCamera\", \"strength\": 0.8, \"seconds\": 1 }", Entity.None, Entity.None);
+        _builder.Apply("{ \"type\": \"shakeCamera\", \"camera\": \"00000000000000c2\" }", Entity.None, Entity.None);
+        _builder.Apply("{ \"type\": \"punchCamera\", \"amount\": 0.5 }", Entity.None, Entity.None);
+        _builder.Run(0.06f);
+
+        direction.Cameras.GetShake(wide).Should().BeGreaterThan(0.65f);
+        direction.Cameras.GetShake(close).Should().BeGreaterThan(0.35f, "half a second at a half, by default");
+        direction.Cameras.GetShownProjection(wide).FieldOfView.Should().BeLessThan(40);
+    }
+
+    [Fact]
+    public void PlaySequencePlaysOnItsTargetAndWithoutItsFileIsAProblemOfTheFileItIsIn()
+    {
+        _builder.WithFile("Sequences/Slide.slsequence", Slide).Build();
+        Entity gate = _builder.AddEntity(Vector3.Zero);
+
+        _builder.Apply("{ \"type\": \"playSequence\", \"sequence\": \"Sequences/Slide.slsequence\" }", Entity.None, gate);
+        _builder.Run(0.5f);
+        Action reading = () => _builder.ReadEffect("{ \"type\": \"playSequence\" }");
+
+        _builder.Game.Transforms.GetLocal(gate).Position.X.Should().BeApproximately(5, 1e-3f);
+        reading.Should().Throw<Exception>().WithMessage("*sequence*");
+    }
+
+    [Fact]
+    public void DirectionRunsAfterTheTransformsAndTheMoodIsBuiltLast()
+    {
+        _builder.Build();
+
+        _builder.Run();
+
+        FrameProfile profile = _builder.Game.Frame.Profile;
+        int transforms = -1;
+        int direction = -1;
+        int mood = -1;
+        for (int i = 0; i < profile.Count; i++)
+        {
+            string name = profile.GetName(i);
+            if (name == "Transforms")
+            {
+                transforms = i;
+            }
+            else if (name == "Direction")
+            {
+                direction = i;
+            }
+            else if (name == "Mood")
+            {
+                mood = i;
+            }
+        }
+
+        transforms.Should().BeGreaterThan(-1);
+        direction.Should().Be(transforms + 1);
+        mood.Should().Be(profile.Count - 1, "with no graphics nothing comes after it");
+    }
+
+    [Fact]
+    public void StatisticsCountTheToolsAndWhatTheyDid()
+    {
+        _builder.WithScene(Yard).WithFile("Sequences/Slide.slsequence", Slide).Build();
+        _builder.Direction.Sequences.Play(_builder.Direction.Library.FindSequence("Sequences/Slide.slsequence")!, _builder.Find("00000000000000a1"));
+
+        _builder.Run();
+        DirectionStatistics statistics = default;
+        _builder.Direction.GetStatistics(ref statistics);
+
+        statistics.Cameras.Should().Be(2);
+        statistics.Follows.Should().Be(1);
+        statistics.Booms.Should().Be(1);
+        statistics.Riders.Should().Be(1);
+        statistics.Sequences.Should().Be(1);
+        statistics.Casts.Should().Be(1, "the boom casts its ball once a frame");
+        statistics.MoodBuilds.Should().BeGreaterThan(0);
+    }
+
+    [Fact]
+    public void TheCameraShownIsFoundAgainWhenALoadLaysItsSceneBack()
+    {
+        _builder.WithScene(Yard).WithFile("Cameras/Close.sllens", "{ \"bloom\": 0.9 }").Build();
+        Entity before = _builder.Find("00000000000000c2");
+        _builder.Direction.Show(before);
+        _builder.Run();
+
+        _builder.Save();
+        _builder.Load();
+        _builder.Run();
+
+        Entity after = _builder.Find("00000000000000c2");
+        after.Should().NotBe(before, "the load made the scene's entities anew");
+        _builder.Direction.Shown.Should().Be(after);
+        _builder.Direction.Mood.Current.Bloom.Should().Be(0.9f);
+    }
+
+    [Fact]
+    public void ADestroyedCameraLeavesEveryTableAndIsShownNoMore()
+    {
+        _builder.WithScene(Yard).Build();
+        Entity close = _builder.Find("00000000000000c2");
+        _builder.Direction.Show(close);
+
+        _builder.Game.Entities.Destroy(close);
+        _builder.Run();
+
+        _builder.Direction.Cameras.Has(close).Should().BeFalse();
+        _builder.Direction.Booms.Has(close).Should().BeFalse();
+        _builder.Direction.Shown.IsNone.Should().BeTrue();
+    }
+
+    [Fact]
+    public void AViewShowsItsCamerasPoseAndACutWhenItsCameraChanges()
+    {
+        _builder.WithScene(Yard).WithGraphics().Build();
+        DirectionManager direction = _builder.Direction;
+        Entity wide = _builder.Find("00000000000000c1");
+        Entity close = _builder.Find("00000000000000c2");
+
+        direction.Show(wide);
+        _builder.Run();
+        CameraSetup shown = _builder.Game.Graphics!.MainView.Camera;
+        long cuts = Cuts();
+        direction.Show(close);
+        _builder.Run();
+
+        shown.Position.Should().Be(direction.Cameras.GetShownPosition(wide));
+        shown.Projection.FieldOfView.Should().Be(50);
+        _builder.Game.Graphics.MainView.Camera.Position.Should().Be(direction.Cameras.GetShownPosition(close));
+        Cuts().Should().Be(cuts + 1);
+        _builder.Game.Graphics.MainView.Mood.Should().BeSameAs(direction.Mood.Current);
+    }
+
+    private long Cuts()
+    {
+        DirectionStatistics statistics = default;
+        _builder.Direction.GetStatistics(ref statistics);
+        return statistics.Cuts;
+    }
+}
