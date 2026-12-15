@@ -1,0 +1,21 @@
+namespace Straylight.Extensions.Interface.Debug;
+
+/// <summary>A panel of the debug page: listed under its menu on the page's bar, drawn with Dear ImGui while open.</summary>
+public abstract class DebugWindow
+{
+    public readonly string Title;
+
+    /// <summary>The menu of the page's bar it is listed under.</summary>
+    public readonly string Menu;
+
+    public bool IsOpen;
+
+    protected DebugWindow(string title, string menu)
+    {
+        Title = title;
+        Menu = menu;
+    }
+
+    /// <summary>Draws its contents between ImGui's Begin and End of a window of its title.</summary>
+    public abstract void Draw();
+}

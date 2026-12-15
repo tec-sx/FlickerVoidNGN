@@ -1,0 +1,303 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Numerics;
+using Hexa.NET.ImGui;
+using Straylight.Engine.Managers.Input;
+
+namespace Straylight.Extensions.Interface.Debug;
+
+/// <summary>
+/// The debug page: a Dear ImGui context of its own, a bar of menus listing the windows, the windows open, and the frame's rate. F1
+/// shows and hides it. While shown it is handed the frame's keys and mouse, and says whether it wants them, so the game reads none
+/// it took; hidden, it builds nothing and wants nothing.
+/// </summary>
+public sealed unsafe class DebugInterface : IDisposable
+{
+    public const Key ToggleKey = Key.F1;
+
+    /// <summary>How many frames the frame rate is averaged over.</summary>
+    private const int AveragedFrames = 60;
+
+    /// <summary>The size a window opens at the first time, in pixels.</summary>
+    private static readonly Vector2 FirstSize = new Vector2(320, 440);
+
+    private readonly ImGuiContextPtr _context;
+    private readonly List<DebugWindow> _windows = new List<DebugWindow>();
+    private readonly List<string> _menus = new List<string>();
+    private readonly float[] _frames = new float[AveragedFrames];
+    private ImDrawDataPtr _drawData;
+    private bool _hasDrawData;
+    private int _frameCount;
+    private int _nextFrame;
+    private bool _disposed;
+
+    public DebugInterface()
+    {
+        ImGuiContextPtr previous = ImGui.GetCurrentContext();
+        _context = ImGui.CreateContext();
+        ImGui.SetCurrentContext(_context);
+        ImGuiIOPtr io = ImGui.GetIO();
+        io.BackendFlags |= ImGuiBackendFlags.RendererHasVtxOffset | ImGuiBackendFlags.RendererHasTextures;
+        io.ConfigFlags |= ImGuiConfigFlags.NavEnableKeyboard;
+        io.IniFilename = null;
+        ImGui.StyleColorsDark();
+        ImGui.SetCurrentContext(previous);
+    }
+
+    public bool Visible;
+
+    /// <summary>Whether the page wanted the mouse in its last frame: the pointer over one of its windows, or dragging one.</summary>
+    public bool WantsMouse;
+
+    /// <summary>Whether the page wanted the keys in its last frame: a text field of it in focus.</summary>
+    public bool WantsKeyboard;
+
+    public IReadOnlyList<DebugWindow> Windows
+    {
+        get
+        {
+            return _windows;
+        }
+    }
+
+    /// <summary>Whether <see cref="DrawData"/> holds a frame to draw: the page was shown when it was last built.</summary>
+    public bool HasDrawData
+    {
+        get
+        {
+            return _hasDrawData;
+        }
+    }
+
+    /// <summary>What the page drew in its last frame, for the pass to draw.</summary>
+    public ImDrawDataPtr DrawData
+    {
+        get
+        {
+            return _drawData;
+        }
+    }
+
+    public float FrameMilliseconds
+    {
+        get
+        {
+            if (_frameCount == 0)
+            {
+                return 0;
+            }
+
+            float total = 0;
+            for (int i = 0; i < _frameCount; i++)
+            {
+                total += _frames[i];
+            }
+
+            return total * 1000 / _frameCount;
+        }
+    }
+
+    public float FramesPerSecond
+    {
+        get
+        {
+            float milliseconds = FrameMilliseconds;
+            if (milliseconds <= 0)
+            {
+                return 0;
+            }
+
+            return 1000 / milliseconds;
+        }
+    }
+
+    /// <summary>Lists a window under its menu, the menus in the order first named.</summary>
+    public void Add(DebugWindow window)
+    {
+        _windows.Add(window);
+        if (!_menus.Contains(window.Menu))
+        {
+            _menus.Add(window.Menu);
+        }
+    }
+
+    public bool Remove(DebugWindow window)
+    {
+        return _windows.Remove(window);
+    }
+
+    /// <summary>
+    /// Counts the frame, shows or hides the page on F1, and while shown builds its frame for a screen of the size given, from the
+    /// devices' state of this frame (none for a page driven by hand).
+    /// </summary>
+    public void Update(float seconds, int width, int height, InputManager? input)
+    {
+        _frames[_nextFrame] = seconds;
+        _nextFrame = (_nextFrame + 1) % AveragedFrames;
+        _frameCount = Math.Min(_frameCount + 1, AveragedFrames);
+        if (input is not null && input.WasPressed(ToggleKey))
+        {
+            Visible = !Visible;
+        }
+
+        if (!Visible || width <= 0 || height <= 0)
+        {
+            _hasDrawData = false;
+            WantsMouse = false;
+            WantsKeyboard = false;
+            return;
+        }
+
+        ImGuiContextPtr previous = ImGui.GetCurrentContext();
+        ImGui.SetCurrentContext(_context);
+        ImGuiIOPtr io = ImGui.GetIO();
+        io.DisplaySize = new Vector2(width, height);
+        io.DeltaTime = MathF.Max(seconds, 1e-5f);
+        if (input is not null)
+        {
+            Feed(io, input);
+        }
+
+        ImGui.NewFrame();
+        DrawBar();
+        DrawWindows();
+        ImGui.Render();
+        _drawData = ImGui.GetDrawData();
+        _hasDrawData = true;
+        WantsMouse = io.WantCaptureMouse;
+        WantsKeyboard = io.WantCaptureKeyboard;
+        ImGui.SetCurrentContext(previous);
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _hasDrawData = false;
+        ImGui.DestroyContext(_context);
+    }
+
+    private static void Feed(ImGuiIOPtr io, InputManager input)
+    {
+        Vector2 mouse = input.MousePosition;
+        io.AddMousePosEvent(mouse.X, mouse.Y);
+        FeedButton(io, input, MouseButton.Left, 0);
+        FeedButton(io, input, MouseButton.Right, 1);
+        FeedButton(io, input, MouseButton.Middle, 2);
+        float scroll = input.ScrollDelta;
+        if (scroll != 0)
+        {
+            io.AddMouseWheelEvent(0, scroll);
+        }
+
+        bool control = input.IsDown(Key.ControlLeft) || input.IsDown(Key.ControlRight);
+        bool shift = input.IsDown(Key.ShiftLeft) || input.IsDown(Key.ShiftRight);
+        bool alt = input.IsDown(Key.AltLeft) || input.IsDown(Key.AltRight);
+        io.AddKeyEvent(ImGuiKey.ModCtrl, control);
+        io.AddKeyEvent(ImGuiKey.ModShift, shift);
+        io.AddKeyEvent(ImGuiKey.ModAlt, alt);
+        Key[] keys = DebugKeys.Keys;
+        ImGuiKey[] imGuiKeys = DebugKeys.ImGuiKeys;
+        for (int i = 0; i < keys.Length; i++)
+        {
+            if (input.WasPressed(keys[i]))
+            {
+                io.AddKeyEvent(imGuiKeys[i], true);
+            }
+
+            if (input.WasReleased(keys[i]))
+            {
+                io.AddKeyEvent(imGuiKeys[i], false);
+            }
+        }
+
+        ReadOnlySpan<char> typed = input.TypedText;
+        for (int i = 0; i < typed.Length; i++)
+        {
+            io.AddInputCharacter(typed[i]);
+        }
+    }
+
+    private static void FeedButton(ImGuiIOPtr io, InputManager input, MouseButton button, int imGuiButton)
+    {
+        if (input.WasPressed(button))
+        {
+            io.AddMouseButtonEvent(imGuiButton, true);
+        }
+
+        if (input.WasReleased(button))
+        {
+            io.AddMouseButtonEvent(imGuiButton, false);
+        }
+    }
+
+    private void DrawBar()
+    {
+        if (!ImGui.BeginMainMenuBar())
+        {
+            return;
+        }
+
+        for (int m = 0; m < _menus.Count; m++)
+        {
+            string menu = _menus[m];
+            if (!ImGui.BeginMenu(menu))
+            {
+                continue;
+            }
+
+            for (int w = 0; w < _windows.Count; w++)
+            {
+                DebugWindow window = _windows[w];
+                if (window.Menu != menu)
+                {
+                    continue;
+                }
+
+                bool open = window.IsOpen;
+                if (ImGui.MenuItem(window.Title, "", ref open, true))
+                {
+                    window.IsOpen = open;
+                }
+            }
+
+            ImGui.EndMenu();
+        }
+
+        string rate = FramesPerSecond.ToString("0", CultureInfo.InvariantCulture);
+        string milliseconds = FrameMilliseconds.ToString("0.0", CultureInfo.InvariantCulture);
+        string summary = rate + " fps  " + milliseconds + " ms";
+        Vector2 size = ImGui.CalcTextSize(summary);
+        float width = ImGui.GetWindowWidth();
+        ImGui.SameLine(width - size.X - 16);
+        ImGui.TextUnformatted(summary);
+        ImGui.EndMainMenuBar();
+    }
+
+    private void DrawWindows()
+    {
+        for (int i = 0; i < _windows.Count; i++)
+        {
+            DebugWindow window = _windows[i];
+            if (!window.IsOpen)
+            {
+                continue;
+            }
+
+            bool open = true;
+            ImGui.SetNextWindowSize(FirstSize, ImGuiCond.FirstUseEver);
+            if (ImGui.Begin(window.Title, ref open, ImGuiWindowFlags.None))
+            {
+                window.Draw();
+            }
+
+            ImGui.End();
+            window.IsOpen = open;
+        }
+    }
+}

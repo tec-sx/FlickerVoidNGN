@@ -1,0 +1,89 @@
+using Straylight.Engine.Managers.Graphics;
+using Straylight.Engine.Managers.Graphics.Pipelines;
+using Straylight.Framework;
+using Straylight.Framework.Presentation.Graphics;
+
+namespace Straylight.Extensions.Interface.Debug;
+
+/// <summary>
+/// The debug page, as a Framework extension a game lists among its modules in development and leaves out of a release: Dear
+/// ImGui panels over the main view, shown and hidden by F1, with the frame's rows and the animation's statistics, and the game's
+/// own panels (<see cref="DebugWindow"/>) added to <see cref="Page"/>. It is drawn at the main view's size, the window's or, with
+/// none, its target's; with no graphics it is not built.
+/// </summary>
+public sealed class DebugExtension : GameModule
+{
+    /// <summary>Where the content build puts the extension's shaders.</summary>
+    public const string Folder = "Extensions/Debug";
+
+    private readonly bool _shown;
+    private DebugInterface? _page;
+    private DebugSystem? _system;
+    private DebugPass? _pass;
+
+    /// <summary>An extension whose page is shown from the start when <paramref name="shown"/> (a program's <c>--debug</c>).</summary>
+    public DebugExtension(bool shown = false)
+    {
+        _shown = shown;
+    }
+
+    public override string Name
+    {
+        get
+        {
+            return "Debug";
+        }
+    }
+
+    /// <summary>The page; null before the extension is loaded.</summary>
+    public DebugInterface? Page
+    {
+        get
+        {
+            return _page;
+        }
+    }
+
+    /// <summary>The pass drawing the page over the main view; null without one.</summary>
+    internal DebugPass? Pass
+    {
+        get
+        {
+            return _pass;
+        }
+    }
+
+    public override void Load(Game game)
+    {
+        _page = new DebugInterface();
+        _page.Visible = _shown;
+        _page.Add(new FrameWindow(game, _page));
+        _page.Add(new AnimationWindow(game.Animation));
+        _system = new DebugSystem(game, _page);
+        game.Frame.Add(FramePhaseType.Settled, _system);
+        RenderManager? render = game.Graphics;
+        GraphicsManager? graphics = game.Engine.Graphics;
+        if (render is not null && graphics is not null)
+        {
+            ShaderLibrary shaders = new ShaderLibrary(game.Engine.Resources, Folder);
+            _pass = new DebugPass(graphics.Device, shaders, render.MainView.Renderer.ColorFormat, _page);
+            render.AddOverlay(_pass);
+        }
+    }
+
+    /// <summary>The page leaves the frame; its pass goes with the main view, which disposes it.</summary>
+    public override void Unload(Game game)
+    {
+        if (_system is not null)
+        {
+            game.Frame.Remove(_system);
+            _system = null;
+        }
+
+        if (_page is not null)
+        {
+            _page.Dispose();
+            _page = null;
+        }
+    }
+}

@@ -23,6 +23,8 @@ mono_crash.*
 [Dd]ebug/
 !Source/EngineLegacy/Debug/
 !Tests/EngineLegacy/Debug/
+!Source/Extensions/Interface/Debug/
+!Tests/Extensions/Interface/Debug/
 [Dd]ebugPublic/
 [Rr]elease/
 [Rr]eleases/
