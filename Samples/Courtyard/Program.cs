@@ -2,22 +2,30 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Numerics;
+using Straylight.Engine.Managers.Graphics;
+using Straylight.Engine.Managers.Graphics.Cameras;
+using Straylight.Engine.Managers.Graphics.Devices;
+using Straylight.Engine.Managers.Graphics.Rendering;
+using Straylight.Engine.Managers.Graphics.Windowing;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Flow;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Presentation.Graphics;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
 
 namespace Straylight.Samples.Courtyard;
 
 /// <summary>
-/// The first program on the Straylight Framework, with no window: a game with one small kit loads a courtyard, plays it in steps of
-/// 1/60 s and prints what its keepers decide and do. A bell rings after four seconds and they gather and bow; the game is saved
-/// at five seconds and laid back at seven. The keepers' rig and clips are made in memory before the game starts
-/// (<see cref="KeeperBody"/>). <c>--frames N</c> plays N frames (600 when not given), <c>--seed N</c> changes their walks.
+/// The first program on the Straylight Framework: a game with one small kit loads a courtyard, plays it in steps of 1/60 s and
+/// prints what its keepers decide and do. A bell rings after four seconds and they gather and bow; the game is saved at five
+/// seconds and laid back at seven. The keepers' rig, clips and models are made in memory before the game starts
+/// (<see cref="KeeperBody"/>, <see cref="CourtyardLooks"/>). With no window it draws nothing; <c>--window</c> draws the courtyard
+/// in one, from above at an angle in the evening light, and <c>--validation</c> turns the graphics device's checks on.
+/// <c>--frames N</c> plays N frames (600 when not given, 0 for no end), <c>--seed N</c> changes their walks.
 /// </summary>
 public static class Program
 {
@@ -30,7 +38,8 @@ public static class Program
         using FolderSource files = new FolderSource(content);
         MemoryFileSource made = new MemoryFileSource("made", false);
         Skeleton keeper = KeeperBody.ReadSkeleton(content);
-        KeeperBody.Add(keeper, made);
+        float[] reach = CourtyardLooks.Add(keeper, made);
+        KeeperBody.Add(keeper, reach, made);
         GameOptions defaults = new GameOptions();
         defaults.Engine.ManualTime = true;
         defaults.Engine.Workers = 0;
@@ -41,9 +50,39 @@ public static class Program
         defaults.Kits = new Kit[] { new CourtyardKit() };
         defaults.FrameLimit = 600;
         defaults.Seed = 1;
+        if (HasSwitch(args, "--window"))
+        {
+            defaults.Engine.Graphics = new GraphicsOptions();
+            defaults.Engine.Graphics.Window = new WindowOptions();
+            defaults.Engine.Graphics.Window.Title = "Straylight: courtyard";
+            defaults.Engine.Graphics.Device.Validation = HasSwitch(args, "--validation");
+        }
+
         GameOptions options = GameOptions.FromArguments(args, defaults);
 
-        using Game game = Game.Create(options);
+        Game game;
+        try
+        {
+            game = Game.Create(options);
+        }
+        catch (GraphicsUnavailableException exception)
+        {
+            Console.Error.WriteLine(exception.Message);
+            return 1;
+        }
+
+        int result = Play(game);
+        game.Dispose();
+        return result;
+    }
+
+    private static int Play(Game game)
+    {
+        if (game.Graphics is not null)
+        {
+            LookAtCourtyard(game.Graphics.MainView);
+        }
+
         FlowGraph bell = game.Flow.Load("Flows/Bell.fvflow");
         game.Flow.Start(bell, game.Flow.CreateContext(Entity.None, Entity.None));
         TimeSpan step = TimeSpan.FromSeconds(1.0 / 60);
@@ -77,6 +116,36 @@ public static class Program
 
         PrintEnd(game, frame);
         return 0;
+    }
+
+    private static bool HasSwitch(string[] args, string name)
+    {
+        for (int i = 0; i < args.Length; i++)
+        {
+            if (args[i] == name)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // Orthographic, 15 m high, from the south-east and above, as the game is seen; a low warm sun from the west.
+    private static void LookAtCourtyard(RenderView view)
+    {
+        CameraProjection lens = CameraProjection.Orthographic(15, 0.1f, 100);
+        Vector3 eye = new Vector3(18, 20, 18);
+        Matrix4x4 looking = Matrix4x4.CreateLookAt(eye, Vector3.Zero, Vector3.UnitY);
+        Matrix4x4 pose;
+        Matrix4x4.Invert(looking, out pose);
+        Quaternion turn = Quaternion.CreateFromRotationMatrix(pose);
+        view.Camera = CameraSetup.FromPose(in lens, eye, turn);
+        LightingMood mood = view.Mood;
+        mood.SunDirection = Vector3.Normalize(new Vector3(0.8f, -0.45f, 0.35f));
+        mood.SunColor = new Vector3(1, 0.78f, 0.55f);
+        mood.SunIntensity = 2.2f;
+        mood.Ambient = 0.25f;
     }
 
     private static void PrintEnd(Game game, int frames)

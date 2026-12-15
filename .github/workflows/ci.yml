@@ -120,7 +120,7 @@ jobs:
           ./artifacts/aot/FallingBodiesLegacy/FlickerVoid.Samples.FallingBodiesLegacy
           ./artifacts/aot/WindowLegacy/FlickerVoid.Samples.WindowLegacy --frames 120
           ./artifacts/aot/Courtyard/Straylight.Samples.Courtyard
-      - name: Run the input board, textured mesh and scene viewer samples on lavapipe (under Xvfb on Linux)
+      - name: Run the input board, courtyard, textured mesh and scene viewer samples on lavapipe (under Xvfb on Linux)
         shell: bash
         env:
           LP_PERF: no_rast_linear
@@ -128,6 +128,7 @@ jobs:
           display=""
           if [ "$RUNNER_OS" = "Linux" ]; then display="xvfb-run -a"; fi
           $display ./artifacts/aot/InputBoard/Straylight.Samples.InputBoard --validation --frames 120
+          $display ./artifacts/aot/Courtyard/Straylight.Samples.Courtyard --window --validation --frames 120
           $display ./artifacts/aot/TexturedMeshLegacy/FlickerVoid.Samples.TexturedMeshLegacy --validation --frames 120
           $display ./artifacts/aot/SceneViewerLegacy/FlickerVoid.Samples.SceneViewerLegacy --validation --frames 120 --lights 8 --moods Moods/Day.fvmood,Moods/Night.fvmood
           $display ./artifacts/aot/SceneViewerLegacy/FlickerVoid.Samples.SceneViewerLegacy --validation --frames 60 --scene Scenes/PaintedRoom.fvscene --moods Moods/Night.fvmood

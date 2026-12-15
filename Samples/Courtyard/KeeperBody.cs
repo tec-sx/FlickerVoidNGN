@@ -63,9 +63,10 @@ public static class KeeperBody
         return Skeleton.FromFile(file);
     }
 
-    public static void Add(Skeleton skeleton, MemoryFileSource files)
+    /// <summary>Adds the rig, with how far the skin reaches from each joint, and the clips.</summary>
+    public static void Add(Skeleton skeleton, float[] reach, MemoryFileSource files)
     {
-        AddRig(skeleton, files);
+        AddRig(skeleton, reach, files);
         Swing[] breathing = new Swing[]
         {
             new Swing(skeleton.Find("chest"), Vector3.UnitX, 0.03f, 0),
@@ -105,7 +106,7 @@ public static class KeeperBody
         Write(files, Bow, bowClip, bow);
     }
 
-    private static void AddRig(Skeleton skeleton, MemoryFileSource files)
+    private static void AddRig(Skeleton skeleton, float[] reach, MemoryFileSource files)
     {
         int joints = skeleton.JointCount;
         Rig rig = new Rig();
@@ -113,6 +114,7 @@ public static class KeeperBody
         rig.Parents = skeleton.Parents.ToArray();
         rig.Rest = skeleton.RestPose.ToArray();
         rig.InverseBinds = new JointTransform[joints];
+        rig.Radii = reach;
         rig.Skeleton = SkeletonPath;
         ReadOnlySpan<JointTransform> model = skeleton.ModelRestPose;
         for (int joint = 0; joint < joints; joint++)
