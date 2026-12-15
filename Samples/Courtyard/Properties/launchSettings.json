@@ -1,0 +1,15 @@
+{
+  "profiles": {
+    "Courtyard (window)": {
+      "commandName": "Project",
+      "commandLineArgs": "--window --sound"
+    },
+    "Courtyard (window, validation)": {
+      "commandName": "Project",
+      "commandLineArgs": "--window --sound --validation"
+    },
+    "Courtyard (headless)": {
+      "commandName": "Project"
+    }
+  }
+}
