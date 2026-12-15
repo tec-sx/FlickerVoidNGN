@@ -42,12 +42,40 @@ public sealed class PathFinderTests
         for (int i = 0; i < points.Length; i++)
         {
             points[i].Z.Should().BeApproximately(0.1f, 0.01f);
-            points[i].Y.Should().BeApproximately(0, 0.15f);
+            points[i].Y.Should().BeApproximately(0, 0.01f);
             if (i > 0)
             {
                 points[i].X.Should().BeGreaterThan(points[i - 1].X);
             }
         }
+    }
+
+    [Fact]
+    public void TheGroundLiesOnTheFloorItWasBuiltFromWhateverTheFloorsHeight()
+    {
+        using PathFinderTestsBuilder builder = new PathFinderTestsBuilder();
+        PathFinder paths = builder.Build();
+        builder.Floor(0, 0, 10, 10, 0.37f);
+        builder.Floor(30, 0, 10, 10, -2.04f);
+        builder.Frame();
+
+        Vector3[] upper = builder.FindPath(new Vector3(-6, 0.37f, 3), new Vector3(7, 0.37f, -4));
+        Vector3[] lower = builder.FindPath(new Vector3(24, -2.04f, 1), new Vector3(36, -2.04f, -5));
+
+        upper.Length.Should().BeGreaterThan(1);
+        lower.Length.Should().BeGreaterThan(1);
+        for (int i = 0; i < upper.Length; i++)
+        {
+            upper[i].Y.Should().BeApproximately(0.37f, 0.01f);
+        }
+
+        for (int i = 0; i < lower.Length; i++)
+        {
+            lower[i].Y.Should().BeApproximately(-2.04f, 0.01f);
+        }
+
+        paths.FindNearest(new Vector3(0, 1, 0), 2, out Vector3 walkable).Should().BeTrue();
+        walkable.Y.Should().BeApproximately(0.37f, 0.01f);
     }
 
     [Fact]
@@ -80,11 +108,11 @@ public sealed class PathFinderTests
         Vector3[] points = builder.FindPath(new Vector3(0, 0, 0), new Vector3(14, 1.5f, 0));
 
         points[^1].X.Should().BeApproximately(14, 0.01f);
-        points[^1].Y.Should().BeApproximately(1.5f, 0.15f);
+        points[^1].Y.Should().BeApproximately(1.5f, 0.01f);
         for (int i = 0; i < points.Length; i++)
         {
             float ground = Math.Clamp((points[i].X - 4) / 6, 0, 1) * 1.5f;
-            points[i].Y.Should().BeApproximately(ground, 0.2f);
+            points[i].Y.Should().BeApproximately(ground, 0.05f);
         }
     }
 
@@ -150,7 +178,7 @@ public sealed class PathFinderTests
         float cell = builder.Options.CellSize;
         float clear = 1 + builder.Options.WalkerRadius;
         MathF.Max(MathF.Abs(walkable.X), MathF.Abs(walkable.Z)).Should().BeInRange(clear - cell, clear + cell * 2);
-        walkable.Y.Should().BeApproximately(0, 0.15f);
+        walkable.Y.Should().BeApproximately(0, 0.01f);
     }
 
     [Fact]

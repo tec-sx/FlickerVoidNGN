@@ -116,7 +116,7 @@ public sealed class MoverTableTests
         seconds.Should().BeApproximately(3, 0.05f);
         Vector3 place = builder.Transforms.GetWorldPosition(walker);
         place.X.Should().BeApproximately(3, 0.01f);
-        place.Y.Should().BeApproximately(0.9f, 0.15f);
+        place.Y.Should().BeApproximately(0.9f, 0.01f);
         builder.Physics.GetVelocity(walker).Length().Should().BeLessThan(0.01f);
     }
 
