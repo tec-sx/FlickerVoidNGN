@@ -1,0 +1,153 @@
+using System;
+using System.Numerics;
+using AwesomeAssertions;
+using Straylight.Framework.Presentation.Direction;
+using Straylight.Framework.Presentation.Direction.Moods;
+
+namespace Straylight.Extensions.Presentation.Environment.Tests;
+
+public sealed class EnvironmentExtensionTests : IDisposable
+{
+    private const string Day = """
+        { "values": {
+            "sunIntensity": { "keys": [ { "time": 6, "value": 0, "ease": "linear" }, { "time": 12, "value": 3, "ease": "linear" }, { "time": 18, "value": 0, "ease": "linear" } ] },
+            "fogColor": { "keys": [ { "time": 12, "value": [0.2, 0.4, 0.6] } ] }
+        } }
+        """;
+
+    private readonly EnvironmentExtensionTestsBuilder _builder = new EnvironmentExtensionTestsBuilder();
+
+    public void Dispose()
+    {
+        _builder.Dispose();
+    }
+
+    [Fact]
+    public void TheScenesDayLaysTheHoursLightFromItsStartHour()
+    {
+        _builder.WithFile("Environments/Yard.slenv", Day).WithScene(Scene(0, 12)).Build();
+        _builder.Run();
+
+        _builder.Game.Clock.Day.Should().Be(1);
+        _builder.Game.Clock.Hour.Should().Be(12);
+        _builder.Direction.Mood.Current.SunIntensity.Should().BeApproximately(3, 1e-4f);
+        Vector3.Distance(_builder.Direction.Mood.Current.FogColor, new Vector3(0.2f, 0.4f, 0.6f)).Should().BeLessThan(1e-4f);
+    }
+
+    [Fact]
+    public void TheClockRunsAtTheScenesSpeedAndTheLightAndTheFactsFollowIt()
+    {
+        _builder.WithFile("Environments/Yard.slenv", Day).WithScene(Scene(3600, 9)).Build();
+        _builder.Run();
+        float morning = _builder.Direction.Mood.Current.SunIntensity;
+
+        _builder.Run(1.5f);
+
+        morning.Should().BeApproximately(1.5f, 0.05f);
+        _builder.Game.Clock.Hour.Should().BeApproximately(10.5f, 0.05f);
+        _builder.Direction.Mood.Current.SunIntensity.Should().BeApproximately(2.25f, 0.05f);
+        _builder.Game.Facts.Get(_builder.Tag("Time.Hour")).AsInt.Should().Be(10);
+        _builder.Game.Facts.Get(_builder.Tag("Time.Day")).AsInt.Should().Be(1);
+    }
+
+    [Fact]
+    public void TheSunPathTurnsTheSunHighAtNoonAndBelowTheGroundAtMidnight()
+    {
+        _builder.WithFile("Environments/Yard.slenv", Day).WithScene(Scene(0, 12)).Build();
+        _builder.Run();
+        Vector3 noon = _builder.Direction.Mood.Current.SunDirection;
+
+        _builder.Game.Clock.Set(1, 0);
+        _builder.Run();
+
+        noon.Y.Should().BeLessThan(-0.5f, "the light falls from high up");
+        _builder.Direction.Mood.Current.SunDirection.Y.Should().BeGreaterThan(0, "the sun is under the ground");
+    }
+
+    [Fact]
+    public void TheLayerIsWrittenOnlyWhenTheHourMoves()
+    {
+        _builder.WithFile("Environments/Yard.slenv", Day).WithScene(Scene(0, 12)).Build();
+        _builder.Run();
+        long writes = _builder.Light.Writes;
+
+        _builder.Run(0.5f);
+
+        _builder.Light.Writes.Should().Be(writes);
+    }
+
+    [Fact]
+    public void TheHoursLightLiesUnderEveryOtherLayer()
+    {
+        _builder.WithFile("Environments/Yard.slenv", Day).WithScene(Scene(0, 12)).Build();
+        _builder.Run();
+        MoodFile story = new MoodFile("Story");
+        story.Name(MoodValues.SunIntensity);
+        story.Values.SetNumber(MoodValues.SunIntensity, 0.5f);
+
+        _builder.Direction.Mood.AddLayer(story, 1, MoodDirector.StoryPriority, 0);
+        _builder.Run();
+
+        _builder.Direction.Mood.Current.SunIntensity.Should().BeApproximately(0.5f, 1e-4f);
+    }
+
+    [Fact]
+    public void ValuesThatAreNotTheWorldsLightAreToldAndLeftOut()
+    {
+        string file = """
+            { "values": {
+                "bloom": { "keys": [ { "time": 0, "value": 1 } ] },
+                "sunDirection": { "keys": [ { "time": 0, "value": [0, -1, 0] } ] },
+                "sunIntensiy": { "keys": [ { "time": 0, "value": 1 } ] },
+                "ambient": { "keys": [ { "time": 0, "value": 0.25 } ] }
+            } }
+            """;
+        _builder.WithFile("Environments/Yard.slenv", file).WithScene(Scene(0, 12)).Build();
+        _builder.Run();
+
+        string log = _builder.LogText();
+        log.Should().Contain("bloom").And.Contain("sunDirection").And.Contain("sunIntensiy");
+        _builder.Light.File!.Count.Should().Be(1);
+        _builder.Direction.Mood.Current.Ambient.Should().BeApproximately(0.25f, 1e-4f);
+    }
+
+    [Fact]
+    public void ASceneWithoutADayLeavesTheMoodAsItIs()
+    {
+        _builder.WithScene("""{ "entities": [ { "id": "0000000000000001", "name": "Yard" } ] }""").Build();
+        int layers = _builder.Direction.Mood.LayerCount;
+
+        _builder.Run();
+
+        _builder.Direction.Mood.LayerCount.Should().Be(layers);
+        _builder.Light.File.Should().BeNull();
+    }
+
+    [Fact]
+    public void AGameWithoutPresentationReadsTheDayAndItsClockStillRuns()
+    {
+        _builder.WithFile("Environments/Yard.slenv", Day).WithScene(Scene(3600, 9)).WithoutPresentation().Build();
+        _builder.Run(1);
+
+        _builder.Extension.Light.Should().BeNull();
+        _builder.Game.Clock.Hour.Should().BeApproximately(10, 0.05f);
+    }
+
+    [Fact]
+    public void TheScenesDayIsWrittenAsItsFileHoldsIt()
+    {
+        _builder.WithFile("Environments/Yard.slenv", Day).WithScene(Scene(60, 18)).Build();
+
+        string row = _builder.Write(_builder.Find("0000000000000001"), "sceneEnvironment");
+
+        row.Should().Contain("\"environment\":\"Environments/Yard.slenv\"").And.Contain("\"speed\":60").And.Contain("\"startHour\":18");
+    }
+
+    private static string Scene(float speed, float startHour)
+    {
+        return "{ \"entities\": [ { \"id\": \"0000000000000001\", \"name\": \"Yard\", \"sceneEnvironment\": { \"environment\": \"Environments/Yard.slenv\", "
+            + "\"speed\": " + speed.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            + ", \"startHour\": " + startHour.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            + ", \"latitude\": 45 } } ] }";
+    }
+}
