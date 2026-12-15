@@ -16,28 +16,28 @@ public sealed class Rig
 {
     public const string Extension = ".fvrig";
 
-    public required string[] Names { get; init; }
+    public string[] Names = Array.Empty<string>();
 
     /// <summary>Each joint's parent, -1 for a root, always before it.</summary>
-    public required int[] Parents { get; init; }
+    public int[] Parents = Array.Empty<int>();
 
-    public required JointTransform[] Rest { get; init; }
+    public JointTransform[] Rest = Array.Empty<JointTransform>();
 
-    public required JointTransform[] InverseBinds { get; init; }
+    public JointTransform[] InverseBinds = Array.Empty<JointTransform>();
 
     /// <summary>
     /// How far each joint's skin reaches in the bind pose: the distance from the joint to the farthest vertex it weighs, 0 for a
     /// joint that weighs none, so a posed skin is bounded by a sphere about each joint. Empty when it was never measured.
     /// </summary>
-    public float[] Radii { get; init; } = Array.Empty<float>();
+    public float[] Radii = Array.Empty<float>();
 
     /// <summary>The model's morphs in its own order, which a pose weighs in that order; their curves in a take are named after them.</summary>
-    public string[] Morphs { get; init; } = Array.Empty<string>();
+    public string[] Morphs = Array.Empty<string>();
 
-    public Clip[] Takes { get; init; } = Array.Empty<Clip>();
+    public Clip[] Takes = Array.Empty<Clip>();
 
     /// <summary>The skeleton (<c>.fvskeleton</c>) a character on the mesh is posed on when neither its animator nor its setup names one; empty for its own joints.</summary>
-    public string Skeleton { get; init; } = "";
+    public string Skeleton = "";
 
     public int JointCount
     {

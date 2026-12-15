@@ -65,7 +65,7 @@ public sealed class PoseMirror
             Vector3 targetMove = Vector3.Transform(reflectedMove, targetParent);
             Vector3 translation = targetRest.Translation + targetMove;
 
-            JointTransform mirrored = new(rotation, translation, source.Scale);
+            JointTransform mirrored = new JointTransform(rotation, translation, source.Scale);
             output.SetJoint(target, mirrored);
         }
 

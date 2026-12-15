@@ -99,7 +99,7 @@ internal static class ClipTime
             if (passed)
             {
                 float reached = delay + ((time - from) / rate);
-                PassedClipEvent passedEvent = new(clipEvent.Name, clip.Name, reached);
+                PassedClipEvent passedEvent = new PassedClipEvent(clipEvent.Name, clip.Name, reached);
                 events.Add(passedEvent);
             }
         }

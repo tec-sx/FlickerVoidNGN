@@ -20,7 +20,7 @@ public static class ClipBinary
 
     public static void Write(Clip clip, Stream stream)
     {
-        using BinaryWriter writer = new(stream, Encoding.UTF8, leaveOpen: true);
+        using BinaryWriter writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
         writer.Write(Magic);
         writer.Write(Version);
         writer.Write(clip.Name);
@@ -99,7 +99,7 @@ public static class ClipBinary
     /// <summary>The clip's length in seconds, read from its header alone, as a list of clips shows it.</summary>
     public static float ReadDuration(Stream stream)
     {
-        using BinaryReader reader = new(stream, Encoding.UTF8, leaveOpen: true);
+        using BinaryReader reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
         ReadHeader(reader);
         reader.ReadString();
         float frameRate = reader.ReadSingle();
@@ -109,7 +109,7 @@ public static class ClipBinary
 
     public static Clip Read(Stream stream)
     {
-        using BinaryReader reader = new(stream, Encoding.UTF8, leaveOpen: true);
+        using BinaryReader reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
         ReadHeader(reader);
         string name = reader.ReadString();
         float frameRate = reader.ReadSingle();
@@ -248,7 +248,7 @@ public static class ClipBinary
         int version = reader.ReadInt32();
         if (version != Version)
         {
-            throw new InvalidDataException($"The clip is version {version}; this engine reads version {Version}. Build the content again.");
+            throw new InvalidDataException("The clip is version " + version + "; this engine reads version " + Version + ". Build the content again.");
         }
     }
 }

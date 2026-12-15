@@ -11,28 +11,28 @@ namespace Straylight.Framework.Gameplay.Animation.Clips;
 /// </summary>
 public sealed class RawClip
 {
-    public required string Name { get; init; }
+    public string Name = "";
 
-    public required float FrameRate { get; init; }
+    public float FrameRate;
 
     /// <summary>At least one; a looping clip's last frame is where it starts again.</summary>
-    public required int FrameCount { get; init; }
+    public int FrameCount;
 
-    public required string[] Joints { get; init; }
+    public string[] Joints = Array.Empty<string>();
 
     /// <summary>Each joint's parent, -1 for a root, always before the joint.</summary>
-    public required int[] Parents { get; init; }
+    public int[] Parents = Array.Empty<int>();
 
     /// <summary>The rig's rest pose, each joint in its parent's space.</summary>
-    public required JointTransform[] Rest { get; init; }
+    public JointTransform[] Rest = Array.Empty<JointTransform>();
 
     /// <summary>Every joint at every frame, one frame after another.</summary>
-    public required JointTransform[] Frames { get; init; }
+    public JointTransform[] Frames = Array.Empty<JointTransform>();
 
     /// <summary>Named values over time, one per frame each, such as morph weights or a foot's lock.</summary>
-    public Dictionary<string, float[]> Curves { get; init; } = new(StringComparer.Ordinal);
+    public Dictionary<string, float[]> Curves = new Dictionary<string, float[]>(StringComparer.Ordinal);
 
-    public List<ClipEvent> Events { get; init; } = new List<ClipEvent>();
+    public List<ClipEvent> Events = new List<ClipEvent>();
 
     public float Duration
     {

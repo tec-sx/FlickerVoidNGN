@@ -39,15 +39,15 @@ public sealed class Body
         Height = skeleton.JointCount == 0 ? 0 : MeasureHeight(height);
     }
 
-    public Skeleton Skeleton { get; }
+    public readonly Skeleton Skeleton;
 
     public ReadOnlySpan<JointTransform> Rest => _rest;
 
     /// <summary>The rest pose as a buffer, which poses start from; never written.</summary>
-    public PoseBuffer RestPose { get; }
+    public readonly PoseBuffer RestPose;
 
     /// <summary>The height of the hips at rest, in the body's space.</summary>
-    public float Height { get; }
+    public readonly float Height;
 
     public IReadOnlyList<string> Channels => _channels;
 
@@ -60,7 +60,7 @@ public sealed class Body
     /// <summary>A new pose of the body's joints and channels, at rest.</summary>
     public PoseBuffer CreatePose()
     {
-        PoseBuffer pose = new(Skeleton.JointCount, _channels.Length);
+        PoseBuffer pose = new PoseBuffer(Skeleton.JointCount, _channels.Length);
         pose.CopyFrom(RestPose);
         return pose;
     }

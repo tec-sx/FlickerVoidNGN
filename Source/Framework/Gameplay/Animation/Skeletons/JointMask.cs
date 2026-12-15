@@ -13,7 +13,7 @@ public sealed class JointMask
         _weights = weights;
     }
 
-    public string Name { get; }
+    public readonly string Name;
 
     public ReadOnlySpan<float> Weights => _weights;
 

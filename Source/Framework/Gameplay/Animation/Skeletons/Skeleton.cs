@@ -13,8 +13,10 @@ namespace Straylight.Framework.Gameplay.Animation.Skeletons;
 /// </summary>
 public sealed class Skeleton
 {
-    private static readonly (string Left, string Right)[] MirrorEndings = new (string Left, string Right)[] { ("_l", "_r"), ("_L", "_R"), (".l", ".r"), (".L", ".R") };
-    private static readonly (string Left, string Right)[] MirrorInfixes = new (string Left, string Right)[] { ("_l_", "_r_"), ("_L_", "_R_"), ("Left", "Right") };
+    private static readonly string[] LeftEndings = new string[] { "_l", "_L", ".l", ".L" };
+    private static readonly string[] RightEndings = new string[] { "_r", "_R", ".r", ".R" };
+    private static readonly string[] LeftInfixes = new string[] { "_l_", "_L_", "Left" };
+    private static readonly string[] RightInfixes = new string[] { "_r_", "_R_", "Right" };
 
     private readonly string[] _names;
     private readonly int[] _parents;
@@ -146,13 +148,13 @@ public sealed class Skeleton
         string[] names = new string[file.Joints.Count];
         int[] parents = new int[names.Length];
         JointTransform[] restPose = new JointTransform[names.Length];
-        Dictionary<string, int> indices = new(StringComparer.Ordinal);
+        Dictionary<string, int> indices = new Dictionary<string, int>(StringComparer.Ordinal);
         for (int joint = 0; joint < names.Length; joint++)
         {
             SkeletonFileJoint entry = file.Joints[joint];
             if (!indices.TryAdd(entry.Name, joint))
             {
-                throw new InvalidDataException($"The skeleton names the joint {entry.Name} twice.");
+                throw new InvalidDataException("The skeleton names the joint " + entry.Name + " twice.");
             }
 
             names[joint] = entry.Name;
@@ -160,11 +162,13 @@ public sealed class Skeleton
             restPose[joint] = new JointTransform(entry.Rotation, entry.Translation, entry.Scale);
         }
 
-        Skeleton skeleton = new(names, parents, restPose, indices);
+        Skeleton skeleton = new Skeleton(names, parents, restPose, indices);
         skeleton.SetMirror(file.Mirror.Axis, file.Mirror.Pairs);
         skeleton.SetTranslated(file.Translated);
-        foreach ((string name, SkeletonFileMask mask) in file.Masks)
+        foreach (KeyValuePair<string, SkeletonFileMask> pair in file.Masks)
         {
+            string name = pair.Key;
+            SkeletonFileMask mask = pair.Value;
             float[] weights = skeleton.WeighMask(name, mask);
             skeleton._masks.Add(name, new JointMask(name, weights));
         }
@@ -206,7 +210,7 @@ public sealed class Skeleton
 
         if (!indices.TryGetValue(entry.Parent, out int parent) || parent == joint)
         {
-            throw new InvalidDataException($"The joint {entry.Name} names the parent {entry.Parent}, which isn't a joint listed before it.");
+            throw new InvalidDataException("The joint " + entry.Name + " names the parent " + entry.Parent + ", which isn't a joint listed before it.");
         }
 
         return parent;
@@ -220,8 +224,10 @@ public sealed class Skeleton
             _mirror[joint] = FindCounterpart(_names[joint]);
         }
 
-        foreach ((string left, string right) in pairs)
+        foreach (KeyValuePair<string, string> pair in pairs)
         {
+            string left = pair.Key;
+            string right = pair.Value;
             int first = RequireJoint(left, "mirror pairs");
             int second = RequireJoint(right, "mirror pairs");
             Unpair(first);
@@ -241,8 +247,10 @@ public sealed class Skeleton
 
     private int FindCounterpart(string name)
     {
-        foreach ((string left, string right) in MirrorEndings)
+        for (int ending = 0; ending < LeftEndings.Length; ending++)
         {
+            string left = LeftEndings[ending];
+            string right = RightEndings[ending];
             if (name.EndsWith(left, StringComparison.Ordinal))
             {
                 string other = string.Concat(name.AsSpan(0, name.Length - left.Length), right);
@@ -256,8 +264,10 @@ public sealed class Skeleton
             }
         }
 
-        foreach ((string left, string right) in MirrorInfixes)
+        for (int infix = 0; infix < LeftInfixes.Length; infix++)
         {
+            string left = LeftInfixes[infix];
+            string right = RightInfixes[infix];
             int leftAt = name.IndexOf(left, StringComparison.Ordinal);
             if (leftAt >= 0)
             {
@@ -320,10 +330,10 @@ public sealed class Skeleton
             return false;
         }
 
-        ReadOnlySpan<char> rest = pattern[(star + 1)..];
+        ReadOnlySpan<char> rest = pattern.Slice(star + 1);
         for (int start = star; start <= name.Length; start++)
         {
-            if (Matches(rest, name[start..]))
+            if (Matches(rest, name.Slice(start)))
             {
                 return true;
             }
@@ -337,9 +347,11 @@ public sealed class Skeleton
         float[] branches = new float[_names.Length];
         bool[] named = new bool[_names.Length];
         int padded = PoseBuffer.Pad(_names.Length);
-        foreach ((string joint, float weight) in entry.Branches)
+        foreach (KeyValuePair<string, float> pair in entry.Branches)
         {
-            int index = RequireJoint(joint, $"mask {mask}");
+            string joint = pair.Key;
+            float weight = pair.Value;
+            int index = RequireJoint(joint, "mask " + mask);
             branches[index] = weight;
             named[index] = true;
         }
@@ -356,9 +368,11 @@ public sealed class Skeleton
             weights[joint] = branches[joint];
         }
 
-        foreach ((string joint, float weight) in entry.Joints)
+        foreach (KeyValuePair<string, float> pair in entry.Joints)
         {
-            int index = RequireJoint(joint, $"mask {mask}");
+            string joint = pair.Key;
+            float weight = pair.Value;
+            int index = RequireJoint(joint, "mask " + mask);
             weights[index] = weight;
         }
 
@@ -370,7 +384,7 @@ public sealed class Skeleton
         int joint = Find(name);
         if (joint < 0)
         {
-            throw new InvalidDataException($"The skeleton's {where} name {name}, which isn't one of its joints.");
+            throw new InvalidDataException("The skeleton's " + where + " name " + name + ", which isn't one of its joints.");
         }
 
         return joint;

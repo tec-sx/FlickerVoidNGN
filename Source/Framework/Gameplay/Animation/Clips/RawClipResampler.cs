@@ -21,7 +21,7 @@ public static class RawClipResampler
         int count = Math.Max(2, (int)MathF.Round(raw.Duration * rate) + 1);
         float step = raw.Duration / (count - 1);
         JointTransform[] frames = new JointTransform[count * joints];
-        Dictionary<string, float[]> curves = new(StringComparer.Ordinal);
+        Dictionary<string, float[]> curves = new Dictionary<string, float[]>(StringComparer.Ordinal);
         foreach (string name in raw.Curves.Keys)
         {
             curves[name] = new float[count];
@@ -43,8 +43,10 @@ public static class RawClipResampler
                 frames[(frame * joints) + joint] = new JointTransform(rotation, translation, scale);
             }
 
-            foreach ((string name, float[] values) in raw.Curves)
+            foreach (KeyValuePair<string, float[]> pair in raw.Curves)
             {
+                string name = pair.Key;
+                float[] values = pair.Value;
                 curves[name][frame] = float.Lerp(values[first], values[second], amount);
             }
         }

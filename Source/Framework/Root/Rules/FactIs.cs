@@ -28,21 +28,7 @@ public sealed class FactIs : Condition
 
         float have = value.AsNumber;
         float wanted = Value.AsNumber;
-        switch (Compare)
-        {
-            case CompareType.NotEqual:
-                return have != wanted;
-            case CompareType.Less:
-                return have < wanted;
-            case CompareType.LessOrEqual:
-                return have <= wanted;
-            case CompareType.Greater:
-                return have > wanted;
-            case CompareType.GreaterOrEqual:
-                return have >= wanted;
-            default:
-                return have == wanted;
-        }
+        return Comparison.Holds(Compare, have, wanted);
     }
 
     public static FactIs Read(JsonElement data, TagRegistry tags)

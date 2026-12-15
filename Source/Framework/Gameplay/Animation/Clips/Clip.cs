@@ -15,66 +15,66 @@ public sealed class Clip
 {
     public const int SegmentFrames = 16;
 
-    public required string Name { get; init; }
+    public string Name = "";
 
-    public required float FrameRate { get; init; }
+    public float FrameRate;
 
-    public required int FrameCount { get; init; }
+    public int FrameCount;
 
-    public bool Loop { get; init; }
+    public bool Loop;
 
-    public RootMotionMode RootMotion { get; init; }
+    public RootMotionMode RootMotion;
 
     /// <summary>The joints of the rig the clip was made on, each after its parent, matched to a character's skeleton by name.</summary>
-    public required string[] Joints { get; init; }
+    public string[] Joints = Array.Empty<string>();
 
-    public required int[] Parents { get; init; }
+    public int[] Parents = Array.Empty<int>();
 
     /// <summary>The source rig's rest pose, which the clip's rest tracks stand for.</summary>
-    public required JointTransform[] SourceRest { get; init; }
+    public JointTransform[] SourceRest = Array.Empty<JointTransform>();
 
     /// <summary>The height of the source rig's hips at rest, which scales translations onto taller or shorter bodies.</summary>
-    public required float ReferenceHeight { get; init; }
+    public float ReferenceHeight;
 
     /// <summary>How each joint's rotation, translation and scale are kept: three entries per joint.</summary>
-    public required TrackKind[] Kinds { get; init; }
+    public TrackKind[] Kinds = Array.Empty<TrackKind>();
 
     /// <summary>The still values: per joint, the rotation's x, y, z, w, the translation and the scale, ten floats.</summary>
-    public required float[] Constants { get; init; }
+    public float[] Constants = Array.Empty<float>();
 
-    public required ClipTrack[] Tracks { get; init; }
+    public ClipTrack[] Tracks = Array.Empty<ClipTrack>();
 
     /// <summary>The lowest value of each animated track's three components over the clip.</summary>
-    public required float[] RangeMinimum { get; init; }
+    public float[] RangeMinimum = Array.Empty<float>();
 
     /// <summary>How far each animated track's three components reach above their lowest value over the clip.</summary>
-    public required float[] RangeExtent { get; init; }
+    public float[] RangeExtent = Array.Empty<float>();
 
-    public required ClipSegment[] Segments { get; init; }
+    public ClipSegment[] Segments = Array.Empty<ClipSegment>();
 
     /// <summary>Every segment's packed values, followed by 8 bytes of padding so reads never pass the end.</summary>
-    public required byte[] Data { get; init; }
+    public byte[] Data = Array.Empty<byte>();
 
     /// <summary>The root joint's place at each frame, taken out of the pose; null when the root stays in it.</summary>
-    public JointTransform[]? RootFrames { get; init; }
+    public JointTransform[]? RootFrames;
 
     /// <summary>Metres per second the clip moves forward: measured from its root motion, or set by its file.</summary>
-    public float Speed { get; init; }
+    public float Speed;
 
     /// <summary>Radians per second the root turns about the up axis, positive to the left.</summary>
-    public float TurnRate { get; init; }
+    public float TurnRate;
 
     /// <summary>How much the root climbs per metre forward.</summary>
-    public float Slope { get; init; }
+    public float Slope;
 
-    public ClipEvent[] Events { get; init; } = Array.Empty<ClipEvent>();
+    public ClipEvent[] Events = Array.Empty<ClipEvent>();
 
     /// <summary>The windows in which the game's targets warp the clip, by their start.</summary>
-    public ClipWarp[] Warps { get; init; } = Array.Empty<ClipWarp>();
+    public ClipWarp[] Warps = Array.Empty<ClipWarp>();
 
-    public ClipCurve[] Curves { get; init; } = Array.Empty<ClipCurve>();
+    public ClipCurve[] Curves = Array.Empty<ClipCurve>();
 
-    public string[] Tags { get; init; } = Array.Empty<string>();
+    public string[] Tags = Array.Empty<string>();
 
     public float Duration
     {

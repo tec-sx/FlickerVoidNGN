@@ -48,7 +48,7 @@ public sealed class ClipCurve
         int after = ~found;
         if (after >= Frames.Length)
         {
-            return Values[^1];
+            return Values[Values.Length - 1];
         }
 
         if (after == 0)

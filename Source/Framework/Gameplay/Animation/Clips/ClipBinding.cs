@@ -42,12 +42,12 @@ public sealed class ClipBinding
         }
     }
 
-    public Clip Clip { get; }
+    public readonly Clip Clip;
 
-    public Body Body { get; }
+    public readonly Body Body;
 
     /// <summary>How much the clip's translations grow or shrink on this body.</summary>
-    public float TranslationScale { get; }
+    public readonly float TranslationScale;
 
     /// <summary>The body's joint each of the clip's joints moves, -1 for none.</summary>
     public ReadOnlySpan<int> Targets => _targets;

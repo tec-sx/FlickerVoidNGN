@@ -25,7 +25,7 @@ public static class ClipCompressor
     public static Clip Compress(RawClip source, ClipOptions options)
     {
         RawClip raw = RawClipResampler.Resample(source, options.Compression.Rate);
-        Work work = new(raw, options);
+        Work work = new Work(raw, options);
         work.ExtractRootMotion();
         work.Classify();
         work.MeasureRanges();
@@ -135,7 +135,7 @@ public static class ClipCompressor
         {
             Vector3 first = _frames[0].Translation;
             Vector3 last = _frames[(_raw.FrameCount - 1) * _joints].Translation;
-            Vector3 travel = new(last.X - first.X, 0, last.Z - first.Z);
+            Vector3 travel = new Vector3(last.X - first.X, 0, last.Z - first.Z);
             if (travel.Length() <= _tolerances[0])
             {
                 return;
@@ -253,7 +253,7 @@ public static class ClipCompressor
                 }
             }
 
-            SegmentWork segment = new(start, count, levels, ranges);
+            SegmentWork segment = new SegmentWork(start, count, levels, ranges);
             JointTransform[] exact = ModelFrames(start, count);
             JointTransform[] lossy = new JointTransform[count * _joints];
             int top = ClipQuantization.Rates.Length - 1;
@@ -427,7 +427,7 @@ public static class ClipCompressor
         private static float Angle(Quaternion first, Quaternion second)
         {
             Quaternion between = Quaternion.Conjugate(first) * second;
-            Vector3 axis = new(between.X, between.Y, between.Z);
+            Vector3 axis = new Vector3(between.X, between.Y, between.Z);
             float sine = MathF.Min(1, axis.Length());
             return 2 * MathF.Asin(sine);
         }
@@ -464,7 +464,7 @@ public static class ClipCompressor
             if (kind == TrackKind.Animated)
             {
                 _trackOf[index] = _tracks.Count;
-                ClipTrack track = new(joint, part);
+                ClipTrack track = new ClipTrack(joint, part);
                 _tracks.Add(track);
             }
         }
@@ -537,9 +537,9 @@ public static class ClipCompressor
         private JointTransform Reconstruct(SegmentWork segment, int joint, int frame)
         {
             ReadOnlySpan<float> constant = _constants.AsSpan(joint * 10, 10);
-            Quaternion rotation = new(constant[0], constant[1], constant[2], constant[3]);
-            Vector3 translation = new(constant[4], constant[5], constant[6]);
-            Vector3 scale = new(constant[7], constant[8], constant[9]);
+            Quaternion rotation = new Quaternion(constant[0], constant[1], constant[2], constant[3]);
+            Vector3 translation = new Vector3(constant[4], constant[5], constant[6]);
+            Vector3 scale = new Vector3(constant[7], constant[8], constant[9]);
             int rotationTrack = _trackOf[joint * 3];
             if (rotationTrack >= 0)
             {
@@ -612,9 +612,9 @@ public static class ClipCompressor
                 JointTransform placed = parent < 0 ? local : JointTransform.Combine(lossy[(frame * _joints) + parent], local);
                 JointTransform source = exact[(frame * _joints) + joint];
                 float origin = PointError(placed, source, Vector3.Zero);
-                Vector3 sidePoint = new(distance, 0, 0);
-                Vector3 upPoint = new(0, distance, 0);
-                Vector3 forwardPoint = new(0, 0, distance);
+                Vector3 sidePoint = new Vector3(distance, 0, 0);
+                Vector3 upPoint = new Vector3(0, distance, 0);
+                Vector3 forwardPoint = new Vector3(0, 0, distance);
                 float side = PointError(placed, source, sidePoint);
                 float up = PointError(placed, source, upPoint);
                 float forward = PointError(placed, source, forwardPoint);
@@ -722,7 +722,7 @@ public static class ClipCompressor
             }
 
             JointTransform first = _rootFrames[0];
-            JointTransform last = _rootFrames[^1];
+            JointTransform last = _rootFrames[_rootFrames.Length - 1];
             Vector3 moved = last.Translation - first.Translation;
             float flat = MathF.Sqrt((moved.X * moved.X) + (moved.Z * moved.Z));
             float speed = flat / _raw.Duration;
@@ -756,14 +756,18 @@ public static class ClipCompressor
         private ClipCurve[] MakeCurves()
         {
             List<ClipCurve> curves = new List<ClipCurve>();
-            foreach ((string name, float[] values) in _raw.Curves)
+            foreach (KeyValuePair<string, float[]> pair in _raw.Curves)
             {
-                ClipCurve curve = new(name, values);
+                string name = pair.Key;
+                float[] values = pair.Value;
+                ClipCurve curve = new ClipCurve(name, values);
                 curves.Add(curve);
             }
 
-            foreach ((string name, IReadOnlyList<CurveKey> keys) in _options.Curves)
+            foreach (KeyValuePair<string, IReadOnlyList<CurveKey>> pair in _options.Curves)
             {
+                string name = pair.Key;
+                IReadOnlyList<CurveKey> keys = pair.Value;
                 float[] values = new float[_raw.FrameCount];
                 for (int frame = 0; frame < values.Length; frame++)
                 {
@@ -771,7 +775,7 @@ public static class ClipCompressor
                     values[frame] = Evaluate(keys, time);
                 }
 
-                ClipCurve curve = new(name, values);
+                ClipCurve curve = new ClipCurve(name, values);
                 curves.Add(curve);
             }
 
@@ -812,7 +816,7 @@ public static class ClipCompressor
                 }
             }
 
-            return keys[^1].Value;
+            return keys[keys.Count - 1].Value;
         }
 
         /// <summary>How far along the way from a key to the next the value is, by the key's shape.</summary>

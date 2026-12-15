@@ -77,7 +77,7 @@ public static class PoseMath
         Span<Vector<float>> oz = Vectors(output.RotationZ);
         Span<Vector<float>> ow = Vectors(output.RotationW);
         ReadOnlySpan<Vector<float>> weights = Vectors(mask);
-        Vector<float> all = new(weight);
+        Vector<float> all = new Vector<float>(weight);
         for (int index = 0; index < ox.Length; index++)
         {
             Vector<float> amount = weights.IsEmpty ? all : all * weights[index];
@@ -105,7 +105,7 @@ public static class PoseMath
     {
         Span<Vector<float>> values = Vectors(pose.Data);
         Span<Vector<float>> o = Vectors(output.Data);
-        Vector<float> amount = new(weight);
+        Vector<float> amount = new Vector<float>(weight);
         for (int index = 0; index < o.Length; index++)
         {
             o[index] = values[index] * amount;
@@ -126,7 +126,7 @@ public static class PoseMath
         Span<Vector<float>> py = Vectors(pose.RotationY);
         Span<Vector<float>> pz = Vectors(pose.RotationZ);
         Span<Vector<float>> pw = Vectors(pose.RotationW);
-        Vector<float> amount = new(weight);
+        Vector<float> amount = new Vector<float>(weight);
         for (int index = 0; index < sx.Length; index++)
         {
             Vector<float> dot = (sx[index] * px[index]) + (sy[index] * py[index]) + (sz[index] * pz[index]) + (sw[index] * pw[index]);
@@ -154,7 +154,7 @@ public static class PoseMath
         Span<Vector<float>> y = Vectors(pose.RotationY);
         Span<Vector<float>> z = Vectors(pose.RotationZ);
         Span<Vector<float>> w = Vectors(pose.RotationW);
-        Vector<float> tiny = new(1e-12f);
+        Vector<float> tiny = new Vector<float>(1e-12f);
         for (int index = 0; index < x.Length; index++)
         {
             Vector<float> squared = (x[index] * x[index]) + (y[index] * y[index]) + (z[index] * z[index]) + (w[index] * w[index]);
@@ -183,10 +183,10 @@ public static class PoseMath
         Span<float> sz = local.ScaleZ;
         for (int joint = 0; joint < local.JointCount; joint++)
         {
-            Quaternion rotation = new(rx[joint], ry[joint], rz[joint], rw[joint]);
-            Vector3 translation = new(tx[joint], ty[joint], tz[joint]);
-            Vector3 scale = new(sx[joint], sy[joint], sz[joint]);
-            JointTransform transform = new(rotation, translation, scale);
+            Quaternion rotation = new Quaternion(rx[joint], ry[joint], rz[joint], rw[joint]);
+            Vector3 translation = new Vector3(tx[joint], ty[joint], tz[joint]);
+            Vector3 scale = new Vector3(sx[joint], sy[joint], sz[joint]);
+            JointTransform transform = new JointTransform(rotation, translation, scale);
             int parent = parents[joint];
             if (parent < 0)
             {
@@ -214,7 +214,7 @@ public static class PoseMath
         Span<Vector<float>> oz = Vectors(output.RotationZ);
         Span<Vector<float>> ow = Vectors(output.RotationW);
         ReadOnlySpan<Vector<float>> weights = Vectors(mask);
-        Vector<float> all = new(weight);
+        Vector<float> all = new Vector<float>(weight);
         for (int index = 0; index < ox.Length; index++)
         {
             Vector<float> amount = weights.IsEmpty ? all : all * weights[index];
@@ -252,7 +252,7 @@ public static class PoseMath
         Span<Vector<float>> b = Vectors(to);
         Span<Vector<float>> o = Vectors(output);
         ReadOnlySpan<Vector<float>> weights = Vectors(mask);
-        Vector<float> all = new(weight);
+        Vector<float> all = new Vector<float>(weight);
         for (int index = 0; index < o.Length; index++)
         {
             Vector<float> amount = weights.IsEmpty ? all : all * weights[index];
@@ -266,7 +266,7 @@ public static class PoseMath
         Span<Vector<float>> b = Vectors(added);
         Span<Vector<float>> o = Vectors(output);
         ReadOnlySpan<Vector<float>> weights = Vectors(mask);
-        Vector<float> all = new(weight);
+        Vector<float> all = new Vector<float>(weight);
         for (int index = 0; index < o.Length; index++)
         {
             Vector<float> amount = weights.IsEmpty ? all : all * weights[index];
@@ -280,7 +280,7 @@ public static class PoseMath
         Span<Vector<float>> b = Vectors(factors);
         Span<Vector<float>> o = Vectors(output);
         ReadOnlySpan<Vector<float>> weights = Vectors(mask);
-        Vector<float> all = new(weight);
+        Vector<float> all = new Vector<float>(weight);
         for (int index = 0; index < o.Length; index++)
         {
             Vector<float> amount = weights.IsEmpty ? all : all * weights[index];

@@ -1,3 +1,5 @@
+using System;
+
 namespace Straylight.Framework.Gameplay.Animation.Clips;
 
 /// <summary>
@@ -6,22 +8,22 @@ namespace Straylight.Framework.Gameplay.Animation.Clips;
 /// </summary>
 public sealed class ClipSegment
 {
-    public required int StartFrame { get; init; }
+    public int StartFrame;
 
-    public required int FrameCount { get; init; }
+    public int FrameCount;
 
     /// <summary>Bits per component of each animated track: 0 when the segment holds it still, 32 for a float kept whole.</summary>
-    public required byte[] Bits { get; init; }
+    public byte[] Bits = Array.Empty<byte>();
 
     /// <summary>For each animated track's three components, the segment's lowest value and its extent, in 255ths of the clip's range.</summary>
-    public required byte[] Ranges { get; init; }
+    public byte[] Ranges = Array.Empty<byte>();
 
     /// <summary>Where each animated track starts within a frame, in bits.</summary>
-    public required int[] TrackOffsets { get; init; }
+    public int[] TrackOffsets = Array.Empty<int>();
 
     /// <summary>The bits one frame of the segment takes.</summary>
-    public required int FrameBits { get; init; }
+    public int FrameBits;
 
     /// <summary>Where the segment's first frame starts in the clip's data, in bits.</summary>
-    public required long DataOffset { get; init; }
+    public long DataOffset;
 }

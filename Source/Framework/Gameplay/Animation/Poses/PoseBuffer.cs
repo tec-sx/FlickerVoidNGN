@@ -27,16 +27,16 @@ public sealed class PoseBuffer
     }
 
     /// <summary>How many floats the SIMD loops take at once: 8, or more where vectors are wider.</summary>
-    public static int Lanes { get; } = Math.Max(8, Vector<float>.Count);
+    public static readonly int Lanes = Math.Max(8, Vector<float>.Count);
 
-    public int JointCount { get; }
+    public readonly int JointCount;
 
-    public int ChannelCount { get; }
+    public readonly int ChannelCount;
 
     /// <summary>The length of each joint run, the joint count padded to the lanes.</summary>
-    public int Stride { get; }
+    public readonly int Stride;
 
-    public int ChannelStride { get; }
+    public readonly int ChannelStride;
 
     public Span<float> RotationX
     {
@@ -137,9 +137,9 @@ public sealed class PoseBuffer
 
     public JointTransform GetJoint(int joint)
     {
-        Quaternion rotation = new(RotationX[joint], RotationY[joint], RotationZ[joint], RotationW[joint]);
-        Vector3 translation = new(TranslationX[joint], TranslationY[joint], TranslationZ[joint]);
-        Vector3 scale = new(ScaleX[joint], ScaleY[joint], ScaleZ[joint]);
+        Quaternion rotation = new Quaternion(RotationX[joint], RotationY[joint], RotationZ[joint], RotationW[joint]);
+        Vector3 translation = new Vector3(TranslationX[joint], TranslationY[joint], TranslationZ[joint]);
+        Vector3 scale = new Vector3(ScaleX[joint], ScaleY[joint], ScaleZ[joint]);
         return new JointTransform(rotation, translation, scale);
     }
 

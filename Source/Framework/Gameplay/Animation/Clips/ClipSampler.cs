@@ -35,7 +35,7 @@ public static class ClipSampler
         int first = (int)position;
         int second = Math.Min(first + 1, clip.FrameCount - 1);
         float amount = position - first;
-        Target target = new(output, binding, mask);
+        Target target = new Target(output, binding, mask);
         WriteConstants(clip, target);
         WriteTracks(clip, first, second, amount, target);
         WriteCurves(clip, binding, first, second, amount, output);
@@ -46,7 +46,7 @@ public static class ClipSampler
     {
         float rest = 1 - ((x * x) + (y * y) + (z * z));
         float w = MathF.Sqrt(MathF.Max(0, rest));
-        Quaternion rotation = new(x, y, z, w);
+        Quaternion rotation = new Quaternion(x, y, z, w);
         return Quaternion.Normalize(rotation);
     }
 
@@ -64,19 +64,19 @@ public static class ClipSampler
             ReadOnlySpan<float> constant = constants.Slice(joint * 10, 10);
             if (clip.GetKind(joint, TrackPart.Rotation) == TrackKind.Constant)
             {
-                Quaternion rotation = new(constant[0], constant[1], constant[2], constant[3]);
+                Quaternion rotation = new Quaternion(constant[0], constant[1], constant[2], constant[3]);
                 target.WriteRotation(index, rotation);
             }
 
             if (clip.GetKind(joint, TrackPart.Translation) == TrackKind.Constant)
             {
-                Vector3 translation = new(constant[4], constant[5], constant[6]);
+                Vector3 translation = new Vector3(constant[4], constant[5], constant[6]);
                 target.WriteTranslation(joint, index, translation);
             }
 
             if (clip.GetKind(joint, TrackPart.Scale) == TrackKind.Constant)
             {
-                Vector3 scale = new(constant[7], constant[8], constant[9]);
+                Vector3 scale = new Vector3(constant[7], constant[8], constant[9]);
                 target.WriteScale(index, scale);
             }
         }

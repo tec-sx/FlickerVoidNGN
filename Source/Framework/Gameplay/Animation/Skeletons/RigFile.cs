@@ -16,7 +16,7 @@ public static class RigFile
 
     public static void Write(Rig rig, Stream stream)
     {
-        using BinaryWriter writer = new(stream, Encoding.UTF8, leaveOpen: true);
+        using BinaryWriter writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
         writer.Write(Magic);
         writer.Write(Version);
         writer.Write(rig.JointCount);
@@ -51,7 +51,7 @@ public static class RigFile
 
     public static Rig Read(Stream stream)
     {
-        using BinaryReader reader = new(stream, Encoding.UTF8, leaveOpen: true);
+        using BinaryReader reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
         if (reader.ReadUInt32() != Magic)
         {
             throw new InvalidDataException("Not a rig.");
@@ -60,7 +60,7 @@ public static class RigFile
         int version = reader.ReadInt32();
         if (version != Version)
         {
-            throw new InvalidDataException($"The rig is version {version}; this engine reads version {Version}. Build the content again.");
+            throw new InvalidDataException("The rig is version " + version + "; this engine reads version " + Version + ". Build the content again.");
         }
 
         int jointCount = reader.ReadInt32();

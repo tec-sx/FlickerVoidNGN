@@ -146,8 +146,8 @@ public static class ClipFootsteps
     private static float[,] SampleHeights(Clip clip, int[] feet)
     {
         Skeleton skeleton = Skeleton.FromRig(clip.Joints, clip.Parents, clip.SourceRest);
-        Body body = new(skeleton);
-        ClipBinding binding = new(clip, body);
+        Body body = new Body(skeleton);
+        ClipBinding binding = new ClipBinding(clip, body);
         PoseBuffer pose = body.CreatePose();
         JointTransform[] model = new JointTransform[pose.JointCount];
         float[,] heights = new float[feet.Length, clip.FrameCount];

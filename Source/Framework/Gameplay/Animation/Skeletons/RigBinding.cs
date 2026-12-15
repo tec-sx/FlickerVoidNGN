@@ -35,15 +35,15 @@ public sealed class RigBinding
         IsScaled = HasScale(rig.InverseBinds) || HasScale(skeleton.RestPose);
     }
 
-    public Rig Rig { get; }
+    public readonly Rig Rig;
 
-    public Skeleton Skeleton { get; }
+    public readonly Skeleton Skeleton;
 
     /// <summary>The skeleton's joint each rig joint takes its place from, -1 for none.</summary>
     public ReadOnlySpan<int> Joints => _joints;
 
     /// <summary>Whether the rig's bind pose or the skeleton's rest pose scales a joint, so skins need their scales.</summary>
-    public bool IsScaled { get; }
+    public readonly bool IsScaled;
 
     /// <summary>Whether any of the transforms scales by other than one.</summary>
     public static bool HasScale(ReadOnlySpan<JointTransform> transforms)
