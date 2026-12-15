@@ -146,8 +146,20 @@ public sealed class UIManagerTestsBuilder : IDisposable
     /// <summary>One frame, after the events given since the last.</summary>
     public void Frame()
     {
-        _game!.Engine.Time.Advance(TimeSpan.FromSeconds(FrameSeconds));
+        Frame(FrameSeconds);
+    }
+
+    /// <summary>One frame of the length, after the events given since the last; the game counts at most half a second.</summary>
+    public void Frame(float seconds)
+    {
+        _game!.Engine.Time.Advance(TimeSpan.FromSeconds(seconds));
         _game.RunFrame();
+    }
+
+    /// <summary>Turns the wheel by notches at the pointer, for a frame.</summary>
+    public void Scroll(float notches)
+    {
+        _game!.Engine.Input!.Events.Add(InputEvent.Scrolled(notches));
     }
 
     public void Run(float seconds)
