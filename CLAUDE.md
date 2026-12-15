@@ -8,7 +8,7 @@ Plan, decisions and roadmap: `Docs/Plan.md`.
 
 ## Stack
 
-- .NET 10 LTS; NativeAOT for release builds, so runtime libraries set `IsAotCompatible` and avoid reflection (use source generators, such as System.Text.Json source generation).
+- .NET 10 LTS; NativeAOT for release builds, for x64 processors with AVX2 (x86-64-v3, set in `Directory.Build.props`: nothing older than 2016 is supported, owner 2026-12-15), so runtime libraries set `IsAotCompatible` and avoid reflection (use source generators, such as System.Text.Json source generation).
 - Silk.NET for windowing, input and graphics bindings. Vulkan 1.3 only, on Windows and Linux (Direct3D 12 was dropped: Vulkan has the RTX features, and one API halves the graphics code and its tests).
 - HLSL shaders, compiled by DXC to SPIR-V. The `ShaderCompiler` tool (`Source/Tools/ShaderCompiler`) wraps DXC for the builder and for tests and depends on nothing; games never compile shaders, they load the builder's `.spv` files through `ShaderLibrary`.
 - Arch for entities and components, Jolt (through JoltPhysicsSharp) for physics, SharpGLTF for glTF.
