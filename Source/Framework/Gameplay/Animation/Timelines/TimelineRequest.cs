@@ -7,7 +7,7 @@ namespace Straylight.Framework.Gameplay.Animation.Timelines;
 /// A timeline asked to play on a character, started on the next frame its character is known: its name in the character's setup,
 /// what it is played toward, the entities given for its bindings, and where a save left it.
 /// </summary>
-internal sealed class TimelineRequest
+internal readonly struct TimelineRequest
 {
     public readonly Entity Player;
 

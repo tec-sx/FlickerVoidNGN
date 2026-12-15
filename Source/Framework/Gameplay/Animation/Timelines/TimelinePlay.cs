@@ -22,18 +22,6 @@ public sealed class TimelinePlay
         Current = new int[tracks];
         Array.Fill(Current, -1);
         Returned = new bool[tracks];
-        TargetNames = new string[tracks][];
-        FellBack = new bool[tracks][];
-        for (int track = 0; track < tracks; track++)
-        {
-            int clips = timeline.Tracks[track].Clips.Length;
-            TargetNames[track] = new string[clips];
-            FellBack[track] = new bool[clips];
-            for (int clip = 0; clip < clips; clip++)
-            {
-                TargetNames[track][clip] = timeline.Name + "/" + track + "/" + clip;
-            }
-        }
     }
 
     public readonly Timeline Timeline;
@@ -86,11 +74,11 @@ public sealed class TimelinePlay
     /// <summary>Whether each play lane gave its scope back.</summary>
     internal readonly bool[] Returned;
 
-    /// <summary>The names the warps' places are given to the characters' warp nodes under.</summary>
-    internal readonly string[][] TargetNames;
-
-    /// <summary>Whether each clip's place names nothing its binding has, so it reaches for its reach point instead.</summary>
-    internal readonly bool[][] FellBack;
+    /// <summary>
+    /// Whether each clip's place names nothing its binding has, so it reaches for its reach point instead, by lane and clip; null
+    /// while every place was found.
+    /// </summary>
+    internal bool[][]? FellBack;
 
     internal bool Started;
 

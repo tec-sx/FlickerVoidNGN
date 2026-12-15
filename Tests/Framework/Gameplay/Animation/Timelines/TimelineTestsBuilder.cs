@@ -375,6 +375,15 @@ internal sealed class TimelineTestsBuilder : IDisposable
         }
     }
 
+    /// <summary>Frames as a game runs them, keeping nothing they told of, so that what they allocate is the animation's own.</summary>
+    public void Run(float seconds, int frames = 1)
+    {
+        for (int frame = 0; frame < frames; frame++)
+        {
+            _manager.Frame(seconds);
+        }
+    }
+
     /// <summary>Destroys the entity and forgets it everywhere, as the game's frame ends.</summary>
     public void Destroy(Entity entity)
     {

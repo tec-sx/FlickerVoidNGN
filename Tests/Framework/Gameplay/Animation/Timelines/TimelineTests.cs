@@ -100,6 +100,39 @@ public sealed class TimelineTests : IDisposable
     }
 
     [Fact]
+    public void AllocatesNothingInTheFramesItPlaysAfterItsFirst()
+    {
+        Build(UseDoor());
+        _builder.Start();
+        _builder.Run(Frame, 50);
+        _builder.Start();
+        _builder.Run(Frame);
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        _builder.Run(Frame, 40);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        allocated.Should().Be(0);
+    }
+
+    [Fact]
+    public void StartsAgainOnTheSameCharacterAllocatingOnlyItsPlay()
+    {
+        Build(UseDoor());
+        _builder.Start();
+        _builder.Run(Frame, 50);
+        _builder.Start();
+        _builder.Run(Frame, 50);
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        _builder.Start();
+        _builder.Run(Frame);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        allocated.Should().BeLessThan(200);
+    }
+
+    [Fact]
     public void TellsWhileItWaitsForItsFrameAndPlays()
     {
         Build(UseDoor());

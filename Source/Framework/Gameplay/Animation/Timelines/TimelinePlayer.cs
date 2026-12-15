@@ -577,6 +577,7 @@ public sealed class TimelinePlayer
                     continue;
                 }
 
+                play.FellBack ??= MakeFellBack(timeline);
                 play.FellBack[track][clip] = true;
                 string key = timeline.Name + "|" + wanted.Binding + "|" + wanted.Place;
                 if (_fellBack.Add(key))
@@ -585,6 +586,17 @@ public sealed class TimelinePlayer
                 }
             }
         }
+    }
+
+    private static bool[][] MakeFellBack(Timeline timeline)
+    {
+        bool[][] fellBack = new bool[timeline.Tracks.Count][];
+        for (int track = 0; track < fellBack.Length; track++)
+        {
+            fellBack[track] = new bool[timeline.Tracks[track].Clips.Length];
+        }
+
+        return fellBack;
     }
 
     private bool HasReachPlace(Entity entity, string name)
@@ -783,7 +795,7 @@ public sealed class TimelinePlayer
             WarpClip? warp = timed as WarpClip;
             if (warp is not null)
             {
-                string name = play.TargetNames[index][clip];
+                string name = play.Timeline.Tracks[index].WarpNames[clip];
                 cue.WarpTargets[name] = place;
                 OpenWarp open = new OpenWarp(warp.Joint, name, timed.End - now, timed.Length, JointTransform.Identity, warp.Channels);
                 cue.Warps.Add(open);
@@ -949,7 +961,7 @@ public sealed class TimelinePlayer
 
         Entity entity = play.Entities[binding];
         Entity user = play.Entities[found.Binding];
-        if (play.FellBack[track][clip])
+        if (play.FellBack is not null && play.FellBack[track][clip])
         {
             return TryPlace(entity, TimelinePlace.Reach, user, play.Timeline, out place);
         }

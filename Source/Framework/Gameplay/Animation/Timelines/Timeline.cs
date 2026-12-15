@@ -193,7 +193,13 @@ public sealed class Timeline
                 uses = true;
             }
 
-            tracks[index] = new TimelineTrack(lane, bound, clips, items, places, events);
+            string[] warpNames = new string[clips.Length];
+            for (int clip = 0; clip < clips.Length; clip++)
+            {
+                warpNames[clip] = name + "/" + index + "/" + clip;
+            }
+
+            tracks[index] = new TimelineTrack(lane, bound, clips, items, places, events, warpNames);
         }
 
         return new Timeline(name, file, bindings, tracks, length, problems.ToArray()) { Player = player, Target = target, HasUse = uses };
