@@ -82,11 +82,11 @@ public sealed class DefaultCharactersTests : IDisposable
             {
               "entities": [
                 { "id": "0000000000000001", "name": "Character", "transform": { "position": [0, 0, 0] },
-                  "animator": { "character": "CHARACTER" }, "meshLook": { } }
+                  "animator": { "actor": "CHARACTER" }, "meshLook": { } }
               ]
             }
             """;
-        string character = Characters + kind + ".slcharacter";
+        string character = Characters + kind + ".slactor";
         _builder.WithScene("Scenes/Default.slscene", scene.Replace("CHARACTER", character, StringComparison.Ordinal));
         Game game = _builder.Build();
         _builder.Run(2);

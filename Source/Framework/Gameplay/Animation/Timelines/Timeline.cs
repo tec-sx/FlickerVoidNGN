@@ -107,7 +107,7 @@ public sealed class Timeline
             {
                 if (player >= 0)
                 {
-                    throw new InvalidDataException("The timeline " + name + " has two player bindings; one character plays it.");
+                    throw new InvalidDataException("The timeline " + name + " has two player bindings; one actor plays it.");
                 }
 
                 player = index;
@@ -126,7 +126,7 @@ public sealed class Timeline
 
         if (player < 0)
         {
-            throw new InvalidDataException("The timeline " + name + " has no player binding for the character that plays it.");
+            throw new InvalidDataException("The timeline " + name + " has no player binding for the actor that plays it.");
         }
 
         List<TimelineProblem> problems = new List<TimelineProblem>();

@@ -396,7 +396,7 @@ public static class ClipCompressor
 
         /// <summary>
         /// Whether the first joint is a root on the ground, such as the Mannequin's root between the feet, whose motion is the
-        /// character's: no higher than a quarter of the hips. A rig whose first joint is the hips gives only its travel.
+        /// actor's: no higher than a quarter of the hips. A rig whose first joint is the hips gives only its travel.
         /// </summary>
         private bool HasGroundRoot()
         {

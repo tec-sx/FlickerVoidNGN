@@ -8,8 +8,8 @@ using Straylight.Framework.Gameplay.Animation.Skeletons;
 namespace Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
 
 /// <summary>
-/// Bends the character toward the game's targets in the warp windows open this frame, from the clips playing and the timelines:
-/// a window on the root moves the character so the clip's remaining root motion ends on the target when the window closes; a
+/// Bends the actor toward the game's targets in the warp windows open this frame, from the clips playing and the timelines:
+/// a window on the root moves the actor so the clip's remaining root motion ends on the target when the window closes; a
 /// window on a joint brings the limb ending there to the target, all the way by the window's end.
 /// </summary>
 public sealed class WarpNode : ProceduralNode
@@ -32,7 +32,7 @@ public sealed class WarpNode : ProceduralNode
         }
     }
 
-    protected override void Modify(NodeContext context, CharacterRig rig, ModelPose model, float weight)
+    protected override void Modify(NodeContext context, ActorRig rig, ModelPose model, float weight)
     {
         Skeleton skeleton = context.Body.Skeleton;
         foreach (OpenWarp warp in context.Warps)
@@ -60,7 +60,7 @@ public sealed class WarpNode : ProceduralNode
         }
     }
 
-    /// <summary>Moves this frame's root motion so the character, moved on by the clip's remaining motion, ends on the target.</summary>
+    /// <summary>Moves this frame's root motion so the actor, moved on by the clip's remaining motion, ends on the target.</summary>
     private static void WarpRoot(NodeContext context, in OpenWarp warp, in RigTarget target, float weight)
     {
         float seconds = MathF.Abs(context.DeltaTime);
@@ -114,7 +114,7 @@ public sealed class WarpNode : ProceduralNode
         }
     }
 
-    private static RigLimb? FindLimb(CharacterRig rig, int joint)
+    private static RigLimb? FindLimb(ActorRig rig, int joint)
     {
         if (joint < 0)
         {

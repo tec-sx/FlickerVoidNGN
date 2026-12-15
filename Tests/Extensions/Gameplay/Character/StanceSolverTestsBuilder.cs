@@ -1,5 +1,5 @@
 using System.Numerics;
-using Straylight.Framework.Gameplay.Animation.Characters;
+using Straylight.Framework.Gameplay.Animation.Actors;
 using Straylight.Framework.Gameplay.Animation.Procedural;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
 using Straylight.Framework.Gameplay.Animation.Tests.Clips;
@@ -101,9 +101,9 @@ internal sealed class StanceSolverTestsBuilder
             .WithJoint("paw_r", "elbow_r", new Vector3(0, -0.259f, 0) * units)
             .WithJoint("head", "chest", new Vector3(0, 0.1f, 0.35f) * units)
             .Build();
-        CharacterFile file = new() { Ik = new CharacterIk { Limbs = { ["Foreleg.Right"] = new CharacterLimb { Root = "shoulder_r", End = "paw_r" } } } };
+        ActorFile file = new() { Ik = new ActorIk { Limbs = { ["Foreleg.Right"] = new ActorLimb { Root = "shoulder_r", End = "paw_r" } } } };
         Body body = new(skeleton);
-        CharacterRig rig = CharacterRig.Build(file, body);
+        ActorRig rig = ActorRig.Build(file, body);
         return StanceBody.Measure(rig, skeleton, "Foreleg.Right", scale);
     }
 }

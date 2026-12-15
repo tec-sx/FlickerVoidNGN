@@ -13,10 +13,10 @@ using Straylight.Framework.Rules;
 namespace Straylight.Framework.Gameplay.Animation.Timelines;
 
 /// <summary>
-/// Plays the characters' timelines on the main thread at the start of each frame, before the characters take what they are asked:
-/// starts those asked for once their player is known, steps each on, plays its lanes' clips into the bound characters' scopes
+/// Plays the actors' timelines on the main thread at the start of each frame, before the actors take what they are asked:
+/// starts those asked for once their player is known, steps each on, plays its lanes' clips into the bound actors' scopes
 /// (which their machines and animators leave alone until they are given back), cues their procedural nodes with the places of its
-/// warps, looks and reaches, and gathers the events, sounds and attachments the frame's end hands on. A character plays one
+/// warps, looks and reaches, and gathers the events, sounds and attachments the frame's end hands on. An actor plays one
 /// timeline at a time; a new one cuts the old where it can be cut.
 /// </summary>
 public sealed class TimelinePlayer
@@ -27,19 +27,19 @@ public sealed class TimelinePlayer
     private readonly ReachTable _reaches;
     private readonly TagRegistry _tags;
     private readonly LogCategory _log;
-    private readonly Func<Entity, AnimatedCharacter?> _find;
+    private readonly Func<Entity, AnimatedActor?> _find;
     private readonly List<TimelinePlay> _plays = new List<TimelinePlay>();
     private readonly List<TimelinePlay> _stepping = new List<TimelinePlay>();
     private readonly List<TimelineRequest> _requests = new List<TimelineRequest>();
     private readonly List<TimelineRequest> _starting = new List<TimelineRequest>();
-    private readonly List<AnimatedCharacter> _cued = new List<AnimatedCharacter>();
+    private readonly List<AnimatedActor> _cued = new List<AnimatedActor>();
     private readonly Dictionary<Entity, Outcome> _outcomes = new Dictionary<Entity, Outcome>();
     private readonly HashSet<string> _fellBack = new HashSet<string>(StringComparer.Ordinal);
     private readonly List<PlaceFinder> _finders = new List<PlaceFinder>();
     private int _frame;
     private int _endedTold;
 
-    internal TimelinePlayer(EntityManager entities, TransformManager transforms, EntityNames names, ReachTable reaches, TagRegistry tags, LogCategory log, Func<Entity, AnimatedCharacter?> find)
+    internal TimelinePlayer(EntityManager entities, TransformManager transforms, EntityNames names, ReachTable reaches, TagRegistry tags, LogCategory log, Func<Entity, AnimatedActor?> find)
     {
         _entities = entities;
         _transforms = transforms;
@@ -108,7 +108,7 @@ public sealed class TimelinePlayer
     }
 
     /// <summary>
-    /// Where the timeline of the name stands on the character: asked for and not started, playing, or how it last ended (to its end,
+    /// Where the timeline of the name stands on the actor: asked for and not started, playing, or how it last ended (to its end,
     /// cut short, refused); <see cref="TimelineStatusType.None"/> when it was never asked for, or another was asked for since.
     /// </summary>
     public TimelineStatusType GetStatus(Entity player, string timeline)
@@ -142,7 +142,7 @@ public sealed class TimelinePlayer
         return TimelineStatusType.None;
     }
 
-    /// <summary>The timeline the character plays now, or null.</summary>
+    /// <summary>The timeline the actor plays now, or null.</summary>
     public TimelinePlay? Find(Entity player)
     {
         for (int i = 0; i < _plays.Count; i++)
@@ -156,7 +156,7 @@ public sealed class TimelinePlayer
         return null;
     }
 
-    /// <summary>Cuts short what the character plays, giving its scopes back as its clips blend out; false when it can't be cut or plays nothing.</summary>
+    /// <summary>Cuts short what the actor plays, giving its scopes back as its clips blend out; false when it can't be cut or plays nothing.</summary>
     public bool Cut(Entity player)
     {
         Drop(player);
@@ -170,7 +170,7 @@ public sealed class TimelinePlayer
         return true;
     }
 
-    /// <summary>Ends what the character plays, whether or not it can be cut, as a held timeline ends.</summary>
+    /// <summary>Ends what the actor plays, whether or not it can be cut, as a held timeline ends.</summary>
     public void Stop(Entity player)
     {
         Drop(player);
@@ -181,7 +181,7 @@ public sealed class TimelinePlayer
         }
     }
 
-    /// <summary>Takes back what was asked to play the timeline on the character and has not started yet, telling no one.</summary>
+    /// <summary>Takes back what was asked to play the timeline on the actor and has not started yet, telling no one.</summary>
     public void Withdraw(Entity player, string timeline)
     {
         for (int i = _requests.Count - 1; i >= 0; i--)
@@ -224,7 +224,7 @@ public sealed class TimelinePlayer
         _endedTold = EndedList.Count;
     }
 
-    /// <summary>The timeline the character plays, as a save keeps it, its bindings by their entities' ids.</summary>
+    /// <summary>The timeline the actor plays, as a save keeps it, its bindings by their entities' ids.</summary>
     public SavedTimeline? Save(Entity player)
     {
         TimelinePlay? play = Find(player);
@@ -272,7 +272,7 @@ public sealed class TimelinePlayer
         _requests.Add(new TimelineRequest(player, saved.Timeline, Entity.None, given, saved.Time, true));
     }
 
-    /// <summary>Forgets the plays and requests of destroyed characters, telling whoever waits.</summary>
+    /// <summary>Forgets the plays and requests of destroyed actors, telling whoever waits.</summary>
     internal void RemoveDestroyed(ReadOnlySpan<Entity> destroyed)
     {
         for (int i = 0; i < destroyed.Length; i++)
@@ -295,20 +295,20 @@ public sealed class TimelinePlayer
     }
 
     /// <summary>
-    /// The timeline of the character's setup that uses what it is played toward and takes it most narrowly, or empty: one whose
+    /// The timeline of the actor's setup that uses what it is played toward and takes it most narrowly, or empty: one whose
     /// target binding accepts nothing in particular takes anything, less narrowly than any that names a tag the target carries.
     /// </summary>
     public string FindUse(Entity player, Entity target, TagTable entityTags)
     {
-        AnimatedCharacter? character = _find(player);
-        if (character is null)
+        AnimatedActor? actor = _find(player);
+        if (actor is null)
         {
             return string.Empty;
         }
 
         string found = string.Empty;
         int narrowest = -1;
-        foreach (KeyValuePair<string, Timeline> pair in character.Setup.Graph.Timelines)
+        foreach (KeyValuePair<string, Timeline> pair in actor.Setup.Graph.Timelines)
         {
             Timeline timeline = pair.Value;
             if (!timeline.HasUse || timeline.Target < 0)
@@ -339,12 +339,12 @@ public sealed class TimelinePlayer
         return found;
     }
 
-    /// <summary>The timeline of the name in the setup of <paramref name="player"/>'s character; null when its character is not known yet or its setup has none.</summary>
+    /// <summary>The timeline of the name in the setup of <paramref name="player"/>'s actor; null when its actor is not known yet or its setup has none.</summary>
     public Timeline? FindTimeline(Entity player, string name)
     {
-        AnimatedCharacter? character = _find(player);
+        AnimatedActor? actor = _find(player);
         Timeline? found;
-        if (character is null || !character.Setup.Graph.Timelines.TryGetValue(name, out found))
+        if (actor is null || !actor.Setup.Graph.Timelines.TryGetValue(name, out found))
         {
             return null;
         }
@@ -380,7 +380,7 @@ public sealed class TimelinePlayer
 
     /// <summary>
     /// Where the place of the name is on the entity: where it stands (no name), else the place the newest finder that finds it gives,
-    /// else its reach point facing it (<c>Reach</c>), a joint of its posed character, or a named place of its reach row; false when it
+    /// else its reach point facing it (<c>Reach</c>), a joint of its posed actor, or a named place of its reach row; false when it
     /// has none of the name.
     /// </summary>
     public bool TryPlace(Entity entity, string name, out AnimationTarget place)
@@ -458,17 +458,17 @@ public sealed class TimelinePlayer
                 continue;
             }
 
-            AnimatedCharacter? character = _find(request.Player);
-            if (character is null)
+            AnimatedActor? actor = _find(request.Player);
+            if (actor is null)
             {
                 _requests.Add(request);
                 continue;
             }
 
             Timeline? timeline;
-            if (!character.Setup.Graph.Timelines.TryGetValue(request.Timeline, out timeline))
+            if (!actor.Setup.Graph.Timelines.TryGetValue(request.Timeline, out timeline))
             {
-                _log.Write(LogLevel.Warning, "The setup " + character.SetupPath + " has no timeline " + request.Timeline + ".");
+                _log.Write(LogLevel.Warning, "The setup " + actor.SetupPath + " has no timeline " + request.Timeline + ".");
                 Refuse(request);
                 continue;
             }
@@ -496,7 +496,7 @@ public sealed class TimelinePlayer
         }
     }
 
-    /// <summary>Forgets the timelines asked for on the character that haven't started, telling whoever waits for them.</summary>
+    /// <summary>Forgets the timelines asked for on the actor that haven't started, telling whoever waits for them.</summary>
     private void Drop(Entity player)
     {
         for (int i = _requests.Count - 1; i >= 0; i--)
@@ -663,11 +663,11 @@ public sealed class TimelinePlayer
         return false;
     }
 
-    /// <summary>Whether the place names a joint of the entity's character.</summary>
+    /// <summary>Whether the place names a joint of the entity's actor.</summary>
     private bool IsJoint(Entity entity, string place)
     {
-        AnimatedCharacter? character = _find(entity);
-        return character is not null && character.Setup.Binding.Skeleton.Find(place) >= 0;
+        AnimatedActor? actor = _find(entity);
+        return actor is not null && actor.Setup.Binding.Skeleton.Find(place) >= 0;
     }
 
     private void StepPlay(TimelinePlay play, float seconds)
@@ -687,11 +687,11 @@ public sealed class TimelinePlayer
                 continue;
             }
 
-            AnimatedCharacter? character = _find(entity);
+            AnimatedActor? actor = _find(entity);
             switch (track.Lane.Kind)
             {
                 case TimelineLaneKind.Play:
-                    StepScope(play, index, character);
+                    StepScope(play, index, actor);
                     break;
                 case TimelineLaneKind.Attach:
                     Attach(play, track, entity, now);
@@ -702,7 +702,7 @@ public sealed class TimelinePlayer
                 case TimelineLaneKind.Events:
                     break;
                 default:
-                    Cue(play, index, character);
+                    Cue(play, index, actor);
                     break;
             }
 
@@ -712,7 +712,7 @@ public sealed class TimelinePlayer
         play.Restored = false;
         if (!timeline.Motion.IsNone)
         {
-            AnimatedCharacter? player = _find(play.Player);
+            AnimatedActor? player = _find(play.Player);
             if (player is not null)
             {
                 TimelineCue cue = Take(player);
@@ -730,16 +730,16 @@ public sealed class TimelinePlayer
     /// Plays the lane's clip that has started into its scope when it changed, and gives the scope back as the last clip blends out
     /// of a timeline that returns; a restored timeline keeps a clip a load left playing there.
     /// </summary>
-    private static void StepScope(TimelinePlay play, int index, AnimatedCharacter? character)
+    private static void StepScope(TimelinePlay play, int index, AnimatedActor? actor)
     {
         TimelineTrack track = play.Timeline.Tracks[index];
-        if (character is null || play.Returned[index] || track.Clips.Length == 0)
+        if (actor is null || play.Returned[index] || track.Clips.Length == 0)
         {
             return;
         }
 
         string scope = track.Lane.Scope;
-        if (!HasScope(character, scope))
+        if (!HasScope(actor, scope))
         {
             return;
         }
@@ -757,13 +757,13 @@ public sealed class TimelinePlayer
         if (target >= 0 && target != play.Current[index])
         {
             PlayClip clip = (PlayClip)track.Clips[target];
-            if (play.Restored && character.IsPlaying(scope, clip.Plays))
+            if (play.Restored && actor.IsPlaying(scope, clip.Plays))
             {
-                character.KeepHeld(scope, clip.Plays, play);
+                actor.KeepHeld(scope, clip.Plays, play);
             }
             else
             {
-                character.PlayHeld(scope, clip.Plays, play, clip.BlendIn, clip.Curve);
+                actor.PlayHeld(scope, clip.Plays, play, clip.BlendIn, clip.Curve);
             }
 
             play.Current[index] = target;
@@ -774,14 +774,14 @@ public sealed class TimelinePlayer
         bool returns = play.Timeline.File.AtEnd == TimelineEnd.Return;
         if (returns && play.Current[index] == last && now >= ending.End - ending.BlendOut)
         {
-            character.Release(scope, play, ending.BlendOut);
+            actor.Release(scope, play, ending.BlendOut);
             play.Returned[index] = true;
         }
     }
 
-    private static bool HasScope(AnimatedCharacter character, string scope)
+    private static bool HasScope(AnimatedActor actor, string scope)
     {
-        IReadOnlyList<string> scopes = character.Setup.Graph.Scopes;
+        IReadOnlyList<string> scopes = actor.Setup.Graph.Scopes;
         for (int i = 0; i < scopes.Count; i++)
         {
             if (string.Equals(scopes[i], scope, StringComparison.Ordinal))
@@ -793,11 +793,11 @@ public sealed class TimelinePlayer
         return false;
     }
 
-    /// <summary>Gives the lane's character the places of its warps, looks and reaches that are on now, as much as each counts.</summary>
-    private void Cue(TimelinePlay play, int index, AnimatedCharacter? character)
+    /// <summary>Gives the lane's actor the places of its warps, looks and reaches that are on now, as much as each counts.</summary>
+    private void Cue(TimelinePlay play, int index, AnimatedActor? actor)
     {
         TimelineTrack track = play.Timeline.Tracks[index];
-        if (character is null)
+        if (actor is null)
         {
             return;
         }
@@ -813,7 +813,7 @@ public sealed class TimelinePlayer
                 continue;
             }
 
-            TimelineCue cue = Take(character);
+            TimelineCue cue = Take(actor);
             WarpClip? warp = timed as WarpClip;
             if (warp is not null)
             {
@@ -927,8 +927,8 @@ public sealed class TimelinePlayer
             }
 
             Entity entity = play.Entities[track.Binding];
-            AnimatedCharacter? character = _find(entity);
-            if (character is not null)
+            AnimatedActor? actor = _find(entity);
+            if (actor is not null)
             {
                 float fade = 0;
                 if (cut)
@@ -936,7 +936,7 @@ public sealed class TimelinePlayer
                     fade = track.Clips[current].BlendOut;
                 }
 
-                character.Release(track.Lane.Scope, play, fade);
+                actor.Release(track.Lane.Scope, play, fade);
             }
 
             play.Returned[index] = true;
@@ -954,20 +954,20 @@ public sealed class TimelinePlayer
         _outcomes[play.Player] = new Outcome(timeline.Name, status);
     }
 
-    private TimelineCue Take(AnimatedCharacter character)
+    private TimelineCue Take(AnimatedActor actor)
     {
-        TimelineCue cue = character.Cue;
+        TimelineCue cue = actor.Cue;
         if (cue.Frame != _frame)
         {
             cue.Frame = _frame;
-            _cued.Add(character);
+            _cued.Add(actor);
         }
 
         return cue;
     }
 
     /// <summary>
-    /// Where a clip's place is in the world now, for the character of its lane: its binding's reach point when its place named
+    /// Where a clip's place is in the world now, for the actor of its lane: its binding's reach point when its place named
     /// nothing the binding has, else the place of its binding; false when there is none.
     /// </summary>
     private bool TryPlace(TimelinePlay play, int track, int clip, out AnimationTarget place)
@@ -1044,17 +1044,17 @@ public sealed class TimelinePlayer
         return new AnimationTarget(point, rotation, true, 1);
     }
 
-    /// <summary>Where a joint of the entity's posed character is in the world, as it was last posed.</summary>
+    /// <summary>Where a joint of the entity's posed actor is in the world, as it was last posed.</summary>
     private bool TryJoint(Entity entity, string joint, out AnimationTarget place)
     {
         place = default;
-        AnimatedCharacter? character = _find(entity);
-        if (character is null)
+        AnimatedActor? actor = _find(entity);
+        if (actor is null)
         {
             return false;
         }
 
-        int index = character.Setup.Binding.Skeleton.Find(joint);
+        int index = actor.Setup.Binding.Skeleton.Find(joint);
         if (index < 0)
         {
             return false;
@@ -1063,7 +1063,7 @@ public sealed class TimelinePlayer
         Vector3 position = _transforms.GetWorldPosition(entity);
         Quaternion carrier = _transforms.GetWorldRotation(entity);
         Vector3 scale = _transforms.GetLocal(entity).Scale;
-        JointTransform posed = character.Model[index];
+        JointTransform posed = actor.Model[index];
         Vector3 scaled = posed.Translation * scale;
         Vector3 turned = Vector3.Transform(scaled, carrier);
         Quaternion rotation = Quaternion.Normalize(carrier * posed.Rotation);

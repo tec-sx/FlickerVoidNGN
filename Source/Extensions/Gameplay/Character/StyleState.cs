@@ -1,5 +1,5 @@
 using System.Numerics;
-using Straylight.Framework.Gameplay.Animation.Characters;
+using Straylight.Framework.Gameplay.Animation.Actors;
 using Straylight.Framework.Gameplay.Animation.Procedural;
 
 namespace Straylight.Extensions.Gameplay.Character;

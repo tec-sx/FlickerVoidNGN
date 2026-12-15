@@ -5,8 +5,8 @@ using Straylight.Framework.Gameplay.Animation.Poses;
 namespace Straylight.Framework.Gameplay.Animation.Skeletons;
 
 /// <summary>
-/// A character's body on a skeleton: the rest pose of its own proportions, which clips keep the bone lengths of, its height
-/// at the hips, which scales the clips' translations, and the names of its pose's float channels. Shared by every character
+/// An actor's body on a skeleton: the rest pose of its own proportions, which clips keep the bone lengths of, its height
+/// at the hips, which scales the clips' translations, and the names of its pose's float channels. Shared by every actor
 /// of the same model.
 /// </summary>
 public sealed class Body

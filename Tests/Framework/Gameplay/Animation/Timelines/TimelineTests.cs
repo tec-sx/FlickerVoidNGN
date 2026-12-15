@@ -116,7 +116,7 @@ public sealed class TimelineTests : IDisposable
     }
 
     [Fact]
-    public void StartsAgainOnTheSameCharacterAllocatingOnlyItsPlay()
+    public void StartsAgainOnTheSameActorAllocatingOnlyItsPlay()
     {
         Build(UseDoor());
         _builder.Start();
@@ -159,7 +159,7 @@ public sealed class TimelineTests : IDisposable
     }
 
     [Fact]
-    public void PlaysSeveralCharactersInStep()
+    public void PlaysSeveralActorsInStep()
     {
         Build(Timeline(PlayLane("Actor", Plays("Open.slclip", 0, 1)), PlayLane("Innkeeper", Plays("Swing.slclip", 0, 1))));
         _builder.Start();
@@ -182,7 +182,7 @@ public sealed class TimelineTests : IDisposable
         _builder.Play(Frame, 40);
 
         AnimationEvent opened = _builder.Events.Where(passed => passed.Name == "Door.Opened").Should().ContainSingle().Subject;
-        opened.Character.Should().Be(_builder.Door);
+        opened.Actor.Should().Be(_builder.Door);
         opened.Clip.Should().Be(Name);
     }
 
@@ -252,7 +252,7 @@ public sealed class TimelineTests : IDisposable
     }
 
     [Fact]
-    public void LooksAtAJointOfAnotherCharacterAsMuchAsItHasBlendedIn()
+    public void LooksAtAJointOfAnotherActorAsMuchAsItHasBlendedIn()
     {
         string look = Clip("look", 0, 1, "\"blendIn\": 0.2, \"curve\": \"linear\", \"target\": " + Place("Innkeeper", "spine"));
         Build(Timeline(Lane("Actor", "look", look)));
@@ -683,7 +683,7 @@ public sealed class TimelineTests : IDisposable
     }
 
     [Fact]
-    public void PlaysATimelineAChangedSetupAddsOnceItsCharactersAreMadeAgain()
+    public void PlaysATimelineAChangedSetupAddsOnceItsActorsAreMadeAgain()
     {
         Build(UseDoor());
 

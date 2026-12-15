@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
 
-/// <summary>Its pose Near nearer than its level of detail and its pose Far from that level on, so far characters run less of the graph.</summary>
+/// <summary>Its pose Near nearer than its level of detail and its pose Far from that level on, so far actors run less of the graph.</summary>
 public sealed class SwitchByLodNode : PoseNode
 {
     private const int Near = 0;

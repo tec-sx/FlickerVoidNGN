@@ -6,15 +6,18 @@ using Straylight.Framework.Gameplay.Animation.Traits;
 namespace Straylight.Framework.Gameplay.Animation.Tests.Traits;
 
 /// <summary>
-/// A trait for the tests, as an extension writes one: a joint that sways by an amount, read from the character file's
+/// A trait for the tests, as an extension writes one: a joint that sways by an amount, read from the actor file's
 /// <c>sway</c> block, found on the body, and each animator counting the frames it was prepared for; its node is <c>sway</c>.
 /// </summary>
-internal sealed class SwayTrait : AnimationTrait
+internal sealed class SwayTrait : ActorTrait
 {
     public const string Block = "sway";
 
+    /// <summary>The trait's own kind of actor file.</summary>
+    public const string Files = ".slsway";
+
     public SwayTrait()
-        : base("Sway")
+        : base("Sway", Files)
     {
     }
 
@@ -34,7 +37,7 @@ internal sealed class SwayTrait : AnimationTrait
         return file;
     }
 
-    public override object? Build(object part, CharacterRig rig)
+    public override object? Build(object part, ActorRig rig)
     {
         SwayFile file = (SwayFile)part;
         int joint = rig.Body.Skeleton.Find(file.Joint);

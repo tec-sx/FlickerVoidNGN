@@ -16,7 +16,7 @@ public sealed class SetupTransition : IAnimationData
 
     public string To = "";
 
-    /// <summary>The animation's conditions, over the character's parameters, tags and state, and the rules' own; all must hold.</summary>
+    /// <summary>The animation's conditions, over the actor's parameters, tags and state, and the rules' own; all must hold.</summary>
     public List<AnimationCondition> Conditions = new List<AnimationCondition>();
 
     public float HeldFor;

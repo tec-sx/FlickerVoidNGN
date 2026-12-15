@@ -2,7 +2,7 @@ using Straylight.Framework.Entities;
 
 namespace Straylight.Framework.Gameplay.Animation.Timelines;
 
-/// <summary>Sent as a timeline's <c>Use</c> event passes: the character playing it, what it is played toward, and its name.</summary>
+/// <summary>Sent as a timeline's <c>Use</c> event passes: the actor playing it, what it is played toward, and its name.</summary>
 public readonly struct TimelineUsedEvent
 {
     public readonly Entity Player;

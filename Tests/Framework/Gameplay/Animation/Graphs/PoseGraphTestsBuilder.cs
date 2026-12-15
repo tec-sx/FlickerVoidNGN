@@ -137,7 +137,7 @@ internal sealed class PoseGraphTestsBuilder : IAnimationAssets
         return CreateInstance(graph);
     }
 
-    /// <summary>A character's instance of the graph, which knows the tags' tree.</summary>
+    /// <summary>An actor's instance of the graph, which knows the tags' tree.</summary>
     public PoseGraphInstance CreateInstance(PoseGraph graph)
     {
         PoseGraphInstance instance = new PoseGraphInstance(graph);

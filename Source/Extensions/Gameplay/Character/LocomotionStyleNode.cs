@@ -86,7 +86,7 @@ public sealed class LocomotionStyleNode : ProceduralNode
         return new Joints(pelvis, spine, scope);
     }
 
-    protected override void Modify(NodeContext context, CharacterRig rig, ModelPose model, float weight)
+    protected override void Modify(NodeContext context, ActorRig rig, ModelPose model, float weight)
     {
         StyleState state = context.State<StyleState>();
         float seconds = Math.Max(context.DeltaTime, 0);

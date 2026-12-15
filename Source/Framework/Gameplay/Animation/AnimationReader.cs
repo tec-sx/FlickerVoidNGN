@@ -713,8 +713,8 @@ public sealed class AnimationReader
     }
 
     /// <summary>
-    /// A machine's conditions: the animation's own by their <c>type</c> (a parameter, a tag the character holds, the state done),
-    /// any other through the game's rules, asked about the character.
+    /// A machine's conditions: the animation's own by their <c>type</c> (a parameter, a tag the actor holds, the state done),
+    /// any other through the game's rules, asked about the actor.
     /// </summary>
     public List<AnimationCondition> ReadConditions(JsonElement data, string name, List<AnimationCondition> fallback)
     {

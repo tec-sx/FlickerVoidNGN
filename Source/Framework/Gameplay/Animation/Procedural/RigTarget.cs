@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace Straylight.Framework.Gameplay.Animation.Procedural;
 
-/// <summary>A place a procedural node reaches or looks at, in the character's skeleton space, with how much it counts.</summary>
+/// <summary>A place a procedural node reaches or looks at, in the actor's skeleton space, with how much it counts.</summary>
 public readonly struct RigTarget
 {
     public readonly Vector3 Position;

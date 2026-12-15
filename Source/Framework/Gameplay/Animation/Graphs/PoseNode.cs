@@ -1,7 +1,7 @@
 namespace Straylight.Framework.Gameplay.Animation.Graphs;
 
 /// <summary>
-/// A pose graph node whose output is a pose. Each frame a character runs <see cref="Update"/> for the nodes its output reads,
+/// A pose graph node whose output is a pose. Each frame an actor runs <see cref="Update"/> for the nodes its output reads,
 /// the output's first, so each says which pose inputs it reads this frame and steps its memory; then <see cref="Evaluate"/> for
 /// those nodes, inputs first, each writing its pose into <see cref="NodeContext.Output"/>. A node writes into no other buffer.
 /// </summary>

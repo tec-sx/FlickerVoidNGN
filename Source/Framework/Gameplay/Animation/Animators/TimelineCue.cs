@@ -6,7 +6,7 @@ using Straylight.Framework.Rules;
 namespace Straylight.Framework.Gameplay.Animation.Animators;
 
 /// <summary>
-/// What the timelines give a character for one frame: places for its looks and reaches and for its warps in the world, warp windows
+/// What the timelines give an actor for one frame: places for its looks and reaches and for its warps in the world, warp windows
 /// and tags.
 /// </summary>
 internal sealed class TimelineCue
@@ -21,7 +21,7 @@ internal sealed class TimelineCue
 
     public readonly List<Tag> Tags = new List<Tag>();
 
-    /// <summary>The frame of the timelines' step that last cued the character.</summary>
+    /// <summary>The frame of the timelines' step that last cued the actor.</summary>
     public int Frame = -1;
 
     public void Clear()

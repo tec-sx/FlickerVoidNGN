@@ -2,10 +2,10 @@ using System.Text.Json;
 
 namespace Straylight.Framework.Gameplay.Animation.Timelines;
 
-/// <summary>Reaches a limb of the character's rig for a place while it lasts, by its IK, turning its end too when it says so.</summary>
+/// <summary>Reaches a limb of the actor's rig for a place while it lasts, by its IK, turning its end too when it says so.</summary>
 public sealed class ReachClip : TimelineClip
 {
-    /// <summary>The limb's name in the character file (<c>Arm.Right</c>).</summary>
+    /// <summary>The limb's name in the actor file (<c>Arm.Right</c>).</summary>
     public string Limb = "";
 
     public TimelinePlace Target = new TimelinePlace();

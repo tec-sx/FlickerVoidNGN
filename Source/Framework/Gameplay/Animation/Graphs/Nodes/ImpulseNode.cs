@@ -7,7 +7,7 @@ using Straylight.Framework.Gameplay.Animation.Procedural;
 namespace Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
 
 /// <summary>
-/// Plays the impulses the game starts on the character, such as a hit or a flinch: each joint the impulse names tips the way it
+/// Plays the impulses the game starts on the actor, such as a hit or a flinch: each joint the impulse names tips the way it
 /// pushes, after its delay and by its share, and swings back and forth as a damped spring until it dies away.
 /// </summary>
 public sealed class ImpulseNode : ProceduralNode
@@ -21,7 +21,7 @@ public sealed class ImpulseNode : ProceduralNode
     /// <summary>The most a joint of share 1 tips at strength 1, in degrees.</summary>
     public float Angle = 20;
 
-    protected override void Modify(NodeContext context, CharacterRig rig, ModelPose model, float weight)
+    protected override void Modify(NodeContext context, ActorRig rig, ModelPose model, float weight)
     {
         List<ActiveImpulse> active = context.State<List<ActiveImpulse>>();
         foreach (StartedImpulse started in context.Inputs.Impulses)

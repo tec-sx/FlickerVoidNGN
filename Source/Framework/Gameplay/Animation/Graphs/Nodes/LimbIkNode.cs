@@ -1,25 +1,25 @@
 using System;
 using System.Numerics;
 using System.Text.Json;
-using Straylight.Framework.Gameplay.Animation.Characters;
+using Straylight.Framework.Gameplay.Animation.Actors;
 using Straylight.Framework.Gameplay.Animation.Poses;
 using Straylight.Framework.Gameplay.Animation.Procedural;
 
 namespace Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
 
 /// <summary>
-/// Brings one of the character's limbs to a target: the game's target of that name when it names one this frame, else the limb's
+/// Brings one of the actor's limbs to a target: the game's target of that name when it names one this frame, else the limb's
 /// animation-driven target, a joint keyed in the clips with its own weight; the end turns with the target when it has a rotation.
 /// </summary>
 public sealed class LimbIkNode : ProceduralNode
 {
-    /// <summary>The limb's name in the character file, such as <c>Arm.Left</c>.</summary>
+    /// <summary>The limb's name in the actor file, such as <c>Arm.Left</c>.</summary>
     public string Limb = "";
 
     /// <summary>The name of the game's target the limb reaches; empty takes the limb's name.</summary>
     public string Target = "";
 
-    protected override void Modify(NodeContext context, CharacterRig rig, ModelPose model, float weight)
+    protected override void Modify(NodeContext context, ActorRig rig, ModelPose model, float weight)
     {
         if (!rig.Limbs.TryGetValue(Limb, out RigLimb? limb))
         {
@@ -41,7 +41,7 @@ public sealed class LimbIkNode : ProceduralNode
         LimbReach.Reach(model, limb, target.Position, target.Rotation, target.HasRotation, reach, context.Body.Skeleton.ModelRestPose);
     }
 
-    private bool FindTarget(ProceduralInputs inputs, CharacterRig rig, ModelPose model, string name, out RigTarget target)
+    private bool FindTarget(ProceduralInputs inputs, ActorRig rig, ModelPose model, string name, out RigTarget target)
     {
         if (inputs.TryGetTarget(name, out target))
         {

@@ -3,7 +3,7 @@ using System.Numerics;
 namespace Straylight.Framework.Gameplay.Animation.Procedural;
 
 /// <summary>
-/// One character's simulation of one jiggle chain: for each joint the tip of its bone in the world, now and a step before, which
+/// One actor's simulation of one jiggle chain: for each joint the tip of its bone in the world, now and a step before, which
 /// joint the tip is (-1 for a tip beyond the last joint), which joint of the chain the bone hangs from (-1 for one the animation
 /// places), the time not yet stepped, and the cut it started after.
 /// </summary>

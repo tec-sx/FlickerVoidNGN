@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace Straylight.Framework.Gameplay.Animation.Animators;
 
-/// <summary>A place in the world a character's procedural nodes reach for or look at, its rotation when it has one, and how much it counts.</summary>
+/// <summary>A place in the world an actor's procedural nodes reach for or look at, its rotation when it has one, and how much it counts.</summary>
 public readonly struct AnimationTarget
 {
     public readonly Vector3 Position;

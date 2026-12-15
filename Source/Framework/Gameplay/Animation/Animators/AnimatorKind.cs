@@ -11,10 +11,10 @@ using Straylight.Framework.Scenes;
 namespace Straylight.Framework.Gameplay.Animation.Animators;
 
 /// <summary>
-/// Animators in scene files: <c>"animator": { "character": "Characters/Keeper.slcharacter", "plays": { "FullBody": "Animations/Idle.slclip" },
+/// Animators in scene files: <c>"animator": { "actor": "Characters/Keeper.slactor", "plays": { "FullBody": "Animations/Idle.slclip" },
 /// "parameters": { "Sitting": 1 } }</c>, or a <c>setup</c>, <c>skeleton</c> and <c>model</c> of its own, with <c>motions</c> pushed
-/// over the character's, the <c>fade</c> between plays, its <c>speed</c> and whether it measures its motion (<c>measureMotion</c>);
-/// all may be left out but a character or a model. Saves keep what each character plays and where in it, its machines, the values
+/// over the actor's, the <c>fade</c> between plays, its <c>speed</c> and whether it measures its motion (<c>measureMotion</c>);
+/// all may be left out but an actor or a model. Saves keep what each actor plays and where in it, its machines, the values
 /// and places the game gave it and the timeline it plays; a save laid back plays on from there.
 /// </summary>
 internal sealed class AnimatorKind : ComponentKind
@@ -51,9 +51,9 @@ internal sealed class AnimatorKind : ComponentKind
             }
 
             AnimatorDescription description = ReadDescription(row);
-            if (description.Character.Length == 0 && description.Model.Length == 0)
+            if (description.Actor.Length == 0 && description.Model.Length == 0)
             {
-                context.Problem(i, "its animator names no character and no model.");
+                context.Problem(i, "its animator names no actor and no model.");
                 continue;
             }
 
@@ -76,7 +76,7 @@ internal sealed class AnimatorKind : ComponentKind
     {
         AnimatorDescription description = _animators.GetDescription(entity);
         writer.WriteStartObject();
-        writer.WriteString("character", description.Character);
+        writer.WriteString("actor", description.Actor);
         writer.WriteString("setup", description.Setup);
         writer.WriteString("skeleton", description.Skeleton);
         writer.WriteString("model", description.Model);
@@ -198,7 +198,7 @@ internal sealed class AnimatorKind : ComponentKind
     private static AnimatorDescription ReadDescription(JsonElement row)
     {
         AnimatorDescription description = new AnimatorDescription();
-        description.Character = AnimationScenes.ReadText(row, "character"u8, "");
+        description.Actor = AnimationScenes.ReadText(row, "actor"u8, "");
         description.Setup = AnimationScenes.ReadText(row, "setup"u8, "");
         description.Skeleton = AnimationScenes.ReadText(row, "skeleton"u8, "");
         description.Model = AnimationScenes.ReadText(row, "model"u8, "");

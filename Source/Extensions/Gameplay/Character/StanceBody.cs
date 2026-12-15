@@ -49,7 +49,7 @@ public readonly struct StanceBody
     /// The body of the rig's limb of the name, measured on the skeleton's rest pose drawn at <paramref name="scale"/>; only its front
     /// without a rig or a limb of the name.
     /// </summary>
-    public static StanceBody Measure(CharacterRig? rig, Skeleton skeleton, string limb, float scale)
+    public static StanceBody Measure(ActorRig? rig, Skeleton skeleton, string limb, float scale)
     {
         ReadOnlySpan<JointTransform> rest = skeleton.ModelRestPose;
         float front = 0;

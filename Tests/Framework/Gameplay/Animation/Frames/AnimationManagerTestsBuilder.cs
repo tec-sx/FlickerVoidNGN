@@ -147,7 +147,7 @@ public sealed class AnimationManagerTestsBuilder : IDisposable
         return WithClip(path, clip);
     }
 
-    /// <summary>A text file: a setup, a skeleton, a blend space, a character file or a motion map.</summary>
+    /// <summary>A text file: a setup, a skeleton, a blend space, an actor file or a motion map.</summary>
     public AnimationManagerTestsBuilder WithFile(string path, string text)
     {
         Files.Add(path, text);
@@ -196,8 +196,8 @@ public sealed class AnimationManagerTestsBuilder : IDisposable
         return Place(place);
     }
 
-    /// <summary>A character playing the animator, where <paramref name="place"/> puts it (at the origin when none).</summary>
-    public Entity Character(AnimatorDescription description, Transform? place = null, ulong id = 0)
+    /// <summary>An actor playing the animator, where <paramref name="place"/> puts it (at the origin when none).</summary>
+    public Entity Actor(AnimatorDescription description, Transform? place = null, ulong id = 0)
     {
         Transform placed = Transform.Identity;
         if (place.HasValue)

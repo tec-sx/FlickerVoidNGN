@@ -462,7 +462,7 @@ public class BlendSpaceTests
     }
 
     [Fact]
-    public void ExamplesThatMoveTheCharacterBlendTheirMovesInAScope()
+    public void ExamplesThatMoveTheActorBlendTheirMovesInAScope()
     {
         _builder.WithAxis("Lean")
             .WithWalk(Forward, new Vector3(0, 0, 1), mode: RootMotionMode.Animation)

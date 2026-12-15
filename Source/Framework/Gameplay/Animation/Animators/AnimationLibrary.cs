@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Gameplay.Animation.BlendSpaces;
-using Straylight.Framework.Gameplay.Animation.Characters;
+using Straylight.Framework.Gameplay.Animation.Actors;
 using Straylight.Framework.Gameplay.Animation.Clips;
 using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
@@ -20,9 +20,9 @@ namespace Straylight.Framework.Gameplay.Animation.Animators;
 
 /// <summary>
 /// Every animation file read so far, by path, through the Engine's Resource Manager: rigs, skeletons, built clips and models' takes,
-/// blend spaces, setups, motion maps and character files, and the setups compiled for each body. What can't be found or read is
+/// blend spaces, setups, motion maps and actor files, and the setups compiled for each body. What can't be found or read is
 /// logged once and kept as nothing; a changed file makes the library forget what was read from files of its kind, and moves
-/// <see cref="Version"/> on, so the characters playing them are made again.
+/// <see cref="Version"/> on, so the actors playing them are made again.
 /// </summary>
 public sealed class AnimationLibrary : IAnimationAssets, IDisposable
 {
@@ -39,7 +39,7 @@ public sealed class AnimationLibrary : IAnimationAssets, IDisposable
     private readonly RuleTypes _rules;
     private readonly AnimationTypes _types;
     private readonly LogCategory _log;
-    private readonly CharacterFiles _characterFiles;
+    private readonly ActorFiles _actorFiles;
     private readonly HashSet<string> _warned = new HashSet<string>(StringComparer.Ordinal);
     private readonly Dictionary<string, Rig?> _rigs = new Dictionary<string, Rig?>(ResourcePath.Comparer);
     private readonly Dictionary<string, RigPlayback?> _playbacks = new Dictionary<string, RigPlayback?>(ResourcePath.Comparer);
@@ -47,8 +47,8 @@ public sealed class AnimationLibrary : IAnimationAssets, IDisposable
     private readonly Dictionary<string, Clip?> _clips = new Dictionary<string, Clip?>(StringComparer.Ordinal);
     private readonly Dictionary<string, BlendSpace?> _blendSpaces = new Dictionary<string, BlendSpace?>(ResourcePath.Comparer);
     private readonly Dictionary<string, PoseGraphFile?> _setupFiles = new Dictionary<string, PoseGraphFile?>(ResourcePath.Comparer);
-    private readonly Dictionary<SetupKey, CharacterSetup?> _setups = new Dictionary<SetupKey, CharacterSetup?>();
-    private readonly Dictionary<string, CharacterFile?> _characters = new Dictionary<string, CharacterFile?>(ResourcePath.Comparer);
+    private readonly Dictionary<SetupKey, ActorSetup?> _setups = new Dictionary<SetupKey, ActorSetup?>();
+    private readonly Dictionary<string, ActorFile?> _actors = new Dictionary<string, ActorFile?>(ResourcePath.Comparer);
     private readonly Dictionary<string, MotionMapFile?> _motionMaps = new Dictionary<string, MotionMapFile?>(ResourcePath.Comparer);
     private int _version;
 
@@ -59,7 +59,7 @@ public sealed class AnimationLibrary : IAnimationAssets, IDisposable
         _rules = rules;
         _types = types;
         _log = log;
-        _characterFiles = new CharacterFiles(resources);
+        _actorFiles = new ActorFiles(resources);
         _resources.Changed += HandleChanged;
     }
 
@@ -133,14 +133,14 @@ public sealed class AnimationLibrary : IAnimationAssets, IDisposable
         return space;
     }
 
-    /// <summary>The character file with everything it extends beneath it, or null, logged once, when it can't be found or read.</summary>
-    public CharacterFile? FindCharacter(string path)
+    /// <summary>The actor file with everything it extends beneath it, or null, logged once, when it can't be found or read.</summary>
+    public ActorFile? FindActor(string path)
     {
-        CharacterFile? file;
-        if (!_characters.TryGetValue(path, out file))
+        ActorFile? file;
+        if (!_actors.TryGetValue(path, out file))
         {
-            file = ReadCharacter(path);
-            _characters[path] = file;
+            file = ReadActor(path);
+            _actors[path] = file;
         }
 
         return file;
@@ -172,11 +172,11 @@ public sealed class AnimationLibrary : IAnimationAssets, IDisposable
         return file;
     }
 
-    /// <summary>The procedural set-up of the character file on the setup's body; what the file names that the body lacks is logged the first time.</summary>
-    internal CharacterRig FindRig(string path, CharacterFile file, CharacterSetup setup)
+    /// <summary>The procedural set-up of the actor file on the setup's body; what the file names that the body lacks is logged the first time.</summary>
+    internal ActorRig FindRig(string path, ActorFile file, ActorSetup setup)
     {
         bool made;
-        CharacterRig rig = setup.FindRig(path, file, _types.Traits, out made);
+        ActorRig rig = setup.FindRig(path, file, _types.Traits, out made);
         if (made)
         {
             for (int i = 0; i < rig.Problems.Count; i++)
@@ -189,14 +189,14 @@ public sealed class AnimationLibrary : IAnimationAssets, IDisposable
     }
 
     /// <summary>
-    /// What every character of the setup on the model shares, posed on <paramref name="skeleton"/>, else the setup's skeleton,
+    /// What every actor of the setup on the model shares, posed on <paramref name="skeleton"/>, else the setup's skeleton,
     /// else the skeleton the model's rig names, else the model's own rig, with a channel for each of the model's morphs; null for a
     /// model without a rig, or a setup or skeleton that can't be read.
     /// </summary>
-    internal CharacterSetup? FindSetup(string setup, string skeleton, string model)
+    internal ActorSetup? FindSetup(string setup, string skeleton, string model)
     {
         SetupKey key = new SetupKey(setup, skeleton, model);
-        CharacterSetup? found;
+        ActorSetup? found;
         if (!_setups.TryGetValue(key, out found))
         {
             found = TryMakeSetup(setup, skeleton, model);
@@ -212,7 +212,7 @@ public sealed class AnimationLibrary : IAnimationAssets, IDisposable
         return new AnimationReader(path, _tags, _rules, _types);
     }
 
-    private CharacterSetup? TryMakeSetup(string setupPath, string skeletonPath, string model)
+    private ActorSetup? TryMakeSetup(string setupPath, string skeletonPath, string model)
     {
         try
         {
@@ -231,7 +231,7 @@ public sealed class AnimationLibrary : IAnimationAssets, IDisposable
         }
     }
 
-    /// <summary>A setup of one scope, the whole body, straight to the output, for characters without one.</summary>
+    /// <summary>A setup of one scope, the whole body, straight to the output, for actors without one.</summary>
     private static PoseGraphFile MakeDefaultSetup()
     {
         PoseGraphFile file = new PoseGraphFile();
@@ -251,7 +251,7 @@ public sealed class AnimationLibrary : IAnimationAssets, IDisposable
         return file;
     }
 
-    private CharacterSetup? MakeSetup(string setupPath, string skeletonPath, string model)
+    private ActorSetup? MakeSetup(string setupPath, string skeletonPath, string model)
     {
         Rig? rig = FindRig(model);
         if (rig is null)
@@ -317,7 +317,7 @@ public sealed class AnimationLibrary : IAnimationAssets, IDisposable
             }
         }
 
-        return new CharacterSetup(graph, binding, this);
+        return new ActorSetup(graph, binding, this);
     }
 
     private RigPlayback FindPlayback(string model, Rig rig)
@@ -391,7 +391,7 @@ public sealed class AnimationLibrary : IAnimationAssets, IDisposable
         }
     }
 
-    private CharacterFile? ReadCharacter(string path)
+    private ActorFile? ReadActor(string path)
     {
         if (!Exists(path))
         {
@@ -401,7 +401,7 @@ public sealed class AnimationLibrary : IAnimationAssets, IDisposable
         AnimationReader reader = CreateReader(path);
         try
         {
-            CharacterFile file = _characterFiles.Read(path, reader);
+            ActorFile file = _actorFiles.Read(path, reader);
             WarnProblems(reader);
             return file;
         }
@@ -563,9 +563,9 @@ public sealed class AnimationLibrary : IAnimationAssets, IDisposable
         bool body = path.EndsWith(Rig.Extension, StringComparison.OrdinalIgnoreCase) || path.EndsWith(SkeletonFile.Extension, StringComparison.OrdinalIgnoreCase);
         bool blendSpace = path.EndsWith(BlendSpaceFile.Extension, StringComparison.OrdinalIgnoreCase);
         bool setup = path.EndsWith(PoseGraphFile.Extension, StringComparison.OrdinalIgnoreCase);
-        bool character = path.EndsWith(CharacterFile.Extension, StringComparison.OrdinalIgnoreCase);
+        bool actor = _types.IsActorFile(path);
         bool motions = path.EndsWith(MotionMapFile.Extension, StringComparison.OrdinalIgnoreCase);
-        if (!clip && !body && !blendSpace && !setup && !character && !motions)
+        if (!clip && !body && !blendSpace && !setup && !actor && !motions)
         {
             return;
         }
@@ -593,10 +593,10 @@ public sealed class AnimationLibrary : IAnimationAssets, IDisposable
             _setupFiles.Clear();
         }
 
-        // A character file may be extended by others, so every one is read again.
-        if (character)
+        // An actor file may be extended by others, so every one is read again.
+        if (actor)
         {
-            _characters.Clear();
+            _actors.Clear();
         }
 
         _blendSpaces.Clear();

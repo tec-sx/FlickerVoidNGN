@@ -92,8 +92,8 @@ internal sealed class CharacterExtensionTestsBuilder : IDisposable
     {
         AnimatorDescription description = new();
         description.Model = AnimationManagerTestsBuilder.Body;
-        description.Character = Hero;
-        return _manager.Character(description, place);
+        description.Actor = Hero;
+        return _manager.Actor(description, place);
     }
 
     public void Frame(float seconds)
@@ -110,7 +110,7 @@ internal sealed class CharacterExtensionTestsBuilder : IDisposable
     /// <summary>What the extension found on the character's body; null when its file has neither feet nor a style.</summary>
     public CharacterRigging? Rigging(Entity character)
     {
-        CharacterRig rig = Animation.Animators.GetRig(character) ?? throw new InvalidOperationException("The character has no rig.");
+        ActorRig rig = Animation.Animators.GetRig(character) ?? throw new InvalidOperationException("The character has no rig.");
         return Trait.FindRigging(rig);
     }
 

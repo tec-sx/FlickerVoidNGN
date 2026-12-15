@@ -6,9 +6,9 @@ using Straylight.Framework.Gameplay.Animation.Poses;
 namespace Straylight.Framework.Gameplay.Animation.Skeletons;
 
 /// <summary>
-/// The joints a character's poses and clips are made of, each after its parent, with their rest pose, named masks, mirror
+/// The joints an actor's poses and clips are made of, each after its parent, with their rest pose, named masks, mirror
 /// pairs and the joints whose translations clips move. Read from a <see cref="SkeletonFile"/> or made from a model's rig;
-/// shared by every character on it.
+/// shared by every actor on it.
 /// </summary>
 public sealed class Skeleton
 {
@@ -83,7 +83,7 @@ public sealed class Skeleton
         return _indices.GetValueOrDefault(name, -1);
     }
 
-    /// <summary>Whether clips move the joint's translation, rather than keeping the character's own bone length.</summary>
+    /// <summary>Whether clips move the joint's translation, rather than keeping the actor's own bone length.</summary>
     public bool IsTranslated(int joint)
     {
         return _translated[joint];

@@ -1,5 +1,5 @@
 using System.Numerics;
-using Straylight.Framework.Gameplay.Animation.Characters;
+using Straylight.Framework.Gameplay.Animation.Actors;
 using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Gameplay.Animation.Procedural;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
@@ -46,8 +46,8 @@ public sealed class FeetNodeTests
     public void LowersThePelvisForAFootBelowTheFloorOnLegsThatAreChainsOfTwoJoints()
     {
         ProceduralNodeTestsBuilder builder = CharacterNodeTestsBuilder.Create().With(new FeetNode(CharacterNodeTestsBuilder.Trait));
-        builder.Character.Ik.Limbs["Leg.Left"] = new CharacterLimb { Root = "calf_l", End = "foot_l", Solver = IkSolver.Chain };
-        builder.Character.Ik.Limbs["Leg.Right"] = new CharacterLimb { Root = "calf_r", End = "foot_r", Solver = IkSolver.Chain };
+        builder.Actor.Ik.Limbs["Leg.Left"] = new ActorLimb { Root = "calf_l", End = "foot_l", Solver = IkSolver.Chain };
+        builder.Actor.Ik.Limbs["Leg.Right"] = new ActorLimb { Root = "calf_r", End = "foot_r", Solver = IkSolver.Chain };
         PoseGraphInstance instance = builder.BuildInstance();
         Ground(instance, -0.2f, 0);
 

@@ -3,7 +3,7 @@ namespace Straylight.Framework.Gameplay.Animation.Timelines;
 /// <summary>
 /// A timeline's lane, checked: the binding it plays on by index, its clips and events in order, and for each clip the binding of its
 /// item (an attachment's) and of its place (a warp's, look's or reach's), -1 where it has none, and the name a warp clip's place is
-/// given to the characters' warp nodes under.
+/// given to the actors' warp nodes under.
 /// </summary>
 public sealed class TimelineTrack
 {

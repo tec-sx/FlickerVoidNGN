@@ -624,7 +624,7 @@ public class PoseGraphTests
     }
 
     [Fact]
-    public void AScopeGivesTheMoveOfAClipWhoseRootMotionMovesTheCharacter()
+    public void AScopeGivesTheMoveOfAClipWhoseRootMotionMovesTheActor()
     {
         ClipOptions options = new() { RootMotion = RootMotionMode.Animation };
         _builder.WithClip("Walk.slclip", clip => clip.WithRootWalk(1.5f, 0.4f).WithOptions(options))
@@ -645,7 +645,7 @@ public class PoseGraphTests
     }
 
     [Fact]
-    public void TwoScopesMovingTheCharacterAtOnceMoveItAsOne()
+    public void TwoScopesMovingTheActorAtOnceMoveItAsOne()
     {
         ClipOptions options = new() { RootMotion = RootMotionMode.Animation };
         _builder.WithClip("Walk.slclip", clip => clip.WithRootWalk(1.5f, 0.4f).WithOptions(options))

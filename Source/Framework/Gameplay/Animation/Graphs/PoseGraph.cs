@@ -9,7 +9,7 @@ namespace Straylight.Framework.Gameplay.Animation.Graphs;
 /// <summary>
 /// A pose graph compiled for a body: its pose nodes in the order they run, chains of blends fused into one, the joints each node's
 /// pose is needed at for each level of detail, and the pose buffers assigned so each node writes into an input's buffer where it
-/// can. Shared by every character of the body playing the graph, each with its own <see cref="PoseGraphInstance"/>.
+/// can. Shared by every actor of the body playing the graph, each with its own <see cref="PoseGraphInstance"/>.
 /// </summary>
 public sealed class PoseGraph
 {
@@ -22,7 +22,7 @@ public sealed class PoseGraph
 
     public Body Body = null!;
 
-    /// <summary>How many pose buffers a character needs for the whole graph.</summary>
+    /// <summary>How many pose buffers an actor needs for the whole graph.</summary>
     public int BufferCount;
 
     /// <summary>The names of the values game code sets, read by the graph's parameter nodes.</summary>
@@ -96,13 +96,13 @@ public sealed class PoseGraph
 
     internal Dictionary<string, int> Ids = new Dictionary<string, int>();
 
-    /// <summary>Whether a clip the graph plays itself scales a joint, so its characters' skins need their scales.</summary>
+    /// <summary>Whether a clip the graph plays itself scales a joint, so its actors' skins need their scales.</summary>
     internal bool ScalesJoints;
 
     /// <summary>By trait slot, the farthest level of detail a node needing the trait runs at; -1 where no node needs it.</summary>
     internal int[] TraitLods = Array.Empty<int>();
 
-    /// <summary>By trait slot, whether a node needing the trait runs while its character is off screen.</summary>
+    /// <summary>By trait slot, whether a node needing the trait runs while its actor is off screen.</summary>
     internal bool[] TraitsOffScreen = Array.Empty<bool>();
 
     /// <summary>Whether a node of the graph needs the trait at the slot prepared (<see cref="GraphNode.NeededTrait"/>).</summary>
@@ -111,7 +111,7 @@ public sealed class PoseGraph
         return (uint)slot < (uint)TraitLods.Length && TraitLods[slot] >= 0;
     }
 
-    /// <summary>Whether a node needing the trait at the slot runs for a character at the level of detail, on or off screen.</summary>
+    /// <summary>Whether a node needing the trait at the slot runs for an actor at the level of detail, on or off screen.</summary>
     internal bool RunsTrait(int slot, int lod, bool onScreen)
     {
         if ((uint)slot >= (uint)TraitLods.Length || lod > TraitLods[slot])

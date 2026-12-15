@@ -4,7 +4,7 @@ using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
 
-/// <summary>Its pose With while the character holds its tag or one below it, and its pose Without otherwise.</summary>
+/// <summary>Its pose With while the actor holds its tag or one below it, and its pose Without otherwise.</summary>
 public sealed class SwitchByTagNode : PoseNode
 {
     private const int With = 0;

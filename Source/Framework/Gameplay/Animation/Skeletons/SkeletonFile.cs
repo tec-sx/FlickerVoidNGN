@@ -28,7 +28,7 @@ public sealed class SkeletonFile
 
     /// <summary>
     /// The joints whose translation clips move, by name, where <c>*</c> stands for any letters; every other joint keeps the length
-    /// of the character's own bones, so one clip fits bodies of other proportions.
+    /// of the actor's own bones, so one clip fits bodies of other proportions.
     /// </summary>
     public List<string> Translated = new List<string> { "root", "pelvis", "ik_*" };
 

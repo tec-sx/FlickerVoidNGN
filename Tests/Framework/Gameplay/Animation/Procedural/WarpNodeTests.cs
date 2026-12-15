@@ -84,7 +84,7 @@ public sealed class WarpNodeTests
         return (builder, instance);
     }
 
-    /// <summary>Plays frames of a sixtieth of a second, moving the character by its root motion, the target fixed in the world.</summary>
+    /// <summary>Plays frames of a sixtieth of a second, moving the actor by its root motion, the target fixed in the world.</summary>
     private static JointTransform Walk(PoseGraphInstance instance, Vector3 seat, int frames, Quaternion? facing = null)
     {
         JointTransform place = JointTransform.Identity;

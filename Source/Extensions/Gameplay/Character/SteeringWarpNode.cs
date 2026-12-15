@@ -30,7 +30,7 @@ public sealed class SteeringWarpNode : ProceduralNode
     /// <summary>The slowest the character moves, in metres a second, for its turn to bend the walk.</summary>
     public float MinSpeed = 0.1f;
 
-    protected override void Modify(NodeContext context, CharacterRig rig, ModelPose model, float weight)
+    protected override void Modify(NodeContext context, ActorRig rig, ModelPose model, float weight)
     {
         RigFeet? feet = FindLegs(rig);
         ProceduralInputs inputs = context.Inputs;
@@ -87,7 +87,7 @@ public sealed class SteeringWarpNode : ProceduralNode
     }
 
     /// <summary>The legs the trait found on the rig; null without feet.</summary>
-    private RigFeet? FindLegs(CharacterRig rig)
+    private RigFeet? FindLegs(ActorRig rig)
     {
         CharacterRigging? rigging = _trait.FindRigging(rig);
         if (rigging is null)

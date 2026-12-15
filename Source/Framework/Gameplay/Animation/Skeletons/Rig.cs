@@ -35,7 +35,7 @@ public sealed class Rig
 
     public Clip[] Takes = Array.Empty<Clip>();
 
-    /// <summary>The skeleton (<c>.slskeleton</c>) a character on the mesh is posed on when neither its animator nor its setup names one; empty for its own joints.</summary>
+    /// <summary>The skeleton (<c>.slskeleton</c>) an actor on the mesh is posed on when neither its animator nor its setup names one; empty for its own joints.</summary>
     public string Skeleton = "";
 
     public int JointCount

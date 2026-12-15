@@ -52,7 +52,7 @@ public sealed class AnimationScenesTests
         using StreamReader reader = new StreamReader(stream, Encoding.UTF8);
         string written = reader.ReadToEnd();
 
-        written.Should().Contain("\"animator\":{\"character\":\"\",\"setup\":\"Hero.slanim\",\"skeleton\":\"Body.slskeleton\",\"model\":\"Body.glb\",\"plays\":{\"FullBody\":\"Idle.slclip\"},\"motions\":[],\"fade\":0.2,\"speed\":1,\"measureMotion\":true,\"parameters\":{\"Mood\":0.5}}");
+        written.Should().Contain("\"animator\":{\"actor\":\"\",\"setup\":\"Hero.slanim\",\"skeleton\":\"Body.slskeleton\",\"model\":\"Body.glb\",\"plays\":{\"FullBody\":\"Idle.slclip\"},\"motions\":[],\"fade\":0.2,\"speed\":1,\"measureMotion\":true,\"parameters\":{\"Mood\":0.5}}");
         written.Should().Contain("\"socket\":{\"joint\":\"hand_l\",\"carrier\":\"0000000000000001\",\"offset\":[0,-0.1,0],\"rotation\":[0,0,0,1]}");
         written.Should().Contain("\"reach\":{\"point\":[0,1.2,0],\"span\":0.5,\"face\":[0,0,1],\"twoSided\":true,\"places\":{\"Handle\":{\"position\":[0,1,0.5],\"rotation\":[0,0,0,1]}}}");
     }
@@ -72,7 +72,7 @@ public sealed class AnimationScenesTests
         using Game game = builder.Build("Scenes/Bad.slscene");
 
         string told = builder.Told();
-        told.Should().Contain("its animator names no character and no model.");
+        told.Should().Contain("its animator names no actor and no model.");
         told.Should().Contain("its animator is not an object.");
         told.Should().Contain("its socket names no joint.");
         told.Should().Contain("its socket's carrier 00000000000000ff is not loaded.");

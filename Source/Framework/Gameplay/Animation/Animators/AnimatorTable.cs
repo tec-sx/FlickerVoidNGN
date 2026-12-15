@@ -10,9 +10,9 @@ using Straylight.Framework.Gameplay.Animation.Skeletons;
 namespace Straylight.Framework.Gameplay.Animation.Animators;
 
 /// <summary>
-/// The animated characters, by entity: what each animator asks to play, the values and places the game gives it, and the pose it
+/// The animated actors, by entity: what each animator asks to play, the values and places the game gives it, and the pose it
 /// ended the last frame with: each rig joint's skin as a dual quaternion (two rows a joint), its scales, the morphs' weights and the
-/// box the skin stays in. A character is made from its files on the first frame it is animated, and made again when they change;
+/// box the skin stays in. An actor is made from its files on the first frame it is animated, and made again when they change;
 /// what the game gave it is kept across. Pattern: data-oriented table.
 /// </summary>
 public sealed class AnimatorTable
@@ -21,7 +21,7 @@ public sealed class AnimatorTable
     private readonly List<Entity> _added = new List<Entity>();
     private readonly TransformManager _transforms;
     private AnimatorDescription[] _descriptions;
-    private AnimatedCharacter?[] _characters;
+    private AnimatedActor?[] _actors;
     private string[] _models;
     private Dictionary<string, float>[] _parameters;
     private Dictionary<string, AnimationTarget>[] _targets;
@@ -35,7 +35,7 @@ public sealed class AnimatorTable
         _transforms = transforms;
         int capacity = _map.Capacity;
         _descriptions = new AnimatorDescription[capacity];
-        _characters = new AnimatedCharacter?[capacity];
+        _actors = new AnimatedActor?[capacity];
         _models = new string[capacity];
         _parameters = new Dictionary<string, float>[capacity];
         _targets = new Dictionary<string, AnimationTarget>[capacity];
@@ -61,7 +61,7 @@ public sealed class AnimatorTable
         }
     }
 
-    /// <summary>An animator on an entity with a transform, in place of any it had; its character is made on the next frame.</summary>
+    /// <summary>An animator on an entity with a transform, in place of any it had; its actor is made on the next frame.</summary>
     public void Add(Entity entity, AnimatorDescription description)
     {
         if (!_transforms.Has(entity))
@@ -89,7 +89,7 @@ public sealed class AnimatorTable
 
         _descriptions[row] = description;
         _added.Add(entity);
-        _characters[row] = null;
+        _actors[row] = null;
         _models[row] = "";
         _restores[row] = null;
         _failed[row] = -1;
@@ -109,7 +109,7 @@ public sealed class AnimatorTable
         if (row != moved)
         {
             _descriptions[row] = _descriptions[moved];
-            _characters[row] = _characters[moved];
+            _actors[row] = _actors[moved];
             _models[row] = _models[moved];
             _parameters[row] = _parameters[moved];
             _targets[row] = _targets[moved];
@@ -120,7 +120,7 @@ public sealed class AnimatorTable
         }
 
         _descriptions[moved] = null!;
-        _characters[moved] = null;
+        _actors[moved] = null;
         _models[moved] = null!;
         _parameters[moved] = null!;
         _targets[moved] = null!;
@@ -141,20 +141,20 @@ public sealed class AnimatorTable
         return _map.Has(entity);
     }
 
-    /// <summary>What the animator asks for; a change to it shows from the next frame, and a change of its files makes the character again.</summary>
+    /// <summary>What the animator asks for; a change to it shows from the next frame, and a change of its files makes the actor again.</summary>
     public AnimatorDescription GetDescription(Entity entity)
     {
         return _descriptions[RowOf(entity)];
     }
 
-    /// <summary>Whether its character was made and posed at least once.</summary>
+    /// <summary>Whether its actor was made and posed at least once.</summary>
     public bool IsPosed(Entity entity)
     {
-        AnimatedCharacter? character = _characters[RowOf(entity)];
-        return character is not null && character.PoseVersion > 0;
+        AnimatedActor? actor = _actors[RowOf(entity)];
+        return actor is not null && actor.PoseVersion > 0;
     }
 
-    /// <summary>The model whose rig is skinned, as the character was made; empty before.</summary>
+    /// <summary>The model whose rig is skinned, as the actor was made; empty before.</summary>
     public string GetModel(Entity entity)
     {
         return _models[RowOf(entity)];
@@ -171,14 +171,14 @@ public sealed class AnimatorTable
         return _parameters[RowOf(entity)].Remove(name);
     }
 
-    /// <summary>The value the character's graph read last frame; before its first frame, the game's value, else 0.</summary>
+    /// <summary>The value the actor's graph read last frame; before its first frame, the game's value, else 0.</summary>
     public float GetParameter(Entity entity, string name)
     {
         int row = RowOf(entity);
-        AnimatedCharacter? character = _characters[row];
-        if (character is not null)
+        AnimatedActor? actor = _actors[row];
+        if (actor is not null)
         {
-            return character.Instance.GetParameter(name);
+            return actor.Instance.GetParameter(name);
         }
 
         float value;
@@ -197,163 +197,163 @@ public sealed class AnimatorTable
         return _targets[RowOf(entity)].Remove(name);
     }
 
-    /// <summary>Starts the character's impulse of that name (a hit, a flinch) on its next pose, coming from <paramref name="direction"/> in the world; false while it has no character.</summary>
+    /// <summary>Starts the actor's impulse of that name (a hit, a flinch) on its next pose, coming from <paramref name="direction"/> in the world; false while it has no actor.</summary>
     public bool SendImpulse(Entity entity, string name, Vector3 direction, float strength)
     {
-        AnimatedCharacter? character = _characters[RowOf(entity)];
-        if (character is null)
+        AnimatedActor? actor = _actors[RowOf(entity)];
+        if (actor is null)
         {
             return false;
         }
 
-        character.PendingImpulses.Add(new StartedImpulse(name, direction, strength));
+        actor.PendingImpulses.Add(new StartedImpulse(name, direction, strength));
         return true;
     }
 
     /// <summary>The state the machine is in, or empty before its first step or for a machine the setup has not.</summary>
     public string GetState(Entity entity, string machine)
     {
-        AnimatedCharacter? character = _characters[RowOf(entity)];
-        if (character is null || character.Logic is null)
+        AnimatedActor? actor = _actors[RowOf(entity)];
+        if (actor is null || actor.Logic is null)
         {
             return "";
         }
 
-        return character.Logic.GetState(machine);
+        return actor.Logic.GetState(machine);
     }
 
     /// <summary>Each rig joint's skin as a dual quaternion, two rows a joint (real, then dual), as last posed; empty before.</summary>
     public ReadOnlySpan<Vector4> GetPose(Entity entity)
     {
-        AnimatedCharacter? character = _characters[RowOf(entity)];
-        if (character is null)
+        AnimatedActor? actor = _actors[RowOf(entity)];
+        if (actor is null)
         {
             return ReadOnlySpan<Vector4>.Empty;
         }
 
-        return character.Joints;
+        return actor.Joints;
     }
 
     /// <summary>
-    /// The skin of the animator in that row of <see cref="Entities"/>, in one look-up; false while it has no character or has not
+    /// The skin of the animator in that row of <see cref="Entities"/>, in one look-up; false while it has no actor or has not
     /// been posed.
     /// </summary>
     public bool GetSkin(int row, out AnimatorSkin skin)
     {
         skin = new AnimatorSkin();
-        AnimatedCharacter? character = _characters[row];
-        if (character is null || character.PoseVersion == 0)
+        AnimatedActor? actor = _actors[row];
+        if (actor is null || actor.PoseVersion == 0)
         {
             skin.Morphs = Array.Empty<float>();
             return false;
         }
 
-        skin.Joints = character.Joints;
-        skin.JointCount = character.Joints.Length / 2;
-        if (character.Scaled)
+        skin.Joints = actor.Joints;
+        skin.JointCount = actor.Joints.Length / 2;
+        if (actor.Scaled)
         {
-            skin.Scales = character.Scales;
+            skin.Scales = actor.Scales;
         }
 
-        skin.Morphs = character.Morphs;
-        skin.Version = character.PoseVersion;
-        skin.Bounds = character.Bounds;
+        skin.Morphs = actor.Morphs;
+        skin.Version = actor.PoseVersion;
+        skin.Bounds = actor.Bounds;
         return true;
     }
 
     /// <summary>Each rig joint's skin scale, as last posed; ones while nothing scales.</summary>
     public ReadOnlySpan<Vector4> GetScales(Entity entity)
     {
-        AnimatedCharacter? character = _characters[RowOf(entity)];
-        if (character is null)
+        AnimatedActor? actor = _actors[RowOf(entity)];
+        if (actor is null)
         {
             return ReadOnlySpan<Vector4>.Empty;
         }
 
-        return character.Scales;
+        return actor.Scales;
     }
 
     public ReadOnlySpan<float> GetMorphWeights(Entity entity)
     {
-        AnimatedCharacter? character = _characters[RowOf(entity)];
-        if (character is null)
+        AnimatedActor? actor = _actors[RowOf(entity)];
+        if (actor is null)
         {
             return ReadOnlySpan<float>.Empty;
         }
 
-        return character.Morphs;
+        return actor.Morphs;
     }
 
     /// <summary>The pose in the skeleton's space, joint by joint, as last posed.</summary>
     public ReadOnlySpan<JointTransform> GetModelPose(Entity entity)
     {
-        AnimatedCharacter? character = _characters[RowOf(entity)];
-        if (character is null)
+        AnimatedActor? actor = _actors[RowOf(entity)];
+        if (actor is null)
         {
             return ReadOnlySpan<JointTransform>.Empty;
         }
 
-        return character.Model;
+        return actor.Model;
     }
 
-    /// <summary>The skeleton the entity's character is posed on; null for an entity without an animator or whose character is not made yet.</summary>
+    /// <summary>The skeleton the entity's actor is posed on; null for an entity without an animator or whose actor is not made yet.</summary>
     public Skeleton? GetSkeleton(Entity entity)
     {
-        AnimatedCharacter? character = Find(entity);
-        if (character is null)
+        AnimatedActor? actor = Find(entity);
+        if (actor is null)
         {
             return null;
         }
 
-        return character.Setup.Graph.Body.Skeleton;
+        return actor.Setup.Graph.Body.Skeleton;
     }
 
-    /// <summary>The procedural set-up of the entity's character file on its body; null without a character file or a character made yet.</summary>
-    public CharacterRig? GetRig(Entity entity)
+    /// <summary>The procedural set-up of the entity's actor file on its body; null without an actor file or an actor made yet.</summary>
+    public ActorRig? GetRig(Entity entity)
     {
-        AnimatedCharacter? character = Find(entity);
-        if (character is null)
+        AnimatedActor? actor = Find(entity);
+        if (actor is null)
         {
             return null;
         }
 
-        return character.Instance.Rig;
+        return actor.Instance.Rig;
     }
 
-    /// <summary>What the entity's character keeps of the trait at the slot; null for nothing or a character not made yet.</summary>
+    /// <summary>What the entity's actor keeps of the trait at the slot; null for nothing or an actor not made yet.</summary>
     public object? GetTrait(Entity entity, int slot)
     {
-        AnimatedCharacter? character = Find(entity);
-        if (character is null)
+        AnimatedActor? actor = Find(entity);
+        if (actor is null)
         {
             return null;
         }
 
-        return character.Instance.Inputs.GetTrait(slot);
+        return actor.Instance.Inputs.GetTrait(slot);
     }
 
     /// <summary>The box, in the model's space, the skin stays in, as last posed.</summary>
     public Bounds GetBounds(Entity entity)
     {
-        AnimatedCharacter? character = _characters[RowOf(entity)];
-        if (character is null)
+        AnimatedActor? actor = _actors[RowOf(entity)];
+        if (actor is null)
         {
             return Bounds.Empty;
         }
 
-        return character.Bounds;
+        return actor.Bounds;
     }
 
     /// <summary>Moves on each frame the pose changed; 0 before the first.</summary>
     public int GetPoseVersion(Entity entity)
     {
-        AnimatedCharacter? character = _characters[RowOf(entity)];
-        if (character is null)
+        AnimatedActor? actor = _actors[RowOf(entity)];
+        if (actor is null)
         {
             return 0;
         }
 
-        return character.PoseVersion;
+        return actor.PoseVersion;
     }
 
     /// <summary>Where a joint of the skeleton is in the world, as last posed and as the entity stands now; false for a joint it has not.</summary>
@@ -361,19 +361,19 @@ public sealed class AnimatorTable
     {
         position = Vector3.Zero;
         rotation = Quaternion.Identity;
-        AnimatedCharacter? character = _characters[RowOf(entity)];
-        if (character is null || character.PoseVersion == 0)
+        AnimatedActor? actor = _actors[RowOf(entity)];
+        if (actor is null || actor.PoseVersion == 0)
         {
             return false;
         }
 
-        int index = character.Setup.Binding.Skeleton.Find(joint);
+        int index = actor.Setup.Binding.Skeleton.Find(joint);
         if (index < 0)
         {
             return false;
         }
 
-        JointTransform placed = character.Model[index];
+        JointTransform placed = actor.Model[index];
         ToWorld(entity, in placed, Vector3.Zero, Quaternion.Identity, out position, out rotation);
         return true;
     }
@@ -392,8 +392,8 @@ public sealed class AnimatorTable
     /// <summary>Whether its skins need their scales (<see cref="GetScales"/>): its rig, its body, a clip it played or its machines scale a joint.</summary>
     public bool IsScaled(Entity entity)
     {
-        AnimatedCharacter? character = _characters[RowOf(entity)];
-        return character is not null && character.Scaled;
+        AnimatedActor? actor = _actors[RowOf(entity)];
+        return actor is not null && actor.Scaled;
     }
 
     /// <summary>The level of detail it is posed at, 0 the nearest.</summary>
@@ -402,23 +402,23 @@ public sealed class AnimatorTable
         _lods[RowOf(entity)] = lod;
     }
 
-    /// <summary>Plays on where a save left the character, on its next frame.</summary>
+    /// <summary>Plays on where a save left the actor, on its next frame.</summary>
     internal void Restore(Entity entity, SavedAnimation saved)
     {
         _restores[RowOf(entity)] = saved;
     }
 
-    /// <summary>What a save keeps of the character, what it plays and its logic; a restore not taken yet while it has none.</summary>
+    /// <summary>What a save keeps of the actor, what it plays and its logic; a restore not taken yet while it has none.</summary>
     internal SavedAnimation? Save(Entity entity)
     {
         int row = RowOf(entity);
-        AnimatedCharacter? character = _characters[row];
-        if (character is null)
+        AnimatedActor? actor = _actors[row];
+        if (actor is null)
         {
             return _restores[row];
         }
 
-        return character.Save();
+        return actor.Save();
     }
 
     /// <summary>The values the game gave it, by name.</summary>
@@ -433,7 +433,7 @@ public sealed class AnimatorTable
         return _targets[RowOf(entity)];
     }
 
-    internal AnimatedCharacter? Find(Entity entity)
+    internal AnimatedActor? Find(Entity entity)
     {
         int row = _map.GetRow(entity);
         if (row < 0)
@@ -441,7 +441,7 @@ public sealed class AnimatorTable
             return null;
         }
 
-        return _characters[row];
+        return _actors[row];
     }
 
     internal AnimatorDescription GetDescriptionAt(int row)
@@ -455,14 +455,14 @@ public sealed class AnimatorTable
         return _map.GetRow(entity);
     }
 
-    internal AnimatedCharacter? GetCharacterAt(int row)
+    internal AnimatedActor? GetActorAt(int row)
     {
-        return _characters[row];
+        return _actors[row];
     }
 
-    internal void SetCharacterAt(int row, AnimatedCharacter? character, string model, int failedVersion)
+    internal void SetActorAt(int row, AnimatedActor? actor, string model, int failedVersion)
     {
-        _characters[row] = character;
+        _actors[row] = actor;
         _models[row] = model;
         _failed[row] = failedVersion;
     }
@@ -482,7 +482,7 @@ public sealed class AnimatorTable
         return _targets[row];
     }
 
-    /// <summary>The entities given animators since the last call, whose characters the next frame makes before its timelines start.</summary>
+    /// <summary>The entities given animators since the last call, whose actors the next frame makes before its timelines start.</summary>
     internal List<Entity> TakeAdded()
     {
         return _added;
@@ -537,7 +537,7 @@ public sealed class AnimatorTable
     {
         int size = _descriptions.Length * 2;
         Array.Resize(ref _descriptions, size);
-        Array.Resize(ref _characters, size);
+        Array.Resize(ref _actors, size);
         Array.Resize(ref _models, size);
         Array.Resize(ref _parameters, size);
         Array.Resize(ref _targets, size);

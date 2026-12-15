@@ -54,7 +54,7 @@ public sealed class StrideWarpNode : ProceduralNode
         }
     }
 
-    protected override void Modify(NodeContext context, CharacterRig rig, ModelPose model, float weight)
+    protected override void Modify(NodeContext context, ActorRig rig, ModelPose model, float weight)
     {
         context.Memory[RatioSlot] = 1;
         RigFeet? feet = FindLegs(rig);
@@ -106,7 +106,7 @@ public sealed class StrideWarpNode : ProceduralNode
     }
 
     /// <summary>The legs the trait found on the rig; null without feet.</summary>
-    private RigFeet? FindLegs(CharacterRig rig)
+    private RigFeet? FindLegs(ActorRig rig)
     {
         CharacterRigging? rigging = _trait.FindRigging(rig);
         if (rigging is null)

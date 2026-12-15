@@ -110,7 +110,7 @@ internal sealed class PoseGraphCompiler
         int size = 0;
         for (int node = 0; node < _nodes.Count; node++)
         {
-            AnimationTrait? trait = _nodes[node].NeededTrait;
+            ActorTrait? trait = _nodes[node].NeededTrait;
             if (!_reachable[node] || trait is null)
             {
                 continue;
@@ -136,7 +136,7 @@ internal sealed class PoseGraphCompiler
         Array.Fill(lods, -1);
         for (int node = 0; node < _nodes.Count; node++)
         {
-            AnimationTrait? trait = _nodes[node].NeededTrait;
+            ActorTrait? trait = _nodes[node].NeededTrait;
             if (!_reachable[node] || trait is null)
             {
                 continue;

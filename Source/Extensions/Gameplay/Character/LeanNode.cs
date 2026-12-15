@@ -30,7 +30,7 @@ public sealed class LeanNode : PoseNode
         _trait = trait;
     }
 
-    protected override AnimationTrait? NeededTrait
+    protected override ActorTrait? NeededTrait
     {
         get
         {

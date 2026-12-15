@@ -3,7 +3,7 @@ using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Gameplay.Animation.Logic;
 
-/// <summary>A parameter of the character compared with a value: <c>{ "type": "parameter", "parameter": "Speed", "compare": "greater", "value": 0.1 }</c>.</summary>
+/// <summary>A parameter of the actor compared with a value: <c>{ "type": "parameter", "parameter": "Speed", "compare": "greater", "value": 0.1 }</c>.</summary>
 public sealed class ParameterCondition : AnimationCondition
 {
     public string Parameter = "";

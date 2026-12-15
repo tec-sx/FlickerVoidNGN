@@ -9,13 +9,13 @@ namespace Straylight.Framework.Gameplay.Animation.Logic;
 /// </summary>
 public sealed class AnimationBindings
 {
-    /// <summary>How fast the character goes along the ground, in its own units a second, as the animation measures it.</summary>
+    /// <summary>How fast the actor goes along the ground, in its own units a second, as the animation measures it.</summary>
     public const string MotionSpeed = "Motion.Speed";
 
-    /// <summary>The degrees from straight ahead the character goes, positive to its left, as the animation measures it.</summary>
+    /// <summary>The degrees from straight ahead the actor goes, positive to its left, as the animation measures it.</summary>
     public const string MotionDirection = "Motion.Direction";
 
-    /// <summary>How fast the character turns, in degrees a second, positive to its left, as the animation measures it.</summary>
+    /// <summary>How fast the actor turns, in degrees a second, positive to its left, as the animation measures it.</summary>
     public const string MotionTurnRate = "Motion.TurnRate";
 
     private readonly Dictionary<string, AnimationBindingSource> _sources = new Dictionary<string, AnimationBindingSource>(StringComparer.Ordinal);

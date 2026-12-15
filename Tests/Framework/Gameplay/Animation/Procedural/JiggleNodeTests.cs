@@ -1,6 +1,6 @@
 using System;
 using System.Numerics;
-using Straylight.Framework.Gameplay.Animation.Characters;
+using Straylight.Framework.Gameplay.Animation.Actors;
 using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
 using Straylight.Framework.Gameplay.Animation.Procedural;
@@ -119,10 +119,10 @@ public sealed class JiggleNodeTests
         pose.GetPosition(builder.Joint("braid_03")).Should().BeApproximately(new Vector3(0, 1.45f, -0.1f), 1e-4f);
     }
 
-    private static (ProceduralNodeTestsBuilder Builder, PoseGraphInstance Instance) Build(Action<CharacterJiggle>? change = null)
+    private static (ProceduralNodeTestsBuilder Builder, PoseGraphInstance Instance) Build(Action<ActorJiggle>? change = null)
     {
         ProceduralNodeTestsBuilder builder = new();
-        change?.Invoke(builder.Character.Jiggle["Braid"]);
+        change?.Invoke(builder.Actor.Jiggle["Braid"]);
         builder.With(new JiggleNode());
         return (builder, builder.BuildInstance());
     }

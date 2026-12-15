@@ -7,7 +7,7 @@ namespace Straylight.Framework.Gameplay.Animation.Playables;
 
 /// <summary>
 /// A clip played on a body at a rate, looping as the clip does unless told otherwise; its phase is its share of the clip played,
-/// and a clip whose root motion moves the character gives the move of each step.
+/// and a clip whose root motion moves the actor gives the move of each step.
 /// </summary>
 public sealed class ClipPlayable : Playable
 {

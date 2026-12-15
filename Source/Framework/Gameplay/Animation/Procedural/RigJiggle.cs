@@ -1,4 +1,4 @@
-using Straylight.Framework.Gameplay.Animation.Characters;
+using Straylight.Framework.Gameplay.Animation.Actors;
 
 namespace Straylight.Framework.Gameplay.Animation.Procedural;
 
@@ -9,11 +9,11 @@ public sealed class RigJiggle
 
     public readonly int[] Joints;
 
-    public readonly CharacterJiggle Settings;
+    public readonly ActorJiggle Settings;
 
     public readonly RigProxy[] Proxies;
 
-    public RigJiggle(string name, int[] joints, CharacterJiggle settings, RigProxy[] proxies)
+    public RigJiggle(string name, int[] joints, ActorJiggle settings, RigProxy[] proxies)
     {
         Name = name;
         Joints = joints;

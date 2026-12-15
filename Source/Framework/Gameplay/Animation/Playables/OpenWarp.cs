@@ -4,8 +4,8 @@ using Straylight.Framework.Gameplay.Animation.Skeletons;
 namespace Straylight.Framework.Gameplay.Animation.Playables;
 
 /// <summary>
-/// A warp window open in this frame's update: the joint bent (empty for the character's root), the game's target it reaches,
-/// the seconds left until it must be there and the window's whole length, how the character's root still moves by the clip until
+/// A warp window open in this frame's update: the joint bent (empty for the actor's root), the game's target it reaches,
+/// the seconds left until it must be there and the window's whole length, how the actor's root still moves by the clip until
 /// then, and what it warps.
 /// </summary>
 public readonly struct OpenWarp

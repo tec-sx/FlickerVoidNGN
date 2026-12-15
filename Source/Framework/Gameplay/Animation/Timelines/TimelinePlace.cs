@@ -9,7 +9,7 @@ namespace Straylight.Framework.Gameplay.Animation.Timelines;
 /// </summary>
 public sealed class TimelinePlace : IAnimationData
 {
-    /// <summary>The role of the point a character reaches on the entity, its use point or its origin.</summary>
+    /// <summary>The role of the point an actor reaches on the entity, its use point or its origin.</summary>
     public const string Reach = "Reach";
 
     public string Binding = "";

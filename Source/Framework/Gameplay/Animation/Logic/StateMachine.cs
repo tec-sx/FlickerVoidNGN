@@ -5,7 +5,7 @@ using System.IO;
 namespace Straylight.Framework.Gameplay.Animation.Logic;
 
 /// <summary>
-/// A setup's machine compiled once for every character of the setup: its states by index, the state it starts in, and the
+/// A setup's machine compiled once for every actor of the setup: its states by index, the state it starts in, and the
 /// transitions out of each state, groups and any-state arrows spread to their states, the highest priority first, then the
 /// file's order.
 /// </summary>
@@ -38,7 +38,7 @@ public sealed class StateMachine
 
     public readonly int Entry;
 
-    /// <summary>The most transitions out of any one state, the room a character's held timers need.</summary>
+    /// <summary>The most transitions out of any one state, the room an actor's held timers need.</summary>
     public int MostOutgoing { get; private set; }
 
     public int FindState(string name)

@@ -38,6 +38,7 @@ public sealed class CharacterExtensionTests : IDisposable
         types.CreateNode("steeringWarp").Should().BeOfType<SteeringWarpNode>();
         types.CreateNode("slopeWarp").Should().BeOfType<SlopeWarpNode>();
         types.FindPhases(BlendSpaceFile.Footsteps).Should().BeOfType<FootstepPhases>();
+        types.IsActorFile("People/Keeper" + CharacterTrait.Extension).Should().BeTrue("a character file is an actor file with feet and a style");
         Action stance = () => types.RegisterTimelineBlock(TimelineStance.Name, TimelineStance.Create);
         stance.Should().Throw<InvalidOperationException>("the stance block is the extension's already");
         animation.Timelines.RemoveFinder(_builder.Extension.Stances!).Should().BeTrue("the timelines ask where characters stand");

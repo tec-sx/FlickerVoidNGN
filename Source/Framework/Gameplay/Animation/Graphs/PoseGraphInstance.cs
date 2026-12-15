@@ -13,9 +13,9 @@ using Straylight.Framework.Rules;
 namespace Straylight.Framework.Gameplay.Animation.Graphs;
 
 /// <summary>
-/// One character's play of a pose graph: its parameters, tags and level of detail, what plays in each scope, the nodes' memory and
+/// One actor's play of a pose graph: its parameters, tags and level of detail, what plays in each scope, the nodes' memory and
 /// the pose buffers. <see cref="Update"/> steps it on a frame and <see cref="Evaluate"/> works out its pose; neither allocates, and
-/// characters of one graph run on any threads at once. Nodes a frame doesn't read are neither stepped nor evaluated, and keep
+/// actors of one graph run on any threads at once. Nodes a frame doesn't read are neither stepped nor evaluated, and keep
 /// their memory until they are read again.
 /// </summary>
 public sealed class PoseGraphInstance
@@ -90,7 +90,7 @@ public sealed class PoseGraphInstance
 
     /// <summary>
     /// Whether anything that shapes the pose changed since the last update (what plays, a parameter, a tag, a phase, the level),
-    /// so a character whose time stands still is worked out again only then.
+    /// so an actor whose time stands still is worked out again only then.
     /// </summary>
     public bool HasChanges => _changed;
 
@@ -107,15 +107,15 @@ public sealed class PoseGraphInstance
     }
 
     /// <summary>
-    /// How the last update moved the character, in its own space: the scopes' clips whose root motion moves the character, weighed
+    /// How the last update moved the actor, in its own space: the scopes' clips whose root motion moves the actor, weighed
     /// by their cross-fades; the identity when none played.
     /// </summary>
     public JointTransform RootMotion { get; private set; } = JointTransform.Identity;
 
-    /// <summary>The character's procedural set-up on the graph's body, which the procedural nodes read; null leaves them doing nothing.</summary>
-    public CharacterRig? Rig;
+    /// <summary>The actor's procedural set-up on the graph's body, which the procedural nodes read; null leaves them doing nothing.</summary>
+    public ActorRig? Rig;
 
-    /// <summary>What the character's procedural nodes read from the world this frame, and leave for the next.</summary>
+    /// <summary>What the actor's procedural nodes read from the world this frame, and leave for the next.</summary>
     public readonly ProceduralInputs Inputs = new ProceduralInputs();
 
     /// <summary>The clips' events the last update passed, in the order it passed them.</summary>
@@ -127,7 +127,7 @@ public sealed class PoseGraphInstance
     /// <summary>The level of detail of this frame, fixed by its update.</summary>
     internal int FrameLod => _frameLod;
 
-    /// <summary>Whether the character was on screen when the game last drew it, so nodes that skip off screen run; true until told.</summary>
+    /// <summary>Whether the actor was on screen when the game last drew it, so nodes that skip off screen run; true until told.</summary>
     public bool OnScreen
     {
         get => _onScreen;
@@ -155,7 +155,7 @@ public sealed class PoseGraphInstance
 
     internal List<OpenWarp> WarpList => _warps;
 
-    /// <summary>The warp windows the timelines open on the character this frame, added to its clips' own.</summary>
+    /// <summary>The warp windows the timelines open on the actor this frame, added to its clips' own.</summary>
     internal readonly List<OpenWarp> TimelineWarps = new List<OpenWarp>();
 
     private PoseBuffer FadeScratch { get; }
@@ -194,10 +194,10 @@ public sealed class PoseGraphInstance
         return _extra.GetValueOrDefault(name);
     }
 
-    /// <summary>The game's tags on the entities, which the character's own are read from; null reads only those the instance holds.</summary>
+    /// <summary>The game's tags on the entities, which the actor's own are read from; null reads only those the instance holds.</summary>
     public TagTable? EntityTags;
 
-    /// <summary>The entity whose tags the character reads.</summary>
+    /// <summary>The entity whose tags the actor reads.</summary>
     public Entity Owner;
 
     /// <summary>The game's tags, by which a held tag is found to be under another.</summary>
@@ -254,7 +254,7 @@ public sealed class PoseGraphInstance
         return true;
     }
 
-    /// <summary>Whether the character holds the tag or one below it: in the game's tag table, or among those its timelines give it.</summary>
+    /// <summary>Whether the actor holds the tag or one below it: in the game's tag table, or among those its timelines give it.</summary>
     public bool HasTag(Tag tag)
     {
         if (EntityTags is not null && EntityTags.Has(Owner, tag))
@@ -714,7 +714,7 @@ public sealed class PoseGraphInstance
         _held[index]!.CopyFrom(_holding);
     }
 
-    /// <summary>Steps what plays in the scope and, while a cross-fade lasts, what played before, each moving the character by its share.</summary>
+    /// <summary>Steps what plays in the scope and, while a cross-fade lasts, what played before, each moving the actor by its share.</summary>
     private void StepScope(ref ScopeState scope, float seconds, PlayableContext context)
     {
         float share = 1;
@@ -747,13 +747,13 @@ public sealed class PoseGraphInstance
         }
     }
 
-    /// <summary>Replaces how this update moves the character, as a warp does from its node's update.</summary>
+    /// <summary>Replaces how this update moves the actor, as a warp does from its node's update.</summary>
     internal void SetRootMotion(in JointTransform motion)
     {
         RootMotion = motion;
     }
 
-    /// <summary>The node's own object for this character, made the first time it is asked for and dropped when a snapshot is restored.</summary>
+    /// <summary>The node's own object for this actor, made the first time it is asked for and dropped when a snapshot is restored.</summary>
     internal T GetState<T>(int node)
         where T : class, new()
     {
@@ -787,7 +787,7 @@ public sealed class PoseGraphInstance
             return JointTransform.Identity;
         }
 
-        // Shares past one (scopes moving the character at once) are averaged, the turn and the move alike.
+        // Shares past one (scopes moving the actor at once) are averaged, the turn and the move alike.
         float still = MathF.Max(0, 1 - _moveTotal);
         Quaternion turn = _turn + (Quaternion.Identity * still);
         Quaternion whole = Quaternion.Normalize(turn);

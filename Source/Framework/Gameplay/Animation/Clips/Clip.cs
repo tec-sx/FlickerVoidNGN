@@ -24,7 +24,7 @@ public sealed class Clip
 
     public RootMotionMode RootMotion;
 
-    /// <summary>The joints of the rig the clip was made on, each after its parent, matched to a character's skeleton by name.</summary>
+    /// <summary>The joints of the rig the clip was made on, each after its parent, matched to an actor's skeleton by name.</summary>
     public string[] Joints = Array.Empty<string>();
 
     public int[] Parents = Array.Empty<int>();
@@ -144,7 +144,7 @@ public sealed class Clip
 
     /// <summary>
     /// How the root moved from one time within the clip to another, passing its end <paramref name="wraps"/> times on the way (its
-    /// start, for a negative count, played backwards), in the root's own space at the start: the move a character makes playing
+    /// start, for a negative count, played backwards), in the root's own space at the start: the move an actor makes playing
     /// that stretch.
     /// </summary>
     public JointTransform GetRootMotion(float from, float to, int wraps)

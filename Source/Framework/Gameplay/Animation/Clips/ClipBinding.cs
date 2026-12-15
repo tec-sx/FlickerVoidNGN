@@ -7,7 +7,7 @@ namespace Straylight.Framework.Gameplay.Animation.Clips;
 /// <summary>
 /// A clip matched to a body by joint and curve names: the clip's joints the body lacks are left out, the joints the body's
 /// skeleton doesn't translate keep the body's own bone lengths, and translated ones are scaled by the ratio of the hips'
-/// heights. Made once per clip and body, and shared by every character playing it, with the body's rest pose under the clip's
+/// heights. Made once per clip and body, and shared by every actor playing it, with the body's rest pose under the clip's
 /// still values, which every pose of it starts from.
 /// </summary>
 public sealed class ClipBinding

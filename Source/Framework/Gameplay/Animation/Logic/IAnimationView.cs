@@ -2,7 +2,7 @@ using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Gameplay.Animation.Logic;
 
-/// <summary>What the animation's conditions read of the character whose machine checks them: its parameters, its tags, its state's play and the game's rules about it.</summary>
+/// <summary>What the animation's conditions read of the actor whose machine checks them: its parameters, its tags, its state's play and the game's rules about it.</summary>
 public interface IAnimationView
 {
     float GetParameter(string name);
@@ -15,6 +15,6 @@ public interface IAnimationView
     /// <summary>The seconds since the state being checked was entered.</summary>
     float StateTime { get; }
 
-    /// <summary>The character as both instigator and target, with the game's facts, tags and entities, for the rules' own conditions.</summary>
+    /// <summary>The actor as both instigator and target, with the game's facts, tags and entities, for the rules' own conditions.</summary>
     RuleContext Rules { get; }
 }

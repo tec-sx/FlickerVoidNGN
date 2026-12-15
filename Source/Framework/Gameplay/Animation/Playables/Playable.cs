@@ -5,7 +5,7 @@ namespace Straylight.Framework.Gameplay.Animation.Playables;
 
 /// <summary>
 /// What game code plays into a pose graph's scope: a clip or a blend space. A playable is shared by everyone playing it; what one
-/// character's play remembers is a <see cref="SamplerState"/> its scope keeps, so a play steps, samples, and is saved and restored
+/// actor's play remembers is a <see cref="SamplerState"/> its scope keeps, so a play steps, samples, and is saved and restored
 /// as plain data.
 /// </summary>
 public abstract class Playable

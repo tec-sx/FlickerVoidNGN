@@ -9,7 +9,7 @@ namespace Straylight.Framework.Gameplay.Animation.Playables;
 /// <summary>
 /// A blend space played on a body at a rate, its point read from the parameters named after its axes, looping as its clips do
 /// unless told otherwise; its phase is the share of the blended length played, and its clips whose root motion moves the
-/// character give the move of each step, blended by weight.
+/// actor give the move of each step, blended by weight.
 /// </summary>
 public sealed class BlendSpacePlayable : Playable
 {

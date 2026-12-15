@@ -1,7 +1,7 @@
 namespace Straylight.Framework.Gameplay.Animation.Logic;
 
 /// <summary>
-/// One character's play of a machine: the state it is in (none before its first step), the seconds since it entered, how long each
+/// One actor's play of a machine: the state it is in (none before its first step), the seconds since it entered, how long each
 /// transition out has held, the motion entry it plays (and the timeline it plays for it, and whether that ended), and whether a
 /// transition between motions plays before it.
 /// </summary>

@@ -28,7 +28,7 @@ public sealed class SlopeWarpNode : ProceduralNode
         _trait = trait;
     }
 
-    protected override AnimationTrait? NeededTrait
+    protected override ActorTrait? NeededTrait
     {
         get
         {
@@ -74,7 +74,7 @@ public sealed class SlopeWarpNode : ProceduralNode
         memory[NormalSlot + 2] = normal.Z;
     }
 
-    protected override void Modify(NodeContext context, CharacterRig rig, ModelPose model, float weight)
+    protected override void Modify(NodeContext context, ActorRig rig, ModelPose model, float weight)
     {
         RigFeet? feet = FindLegs(rig);
         Span<float> memory = context.Memory;
@@ -143,7 +143,7 @@ public sealed class SlopeWarpNode : ProceduralNode
     }
 
     /// <summary>The legs the trait found on the rig; null without feet.</summary>
-    private RigFeet? FindLegs(CharacterRig rig)
+    private RigFeet? FindLegs(ActorRig rig)
     {
         CharacterRigging? rigging = _trait.FindRigging(rig);
         if (rigging is null)

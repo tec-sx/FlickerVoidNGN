@@ -7,9 +7,9 @@ using Straylight.Framework.Gameplay.Animation.Procedural;
 namespace Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
 
 /// <summary>
-/// A pose graph node that changes its pose by the character's procedural set-up (<see cref="NodeContext.Rig"/>), as much as its
-/// weight says, on the joints of its mask; it passes its pose on unchanged where the character has no set-up, the weight is 0, the
-/// character is farther than its farthest level of detail, or off screen when it skips there.
+/// A pose graph node that changes its pose by the actor's procedural set-up (<see cref="NodeContext.Rig"/>), as much as its
+/// weight says, on the joints of its mask; it passes its pose on unchanged where the actor has no set-up, the weight is 0, the
+/// actor is farther than its farthest level of detail, or off screen when it skips there.
 /// </summary>
 public abstract class ProceduralNode : PoseNode
 {
@@ -25,7 +25,7 @@ public abstract class ProceduralNode : PoseNode
     /// <summary>The farthest level of detail it runs at, 0 the nearest.</summary>
     public int FarthestLod = PoseGraph.LodCount - 1;
 
-    /// <summary>Whether it passes its pose on unchanged while the character is off screen.</summary>
+    /// <summary>Whether it passes its pose on unchanged while the actor is off screen.</summary>
     public bool SkipOffScreen;
 
     protected override IReadOnlyList<GraphPin> Pins
@@ -57,7 +57,7 @@ public abstract class ProceduralNode : PoseNode
         return new ProceduralData(mask, inner);
     }
 
-    /// <summary>Whether it changes the pose on this frame, by the character's level of detail and whether it is on screen.</summary>
+    /// <summary>Whether it changes the pose on this frame, by the actor's level of detail and whether it is on screen.</summary>
     public bool RunsAt(int lod, bool onScreen)
     {
         return lod <= FarthestLod && (onScreen || !SkipOffScreen);
@@ -72,7 +72,7 @@ public abstract class ProceduralNode : PoseNode
     {
         context.CopyToOutput(PosePin);
         float weight = Math.Clamp(context.Value(WeightPin), 0, 1);
-        CharacterRig? rig = context.Rig;
+        ActorRig? rig = context.Rig;
         if (rig is null || weight <= 0 || !RunsAt(context.Lod, context.OnScreen))
         {
             return;
@@ -108,7 +108,7 @@ public abstract class ProceduralNode : PoseNode
     }
 
     /// <summary>Changes the pose read into <paramref name="model"/>, which writes into the node's output, by a weight above 0 and up to 1.</summary>
-    protected abstract void Modify(NodeContext context, CharacterRig rig, ModelPose model, float weight);
+    protected abstract void Modify(NodeContext context, ActorRig rig, ModelPose model, float weight);
 
     protected override void ReadFields(JsonElement data, AnimationReader reader)
     {

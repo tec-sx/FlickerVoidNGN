@@ -5,7 +5,7 @@ using Straylight.Framework.Rules;
 namespace Straylight.Framework.Gameplay.Animation.Logic;
 
 /// <summary>
-/// What characters' logic reads beyond the character: the entities, facts and tags the rules' conditions read, the binding
+/// What actors' logic reads beyond the actor: the entities, facts and tags the rules' conditions read, the binding
 /// sources and the player of the timelines its motion entries play.
 /// </summary>
 internal sealed class LogicSources

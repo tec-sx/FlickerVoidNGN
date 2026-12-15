@@ -45,7 +45,7 @@ public sealed class ImpulseNodeTests
     }
 
     [Fact]
-    public void IgnoresAnImpulseTheCharacterHasNot()
+    public void IgnoresAnImpulseTheActorHasNot()
     {
         (ProceduralNodeTestsBuilder builder, PoseGraphInstance instance) = Build();
         Push(instance, "Stagger");

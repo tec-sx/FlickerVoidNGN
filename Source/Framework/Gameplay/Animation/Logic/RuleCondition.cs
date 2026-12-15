@@ -2,7 +2,7 @@ using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Gameplay.Animation.Logic;
 
-/// <summary>One of the game's rules' conditions (a fact, a tag on someone) in a machine's transition, asked about the character.</summary>
+/// <summary>One of the game's rules' conditions (a fact, a tag on someone) in a machine's transition, asked about the actor.</summary>
 public sealed class RuleCondition : AnimationCondition
 {
     public readonly Condition Condition;

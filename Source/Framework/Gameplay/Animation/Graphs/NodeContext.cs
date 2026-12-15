@@ -9,8 +9,8 @@ using Straylight.Framework.Rules;
 namespace Straylight.Framework.Gameplay.Animation.Graphs;
 
 /// <summary>
-/// What a node sees while a character runs it: its inputs' values and poses, its output, its memory and compiled data, and the
-/// character's frame, level of detail and tags. Inputs are by pin index, in the order of the node's pins.
+/// What a node sees while an actor runs it: its inputs' values and poses, its output, its memory and compiled data, and the
+/// actor's frame, level of detail and tags. Inputs are by pin index, in the order of the node's pins.
 /// </summary>
 public readonly struct NodeContext
 {
@@ -41,7 +41,7 @@ public readonly struct NodeContext
         }
     }
 
-    /// <summary>How many cuts the character's play has had; motion a node carries from frame to frame starts again when it changes.</summary>
+    /// <summary>How many cuts the actor's play has had; motion a node carries from frame to frame starts again when it changes.</summary>
     public int Cuts
     {
         get
@@ -59,7 +59,7 @@ public readonly struct NodeContext
         }
     }
 
-    /// <summary>Whether the character was on screen when the game last drew it.</summary>
+    /// <summary>Whether the actor was on screen when the game last drew it.</summary>
     public bool OnScreen
     {
         get
@@ -95,7 +95,7 @@ public readonly struct NodeContext
         }
     }
 
-    /// <summary>The node's own floats, kept by the character from frame to frame.</summary>
+    /// <summary>The node's own floats, kept by the actor from frame to frame.</summary>
     public Span<float> Memory
     {
         get
@@ -104,8 +104,8 @@ public readonly struct NodeContext
         }
     }
 
-    /// <summary>The character's procedural set-up on the body; null when it has none, and the procedural nodes pass their pose on.</summary>
-    public CharacterRig? Rig
+    /// <summary>The actor's procedural set-up on the body; null when it has none, and the procedural nodes pass their pose on.</summary>
+    public ActorRig? Rig
     {
         get
         {
@@ -113,7 +113,7 @@ public readonly struct NodeContext
         }
     }
 
-    /// <summary>What the character's procedural nodes read from the world this frame.</summary>
+    /// <summary>What the actor's procedural nodes read from the world this frame.</summary>
     public ProceduralInputs Inputs
     {
         get
@@ -122,7 +122,7 @@ public readonly struct NodeContext
         }
     }
 
-    /// <summary>The pose seen in the skeleton's space, shared by the character's procedural nodes one at a time.</summary>
+    /// <summary>The pose seen in the skeleton's space, shared by the actor's procedural nodes one at a time.</summary>
     public ModelPose Model
     {
         get
@@ -131,7 +131,7 @@ public readonly struct NodeContext
         }
     }
 
-    /// <summary>How this update moves the character; a node's update may replace it, as a warp does.</summary>
+    /// <summary>How this update moves the actor; a node's update may replace it, as a warp does.</summary>
     public JointTransform RootMotion
     {
         get
@@ -206,7 +206,7 @@ public readonly struct NodeContext
         return _instance.GetPhase(scope);
     }
 
-    /// <summary>Whether the character holds the tag or one below it.</summary>
+    /// <summary>Whether the actor holds the tag or one below it.</summary>
     public bool HasTag(Tag tag)
     {
         return _instance.HasTag(tag);
@@ -218,7 +218,7 @@ public readonly struct NodeContext
         return _instance.GetParameter(slot);
     }
 
-    /// <summary>The node's own object for this character, made by <paramref name="create"/> the first time.</summary>
+    /// <summary>The node's own object for this actor, made by <paramref name="create"/> the first time.</summary>
     public T State<T>()
         where T : class, new()
     {

@@ -12,7 +12,7 @@ namespace Straylight.Framework.Gameplay.Animation.BlendSpaces;
 /// share of its length (or of the way through its phase markers), the blended length being the examples' lengths at their rates
 /// by weight, so feet stay in step whatever the lengths; unsynced, the phase is seconds and each clip plays on its own time.
 /// Beyond the examples' places on a speed axis, within its range, the play goes faster or slower to keep up with the speed asked
-/// for, unless the blend space's root motion is none. Made once per blend space and body, and shared by every character playing it.
+/// for, unless the blend space's root motion is none. Made once per blend space and body, and shared by every actor playing it.
 /// </summary>
 public sealed class BlendSpaceBinding
 {
@@ -43,7 +43,7 @@ public sealed class BlendSpaceBinding
 
     /// <summary>
     /// The phase <paramref name="seconds"/> after <paramref name="phase"/> at the point, at the rate, adding the events the clip
-    /// weighing most passes and giving the move of the clips whose root motion moves the character, blended by weight with the
+    /// weighing most passes and giving the move of the clips whose root motion moves the actor, blended by weight with the
     /// rest standing still; <paramref name="moves"/> is false when none weighs.
     /// </summary>
     internal float Step(ReadOnlySpan<float> point, float phase, float seconds, float rate, bool loop, List<PassedClipEvent> events, out JointTransform motion, out bool moves)
@@ -305,7 +305,7 @@ public sealed class BlendSpaceBinding
         span = new ClipSpan(wrappedStart, wrappedEnd, (float)(end - start), passed);
     }
 
-    /// <summary>The moves of the clips whose root motion moves the character over the step, summed by weight with the rest standing still.</summary>
+    /// <summary>The moves of the clips whose root motion moves the actor over the step, summed by weight with the rest standing still.</summary>
     private bool BlendRootMotion(ReadOnlySpan<float> weights, float phase, float next, int wraps, out JointTransform motion)
     {
         motion = JointTransform.Identity;
@@ -316,7 +316,7 @@ public sealed class BlendSpaceBinding
         {
             float weight = weights[clip];
             Clip played = _clips[clip].Clip;
-            if (weight <= 0 || !MovesCharacter(played))
+            if (weight <= 0 || !MovesActor(played))
             {
                 continue;
             }
@@ -346,8 +346,8 @@ public sealed class BlendSpaceBinding
         return true;
     }
 
-    /// <summary>Whether the clip's root motion moves the character: its own mode's, or the blend space's in its place.</summary>
-    private bool MovesCharacter(Clip clip)
+    /// <summary>Whether the clip's root motion moves the actor: its own mode's, or the blend space's in its place.</summary>
+    private bool MovesActor(Clip clip)
     {
         if (Space.RootMotion.HasValue)
         {

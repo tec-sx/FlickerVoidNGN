@@ -3,7 +3,7 @@ using Straylight.Framework.Entities;
 
 namespace Straylight.Framework.Gameplay.Animation.Timelines;
 
-/// <summary>An entity a timeline hangs on a character's joint this frame, placed once the character is posed.</summary>
+/// <summary>An entity a timeline hangs on an actor's joint this frame, placed once the actor is posed.</summary>
 internal readonly struct TimelineAttachment
 {
     public readonly Entity Item;

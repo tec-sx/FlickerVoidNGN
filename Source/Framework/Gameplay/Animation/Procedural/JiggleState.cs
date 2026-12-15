@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Straylight.Framework.Gameplay.Animation.Procedural;
 
-/// <summary>One character's jiggle simulations, a chain's made the first time a jiggle node simulates it.</summary>
+/// <summary>One actor's jiggle simulations, a chain's made the first time a jiggle node simulates it.</summary>
 internal sealed class JiggleState
 {
     private readonly Dictionary<RigJiggle, JiggleChainState> _chains = new Dictionary<RigJiggle, JiggleChainState>();

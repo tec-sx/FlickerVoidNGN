@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace Straylight.Framework.Gameplay.Animation.Logic;
 
 /// <summary>
-/// A state of a setup's machine, naming what the character does: the motion it plays, which the character's motion maps resolve
+/// A state of a setup's machine, naming what the actor does: the motion it plays, which the actor's motion maps resolve
 /// to a clip, blend space or variation by its tags, or a file it plays straight; the seconds it blends in over; and what its
 /// transitions out do while its play is not done.
 /// </summary>

@@ -6,7 +6,7 @@ using Straylight.Framework.Gameplay.Animation.Skeletons;
 
 namespace Straylight.Framework.Gameplay.Animation.Playables;
 
-/// <summary>What a playable sees while a character's scope steps or samples it: the body, a scratch pose, the parameters, the events and the root motion.</summary>
+/// <summary>What a playable sees while an actor's scope steps or samples it: the body, a scratch pose, the parameters, the events and the root motion.</summary>
 public readonly struct PlayableContext
 {
     private readonly PoseGraphInstance _instance;
@@ -66,7 +66,7 @@ public readonly struct PlayableContext
         _instance.WarpList.Add(warp);
     }
 
-    /// <summary>Adds a step's move of the character, weighed by the playable's share of its scope's cross-fade.</summary>
+    /// <summary>Adds a step's move of the actor, weighed by the playable's share of its scope's cross-fade.</summary>
     public void AddRootMotion(in JointTransform motion)
     {
         _instance.AddRootMotion(motion);

@@ -5,7 +5,7 @@ using Straylight.Engine.Services.SLMath;
 namespace Straylight.Framework.Gameplay.Animation.Animators;
 
 /// <summary>
-/// An animator's last pose as its skin is drawn, read in one look-up: its joints, scales and morph weights in the character's own
+/// An animator's last pose as its skin is drawn, read in one look-up: its joints, scales and morph weights in the actor's own
 /// arrays, which stay as they are until its next pose; how often it changed; and the box the skin stays in.
 /// </summary>
 public struct AnimatorSkin

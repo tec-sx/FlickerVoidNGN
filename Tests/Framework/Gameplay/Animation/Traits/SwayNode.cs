@@ -16,9 +16,9 @@ internal sealed class SwayNode : ProceduralNode
         _trait = trait;
     }
 
-    protected internal override AnimationTrait? NeededTrait => _trait;
+    protected internal override ActorTrait? NeededTrait => _trait;
 
-    protected override void Modify(NodeContext context, CharacterRig rig, ModelPose model, float weight)
+    protected override void Modify(NodeContext context, ActorRig rig, ModelPose model, float weight)
     {
         if (rig.GetTrait(_trait.Slot) is not SwayRig sway || context.Inputs.GetTrait(_trait.Slot) is not SwayState state)
         {

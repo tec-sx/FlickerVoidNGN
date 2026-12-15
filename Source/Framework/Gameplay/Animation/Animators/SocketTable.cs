@@ -6,7 +6,7 @@ using Straylight.Framework.Entities;
 namespace Straylight.Framework.Gameplay.Animation.Animators;
 
 /// <summary>
-/// Things hung on a character's joint, by entity: a sword in a hand, a hat on a head. Each frame the character is posed, the thing
+/// Things hung on an actor's joint, by entity: a sword in a hand, a hat on a head. Each frame the actor is posed, the thing
 /// is put where the joint is, moved by an offset in the joint's frame and turned after. The carrier is the entity named, else the
 /// thing's parent. Pattern: data-oriented table.
 /// </summary>
@@ -18,7 +18,7 @@ public sealed class SocketTable
     private string[] _joints;
     private Vector3[] _offsets;
     private Quaternion[] _turns;
-    private CharacterSetup?[] _foundIn;
+    private ActorSetup?[] _foundIn;
     private int[] _foundJoints;
 
     public SocketTable(TransformManager transforms)
@@ -29,7 +29,7 @@ public sealed class SocketTable
         _joints = new string[capacity];
         _offsets = new Vector3[capacity];
         _turns = new Quaternion[capacity];
-        _foundIn = new CharacterSetup?[capacity];
+        _foundIn = new ActorSetup?[capacity];
         _foundJoints = new int[capacity];
     }
 
@@ -50,7 +50,7 @@ public sealed class SocketTable
     }
 
     /// <summary>
-    /// Hangs the entity on the joint of the carrier's character (<see cref="Entity.None"/> for its parent's), in place of any socket
+    /// Hangs the entity on the joint of the carrier's actor (<see cref="Entity.None"/> for its parent's), in place of any socket
     /// it had.
     /// </summary>
     public void Add(Entity entity, Entity carrier, string joint, Vector3 offset, Quaternion turn)
@@ -149,7 +149,7 @@ public sealed class SocketTable
     }
 
     /// <summary>The row's joint in the setup's skeleton, looked up again only when the carrier plays another setup; -1 for none.</summary>
-    internal int FindJointAt(int row, CharacterSetup setup)
+    internal int FindJointAt(int row, ActorSetup setup)
     {
         if (!ReferenceEquals(_foundIn[row], setup))
         {

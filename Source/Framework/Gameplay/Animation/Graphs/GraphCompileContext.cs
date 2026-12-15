@@ -10,7 +10,7 @@ namespace Straylight.Framework.Gameplay.Animation.Graphs;
 
 /// <summary>
 /// What a node sees while its graph is compiled for a body: the body, the assets, the skeleton's masks, the graph's scopes, and
-/// the parameters and stored poses the graph's characters keep.
+/// the parameters and stored poses the graph's actors keep.
 /// </summary>
 public sealed class GraphCompileContext
 {

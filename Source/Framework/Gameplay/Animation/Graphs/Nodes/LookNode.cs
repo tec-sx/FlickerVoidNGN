@@ -8,7 +8,7 @@ using Straylight.Framework.Gameplay.Animation.Skeletons;
 namespace Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
 
 /// <summary>
-/// Turns the character's look joints toward the game's target of its name, each by its share of the turn, within the look's yaw
+/// Turns the actor's look joints toward the game's target of its name, each by its share of the turn, within the look's yaw
 /// and pitch limits, then the eyes straight at it; it eases toward a new aim and lets go of a target too far behind.
 /// </summary>
 public sealed class LookNode : ProceduralNode
@@ -21,7 +21,7 @@ public sealed class LookNode : ProceduralNode
     /// <summary>The target a look node reads when it names no other.</summary>
     public const string DefaultTarget = AnimationTargets.Look;
 
-    /// <summary>The name of the game's target the character looks at.</summary>
+    /// <summary>The name of the game's target the actor looks at.</summary>
     public string Target = DefaultTarget;
 
     /// <summary>The seconds the look takes to come most of the way to a new aim; 0 turns at once.</summary>
@@ -38,7 +38,7 @@ public sealed class LookNode : ProceduralNode
         }
     }
 
-    protected override void Modify(NodeContext context, CharacterRig rig, ModelPose model, float weight)
+    protected override void Modify(NodeContext context, ActorRig rig, ModelPose model, float weight)
     {
         RigLook? look = rig.Look;
         if (look is null)

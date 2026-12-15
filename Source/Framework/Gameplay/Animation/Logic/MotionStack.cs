@@ -5,7 +5,7 @@ using Straylight.Framework.Rules;
 namespace Straylight.Framework.Gameplay.Animation.Logic;
 
 /// <summary>
-/// The motion maps a character plays by, the top first, which pick the entry of a motion and the transition between two motions
+/// The motion maps an actor plays by, the top first, which pick the entry of a motion and the transition between two motions
 /// for its tags: of those whose tags it holds, the one holding the most; between equals, the higher map, then the file's order.
 /// </summary>
 public sealed class MotionStack
@@ -25,7 +25,7 @@ public sealed class MotionStack
 
     public IReadOnlyList<MotionMapFile> Maps => _maps;
 
-    /// <summary>The entry the character plays for the motion, or null when no map has one it may play.</summary>
+    /// <summary>The entry the actor plays for the motion, or null when no map has one it may play.</summary>
     public MotionEntry? FindEntry(string motion, Func<Tag, bool> holds)
     {
         MotionEntry? best = null;
@@ -50,7 +50,7 @@ public sealed class MotionStack
         return best;
     }
 
-    /// <summary>The transition played on going from one motion to the other, or null when no map has one for the character's tags.</summary>
+    /// <summary>The transition played on going from one motion to the other, or null when no map has one for the actor's tags.</summary>
     public MotionTransition? FindTransition(string from, string to, Func<Tag, bool> holds)
     {
         MotionTransition? best = null;

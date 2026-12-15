@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace Straylight.Framework.Gameplay.Animation.Logic;
 
 /// <summary>
-/// A motion map (<c>.slmotions</c>): how one character, or a held item, does the motions setups name: each motion's entries, by
+/// A motion map (<c>.slmotions</c>): how one actor, or a held item, does the motions setups name: each motion's entries, by
 /// tags, and the transitions between motions. Maps stack, the top first, and the game pushes and pops them while playing.
 /// </summary>
 public sealed class MotionMapFile : IAnimationData

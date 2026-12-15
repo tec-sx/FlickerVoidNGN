@@ -10,7 +10,7 @@ using Straylight.Engine.Services.Time;
 using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation.Animators;
-using Straylight.Framework.Gameplay.Animation.Characters;
+using Straylight.Framework.Gameplay.Animation.Actors;
 using Straylight.Framework.Gameplay.Animation.Clips;
 using Straylight.Framework.Gameplay.Animation.Logic;
 using Straylight.Framework.Gameplay.Animation.Procedural;
@@ -23,16 +23,16 @@ using Straylight.Framework.Rules;
 namespace Straylight.Framework.Gameplay.Animation;
 
 /// <summary>
-/// Everything that is animated. Each frame it steps the timelines and gathers what each animated character needs on the main
+/// Everything that is animated. Each frame it steps the timelines and gathers what each animated actor needs on the main
 /// thread (its place, the values and targets the game gave it, its machines' steps, what its traits prepare), poses every
-/// character whose pose changed on the Engine's workers, then, on the main thread again, moves the characters by their clips'
+/// actor whose pose changed on the Engine's workers, then, on the main thread again, moves the actors by their clips'
 /// root motion (or hands it to their movers), lists the events they passed, applies the timelines' effects and puts what hangs
 /// on their joints in place. It declares the scene kinds <c>animator</c>, <c>socket</c> and <c>reach</c>, the state tree tasks
 /// <c>playTimeline</c> and <c>setParameter</c>, and the effect <c>playTimeline</c>.
 /// </summary>
 public sealed class AnimationManager : IDisposable
 {
-    /// <summary>Characters a worker poses at a time.</summary>
+    /// <summary>Actors a worker poses at a time.</summary>
     private const int Batch = 16;
 
     public readonly AnimatorTable Animators;
@@ -42,7 +42,7 @@ public sealed class AnimationManager : IDisposable
     public readonly AnimationLibrary Library;
     public readonly AnimationTypes Types;
 
-    /// <summary>The game's values a setup's parameters bind to by name (<c>Motion.Speed</c> is built in), read for each character as it is gathered.</summary>
+    /// <summary>The game's values a setup's parameters bind to by name (<c>Motion.Speed</c> is built in), read for each actor as it is gathered.</summary>
     public readonly AnimationBindings Bindings;
 
     private readonly EntityManager _entities;
@@ -54,9 +54,9 @@ public sealed class AnimationManager : IDisposable
     private readonly ThreadManager _threads;
     private readonly LogCategory _log;
     private readonly LogicSources _sources;
-    private readonly List<AnimatedCharacter> _unclaimed = new List<AnimatedCharacter>();
+    private readonly List<AnimatedActor> _unclaimed = new List<AnimatedActor>();
     private readonly List<int> _unclaimedFrames = new List<int>();
-    private AnimatedCharacter[] _gathered = new AnimatedCharacter[64];
+    private AnimatedActor[] _gathered = new AnimatedActor[64];
     private int _gatheredCount;
     private Entity[] _posed = new Entity[64];
     private int _posedCount;
@@ -96,7 +96,7 @@ public sealed class AnimationManager : IDisposable
         rules.RegisterEffect(PlayTimelineEffect.Name, ReadPlayTimelineEffect);
     }
 
-    /// <summary>The characters whose pose changed in the last update, in the table's order.</summary>
+    /// <summary>The actors whose pose changed in the last update, in the table's order.</summary>
     public ReadOnlySpan<Entity> Posed
     {
         get
@@ -106,7 +106,7 @@ public sealed class AnimationManager : IDisposable
     }
 
     /// <summary>
-    /// The events the characters' clips and timelines passed in the last update, by when in the frame they were passed (the
+    /// The events the actors' clips and timelines passed in the last update, by when in the frame they were passed (the
     /// soonest first), then in the order they were passed.
     /// </summary>
     public ReadOnlySpan<AnimationEvent> Events
@@ -182,10 +182,10 @@ public sealed class AnimationManager : IDisposable
                 continue;
             }
 
-            AnimatedCharacter character = _unclaimed[i];
-            if (ReferenceEquals(Animators.Find(character.Entity), character))
+            AnimatedActor actor = _unclaimed[i];
+            if (ReferenceEquals(Animators.Find(actor.Entity), actor))
             {
-                character.ReleaseUnclaimed();
+                actor.ReleaseUnclaimed();
             }
 
             _unclaimed.RemoveAt(i);
@@ -193,7 +193,7 @@ public sealed class AnimationManager : IDisposable
         }
     }
 
-    /// <summary>The first phase, on the main thread: each active animator's character, made when needed, takes the frame's place and asks.</summary>
+    /// <summary>The first phase, on the main thread: each active animator's actor, made when needed, takes the frame's place and asks.</summary>
     private void Gather(float seconds)
     {
         _gatheredCount = 0;
@@ -208,25 +208,25 @@ public sealed class AnimationManager : IDisposable
                 continue;
             }
 
-            AnimatedCharacter? character = FindOrMake(row, entity, version);
-            if (character is null)
+            AnimatedActor? actor = FindOrMake(row, entity, version);
+            if (actor is null)
             {
                 continue;
             }
 
             AnimatorDescription description = Animators.GetDescriptionAt(row);
-            character.StackMotions(description.Motions, Library);
-            LayBack(row, character);
-            SetView(character, row);
+            actor.StackMotions(description.Motions, Library);
+            LayBack(row, actor);
+            SetView(actor, row);
             ref readonly Matrix4x4 world = ref _transforms.GetWorld(entity);
             Vector3 scale = PlaceMath.GetScale(in world);
             Quaternion rotation = _transforms.GetWorldRotation(entity);
-            character.Prepare(description, world.Translation, rotation, scale, seconds);
-            character.Frame = _frame;
-            if (character.Changed)
+            actor.Prepare(description, world.Translation, rotation, scale, seconds);
+            actor.Frame = _frame;
+            if (actor.Changed)
             {
-                character.StartImpulses();
-                character.PrepareTraits();
+                actor.StartImpulses();
+                actor.PrepareTraits();
             }
 
             if (_gatheredCount == _gathered.Length)
@@ -234,14 +234,14 @@ public sealed class AnimationManager : IDisposable
                 Array.Resize(ref _gathered, _gathered.Length * 2);
             }
 
-            _gathered[_gatheredCount] = character;
+            _gathered[_gatheredCount] = actor;
             _gatheredCount++;
         }
     }
 
     /// <summary>
-    /// Makes the characters of the animators added since the last frame, and lays back what a load gave them, before the timelines
-    /// start: a timeline asked for on a new character, or laid back by a load, plays from this frame.
+    /// Makes the actors of the animators added since the last frame, and lays back what a load gave them, before the timelines
+    /// start: a timeline asked for on a new actor, or laid back by a load, plays from this frame.
     /// </summary>
     private void MakeAdded()
     {
@@ -261,18 +261,18 @@ public sealed class AnimationManager : IDisposable
                 continue;
             }
 
-            AnimatedCharacter? character = FindOrMake(row, entity, version);
-            if (character is not null)
+            AnimatedActor? actor = FindOrMake(row, entity, version);
+            if (actor is not null)
             {
-                LayBack(row, character);
+                LayBack(row, actor);
             }
         }
 
         added.Clear();
     }
 
-    /// <summary>Restores what a load gave the row's character, keeping its held scopes a frame for their timelines to claim.</summary>
-    private void LayBack(int row, AnimatedCharacter character)
+    /// <summary>Restores what a load gave the row's actor, keeping its held scopes a frame for their timelines to claim.</summary>
+    private void LayBack(int row, AnimatedActor actor)
     {
         SavedAnimation? saved = Animators.TakeRestoreAt(row);
         if (saved is null)
@@ -280,57 +280,57 @@ public sealed class AnimationManager : IDisposable
             return;
         }
 
-        character.Restore(saved);
-        if (character.HasUnclaimed)
+        actor.Restore(saved);
+        if (actor.HasUnclaimed)
         {
-            _unclaimed.Add(character);
+            _unclaimed.Add(actor);
             _unclaimedFrames.Add(_frame);
         }
     }
 
-    private void SetView(AnimatedCharacter character, int row)
+    private void SetView(AnimatedActor actor, int row)
     {
-        character.Instance.OnScreen = Animators.IsOnScreenAt(row);
-        character.Instance.Lod = Animators.GetLodAt(row);
+        actor.Instance.OnScreen = Animators.IsOnScreenAt(row);
+        actor.Instance.Lod = Animators.GetLodAt(row);
     }
 
     /// <summary>
-    /// The row's character when it was made from the same files the animator names and the library has not changed since; else one
+    /// The row's actor when it was made from the same files the animator names and the library has not changed since; else one
     /// made again, playing on where the old one was. Null while its files can't be played, tried again once a file changes.
     /// </summary>
-    private AnimatedCharacter? FindOrMake(int row, Entity entity, int version)
+    private AnimatedActor? FindOrMake(int row, Entity entity, int version)
     {
         AnimatorDescription description = Animators.GetDescriptionAt(row);
-        AnimatedCharacter? character = Animators.GetCharacterAt(row);
-        if (character is not null && character.Version == version && IsMadeFrom(character, description))
+        AnimatedActor? actor = Animators.GetActorAt(row);
+        if (actor is not null && actor.Version == version && IsMadeFrom(actor, description))
         {
-            return character;
+            return actor;
         }
 
-        if (character is null && Animators.GetFailedAt(row) == version)
+        if (actor is null && Animators.GetFailedAt(row) == version)
         {
             return null;
         }
 
-        AnimatedCharacter? made = Make(row, entity, description, version);
-        if (made is not null && character is not null)
+        AnimatedActor? made = Make(row, entity, description, version);
+        if (made is not null && actor is not null)
         {
-            SavedAnimation playing = character.Save();
+            SavedAnimation playing = actor.Save();
             made.Restore(playing);
         }
 
         return made;
     }
 
-    private AnimatedCharacter? Make(int row, Entity entity, AnimatorDescription description, int version)
+    private AnimatedActor? Make(int row, Entity entity, AnimatorDescription description, int version)
     {
-        CharacterFile? file = null;
-        if (description.Character.Length > 0)
+        ActorFile? file = null;
+        if (description.Actor.Length > 0)
         {
-            file = Library.FindCharacter(description.Character);
+            file = Library.FindActor(description.Actor);
             if (file is null)
             {
-                Animators.SetCharacterAt(row, null, "", version);
+                Animators.SetActorAt(row, null, "", version);
                 return null;
             }
         }
@@ -361,37 +361,37 @@ public sealed class AnimationManager : IDisposable
 
         if (model.Length == 0)
         {
-            _log.Write(LogLevel.Warning, "An animator names no model and no character with a body, so nothing plays on it.");
-            Animators.SetCharacterAt(row, null, "", version);
+            _log.Write(LogLevel.Warning, "An animator names no model and no actor with a body, so nothing plays on it.");
+            Animators.SetActorAt(row, null, "", version);
             return null;
         }
 
-        CharacterSetup? setup = Library.FindSetup(setupPath, skeletonPath, model);
+        ActorSetup? setup = Library.FindSetup(setupPath, skeletonPath, model);
         if (setup is null)
         {
-            Animators.SetCharacterAt(row, null, "", version);
+            Animators.SetActorAt(row, null, "", version);
             return null;
         }
 
-        CharacterRig? rig = null;
+        ActorRig? rig = null;
         if (file is not null)
         {
-            rig = Library.FindRig(description.Character, file, setup);
+            rig = Library.FindRig(description.Actor, file, setup);
         }
 
         Dictionary<string, float> parameters = Animators.GetParametersAt(row);
         Dictionary<string, AnimationTarget> targets = Animators.GetTargetsAt(row);
-        AnimatedCharacter character = new AnimatedCharacter(entity, description, setup, rig, Types.Traits, motions, _sources, _tags, version, parameters, targets);
-        Animators.SetCharacterAt(row, character, model, -1);
-        return character;
+        AnimatedActor actor = new AnimatedActor(entity, description, setup, rig, Types.Traits, motions, _sources, _tags, version, parameters, targets);
+        Animators.SetActorAt(row, actor, model, -1);
+        return actor;
     }
 
-    private static bool IsMadeFrom(AnimatedCharacter character, AnimatorDescription description)
+    private static bool IsMadeFrom(AnimatedActor actor, AnimatorDescription description)
     {
-        return ResourcePath.Comparer.Equals(character.CharacterPath, description.Character)
-            && ResourcePath.Comparer.Equals(character.SetupPath, description.Setup)
-            && ResourcePath.Comparer.Equals(character.SkeletonPath, description.Skeleton)
-            && ResourcePath.Comparer.Equals(character.ModelPath, description.Model);
+        return ResourcePath.Comparer.Equals(actor.ActorPath, description.Actor)
+            && ResourcePath.Comparer.Equals(actor.SetupPath, description.Setup)
+            && ResourcePath.Comparer.Equals(actor.SkeletonPath, description.Skeleton)
+            && ResourcePath.Comparer.Equals(actor.ModelPath, description.Model);
     }
 
     /// <summary>The last phase, on the main thread: root motion, the posed list, events, the timelines' effects, then sockets and attachments.</summary>
@@ -399,20 +399,20 @@ public sealed class AnimationManager : IDisposable
     {
         for (int i = 0; i < _gatheredCount; i++)
         {
-            AnimatedCharacter character = _gathered[i];
-            if (character.PoseVersion != character.ToldVersion)
+            AnimatedActor actor = _gathered[i];
+            if (actor.PoseVersion != actor.ToldVersion)
             {
-                character.ToldVersion = character.PoseVersion;
-                AddPosed(character.Entity);
+                actor.ToldVersion = actor.PoseVersion;
+                AddPosed(actor.Entity);
             }
 
-            if (!character.Changed)
+            if (!actor.Changed)
             {
                 continue;
             }
 
-            MoveByRootMotion(character);
-            CollectEvents(character);
+            MoveByRootMotion(actor);
+            CollectEvents(actor);
         }
 
         CollectTimelineEvents();
@@ -431,18 +431,18 @@ public sealed class AnimationManager : IDisposable
     }
 
     /// <summary>
-    /// Moves the character by the root motion of what it played, at its size and turned as it faces in the world; a mover (its own
+    /// Moves the actor by the root motion of what it played, at its size and turned as it faces in the world; a mover (its own
     /// or its parent's) is handed the step and the turn instead, which it takes on its next update, along its ground.
     /// </summary>
-    private void MoveByRootMotion(AnimatedCharacter character)
+    private void MoveByRootMotion(AnimatedActor actor)
     {
-        JointTransform motion = character.Instance.RootMotion;
+        JointTransform motion = actor.Instance.RootMotion;
         if (motion.Translation == Vector3.Zero && motion.Rotation == Quaternion.Identity)
         {
             return;
         }
 
-        Entity entity = character.Entity;
+        Entity entity = actor.Entity;
         ref readonly Matrix4x4 world = ref _transforms.GetWorld(entity);
         Vector3 scale = PlaceMath.GetScale(in world);
         Quaternion facing = _transforms.GetWorldRotation(entity);
@@ -466,19 +466,19 @@ public sealed class AnimationManager : IDisposable
         _transforms.SetWorld(entity, position, Quaternion.Normalize(turned));
     }
 
-    private void CollectEvents(AnimatedCharacter character)
+    private void CollectEvents(AnimatedActor actor)
     {
-        IReadOnlyList<PassedClipEvent> passed = character.Instance.Events;
+        IReadOnlyList<PassedClipEvent> passed = actor.Instance.Events;
         for (int i = 0; i < passed.Count; i++)
         {
             PassedClipEvent clipEvent = passed[i];
             float delay = clipEvent.Delay;
-            if (character.Speed > 0)
+            if (actor.Speed > 0)
             {
-                delay /= character.Speed;
+                delay /= actor.Speed;
             }
 
-            AddEvent(new AnimationEvent(character.Entity, clipEvent.Name, clipEvent.Clip, delay));
+            AddEvent(new AnimationEvent(actor.Entity, clipEvent.Name, clipEvent.Clip, delay));
         }
     }
 
@@ -533,7 +533,7 @@ public sealed class AnimationManager : IDisposable
                 continue;
             }
 
-            RuleContext context = new RuleContext(happened.Player, happened.Event.Character, _facts, _entityTags, _entities);
+            RuleContext context = new RuleContext(happened.Player, happened.Event.Actor, _facts, _entityTags, _entities);
             for (int e = 0; e < effects.Count; e++)
             {
                 effects[e].Apply(in context);
@@ -550,23 +550,23 @@ public sealed class AnimationManager : IDisposable
         {
             Entity entity = entities[row];
             Entity carrier = Sockets.FindCarrierAt(row, entity);
-            AnimatedCharacter? character = FindPosedThisFrame(carrier);
-            if (character is null)
+            AnimatedActor? actor = FindPosedThisFrame(carrier);
+            if (actor is null)
             {
                 continue;
             }
 
-            int joint = Sockets.FindJointAt(row, character.Setup);
+            int joint = Sockets.FindJointAt(row, actor.Setup);
             if (joint < 0)
             {
                 continue;
             }
 
-            AddPlace(entity, carrier, character, joint, Sockets.GetOffsetAt(row), Sockets.GetTurnAt(row));
+            AddPlace(entity, carrier, actor, joint, Sockets.GetOffsetAt(row), Sockets.GetTurnAt(row));
         }
     }
 
-    /// <summary>Puts what the timelines hang on characters' joints in place, as the characters were posed this frame.</summary>
+    /// <summary>Puts what the timelines hang on actors' joints in place, as the actors were posed this frame.</summary>
     private void PlaceAttachments()
     {
         List<TimelineAttachment> attachments = Timelines.Attachments;
@@ -578,39 +578,39 @@ public sealed class AnimationManager : IDisposable
                 continue;
             }
 
-            AnimatedCharacter? character = FindPosedThisFrame(attachment.Carrier);
-            if (character is null)
+            AnimatedActor? actor = FindPosedThisFrame(attachment.Carrier);
+            if (actor is null)
             {
                 continue;
             }
 
-            int joint = character.Setup.Binding.Skeleton.Find(attachment.Socket);
+            int joint = actor.Setup.Binding.Skeleton.Find(attachment.Socket);
             if (joint < 0)
             {
                 continue;
             }
 
-            AddPlace(attachment.Item, attachment.Carrier, character, joint, attachment.Offset, attachment.Rotation);
+            AddPlace(attachment.Item, attachment.Carrier, actor, joint, attachment.Offset, attachment.Rotation);
         }
     }
 
-    private AnimatedCharacter? FindPosedThisFrame(Entity carrier)
+    private AnimatedActor? FindPosedThisFrame(Entity carrier)
     {
         if (carrier.IsNone)
         {
             return null;
         }
 
-        AnimatedCharacter? character = Animators.Find(carrier);
-        if (character is null || character.Frame != _frame || character.PoseVersion == 0)
+        AnimatedActor? actor = Animators.Find(carrier);
+        if (actor is null || actor.Frame != _frame || actor.PoseVersion == 0)
         {
             return null;
         }
 
-        return character;
+        return actor;
     }
 
-    private void AddPlace(Entity entity, Entity carrier, AnimatedCharacter character, int joint, Vector3 offset, Quaternion turn)
+    private void AddPlace(Entity entity, Entity carrier, AnimatedActor actor, int joint, Vector3 offset, Quaternion turn)
     {
         if (_placeCount == _placeEntities.Length)
         {
@@ -622,7 +622,7 @@ public sealed class AnimationManager : IDisposable
 
         Vector3 position;
         Quaternion rotation;
-        Animators.ToWorld(carrier, in character.Model[joint], offset, turn, out position, out rotation);
+        Animators.ToWorld(carrier, in actor.Model[joint], offset, turn, out position, out rotation);
         _placeEntities[_placeCount] = entity;
         _placePositions[_placeCount] = position;
         _placeRotations[_placeCount] = rotation;
@@ -640,21 +640,21 @@ public sealed class AnimationManager : IDisposable
         _posedCount++;
     }
 
-    /// <summary>The second phase, on the workers: each gathered character works out its pose, skins and box; each keeps to its own memory.</summary>
+    /// <summary>The second phase, on the workers: each gathered actor works out its pose, skins and box; each keeps to its own memory.</summary>
     private struct PoseJob : IRangeJob
     {
-        private readonly AnimatedCharacter[] _characters;
+        private readonly AnimatedActor[] _actors;
 
-        public PoseJob(AnimatedCharacter[] characters)
+        public PoseJob(AnimatedActor[] actors)
         {
-            _characters = characters;
+            _actors = actors;
         }
 
         public void Execute(int start, int end)
         {
             for (int i = start; i < end; i++)
             {
-                _characters[i].Update();
+                _actors[i].Update();
             }
         }
     }

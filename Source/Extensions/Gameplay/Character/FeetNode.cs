@@ -38,7 +38,7 @@ public sealed class FeetNode : ProceduralNode
         _trait = trait;
     }
 
-    protected override AnimationTrait? NeededTrait
+    protected override ActorTrait? NeededTrait
     {
         get
         {
@@ -69,7 +69,7 @@ public sealed class FeetNode : ProceduralNode
         }
     }
 
-    protected override void Modify(NodeContext context, CharacterRig rig, ModelPose model, float weight)
+    protected override void Modify(NodeContext context, ActorRig rig, ModelPose model, float weight)
     {
         CharacterRigging? rigging = _trait.FindRigging(rig);
         ProceduralInputs inputs = context.Inputs;

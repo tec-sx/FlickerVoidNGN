@@ -6,8 +6,8 @@ using Straylight.Framework.Rules;
 namespace Straylight.Framework.Gameplay.Animation.Timelines;
 
 /// <summary>
-/// A timeline of a setup, Mannequin's fragment: clips on lanes bound to the characters and objects it plays on, procedural clips
-/// beside them (warps, looks, reaches, attachments, sounds) and events, so one action's parts, or several characters, stay in step,
+/// A timeline of a setup, Mannequin's fragment: clips on lanes bound to the actors and objects it plays on, procedural clips
+/// beside them (warps, looks, reaches, attachments, sounds) and events, so one action's parts, or several actors, stay in step,
 /// and the blocks extensions registered (<see cref="TimelineBlock"/>).
 /// </summary>
 public sealed class TimelineFile : IAnimationData

@@ -11,7 +11,7 @@ namespace Straylight.Framework.Gameplay.Animation.Tests.Frames;
 public sealed class AnimationManagerProceduralTests : IDisposable
 {
     private const string Body = AnimationManagerTestsBuilder.Body;
-    private const string Hero = "Hero.slcharacter";
+    private const string Hero = "Hero.slactor";
     private const string Layered = "Layered.slanim";
 
     private const string HeroLimbs = """
@@ -30,27 +30,27 @@ public sealed class AnimationManagerProceduralTests : IDisposable
     }
 
     [Fact]
-    public void GivesTheCharacterTheRigOfTheCharacterFileItsAnimatorNames()
+    public void GivesTheActorTheRigOfTheActorFileItsAnimatorNames()
     {
         _builder.WithFile(Hero, HeroFile());
         AnimationManager animation = _builder.Build();
-        Entity hero = _builder.Character(HeroAnimator());
+        Entity hero = _builder.Actor(HeroAnimator());
 
         _builder.Frame(0.1f);
 
-        CharacterRig? rig = animation.Animators.Find(hero)!.Instance.Rig;
+        ActorRig? rig = animation.Animators.Find(hero)!.Instance.Rig;
         rig.Should().NotBeNull();
         rig!.Limbs.Keys.Should().BeEquivalentTo(new[] { "Arm.Left", "Leg.Left", "Leg.Right" });
         rig.Impulses.Should().ContainKey("Flinch");
     }
 
     [Fact]
-    public void TakesTheSetupAndSkeletonTheCharacterFileNamesWhenItsAnimatorNamesNone()
+    public void TakesTheSetupAndSkeletonTheActorFileNamesWhenItsAnimatorNamesNone()
     {
         string setup = "\"setup\": \"" + Layered + "\",";
         _builder.WithFile(Layered, AnimationManagerTestsBuilder.LayeredSetupJson()).WithFile(Hero, HeroFile(extra: setup));
         AnimationManager animation = _builder.Build();
-        Entity hero = _builder.Character(HeroAnimator());
+        Entity hero = _builder.Actor(HeroAnimator());
 
         _builder.Frame(0.1f);
 
@@ -59,11 +59,11 @@ public sealed class AnimationManagerProceduralTests : IDisposable
     }
 
     [Fact]
-    public void MakesTheCharacterAgainWithItsNewRigWhenItsFileChanges()
+    public void MakesTheActorAgainWithItsNewRigWhenItsFileChanges()
     {
         _builder.WithFile(Hero, HeroFile());
         AnimationManager animation = _builder.Build();
-        Entity hero = _builder.Character(HeroAnimator());
+        Entity hero = _builder.Actor(HeroAnimator());
         _builder.Frame(0.1f);
         string legs = """
             "Leg.Left": { "root": "pelvis", "end": "leg_l", "solver": "chain" },
@@ -78,26 +78,26 @@ public sealed class AnimationManagerProceduralTests : IDisposable
     }
 
     [Fact]
-    public void PlacesTheProceduralInputsWhereTheCharacterStands()
+    public void PlacesTheProceduralInputsWhereTheActorStands()
     {
         AnimationManager animation = _builder.Build();
         Transform placed = AnimationManagerTestsBuilder.At(new Vector3(2, 0, 3), FacingX, 2);
-        Entity hero = _builder.Character(BodyAnimator(), placed);
+        Entity hero = _builder.Actor(BodyAnimator(), placed);
 
         _builder.Frame(0.1f);
 
         ProceduralInputs inputs = animation.Animators.Find(hero)!.Instance.Inputs;
         inputs.ToWorld(Vector3.Zero).Should().BeApproximately(new Vector3(2, 0, 3), 1e-5f);
-        inputs.ToWorld(Vector3.UnitZ).Should().BeApproximately(new Vector3(4, 0, 3), 1e-5f, "the character faces X at twice its size");
+        inputs.ToWorld(Vector3.UnitZ).Should().BeApproximately(new Vector3(4, 0, 3), 1e-5f, "the actor faces X at twice its size");
         inputs.UnitsPerMetre.Should().BeApproximately(0.5f, 1e-6f);
     }
 
     [Fact]
-    public void GivesTheTargetsTheGameNamesInTheCharactersSkeletonSpace()
+    public void GivesTheTargetsTheGameNamesInTheActorsSkeletonSpace()
     {
         AnimationManager animation = _builder.Build();
         Transform placed = AnimationManagerTestsBuilder.At(new Vector3(2, 0, 3), FacingX);
-        Entity hero = _builder.Character(BodyAnimator(), placed);
+        Entity hero = _builder.Actor(BodyAnimator(), placed);
         AnimationTarget look = AnimationTarget.At(new Vector3(4, 1.5f, 3), 0.5f);
         animation.Animators.SetTarget(hero, AnimationTargets.Look, look);
 
@@ -105,7 +105,7 @@ public sealed class AnimationManagerProceduralTests : IDisposable
 
         ProceduralInputs inputs = animation.Animators.Find(hero)!.Instance.Inputs;
         inputs.TryGetTarget(AnimationTargets.Look, out RigTarget target).Should().BeTrue();
-        target.Position.Should().BeApproximately(new Vector3(0, 1.5f, 2), 1e-5f, "two metres ahead of a character facing X");
+        target.Position.Should().BeApproximately(new Vector3(0, 1.5f, 2), 1e-5f, "two metres ahead of an actor facing X");
         target.Weight.Should().Be(0.5f);
         target.HasRotation.Should().BeFalse();
     }
@@ -114,7 +114,7 @@ public sealed class AnimationManagerProceduralTests : IDisposable
     public void DropsATargetTheGameClears()
     {
         AnimationManager animation = _builder.Build();
-        Entity hero = _builder.Character(BodyAnimator());
+        Entity hero = _builder.Actor(BodyAnimator());
         animation.Animators.SetTarget(hero, AnimationTargets.Look, AnimationTarget.At(Vector3.One));
         _builder.Frame(0.1f);
 
@@ -125,10 +125,10 @@ public sealed class AnimationManagerProceduralTests : IDisposable
     }
 
     [Fact]
-    public void KeepsTheTargetsTheGameSetBeforeTheCharacterWasMade()
+    public void KeepsTheTargetsTheGameSetBeforeTheActorWasMade()
     {
         AnimationManager animation = _builder.Build();
-        Entity hero = _builder.Character(BodyAnimator());
+        Entity hero = _builder.Actor(BodyAnimator());
         animation.Animators.SetTarget(hero, AnimationTargets.Look, AnimationTarget.At(Vector3.One));
 
         _builder.Frame(0.1f);
@@ -137,12 +137,12 @@ public sealed class AnimationManagerProceduralTests : IDisposable
     }
 
     [Fact]
-    public void StartsTheImpulsesSentForTheCharacterForOneFrame()
+    public void StartsTheImpulsesSentForTheActorForOneFrame()
     {
         _builder.WithFile(Hero, HeroFile());
         AnimationManager animation = _builder.Build();
-        Entity hero = _builder.Character(HeroAnimator(), AnimationManagerTestsBuilder.At(Vector3.Zero, FacingX));
-        Entity other = _builder.Character(HeroAnimator());
+        Entity hero = _builder.Actor(HeroAnimator(), AnimationManagerTestsBuilder.At(Vector3.Zero, FacingX));
+        Entity other = _builder.Actor(HeroAnimator());
         _builder.Frame(0.1f);
 
         animation.Animators.SendImpulse(hero, "Flinch", Vector3.UnitX, 0.5f).Should().BeTrue();
@@ -151,7 +151,7 @@ public sealed class AnimationManagerProceduralTests : IDisposable
         List<StartedImpulse> started = animation.Animators.Find(hero)!.Instance.Inputs.Impulses;
         started.Should().ContainSingle();
         started[0].Name.Should().Be("Flinch");
-        started[0].Direction.Should().BeApproximately(Vector3.UnitZ, 1e-5f, "X of the world is ahead of a character facing it");
+        started[0].Direction.Should().BeApproximately(Vector3.UnitZ, 1e-5f, "X of the world is ahead of an actor facing it");
         started[0].Strength.Should().Be(0.5f);
         animation.Animators.Find(other)!.Instance.Inputs.Impulses.Should().BeEmpty();
         _builder.Frame(0.1f);
@@ -163,7 +163,7 @@ public sealed class AnimationManagerProceduralTests : IDisposable
     {
         _builder.WithFile(Hero, HeroFile());
         AnimationManager animation = _builder.Build();
-        Entity hero = _builder.Character(HeroAnimator());
+        Entity hero = _builder.Actor(HeroAnimator());
         _builder.Frame(0.1f);
 
         animation.Animators.SendImpulse(hero, "Flinch", Vector3.UnitX, 1);
@@ -174,20 +174,20 @@ public sealed class AnimationManagerProceduralTests : IDisposable
     }
 
     [Fact]
-    public void SendsNoImpulseBeforeTheCharacterIsMade()
+    public void SendsNoImpulseBeforeTheActorIsMade()
     {
         _builder.WithFile(Hero, HeroFile());
         AnimationManager animation = _builder.Build();
-        Entity hero = _builder.Character(HeroAnimator());
+        Entity hero = _builder.Actor(HeroAnimator());
 
         animation.Animators.SendImpulse(hero, "Flinch", Vector3.UnitX, 1).Should().BeFalse();
     }
 
     [Fact]
-    public void MeasuresHowTheCharacterMovesAndTurnsInItsSkeletonSpace()
+    public void MeasuresHowTheActorMovesAndTurnsInItsSkeletonSpace()
     {
         AnimationManager animation = _builder.Build();
-        Entity hero = _builder.Character(BodyAnimator());
+        Entity hero = _builder.Actor(BodyAnimator());
         _builder.Frame(0.1f);
 
         for (int frame = 1; frame <= 20; frame++)
@@ -213,11 +213,11 @@ public sealed class AnimationManagerProceduralTests : IDisposable
     private static AnimatorDescription HeroAnimator()
     {
         AnimatorDescription description = BodyAnimator();
-        description.Character = Hero;
+        description.Actor = Hero;
         return description;
     }
 
-    /// <summary>A character on the body's skeleton file whose left arm and legs are limbs, with a flinch through its spine.</summary>
+    /// <summary>An actor on the body's skeleton file whose left arm and legs are limbs, with a flinch through its spine.</summary>
     private static string HeroFile(string limbs = HeroLimbs, string extra = "")
     {
         return "{ " + extra + " \"skeleton\": \"" + AnimationManagerTestsBuilder.BodySkeleton + "\", \"ik\": { \"limbs\": { " + limbs

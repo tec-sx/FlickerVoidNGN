@@ -1,6 +1,6 @@
 using System;
 using System.Numerics;
-using Straylight.Framework.Gameplay.Animation.Characters;
+using Straylight.Framework.Gameplay.Animation.Actors;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
 
 namespace Straylight.Framework.Gameplay.Animation.Procedural;
@@ -74,7 +74,7 @@ public static class LimbReach
     }
 
     /// <summary>
-    /// Lowers the joint two legs hang from (a pelvis, or a four-legged character's chest) by <paramref name="drop"/> (a negative
+    /// Lowers the joint two legs hang from (a pelvis, or a four-legged actor's chest) by <paramref name="drop"/> (a negative
     /// height), and further, by the weight, where a leg would not reach its goal.
     /// </summary>
     public static void Lower(ModelPose model, int joint, RigLimb left, RigLimb right, Vector3 leftGoal, Vector3 rightGoal, float drop, float weight)

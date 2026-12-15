@@ -3,14 +3,14 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Numerics;
 using System.Text.Json;
-using Straylight.Framework.Gameplay.Animation.Characters;
+using Straylight.Framework.Gameplay.Animation.Actors;
 using Straylight.Framework.Gameplay.Animation.Procedural;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
 
 namespace Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
 
 /// <summary>
-/// Simulates the character's jiggle chains in the world at each chain's own rate: the tip of each bone swings on its pivot, pulled
+/// Simulates the actor's jiggle chains in the world at each chain's own rate: the tip of each bone swings on its pivot, pulled
 /// back to where the animation puts it by the chain's stiffness and slowed by its damping, kept within its cone, half cone or
 /// hinge, and out of the proxies it collides with; a spring chain's joints move instead of turning. The joints then turn toward
 /// the simulated tips, as far as the weight says. A chain starts again where the animation puts it after a cut or a move farther
@@ -23,13 +23,13 @@ public sealed class JiggleNode : ProceduralNode
     /// <summary>How many times a tip swings out of each proxy, as swinging out of one may swing it into another.</summary>
     private const int CollisionPasses = 2;
 
-    /// <summary>The jiggle chain the node simulates; empty simulates every chain of the character.</summary>
+    /// <summary>The jiggle chain the node simulates; empty simulates every chain of the actor.</summary>
     public string Chain = "";
 
-    /// <summary>How far the character may move in one frame, in metres, before its chains start again where the animation puts them.</summary>
+    /// <summary>How far the actor may move in one frame, in metres, before its chains start again where the animation puts them.</summary>
     public float ResetDistance = 2;
 
-    protected override void Modify(NodeContext context, CharacterRig rig, ModelPose model, float weight)
+    protected override void Modify(NodeContext context, ActorRig rig, ModelPose model, float weight)
     {
         JiggleState state = context.State<JiggleState>();
         foreach (RigJiggle chain in rig.Jiggle)
@@ -47,7 +47,7 @@ public sealed class JiggleNode : ProceduralNode
     private void Simulate(NodeContext context, RigJiggle chain, JiggleChainState state, ModelPose model, float weight)
     {
         ProceduralInputs inputs = context.Inputs;
-        CharacterJiggle settings = chain.Settings;
+        ActorJiggle settings = chain.Settings;
         bool springs = settings.Kind == JiggleKind.Spring;
         int count = chain.Joints.Length;
         Span<Vector3> animated = count <= 16 ? stackalloc Vector3[count] : new Vector3[count];
@@ -86,7 +86,7 @@ public sealed class JiggleNode : ProceduralNode
     /// <summary>Steps the tips on by the frame's time at the chain's rate, no more than a few steps a frame.</summary>
     private static void Step(NodeContext context, RigJiggle chain, JiggleChainState state, ModelPose model, ReadOnlySpan<Vector3> animated, ReadOnlySpan<Vector3> pivots)
     {
-        CharacterJiggle settings = chain.Settings;
+        ActorJiggle settings = chain.Settings;
         float rate = MathF.Max(settings.Rate, 1);
         float step = 1 / rate;
         state.Time += MathF.Abs(context.DeltaTime);
@@ -116,7 +116,7 @@ public sealed class JiggleNode : ProceduralNode
     /// <summary>Keeps a tip on its bone's length from its pivot, within its limits and out of the proxies.</summary>
     private static Vector3 Constrain(NodeContext context, RigJiggle chain, JiggleChainState state, ModelPose model, int index, Vector3 tip, ReadOnlySpan<Vector3> animated, ReadOnlySpan<Vector3> pivots)
     {
-        CharacterJiggle settings = chain.Settings;
+        ActorJiggle settings = chain.Settings;
         ProceduralInputs inputs = context.Inputs;
         if (settings.Kind == JiggleKind.Spring)
         {
@@ -234,7 +234,7 @@ public sealed class JiggleNode : ProceduralNode
         return Vector3.Transform(rest, turn);
     }
 
-    /// <summary>Keeps a half cone's swing from turning in toward the character's middle, as a coat's tail never swings into the legs.</summary>
+    /// <summary>Keeps a half cone's swing from turning in toward the actor's middle, as a coat's tail never swings into the legs.</summary>
     private static Vector3 KeepOutward(Vector3 direction, Vector3 rest, Vector3 pivot, ProceduralInputs inputs)
     {
         Vector3 local = inputs.ToSkeleton(pivot);

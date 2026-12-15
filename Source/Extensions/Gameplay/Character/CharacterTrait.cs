@@ -18,9 +18,12 @@ namespace Straylight.Extensions.Gameplay.Character;
 /// ground and feet (<see cref="FeetState"/>) and, before a node that reads the ground poses an animator, casts a ray down under
 /// each foot from where it was last posed (or rests) at the still and moving bodies.
 /// </summary>
-public sealed class CharacterTrait : AnimationTrait
+public sealed class CharacterTrait : ActorTrait
 {
     public const string TraitName = "character";
+
+    /// <summary>A character's file: an actor file with the trait's blocks, which the animation reads as it reads any actor file.</summary>
+    public const string Extension = ".slcharacter";
 
     /// <summary>How far above and below a foot's floor its ray looks for the ground, in metres.</summary>
     private const float GroundReach = 0.6f;
@@ -31,7 +34,7 @@ public sealed class CharacterTrait : AnimationTrait
 
     /// <summary>A trait finding the ground in <paramref name="physics"/>; with none, the ground is left as the game sets it.</summary>
     public CharacterTrait(PhysicsManager? physics)
-        : base(TraitName)
+        : base(TraitName, Extension)
     {
         _physics = physics;
     }
@@ -48,7 +51,7 @@ public sealed class CharacterTrait : AnimationTrait
         return blocks;
     }
 
-    public override object? Build(object part, CharacterRig rig)
+    public override object? Build(object part, ActorRig rig)
     {
         CharacterBlocks blocks = (CharacterBlocks)part;
         RigFeet? feet = null;
@@ -122,7 +125,7 @@ public sealed class CharacterTrait : AnimationTrait
     }
 
     /// <summary>What the trait found on the rig's body; null when its file has neither feet nor a style.</summary>
-    public CharacterRigging? FindRigging(CharacterRig rig)
+    public CharacterRigging? FindRigging(ActorRig rig)
     {
         return rig.GetTrait(Slot) as CharacterRigging;
     }
@@ -134,7 +137,7 @@ public sealed class CharacterTrait : AnimationTrait
     }
 
     /// <summary>The legs of the file's feet found among the rig's limbs, with a four-legged character's forelegs; null when it names none or the rig lacks them.</summary>
-    private static RigFeet? BuildFeet(CharacterFeet feet, CharacterRig rig)
+    private static RigFeet? BuildFeet(CharacterFeet feet, ActorRig rig)
     {
         if (feet.Left.Length == 0 || feet.Right.Length == 0)
         {

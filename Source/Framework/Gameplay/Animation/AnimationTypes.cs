@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
+using Straylight.Framework.Gameplay.Animation.Actors;
 using Straylight.Framework.Gameplay.Animation.BlendSpaces;
 using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
@@ -12,7 +13,7 @@ namespace Straylight.Framework.Gameplay.Animation;
 
 /// <summary>
 /// The kinds of pose graph node, machine condition and timeline clip animation files hold, by the name they give in <c>type</c>,
-/// the blocks timeline files may hold, the ways to find a clip's phases, and the traits every animated thing has. The animation
+/// the blocks timeline files may hold, the ways to find a clip's phases, and the traits every actor has. The animation
 /// declares its own; an extension or a kit adds its kinds before the first file is read.
 /// </summary>
 public sealed class AnimationTypes
@@ -22,7 +23,7 @@ public sealed class AnimationTypes
     private readonly Dictionary<string, Func<TimelineClip>> _clips = new Dictionary<string, Func<TimelineClip>>(StringComparer.Ordinal);
     private readonly Dictionary<string, Func<TimelineBlock>> _blocks = new Dictionary<string, Func<TimelineBlock>>(StringComparer.Ordinal);
     private readonly Dictionary<string, ClipPhases> _phases = new Dictionary<string, ClipPhases>(StringComparer.Ordinal);
-    private readonly List<AnimationTrait> _traits = new List<AnimationTrait>();
+    private readonly List<ActorTrait> _traits = new List<ActorTrait>();
 
     /// <summary>The fields a timeline file reads itself, which no block may take.</summary>
     private static readonly string[] TimelineFields = new string[] { "bindings", "lanes", "motion", "atEnd", "canBeCut", "cutUntil" };
@@ -67,7 +68,7 @@ public sealed class AnimationTypes
     }
 
     /// <summary>The traits registered, each at its slot.</summary>
-    public IReadOnlyList<AnimationTrait> Traits => _traits;
+    public IReadOnlyList<ActorTrait> Traits => _traits;
 
     public void RegisterNode(string name, Func<GraphNode> create)
     {
@@ -94,7 +95,7 @@ public sealed class AnimationTypes
     }
 
     /// <summary>Adds a trait to every animated thing from now on, giving it the next slot.</summary>
-    public void RegisterTrait(AnimationTrait trait)
+    public void RegisterTrait(ActorTrait trait)
     {
         if (FindTrait(trait.Name) is not null)
         {
@@ -110,7 +111,7 @@ public sealed class AnimationTypes
         _traits.Add(trait);
     }
 
-    public AnimationTrait? FindTrait(string name)
+    public ActorTrait? FindTrait(string name)
     {
         for (int index = 0; index < _traits.Count; index++)
         {
@@ -121,6 +122,26 @@ public sealed class AnimationTypes
         }
 
         return null;
+    }
+
+    /// <summary>Whether the path names an actor file: an <c>.slactor</c>, or a file of a type a trait brings.</summary>
+    public bool IsActorFile(string path)
+    {
+        if (path.EndsWith(ActorFile.Extension, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        for (int index = 0; index < _traits.Count; index++)
+        {
+            string type = _traits[index].FileType;
+            if (type.Length > 0 && path.EndsWith(type, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Adds a block timeline files may hold under the name, which an extension reads, such as where the player stands.</summary>
@@ -191,7 +212,7 @@ public sealed class AnimationTypes
         return null;
     }
 
-    /// <summary>Each trait's part of the character file, by slot; empty when no trait is registered.</summary>
+    /// <summary>Each trait's part of the actor file, by slot; empty when no trait is registered.</summary>
     internal object?[] ReadTraits(JsonElement data, AnimationReader reader)
     {
         if (_traits.Count == 0)

@@ -118,7 +118,7 @@ public sealed class LimbIkNodeTests
     }
 
     [Fact]
-    public void PassesThePoseOnForACharacterWithoutARig()
+    public void PassesThePoseOnForAnActorWithoutARig()
     {
         ProceduralNodeTestsBuilder builder = new ProceduralNodeTestsBuilder().With(new LimbIkNode { Limb = "Arm.Left" });
         PoseGraphInstance instance = builder.BuildInstance();

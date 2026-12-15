@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Straylight.Framework.Gameplay.Animation.BlendSpaces;
-using Straylight.Framework.Gameplay.Animation.Characters;
+using Straylight.Framework.Gameplay.Animation.Actors;
 using Straylight.Framework.Gameplay.Animation.Clips;
 using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
@@ -17,7 +17,7 @@ namespace Straylight.Framework.Gameplay.Animation.Tests.Procedural;
 
 /// <summary>
 /// Builds a pose graph that plays the FullBody scope (the rest pose until a clip plays there) through one procedural node into
-/// the output, on a small humanoid standing on the floor and facing +Z, with a character file that rigs it: the left arm, both
+/// the output, on a small humanoid standing on the floor and facing +Z, with an actor file that rigs it: the left arm, both
 /// legs (two bones), the left leg to the ball (three bones) and the spine (a chain) as limbs, the left arm's animation-driven
 /// target, a look through the chest, neck and head with an eye, a braid that jiggles off a head proxy, and a
 /// flinch, a twist joint halfway along the left forearm, and forelegs hanging from the chest as limbs; its mask Head weighs the head
@@ -31,37 +31,37 @@ internal sealed class ProceduralNodeTestsBuilder : IAnimationAssets
     private readonly PoseGraphFile _file = new() { Skeleton = "Humanoid.slskeleton", Scopes = [Scope] };
     private readonly Dictionary<string, Clip> _clips = new(StringComparer.Ordinal);
     private readonly List<TurnJointNode> _turns = [];
-    private readonly List<AnimationTrait> _traits = [];
+    private readonly List<ActorTrait> _traits = [];
     private float _drivenWeight = 1;
     private Vector3 _drivenTarget = new(0.6f, 1.3f, 0.2f);
     private Skeleton? _skeleton;
     private Body? _body;
 
-    public CharacterFile Character { get; } = new()
+    public ActorFile Actor { get; } = new()
     {
         Skeleton = "Humanoid.slskeleton",
-        Ik = new CharacterIk
+        Ik = new ActorIk
         {
             Limbs =
             {
-                ["Arm.Left"] = new CharacterLimb { Root = "upperarm_l", End = "hand_l" },
-                ["Leg.Left"] = new CharacterLimb { Root = "thigh_l", End = "foot_l" },
-                ["Leg.Right"] = new CharacterLimb { Root = "thigh_r", End = "foot_r" },
-                ["Leg.Long"] = new CharacterLimb { Root = "thigh_l", End = "ball_l", Solver = IkSolver.ThreeBone },
-                ["Spine"] = new CharacterLimb { Root = "spine", End = "head", Solver = IkSolver.Chain },
-                ["Foreleg.Left"] = new CharacterLimb { Root = "foreleg_l", End = "forefoot_l" },
-                ["Foreleg.Right"] = new CharacterLimb { Root = "foreleg_r", End = "forefoot_r" },
+                ["Arm.Left"] = new ActorLimb { Root = "upperarm_l", End = "hand_l" },
+                ["Leg.Left"] = new ActorLimb { Root = "thigh_l", End = "foot_l" },
+                ["Leg.Right"] = new ActorLimb { Root = "thigh_r", End = "foot_r" },
+                ["Leg.Long"] = new ActorLimb { Root = "thigh_l", End = "ball_l", Solver = IkSolver.ThreeBone },
+                ["Spine"] = new ActorLimb { Root = "spine", End = "head", Solver = IkSolver.Chain },
+                ["Foreleg.Left"] = new ActorLimb { Root = "foreleg_l", End = "forefoot_l" },
+                ["Foreleg.Right"] = new ActorLimb { Root = "foreleg_r", End = "forefoot_r" },
             },
-            AnimationDriven = { ["Arm.Left"] = new CharacterDrivenTarget { Target = "ik_hand_l", Weight = "ik_weight_l" } },
-            Look = new CharacterLook { Joints = { ["chest"] = 0.2f, ["neck"] = 0.3f, ["head"] = 0.5f }, Eyes = { "eye_l" } },
+            AnimationDriven = { ["Arm.Left"] = new ActorDrivenTarget { Target = "ik_hand_l", Weight = "ik_weight_l" } },
+            Look = new ActorLook { Joints = { ["chest"] = 0.2f, ["neck"] = 0.3f, ["head"] = 0.5f }, Eyes = { "eye_l" } },
         },
-        Parts = { ["HeadProxy"] = new CharacterPart { Kind = CharacterPartKind.Proxy, Joint = "head", Shape = ProxyShape.Sphere, Radius = 0.12f } },
-        Jiggle = { ["Braid"] = new CharacterJiggle { Joints = { "braid_01", "braid_02" }, Collides = { "HeadProxy" } } },
+        Parts = { ["HeadProxy"] = new ActorPart { Kind = ActorPartKind.Proxy, Joint = "head", Shape = ProxyShape.Sphere, Radius = 0.12f } },
+        Jiggle = { ["Braid"] = new ActorJiggle { Joints = { "braid_01", "braid_02" }, Collides = { "HeadProxy" } } },
         Impulses =
         {
-            ["Flinch"] = new CharacterImpulse
+            ["Flinch"] = new ActorImpulse
             {
-                Joints = { new CharacterImpulseJoint { Joint = "spine", Weight = 1 }, new CharacterImpulseJoint { Joint = "neck", Weight = 0.5f, Delay = 0.1f } },
+                Joints = { new ActorImpulseJoint { Joint = "spine", Weight = 1 }, new ActorImpulseJoint { Joint = "neck", Weight = 0.5f, Delay = 0.1f } },
             },
         },
     };
@@ -71,10 +71,10 @@ internal sealed class ProceduralNodeTestsBuilder : IAnimationAssets
     public Body Body => _body ??= new Body(Skeleton);
 
     /// <summary>
-    /// Gives the character the traits, registered in <see cref="Types"/>, each with its part of the file made by
+    /// Gives the actor the traits, registered in <see cref="Types"/>, each with its part of the file made by
     /// <paramref name="part"/>; the instance gets what the rig's part makes for an animator, as an animator made by the game does.
     /// </summary>
-    public ProceduralNodeTestsBuilder WithTrait(AnimationTrait trait, object part)
+    public ProceduralNodeTestsBuilder WithTrait(ActorTrait trait, object part)
     {
         if (trait.Slot < 0)
         {
@@ -82,7 +82,7 @@ internal sealed class ProceduralNodeTestsBuilder : IAnimationAssets
         }
 
         _traits.Add(trait);
-        Character.SetTrait(trait.Slot, part);
+        Actor.SetTrait(trait.Slot, part);
         return this;
     }
 
@@ -141,9 +141,9 @@ internal sealed class ProceduralNodeTestsBuilder : IAnimationAssets
     public PoseGraphInstance BuildInstance()
     {
         PoseGraph graph = PoseGraph.Compile(_file, Body, this);
-        CharacterRig rig = CharacterRig.Build(Character, Body, _traits);
+        ActorRig rig = ActorRig.Build(Actor, Body, _traits);
         PoseGraphInstance instance = new(graph) { Rig = rig };
-        foreach (AnimationTrait trait in _traits)
+        foreach (ActorTrait trait in _traits)
         {
             object? part = rig.GetTrait(trait.Slot);
             if (part is not null)
@@ -160,7 +160,7 @@ internal sealed class ProceduralNodeTestsBuilder : IAnimationAssets
     /// <summary>A clip of the builder's own, bound to the body.</summary>
     public ClipBinding Bind(string path) => new(_clips[path], Body);
 
-    /// <summary>Steps the character on and works out its pose, seen in the skeleton's space.</summary>
+    /// <summary>Steps the actor on and works out its pose, seen in the skeleton's space.</summary>
     public ModelPose Run(PoseGraphInstance instance, float seconds = 1 / 60f)
     {
         instance.Update(seconds);

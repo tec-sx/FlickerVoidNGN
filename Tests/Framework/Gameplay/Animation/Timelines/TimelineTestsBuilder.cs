@@ -15,7 +15,7 @@ using Straylight.Framework.Rules;
 namespace Straylight.Framework.Gameplay.Animation.Tests.Timelines;
 
 /// <summary>
-/// An Animation Manager playing two characters of the test body on a setup of FullBody under UpperBody with the timelines added:
+/// An Animation Manager playing two actors of the test body on a setup of FullBody under UpperBody with the timelines added:
 /// the Hero at the origin and the Innkeeper two metres along Z, beside a Door entity a metre along X whose reach row has a Handle
 /// place a metre up and half a metre along Z of it, and a Key. The Hero's animator plays Idle in FullBody unless a machine is
 /// added. Its clips: Idle loops for a second; Reach (half a second), Open (a second) and Swing (a second) play once. With a reach,
@@ -38,7 +38,7 @@ internal sealed partial class TimelineTestsBuilder : IDisposable
 
     public const ulong KeyId = 4;
 
-    private const string Character = "Hero.slcharacter";
+    private const string Actor = "Hero.slactor";
 
     private const string ScaledBody = "Scaled.glb";
 
@@ -317,21 +317,21 @@ internal sealed partial class TimelineTestsBuilder : IDisposable
     {
         if (_reaches)
         {
-            string character = "{ \"skeleton\": " + Quote(_animator.Skeleton) + ", \"ik\": { \"limbs\": { " + Quote(Limb) + ": { \"root\": \"spine\", \"end\": \"hand_l\" } } } }";
-            _manager.WithFile(Character, character);
-            _animator.Character = Character;
+            string actor = "{ \"skeleton\": " + Quote(_animator.Skeleton) + ", \"ik\": { \"limbs\": { " + Quote(Limb) + ": { \"root\": \"spine\", \"end\": \"hand_l\" } } } }";
+            _manager.WithFile(Actor, actor);
+            _animator.Actor = Actor;
         }
 
         _manager.WithFile(Setup, SetupJson());
         _manager.Build();
         _load?.Invoke(Animation);
-        _hero = _manager.Character(_animator, AnimationManagerTestsBuilder.At(Vector3.Zero, Quaternion.Identity, _scale), HeroId);
+        _hero = _manager.Actor(_animator, AnimationManagerTestsBuilder.At(Vector3.Zero, Quaternion.Identity, _scale), HeroId);
         AnimatorDescription innkeeper = new AnimatorDescription();
         innkeeper.Setup = Setup;
         innkeeper.Skeleton = AnimationManagerTestsBuilder.BodySkeleton;
         innkeeper.Model = AnimationManagerTestsBuilder.Body;
         innkeeper.Plays[AnimatorDescription.FullBody] = "Idle.slclip";
-        _innkeeper = _manager.Character(innkeeper, AnimationManagerTestsBuilder.At(new Vector3(0, 0, 2), Quaternion.Identity), InnkeeperId);
+        _innkeeper = _manager.Actor(innkeeper, AnimationManagerTestsBuilder.At(new Vector3(0, 0, 2), Quaternion.Identity), InnkeeperId);
         ReachPlace handle = new ReachPlace();
         handle.Name = "Handle";
         handle.Position = new Vector3(0, 1, 0.5f);

@@ -178,7 +178,7 @@ public sealed class StanceFinder : PlaceFinder
         }
 
         Skeleton skeleton = _animators.GetSkeleton(user)!;
-        CharacterRig? rig = _animators.GetRig(user);
+        ActorRig? rig = _animators.GetRig(user);
         object key = skeleton;
         if (rig is not null)
         {

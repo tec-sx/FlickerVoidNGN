@@ -5,7 +5,7 @@ using Straylight.Engine.Services.SLMath;
 namespace Straylight.Framework.Gameplay.Animation.Skeletons;
 
 /// <summary>
-/// A model's rig matched to the skeleton its character is posed on, by joint names, which turns a pose in model space into the
+/// A model's rig matched to the skeleton its actor is posed on, by joint names, which turns a pose in model space into the
 /// skin transforms the renderer blends: each rig joint's place in the model times the inverse of its bind pose, as a dual
 /// quaternion, with a scale beside it when the rig or the pose scales joints. A rig joint the skeleton lacks, such as an extra
 /// weapon bone, moves with its nearest ancestor that it has; one with no such ancestor stays in the bind pose. Made once per

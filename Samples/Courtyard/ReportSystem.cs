@@ -143,12 +143,12 @@ public sealed class ReportSystem : GameSystem
             AnimationEvent passed = events[i];
             if (passed.Name == KeeperBody.StepEvent)
             {
-                EntityId id = _game.Names.GetId(passed.Character);
-                _steps[id] = GetSteps(passed.Character) + 1;
+                EntityId id = _game.Names.GetId(passed.Actor);
+                _steps[id] = GetSteps(passed.Actor) + 1;
             }
             else if (passed.Name == "Bow")
             {
-                Print(time, _game.Names.GetName(passed.Character).PadRight(5) + " bows");
+                Print(time, _game.Names.GetName(passed.Actor).PadRight(5) + " bows");
             }
         }
     }
