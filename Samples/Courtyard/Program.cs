@@ -3,9 +3,7 @@ using System.Globalization;
 using System.IO;
 using System.Numerics;
 using Straylight.Engine.Managers.Graphics;
-using Straylight.Engine.Managers.Graphics.Cameras;
 using Straylight.Engine.Managers.Graphics.Devices;
-using Straylight.Engine.Managers.Graphics.Rendering;
 using Straylight.Engine.Managers.Graphics.Windowing;
 using Straylight.Engine.Managers.Sound;
 using Straylight.Engine.Services.Logging;
@@ -16,7 +14,9 @@ using Straylight.Framework.Entities;
 using Straylight.Framework.Flow;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
 using Straylight.Framework.Presentation.Audio;
-using Straylight.Framework.Presentation.Graphics;
+using Straylight.Framework.Presentation.Direction;
+using Straylight.Framework.Presentation.Direction.Moods;
+using Straylight.Framework.Presentation.Direction.Sequences;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
 
@@ -26,8 +26,9 @@ namespace Straylight.Samples.Courtyard;
 /// The first program on the Straylight Framework: a game with the Music extension and one small kit loads a courtyard, plays it in
 /// steps of 1/60 s and prints what its keepers decide and do. A bell rings after four seconds and they gather and bow; the game is
 /// saved at five seconds and laid back at seven. The keepers' rig, clips and models are made in memory before the game starts
-/// (<see cref="KeeperBody"/>, <see cref="CourtyardLooks"/>). With no window it draws nothing; <c>--window</c> draws the courtyard
-/// in one, from above at an angle in the evening light, and <c>--validation</c> turns the graphics device's checks on. It is heard
+/// (<see cref="KeeperBody"/>, <see cref="CourtyardLooks"/>). It is seen through the scene's camera, held on a boom from above at an
+/// angle and swung slowly by a sequence, shaken as the bell rings, in the evening's light laid as a mood. With no window it draws
+/// nothing; <c>--window</c> draws the courtyard in one, and <c>--validation</c> turns the graphics device's checks on. It is heard
 /// from the middle of the yard, turned as the camera looks: the bell, the keepers' bows, the lantern's hum, the wind and the birds
 /// of the evening; with no device the program mixes the sound itself, and <c>--sound</c> plays it on the machine's.
 /// <c>--frames N</c> plays N frames (600 when not given, 0 for no end), <c>--seed N</c> changes their walks.
@@ -86,9 +87,9 @@ public static class Program
 
     private static int Play(Game game)
     {
-        if (game.Graphics is not null)
+        if (game.Direction is not null)
         {
-            LookAtCourtyard(game.Graphics.MainView);
+            DirectTheYard(game.Direction, game.Names);
         }
 
         if (game.Audio is not null)
@@ -161,21 +162,23 @@ public static class Program
         audio.SetListener(new Vector3(0, 1.6f, 0), turn, Entity.None);
     }
 
-    // Orthographic, 15 m high, from the south-east and above, as the game is seen; a low warm sun from the west.
-    private static void LookAtCourtyard(RenderView view)
+    // The scene's camera is shown (orthographic, 15 m high, on a boom from the south-east and above) and swung by a sequence, in the
+    // evening's light: a low warm sun from the west, laid as the scene's mood.
+    private static void DirectTheYard(DirectionManager direction, EntityNames names)
     {
-        CameraProjection lens = CameraProjection.Orthographic(15, 0.1f, 100);
-        Vector3 eye = new Vector3(18, 20, 18);
-        Matrix4x4 looking = Matrix4x4.CreateLookAt(eye, Vector3.Zero, Vector3.UnitY);
-        Matrix4x4 pose;
-        Matrix4x4.Invert(looking, out pose);
-        Quaternion turn = Quaternion.CreateFromRotationMatrix(pose);
-        view.Camera = CameraSetup.FromPose(in lens, eye, turn);
-        LightingMood mood = view.Mood;
-        mood.SunDirection = Vector3.Normalize(new Vector3(0.8f, -0.45f, 0.35f));
-        mood.SunColor = new Vector3(1, 0.78f, 0.55f);
-        mood.SunIntensity = 2.2f;
-        mood.Ambient = 0.25f;
+        Entity camera = names.Find(new EntityId(10));
+        direction.Show(camera);
+        Sequence? sweep = direction.Library.FindSequence("Sequences/Sweep.slsequence");
+        if (sweep is not null)
+        {
+            direction.Sequences.Play(sweep, camera);
+        }
+
+        MoodFile? evening = direction.Library.FindMood("Moods/Evening.slmood");
+        if (evening is not null)
+        {
+            direction.Mood.AddLayer(evening, 1, MoodDirector.ScenePriority, 0);
+        }
     }
 
     private static void PrintEnd(Game game, int frames)
@@ -214,6 +217,15 @@ public static class Program
             }
 
             Console.WriteLine("Sounds started: " + heard.Started + "; playing now " + heard.Sounds + " (" + heard.Placed + " placed), " + heard.Emitters + " emitter, " + music.Voices + " ambience voice");
+        }
+
+        if (game.Direction is not null)
+        {
+            DirectionStatistics directed = new DirectionStatistics();
+            game.Direction.GetStatistics(ref directed);
+            float yaw = game.Direction.Booms.GetShownYaw(game.Direction.Shown);
+            string turned = yaw.ToString("0.0", CultureInfo.InvariantCulture);
+            Console.WriteLine("Direction: " + directed.Cameras + " camera on " + directed.Booms + " boom, turned to " + turned + " degrees; " + directed.Sequences + " sequence playing; the mood built " + directed.MoodBuilds + " times");
         }
 
         FrameProfile profile = game.Frame.Profile;

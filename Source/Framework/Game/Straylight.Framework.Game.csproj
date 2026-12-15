@@ -9,6 +9,7 @@
     <ProjectReference Include="../Gameplay/Animation/Straylight.Framework.Gameplay.Animation.csproj" />
     <ProjectReference Include="../Presentation/Graphics/Straylight.Framework.Presentation.Graphics.csproj" />
     <ProjectReference Include="../Presentation/Audio/Straylight.Framework.Presentation.Audio.csproj" />
+    <ProjectReference Include="../Presentation/Direction/Straylight.Framework.Presentation.Direction.csproj" />
     <ProjectReference Include="../../Engine/Core/Straylight.Engine.csproj" />
   </ItemGroup>
 </Project>

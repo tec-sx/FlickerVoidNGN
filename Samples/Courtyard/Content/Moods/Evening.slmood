@@ -1,0 +1,6 @@
+{
+  "sunDirection": [0.8, -0.45, 0.35],
+  "sunColor": [1, 0.78, 0.55],
+  "sunIntensity": 2.2,
+  "ambient": 0.25
+}

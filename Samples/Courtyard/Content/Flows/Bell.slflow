@@ -2,7 +2,8 @@
   "nodes": [
     { "id": "start", "type": "start" },
     { "id": "later", "type": "wait", "seconds": 4 },
-    { "id": "rung", "type": "applyEffects", "effects": [ { "type": "setFact", "fact": "Bell.Rung", "value": true }, { "type": "playSound", "sound": "Sounds/Bell.slsound" } ] },
+    { "id": "rung", "type": "applyEffects", "effects": [ { "type": "setFact", "fact": "Bell.Rung", "value": true }, { "type": "playSound", "sound": "Sounds/Bell.slsound" },
+      { "type": "shakeCamera", "strength": 0.3, "seconds": 0.8 } ] },
     { "id": "ring", "type": "ring", "signal": "Signal.Bell" },
     { "id": "end", "type": "end" }
   ],

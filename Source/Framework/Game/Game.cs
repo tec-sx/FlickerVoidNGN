@@ -13,6 +13,7 @@ using Straylight.Framework.Gameplay.Animation.Animators;
 using Straylight.Framework.Gameplay.Navigation;
 using Straylight.Framework.Gameplay.Physics;
 using Straylight.Framework.Presentation.Audio;
+using Straylight.Framework.Presentation.Direction;
 using Straylight.Framework.Presentation.Graphics;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
@@ -58,6 +59,9 @@ public sealed class Game : IDisposable
 
     /// <summary>The sounds and the mix the world is heard with; null without presentation or without the Engine's Sound.</summary>
     public readonly AudioManager? Audio;
+
+    /// <summary>Cameras and their tools, sequences and the mood; null without presentation.</summary>
+    public readonly DirectionManager? Direction;
     public readonly SaveManager Saves;
     public readonly ModuleList Modules;
     public readonly Frame Frame;
@@ -136,6 +140,15 @@ public sealed class Game : IDisposable
                 AudioManager.LeaveOut(Components, Rules);
             }
 
+            if (options.Presentation)
+            {
+                Direction = new DirectionManager(Transforms, Names, Components, Tags, Rules, Rails, Physics, Graphics, resources, Engine.Log.Category("Direction"));
+            }
+            else
+            {
+                DirectionManager.LeaveOut(Components, Rules);
+            }
+
             Saves = new SaveManager(ChooseSavesFolder(options, out _savesFolder), Tags, Engine.Log.Category("Saves"));
             _clockSection = new ClockSection(Clock);
             Saves.Register(new SceneSection(Scenes));
@@ -144,6 +157,10 @@ public sealed class Game : IDisposable
             Saves.Register(new RandomSection(Random));
             Saves.Register(new FlowSection(Flow));
             Saves.Register(new BehaviourSection(Behaviour));
+            if (Direction is not null)
+            {
+                Saves.Register(Direction.Section);
+            }
 
             Frame = new Frame();
             Pauses = new PauseList();
@@ -281,6 +298,12 @@ public sealed class Game : IDisposable
         Mark("Animation");
         Transforms.UpdateWorld();
         Mark("Transforms");
+        if (Direction is not null)
+        {
+            Direction.Update(seconds, simulating);
+            Mark("Direction");
+        }
+
         RunSystems(FramePhaseType.Animated, in time);
         RunSystems(FramePhaseType.Presentation, in time);
         RunSystems(FramePhaseType.Interface, in time);
@@ -295,6 +318,12 @@ public sealed class Game : IDisposable
             PlayTimelineSounds(Audio);
             Audio.Update(unscaled, simulating, _playing && Pauses.IsPaused);
             Mark("Audio");
+        }
+
+        if (Direction is not null)
+        {
+            Direction.Present(unscaled);
+            Mark("Mood");
         }
 
         if (Graphics is not null)
@@ -432,6 +461,11 @@ public sealed class Game : IDisposable
             {
                 modules[i].Unload(this);
             }
+        }
+
+        if (Direction is not null)
+        {
+            Direction.Dispose();
         }
 
         if (Audio is not null)
