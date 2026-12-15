@@ -458,6 +458,73 @@ public class SceneManagerTests
         streetCopy.GetRow(back, "target").ValueKind.Should().Be(JsonValueKind.Undefined);
     }
 
+    [Fact]
+    public void ASceneLoadedApartIsNoMainAndOnlyItsOwnerUnloadsIt()
+    {
+        string stage = """
+            {
+              "entities": [
+                { "id": "00000000000000d1", "name": "Turntable", "doorSwing": { "angle": 10 } }
+              ]
+            }
+            """;
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder()
+            .WithFile("Scenes/Inn.slscene", Inn)
+            .WithFile("Scenes/Street.slscene", Street)
+            .WithFile("Scenes/Stage.slscene", stage)
+            .WithFile("Door.slentity", Door);
+        builder.Tags.Declare("Interactable.Door");
+        SceneManager scenes = builder.Build();
+        Scene apart = scenes.LoadApart("Scenes/Stage.slscene");
+        Scene? mainWithOnlyApart = scenes.Main;
+        Scene street = scenes.Load("Scenes/Street.slscene");
+        Entity turntable = apart.Find(new EntityId(0xd1));
+        scenes.Play();
+        string[] activated = builder.Calls.ToArray();
+
+        scenes.Travel("Scenes/Inn.slscene", Tag.None);
+        builder.EndFrame(scenes);
+        scenes.UnloadAll();
+        builder.EndFrame(scenes);
+        bool keptByAll = apart.IsLoaded && builder.Entities.IsAlive(turntable);
+        scenes.Unload(apart);
+        builder.EndFrame(scenes);
+
+        apart.IsApart.Should().BeTrue();
+        street.IsApart.Should().BeFalse();
+        mainWithOnlyApart.Should().BeNull();
+        activated.Should().Contain("doorSwing.Activate 3");
+        keptByAll.Should().BeTrue();
+        apart.IsLoaded.Should().BeFalse();
+        builder.Entities.IsAlive(turntable).Should().BeFalse();
+        scenes.Apart.Length.Should().Be(0);
+        scenes.Loaded.Length.Should().Be(0);
+    }
+
+    [Fact]
+    public void TheDestroyedEntitiesOfASceneApartLeaveIt()
+    {
+        string stage = """
+            {
+              "entities": [
+                { "id": "00000000000000d1", "name": "Turntable" },
+                { "id": "00000000000000d2", "name": "Fox", "parent": "00000000000000d1" }
+              ]
+            }
+            """;
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Stage.slscene", stage);
+        SceneManager scenes = builder.Build();
+        Scene apart = scenes.LoadApart("Scenes/Stage.slscene");
+        Entity fox = apart.Find(new EntityId(0xd2));
+
+        builder.Entities.Destroy(fox);
+        builder.EndFrame(scenes);
+
+        apart.Entities.Length.Should().Be(1);
+        apart.Contains(fox).Should().BeFalse();
+        scenes.Apart.ToArray().Should().Equal(apart);
+    }
+
     private static SceneFile ReadWritten(SceneManagerTestsBuilder builder, string path)
     {
         byte[] bytes = builder.Resources.Resources.ReadBytes(path);

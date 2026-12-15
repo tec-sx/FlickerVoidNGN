@@ -6,15 +6,19 @@ using Straylight.Engine.Managers.Input;
 using Straylight.Engine.Services.Configuration;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Time;
-using Straylight.Framework.Interface.Input;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Gameplay.Animation;
+using Straylight.Framework.Interface.Input;
 using Straylight.Framework.Interface.UI.Drawing;
 using Straylight.Framework.Interface.UI.Hud;
 using Straylight.Framework.Interface.UI.Layers;
 using Straylight.Framework.Interface.UI.Markers;
 using Straylight.Framework.Interface.UI.Menus;
+using Straylight.Framework.Interface.UI.Stages;
 using Straylight.Framework.Interface.UI.Views;
+using Straylight.Framework.Presentation.Direction;
 using Straylight.Framework.Presentation.Graphics;
+using Straylight.Framework.Scenes;
 using Straylight.Framework.Texts;
 
 namespace Straylight.Framework.Interface.UI;
@@ -35,6 +39,7 @@ public sealed class UIManager : IDisposable
     public readonly HudLayer Hud;
     public readonly WorldMarkers Markers;
     public readonly MenuStack Menus;
+    public readonly StageList Stages;
 
     /// <summary>The size the views are laid out for: the screen shows it scaled by the smaller of its width and height over it.</summary>
     public Vector2 LayoutSize = new Vector2(1920, 1080);
@@ -53,8 +58,24 @@ public sealed class UIManager : IDisposable
     private bool _toldCaptures;
     private bool _disposed;
 
-    /// <summary>With a render manager and the Engine's graphics the views are drawn over the main view; without, they run unseen, as in tests and on a server.</summary>
-    public UIManager(RenderManager? render, GraphicsManager? graphics, ActionManager actions, InputManager input, TransformManager transforms, TextManager texts, ConfigurationManager configuration, LogCategory log)
+    /// <summary>
+    /// With a render manager and the Engine's graphics the views are drawn over the main view, and the stages by views of their own;
+    /// without, they run unseen, as in tests and on a server.
+    /// </summary>
+    public UIManager(
+        RenderManager? render,
+        GraphicsManager? graphics,
+        ActionManager actions,
+        InputManager input,
+        EntityManager entities,
+        SceneManager scenes,
+        ComponentKinds kinds,
+        TransformManager transforms,
+        AnimationManager animation,
+        DirectionManager? direction,
+        TextManager texts,
+        ConfigurationManager configuration,
+        LogCategory log)
     {
         _actions = actions;
         _input = input;
@@ -74,13 +95,20 @@ public sealed class UIManager : IDisposable
         Hud = new HudLayer(Layers, texts);
         Markers = new WorldMarkers(Layers, actions.Pointer, transforms);
         Menus = new MenuStack(Layers, actions, texts, _screen);
+        Stages = new StageList(entities, scenes, kinds, transforms, animation, render, direction, log);
         UpdateScale();
         if (render is not null && graphics is not null)
         {
             _render = render;
-            _pass = new UIPass(graphics.Device, graphics.Shaders, render.MainView.Renderer.ColorFormat, _screen);
+            _pass = new UIPass(graphics.Device, graphics.Shaders, render.MainView.Renderer.ColorFormat, _screen, Stages);
             render.AddOverlay(_pass);
         }
+    }
+
+    /// <summary>For a game without an interface: its kinds are read and kept by nothing, quietly, so the same scenes load with and without it.</summary>
+    public static void LeaveOut(ComponentKinds kinds)
+    {
+        kinds.LeaveOut(TurntableKind.Key);
     }
 
     /// <summary>Pixels a unit of the layout: the screen against the layout size, times the player's size.</summary>
@@ -156,8 +184,9 @@ public sealed class UIManager : IDisposable
 
     /// <summary>
     /// Remakes the views whose files were saved, lets the top menu read its actions, lets the notes' time go by, places the markers
-    /// where the camera sees their things this frame, then moves the views' time on: bindings, layout, animations. The seconds are
-    /// real ones: menus and notes run on while the game is paused.
+    /// where the camera sees their things this frame, then moves the views' time on: bindings, layout, animations; last the stages
+    /// are shown or hidden where their stage views now stand. The seconds are real ones: menus, notes and stages run on while the
+    /// game is paused.
     /// </summary>
     public void Update(float seconds)
     {
@@ -171,9 +200,12 @@ public sealed class UIManager : IDisposable
         Markers.Update(scale, new Vector2(_screen.Width / scale, _screen.Height / scale));
         _screen.Update(seconds);
         Menus.AfterLayout();
+        Stages.Update(seconds);
         Statistics.Layers = Layers.Count;
         Statistics.Markers = Markers.Count;
         Statistics.MarkersMoved = Markers.Moved;
+        Statistics.Stages = Stages.Count;
+        Statistics.StagesShown = Stages.Shown;
         if (_pass is not null)
         {
             Statistics.Redrawn = _pass.Redrawn;
@@ -249,6 +281,7 @@ public sealed class UIManager : IDisposable
             _pass.Dispose();
         }
 
+        Stages.Dispose();
         Menus.Dispose();
         Hud.Dispose();
         _screen.Dispose();

@@ -141,6 +141,33 @@ public class SceneSectionTests
         builder.Calls.Should().Contain("doorSwing.Activate 2");
     }
 
+    [Fact]
+    public void ASaveNeitherKeepsNorTakesAwayASceneLoadedApart()
+    {
+        using SceneManagerTestsBuilder builder = NewBuilder();
+        builder.WithFile("Scenes/Stage.slscene", """
+            { "entities": [ { "id": "00000000000000d1", "name": "Turntable", "doorSwing": { "angle": 10 } } ] }
+            """);
+        SceneManager scenes = builder.Build();
+        SaveManager saves = NewSaves(builder, scenes);
+        Scene apart = scenes.LoadApart("Scenes/Stage.slscene");
+        scenes.Load("Scenes/Inn.slscene");
+        Entity turntable = apart.Find(new EntityId(0xd1));
+        EndFrame(builder, scenes, saves);
+        saves.Write("Save1", SaveKindType.Manual);
+        EndFrame(builder, scenes, saves);
+        builder.Swings.Get(turntable).Angle = 80;
+
+        saves.Load("Save1", out string problem).Should().BeTrue();
+        EndFrame(builder, scenes, saves);
+
+        apart.IsLoaded.Should().BeTrue();
+        builder.Entities.IsAlive(turntable).Should().BeTrue();
+        builder.Swings.Get(turntable).Angle.Should().Be(80);
+        scenes.Loaded.ToArray().Should().ContainSingle().Which.Path.Should().Be("Scenes/Inn.slscene");
+        scenes.Apart.ToArray().Should().Equal(apart);
+    }
+
     private static SceneManagerTestsBuilder NewBuilder()
     {
         SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder()

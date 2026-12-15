@@ -29,6 +29,7 @@ public sealed class AnimatorTable
     private int[] _failed;
     private bool[] _offScreen;
     private int[] _lods;
+    private bool[] _realTime;
 
     public AnimatorTable(TransformManager transforms)
     {
@@ -43,6 +44,7 @@ public sealed class AnimatorTable
         _failed = new int[capacity];
         _offScreen = new bool[capacity];
         _lods = new int[capacity];
+        _realTime = new bool[capacity];
     }
 
     public int Count
@@ -95,6 +97,7 @@ public sealed class AnimatorTable
         _failed[row] = -1;
         _offScreen[row] = false;
         _lods[row] = 0;
+        _realTime[row] = false;
     }
 
     public bool Remove(Entity entity)
@@ -117,6 +120,7 @@ public sealed class AnimatorTable
             _failed[row] = _failed[moved];
             _offScreen[row] = _offScreen[moved];
             _lods[row] = _lods[moved];
+            _realTime[row] = _realTime[moved];
         }
 
         _descriptions[moved] = null!;
@@ -402,6 +406,17 @@ public sealed class AnimatorTable
         _lods[RowOf(entity)] = lod;
     }
 
+    /// <summary>Whether it plays by real seconds, paused or not, as an actor on a menu's stage does; false (the game's seconds) until told.</summary>
+    public void SetRealTime(Entity entity, bool realTime)
+    {
+        _realTime[RowOf(entity)] = realTime;
+    }
+
+    public bool IsRealTime(Entity entity)
+    {
+        return _realTime[RowOf(entity)];
+    }
+
     /// <summary>Plays on where a save left the actor, on its next frame.</summary>
     internal void Restore(Entity entity, SavedAnimation saved)
     {
@@ -505,6 +520,11 @@ public sealed class AnimatorTable
         return _lods[row];
     }
 
+    internal bool IsRealTimeAt(int row)
+    {
+        return _realTime[row];
+    }
+
     /// <summary>A joint's place in the skeleton's space turned into the world as the entity stands, moved by an offset in the joint's frame and turned after.</summary>
     internal void ToWorld(Entity entity, in JointTransform joint, Vector3 offset, Quaternion turn, out Vector3 position, out Quaternion rotation)
     {
@@ -545,5 +565,6 @@ public sealed class AnimatorTable
         Array.Resize(ref _failed, size);
         Array.Resize(ref _offScreen, size);
         Array.Resize(ref _lods, size);
+        Array.Resize(ref _realTime, size);
     }
 }

@@ -9,6 +9,9 @@ public sealed class Scene
 {
     public readonly string Path;
 
+    /// <summary>Loaded apart from the game's scenes (a menu's stage): no travel, save or new game takes it, and spawned copies never join it.</summary>
+    public readonly bool IsApart;
+
     internal readonly List<EntityId> Destroyed = new List<EntityId>();
     internal readonly List<SpawnRecord> Spawned = new List<SpawnRecord>();
     internal readonly List<UnknownRow> Unknown = new List<UnknownRow>();
@@ -20,9 +23,10 @@ public sealed class Scene
     private string[] _unknownKinds = Array.Empty<string>();
     private bool _loaded = true;
 
-    internal Scene(string path, EntityNames names, int capacity)
+    internal Scene(string path, EntityNames names, int capacity, bool apart)
     {
         Path = path;
+        IsApart = apart;
         _names = names;
         _map = new EntityMap(Math.Max(capacity, 16));
         _origins = new SceneOriginType[_map.Capacity];

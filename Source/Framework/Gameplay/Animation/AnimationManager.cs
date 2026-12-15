@@ -131,6 +131,12 @@ public sealed class AnimationManager : IDisposable
     /// </summary>
     public void Update(float seconds)
     {
+        Update(seconds, seconds);
+    }
+
+    /// <summary>A frame of the game's seconds and real ones: the animators that keep real time (<see cref="AnimatorTable.SetRealTime"/>) play by the real.</summary>
+    public void Update(float seconds, float unscaled)
+    {
         long start = TimeManager.GetTimestamp();
         _frame++;
         _posedCount = 0;
@@ -138,7 +144,7 @@ public sealed class AnimationManager : IDisposable
         MakeAdded();
         Timelines.Step(seconds);
         ReleaseUnclaimed();
-        Gather(seconds);
+        Gather(seconds, unscaled);
         long gathered = TimeManager.GetTimestamp();
         PoseJob job = new PoseJob(_gathered);
         _threads.For(ref job, _gatheredCount, Batch);
@@ -194,7 +200,7 @@ public sealed class AnimationManager : IDisposable
     }
 
     /// <summary>The first phase, on the main thread: each active animator's actor, made when needed, takes the frame's place and asks.</summary>
-    private void Gather(float seconds)
+    private void Gather(float seconds, float unscaled)
     {
         _gatheredCount = 0;
         int version = Library.Version;
@@ -221,7 +227,13 @@ public sealed class AnimationManager : IDisposable
             ref readonly Matrix4x4 world = ref _transforms.GetWorld(entity);
             Vector3 scale = PlaceMath.GetScale(in world);
             Quaternion rotation = _transforms.GetWorldRotation(entity);
-            actor.Prepare(description, world.Translation, rotation, scale, seconds);
+            float step = seconds;
+            if (Animators.IsRealTimeAt(row))
+            {
+                step = unscaled;
+            }
+
+            actor.Prepare(description, world.Translation, rotation, scale, step);
             actor.Frame = _frame;
             if (actor.Changed)
             {

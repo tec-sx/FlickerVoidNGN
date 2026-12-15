@@ -12,6 +12,12 @@ public struct UIStatistics
     /// <summary>Markers moved this frame: a still one is not moved again.</summary>
     public int MarkersMoved;
 
+    /// <summary>Stages made, shown or not.</summary>
+    public int Stages;
+
+    /// <summary>Stages a stage view on screen shows.</summary>
+    public int StagesShown;
+
     /// <summary>XAML files saved and made again this frame.</summary>
     public int Reloaded;
 

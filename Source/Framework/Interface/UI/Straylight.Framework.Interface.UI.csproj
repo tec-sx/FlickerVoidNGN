@@ -5,6 +5,8 @@
   <ItemGroup>
     <ProjectReference Include="../../Root/Straylight.Framework.csproj" />
     <ProjectReference Include="../Input/Straylight.Framework.Interface.Input.csproj" />
+    <ProjectReference Include="../../Gameplay/Animation/Straylight.Framework.Gameplay.Animation.csproj" />
+    <ProjectReference Include="../../Presentation/Direction/Straylight.Framework.Presentation.Direction.csproj" />
     <ProjectReference Include="../../Presentation/Graphics/Straylight.Framework.Presentation.Graphics.csproj" />
     <ProjectReference Include="../../../Engine/Services/Straylight.Engine.Services.csproj" />
     <ProjectReference Include="../../../Engine/Managers/Input/Straylight.Engine.Managers.Input.csproj" />

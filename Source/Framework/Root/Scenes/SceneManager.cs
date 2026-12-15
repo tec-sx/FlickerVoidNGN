@@ -34,6 +34,8 @@ public sealed class SceneManager
     private readonly List<Entity> _travellers = new List<Entity>();
     private Scene[] _loaded = new Scene[4];
     private int _loadedCount;
+    private Scene[] _apart = new Scene[2];
+    private int _apartCount;
     private SceneEvent[] _events = new SceneEvent[8];
     private int _eventCount;
     private SceneEvent[] _pending = new SceneEvent[8];
@@ -75,6 +77,15 @@ public sealed class SceneManager
         get
         {
             return new ReadOnlySpan<Scene>(_loaded, 0, _loadedCount);
+        }
+    }
+
+    /// <summary>The scenes loaded apart, which only their owner unloads.</summary>
+    public ReadOnlySpan<Scene> Apart
+    {
+        get
+        {
+            return new ReadOnlySpan<Scene>(_apart, 0, _apartCount);
         }
     }
 
@@ -123,7 +134,7 @@ public sealed class SceneManager
     {
         Scene? scene;
         string problem;
-        if (!TryLoad(path, out scene, out problem))
+        if (!TryLoad(path, false, out scene, out problem))
         {
             throw new ResourceException(path, problem, null);
         }
@@ -133,20 +144,27 @@ public sealed class SceneManager
 
     public bool TryLoad(string path, out Scene? scene, out string problem)
     {
-        scene = null;
-        SceneFile? file;
-        string? fileProblem;
-        if (!_resources.TryLoad(path, out file, out fileProblem))
-        {
-            problem = fileProblem!;
-            return false;
-        }
-
-        scene = LoadFile(file!, out problem);
-        return scene is not null;
+        return TryLoad(path, false, out scene, out problem);
     }
 
-    /// <summary>Destroys the scene's entities, travellers too; their ids are free at once, their rows go at the frame's end.</summary>
+    /// <summary>
+    /// Loads a scene apart from the game's, such as a menu's stage: it is no <see cref="Main"/> and not among the <see cref="Loaded"/>,
+    /// no travel, save or new game takes it, spawned copies never join it, and only <see cref="Unload"/> takes it away. Its rows are
+    /// activated with play like any. A missing or broken file, or one whose ids are loaded already, throws <see cref="ResourceException"/>.
+    /// </summary>
+    public Scene LoadApart(string path)
+    {
+        Scene? scene;
+        string problem;
+        if (!TryLoad(path, true, out scene, out problem))
+        {
+            throw new ResourceException(path, problem, null);
+        }
+
+        return scene!;
+    }
+
+    /// <summary>Destroys the scene's entities, travellers too; their ids are free at once, their rows go at the frame's end. A scene apart goes too.</summary>
     public void Unload(Scene scene)
     {
         if (!scene.IsLoaded)
@@ -161,14 +179,15 @@ public sealed class SceneManager
             _names.Remove(entities[i]);
         }
 
-        int at = Array.IndexOf(_loaded, scene, 0, _loadedCount);
-        for (int i = at; i < _loadedCount - 1; i++)
+        if (scene.IsApart)
         {
-            _loaded[i] = _loaded[i + 1];
+            TakeOut(_apart, ref _apartCount, scene);
+        }
+        else
+        {
+            TakeOut(_loaded, ref _loadedCount, scene);
         }
 
-        _loadedCount--;
-        _loaded[_loadedCount] = null!;
         scene.MarkUnloaded();
         AddEvent(SceneEventType.Unloaded, scene, Tag.None);
     }
@@ -302,29 +321,12 @@ public sealed class SceneManager
     {
         for (int s = 0; s < _loadedCount; s++)
         {
-            Scene scene = _loaded[s];
-            for (int i = 0; i < destroyed.Length; i++)
-            {
-                Entity entity = destroyed[i];
-                int row = scene.GetRow(entity);
-                if (row < 0)
-                {
-                    continue;
-                }
+            Forget(_loaded[s], destroyed);
+        }
 
-                SceneOriginType origin = scene.GetOrigin(row);
-                EntityId id = _names.GetId(entity);
-                if (origin == SceneOriginType.Authored || origin == SceneOriginType.Part)
-                {
-                    scene.Destroyed.Add(id);
-                }
-                else if (origin == SceneOriginType.Spawned)
-                {
-                    ForgetSpawn(scene, id);
-                }
-
-                scene.Remove(entity);
-            }
+        for (int s = 0; s < _apartCount; s++)
+        {
+            Forget(_apart[s], destroyed);
         }
 
         for (int i = _travellers.Count - 1; i >= 0; i--)
@@ -346,7 +348,7 @@ public sealed class SceneManager
         _resources.Write(path, output.WrittenSpan);
     }
 
-    /// <summary>Destroys every loaded scene, as a new game does before it loads its first.</summary>
+    /// <summary>Destroys every loaded scene, as a new game does before it loads its first; scenes apart stay.</summary>
     public void UnloadAll()
     {
         while (_loadedCount > 0)
@@ -525,7 +527,7 @@ public sealed class SceneManager
             return;
         }
 
-        Scene scene = new Scene(path, _names, _build.Count);
+        Scene scene = new Scene(path, _names, _build.Count, false);
         Make(scene);
         scene.Spawned.AddRange(kept);
         for (int i = 0; i < destroyed.Length; i++)
@@ -653,7 +655,22 @@ public sealed class SceneManager
         }
     }
 
-    private Scene? LoadFile(SceneFile file, out string problem)
+    private bool TryLoad(string path, bool apart, out Scene? scene, out string problem)
+    {
+        scene = null;
+        SceneFile? file;
+        string? fileProblem;
+        if (!_resources.TryLoad(path, out file, out fileProblem))
+        {
+            problem = fileProblem!;
+            return false;
+        }
+
+        scene = LoadFile(file!, apart, out problem);
+        return scene is not null;
+    }
+
+    private Scene? LoadFile(SceneFile file, bool apart, out string problem)
     {
         _build.Begin(file.Path);
         _build.AddFile(file, SceneOriginType.Authored);
@@ -664,9 +681,17 @@ public sealed class SceneManager
             return null;
         }
 
-        Scene scene = new Scene(file.Path, _names, _build.Count);
+        Scene scene = new Scene(file.Path, _names, _build.Count, apart);
         Make(scene);
-        AddLoaded(scene);
+        if (apart)
+        {
+            AddApart(scene);
+        }
+        else
+        {
+            AddLoaded(scene);
+        }
+
         if (_playing)
         {
             Activate();
@@ -842,25 +867,65 @@ public sealed class SceneManager
         int count = 0;
         for (int s = 0; s < _loadedCount; s++)
         {
-            ReadOnlySpan<Entity> entities = _loaded[s].Entities;
-            for (int i = 0; i < entities.Length; i++)
-            {
-                if (!kind.Has(entities[i]))
-                {
-                    continue;
-                }
+            count = GatherScene(kind, _loaded[s], count);
+        }
 
-                if (count == _scratch.Length)
-                {
-                    Array.Resize(ref _scratch, _scratch.Length * 2);
-                }
-
-                _scratch[count] = entities[i];
-                count++;
-            }
+        for (int s = 0; s < _apartCount; s++)
+        {
+            count = GatherScene(kind, _apart[s], count);
         }
 
         return count;
+    }
+
+    /// <summary>Adds the scene's entities with the kind to the scratch after the count it has; the new count.</summary>
+    private int GatherScene(ComponentKind kind, Scene scene, int count)
+    {
+        ReadOnlySpan<Entity> entities = scene.Entities;
+        for (int i = 0; i < entities.Length; i++)
+        {
+            if (!kind.Has(entities[i]))
+            {
+                continue;
+            }
+
+            if (count == _scratch.Length)
+            {
+                Array.Resize(ref _scratch, _scratch.Length * 2);
+            }
+
+            _scratch[count] = entities[i];
+            count++;
+        }
+
+        return count;
+    }
+
+    /// <summary>The scene forgets the destroyed and remembers the authored ones among them.</summary>
+    private void Forget(Scene scene, ReadOnlySpan<Entity> destroyed)
+    {
+        for (int i = 0; i < destroyed.Length; i++)
+        {
+            Entity entity = destroyed[i];
+            int row = scene.GetRow(entity);
+            if (row < 0)
+            {
+                continue;
+            }
+
+            SceneOriginType origin = scene.GetOrigin(row);
+            EntityId id = _names.GetId(entity);
+            if (origin == SceneOriginType.Authored || origin == SceneOriginType.Part)
+            {
+                scene.Destroyed.Add(id);
+            }
+            else if (origin == SceneOriginType.Spawned)
+            {
+                ForgetSpawn(scene, id);
+            }
+
+            scene.Remove(entity);
+        }
     }
 
     private bool IdsAreFree(out string? problem)
@@ -925,7 +990,7 @@ public sealed class SceneManager
         }
 
         string loadProblem;
-        Scene? scene = LoadFile(file!, out loadProblem);
+        Scene? scene = LoadFile(file!, false, out loadProblem);
         if (scene is null)
         {
             _log.Write(LogLevel.Error, "The travel left no scene loaded: " + loadProblem);
@@ -1134,6 +1199,29 @@ public sealed class SceneManager
 
         _loaded[_loadedCount] = scene;
         _loadedCount++;
+    }
+
+    private void AddApart(Scene scene)
+    {
+        if (_apartCount == _apart.Length)
+        {
+            Array.Resize(ref _apart, _apartCount * 2);
+        }
+
+        _apart[_apartCount] = scene;
+        _apartCount++;
+    }
+
+    private static void TakeOut(Scene[] scenes, ref int count, Scene scene)
+    {
+        int at = Array.IndexOf(scenes, scene, 0, count);
+        for (int i = at; i < count - 1; i++)
+        {
+            scenes[i] = scenes[i + 1];
+        }
+
+        count--;
+        scenes[count] = null!;
     }
 
     private void AddEvent(SceneEventType type, Scene scene, Tag arrival)

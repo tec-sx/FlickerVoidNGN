@@ -27,6 +27,9 @@ public sealed class UIPassTestsBuilder : IDisposable
 
     public MemoryLogOutput Output { get; } = new MemoryLogOutput(64, 8192);
 
+    /// <summary>The game's files beside the built content.</summary>
+    public MemoryFileSource Files { get; } = new MemoryFileSource("content");
+
     public Game Game
     {
         get
@@ -46,13 +49,12 @@ public sealed class UIPassTestsBuilder : IDisposable
     public Game Build()
     {
         string content = Path.Combine(AppContext.BaseDirectory, "Content");
-        MemoryFileSource files = new MemoryFileSource("content");
         GameOptions options = new GameOptions();
         options.Engine.ManualTime = true;
         options.Engine.Workers = 0;
         options.Engine.Input = true;
         options.Engine.Log.Outputs = new ILogOutput[] { Output };
-        options.Engine.Resources.Sources = new IFileSource[] { files, new FolderSource(content) };
+        options.Engine.Resources.Sources = new IFileSource[] { Files, new FolderSource(content) };
         GraphicsOptions graphics = new GraphicsOptions();
         graphics.Device.Validation = true;
         graphics.VSync = false;

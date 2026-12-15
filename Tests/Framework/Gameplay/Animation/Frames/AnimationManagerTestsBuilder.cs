@@ -218,6 +218,14 @@ public sealed class AnimationManagerTestsBuilder : IDisposable
         Transforms.UpdateWorld();
     }
 
+    /// <summary>A frame of the game's seconds and real ones, as a paused game runs it with a stage open.</summary>
+    public void Frame(float seconds, float unscaled)
+    {
+        Resources.DeliverChanges();
+        Animation.Update(seconds, unscaled);
+        Transforms.UpdateWorld();
+    }
+
     /// <summary>What the animator kind writes of every animator into a save, as the game's save writes it.</summary>
     public byte[] Save()
     {

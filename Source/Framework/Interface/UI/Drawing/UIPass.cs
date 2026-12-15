@@ -4,23 +4,26 @@ using Straylight.Engine.Managers.Graphics.Devices;
 using Straylight.Engine.Managers.Graphics.Pipelines;
 using Straylight.Engine.Managers.Graphics.Rendering;
 using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Framework.Interface.UI.Stages;
 
 namespace Straylight.Framework.Interface.UI.Drawing;
 
 /// <summary>
-/// The interface's pass over the main view: its drawing, made again only when it changed, laid over the frame. A screen with no layers
-/// draws nothing. Timed on the GPU as UI.
+/// The interface's pass over the main view: its drawing, made again only when it changed, laid over the frame, then the pictures of
+/// the stages drawn this frame at their places. A screen with no visible layers draws nothing. Timed on the GPU as UI.
 /// </summary>
 internal sealed class UIPass : IRenderPass
 {
     private readonly UIScreen _screen;
     private readonly UISurface _surface;
     private readonly TextureOverlay _overlay;
+    private readonly StageList _stages;
     private bool _disposed;
 
-    public UIPass(GraphicsDevice device, ShaderLibrary shaders, PixelFormat targetFormat, UIScreen screen)
+    public UIPass(GraphicsDevice device, ShaderLibrary shaders, PixelFormat targetFormat, UIScreen screen, StageList stages)
     {
         _screen = screen;
+        _stages = stages;
         _surface = new UISurface(device, screen.View);
         _overlay = new TextureOverlay(device, shaders, targetFormat);
     }
@@ -68,6 +71,7 @@ internal sealed class UIPass : IRenderPass
         }
 
         _overlay.Draw(commands, context.ColorTarget, drawing, 0, 0);
+        _stages.Draw(commands, context.ColorTarget, _overlay);
         Drawn++;
         commands.EndTimer();
     }

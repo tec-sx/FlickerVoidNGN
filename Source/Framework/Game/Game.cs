@@ -174,7 +174,11 @@ public sealed class Game : IDisposable
                     Input.LoadMap(options.InputMap);
                 }
 
-                UI = new UIManager(Graphics, Engine.Graphics, Input, Engine.Input, Transforms, Texts, Engine.Configuration, Engine.Log.Category("UI"));
+                UI = new UIManager(Graphics, Engine.Graphics, Input, Engine.Input, Entities, Scenes, Components, Transforms, Animation, Direction, Texts, Engine.Configuration, Engine.Log.Category("UI"));
+            }
+            else
+            {
+                UIManager.LeaveOut(Components);
             }
 
             Saves = new SaveManager(ChooseSavesFolder(options, out _savesFolder), Tags, Engine.Log.Category("Saves"));
@@ -335,7 +339,7 @@ public sealed class Game : IDisposable
 
         Mark("Navigation");
         RunSystems(FramePhaseType.Simulated, in time);
-        Animation.Update(seconds);
+        Animation.Update(seconds, unscaled);
         Mark("Animation");
         Transforms.UpdateWorld();
         Mark("Transforms");

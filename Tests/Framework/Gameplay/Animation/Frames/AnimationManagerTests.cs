@@ -65,6 +65,22 @@ public sealed class AnimationManagerTests : IDisposable
     }
 
     [Fact]
+    public void PlaysAnAnimatorThatKeepsRealTimeThroughAFrameOfNoGameTime()
+    {
+        _builder.Build();
+        Entity onStage = _builder.Actor(Plays(Slider, "Slider.glb#Slide"));
+        Entity inTheWorld = _builder.Actor(Plays(Slider, "Slider.glb#Slide"));
+        _builder.Animation.Animators.SetRealTime(onStage, true);
+
+        _builder.Frame(0, 0.2f);
+
+        _builder.Animation.Animators.IsRealTime(onStage).Should().BeTrue();
+        _builder.Animation.Animators.IsRealTime(inTheWorld).Should().BeFalse();
+        _builder.Skin(onStage, 1, Tip).Should().BeApproximately(new Vector3(0.2f, 2, 0), 0.001f);
+        _builder.Skin(inTheWorld, 1, Tip).Should().BeApproximately(Tip, 0.001f);
+    }
+
+    [Fact]
     public void ReadsAnAnimatorsSkinInOneLookUp()
     {
         _builder.Build();

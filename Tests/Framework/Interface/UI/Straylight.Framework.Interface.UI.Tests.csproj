@@ -9,6 +9,10 @@
     <ProjectReference Include="../../../../Source/Framework/Game/Straylight.Framework.Game.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The stage's drawing tests draw a box as the graphics tests do. -->
+    <Compile Include="../../Presentation/Graphics/Boxes.cs" Link="Stages/Boxes.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <EmbeddedResource Include="Assets/**" Exclude="Assets/**/*.txt" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
   <!-- Builds the Engine's graphics content (the shaders the interface is laid over the frame with) beside the tests. -->
