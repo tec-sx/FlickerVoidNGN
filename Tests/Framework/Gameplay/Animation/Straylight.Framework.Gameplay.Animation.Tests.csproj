@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../../../Source/Framework/Gameplay/Animation/Straylight.Framework.Gameplay.Animation.csproj" />
+    <!-- Scene files and state trees are read through a game, the one place scenes, kinds, trees and saves meet. -->
+    <ProjectReference Include="../../../../Source/Framework/Game/Straylight.Framework.Game.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="../../../../Source/Framework/Gameplay/Animation/Content/**" Link="Content/Engine/Animation/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
