@@ -6,17 +6,15 @@ namespace Straylight.Framework.Saves;
 public sealed class ClockSection : SaveSection
 {
     private readonly WorldClock _clock;
-    private readonly int _startDay;
-    private readonly float _startHour;
-    private readonly float _startSpeed;
+    private int _startDay;
+    private float _startHour;
+    private float _startSpeed;
 
     /// <summary>The clock's time and speed now are where a new game starts it.</summary>
     public ClockSection(WorldClock clock)
     {
         _clock = clock;
-        _startDay = clock.Day;
-        _startHour = clock.Hour;
-        _startSpeed = clock.Speed;
+        CaptureStart();
     }
 
     public override string Name
@@ -49,6 +47,14 @@ public sealed class ClockSection : SaveSection
         float speed = reader.ReadNumber();
         _clock.Set(day, hour);
         _clock.Speed = speed;
+    }
+
+    /// <summary>The clock's time and speed now are where a new game starts it: once the game's first scene is set up.</summary>
+    public void CaptureStart()
+    {
+        _startDay = _clock.Day;
+        _startHour = _clock.Hour;
+        _startSpeed = _clock.Speed;
     }
 
     public override void Reset()

@@ -1,0 +1,377 @@
+using System;
+using System.Diagnostics;
+using Straylight.Engine;
+using Straylight.Engine.Services.Resources;
+using Straylight.Engine.Services.Time;
+using Straylight.Framework.Behaviour;
+using Straylight.Framework.Entities;
+using Straylight.Framework.Events;
+using Straylight.Framework.Flow;
+using Straylight.Framework.Rules;
+using Straylight.Framework.Saves;
+using Straylight.Framework.Scenes;
+using Straylight.Framework.Texts;
+
+namespace Straylight.Framework;
+
+/// <summary>
+/// The whole Framework as one object, and the one place its parts are made and wired: the Engine first, then the root's parts, then
+/// the kits, which are sorted by what they require, loaded, and started once the tags are sealed. Its parts are fields set once, so
+/// reaching one is a memory read. <see cref="RunFrame"/> calls the parts in a fixed order, with the kits' systems in five places
+/// between them, and changes structure (saves, travel, destroyed rows) only at the frame's end. Pattern: Facade, Builder.
+/// </summary>
+public sealed class Game : IDisposable
+{
+    public readonly EngineCore Engine;
+    public readonly EntityManager Entities;
+    public readonly ComponentKinds Components;
+    public readonly TransformManager Transforms;
+    public readonly EntityNames Names;
+    public readonly TagRegistry Tags;
+    public readonly TagTable EntityTags;
+    public readonly FactDatabase Facts;
+    public readonly RuleTypes Rules;
+    public readonly DefinitionLibrary Definitions;
+    public readonly WorldClock Clock;
+    public readonly RandomStreams Random;
+    public readonly EventLists Events;
+    public readonly TextManager Texts;
+    public readonly SceneManager Scenes;
+    public readonly FlowManager Flow;
+    public readonly BehaviourManager Behaviour;
+    public readonly SaveManager Saves;
+    public readonly KitList Kits;
+    public readonly Frame Frame;
+    public readonly PauseList Pauses;
+
+    private readonly bool _ownsEngine;
+    private readonly FolderSource? _savesFolder;
+    private readonly ClockSection _clockSection;
+    private readonly int _frameLimit;
+    private readonly int _loadedKits;
+    private bool _playing;
+    private long _frames;
+    private double _total;
+    private int _handledDestroyed;
+    private long _mark;
+    private bool _disposed;
+
+    private Game(GameOptions options)
+    {
+        if (options.ExistingEngine is not null)
+        {
+            Engine = options.ExistingEngine;
+        }
+        else
+        {
+            Engine = EngineCore.Create(options.Engine);
+            _ownsEngine = true;
+        }
+
+        try
+        {
+            ResourceManager resources = Engine.Resources;
+            Entities = new EntityManager();
+            Components = new ComponentKinds();
+            Transforms = new TransformManager();
+            Names = new EntityNames();
+            Tags = new TagRegistry(resources);
+            if (options.TagsFile is not null)
+            {
+                Tags.Load(options.TagsFile);
+            }
+
+            EntityTags = new TagTable(Tags);
+            Facts = new FactDatabase(Tags);
+            Rules = new RuleTypes(Tags);
+            Definitions = new DefinitionLibrary(resources);
+            Clock = new WorldClock();
+            Random = new RandomStreams(Tags, ChooseSeed(options.Seed));
+            Events = new EventLists();
+            Texts = new TextManager(resources, Engine.Configuration);
+            Components.Register(new TransformKind(Transforms));
+            Components.Register(new TagKind(EntityTags, Tags));
+            Scenes = new SceneManager(Entities, Names, Transforms, Components, Tags, EntityTags, resources, Engine.Log.Category("Scenes"));
+            Flow = new FlowManager(Tags, Rules, Facts, EntityTags, Entities, Names, resources, Engine.Log.Category("Flow"));
+            Behaviour = new BehaviourManager(Tags, Rules, Facts, EntityTags, Entities, Names, resources, Engine.Log.Category("Behaviour"));
+            Saves = new SaveManager(ChooseSavesFolder(options, out _savesFolder), Tags, Engine.Log.Category("Saves"));
+            _clockSection = new ClockSection(Clock);
+            Saves.Register(new SceneSection(Scenes));
+            Saves.Register(new FactSection(Facts));
+            Saves.Register(_clockSection);
+            Saves.Register(new RandomSection(Random));
+            Saves.Register(new FlowSection(Flow));
+            Saves.Register(new BehaviourSection(Behaviour));
+            Frame = new Frame();
+            Pauses = new PauseList();
+            _frameLimit = options.FrameLimit;
+            Kits = new KitList(KitList.Sort(options.Kits));
+            ReadOnlySpan<Kit> kits = Kits.All;
+            for (int i = 0; i < kits.Length; i++)
+            {
+                kits[i].Load(this);
+                _loadedKits = i + 1;
+            }
+
+            Tags.Seal();
+            for (int i = 0; i < kits.Length; i++)
+            {
+                kits[i].Start(this);
+            }
+
+            if (options.StartScene is not null)
+            {
+                Scenes.Load(options.StartScene);
+            }
+
+            _clockSection.CaptureStart();
+            if (options.StartPlaying)
+            {
+                Play();
+            }
+        }
+        catch
+        {
+            DisposeParts();
+            throw;
+        }
+    }
+
+    /// <summary>False while the game is edited: looks are attached and drawn, nothing is simulated.</summary>
+    public bool IsPlaying
+    {
+        get
+        {
+            return _playing;
+        }
+    }
+
+    /// <summary>The Engine first, then the root's parts, then the kits, then the first scene.</summary>
+    public static Game Create(GameOptions options)
+    {
+        return new Game(options);
+    }
+
+    /// <summary>The scenes' kinds activate their rows, and the simulation runs from the next frame.</summary>
+    public void Play()
+    {
+        if (_playing)
+        {
+            return;
+        }
+
+        _playing = true;
+        Scenes.Play();
+    }
+
+    public void Stop()
+    {
+        if (!_playing)
+        {
+            return;
+        }
+
+        Scenes.Stop();
+        _playing = false;
+    }
+
+    /// <summary>
+    /// One whole frame, from the Engine's start of a frame to its end. False, with no frame run, once exit was asked, the frames
+    /// asked for ran, or the window closed.
+    /// </summary>
+    public bool RunFrame()
+    {
+        if (_frameLimit > 0 && _frames >= _frameLimit)
+        {
+            Engine.RequestExit();
+        }
+
+        if (!Engine.BeginFrame())
+        {
+            return false;
+        }
+
+        Frame.Profile.Clear();
+        _mark = TimeManager.GetTimestamp();
+        float unscaled = Engine.Time.ElapsedSeconds;
+        bool simulating = _playing && !Pauses.IsPaused;
+        float seconds = 0;
+        if (simulating)
+        {
+            seconds = unscaled;
+        }
+
+        _total += seconds;
+        _frames++;
+        FrameTime time = new FrameTime(seconds, unscaled, _total, _frames);
+        RunSystems(FramePhaseType.Logic, in time);
+        Facts.Update();
+        EntityTags.Update();
+        Mark("Rules");
+        if (simulating)
+        {
+            Flow.Update(seconds);
+            Clock.Update(seconds);
+        }
+
+        Mark("Flow");
+        if (simulating)
+        {
+            Behaviour.Update(seconds);
+        }
+
+        Mark("Behaviour");
+        RunSystems(FramePhaseType.Simulated, in time);
+        Transforms.UpdateWorld();
+        Mark("Transforms");
+        RunSystems(FramePhaseType.Animated, in time);
+        RunSystems(FramePhaseType.Presentation, in time);
+        RunSystems(FramePhaseType.Interface, in time);
+        EndFrame(seconds, simulating);
+        Mark("Frame end");
+        Engine.EndFrame();
+        return true;
+    }
+
+    /// <summary>The next <see cref="RunFrame"/> answers false.</summary>
+    public void RequestExit()
+    {
+        Engine.RequestExit();
+    }
+
+    /// <summary>The kits in the reverse of their load order, then the Engine if this game made it.</summary>
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        DisposeParts();
+    }
+
+    private void RunSystems(FramePhaseType phase, in FrameTime time)
+    {
+        ReadOnlySpan<GameSystem> systems = Frame.GetSystems(phase);
+        bool paused = Pauses.IsPaused;
+        for (int i = 0; i < systems.Length; i++)
+        {
+            GameSystem system = systems[i];
+            bool runs = system.RunsWhileEditing;
+            if (_playing)
+            {
+                runs = !paused || system.RunsWhilePaused;
+            }
+
+            if (!runs)
+            {
+                continue;
+            }
+
+            system.Update(in time);
+            Mark(system.Name);
+        }
+    }
+
+    // Structure changes here, where no system is in the middle of a table: what was destroyed leaves every table, then the save asked
+    // for is written and the load laid back, then a travel is made; each may destroy, so the rows are taken out after each.
+    private void EndFrame(float seconds, bool simulating)
+    {
+        if (simulating)
+        {
+            Saves.PlaySeconds += seconds;
+        }
+
+        Scene? main = Scenes.Main;
+        if (main is not null)
+        {
+            Saves.Scene = main.Path;
+        }
+
+        RemoveDestroyed();
+        Saves.Update();
+        RemoveDestroyed();
+        Scenes.Update();
+        RemoveDestroyed();
+        Entities.Sweep();
+        _handledDestroyed = 0;
+    }
+
+    private void RemoveDestroyed()
+    {
+        ReadOnlySpan<Entity> all = Entities.Destroyed;
+        if (all.Length == _handledDestroyed)
+        {
+            return;
+        }
+
+        ReadOnlySpan<Entity> destroyed = all.Slice(_handledDestroyed);
+        _handledDestroyed = all.Length;
+        Scenes.RemoveDestroyed(destroyed);
+        Behaviour.RemoveDestroyed(destroyed);
+        ReadOnlySpan<ComponentKind> kinds = Components.All;
+        for (int i = 0; i < kinds.Length; i++)
+        {
+            kinds[i].RemoveDestroyed(destroyed);
+        }
+
+        Names.RemoveDestroyed(destroyed);
+    }
+
+    private void Mark(string name)
+    {
+        long now = TimeManager.GetTimestamp();
+        Frame.Profile.Add(name, TimeManager.GetMilliseconds(_mark, now));
+        _mark = now;
+    }
+
+    private void DisposeParts()
+    {
+        if (Kits is not null)
+        {
+            ReadOnlySpan<Kit> kits = Kits.All;
+            for (int i = _loadedKits - 1; i >= 0; i--)
+            {
+                kits[i].Unload(this);
+            }
+        }
+
+        if (_savesFolder is not null)
+        {
+            _savesFolder.Dispose();
+        }
+
+        if (_ownsEngine)
+        {
+            Engine.Dispose();
+        }
+    }
+
+    private static ulong ChooseSeed(ulong seed)
+    {
+        if (seed != 0)
+        {
+            return seed;
+        }
+
+        return (ulong)Stopwatch.GetTimestamp();
+    }
+
+    private static IFileSource ChooseSavesFolder(GameOptions options, out FolderSource? made)
+    {
+        made = null;
+        if (options.Saves is not null)
+        {
+            return options.Saves;
+        }
+
+        if (options.SavesFolder is not null)
+        {
+            made = new FolderSource(options.SavesFolder);
+            return made;
+        }
+
+        return new MemoryFileSource("saves");
+    }
+}

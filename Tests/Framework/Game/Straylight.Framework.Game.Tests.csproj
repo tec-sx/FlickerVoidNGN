@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- A namespace Straylight.Framework.Game would clash with the class Straylight.Framework.Game. -->
+    <RootNamespace>Straylight.Framework.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../Source/Framework/Game/Straylight.Framework.Game.csproj" />
+  </ItemGroup>
+</Project>
