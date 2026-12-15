@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../../../Source/Framework/Interface/UI/Straylight.Framework.Interface.UI.csproj" />
+    <!-- Views run in a game, the one place the devices, the actions and the interface meet. -->
+    <ProjectReference Include="../../../../Source/Framework/Game/Straylight.Framework.Game.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Assets/**" Exclude="Assets/**/*.txt" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

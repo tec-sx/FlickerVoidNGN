@@ -14,6 +14,7 @@ using Straylight.Framework.Gameplay.Animation.Animators;
 using Straylight.Framework.Gameplay.Navigation;
 using Straylight.Framework.Gameplay.Physics;
 using Straylight.Framework.Interface.Input;
+using Straylight.Framework.Interface.UI;
 using Straylight.Framework.Presentation.Audio;
 using Straylight.Framework.Presentation.Direction;
 using Straylight.Framework.Presentation.Graphics;
@@ -67,6 +68,9 @@ public sealed class Game : IDisposable
 
     /// <summary>What the player means, from the devices; null without an interface or without the Engine's Input.</summary>
     public readonly ActionManager? Input;
+
+    /// <summary>The interface's views, layers, HUD, markers, menus and stages; null without the actions.</summary>
+    public readonly UIManager? UI;
     public readonly SaveManager Saves;
     public readonly ModuleList Modules;
     public readonly Frame Frame;
@@ -168,6 +172,8 @@ public sealed class Game : IDisposable
                 {
                     Input.LoadMap(options.InputMap);
                 }
+
+                UI = new UIManager(Graphics, Input, Engine.Input, Texts, Engine.Configuration, Engine.Log.Category("UI"));
             }
 
             Saves = new SaveManager(ChooseSavesFolder(options, out _savesFolder), Tags, Engine.Log.Category("Saves"));
@@ -293,6 +299,7 @@ public sealed class Game : IDisposable
                 Input.Pointer.SetScreen(size.Width, size.Height);
             }
 
+            UI!.ReadDevices();
             Input.Update(unscaled);
             Mark("Input");
         }
@@ -357,6 +364,12 @@ public sealed class Game : IDisposable
         {
             Direction.Present(unscaled);
             Mark("Mood");
+        }
+
+        if (UI is not null)
+        {
+            UI.Update(unscaled);
+            Mark("UI");
         }
 
         if (Graphics is not null)
@@ -494,6 +507,11 @@ public sealed class Game : IDisposable
             {
                 modules[i].Unload(this);
             }
+        }
+
+        if (UI is not null)
+        {
+            UI.Dispose();
         }
 
         if (Input is not null)
