@@ -122,6 +122,39 @@ public sealed class EmitterTableTests : IDisposable
         written.Should().Be("{\"sound\":\"Sounds/Hum.slsound\",\"playing\":false}");
     }
 
+    [Fact]
+    public void SoundsAnEmitterAddedWhileTheGamePlaysAtOnce()
+    {
+        string hum = _builder.WithSound("Hum", "\"spatial\": false, \"loops\": true", 0.5f);
+        _builder.Build();
+        _builder.Run();
+        Entity bell = _builder.AddEntity(System.Numerics.Vector3.Zero);
+
+        _builder.Audio.Emitters.Add(bell, hum, true);
+        _builder.Run();
+        (float heard, _) = _builder.Hear();
+
+        heard.Should().BeApproximately(0.5f, Close);
+    }
+
+    [Fact]
+    public void QuietensAnEmitterWhileItsEntityIsInactive()
+    {
+        Build(true);
+        Entity lantern = Lantern();
+
+        _builder.Game.Entities.SetActive(lantern, false);
+        _builder.Run();
+        (float inactive, _) = _builder.Hear(AudioFormat.SampleRate / 4);
+        _builder.Game.Entities.SetActive(lantern, true);
+        _builder.Run();
+        (float active, _) = _builder.Hear();
+
+        inactive.Should().Be(0);
+        active.Should().BeApproximately(0.5f, Close);
+        _builder.Audio.Emitters.IsPlaying(lantern).Should().BeTrue();
+    }
+
     private void Build(bool playing)
     {
         string hum = _builder.WithSound("Hum", "\"spatial\": false, \"loops\": true", 0.5f);

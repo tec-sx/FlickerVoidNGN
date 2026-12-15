@@ -36,11 +36,11 @@ public sealed class MusicSequencer
     private readonly bool[] _on;
     private readonly bool[] _was;
     private readonly LayerChange[] _changes;
-    private readonly List<Voice> _voices = new List<Voice>();
-    private readonly List<Segment> _segments = new List<Segment>();
-    private readonly List<ShotState> _shots = new List<ShotState>();
-    private readonly List<PendingFill> _fillIns = new List<PendingFill>();
-    private readonly List<PendingFill> _transitionFills = new List<PendingFill>();
+    private readonly List<Voice> _voices = new List<Voice>(32);
+    private readonly List<Segment> _segments = new List<Segment>(8);
+    private readonly List<ShotState> _shots = new List<ShotState>(8);
+    private readonly List<PendingFill> _fillIns = new List<PendingFill>(8);
+    private readonly List<PendingFill> _transitionFills = new List<PendingFill>(8);
     private bool _hasTransition;
     private int _transitionTarget;
     private long _transitionExit;

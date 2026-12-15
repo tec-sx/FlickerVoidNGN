@@ -93,22 +93,6 @@ internal sealed class SoundEmitterKind : ComponentKind
         _emitters.RemoveDestroyed(destroyed);
     }
 
-    public override void Activate(ReadOnlySpan<Entity> entities)
-    {
-        for (int i = 0; i < entities.Length; i++)
-        {
-            _emitters.Activate(entities[i]);
-        }
-    }
-
-    public override void Deactivate(ReadOnlySpan<Entity> entities)
-    {
-        for (int i = 0; i < entities.Length; i++)
-        {
-            _emitters.Deactivate(entities[i]);
-        }
-    }
-
     public override void Save(ReadOnlySpan<Entity> entities, EntityNames names, SaveWriter writer)
     {
         for (int i = 0; i < entities.Length; i++)

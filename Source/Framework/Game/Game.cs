@@ -282,6 +282,10 @@ public sealed class Game : IDisposable
         RunSystems(FramePhaseType.Animated, in time);
         RunSystems(FramePhaseType.Presentation, in time);
         RunSystems(FramePhaseType.Interface, in time);
+        EndFrame(seconds, simulating);
+        Mark("Frame end");
+
+        // After the frame's end, so what a load, a travel or a destroy changed is heard in the frame it happened.
         if (Audio is not null)
         {
             PlayTimelineSounds(Audio);
@@ -289,8 +293,6 @@ public sealed class Game : IDisposable
             Mark("Audio");
         }
 
-        EndFrame(seconds, simulating);
-        Mark("Frame end");
         if (Graphics is not null)
         {
             Graphics.Render();

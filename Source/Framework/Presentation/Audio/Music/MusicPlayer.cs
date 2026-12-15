@@ -25,6 +25,9 @@ public sealed class MusicPlayer
     /// <summary>The frames a stopped clip fades over at least, so it ends without a click.</summary>
     public const int DeclickFrames = 240;
 
+    /// <summary>What the asks, the events and each arrangement's voices make room for up front, so a first cue change makes nothing.</summary>
+    private const int Room = 16;
+
     private const double HoursInDay = 24;
     private const int Buses = SoundManager.BusCount;
 
@@ -43,14 +46,14 @@ public sealed class MusicPlayer
     private readonly EntityManager _entities;
     private readonly WorldClock _clock;
     private readonly List<Playing>[] _stacks = new List<Playing>[Buses];
-    private readonly Dictionary<Tag, int> _scriptAsks = new Dictionary<Tag, int>();
-    private readonly Dictionary<Tag, int> _areaAsks = new Dictionary<Tag, int>();
-    private readonly List<Asked> _asked = new List<Asked>();
-    private readonly List<Tag> _newlyAsked = new List<Tag>();
+    private readonly Dictionary<Tag, int> _scriptAsks = new Dictionary<Tag, int>(Room);
+    private readonly Dictionary<Tag, int> _areaAsks = new Dictionary<Tag, int>(Room);
+    private readonly List<Asked> _asked = new List<Asked>(Room);
+    private readonly List<Tag> _newlyAsked = new List<Tag>(Room);
     private readonly MusicSequence _output = new MusicSequence();
-    private readonly List<MusicEvent> _events = new List<MusicEvent>();
+    private readonly List<MusicEvent> _events = new List<MusicEvent>(Room * 4);
     private readonly Dictionary<StretchKey, SoundClip> _stretched = new Dictionary<StretchKey, SoundClip>();
-    private readonly List<ClipPatternSource> _pool = new List<ClipPatternSource>();
+    private readonly List<ClipPatternSource> _pool = new List<ClipPatternSource>(Room * 4);
     private readonly ClipPatternSource?[] _sources = new ClipPatternSource?[SoundManager.MaxVoices];
     private SeededRandom _random;
     private long _askCount;
@@ -72,7 +75,7 @@ public sealed class MusicPlayer
         _random = new SeededRandom(seed);
         for (int bus = 0; bus < Buses; bus++)
         {
-            _stacks[bus] = new List<Playing>();
+            _stacks[bus] = new List<Playing>(4);
         }
     }
 
@@ -629,6 +632,13 @@ public sealed class MusicPlayer
     {
         MusicLengths lengths = new MusicLengths(arrangement);
         int layers = arrangement.Layers.Count;
+
+        // Two loop players a layer wait in the pool, for a loop and the one taking its place at a cue change.
+        while (_pool.Count < layers * 2)
+        {
+            _pool.Add(new ClipPatternSource());
+        }
+
         SoundClip?[][] clips = new SoundClip?[layers][];
         SoundClip?[][] fills = new SoundClip?[layers][];
         for (int i = 0; i < layers; i++)
@@ -1176,7 +1186,7 @@ public sealed class MusicPlayer
         public readonly SoundClip?[][] Clips;
         public readonly SoundClip?[][] Fills;
         public readonly SoundClip?[] Shots;
-        public readonly List<PlayedVoice> Voices = new List<PlayedVoice>();
+        public readonly List<PlayedVoice> Voices = new List<PlayedVoice>(Room * 2);
         public readonly ScatterState[] Scatters;
 
         /// <summary>The cue set over the asks, or -1.</summary>

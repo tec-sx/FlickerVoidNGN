@@ -97,7 +97,7 @@ public sealed class AudioManager : IDisposable
         RoomKind = tags.Declare("Room");
         MusicKind = tags.Declare("Music");
         Library = new AudioLibrary(resources, tags, rules, log);
-        Emitters = new EmitterTable(this);
+        Emitters = new EmitterTable(this, entities);
         Rooms = new RoomTable();
         Mix = new MixStates(sound, Library, tags);
         Music = new MusicPlayer(this, sound, Library, tags, facts, entityTags, entities, clock, _random.NextUInt64());
@@ -214,7 +214,7 @@ public sealed class AudioManager : IDisposable
     }
 
     /// <summary>
-    /// Once a frame with its real seconds: voices that ended are let go, music areas entered and left are asked and released (only
+    /// Once a frame with its real seconds: voices that ended are let go, emitters follow the game's play and their entities' activity, music areas entered and left are asked and released (only
     /// while simulating, as physics tells them only then), the room and the pause set the mix, placed sounds are turned and faded
     /// from the ears, and the music decides its next bars.
     /// </summary>
@@ -222,6 +222,7 @@ public sealed class AudioManager : IDisposable
     {
         _seconds += seconds;
         ReleaseFinished();
+        Emitters.Update(simulating || paused);
         if (simulating)
         {
             HearAreas();
