@@ -379,6 +379,7 @@ public sealed class PerceptionTable
 
         float halfCos = MathF.Cos(senses.SightAngle * 0.5f);
         float range = senses.SightRange;
+        float rangeSquared = range * range;
         int found = _proximity.FindNear(eyes, range, Tag.None, _candidates);
         int looked = 0;
         for (int i = 0; i < found; i++)
@@ -392,25 +393,29 @@ public sealed class PerceptionTable
 
             Vector3 point = _proximity.GetPosition(target) + new Vector3(0, _heights[targetRow], 0);
             Vector3 toward = point - eyes;
-            float distance = toward.Length();
-            if (distance > range)
+            float distanceSquared = toward.LengthSquared();
+            if (distanceSquared > rangeSquared)
             {
                 continue;
             }
 
             if (!all)
             {
-                Vector2 across = new Vector2(toward.X, toward.Z);
-                float acrossLength = across.Length();
-                if (acrossLength > 1e-4f && Vector2.Dot(across / acrossLength, facing) < halfCos)
+                float acrossSquared = toward.X * toward.X + toward.Z * toward.Z;
+                float dot = toward.X * facing.X + toward.Z * facing.Y;
+                if (acrossSquared > 1e-8f && dot < halfCos * MathF.Sqrt(acrossSquared))
                 {
                     continue;
                 }
             }
 
-            if (senses.NeedsLineOfSight && distance > 1e-4f && IsHidden(perceiver, target, eyes, toward / distance, distance))
+            if (senses.NeedsLineOfSight && distanceSquared > 1e-8f)
             {
-                continue;
+                float distance = MathF.Sqrt(distanceSquared);
+                if (IsHidden(perceiver, target, eyes, toward / distance, distance))
+                {
+                    continue;
+                }
             }
 
             _looked[looked] = target;

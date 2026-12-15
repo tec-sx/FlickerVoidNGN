@@ -25,12 +25,7 @@ public sealed class ProximityGrid
     private readonly float _cellSize;
     private readonly int[] _heads = new int[1 << BucketBits];
     private readonly EntityMap _map = new EntityMap(64);
-    private Tag[] _kinds = new Tag[64];
-    private Vector3[] _positions = new Vector3[64];
-    private int[] _cellX = new int[64];
-    private int[] _cellZ = new int[64];
-    private int[] _next = new int[64];
-    private int[] _previous = new int[64];
+    private GridEntry[] _entries = new GridEntry[64];
 
     internal ProximityGrid(TransformManager transforms, TagRegistry tags, float cellSize)
     {
@@ -54,21 +49,22 @@ public sealed class ProximityGrid
         int row = _map.GetRow(entity);
         if (row >= 0)
         {
-            _kinds[row] = kind;
+            _entries[row].Kind = kind;
             return;
         }
 
         row = _map.Add(entity);
-        if (row == _kinds.Length)
+        if (row == _entries.Length)
         {
             Grow();
         }
 
-        _kinds[row] = kind;
         Vector3 position = _transforms.GetWorldPosition(entity);
-        _positions[row] = position;
-        _cellX[row] = CellOf(position.X);
-        _cellZ[row] = CellOf(position.Z);
+        ref GridEntry entry = ref _entries[row];
+        entry.Kind = kind;
+        entry.Position = position;
+        entry.CellX = CellOf(position.X);
+        entry.CellZ = CellOf(position.Z);
         Link(row);
     }
 
@@ -86,10 +82,7 @@ public sealed class ProximityGrid
         if (row != moved)
         {
             Unlink(moved);
-            _kinds[row] = _kinds[moved];
-            _positions[row] = _positions[moved];
-            _cellX[row] = _cellX[moved];
-            _cellZ[row] = _cellZ[moved];
+            _entries[row] = _entries[moved];
             Link(row);
         }
 
@@ -117,7 +110,7 @@ public sealed class ProximityGrid
             return Tag.None;
         }
 
-        return _kinds[row];
+        return _entries[row].Kind;
     }
 
     /// <summary>
@@ -133,25 +126,27 @@ public sealed class ProximityGrid
         int firstZ = CellOf(point.Z - radius);
         int lastZ = CellOf(point.Z + radius);
         ReadOnlySpan<Entity> entities = _map.Entities;
+        GridEntry[] entries = _entries;
         for (int z = firstZ; z <= lastZ; z++)
         {
             for (int x = firstX; x <= lastX; x++)
             {
-                int entry = _heads[BucketOf(x, z)];
-                while (entry != Empty)
+                int index = _heads[BucketOf(x, z)];
+                while (index != Empty)
                 {
-                    if (_cellX[entry] == x && _cellZ[entry] == z && DistanceSquaredAcross(_positions[entry], point) <= reach && Matches(entry, kind))
+                    ref GridEntry entry = ref entries[index];
+                    if (entry.CellX == x && entry.CellZ == z && DistanceSquaredAcross(entry.Position, point) <= reach && Matches(entry.Kind, kind))
                     {
                         if (count == found.Length)
                         {
                             return count;
                         }
 
-                        found[count] = entities[entry];
+                        found[count] = entities[index];
                         count++;
                     }
 
-                    entry = _next[entry];
+                    index = entry.Next;
                 }
             }
         }
@@ -169,24 +164,26 @@ public sealed class ProximityGrid
         int firstZ = CellOf(point.Z - radius);
         int lastZ = CellOf(point.Z + radius);
         ReadOnlySpan<Entity> entities = _map.Entities;
+        GridEntry[] entries = _entries;
         for (int z = firstZ; z <= lastZ; z++)
         {
             for (int x = firstX; x <= lastX; x++)
             {
-                int entry = _heads[BucketOf(x, z)];
-                while (entry != Empty)
+                int index = _heads[BucketOf(x, z)];
+                while (index != Empty)
                 {
-                    if (_cellX[entry] == x && _cellZ[entry] == z)
+                    ref GridEntry entry = ref entries[index];
+                    if (entry.CellX == x && entry.CellZ == z)
                     {
-                        float distance = DistanceSquaredAcross(_positions[entry], point);
-                        if (distance <= best && Matches(entry, kind))
+                        float distance = DistanceSquaredAcross(entry.Position, point);
+                        if (distance <= best && Matches(entry.Kind, kind))
                         {
                             best = distance;
-                            nearest = entities[entry];
+                            nearest = entities[index];
                         }
                     }
 
-                    entry = _next[entry];
+                    index = entry.Next;
                 }
             }
         }
@@ -203,40 +200,41 @@ public sealed class ProximityGrid
             throw new ArgumentException("The entity is not tracked.", nameof(entity));
         }
 
-        return _positions[row];
+        return _entries[row].Position;
     }
 
     /// <summary>Reads every tracked entity's place and moves the ones that crossed into another cell.</summary>
     internal void Update()
     {
         ReadOnlySpan<Entity> entities = _map.Entities;
+        GridEntry[] entries = _entries;
         for (int row = 0; row < entities.Length; row++)
         {
             Vector3 position = _transforms.GetWorldPosition(entities[row]);
-            _positions[row] = position;
+            ref GridEntry entry = ref entries[row];
+            entry.Position = position;
             int x = CellOf(position.X);
             int z = CellOf(position.Z);
-            if (x == _cellX[row] && z == _cellZ[row])
+            if (x == entry.CellX && z == entry.CellZ)
             {
                 continue;
             }
 
             Unlink(row);
-            _cellX[row] = x;
-            _cellZ[row] = z;
+            entry.CellX = x;
+            entry.CellZ = z;
             Link(row);
         }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private bool Matches(int entry, Tag kind)
+    private bool Matches(Tag own, Tag kind)
     {
         if (kind.IsNone)
         {
             return true;
         }
 
-        Tag own = _kinds[entry];
         return own == kind || _tags.IsA(own, kind);
     }
 
@@ -249,8 +247,8 @@ public sealed class ProximityGrid
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int BucketOf(int x, int z)
     {
-        uint hash = (uint)x * 73856093u ^ (uint)z * 19349663u;
-        return (int)(hash & BucketMask);
+        uint cell = ((uint)x << 16) | ((uint)z & 0xFFFF);
+        return (int)((cell * 2654435769u) >> (32 - BucketBits));
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -263,13 +261,14 @@ public sealed class ProximityGrid
 
     private void Link(int row)
     {
-        int bucket = BucketOf(_cellX[row], _cellZ[row]);
+        ref GridEntry entry = ref _entries[row];
+        int bucket = BucketOf(entry.CellX, entry.CellZ);
         int head = _heads[bucket];
-        _next[row] = head;
-        _previous[row] = Empty;
+        entry.Next = head;
+        entry.Previous = Empty;
         if (head != Empty)
         {
-            _previous[head] = row;
+            _entries[head].Previous = row;
         }
 
         _heads[bucket] = row;
@@ -277,32 +276,38 @@ public sealed class ProximityGrid
 
     private void Unlink(int row)
     {
-        int previous = _previous[row];
-        int next = _next[row];
+        ref GridEntry entry = ref _entries[row];
+        int previous = entry.Previous;
+        int next = entry.Next;
         if (previous != Empty)
         {
-            _next[previous] = next;
+            _entries[previous].Next = next;
         }
         else
         {
-            _heads[BucketOf(_cellX[row], _cellZ[row])] = next;
+            _heads[BucketOf(entry.CellX, entry.CellZ)] = next;
         }
 
         if (next != Empty)
         {
-            _previous[next] = previous;
+            _entries[next].Previous = previous;
         }
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void Grow()
     {
-        int size = _kinds.Length * 2;
-        Array.Resize(ref _kinds, size);
-        Array.Resize(ref _positions, size);
-        Array.Resize(ref _cellX, size);
-        Array.Resize(ref _cellZ, size);
-        Array.Resize(ref _next, size);
-        Array.Resize(ref _previous, size);
+        Array.Resize(ref _entries, _entries.Length * 2);
+    }
+
+    // One tracked entity, all a search reads of it on one cache line.
+    private struct GridEntry
+    {
+        public Vector3 Position;
+        public int CellX;
+        public int CellZ;
+        public int Next;
+        public int Previous;
+        public Tag Kind;
     }
 }
