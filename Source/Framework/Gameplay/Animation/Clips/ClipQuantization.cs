@@ -29,15 +29,25 @@ public static class ClipQuantization
             return BitConverter.UInt32BitsToSingle(packed);
         }
 
-        float fraction = 0;
-        if (bits > 0)
+        float scale;
+        float offset;
+        GetFactors(bits, clipMinimum, clipExtent, segmentMinimum, segmentExtent, out scale, out offset);
+        return offset + (packed * scale);
+    }
+
+    /// <summary>
+    /// What a component's packed bits are multiplied by and what is added to make its value, worked out once per segment: the
+    /// value is <c>offset + packed * scale</c> for any bit count but <see cref="WholeFloat"/>.
+    /// </summary>
+    public static void GetFactors(int bits, float clipMinimum, float clipExtent, float segmentMinimum, float segmentExtent, out float scale, out float offset)
+    {
+        offset = clipMinimum + (clipExtent * segmentMinimum);
+        scale = 0;
+        if (bits > 0 && bits < WholeFloat)
         {
             float largest = (1u << bits) - 1;
-            fraction = packed / largest;
+            scale = clipExtent * segmentExtent / largest;
         }
-
-        float inClip = segmentMinimum + (segmentExtent * fraction);
-        return clipMinimum + (clipExtent * inClip);
     }
 
     /// <summary>The bits a value packs to.</summary>

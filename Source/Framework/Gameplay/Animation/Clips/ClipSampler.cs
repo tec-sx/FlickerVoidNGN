@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.Numerics;
 using Straylight.Framework.Gameplay.Animation.Clips;
 using Straylight.Framework.Gameplay.Animation.Poses;
@@ -7,11 +8,15 @@ namespace Straylight.Framework.Gameplay.Animation.Clips;
 
 /// <summary>
 /// Unpacks a compressed clip at a time into a pose of the body it is bound to. Frames are evenly spaced, so the two frames
-/// around the time are found by arithmetic, and each frame's values are read in the order they were packed; rotations blend
-/// as normalised linear interpolation, the rest linearly.
+/// around the time are found by arithmetic; a pose starts from the binding's still pose, and each animated track's three
+/// components come from one read of the packed bits where they fit in it, each scaled and moved by its segment's factors.
+/// Rotations blend as normalised linear interpolation, the rest linearly.
 /// </summary>
 public static class ClipSampler
 {
+    /// <summary>The most bits a component may take for a track's three to be read in one 64-bit word from any bit of a byte.</summary>
+    private const int OneReadBits = 19;
+
     /// <summary>
     /// Writes the clip at <paramref name="time"/> into <paramref name="output"/>, a pose of the binding's body, starting from
     /// the body's rest pose. Joints a non-empty <paramref name="mask"/> weighs at 0 are left at rest and never unpacked.
@@ -28,15 +33,22 @@ public static class ClipSampler
     /// </summary>
     public static void Sample(ClipBinding binding, float time, bool loop, PoseBuffer output, ReadOnlySpan<float> mask = default)
     {
-        output.CopyFrom(binding.Body.RestPose);
         Clip clip = binding.Clip;
+        if (mask.IsEmpty)
+        {
+            output.CopyFrom(binding.Still);
+        }
+        else
+        {
+            output.CopyFrom(binding.Body.RestPose);
+            WriteConstants(binding, output, mask);
+        }
+
         float position = clip.GetFramePosition(time, loop);
         int first = (int)position;
         int second = Math.Min(first + 1, clip.FrameCount - 1);
         float amount = position - first;
-        Target target = new Target(output, binding, mask);
-        WriteConstants(clip, target);
-        WriteTracks(clip, first, second, amount, target);
+        WriteTracks(binding, first, second, amount, output, mask);
         WriteCurves(clip, binding, first, second, amount, output);
     }
 
@@ -49,13 +61,18 @@ public static class ClipSampler
         return Quaternion.Normalize(rotation);
     }
 
-    private static void WriteConstants(Clip clip, Target target)
+    /// <summary>Writes the clip's still values into a pose of the binding's body, but for joints a non-empty mask leaves out.</summary>
+    internal static void WriteConstants(ClipBinding binding, PoseBuffer output, ReadOnlySpan<float> mask)
     {
+        Clip clip = binding.Clip;
         ReadOnlySpan<float> constants = clip.Constants;
+        ReadOnlySpan<int> targets = binding.Targets;
+        ReadOnlySpan<bool> translates = binding.Translates;
+        float translationScale = binding.TranslationScale;
         for (int joint = 0; joint < clip.Joints.Length; joint++)
         {
-            int index = target.Find(joint);
-            if (index < 0)
+            int index = targets[joint];
+            if (index < 0 || (!mask.IsEmpty && mask[index] <= 0))
             {
                 continue;
             }
@@ -63,79 +80,127 @@ public static class ClipSampler
             ReadOnlySpan<float> constant = constants.Slice(joint * 10, 10);
             if (clip.GetKind(joint, TrackPart.Rotation) == TrackKind.Constant)
             {
-                Quaternion rotation = new Quaternion(constant[0], constant[1], constant[2], constant[3]);
-                target.WriteRotation(index, rotation);
+                output.RotationX[index] = constant[0];
+                output.RotationY[index] = constant[1];
+                output.RotationZ[index] = constant[2];
+                output.RotationW[index] = constant[3];
             }
 
-            if (clip.GetKind(joint, TrackPart.Translation) == TrackKind.Constant)
+            if (clip.GetKind(joint, TrackPart.Translation) == TrackKind.Constant && translates[joint])
             {
-                Vector3 translation = new Vector3(constant[4], constant[5], constant[6]);
-                target.WriteTranslation(joint, index, translation);
+                output.TranslationX[index] = constant[4] * translationScale;
+                output.TranslationY[index] = constant[5] * translationScale;
+                output.TranslationZ[index] = constant[6] * translationScale;
             }
 
             if (clip.GetKind(joint, TrackPart.Scale) == TrackKind.Constant)
             {
-                Vector3 scale = new Vector3(constant[7], constant[8], constant[9]);
-                target.WriteScale(index, scale);
+                output.ScaleX[index] = constant[7];
+                output.ScaleY[index] = constant[8];
+                output.ScaleZ[index] = constant[9];
             }
         }
     }
 
-    private static void WriteTracks(Clip clip, int first, int second, float amount, Target target)
+    private static void WriteTracks(ClipBinding binding, int first, int second, float amount, PoseBuffer output, ReadOnlySpan<float> mask)
     {
+        Clip clip = binding.Clip;
         ClipSegment firstSegment = clip.Segments[first / Clip.SegmentFrames];
         ClipSegment secondSegment = clip.Segments[second / Clip.SegmentFrames];
         long firstStart = firstSegment.DataOffset + ((long)(first - firstSegment.StartFrame) * firstSegment.FrameBits);
         long secondStart = secondSegment.DataOffset + ((long)(second - secondSegment.StartFrame) * secondSegment.FrameBits);
         ReadOnlySpan<ClipTrack> tracks = clip.Tracks;
+        ReadOnlySpan<int> targets = binding.TrackTargets;
+        ReadOnlySpan<byte> data = clip.Data;
+        Span<float> rotationX = output.RotationX;
+        Span<float> rotationY = output.RotationY;
+        Span<float> rotationZ = output.RotationZ;
+        Span<float> rotationW = output.RotationW;
+        float keep = 1 - amount;
+        float translationScale = binding.TranslationScale;
         for (int track = 0; track < tracks.Length; track++)
         {
-            ClipTrack entry = tracks[track];
-            int index = target.Find(entry.Joint);
-            if (index < 0)
+            int index = targets[track];
+            if (index < 0 || (!mask.IsEmpty && mask[index] <= 0))
             {
                 continue;
             }
 
-            Vector3 from = Unpack(clip, firstSegment, firstStart, track);
-            Vector3 to = Unpack(clip, secondSegment, secondStart, track);
-            switch (entry.Part)
+            Vector3 from = Unpack(data, firstSegment, firstStart, track);
+            Vector3 to = Unpack(data, secondSegment, secondStart, track);
+            switch (tracks[track].Part)
             {
                 case TrackPart.Rotation:
-                    Quaternion start = Rebuild(from.X, from.Y, from.Z);
-                    Quaternion end = Rebuild(to.X, to.Y, to.Z);
-                    Quaternion rotation = Quaternion.Lerp(start, end, amount);
-                    target.WriteRotation(index, rotation);
+                    float fromW = MathF.Sqrt(MathF.Max(0, 1 - ((from.X * from.X) + (from.Y * from.Y) + (from.Z * from.Z))));
+                    float toW = MathF.Sqrt(MathF.Max(0, 1 - ((to.X * to.X) + (to.Y * to.Y) + (to.Z * to.Z))));
+                    float dot = (from.X * to.X) + (from.Y * to.Y) + (from.Z * to.Z) + (fromW * toW);
+                    float toward = amount;
+                    if (dot < 0)
+                    {
+                        toward = -amount;
+                    }
+
+                    float x = (from.X * keep) + (to.X * toward);
+                    float y = (from.Y * keep) + (to.Y * toward);
+                    float z = (from.Z * keep) + (to.Z * toward);
+                    float w = (fromW * keep) + (toW * toward);
+                    float length = MathF.Sqrt((x * x) + (y * y) + (z * z) + (w * w));
+                    float inverse = 1 / length;
+                    rotationX[index] = x * inverse;
+                    rotationY[index] = y * inverse;
+                    rotationZ[index] = z * inverse;
+                    rotationW[index] = w * inverse;
                     break;
                 case TrackPart.Translation:
-                    Vector3 translation = Vector3.Lerp(from, to, amount);
-                    target.WriteTranslation(entry.Joint, index, translation);
+                    Vector3 translation = Vector3.Lerp(from, to, amount) * translationScale;
+                    output.TranslationX[index] = translation.X;
+                    output.TranslationY[index] = translation.Y;
+                    output.TranslationZ[index] = translation.Z;
                     break;
                 default:
                     Vector3 scale = Vector3.Lerp(from, to, amount);
-                    target.WriteScale(index, scale);
+                    output.ScaleX[index] = scale.X;
+                    output.ScaleY[index] = scale.Y;
+                    output.ScaleZ[index] = scale.Z;
                     break;
             }
         }
     }
 
-    private static Vector3 Unpack(Clip clip, ClipSegment segment, long frameStart, int track)
+    /// <summary>A track's three components at a frame: one read of the packed word where they fit in one, else one read each.</summary>
+    private static Vector3 Unpack(ReadOnlySpan<byte> data, ClipSegment segment, long frameStart, int track)
     {
         int bits = segment.Bits[track];
-        long position = frameStart + segment.TrackOffsets[track];
-        float x = UnpackComponent(clip, segment, position, bits, track, 0);
-        float y = UnpackComponent(clip, segment, position + bits, bits, track, 1);
-        float z = UnpackComponent(clip, segment, position + (2 * bits), bits, track, 2);
-        return new Vector3(x, y, z);
-    }
+        int range = track * 3;
+        float[] scales = segment.Scales;
+        float[] offsets = segment.Offsets;
+        if (bits == 0)
+        {
+            return new Vector3(offsets[range], offsets[range + 1], offsets[range + 2]);
+        }
 
-    private static float UnpackComponent(Clip clip, ClipSegment segment, long position, int bits, int track, int component)
-    {
-        int range = (track * 3) + component;
-        uint packed = ClipQuantization.Read(clip.Data, position, bits);
-        float segmentMinimum = segment.Ranges[range * 2] / 255f;
-        float segmentExtent = segment.Ranges[(range * 2) + 1] / 255f;
-        return ClipQuantization.Unpack(packed, bits, clip.RangeMinimum[range], clip.RangeExtent[range], segmentMinimum, segmentExtent);
+        long position = frameStart + segment.TrackOffsets[track];
+        if (bits <= OneReadBits)
+        {
+            int start = (int)(position >> 3);
+            ulong word = BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(start));
+            word >>= (int)(position & 7);
+            ulong mask = (1UL << bits) - 1;
+            float x = offsets[range] + ((word & mask) * scales[range]);
+            float y = offsets[range + 1] + (((word >> bits) & mask) * scales[range + 1]);
+            float z = offsets[range + 2] + (((word >> (2 * bits)) & mask) * scales[range + 2]);
+            return new Vector3(x, y, z);
+        }
+
+        uint packedX = ClipQuantization.Read(data, position, bits);
+        uint packedY = ClipQuantization.Read(data, position + bits, bits);
+        uint packedZ = ClipQuantization.Read(data, position + (2 * bits), bits);
+        if (bits == ClipQuantization.WholeFloat)
+        {
+            return new Vector3(BitConverter.UInt32BitsToSingle(packedX), BitConverter.UInt32BitsToSingle(packedY), BitConverter.UInt32BitsToSingle(packedZ));
+        }
+
+        return new Vector3(offsets[range] + (packedX * scales[range]), offsets[range + 1] + (packedY * scales[range + 1]), offsets[range + 2] + (packedZ * scales[range + 2]));
     }
 
     private static void WriteCurves(Clip clip, ClipBinding binding, int first, int second, float amount, PoseBuffer output)
@@ -154,83 +219,6 @@ public static class ClipSampler
             float from = read.ValueAt(first);
             float to = read.ValueAt(second);
             values[channel] = from + ((to - from) * amount);
-        }
-    }
-
-    /// <summary>The pose being written, with the binding's joint map and the mask.</summary>
-    private readonly ref struct Target
-    {
-        private readonly Span<float> _rotationX;
-        private readonly Span<float> _rotationY;
-        private readonly Span<float> _rotationZ;
-        private readonly Span<float> _rotationW;
-        private readonly Span<float> _translationX;
-        private readonly Span<float> _translationY;
-        private readonly Span<float> _translationZ;
-        private readonly Span<float> _scaleX;
-        private readonly Span<float> _scaleY;
-        private readonly Span<float> _scaleZ;
-        private readonly ReadOnlySpan<int> _targets;
-        private readonly ReadOnlySpan<bool> _translates;
-        private readonly ReadOnlySpan<float> _mask;
-        private readonly float _translationScale;
-
-        public Target(PoseBuffer pose, ClipBinding binding, ReadOnlySpan<float> mask)
-        {
-            _rotationX = pose.RotationX;
-            _rotationY = pose.RotationY;
-            _rotationZ = pose.RotationZ;
-            _rotationW = pose.RotationW;
-            _translationX = pose.TranslationX;
-            _translationY = pose.TranslationY;
-            _translationZ = pose.TranslationZ;
-            _scaleX = pose.ScaleX;
-            _scaleY = pose.ScaleY;
-            _scaleZ = pose.ScaleZ;
-            _targets = binding.Targets;
-            _translates = binding.Translates;
-            _mask = mask;
-            _translationScale = binding.TranslationScale;
-        }
-
-        /// <summary>The body joint a clip joint writes, or -1 when it has none or the mask leaves it out.</summary>
-        public int Find(int joint)
-        {
-            int index = _targets[joint];
-            if (index < 0 || (!_mask.IsEmpty && _mask[index] <= 0))
-            {
-                return -1;
-            }
-
-            return index;
-        }
-
-        public void WriteRotation(int index, Quaternion rotation)
-        {
-            _rotationX[index] = rotation.X;
-            _rotationY[index] = rotation.Y;
-            _rotationZ[index] = rotation.Z;
-            _rotationW[index] = rotation.W;
-        }
-
-        public void WriteTranslation(int joint, int index, Vector3 translation)
-        {
-            if (!_translates[joint])
-            {
-                return;
-            }
-
-            Vector3 scaled = translation * _translationScale;
-            _translationX[index] = scaled.X;
-            _translationY[index] = scaled.Y;
-            _translationZ[index] = scaled.Z;
-        }
-
-        public void WriteScale(int index, Vector3 scale)
-        {
-            _scaleX[index] = scale.X;
-            _scaleY[index] = scale.Y;
-            _scaleZ[index] = scale.Z;
         }
     }
 }

@@ -144,6 +144,7 @@ public static class ClipBinary
                 FrameBits = reader.ReadInt32(),
                 DataOffset = reader.ReadInt64(),
             };
+            segments[index].Prepare(minimum, extent);
         }
 
         byte[] data = ReadArray<byte>(reader);

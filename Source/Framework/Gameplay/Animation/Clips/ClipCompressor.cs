@@ -320,6 +320,7 @@ public static class ClipCompressor
                     FrameBits = frameBits,
                     DataOffset = dataOffset,
                 };
+                entry.Prepare(_minimum, _extent);
                 packed.Add(entry);
             }
 
