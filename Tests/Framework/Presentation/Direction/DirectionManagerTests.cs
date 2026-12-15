@@ -215,6 +215,83 @@ public sealed class DirectionManagerTests : IDisposable
         _builder.Game.Graphics.MainView.Mood.Should().BeSameAs(direction.Mood.Current);
     }
 
+    [Fact]
+    public void APictureBetweenTwoCamerasIsShownWithoutACutAndTheLensBlendsOverTheSecondsGiven()
+    {
+        _builder.WithScene(Yard)
+            .WithFile("Cameras/Wide.sllens", "{ \"bloom\": 0.5 }")
+            .WithFile("Cameras/Close.sllens", "{ \"bloom\": 0.9 }")
+            .WithGraphics()
+            .Build();
+        DirectionManager direction = _builder.Direction;
+        Entity wide = _builder.Find("00000000000000c1");
+        Entity close = _builder.Find("00000000000000c2");
+        direction.Show(wide);
+        _builder.Run();
+        CameraSetup from = direction.Picture;
+        long cuts = Cuts();
+
+        direction.ShowBetween(in from, close, 0.5f, 1);
+        _builder.Run();
+        CameraSetup half = _builder.Game.Graphics!.MainView.Camera;
+        Vector3 closeThen = direction.Cameras.GetShownPosition(close);
+        Blend(direction, in from, close, 24);
+        float bloom = direction.Mood.Current.Bloom;
+        Blend(direction, in from, close, 25);
+
+        Vector3 middle = Vector3.Lerp(from.Position, closeThen, 0.5f);
+        Vector3.Distance(half.Position, middle).Should().BeLessThan(0.01f);
+        bloom.Should().BeGreaterThan(0.5f).And.BeLessThan(0.9f);
+        _builder.Game.Graphics.MainView.Camera.Position.Should().Be(direction.Cameras.GetShownPosition(close));
+        direction.Picture.Position.Should().Be(direction.Cameras.GetShownPosition(close), "the picture shown is the one last given to the view");
+        direction.Mood.Current.Bloom.Should().BeApproximately(0.9f, 1e-4f);
+        direction.Shown.Should().Be(close);
+        Cuts().Should().Be(cuts, "a blend moves the picture there");
+    }
+
+    [Fact]
+    public void ThePictureShownIsKeptWithoutGraphicsToo()
+    {
+        _builder.WithScene(Yard).Build();
+        DirectionManager direction = _builder.Direction;
+        Entity wide = _builder.Find("00000000000000c1");
+
+        direction.Show(wide);
+        _builder.Run();
+
+        direction.Picture.Position.Should().Be(direction.Cameras.GetShownPosition(wide));
+    }
+
+    [Fact]
+    public void ShowingAfterABlendToTheSameCameraIsNoCut()
+    {
+        _builder.WithScene(Yard).WithGraphics().Build();
+        DirectionManager direction = _builder.Direction;
+        Entity wide = _builder.Find("00000000000000c1");
+        Entity close = _builder.Find("00000000000000c2");
+        direction.Show(wide);
+        _builder.Run();
+        CameraSetup from = direction.Picture;
+        long cuts = Cuts();
+
+        direction.ShowBetween(in from, close, 0.5f, 0);
+        _builder.Run();
+        direction.Show(close);
+        _builder.Run();
+
+        Cuts().Should().Be(cuts);
+    }
+
+    // Frames of a blend at its end, the lens still blending in over its second.
+    private void Blend(DirectionManager direction, in CameraSetup from, Entity camera, int frames)
+    {
+        for (int i = 0; i < frames; i++)
+        {
+            direction.ShowBetween(in from, camera, 1, 1);
+            _builder.Run();
+        }
+    }
+
     private long Cuts()
     {
         DirectionStatistics statistics = default;

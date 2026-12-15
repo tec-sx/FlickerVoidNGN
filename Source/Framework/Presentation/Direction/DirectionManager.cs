@@ -1,5 +1,6 @@
 using System;
 using System.Text.Json;
+using Straylight.Engine.Managers.Graphics.Cameras;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Curves;
@@ -43,6 +44,11 @@ public sealed class DirectionManager : IDisposable
     private Entity _shown;
     private EntityId _shownId;
     private Entity _drawn;
+    private CameraSetup _picture;
+    private CameraSetup _from;
+    private float _weight;
+    private float _lensSeconds;
+    private bool _between;
     private RenderView?[] _views = new RenderView?[2];
     private Entity[] _viewCameras = new Entity[2];
     private EntityId[] _viewIds = new EntityId[2];
@@ -107,6 +113,15 @@ public sealed class DirectionManager : IDisposable
         }
     }
 
+    /// <summary>The main picture as it was last given to the view: where it was seen from and through which lens.</summary>
+    public CameraSetup Picture
+    {
+        get
+        {
+            return _picture;
+        }
+    }
+
     /// <summary>
     /// For a game without presentation: its kinds are read and kept by nothing, quietly, and its effects are read and do nothing, so
     /// the same scenes and scripts load with and without it.
@@ -126,6 +141,8 @@ public sealed class DirectionManager : IDisposable
     /// </summary>
     public void Show(Entity camera)
     {
+        _between = false;
+        _lensSeconds = 0;
         _shown = camera;
         _shownId = EntityId.None;
         if (!camera.IsNone)
@@ -137,6 +154,20 @@ public sealed class DirectionManager : IDisposable
         {
             Mood.SetLens(null, 0);
         }
+    }
+
+    /// <summary>
+    /// Shows the main picture, for this frame, part way from a picture toward the camera's by the weight, and the camera's lens
+    /// blending in over the seconds when it is another: called each frame of a blend, the picture moves there with no cut, and
+    /// showing the camera once the blend ends is no cut either.
+    /// </summary>
+    public void ShowBetween(in CameraSetup from, Entity camera, float weight, float lensSeconds)
+    {
+        Show(camera);
+        _between = true;
+        _from = from;
+        _weight = weight;
+        _lensSeconds = lensSeconds;
     }
 
     /// <summary>Shows another view (a stage in a menu, a picture in a picture) through the camera; none lets it go.</summary>
@@ -248,9 +279,18 @@ public sealed class DirectionManager : IDisposable
                 lens = Library.FindLens(path);
             }
 
-            Mood.SetLens(lens, 0);
+            Mood.SetLens(lens, _lensSeconds);
+            CameraSetup setup = Cameras.GetSetup(_shown);
+            if (_between)
+            {
+                setup = CameraBlend.Between(in _from, in setup, _weight);
+            }
+
+            _picture = setup;
         }
 
+        bool between = _between;
+        _between = false;
         Mood.Update(seconds);
         if (_graphics is null)
         {
@@ -259,7 +299,17 @@ public sealed class DirectionManager : IDisposable
 
         if (!_shown.IsNone)
         {
-            Direct(_graphics.MainView, _shown, ref _drawn);
+            RenderView main = _graphics.MainView;
+            main.Camera = _picture;
+            if (_shown != _drawn)
+            {
+                _drawn = _shown;
+                if (!between)
+                {
+                    main.Cut = true;
+                    _cuts++;
+                }
+            }
         }
 
         for (int i = 0; i < _viewCount; i++)
