@@ -150,6 +150,27 @@ public sealed class FeetNodeTests
     }
 
     [Fact]
+    public void EasesTheFeetOutWhenTheyAreOffAndBackInWhenOn()
+    {
+        (ProceduralNodeTestsBuilder builder, PoseGraphInstance instance) = Build();
+        Ground(instance, 0.2f, 0);
+        builder.Run(instance);
+        CharacterNodeTestsBuilder.Feet(instance).Off = true;
+
+        ModelPose easing = builder.Run(instance, 0.1f);
+        float easingHeight = easing.GetPosition(builder.Joint("foot_l")).Y;
+        ModelPose off = builder.Run(instance, 1);
+        float offHeight = off.GetPosition(builder.Joint("foot_l")).Y;
+        CharacterNodeTestsBuilder.Feet(instance).Off = false;
+        ModelPose back = builder.Run(instance, 0.1f);
+        float backHeight = back.GetPosition(builder.Joint("foot_l")).Y;
+
+        easingHeight.Should().BeGreaterThan(LeftFoot.Y + 0.01f).And.BeLessThan(LeftFoot.Y + 0.19f, "the feet ease out over a moment");
+        offHeight.Should().BeApproximately(LeftFoot.Y, 1e-4f, "off, the foot stands where the animation puts it");
+        backHeight.Should().BeGreaterThan(LeftFoot.Y + 0.01f).And.BeLessThan(LeftFoot.Y + 0.19f, "and eases back in");
+    }
+
+    [Fact]
     public void LeavesWhereTheFeetEndedForTheNextRays()
     {
         (ProceduralNodeTestsBuilder builder, PoseGraphInstance instance) = Build();

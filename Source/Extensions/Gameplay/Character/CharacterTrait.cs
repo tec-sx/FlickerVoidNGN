@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using System.Text.Json;
 using Straylight.Engine.Services.SLMath;
+using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation;
 using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Gameplay.Animation.Procedural;
@@ -31,6 +32,16 @@ public sealed class CharacterTrait : ActorTrait
     private static readonly LayerMask GroundLayers = LayerMask.Of(PhysicsLayerType.Static).With(PhysicsLayerType.Moving);
 
     private readonly PhysicsManager? _physics;
+    private readonly HashSet<Entity> _kept = new HashSet<Entity>();
+
+    /// <summary>
+    /// Where the feet's distances are measured from, in the world: the picture shown last frame while <see cref="ViewFromPicture"/>
+    /// holds and the game has direction, else where the game puts it.
+    /// </summary>
+    public Vector3 Viewpoint;
+
+    /// <summary>Whether the extension moves <see cref="Viewpoint"/> to the picture shown each frame; true until the game says otherwise.</summary>
+    public bool ViewFromPicture = true;
 
     /// <summary>A trait finding the ground in <paramref name="physics"/>; with none, the ground is left as the game sets it.</summary>
     public CharacterTrait(PhysicsManager? physics)
@@ -90,7 +101,20 @@ public sealed class CharacterTrait : ActorTrait
         CharacterRigging rigging = (CharacterRigging)rig;
         RigFeet? feet = rigging.Feet;
         FeetState? found = state as FeetState;
-        if (_physics is null || feet is null || found is null)
+        if (feet is null || found is null)
+        {
+            return;
+        }
+
+        found.Off = false;
+        if (feet.Distance > 0)
+        {
+            Vector3 place = instance.Inputs.Place.Translation;
+            float distance = Vector3.DistanceSquared(place, Viewpoint);
+            found.Off = distance > feet.Distance * feet.Distance && !_kept.Contains(instance.Owner);
+        }
+
+        if (_physics is null || found.Off)
         {
             return;
         }
@@ -130,6 +154,24 @@ public sealed class CharacterTrait : ActorTrait
         return rig.GetTrait(Slot) as CharacterRigging;
     }
 
+    /// <summary>Keeps (or lets go of) <paramref name="entity"/>'s feet on the ground at any distance, as a protagonist's, from its next frame.</summary>
+    public void KeepFeet(Entity entity, bool keep)
+    {
+        if (keep)
+        {
+            _kept.Add(entity);
+        }
+        else
+        {
+            _kept.Remove(entity);
+        }
+    }
+
+    public bool KeepsFeet(Entity entity)
+    {
+        return _kept.Contains(entity);
+    }
+
     /// <summary>Where the animator's feet stand; null for an animator without feet.</summary>
     public FeetState? FindFeet(ProceduralInputs inputs)
     {
@@ -157,6 +199,7 @@ public sealed class CharacterTrait : ActorTrait
         int pelvis = FindCommonAncestor(skeleton, left.Root, right.Root);
         RigFeet legs = new RigFeet(left, right, pelvis, feet.Lock, feet.Align, feet.Pelvis);
         legs.Floor = feet.Floor;
+        legs.Distance = feet.Distance;
         if (feet.FrontLeft.Length == 0 || feet.FrontRight.Length == 0)
         {
             return legs;

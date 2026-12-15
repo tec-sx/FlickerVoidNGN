@@ -19,6 +19,7 @@ public sealed class CharacterExtension : GameModule
     private CharacterTrait? _trait;
     private StanceFinder? _stances;
     private AnimationManager? _animation;
+    private ViewpointSystem? _viewpoint;
 
     public override string Name
     {
@@ -64,6 +65,11 @@ public sealed class CharacterExtension : GameModule
     public override void Load(Game game)
     {
         Load(game.Animation, game.Physics, game.Transforms, game.Entities);
+        if (game.Direction is not null && _trait is not null)
+        {
+            _viewpoint = new ViewpointSystem(_trait, game.Direction);
+            game.Frame.Add(FramePhaseType.Logic, _viewpoint);
+        }
     }
 
     /// <summary>Adds the extension's kinds and its finder to <paramref name="animation"/>, its ground found in <paramref name="physics"/>; with none, the ground is left as set.</summary>
@@ -90,6 +96,12 @@ public sealed class CharacterExtension : GameModule
     /// <summary>The timelines stop asking where characters stand; the kinds stay with the animation, which is left with the game.</summary>
     public override void Unload(Game game)
     {
+        if (_viewpoint is not null)
+        {
+            game.Frame.Remove(_viewpoint);
+            _viewpoint = null;
+        }
+
         Unload();
     }
 

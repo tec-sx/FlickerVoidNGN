@@ -43,6 +43,9 @@ public sealed class RigFeet
     /// <summary>The height of the floor the clips stand on, in the skeleton's space (<see cref="CharacterFeet.Floor"/>).</summary>
     public float Floor;
 
+    /// <summary>How far from the viewpoint the feet stand, in metres; 0 at any distance (<see cref="CharacterFeet.Distance"/>).</summary>
+    public float Distance;
+
     /// <summary>How many feet stand on the ground: two, or four with forelegs.</summary>
     public int Count
     {

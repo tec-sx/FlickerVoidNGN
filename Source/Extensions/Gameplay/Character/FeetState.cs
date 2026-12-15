@@ -27,4 +27,7 @@ public sealed class FeetState
 
     /// <summary>Whether <see cref="Feet"/> holds feet worked out by a feet node.</summary>
     public bool HasFeet;
+
+    /// <summary>Whether the feet are off this frame: farther than their distance from the viewpoint, and not kept.</summary>
+    public bool Off;
 }

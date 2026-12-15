@@ -64,6 +64,26 @@ public sealed class CharacterExtensionTests : IDisposable
         game.Animation.Types.FindTrait(CharacterTrait.TraitName).Should().BeSameAs(extension.Trait);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void MeasuresTheFeetsDistancesFromThePictureShownUnlessTheGameSaysOtherwise(bool fromPicture)
+    {
+        CharacterExtension extension = new();
+        GameOptions options = CharacterExtensionTestsBuilder.CreateOptions(extension);
+        options.Presentation = true;
+        using Game game = Game.Create(options);
+        Vector3 set = new(9, 9, 9);
+        extension.Trait!.ViewFromPicture = fromPicture;
+        extension.Trait.Viewpoint = set;
+
+        game.RunFrame();
+
+        Vector3 expected = fromPicture ? game.Direction!.Picture.Position : set;
+        extension.Trait.Viewpoint.Should().Be(expected);
+        game.Direction!.Picture.Position.Should().NotBe(set);
+    }
+
     [Fact]
     public void AnExtensionBuildingOnItFindsItListedBeforeIt()
     {
@@ -245,6 +265,53 @@ public sealed class CharacterExtensionTests : IDisposable
         _builder.Frame(0.1f);
 
         _builder.Feet(hero)!.Ground[FeetState.Left].Found.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(30, false)]
+    [InlineData(5, true)]
+    public void CastsNoRaysForACharacterFartherThanItsFeetDistanceFromTheViewpoint(float x, bool found)
+    {
+        _builder.WithFile(Hero, CharacterExtensionTestsBuilder.HeroFile(feet: """{ "left": "Leg.Left", "right": "Leg.Right", "distance": 10 }"""));
+        _builder.Build();
+        _builder.Floor(0);
+        _builder.Trait.Viewpoint = Vector3.Zero;
+        Entity hero = _builder.Character(AnimationManagerTestsBuilder.At(new Vector3(x, 0, 0), Quaternion.Identity));
+
+        _builder.Frame(0.1f);
+
+        _builder.Feet(hero)!.Ground[FeetState.Left].Found.Should().Be(found);
+        _builder.Feet(hero)!.Off.Should().Be(!found);
+    }
+
+    [Fact]
+    public void KeepsTheFeetOfACharacterToldToKeepThemAtAnyDistance()
+    {
+        _builder.WithFile(Hero, CharacterExtensionTestsBuilder.HeroFile(feet: """{ "left": "Leg.Left", "right": "Leg.Right", "distance": 10 }"""));
+        _builder.Build();
+        _builder.Floor(0);
+        _builder.Trait.Viewpoint = Vector3.Zero;
+        Entity hero = _builder.Character(AnimationManagerTestsBuilder.At(new Vector3(18, 0, 0), Quaternion.Identity));
+
+        _builder.Trait.KeepFeet(hero, true);
+        _builder.Frame(0.1f);
+
+        _builder.Trait.KeepsFeet(hero).Should().BeTrue();
+        _builder.Feet(hero)!.Ground[FeetState.Left].Found.Should().BeTrue("the protagonist's feet stay on the ground however far the camera is");
+    }
+
+    [Fact]
+    public void ReadsNoDistanceAsFeetAtAnyDistance()
+    {
+        _builder.WithFile(Hero, CharacterExtensionTestsBuilder.HeroFile());
+        _builder.Build();
+        _builder.Floor(0);
+        _builder.Trait.Viewpoint = new Vector3(500, 0, 0);
+        Entity hero = _builder.Character();
+
+        _builder.Frame(0.1f);
+
+        _builder.Feet(hero)!.Ground[FeetState.Left].Found.Should().BeTrue();
     }
 
     [Fact]

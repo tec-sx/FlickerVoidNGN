@@ -21,7 +21,8 @@ public sealed class FeetNode : ProceduralNode
     private const int StartedSlot = 0;
     private const int PelvisSlot = 1;
     private const int ChestSlot = 2;
-    private const int FootSlots = 3;
+    private const int OffSlot = 3;
+    private const int FootSlots = 4;
     private const int FootSize = 6;
     private const int Offset = 0;
     private const int Locked = 1;
@@ -29,6 +30,12 @@ public sealed class FeetNode : ProceduralNode
     private const int LockY = 3;
     private const int LockZ = 4;
     private const int LockedFor = 5;
+
+    /// <summary>The squared distance, in square metres, under which a foot is where its goal is and its leg is not solved (a tenth of a millimetre).</summary>
+    private const float Still = 1e-8f;
+
+    /// <summary>The up of ground level enough that a foot is not tilted.</summary>
+    private const float Level = 0.99999f;
 
     private readonly CharacterTrait _trait;
 
@@ -58,6 +65,9 @@ public sealed class FeetNode : ProceduralNode
     /// <summary>How far a locked foot may be from where the animation puts it, in metres, before it lets go.</summary>
     public float LockDrift = 0.3f;
 
+    /// <summary>The seconds the feet take to ease out as they turn off past their distance, and back in.</summary>
+    public float FadeSeconds = 0.25f;
+
     /// <summary>How high above its rest height a foot stops tilting with the slope, in metres.</summary>
     public float AlignHeight = 0.25f;
 
@@ -80,8 +90,18 @@ public sealed class FeetNode : ProceduralNode
         }
 
         RigFeet feet = rigging.Feet;
-        ReadOnlySpan<JointTransform> rest = context.Body.Skeleton.ModelRestPose;
         Span<float> memory = context.Memory;
+        float off = Fade(memory[OffSlot], state.Off, context.DeltaTime);
+        memory[OffSlot] = off;
+        if (off >= 1)
+        {
+            memory[StartedSlot] = 0;
+            state.HasFeet = false;
+            return;
+        }
+
+        weight *= 1 - off;
+        ReadOnlySpan<JointTransform> rest = context.Body.Skeleton.ModelRestPose;
         float metre = inputs.UnitsPerMetre;
         bool started = memory[StartedSlot] > 0.5f;
         float share = 1;
@@ -135,9 +155,14 @@ public sealed class FeetNode : ProceduralNode
         for (int foot = 0; foot < count; foot++)
         {
             RigLimb leg = feet.GetLeg(foot);
-            LimbReach.Reach(model, leg, goals[foot], Quaternion.Identity, false, weight, rest);
+            Vector3 apart = goals[foot] - model.GetPosition(leg.End);
+            if (apart.LengthSquared() > Still * metre * metre)
+            {
+                LimbReach.Reach(model, leg, goals[foot], Quaternion.Identity, false, weight, rest);
+            }
+
             GroundHit ground = state.Ground[foot];
-            if (feet.Align && ground.Found)
+            if (feet.Align && ground.Found && ground.Normal.Y < Level)
             {
                 float tilt = weight * Math.Clamp(1 - (lifts[foot] / (AlignHeight * metre)), 0, 1);
                 Quaternion slope = LimbSolver.FromTo(Vector3.UnitY, ground.Normal);
@@ -242,5 +267,23 @@ public sealed class FeetNode : ProceduralNode
         MaxStep = reader.ReadFloat(data, "maxStep", MaxStep);
         LockDrift = reader.ReadFloat(data, "lockDrift", LockDrift);
         AlignHeight = reader.ReadFloat(data, "alignHeight", AlignHeight);
+        FadeSeconds = reader.ReadFloat(data, "fadeSeconds", FadeSeconds);
+    }
+
+    /// <summary>How far off the feet are, 0 on to 1 off, after <paramref name="seconds"/> more toward <paramref name="turningOff"/>.</summary>
+    private float Fade(float off, bool turningOff, float seconds)
+    {
+        float step = 1;
+        if (FadeSeconds > 0)
+        {
+            step = MathF.Abs(seconds) / FadeSeconds;
+        }
+
+        if (turningOff)
+        {
+            return MathF.Min(1, off + step);
+        }
+
+        return MathF.Max(0, off - step);
     }
 }

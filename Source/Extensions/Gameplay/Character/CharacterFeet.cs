@@ -28,6 +28,12 @@ public sealed class CharacterFeet : IAnimationData
     /// </summary>
     public float Floor;
 
+    /// <summary>
+    /// How far from the viewpoint the feet stand on the ground, in metres; past it the character casts no rays and its feet ease out
+    /// to the animation's. 0 keeps them at any distance. A character told to keep its feet (the protagonist) keeps them anyway.
+    /// </summary>
+    public float Distance;
+
     /// <summary>Fills the fields the data names, keeping the defaults of those it leaves out.</summary>
     public void Read(JsonElement data, AnimationReader reader)
     {
@@ -39,5 +45,6 @@ public sealed class CharacterFeet : IAnimationData
         Align = reader.ReadBool(data, "align", Align);
         Pelvis = reader.ReadBool(data, "pelvis", Pelvis);
         Floor = reader.ReadFloat(data, "floor", Floor);
+        Distance = reader.ReadFloat(data, "distance", Distance);
     }
 }
