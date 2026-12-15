@@ -6,7 +6,6 @@ using AwesomeAssertions;
 using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Managers.Graphics.Rendering;
 using Straylight.Engine.Managers.Graphics.Scene;
-using Straylight.Engine.Managers.Graphics.Tests.Meshes;
 
 namespace Straylight.Engine.Managers.Graphics.Tests.Rendering;
 

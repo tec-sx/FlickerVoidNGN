@@ -7,7 +7,6 @@ using Straylight.Engine.Managers.Graphics.Devices;
 using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Managers.Graphics.Rendering;
 using Straylight.Engine.Managers.Graphics.Scene;
-using Straylight.Engine.Managers.Graphics.Tests.Meshes;
 using Straylight.Engine.Managers.Graphics.Textures;
 using Straylight.Engine.Services.Resources;
 using Straylight.Engine.Services.SLMath;

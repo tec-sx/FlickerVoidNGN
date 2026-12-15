@@ -1,17 +1,23 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
 using System.Text;
 
-namespace Straylight.Engine.Managers.Graphics.Tests.Meshes;
+namespace Straylight.Engine.Managers.Graphics.Meshes;
 
-/// <summary>Writes model files as the content build bakes them (version 4), for the mesh table to read.</summary>
-internal sealed class ModelFileWriter
+/// <summary>
+/// Writes a model file as the content build bakes it (<c>Name.fvmodel</c>), for models a program or a test makes in code: its
+/// morphs' names, then each part's vertices, indices, skin, morph moves, colour, painting and nodes. A part's normals default to
+/// straight up and its texture coordinates to its positions' x and z.
+/// </summary>
+public sealed class ModelFileWriter
 {
+    /// <summary>The format's version written; an older one is for tests of what the table does with stale files.</summary>
+    public int Version = ModelFile.Version;
+
     private readonly List<string> _morphs = new List<string>();
     private readonly List<Part> _parts = new List<Part>();
-
-    public int Version { get; set; } = 4;
 
     public ModelFileWriter Morph(string name)
     {
@@ -19,7 +25,7 @@ internal sealed class ModelFileWriter
         return this;
     }
 
-    /// <summary>A part: positions, normals pointing up and texture coordinates from the position's x and z, under the nodes named, innermost first.</summary>
+    /// <summary>A part of these positions and indices, under the nodes named, innermost first; fill the rest of it on the part returned.</summary>
     public Part Add(Vector3[] positions, uint[] indices, params string[] nodes)
     {
         Part part = new Part();
@@ -32,9 +38,15 @@ internal sealed class ModelFileWriter
 
     public byte[] Write()
     {
-        MemoryStream stream = new MemoryStream();
-        BinaryWriter writer = new BinaryWriter(stream, Encoding.UTF8);
-        writer.Write(0x444D5646u);
+        using MemoryStream stream = new MemoryStream();
+        Write(stream);
+        return stream.ToArray();
+    }
+
+    public void Write(Stream stream)
+    {
+        using BinaryWriter writer = new BinaryWriter(stream, Encoding.UTF8, true);
+        writer.Write(ModelFile.Magic);
         writer.Write(Version);
         writer.Write(_morphs.Count);
         for (int index = 0; index < _morphs.Count; index++)
@@ -49,7 +61,6 @@ internal sealed class ModelFileWriter
         }
 
         writer.Flush();
-        return stream.ToArray();
     }
 
     private static void WritePart(BinaryWriter writer, Part part)
@@ -58,14 +69,26 @@ internal sealed class ModelFileWriter
         for (int vertex = 0; vertex < part.Positions.Length; vertex++)
         {
             Vector3 position = part.Positions[vertex];
+            Vector3 normal = Vector3.UnitY;
+            if (part.Normals != null)
+            {
+                normal = part.Normals[vertex];
+            }
+
+            Vector2 coordinates = new Vector2(position.X, position.Z);
+            if (part.Coordinates != null)
+            {
+                coordinates = part.Coordinates[vertex];
+            }
+
             writer.Write(position.X);
             writer.Write(position.Y);
             writer.Write(position.Z);
-            writer.Write(0f);
-            writer.Write(1f);
-            writer.Write(0f);
-            writer.Write(position.X);
-            writer.Write(position.Z);
+            writer.Write(normal.X);
+            writer.Write(normal.Y);
+            writer.Write(normal.Z);
+            writer.Write(coordinates.X);
+            writer.Write(coordinates.Y);
         }
 
         writer.Write(part.Indices.Length);
@@ -129,11 +152,22 @@ internal sealed class ModelFileWriter
         }
     }
 
+    /// <summary>
+    /// One part: its vertices and triangles, its skin (<see cref="Influences"/> joints and weights a vertex: that many 16-bit joint
+    /// numbers, then that many weights of a byte each), its blend method, its morphs' moves, its colour and its painting (a DDS file).
+    /// </summary>
     public sealed class Part
     {
-        public Vector3[] Positions = new Vector3[0];
-        public uint[] Indices = new uint[0];
-        public string[] Nodes = new string[0];
+        public Vector3[] Positions = Array.Empty<Vector3>();
+        public uint[] Indices = Array.Empty<uint>();
+        public string[] Nodes = Array.Empty<string>();
+
+        /// <summary>One a vertex; null points every normal straight up.</summary>
+        public Vector3[]? Normals;
+
+        /// <summary>One a vertex; null takes each position's x and z.</summary>
+        public Vector2[]? Coordinates;
+
         public Vector4 Color = Vector4.One;
         public byte[]? Texture;
         public int Influences = 4;
@@ -144,6 +178,7 @@ internal sealed class ModelFileWriter
         public List<Delta> Deltas = new List<Delta>();
     }
 
+    /// <summary>A morph's move of one vertex.</summary>
     public struct Delta
     {
         public int Morph;
