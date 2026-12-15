@@ -1,7 +1,5 @@
 using System;
 using System.Numerics;
-using Straylight.Engine.Services.Logging;
-using Straylight.Engine.Services.Resources;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation;
@@ -57,21 +55,40 @@ public sealed class CharacterExtensionTests : IDisposable
     [Fact]
     public void AGameListingTheExtensionLoadsItIntoItsAnimation()
     {
-        MemoryLogOutput output = new(16, 4096);
-        GameOptions options = new();
-        options.Engine.ManualTime = true;
-        options.Engine.Workers = 0;
-        options.Engine.Log.Outputs = new ILogOutput[] { output };
-        options.Engine.Resources.Sources = new IFileSource[] { new MemoryFileSource("content") };
-        options.Presentation = false;
         CharacterExtension extension = new();
-        options.Modules = new GameModule[] { extension };
 
-        using Game game = Game.Create(options);
+        using Game game = Game.Create(CharacterExtensionTestsBuilder.CreateOptions(extension));
 
         game.Modules.Get<CharacterExtension>().Should().BeSameAs(extension);
         extension.Name.Should().Be("Character");
         game.Animation.Types.FindTrait(CharacterTrait.TraitName).Should().BeSameAs(extension.Trait);
+    }
+
+    [Fact]
+    public void AnExtensionBuildingOnItFindsItListedBeforeIt()
+    {
+        CharacterExtension extension = new();
+        BuildsOnCharacter kind = new();
+
+        using Game game = Game.Create(CharacterExtensionTestsBuilder.CreateOptions(extension, kind));
+
+        kind.Found.Should().BeSameAs(extension);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnExtensionBuildingOnItIsRefusedWhenItIsNotListedBeforeIt(bool listedAfter)
+    {
+        GameModule[] modules = [new BuildsOnCharacter()];
+        if (listedAfter)
+        {
+            modules = [new BuildsOnCharacter(), new CharacterExtension()];
+        }
+
+        Action create = () => Game.Create(CharacterExtensionTestsBuilder.CreateOptions(modules)).Dispose();
+
+        create.Should().Throw<InvalidOperationException>().WithMessage("The Kind extension builds on the Character extension: list Character before Kind.");
     }
 
     [Fact]
@@ -226,5 +243,18 @@ public sealed class CharacterExtensionTests : IDisposable
         _builder.Frame(0.1f);
 
         _builder.Feet(hero)!.Ground[FeetState.Left].Found.Should().BeFalse("the ground is left as the game sets it");
+    }
+
+    /// <summary>An extension that builds on Character, as Biped, Quadruped and Volant do.</summary>
+    private sealed class BuildsOnCharacter : GameModule
+    {
+        public CharacterExtension? Found;
+
+        public override string Name => "Kind";
+
+        public override void Load(Game game)
+        {
+            Found = CharacterExtension.Require(game, Name);
+        }
     }
 }

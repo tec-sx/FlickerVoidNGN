@@ -1,8 +1,0 @@
-// The Framework's default flier, a bird on two legs: a box on each main bone of the Volant skeleton, its front legs bare,
-// in one part painted from a palette.
-{
-  "skeleton": "Engine/Animation/Volant.slskeleton",
-  "parts": {
-    "Body": { "kind": "skin", "mesh": "Engine/Animation/Characters/Volant.glb" }
-  }
-}

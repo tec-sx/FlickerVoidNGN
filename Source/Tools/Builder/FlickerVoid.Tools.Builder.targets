@@ -3,7 +3,8 @@
     Builds content for a game: each FlickerVoidContent item is a source folder, built by the engine's builder into
     obj/Content/<OutputFolder> and copied to the output and publish folders under Content/<OutputFolder>.
     Example: <FlickerVoidContent Include="Content" />, or <FlickerVoidContent Include="../Shared" OutputFolder="Shared" />.
-    The shaders and content of the engine modules the project references are added as Content/Engine/<module>.
+    The shaders and content of the engine modules the project references are added as Content/Engine/<module>, and the content of
+    the Framework extensions it references as Content/Extensions/<name>.
     The output folder also gets the build caches and a manifest (.content-build) naming the builder and the source folders,
     so the running game keeps them built (ContentBuildProcess); publish folders get neither.
   -->
@@ -25,8 +26,10 @@
     <!-- The Straylight Engine's graphics content goes to the same folder as the old renderer's, so content naming Engine/Rendering
          keeps its paths; a program references one engine or the other. -->
     <FlickerVoidEngineContent Include="$(MSBuildThisFileDirectory)../../Engine/Managers/Graphics/Content" Assembly="Straylight.Engine.Managers.Graphics" OutputFolder="Engine/Rendering" />
-    <!-- The Framework's animation content (skeletons and the default characters) goes to the old animation's folder likewise. -->
-    <FlickerVoidEngineContent Include="$(MSBuildThisFileDirectory)../../Framework/Gameplay/Animation/Content" Assembly="Straylight.Framework.Gameplay.Animation" OutputFolder="Engine/Animation" />
+    <!-- The Framework extensions' content goes to Extensions/<Name>, for a program that references the extension. -->
+    <FlickerVoidEngineContent Include="$(MSBuildThisFileDirectory)../../Extensions/Gameplay/Biped/Content" Assembly="Straylight.Extensions.Gameplay.Biped" OutputFolder="Extensions/Biped" />
+    <FlickerVoidEngineContent Include="$(MSBuildThisFileDirectory)../../Extensions/Gameplay/Quadruped/Content" Assembly="Straylight.Extensions.Gameplay.Quadruped" OutputFolder="Extensions/Quadruped" />
+    <FlickerVoidEngineContent Include="$(MSBuildThisFileDirectory)../../Extensions/Gameplay/Volant/Content" Assembly="Straylight.Extensions.Gameplay.Volant" OutputFolder="Extensions/Volant" />
   </ItemGroup>
 
   <Target Name="BuildFlickerVoidContent" AfterTargets="ResolveReferences">

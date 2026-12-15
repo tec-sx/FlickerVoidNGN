@@ -1,4 +1,4 @@
-// The engine's four-legged skeleton for prototype characters: hips, a spine of three to the chest, a neck and head, hind legs
+// The Quadruped extension's skeleton: hips, a spine of three to the chest, a neck and head, hind legs
 // (thigh, calf, foot, toe), front legs (upperarm, lowerarm, hand, finger) and a tail of up to twelve, in a pose of our own:
 // Y up, facing +Z, +X the character's left, every rotation identity, shoulders 0.6 m high.
 {

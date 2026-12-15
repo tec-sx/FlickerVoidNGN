@@ -1,4 +1,4 @@
-// The engine's flying skeleton for prototype characters: hips, a spine of three to the chest, a neck and head, wings (wing_01
+// The Volant extension's flying skeleton: hips, a spine of three to the chest, a neck and head, wings (wing_01
 // at the shoulder to wing_tip), hind legs (thigh, calf, foot, toe), front legs for four-legged fliers (upperarm, lowerarm, hand,
 // finger) and a tail of up to twelve: Y up, facing +Z, +X the character's left, every rotation identity, wings spread level.
 {

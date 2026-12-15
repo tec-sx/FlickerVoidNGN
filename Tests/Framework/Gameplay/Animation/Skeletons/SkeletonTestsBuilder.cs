@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.IO;
 using System.Numerics;
 using System.Text.Json;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
@@ -61,26 +60,6 @@ public sealed class SkeletonTestsBuilder
     public Skeleton Build()
     {
         return Skeleton.FromFile(_file);
-    }
-
-    /// <summary>The engine's default humanoid, as the content build copies it beside the tests.</summary>
-    public static Skeleton LoadHumanoid()
-    {
-        return Load("Humanoid.slskeleton");
-    }
-
-    /// <summary>The engine's Mixamo skeleton, as the content build copies it beside the tests.</summary>
-    public static Skeleton LoadMixamo()
-    {
-        return Load("Mixamo.slskeleton");
-    }
-
-    private static Skeleton Load(string name)
-    {
-        string path = Path.Combine(AppContext.BaseDirectory, "Content", "Engine", "Animation", name);
-        using FileStream stream = File.OpenRead(path);
-        SkeletonFile file = SkeletonFile.Read(stream, path);
-        return Skeleton.FromFile(file);
     }
 
     private SkeletonFileMask GetMask(string mask)

@@ -1,3 +1,4 @@
+using System;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation;
@@ -43,6 +44,21 @@ public sealed class CharacterExtension : GameModule
         {
             return _stances;
         }
+    }
+
+    /// <summary>
+    /// The game's Character extension, for an extension named <paramref name="by"/> that builds on it as it loads; throws when the
+    /// game does not list Character before it.
+    /// </summary>
+    public static CharacterExtension Require(Game game, string by)
+    {
+        CharacterExtension? character;
+        if (!game.Modules.TryGet(out character) || character is null || character.Trait is null)
+        {
+            throw new InvalidOperationException("The " + by + " extension builds on the Character extension: list Character before " + by + ".");
+        }
+
+        return character;
     }
 
     public override void Load(Game game)

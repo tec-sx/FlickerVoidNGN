@@ -1,7 +1,0 @@
-// The Framework's default person: a box on each main bone of the Humanoid skeleton, in one part painted from a palette.
-{
-  "skeleton": "Engine/Animation/Humanoid.slskeleton",
-  "parts": {
-    "Body": { "kind": "skin", "mesh": "Engine/Animation/Characters/Humanoid.glb" }
-  }
-}

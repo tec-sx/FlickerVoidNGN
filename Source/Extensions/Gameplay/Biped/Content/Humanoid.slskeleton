@@ -1,4 +1,4 @@
-// The engine's default humanoid: the UE5 Mannequin's joint names and parenting (no Epic mesh or pose), with weight leaves
+// The Biped extension's humanoid skeleton: the UE5 Mannequin's joint names and parenting (no Epic mesh or pose), with weight leaves
 // under the IK joints, in an A-pose of our own proportions: Y up, facing +Z, +X the character's left, every rotation identity.
 {
   "joints": [

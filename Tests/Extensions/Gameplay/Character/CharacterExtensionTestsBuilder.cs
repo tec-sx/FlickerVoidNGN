@@ -1,5 +1,8 @@
 using System;
 using System.Numerics;
+using Straylight.Engine.Services.Logging;
+using Straylight.Engine.Services.Resources;
+using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation;
 using Straylight.Framework.Gameplay.Animation.Animators;
@@ -64,6 +67,19 @@ internal sealed class CharacterExtensionTestsBuilder : IDisposable
     {
         _physics = false;
         return this;
+    }
+
+    /// <summary>Options for a game with no presentation, reading files from an empty folder in memory, listing <paramref name="modules"/>.</summary>
+    public static GameOptions CreateOptions(params GameModule[] modules)
+    {
+        GameOptions options = new();
+        options.Engine.ManualTime = true;
+        options.Engine.Workers = 0;
+        options.Engine.Log.Outputs = new ILogOutput[] { new MemoryLogOutput(16, 4096) };
+        options.Engine.Resources.Sources = new IFileSource[] { new MemoryFileSource("content") };
+        options.Presentation = false;
+        options.Modules = modules;
+        return options;
     }
 
     public AnimationManager Build()

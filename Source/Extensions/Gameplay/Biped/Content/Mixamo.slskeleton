@@ -1,7 +1,7 @@
-// Mixamo's standard skeleton: its joint names and parenting, without the mixamorig: namespace the importer takes off, in a
-// T-pose of our own proportions: Y up, facing +Z, +X the character's left, every rotation identity. The fourth finger joints,
-// HeadTop_End and the Toe_End joints are leaves Mixamo weights nothing to; a rig of Mixamo's fewer joints (no fingers) binds to
-// it as well.
+// Mixamo's standard skeleton, which the Biped extension brings for Mixamo's characters and clips: its joint names and
+// parenting, without the mixamorig: namespace the importer takes off, in a T-pose of our own proportions: Y up, facing +Z,
+// +X the character's left, every rotation identity. The fourth finger joints, HeadTop_End and the Toe_End joints are leaves
+// Mixamo weights nothing to; a rig of Mixamo's fewer joints (no fingers) binds to it as well.
 {
   "joints": [
     {"name": "Hips", "translation": [0.0, 1.0, 0.0]},
