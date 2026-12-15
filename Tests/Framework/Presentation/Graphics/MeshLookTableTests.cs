@@ -241,7 +241,7 @@ public sealed class MeshLookTableTests : IDisposable
     }
 
     [Fact]
-    public void CopiesItsAnimatorsPoseIntoItsLayersSkins()
+    public void LendsItsAnimatorsPoseToItsLayersSkins()
     {
         Game game = _builder.Build();
         Entity arm = _builder.AddEntity(Vector3.Zero);
@@ -254,15 +254,17 @@ public sealed class MeshLookTableTests : IDisposable
         int pose = scene.Meshes.Pose[0];
         pose.Should().Be(0);
         scene.Skins.Count.Should().Be(1);
-        ReadOnlySpan<Vector4> joints = scene.Skins.GetJoints(pose);
+        scene.Skins.IsLent(pose).Should().BeTrue("the skins read the animator's own joints, never a copy");
+        ReadOnlySpan<Vector4> joints = scene.Skins.ReadJoints(pose);
         ReadOnlySpan<Vector4> posed = game.Animation.Animators.GetPose(arm);
         joints.Length.Should().Be(4);
         joints.SequenceEqual(posed).Should().BeTrue();
         scene.Skins.Changed[pose].Should().BeTrue();
+        game.Graphics.Statistics.PosesChanged.Should().Be(1);
     }
 
     [Fact]
-    public void CopiesAPoseOnlyWhenItChanged()
+    public void TellsTheSkinsAPoseChangedOnlyWhenItDid()
     {
         Game game = _builder.Build();
         Entity arm = _builder.AddEntity(Vector3.Zero);
@@ -275,9 +277,9 @@ public sealed class MeshLookTableTests : IDisposable
 
         RenderScene scene = game.Graphics.GetScene(RenderLayers.World);
         game.Graphics.Statistics.Poses.Should().Be(1);
-        game.Graphics.Statistics.PosesCopied.Should().Be(0);
+        game.Graphics.Statistics.PosesChanged.Should().Be(0);
         scene.Skins.Changed[0].Should().BeFalse();
-        scene.Skins.GetJoints(0).SequenceEqual(game.Animation.Animators.GetPose(arm)).Should().BeTrue();
+        scene.Skins.ReadJoints(0).SequenceEqual(game.Animation.Animators.GetPose(arm)).Should().BeTrue();
     }
 
     [Fact]

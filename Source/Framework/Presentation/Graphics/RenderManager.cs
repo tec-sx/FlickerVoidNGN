@@ -174,7 +174,7 @@ public sealed class RenderManager : IDisposable
         Volumes.WriteCutaway();
         Meshes.TrimMaterials();
         Batches.TrimMaterials();
-        Statistics.PosesCopied = Meshes.WritePoses(_animation.Animators, _stamp);
+        Statistics.PosesChanged = Meshes.WritePoses(_animation.Animators, _stamp);
         Statistics.Poses = CountPoses();
         Statistics.MovedRows = moved;
         Statistics.Looks = Meshes.Count;

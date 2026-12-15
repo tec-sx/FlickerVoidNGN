@@ -11,11 +11,11 @@ public struct GraphicsStatistics
     /// <summary>Rows whose entity moved, written into their scenes.</summary>
     public int MovedRows;
 
-    /// <summary>Poses reserved in the skins, one a drawn animated look.</summary>
+    /// <summary>Poses lent to the skins, one a drawn animated look.</summary>
     public int Poses;
 
-    /// <summary>Poses whose joints were copied, as they changed or moved in the skins.</summary>
-    public int PosesCopied;
+    /// <summary>The poses that changed since the frame before, which the renderer skins again.</summary>
+    public int PosesChanged;
 
     /// <summary>Views drawn.</summary>
     public int Views;

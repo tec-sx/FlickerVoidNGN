@@ -117,19 +117,25 @@ public sealed class InstanceBatchTable
     public void Update(BatchHandle batch, ReadOnlySpan<Instance> copies)
     {
         int slot = SlotOf(batch);
+        _copyCount[slot] = copies.Length;
+        Hold(slot, copies.Length);
         if (_entity[slot].IsNone)
         {
-            Hold(slot, copies.Length);
             copies.CopyTo(_copies[slot]);
         }
         else
         {
-            _local[slot] = copies.ToArray();
-            Hold(slot, copies.Length);
+            Instance[]? local = _local[slot];
+            if (local is null || local.Length < copies.Length)
+            {
+                local = new Instance[copies.Length];
+                _local[slot] = local;
+            }
+
+            copies.CopyTo(local);
             Place(slot);
         }
 
-        _copyCount[slot] = copies.Length;
         Publish(slot);
     }
 
@@ -216,7 +222,7 @@ public sealed class InstanceBatchTable
         Instance[]? local = _local[slot];
         if (local is not null)
         {
-            return local;
+            return new ReadOnlySpan<Instance>(local, 0, _copyCount[slot]);
         }
 
         return new ReadOnlySpan<Instance>(_copies[slot], 0, _copyCount[slot]);
@@ -367,7 +373,8 @@ public sealed class InstanceBatchTable
         Vector3 across = Vector3.TransformNormal(Vector3.UnitX, world);
         float yaw = MathF.Atan2(-across.Z, across.X);
         Instance[] placed = _copies[slot];
-        for (int i = 0; i < local.Length; i++)
+        int count = _copyCount[slot];
+        for (int i = 0; i < count; i++)
         {
             Instance copy = local[i];
             Vector3 position = Vector3.Transform(copy.Position, world);

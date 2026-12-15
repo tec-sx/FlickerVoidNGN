@@ -234,6 +234,33 @@ public sealed class AnimatorTable
         return character.Joints;
     }
 
+    /// <summary>
+    /// The skin of the animator in that row of <see cref="Entities"/>, in one look-up; false while it has no character or has not
+    /// been posed.
+    /// </summary>
+    public bool GetSkin(int row, out AnimatorSkin skin)
+    {
+        skin = new AnimatorSkin();
+        AnimatedCharacter? character = _characters[row];
+        if (character is null || character.PoseVersion == 0)
+        {
+            skin.Morphs = Array.Empty<float>();
+            return false;
+        }
+
+        skin.Joints = character.Joints;
+        skin.JointCount = character.Joints.Length / 2;
+        if (character.Scaled)
+        {
+            skin.Scales = character.Scales;
+        }
+
+        skin.Morphs = character.Morphs;
+        skin.Version = character.PoseVersion;
+        skin.Bounds = character.Bounds;
+        return true;
+    }
+
     /// <summary>Each rig joint's skin scale, as last posed; ones while nothing scales.</summary>
     public ReadOnlySpan<Vector4> GetScales(Entity entity)
     {

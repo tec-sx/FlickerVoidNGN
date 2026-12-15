@@ -50,8 +50,6 @@ public sealed class MeshLookTable
     private int[] _posedStamp;
     private int[] _poseVersion;
     private int[] _poseCount;
-    private int[] _poseStart;
-    private int[] _scaleStart;
     private Entity[] _posed = new Entity[64];
     private int[] _posedPose = new int[64];
     private byte[] _posedLayer = new byte[64];
@@ -83,8 +81,6 @@ public sealed class MeshLookTable
         _posedStamp = new int[capacity];
         _poseVersion = new int[capacity];
         _poseCount = new int[capacity];
-        _poseStart = new int[capacity];
-        _scaleStart = new int[capacity];
     }
 
     public int Count
@@ -404,9 +400,9 @@ public sealed class MeshLookTable
     }
 
     /// <summary>
-    /// The frame's poses: every layer's skins begun, then a pose reserved for each animated look drawn with a skinned mesh, its
-    /// joints copied only when they changed or moved in the skins, and its ball made from its pose's box when either it or the
-    /// entity moved. Looks waiting for their animator's model take it here. Returns how many poses were copied.
+    /// The frame's poses: every layer's skins begun, then each animated look drawn with a skinned mesh lends its animator's joints to
+    /// its layer's skins, which read them where they are, its ball made from its pose's box when either it or the entity moved.
+    /// Looks waiting for their animator's model take it here. Returns how many poses changed since the frame before.
     /// </summary>
     internal int WritePoses(AnimatorTable animators, int stamp)
     {
@@ -420,7 +416,7 @@ public sealed class MeshLookTable
         }
 
         SwapPosed();
-        int copied = 0;
+        int changed = 0;
         ReadOnlySpan<Entity> animated = animators.Entities;
         for (int i = 0; i < animated.Length; i++)
         {
@@ -449,20 +445,20 @@ public sealed class MeshLookTable
                 continue;
             }
 
-            ReadOnlySpan<Vector4> joints = animators.GetPose(entity);
-            if (joints.Length == 0)
+            AnimatorSkin skin;
+            if (!animators.GetSkin(i, out skin))
             {
                 continue;
             }
 
-            if (Pose(row, entity, joints, animators, stamp))
+            if (Pose(row, entity, in skin, stamp))
             {
-                copied++;
+                changed++;
             }
         }
 
         ClearUnposed(stamp);
-        return copied;
+        return changed;
     }
 
     /// <summary>Tells each animator with a skinned look whether a view drew it this frame.</summary>
@@ -509,8 +505,6 @@ public sealed class MeshLookTable
         _posedStamp[row] = 0;
         _poseVersion[row] = -1;
         _poseCount[row] = 0;
-        _poseStart[row] = -1;
-        _scaleStart[row] = -1;
         return row;
     }
 
@@ -527,7 +521,7 @@ public sealed class MeshLookTable
         rows.Outline[sceneRow] = OutlineOf(entity);
         _sceneRow[row] = sceneRow;
         _owners.Set(layer, sceneRow, row);
-        _poseStart[row] = -1;
+        _poseVersion[row] = -1;
         PlaceMaterials(row, rows, sceneRow);
     }
 
@@ -580,8 +574,6 @@ public sealed class MeshLookTable
         _posedStamp[to] = _posedStamp[from];
         _poseVersion[to] = _poseVersion[from];
         _poseCount[to] = _poseCount[from];
-        _poseStart[to] = _poseStart[from];
-        _scaleStart[to] = _scaleStart[from];
     }
 
     private void SetMeshAt(int row, Mesh mesh)
@@ -592,7 +584,7 @@ public sealed class MeshLookTable
         int sceneRow = _sceneRow[row];
         rows.Mesh[sceneRow] = Shown(row);
         rows.Pose[sceneRow] = -1;
-        _poseStart[row] = -1;
+        _poseVersion[row] = -1;
         ref readonly Matrix4x4 world = ref _transforms.GetWorld(entity);
         WriteBounds(rows, sceneRow, mesh.Sphere, in world);
         if (rows.MaterialCount[sceneRow] != PartsOf(row))
@@ -623,34 +615,18 @@ public sealed class MeshLookTable
         }
     }
 
-    // A pose for the row in its layer's skins; true when its joints were copied.
-    private bool Pose(int row, Entity entity, ReadOnlySpan<Vector4> joints, AnimatorTable animators, int stamp)
+    // A pose for the row in its layer's skins, lent the animator's arrays; true when it changed since the frame before.
+    private bool Pose(int row, Entity entity, in AnimatorSkin skin, int stamp)
     {
-        int layer = _layer[row];
-        SkinPalette skins = _scenes.Find(layer)!.Skins;
-        MeshInstances rows = _scenes.Find(layer)!.Meshes;
+        RenderScene scene = _scenes.Find(_layer[row])!;
+        SkinPalette skins = scene.Skins;
+        MeshInstances rows = scene.Meshes;
         int sceneRow = _sceneRow[row];
-        int count = joints.Length / 2;
-        int version = animators.GetPoseVersion(entity);
-        bool scaled = animators.IsScaled(entity);
-        ReadOnlySpan<float> morphs = animators.GetMorphWeights(entity);
-        bool changed = version != _poseVersion[row] || count != _poseCount[row];
-        int pose = skins.Reserve(count, scaled, changed, morphs.Length);
-        int start = skins.JointStart[pose];
-        int scaleStart = skins.ScaleStart[pose];
-        bool copy = changed || start != _poseStart[row] || scaleStart != _scaleStart[row];
-        if (copy)
-        {
-            Span<Vector4> into = skins.GetJoints(pose);
-            joints.CopyTo(into);
-            if (scaled)
-            {
-                Span<Vector4> scales = skins.GetScales(pose);
-                animators.GetScales(entity).CopyTo(scales);
-            }
-        }
+        bool changed = skin.Version != _poseVersion[row] || skin.JointCount != _poseCount[row];
+        float[] morphs = skin.Morphs;
+        int pose = skins.Lend(skin.Joints!, skin.JointCount, skin.Scales, changed, morphs.Length);
 
-        // Reserving clears a pose's morph weights, so they are copied every frame.
+        // Lending clears a pose's morph weights, so they are copied every frame.
         if (morphs.Length > 0)
         {
             Span<float> weights = skins.GetMorphs(pose);
@@ -658,24 +634,18 @@ public sealed class MeshLookTable
         }
 
         rows.Pose[sceneRow] = pose;
-        if (changed || _movedStamp[row] == stamp)
+        if ((changed || _movedStamp[row] == stamp) && !skin.Bounds.IsEmpty)
         {
-            Bounds box = animators.GetBounds(entity);
-            if (!box.IsEmpty)
-            {
-                BoundingSphere local = BoundingSphere.FromBounds(in box);
-                ref readonly Matrix4x4 world = ref _transforms.GetWorld(entity);
-                WriteBounds(rows, sceneRow, local, in world);
-            }
+            BoundingSphere local = BoundingSphere.FromBounds(in skin.Bounds);
+            ref readonly Matrix4x4 world = ref _transforms.GetWorld(entity);
+            WriteBounds(rows, sceneRow, local, in world);
         }
 
-        _poseVersion[row] = version;
-        _poseCount[row] = count;
-        _poseStart[row] = start;
-        _scaleStart[row] = scaleStart;
+        _poseVersion[row] = skin.Version;
+        _poseCount[row] = skin.JointCount;
         _posedStamp[row] = stamp;
         AddPosed(entity, row, pose);
-        return copy;
+        return changed;
     }
 
     // Rows posed last frame and not this one draw in their bind pose again.
@@ -690,7 +660,6 @@ public sealed class MeshLookTable
             }
 
             SceneOf(row).Meshes.Pose[_sceneRow[row]] = -1;
-            _poseStart[row] = -1;
             _poseVersion[row] = -1;
         }
     }
@@ -843,7 +812,5 @@ public sealed class MeshLookTable
         Array.Resize(ref _posedStamp, capacity);
         Array.Resize(ref _poseVersion, capacity);
         Array.Resize(ref _poseCount, capacity);
-        Array.Resize(ref _poseStart, capacity);
-        Array.Resize(ref _scaleStart, capacity);
     }
 }

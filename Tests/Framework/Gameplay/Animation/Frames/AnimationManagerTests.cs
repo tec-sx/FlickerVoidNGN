@@ -65,6 +65,27 @@ public sealed class AnimationManagerTests : IDisposable
     }
 
     [Fact]
+    public void ReadsAnAnimatorsSkinInOneLookUp()
+    {
+        _builder.Build();
+        _builder.Character(Plays(Slider, "Slider.glb#Slide"));
+        Entity character = _builder.Character(Plays(Slider, "Slider.glb#Slide"));
+        _builder.Frame(0.2f);
+        AnimatorTable animators = _builder.Animation.Animators;
+        int row = animators.Entities.IndexOf(character);
+
+        AnimatorSkin skin;
+        bool posed = animators.GetSkin(row, out skin);
+
+        posed.Should().BeTrue();
+        skin.Joints!.AsSpan(0, skin.JointCount * 2).SequenceEqual(animators.GetPose(character)).Should().BeTrue();
+        skin.Version.Should().Be(animators.GetPoseVersion(character));
+        skin.Bounds.Should().Be(animators.GetBounds(character));
+        skin.Scales.Should().BeNull("nothing it plays scales a joint");
+        skin.Morphs.Length.Should().Be(animators.GetMorphWeights(character).Length);
+    }
+
+    [Fact]
     public void CountsTheCharactersItAnimatedAndThoseWhosePoseChanged()
     {
         AnimationManager animation = _builder.Build();

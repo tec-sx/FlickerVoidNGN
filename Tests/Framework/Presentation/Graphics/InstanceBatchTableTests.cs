@@ -102,4 +102,28 @@ public sealed class InstanceBatchTableTests : IDisposable
         batches.Has(patch).Should().BeFalse();
         rows.Count.Should().Be(0);
     }
+
+    [Fact]
+    public void AnEntitysBatchTakesNewCopiesInPlaceWithoutAllocating()
+    {
+        Game game = _builder.Build();
+        Mesh tuft = _builder.MakeBox("Tuft", new Vector3(0.2f), 1);
+        Entity patch = _builder.AddEntity(new Vector3(10, 0, 0));
+        Instance[] three = new Instance[] { new Instance(Vector3.Zero, 0, 1, 0, 0), new Instance(Vector3.UnitX, 0, 1, 0, 0), new Instance(Vector3.UnitZ, 0, 1, 0, 0) };
+        Instance[] two = new Instance[] { new Instance(new Vector3(2, 0, 0), 0, 1, 0, 0), new Instance(new Vector3(3, 0, 0), 0, 1, 0, 0) };
+        InstanceBatchTable batches = game.Graphics!.Batches;
+        BatchHandle batch = batches.AddTo(patch, tuft, ReadOnlySpan<Material>.Empty, three, 1, 1);
+        batches.Update(batch, two);
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        batches.Update(batch, two);
+        long after = GC.GetAllocatedBytesForCurrentThread();
+
+        after.Should().Be(before);
+        batches.GetCopies(batch).Length.Should().Be(2);
+        batches.GetCopies(batch)[1].Position.Should().Be(new Vector3(3, 0, 0), "an entity's batch keeps its copies as given");
+        InstanceBatches rows = game.Graphics.GetScene(RenderLayers.World).InstanceBatches;
+        rows.CopyCount[0].Should().Be(2);
+        rows.GetCopies(0)[1].Position.Should().Be(new Vector3(13, 0, 0));
+    }
 }
