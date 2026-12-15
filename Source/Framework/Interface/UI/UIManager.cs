@@ -1,10 +1,13 @@
 using System;
 using System.Numerics;
+using Straylight.Engine.Managers.Graphics;
+using Straylight.Engine.Managers.Graphics.Textures;
 using Straylight.Engine.Managers.Input;
 using Straylight.Engine.Services.Configuration;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Time;
 using Straylight.Framework.Interface.Input;
+using Straylight.Framework.Interface.UI.Drawing;
 using Straylight.Framework.Interface.UI.Layers;
 using Straylight.Framework.Interface.UI.Views;
 using Straylight.Framework.Presentation.Graphics;
@@ -36,12 +39,15 @@ public sealed class UIManager : IDisposable
     private readonly InputManager _input;
     private readonly ConfigVariable _size;
     private readonly UIScreen _screen;
+    private readonly RenderManager? _render;
+    private readonly UIPass? _pass;
     private readonly LogCategory _log;
     private bool _toldOver;
     private bool _toldCaptures;
     private bool _disposed;
 
-    public UIManager(RenderManager? render, ActionManager actions, InputManager input, TextManager texts, ConfigurationManager configuration, LogCategory log)
+    /// <summary>With a render manager and the Engine's graphics the views are drawn over the main view; without, they run unseen, as in tests and on a server.</summary>
+    public UIManager(RenderManager? render, GraphicsManager? graphics, ActionManager actions, InputManager input, TextManager texts, ConfigurationManager configuration, LogCategory log)
     {
         _actions = actions;
         _input = input;
@@ -59,6 +65,12 @@ public sealed class UIManager : IDisposable
         _screen = new UIScreen(actions.Pointer.ScreenWidth, actions.Pointer.ScreenHeight);
         Layers = new LayerStack(_screen.Root);
         UpdateScale();
+        if (render is not null && graphics is not null)
+        {
+            _render = render;
+            _pass = new UIPass(graphics.Device, graphics.Shaders, render.MainView.Renderer.ColorFormat, _screen);
+            render.AddOverlay(_pass);
+        }
     }
 
     /// <summary>Pixels a unit of the layout: the screen against the layout size, times the player's size.</summary>
@@ -141,7 +153,36 @@ public sealed class UIManager : IDisposable
         UpdateScale();
         _screen.Update(seconds);
         Statistics.Layers = Layers.Count;
+        if (_pass is not null)
+        {
+            Statistics.Redrawn = _pass.Redrawn;
+            Statistics.Drawn = _pass.Drawn;
+        }
+
         Statistics.UpdateMilliseconds = TimeManager.GetMilliseconds(start, TimeManager.GetTimestamp());
+    }
+
+    /// <summary>Whether the views are drawn: there is a main view to lay them over.</summary>
+    public bool IsDrawn
+    {
+        get
+        {
+            return _pass is not null;
+        }
+    }
+
+    /// <summary>The interface's last drawing on the GPU, or null before the first or when it isn't drawn.</summary>
+    internal GpuTexture? Drawing
+    {
+        get
+        {
+            if (_pass is null)
+            {
+                return null;
+            }
+
+            return _pass.Texture;
+        }
     }
 
     /// <summary>Whether a view that takes hits is at the pixel, from the screen's top left.</summary>
@@ -166,6 +207,12 @@ public sealed class UIManager : IDisposable
         }
 
         _disposed = true;
+        if (_pass is not null)
+        {
+            _render!.RemoveOverlay(_pass);
+            _pass.Dispose();
+        }
+
         _screen.Dispose();
         Views.RemoveSources();
     }

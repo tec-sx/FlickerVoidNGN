@@ -53,6 +53,15 @@ internal sealed class UIScreen : IDisposable
         }
     }
 
+    /// <summary>Whether any layer lies over the screen.</summary>
+    public bool HasLayers
+    {
+        get
+        {
+            return Root.Children.Count > 0;
+        }
+    }
+
     /// <summary>Pixels a unit of the layout.</summary>
     public float Scale
     {

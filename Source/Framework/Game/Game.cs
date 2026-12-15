@@ -173,7 +173,7 @@ public sealed class Game : IDisposable
                     Input.LoadMap(options.InputMap);
                 }
 
-                UI = new UIManager(Graphics, Input, Engine.Input, Texts, Engine.Configuration, Engine.Log.Category("UI"));
+                UI = new UIManager(Graphics, Engine.Graphics, Input, Engine.Input, Texts, Engine.Configuration, Engine.Log.Category("UI"));
             }
 
             Saves = new SaveManager(ChooseSavesFolder(options, out _savesFolder), Tags, Engine.Log.Category("Saves"));
