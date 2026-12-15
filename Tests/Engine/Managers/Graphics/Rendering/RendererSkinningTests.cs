@@ -53,6 +53,25 @@ public sealed class RendererSkinningTests : IDisposable
     }
 
     [Fact]
+    public void PosesASkinnedMeshByJointsLentToThePalette()
+    {
+        _builder.Build();
+        int row = PlaceSkinnedFloor(1, Vector3.Zero, 1, 1);
+        Vector4[] owned = new Vector4[2];
+        owned[0] = new Vector4(0, 0, 0, 1);
+        owned[1] = new Vector4(0.5f, 0, 0, 0);
+        SkinPalette skins = _builder.Scene.Skins;
+        skins.Begin();
+        skins.Reserve(1, false, true, 0);
+        _builder.Scene.Meshes.Pose[row] = skins.Lend(owned, 1, null, true, 0);
+
+        uint[] posed = _builder.Render();
+
+        RedAt(posed, LeftOfMiddle).Should().BeLessThan(10, "the lent joint moved every vertex a unit right");
+        RedAt(posed, BeyondRightEdge).Should().BeGreaterThan(60);
+    }
+
+    [Fact]
     public void DrawsTheBindPoseWhenThePoseLacksAJointTheSkinNames()
     {
         Renderer renderer = _builder.Build();

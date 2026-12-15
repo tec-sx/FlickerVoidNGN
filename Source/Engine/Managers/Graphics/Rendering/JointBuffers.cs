@@ -72,14 +72,21 @@ internal sealed class JointBuffers : IDisposable
         int slot = _uploads % _ring.Length;
         GpuBuffer buffer = Ensure(slot, _jointBytes + _scaleBytes + morphBytes);
         _uploads++;
-        ReadOnlySpan<Vector4> joints = new ReadOnlySpan<Vector4>(palette.Joints, 0, palette.JointTotal * 2);
-        ReadOnlySpan<byte> jointBytes = MemoryMarshal.AsBytes(joints);
-        buffer.Write(jointBytes);
-        if (_scaleBytes > 0)
+        if (palette.LentCount > 0)
         {
-            ReadOnlySpan<Vector4> scales = new ReadOnlySpan<Vector4>(palette.Scales, 0, palette.ScaleTotal);
-            ReadOnlySpan<byte> scaleBytes = MemoryMarshal.AsBytes(scales);
-            buffer.Write(scaleBytes, _jointBytes);
+            WritePoses(palette, buffer);
+        }
+        else
+        {
+            ReadOnlySpan<Vector4> joints = new ReadOnlySpan<Vector4>(palette.Joints, 0, palette.JointTotal * 2);
+            ReadOnlySpan<byte> jointBytes = MemoryMarshal.AsBytes(joints);
+            buffer.Write(jointBytes);
+            if (_scaleBytes > 0)
+            {
+                ReadOnlySpan<Vector4> scales = new ReadOnlySpan<Vector4>(palette.Scales, 0, palette.ScaleTotal);
+                ReadOnlySpan<byte> scaleBytes = MemoryMarshal.AsBytes(scales);
+                buffer.Write(scaleBytes, _jointBytes);
+            }
         }
 
         if (morphBytes > 0)
@@ -90,6 +97,24 @@ internal sealed class JointBuffers : IDisposable
         }
 
         Current = buffer;
+    }
+
+    // Pose by pose, where each one's joints and scales are: its room in the palette or its owner's arrays.
+    private void WritePoses(SkinPalette palette, GpuBuffer buffer)
+    {
+        for (int pose = 0; pose < palette.Count; pose++)
+        {
+            ReadOnlySpan<Vector4> joints = palette.ReadJoints(pose);
+            ReadOnlySpan<byte> jointBytes = MemoryMarshal.AsBytes(joints);
+            buffer.Write(jointBytes, palette.JointStart[pose] * JointSize);
+            int scaleStart = palette.ScaleStart[pose];
+            if (scaleStart != SkinPalette.None)
+            {
+                ReadOnlySpan<Vector4> scales = palette.ReadScales(pose);
+                ReadOnlySpan<byte> scaleBytes = MemoryMarshal.AsBytes(scales);
+                buffer.Write(scaleBytes, _jointBytes + (scaleStart * ScaleSize));
+            }
+        }
     }
 
     /// <summary>Where the pose's joints start in <see cref="Current"/>, in bytes.</summary>

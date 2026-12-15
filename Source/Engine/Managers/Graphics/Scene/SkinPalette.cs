@@ -6,10 +6,11 @@ namespace Straylight.Engine.Managers.Graphics.Scene;
 /// <summary>
 /// The frame's poses, which move the skinned parts of the meshes whose rows name them (<see cref="MeshInstances.Pose"/>), one row
 /// across the pose arrays. A pose's joints are dual quaternions, two float4s each (the rotation, then half the translation times
-/// it), all poses' joints in one array the renderer uploads once a frame; beside them a float4 scale per joint for a pose whose
+/// it), all poses' joints in one layout the renderer uploads once a frame; beside them a float4 scale per joint for a pose whose
 /// joints scale (x, y, z, unused) and a weight per morph. Whatever animates starts each frame with <see cref="Begin"/>, reserves
-/// every pose on one thread, as a reservation may move the arrays, then may fill the reserved rooms on many. The renderer marks the
-/// poses it drew in view, so the next frame can leave unseen ones still.
+/// every pose on one thread, as a reservation may move the arrays, then may fill the reserved rooms on many; or lends a pose its own
+/// arrays, which the upload reads where they are, so they are never copied into the palette. The renderer marks the poses it drew in
+/// view, so the next frame can leave unseen ones still.
 /// </summary>
 public sealed class SkinPalette
 {
@@ -42,6 +43,13 @@ public sealed class SkinPalette
     public Vector4[] Scales = new Vector4[64];
     public int ScaleTotal;
 
+    /// <summary>The owner's arrays a lent pose's joints and scales are read from, from their start; null for a reserved pose.</summary>
+    public Vector4[]?[] LentJoints = Array.Empty<Vector4[]?>();
+    public Vector4[]?[] LentScales = Array.Empty<Vector4[]?>();
+
+    /// <summary>How many of this frame's poses are lent.</summary>
+    public int LentCount;
+
     public float[] Morphs = new float[64];
     public int MorphTotal;
 
@@ -66,6 +74,7 @@ public sealed class SkinPalette
         JointTotal = 0;
         ScaleTotal = 0;
         MorphTotal = 0;
+        LentCount = 0;
         Frame++;
     }
 
@@ -75,6 +84,78 @@ public sealed class SkinPalette
     /// </summary>
     public int Reserve(int jointCount, bool scaled, bool changed, int morphCount)
     {
+        int pose = Place(jointCount, scaled, changed, morphCount);
+        int joints = JointTotal * 2;
+        if (joints > Joints.Length)
+        {
+            int capacity = TableArrays.Grown(Joints.Length, joints);
+            TableArrays.Resize(ref Joints, capacity);
+        }
+
+        if (ScaleTotal > Scales.Length)
+        {
+            int capacity = TableArrays.Grown(Scales.Length, ScaleTotal);
+            TableArrays.Resize(ref Scales, capacity);
+        }
+
+        LentJoints[pose] = null;
+        LentScales[pose] = null;
+        return pose;
+    }
+
+    /// <summary>
+    /// A pose whose joints, and scales when it has them, stay in its owner's arrays (from their start, two float4s a joint) and are
+    /// read there when the palette is uploaded, so they are never copied into it; the owner leaves them as they are until the frame
+    /// is drawn. Its morph weights get room, cleared, as a reserved pose's do.
+    /// </summary>
+    public int Lend(Vector4[] joints, int jointCount, Vector4[]? scales, bool changed, int morphCount)
+    {
+        bool scaled = scales is not null;
+        int pose = Place(jointCount, scaled, changed, morphCount);
+        LentJoints[pose] = joints;
+        LentScales[pose] = scales;
+        LentCount++;
+        return pose;
+    }
+
+    public bool IsLent(int pose)
+    {
+        return LentJoints[pose] is not null;
+    }
+
+    /// <summary>The pose's joints where they are: its room, or its owner's array when lent.</summary>
+    public ReadOnlySpan<Vector4> ReadJoints(int pose)
+    {
+        Vector4[]? lent = LentJoints[pose];
+        if (lent is not null)
+        {
+            return new ReadOnlySpan<Vector4>(lent, 0, JointCount[pose] * 2);
+        }
+
+        return new ReadOnlySpan<Vector4>(Joints, JointStart[pose] * 2, JointCount[pose] * 2);
+    }
+
+    /// <summary>The pose's scales where they are; empty for one whose joints don't scale.</summary>
+    public ReadOnlySpan<Vector4> ReadScales(int pose)
+    {
+        int start = ScaleStart[pose];
+        if (start == None)
+        {
+            return ReadOnlySpan<Vector4>.Empty;
+        }
+
+        Vector4[]? lent = LentScales[pose];
+        if (lent is not null)
+        {
+            return new ReadOnlySpan<Vector4>(lent, 0, JointCount[pose]);
+        }
+
+        return new ReadOnlySpan<Vector4>(Scales, start, JointCount[pose]);
+    }
+
+    // The pose's place in the layout and its cleared morph weights; its joints' and scales' rooms are the caller's.
+    private int Place(int jointCount, bool scaled, bool changed, int morphCount)
+    {
         int pose = Count;
         if (pose == JointStart.Length)
         {
@@ -82,28 +163,14 @@ public sealed class SkinPalette
             EnsurePoses(capacity);
         }
 
-        int joints = JointTotal + jointCount;
-        if (joints * 2 > Joints.Length)
-        {
-            int capacity = TableArrays.Grown(Joints.Length, joints * 2);
-            TableArrays.Resize(ref Joints, capacity);
-        }
-
         JointStart[pose] = JointTotal;
         JointCount[pose] = jointCount;
-        JointTotal = joints;
+        JointTotal += jointCount;
         ScaleStart[pose] = None;
         if (scaled)
         {
-            int scales = ScaleTotal + jointCount;
-            if (scales > Scales.Length)
-            {
-                int capacity = TableArrays.Grown(Scales.Length, scales);
-                TableArrays.Resize(ref Scales, capacity);
-            }
-
             ScaleStart[pose] = ScaleTotal;
-            ScaleTotal = scales;
+            ScaleTotal += jointCount;
         }
 
         MorphStart[pose] = None;
@@ -199,12 +266,15 @@ public sealed class SkinPalette
         TableArrays.Copy(other.MorphStart, ref MorphStart, count);
         TableArrays.Copy(other.MorphCount, ref MorphCount, count);
         TableArrays.Copy(other.Changed, ref Changed, count);
-        TableArrays.Copy(other.Joints, ref Joints, other.JointTotal * 2);
-        TableArrays.Copy(other.Scales, ref Scales, other.ScaleTotal);
+        TableArrays.Copy(other.LentJoints, ref LentJoints, count);
+        TableArrays.Copy(other.LentScales, ref LentScales, count);
+        TableArrays.Copy(other.Joints, ref Joints, Math.Min(other.JointTotal * 2, other.Joints.Length));
+        TableArrays.Copy(other.Scales, ref Scales, Math.Min(other.ScaleTotal, other.Scales.Length));
         TableArrays.Copy(other.Morphs, ref Morphs, other.MorphTotal);
         EnsurePoses(JointStart.Length);
         Array.Clear(Seen, 0, count);
         Count = count;
+        LentCount = other.LentCount;
         JointTotal = other.JointTotal;
         ScaleTotal = other.ScaleTotal;
         MorphTotal = other.MorphTotal;
@@ -219,6 +289,8 @@ public sealed class SkinPalette
         TableArrays.Resize(ref MorphStart, poses);
         TableArrays.Resize(ref MorphCount, poses);
         TableArrays.Resize(ref Changed, poses);
+        TableArrays.Resize(ref LentJoints, poses);
+        TableArrays.Resize(ref LentScales, poses);
         TableArrays.Resize(ref Seen, poses);
         TableArrays.Resize(ref _wasSeen, poses);
     }
