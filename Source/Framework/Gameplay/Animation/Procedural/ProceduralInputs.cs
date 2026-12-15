@@ -7,8 +7,8 @@ namespace Straylight.Framework.Gameplay.Animation.Procedural;
 
 /// <summary>
 /// What one character's procedural nodes read from the world each frame, in its skeleton's space: its place, how it moves, the
-/// targets the game and its timelines name, the ground under its feet, and the impulses started; and what
-/// they leave for the next frame, such as where its feet were.
+/// targets the game and its timelines name, the ground under its feet, the impulses started, and what it keeps of each trait;
+/// and what they leave for the next frame, such as where its feet were.
 /// </summary>
 public sealed class ProceduralInputs
 {
@@ -27,6 +27,7 @@ public sealed class ProceduralInputs
     private readonly Dictionary<string, RigTarget> _targets = new Dictionary<string, RigTarget>(StringComparer.Ordinal);
     private JointTransform _place = JointTransform.Identity;
     private JointTransform _back = JointTransform.Identity;
+    private object?[] _traits = Array.Empty<object?>();
 
     /// <summary>Where the skeleton's space sits in the world: the character's position, rotation and scale.</summary>
     public JointTransform Place
@@ -72,6 +73,27 @@ public sealed class ProceduralInputs
     public bool HasFeet;
 
     public readonly List<StartedImpulse> Impulses = new List<StartedImpulse>();
+
+    /// <summary>What the character keeps of the trait at the slot, which the trait prepares and its nodes read; null for nothing.</summary>
+    public object? GetTrait(int slot)
+    {
+        if ((uint)slot < (uint)_traits.Length)
+        {
+            return _traits[slot];
+        }
+
+        return null;
+    }
+
+    public void SetTrait(int slot, object? state)
+    {
+        if (slot >= _traits.Length)
+        {
+            Array.Resize(ref _traits, slot + 1);
+        }
+
+        _traits[slot] = state;
+    }
 
     public void SetTarget(string name, in RigTarget target)
     {

@@ -5,6 +5,7 @@ using Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
 using Straylight.Framework.Gameplay.Animation.Logic;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
 using Straylight.Framework.Gameplay.Animation.Timelines;
+using Straylight.Framework.Gameplay.Animation.Traits;
 
 namespace Straylight.Framework.Gameplay.Animation.Graphs;
 
@@ -68,6 +69,10 @@ internal sealed class PoseGraphCompiler
             }
         }
 
+        int[] traitLods;
+        bool[] traitsOffScreen;
+        FindTraitNeeds(out traitLods, out traitsOffScreen);
+
         return new PoseGraph
         {
             Body = _body,
@@ -94,10 +99,68 @@ internal sealed class PoseGraphCompiler
             Ids = _ids,
             ScalesJoints = context.ScalesJoints,
             StandsFeet = standsFeet,
+            TraitLods = traitLods,
+            TraitsOffScreen = traitsOffScreen,
             Machines = CompileMachines(),
             SetupParameters = new Dictionary<string, SetupParameter>(_file.Parameters, StringComparer.Ordinal),
             Timelines = CompileTimelines(),
         };
+    }
+
+    /// <summary>
+    /// By trait slot, the farthest level of detail the reachable nodes needing the trait run at (-1 where none does), and whether
+    /// one of them runs off screen; throws for a node needing a trait that is not registered.
+    /// </summary>
+    private void FindTraitNeeds(out int[] lods, out bool[] offScreen)
+    {
+        int size = 0;
+        for (int node = 0; node < _nodes.Count; node++)
+        {
+            AnimationTrait? trait = _nodes[node].NeededTrait;
+            if (!_reachable[node] || trait is null)
+            {
+                continue;
+            }
+
+            if (trait.Slot < 0)
+            {
+                throw new InvalidDataException("The pose graph's node " + _nodes[node].Id + " needs the trait " + trait.Name + ", which is not registered.");
+            }
+
+            size = Math.Max(size, trait.Slot + 1);
+        }
+
+        if (size == 0)
+        {
+            lods = Array.Empty<int>();
+            offScreen = Array.Empty<bool>();
+            return;
+        }
+
+        lods = new int[size];
+        offScreen = new bool[size];
+        Array.Fill(lods, -1);
+        for (int node = 0; node < _nodes.Count; node++)
+        {
+            AnimationTrait? trait = _nodes[node].NeededTrait;
+            if (!_reachable[node] || trait is null)
+            {
+                continue;
+            }
+
+            int farthest = PoseGraph.LodCount - 1;
+            bool runsOffScreen = true;
+            ProceduralNode? procedural = _nodes[node] as ProceduralNode;
+            if (procedural is not null)
+            {
+                farthest = procedural.FarthestLod;
+                runsOffScreen = !procedural.SkipOffScreen;
+            }
+
+            int slot = trait.Slot;
+            lods[slot] = Math.Max(lods[slot], farthest);
+            offScreen[slot] |= runsOffScreen;
+        }
     }
 
     private Dictionary<string, Timeline> CompileTimelines()

@@ -383,6 +383,38 @@ public class BlendSpaceTests
     }
 
     [Fact]
+    public void PhaseSyncMatchesTheMarkersARegisteredMeasurerFinds()
+    {
+        Clip walk = new ClipFootstepsTestsBuilder().Build();
+        Clip run = new ClipFootstepsTestsBuilder().WithFrames(16).Build();
+        _builder.Types.RegisterPhases(HalvesPhases.Name, new HalvesPhases());
+        _builder.WithAxis("Lean").WithClip(Walk, walk).WithClip(Run, run).WithExample(Walk, 0).WithExample(Run, 1);
+        _builder.File.Sync = BlendSpaceSync.Phase;
+        _builder.File.Phases = HalvesPhases.Name;
+
+        BlendSpace space = _builder.Build();
+
+        space.GetTime(0, 0).Should().BeApproximately(0.2f * walk.Duration, 1e-4f, "phase 0 is at the marker of the least name");
+        space.GetTime(0, 0.5f).Should().BeApproximately(0.7f * walk.Duration, 1e-4f);
+        space.GetTime(1, 0.25f).Should().BeApproximately(0.45f * run.Duration, 1e-4f);
+    }
+
+    [Fact]
+    public void RegisteringTwoMeasurersOfOneNameIsRefused()
+    {
+        AnimationTypes types = new();
+        types.RegisterPhases(HalvesPhases.Name, new HalvesPhases());
+
+        Action twice = () => types.RegisterPhases(HalvesPhases.Name, new HalvesPhases());
+        Action footsteps = () => types.RegisterPhases(BlendSpaceFile.Footsteps, new HalvesPhases());
+
+        twice.Should().Throw<InvalidOperationException>().WithMessage("*Halves*twice*");
+        footsteps.Should().Throw<InvalidOperationException>("the animation finds footsteps itself");
+        types.FindPhases(HalvesPhases.Name).Should().BeOfType<HalvesPhases>();
+        types.FindPhases("Strokes").Should().BeNull();
+    }
+
+    [Fact]
     public void PhaseSyncCanMatchTheClipsEventsNamedAlike()
     {
         _builder.WithAxis("Speed", BlendSpaceMeasure.Speed)

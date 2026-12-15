@@ -3,13 +3,14 @@ using System.Collections.Generic;
 using System.Numerics;
 using Straylight.Framework.Gameplay.Animation.Characters;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Gameplay.Animation.Traits;
 
 namespace Straylight.Framework.Gameplay.Animation.Procedural;
 
 /// <summary>
 /// A character file's procedural set-up found on the body it is posed on, joints and channels by index: its limbs and their
-/// animation-driven targets, its look, its feet, its jiggle chains with their proxies and its impulses. What the file names and
-/// the skeleton lacks is left out and listed in <see cref="Problems"/>.
+/// animation-driven targets, its look, its feet, its jiggle chains with their proxies, its impulses, and what each trait found
+/// from its part of the file. What the file names and the skeleton lacks is left out and listed in <see cref="Problems"/>.
 /// </summary>
 public sealed class CharacterRig
 {
@@ -18,6 +19,7 @@ public sealed class CharacterRig
     private readonly Dictionary<string, RigImpulse> _impulses = new Dictionary<string, RigImpulse>(StringComparer.Ordinal);
     private readonly List<RigJiggle> _jiggle = new List<RigJiggle>();
     private readonly List<string> _problems = new List<string>();
+    private object?[] _traits = Array.Empty<object?>();
 
     private CharacterRig(Body body)
     {
@@ -43,7 +45,30 @@ public sealed class CharacterRig
 
     public IReadOnlyList<string> Problems => _problems;
 
+    /// <summary>What the trait at the slot found on the body from its part of the file; null for nothing.</summary>
+    public object? GetTrait(int slot)
+    {
+        if ((uint)slot < (uint)_traits.Length)
+        {
+            return _traits[slot];
+        }
+
+        return null;
+    }
+
+    /// <summary>Tells of something the file names that the body lacks, as a trait finds it; logged the first time the rig is found.</summary>
+    public void AddProblem(string problem)
+    {
+        _problems.Add(problem);
+    }
+
     public static CharacterRig Build(CharacterFile file, Body body)
+    {
+        return Build(file, body, Array.Empty<AnimationTrait>());
+    }
+
+    /// <summary>The file's set-up on the body, each of the traits building from its part of the file after the file's own blocks are found.</summary>
+    public static CharacterRig Build(CharacterFile file, Body body, IReadOnlyList<AnimationTrait> traits)
     {
         CharacterRig rig = new CharacterRig(body);
         rig.AddLimbs(file.Ik);
@@ -53,7 +78,33 @@ public sealed class CharacterRig
         rig.AddJiggle(file);
         rig.AddImpulses(file.Impulses);
         rig.Style = file.Style?.Resolve() ?? new LocomotionStyle();
+        rig.AddTraits(file, traits);
         return rig;
+    }
+
+    private void AddTraits(CharacterFile file, IReadOnlyList<AnimationTrait> traits)
+    {
+        if (traits.Count == 0)
+        {
+            return;
+        }
+
+        int size = 0;
+        for (int index = 0; index < traits.Count; index++)
+        {
+            size = Math.Max(size, traits[index].Slot + 1);
+        }
+
+        _traits = new object?[size];
+        for (int index = 0; index < traits.Count; index++)
+        {
+            AnimationTrait trait = traits[index];
+            object? part = file.GetTrait(trait.Slot);
+            if (part is not null)
+            {
+                _traits[trait.Slot] = trait.Build(part, this);
+            }
+        }
     }
 
     private Skeleton Skeleton

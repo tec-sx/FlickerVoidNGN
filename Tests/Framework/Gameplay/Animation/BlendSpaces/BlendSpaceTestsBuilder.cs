@@ -35,6 +35,9 @@ internal sealed class BlendSpaceTestsBuilder : IAnimationAssets
 
     public BlendSpaceFile File => _file;
 
+    /// <summary>The kinds the blend space is built with, such as the ways to find a clip's phases.</summary>
+    public AnimationTypes Types { get; } = new();
+
     public BlendSpaceTestsBuilder WithAxis(string name, BlendSpaceMeasure measure = BlendSpaceMeasure.None, float? minimum = null, float? maximum = null)
     {
         _file.Axes.Add(new BlendSpaceAxis { Name = name, Measure = measure, Minimum = minimum, Maximum = maximum });
@@ -139,7 +142,7 @@ internal sealed class BlendSpaceTestsBuilder : IAnimationAssets
 
     public BlendSpace Build()
     {
-        _built = BlendSpace.Build(SpacePath, _file, this);
+        _built = BlendSpace.Build(SpacePath, _file, this, Types);
         return _built;
     }
 

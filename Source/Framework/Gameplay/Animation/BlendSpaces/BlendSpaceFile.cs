@@ -29,7 +29,7 @@ public sealed class BlendSpaceFile : IAnimationData
 
     public BlendSpaceSync Sync;
 
-    /// <summary>The phase markers of <see cref="BlendSpaceSync.Phase"/>: <see cref="Footsteps"/>, or the start of the names of the clips' events.</summary>
+    /// <summary>The phase markers of <see cref="BlendSpaceSync.Phase"/>: the name of registered phases (<see cref="ClipPhases"/>), such as <see cref="Footsteps"/>, or the start of the names of the clips' events.</summary>
     public string Phases = Footsteps;
 
     /// <summary>What the clips' root motion does, in place of each clip's own; null keeps each clip's.</summary>

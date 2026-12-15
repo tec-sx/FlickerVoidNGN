@@ -230,6 +230,7 @@ public sealed class AnimationManager : IDisposable
             {
                 character.StartImpulses();
                 character.FindGround(_physics);
+                character.PrepareTraits();
             }
 
             if (_gatheredCount == _gathered.Length)
@@ -384,7 +385,7 @@ public sealed class AnimationManager : IDisposable
 
         Dictionary<string, float> parameters = Animators.GetParametersAt(row);
         Dictionary<string, AnimationTarget> targets = Animators.GetTargetsAt(row);
-        AnimatedCharacter character = new AnimatedCharacter(entity, description, setup, rig, motions, _sources, _tags, version, parameters, targets);
+        AnimatedCharacter character = new AnimatedCharacter(entity, description, setup, rig, Types.Traits, motions, _sources, _tags, version, parameters, targets);
         Animators.SetCharacterAt(row, character, model, -1);
         return character;
     }

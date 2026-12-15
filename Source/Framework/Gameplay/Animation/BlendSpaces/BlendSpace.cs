@@ -103,10 +103,13 @@ public sealed class BlendSpace
     /// <summary>The first axis measuring speed, -1 for none: beyond its examples the blend space plays faster or slower.</summary>
     internal readonly int SpeedAxis;
 
-    /// <summary>The blend space of the file, its clips found in the assets; throws <see cref="InvalidDataException"/> saying what is wrong with it.</summary>
-    public static BlendSpace Build(string path, BlendSpaceFile file, IAnimationAssets assets)
+    /// <summary>
+    /// The blend space of the file, its clips found in the assets and their phases by the way of the kinds the file names; throws
+    /// <see cref="InvalidDataException"/> saying what is wrong with it.
+    /// </summary>
+    public static BlendSpace Build(string path, BlendSpaceFile file, IAnimationAssets assets, AnimationTypes types)
     {
-        BlendSpaceBuilder builder = new BlendSpaceBuilder(path, file, assets);
+        BlendSpaceBuilder builder = new BlendSpaceBuilder(path, file, assets, types);
         return builder.Build();
     }
 

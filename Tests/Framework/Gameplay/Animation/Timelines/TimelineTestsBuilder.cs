@@ -56,6 +56,7 @@ internal sealed class TimelineTestsBuilder : IDisposable
     private float _scale = 1;
     private bool _reaches;
     private bool _machine;
+    private Action<AnimationTypes>? _register;
     private Entity _hero = Entity.None;
     private Entity _innkeeper = Entity.None;
 
@@ -307,6 +308,13 @@ internal sealed class TimelineTestsBuilder : IDisposable
         return this;
     }
 
+    /// <summary>Registers kinds of an extension, such as a timeline block, as the animation is made, before any file is read.</summary>
+    public TimelineTestsBuilder WithTypes(Action<AnimationTypes> register)
+    {
+        _register = register;
+        return this;
+    }
+
     /// <summary>A machine of one state playing Idle into FullBody, in place of the animator.</summary>
     public TimelineTestsBuilder WithMachine()
     {
@@ -333,6 +341,7 @@ internal sealed class TimelineTestsBuilder : IDisposable
 
         _manager.WithFile(Setup, SetupJson());
         _manager.Build();
+        _register?.Invoke(Animation.Types);
         _hero = _manager.Character(_animator, AnimationManagerTestsBuilder.At(Vector3.Zero, Quaternion.Identity, _scale), HeroId);
         AnimatorDescription innkeeper = new AnimatorDescription();
         innkeeper.Setup = Setup;

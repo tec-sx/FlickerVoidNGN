@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using Straylight.Framework.Gameplay.Animation.Graphs;
@@ -7,8 +8,8 @@ namespace Straylight.Framework.Gameplay.Animation.Characters;
 
 /// <summary>
 /// A <c>Name.slcharacter</c> file: one character's skeleton, setup, motion maps, parts, sockets, levels of detail, IK, jiggle,
-/// impulses, bounds and skinning, CRYENGINE's chrparams and character definition in one. A file can extend another and keep only
-/// what differs; <see cref="CharacterFiles"/> lays it over its parents.
+/// impulses, bounds and skinning, CRYENGINE's chrparams and character definition in one, and each trait's own blocks. A file can
+/// extend another and keep only what differs; <see cref="CharacterFiles"/> lays it over its parents.
 /// </summary>
 public sealed class CharacterFile : IAnimationData
 {
@@ -59,6 +60,30 @@ public sealed class CharacterFile : IAnimationData
 
     public CharacterSkinning Skinning = new CharacterSkinning();
 
+    private object?[] _traits = Array.Empty<object?>();
+
+    /// <summary>The trait's part of the file at the trait's slot, as the trait read it; null when the file has none of its blocks.</summary>
+    public object? GetTrait(int slot)
+    {
+        if ((uint)slot < (uint)_traits.Length)
+        {
+            return _traits[slot];
+        }
+
+        return null;
+    }
+
+    /// <summary>Gives the trait at the slot its part of the file, as a file read gives it.</summary>
+    public void SetTrait(int slot, object? part)
+    {
+        if (slot >= _traits.Length)
+        {
+            Array.Resize(ref _traits, slot + 1);
+        }
+
+        _traits[slot] = part;
+    }
+
     /// <summary>The mesh of the first skin part that names one, the character's body; empty when none does.</summary>
     public string FindBody()
     {
@@ -90,5 +115,6 @@ public sealed class CharacterFile : IAnimationData
         Impulses = reader.ReadObjectMap(data, "impulses", Impulses);
         Bounds = reader.ReadObject(data, "bounds", Bounds);
         Skinning = reader.ReadObject(data, "skinning", Skinning);
+        _traits = reader.Types.ReadTraits(data, reader);
     }
 }

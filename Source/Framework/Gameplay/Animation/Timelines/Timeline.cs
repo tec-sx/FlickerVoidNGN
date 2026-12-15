@@ -11,14 +11,14 @@ namespace Straylight.Framework.Gameplay.Animation.Timelines;
 /// <summary>
 /// A setup's timeline, checked and ready to play: its bindings by index (the player's and the target's among them), its lanes with
 /// their clips in order of their starts, its length (the last clip's end or event's time), whether it passes the <c>Use</c> event,
-/// where its player stands, and the problems that keep parts of it from working in its setup.
+/// where its player stands, its file's blocks, and the problems that keep parts of it from working in its setup.
 /// </summary>
 public sealed class Timeline
 {
     /// <summary>The event that marks the moment the target is used; the target's own offer does the use.</summary>
     public const string UseEvent = "Use";
 
-    private Timeline(string name, TimelineFile file, TimelineBinding[] bindings, TimelineTrack[] tracks, float length, TimelineProblem[] problems)
+    private Timeline(string name, TimelineFile file, TimelineBinding[] bindings, TimelineTrack[] tracks, float length, List<TimelineProblem> problems)
     {
         Name = name;
         File = file;
@@ -73,6 +73,12 @@ public sealed class Timeline
         }
     }
 
+    /// <summary>Its file's registered block of the name, null when it has none.</summary>
+    public TimelineBlock? FindBlock(string name)
+    {
+        return File.FindBlock(name);
+    }
+
     public int FindBinding(string name)
     {
         for (int index = 0; index < Bindings.Count; index++)
@@ -88,7 +94,7 @@ public sealed class Timeline
 
     /// <summary>
     /// Checks the file against the setup's scopes and orders its clips; throws on a binding, lane, place or <c>Use</c> event that
-    /// makes no sense, and lists as problems what the setup's <paramref name="nodes"/> can't play.
+    /// makes no sense, and lists as problems what the setup's <paramref name="nodes"/> can't play and what its blocks find wrong.
     /// </summary>
     public static Timeline Compile(string name, TimelineFile file, IReadOnlyList<string> scopes, IReadOnlyList<GraphNode> nodes)
     {
@@ -202,7 +208,16 @@ public sealed class Timeline
             tracks[index] = new TimelineTrack(lane, bound, clips, items, places, events, warpNames);
         }
 
-        return new Timeline(name, file, bindings, tracks, length, problems.ToArray()) { Player = player, Target = target, HasUse = uses };
+        Timeline made = new Timeline(name, file, bindings, tracks, length, problems);
+        made.Player = player;
+        made.Target = target;
+        made.HasUse = uses;
+        foreach (KeyValuePair<string, TimelineBlock> block in file.Blocks)
+        {
+            block.Value.Check(made, problems);
+        }
+
+        return made;
     }
 
     /// <summary>Why the clip can do nothing in a setup of the nodes, or null when it can.</summary>

@@ -102,6 +102,29 @@ public sealed class PoseGraph
     /// <summary>Whether the graph has a feet node, so its characters need the ground under their feet found.</summary>
     internal bool StandsFeet;
 
+    /// <summary>By trait slot, the farthest level of detail a node needing the trait runs at; -1 where no node needs it.</summary>
+    internal int[] TraitLods = Array.Empty<int>();
+
+    /// <summary>By trait slot, whether a node needing the trait runs while its character is off screen.</summary>
+    internal bool[] TraitsOffScreen = Array.Empty<bool>();
+
+    /// <summary>Whether a node of the graph needs the trait at the slot prepared (<see cref="GraphNode.NeededTrait"/>).</summary>
+    public bool NeedsTrait(int slot)
+    {
+        return (uint)slot < (uint)TraitLods.Length && TraitLods[slot] >= 0;
+    }
+
+    /// <summary>Whether a node needing the trait at the slot runs for a character at the level of detail, on or off screen.</summary>
+    internal bool RunsTrait(int slot, int lod, bool onScreen)
+    {
+        if ((uint)slot >= (uint)TraitLods.Length || lod > TraitLods[slot])
+        {
+            return false;
+        }
+
+        return onScreen || TraitsOffScreen[slot];
+    }
+
     internal int NodeCount
     {
         get

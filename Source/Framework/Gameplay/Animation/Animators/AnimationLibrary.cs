@@ -176,7 +176,7 @@ public sealed class AnimationLibrary : IAnimationAssets, IDisposable
     internal CharacterRig FindRig(string path, CharacterFile file, CharacterSetup setup)
     {
         bool made;
-        CharacterRig rig = setup.FindRig(path, file, out made);
+        CharacterRig rig = setup.FindRig(path, file, _types.Traits, out made);
         if (made)
         {
             for (int i = 0; i < rig.Problems.Count; i++)
@@ -519,7 +519,7 @@ public sealed class AnimationLibrary : IAnimationAssets, IDisposable
             }
 
             WarnProblems(reader);
-            return BlendSpace.Build(path, file, this);
+            return BlendSpace.Build(path, file, this, _types);
         }
         catch (Exception exception) when (exception is InvalidDataException || exception is IOException)
         {

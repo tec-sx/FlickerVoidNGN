@@ -801,6 +801,141 @@ public sealed class TimelineTests : IDisposable
         return reach;
     }
 
+    [Fact]
+    public void ATimelineFileGivesARegisteredBlockItsData()
+    {
+        TimelineFile file = ReadWithSeat(TimelineOf("", "\"seat\": { \"binding\": \"Door\", \"height\": 0.45 }", UseDoorLane()));
+        TimelineFile plain = ReadWithSeat(UseDoor());
+
+        SeatBlock seat = file.FindBlock(SeatBlock.Name).Should().BeOfType<SeatBlock>().Subject;
+        seat.Binding.Should().Be("Door");
+        seat.Height.Should().Be(0.45f);
+        plain.FindBlock(SeatBlock.Name).Should().BeNull();
+        CompiledTimeline.Compile("Use", file, FullBody, NoNodes).FindBlock(SeatBlock.Name).Should().BeSameAs(seat);
+    }
+
+    [Fact]
+    public void ABlockTellsWhatIsWrongWithItInItsTimeline()
+    {
+        TimelineFile file = ReadWithSeat(TimelineOf("", "\"seat\": { \"binding\": \"Actor\" }", UseDoorLane()));
+
+        CompiledTimeline compiled = CompiledTimeline.Compile("Use", file, FullBody, NoNodes);
+
+        compiled.Problems.Should().ContainSingle().Which.Text.Should().Be("Its seat is its player.");
+    }
+
+    [Fact]
+    public void RegisteringABlockUnderANameTheTimelineReadsItselfIsRefused()
+    {
+        AnimationTypes types = new();
+        types.RegisterTimelineBlock(SeatBlock.Name, SeatBlock.Create);
+
+        Action lanes = () => types.RegisterTimelineBlock("lanes", SeatBlock.Create);
+        Action twice = () => types.RegisterTimelineBlock(SeatBlock.Name, SeatBlock.Create);
+
+        lanes.Should().Throw<InvalidOperationException>().WithMessage("*lanes*");
+        twice.Should().Throw<InvalidOperationException>().WithMessage("*seat*twice*");
+    }
+
+    [Fact]
+    public void AClipFindsAPlaceAFinderKnowsWithoutFallingBack()
+    {
+        _builder.WithReach().WithTypes(static types => types.RegisterTimelineBlock(SeatBlock.Name, SeatBlock.Create));
+        string reach = Clip("reach", 0, 1, "\"limb\": \"Arm.Left\", \"target\": " + Place("Door", SeatFinder.Seat));
+        Build(TimelineOf("", "\"seat\": { \"height\": 0.45 }", Lane("Actor", "reach", reach)));
+        _builder.Timelines.AddFinder(new SeatFinder(_builder.Manager.Transforms));
+        _builder.Start();
+
+        _builder.Play(Frame, 3);
+
+        _builder.HeroInstance.Inputs.TryGetTarget(Limb, out RigTarget target).Should().BeTrue();
+        _builder.HeroInstance.Inputs.ToWorld(target.Position).Should().BeApproximately(new Vector3(1, 0.45f, 0), 1e-4f, "the seat over the door's origin, as high as its timeline says");
+        _builder.Manager.Told().Should().NotContain(SeatFinder.Seat, "a place a finder knows is no place to fall back from");
+    }
+
+    [Fact]
+    public void AFinderIsToldWhatIsAskedForByWhomAndForWhichTimeline()
+    {
+        _builder.WithReach();
+        Build(Reaching(Reach()));
+        SeatFinder finder = new(_builder.Manager.Transforms);
+        _builder.Timelines.AddFinder(finder);
+        _builder.Start();
+
+        _builder.Play(Frame, 2);
+        _builder.Timelines.TryPlace(_builder.Door, "Handle", out _).Should().BeTrue();
+
+        finder.Asked.Should().Contain(ask => ask.Name == TimelinePlace.Reach, "the reach is asked for each frame it plays");
+        PlaceAsk asked = finder.Asked.Find(ask => ask.Name == TimelinePlace.Reach);
+        asked.Entity.Should().Be(_builder.Door);
+        asked.User.Should().Be(_builder.Hero);
+        asked.Timeline!.Name.Should().Be(Name);
+        PlaceAsk plain = finder.Asked[^1];
+        plain.Name.Should().Be("Handle");
+        plain.User.Should().Be(Entity.None);
+        plain.Timeline.Should().BeNull();
+    }
+
+    [Fact]
+    public void AFinderAskedFirstCanFindABetterPlaceForANameTheAnimationKnows()
+    {
+        _builder.WithReach();
+        Build(Timeline(Lane("Actor", "reach", Reach())));
+        _builder.Timelines.AddFinder(new SeatFinder(_builder.Manager.Transforms, reachHeight: 1.2f));
+        _builder.Start();
+
+        _builder.Play(Frame, 3);
+
+        _builder.HeroInstance.Inputs.TryGetTarget(Limb, out RigTarget target).Should().BeTrue();
+        _builder.HeroInstance.Inputs.ToWorld(target.Position).Should().BeApproximately(new Vector3(1, 1.2f, 0), 1e-4f);
+    }
+
+    [Fact]
+    public void AFinderThatFindsNothingLeavesThePlaceToTheAnimation()
+    {
+        _builder.WithReach();
+        Build(Timeline(Lane("Actor", "reach", Reach())));
+        _builder.Timelines.AddFinder(new SeatFinder(_builder.Manager.Transforms));
+        _builder.Start();
+
+        _builder.Play(Frame, 3);
+
+        _builder.HeroInstance.Inputs.TryGetTarget(Limb, out RigTarget target).Should().BeTrue();
+        _builder.HeroInstance.Inputs.ToWorld(target.Position).Should().BeApproximately(new Vector3(1, 0, 0), 1e-4f, "the door's origin, as it has no reach point");
+    }
+
+    [Fact]
+    public void TheNewestFinderIsAskedFirstAndOneTakenAwayIsAskedNoMore()
+    {
+        _builder.WithReach();
+        Build(Timeline(Lane("Actor", "reach", Reach())));
+        SeatFinder newest = new(_builder.Manager.Transforms, reachHeight: 1.5f);
+        _builder.Timelines.AddFinder(new SeatFinder(_builder.Manager.Transforms, reachHeight: 1.2f));
+        _builder.Timelines.AddFinder(newest);
+
+        _builder.Timelines.TryPlace(_builder.Door, TimelinePlace.Reach, out AnimationTarget first).Should().BeTrue();
+        _builder.Timelines.RemoveFinder(newest).Should().BeTrue();
+        _builder.Timelines.TryPlace(_builder.Door, TimelinePlace.Reach, out AnimationTarget then).Should().BeTrue();
+
+        first.Position.Y.Should().BeApproximately(1.5f, 1e-5f);
+        then.Position.Y.Should().BeApproximately(1.2f, 1e-5f);
+        _builder.Timelines.RemoveFinder(newest).Should().BeFalse();
+    }
+
+    /// <summary>The timeline's JSON read with the seat block registered, which must read without problems.</summary>
+    private static TimelineFile ReadWithSeat(string json)
+    {
+        TagRegistry tags = new();
+        AnimationTypes types = new();
+        types.RegisterTimelineBlock(SeatBlock.Name, SeatBlock.Create);
+        AnimationReader reader = new("Test", tags, new RuleTypes(tags), types);
+        using System.Text.Json.JsonDocument document = System.Text.Json.JsonDocument.Parse(json);
+        TimelineFile file = new();
+        file.Read(document.RootElement, reader);
+        reader.Problems.Should().BeEmpty();
+        return file;
+    }
+
     /// <summary>The Hero's left arm reaching for the Door's Reach for a second, with the fields added.</summary>
     private static string Reach(string fields = "")
     {

@@ -18,6 +18,7 @@ internal sealed class BlendSpaceBuilder
     private readonly string _path;
     private readonly BlendSpaceFile _file;
     private readonly IAnimationAssets _assets;
+    private readonly AnimationTypes _types;
     /// <summary>Degrees from the back within which a direction counts as the back, standing at both ends of its axis.</summary>
     private const float BackTolerance = 5;
 
@@ -755,16 +756,17 @@ internal sealed class BlendSpaceBuilder
     }
 
     /// <summary>
-    /// The clip's phase markers in its seconds: its foot plants' starts (not one at its start that goes on from its end) or its
-    /// events named starting with the file's phases, in time order from the one of the least name, those after it put a length
-    /// on, ending with the first a length on; null when it has none.
+    /// The clip's phase markers in its seconds: those the registered phases of the file's name find (its foot plants' starts for
+    /// <see cref="BlendSpaceFile.Footsteps"/>), or else its events named starting with the file's phases, in time order from the
+    /// one of the least name, those after it put a length on, ending with the first a length on; null when it has none.
     /// </summary>
     private float[]? MakeMarkers(Clip clip)
     {
         List<PhaseMarker> found = new List<PhaseMarker>();
-        if (_file.Phases == BlendSpaceFile.Footsteps)
+        ClipPhases? phases = _types.FindPhases(_file.Phases);
+        if (phases is not null)
         {
-            AddFootsteps(clip, found);
+            phases.Measure(clip, found);
         }
         else
         {
@@ -826,30 +828,6 @@ internal sealed class BlendSpaceBuilder
         return markers;
     }
 
-    private static void AddFootsteps(Clip clip, List<PhaseMarker> found)
-    {
-        IReadOnlyList<ClipFootstep> steps = ClipFootsteps.Measure(clip);
-        double nearEnd = clip.Duration - (0.5 / clip.FrameRate);
-        foreach (ClipFootstep step in steps)
-        {
-            bool goesOn = false;
-            if (step.Start <= 0)
-            {
-                for (int other = 0; other < steps.Count; other++)
-                {
-                    ClipFootstep otherStep = steps[other];
-                    bool same = otherStep.Side == step.Side && otherStep.Start == step.Start && otherStep.End == step.End;
-                    goesOn |= !same && otherStep.Side == step.Side && otherStep.End >= nearEnd;
-                }
-            }
-
-            if (!goesOn)
-            {
-                found.Add(new PhaseMarker(step.Side, (float)step.Start));
-            }
-        }
-    }
-
     private static float Component(Vector3 place, int axis)
     {
         switch (axis)
@@ -868,10 +846,11 @@ internal sealed class BlendSpaceBuilder
         return new InvalidDataException(_path + " " + message);
     }
 
-    public BlendSpaceBuilder(string path, BlendSpaceFile file, IAnimationAssets assets)
+    public BlendSpaceBuilder(string path, BlendSpaceFile file, IAnimationAssets assets, AnimationTypes types)
     {
         _path = path;
         _file = file;
         _assets = assets;
+        _types = types;
     }
 }

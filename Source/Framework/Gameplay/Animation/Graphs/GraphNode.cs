@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Text.Json;
+using Straylight.Framework.Gameplay.Animation.Traits;
 
 namespace Straylight.Framework.Gameplay.Animation.Graphs;
 
@@ -21,6 +22,18 @@ public abstract class GraphNode
         get
         {
             return 0;
+        }
+    }
+
+    /// <summary>
+    /// The trait the node needs prepared before each pose it works out, such as the ground found under the feet it stands; null
+    /// for none. A graph with such a node has the trait prepared for its characters at the levels of detail the node runs at.
+    /// </summary>
+    protected internal virtual AnimationTrait? NeededTrait
+    {
+        get
+        {
+            return null;
         }
     }
 

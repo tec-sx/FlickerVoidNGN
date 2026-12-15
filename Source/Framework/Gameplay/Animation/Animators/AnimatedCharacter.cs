@@ -10,6 +10,7 @@ using Straylight.Framework.Gameplay.Animation.Poses;
 using Straylight.Framework.Gameplay.Animation.Procedural;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
 using Straylight.Framework.Gameplay.Animation.Timelines;
+using Straylight.Framework.Gameplay.Animation.Traits;
 using Straylight.Framework.Gameplay.Physics;
 using Straylight.Framework.Rules;
 
@@ -18,9 +19,10 @@ namespace Straylight.Framework.Gameplay.Animation.Animators;
 /// <summary>
 /// One character playing a setup: its play of the setup's graph, its logic when the setup has parameters or machines, what it last
 /// played in each scope game code fills, and how it has been moving and turning, which it measures into its Speed and Direction
-/// parameters, its bindings and its procedural nodes' inputs, with its place, the targets the game names, the impulses started and
-/// the ground under its feet. It ends each frame it is posed with its pose in the skeleton's space and its skins as dual quaternions
-/// in its rig's order, with their scales, its morphs' weights and the box the skin stays in.
+/// parameters, its bindings and its procedural nodes' inputs, with its place, the targets the game names, the impulses started,
+/// the ground under its feet and what it keeps of each trait, prepared before it is posed. It ends each frame it is posed with its
+/// pose in the skeleton's space and its skins as dual quaternions in its rig's order, with their scales, its morphs' weights and
+/// the box the skin stays in.
 /// </summary>
 internal sealed class AnimatedCharacter
 {
@@ -103,6 +105,9 @@ internal sealed class AnimatedCharacter
     public float Speed = 1;
 
     private readonly IReadOnlyList<string> _fileMotions;
+    private readonly AnimationTrait[] _prepared;
+    private readonly object[] _preparedRigs;
+    private readonly object?[] _preparedStates;
     private readonly JointTransform[] _skins;
     private readonly Dictionary<string, string> _played = new Dictionary<string, string>(StringComparer.Ordinal);
     private readonly Dictionary<string, HeldScope> _held = new Dictionary<string, HeldScope>(StringComparer.Ordinal);
@@ -125,7 +130,7 @@ internal sealed class AnimatedCharacter
     private float _yaw;
     private float _turnRate;
 
-    public AnimatedCharacter(Entity entity, AnimatorDescription description, CharacterSetup setup, CharacterRig? rig, IReadOnlyList<string> fileMotions, LogicSources sources, TagRegistry tags, int version, Dictionary<string, float> parameters, Dictionary<string, AnimationTarget> targets)
+    public AnimatedCharacter(Entity entity, AnimatorDescription description, CharacterSetup setup, CharacterRig? rig, IReadOnlyList<AnimationTrait> traits, IReadOnlyList<string> fileMotions, LogicSources sources, TagRegistry tags, int version, Dictionary<string, float> parameters, Dictionary<string, AnimationTarget> targets)
     {
         Entity = entity;
         GameParameters = parameters;
@@ -156,6 +161,31 @@ internal sealed class AnimatedCharacter
         Scales = new Vector4[joints];
         Array.Fill(Scales, Vector4.One);
         Morphs = new float[binding.Rig.Morphs.Length];
+        List<AnimationTrait> prepared = new List<AnimationTrait>();
+        List<object> preparedRigs = new List<object>();
+        List<object?> preparedStates = new List<object?>();
+        for (int index = 0; rig is not null && index < traits.Count; index++)
+        {
+            AnimationTrait trait = traits[index];
+            object? part = rig.GetTrait(trait.Slot);
+            if (part is null)
+            {
+                continue;
+            }
+
+            object? state = trait.Create(part);
+            Instance.Inputs.SetTrait(trait.Slot, state);
+            if (graph.NeedsTrait(trait.Slot))
+            {
+                prepared.Add(trait);
+                preparedRigs.Add(part);
+                preparedStates.Add(state);
+            }
+        }
+
+        _prepared = prepared.ToArray();
+        _preparedRigs = preparedRigs.ToArray();
+        _preparedStates = preparedStates.ToArray();
     }
 
     /// <summary>Whether its skins need their scales: the rig, the body, a clip it played or its machines scale a joint.</summary>
@@ -417,6 +447,25 @@ internal sealed class AnimatedCharacter
         }
 
         PendingImpulses.Clear();
+    }
+
+    /// <summary>
+    /// Prepares, on the main thread before the pose is worked out, each trait a node of its graph needs where such a node runs at
+    /// its level of detail, on or off screen as it is.
+    /// </summary>
+    public void PrepareTraits()
+    {
+        PoseGraph graph = Instance.Graph;
+        int lod = Instance.Lod;
+        bool onScreen = Instance.OnScreen;
+        for (int index = 0; index < _prepared.Length; index++)
+        {
+            AnimationTrait trait = _prepared[index];
+            if (graph.RunsTrait(trait.Slot, lod, onScreen))
+            {
+                trait.Prepare(Instance, _preparedRigs[index], _preparedStates[index]);
+            }
+        }
     }
 
     /// <summary>

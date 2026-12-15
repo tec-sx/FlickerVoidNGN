@@ -35,6 +35,7 @@ public sealed class TimelinePlayer
     private readonly List<AnimatedCharacter> _cued = new List<AnimatedCharacter>();
     private readonly Dictionary<Entity, Outcome> _outcomes = new Dictionary<Entity, Outcome>();
     private readonly HashSet<string> _fellBack = new HashSet<string>(StringComparer.Ordinal);
+    private readonly List<PlaceFinder> _finders = new List<PlaceFinder>();
     private int _frame;
     private int _endedTold;
 
@@ -363,9 +364,22 @@ public sealed class TimelinePlayer
         return TrySolve(character, wanted, at, from, out stance);
     }
 
+    /// <summary>Adds a finder of places, asked before the finders added earlier and before the timelines look for a place themselves.</summary>
+    public void AddFinder(PlaceFinder finder)
+    {
+        _finders.Add(finder);
+    }
+
+    /// <summary>Takes the finder away; false when it was not added.</summary>
+    public bool RemoveFinder(PlaceFinder finder)
+    {
+        return _finders.Remove(finder);
+    }
+
     /// <summary>
-    /// Where the place of the name is on the entity: where it stands (no name), its reach point facing it (<c>Reach</c>), a joint of
-    /// its posed character, or a named place of its reach row; false when it has none of the name.
+    /// Where the place of the name is on the entity: where it stands (no name), else the place the newest finder that finds it gives,
+    /// else its reach point facing it (<c>Reach</c>), a joint of its posed character, or a named place of its reach row; false when it
+    /// has none of the name.
     /// </summary>
     public bool TryPlace(Entity entity, string name, out AnimationTarget place)
     {
@@ -388,6 +402,20 @@ public sealed class TimelinePlayer
         if (name.Length == 0)
         {
             return TryOrigin(entity, out place);
+        }
+
+        if (_finders.Count > 0)
+        {
+            PlaceAsk ask = new PlaceAsk(entity, name, user, timeline);
+            for (int index = _finders.Count - 1; index >= 0; index--)
+            {
+                if (_finders[index].TryFind(in ask, out place))
+                {
+                    return true;
+                }
+            }
+
+            place = default;
         }
 
         if (name == TimelinePlace.Reach)
@@ -636,9 +664,23 @@ public sealed class TimelinePlayer
         return null;
     }
 
-    private static bool IsRole(string place)
+    /// <summary>Whether the place is found without a joint or named place of its own: a role of the thing, or a name a finder knows.</summary>
+    private bool IsRole(string place)
     {
-        return place.Length == 0 || place == TimelinePlace.Reach || place == TimelinePlace.Stand;
+        if (place.Length == 0 || place == TimelinePlace.Reach || place == TimelinePlace.Stand)
+        {
+            return true;
+        }
+
+        for (int index = 0; index < _finders.Count; index++)
+        {
+            if (_finders[index].Knows(place))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Whether the place names a joint of the entity's character.</summary>

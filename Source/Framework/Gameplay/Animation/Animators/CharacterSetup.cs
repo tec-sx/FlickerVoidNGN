@@ -8,6 +8,7 @@ using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Gameplay.Animation.Playables;
 using Straylight.Framework.Gameplay.Animation.Procedural;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Framework.Gameplay.Animation.Traits;
 
 namespace Straylight.Framework.Gameplay.Animation.Animators;
 
@@ -60,13 +61,13 @@ internal sealed class CharacterSetup
         return playable;
     }
 
-    /// <summary>The character file's procedural set-up on the body, found the first time the file at <paramref name="path"/> is played on it.</summary>
-    public CharacterRig FindRig(string path, CharacterFile file, out bool made)
+    /// <summary>The character file's procedural set-up on the body with the traits', found the first time the file at <paramref name="path"/> is played on it.</summary>
+    public CharacterRig FindRig(string path, CharacterFile file, IReadOnlyList<AnimationTrait> traits, out bool made)
     {
         made = !_rigs.TryGetValue(path, out CharacterRig? rig);
         if (rig is null)
         {
-            rig = CharacterRig.Build(file, Body);
+            rig = CharacterRig.Build(file, Body, traits);
             _rigs.Add(path, rig);
         }
 
