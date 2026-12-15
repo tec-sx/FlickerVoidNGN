@@ -27,6 +27,7 @@ public sealed class WorldMarkers
     private Room[] _rooms = new Room[8];
     private View?[] _views = new View?[8];
     private Noesis.Grid?[] _boxes = new Noesis.Grid?[8];
+    private Noesis.MatrixTransform?[] _moves = new Noesis.MatrixTransform?[8];
     private int[] _active = new int[8];
     private int[] _free = new int[8];
     private int _roomCount;
@@ -152,7 +153,7 @@ public sealed class WorldMarkers
 
             ref Room room = ref _rooms[index];
             room.Place = Find(ref room, scale, screen, middle);
-            Show(ref room, _boxes[index]!, screen);
+            Show(ref room, _boxes[index]!, _moves[index]!, screen);
         }
     }
 
@@ -172,8 +173,13 @@ public sealed class WorldMarkers
             _rooms[index].Generation = 1;
             Noesis.Grid made = new Noesis.Grid();
             made.Visibility = Noesis.Visibility.Hidden;
+
+            // Moved by its render transform: moving it by the canvas's place would lay the canvas out again.
+            Noesis.MatrixTransform move = new Noesis.MatrixTransform();
+            made.RenderTransform = move;
             _canvas.Children.Add(made);
             _boxes[index] = made;
+            _moves[index] = move;
         }
 
         Noesis.Grid box = _boxes[index]!;
@@ -314,7 +320,7 @@ public sealed class WorldMarkers
         return middle + (direction * reach);
     }
 
-    private void Show(ref Room room, Noesis.Grid box, Vector2 screen)
+    private void Show(ref Room room, Noesis.Grid box, Noesis.MatrixTransform move, Vector2 screen)
     {
         MarkerPlace place = room.Place;
         if (place.IsShown != room.Shown)
@@ -353,8 +359,9 @@ public sealed class WorldMarkers
             return;
         }
 
-        Noesis.Canvas.SetLeft(box, left);
-        Noesis.Canvas.SetTop(box, top);
+        // One call into Noesis a move: a translation's X and Y would be two.
+        Noesis.Matrix moved = new Noesis.Matrix(1, 0, 0, 1, left, top);
+        move.Matrix = moved;
         room.Left = left;
         room.Top = top;
         _moved++;
@@ -371,6 +378,7 @@ public sealed class WorldMarkers
         Array.Resize(ref _rooms, size);
         Array.Resize(ref _views, size);
         Array.Resize(ref _boxes, size);
+        Array.Resize(ref _moves, size);
         Array.Resize(ref _active, size);
         Array.Resize(ref _free, size);
     }
