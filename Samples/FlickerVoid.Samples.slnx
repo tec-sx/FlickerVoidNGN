@@ -1,16 +1,4 @@
 <Solution>
-  <Folder Name="/Engine/">
-    <Project Path="../Source/EngineLegacy/Animation/FlickerVoid.EngineLegacy.Animation.csproj" />
-    <Project Path="../Source/EngineLegacy/Debug/FlickerVoid.EngineLegacy.Debug.csproj" />
-    <Project Path="../Source/EngineLegacy/Gameplay/FlickerVoid.EngineLegacy.Gameplay.csproj" />
-    <Project Path="../Source/EngineLegacy/Graphics/FlickerVoid.EngineLegacy.Graphics.csproj" />
-    <Project Path="../Source/EngineLegacy/Graphics.Vulkan/FlickerVoid.EngineLegacy.Graphics.Vulkan.csproj" />
-    <Project Path="../Source/EngineLegacy/Physics/FlickerVoid.EngineLegacy.Physics.csproj" />
-    <Project Path="../Source/EngineLegacy/Platform/FlickerVoid.EngineLegacy.Platform.csproj" />
-    <Project Path="../Source/EngineLegacy/Rendering/FlickerVoid.EngineLegacy.Rendering.csproj" />
-    <Project Path="../Source/EngineLegacy/Runtime/FlickerVoid.EngineLegacy.Runtime.csproj" />
-    <Project Path="../Source/Tools/ShaderCompiler/FlickerVoid.Tools.ShaderCompiler.csproj" />
-  </Folder>
   <Folder Name="/Straylight/">
     <Project Path="../Source/Engine/Core/Straylight.Engine.csproj" />
     <Project Path="../Source/Engine/Services/Straylight.Engine.Services.csproj" />
@@ -34,10 +22,5 @@
     <Project Path="../Source/Framework/Root/Straylight.Framework.csproj" />
   </Folder>
   <Project Path="Courtyard/Straylight.Samples.Courtyard.csproj" />
-  <Project Path="CrowdLegacy/FlickerVoid.Samples.CrowdLegacy.csproj" />
-  <Project Path="FallingBodiesLegacy/FlickerVoid.Samples.FallingBodiesLegacy.csproj" />
   <Project Path="InputBoard/Straylight.Samples.InputBoard.csproj" />
-  <Project Path="SceneViewerLegacy/FlickerVoid.Samples.SceneViewerLegacy.csproj" />
-  <Project Path="TexturedMeshLegacy/FlickerVoid.Samples.TexturedMeshLegacy.csproj" />
-  <Project Path="WindowLegacy/FlickerVoid.Samples.WindowLegacy.csproj" />
 </Solution>

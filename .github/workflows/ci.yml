@@ -61,6 +61,7 @@ jobs:
         run: |
           dotnet build FlickerVoidNGN.slnx -c Release
           dotnet build Samples/FlickerVoid.Samples.slnx -c Release
+          dotnet build Samples/FlickerVoid.Samples.Legacy.slnx -c Release
           dotnet pack FlickerVoidNGN.slnx -c Release --no-build
       # The slowest green Windows run takes about 20 minutes. A test program that reports no test for 10 minutes is dumped
       # and stopped, and xUnit names the tests running for over 2 minutes in its diagnostics, so a hang fails with its stacks.
