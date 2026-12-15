@@ -15,6 +15,7 @@ using Straylight.Framework.Gameplay.Navigation;
 using Straylight.Framework.Gameplay.Physics;
 using Straylight.Framework.Interface.Input;
 using Straylight.Framework.Interface.UI;
+using Straylight.Framework.Interface.UI.Menus;
 using Straylight.Framework.Presentation.Audio;
 using Straylight.Framework.Presentation.Direction;
 using Straylight.Framework.Presentation.Graphics;
@@ -369,6 +370,7 @@ public sealed class Game : IDisposable
         if (UI is not null)
         {
             UI.Update(unscaled);
+            HoldMenuPauses(UI.Menus);
             Mark("UI");
         }
 
@@ -479,6 +481,21 @@ public sealed class Game : IDisposable
         }
 
         Names.RemoveDestroyed(destroyed);
+    }
+
+    /// <summary>Holds the game paused for each reason an open menu holds, and lets a reason go once no open menu holds it.</summary>
+    private void HoldMenuPauses(MenuStack menus)
+    {
+        ReadOnlySpan<MenuEvent> events = menus.Events;
+        for (int i = 0; i < events.Length; i++)
+        {
+            Tag reason = events[i].Menu.PauseReason;
+            if (!reason.IsNone)
+            {
+                bool paused = menus.IsPausing(reason);
+                Pauses.Set(reason, paused);
+            }
+        }
     }
 
     private void Mark(string name)

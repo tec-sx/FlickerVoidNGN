@@ -35,6 +35,7 @@ public sealed class UIManagerTestsBuilder : IDisposable
     private bool _interface = true;
     private bool _problemsExpected;
     private string? _scene;
+    private string _map = Map;
     private Game? _game;
 
     public MemoryFileSource Files { get; } = new MemoryFileSource("content");
@@ -63,6 +64,13 @@ public sealed class UIManagerTestsBuilder : IDisposable
         return this;
     }
 
+    /// <summary>Another input map in place of <see cref="Map"/>.</summary>
+    public UIManagerTestsBuilder WithMap(string json)
+    {
+        _map = json;
+        return this;
+    }
+
     /// <summary>The scene the game starts in.</summary>
     public UIManagerTestsBuilder WithScene(string json)
     {
@@ -80,7 +88,7 @@ public sealed class UIManagerTestsBuilder : IDisposable
 
     public Game Build()
     {
-        Files.Add(MapPath, Map);
+        Files.Add(MapPath, _map);
         GameOptions options = new GameOptions();
         options.Engine.ManualTime = true;
         options.Engine.Workers = 0;

@@ -12,6 +12,7 @@ using Straylight.Framework.Interface.UI.Drawing;
 using Straylight.Framework.Interface.UI.Hud;
 using Straylight.Framework.Interface.UI.Layers;
 using Straylight.Framework.Interface.UI.Markers;
+using Straylight.Framework.Interface.UI.Menus;
 using Straylight.Framework.Interface.UI.Views;
 using Straylight.Framework.Presentation.Graphics;
 using Straylight.Framework.Texts;
@@ -33,6 +34,7 @@ public sealed class UIManager : IDisposable
     public readonly LayerStack Layers;
     public readonly HudLayer Hud;
     public readonly WorldMarkers Markers;
+    public readonly MenuStack Menus;
 
     /// <summary>The size the views are laid out for: the screen shows it scaled by the smaller of its width and height over it.</summary>
     public Vector2 LayoutSize = new Vector2(1920, 1080);
@@ -71,6 +73,7 @@ public sealed class UIManager : IDisposable
         Layers = new LayerStack(_screen.Root);
         Hud = new HudLayer(Layers, texts);
         Markers = new WorldMarkers(Layers, actions.Pointer, transforms);
+        Menus = new MenuStack(Layers, actions, texts, _screen);
         UpdateScale();
         if (render is not null && graphics is not null)
         {
@@ -152,8 +155,9 @@ public sealed class UIManager : IDisposable
     }
 
     /// <summary>
-    /// Remakes the views whose files were saved, lets the notes' time go by, places the markers where the camera sees their things
-    /// this frame, then moves the views' time on: bindings, layout, animations.
+    /// Remakes the views whose files were saved, lets the top menu read its actions, lets the notes' time go by, places the markers
+    /// where the camera sees their things this frame, then moves the views' time on: bindings, layout, animations. The seconds are
+    /// real ones: menus and notes run on while the game is paused.
     /// </summary>
     public void Update(float seconds)
     {
@@ -162,9 +166,11 @@ public sealed class UIManager : IDisposable
         Layers.RemoveDisposed();
         UpdateScale();
         float scale = _screen.Scale;
+        Menus.Update(seconds);
         Hud.Update(seconds);
         Markers.Update(scale, new Vector2(_screen.Width / scale, _screen.Height / scale));
         _screen.Update(seconds);
+        Menus.AfterLayout();
         Statistics.Layers = Layers.Count;
         Statistics.Markers = Markers.Count;
         Statistics.MarkersMoved = Markers.Moved;
@@ -243,6 +249,7 @@ public sealed class UIManager : IDisposable
             _pass.Dispose();
         }
 
+        Menus.Dispose();
         Hud.Dispose();
         _screen.Dispose();
         Views.RemoveSources();
