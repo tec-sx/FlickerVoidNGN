@@ -41,6 +41,34 @@ public sealed class RailTests
     }
 
     [Fact]
+    public void TheNearestPlaceOfAWindingRailIsTheNearestOfAllItsPlaces()
+    {
+        Vector3[] points = new Vector3[24];
+        for (int i = 0; i < points.Length; i++)
+        {
+            float angle = i * 0.9f;
+            points[i] = new Vector3(MathF.Cos(angle) * (4 + i * 0.3f), MathF.Sin(i * 0.5f), MathF.Sin(angle) * (4 + i * 0.3f));
+        }
+
+        Rail rail = new Rail(points, true);
+        Random random = new Random(7);
+
+        for (int test = 0; test < 200; test++)
+        {
+            Vector3 point = new Vector3((random.NextSingle() * 24) - 12, (random.NextSingle() * 4) - 2, (random.NextSingle() * 24) - 12);
+            float found = rail.FindNearest(point);
+            float best = float.MaxValue;
+            for (float along = 0; along <= rail.Length; along += 0.005f)
+            {
+                best = MathF.Min(best, Vector3.Distance(point, rail.GetPoint(along)));
+            }
+
+            Vector3 place = rail.GetPoint(found);
+            Vector3.Distance(point, place).Should().BeLessThan(best + 0.01f);
+        }
+    }
+
+    [Fact]
     public void ARailOfOnePointIsThatPoint()
     {
         Rail rail = new Rail(new Vector3[] { new Vector3(1, 2, 3) }, false);

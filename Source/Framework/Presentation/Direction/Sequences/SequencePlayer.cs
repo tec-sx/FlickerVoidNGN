@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Events;
 using Straylight.Framework.Rules;
@@ -15,6 +16,9 @@ namespace Straylight.Framework.Presentation.Direction.Sequences;
 /// </summary>
 public sealed class SequencePlayer
 {
+    /// <summary>The tracks a slot holds room for from the start, so plays of short sequences taking turns in a slot never allocate.</summary>
+    private const int SlotTracks = 4;
+
     private readonly SequenceTargets _targets;
     private readonly EntityNames _names;
     private readonly DirectionLibrary _library;
@@ -26,6 +30,13 @@ public sealed class SequencePlayer
     private uint[] _generations = new uint[4];
     private SequenceTarget?[][] _trackTargets = new SequenceTarget?[4][];
     private Entity[][] _trackSubjects = new Entity[4][];
+
+    // The slots playing, packed (a row each, the last moved into a gap), and each slot's row, -1 while free; the free slots as a
+    // stack, so a play finds its slot at once and an update walks only what plays.
+    private int[] _active = new int[4];
+    private int[] _rows = new int[4];
+    private int[] _free = new int[4];
+    private int _freeCount;
     private int _count;
 
     internal SequencePlayer(SequenceTargets targets, EntityNames names, DirectionLibrary library)
@@ -36,8 +47,15 @@ public sealed class SequencePlayer
         for (int slot = 0; slot < _sequences.Length; slot++)
         {
             _generations[slot] = 1;
-            _trackTargets[slot] = Array.Empty<SequenceTarget?>();
-            _trackSubjects[slot] = Array.Empty<Entity>();
+            _trackTargets[slot] = new SequenceTarget?[SlotTracks];
+            _trackSubjects[slot] = new Entity[SlotTracks];
+            _rows[slot] = -1;
+        }
+
+        for (int slot = _sequences.Length - 1; slot >= 0; slot--)
+        {
+            _free[_freeCount] = slot;
+            _freeCount++;
         }
     }
 
@@ -146,14 +164,11 @@ public sealed class SequencePlayer
         }
 
         _pending.Clear();
-        for (int slot = 0; slot < _sequences.Length; slot++)
+        int row = 0;
+        while (row < _count)
         {
-            Sequence? sequence = _sequences[slot];
-            if (sequence is null)
-            {
-                continue;
-            }
-
+            int slot = _active[row];
+            Sequence sequence = _sequences[slot]!;
             float before = _times[slot];
             float after = MathF.Min(before + seconds, sequence.Duration);
             Apply(slot, before, after, false, _events);
@@ -164,20 +179,21 @@ public sealed class SequencePlayer
                 SequenceEvent ended = new SequenceEvent(SequenceEventType.Ended, play, sequence, _subjects[slot], Tag.None);
                 _events.Add(in ended);
                 Free(slot);
+
+                // The last play moved into this row; it is looked at next.
+                continue;
             }
+
+            row++;
         }
     }
 
     internal void Save(SaveWriter writer)
     {
-        for (int slot = 0; slot < _sequences.Length; slot++)
+        for (int row = 0; row < _count; row++)
         {
-            Sequence? sequence = _sequences[slot];
-            if (sequence is null)
-            {
-                continue;
-            }
-
+            int slot = _active[row];
+            Sequence sequence = _sequences[slot]!;
             writer.Write(sequence.Path);
             EntityId subject = _names.GetId(_subjects[slot]);
             writer.Write(subject);
@@ -210,12 +226,10 @@ public sealed class SequencePlayer
     /// <summary>Every play ends at once, with nothing told.</summary>
     internal void Reset()
     {
-        for (int slot = 0; slot < _sequences.Length; slot++)
+        while (_count > 0)
         {
-            if (_sequences[slot] is not null)
-            {
-                Free(slot);
-            }
+            int slot = _active[_count - 1];
+            Free(slot);
         }
 
         _events.Clear();
@@ -231,8 +245,10 @@ public sealed class SequencePlayer
         ReadOnlySpan<SequenceTrack> tracks = sequence.Tracks;
         if (_trackTargets[slot].Length < tracks.Length)
         {
-            _trackTargets[slot] = new SequenceTarget?[tracks.Length];
-            _trackSubjects[slot] = new Entity[tracks.Length];
+            uint wanted = (uint)tracks.Length;
+            int size = (int)BitOperations.RoundUpToPowerOf2(wanted);
+            _trackTargets[slot] = new SequenceTarget?[size];
+            _trackSubjects[slot] = new Entity[size];
         }
 
         SequenceTarget?[] targets = _trackTargets[slot];
@@ -254,6 +270,8 @@ public sealed class SequencePlayer
             }
         }
 
+        _active[_count] = slot;
+        _rows[slot] = _count;
         _count++;
         return slot;
     }
@@ -305,12 +323,10 @@ public sealed class SequencePlayer
 
     private int FindFreeSlot()
     {
-        for (int slot = 0; slot < _sequences.Length; slot++)
+        if (_freeCount > 0)
         {
-            if (_sequences[slot] is null)
-            {
-                return slot;
-            }
+            _freeCount--;
+            return _free[_freeCount];
         }
 
         int free = _sequences.Length;
@@ -321,11 +337,21 @@ public sealed class SequencePlayer
         Array.Resize(ref _generations, size);
         Array.Resize(ref _trackTargets, size);
         Array.Resize(ref _trackSubjects, size);
+        Array.Resize(ref _active, size);
+        Array.Resize(ref _rows, size);
+        Array.Resize(ref _free, size);
         for (int slot = free; slot < size; slot++)
         {
             _generations[slot] = 1;
-            _trackTargets[slot] = Array.Empty<SequenceTarget?>();
-            _trackSubjects[slot] = Array.Empty<Entity>();
+            _trackTargets[slot] = new SequenceTarget?[SlotTracks];
+            _trackSubjects[slot] = new Entity[SlotTracks];
+            _rows[slot] = -1;
+        }
+
+        for (int slot = size - 1; slot > free; slot--)
+        {
+            _free[_freeCount] = slot;
+            _freeCount++;
         }
 
         return free;
@@ -340,6 +366,14 @@ public sealed class SequencePlayer
             _generations[slot] = 1;
         }
 
+        int row = _rows[slot];
+        int last = _count - 1;
+        int moved = _active[last];
+        _active[row] = moved;
+        _rows[moved] = row;
+        _rows[slot] = -1;
         _count--;
+        _free[_freeCount] = slot;
+        _freeCount++;
     }
 }

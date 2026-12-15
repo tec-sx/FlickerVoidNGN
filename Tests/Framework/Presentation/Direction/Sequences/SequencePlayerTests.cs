@@ -56,6 +56,74 @@ public sealed class SequencePlayerTests : IDisposable
     }
 
     [Fact]
+    public void ManyPlaysComingAndGoingEachKeepTheirOwnSubjectAndEndOnce()
+    {
+        _builder.WithFile("Sequences/Slide.slsequence", Slide).Build();
+        SequencePlayer player = _builder.Direction.Sequences;
+        Sequence slide = Find("Sequences/Slide.slsequence");
+        Entity[] gates = new Entity[12];
+        SequenceHandle[] plays = new SequenceHandle[gates.Length];
+        for (int i = 0; i < gates.Length; i++)
+        {
+            gates[i] = _builder.AddEntity(Vector3.Zero);
+            plays[i] = player.Play(slide, gates[i]);
+        }
+
+        for (int i = 0; i < gates.Length; i += 3)
+        {
+            player.Stop(plays[i]);
+        }
+
+        _builder.Run(0.5f);
+        Entity late = _builder.AddEntity(Vector3.Zero);
+        SequenceHandle again = player.Play(slide, late);
+        int ends = 0;
+        int stops = 0;
+        for (int frame = 0; frame < 90; frame++)
+        {
+            _builder.Run();
+            ReadOnlySpan<SequenceEvent> events = player.Events;
+            for (int e = 0; e < events.Length; e++)
+            {
+                if (events[e].Type == SequenceEventType.Ended)
+                {
+                    ends++;
+                }
+
+                if (events[e].Type == SequenceEventType.Stopped)
+                {
+                    stops++;
+                }
+            }
+
+            if (frame == 0)
+            {
+                player.Count.Should().Be(9);
+            }
+        }
+
+        ends.Should().Be(9);
+        stops.Should().Be(0);
+        player.Count.Should().Be(0);
+        player.IsPlaying(plays[0]).Should().BeFalse();
+        player.IsPlaying(again).Should().BeFalse();
+        for (int i = 0; i < gates.Length; i++)
+        {
+            float x = _builder.Game.Transforms.GetLocal(gates[i]).Position.X;
+            if (i % 3 == 0)
+            {
+                x.Should().Be(0);
+            }
+            else
+            {
+                x.Should().Be(10);
+            }
+        }
+
+        _builder.Game.Transforms.GetLocal(late).Position.X.Should().Be(10);
+    }
+
+    [Fact]
     public void MarksAreToldOnceEachAsTheyArePassedAndTheEndIsTold()
     {
         _builder.WithFile("Sequences/Slide.slsequence", Slide).Build();

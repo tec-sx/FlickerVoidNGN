@@ -15,6 +15,13 @@ public sealed class CameraTable
 {
     private const float Degrees = MathF.PI / 180;
 
+    // Each channel's two waves start apart by these phases (its number times 1.7 and 4.1 radians), kept as sines and cosines so a
+    // frame takes the sine and cosine of the two waves once for every channel.
+    private static readonly float[] SlowPhaseSines = MakePhases(1.7f, false);
+    private static readonly float[] SlowPhaseCosines = MakePhases(1.7f, true);
+    private static readonly float[] FastPhaseSines = MakePhases(4.1f, false);
+    private static readonly float[] FastPhaseCosines = MakePhases(4.1f, true);
+
     private readonly EntityMap _map = new EntityMap(4);
     private readonly TransformManager _transforms;
     private CameraDescription[] _descriptions;
@@ -276,13 +283,18 @@ public sealed class CameraTable
             if (strength > 0)
             {
                 float amount = strength * strength;
-                float clock = _shakeClocks[row] * description.ShakeFrequency;
-                float across = Wave(clock, 0) * description.ShakePosition * amount;
-                float up = Wave(clock, 1) * description.ShakePosition * amount;
+                float slow = _shakeClocks[row] * description.ShakeFrequency * 2 * MathF.PI;
+                float fast = slow * 2.3f;
+                float slowSine = MathF.Sin(slow);
+                float slowCosine = MathF.Cos(slow);
+                float fastSine = MathF.Sin(fast);
+                float fastCosine = MathF.Cos(fast);
+                float across = Wave(slowSine, slowCosine, fastSine, fastCosine, 0) * description.ShakePosition * amount;
+                float up = Wave(slowSine, slowCosine, fastSine, fastCosine, 1) * description.ShakePosition * amount;
                 float turn = description.ShakeRotation * amount * Degrees;
-                float yaw = Wave(clock, 2) * turn;
-                float pitch = Wave(clock, 3) * turn;
-                float roll = Wave(clock, 4) * turn;
+                float yaw = Wave(slowSine, slowCosine, fastSine, fastCosine, 2) * turn;
+                float pitch = Wave(slowSine, slowCosine, fastSine, fastCosine, 3) * turn;
+                float roll = Wave(slowSine, slowCosine, fastSine, fastCosine, 4) * turn;
                 Vector3 offset = new Vector3(across, up, 0);
                 position += Vector3.Transform(offset, rotation);
                 Quaternion shaken = Quaternion.CreateFromYawPitchRoll(yaw, pitch, roll);
@@ -335,12 +347,28 @@ public sealed class CameraTable
     }
 
     // Two waves of unrelated speeds a channel, at most 1 apart from 0: smooth, never repeating soon, and the same on every machine.
-    private static float Wave(float clock, int channel)
+    // Each is the sine of the wave's angle plus the channel's phase, by the sum of angles.
+    private static float Wave(float slowSine, float slowCosine, float fastSine, float fastCosine, int channel)
     {
-        float turn = clock * 2 * MathF.PI;
-        float first = MathF.Sin(turn + (channel * 1.7f));
-        float second = MathF.Sin((turn * 2.3f) + (channel * 4.1f));
+        float first = (slowSine * SlowPhaseCosines[channel]) + (slowCosine * SlowPhaseSines[channel]);
+        float second = (fastSine * FastPhaseCosines[channel]) + (fastCosine * FastPhaseSines[channel]);
         return (first * 0.6f) + (second * 0.4f);
+    }
+
+    private static float[] MakePhases(float step, bool cosines)
+    {
+        float[] phases = new float[5];
+        for (int channel = 0; channel < phases.Length; channel++)
+        {
+            float phase = channel * step;
+            phases[channel] = MathF.Sin(phase);
+            if (cosines)
+            {
+                phases[channel] = MathF.Cos(phase);
+            }
+        }
+
+        return phases;
     }
 
     // Up over the attack and down over the release, eased at both ends.

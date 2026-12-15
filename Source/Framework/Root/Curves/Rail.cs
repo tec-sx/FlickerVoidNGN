@@ -23,6 +23,20 @@ public sealed class Rail
     private readonly float[] _distances;
     private readonly int _segments;
 
+    // Each straight piece from a sample to the next, an axis an array so the search reads a vector of pieces at once: where it
+    // starts, the way to its end, and one over its length squared (0 for a piece of no length).
+    private readonly float[] _startXs;
+    private readonly float[] _startYs;
+    private readonly float[] _startZs;
+    private readonly float[] _wayXs;
+    private readonly float[] _wayYs;
+    private readonly float[] _wayZs;
+    private readonly float[] _inverseSquares;
+
+    // A ball round each segment's samples, so the search for the nearest place skips the segments too far to hold it.
+    private readonly Vector3[] _ballCenters;
+    private readonly float[] _ballRadii;
+
     public Rail(ReadOnlySpan<Vector3> points, bool closed)
     {
         if (points.Length == 0)
@@ -49,6 +63,56 @@ public sealed class Rail
             _samples[index] = Evaluate(segment, t);
             float step = Vector3.Distance(_samples[index - 1], _samples[index]);
             _distances[index] = _distances[index - 1] + step;
+        }
+
+        int pieces = count - 1;
+        _startXs = new float[pieces];
+        _startYs = new float[pieces];
+        _startZs = new float[pieces];
+        _wayXs = new float[pieces];
+        _wayYs = new float[pieces];
+        _wayZs = new float[pieces];
+        _inverseSquares = new float[pieces];
+        for (int piece = 0; piece < pieces; piece++)
+        {
+            Vector3 start = _samples[piece];
+            Vector3 way = _samples[piece + 1] - start;
+            float squared = way.LengthSquared();
+            _startXs[piece] = start.X;
+            _startYs[piece] = start.Y;
+            _startZs[piece] = start.Z;
+            _wayXs[piece] = way.X;
+            _wayYs[piece] = way.Y;
+            _wayZs[piece] = way.Z;
+            if (squared > 0)
+            {
+                _inverseSquares[piece] = 1 / squared;
+            }
+        }
+
+        _ballCenters = new Vector3[_segments];
+        _ballRadii = new float[_segments];
+        for (int segment = 0; segment < _segments; segment++)
+        {
+            int first = segment * SamplesPerSegment;
+            Vector3 low = _samples[first];
+            Vector3 high = low;
+            for (int sample = first + 1; sample <= first + SamplesPerSegment; sample++)
+            {
+                low = Vector3.Min(low, _samples[sample]);
+                high = Vector3.Max(high, _samples[sample]);
+            }
+
+            Vector3 center = (low + high) * 0.5f;
+            float radius = 0;
+            for (int sample = first; sample <= first + SamplesPerSegment; sample++)
+            {
+                float apart = Vector3.Distance(center, _samples[sample]);
+                radius = MathF.Max(radius, apart);
+            }
+
+            _ballCenters[segment] = center;
+            _ballRadii[segment] = radius;
         }
     }
 
@@ -132,34 +196,97 @@ public sealed class Rail
         return piece / pieceLength;
     }
 
-    /// <summary>How far along the rail its place nearest the point lies, over its straight pieces.</summary>
+    /// <summary>
+    /// How far along the rail its place nearest the point lies, over its straight pieces. The segment whose ball's centre is nearest
+    /// is searched first; then only the segments whose balls reach nearer than the place found so far.
+    /// </summary>
     public float FindNearest(Vector3 point)
     {
-        float nearest = 0;
-        float nearestSquared = float.MaxValue;
-        for (int sample = 0; sample < _samples.Length - 1; sample++)
+        if (_segments == 0)
         {
-            Vector3 start = _samples[sample];
-            Vector3 piece = _samples[sample + 1] - start;
-            float pieceSquared = piece.LengthSquared();
-            float along = 0;
-            if (pieceSquared > 0)
-            {
-                float projected = Vector3.Dot(point - start, piece) / pieceSquared;
-                along = Math.Clamp(projected, 0, 1);
-            }
+            return 0;
+        }
 
-            Vector3 closest = start + (piece * along);
-            float apartSquared = Vector3.DistanceSquared(point, closest);
-            if (apartSquared < nearestSquared)
+        int first = 0;
+        float firstSquared = float.MaxValue;
+        for (int segment = 0; segment < _segments; segment++)
+        {
+            float squared = Vector3.DistanceSquared(point, _ballCenters[segment]);
+            if (squared < firstSquared)
             {
-                nearestSquared = apartSquared;
-                float pieceLength = _distances[sample + 1] - _distances[sample];
-                nearest = _distances[sample] + (pieceLength * along);
+                firstSquared = squared;
+                first = segment;
             }
         }
 
+        float nearest = 0;
+        float nearestSquared = float.MaxValue;
+        SearchSegment(first, point, ref nearest, ref nearestSquared);
+        float reach = MathF.Sqrt(nearestSquared);
+        for (int segment = 0; segment < _segments; segment++)
+        {
+            float limit = _ballRadii[segment] + reach;
+            float squared = Vector3.DistanceSquared(point, _ballCenters[segment]);
+            if (segment == first || squared >= limit * limit)
+            {
+                continue;
+            }
+
+            SearchSegment(segment, point, ref nearest, ref nearestSquared);
+            reach = MathF.Sqrt(nearestSquared);
+        }
+
         return nearest;
+    }
+
+    // The pieces of a segment a vector of them at a time (32 is a whole number of vectors on every machine), each lane keeping the
+    // nearest of its pieces, then the lanes compared.
+    private void SearchSegment(int segment, Vector3 point, ref float nearest, ref float nearestSquared)
+    {
+        int lanes = Vector<float>.Count;
+        Vector<float> pointX = new Vector<float>(point.X);
+        Vector<float> pointY = new Vector<float>(point.Y);
+        Vector<float> pointZ = new Vector<float>(point.Z);
+        Vector<float> zero = Vector<float>.Zero;
+        Vector<float> one = Vector<float>.One;
+        Vector<float> bestSquares = new Vector<float>(float.MaxValue);
+        Vector<float> bestAlongs = zero;
+        Vector<int> bestPieces = Vector<int>.Zero;
+        int start = segment * SamplesPerSegment;
+        int end = start + SamplesPerSegment;
+        for (int piece = start; piece < end; piece += lanes)
+        {
+            Vector<float> startX = new Vector<float>(_startXs, piece);
+            Vector<float> startY = new Vector<float>(_startYs, piece);
+            Vector<float> startZ = new Vector<float>(_startZs, piece);
+            Vector<float> wayX = new Vector<float>(_wayXs, piece);
+            Vector<float> wayY = new Vector<float>(_wayYs, piece);
+            Vector<float> wayZ = new Vector<float>(_wayZs, piece);
+            Vector<float> inverse = new Vector<float>(_inverseSquares, piece);
+            Vector<float> projected = (((pointX - startX) * wayX) + ((pointY - startY) * wayY) + ((pointZ - startZ) * wayZ)) * inverse;
+            Vector<float> along = Vector.Min(Vector.Max(projected, zero), one);
+            Vector<float> apartX = startX + (wayX * along) - pointX;
+            Vector<float> apartY = startY + (wayY * along) - pointY;
+            Vector<float> apartZ = startZ + (wayZ * along) - pointZ;
+            Vector<float> squares = (apartX * apartX) + (apartY * apartY) + (apartZ * apartZ);
+            Vector<int> closer = Vector.LessThan(squares, bestSquares);
+            Vector<int> pieces = Vector<int>.Indices + new Vector<int>(piece);
+            bestSquares = Vector.ConditionalSelect(closer, squares, bestSquares);
+            bestAlongs = Vector.ConditionalSelect(closer, along, bestAlongs);
+            bestPieces = Vector.ConditionalSelect(closer, pieces, bestPieces);
+        }
+
+        for (int lane = 0; lane < lanes; lane++)
+        {
+            float squared = bestSquares[lane];
+            if (squared < nearestSquared)
+            {
+                int piece = bestPieces[lane];
+                float pieceLength = _distances[piece + 1] - _distances[piece];
+                nearestSquared = squared;
+                nearest = _distances[piece] + (pieceLength * bestAlongs[lane]);
+            }
+        }
     }
 
     /// <summary>A distance brought onto the rail: clamped to an open rail, wrapped round a closed one.</summary>
