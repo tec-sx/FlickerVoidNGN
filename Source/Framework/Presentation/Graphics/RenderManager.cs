@@ -16,7 +16,7 @@ namespace Straylight.Framework.Presentation.Graphics;
 /// <summary>
 /// What the world looks like, and the step that shows it. Its tables say which mesh an entity is drawn with, which light it carries,
 /// which volume it marks, which batches of copies stand where and who wants what outlined; each table's rows are rows of the Engine's
-/// render scene of their layer, kept in step, so a frame writes only what moved and copies only the poses that changed. It draws the
+/// render scene of their layer, kept in step, so a frame writes only what moved and lends poses rather than copying them. It draws the
 /// views it has: the created ones first, each into its texture, then the main view into the window, the overlays over it. Named apart
 /// from the Engine's GraphicsManager, which it feeds. Pattern: Facade.
 /// </summary>

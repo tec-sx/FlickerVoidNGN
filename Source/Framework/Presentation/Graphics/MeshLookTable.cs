@@ -16,7 +16,7 @@ namespace Straylight.Framework.Presentation.Graphics;
 /// <summary>
 /// Which mesh and materials an entity is drawn with, on which layer, with which flags. Each look is a row of its layer's render
 /// scene, added as the look is and kept in step after: a frame writes the world and the ball of only the rows that moved, and
-/// copies only the poses that changed. A removed row's place takes the scene's last row. A hidden look keeps its row and names no
+/// lends its animator's pose to the skins, never copying it. A removed row's place takes the scene's last row. A hidden look keeps its row and names no
 /// mesh. A look may wait for its animator's model, which it takes once the character is made. Pattern: data-oriented table.
 /// </summary>
 public sealed class MeshLookTable
