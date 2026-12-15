@@ -125,3 +125,15 @@ https://github.com/ValveSoftware/steam-audio (v4.6.1), Copyright (c) Valve Corpo
 
 Used in: `Source/EngineLegacy/Audio/Spatial` (a thin binding to its C API for head-related 3D sound) and `Source/Native/SteamAudio` (the build script fetches Valve's release and copies `phonon` beside programs). Nothing of it is in this repository. Licence: Apache 2.0.
 
+
+## NoesisGUI
+
+https://www.noesisengine.com (v4.0.1, through the `Noesis.GUI` package), Copyright (c) Noesis Technologies S.L.
+
+Used in: `Source/Framework/Interface/UI` (the Framework's interface: its views, layout, bindings and drawing through the Engine's opening for libraries with their own Vulkan code) and the programs built on it. A commercial licence; the Indie licence covers this project below its revenue threshold. Its name and key are read from the `NOESIS_LICENSE_NAME` and `NOESIS_LICENSE_KEY` environment variables; without them Noesis runs as an evaluation, which stops drawing ten minutes into a session.
+
+## Rajdhani (font)
+
+Rajdhani by the Indian Type Foundry, Copyright (c) 2014, under the SIL Open Font License 1.1; the licence text is beside the font.
+
+Used in: `Tests/Framework/Interface/UI/Assets/Fonts` (the interface tests' text) and `Samples/Courtyard/Interface/Fonts` (the courtyard's notes, marker and portrait).
