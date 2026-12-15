@@ -420,12 +420,13 @@ internal sealed class AnimatedCharacter
     }
 
     /// <summary>
-    /// Casts a ray down under each foot of a character with feet, from <see cref="GroundReach"/> above the floor where the feet
-    /// were last posed (or rest) to as far below it, at the still and moving bodies, for the ground its feet node stands them on.
+    /// Casts a ray down under each foot of a character with feet whose setup stands them, from <see cref="GroundReach"/> above the
+    /// floor where the feet were last posed (or rest) to as far below it, at the still and moving bodies, for the ground its feet
+    /// node stands them on.
     /// </summary>
     public void FindGround(PhysicsManager physics)
     {
-        if (Instance.Rig is null || Instance.Rig.Feet is null)
+        if (Instance.Rig is null || Instance.Rig.Feet is null || !Instance.Graph.StandsFeet)
         {
             return;
         }

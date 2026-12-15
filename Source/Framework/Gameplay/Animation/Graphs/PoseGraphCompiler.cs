@@ -57,10 +57,15 @@ internal sealed class PoseGraphCompiler
         GraphNode[] nodes = _nodes.ToArray();
         PoseNode?[] poseNodes = new PoseNode?[nodes.Length];
         ValueNode?[] valueNodes = new ValueNode?[nodes.Length];
+        bool standsFeet = false;
         for (int node = 0; node < nodes.Length; node++)
         {
             poseNodes[node] = nodes[node] as PoseNode;
             valueNodes[node] = nodes[node] as ValueNode;
+            if (nodes[node] is FeetNode)
+            {
+                standsFeet = true;
+            }
         }
 
         return new PoseGraph
@@ -88,6 +93,7 @@ internal sealed class PoseGraphCompiler
             ParameterValues = context.ParameterValues.ToArray(),
             Ids = _ids,
             ScalesJoints = context.ScalesJoints,
+            StandsFeet = standsFeet,
             Machines = CompileMachines(),
             SetupParameters = new Dictionary<string, SetupParameter>(_file.Parameters, StringComparer.Ordinal),
             Timelines = CompileTimelines(),

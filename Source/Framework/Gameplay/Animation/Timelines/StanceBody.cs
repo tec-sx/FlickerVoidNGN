@@ -1,6 +1,5 @@
 using System;
 using System.Numerics;
-using Straylight.Framework.Gameplay.Animation.Characters;
 using Straylight.Framework.Gameplay.Animation.Procedural;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
 
@@ -65,11 +64,6 @@ public readonly struct StanceBody
         }
 
         int first = found.Upper;
-        if (found.Solver == IkSolver.Chain)
-        {
-            first = found.Root;
-        }
-
         int start = Array.IndexOf(found.Joints, first);
         float length = 0;
         for (int index = start + 1; index < found.Joints.Length; index++)

@@ -1,4 +1,5 @@
 using System.Numerics;
+using Straylight.Framework.Gameplay.Animation.Characters;
 using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Gameplay.Animation.Graphs.Nodes;
 using Straylight.Framework.Gameplay.Animation.Procedural;
@@ -38,6 +39,21 @@ public sealed class FeetNodeTests
         pose.GetPosition(builder.Joint("pelvis")).Should().BeApproximately(new Vector3(0, 0.8f, 0), 1e-5f);
         pose.GetPosition(builder.Joint("foot_l")).Should().BeApproximately(LeftFoot - new Vector3(0, 0.2f, 0), 1e-3f);
         pose.GetPosition(builder.Joint("foot_r")).Should().BeApproximately(RightFoot, 1e-3f);
+    }
+
+    [Fact]
+    public void LowersThePelvisForAFootBelowTheFloorOnLegsThatAreChainsOfTwoJoints()
+    {
+        ProceduralNodeTestsBuilder builder = new ProceduralNodeTestsBuilder().With(new FeetNode());
+        builder.Character.Ik.Limbs["Leg.Left"] = new CharacterLimb { Root = "calf_l", End = "foot_l", Solver = IkSolver.Chain };
+        builder.Character.Ik.Limbs["Leg.Right"] = new CharacterLimb { Root = "calf_r", End = "foot_r", Solver = IkSolver.Chain };
+        PoseGraphInstance instance = builder.BuildInstance();
+        Ground(instance, -0.2f, 0);
+
+        ModelPose pose = builder.Run(instance);
+
+        pose.GetPosition(builder.Joint("pelvis")).Y.Should().BeApproximately(0.8f, 0.01f, "a chain reaches as far as all its bones from its root");
+        pose.GetPosition(builder.Joint("foot_l")).Should().BeApproximately(LeftFoot - new Vector3(0, 0.2f, 0), 0.01f);
     }
 
     [Fact]

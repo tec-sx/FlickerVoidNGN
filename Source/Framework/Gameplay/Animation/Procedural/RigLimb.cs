@@ -41,21 +41,34 @@ public sealed class RigLimb
         }
     }
 
-    /// <summary>The joint a two-bone or three-bone solve turns first: the third from the end, or the fourth for three bones.</summary>
+    /// <summary>The joint the solve turns first: the third from the end for two bones, the fourth for three, a chain's root.</summary>
     public int Upper
     {
         get
         {
-            return Solver == IkSolver.ThreeBone ? Joints[Joints.Length - 4] : Joints[Joints.Length - 3];
+            switch (Solver)
+            {
+                case IkSolver.TwoBone:
+                    return Joints[Joints.Length - 3];
+                case IkSolver.ThreeBone:
+                    return Joints[Joints.Length - 4];
+                default:
+                    return Joints[0];
+            }
         }
     }
 
-    /// <summary>The joint a two-bone or three-bone solve bends: the second from the end, or the third for three bones, whose last bend is held.</summary>
+    /// <summary>The joint a solve bends last: the second from the end, or the third for three bones, whose last bend is held.</summary>
     public int Lower
     {
         get
         {
-            return Solver == IkSolver.ThreeBone ? Joints[Joints.Length - 3] : Joints[Joints.Length - 2];
+            if (Solver == IkSolver.ThreeBone)
+            {
+                return Joints[Joints.Length - 3];
+            }
+
+            return Joints[Joints.Length - 2];
         }
     }
 }

@@ -15,6 +15,16 @@ public sealed class AnimationManagerProceduralTests : IDisposable
     private const string Body = AnimationManagerTestsBuilder.Body;
     private const string Hero = "Hero.fvcharacter";
     private const string Layered = "Layered.fvanim";
+    private const string Standing = "Standing.fvanim";
+    private const string StandingSetup = """
+        {
+          "skeleton": "Body.fvskeleton",
+          "scopes": ["FullBody"],
+          "nodes": [ { "type": "scope", "id": "full", "scope": "FullBody" }, { "type": "feet", "id": "feet" }, { "type": "output", "id": "output" } ],
+          "links": [ { "from": "full", "to": "feet", "input": "Pose" }, { "from": "feet", "to": "output", "input": "Pose" } ]
+        }
+        """;
+    private const string StandingLine = "\"setup\": \"" + Standing + "\",";
 
     private const string HeroLimbs = """
         "Arm.Left": { "root": "arm_l", "end": "hand_l", "solver": "chain" },
@@ -27,6 +37,11 @@ public sealed class AnimationManagerProceduralTests : IDisposable
     private static readonly Quaternion FacingX = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2);
 
     private readonly AnimationManagerTestsBuilder _builder = new AnimationManagerTestsBuilder();
+
+    public AnimationManagerProceduralTests()
+    {
+        _builder.WithFile(Standing, StandingSetup);
+    }
 
     public void Dispose()
     {
@@ -144,7 +159,7 @@ public sealed class AnimationManagerProceduralTests : IDisposable
     [Fact]
     public void FindsTheGroundUnderEachFootAmongTheStillAndMovingBodies()
     {
-        _builder.WithFile(Hero, HeroFile());
+        _builder.WithFile(Hero, HeroFile(extra: StandingLine));
         AnimationManager animation = _builder.Build();
         Floor(0.2f);
         Entity hero = _builder.Character(HeroAnimator(), AnimationManagerTestsBuilder.At(new Vector3(5, 0, 0), Quaternion.Identity));
@@ -161,7 +176,7 @@ public sealed class AnimationManagerProceduralTests : IDisposable
     [Fact]
     public void LooksThroughBodiesOnTheCharacterLayerForTheGround()
     {
-        _builder.WithFile(Hero, HeroFile());
+        _builder.WithFile(Hero, HeroFile(extra: StandingLine));
         AnimationManager animation = _builder.Build();
         Floor(0);
         Entity hero = _builder.Character(HeroAnimator());
@@ -185,7 +200,7 @@ public sealed class AnimationManagerProceduralTests : IDisposable
             "Arm.Right": { "root": "arm_r", "end": "hand_r", "solver": "chain" }
             """;
         string feet = """{ "left": "Leg.Left", "right": "Leg.Right", "frontLeft": "Arm.Left", "frontRight": "Arm.Right" }""";
-        _builder.WithFile(Hero, HeroFile(limbs, feet));
+        _builder.WithFile(Hero, HeroFile(limbs, feet, StandingLine));
         AnimationManager animation = _builder.Build();
         Floor(0.2f);
         Entity hero = _builder.Character(HeroAnimator());
@@ -200,7 +215,7 @@ public sealed class AnimationManagerProceduralTests : IDisposable
     [Fact]
     public void LooksForNoGroundForACharacterWithoutFeet()
     {
-        _builder.WithFile(Hero, HeroFile(feet: "{}"));
+        _builder.WithFile(Hero, HeroFile(feet: "{}", extra: StandingLine));
         AnimationManager animation = _builder.Build();
         Floor(0);
         Entity hero = _builder.Character(HeroAnimator());
@@ -213,9 +228,25 @@ public sealed class AnimationManagerProceduralTests : IDisposable
     }
 
     [Fact]
+    public void LooksForNoGroundForACharacterWhoseSetupStandsNoFeet()
+    {
+        string setup = "\"setup\": \"" + Layered + "\",";
+        _builder.WithFile(Layered, AnimationManagerTestsBuilder.LayeredSetupJson()).WithFile(Hero, HeroFile(extra: setup));
+        AnimationManager animation = _builder.Build();
+        Floor(0);
+        Entity hero = _builder.Character(HeroAnimator());
+
+        _builder.Frame(0.1f);
+
+        ProceduralInputs inputs = animation.Animators.Find(hero)!.Instance.Inputs;
+        inputs.Ground[ProceduralInputs.Left].Found.Should().BeFalse("nothing in its setup stands its feet, so no ray is cast");
+        inputs.Ground[ProceduralInputs.Right].Found.Should().BeFalse();
+    }
+
+    [Fact]
     public void LeavesTheGroundUnfoundBeyondTheRaysReach()
     {
-        _builder.WithFile(Hero, HeroFile());
+        _builder.WithFile(Hero, HeroFile(extra: StandingLine));
         AnimationManager animation = _builder.Build();
         Floor(-2);
         Entity hero = _builder.Character(HeroAnimator());
