@@ -296,6 +296,42 @@ public sealed class AnimatorTable
         return character.Model;
     }
 
+    /// <summary>The skeleton the entity's character is posed on; null for an entity without an animator or whose character is not made yet.</summary>
+    public Skeleton? GetSkeleton(Entity entity)
+    {
+        AnimatedCharacter? character = Find(entity);
+        if (character is null)
+        {
+            return null;
+        }
+
+        return character.Setup.Graph.Body.Skeleton;
+    }
+
+    /// <summary>The procedural set-up of the entity's character file on its body; null without a character file or a character made yet.</summary>
+    public CharacterRig? GetRig(Entity entity)
+    {
+        AnimatedCharacter? character = Find(entity);
+        if (character is null)
+        {
+            return null;
+        }
+
+        return character.Instance.Rig;
+    }
+
+    /// <summary>What the entity's character keeps of the trait at the slot; null for nothing or a character not made yet.</summary>
+    public object? GetTrait(Entity entity, int slot)
+    {
+        AnimatedCharacter? character = Find(entity);
+        if (character is null)
+        {
+            return null;
+        }
+
+        return character.Instance.Inputs.GetTrait(slot);
+    }
+
     /// <summary>The box, in the model's space, the skin stays in, as last posed.</summary>
     public Bounds GetBounds(Entity entity)
     {

@@ -18,14 +18,13 @@ using Straylight.Framework.Gameplay.Animation.Skeletons;
 using Straylight.Framework.Gameplay.Animation.Tasks;
 using Straylight.Framework.Gameplay.Animation.Timelines;
 using Straylight.Framework.Gameplay.Navigation;
-using Straylight.Framework.Gameplay.Physics;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Gameplay.Animation;
 
 /// <summary>
 /// Everything that is animated. Each frame it steps the timelines and gathers what each animated character needs on the main
-/// thread (its place, the values and targets the game gave it, its machines' steps, the ground under its feet), poses every
+/// thread (its place, the values and targets the game gave it, its machines' steps, what its traits prepare), poses every
 /// character whose pose changed on the Engine's workers, then, on the main thread again, moves the characters by their clips'
 /// root motion (or hands it to their movers), lists the events they passed, applies the timelines' effects and puts what hangs
 /// on their joints in place. It declares the scene kinds <c>animator</c>, <c>socket</c> and <c>reach</c>, the state tree tasks
@@ -51,7 +50,6 @@ public sealed class AnimationManager : IDisposable
     private readonly TagRegistry _tags;
     private readonly TagTable _entityTags;
     private readonly FactDatabase _facts;
-    private readonly PhysicsManager _physics;
     private readonly MoverTable _movers;
     private readonly ThreadManager _threads;
     private readonly LogCategory _log;
@@ -72,14 +70,13 @@ public sealed class AnimationManager : IDisposable
     private AnimationStatistics _statistics;
     private int _frame;
 
-    public AnimationManager(EntityManager entities, TransformManager transforms, EntityNames names, ComponentKinds kinds, BehaviourTaskTypes tasks, TagRegistry tags, TagTable entityTags, FactDatabase facts, RuleTypes rules, PhysicsManager physics, NavigationManager navigation, ResourceManager resources, ThreadManager threads, LogCategory log)
+    public AnimationManager(EntityManager entities, TransformManager transforms, EntityNames names, ComponentKinds kinds, BehaviourTaskTypes tasks, TagRegistry tags, TagTable entityTags, FactDatabase facts, RuleTypes rules, NavigationManager navigation, ResourceManager resources, ThreadManager threads, LogCategory log)
     {
         _entities = entities;
         _transforms = transforms;
         _tags = tags;
         _entityTags = entityTags;
         _facts = facts;
-        _physics = physics;
         _movers = navigation.Movers;
         _threads = threads;
         _log = log;
@@ -229,7 +226,6 @@ public sealed class AnimationManager : IDisposable
             if (character.Changed)
             {
                 character.StartImpulses();
-                character.FindGround(_physics);
                 character.PrepareTraits();
             }
 

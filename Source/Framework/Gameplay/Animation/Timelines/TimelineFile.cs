@@ -17,9 +17,6 @@ public sealed class TimelineFile : IAnimationData
 
     public List<TimelineLane> Lanes = new List<TimelineLane>();
 
-    /// <summary>Where its player stands before it plays; null when it doesn't care.</summary>
-    public TimelineStance? Stance;
-
     /// <summary>The tag the player holds while it plays, which the setup's machines and motion maps can read; none holds nothing.</summary>
     public Tag Motion;
 
@@ -48,7 +45,6 @@ public sealed class TimelineFile : IAnimationData
     {
         Bindings = reader.ReadObjects(data, "bindings", Bindings);
         Lanes = reader.ReadObjects(data, "lanes", Lanes);
-        Stance = reader.ReadOptionalObject(data, "stance", Stance);
         Motion = reader.ReadTag(data, "motion", Motion);
         AtEnd = reader.ReadEnum(data, "atEnd", AtEnd);
         CanBeCut = reader.ReadBool(data, "canBeCut", CanBeCut);

@@ -11,7 +11,7 @@ namespace Straylight.Framework.Gameplay.Animation.Timelines;
 /// <summary>
 /// A setup's timeline, checked and ready to play: its bindings by index (the player's and the target's among them), its lanes with
 /// their clips in order of their starts, its length (the last clip's end or event's time), whether it passes the <c>Use</c> event,
-/// where its player stands, its file's blocks, and the problems that keep parts of it from working in its setup.
+/// its file's blocks, and the problems that keep parts of it from working in its setup.
 /// </summary>
 public sealed class Timeline
 {
@@ -55,14 +55,6 @@ public sealed class Timeline
     /// <summary>Whether it passes the <see cref="UseEvent"/>, at which the game uses its target.</summary>
     public bool HasUse { get; private set; }
 
-    public TimelineStance? Stance
-    {
-        get
-        {
-            return File.Stance;
-        }
-    }
-
     public readonly IReadOnlyList<TimelineProblem> Problems;
 
     public Tag Motion
@@ -93,8 +85,9 @@ public sealed class Timeline
     }
 
     /// <summary>
-    /// Checks the file against the setup's scopes and orders its clips; throws on a binding, lane, place or <c>Use</c> event that
-    /// makes no sense, and lists as problems what the setup's <paramref name="nodes"/> can't play and what its blocks find wrong.
+    /// Checks the file against the setup's scopes and orders its clips, then has its blocks check themselves; throws on a binding,
+    /// lane, place, <c>Use</c> event or block that makes no sense, and lists as problems what the setup's <paramref name="nodes"/>
+    /// can't play and what its blocks find wrong.
     /// </summary>
     public static Timeline Compile(string name, TimelineFile file, IReadOnlyList<string> scopes, IReadOnlyList<GraphNode> nodes)
     {
@@ -137,11 +130,6 @@ public sealed class Timeline
         }
 
         List<TimelineProblem> problems = new List<TimelineProblem>();
-        if (file.Stance is not null && Find(bindings, file.Stance.At.Binding, name) == player)
-        {
-            problems.Add(new TimelineProblem("Its stance stands its player before itself."));
-        }
-
         float length = 0;
         bool uses = false;
         TimelineTrack[] tracks = new TimelineTrack[file.Lanes.Count];

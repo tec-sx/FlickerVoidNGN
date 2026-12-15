@@ -6,7 +6,6 @@ using System.Text.Json;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation.Animators;
 using Straylight.Framework.Gameplay.Animation.Clips;
-using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
 using Straylight.Framework.Gameplay.Animation.Tests.Frames;
 using Straylight.Framework.Gameplay.Animation.Tests.Skeletons;
@@ -23,7 +22,7 @@ namespace Straylight.Framework.Gameplay.Animation.Tests.Timelines;
 /// the Hero reaches with its left arm from its spine (1.3 m up) to its left hand, a limb 0.78 m long, by a limbIk node after the
 /// layers. Timelines are JSON, as setups hold them.
 /// </summary>
-internal sealed class TimelineTestsBuilder : IDisposable
+internal sealed partial class TimelineTestsBuilder : IDisposable
 {
     public const string Setup = "Timelines.slanim";
 
@@ -56,7 +55,7 @@ internal sealed class TimelineTestsBuilder : IDisposable
     private float _scale = 1;
     private bool _reaches;
     private bool _machine;
-    private Action<AnimationTypes>? _register;
+    private Action<AnimationManager>? _load;
     private Entity _hero = Entity.None;
     private Entity _innkeeper = Entity.None;
 
@@ -126,22 +125,6 @@ internal sealed class TimelineTestsBuilder : IDisposable
     public Entity Door { get; }
 
     public Entity Key { get; }
-
-    public PoseGraphInstance HeroInstance
-    {
-        get
-        {
-            return Find(_hero).Instance;
-        }
-    }
-
-    public PoseGraphInstance InnkeeperInstance
-    {
-        get
-        {
-            return Find(_innkeeper).Instance;
-        }
-    }
 
     public IReadOnlyList<TimelineEndedEvent> Ended
     {
@@ -308,10 +291,10 @@ internal sealed class TimelineTestsBuilder : IDisposable
         return this;
     }
 
-    /// <summary>Registers kinds of an extension, such as a timeline block, as the animation is made, before any file is read.</summary>
-    public TimelineTestsBuilder WithTypes(Action<AnimationTypes> register)
+    /// <summary>Loads an extension's kinds and finders, such as a timeline block, as the animation is made, before any file is read.</summary>
+    public TimelineTestsBuilder WithExtension(Action<AnimationManager> load)
     {
-        _register = register;
+        _load = load;
         return this;
     }
 
@@ -341,7 +324,7 @@ internal sealed class TimelineTestsBuilder : IDisposable
 
         _manager.WithFile(Setup, SetupJson());
         _manager.Build();
-        _register?.Invoke(Animation.Types);
+        _load?.Invoke(Animation);
         _hero = _manager.Character(_animator, AnimationManagerTestsBuilder.At(Vector3.Zero, Quaternion.Identity, _scale), HeroId);
         AnimatorDescription innkeeper = new AnimatorDescription();
         innkeeper.Setup = Setup;
@@ -408,17 +391,6 @@ internal sealed class TimelineTestsBuilder : IDisposable
         _manager.Transforms.RemoveDestroyed(destroyed);
         _manager.Names.RemoveDestroyed(destroyed);
         _manager.Entities.Sweep();
-    }
-
-    /// <summary>Whether what plays into the character's FullBody now is the clip.</summary>
-    public bool IsPlaying(Entity character, string path)
-    {
-        return Find(character).IsPlaying(AnimatorDescription.FullBody, path);
-    }
-
-    public AnimatedCharacter Find(Entity character)
-    {
-        return Animation.Animators.Find(character) ?? throw new InvalidOperationException("The character plays nothing.");
     }
 
     public void Dispose()

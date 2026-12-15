@@ -339,29 +339,31 @@ public sealed class TimelinePlayer
         return found;
     }
 
-    /// <summary>
-    /// Where <paramref name="player"/> stands to play the timeline toward <paramref name="target"/>, coming from <paramref name="from"/>;
-    /// false when its character is not known yet, its setup has no such timeline, the timeline has no stance or the target is gone.
-    /// </summary>
-    public bool TryStance(Entity player, string timeline, Entity target, Vector3 from, out Stance stance)
+    /// <summary>The timeline of the name in the setup of <paramref name="player"/>'s character; null when its character is not known yet or its setup has none.</summary>
+    public Timeline? FindTimeline(Entity player, string name)
     {
-        stance = default;
         AnimatedCharacter? character = _find(player);
         Timeline? found;
-        if (character is null || !character.Setup.Graph.Timelines.TryGetValue(timeline, out found))
+        if (character is null || !character.Setup.Graph.Timelines.TryGetValue(name, out found))
         {
-            return false;
+            return null;
         }
 
-        TimelineStance? wanted = found.Stance;
-        if (wanted is null || !_entities.IsAlive(target))
-        {
-            return false;
-        }
+        return found;
+    }
 
-        int binding = found.FindBinding(wanted.At.Binding);
-        Entity at = Resolve(found.Bindings[binding], player, target);
-        return TrySolve(character, wanted, at, from, out stance);
+    /// <summary>The entity a binding stands for when the timeline is played by <paramref name="player"/> toward <paramref name="target"/>; none when it names nothing there is.</summary>
+    public Entity Resolve(TimelineBinding binding, Entity player, Entity target)
+    {
+        switch (binding.Source)
+        {
+            case TimelineBindingSource.Player:
+                return player;
+            case TimelineBindingSource.Target:
+                return target;
+            default:
+                return FindNamed(binding.Entity);
+        }
     }
 
     /// <summary>Adds a finder of places, asked before the finders added earlier and before the timelines look for a place themselves.</summary>
@@ -388,8 +390,8 @@ public sealed class TimelinePlayer
 
     /// <summary>
     /// Where the place of the name is on the entity for <paramref name="user"/> playing <paramref name="timeline"/>: as the other
-    /// overload finds it, but <c>Reach</c> at the height that suits the user's stance and turned into the face from the user's side,
-    /// and <c>Stand</c> where the stance stands the user; false when it has none of the name.
+    /// overload finds it, the finders told who asks and for which timeline, and <c>Reach</c> turned into the face from the user's
+    /// side; false when it has none of the name.
     /// </summary>
     internal bool TryPlace(Entity entity, string name, Entity user, Timeline? timeline, out AnimationTarget place)
     {
@@ -420,19 +422,10 @@ public sealed class TimelinePlayer
 
         if (name == TimelinePlace.Reach)
         {
-            TimelineStance? stance = null;
-            if (timeline is not null)
-            {
-                stance = timeline.Stance;
-            }
-
-            place = Reach(entity, user, stance);
+            Vector3 point = _reaches.GetPoint(entity);
+            StanceTarget target = _reaches.GetStanceTarget(entity, point);
+            place = FaceReach(entity, user, point, in target);
             return true;
-        }
-
-        if (name == TimelinePlace.Stand)
-        {
-            return TryStand(entity, user, timeline, out place);
         }
 
         if (TryJoint(entity, name, out place))
@@ -567,19 +560,6 @@ public sealed class TimelinePlayer
         return entities;
     }
 
-    private Entity Resolve(TimelineBinding binding, Entity player, Entity target)
-    {
-        switch (binding.Source)
-        {
-            case TimelineBindingSource.Player:
-                return player;
-            case TimelineBindingSource.Target:
-                return target;
-            default:
-                return FindNamed(binding.Entity);
-        }
-    }
-
     /// <summary>
     /// Checks once, as the play starts, that each clip's place is a joint or a named place of its binding; one that is neither
     /// falls back to the binding's reach point, which is logged once.
@@ -667,7 +647,7 @@ public sealed class TimelinePlayer
     /// <summary>Whether the place is found without a joint or named place of its own: a role of the thing, or a name a finder knows.</summary>
     private bool IsRole(string place)
     {
-        if (place.Length == 0 || place == TimelinePlace.Reach || place == TimelinePlace.Stand)
+        if (place.Length == 0 || place == TimelinePlace.Reach)
         {
             return true;
         }
@@ -1026,33 +1006,18 @@ public sealed class TimelinePlayer
     }
 
     /// <summary>
-    /// The entity's reach point, at the height that suits the user's stance (when it reaches with a limb), turned into its face from
-    /// the user's side; without a face, turned the way the user looks at it, or toward the entity's middle.
+    /// The point reached on the entity turned into the face of <paramref name="target"/> (its reach in the world) from the user's
+    /// side; without a face, turned the way the user looks at it, or toward the entity's middle.
     /// </summary>
-    private AnimationTarget Reach(Entity entity, Entity user, TimelineStance? stance)
+    public AnimationTarget FaceReach(Entity entity, Entity user, Vector3 point, in StanceTarget target)
     {
         Vector3 origin = _transforms.GetWorldPosition(entity);
         Quaternion turned = _transforms.GetWorldRotation(entity);
-        Vector3 point = _reaches.GetPoint(entity);
-        StanceTarget target = _reaches.GetStanceTarget(entity, point);
         bool used = _entities.IsAlive(user) && _transforms.Has(user);
         Vector3 at = Vector3.Zero;
         if (used)
         {
             at = _transforms.GetWorldPosition(user);
-        }
-
-        AnimatedCharacter? character = null;
-        if (used)
-        {
-            character = _find(user);
-        }
-
-        if (used && stance is not null && character is not null)
-        {
-            float scale = _transforms.GetLocal(user).Scale.Y;
-            StanceBody body = MeasureBody(character, stance.Limb, scale);
-            point = StanceSolver.FitHeight(in body, in target, at.Y);
         }
 
         Vector3 face = target.Face;
@@ -1077,78 +1042,6 @@ public sealed class TimelinePlayer
 
         Quaternion rotation = Yaw(into, turned);
         return new AnimationTarget(point, rotation, true, 1);
-    }
-
-    /// <summary>Where the user stands to use the entity, by the stance of its timeline, from where it stands now.</summary>
-    private bool TryStand(Entity entity, Entity user, Timeline? timeline, out AnimationTarget place)
-    {
-        place = default;
-        if (timeline is null || timeline.Stance is null || !_transforms.Has(user))
-        {
-            return false;
-        }
-
-        AnimatedCharacter? character = _find(user);
-        if (character is null)
-        {
-            return false;
-        }
-
-        Vector3 from = _transforms.GetWorldPosition(user);
-        Stance stance;
-        if (!TrySolve(character, timeline.Stance, entity, from, out stance))
-        {
-            return false;
-        }
-
-        place = new AnimationTarget(stance.Position, stance.Rotation, true, 1);
-        return true;
-    }
-
-    /// <summary>The character's stance before the place the stance names on <paramref name="at"/>, coming from <paramref name="from"/>.</summary>
-    private bool TrySolve(AnimatedCharacter character, TimelineStance wanted, Entity at, Vector3 from, out Stance stance)
-    {
-        stance = default;
-        string name = wanted.At.Place;
-        if (name == TimelinePlace.Stand)
-        {
-            name = TimelinePlace.Reach;
-        }
-
-        AnimationTarget place;
-        if (!TryPlace(at, name, out place) && !TryPlace(at, TimelinePlace.Reach, out place))
-        {
-            return false;
-        }
-
-        Entity entity = character.Entity;
-        Quaternion facing = _transforms.GetWorldRotation(entity);
-        float scale = _transforms.GetLocal(entity).Scale.Y;
-        StanceBody body = MeasureBody(character, wanted.Limb, scale);
-        StanceTarget target = _reaches.GetStanceTarget(at, place.Position);
-        Vector3 back = Vector3.Transform(-Vector3.UnitZ, facing);
-        float distance = TimelineStance.DefaultDistance;
-        if (wanted.Distance > 0)
-        {
-            distance = wanted.Distance;
-        }
-
-        stance = StanceSolver.Solve(in body, in target, from, back, distance);
-        return true;
-    }
-
-    /// <summary>What a stance reads of the character reaching with the limb, measured once and drawn at <paramref name="scale"/>.</summary>
-    private static StanceBody MeasureBody(AnimatedCharacter character, string limb, float scale)
-    {
-        StanceBody body;
-        if (!character.StanceBodies.TryGetValue(limb, out body))
-        {
-            Skeleton skeleton = character.Setup.Graph.Body.Skeleton;
-            body = StanceBody.Measure(character.Instance.Rig, skeleton, limb, 1);
-            character.StanceBodies[limb] = body;
-        }
-
-        return body.Scaled(MathF.Abs(scale));
     }
 
     /// <summary>Where a joint of the entity's posed character is in the world, as it was last posed.</summary>

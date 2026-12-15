@@ -25,7 +25,7 @@ public sealed class AnimationTypes
     private readonly List<AnimationTrait> _traits = new List<AnimationTrait>();
 
     /// <summary>The fields a timeline file reads itself, which no block may take.</summary>
-    private static readonly string[] TimelineFields = new string[] { "bindings", "lanes", "stance", "motion", "atEnd", "canBeCut", "cutUntil" };
+    private static readonly string[] TimelineFields = new string[] { "bindings", "lanes", "motion", "atEnd", "canBeCut", "cutUntil" };
 
     public AnimationTypes()
     {
@@ -51,17 +51,10 @@ public sealed class AnimationTypes
         RegisterNode("select", CreateSelectNode);
         RegisterNode("limbIk", CreateLimbIkNode);
         RegisterNode("look", CreateLookNode);
-        RegisterNode("feet", CreateFeetNode);
         RegisterNode("jiggle", CreateJiggleNode);
         RegisterNode("impulse", CreateImpulseNode);
         RegisterNode("warp", CreateWarpNode);
-        RegisterNode("strideWarp", CreateStrideWarpNode);
-        RegisterNode("orientationWarp", CreateOrientationWarpNode);
-        RegisterNode("lean", CreateLeanNode);
-        RegisterNode("locomotionStyle", CreateLocomotionStyleNode);
         RegisterNode("twist", CreateTwistNode);
-        RegisterNode("slopeWarp", CreateSlopeWarpNode);
-        RegisterNode("steeringWarp", CreateSteeringWarpNode);
         RegisterCondition("parameter", CreateParameterCondition);
         RegisterCondition("animationTag", CreateAnimationTagCondition);
         RegisterCondition("stateDone", CreateStateDoneCondition);
@@ -71,7 +64,6 @@ public sealed class AnimationTypes
         RegisterTimelineClip("reach", CreateReachClip);
         RegisterTimelineClip("attach", CreateAttachClip);
         RegisterTimelineClip("sound", CreateSoundClip);
-        RegisterPhases(BlendSpaceFile.Footsteps, new FootstepPhases());
     }
 
     /// <summary>The traits registered, each at its slot.</summary>
@@ -343,11 +335,6 @@ public sealed class AnimationTypes
         return new LookNode();
     }
 
-    private static GraphNode CreateFeetNode()
-    {
-        return new FeetNode();
-    }
-
     private static GraphNode CreateJiggleNode()
     {
         return new JiggleNode();
@@ -363,39 +350,9 @@ public sealed class AnimationTypes
         return new WarpNode();
     }
 
-    private static GraphNode CreateStrideWarpNode()
-    {
-        return new StrideWarpNode();
-    }
-
-    private static GraphNode CreateOrientationWarpNode()
-    {
-        return new OrientationWarpNode();
-    }
-
-    private static GraphNode CreateLeanNode()
-    {
-        return new LeanNode();
-    }
-
-    private static GraphNode CreateLocomotionStyleNode()
-    {
-        return new LocomotionStyleNode();
-    }
-
     private static GraphNode CreateTwistNode()
     {
         return new TwistNode();
-    }
-
-    private static GraphNode CreateSlopeWarpNode()
-    {
-        return new SlopeWarpNode();
-    }
-
-    private static GraphNode CreateSteeringWarpNode()
-    {
-        return new SteeringWarpNode();
     }
 
     private static AnimationCondition CreateParameterCondition()

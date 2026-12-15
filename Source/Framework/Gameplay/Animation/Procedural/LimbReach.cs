@@ -73,12 +73,6 @@ public static class LimbReach
         return MathF.Max(0, upper.Y - goal.Y - below);
     }
 
-    /// <summary>Lowers the pelvis by <paramref name="drop"/> (a negative height), and further, by the weight, where a leg would not reach its goal.</summary>
-    public static void LowerPelvis(ModelPose model, RigFeet feet, ReadOnlySpan<Vector3> goals, float drop, float weight)
-    {
-        Lower(model, feet.Pelvis, feet.Left, feet.Right, goals[0], goals[1], drop, weight);
-    }
-
     /// <summary>
     /// Lowers the joint two legs hang from (a pelvis, or a four-legged character's chest) by <paramref name="drop"/> (a negative
     /// height), and further, by the weight, where a leg would not reach its goal.

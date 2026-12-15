@@ -9,8 +9,8 @@ namespace Straylight.Framework.Gameplay.Animation.Procedural;
 
 /// <summary>
 /// A character file's procedural set-up found on the body it is posed on, joints and channels by index: its limbs and their
-/// animation-driven targets, its look, its feet, its jiggle chains with their proxies, its impulses, and what each trait found
-/// from its part of the file. What the file names and the skeleton lacks is left out and listed in <see cref="Problems"/>.
+/// animation-driven targets, its look, its jiggle chains with their proxies, its impulses, and what each trait found from its part
+/// of the file. What the file names and the skeleton lacks is left out and listed in <see cref="Problems"/>.
 /// </summary>
 public sealed class CharacterRig
 {
@@ -34,14 +34,9 @@ public sealed class CharacterRig
 
     public RigLook? Look { get; private set; }
 
-    public RigFeet? Feet { get; private set; }
-
     public IReadOnlyList<RigJiggle> Jiggle => _jiggle;
 
     public IReadOnlyDictionary<string, RigImpulse> Impulses => _impulses;
-
-    /// <summary>How the character walks when no tag it holds asks for another style.</summary>
-    public LocomotionStyle Style { get; private set; } = new LocomotionStyle();
 
     public IReadOnlyList<string> Problems => _problems;
 
@@ -74,10 +69,8 @@ public sealed class CharacterRig
         rig.AddLimbs(file.Ik);
         rig.AddDriven(file.Ik);
         rig.AddLook(file.Ik.Look);
-        rig.AddFeet(file.Ik.Feet);
         rig.AddJiggle(file);
         rig.AddImpulses(file.Impulses);
-        rig.Style = file.Style?.Resolve() ?? new LocomotionStyle();
         rig.AddTraits(file, traits);
         return rig;
     }
@@ -241,45 +234,6 @@ public sealed class CharacterRig
         Look = new RigLook(sortedJoints, sortedShares, eyes.ToArray(), yaw, pitch);
     }
 
-    private void AddFeet(CharacterFeet feet)
-    {
-        if (feet.Left.Length == 0 || feet.Right.Length == 0)
-        {
-            return;
-        }
-
-        if (!_limbs.TryGetValue(feet.Left, out RigLimb? left) || !_limbs.TryGetValue(feet.Right, out RigLimb? right))
-        {
-            _problems.Add("Feet: no limb " + feet.Left + " or " + feet.Right + ".");
-            return;
-        }
-
-        int pelvis = FindCommonAncestor(left.Root, right.Root);
-        RigFeet legs = new RigFeet(left, right, pelvis, feet.Lock, feet.Align, feet.Pelvis);
-        Feet = AddForelegs(legs, feet);
-    }
-
-    /// <summary>The feet with a four-legged character's forelegs, when the file names both and the skeleton has them.</summary>
-    private RigFeet AddForelegs(RigFeet legs, CharacterFeet feet)
-    {
-        if (feet.FrontLeft.Length == 0 || feet.FrontRight.Length == 0)
-        {
-            return legs;
-        }
-
-        if (!_limbs.TryGetValue(feet.FrontLeft, out RigLimb? left) || !_limbs.TryGetValue(feet.FrontRight, out RigLimb? right))
-        {
-            _problems.Add("Feet: no limb " + feet.FrontLeft + " or " + feet.FrontRight + ".");
-            return legs;
-        }
-
-        int chest = FindCommonAncestor(left.Root, right.Root);
-        legs.FrontLeft = left;
-        legs.FrontRight = right;
-        legs.Chest = chest;
-        return legs;
-    }
-
     private void AddJiggle(CharacterFile file)
     {
         Dictionary<string, RigProxy> proxies = new Dictionary<string, RigProxy>(StringComparer.Ordinal);
@@ -411,24 +365,5 @@ public sealed class CharacterRig
         }
 
         return Vector3.Normalize(off);
-    }
-
-    private int FindCommonAncestor(int first, int second)
-    {
-        HashSet<int> above = new HashSet<int>();
-        int joint = first;
-        while (joint >= 0)
-        {
-            above.Add(joint);
-            joint = Skeleton.Parents[joint];
-        }
-
-        joint = second;
-        while (joint >= 0 && !above.Contains(joint))
-        {
-            joint = Skeleton.Parents[joint];
-        }
-
-        return joint;
     }
 }

@@ -389,18 +389,15 @@ public sealed class TimelineTests : IDisposable
     }
 
     [Fact]
-    public void RefusesTwoTargetBindingsAndAStanceAtABindingItHasNot()
+    public void RefusesTwoTargetBindings()
     {
         TimelineFile twoTargets = ReadTimeline("""
             { "bindings": [ { "name": "Actor", "source": "player" }, { "name": "Door", "source": "target" }, { "name": "Lever", "source": "target" } ] }
             """);
-        TimelineFile nowhere = ReadTimeline(TimelineOf("", "\"stance\": { \"at\": " + Place("Chair", TimelinePlace.Reach) + " }"));
 
         Action targets = () => CompiledTimeline.Compile("Bad", twoTargets, FullBody, NoNodes);
-        Action stance = () => CompiledTimeline.Compile("Bad", nowhere, FullBody, NoNodes);
 
         targets.Should().Throw<InvalidDataException>().WithMessage("*two target bindings*");
-        stance.Should().Throw<InvalidDataException>().WithMessage("*Chair*");
     }
 
     [Fact]
@@ -451,16 +448,6 @@ public sealed class TimelineTests : IDisposable
     }
 
     [Fact]
-    public void SaysAStanceIsAtItsOwnPlayer()
-    {
-        TimelineFile timeline = ReadTimeline(TimelineOf("", "\"stance\": { \"at\": { \"binding\": \"Actor\" } }"));
-
-        CompiledTimeline compiled = CompiledTimeline.Compile("Use", timeline, FullBody, NoNodes);
-
-        compiled.Problems.Should().ContainSingle().Which.Lane.Should().Be(-1);
-    }
-
-    [Fact]
     public void ASetupFileReportsWhatItsTimelinesCantDo()
     {
         string timelines = ",\n  \"timelines\": { \"Use.Door\": " + Timeline(Lane("Actor", "reach", Reach()))
@@ -493,43 +480,10 @@ public sealed class TimelineTests : IDisposable
     }
 
     [Fact]
-    public void ReachesForTheTargetsReachPointAtTheHeightTheStanceTouches()
-    {
-        _builder.WithReach().WithReachPoint(Point(new Vector3(0, 0.5f, 0), Vector3.UnitZ, twoSided: true, span: 1));
-        Build(Reaching(Reach()));
-        _builder.Timelines.TryStance(_builder.Hero, Name, _builder.Door, Vector3.Zero, out Stance stance).Should().BeTrue();
-        _builder.Start();
-
-        _builder.Play(Frame, 3);
-
-        _builder.HeroInstance.Inputs.TryGetTarget(Limb, out RigTarget target).Should().BeTrue();
-        Vector3 reached = _builder.HeroInstance.Inputs.ToWorld(target.Position);
-        reached.Should().BeApproximately(stance.Reach, 1e-4f);
-        float lowest = (StanceSolver.ComfortHeight * 1.3f) - (StanceSolver.ComfortBand * LimbLength);
-        reached.Y.Should().BeApproximately(lowest, 1e-3f, "it touches the leaf as low as its arm likes to, above the point");
-    }
-
-    [Fact]
-    public void APawReachesItsPlaceOnAScaledCharacter()
-    {
-        _builder.WithScale(0.012f).WithReach().WithReachPoint(Point(new Vector3(0, 1, 0), Vector3.UnitZ, twoSided: true));
-        Build(Reaching(Reach()));
-        _builder.Timelines.TryStance(_builder.Hero, Name, _builder.Door, new Vector3(1, 0, 3), out Stance stance).Should().BeTrue();
-        _builder.Place(stance.Position, stance.Rotation);
-        _builder.Start();
-
-        _builder.Play(Frame, 5);
-
-        _builder.Timelines.TryPlace(_builder.Hero, "hand_l", out AnimationTarget hand).Should().BeTrue();
-        Vector3.Distance(hand.Position, stance.Reach).Should().BeLessThan(0.02f);
-        stance.Short.Should().Be(0);
-    }
-
-    [Fact]
     public void ReachesWithoutTurningTheLimbsEnd()
     {
         _builder.WithReach().WithReachPoint(Point(new Vector3(0, 1.2f, 0), Vector3.UnitZ, twoSided: true));
-        Build(Reaching(Reach()));
+        Build(Timeline(Lane("Actor", "reach", Reach())));
         _builder.Start();
 
         _builder.Play(Frame, 3);
@@ -542,7 +496,7 @@ public sealed class TimelineTests : IDisposable
     public void TurnsTheLimbsEndWhenTheClipSaysSo()
     {
         _builder.WithReach().WithReachPoint(Point(new Vector3(0, 1.2f, 0), Vector3.UnitZ, twoSided: true));
-        Build(Reaching(Reach(", \"turn\": true")));
+        Build(Timeline(Lane("Actor", "reach", Reach(", \"turn\": true"))));
         _builder.Place(new Vector3(1, 0, 1), Quaternion.Identity);
         _builder.Start();
 
@@ -595,24 +549,6 @@ public sealed class TimelineTests : IDisposable
         OpenWarp open = _builder.HeroInstance.Warps.Should().ContainSingle().Subject;
         _builder.HeroInstance.Inputs.TryGetTarget(open.Target, out RigTarget target).Should().BeTrue();
         target.Position.Should().BeApproximately(new Vector3(-1, 1, 0.5f), 1e-4f);
-    }
-
-    [Fact]
-    public void TheStandPlaceIsTheStance()
-    {
-        _builder.WithReach().WithReachPoint(Point(new Vector3(0, 1.2f, 0), Vector3.UnitZ, twoSided: true));
-        string warp = Clip("warp", 0, 1, "\"target\": " + Place("Door", TimelinePlace.Stand));
-        Build(ReachingTimeline(Lane("Actor", "warp", warp)));
-        _builder.Place(new Vector3(2, 0, 2), Quaternion.Identity);
-        _builder.Timelines.TryStance(_builder.Hero, Name, _builder.Door, new Vector3(2, 0, 2), out Stance stance).Should().BeTrue();
-        _builder.Start();
-
-        _builder.Play(Frame, 3);
-
-        OpenWarp open = _builder.HeroInstance.Warps.Should().ContainSingle().Subject;
-        _builder.HeroInstance.Inputs.TryGetTarget(open.Target, out RigTarget target).Should().BeTrue();
-        _builder.HeroInstance.Inputs.ToWorld(target.Position).Should().BeApproximately(stance.Position, 1e-4f);
-        stance.Position.Z.Should().BeGreaterThan(0.3f, "it stands on the side of the door it comes from");
     }
 
     [Fact]
@@ -840,7 +776,7 @@ public sealed class TimelineTests : IDisposable
     [Fact]
     public void AClipFindsAPlaceAFinderKnowsWithoutFallingBack()
     {
-        _builder.WithReach().WithTypes(static types => types.RegisterTimelineBlock(SeatBlock.Name, SeatBlock.Create));
+        _builder.WithReach().WithExtension(static animation => animation.Types.RegisterTimelineBlock(SeatBlock.Name, SeatBlock.Create));
         string reach = Clip("reach", 0, 1, "\"limb\": \"Arm.Left\", \"target\": " + Place("Door", SeatFinder.Seat));
         Build(TimelineOf("", "\"seat\": { \"height\": 0.45 }", Lane("Actor", "reach", reach)));
         _builder.Timelines.AddFinder(new SeatFinder(_builder.Manager.Transforms));
@@ -857,7 +793,7 @@ public sealed class TimelineTests : IDisposable
     public void AFinderIsToldWhatIsAskedForByWhomAndForWhichTimeline()
     {
         _builder.WithReach();
-        Build(Reaching(Reach()));
+        Build(Timeline(Lane("Actor", "reach", Reach())));
         SeatFinder finder = new(_builder.Manager.Transforms);
         _builder.Timelines.AddFinder(finder);
         _builder.Start();
@@ -940,19 +876,6 @@ public sealed class TimelineTests : IDisposable
     private static string Reach(string fields = "")
     {
         return Clip("reach", 0, 1, "\"limb\": \"Arm.Left\", \"target\": " + Place("Door", TimelinePlace.Reach) + fields);
-    }
-
-    /// <summary>A timeline of the reach clip's lane whose player stands before the Door's Reach with its left arm.</summary>
-    private static string Reaching(string reach)
-    {
-        return ReachingTimeline(Lane("Actor", "reach", reach));
-    }
-
-    /// <summary>A timeline of the lanes whose player stands before the Door's Reach with its left arm.</summary>
-    private static string ReachingTimeline(params string[] lanes)
-    {
-        string stance = "\"stance\": { \"at\": " + Place("Door", TimelinePlace.Reach) + ", \"limb\": \"Arm.Left\" }";
-        return TimelineOf("", stance, lanes);
     }
 
     /// <summary>A timeline that uses its target, a kind of <paramref name="accepts"/>.</summary>

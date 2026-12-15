@@ -10,6 +10,7 @@
     <Project Path="Source/EditorLegacy/Shell/FlickerVoid.EditorLegacy.csproj" />
   </Folder>
   <Folder Name="/Source/Extensions/">
+    <Project Path="Source/Extensions/Gameplay/Character/Straylight.Extensions.Gameplay.Character.csproj" />
     <Project Path="Source/Extensions/Presentation/Music/Straylight.Extensions.Presentation.Music.csproj" />
   </Folder>
   <Folder Name="/Source/Framework/">
@@ -75,6 +76,7 @@
     <Project Path="Tests/EditorLegacy/Shell/FlickerVoid.EditorLegacy.Tests.csproj" />
   </Folder>
   <Folder Name="/Tests/Extensions/">
+    <Project Path="Tests/Extensions/Gameplay/Character/Straylight.Extensions.Gameplay.Character.Tests.csproj" />
     <Project Path="Tests/Extensions/Presentation/Music/Straylight.Extensions.Presentation.Music.Tests.csproj" />
   </Folder>
   <Folder Name="/Tests/Framework/">

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
-using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
 
 namespace Straylight.Framework.Gameplay.Animation.Characters;
@@ -36,8 +35,6 @@ public sealed class CharacterFile : IAnimationData
     /// <summary>The motion maps (<c>.slmotions</c>), the first one asked first.</summary>
     public List<string> Motions = new List<string>();
 
-    /// <summary>How the character walks, which a setup's locomotion style node lays over its clips; none walks as animated.</summary>
-    public StyleChoice? Style;
 
     /// <summary>The meshes and shapes the character is made of, by name: skins, things hung on joints and proxies.</summary>
     public Dictionary<string, CharacterPart> Parts = new Dictionary<string, CharacterPart>();
@@ -106,7 +103,6 @@ public sealed class CharacterFile : IAnimationData
         Skeleton = reader.ReadString(data, "skeleton", Skeleton);
         Setup = reader.ReadString(data, "setup", Setup);
         Motions = reader.ReadStringList(data, "motions", Motions);
-        Style = reader.ReadOptionalObject(data, "style", Style);
         Parts = reader.ReadObjectMap(data, "parts", Parts);
         Sockets = reader.ReadObjectMap(data, "sockets", Sockets);
         Lods = reader.ReadObjects(data, "lods", Lods);

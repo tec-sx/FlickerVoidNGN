@@ -99,9 +99,6 @@ public sealed class PoseGraph
     /// <summary>Whether a clip the graph plays itself scales a joint, so its characters' skins need their scales.</summary>
     internal bool ScalesJoints;
 
-    /// <summary>Whether the graph has a feet node, so its characters need the ground under their feet found.</summary>
-    internal bool StandsFeet;
-
     /// <summary>By trait slot, the farthest level of detail a node needing the trait runs at; -1 where no node needs it.</summary>
     internal int[] TraitLods = Array.Empty<int>();
 

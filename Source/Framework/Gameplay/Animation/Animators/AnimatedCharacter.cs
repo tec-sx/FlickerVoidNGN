@@ -9,9 +9,7 @@ using Straylight.Framework.Gameplay.Animation.Playables;
 using Straylight.Framework.Gameplay.Animation.Poses;
 using Straylight.Framework.Gameplay.Animation.Procedural;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
-using Straylight.Framework.Gameplay.Animation.Timelines;
 using Straylight.Framework.Gameplay.Animation.Traits;
-using Straylight.Framework.Gameplay.Physics;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Gameplay.Animation.Animators;
@@ -19,8 +17,8 @@ namespace Straylight.Framework.Gameplay.Animation.Animators;
 /// <summary>
 /// One character playing a setup: its play of the setup's graph, its logic when the setup has parameters or machines, what it last
 /// played in each scope game code fills, and how it has been moving and turning, which it measures into its Speed and Direction
-/// parameters, its bindings and its procedural nodes' inputs, with its place, the targets the game names, the impulses started,
-/// the ground under its feet and what it keeps of each trait, prepared before it is posed. It ends each frame it is posed with its
+/// parameters, its bindings and its procedural nodes' inputs, with its place, the targets the game names, the impulses started
+/// and what it keeps of each trait, prepared before it is posed. It ends each frame it is posed with its
 /// pose in the skeleton's space and its skins as dual quaternions in its rig's order, with their scales, its morphs' weights and
 /// the box the skin stays in.
 /// </summary>
@@ -35,13 +33,8 @@ internal sealed class AnimatedCharacter
     /// <summary>A move longer than this in one frame is a jump, such as a load, and not measured as motion, in metres.</summary>
     private const float MaxStepDistance = 5;
 
-    /// <summary>How far above and below a foot's floor its ray looks for the ground, in metres.</summary>
-    private const float GroundReach = 0.6f;
-
     /// <summary>Seconds a look or a reach the timelines stop cueing takes to ease out from its whole weight.</summary>
     private const float ReleaseSeconds = 0.2f;
-
-    private static readonly LayerMask GroundLayers = LayerMask.Of(PhysicsLayerType.Static).With(PhysicsLayerType.Moving);
 
     public readonly Entity Entity;
 
@@ -58,9 +51,6 @@ internal sealed class AnimatedCharacter
     public readonly PoseGraphInstance Instance;
     public readonly CharacterLogic? Logic;
     public readonly TimelineCue Cue = new TimelineCue();
-
-    /// <summary>What a stance reads of the character reaching with each limb, measured the first time a stance asks.</summary>
-    public readonly Dictionary<string, StanceBody> StanceBodies = new Dictionary<string, StanceBody>(StringComparer.Ordinal);
 
     /// <summary>The values the game set, by name, which win over the bindings and measured motion each frame until cleared; the animator's row keeps them.</summary>
     public readonly Dictionary<string, float> GameParameters;
@@ -465,48 +455,6 @@ internal sealed class AnimatedCharacter
             {
                 trait.Prepare(Instance, _preparedRigs[index], _preparedStates[index]);
             }
-        }
-    }
-
-    /// <summary>
-    /// Casts a ray down under each foot of a character with feet whose setup stands them, from <see cref="GroundReach"/> above the
-    /// floor where the feet were last posed (or rest) to as far below it, at the still and moving bodies, for the ground its feet
-    /// node stands them on.
-    /// </summary>
-    public void FindGround(PhysicsManager physics)
-    {
-        if (Instance.Rig is null || Instance.Rig.Feet is null || !Instance.Graph.StandsFeet)
-        {
-            return;
-        }
-
-        RigFeet feet = Instance.Rig.Feet;
-        ProceduralInputs inputs = Instance.Inputs;
-        ReadOnlySpan<JointTransform> rest = Setup.Body.Skeleton.ModelRestPose;
-        for (int foot = 0; foot < feet.Count; foot++)
-        {
-            RigLimb leg = feet.GetLeg(foot);
-            Vector3 at = rest[leg.End].Translation;
-            if (inputs.HasFeet)
-            {
-                at = inputs.Feet[foot];
-            }
-
-            Vector3 floor = new Vector3(at.X, 0, at.Z);
-            Vector3 under = inputs.ToWorld(floor);
-            Vector3 origin = under + (Vector3.UnitY * GroundReach);
-            Ray ray = new Ray(origin, -Vector3.UnitY);
-            RayHit hit;
-            if (!physics.Raycast(in ray, GroundReach * 2, GroundLayers, out hit))
-            {
-                inputs.Ground[foot] = default;
-                continue;
-            }
-
-            Vector3 local = inputs.ToSkeleton(hit.Point);
-            Vector3 facing = inputs.DirectionToSkeleton(hit.Normal);
-            Vector3 up = Vector3.Normalize(facing);
-            inputs.Ground[foot] = new GroundHit(true, local, up);
         }
     }
 

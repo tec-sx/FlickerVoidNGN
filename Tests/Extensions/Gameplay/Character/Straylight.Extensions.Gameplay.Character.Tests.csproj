@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../../../Source/Extensions/Gameplay/Character/Straylight.Extensions.Gameplay.Character.csproj" />
+  </ItemGroup>
+  <!-- The Animation tests' builders, shared rather than copied: they reach only what Animation makes public. -->
+  <ItemGroup>
+    <Compile Include="../../../Framework/Gameplay/Animation/Approximately.cs" Link="Animation/Approximately.cs" />
+    <Compile Include="../../../Framework/Gameplay/Animation/AnimationTestFiles.cs" Link="Animation/AnimationTestFiles.cs" />
+    <Compile Include="../../../Framework/Gameplay/Animation/Skeletons/SkeletonTestsBuilder.cs" Link="Animation/SkeletonTestsBuilder.cs" />
+    <Compile Include="../../../Framework/Gameplay/Animation/Skeletons/RigTestsBuilder.cs" Link="Animation/RigTestsBuilder.cs" />
+    <Compile Include="../../../Framework/Gameplay/Animation/Clips/ClipCompressorTestsBuilder.cs" Link="Animation/ClipCompressorTestsBuilder.cs" />
+    <Compile Include="../../../Framework/Gameplay/Animation/Procedural/ProceduralNodeTestsBuilder.cs" Link="Animation/ProceduralNodeTestsBuilder.cs" />
+    <Compile Include="../../../Framework/Gameplay/Animation/BlendSpaces/BlendSpaceTestsBuilder.cs" Link="Animation/BlendSpaceTestsBuilder.cs" />
+    <Compile Include="../../../Framework/Gameplay/Animation/Frames/AnimationManagerTestsBuilder.cs" Link="Animation/AnimationManagerTestsBuilder.cs" />
+    <Compile Include="../../../Framework/Gameplay/Animation/Timelines/TimelineTestsBuilder.cs" Link="Animation/TimelineTestsBuilder.cs" />
+  </ItemGroup>
+</Project>

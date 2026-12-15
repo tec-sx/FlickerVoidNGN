@@ -12,7 +12,10 @@ public abstract class TimelineBlock : IAnimationData
 {
     public abstract void Read(JsonElement data, AnimationReader reader);
 
-    /// <summary>Adds to <paramref name="problems"/> what keeps the block from working in its timeline, which is checked already.</summary>
+    /// <summary>
+    /// Adds to <paramref name="problems"/> what keeps the block from working in its timeline, which is checked already; throws
+    /// <see cref="System.IO.InvalidDataException"/> for what makes no sense, as a binding the timeline doesn't name.
+    /// </summary>
     public virtual void Check(Timeline timeline, List<TimelineProblem> problems)
     {
     }

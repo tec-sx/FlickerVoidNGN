@@ -1,0 +1,229 @@
+using System;
+using System.Numerics;
+using Straylight.Engine.Services.Logging;
+using Straylight.Engine.Services.Resources;
+using Straylight.Framework;
+using Straylight.Framework.Entities;
+using Straylight.Framework.Gameplay.Animation;
+using Straylight.Framework.Gameplay.Animation.BlendSpaces;
+using Straylight.Framework.Gameplay.Animation.Tests;
+using Straylight.Framework.Gameplay.Animation.Tests.Frames;
+using Straylight.Framework.Gameplay.Physics;
+
+namespace Straylight.Extensions.Gameplay.Character.Tests;
+
+public sealed class CharacterExtensionTests : IDisposable
+{
+    private const string Hero = CharacterExtensionTestsBuilder.Hero;
+
+    private readonly CharacterExtensionTestsBuilder _builder = new();
+
+    public void Dispose()
+    {
+        _builder.Dispose();
+    }
+
+    [Fact]
+    public void LoadingGivesTheAnimationTheTraitTheNodesTheStanceAndTheFootsteps()
+    {
+        AnimationManager animation = _builder.Build();
+
+        AnimationTypes types = animation.Types;
+        types.FindTrait(CharacterTrait.TraitName).Should().BeSameAs(_builder.Extension.Trait);
+        types.CreateNode("feet").Should().BeOfType<FeetNode>();
+        types.CreateNode("lean").Should().BeOfType<LeanNode>();
+        types.CreateNode("locomotionStyle").Should().BeOfType<LocomotionStyleNode>();
+        types.CreateNode("strideWarp").Should().BeOfType<StrideWarpNode>();
+        types.CreateNode("orientationWarp").Should().BeOfType<OrientationWarpNode>();
+        types.CreateNode("steeringWarp").Should().BeOfType<SteeringWarpNode>();
+        types.CreateNode("slopeWarp").Should().BeOfType<SlopeWarpNode>();
+        types.FindPhases(BlendSpaceFile.Footsteps).Should().BeOfType<FootstepPhases>();
+        Action stance = () => types.RegisterTimelineBlock(TimelineStance.Name, TimelineStance.Create);
+        stance.Should().Throw<InvalidOperationException>("the stance block is the extension's already");
+        animation.Timelines.RemoveFinder(_builder.Extension.Stances!).Should().BeTrue("the timelines ask where characters stand");
+    }
+
+    [Fact]
+    public void UnloadingLeavesTheTimelinesToFindTheirPlacesAlone()
+    {
+        AnimationManager animation = _builder.Build();
+
+        _builder.Extension.Unload();
+
+        animation.Timelines.RemoveFinder(_builder.Extension.Stances!).Should().BeFalse();
+    }
+
+    [Fact]
+    public void AGameListingTheExtensionLoadsItIntoItsAnimation()
+    {
+        MemoryLogOutput output = new(16, 4096);
+        GameOptions options = new();
+        options.Engine.ManualTime = true;
+        options.Engine.Workers = 0;
+        options.Engine.Log.Outputs = new ILogOutput[] { output };
+        options.Engine.Resources.Sources = new IFileSource[] { new MemoryFileSource("content") };
+        options.Presentation = false;
+        CharacterExtension extension = new();
+        options.Modules = new GameModule[] { extension };
+
+        using Game game = Game.Create(options);
+
+        game.Modules.Get<CharacterExtension>().Should().BeSameAs(extension);
+        extension.Name.Should().Be("Character");
+        game.Animation.Types.FindTrait(CharacterTrait.TraitName).Should().BeSameAs(extension.Trait);
+    }
+
+    [Fact]
+    public void ReadsTheFilesFeetAndHowItWalks()
+    {
+        _builder.WithFile(Hero, CharacterExtensionTestsBuilder.HeroFile(extra: "\"style\": { \"preset\": \"Drunk\" },"));
+        _builder.Build();
+        Entity hero = _builder.Character();
+
+        _builder.Frame(0.1f);
+
+        CharacterRigging rigging = _builder.Rigging(hero)!;
+        rigging.Feet.Should().NotBeNull();
+        rigging.Feet!.Count.Should().Be(2);
+        rigging.Style.Should().BeSameAs(LocomotionStyle.Presets["Drunk"]);
+        _builder.Feet(hero).Should().NotBeNull("an animator of a body with feet keeps where they stand");
+    }
+
+    [Fact]
+    public void AFileWithNeitherFeetNorAStyleHasNoCharacterPart()
+    {
+        _builder.WithFile(Hero, CharacterExtensionTestsBuilder.HeroFile(feet: ""));
+        _builder.Build();
+        Entity hero = _builder.Character();
+
+        _builder.Frame(0.1f);
+
+        _builder.Rigging(hero).Should().BeNull();
+        _builder.Feet(hero).Should().BeNull();
+    }
+
+    [Fact]
+    public void TellsOfFeetOnLimbsTheBodyHasNot()
+    {
+        _builder.WithFile(Hero, CharacterExtensionTestsBuilder.HeroFile(feet: """{ "left": "Leg.Left", "right": "Leg.Back" }"""));
+        _builder.Build();
+        Entity hero = _builder.Character();
+
+        _builder.Frame(0.1f);
+
+        _builder.Manager.Told().Should().Contain("Feet: no limb Leg.Left or Leg.Back.");
+        _builder.Rigging(hero)!.Feet.Should().BeNull();
+        _builder.Feet(hero).Should().BeNull();
+    }
+
+    [Fact]
+    public void FindsTheGroundUnderEachFootAmongTheStillAndMovingBodies()
+    {
+        _builder.WithFile(Hero, CharacterExtensionTestsBuilder.HeroFile());
+        _builder.Build();
+        _builder.Floor(0.2f);
+        Entity hero = _builder.Character(AnimationManagerTestsBuilder.At(new Vector3(5, 0, 0), Quaternion.Identity));
+
+        _builder.Frame(0.1f);
+
+        FeetState feet = _builder.Feet(hero)!;
+        feet.Ground[FeetState.Left].Found.Should().BeTrue();
+        feet.Ground[FeetState.Left].Point.Should().BeApproximately(new Vector3(0.1f, 0.2f, 0), 1e-4f, "under the left foot at rest");
+        feet.Ground[FeetState.Right].Point.Should().BeApproximately(new Vector3(-0.1f, 0.2f, 0), 1e-4f);
+        feet.Ground[FeetState.Right].Normal.Should().BeApproximately(Vector3.UnitY, 1e-4f);
+    }
+
+    [Fact]
+    public void LooksThroughBodiesOnTheCharacterLayerForTheGround()
+    {
+        _builder.WithFile(Hero, CharacterExtensionTestsBuilder.HeroFile());
+        _builder.Build();
+        _builder.Floor(0);
+        Entity hero = _builder.Character();
+        Entity capsule = _builder.Manager.Place(new Vector3(0, 0.5f, 0));
+        ShapeHandle shape = _builder.Manager.Physics.Shapes.AddBox(new Vector3(0.5f, 0.5f, 0.5f));
+        BodyDescription body = BodyDescription.Of(BodyKindType.Kinematic, shape);
+        body.Layer = PhysicsLayerType.Character;
+        _builder.Manager.Physics.AddBody(capsule, body);
+
+        _builder.Frame(0.1f);
+
+        _builder.Feet(hero)!.Ground[FeetState.Left].Point.Y.Should().BeApproximately(0, 1e-4f, "the box a character walks in is not ground");
+    }
+
+    [Fact]
+    public void FindsTheGroundUnderEachOfAFourLeggedCharactersFeet()
+    {
+        string limbs = CharacterExtensionTestsBuilder.HeroLimbs + """
+            ,
+            "Arm.Right": { "root": "arm_r", "end": "hand_r", "solver": "chain" }
+            """;
+        string feet = """{ "left": "Leg.Left", "right": "Leg.Right", "frontLeft": "Arm.Left", "frontRight": "Arm.Right" }""";
+        _builder.WithFile(Hero, CharacterExtensionTestsBuilder.HeroFile(limbs, feet));
+        _builder.Build();
+        _builder.Floor(0.2f);
+        Entity hero = _builder.Character();
+
+        _builder.Frame(0.1f);
+
+        FeetState found = _builder.Feet(hero)!;
+        found.Ground[FeetState.FrontLeft].Found.Should().BeTrue();
+        found.Ground[FeetState.FrontRight].Point.Y.Should().BeApproximately(0.2f, 1e-4f);
+    }
+
+    [Fact]
+    public void LooksForNoGroundForACharacterWithoutFeet()
+    {
+        _builder.WithFile(Hero, CharacterExtensionTestsBuilder.HeroFile(feet: "{}"));
+        _builder.Build();
+        _builder.Floor(0);
+        Entity hero = _builder.Character();
+
+        _builder.Frame(0.1f);
+
+        _builder.Feet(hero).Should().BeNull("it keeps no feet to stand");
+    }
+
+    [Fact]
+    public void LooksForNoGroundForACharacterWhoseSetupStandsNoFeet()
+    {
+        const string Layered = "Layered.slanim";
+        string setup = "\"setup\": \"" + Layered + "\",";
+        _builder.WithFile(Layered, AnimationManagerTestsBuilder.LayeredSetupJson()).WithFile(Hero, CharacterExtensionTestsBuilder.HeroFile(extra: setup));
+        _builder.Build();
+        _builder.Floor(0);
+        Entity hero = _builder.Character();
+
+        _builder.Frame(0.1f);
+
+        FeetState feet = _builder.Feet(hero)!;
+        feet.Ground[FeetState.Left].Found.Should().BeFalse("nothing in its setup stands its feet, so no ray is cast");
+        feet.Ground[FeetState.Right].Found.Should().BeFalse();
+    }
+
+    [Fact]
+    public void LeavesTheGroundUnfoundBeyondTheRaysReach()
+    {
+        _builder.WithFile(Hero, CharacterExtensionTestsBuilder.HeroFile());
+        _builder.Build();
+        _builder.Floor(-2);
+        Entity hero = _builder.Character();
+
+        _builder.Frame(0.1f);
+
+        _builder.Feet(hero)!.Ground[FeetState.Left].Found.Should().BeFalse();
+    }
+
+    [Fact]
+    public void FindsNoGroundWithoutPhysics()
+    {
+        _builder.WithFile(Hero, CharacterExtensionTestsBuilder.HeroFile()).WithoutPhysics();
+        _builder.Build();
+        _builder.Floor(0);
+        Entity hero = _builder.Character();
+
+        _builder.Frame(0.1f);
+
+        _builder.Feet(hero)!.Ground[FeetState.Left].Found.Should().BeFalse("the ground is left as the game sets it");
+    }
+}

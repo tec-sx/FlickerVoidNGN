@@ -359,34 +359,10 @@ public class BlendSpaceTests
     }
 
     [Fact]
-    public void PhaseSyncMatchesTheClipsFootstepsSoTheirFeetLandTogether()
-    {
-        Clip walk = new ClipFootstepsTestsBuilder()
-            .WithPlants(static time => time < 0.21f || time > 0.79f, static time => time > 0.29f && time < 0.69f)
-            .Build();
-        Clip run = new ClipFootstepsTestsBuilder().WithFrames(16)
-            .WithPlants(static time => time > 0.19f && time < 0.26f, static time => time > 0.29f && time < 0.46f)
-            .Build();
-        _builder.WithAxis("Lean").WithClip(Walk, walk).WithClip(Run, run).WithExample(Walk, 0).WithExample(Run, 1);
-        _builder.File.Sync = BlendSpaceSync.Phase;
-
-        BlendSpace space = _builder.Build();
-
-        space.GetTime(0, 0).Should().BeApproximately(0.8f, 1e-4f);
-        space.GetTime(0, 0.25f).Should().BeApproximately(0.05f, 1e-4f);
-        space.GetTime(0, 0.5f).Should().BeApproximately(0.3f, 1e-4f);
-        space.GetTime(1, 0).Should().BeApproximately(0.2f, 1e-4f);
-        space.GetTime(1, 0.5f).Should().BeApproximately(0.3f, 1e-4f);
-        space.GetTime(1, 0.6f).Should().BeApproximately(0.38f, 1e-4f);
-        space.GetPhase(1, 0.38f).Should().BeApproximately(0.6f, 1e-4f);
-        space.GetPhase(0, 0.05f).Should().BeApproximately(0.25f, 1e-4f);
-    }
-
-    [Fact]
     public void PhaseSyncMatchesTheMarkersARegisteredMeasurerFinds()
     {
-        Clip walk = new ClipFootstepsTestsBuilder().Build();
-        Clip run = new ClipFootstepsTestsBuilder().WithFrames(16).Build();
+        Clip walk = new ClipCompressorTestsBuilder().Build();
+        Clip run = new ClipCompressorTestsBuilder().WithFrames(16).Build();
         _builder.Types.RegisterPhases(HalvesPhases.Name, new HalvesPhases());
         _builder.WithAxis("Lean").WithClip(Walk, walk).WithClip(Run, run).WithExample(Walk, 0).WithExample(Run, 1);
         _builder.File.Sync = BlendSpaceSync.Phase;
@@ -406,11 +382,10 @@ public class BlendSpaceTests
         types.RegisterPhases(HalvesPhases.Name, new HalvesPhases());
 
         Action twice = () => types.RegisterPhases(HalvesPhases.Name, new HalvesPhases());
-        Action footsteps = () => types.RegisterPhases(BlendSpaceFile.Footsteps, new HalvesPhases());
 
         twice.Should().Throw<InvalidOperationException>().WithMessage("*Halves*twice*");
-        footsteps.Should().Throw<InvalidOperationException>("the animation finds footsteps itself");
         types.FindPhases(HalvesPhases.Name).Should().BeOfType<HalvesPhases>();
+        types.FindPhases(BlendSpaceFile.Footsteps).Should().BeNull("the Character extension finds footsteps");
         types.FindPhases("Strokes").Should().BeNull();
     }
 

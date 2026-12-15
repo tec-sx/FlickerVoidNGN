@@ -7,23 +7,11 @@ namespace Straylight.Framework.Gameplay.Animation.Procedural;
 
 /// <summary>
 /// What one character's procedural nodes read from the world each frame, in its skeleton's space: its place, how it moves, the
-/// targets the game and its timelines name, the ground under its feet, the impulses started, and what it keeps of each trait;
-/// and what they leave for the next frame, such as where its feet were.
+/// targets the game and its timelines name, the impulses started, and what it keeps of each trait, such as the ground under its
+/// feet and where they were last posed.
 /// </summary>
 public sealed class ProceduralInputs
 {
-    public const int Left = 0;
-
-    public const int Right = 1;
-
-    /// <summary>A four-legged character's left foreleg's foot.</summary>
-    public const int FrontLeft = 2;
-
-    public const int FrontRight = 3;
-
-    /// <summary>The most feet a character stands on.</summary>
-    public const int MostFeet = 4;
-
     private readonly Dictionary<string, RigTarget> _targets = new Dictionary<string, RigTarget>(StringComparer.Ordinal);
     private JointTransform _place = JointTransform.Identity;
     private JointTransform _back = JointTransform.Identity;
@@ -62,15 +50,6 @@ public sealed class ProceduralInputs
     public float TurnRate;
 
     public IReadOnlyDictionary<string, RigTarget> Targets => _targets;
-
-    /// <summary>The ground found under each foot this frame, <see cref="Left"/> and <see cref="Right"/>, then a four-legged character's forefeet.</summary>
-    public readonly GroundHit[] Ground = new GroundHit[MostFeet];
-
-    /// <summary>Where each foot was when the last pose was worked out, in skeleton space, for the rays of the next frame.</summary>
-    public readonly Vector3[] Feet = new Vector3[MostFeet];
-
-    /// <summary>Whether <see cref="Feet"/> holds feet worked out by a feet node.</summary>
-    public bool HasFeet;
 
     public readonly List<StartedImpulse> Impulses = new List<StartedImpulse>();
 

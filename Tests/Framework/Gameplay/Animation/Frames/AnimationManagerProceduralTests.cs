@@ -1,12 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using Straylight.Engine.Services.SLMath;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation.Animators;
 using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Gameplay.Animation.Procedural;
-using Straylight.Framework.Gameplay.Physics;
 
 namespace Straylight.Framework.Gameplay.Animation.Tests.Frames;
 
@@ -15,16 +13,6 @@ public sealed class AnimationManagerProceduralTests : IDisposable
     private const string Body = AnimationManagerTestsBuilder.Body;
     private const string Hero = "Hero.slcharacter";
     private const string Layered = "Layered.slanim";
-    private const string Standing = "Standing.slanim";
-    private const string StandingSetup = """
-        {
-          "skeleton": "Body.slskeleton",
-          "scopes": ["FullBody"],
-          "nodes": [ { "type": "scope", "id": "full", "scope": "FullBody" }, { "type": "feet", "id": "feet" }, { "type": "output", "id": "output" } ],
-          "links": [ { "from": "full", "to": "feet", "input": "Pose" }, { "from": "feet", "to": "output", "input": "Pose" } ]
-        }
-        """;
-    private const string StandingLine = "\"setup\": \"" + Standing + "\",";
 
     private const string HeroLimbs = """
         "Arm.Left": { "root": "arm_l", "end": "hand_l", "solver": "chain" },
@@ -32,16 +20,9 @@ public sealed class AnimationManagerProceduralTests : IDisposable
         "Leg.Right": { "root": "pelvis", "end": "leg_r", "solver": "chain" }
         """;
 
-    private const string HeroFeet = """{ "left": "Leg.Left", "right": "Leg.Right" }""";
-
     private static readonly Quaternion FacingX = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2);
 
     private readonly AnimationManagerTestsBuilder _builder = new AnimationManagerTestsBuilder();
-
-    public AnimationManagerProceduralTests()
-    {
-        _builder.WithFile(Standing, StandingSetup);
-    }
 
     public void Dispose()
     {
@@ -60,7 +41,6 @@ public sealed class AnimationManagerProceduralTests : IDisposable
         CharacterRig? rig = animation.Animators.Find(hero)!.Instance.Rig;
         rig.Should().NotBeNull();
         rig!.Limbs.Keys.Should().BeEquivalentTo(new[] { "Arm.Left", "Leg.Left", "Leg.Right" });
-        rig.Feet.Should().NotBeNull();
         rig.Impulses.Should().ContainKey("Flinch");
     }
 
@@ -157,106 +137,6 @@ public sealed class AnimationManagerProceduralTests : IDisposable
     }
 
     [Fact]
-    public void FindsTheGroundUnderEachFootAmongTheStillAndMovingBodies()
-    {
-        _builder.WithFile(Hero, HeroFile(extra: StandingLine));
-        AnimationManager animation = _builder.Build();
-        Floor(0.2f);
-        Entity hero = _builder.Character(HeroAnimator(), AnimationManagerTestsBuilder.At(new Vector3(5, 0, 0), Quaternion.Identity));
-
-        _builder.Frame(0.1f);
-
-        ProceduralInputs inputs = animation.Animators.Find(hero)!.Instance.Inputs;
-        inputs.Ground[ProceduralInputs.Left].Found.Should().BeTrue();
-        inputs.Ground[ProceduralInputs.Left].Point.Should().BeApproximately(new Vector3(0.1f, 0.2f, 0), 1e-4f, "under the left foot at rest");
-        inputs.Ground[ProceduralInputs.Right].Point.Should().BeApproximately(new Vector3(-0.1f, 0.2f, 0), 1e-4f);
-        inputs.Ground[ProceduralInputs.Right].Normal.Should().BeApproximately(Vector3.UnitY, 1e-4f);
-    }
-
-    [Fact]
-    public void LooksThroughBodiesOnTheCharacterLayerForTheGround()
-    {
-        _builder.WithFile(Hero, HeroFile(extra: StandingLine));
-        AnimationManager animation = _builder.Build();
-        Floor(0);
-        Entity hero = _builder.Character(HeroAnimator());
-        Entity capsule = _builder.Place(new Vector3(0, 0.5f, 0));
-        ShapeHandle shape = _builder.Physics.Shapes.AddBox(new Vector3(0.5f, 0.5f, 0.5f));
-        BodyDescription body = BodyDescription.Of(BodyKindType.Kinematic, shape);
-        body.Layer = PhysicsLayerType.Character;
-        _builder.Physics.AddBody(capsule, body);
-
-        _builder.Frame(0.1f);
-
-        ProceduralInputs inputs = animation.Animators.Find(hero)!.Instance.Inputs;
-        inputs.Ground[ProceduralInputs.Left].Point.Y.Should().BeApproximately(0, 1e-4f, "the box a character walks in is not ground");
-    }
-
-    [Fact]
-    public void FindsTheGroundUnderEachOfAFourLeggedCharactersFeet()
-    {
-        string limbs = HeroLimbs + """
-            ,
-            "Arm.Right": { "root": "arm_r", "end": "hand_r", "solver": "chain" }
-            """;
-        string feet = """{ "left": "Leg.Left", "right": "Leg.Right", "frontLeft": "Arm.Left", "frontRight": "Arm.Right" }""";
-        _builder.WithFile(Hero, HeroFile(limbs, feet, StandingLine));
-        AnimationManager animation = _builder.Build();
-        Floor(0.2f);
-        Entity hero = _builder.Character(HeroAnimator());
-
-        _builder.Frame(0.1f);
-
-        ProceduralInputs inputs = animation.Animators.Find(hero)!.Instance.Inputs;
-        inputs.Ground[ProceduralInputs.FrontLeft].Found.Should().BeTrue();
-        inputs.Ground[ProceduralInputs.FrontRight].Point.Y.Should().BeApproximately(0.2f, 1e-4f);
-    }
-
-    [Fact]
-    public void LooksForNoGroundForACharacterWithoutFeet()
-    {
-        _builder.WithFile(Hero, HeroFile(feet: "{}", extra: StandingLine));
-        AnimationManager animation = _builder.Build();
-        Floor(0);
-        Entity hero = _builder.Character(HeroAnimator());
-
-        _builder.Frame(0.1f);
-
-        ProceduralInputs inputs = animation.Animators.Find(hero)!.Instance.Inputs;
-        inputs.Ground[ProceduralInputs.Left].Found.Should().BeFalse();
-        inputs.Ground[ProceduralInputs.Right].Found.Should().BeFalse();
-    }
-
-    [Fact]
-    public void LooksForNoGroundForACharacterWhoseSetupStandsNoFeet()
-    {
-        string setup = "\"setup\": \"" + Layered + "\",";
-        _builder.WithFile(Layered, AnimationManagerTestsBuilder.LayeredSetupJson()).WithFile(Hero, HeroFile(extra: setup));
-        AnimationManager animation = _builder.Build();
-        Floor(0);
-        Entity hero = _builder.Character(HeroAnimator());
-
-        _builder.Frame(0.1f);
-
-        ProceduralInputs inputs = animation.Animators.Find(hero)!.Instance.Inputs;
-        inputs.Ground[ProceduralInputs.Left].Found.Should().BeFalse("nothing in its setup stands its feet, so no ray is cast");
-        inputs.Ground[ProceduralInputs.Right].Found.Should().BeFalse();
-    }
-
-    [Fact]
-    public void LeavesTheGroundUnfoundBeyondTheRaysReach()
-    {
-        _builder.WithFile(Hero, HeroFile(extra: StandingLine));
-        AnimationManager animation = _builder.Build();
-        Floor(-2);
-        Entity hero = _builder.Character(HeroAnimator());
-
-        _builder.Frame(0.1f);
-
-        animation.Animators.Find(hero)!.Instance.Inputs.Ground[ProceduralInputs.Left].Found.Should().BeFalse();
-    }
-
-    [Fact]
     public void StartsTheImpulsesSentForTheCharacterForOneFrame()
     {
         _builder.WithFile(Hero, HeroFile());
@@ -323,14 +203,6 @@ public sealed class AnimationManagerProceduralTests : IDisposable
         inputs.TurnRate.Should().BeApproximately(0.5f, 0.02f, "a twentieth of a radian to its left every tenth of a second");
     }
 
-    /// <summary>A still floor whose top is at <paramref name="height"/>, wide enough for every test.</summary>
-    private void Floor(float height)
-    {
-        Entity floor = _builder.Place(new Vector3(0, height - 0.5f, 0));
-        ShapeHandle shape = _builder.Physics.Shapes.AddBox(new Vector3(20, 0.5f, 20));
-        _builder.Physics.AddBody(floor, BodyDescription.Of(BodyKindType.Static, shape));
-    }
-
     private static AnimatorDescription BodyAnimator()
     {
         AnimatorDescription description = new AnimatorDescription();
@@ -345,10 +217,10 @@ public sealed class AnimationManagerProceduralTests : IDisposable
         return description;
     }
 
-    /// <summary>A character on the body's skeleton file whose left arm and legs are limbs, the legs its feet, with a flinch through its spine.</summary>
-    private static string HeroFile(string limbs = HeroLimbs, string feet = HeroFeet, string extra = "")
+    /// <summary>A character on the body's skeleton file whose left arm and legs are limbs, with a flinch through its spine.</summary>
+    private static string HeroFile(string limbs = HeroLimbs, string extra = "")
     {
         return "{ " + extra + " \"skeleton\": \"" + AnimationManagerTestsBuilder.BodySkeleton + "\", \"ik\": { \"limbs\": { " + limbs
-            + " }, \"feet\": " + feet + " }, \"impulses\": { \"Flinch\": { \"joints\": [ { \"joint\": \"spine\", \"weight\": 1 } ] } } }";
+            + " } }, \"impulses\": { \"Flinch\": { \"joints\": [ { \"joint\": \"spine\", \"weight\": 1 } ] } } }";
     }
 }

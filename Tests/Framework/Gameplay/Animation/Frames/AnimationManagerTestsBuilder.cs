@@ -172,7 +172,7 @@ public sealed class AnimationManagerTestsBuilder : IDisposable
         _threads = new ThreadManager(_workers, Log.Category("Threads"));
         _physics = new PhysicsManager(Transforms, Names, Kinds, Tags, EntityTags, _threads, Log.Category("Physics"));
         _navigation = new NavigationManager(Transforms, Kinds, Tasks, Tags, _physics, _threads, new NavigationOptions(), Log.Category("Navigation"));
-        _animation = new AnimationManager(Entities, Transforms, Names, Kinds, Tasks, Tags, EntityTags, Facts, Rules, _physics, _navigation, Resources, _threads, Log.Category("Animation"));
+        _animation = new AnimationManager(Entities, Transforms, Names, Kinds, Tasks, Tags, EntityTags, Facts, Rules, _navigation, Resources, _threads, Log.Category("Animation"));
         return _animation;
     }
 

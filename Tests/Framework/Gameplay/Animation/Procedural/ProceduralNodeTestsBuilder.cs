@@ -11,6 +11,7 @@ using Straylight.Framework.Gameplay.Animation.Procedural;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
 using Straylight.Framework.Gameplay.Animation.Tests.Clips;
 using Straylight.Framework.Gameplay.Animation.Tests.Skeletons;
+using Straylight.Framework.Gameplay.Animation.Traits;
 
 namespace Straylight.Framework.Gameplay.Animation.Tests.Procedural;
 
@@ -18,9 +19,9 @@ namespace Straylight.Framework.Gameplay.Animation.Tests.Procedural;
 /// Builds a pose graph that plays the FullBody scope (the rest pose until a clip plays there) through one procedural node into
 /// the output, on a small humanoid standing on the floor and facing +Z, with a character file that rigs it: the left arm, both
 /// legs (two bones), the left leg to the ball (three bones) and the spine (a chain) as limbs, the left arm's animation-driven
-/// target, a look through the chest, neck and head with an eye, both legs as feet, a braid that jiggles off a head proxy, and a
-/// flinch, a twist joint halfway along the left forearm, and forelegs hanging from the chest (limbs, not feet until
-/// <see cref="WithForelegs"/>); its mask Head weighs the head alone. At rest the left hand is at (0.8, 1.5, 0), the left foot at
+/// target, a look through the chest, neck and head with an eye, a braid that jiggles off a head proxy, and a
+/// flinch, a twist joint halfway along the left forearm, and forelegs hanging from the chest as limbs; its mask Head weighs the head
+/// alone. Traits an extension adds give it their parts (<see cref="WithTrait"/>). At rest the left hand is at (0.8, 1.5, 0), the left foot at
 /// (0.1, 0.1, 0), the left forefoot at (0.12, 0.1, 0.3), the chest at (0, 1.35, 0) and the head at (0, 1.7, 0).
 /// </summary>
 internal sealed class ProceduralNodeTestsBuilder : IAnimationAssets
@@ -30,6 +31,7 @@ internal sealed class ProceduralNodeTestsBuilder : IAnimationAssets
     private readonly PoseGraphFile _file = new() { Skeleton = "Humanoid.slskeleton", Scopes = [Scope] };
     private readonly Dictionary<string, Clip> _clips = new(StringComparer.Ordinal);
     private readonly List<TurnJointNode> _turns = [];
+    private readonly List<AnimationTrait> _traits = [];
     private float _drivenWeight = 1;
     private Vector3 _drivenTarget = new(0.6f, 1.3f, 0.2f);
     private Skeleton? _skeleton;
@@ -52,7 +54,6 @@ internal sealed class ProceduralNodeTestsBuilder : IAnimationAssets
             },
             AnimationDriven = { ["Arm.Left"] = new CharacterDrivenTarget { Target = "ik_hand_l", Weight = "ik_weight_l" } },
             Look = new CharacterLook { Joints = { ["chest"] = 0.2f, ["neck"] = 0.3f, ["head"] = 0.5f }, Eyes = { "eye_l" } },
-            Feet = new CharacterFeet { Left = "Leg.Left", Right = "Leg.Right" },
         },
         Parts = { ["HeadProxy"] = new CharacterPart { Kind = CharacterPartKind.Proxy, Joint = "head", Shape = ProxyShape.Sphere, Radius = 0.12f } },
         Jiggle = { ["Braid"] = new CharacterJiggle { Joints = { "braid_01", "braid_02" }, Collides = { "HeadProxy" } } },
@@ -69,13 +70,24 @@ internal sealed class ProceduralNodeTestsBuilder : IAnimationAssets
 
     public Body Body => _body ??= new Body(Skeleton);
 
-    /// <summary>Stands the body on its forelegs too, as a four-legged character, the chest lowering for them as the pelvis does for the legs.</summary>
-    public ProceduralNodeTestsBuilder WithForelegs()
+    /// <summary>
+    /// Gives the character the traits, registered in <see cref="Types"/>, each with its part of the file made by
+    /// <paramref name="part"/>; the instance gets what the rig's part makes for an animator, as an animator made by the game does.
+    /// </summary>
+    public ProceduralNodeTestsBuilder WithTrait(AnimationTrait trait, object part)
     {
-        Character.Ik.Feet.FrontLeft = "Foreleg.Left";
-        Character.Ik.Feet.FrontRight = "Foreleg.Right";
+        if (trait.Slot < 0)
+        {
+            Types.RegisterTrait(trait);
+        }
+
+        _traits.Add(trait);
+        Character.SetTrait(trait.Slot, part);
         return this;
     }
+
+    /// <summary>The kinds the traits are registered with.</summary>
+    public AnimationTypes Types { get; } = new();
 
     public ProceduralNodeTestsBuilder WithDrivenTarget(Vector3 position, float weight)
     {
@@ -129,7 +141,17 @@ internal sealed class ProceduralNodeTestsBuilder : IAnimationAssets
     public PoseGraphInstance BuildInstance()
     {
         PoseGraph graph = PoseGraph.Compile(_file, Body, this);
-        PoseGraphInstance instance = new(graph) { Rig = CharacterRig.Build(Character, Body) };
+        CharacterRig rig = CharacterRig.Build(Character, Body, _traits);
+        PoseGraphInstance instance = new(graph) { Rig = rig };
+        foreach (AnimationTrait trait in _traits)
+        {
+            object? part = rig.GetTrait(trait.Slot);
+            if (part is not null)
+            {
+                instance.Inputs.SetTrait(trait.Slot, trait.Create(part));
+            }
+        }
+
         return instance;
     }
 

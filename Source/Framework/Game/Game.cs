@@ -121,7 +121,7 @@ public sealed class Game : IDisposable
             Behaviour = new BehaviourManager(Tags, Rules, Facts, EntityTags, Entities, Names, resources, Engine.Log.Category("Behaviour"));
             Physics = new PhysicsManager(Transforms, Names, Components, Tags, EntityTags, Engine.Threads, Engine.Log.Category("Physics"));
             Navigation = new NavigationManager(Transforms, Components, Behaviour.Tasks, Tags, Physics, Engine.Threads, options.Navigation, Engine.Log.Category("Navigation"));
-            Animation = new AnimationManager(Entities, Transforms, Names, Components, Behaviour.Tasks, Tags, EntityTags, Facts, Rules, Physics, Navigation, resources, Engine.Threads, Engine.Log.Category("Animation"));
+            Animation = new AnimationManager(Entities, Transforms, Names, Components, Behaviour.Tasks, Tags, EntityTags, Facts, Rules, Navigation, resources, Engine.Threads, Engine.Log.Category("Animation"));
             if (options.Presentation && Engine.Graphics is not null)
             {
                 Graphics = new RenderManager(Entities, Transforms, Components, Animation, Engine.Graphics, resources, in options.MainView, Engine.Log.Category("Render"));
