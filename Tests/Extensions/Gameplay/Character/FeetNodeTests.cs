@@ -30,6 +30,20 @@ public sealed class FeetNodeTests
     }
 
     [Fact]
+    public void StandsAFootOnAStepAboveAFloorBelowTheOrigin()
+    {
+        ProceduralNodeTestsBuilder builder = CharacterNodeTestsBuilder.Create(floor: -0.5f).With(new FeetNode(CharacterNodeTestsBuilder.Trait));
+        PoseGraphInstance instance = builder.BuildInstance();
+        Ground(instance, -0.3f, -0.5f);
+
+        ModelPose pose = builder.Run(instance);
+
+        pose.GetPosition(builder.Joint("foot_l")).Should().BeApproximately(LeftFoot + new Vector3(0, 0.2f, 0), 1e-3f, "the step is 0.2 m above the floor its clips stand on");
+        pose.GetPosition(builder.Joint("foot_r")).Should().BeApproximately(RightFoot, 1e-3f);
+        pose.GetPosition(builder.Joint("pelvis")).Should().BeApproximately(new Vector3(0, 1, 0), 1e-5f);
+    }
+
+    [Fact]
     public void LowersThePelvisForAFootBelowTheFloor()
     {
         (ProceduralNodeTestsBuilder builder, PoseGraphInstance instance) = Build();

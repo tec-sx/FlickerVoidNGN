@@ -8,6 +8,7 @@ using Straylight.Engine.Managers.Graphics.Windowing;
 using Straylight.Engine.Managers.Sound;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
+using Straylight.Extensions.Gameplay.Character;
 using Straylight.Extensions.Presentation.Music;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
@@ -23,8 +24,9 @@ using Straylight.Framework.Saves;
 namespace Straylight.Samples.Courtyard;
 
 /// <summary>
-/// The first program on the Straylight Framework: a game with the Music extension and one small kit loads a courtyard, plays it in
-/// steps of 1/60 s and prints what its keepers decide and do. A bell rings after four seconds and they gather and bow; the game is
+/// The first program on the Straylight Framework: a game with the Music and Character extensions and one small kit loads a courtyard,
+/// plays it in steps of 1/60 s and prints what its keepers decide and do; the keepers are characters, their feet stood on the yard's
+/// ground. A bell rings after four seconds and they gather and bow; the game is
 /// saved at five seconds and laid back at seven. The keepers' rig, clips and models are made in memory before the game starts
 /// (<see cref="KeeperBody"/>, <see cref="CourtyardLooks"/>). It is seen through the scene's camera, held on a boom from above at an
 /// angle and swung slowly by a sequence, shaken as the bell rings, in the evening's light laid as a mood. With no window it draws
@@ -54,7 +56,7 @@ public static class Program
         defaults.Engine.Resources.Sources = new IFileSource[] { files, made };
         defaults.TagsFile = "Tags.sltags";
         defaults.StartScene = "Scenes/Courtyard.slscene";
-        defaults.Modules = new GameModule[] { new MusicExtension(), new CourtyardKit() };
+        defaults.Modules = new GameModule[] { new MusicExtension(), new CharacterExtension(), new CourtyardKit() };
         defaults.FrameLimit = 600;
         defaults.Seed = 1;
         defaults.Engine.Sound = new SoundOptions();
@@ -184,6 +186,7 @@ public static class Program
     private static void PrintEnd(Game game, int frames)
     {
         CourtyardKit kit = game.Modules.Get<CourtyardKit>();
+        CharacterTrait trait = game.Modules.Get<CharacterExtension>().Trait!;
         Console.WriteLine();
         Console.WriteLine(frames + " frames played.");
         ReadOnlySpan<Entity> walkers = kit.Walkers.Entities;
@@ -199,7 +202,15 @@ public static class Program
             Quaternion facing;
             game.Animation.Animators.TryGetJoint(walker, "head", out head, out facing);
             string height = head.Y.ToString("0.00", CultureInfo.InvariantCulture);
-            Console.WriteLine("  " + game.Names.GetName(walker).PadRight(5) + " at " + at + " in " + state + ", " + body + ", " + steps + " steps, head at " + height + " m");
+            string ground = "no ground found";
+            FeetState? feet = game.Animation.Animators.GetTrait(walker, trait.Slot) as FeetState;
+            if (feet is not null && feet.Ground[FeetState.Left].Found && feet.Ground[FeetState.Right].Found)
+            {
+                float under = place.Y + feet.Ground[FeetState.Left].Point.Y;
+                ground = "feet on the ground at " + under.ToString("0.00", CultureInfo.InvariantCulture) + " m";
+            }
+
+            Console.WriteLine("  " + game.Names.GetName(walker).PadRight(5) + " at " + at + " in " + state + ", " + body + ", " + steps + " steps, head at " + height + " m, " + ground);
         }
 
         Tag bows = game.Tags.Get("Keeper.Bows");

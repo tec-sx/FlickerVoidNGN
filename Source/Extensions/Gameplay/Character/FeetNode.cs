@@ -101,7 +101,7 @@ public sealed class FeetNode : ProceduralNode
             Span<float> slots = memory.Slice(FootSlots + (foot * FootSize), FootSize);
             Vector3 end = model.GetPosition(leg.End);
             lifts[foot] = end.Y - rest[leg.End].Translation.Y;
-            float wanted = FindGround(state.Ground[foot], MaxStep * metre);
+            float wanted = FindGround(state.Ground[foot], feet.Floor, MaxStep * metre);
             slots[Offset] += (wanted - slots[Offset]) * share;
             goals[foot] = end + (Vector3.UnitY * slots[Offset]);
             if (foot >= FeetState.FrontLeft)
@@ -177,15 +177,16 @@ public sealed class FeetNode : ProceduralNode
         LimbReach.Lower(model, feet.Chest, feet.FrontLeft!, feet.FrontRight!, left, right, drop, weight);
     }
 
-    /// <summary>How far above the floor the ground is, or 0 when none was found within <paramref name="reach"/>.</summary>
-    private static float FindGround(in GroundHit ground, float reach)
+    /// <summary>How far above the floor at <paramref name="floor"/> the ground is, or 0 when none was found within <paramref name="reach"/>.</summary>
+    private static float FindGround(in GroundHit ground, float floor, float reach)
     {
-        if (!ground.Found || MathF.Abs(ground.Point.Y) > reach)
+        float height = ground.Point.Y - floor;
+        if (!ground.Found || MathF.Abs(height) > reach)
         {
             return 0;
         }
 
-        return ground.Point.Y;
+        return height;
     }
 
     /// <summary>

@@ -13,9 +13,9 @@ internal static class CharacterNodeTestsBuilder
     /// <summary>The trait the nodes under test read; it finds no ground itself, so a test sets the ground in <see cref="Feet"/>.</summary>
     public static readonly CharacterTrait Trait = Register();
 
-    public static ProceduralNodeTestsBuilder Create(bool forelegs = false, LocomotionStyle? style = null)
+    public static ProceduralNodeTestsBuilder Create(bool forelegs = false, LocomotionStyle? style = null, float floor = 0)
     {
-        CharacterBlocks blocks = new() { Feet = new CharacterFeet { Left = "Leg.Left", Right = "Leg.Right" } };
+        CharacterBlocks blocks = new() { Feet = new CharacterFeet { Left = "Leg.Left", Right = "Leg.Right", Floor = floor } };
         if (forelegs)
         {
             blocks.Feet.FrontLeft = "Foreleg.Left";

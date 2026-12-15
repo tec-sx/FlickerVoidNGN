@@ -3,10 +3,12 @@
   "scopes": ["FullBody"],
   "nodes": [
     { "type": "scope", "id": "body", "scope": "FullBody" },
+    { "type": "feet", "id": "feet" },
     { "type": "output", "id": "output" }
   ],
   "links": [
-    { "from": "body", "to": "output", "input": "Pose" }
+    { "from": "body", "to": "feet", "input": "Pose" },
+    { "from": "feet", "to": "output", "input": "Pose" }
   ],
   "parameters": {
     "Speed": { "default": 0 }

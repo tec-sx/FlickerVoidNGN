@@ -152,6 +152,21 @@ public sealed class CharacterExtensionTests : IDisposable
     }
 
     [Fact]
+    public void CastsTheRaysFromTheFloorTheFileNamesBelowTheOrigin()
+    {
+        _builder.WithFile(Hero, CharacterExtensionTestsBuilder.HeroFile(feet: """{ "left": "Leg.Left", "right": "Leg.Right", "floor": -1 }"""));
+        _builder.Build();
+        _builder.Floor(0);
+        Entity hero = _builder.Character(AnimationManagerTestsBuilder.At(new Vector3(0, 1, 0), Quaternion.Identity));
+
+        _builder.Frame(0.1f);
+
+        FeetState feet = _builder.Feet(hero)!;
+        feet.Ground[FeetState.Left].Found.Should().BeTrue("a body placed a metre above its feet finds the ground a metre under its origin");
+        feet.Ground[FeetState.Left].Point.Should().BeApproximately(new Vector3(0.1f, -1, 0), 1e-4f);
+    }
+
+    [Fact]
     public void LooksThroughBodiesOnTheCharacterLayerForTheGround()
     {
         _builder.WithFile(Hero, CharacterExtensionTestsBuilder.HeroFile());

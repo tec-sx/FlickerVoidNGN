@@ -40,6 +40,9 @@ public sealed class RigFeet
     /// <summary>The joint the forelegs hang from; -1 without forelegs.</summary>
     public int Chest = -1;
 
+    /// <summary>The height of the floor the clips stand on, in the skeleton's space (<see cref="CharacterFeet.Floor"/>).</summary>
+    public float Floor;
+
     /// <summary>How many feet stand on the ground: two, or four with forelegs.</summary>
     public int Count
     {

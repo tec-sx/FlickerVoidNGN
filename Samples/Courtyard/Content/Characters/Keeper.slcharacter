@@ -1,0 +1,14 @@
+{
+  "skeleton": "Characters/Keeper.slskeleton",
+  "setup": "Animations/Keeper.slanim",
+  "parts": {
+    "Body": { "kind": "skin", "mesh": "Models/Keeper.glb" }
+  },
+  "ik": {
+    "limbs": {
+      "Leg.Left": { "root": "thigh_l", "end": "foot_l" },
+      "Leg.Right": { "root": "thigh_r", "end": "foot_r" }
+    }
+  },
+  "feet": { "left": "Leg.Left", "right": "Leg.Right", "floor": -0.9 }
+}

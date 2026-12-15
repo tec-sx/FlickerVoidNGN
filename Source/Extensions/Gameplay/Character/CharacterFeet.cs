@@ -22,6 +22,12 @@ public sealed class CharacterFeet : IAnimationData
 
     public bool Pelvis = true;
 
+    /// <summary>
+    /// The height of the floor the character's clips stand on, in its skeleton's space: 0 for a skeleton standing on its origin,
+    /// below it for one placed higher, such as at the middle of its body.
+    /// </summary>
+    public float Floor;
+
     /// <summary>Fills the fields the data names, keeping the defaults of those it leaves out.</summary>
     public void Read(JsonElement data, AnimationReader reader)
     {
@@ -32,5 +38,6 @@ public sealed class CharacterFeet : IAnimationData
         Lock = reader.ReadBool(data, "lock", Lock);
         Align = reader.ReadBool(data, "align", Align);
         Pelvis = reader.ReadBool(data, "pelvis", Pelvis);
+        Floor = reader.ReadFloat(data, "floor", Floor);
     }
 }

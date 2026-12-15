@@ -106,7 +106,7 @@ public sealed class CharacterTrait : ActorTrait
                 at = found.Feet[foot];
             }
 
-            Vector3 floor = new Vector3(at.X, 0, at.Z);
+            Vector3 floor = new Vector3(at.X, feet.Floor, at.Z);
             Vector3 under = inputs.ToWorld(floor);
             Vector3 origin = under + (Vector3.UnitY * GroundReach);
             Ray ray = new Ray(origin, -Vector3.UnitY);
@@ -156,6 +156,7 @@ public sealed class CharacterTrait : ActorTrait
         Skeleton skeleton = rig.Body.Skeleton;
         int pelvis = FindCommonAncestor(skeleton, left.Root, right.Root);
         RigFeet legs = new RigFeet(left, right, pelvis, feet.Lock, feet.Align, feet.Pelvis);
+        legs.Floor = feet.Floor;
         if (feet.FrontLeft.Length == 0 || feet.FrontRight.Length == 0)
         {
             return legs;
