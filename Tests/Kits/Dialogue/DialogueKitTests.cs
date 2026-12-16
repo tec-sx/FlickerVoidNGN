@@ -1,0 +1,130 @@
+using System;
+using Straylight.Engine.Managers.Input;
+using Straylight.Framework.Rules;
+
+namespace Straylight.Kits.Dialogue.Tests;
+
+public sealed class DialogueKitTests
+{
+    [Fact]
+    public void ASpeakerIsReadByItsFilesExtensionWithNoType()
+    {
+        using DialogueKitTestsBuilder builder = new DialogueKitTestsBuilder();
+        builder.Build();
+
+        SpeakerDefinition? mara;
+        builder.Game.Definitions.TryGet<SpeakerDefinition>(builder.Game.Tags.Get("Speaker.Mara"), out mara).Should().BeTrue();
+        builder.Game.Texts.Get(in mara!.Name).Should().Be("Mara");
+        mara.Portrait.Should().Be("Portraits/Mara.png");
+        builder.Game.Definitions.FindKindByExtension(DialogueKit.SpeakerExtension).Should().Be("speaker");
+    }
+
+    [Fact]
+    public void TalkingShowsTheFirstLineInTheOwnersVoiceAndWaitsForThePlayer()
+    {
+        using DialogueKitTestsBuilder builder = new DialogueKitTestsBuilder();
+        builder.Build();
+        builder.Frame();
+
+        builder.Talk();
+        builder.Run(2);
+
+        Conversations conversations = builder.Conversations;
+        conversations.IsActive.Should().BeTrue();
+        conversations.Owner.Should().Be(builder.Find(DialogueKitTestsBuilder.Mara));
+        conversations.Instigator.Should().Be(builder.Find(DialogueKitTestsBuilder.Ada));
+        conversations.HasLine.Should().BeTrue("a line waits for the player, the game being the player's pace");
+        conversations.LineWaits.Should().BeTrue();
+        builder.Said().Should().Be("Evening.");
+        conversations.Speaker!.Id.Should().Be(builder.Game.Tags.Get("Speaker.Mara"), "a line with no speaker is the owner's");
+        builder.Game.Input!.IsHeldContext(builder.Game.Tags.Get(DialogueKit.DialogueContext)).Should().BeTrue();
+    }
+
+    [Fact]
+    public void AcceptGoesOnToTheChoicesAndALockedOneShowsWhy()
+    {
+        using DialogueKitTestsBuilder builder = new DialogueKitTestsBuilder();
+        builder.Build();
+        builder.Frame();
+        builder.Talk();
+
+        builder.Tap(Key.Enter);
+
+        Conversations conversations = builder.Conversations;
+        conversations.HasLine.Should().BeFalse();
+        conversations.Choices.Length.Should().Be(3);
+        conversations.Choices[0].IsAvailable.Should().BeTrue();
+        conversations.Choices[1].IsAvailable.Should().BeFalse();
+        Framework.Texts.LocalizedText reason = conversations.Choices[1].Reason;
+        builder.Game.Texts.Get(in reason).Should().Be("Not enough money");
+        conversations.Choose(1).Should().BeFalse("a locked option can't be taken");
+    }
+
+    [Fact]
+    public void AChoiceAppliesItsEffectsAndFollowsItsOutputToTheEnd()
+    {
+        using DialogueKitTestsBuilder builder = new DialogueKitTestsBuilder();
+        builder.Build();
+        builder.Frame();
+        builder.Talk();
+        builder.Tap(Key.Enter);
+
+        builder.Tap(Key.Number1);
+
+        builder.Fact("Asked.Well").Should().BeTrue();
+        builder.Said().Should().Be("Dry since spring.");
+        builder.Conversations.Speaker!.Id.Should().Be(builder.Game.Tags.Get("Speaker.Mara"));
+        builder.Tap(Key.Enter);
+        builder.Frame();
+        builder.Conversations.IsActive.Should().BeFalse();
+        builder.Game.Input!.IsHeldContext(builder.Game.Tags.Get(DialogueKit.DialogueContext)).Should().BeFalse();
+    }
+
+    [Fact]
+    public void ALineWithItsSecondsGoesOnByItself()
+    {
+        using DialogueKitTestsBuilder builder = new DialogueKitTestsBuilder();
+        builder.Build();
+        builder.Frame();
+        builder.Talk();
+        builder.Tap(Key.Enter);
+
+        builder.Tap(Key.Number3);
+
+        builder.Said().Should().Be("Goodbye.");
+        builder.Conversations.Speaker!.Id.Should().Be(builder.Game.Tags.Get("Speaker.Ada"));
+        builder.Conversations.LineWaits.Should().BeFalse();
+        builder.Run(1.2f);
+        builder.Conversations.IsActive.Should().BeFalse();
+    }
+
+    [Fact]
+    public void BackLeavesTheConversationAndStopsItsGraph()
+    {
+        using DialogueKitTestsBuilder builder = new DialogueKitTestsBuilder();
+        builder.Build();
+        builder.Frame();
+        builder.Talk();
+        builder.Frame();
+
+        builder.Tap(Key.Escape);
+
+        builder.Conversations.IsActive.Should().BeFalse();
+        builder.Conversations.HasLine.Should().BeFalse();
+        builder.Game.Flow.Running.Length.Should().Be(0);
+    }
+
+    [Fact]
+    public void ALineNamingNoSpeakerIsAProblemOfItsGraph()
+    {
+        using DialogueKitTestsBuilder builder = new DialogueKitTestsBuilder();
+        builder.Files.Add("Flows/Bad.slflow", "{ \"nodes\": [ { \"id\": \"start\", \"type\": \"start\" }, "
+            + "{ \"id\": \"a\", \"type\": \"line\", \"speaker\": \"Asked.Well\", \"text\": { \"key\": \"A\", \"text\": \"A\" } } ], "
+            + "\"links\": [ { \"from\": \"start\", \"to\": \"a\" } ] }");
+        builder.Build();
+
+        Action reading = () => builder.Game.Flow.Load("Flows/Bad.slflow");
+
+        reading.Should().Throw<Exception>().WithMessage("*Asked.Well*");
+    }
+}

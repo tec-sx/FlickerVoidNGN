@@ -33,6 +33,7 @@ public sealed class DefinitionLibrary
     private readonly List<Definition> _loaded = new List<Definition>();
     private readonly List<string> _problems = new List<string>();
     private TagRegistry? _tags;
+    private bool _resolved;
 
     public DefinitionLibrary(ResourceManager? resources)
     {
@@ -118,6 +119,8 @@ public sealed class DefinitionLibrary
             throw new InvalidOperationException("This library was made without a resource manager.");
         }
 
+        _resolved = false;
+
         int kept = 0;
         string[] files = _resources.List(path, "*" + Extension);
         for (int i = 0; i < files.Length; i++)
@@ -195,17 +198,12 @@ public sealed class DefinitionLibrary
             DefinitionReference reference = _pending[i];
             if (!reference.Resolve(this))
             {
-                string name = "a tag of number " + reference.Id.Index.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                if (_tags is not null)
-                {
-                    name = _tags.GetName(reference.Id);
-                }
-
-                _problems.Add("A definition names '" + name + "', which no definition of its kind is.");
+                _problems.Add("A definition names '" + GetRefName(reference) + "', which no definition of its kind is.");
             }
         }
 
         _pending.Clear();
+        _resolved = true;
         for (int i = 0; i < _loaded.Count; i++)
         {
             _loaded[i].OnLoaded(this);
@@ -307,9 +305,29 @@ public sealed class DefinitionLibrary
         return null;
     }
 
+    /// <summary>A reference just read: found with the rest at the next <see cref="Resolve"/>, or at once in a file read after the data (a flow graph, a scene).</summary>
     internal void AddPending(DefinitionReference reference)
     {
-        _pending.Add(reference);
+        if (!_resolved)
+        {
+            _pending.Add(reference);
+            return;
+        }
+
+        if (!reference.Resolve(this))
+        {
+            throw new System.Text.Json.JsonException("The file names '" + GetRefName(reference) + "', which no definition of its kind is.");
+        }
+    }
+
+    private string GetRefName(DefinitionReference reference)
+    {
+        if (_tags is not null)
+        {
+            return _tags.GetName(reference.Id);
+        }
+
+        return "a tag of number " + reference.Id.Index.ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
 
     private JsonNode Describe(JsonSchemaExporterContext context, JsonNode schema)

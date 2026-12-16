@@ -9,7 +9,9 @@ The level above the Framework extensions (`Docs/Extensions.md`): ready set-ups f
 | Interaction | `Straylight.Kits.Interaction` | `InteractionKit`, `Interactions`, `InteractionSystem`, `InteractableDefinition`, `InteractorDefinition`, `InteractionOffer`, `GestureType`, `FocusModeType`, `OfferView`, `InteractionEvent`, `InteractionEventType`, `InteractionEndType`; the data `interactable` and `interactor`; the scene kinds `interactable`, `interactor`, `lock` and `toggle`; the conditions `locked` and `toggledOn`; the effects `lock`, `unlock` and `toggle` | yes |
 | Inventory | `Straylight.Kits.Inventory` | `InventoryKit`, `Inventories`, `Inventory`, `ItemStack`, `ItemDefinition`, `ItemReference`, `InventoryCondition`, `InventoryEffect`, `InventoryRuleType`, `InventoryEvent`, `InventoryEventType`, `InventorySystem`; the data `item`; the scene kinds `inventory` and `pickup`; the conditions `carries`, `carriesTagged`, `hasMoney` and `wearing`; the effects `giveItem`, `takeItem`, `giveMoney`, `takeMoney`, `takeAll` and `pickUp` | yes |
 | Interface | `Straylight.Kits.Interface` | `InterfaceKit`, `InterfaceSystem`, `InterfaceTexts`, `Model`; `Menus` (`MenuShell`, `KeyHint`, `AnswerTexts`), `Title` (`FlowContent`, `TitleAction`, `FlowLabels`), `Hud` (`HudShell`, `HudPartType`); the views, theme, fonts and pictures under `Views` | yes |
+| Dialogue | `Straylight.Kits.Dialogue` | `DialogueKit`, `Conversations`, `DialogueSystem`, `SpeakerDefinition`, `DialogueKind`, `Participant`, `LineNode`, `ChoiceNode`, `ChoiceOption`, `ChoiceView`, `TalkEffect`, `InConversationCondition`, `DialogueEvent`, `DialogueEventType` | yes |
 | Map | `Straylight.Kits.Map` | `MapKit`, `Maps`, `MapSystem`, `MapSection`, `MapDefinition`, `MapLayer`, `MarkerDefinition`, `MapMarker`, `MapMarkerView`, `CompassMark`, `MapEvent`, `MapEventType`, `MapEffect`, `MapRuleType`, `DiscoveredCondition`; the data `map` and `marker`; the scene kinds `mapMarker` and `mapNavigator`; the condition `discovered`; the effects `discoverMarker`, `trackMarker` and `clearWaypoint` | yes |
+| Story | `Straylight.Kits.Story` | `StoryKit`, `Quests`, `StorySystem`, `QuestDefinition`, `QuestObjective`, `QuestStateType`, `QuestIsCondition`, `QuestEffect`, `QuestRuleType`, `QuestEvent`, `QuestEventType` | yes |
 
 ## Rules
 
@@ -50,6 +52,27 @@ Ported from the old engine's maps: maps and their layers, points of interest, di
 - **What views read**: `GetMapMarkers` (each shown marker's place on the layer's picture, name, icon, priority, whether tracked) and `GetCompass(marks, facing)` (each marker's bearing from the way faced, clockwise from north, and its distance; the waypoint always). The waypoint is a marker (`Track`, `trackMarker`) or a point (`SetWaypoint`, a pin); `clearWaypoint`.
 - **Events** (`MapEvent`): discovered, shown, hidden, waypoint changed, map changed. Saves keep the markers' state with their scenes and the waypoint in the `map` section.
 
+
+## Dialogue
+
+Ported from the old engine's conversations: one conversation at a time, its graph a flow file made of lines and choices.
+
+- **Speakers** are data with their own extension: a `.slspeaker` file (no `"type"`) gives an id, a name and a portrait.
+- **Participants**: the scene kind `"dialogue": { "speaker": "Speaker.Keeper", "conversation": "Flows/Keeper.slflow" }`; one with no conversation only speaks in others'.
+- **Flow nodes**: `line` (`speaker`, a reference by id, else the owner; `text`; `seconds`, 0 to wait for the player, as the game is the player's pace) and `choice` (up to three `options`, each `text`, `conditions`, `effects` and `hideLocked`; outputs `first`, `second`, `third`). A locked option shows its failed condition's `failureText`; with none to take the conversation ends.
+- **`Conversations`**: `Start(instigator, owner)` (the effect `talk`, as a Talk offer does), the line shown (`Speaker`, `Text`, `LineWaits`), `Choices`, `Advance`, `Choose(index)`, `End`; the condition `inConversation` (`withTarget`). It ends as its graph finishes or its owner is gone; a line from another flow shows the same way.
+- **Input**: while a conversation goes on the kit holds `Input.Context.Dialogue`: `Input.Accept` goes on, `Input.Choice.1` to `3` take an option, `Input.Back` leaves.
+- Not ported: barks, the speaker's mood and animation, the save block during a conversation (a save in one loses its place).
+
+## Story
+
+Ported from the old engine's quests.
+
+- **Quests** are data with their own extension: a `.slquest` file gives `startWhen` (empty: only an effect starts it), `objectives` (each an `id`, `text`, `doneWhen`, `shownWhen`, `optional`), `failWhen`, `onStarted`, `onCompleted`, `onFailed`; `Needed` is worked out as it loads.
+- **State in facts**: a quest's id holds its `QuestStateType`, an objective's id is true once done, `Story.Tracked` names the tracked quest; saves keep them with the facts.
+- **`Quests`**: `GetState`, `IsDone`, `IsShown`, `Start`, `Complete`, `Fail`, `CompleteObjective`, `Track`, `Tracked` (a started quest is tracked when none is; an ended one passes it to one still going on), `Player` (whom conditions are checked for). `StorySystem` evaluates them at the start and as facts change, again while their effects change facts (8 passes at most).
+- **Rules**: the condition `questIs` (`quest`, `state`); the effects `startQuest`, `completeQuest`, `failQuest`, `trackQuest` (`quest`) and `completeObjective` (`objective`).
+- Not ported: a quest's own flow graph, knowledge entries (facts cover them).
 
 ## Interface
 

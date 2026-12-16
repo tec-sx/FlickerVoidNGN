@@ -14,10 +14,12 @@
     <Project Path="Source/Extensions/Interface/Debug/Straylight.Extensions.Interface.Debug.csproj" />
   </Folder>
   <Folder Name="/Source/Kits/">
+    <Project Path="Source/Kits/Dialogue/Straylight.Kits.Dialogue.csproj" />
     <Project Path="Source/Kits/Interaction/Straylight.Kits.Interaction.csproj" />
     <Project Path="Source/Kits/Interface/Straylight.Kits.Interface.csproj" />
     <Project Path="Source/Kits/Inventory/Straylight.Kits.Inventory.csproj" />
     <Project Path="Source/Kits/Map/Straylight.Kits.Map.csproj" />
+    <Project Path="Source/Kits/Story/Straylight.Kits.Story.csproj" />
   </Folder>
   <Folder Name="/Source/Framework/">
     <Project Path="Source/Framework/Game/Straylight.Framework.Game.csproj" />
@@ -60,10 +62,12 @@
     <Project Path="Tests/Extensions/Presentation/Music/Straylight.Extensions.Presentation.Music.Tests.csproj" />
   </Folder>
   <Folder Name="/Tests/Kits/">
+    <Project Path="Tests/Kits/Dialogue/Straylight.Kits.Dialogue.Tests.csproj" />
     <Project Path="Tests/Kits/Interaction/Straylight.Kits.Interaction.Tests.csproj" />
     <Project Path="Tests/Kits/Interface/Straylight.Kits.Interface.Tests.csproj" />
     <Project Path="Tests/Kits/Inventory/Straylight.Kits.Inventory.Tests.csproj" />
     <Project Path="Tests/Kits/Map/Straylight.Kits.Map.Tests.csproj" />
+    <Project Path="Tests/Kits/Story/Straylight.Kits.Story.Tests.csproj" />
   </Folder>
   <Folder Name="/Tests/Framework/">
     <Project Path="Tests/Framework/Game/Straylight.Framework.Game.Tests.csproj" />
