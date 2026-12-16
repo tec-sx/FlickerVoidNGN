@@ -1,7 +1,8 @@
 using System;
 using System.ComponentModel;
+using Straylight.Kits.Interface;
 
-namespace Straylight.Kits.Interface.Hud;
+namespace Straylight.Samples.Courtyard.Interface.Hud;
 
 /// <summary>An offer of what the player points at: its key, its name, whether it can be done and why not, and a hold's or mash's progress.</summary>
 public sealed class PromptOffer : Model

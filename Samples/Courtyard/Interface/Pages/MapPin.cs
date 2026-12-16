@@ -1,8 +1,9 @@
 using System.ComponentModel;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Interface.UI;
+using Straylight.Kits.Interface;
 
-namespace Straylight.Kits.Interface.Hub;
+namespace Straylight.Samples.Courtyard.Interface.Pages;
 
 /// <summary>A marker on the MAP page: where it is on the plan, its kind and name, whether tracked and whether chosen; a click chooses it.</summary>
 public sealed class MapPin : Model

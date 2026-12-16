@@ -1,0 +1,32 @@
+<!-- The compass strip: north, east, south and west and the markers in sight, each where its bearing falls; the waypoint in the
+     accent. A template for the CompassModel, shown in the HUD's top strip. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:hud="clr-namespace:Straylight.Samples.Courtyard.Interface.Hud;assembly=Straylight.Samples.Courtyard">
+  <DataTemplate DataType="{x:Type hud:CompassModel}">
+    <Canvas ClipToBounds="True">
+      <ItemsControl ItemsSource="{Binding Marks}" Focusable="False">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <Canvas />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Grid Width="40" Height="44" Visibility="{Binding IsShown, Converter={StaticResource Visible}}">
+              <Grid.RenderTransform>
+                <TranslateTransform X="{Binding X}" />
+              </Grid.RenderTransform>
+              <TextBlock Style="{StaticResource Index}" Text="{Binding Letter}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                         Foreground="{StaticResource HudTintBrush}" Visibility="{Binding Letter, Converter={StaticResource Visible}}" />
+              <Path Data="M 20,12 L 28,22 L 20,32 L 12,22 Z" Fill="{StaticResource AccentBrush}"
+                    Visibility="{Binding IsTracked, Converter={StaticResource Visible}}" />
+              <Ellipse Width="8" Height="8" Fill="{StaticResource HudMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Visibility="{Binding IsPlace, Converter={StaticResource Visible}}" />
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </Canvas>
+  </DataTemplate>
+</ResourceDictionary>

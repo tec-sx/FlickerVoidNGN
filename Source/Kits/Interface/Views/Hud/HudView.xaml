@@ -1,14 +1,11 @@
-<!-- The HUD to the owner's sketch: the compass along the top, the notifications at the top right (the minimap, the waypoint and the
-     latest notes), and the action area along the bottom: what the pointer is over with its offers and their keys, a hold's or a
-     mash's progress, and the key to the hub. It takes no clicks, so the mouse is the world's. Its data context is a HudModel. -->
+<!-- The HUD's frame to the owner's sketch: a strip along the top, a panel at the top right over the latest notes, and the action bar
+     along the bottom with the key to the hub at its right. What each holds is the game's: a view model whose template the game adds.
+     It takes no clicks, so the mouse is the world's. Its data context is a HudShell. -->
 <Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:controls="clr-namespace:Straylight.Kits.Interface.Controls;assembly=Straylight.Kits.Interface">
   <Grid.Resources>
     <ResourceDictionary>
-      <ResourceDictionary.MergedDictionaries>
-        <ResourceDictionary Source="/Hud/MinimapView.xaml" />
-      </ResourceDictionary.MergedDictionaries>
 
       <ItemsPanelTemplate x:Key="KeyRow">
         <StackPanel Orientation="Horizontal" Spacing="5" />
@@ -42,69 +39,22 @@
         </StackPanel>
       </DataTemplate>
 
-      <!-- Faint while what it shows can't be done. -->
-      <Style x:Key="WhileAvailable" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource {x:Type TextBlock}}">
-        <Style.Triggers>
-          <DataTrigger Binding="{Binding IsAvailable}" Value="False">
-            <Setter Property="Foreground" Value="{StaticResource HudFaintBrush}" />
-          </DataTrigger>
-        </Style.Triggers>
-      </Style>
-      <Style x:Key="KeyWhileAvailable" TargetType="{x:Type ContentControl}" BasedOn="{StaticResource KeyCap}">
-        <Style.Triggers>
-          <DataTrigger Binding="{Binding DataContext.IsAvailable, RelativeSource={RelativeSource AncestorType={x:Type ItemsControl}}}" Value="False">
-            <Setter Property="Foreground" Value="{StaticResource HudFaintBrush}" />
-          </DataTrigger>
-        </Style.Triggers>
-      </Style>
     </ResourceDictionary>
   </Grid.Resources>
 
   <Grid Margin="32">
-    <!-- The compass: north, east, south and west and the markers in sight, each where its bearing falls on the strip; the waypoint in
-         the accent. -->
     <controls:HudFrame HorizontalAlignment="Center" VerticalAlignment="Top" Width="640" Height="44" Padding="0" Chamfer="10" IsHitTestVisible="False"
-                       Visibility="{Binding Compass.IsVisible, Converter={StaticResource Visible}}">
-      <Canvas ClipToBounds="True">
-        <ItemsControl ItemsSource="{Binding Compass.Marks}" Focusable="False">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <Canvas />
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate>
-              <Grid Width="40" Height="44" Visibility="{Binding IsShown, Converter={StaticResource Visible}}">
-                <Grid.RenderTransform>
-                  <TranslateTransform X="{Binding X}" />
-                </Grid.RenderTransform>
-                <TextBlock Style="{StaticResource Index}" Text="{Binding Letter}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                           Foreground="{StaticResource HudTintBrush}" Visibility="{Binding Letter, Converter={StaticResource Visible}}" />
-                <Path Data="M 20,12 L 28,22 L 20,32 L 12,22 Z" Fill="{StaticResource AccentBrush}"
-                      Visibility="{Binding IsTracked, Converter={StaticResource Visible}}" />
-                <Ellipse Width="8" Height="8" Fill="{StaticResource HudMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                         Visibility="{Binding IsPlace, Converter={StaticResource Visible}}" />
-              </Grid>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </Canvas>
+                       Visibility="{Binding Top, Converter={StaticResource Visible}}">
+      <ContentControl Content="{Binding Top}" Focusable="False" />
     </controls:HudFrame>
 
-    <!-- The notifications: the minimap, the waypoint, and the latest notes, the oldest first. -->
-    <controls:HudFrame HorizontalAlignment="Right" VerticalAlignment="Top" Width="280" Padding="18,10,18,12" Chamfer="12" IsHitTestVisible="False">
+    <controls:HudFrame HorizontalAlignment="Right" VerticalAlignment="Top" Width="280" Padding="18,10,18,12" Chamfer="12" IsHitTestVisible="False"
+                       Visibility="{Binding ShowsCorner, Converter={StaticResource Visible}}">
       <StackPanel>
-        <ContentControl Content="{Binding Notifications.Minimap}" HorizontalAlignment="Center" Focusable="False"
-                        Visibility="{Binding Notifications.Minimap.IsVisible, Converter={StaticResource Visible}}" />
-        <StackPanel Visibility="{Binding Notifications.HasTracked, Converter={StaticResource Visible}}">
-          <Rectangle Height="1" Fill="{StaticResource LineBrush}" Margin="0,8,0,10" />
-          <TextBlock Style="{StaticResource Label}" Text="{Binding Labels.Tracked}" />
-          <TextBlock Style="{StaticResource Heading}" Text="{Binding Notifications.TrackedName}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
-          <TextBlock Style="{StaticResource Muted}" Text="{Binding Notifications.TrackedAway}" />
-        </StackPanel>
-        <StackPanel Visibility="{Binding Notifications.HasNotes, Converter={StaticResource Visible}}">
+        <ContentControl Content="{Binding TopRight}" Focusable="False" Visibility="{Binding TopRight, Converter={StaticResource Visible}}" />
+        <StackPanel Visibility="{Binding HasNotes, Converter={StaticResource Visible}}">
           <Rectangle Height="1" Fill="{StaticResource LineBrush}" Margin="0,10,0,6" />
-          <ItemsControl ItemsSource="{Binding Notifications.Notes}" Focusable="False">
+          <ItemsControl ItemsSource="{Binding Notes}" Focusable="False">
             <ItemsControl.ItemTemplate>
               <DataTemplate>
                 <Grid Margin="0,5" Visibility="{Binding IsShown, Converter={StaticResource Visible}}">
@@ -127,56 +77,13 @@
       </StackPanel>
     </controls:HudFrame>
 
-    <!-- The action area: what the pointer is over at the left, its offers in the middle, and the key to the hub at the right. -->
     <controls:HudFrame VerticalAlignment="Bottom" Height="76" Padding="28,14" Chamfer="14" IsHitTestVisible="False">
       <Grid>
-        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding Actions.IsPointing, Converter={StaticResource Visible}}">
-          <TextBlock Style="{StaticResource Title}" Text="{Binding Actions.Prompt.Title}" VerticalAlignment="Center" />
-          <TextBlock Style="{StaticResource Label}" Text="{Binding Actions.Prompt.Kind}" VerticalAlignment="Center" Margin="18,4,0,0" />
-        </StackPanel>
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-          <ItemsControl ItemsSource="{Binding Actions.Prompt.Offers}" Focusable="False" VerticalAlignment="Center"
-                        Visibility="{Binding Actions.IsPointing, Converter={StaticResource Visible}}">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate>
-                <StackPanel Orientation="Horizontal" />
-              </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate>
-                <StackPanel Orientation="Horizontal" Margin="0,0,34,0" Visibility="{Binding IsShown, Converter={StaticResource Visible}}">
-                  <ItemsControl ItemsSource="{Binding Keys}" ItemsPanel="{StaticResource KeyRow}" Focusable="False" VerticalAlignment="Center">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate>
-                        <ContentControl Style="{StaticResource KeyWhileAvailable}" Content="{Binding}" />
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                  <TextBlock Text="{Binding Name}" Margin="10,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold">
-                    <TextBlock.Style>
-                      <Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource Strong}">
-                        <Style.Triggers>
-                          <DataTrigger Binding="{Binding IsAvailable}" Value="False">
-                            <Setter Property="Foreground" Value="{StaticResource HudFaintBrush}" />
-                          </DataTrigger>
-                        </Style.Triggers>
-                      </Style>
-                    </TextBlock.Style>
-                  </TextBlock>
-                  <TextBlock Style="{StaticResource Index}" Text="{Binding LockedReason}" Foreground="{StaticResource HotBrush}"
-                             VerticalAlignment="Center" Margin="12,0,0,0" Visibility="{Binding IsLocked, Converter={StaticResource Visible}}" />
-                  <ProgressBar Width="120" Height="6" Maximum="1" Value="{Binding Progress, Mode=OneWay}" VerticalAlignment="Center" Margin="12,0,0,0"
-                               Visibility="{Binding Progress, Converter={StaticResource Visible}}" />
-                </StackPanel>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </StackPanel>
-        <ContentControl Content="{Binding Actions.HubHint}" ContentTemplate="{StaticResource QuietHint}" Focusable="False"
+        <ContentControl Content="{Binding Bottom}" Focusable="False" VerticalAlignment="Center" />
+        <ContentControl Content="{Binding HubHint}" ContentTemplate="{StaticResource QuietHint}" Focusable="False"
                         HorizontalAlignment="Right" VerticalAlignment="Center"
-                        Visibility="{Binding Actions.HubHint, Converter={StaticResource Visible}}" />
+                        Visibility="{Binding HubHint.Label, Converter={StaticResource Visible}}" />
       </Grid>
     </controls:HudFrame>
-
   </Grid>
 </Grid>

@@ -1,6 +1,7 @@
 using System.ComponentModel;
+using Straylight.Kits.Interface;
 
-namespace Straylight.Kits.Interface.Hub;
+namespace Straylight.Samples.Courtyard.Interface.Pages;
 
 /// <summary>A layer of the map, as a storey at the page's top left: its picture, name and number, whether shown and whether the player is on it.</summary>
 public sealed class MapStorey : Model

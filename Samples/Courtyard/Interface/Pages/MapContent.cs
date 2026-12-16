@@ -10,10 +10,10 @@ using Straylight.Framework.Interface.UI.Menus;
 using Straylight.Framework.Texts;
 using Straylight.Kits.Map;
 
-namespace Straylight.Kits.Interface.Hub;
+namespace Straylight.Samples.Courtyard.Interface.Pages;
 
 /// <summary>
-/// The MAP page (Hub/MapView.xaml): the plan of the map in use, its layers as storeys, its markers and the player, dragged and
+/// The MAP page (Views/Pages/MapView.xaml): the plan of the map in use, its layers as storeys, its markers and the player, dragged and
 /// zoomed; the chosen marker's card sets or clears the waypoint. Markers are read as the page shows; the player each frame.
 /// </summary>
 public sealed class MapContent : MenuContent
@@ -55,8 +55,8 @@ public sealed class MapContent : MenuContent
         _game = game;
         _maps = maps;
         Texts = new MapTexts(game.Texts);
-        Note = game.Texts.Get(in InterfaceTexts.NoMap);
-        TrackLabel = game.Texts.Get(in InterfaceTexts.Track);
+        Note = game.Texts.Get(in CourtyardTexts.NoMap);
+        TrackLabel = game.Texts.Get(in CourtyardTexts.Track);
         WaypointCommand = new UICommand(ToggleWaypoint);
         TrackChosenCommand = new UICommand(TrackChosen);
         ZoomInCommand = new UICommand(ZoomIn);
@@ -276,10 +276,10 @@ public sealed class MapContent : MenuContent
         {
             if (IsChosenTracked)
             {
-                return _game.Texts.Get(in InterfaceTexts.ClearWaypoint);
+                return _game.Texts.Get(in CourtyardTexts.ClearWaypoint);
             }
 
-            return _game.Texts.Get(in InterfaceTexts.SetWaypoint);
+            return _game.Texts.Get(in CourtyardTexts.SetWaypoint);
         }
     }
 

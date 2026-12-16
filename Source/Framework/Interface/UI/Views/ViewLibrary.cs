@@ -21,6 +21,7 @@ public sealed class ViewLibrary
     public const string SourceFolderKey = "XamlSourceFolder";
 
     private readonly List<Assembly> _sources = new List<Assembly>();
+    private readonly List<string> _added = new List<string>();
     private string? _theme;
     private int _loaded;
 
@@ -83,6 +84,41 @@ public sealed class ViewLibrary
     {
         Noesis.GUI.LoadApplicationResources(path);
         _theme = path;
+        for (int i = 0; i < _added.Count; i++)
+        {
+            Merge(_added[i]);
+        }
+    }
+
+    /// <summary>
+    /// Adds a resource dictionary over the theme, such as a game's templates for its own view models, which every view then finds;
+    /// kept over a later theme too. Throws when no source holds it or it holds no dictionary.
+    /// </summary>
+    public void AddResources(string path)
+    {
+        if (_added.IndexOf(path) >= 0)
+        {
+            return;
+        }
+
+        _added.Add(path);
+        if (_theme is not null)
+        {
+            Merge(path);
+        }
+    }
+
+    private static void Merge(string path)
+    {
+        object loaded = Noesis.GUI.LoadXaml(path);
+        Noesis.ResourceDictionary? added = loaded as Noesis.ResourceDictionary;
+        if (added is null)
+        {
+            throw new InvalidOperationException(path + " holds no resource dictionary.");
+        }
+
+        Noesis.ResourceDictionary resources = Noesis.GUI.GetApplicationResources();
+        resources.MergedDictionaries.Add(added);
     }
 
     /// <summary>The view of the XAML at the path, bound to the view model; throws when no source holds it or its root is no element.</summary>

@@ -30,5 +30,6 @@
     <Project Path="../Source/Kits/Map/Straylight.Kits.Map.csproj" />
   </Folder>
   <Project Path="Courtyard/Straylight.Samples.Courtyard.csproj" />
+  <Project Path="../Tests/Samples/Courtyard/Straylight.Samples.Courtyard.Tests.csproj" />
   <Project Path="InputBoard/Straylight.Samples.InputBoard.csproj" />
 </Solution>

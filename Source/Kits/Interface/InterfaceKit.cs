@@ -1,27 +1,25 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using Straylight.Framework;
-using Straylight.Framework.Entities;
 using Straylight.Framework.Interface.UI;
 using Straylight.Framework.Interface.UI.Layers;
 using Straylight.Framework.Interface.UI.Menus;
 using Straylight.Framework.Interface.UI.Views;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Texts;
-using Straylight.Kits.Interaction;
-using Straylight.Kits.Interface.Hub;
 using Straylight.Kits.Interface.Hud;
 using Straylight.Kits.Interface.Menus;
 using Straylight.Kits.Interface.Title;
-using Straylight.Kits.Inventory;
-using Straylight.Kits.Map;
 
 namespace Straylight.Kits.Interface;
 
 /// <summary>
-/// The interface kit, a module a game lists after the Interaction, Inventory and Map kits: the game's theme, the HUD (compass,
-/// minimap, waypoint, notes, the offers of what the player points at), the hub (GAME, ITEMS and MAP pages that slide as they turn)
-/// opened by <c>Input.Hub</c> or <c>Input.Back</c>, and the title's menu. A game with no interface gets none of it.
+/// The interface kit, the shell a game pushes its pages into: the theme, the HUD's frame (a strip at the top, a panel at the top right
+/// over the latest notes, the action bar at the bottom, each filled by the game: <see cref="SetHudPart"/>), the hub (its GAME page
+/// and up to two pages of the game's, <see cref="AddHubPage"/>, that slide as they turn) opened by <c>Input.Hub</c> or
+/// <c>Input.Back</c>, and the title's menu. The game adds the templates of its view models (<see cref="AddTemplates"/>). It knows no
+/// gameplay kit. A game with no interface gets none of it.
 /// </summary>
 public sealed class InterfaceKit : GameModule
 {
@@ -36,18 +34,16 @@ public sealed class InterfaceKit : GameModule
 
     private readonly bool _showTitle;
     private readonly string _version;
+    private readonly List<MenuNode> _pages = new List<MenuNode>();
     private Game? _game;
     private InterfaceSystem? _system;
     private MenuShell? _hub;
     private MenuShell? _title;
     private MenuNode? _gamePage;
-    private MenuNode? _itemsPage;
-    private MenuNode? _mapPage;
-    private ItemsContent? _items;
-    private HudModel? _hud;
+    private MenuNode? _hubKeyPage;
+    private FlowContent? _flow;
+    private HudShell? _hud;
     private View? _hudView;
-    private Interactions? _interactions;
-    private Maps? _maps;
     private Tag _hubAction;
     private Tag _backAction;
 
@@ -71,8 +67,8 @@ public sealed class InterfaceKit : GameModule
         }
     }
 
-    /// <summary>The HUD's view model; null in a game with no interface.</summary>
-    public HudModel? Hud
+    /// <summary>The HUD's frame; null in a game with no interface.</summary>
+    public HudShell? Hud
     {
         get
         {
@@ -88,12 +84,40 @@ public sealed class InterfaceKit : GameModule
         }
     }
 
-    /// <summary>The hub's menu; null in a game with no interface.</summary>
+    /// <summary>The hub's menu; null in a game with no interface, and until the hub first opens.</summary>
     public MenuShell? HubMenu
     {
         get
         {
             return _hub;
+        }
+    }
+
+    /// <summary>The GAME page's content, whose card of what is going on now the game fills; null in a game with no interface.</summary>
+    public FlowContent? GameFlow
+    {
+        get
+        {
+            return _flow;
+        }
+    }
+
+    /// <summary>The page <c>Input.Hub</c> opens the hub at; the GAME page unless set.</summary>
+    public MenuNode? HubKeyPage
+    {
+        get
+        {
+            if (_hubKeyPage is null)
+            {
+                return _gamePage;
+            }
+
+            return _hubKeyPage;
+        }
+
+        set
+        {
+            _hubKeyPage = value;
         }
     }
 
@@ -126,44 +150,76 @@ public sealed class InterfaceKit : GameModule
             return;
         }
 
-        InteractionKit? interaction;
-        InventoryKit? inventory;
-        MapKit? map;
-        game.Modules.TryGet<InteractionKit>(out interaction);
-        game.Modules.TryGet<InventoryKit>(out inventory);
-        game.Modules.TryGet<MapKit>(out map);
-        if (interaction is not null)
-        {
-            _interactions = interaction.Interactions;
-        }
-
-        if (map is not null)
-        {
-            _maps = map.Maps;
-        }
-
         Assembly assembly = typeof(InterfaceKit).Assembly;
         string? folder = ViewLibrary.FindSourceFolder(assembly);
         ui.Views.AddSource(assembly, folder);
         ui.Views.SetTheme("Themes/GameTheme.xaml");
         SetActions(game, ui.Menus.Actions);
-        _hud = new HudModel(game.Texts, ui.Hud.Notes);
+        _hud = new HudShell(ui.Hud.Notes);
         string hubKey = string.Empty;
         if (game.Input is not null)
         {
             hubKey = game.Input.Hints.Get(_hubAction);
         }
 
-        _hud.Actions.HubHint.Show(hubKey, game.Texts.Get(in InterfaceTexts.Hub));
+        _hud.HubHint.Show(hubKey, game.Texts.Get(in InterfaceTexts.Hub));
         _hudView = ui.Views.Load("Hud/HudView.xaml", _hud);
         ui.Layers.Add(_hudView, LayerStack.HudOrder);
-        _hub = MakeHub(game, ui, inventory);
+        TextManager texts = game.Texts;
+        TitleAction[] actions = new TitleAction[2];
+        actions[0] = new TitleAction("01", texts.Get(in InterfaceTexts.Resume), texts.Get(in InterfaceTexts.ResumeLine), new UICommand(CloseHub));
+        actions[1] = new TitleAction("02", texts.Get(in InterfaceTexts.Quit), texts.Get(in InterfaceTexts.QuitLine), new UICommand(AskQuit));
+        FlowLabels labels = MakeFlowLabels(texts);
+        _flow = new FlowContent(game, actions, labels, false, _version);
+        _gamePage = new MenuNode(InterfaceTexts.GamePage, _flow, Array.Empty<MenuNode>());
+        _pages.Add(_gamePage);
         _title = MakeTitle(game, ui);
-        _system = new InterfaceSystem(this, game, _interactions, _maps);
+        _system = new InterfaceSystem(this, game);
         game.Frame.Add(FramePhaseType.Interface, _system);
         if (_showTitle)
         {
             ShowTitle();
+        }
+    }
+
+    /// <summary>
+    /// Adds a page of the game's to the hub, after GAME and those added before; a hub holds three pages at most, as the player sees
+    /// three of anything at most. Pages are added before the hub first opens. Returns the page, to open the hub at it.
+    /// </summary>
+    public MenuNode AddHubPage(LocalizedText title, MenuContent content)
+    {
+        if (_hub is not null)
+        {
+            throw new InvalidOperationException("The hub is made: pages are added before it first opens.");
+        }
+
+        if (_pages.Count >= MenuNode.MaxChildren)
+        {
+            throw new InvalidOperationException("The hub holds " + MenuNode.MaxChildren.ToString(System.Globalization.CultureInfo.InvariantCulture) + " pages at most.");
+        }
+
+        MenuNode page = new MenuNode(title, content, Array.Empty<MenuNode>());
+        _pages.Add(page);
+        return page;
+    }
+
+    /// <summary>Adds the game's templates for the view models it pushes into the HUD and the hub: a resource dictionary of its views.</summary>
+    public void AddTemplates(string path)
+    {
+        if (_game is null || _game.UI is null)
+        {
+            return;
+        }
+
+        _game.UI.Views.AddResources(path);
+    }
+
+    /// <summary>Puts the game's view model in a place of the HUD's frame, shown by its template; null empties the place.</summary>
+    public void SetHudPart(HudPartType part, object? model)
+    {
+        if (_hud is not null)
+        {
+            _hud.Set(part, model);
         }
     }
 
@@ -179,18 +235,6 @@ public sealed class InterfaceKit : GameModule
     public void OpenHub()
     {
         OpenHubAt(_gamePage);
-    }
-
-    /// <summary>Opens the hub at its ITEMS page.</summary>
-    public void OpenItems()
-    {
-        OpenHubAt(_itemsPage);
-    }
-
-    /// <summary>Opens the hub at its MAP page.</summary>
-    public void OpenMap()
-    {
-        OpenHubAt(_mapPage);
     }
 
     /// <summary>Shows the title's menu, which Back does not close.</summary>
@@ -220,16 +264,17 @@ public sealed class InterfaceKit : GameModule
         }
     }
 
-    private void OpenHubAt(MenuNode? page)
+    /// <summary>Opens the hub at one of its pages, the game held paused; the hub is made as it first opens.</summary>
+    public void OpenHubAt(MenuNode? page)
     {
-        if (_hub is null || _game is null || _game.UI is null || page is null)
+        if (_game is null || _game.UI is null || page is null)
         {
             return;
         }
 
-        if (_items is not null && _interactions is not null)
+        if (_hub is null)
         {
-            _items.Owner = _interactions.FindPlayer();
+            _hub = MakeHub(_game, _game.UI);
         }
 
         _hub.Menu.Go(page);
@@ -248,44 +293,10 @@ public sealed class InterfaceKit : GameModule
         actions.PreviousPage = game.Tags.Get(PreviousPageAction);
     }
 
-    private MenuShell MakeHub(Game game, UIManager ui, InventoryKit? inventory)
+    private MenuShell MakeHub(Game game, UIManager ui)
     {
         TextManager texts = game.Texts;
-        TitleAction[] actions = new TitleAction[2];
-        actions[0] = new TitleAction("01", texts.Get(in InterfaceTexts.Resume), texts.Get(in InterfaceTexts.ResumeLine), new UICommand(CloseHub));
-        actions[1] = new TitleAction("02", texts.Get(in InterfaceTexts.Quit), texts.Get(in InterfaceTexts.QuitLine), new UICommand(AskQuit));
-        FlowContent flow = new FlowContent(game, _maps, actions, MakeFlowLabels(texts), false, _version);
-        _gamePage = new MenuNode(InterfaceTexts.GamePage, flow, Array.Empty<MenuNode>());
-        int count = 1;
-        if (inventory is not null)
-        {
-            _items = new ItemsContent(game, inventory.Inventories);
-            _itemsPage = new MenuNode(InterfaceTexts.ItemsPage, _items, Array.Empty<MenuNode>());
-            count++;
-        }
-
-        if (_maps is not null)
-        {
-            MapContent mapContent = new MapContent(game, _maps);
-            _mapPage = new MenuNode(InterfaceTexts.MapPage, mapContent, Array.Empty<MenuNode>());
-            count++;
-        }
-
-        MenuNode[] pages = new MenuNode[count];
-        int at = 0;
-        pages[at] = _gamePage;
-        at++;
-        if (_itemsPage is not null)
-        {
-            pages[at] = _itemsPage;
-            at++;
-        }
-
-        if (_mapPage is not null)
-        {
-            pages[at] = _mapPage;
-        }
-
+        MenuNode[] pages = _pages.ToArray();
         MenuNode root = new MenuNode(InterfaceTexts.HubRoot, null, pages);
         AnswerTexts answers = new AnswerTexts(texts.Get(in InterfaceTexts.Yes), texts.Get(in InterfaceTexts.No));
         MenuShell shell = MenuShell.Create(ui, root, texts.Get(in InterfaceTexts.Paused), answers);
@@ -301,7 +312,8 @@ public sealed class InterfaceKit : GameModule
         TitleAction[] actions = new TitleAction[2];
         actions[0] = new TitleAction("01", texts.Get(in InterfaceTexts.NewGame), texts.Get(in InterfaceTexts.NewGameLine), new UICommand(StartGame));
         actions[1] = new TitleAction("02", texts.Get(in InterfaceTexts.Quit), texts.Get(in InterfaceTexts.QuitLine), new UICommand(Quit));
-        FlowContent flow = new FlowContent(game, _maps, actions, MakeFlowLabels(texts), true, _version);
+        FlowLabels labels = MakeFlowLabels(texts);
+        FlowContent flow = new FlowContent(game, actions, labels, true, _version);
         MenuNode page = new MenuNode(InterfaceTexts.GamePage, flow, Array.Empty<MenuNode>());
         MenuNode root = new MenuNode(InterfaceTexts.TitleRoot, null, new MenuNode[] { page });
         AnswerTexts answers = new AnswerTexts(texts.Get(in InterfaceTexts.Yes), texts.Get(in InterfaceTexts.No));

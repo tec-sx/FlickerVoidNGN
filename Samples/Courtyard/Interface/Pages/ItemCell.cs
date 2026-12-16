@@ -1,8 +1,9 @@
 using System.ComponentModel;
 using Straylight.Framework.Interface.UI;
 using Straylight.Kits.Inventory;
+using Straylight.Kits.Interface;
 
-namespace Straylight.Kits.Interface.Hub;
+namespace Straylight.Samples.Courtyard.Interface.Pages;
 
 /// <summary>A cell of the ITEMS grid: a carried stack's picture or name and how many, or nothing; Enter on it uses the item.</summary>
 public sealed class ItemCell : Model

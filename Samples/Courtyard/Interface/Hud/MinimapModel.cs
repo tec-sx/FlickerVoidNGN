@@ -3,8 +3,9 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Numerics;
 using Straylight.Kits.Map;
+using Straylight.Kits.Interface;
 
-namespace Straylight.Kits.Interface.Hud;
+namespace Straylight.Samples.Courtyard.Interface.Hud;
 
 /// <summary>
 /// The minimap (Hud/MinimapView.xaml): the grid under the player, turned so where it faces points up, and the markers near it at

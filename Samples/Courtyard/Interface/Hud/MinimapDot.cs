@@ -1,6 +1,7 @@
 using System.ComponentModel;
+using Straylight.Kits.Interface;
 
-namespace Straylight.Kits.Interface.Hud;
+namespace Straylight.Samples.Courtyard.Interface.Hud;
 
 /// <summary>A marker on the minimap: its offset from the middle, whether it is the waypoint, or nothing shown.</summary>
 public sealed class MinimapDot : Model

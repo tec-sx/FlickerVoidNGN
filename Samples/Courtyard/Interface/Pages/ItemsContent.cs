@@ -6,12 +6,13 @@ using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Interface.UI;
 using Straylight.Framework.Interface.UI.Menus;
+using Straylight.Kits.Interaction;
 using Straylight.Kits.Inventory;
 
-namespace Straylight.Kits.Interface.Hub;
+namespace Straylight.Samples.Courtyard.Interface.Pages;
 
 /// <summary>
-/// The ITEMS page (Hub/ItemsView.xaml): the owner's weight and money over a grid of its stacks, and the chosen stack's card with
+/// The ITEMS page (Views/Pages/ItemsView.xaml): the owner's weight and money over a grid of its stacks, and the chosen stack's card with
 /// its use and Wear or Take off. The grid is a fixed set of cells, filled again as the inventory changes.
 /// </summary>
 public sealed class ItemsContent : MenuContent
@@ -25,6 +26,7 @@ public sealed class ItemsContent : MenuContent
 
     private readonly Game _game;
     private readonly Inventories _inventories;
+    private readonly Interactions? _interactions;
     private readonly List<ItemCell> _cells = new List<ItemCell>();
     private readonly UICommand _use;
     private readonly UICommand _wear;
@@ -34,10 +36,11 @@ public sealed class ItemsContent : MenuContent
     private string _weight = string.Empty;
     private string _money = string.Empty;
 
-    public ItemsContent(Game game, Inventories inventories)
+    public ItemsContent(Game game, Inventories inventories, Interactions? interactions)
     {
         _game = game;
         _inventories = inventories;
+        _interactions = interactions;
         Labels = new ItemsLabels(game.Texts);
         for (int i = 0; i < CellCount; i++)
         {
@@ -48,7 +51,7 @@ public sealed class ItemsContent : MenuContent
         _wear = new UICommand(ToggleWorn);
     }
 
-    /// <summary>Whose inventory the page shows; set before the hub opens.</summary>
+    /// <summary>Whose inventory the page shows: the player as the page shows, where the game has interactions.</summary>
     public Entity Owner
     {
         get
@@ -211,7 +214,7 @@ public sealed class ItemsContent : MenuContent
                 return string.Empty;
             }
 
-            return _game.Texts.Get(in InterfaceTexts.UsedUp);
+            return _game.Texts.Get(in CourtyardTexts.UsedUp);
         }
     }
 
@@ -219,7 +222,7 @@ public sealed class ItemsContent : MenuContent
     {
         get
         {
-            return _game.Texts.Get(in InterfaceTexts.Use);
+            return _game.Texts.Get(in CourtyardTexts.Use);
         }
     }
 
@@ -245,13 +248,13 @@ public sealed class ItemsContent : MenuContent
         get
         {
             ItemDefinition? item = SelectedItem;
-            Inventory.Inventory? inventory = _inventories.Get(_owner);
+            Kits.Inventory.Inventory? inventory = _inventories.Get(_owner);
             if (item is not null && inventory is not null && inventory.IsWearing(item))
             {
-                return _game.Texts.Get(in InterfaceTexts.TakeOff);
+                return _game.Texts.Get(in CourtyardTexts.TakeOff);
             }
 
-            return _game.Texts.Get(in InterfaceTexts.Wear);
+            return _game.Texts.Get(in CourtyardTexts.Wear);
         }
     }
 
@@ -287,6 +290,11 @@ public sealed class ItemsContent : MenuContent
 
     public override void Show()
     {
+        if (_interactions is not null)
+        {
+            _owner = _interactions.FindPlayer();
+        }
+
         Fill(_inventories.Get(_owner));
     }
 
@@ -338,7 +346,7 @@ public sealed class ItemsContent : MenuContent
     private void ToggleWorn()
     {
         ItemDefinition? item = SelectedItem;
-        Inventory.Inventory? inventory = _inventories.Get(_owner);
+        Kits.Inventory.Inventory? inventory = _inventories.Get(_owner);
         if (item is null || inventory is null)
         {
             return;
@@ -356,7 +364,7 @@ public sealed class ItemsContent : MenuContent
         Fill(_inventories.Get(_owner));
     }
 
-    private void Fill(Inventory.Inventory? inventory)
+    private void Fill(Kits.Inventory.Inventory? inventory)
     {
         string weight = string.Empty;
         string money = string.Empty;

@@ -4,7 +4,7 @@
      MapContent. -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:map="clr-namespace:Straylight.Kits.Interface.Hub;assembly=Straylight.Kits.Interface"
+                    xmlns:map="clr-namespace:Straylight.Samples.Courtyard.Interface.Pages;assembly=Straylight.Samples.Courtyard"
                     xmlns:controls="clr-namespace:Straylight.Kits.Interface.Controls;assembly=Straylight.Kits.Interface"
                     xmlns:ui="clr-namespace:Straylight.Framework.Interface.UI.Controls;assembly=Straylight.Framework.Interface.UI">
   <!-- The plan under the markers: the picture of the layer shown, stretched over the ground it covers. -->

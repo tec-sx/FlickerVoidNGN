@@ -1,16 +1,16 @@
 using Straylight.Framework.Texts;
 
-namespace Straylight.Kits.Interface.Hub;
+namespace Straylight.Samples.Courtyard.Interface.Pages;
 
 /// <summary>The words of the MAP page.</summary>
 public sealed class MapTexts
 {
     public MapTexts(TextManager texts)
     {
-        North = texts.Get(in InterfaceTexts.North);
-        Tracked = texts.Get(in InterfaceTexts.Tracked);
-        Away = texts.Get(in InterfaceTexts.Away);
-        Place = texts.Get(in InterfaceTexts.Place);
+        North = texts.Get(in CourtyardTexts.North);
+        Tracked = texts.Get(in CourtyardTexts.Tracked);
+        Away = texts.Get(in CourtyardTexts.Away);
+        Place = texts.Get(in CourtyardTexts.Place);
     }
 
     public string North { get; }

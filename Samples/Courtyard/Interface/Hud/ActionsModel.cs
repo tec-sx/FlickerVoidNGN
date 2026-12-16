@@ -1,9 +1,9 @@
 using System.ComponentModel;
-using Straylight.Kits.Interface.Menus;
+using Straylight.Kits.Interface;
 
-namespace Straylight.Kits.Interface.Hud;
+namespace Straylight.Samples.Courtyard.Interface.Hud;
 
-/// <summary>The HUD's action area: what the player points at and its offers, and the key to the hub.</summary>
+/// <summary>The courtyard's part of the HUD's action bar (Views/Hud/PromptView.xaml): what the player points at and its offers.</summary>
 public sealed class ActionsModel : Model
 {
     private static readonly PropertyChangedEventArgs PointingChanged = new PropertyChangedEventArgs(nameof(IsPointing));
@@ -11,8 +11,6 @@ public sealed class ActionsModel : Model
     private bool _pointing;
 
     public PromptModel Prompt { get; } = new PromptModel();
-
-    public KeyHint HubHint { get; } = new KeyHint();
 
     public bool IsPointing
     {
@@ -22,7 +20,7 @@ public sealed class ActionsModel : Model
         }
     }
 
-    internal void SetPointing(bool pointing)
+    public void SetPointing(bool pointing)
     {
         Set(ref _pointing, pointing, PointingChanged);
     }

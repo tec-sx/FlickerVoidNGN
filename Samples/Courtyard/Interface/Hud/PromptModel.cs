@@ -1,8 +1,9 @@
 using System.Collections.Generic;
 using System.ComponentModel;
 using Straylight.Kits.Interaction;
+using Straylight.Kits.Interface;
 
-namespace Straylight.Kits.Interface.Hud;
+namespace Straylight.Samples.Courtyard.Interface.Hud;
 
 /// <summary>What the player points at: its name, its kind and up to four offers, a fixed set of slots.</summary>
 public sealed class PromptModel : Model

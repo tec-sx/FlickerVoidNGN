@@ -3,8 +3,9 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using Straylight.Framework.Texts;
 using Straylight.Kits.Map;
+using Straylight.Kits.Interface;
 
-namespace Straylight.Kits.Interface.Hud;
+namespace Straylight.Samples.Courtyard.Interface.Hud;
 
 /// <summary>
 /// The HUD's compass strip: the four ways and the markers in sight, each at the X its bearing falls on, a quarter turn either side
@@ -30,10 +31,10 @@ public sealed class CompassModel : Model
 
     public CompassModel(TextManager texts)
     {
-        _marks.Add(new CompassSlot(texts.Get(in InterfaceTexts.North)));
-        _marks.Add(new CompassSlot(texts.Get(in InterfaceTexts.East)));
-        _marks.Add(new CompassSlot(texts.Get(in InterfaceTexts.South)));
-        _marks.Add(new CompassSlot(texts.Get(in InterfaceTexts.West)));
+        _marks.Add(new CompassSlot(texts.Get(in CourtyardTexts.North)));
+        _marks.Add(new CompassSlot(texts.Get(in CourtyardTexts.East)));
+        _marks.Add(new CompassSlot(texts.Get(in CourtyardTexts.South)));
+        _marks.Add(new CompassSlot(texts.Get(in CourtyardTexts.West)));
         for (int i = 0; i < MarkSlots; i++)
         {
             _marks.Add(new CompassSlot(string.Empty));

@@ -1,46 +1,29 @@
-using System.Collections.ObjectModel;
 using System.ComponentModel;
-using Straylight.Framework.Interface.UI.Hud;
+using System.Globalization;
+using Straylight.Kits.Interface;
 
-namespace Straylight.Kits.Interface.Hud;
+namespace Straylight.Samples.Courtyard.Interface.Hud;
 
-/// <summary>The HUD's notifications at the top right: the minimap, the waypoint and how far it is, and the latest notes.</summary>
-public sealed class NotificationsModel : Model
+/// <summary>The courtyard's part of the HUD's top right panel (Views/Hud/WaypointView.xaml): the minimap, the waypoint and how far it is.</summary>
+public sealed class WaypointPanel : Model
 {
     private static readonly PropertyChangedEventArgs HasTrackedChanged = new PropertyChangedEventArgs(nameof(HasTracked));
     private static readonly PropertyChangedEventArgs NameChanged = new PropertyChangedEventArgs(nameof(TrackedName));
     private static readonly PropertyChangedEventArgs AwayChanged = new PropertyChangedEventArgs(nameof(TrackedAway));
-    private static readonly PropertyChangedEventArgs NotesChanged = new PropertyChangedEventArgs(nameof(HasNotes));
 
-    private readonly NoteQueue _notes;
     private bool _hasTracked;
-    private bool _hasNotes;
     private string _name = string.Empty;
     private string _away = string.Empty;
     private int _metres = -1;
 
-    public NotificationsModel(NoteQueue notes)
+    public WaypointPanel(string trackedLabel)
     {
-        _notes = notes;
+        TrackedLabel = trackedLabel;
     }
 
     public MinimapModel Minimap { get; } = new MinimapModel();
 
-    public ObservableCollection<Note> Notes
-    {
-        get
-        {
-            return _notes.Slots;
-        }
-    }
-
-    public bool HasNotes
-    {
-        get
-        {
-            return _hasNotes;
-        }
-    }
+    public string TrackedLabel { get; }
 
     public bool HasTracked
     {
@@ -67,7 +50,7 @@ public sealed class NotificationsModel : Model
     }
 
     /// <summary>Shows the waypoint and how far it is; the distance text is made again only as the whole metres change.</summary>
-    internal void ShowTracked(string name, float distance)
+    public void ShowTracked(string name, float distance)
     {
         Set(ref _hasTracked, true, HasTrackedChanged);
         Set(ref _name, name, NameChanged);
@@ -75,17 +58,12 @@ public sealed class NotificationsModel : Model
         if (metres != _metres)
         {
             _metres = metres;
-            _away = metres.ToString(System.Globalization.CultureInfo.InvariantCulture) + " m";
+            _away = metres.ToString(CultureInfo.InvariantCulture) + " m";
             Notify(AwayChanged);
         }
     }
 
-    internal void UpdateNotes()
-    {
-        Set(ref _hasNotes, _notes.Shown > 0, NotesChanged);
-    }
-
-    internal void HideTracked()
+    public void HideTracked()
     {
         Set(ref _hasTracked, false, HasTrackedChanged);
     }

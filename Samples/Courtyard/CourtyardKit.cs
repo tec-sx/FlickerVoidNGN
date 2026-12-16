@@ -5,6 +5,11 @@ using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Flow;
 using Straylight.Framework.Rules;
+using Straylight.Kits.Interaction;
+using Straylight.Kits.Interface;
+using Straylight.Kits.Inventory;
+using Straylight.Kits.Map;
+using Straylight.Samples.Courtyard.Interface;
 
 namespace Straylight.Samples.Courtyard;
 
@@ -13,7 +18,8 @@ namespace Straylight.Samples.Courtyard;
 /// (<c>ring</c>) and a system, each to the part that owns that kind of thing, and keeps its walkers in its own table. Its keepers
 /// walk by the Navigation part's <c>moveTo</c>, round what stands in the courtyard, and bow to the bell by the Animation part's
 /// <c>playTimeline</c>. Where the game reads input it adds the player's hand (<see cref="ControlSystem"/>): pointing at what is in the
-/// yard, and quitting; and its interface (<see cref="CourtyardInterface"/>): notes, a keeper on a stage and a marker over the bell.
+/// yard, and quitting; its interface (<see cref="CourtyardInterface"/>): notes, a keeper on a stage and a marker over the bell; and the pages and HUD parts
+/// it pushes into the Interface kit (<see cref="CourtyardHud"/>).
 /// </summary>
 public sealed class CourtyardKit : GameModule
 {
@@ -26,6 +32,9 @@ public sealed class CourtyardKit : GameModule
 
     /// <summary>The kit's interface; null where the game has none.</summary>
     public CourtyardInterface? Interface;
+
+    /// <summary>The pages and HUD parts the courtyard pushes into the Interface kit; null where the game has no interface.</summary>
+    public CourtyardHud? Hud;
     public StateTree Tree = null!;
     public Tag GatherKey;
     public Tag GoalKey;
@@ -64,7 +73,44 @@ public sealed class CourtyardKit : GameModule
         {
             Interface = new CourtyardInterface(game, game.UI);
             game.Frame.Add(FramePhaseType.Interface, Interface);
+            AddHud(game);
         }
+    }
+
+    private void AddHud(Game game)
+    {
+        InterfaceKit? kit;
+        if (!game.Modules.TryGet<InterfaceKit>(out kit) || kit is null || kit.Hud is null)
+        {
+            return;
+        }
+
+        InteractionKit? interaction;
+        InventoryKit? inventory;
+        MapKit? map;
+        game.Modules.TryGet<InteractionKit>(out interaction);
+        game.Modules.TryGet<InventoryKit>(out inventory);
+        game.Modules.TryGet<MapKit>(out map);
+        Interactions? interactions = null;
+        Inventories? inventories = null;
+        Maps? maps = null;
+        if (interaction is not null)
+        {
+            interactions = interaction.Interactions;
+        }
+
+        if (inventory is not null)
+        {
+            inventories = inventory.Inventories;
+        }
+
+        if (map is not null)
+        {
+            maps = map.Maps;
+        }
+
+        Hud = new CourtyardHud(game, kit, interactions, inventories, maps);
+        game.Frame.Add(FramePhaseType.Interface, Hud);
     }
 
     private PickPointTask ReadPickPoint(JsonElement data)

@@ -72,6 +72,25 @@ public sealed class ViewLibraryTests
     }
 
     [Fact]
+    public void ResourcesAddedOverTheThemeReachEveryViewAndStayOverANewTheme()
+    {
+        using ViewLibraryTestsBuilder builder = new ViewLibraryTestsBuilder();
+        ViewLibrary views = builder.Build();
+
+        views.AddResources("Themes/More.xaml");
+        views.SetTheme("Themes/Theme.xaml");
+        views.SetTheme("Themes/Theme.xaml");
+        string xaml = "<Grid xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\">"
+            + "<TextBlock x:Name=\"Text\" Text=\"Paper\" Foreground=\"{StaticResource Paper}\" /></Grid>";
+        View view = views.Parse(xaml, new EmptyModel());
+        builder.Game.UI.Layers.Add(view, 0);
+        builder.Game.Frame();
+
+        Noesis.SolidColorBrush paper = (Noesis.SolidColorBrush)UIManagerTestsBuilder.Find<Noesis.TextBlock>(view, "Text").Foreground;
+        paper.Color.G.Should().Be(0x50);
+    }
+
+    [Fact]
     public void PicturesAndFontsComeFromTheSources()
     {
         using ViewLibraryTestsBuilder builder = new ViewLibraryTestsBuilder();

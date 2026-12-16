@@ -8,9 +8,6 @@
     <ProjectReference Include="../../Framework/Interface/Input/Straylight.Framework.Interface.Input.csproj" />
     <ProjectReference Include="../../Framework/Root/Straylight.Framework.csproj" />
     <ProjectReference Include="../../Engine/Services/Straylight.Engine.Services.csproj" />
-    <ProjectReference Include="../Interaction/Straylight.Kits.Interaction.csproj" />
-    <ProjectReference Include="../Inventory/Straylight.Kits.Inventory.csproj" />
-    <ProjectReference Include="../Map/Straylight.Kits.Map.csproj" />
   </ItemGroup>
   <!-- The views, the theme, fonts and pictures ship inside the assembly, named by their path under Views (/Images/MapGrid.png). -->
   <ItemGroup>

@@ -8,36 +8,25 @@ using Straylight.Engine.Services.Resources;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Interface.UI.Menus;
-using Straylight.Kits.Interaction;
-using Straylight.Kits.Inventory;
-using Straylight.Kits.Map;
+using Straylight.Framework.Texts;
+using Straylight.Kits.Interface.Hud;
 
 namespace Straylight.Kits.Interface.Tests;
 
 /// <summary>
-/// A playing game with an interface and no window, its screen 1280 by 720, and the Interaction, Inventory, Map and Interface kits:
-/// Ada, the player and the navigator, at the middle facing +Z (south), carrying three ales, a coat and twelve coins; a bell a metre
-/// in front whose offer rings it; a well ten metres south and an inn twenty metres north on a town map of a hundred metres. Its
-/// map binds Use to E, the hub to Tab, Back to Escape, Accept to Enter, the pages to R and F. Disposing it fails the test on any
-/// warning or error logged (NoesisGUI logs a binding to a missing property and a missing resource).
+/// A playing game with an interface and no window, its screen 1280 by 720, the Interface kit alone and a module of the test's that
+/// pushes a page (NOTES, a <see cref="FakePage"/>) into the hub and a part (a <see cref="FakePart"/>) into the HUD's action bar, with
+/// their templates. Its map binds the hub to Tab, Back to Escape, Accept to Enter, the pages to R and F. Disposing it fails the test
+/// on any warning or error logged (NoesisGUI logs a binding to a missing property and a missing resource).
 /// </summary>
 public sealed class InterfaceKitTestsBuilder : IDisposable
 {
     public const float FrameSeconds = 0.02f;
-    public const string Ada = "00000000000000a1";
-    public const string Bell = "00000000000000b1";
-    public const string Inn = "00000000000000c1";
-    public const string Well = "00000000000000c2";
-
-    public const string Tags = """
-        { "tags": [ "Item.Ale", "Item.Coat", "Item.Drink", "Slot.Coat", "Interactable.Bell", "Interactor.Person", "Interaction.Action.Ring",
-          "Bell.Rung", "Map.Town", "Marker.Inn", "Marker.Well", "Thing.Bell" ] }
-        """;
+    public static readonly LocalizedText NotesPage = new LocalizedText("Tests.Page.Notes", "NOTES", "The test's page.");
 
     public const string Map = """
         {
           "actions": [
-            { "id": "Input.Use", "bindings": [ { "key": "E" } ] },
             { "id": "Input.Hub", "bindings": [ { "key": "Tab" } ] },
             { "id": "Input.Back", "bindings": [ { "key": "Escape" } ] },
             { "id": "Input.Accept", "bindings": [ { "key": "Enter" } ] },
@@ -47,7 +36,7 @@ public sealed class InterfaceKitTestsBuilder : IDisposable
             { "id": "Input.PreviousPage", "bindings": [ { "key": "F" } ] }
           ],
           "contexts": [
-            { "id": "Input.Context.World", "actions": [ "Input.Use", "Input.Hub", "Input.Back" ] },
+            { "id": "Input.Context.World", "actions": [ "Input.Hub", "Input.Back" ] },
             { "id": "Input.Context.Menu", "actions": [ "Input.Back", "Input.Accept", "Input.Navigate", "Input.NextPage", "Input.PreviousPage" ] }
           ],
           "world": "Input.Context.World"
@@ -58,27 +47,36 @@ public sealed class InterfaceKitTestsBuilder : IDisposable
     private Game? _game;
     private InterfaceKit? _kit;
 
-    public InterfaceKitTestsBuilder()
-    {
-        Files.Add("Data/Ale.sldata", "{ \"type\": \"item\", \"id\": \"Item.Ale\", \"name\": { \"key\": \"Item.Ale.Name\", \"text\": \"Ale\" }, \"category\": \"Item.Drink\", \"weight\": 0.5, \"maxStack\": 5, \"value\": 2 }");
-        Files.Add("Data/Coat.sldata", "{ \"type\": \"item\", \"id\": \"Item.Coat\", \"name\": { \"key\": \"Item.Coat.Name\", \"text\": \"Coat\" }, \"weight\": 2, \"slot\": \"Slot.Coat\" }");
-        Files.Add("Data/Person.sldata", "{ \"type\": \"interactor\", \"id\": \"Interactor.Person\", \"reach\": 1.5, \"range\": 4, \"angle\": 60 }");
-        Files.Add("Data/Bell.sldata", "{ \"type\": \"interactable\", \"id\": \"Interactable.Bell\", \"name\": { \"key\": \"Bell.Name\", \"text\": \"Bell\" }, \"kind\": \"Thing.Bell\", \"offers\": [ "
-            + "{ \"action\": \"Interaction.Action.Ring\", \"display\": { \"key\": \"Bell.Ring\", \"text\": \"Ring\" }, \"effects\": [ { \"type\": \"addFact\", \"fact\": \"Bell.Rung\" } ] } ] }");
-        Files.Add("Data/Town.sldata", "{ \"type\": \"map\", \"id\": \"Map.Town\", \"name\": { \"key\": \"Map.Town.Name\", \"text\": \"Town\" }, \"layers\": [ { \"name\": \"Streets\", \"displayName\": { \"key\": \"Map.Town.Streets\", \"text\": \"Streets\" }, \"bounds\": [-50, -50, 50, 50] } ] }");
-        Files.Add("Data/Inn.sldata", "{ \"type\": \"marker\", \"id\": \"Marker.Inn\", \"name\": { \"key\": \"Marker.Inn.Name\", \"text\": \"Inn\" } }");
-        Files.Add("Data/Well.sldata", "{ \"type\": \"marker\", \"id\": \"Marker.Well\", \"name\": { \"key\": \"Marker.Well.Name\", \"text\": \"Well\" } }");
-    }
+    private readonly PageModule _module = new PageModule();
 
     public MemoryFileSource Files { get; } = new MemoryFileSource("content");
 
     public MemoryLogOutput Output { get; } = new MemoryLogOutput(64, 8192);
 
-    public InteractionKit Interaction { get; } = new InteractionKit();
+    public FakePage Page
+    {
+        get
+        {
+            return _module.Page;
+        }
+    }
 
-    public InventoryKit Inventory { get; } = new InventoryKit();
+    public FakePart Part
+    {
+        get
+        {
+            return _module.Part;
+        }
+    }
 
-    public MapKit MapKit { get; } = new MapKit();
+    /// <summary>The hub's NOTES page.</summary>
+    public MenuNode PageNode
+    {
+        get
+        {
+            return _module.Node!;
+        }
+    }
 
     public InterfaceKit Kit
     {
@@ -105,15 +103,8 @@ public sealed class InterfaceKitTestsBuilder : IDisposable
 
     public Game Build()
     {
-        string scene = "{ \"entities\": [ "
-            + "{ \"id\": \"" + Ada + "\", \"name\": \"Ada\", \"transform\": { \"position\": [0, 0, 0] }, "
-            + "\"interactor\": { \"definition\": \"Interactor.Person\", \"player\": true }, \"mapNavigator\": { }, "
-            + "\"inventory\": { \"money\": 12, \"items\": [ { \"item\": \"Item.Ale\", \"count\": 3 }, { \"item\": \"Item.Coat\" } ] } }, "
-            + "{ \"id\": \"" + Bell + "\", \"name\": \"Bell\", \"transform\": { \"position\": [0, 0, 1] }, \"interactable\": { \"definition\": \"Interactable.Bell\" } }, "
-            + "{ \"id\": \"" + Inn + "\", \"name\": \"Inn\", \"transform\": { \"position\": [0, 0, -20] }, \"mapMarker\": { \"definition\": \"Marker.Inn\" } }, "
-            + "{ \"id\": \"" + Well + "\", \"name\": \"Well\", \"transform\": { \"position\": [0, 0, 10] }, \"mapMarker\": { \"definition\": \"Marker.Well\" } } ] }";
+        string scene = "{ \"entities\": [ { \"id\": \"00000000000000a1\", \"name\": \"Ada\", \"transform\": { \"position\": [0, 0, 0] } } ] }";
         Files.Add("Start.slscene", scene);
-        Files.Add("Tags.sltags", Tags);
         Files.Add("Input/Controls.slinput", Map);
         _kit = new InterfaceKit(_showTitle, "0.1");
         GameOptions options = new GameOptions();
@@ -124,21 +115,13 @@ public sealed class InterfaceKitTestsBuilder : IDisposable
         options.Engine.Resources.Sources = new IFileSource[] { Files };
         options.Interface = true;
         options.InputMap = "Input/Controls.slinput";
-        options.TagsFile = "Tags.sltags";
-        options.DataFolder = "Data";
         options.Seed = 5;
-        options.Modules = new GameModule[] { Interaction, Inventory, MapKit, _kit };
+        _module.Kit = _kit;
+        options.Modules = new GameModule[] { _kit, _module };
         options.StartScene = "Start.slscene";
         _game = Game.Create(options);
         _game.UI!.LayoutSize = new Vector2(1280, 720);
         return _game;
-    }
-
-    public Entity Find(string id)
-    {
-        Entity found = _game!.Names.Find(EntityId.Parse(id));
-        found.IsNone.Should().BeFalse("the entity " + id + " is loaded");
-        return found;
     }
 
     /// <summary>The content of the page the hub shows.</summary>
@@ -203,6 +186,37 @@ public sealed class InterfaceKitTestsBuilder : IDisposable
         if (warnings.Length > 0)
         {
             Assert.Fail("Something was logged: " + warnings);
+        }
+    }
+
+    /// <summary>The test's game code: a page and a HUD part pushed into the kit's shell, their templates (Templates.xaml) from this assembly.</summary>
+    private sealed class PageModule : GameModule
+    {
+        public InterfaceKit Kit = null!;
+        public MenuNode? Node;
+
+        public FakePage Page { get; } = new FakePage();
+
+        public FakePart Part { get; } = new FakePart();
+
+        public override string Name
+        {
+            get
+            {
+                return "Pages";
+            }
+        }
+
+        public override void Load(Game game)
+        {
+        }
+
+        public override void Start(Game game)
+        {
+            game.UI!.Views.AddSource(typeof(PageModule).Assembly, null);
+            Kit.AddTemplates("Tests/Templates.xaml");
+            Kit.SetHudPart(HudPartType.Bottom, Part);
+            Node = Kit.AddHubPage(NotesPage, Page);
         }
     }
 }

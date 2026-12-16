@@ -1,6 +1,7 @@
 using System.ComponentModel;
+using Straylight.Kits.Interface;
 
-namespace Straylight.Kits.Interface.Hud;
+namespace Straylight.Samples.Courtyard.Interface.Hud;
 
 /// <summary>A place on the compass strip: a letter of the four ways, a marker or the waypoint, at its X, or nothing shown.</summary>
 public sealed class CompassSlot : Model

@@ -1,19 +1,19 @@
 using Straylight.Framework.Texts;
 
-namespace Straylight.Kits.Interface.Hub;
+namespace Straylight.Samples.Courtyard.Interface.Pages;
 
 /// <summary>The small capitals and buttons of the ITEMS page.</summary>
 public sealed class ItemsLabels
 {
     public ItemsLabels(TextManager texts)
     {
-        Weight = texts.Get(in InterfaceTexts.Weight);
-        Money = texts.Get(in InterfaceTexts.Money);
-        ItemWeight = texts.Get(in InterfaceTexts.ItemWeight);
-        Worth = texts.Get(in InterfaceTexts.Worth);
-        Does = texts.Get(in InterfaceTexts.Does);
-        Chosen = texts.Get(in InterfaceTexts.Chosen);
-        Drop = texts.Get(in InterfaceTexts.Drop);
+        Weight = texts.Get(in CourtyardTexts.Weight);
+        Money = texts.Get(in CourtyardTexts.Money);
+        ItemWeight = texts.Get(in CourtyardTexts.ItemWeight);
+        Worth = texts.Get(in CourtyardTexts.Worth);
+        Does = texts.Get(in CourtyardTexts.Does);
+        Chosen = texts.Get(in CourtyardTexts.Chosen);
+        Drop = texts.Get(in CourtyardTexts.Drop);
     }
 
     public string Weight { get; }
