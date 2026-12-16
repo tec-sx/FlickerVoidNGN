@@ -50,8 +50,14 @@ public sealed class MemoryFileSource : IFileSource
     /// <summary>Changes a file as another program saving it would, so the next frame tells of it.</summary>
     public void Change(string path, string text)
     {
-        string normal = ResourcePath.Normalize(path);
         byte[] bytes = Encoding.UTF8.GetBytes(text);
+        Change(path, bytes);
+    }
+
+    /// <summary>Changes a file as another program saving it would, so the next frame tells of it.</summary>
+    public void Change(string path, byte[] bytes)
+    {
+        string normal = ResourcePath.Normalize(path);
         lock (_lock)
         {
             _files[normal] = bytes;

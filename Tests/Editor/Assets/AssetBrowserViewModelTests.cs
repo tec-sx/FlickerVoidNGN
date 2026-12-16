@@ -257,7 +257,21 @@ public sealed class AssetBrowserViewModelTests : IDisposable
         AssetBrowserViewModel browser = _builder.Build();
 
         browser.NewChoices.Select(static choice => $"{choice.Group}/{choice.Name}").Should()
-            .Equal("/Folder", "/Scene", "Look/Material", "Look/Mood", "Look/Environment", "Look/Lens", "Flow/Flow Graph", "Sound/Music", "Sound/Ambience");
+            .Equal("/Folder", "/Scene", "/Character", "Look/Material", "Look/Mood", "Look/Environment", "Look/Lens", "Flow/Flow Graph", "Sound/Music", "Sound/Ambience");
+    }
+
+    [Fact]
+    public void NewCharacterOpensThePopoverAndSelectsTheCharacterItMakes()
+    {
+        AssetBrowserViewModel browser = _builder.WithBodySkeletons().WithFile("Characters/Note.txt", "").Build();
+        browser.SelectedFolder = browser.Folders[0].Children.First(static folder => folder.Name == "Characters");
+
+        browser.NewChoices.Single(static choice => choice.Name == "Character").Run();
+        browser.NewCharacter!.Create();
+
+        browser.NewCharacter.Should().BeNull();
+        browser.SelectedAsset!.Path.Should().Be("Characters/New Humanoid.slcharacter");
+        browser.SelectedAsset.Type.Should().Be(AssetTypes.Character);
     }
 
     [Fact]

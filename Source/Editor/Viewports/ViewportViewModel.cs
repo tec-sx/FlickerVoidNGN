@@ -318,6 +318,16 @@ public sealed partial class ViewportViewModel : ObservableObject
     /// <summary>Called after each frame the viewport drew, so panels that follow the scene, such as the inspector, can refresh.</summary>
     public void FrameDrawn()
     {
+        string problem = Scene.View.Problem;
+        if (!string.Equals(problem, _shownProblem, StringComparison.Ordinal))
+        {
+            _shownProblem = problem;
+            if (problem.Length > 0)
+            {
+                Warn(problem);
+            }
+        }
+
         int minute = (int)MathF.Round(Scene.Game.Clock.Hour * MinutesInHour);
         if (minute != _shownMinute)
         {
@@ -329,6 +339,9 @@ public sealed partial class ViewportViewModel : ObservableObject
     }
 
     private int _shownMinute = -1;
+
+    /// <summary>Why the game could not load the scene shown last, as warned; empty when it loaded.</summary>
+    private string _shownProblem = string.Empty;
 
     /// <summary>Raised after each frame the viewport drew.</summary>
     public event Action? Drawn;
@@ -367,6 +380,9 @@ public sealed partial class ViewportViewModel : ObservableObject
             case ViewportKey.F:
                 FrameSelected();
                 break;
+            case ViewportKey.Escape:
+                LeaveCreator();
+                break;
         }
     }
 
@@ -378,6 +394,12 @@ public sealed partial class ViewportViewModel : ObservableObject
     [RelayCommand]
     public void FrameSelected()
     {
+        if (IsCreating)
+        {
+            FrameCreation();
+            return;
+        }
+
         EditorScene world = Scene;
         IEnumerable<Entity> framed = Selection.Entities.Count > 0 ? Selection.Entities : Scene.Entities;
         Vector3 min = new(float.MaxValue);
@@ -550,7 +572,7 @@ public sealed partial class ViewportViewModel : ObservableObject
     [RelayCommand]
     public void DeleteSelected()
     {
-        if (IsPlaying)
+        if (IsPlaying || IsCreating)
         {
             return;
         }

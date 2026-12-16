@@ -23,12 +23,14 @@
     <ProjectReference Include="../Framework/Game/Straylight.Framework.Game.csproj" />
     <!-- The content build's manifest and status files, which the asset browser reads. -->
     <ProjectReference Include="../Tools/Builder/FlickerVoid.Tools.Builder.csproj" />
+    <ProjectReference Include="../Extensions/Gameplay/Character/Straylight.Extensions.Gameplay.Character.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Straylight.Editor.Tests" />
   </ItemGroup>
   <ItemGroup>
     <AvaloniaResource Include="Projects/DefaultSplash.jpg" />
+    <EmbeddedResource Include="../Tools/Blender/flickervoid_round_trip.py" LogicalName="flickervoid_round_trip.py" />
   </ItemGroup>
   <!-- The viewport's grid, overlay and icon shaders and the icons, built to Content/Editor beside the editor. -->
   <ItemGroup>

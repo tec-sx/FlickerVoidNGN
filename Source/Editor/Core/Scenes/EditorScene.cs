@@ -35,6 +35,7 @@ public sealed class EditorScene : IDisposable
 
     private readonly HashSet<Entity> _hidden = new HashSet<Entity>();
     private readonly Dictionary<string, string> _shownFiles = new Dictionary<string, string>(StringComparer.Ordinal);
+    private readonly Dictionary<string, byte[]> _shownBytes = new Dictionary<string, byte[]>(StringComparer.Ordinal);
     private string? _environment;
     private float _hour = -1;
     private readonly ILogOutput[] _log;
@@ -42,6 +43,8 @@ public sealed class EditorScene : IDisposable
     private EditorView _view;
     private GameCode _code;
     private bool _reload = true;
+    private string? _alonePath;
+    private string _aloneText = string.Empty;
 
     public EditorScene(EditorProject project, GameCode code, ILogOutput[] log)
     {
@@ -151,7 +154,24 @@ public sealed class EditorScene : IDisposable
     /// <summary>Gives the game the scene as edited when it changed since it was last shown; the viewport calls it before each frame.</summary>
     public void ShowChanges()
     {
-        if (!_reload || _document is null || _view.IsPlaying)
+        if (!_reload || _view.IsPlaying)
+        {
+            return;
+        }
+
+        if (_alonePath is not null)
+        {
+            _reload = false;
+            _view.Show(_alonePath, _aloneText);
+            if (_hour >= 0)
+            {
+                _view.SetHour(_hour);
+            }
+
+            return;
+        }
+
+        if (_document is null)
         {
             return;
         }
@@ -217,11 +237,53 @@ public sealed class EditorScene : IDisposable
         _view.SetHour(hour);
     }
 
+    /// <summary>Whether the game shows a scene of the editor's own in place of the level, as while a character is made alone.</summary>
+    public bool IsAlone
+    {
+        get { return _alonePath is not null; }
+    }
+
+    /// <summary>
+    /// Shows the scene text in place of the level, which stays open and edited as it was, until <see cref="EndAlone"/>; showing
+    /// the same text again loads nothing.
+    /// </summary>
+    public void ShowAlone(string path, string text)
+    {
+        if (string.Equals(_alonePath, path, StringComparison.Ordinal) && string.Equals(_aloneText, text, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _alonePath = path;
+        _aloneText = text;
+        _reload = true;
+    }
+
+    /// <summary>Shows the level again after <see cref="ShowAlone"/>.</summary>
+    public void EndAlone()
+    {
+        if (_alonePath is null)
+        {
+            return;
+        }
+
+        _alonePath = null;
+        _aloneText = string.Empty;
+        _reload = true;
+    }
+
     /// <summary>Gives the game a content file as edited, such as an environment the Day dock edits; it stays through a restart.</summary>
     public void ShowFile(string path, string text)
     {
         _shownFiles[path] = text;
         _view.ShowFile(path, text);
+    }
+
+    /// <summary>Gives the game a file of the editor's own as bytes, such as a clip built in the editor; it stays through a restart.</summary>
+    public void ShowFile(string path, byte[] contents)
+    {
+        _shownBytes[path] = contents;
+        _view.ShowFile(path, contents);
     }
 
     private static string ReplaceEnvironment(string text, string environment)
@@ -290,6 +352,11 @@ public sealed class EditorScene : IDisposable
         _code = code;
         old.Dispose();
         foreach (KeyValuePair<string, string> shown in _shownFiles)
+        {
+            next.ShowFile(shown.Key, shown.Value);
+        }
+
+        foreach (KeyValuePair<string, byte[]> shown in _shownBytes)
         {
             next.ShowFile(shown.Key, shown.Value);
         }

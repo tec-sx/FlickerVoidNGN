@@ -5,6 +5,9 @@
              xmlns:controls="using:Straylight.Editor.Controls"
              xmlns:inspector="using:Straylight.Editor.Inspector"
              xmlns:toasts="using:Straylight.Editor.Core.Toasts"
+             xmlns:buildings="using:Straylight.Editor.Buildings"
+             xmlns:characters="using:Straylight.Editor.Core.Characters"
+             xmlns:assetClips="using:Straylight.Editor.Assets.Clips"
              x:Class="Straylight.Editor.Viewports.ViewportOverlay"
              x:DataType="viewports:ViewportViewModel">
   <Panel>
@@ -33,12 +36,96 @@
         </DataTemplate>
       </ItemsControl.ItemTemplate>
     </ItemsControl>
+    <!-- The compare's buttons (board 7): the right's errors as heat, the left's skeleton as a ghost, how much larger errors draw. -->
+    <Border Classes="viewportBar" Margin="12" HorizontalAlignment="Right" VerticalAlignment="Bottom" IsVisible="{Binding Compare, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <StackPanel Orientation="Horizontal" DataContext="{Binding Compare}" x:DataType="assetClips:ClipCompareViewModel">
+        <ToggleButton Classes="viewportIcon text" IsChecked="{Binding ShowsHeat}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{x:Static shell:LucideIcons.Flame}" />
+            <TextBlock Text="Heat" VerticalAlignment="Center" />
+          </StackPanel>
+        </ToggleButton>
+        <ToggleButton Classes="viewportIcon text" IsChecked="{Binding ShowsGhost}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{x:Static shell:LucideIcons.Ghost}" />
+            <TextBlock Text="Ghost" VerticalAlignment="Center" />
+          </StackPanel>
+        </ToggleButton>
+        <Border Classes="vsep" />
+        <TextBlock Text="Exaggerate" Classes="faint" VerticalAlignment="Center" Margin="6,0,0,0" />
+        <ComboBox Classes="viewportSnap" ItemsSource="{x:Static assetClips:ClipCompareViewModel.Exaggerations}" SelectedItem="{Binding Exaggerate}">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="x:Int32"><TextBlock Text="{Binding StringFormat='{}{0} ×'}" /></DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <Border Classes="vsep" />
+        <TextBlock Text="0" Classes="faint small" VerticalAlignment="Center" Margin="6,0,4,0" />
+        <Border Width="110" Height="6" CornerRadius="3" VerticalAlignment="Center" Background="{DynamicResource EditorHeatBrush}" />
+        <TextBlock Text="{x:Static assetClips:ClipCompareViewModel.AllowedText}" Classes="faint small" VerticalAlignment="Center" Margin="4,0,6,0" />
+      </StackPanel>
+    </Border>
+    <!-- The character's names over the view: joints, sockets and IK targets. -->
+    <ItemsControl ItemsSource="{Binding CharacterLabels}" IsHitTestVisible="False" IsVisible="{Binding IsCharacter}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate><Canvas /></ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.Styles>
+        <Style Selector="ContentPresenter" x:DataType="buildings:PlanLabelView">
+          <Setter Property="Canvas.Left" Value="{Binding Left}" />
+          <Setter Property="Canvas.Top" Value="{Binding Top}" />
+        </Style>
+      </ItemsControl.Styles>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="buildings:PlanLabelView">
+          <Panel Width="320" Height="80">
+            <Border Classes="planTag" Classes.drag="{Binding IsDrag}" HorizontalAlignment="Center" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <PathIcon Classes="small" Data="{Binding Icon}" IsVisible="{Binding HasIcon}" />
+                <TextBlock Classes="title small" Text="{Binding Title}" />
+                <TextBlock Classes="faint small" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" />
+              </StackPanel>
+            </Border>
+          </Panel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
     <viewports:ToolRailView x:Name="Rail" Margin="12,50,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" DataContext="{Binding ToolRail}" />
     <!-- The bars along the top (rule R30): the tools in hand at the left, the picture at the right; they wrap rather than cover
          each other as the view narrows. -->
     <controls:OverlayBars x:Name="TopBars" Margin="12" VerticalAlignment="Top">
+      <!-- The character's overlay buttons (board 1): what is drawn over it. -->
+      <Border Classes="viewportBar" Margin="{Binding CharacterBarMargin}" IsVisible="{Binding IsCharacter}">
+        <StackPanel Orientation="Horizontal" Spacing="4" DataContext="{Binding CharacterOverlay}" x:DataType="characters:CharacterOverlay">
+          <ToggleButton Classes="viewportIcon" IsChecked="{Binding ShowsJoints}" ToolTip.Tip="Joints">
+            <PathIcon Data="{x:Static shell:LucideIcons.Bone}" />
+          </ToggleButton>
+          <ToggleButton Classes="viewportIcon" IsChecked="{Binding ShowsNames}" ToolTip.Tip="Joint names">
+            <PathIcon Data="{x:Static shell:LucideIcons.Tag}" />
+          </ToggleButton>
+          <ToggleButton Classes="viewportIcon" IsChecked="{Binding ShowsSockets}" ToolTip.Tip="Sockets">
+            <PathIcon Data="{x:Static shell:LucideIcons.Pin}" />
+          </ToggleButton>
+          <ToggleButton Classes="viewportIcon" IsChecked="{Binding ShowsFootprints}" ToolTip.Tip="Footprints">
+            <PathIcon Data="{x:Static shell:LucideIcons.Walk}" />
+          </ToggleButton>
+          <ToggleButton Classes="viewportIcon" IsChecked="{Binding ShowsIkTargets}" ToolTip.Tip="IK targets">
+            <PathIcon Data="{x:Static shell:LucideIcons.Where}" />
+          </ToggleButton>
+          <ToggleButton Classes="viewportIcon" IsChecked="{Binding ShowsJiggle}" ToolTip.Tip="Jiggle cones and proxies">
+            <PathIcon Data="{x:Static shell:LucideIcons.Wind}" />
+          </ToggleButton>
+          <ToggleButton Classes="viewportIcon" IsChecked="{Binding ShowsBounds}" ToolTip.Tip="Bounds">
+            <PathIcon Data="{x:Static shell:LucideIcons.Fit}" />
+          </ToggleButton>
+          <Border Classes="vsep" />
+          <TextBlock Text="LOD" Classes="faint" VerticalAlignment="Center" Margin="6,0,0,0" />
+          <ComboBox Classes="viewportSnap" ItemsSource="{Binding Levels}" SelectedIndex="{Binding LevelIndex}" ToolTip.Tip="Level of detail" />
+          <Border Classes="vsep" />
+          <ComboBox Classes="viewportSnap" ItemsSource="{x:Static characters:CharacterOverlay.Methods}" SelectedIndex="{Binding MethodIndex}" ToolTip.Tip="Skinning" />
+        </StackPanel>
+      </Border>
       <!-- The level's tools in hand: select, move, turn and scale, the axes they follow, and the snap of the tool chosen. -->
-      <Border Classes="viewportBar">
+      <Border Classes="viewportBar" IsVisible="{Binding !IsCharacter}">
         <StackPanel Orientation="Horizontal">
           <!-- A creator's object or mesh, and in the mesh the kind of element a click selects. -->
           <ToggleButton Classes="viewportIcon text flat" IsChecked="{Binding IsLocalSpace}" ToolTip.Tip="The axes the handles follow: the world's, or the selected entity's own.">
@@ -98,7 +185,8 @@
       <!-- The picture: the hour of the day, what is drawn over the scene, the projection and the game's view. -->
       <Border Classes="viewportBar" controls:OverlayBars.Side="Right">
         <StackPanel Orientation="Horizontal">
-          <Button Classes="viewportIcon text" ToolTip.Tip="The hour the viewport is lit at.">
+          <Button Classes="viewportIcon text" Command="{Binding $parent[Window].((shell:MainWindowViewModel)DataContext).ToggleDayDockCommand}"
+                  ToolTip.Tip="The hour the viewport is lit at; opens the Day dock, where the scene's environment is edited over the day.">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <PathIcon Classes="accent" Data="{x:Static shell:LucideIcons.Sun}" />
               <TextBlock Text="{Binding HourText}" VerticalAlignment="Center" />
@@ -119,7 +207,11 @@
                   <CheckBox Content="Grid" IsChecked="{Binding ShowGrid, Mode=TwoWay}" VerticalAlignment="Center" />
                   <inspector:DragNumberBox Grid.Column="1" Margin="16,0,0,0" Value="{Binding GridCentimetres, Mode=TwoWay}" Minimum="10" Maximum="500" Step="10" Axis="cm"
                                            VerticalAlignment="Center" IsEnabled="{Binding ShowGrid}" />
-                  <CheckBox Grid.Row="1" Grid.ColumnSpan="2" Content="Depth fade" IsChecked="{Binding ShowDepthFade, Mode=TwoWay}"
+                  <CheckBox Grid.Row="1" Content="Bones" IsChecked="{Binding CharacterOverlay.ShowsJoints, Mode=TwoWay}" IsVisible="{Binding IsCharacter}"
+                            VerticalAlignment="Center" />
+                  <inspector:DragNumberBox Grid.Row="1" Grid.Column="1" Margin="16,0,0,0" Value="{Binding BoneCentimetres, Mode=TwoWay}" Minimum="0.2" Maximum="6" Step="0.1" Axis="cm"
+                                           VerticalAlignment="Center" IsVisible="{Binding IsCharacter}" IsEnabled="{Binding CharacterOverlay.ShowsJoints}" />
+                  <CheckBox Grid.Row="1" Grid.ColumnSpan="2" Content="Depth fade" IsChecked="{Binding ShowDepthFade, Mode=TwoWay}" IsVisible="{Binding !IsCharacter}"
                             VerticalAlignment="Center" />
                 </Grid>
               </Flyout>

@@ -6,9 +6,14 @@ namespace Straylight.Editor;
 
 public sealed partial class MainWindowViewModel
 {
-    /// <summary>The history the top bar's undo and redo work on: the scene's.</summary>
+    /// <summary>The history the top bar's undo and redo work on: in the Character Tool the file edited last (the character, a clip, a blend space or a preset), else the scene's.</summary>
     public UndoHistory? GetHistory()
     {
+        if (Character is not null && _characterEdited is not null)
+        {
+            return _content.GetHistory(_characterEdited);
+        }
+
         return Viewport.Mode.History;
     }
 

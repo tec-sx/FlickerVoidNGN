@@ -42,6 +42,13 @@
 - Importing or reimporting a glTF model opens the old import popup over the viewport (board 14): one model at a time with its mesh, normals, size, levels of detail, skeleton (its own rig or a skeleton file, by joints matched) and takes kept as clips, then Import (or Reimport) or Cancel, which puts every file back. The popup reads the model's facts from the glTF itself (`ModelFacts`) and writes its `.slimport` (the Builder's `ModelImportSettings`); kept takes become `.slclip` files.
 - The preview (`ModelPreview`) is the built model in a scene of the editor's loaded apart, drawn by the edited game's renderer (`PreviewStage`, shared with the material preview): a rigged model by an animator playing the take (real time, so it plays while the game is still), else a mesh look; its bones are painted over the picture (`PreviewPainter`).
 
+## Character tool
+
+- New Character (the content drawer's New) is the old popover: a Biped, Quadruped or Volant prototype from the Character extension's skeletons, written as a model, its `.slcharacter`, idle, walk and run clips and a `Move` blend space.
+- Opening a character, a clip or a blend space enters the old character tool: the level is set aside (`EditorScene.ShowAlone`) and `CharacterStage` shows the character alone in `Editor/Character/Stage.slscene` with the level's environment and the old editor's work light at the camera; Leave (or Escape) puts the level back. The stage drives the character's animator: `Play` (a `model.glb#Take`, a `.slclip` or a `.slblend`), `Hold` (a scrubbed time), `SetPhase`, `SetParameter`, and a twin beside it for the compression compare (the compressed clip written as `.slclip.bin` through `ShowFile`).
+- The old Character, Preset, Clip and Blend space tabs, the Parts outliner, the clip and phase docks, the blend space graph, bones and joint labels on the viewport, the compare bar with its heat, and Open in Blender (the round trip script beside the editor) work as before; edits go through the character's own undo history.
+- A view's problem (a scene the loader refuses) shows as a warning.
+
 ## Other parts
 
 - The content drawer is the old asset browser over an editor-side `ContentManager` on the game's built content: a write, move or delete of a game file goes to the source folder the build manifest names, else to the project's `SourceContent` (a game that copies its content rather than building it), never into the engine's folders. It shows the game's own content, not the engine's or the extensions'. It has folders, filter chips, groups of a character and its files, New, Import and Reimport, rename, move, delete. The editor runs the content builder watching the manifest's folders (`ContentBuildProcess`, stopped with the editor), so a file written there is built into the content the game reads; the courtyard builds its content (`FlickerVoidContent`) for that. New makes scenes, materials, moods, environments, lenses, flows, music and ambiences.
@@ -50,7 +57,7 @@
 
 ## Steps still to come
 
-1. Character and animation tools: the model import popup, New Character, clip and setup editors (the Day dock, the material and flow editors are done).
+1. The character setup editor (the Day dock, the material and flow editors, model import, New Character and the character tool are done).
 2. Music editor and the sound preview.
 - The building, foliage, vehicle, prop and creator panels return with their kits.
 

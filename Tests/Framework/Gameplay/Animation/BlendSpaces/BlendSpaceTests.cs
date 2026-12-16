@@ -615,6 +615,18 @@ public class BlendSpaceTests
     }
 
     [Fact]
+    public void AnExamplesPlaceOfWordsIsAProblemWhereALeftOutAxisIsNot()
+    {
+        AnimationReader reader = AnimationTestFiles.CreateReader();
+        using MemoryStream stream = AnimationTestFiles.ToStream("""{ "examples": [ { "clip": "Idle.slclip", "position": [ "far", null ] } ] }""");
+
+        BlendSpaceFile file = BlendSpaceFile.Read(stream, reader);
+
+        reader.Problems.Should().Equal("Test: position holds a string among its numbers.");
+        file.Examples[0].Position.Should().HaveCount(2).And.OnlyContain(static number => number == null);
+    }
+
+    [Fact]
     public void AFileThatIsNotJsonSaysSo()
     {
         AnimationReader reader = AnimationTestFiles.CreateReader();

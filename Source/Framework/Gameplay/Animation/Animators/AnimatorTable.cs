@@ -417,6 +417,58 @@ public sealed class AnimatorTable
         return _realTime[RowOf(entity)];
     }
 
+    /// <summary>The seconds into what plays in the scope of the entity's actor; 0 for an actor not made yet or a scope its setup lacks.</summary>
+    public float GetTime(Entity entity, string scope)
+    {
+        AnimatedActor? actor = Find(entity);
+        if (actor is null || !HasScope(actor, scope))
+        {
+            return 0;
+        }
+
+        return actor.Instance.GetTime(scope);
+    }
+
+    /// <summary>Puts what plays in the scope at the seconds, as a scrub does (a cut), shown at the next update; false for an actor not made yet or a scope its setup lacks.</summary>
+    public bool SetTime(Entity entity, string scope, float seconds)
+    {
+        AnimatedActor? actor = Find(entity);
+        if (actor is null || !HasScope(actor, scope))
+        {
+            return false;
+        }
+
+        actor.Instance.SetTime(scope, seconds);
+        return true;
+    }
+
+    /// <summary>Puts what plays in the scope at the phase, as a scrub of a blend space's phases does; false for an actor not made yet or a scope its setup lacks.</summary>
+    public bool SetPhase(Entity entity, string scope, float phase)
+    {
+        AnimatedActor? actor = Find(entity);
+        if (actor is null || !HasScope(actor, scope))
+        {
+            return false;
+        }
+
+        actor.Instance.SetPhase(scope, phase);
+        return true;
+    }
+
+    private static bool HasScope(AnimatedActor actor, string scope)
+    {
+        IReadOnlyList<string> scopes = actor.Setup.Graph.Scopes;
+        for (int index = 0; index < scopes.Count; index++)
+        {
+            if (scopes[index] == scope)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Plays on where a save left the actor, on its next frame.</summary>
     internal void Restore(Entity entity, SavedAnimation saved)
     {

@@ -3,7 +3,6 @@ using System.Numerics;
 using Straylight.Framework.Gameplay.Animation.Clips;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
 using Straylight.Framework.Gameplay.Animation.Tests.Clips;
-using Straylight.Framework.Gameplay.Animation.Tests.Procedural;
 using Straylight.Framework.Gameplay.Animation.Tests.Skeletons;
 
 namespace Straylight.Extensions.Gameplay.Character.Tests;

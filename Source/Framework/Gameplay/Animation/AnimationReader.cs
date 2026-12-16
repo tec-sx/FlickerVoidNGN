@@ -376,11 +376,15 @@ public sealed class AnimationReader
             if (item.ValueKind == JsonValueKind.Number)
             {
                 numbers.Add(item.GetSingle());
+                continue;
             }
-            else
+
+            if (item.ValueKind != JsonValueKind.Null)
             {
-                numbers.Add(null);
+                Problem(name + " holds " + Describe(item.ValueKind) + " among its numbers.");
             }
+
+            numbers.Add(null);
         }
 
         return numbers;

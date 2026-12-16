@@ -20,6 +20,12 @@ public sealed partial class ViewportViewModel
             return;
         }
 
+        if (Creator is { } creator)
+        {
+            DrawCharacter(overlay, creator);
+            return;
+        }
+
         EditorScene world = Scene;
         Icons.Collect(world, Selection.Selected);
         foreach (IconInstance icon in Icons.Icons)

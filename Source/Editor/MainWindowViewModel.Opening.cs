@@ -62,6 +62,18 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
+        if (asset.Type == AssetTypes.Character)
+        {
+            OpenCharacter(asset.Path);
+            return;
+        }
+
+        if (asset.Type == AssetTypes.Clip || asset.Type == AssetTypes.BlendSpace)
+        {
+            OpenAnimation(asset.Path);
+            return;
+        }
+
         Viewport.Status = asset.Type.Name + " files have no editor yet.";
     }
 

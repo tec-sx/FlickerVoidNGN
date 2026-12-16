@@ -91,6 +91,25 @@ public sealed partial class MainWindow : Window
         Canvas newCharacterLayer = this.GetControl<Canvas>("NewCharacterLayer");
         NewCharacterView newCharacter = this.GetControl<NewCharacterView>("NewCharacter");
         _newCharacterPlacement = new ImportPopupPlacement(newCharacterLayer, newCharacter, null, drawer, static () => null);
+        Border blendSpacePane = this.GetControl<Border>("BlendSpacePane");
+        blendSpacePane.SizeChanged += HandleGraphPaneResized;
+    }
+
+    /// <summary>Tells the viewport how wide the graph shown beside the character is, so the character stands beside it.</summary>
+    private void HandleGraphPaneResized(object? sender, SizeChangedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel main && sender is Control { IsEffectivelyVisible: true })
+        {
+            main.Viewport.GraphWidth = e.NewSize.Width;
+        }
+    }
+
+    private void HandleCharacterSplitToggled(SplitChevrons chevrons)
+    {
+        if (DataContext is MainWindowViewModel main)
+        {
+            main.Viewport.IsBesideGraph = chevrons.Full != 2;
+        }
     }
 
     /// <summary>The history the top bar's undo and redo work on.</summary>

@@ -188,6 +188,21 @@ public sealed class EditorView : IDisposable
         Game.Engine.Resources.DeliverChanges();
     }
 
+    /// <summary>Gives the game a file of the editor's own as bytes, such as a clip built in the editor, in place of the one before; it reads it again.</summary>
+    public void ShowFile(string path, byte[] contents)
+    {
+        if (_edited.Add(path))
+        {
+            _edits.Add(path, contents);
+        }
+        else
+        {
+            _edits.Change(path, contents);
+        }
+
+        Game.Engine.Resources.DeliverChanges();
+    }
+
     /// <summary>Gives the game a file of the editor's own, such as a preview's model, before anything reads it; it is never changed after.</summary>
     public void AddFile(string path, byte[] contents)
     {

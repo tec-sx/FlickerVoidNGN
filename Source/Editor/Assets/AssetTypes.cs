@@ -25,9 +25,10 @@ public static class AssetTypes
         New = new AssetNew("Scene", "New Scene", "scene", AssetNew.Json("\"entities\": []")),
     };
 
-    /// <summary>A character: its model, skeleton, animation and feet; New comes back with the character tools.</summary>
+    /// <summary>A character: its model, skeleton, animation and feet; New opens the New character popover.</summary>
     public static AssetType Character { get; } = new("Character", "Person", "#E8B04A", ".slcharacter")
     {
+        New = new AssetNew("Character", "New Character", "character", AssetNew.Json(null)),
         IsCreation = true,
     };
 

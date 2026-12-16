@@ -81,6 +81,26 @@ public sealed class AnimationManagerTests : IDisposable
     }
 
     [Fact]
+    public void HoldsAStillAnimatorWhereItsTimeIsSetAsAScrubDoes()
+    {
+        _builder.Build();
+        AnimatorDescription still = Plays(Slider, "Slider.glb#Slide");
+        still.Speed = 0;
+        Entity actor = _builder.Actor(still);
+        AnimatorTable animators = _builder.Animation.Animators;
+        _builder.Frame(0.1f);
+
+        bool set = animators.SetTime(actor, AnimatorDescription.FullBody, 0.2f);
+        _builder.Frame(0.1f);
+
+        set.Should().BeTrue();
+        animators.GetTime(actor, AnimatorDescription.FullBody).Should().BeApproximately(0.2f, 0.0001f);
+        _builder.Skin(actor, 1, Tip).Should().BeApproximately(new Vector3(0.2f, 2, 0), 0.001f);
+        animators.SetTime(actor, "Nowhere", 0.1f).Should().BeFalse("the setup has no such scope");
+        animators.SetPhase(actor, AnimatorDescription.FullBody, 0.5f).Should().BeTrue();
+    }
+
+    [Fact]
     public void ReadsAnAnimatorsSkinInOneLookUp()
     {
         _builder.Build();

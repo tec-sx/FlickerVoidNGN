@@ -20,6 +20,18 @@ public sealed partial class MainWindowViewModel
     /// <summary>The context panel's Inspector tab, shown while an entity is selected.</summary>
     public const int InspectorTab = 0;
 
+    /// <summary>The context panel's Character tab, shown while the Character Tool makes a character.</summary>
+    public const int CharacterTab = 1;
+
+    /// <summary>The context panel's Preset tab, shown while the clip dock's Compression tab has a preset chosen.</summary>
+    public const int PresetTab = 2;
+
+    /// <summary>The context panel's Clip tab, shown while the Character Tool's explorer has a clip chosen.</summary>
+    public const int ClipTab = 3;
+
+    /// <summary>The context panel's Blend space tab, shown while the Character Tool's explorer has a blend space chosen.</summary>
+    public const int BlendSpaceTab = 4;
+
     /// <summary>The outliner's Scene tab.</summary>
     public const int SceneTab = 0;
 
@@ -28,6 +40,9 @@ public sealed partial class MainWindowViewModel
 
     /// <summary>The outliner's View tab: what the viewport draws.</summary>
     public const int ViewTab = 2;
+
+    /// <summary>The outliner's creator tab: the character's explorer in the Character Tool.</summary>
+    public const int PartsTab = 3;
 
     private const int UpperRow = 0;
     private const int LowerRow = 2;
@@ -46,6 +61,14 @@ public sealed partial class MainWindowViewModel
     public partial int OutlinerTab { get; set; }
 
     public bool ShowsInspector => _contextTabs.Contains(InspectorTab);
+
+    public bool ShowsCharacter => _contextTabs.Contains(CharacterTab);
+
+    public bool ShowsPreset => _contextTabs.Contains(PresetTab);
+
+    public bool ShowsClip => _contextTabs.Contains(ClipTab);
+
+    public bool ShowsBlendSpace => _contextTabs.Contains(BlendSpaceTab);
 
     /// <summary>Whether the context panel shows anything; when not, it says how to fill it.</summary>
     public bool HasContext => _contextTabs.Count > 0;
@@ -249,6 +272,10 @@ public sealed partial class MainWindowViewModel
     private void NotifyContext()
     {
         OnPropertyChanged(nameof(ShowsInspector));
+        OnPropertyChanged(nameof(ShowsCharacter));
+        OnPropertyChanged(nameof(ShowsPreset));
+        OnPropertyChanged(nameof(ShowsClip));
+        OnPropertyChanged(nameof(ShowsBlendSpace));
         OnPropertyChanged(nameof(HasContext));
     }
 

@@ -144,6 +144,12 @@ public sealed partial class MainWindowViewModel
     /// </summary>
     private void HandleContentChanged(string fullPath)
     {
+        FollowCharacterEdit(fullPath);
+        if (Character is not null)
+        {
+            ShowCharacter(fullPath);
+        }
+
         if (!IsShownInGame(fullPath))
         {
             return;
@@ -156,6 +162,11 @@ public sealed partial class MainWindowViewModel
     private void HandleContentRestored(string fullPath)
     {
         ReopenFlows(fullPath);
+        if (Character is not null)
+        {
+            ShowCharacter(fullPath);
+        }
+
         if (DayDockPath is null)
         {
             return;
@@ -170,7 +181,7 @@ public sealed partial class MainWindowViewModel
 
     private static bool IsShownInGame(string fullPath)
     {
-        string[] extensions = new string[] { ".slenv", ".slmat", ".slmaster", ".slflow" };
+        string[] extensions = new string[] { ".slenv", ".slmat", ".slmaster", ".slflow", ".slcharacter", ".slblend", ".slanim", ".slmotions" };
         for (int i = 0; i < extensions.Length; i++)
         {
             if (fullPath.EndsWith(extensions[i], StringComparison.OrdinalIgnoreCase))

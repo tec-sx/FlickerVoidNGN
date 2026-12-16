@@ -70,6 +70,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         viewport.Scene.UnsavedChanged += HandleUnsavedChanged;
         viewport.Scene.SettingsChanged += HandleGameChanged;
         viewport.PropertyChanged += HandleViewportChanged;
+        viewport.Drawn += TickCharacter;
         viewport.Selection.Changed += HandleSelectionChanged;
         WatchHistory();
     }
@@ -344,6 +345,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         if (e.PropertyName == nameof(ViewportViewModel.Mode))
         {
+            NotifyCreator();
             WatchHistory();
         }
     }
