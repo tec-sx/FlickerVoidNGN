@@ -70,6 +70,15 @@ public sealed class AnimationTypes
     /// <summary>The traits registered, each at its slot.</summary>
     public IReadOnlyList<ActorTrait> Traits => _traits;
 
+    /// <summary>The kinds of node files may name, in the order they were declared, for tools that offer them.</summary>
+    public IReadOnlyCollection<string> NodeNames => _nodes.Keys;
+
+    public IReadOnlyCollection<string> ConditionNames => _conditions.Keys;
+
+    public IReadOnlyCollection<string> TimelineClipNames => _clips.Keys;
+
+    public IReadOnlyCollection<string> TimelineBlockNames => _blocks.Keys;
+
     public void RegisterNode(string name, Func<GraphNode> create)
     {
         if (!_nodes.TryAdd(name, create))
@@ -205,6 +214,17 @@ public sealed class AnimationTypes
     {
         Func<TimelineClip>? create;
         if (_clips.TryGetValue(name, out create))
+        {
+            return create();
+        }
+
+        return null;
+    }
+
+    public TimelineBlock? CreateTimelineBlock(string name)
+    {
+        Func<TimelineBlock>? create;
+        if (_blocks.TryGetValue(name, out create))
         {
             return create();
         }

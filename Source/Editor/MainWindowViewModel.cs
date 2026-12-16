@@ -32,6 +32,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private readonly GameCompiler? _compiler;
     private readonly string? _solution;
     private readonly UnsavedContent _content;
+    private readonly string? _codeFolder;
     private UndoHistory? _watchedHistory;
 
     /// <summary>
@@ -63,6 +64,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         SceneTree = new SceneTreeViewModel(viewport.Scene);
         EntityTree = new EntityTreeViewModel(viewport.Scene);
         ViewSettings = new ViewSettingsViewModel(viewport.Scene.View);
+        _codeFolder = codeFolder;
         Assets = new AssetBrowserViewModel(content, codeFolder);
         Assets.Opened += OpenAsset;
         Assets.ModelPreviews = CreateModelPreview;
@@ -313,6 +315,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     private void HandleUnsavedChanged()
     {
+        MarkSetupsSaved();
         OnPropertyChanged(nameof(HasUnsaved));
         OnPropertyChanged(nameof(HasUnsavedChanges));
         OnPropertyChanged(nameof(Title));

@@ -19,6 +19,11 @@ public sealed class SetupState : IAnimationData
 
     public WhenBusy WhenBusy;
 
+    /// <summary>Where a tool drew the state on its machine's canvas; the game ignores it.</summary>
+    public float X;
+
+    public float Y;
+
     /// <summary>Fills the fields the data names, keeping the defaults of those it leaves out.</summary>
     public void Read(JsonElement data, AnimationReader reader)
     {
@@ -26,5 +31,7 @@ public sealed class SetupState : IAnimationData
         Plays = reader.ReadString(data, "plays", Plays);
         BlendIn = reader.ReadFloat(data, "blendIn", BlendIn);
         WhenBusy = reader.ReadEnum(data, "whenBusy", WhenBusy);
+        X = reader.ReadFloat(data, "x", X);
+        Y = reader.ReadFloat(data, "y", Y);
     }
 }

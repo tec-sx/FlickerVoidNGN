@@ -65,6 +65,7 @@ public sealed class CharacterStage : IViewportMode, IDisposable
     private readonly JsonNode? _day;
     private readonly Dictionary<string, float> _parameters = new Dictionary<string, float>(StringComparer.Ordinal);
     private string _plays = "";
+    private string _setup = "";
     private float _speed;
     private bool _comparing;
     private bool _leftCompressed;
@@ -164,6 +165,27 @@ public sealed class CharacterStage : IViewportMode, IDisposable
 
         _plays = plays;
         _speed = speed;
+        Show();
+    }
+
+    /// <summary>The setup the character plays by its own machines, as the setup editor beside it edits; empty plays what <see cref="Play"/> names.</summary>
+    public string PlayedSetup
+    {
+        get
+        {
+            return _setup;
+        }
+    }
+
+    /// <summary>Plays the setup on the character by its machines, at full speed, or with an empty path goes back to what was played.</summary>
+    public void PlaySetup(string path)
+    {
+        if (string.Equals(path, _setup, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _setup = path;
         Show();
     }
 
@@ -379,8 +401,19 @@ public sealed class CharacterStage : IViewportMode, IDisposable
     {
         JsonObject animator = new JsonObject();
         animator["actor"] = Path;
-        animator["setup"] = SetupPath;
-        if (played.Length > 0)
+        bool own = _setup.Length > 0 && id == RootId;
+        if (own)
+        {
+            animator["setup"] = _setup;
+            animator["speed"] = 1;
+        }
+        else
+        {
+            animator["setup"] = SetupPath;
+            animator["speed"] = _speed;
+        }
+
+        if (played.Length > 0 && !own)
         {
             JsonObject plays = new JsonObject();
             plays[AnimatorDescription.FullBody] = played;
@@ -398,7 +431,6 @@ public sealed class CharacterStage : IViewportMode, IDisposable
             animator["parameters"] = parameters;
         }
 
-        animator["speed"] = _speed;
         animator["fade"] = 0;
         animator["measureMotion"] = false;
         JsonObject character = new JsonObject();

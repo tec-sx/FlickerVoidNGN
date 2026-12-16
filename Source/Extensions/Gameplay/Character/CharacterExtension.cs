@@ -84,8 +84,8 @@ public sealed class CharacterExtension : GameModule
         types.RegisterNode("locomotionStyle", nodes.CreateLocomotionStyle);
         types.RegisterNode("strideWarp", nodes.CreateStrideWarp);
         types.RegisterNode("orientationWarp", nodes.CreateOrientationWarp);
-        types.RegisterNode("steeringWarp", nodes.CreateSteeringWarp);
         types.RegisterNode("slopeWarp", nodes.CreateSlopeWarp);
+        types.RegisterNode("steeringWarp", nodes.CreateSteeringWarp);
         types.RegisterTimelineBlock(TimelineStance.Name, TimelineStance.Create);
         types.RegisterPhases(BlendSpaceFile.Footsteps, new FootstepPhases());
         _stances = new StanceFinder(animation, transforms, entities);

@@ -369,7 +369,8 @@ public sealed class ActorLogic : IAnimationView
     {
         for (int index = 0; index < conditions.Count; index++)
         {
-            if (!conditions[index].Evaluate(this))
+            AnimationCondition condition = conditions[index];
+            if (condition.Evaluate(this) == condition.Invert)
             {
                 return false;
             }

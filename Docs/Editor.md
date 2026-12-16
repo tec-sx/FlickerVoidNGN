@@ -49,6 +49,13 @@
 - The old Character, Preset, Clip and Blend space tabs, the Parts outliner, the clip and phase docks, the blend space graph, bones and joint labels on the viewport, the compare bar with its heat, and Open in Blender (the round trip script beside the editor) work as before; edits go through the character's own undo history.
 - A view's problem (a scene the loader refuses) shows as a warning.
 
+## Setup editor
+
+- Opening a setup (`.slanim`) gives the old setup editor as a document tab: States (each machine's states, groups, transitions and their conditions), Pose graph (nodes by category from the game's kinds, wires, the watched pose card), Timelines (lanes, clips, events, bindings, stance) and Motion map, with the old side panel and its Parameters, Tags, Nodes and Timelines dock. Picking a setup in the character tool's explorer shows the same editor beside the character, which plays it (`CharacterStage.PlaySetup`).
+- A setup is read by the Framework's own readers (`SetupTypes`: anything the game could not read makes the file unreadable) and written back by `SetupWriter`: each public field by its camel-case name, a field holding its default left out, a node, condition or timeline clip with its `type`, a timeline block under its name, and a rule's condition or effect exactly as it was read. Field forms come from the same fields (`SetupTypes.Options`), with the content files a path names. The canvas places (`x`, `y`) and notes (`comments`) are kept in the file for the editor; the game ignores them. A state without a place sits at the canvas origin, as in the old editor.
+- Live shows the game's characters that play the setup (`AnimatorTable.GetSetupPath`), with their states, parameters (set ones held), tags and which nodes ran.
+- Not yet: the timeline preview in a copy of the level (`SceneTimelinePreview`), node costs, node readings beyond ran and value, and the pinned pose in live.
+
 ## Other parts
 
 - The content drawer is the old asset browser over an editor-side `ContentManager` on the game's built content: a write, move or delete of a game file goes to the source folder the build manifest names, else to the project's `SourceContent` (a game that copies its content rather than building it), never into the engine's folders. It shows the game's own content, not the engine's or the extensions'. It has folders, filter chips, groups of a character and its files, New, Import and Reimport, rename, move, delete. The editor runs the content builder watching the manifest's folders (`ContentBuildProcess`, stopped with the editor), so a file written there is built into the content the game reads; the courtyard builds its content (`FlickerVoidContent`) for that. New makes scenes, materials, moods, environments, lenses, flows, music and ambiences.
@@ -57,8 +64,7 @@
 
 ## Steps still to come
 
-1. The character setup editor (the Day dock, the material and flow editors, model import, New Character and the character tool are done).
-2. Music editor and the sound preview.
+1. Music editor and the sound preview (the Day dock, the material and flow editors, model import, New Character, the character tool and the setup editor are done).
 - The building, foliage, vehicle, prop and creator panels return with their kits.
 
 ## Build and test

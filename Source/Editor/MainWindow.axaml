@@ -15,6 +15,7 @@
         xmlns:characters="using:Straylight.Editor.Assets.Characters"
         xmlns:clipViews="using:Straylight.Editor.Assets.Clips"
         xmlns:blendSpaceViews="using:Straylight.Editor.Assets.BlendSpaces"
+        xmlns:setupViews="using:Straylight.Editor.Setups"
         Title="{Binding Title}"
         Width="1280" Height="720"
         ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="30">
@@ -255,6 +256,14 @@
             <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
             <controls:SplitChevrons Grid.Column="1" Toggled="HandleCharacterSplitToggled" />
           </Grid>
+          <!-- The setup chosen in the Character Tool's explorer over the viewport's left side, the character playing it live beside it. -->
+          <Grid ColumnDefinitions="*,Auto,*" IsVisible="{Binding HasCharacterSetup}">
+            <Border x:Name="CharacterSetupPane" Background="{DynamicResource EditorDeepBrush}" MinWidth="240">
+              <setupViews:SetupEditorView x:Name="CharacterSetupView" DataContext="{Binding CharacterSetup}" />
+            </Border>
+            <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
+            <controls:SplitChevrons Grid.Column="1" Toggled="HandleCharacterSplitToggled" />
+          </Grid>
           <!-- While a creation is made: its file, carrying on in a copy of it, and the way back to the level. -->
           <Border Classes="viewportBar creatorBar" Classes.character="{Binding Viewport.IsCharacter}" HorizontalAlignment="Center"
                   IsVisible="{Binding Viewport.IsCreating}" IsEnabled="True">
@@ -372,6 +381,15 @@
                 </StackPanel>
               </TabItem.Header>
               <blendSpaceViews:BlendSpaceToolView DataContext="{Binding Character}" />
+            </TabItem>
+            <TabItem IsVisible="{Binding ShowsSetup}">
+              <TabItem.Header>
+                <StackPanel Classes="tabHeader">
+                  <PathIcon Data="{x:Static shell:LucideIcons.Network}" />
+                  <TextBlock Text="Setup" />
+                </StackPanel>
+              </TabItem.Header>
+              <setupViews:SetupSideView DataContext="{Binding CharacterSetup}" />
             </TabItem>
           </TabControl>
         </Panel>

@@ -5,6 +5,8 @@ using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 
 using Straylight.Editor.Assets;
+using Straylight.Editor.Core.Setups;
+using Straylight.Editor.Setups;
 using Straylight.Editor.Assets.Characters;
 using Straylight.Editor.Assets.Models;
 using Straylight.Editor.Controls;
@@ -93,6 +95,8 @@ public sealed partial class MainWindow : Window
         _newCharacterPlacement = new ImportPopupPlacement(newCharacterLayer, newCharacter, null, drawer, static () => null);
         Border blendSpacePane = this.GetControl<Border>("BlendSpacePane");
         blendSpacePane.SizeChanged += HandleGraphPaneResized;
+        Border setupPane = this.GetControl<Border>("CharacterSetupPane");
+        setupPane.SizeChanged += HandleGraphPaneResized;
     }
 
     /// <summary>Tells the viewport how wide the graph shown beside the character is, so the character stands beside it.</summary>
@@ -170,6 +174,8 @@ public sealed partial class MainWindow : Window
             main.EnvironmentRequested += ShowEnvironment;
             main.MaterialRequested += ShowMaterial;
             main.FlowRequested += ShowFlow;
+            main.SetupRequested += ShowSetup;
+            main.PropertyChanged += HandleMainChanged;
             EnvironmentEditorView dayDock = this.GetControl<EnvironmentEditorView>("DayDock");
             dayDock.CloseRequested += main.CloseDayDock;
         }
@@ -323,6 +329,48 @@ public sealed partial class MainWindow : Window
         FlowSideView side = new() { DataContext = graph };
         EditorDocument created = new(path, graph.Title, view, () => main.CloseFlow(path), icon: "Flow") { Side = side };
         main.Documents.Show(created);
+    }
+
+    /// <summary>Shows the setup in its file's document tab, opening one unless the file has one already.</summary>
+    private void ShowSetup(string path, SetupEditorViewModel editor)
+    {
+        if (DataContext is not MainWindowViewModel main)
+        {
+            return;
+        }
+
+        if (main.Documents.Find(path) is { Content: SetupEditorView open } document)
+        {
+            open.DataContext = editor;
+            if (document.Side is Control shownSide)
+            {
+                shownSide.DataContext = editor;
+            }
+
+            main.Documents.Show(document);
+            return;
+        }
+
+        SetupEditorView view = new() { DataContext = editor, History = main.GetSetupHistory(path) };
+        view.ReplayFolder = static () => MainWindowViewModel.ReplayFolder;
+        view.Status = text => main.Viewport.Status = text;
+        SetupSideView side = new() { DataContext = editor };
+        EditorDocument created = new(path, editor.Title, view, () => main.CloseSetup(path), icon: "Network") { Side = side };
+        main.Documents.Show(created);
+    }
+
+    /// <summary>The setup shown beside the character is undone through its file's history.</summary>
+    private void HandleMainChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(MainWindowViewModel.CharacterSetup) || sender is not MainWindowViewModel main || main.CharacterSetup is not { } setup)
+        {
+            return;
+        }
+
+        SetupEditorView view = this.GetControl<SetupEditorView>("CharacterSetupView");
+        view.History = main.GetSetupHistory(setup.Path);
+        view.ReplayFolder = static () => MainWindowViewModel.ReplayFolder;
+        view.Status = text => main.Viewport.Status = text;
     }
 
     /// <summary>A played game takes the keys: the viewport gets the focus as play starts.</summary>

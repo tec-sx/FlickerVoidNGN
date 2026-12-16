@@ -162,6 +162,16 @@ public sealed partial class MainWindowViewModel
     private void HandleContentRestored(string fullPath)
     {
         ReopenFlows(fullPath);
+        ReshowCharacterSetup(fullPath);
+        foreach (string setup in _openSetups.Keys.ToList())
+        {
+            if (IsPath(setup, fullPath))
+            {
+                OpenSetup(setup);
+            }
+        }
+
+        ReopenSetupsOf(fullPath);
         if (Character is not null)
         {
             ShowCharacter(fullPath);

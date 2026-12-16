@@ -36,6 +36,12 @@ public sealed class PoseGraphFile : IAnimationData
     /// <summary>The setup's timelines, by name (<c>Use.Door</c>, the dots grouping them).</summary>
     public Dictionary<string, TimelineFile> Timelines = new Dictionary<string, TimelineFile>();
 
+    /// <summary>Notes a tool shows on the graph's canvas; the game ignores them.</summary>
+    public List<SetupComment> Comments = new List<SetupComment>();
+
+    /// <summary>The motion maps a tool previews the setup with; the game ignores them.</summary>
+    public List<string> PreviewMotions = new List<string>();
+
     /// <summary>Adds what compiling its timelines refuses, and what in them its nodes can't play, as the library reports them.</summary>
     public void Check(ICollection<string> problems)
     {
@@ -90,5 +96,7 @@ public sealed class PoseGraphFile : IAnimationData
         Parameters = reader.ReadObjectMap(data, "parameters", Parameters);
         Machines = reader.ReadObjectMap(data, "machines", Machines);
         Timelines = reader.ReadObjectMap(data, "timelines", Timelines);
+        Comments = reader.ReadObjects(data, "comments", Comments);
+        PreviewMotions = reader.ReadStringList(data, "previewMotions", PreviewMotions);
     }
 }

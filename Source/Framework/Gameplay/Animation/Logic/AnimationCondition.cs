@@ -9,11 +9,15 @@ namespace Straylight.Framework.Gameplay.Animation.Logic;
 /// </summary>
 public abstract class AnimationCondition
 {
+    /// <summary>Whether the condition holds when what it asks is not so.</summary>
+    public bool Invert;
+
     public abstract bool Evaluate(IAnimationView view);
 
     /// <summary>Reads the condition's fields from its object in a file.</summary>
     public void Read(JsonElement data, AnimationReader reader)
     {
+        Invert = reader.ReadBool(data, "invert", Invert);
         ReadFields(data, reader);
     }
 

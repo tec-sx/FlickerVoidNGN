@@ -4,6 +4,7 @@ using System.Numerics;
 using Straylight.Engine.Services.SLMath;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation.Animators;
+using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Gameplay.Animation.Clips;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
 using Straylight.Framework.Gameplay.Animation.Tests.Clips;
@@ -98,6 +99,34 @@ public sealed class AnimationManagerTests : IDisposable
         _builder.Skin(actor, 1, Tip).Should().BeApproximately(new Vector3(0.2f, 2, 0), 0.001f);
         animators.SetTime(actor, "Nowhere", 0.1f).Should().BeFalse("the setup has no such scope");
         animators.SetPhase(actor, AnimatorDescription.FullBody, 0.5f).Should().BeTrue();
+    }
+
+    [Fact]
+    public void ShowsToolsTheActorsGraphAsItPlaysOnceTheActorIsMade()
+    {
+        _builder.Build();
+        Entity actor = _builder.Actor(Plays(Slider, "Slider.glb#Slide"));
+        AnimatorTable animators = _builder.Animation.Animators;
+        animators.GetInstance(actor).Should().BeNull("the actor is made in the next update");
+
+        _builder.Frame(0.1f);
+
+        PoseGraphInstance? instance = animators.GetInstance(actor);
+        instance.Should().NotBeNull();
+        instance!.Graph.NodeIds.Should().NotBeEmpty();
+        string output = "";
+        foreach (string id in instance.Graph.NodeIds)
+        {
+            if (instance.HasRun(id))
+            {
+                output = id;
+            }
+        }
+
+        output.Should().NotBeEmpty("a node ran to pose the actor");
+        instance.HasRun("Nowhere").Should().BeFalse();
+        instance.GetNodeValue("Nowhere").Should().Be(0);
+        animators.GetLogic(actor).Should().BeNull("a setup that plays a clip straight has no machines");
     }
 
     [Fact]

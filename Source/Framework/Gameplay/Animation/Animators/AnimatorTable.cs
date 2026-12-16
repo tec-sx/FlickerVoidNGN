@@ -4,6 +4,8 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using Straylight.Engine.Services.SLMath;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Gameplay.Animation.Graphs;
+using Straylight.Framework.Gameplay.Animation.Logic;
 using Straylight.Framework.Gameplay.Animation.Procedural;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
 
@@ -224,6 +226,42 @@ public sealed class AnimatorTable
         }
 
         return actor.Logic.GetState(machine);
+    }
+
+    /// <summary>The actor's pose graph as it plays, for tools that show it live; null before the actor is made.</summary>
+    public PoseGraphInstance? GetInstance(Entity entity)
+    {
+        AnimatedActor? actor = Find(entity);
+        if (actor is null)
+        {
+            return null;
+        }
+
+        return actor.Instance;
+    }
+
+    /// <summary>The actor's machines as they run, for tools that show them live; null before the actor is made or for a setup with none.</summary>
+    public ActorLogic? GetLogic(Entity entity)
+    {
+        AnimatedActor? actor = Find(entity);
+        if (actor is null)
+        {
+            return null;
+        }
+
+        return actor.Logic;
+    }
+
+    /// <summary>The setup file the actor plays; empty before the actor is made.</summary>
+    public string GetSetupPath(Entity entity)
+    {
+        AnimatedActor? actor = Find(entity);
+        if (actor is null)
+        {
+            return "";
+        }
+
+        return actor.SetupPath;
     }
 
     /// <summary>Each rig joint's skin as a dual quaternion, two rows a joint (real, then dual), as last posed; empty before.</summary>

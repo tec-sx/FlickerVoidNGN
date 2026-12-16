@@ -82,6 +82,7 @@ public sealed partial class MainWindowViewModel
         Viewport.CharacterHovered += LightCharacter;
         Viewport.CreatorLeft -= LeaveCharacter;
         Viewport.CreatorLeft += LeaveCharacter;
+        tool.Nodes.LitChanged += LightCharacterSetupNodes;
         ShowContext(CharacterTab);
         OutlinerTab = PartsTab;
         WatchHistory();
@@ -230,6 +231,7 @@ public sealed partial class MainWindowViewModel
         }
 
         Viewport.CreatorLeft -= LeaveCharacter;
+        StopCharacterSetup();
         Character = null;
         _characterEdited = null;
         _characterFiles.Clear();
@@ -329,7 +331,7 @@ public sealed partial class MainWindowViewModel
 
         _watchedBlendSpace = Character?.BlendSpace;
         _watchedPhases = _watchedBlendSpace?.PhaseDock;
-        Viewport.IsBesideGraph = _watchedBlendSpace is not null;
+        Viewport.IsBesideGraph = _watchedBlendSpace is not null || HasCharacterSetup;
         OnPropertyChanged(nameof(HasBlendSpace));
         OnPropertyChanged(nameof(PhaseDock));
         OnPropertyChanged(nameof(NeedsFrames));
@@ -412,7 +414,7 @@ public sealed partial class MainWindowViewModel
     public bool HasClipDock => ClipDock is not null;
 
     /// <summary>Whether the window's frames are wanted: the music editor's preview runs, or the clip dock plays.</summary>
-    public bool NeedsFrames => ClipDock is { IsPlaying: true } || PhaseDock is { IsPlaying: true };
+    public bool NeedsFrames => ClipDock is { IsPlaying: true } || PhaseDock is { IsPlaying: true } || HasCharacterSetup;
 
     /// <summary>The Phases dock under the blend space chosen in the Character Tool's explorer, or null.</summary>
     public BlendSpacePhasesViewModel? PhaseDock => Character?.BlendSpace?.PhaseDock;
@@ -684,6 +686,12 @@ public sealed partial class MainWindowViewModel
         if (e.PropertyName == nameof(CharacterToolViewModel.BlendSpace))
         {
             ShowBlendSpace();
+            return;
+        }
+
+        if (e.PropertyName == nameof(CharacterToolViewModel.SetupPath))
+        {
+            ShowCharacterSetup();
             return;
         }
 

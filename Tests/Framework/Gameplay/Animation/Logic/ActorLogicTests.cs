@@ -70,6 +70,23 @@ public sealed class ActorLogicTests : IDisposable
     }
 
     [Fact]
+    public void TakesATransitionWhoseInvertedConditionDoesNotHold()
+    {
+        string slow = "{ \"type\": \"parameter\", \"parameter\": \"Speed\", \"compare\": \"greater\", \"value\": 0.5, \"invert\": true }";
+        _builder.WithState("Walk").WithState("Idle").WithTransition("Walk", "Idle", slow);
+        _builder.WithMotion("Idle", "Idle", "Idle.slclip").WithMotion("Walk", "Walk", "Walk.slclip").Build();
+        _builder.SetParameter("Speed", 1);
+        _builder.Play(0.1f);
+
+        _builder.Play(0.1f);
+        _builder.Logic.GetState(Machine).Should().Be("Walk", "the actor is not slow");
+
+        _builder.SetParameter("Speed", 0);
+        _builder.Play(0.1f);
+        _builder.Logic.GetState(Machine).Should().Be("Idle");
+    }
+
+    [Fact]
     public void WaitsForTheConditionsToHoldForTheTransitionsHeldFor()
     {
         _builder.WithState("Idle").WithState("Walk");

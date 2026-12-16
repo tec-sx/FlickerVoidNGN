@@ -2,9 +2,9 @@
   "skeleton": "Characters/Keeper.slskeleton",
   "scopes": ["FullBody"],
   "nodes": [
-    { "type": "scope", "id": "body", "scope": "FullBody" },
-    { "type": "feet", "id": "feet" },
-    { "type": "output", "id": "output" }
+    { "type": "scope", "id": "body", "scope": "FullBody", "x": 40, "y": 80 },
+    { "type": "feet", "id": "feet", "x": 300, "y": 80 },
+    { "type": "output", "id": "output", "x": 560, "y": 80 }
   ],
   "links": [
     { "from": "body", "to": "feet", "input": "Pose" },
@@ -18,8 +18,8 @@
       "scope": "FullBody",
       "entry": "Idle",
       "states": {
-        "Idle": { "plays": "Clips/Idle.slclip" },
-        "Walk": { "plays": "Clips/Walk.slclip" }
+        "Idle": { "plays": "Clips/Idle.slclip", "x": 60, "y": 60 },
+        "Walk": { "plays": "Clips/Walk.slclip", "x": 560, "y": 60 }
       },
       "transitions": [
         { "from": "Idle", "to": "Walk", "conditions": [ { "type": "parameter", "parameter": "Speed", "compare": "greater", "value": 0.3 } ] },

@@ -430,6 +430,30 @@ public sealed class PoseGraphInstance
         return Pose;
     }
 
+    /// <summary>Whether the node of that id ran in the last update, for tools that show the graph live.</summary>
+    public bool HasRun(string id)
+    {
+        int node;
+        if (!_graph.Ids.TryGetValue(id, out node))
+        {
+            return false;
+        }
+
+        return _active[node];
+    }
+
+    /// <summary>The value the value node of that id gave in the last update; 0 for a pose node.</summary>
+    public float GetNodeValue(string id)
+    {
+        int node;
+        if (!_graph.Ids.TryGetValue(id, out node))
+        {
+            return 0;
+        }
+
+        return _values[node];
+    }
+
     /// <summary>Keeps the last pose under a name the graph's stored pose nodes give.</summary>
     public void StorePose(string name)
     {

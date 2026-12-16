@@ -19,6 +19,9 @@ public sealed class SetupMachine : IAnimationData
 
     public List<SetupTransition> Transitions = new List<SetupTransition>();
 
+    /// <summary>Notes a tool shows on the machine's canvas; the game ignores them.</summary>
+    public List<SetupComment> Comments = new List<SetupComment>();
+
     /// <summary>Fills the fields the data names, keeping the defaults of those it leaves out.</summary>
     public void Read(JsonElement data, AnimationReader reader)
     {
@@ -27,5 +30,6 @@ public sealed class SetupMachine : IAnimationData
         States = reader.ReadObjectMap(data, "states", States);
         Groups = reader.ReadStringListMap(data, "groups", Groups);
         Transitions = reader.ReadObjects(data, "transitions", Transitions);
+        Comments = reader.ReadObjects(data, "comments", Comments);
     }
 }

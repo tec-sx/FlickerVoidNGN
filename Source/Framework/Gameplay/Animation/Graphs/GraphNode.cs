@@ -14,6 +14,11 @@ public abstract class GraphNode
     /// <summary>Names the node in its graph's links; unique within the graph.</summary>
     public string Id = "";
 
+    /// <summary>Where a tool drew the node on its canvas; the game ignores it.</summary>
+    public float X;
+
+    public float Y;
+
     public PinKind Output => Kind;
 
     /// <summary>How many floats of memory each actor keeps for the node, such as a smooth blend's weight.</summary>
@@ -61,6 +66,8 @@ public abstract class GraphNode
     public void Read(JsonElement data, AnimationReader reader)
     {
         Id = reader.ReadString(data, "id", Id);
+        X = reader.ReadFloat(data, "x", X);
+        Y = reader.ReadFloat(data, "y", Y);
         ReadFields(data, reader);
     }
 
