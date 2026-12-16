@@ -261,7 +261,7 @@ public sealed class AnimatorTable
             return "";
         }
 
-        return actor.SetupPath;
+        return actor.PlayedSetupPath;
     }
 
     /// <summary>Each rig joint's skin as a dual quaternion, two rows a joint (real, then dual), as last posed; empty before.</summary>

@@ -44,6 +44,9 @@ internal sealed class AnimatedActor
     public readonly string SkeletonPath;
     public readonly string ModelPath;
 
+    /// <summary>The setup file it plays: its animator's, else its actor file's; empty when it plays its body's scope alone.</summary>
+    public readonly string PlayedSetupPath;
+
     /// <summary>The library's version it was made from; one made from an older version is made again.</summary>
     public readonly int Version;
 
@@ -120,13 +123,14 @@ internal sealed class AnimatedActor
     private float _yaw;
     private float _turnRate;
 
-    public AnimatedActor(Entity entity, AnimatorDescription description, ActorSetup setup, ActorRig? rig, IReadOnlyList<ActorTrait> traits, IReadOnlyList<string> fileMotions, LogicSources sources, TagRegistry tags, int version, Dictionary<string, float> parameters, Dictionary<string, AnimationTarget> targets)
+    public AnimatedActor(Entity entity, AnimatorDescription description, string setupPath, ActorSetup setup, ActorRig? rig, IReadOnlyList<ActorTrait> traits, IReadOnlyList<string> fileMotions, LogicSources sources, TagRegistry tags, int version, Dictionary<string, float> parameters, Dictionary<string, AnimationTarget> targets)
     {
         Entity = entity;
         GameParameters = parameters;
         GameTargets = targets;
         ActorPath = description.Actor;
         SetupPath = description.Setup;
+        PlayedSetupPath = setupPath;
         SkeletonPath = description.Skeleton;
         ModelPath = description.Model;
         Version = version;

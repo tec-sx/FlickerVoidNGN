@@ -393,7 +393,7 @@ public sealed class AnimationManager : IDisposable
 
         Dictionary<string, float> parameters = Animators.GetParametersAt(row);
         Dictionary<string, AnimationTarget> targets = Animators.GetTargetsAt(row);
-        AnimatedActor actor = new AnimatedActor(entity, description, setup, rig, Types.Traits, motions, _sources, _tags, version, parameters, targets);
+        AnimatedActor actor = new AnimatedActor(entity, description, setupPath, setup, rig, Types.Traits, motions, _sources, _tags, version, parameters, targets);
         Animators.SetActorAt(row, actor, model, -1);
         return actor;
     }

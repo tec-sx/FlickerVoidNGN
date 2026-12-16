@@ -54,7 +54,8 @@
 - Opening a setup (`.slanim`) gives the old setup editor as a document tab: States (each machine's states, groups, transitions and their conditions), Pose graph (nodes by category from the game's kinds, wires, the watched pose card), Timelines (lanes, clips, events, bindings, stance) and Motion map, with the old side panel and its Parameters, Tags, Nodes and Timelines dock. Picking a setup in the character tool's explorer shows the same editor beside the character, which plays it (`CharacterStage.PlaySetup`).
 - A setup is read by the Framework's own readers (`SetupTypes`: anything the game could not read makes the file unreadable) and written back by `SetupWriter`: each public field by its camel-case name, a field holding its default left out, a node, condition or timeline clip with its `type`, a timeline block under its name, and a rule's condition or effect exactly as it was read. Field forms come from the same fields (`SetupTypes.Options`), with the content files a path names. The canvas places (`x`, `y`) and notes (`comments`) are kept in the file for the editor; the game ignores them. A state without a place sits at the canvas origin, as in the old editor.
 - Live shows the game's characters that play the setup (`AnimatorTable.GetSetupPath`), with their states, parameters (set ones held), tags and which nodes ran.
-- Not yet: the timeline preview in a copy of the level (`SceneTimelinePreview`), node costs, node readings beyond ran and value, and the pinned pose in live.
+- The Timelines view previews the timeline in a copy of the level (`SceneTimelinePreview`): a game of the project's own with nothing drawn or heard, the level and the setup as edited laid over its content, the timeline played on the chosen player standing where the Character extension's stance stands it, stepped to the time asked. Going back plays it again from its start; an edit, other stand-ins, or going back once an event's effects ran make the copy again. Boxes of bound entities come from the edited level's meshes.
+- Not yet: node costs, node readings beyond ran and value, and the pinned pose in live.
 
 ## Music editor
 
@@ -78,7 +79,7 @@
 
 ## Steps still to come
 
-1. The shots lane and the timeline preview in a copy of the level (the Day dock, the material, flow, setup, music and data editors, References, the texture editor, model import, New Character and the character tool are done).
+1. Nothing of the editor's own is left (the Day dock, the material, flow, setup, music and data editors, References, the texture editor, model import, New Character and the character tool are done). The old shots lane edited keyed camera shots, which the Framework does not have (cameras switch by cues, and rails are curves), so it is not ported.
 - The building, foliage, vehicle, prop and creator panels return with their kits.
 
 ## Build and test

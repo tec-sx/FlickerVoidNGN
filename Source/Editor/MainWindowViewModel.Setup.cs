@@ -85,13 +85,25 @@ public sealed partial class MainWindowViewModel
         SetupMotionMaps maps = new(_content, types);
         CodeMentions code = new(_codeFolder);
         SceneSetupAssets assets = new(Viewport.Scene);
+        SceneTimelinePreview timelinePreview = new SceneTimelinePreview(Viewport.Scene, ReadHeldSetup);
         LayoutTimelineStandIns standIns = new(() => _layout);
         return new SetupEditorViewModel(
-            path, document.Setup, document.Hold, maps, extensions => files.Find(extensions), characters, ShowStatus, code.Find, DescribePlayed, types, assets, null,
+            path, document.Setup, document.Hold, maps, extensions => files.Find(extensions), characters, ShowStatus, code.Find, DescribePlayed, types, assets, timelinePreview,
             standIns)
         {
             Place = Path.GetFileNameWithoutExtension(Viewport.Scene.ScenePath ?? ""),
         };
+    }
+
+    /// <summary>A setup file's unsaved contents, which the timeline preview plays; null when the content holds none.</summary>
+    private byte[]? ReadHeldSetup(string path)
+    {
+        if (!_content.IsUnsaved(path))
+        {
+            return null;
+        }
+
+        return _content.Read(path);
     }
 
     /// <summary>The edited game's animation kinds, tags and rules, which its setups are read and written with.</summary>

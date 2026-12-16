@@ -157,6 +157,18 @@ public sealed class ActorTraitTests : IDisposable
     }
 
     [Fact]
+    public void AnActorPlaysTheSetupItsFileNames()
+    {
+        _builder.WithHero(ActorTraitTestsBuilder.Swaying);
+        _builder.Build();
+        Entity hero = _builder.Actor();
+
+        _builder.Frame(0.1f);
+
+        _builder.Animation.Animators.GetSetupPath(hero).Should().Be(ActorTraitTestsBuilder.Swaying, "the animator names no setup of its own");
+    }
+
+    [Fact]
     public void EveryAnimatorOfAFileSharesItsRigsPartAndKeepsItsOwnObject()
     {
         _builder.WithHero(ActorTraitTestsBuilder.Swaying);
