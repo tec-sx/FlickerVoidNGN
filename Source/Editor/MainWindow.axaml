@@ -12,6 +12,7 @@
         xmlns:chrome="using:Avalonia.Controls.Chrome"
         xmlns:environments="using:Straylight.Editor.Environments"
         xmlns:models="using:Straylight.Editor.Assets.Models"
+        xmlns:characters="using:Straylight.Editor.Assets.Characters"
         Title="{Binding Title}"
         Width="1280" Height="720"
         ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="30">
@@ -183,9 +184,17 @@
         <!-- While models import, the strip says what the popup holds in place of the viewport's line. -->
         <TextBlock Text="{Binding Assets.ModelImport.Status, FallbackValue={x:Null}}" Classes="muted" TextTrimming="CharacterEllipsis" Margin="12,0"
                    IsVisible="{Binding Assets.ModelImport, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Text="{Binding Assets.NewCharacter.Status, FallbackValue={x:Null}}" Classes="muted" TextTrimming="CharacterEllipsis" Margin="12,0"
+                   IsVisible="{Binding Assets.NewCharacter, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <TextBlock Text="{Binding Viewport.Status}" Classes="muted" TextTrimming="CharacterEllipsis" Margin="12,0"
-                   IsVisible="{Binding Assets.ModelImport, Converter={x:Static ObjectConverters.IsNull}}"
-                   ToolTip.Tip="Shift+A over the viewport adds an entity at the camera's pivot. Alt+left drag orbits, Alt+middle drag pans, Alt+right drag or the wheel zooms; hold the right button to look round and fly with WASD, Q and E." />
+                   ToolTip.Tip="Shift+A over the viewport adds an entity at the camera's pivot. Alt+left drag orbits, Alt+middle drag pans, Alt+right drag or the wheel zooms; hold the right button to look round and fly with WASD, Q and E.">
+          <TextBlock.IsVisible>
+            <MultiBinding Converter="{x:Static BoolConverters.And}">
+              <Binding Path="Assets.ModelImport" Converter="{x:Static ObjectConverters.IsNull}" />
+              <Binding Path="Assets.NewCharacter" Converter="{x:Static ObjectConverters.IsNull}" />
+            </MultiBinding>
+          </TextBlock.IsVisible>
+        </TextBlock>
         </Panel>
       </DockPanel>
     </Border>
@@ -222,6 +231,10 @@
         <Canvas x:Name="ImportLayer" Grid.RowSpan="5" IsVisible="{Binding Assets.ModelImport, Converter={x:Static ObjectConverters.IsNotNull}}">
           <models:ModelImportView x:Name="ModelImport" DataContext="{Binding Assets.ModelImport}" />
           <Border x:Name="ImportNotch" Classes="importNotch" />
+        </Canvas>
+        <!-- The New character popover over the viewport (board 16). -->
+        <Canvas x:Name="NewCharacterLayer" Grid.RowSpan="5" IsVisible="{Binding Assets.NewCharacter, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <characters:NewCharacterView x:Name="NewCharacter" DataContext="{Binding Assets.NewCharacter}" />
         </Canvas>
       </Grid>
       <GridSplitter Grid.Column="1" ResizeDirection="Columns" />

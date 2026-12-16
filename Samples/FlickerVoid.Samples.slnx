@@ -6,7 +6,10 @@
     <Project Path="../Source/Engine/Managers/Input/Straylight.Engine.Managers.Input.csproj" />
     <Project Path="../Source/Engine/Managers/Sound/Straylight.Engine.Managers.Sound.csproj" />
     <Project Path="../Source/Engine/Managers/Threads/Straylight.Engine.Managers.Threads.csproj" />
+    <Project Path="../Source/Extensions/Gameplay/Biped/Straylight.Extensions.Gameplay.Biped.csproj" />
     <Project Path="../Source/Extensions/Gameplay/Character/Straylight.Extensions.Gameplay.Character.csproj" />
+    <Project Path="../Source/Extensions/Gameplay/Quadruped/Straylight.Extensions.Gameplay.Quadruped.csproj" />
+    <Project Path="../Source/Extensions/Gameplay/Volant/Straylight.Extensions.Gameplay.Volant.csproj" />
     <Project Path="../Source/Extensions/Interface/Debug/Straylight.Extensions.Interface.Debug.csproj" />
     <Project Path="../Source/Extensions/Presentation/Camera/Straylight.Extensions.Presentation.Camera.csproj" />
     <Project Path="../Source/Extensions/Presentation/Environment/Straylight.Extensions.Presentation.Environment.csproj" />

@@ -17,6 +17,7 @@
     <PackageReference Include="Avalonia.Themes.Fluent" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="Microsoft.Extensions.Logging.Console" />
+    <PackageReference Include="SharpGLTF.Toolkit" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Framework/Game/Straylight.Framework.Game.csproj" />

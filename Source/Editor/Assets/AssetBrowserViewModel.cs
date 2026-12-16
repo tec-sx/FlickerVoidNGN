@@ -56,6 +56,11 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
             if (type.New is { } made)
             {
                 Action create = () => Create(type);
+                if (type == AssetTypes.Character)
+                {
+                    create = OpenNewCharacter;
+                }
+
                 choices.Add(new MenuChoice(made.Label, create, made.Group, type.Icon));
             }
         }

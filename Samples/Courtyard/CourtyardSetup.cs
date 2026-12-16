@@ -2,7 +2,10 @@ using System;
 using System.IO;
 
 using Straylight.Engine.Services.Resources;
+using Straylight.Extensions.Gameplay.Biped;
 using Straylight.Extensions.Gameplay.Character;
+using Straylight.Extensions.Gameplay.Quadruped;
+using Straylight.Extensions.Gameplay.Volant;
 using Straylight.Extensions.Interface.Debug;
 using Straylight.Extensions.Presentation.Camera;
 using Straylight.Extensions.Presentation.Environment;
@@ -30,7 +33,7 @@ public sealed class CourtyardSetup : GameSetup
         options.Engine.Workers = 0;
         options.Engine.Resources.Sources = new IFileSource[] { _files, made };
         options.TagsFile = "Tags.sltags";
-        options.Modules = new GameModule[] { new MusicExtension(), new CameraExtension(), new EnvironmentExtension(), new CharacterExtension(), new DebugExtension(ShowsDebugPage), new CourtyardKit() };
+        options.Modules = new GameModule[] { new MusicExtension(), new CameraExtension(), new EnvironmentExtension(), new CharacterExtension(), new BipedExtension(), new QuadrupedExtension(), new VolantExtension(), new DebugExtension(ShowsDebugPage), new CourtyardKit() };
         options.Seed = 1;
     }
 

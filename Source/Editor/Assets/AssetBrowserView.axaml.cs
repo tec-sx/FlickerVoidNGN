@@ -8,6 +8,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
+using Straylight.Editor.Assets.Characters;
 using Straylight.Editor.Assets.Models;
 using Straylight.Editor.Controls;
 using Straylight.Editor.Core.Menus;
@@ -156,6 +157,12 @@ public sealed partial class AssetBrowserView : UserControl
     {
         // While models import, Escape and Enter on their tiles answer the popup, as they do in it.
         if (Browser?.ModelImport is { } import && ModelImportView.HandleKey(import, e.Key))
+        {
+            e.Handled = true;
+            return;
+        }
+
+        if (Browser?.NewCharacter is { } character && NewCharacterView.HandleKey(character, e.Key))
         {
             e.Handled = true;
             return;
