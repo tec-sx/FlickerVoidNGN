@@ -131,9 +131,131 @@ public class DefinitionLibraryTests
         load.Should().Throw<InvalidOperationException>();
     }
 
+    [Fact]
+    public void AKindWithAnExtensionOfItsOwnReadsItsFilesWithoutAType()
+    {
+        using DefinitionLibraryTestsBuilder builder = new DefinitionLibraryTestsBuilder()
+            .WithFile("Data/Recipes/Stew.slrecipe", "{\"id\":\"Recipe.Stew\",\"minutes\":40}")
+            .WithFile("Data/Ale.sldata", Ale);
+        Tag stew = builder.Tags.Declare("Recipe.Stew");
+        builder.Tags.Declare("Item.Ale");
+        DefinitionLibrary library = builder.Build();
+        library.RegisterKind("recipe", builder.Json.RecipeDefinition, ".slrecipe");
+
+        int kept = library.LoadFolder("Data");
+
+        kept.Should().Be(2);
+        library.Get<RecipeDefinition>(stew).Minutes.Should().Be(40);
+        library.FindKindByExtension(".slrecipe").Should().Be("recipe");
+        library.FindKindByExtension(".sldata").Should().BeNull();
+    }
+
+    [Fact]
+    public void AReferenceToADefinitionIsWrittenAsItsIdAndFoundOnceAllFilesAreRead()
+    {
+        using DefinitionLibraryTestsBuilder builder = new DefinitionLibraryTestsBuilder()
+            .WithFile("Data/A/Stew.slrecipe", "{\"id\":\"Recipe.Stew\",\"minutes\":40,\"needs\":\"Item.Ale\",\"serves\":[\"Item.CellarKey\"]}")
+            .WithFile("Data/B/Ale.sldata", Ale)
+            .WithFile("Data/B/Key.sldata", Key);
+        Tag stew = builder.Tags.Declare("Recipe.Stew");
+        Tag ale = builder.Tags.Declare("Item.Ale");
+        builder.Tags.Declare("Item.CellarKey");
+        DefinitionLibrary library = builder.Build();
+        library.RegisterKind("recipe", builder.Json.RecipeDefinition, ".slrecipe");
+
+        library.LoadFolder("Data");
+
+        RecipeDefinition recipe = library.Get<RecipeDefinition>(stew);
+        recipe.Needs.Id.Should().Be(ale);
+        recipe.Needs.Value.Should().BeSameAs(library.Get<ItemDefinition>(ale));
+        recipe.Serves[0].Value!.Weight.Should().Be(1);
+        library.Problems.Should().BeEmpty();
+        string written = JsonSerializer.Serialize(recipe, builder.Json.RecipeDefinition);
+        written.Should().Contain("\"needs\":\"Item.Ale\"");
+    }
+
+    [Fact]
+    public void AReferenceToNoDefinitionIsAProblemAndStaysEmpty()
+    {
+        using DefinitionLibraryTestsBuilder builder = new DefinitionLibraryTestsBuilder()
+            .WithFile("Data/Stew.slrecipe", "{\"id\":\"Recipe.Stew\",\"needs\":\"Item.Ale\"}");
+        Tag stew = builder.Tags.Declare("Recipe.Stew");
+        builder.Tags.Declare("Item.Ale");
+        DefinitionLibrary library = builder.Build();
+        library.RegisterKind("recipe", builder.Json.RecipeDefinition, ".slrecipe");
+
+        library.LoadFolder("Data");
+
+        library.Get<RecipeDefinition>(stew).Needs.Value.Should().BeNull();
+        library.Problems.Should().ContainSingle().Which.Should().Contain("Item.Ale");
+    }
+
+    [Fact]
+    public void ADefinitionWorksOutWhatItDerivesOnceItsReferencesAreFound()
+    {
+        using DefinitionLibraryTestsBuilder builder = new DefinitionLibraryTestsBuilder()
+            .WithFile("Data/Stew.slrecipe", "{\"id\":\"Recipe.Stew\",\"minutes\":40,\"needs\":\"Item.Ale\"}")
+            .WithFile("Data/Ale.sldata", Ale);
+        Tag stew = builder.Tags.Declare("Recipe.Stew");
+        builder.Tags.Declare("Item.Ale");
+        DefinitionLibrary library = builder.Build();
+        library.RegisterKind("recipe", builder.Json.RecipeDefinition, ".slrecipe");
+
+        library.LoadFolder("Data");
+
+        library.Get<RecipeDefinition>(stew).Load.Should().Be(80, "forty minutes of an ale of weight two");
+    }
+
+    [Fact]
+    public void AKindGivesItsSchemaWithWhatTheEditorShows()
+    {
+        using DefinitionLibraryTestsBuilder builder = new DefinitionLibraryTestsBuilder();
+        DefinitionLibrary library = builder.Build();
+        library.RegisterKind("recipe", builder.Json.RecipeDefinition, ".slrecipe");
+
+        string? schema = library.GetSchema("recipe");
+
+        schema.Should().NotBeNull();
+        using JsonDocument document = JsonDocument.Parse(schema!);
+        JsonElement properties = document.RootElement.GetProperty("properties");
+        properties.GetProperty("id").GetProperty("type").GetString().Should().Be("string");
+        properties.GetProperty("id").GetProperty("x-tag").GetBoolean().Should().BeTrue();
+        properties.GetProperty("needs").GetProperty("x-definition").GetString().Should().Be("item");
+        properties.GetProperty("serves").GetProperty("items").GetProperty("x-definition").GetString().Should().Be("item");
+        properties.GetProperty("minutes").GetProperty("minimum").GetDouble().Should().Be(1);
+        properties.GetProperty("minutes").GetProperty("maximum").GetDouble().Should().Be(600);
+        properties.GetProperty("picture").GetProperty("x-file").GetString().Should().Be(".png");
+        properties.TryGetProperty("load", out JsonElement _).Should().BeFalse("a derived value is not written");
+        library.GetSchema("quest").Should().BeNull();
+    }
+
     public sealed class ItemDefinition : Definition
     {
         public int Weight;
+    }
+
+    public sealed class RecipeDefinition : Definition
+    {
+        [EditRange(1, 600)]
+        public int Minutes = 10;
+
+        public DefinitionRef<ItemDefinition> Needs = new DefinitionRef<ItemDefinition>();
+
+        public DefinitionRef<ItemDefinition>[] Serves = Array.Empty<DefinitionRef<ItemDefinition>>();
+
+        [EditFile(".png")]
+        public string? Picture;
+
+        [JsonIgnore]
+        public int Load;
+
+        public override void OnLoaded(DefinitionLibrary library)
+        {
+            if (Needs.Value is not null)
+            {
+                Load = Minutes * Needs.Value.Weight;
+            }
+        }
     }
 
     public sealed class OtherDefinition : Definition
@@ -143,6 +265,7 @@ public class DefinitionLibraryTests
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, IncludeFields = true)]
 [JsonSerializable(typeof(DefinitionLibraryTests.ItemDefinition))]
+[JsonSerializable(typeof(DefinitionLibraryTests.RecipeDefinition))]
 public sealed partial class DefinitionLibraryTestsJson : JsonSerializerContext
 {
 }

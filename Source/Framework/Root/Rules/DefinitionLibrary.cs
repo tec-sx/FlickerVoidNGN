@@ -1,14 +1,23 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Schema;
+using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using Straylight.Engine.Services.Resources;
+using Straylight.Framework.Texts;
 
 namespace Straylight.Framework.Rules;
 
 /// <summary>
-/// Every definition, by kind and by its tag. A kit declares its kinds of definition with the name files give in <c>"type"</c>;
-/// <see cref="LoadFolder"/> reads every <c>.sldata</c> file under a folder and keeps those of declared kinds. Pattern: Registry.
+/// Every definition, by kind and by its tag. A kit declares its kinds of definition, each a class derived from
+/// <see cref="Definition"/> read by its generated JSON, with the name files give in <c>"type"</c> and perhaps an extension of
+/// its own (<c>.slitem</c>), whose files need no type. <see cref="LoadFolder"/> reads every <c>.sldata</c> file and every file of
+/// a kind's extension under a folder, then finds the <see cref="DefinitionRef{T}"/> they hold and lets each definition work out
+/// what it derives (<see cref="Definition.OnLoaded"/>). <see cref="GetSchema"/> gives a kind's JSON schema for editors.
+/// Pattern: Registry.
 /// </summary>
 public sealed class DefinitionLibrary
 {
@@ -16,8 +25,14 @@ public sealed class DefinitionLibrary
 
     private readonly ResourceManager? _resources;
     private readonly Dictionary<string, Kind> _byName = new Dictionary<string, Kind>(StringComparer.Ordinal);
+    private readonly Dictionary<string, Kind> _byExtension = new Dictionary<string, Kind>(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<Type, Kind> _byType = new Dictionary<Type, Kind>();
+    private readonly Dictionary<Type, Kind> _byReference = new Dictionary<Type, Kind>();
     private readonly Dictionary<Tag, Definition> _byId = new Dictionary<Tag, Definition>();
+    private readonly List<DefinitionReference> _pending = new List<DefinitionReference>();
+    private readonly List<Definition> _loaded = new List<Definition>();
+    private readonly List<string> _problems = new List<string>();
+    private TagRegistry? _tags;
 
     public DefinitionLibrary(ResourceManager? resources)
     {
@@ -32,18 +47,70 @@ public sealed class DefinitionLibrary
         }
     }
 
+    /// <summary>What the last loads found wrong, such as a reference to no definition; a line each.</summary>
+    public IReadOnlyList<string> Problems
+    {
+        get
+        {
+            return _problems;
+        }
+    }
+
     public void RegisterKind<T>(string type, JsonTypeInfo<T> json) where T : Definition
     {
-        Kind<T> kind = new Kind<T>(json);
+        RegisterKind(type, json, null);
+    }
+
+    /// <summary>Declares a kind; with an extension (<c>.slitem</c>), files of it are of this kind and need no <c>"type"</c>.</summary>
+    public void RegisterKind<T>(string type, JsonTypeInfo<T> json, string? extension) where T : Definition
+    {
+        Kind<T> kind = new Kind<T>(type, json, extension);
         if (!_byName.TryAdd(type, kind))
         {
             throw new InvalidOperationException("The definition kind '" + type + "' was declared twice.");
         }
 
+        if (extension is not null)
+        {
+            if (!extension.StartsWith('.') || string.Equals(extension, Extension, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ArgumentException("'" + extension + "' is not an extension of a kind's own.", nameof(extension));
+            }
+
+            if (!_byExtension.TryAdd(extension, kind))
+            {
+                throw new InvalidOperationException("The extension '" + extension + "' was given to two kinds.");
+            }
+        }
+
         _byType.Add(typeof(T), kind);
+        _byReference.Add(typeof(DefinitionRef<T>), kind);
     }
 
-    /// <summary>Every <c>.sldata</c> file under the folder whose <c>"type"</c> is a declared kind; returns how many were kept.</summary>
+    /// <summary>The names of the declared kinds, as files give them in <c>"type"</c>.</summary>
+    public IReadOnlyCollection<string> KindNames
+    {
+        get
+        {
+            return _byName.Keys;
+        }
+    }
+
+    /// <summary>The kind whose own extension this is; null for <c>.sldata</c> and for one no kind claimed.</summary>
+    public string? FindKindByExtension(string extension)
+    {
+        if (_byExtension.TryGetValue(extension, out Kind? kind))
+        {
+            return kind.Name;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Every <c>.sldata</c> file under the folder whose <c>"type"</c> is a declared kind and every file of a kind's extension,
+    /// then their references found and what they derive worked out; returns how many were kept.
+    /// </summary>
     public int LoadFolder(string path)
     {
         if (_resources == null)
@@ -51,8 +118,8 @@ public sealed class DefinitionLibrary
             throw new InvalidOperationException("This library was made without a resource manager.");
         }
 
-        string[] files = _resources.List(path, "*" + Extension);
         int kept = 0;
+        string[] files = _resources.List(path, "*" + Extension);
         for (int i = 0; i < files.Length; i++)
         {
             string json = _resources.ReadText(files[i]);
@@ -62,20 +129,43 @@ public sealed class DefinitionLibrary
             }
         }
 
+        foreach (KeyValuePair<string, Kind> pair in _byExtension)
+        {
+            string[] own = _resources.List(path, "*" + pair.Key);
+            for (int i = 0; i < own.Length; i++)
+            {
+                string json = _resources.ReadText(own[i]);
+                Read(json, pair.Value.Name);
+                kept++;
+            }
+        }
+
+        Resolve();
         return kept;
     }
 
     /// <summary>One definition from its file's text; null when its kind was not declared, as when a kit is absent.</summary>
     public Definition? Read(string json)
     {
+        return Read(json, null);
+    }
+
+    /// <summary>One definition of the kind named, or of its <c>"type"</c> when none is; null when that kind was not declared.</summary>
+    public Definition? Read(string json, string? kindName)
+    {
         using JsonDocument document = JsonDocument.Parse(json);
         JsonElement root = document.RootElement;
-        if (!root.TryGetProperty("type", out JsonElement type))
+        string? name = kindName;
+        if (name is null)
         {
-            return null;
+            if (!root.TryGetProperty("type", out JsonElement type))
+            {
+                return null;
+            }
+
+            name = type.GetString();
         }
 
-        string? name = type.GetString();
         if (name == null || !_byName.TryGetValue(name, out Kind? kind))
         {
             return null;
@@ -93,7 +183,35 @@ public sealed class DefinitionLibrary
         }
 
         kind.Add(definition);
+        _loaded.Add(definition);
         return definition;
+    }
+
+    /// <summary>Finds the references read since the last time, then lets each definition read since work out what it derives.</summary>
+    public void Resolve()
+    {
+        for (int i = 0; i < _pending.Count; i++)
+        {
+            DefinitionReference reference = _pending[i];
+            if (!reference.Resolve(this))
+            {
+                string name = "a tag of number " + reference.Id.Index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                if (_tags is not null)
+                {
+                    name = _tags.GetName(reference.Id);
+                }
+
+                _problems.Add("A definition names '" + name + "', which no definition of its kind is.");
+            }
+        }
+
+        _pending.Clear();
+        for (int i = 0; i < _loaded.Count; i++)
+        {
+            _loaded[i].OnLoaded(this);
+        }
+
+        _loaded.Clear();
     }
 
     /// <summary>Throws when there is no definition of that kind with that tag.</summary>
@@ -109,10 +227,15 @@ public sealed class DefinitionLibrary
 
     public bool TryGet<T>(Tag id, out T? definition) where T : Definition
     {
-        if (_byId.TryGetValue(id, out Definition? found) && found is T typed)
+        Definition? found;
+        if (_byId.TryGetValue(id, out found))
         {
-            definition = typed;
-            return true;
+            T? typed = found as T;
+            if (typed is not null)
+            {
+                definition = typed;
+                return true;
+            }
         }
 
         definition = null;
@@ -130,6 +253,37 @@ public sealed class DefinitionLibrary
         return null;
     }
 
+    /// <summary>
+    /// The JSON schema of the declared kind's files, for editors to check and complete them: tags are texts marked <c>x-tag</c>, a
+    /// reference names its kind in <c>x-definition</c>, <see cref="EditRangeAttribute"/> gives <c>minimum</c> and <c>maximum</c>,
+    /// <see cref="EditFileAttribute"/> the extensions in <c>x-file</c>. Null when the kind was not declared.
+    /// </summary>
+    public string? GetSchema(string type)
+    {
+        if (!_byName.TryGetValue(type, out Kind? kind))
+        {
+            return null;
+        }
+
+        // The exporter's options take their transform only as they are made.
+        JsonSchemaExporterOptions exporter = new JsonSchemaExporterOptions { TransformSchemaNode = Describe };
+        JsonNode schema = kind.Json.GetJsonSchemaAsNode(exporter);
+        JsonObject? root = schema as JsonObject;
+        if (root is not null)
+        {
+            root["title"] = type;
+            JsonObject? properties = root["properties"] as JsonObject;
+            if (properties is not null && kind.Extension is null)
+            {
+                JsonObject typeField = new JsonObject();
+                typeField["const"] = type;
+                properties["type"] = typeField;
+            }
+        }
+
+        return schema.ToJsonString();
+    }
+
     /// <summary>Every definition of the kind, in the order they were read.</summary>
     public ReadOnlySpan<T> All<T>() where T : Definition
     {
@@ -142,13 +296,129 @@ public sealed class DefinitionLibrary
         return ReadOnlySpan<T>.Empty;
     }
 
+    internal JsonConverter? FindReferenceConverter(Type type, TagRegistry tags)
+    {
+        if (_byReference.TryGetValue(type, out Kind? kind))
+        {
+            _tags = tags;
+            return kind.GetReferenceConverter(this, tags);
+        }
+
+        return null;
+    }
+
+    internal void AddPending(DefinitionReference reference)
+    {
+        _pending.Add(reference);
+    }
+
+    private JsonNode Describe(JsonSchemaExporterContext context, JsonNode schema)
+    {
+        Type type = context.TypeInfo.Type;
+        JsonNode described = schema;
+        if (type == typeof(Tag))
+        {
+            JsonObject tag = new JsonObject();
+            tag["type"] = "string";
+            tag["x-tag"] = true;
+            described = tag;
+        }
+        else if (type == typeof(LocalizedText))
+        {
+            JsonObject text = new JsonObject();
+            text["type"] = "object";
+            JsonObject fields = new JsonObject();
+            fields["key"] = MakeType("string");
+            fields["text"] = MakeType("string");
+            fields["note"] = MakeType("string");
+            text["properties"] = fields;
+            described = text;
+        }
+        else if (type == typeof(ConditionSet) || type == typeof(EffectList))
+        {
+            described = MakeType("array");
+        }
+        else if (type == typeof(Requirement))
+        {
+            described = MakeType("object");
+        }
+        else if (_byReference.TryGetValue(type, out Kind? referenced))
+        {
+            JsonObject reference = new JsonObject();
+            reference["type"] = "string";
+            reference["x-definition"] = referenced.Name;
+            described = reference;
+        }
+
+        else if (type.IsArray)
+        {
+            Type? element = type.GetElementType();
+            JsonObject? array = schema as JsonObject;
+            if (element is not null && array is not null && _byReference.TryGetValue(element, out Kind? listed))
+            {
+                JsonObject item = new JsonObject();
+                item["type"] = "string";
+                item["x-definition"] = listed.Name;
+                array["items"] = item;
+            }
+        }
+
+        ICustomAttributeProvider? attributes = null;
+        if (context.PropertyInfo is not null)
+        {
+            attributes = context.PropertyInfo.AttributeProvider;
+        }
+
+        JsonObject? fieldSchema = described as JsonObject;
+        if (attributes is null || fieldSchema is null)
+        {
+            return described;
+        }
+
+        object[] ranges = attributes.GetCustomAttributes(typeof(EditRangeAttribute), false);
+        if (ranges.Length > 0)
+        {
+            EditRangeAttribute range = (EditRangeAttribute)ranges[0];
+            fieldSchema["minimum"] = range.Minimum;
+            fieldSchema["maximum"] = range.Maximum;
+        }
+
+        object[] files = attributes.GetCustomAttributes(typeof(EditFileAttribute), false);
+        if (files.Length > 0)
+        {
+            EditFileAttribute file = (EditFileAttribute)files[0];
+            fieldSchema["x-file"] = string.Join(";", file.Extensions);
+        }
+
+        return fieldSchema;
+    }
+
+    private static JsonObject MakeType(string type)
+    {
+        JsonObject node = new JsonObject();
+        node["type"] = type;
+        return node;
+    }
+
     private abstract class Kind
     {
+        protected Kind(string name, string? extension)
+        {
+            Name = name;
+            Extension = extension;
+        }
+
+        public string Name { get; }
+
+        public string? Extension { get; }
+
         public abstract JsonTypeInfo Json { get; }
 
         public abstract Definition Read(JsonElement data);
 
         public abstract void Add(Definition definition);
+
+        public abstract JsonConverter GetReferenceConverter(DefinitionLibrary library, TagRegistry tags);
     }
 
     private sealed class Kind<T> : Kind where T : Definition
@@ -156,8 +426,10 @@ public sealed class DefinitionLibrary
         private readonly JsonTypeInfo<T> _json;
         private T[] _items = new T[16];
         private int _count;
+        private DefinitionRefConverter<T>? _reference;
 
-        public Kind(JsonTypeInfo<T> json)
+        public Kind(string name, JsonTypeInfo<T> json, string? extension)
+            : base(name, extension)
         {
             _json = json;
         }
@@ -198,6 +470,16 @@ public sealed class DefinitionLibrary
 
             _items[_count] = (T)definition;
             _count++;
+        }
+
+        public override JsonConverter GetReferenceConverter(DefinitionLibrary library, TagRegistry tags)
+        {
+            if (_reference is null)
+            {
+                _reference = new DefinitionRefConverter<T>(library, tags);
+            }
+
+            return _reference;
         }
     }
 }

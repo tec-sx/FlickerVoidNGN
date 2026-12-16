@@ -17,6 +17,13 @@ public partial class NumberFieldViewModel : FieldViewModel
             Minimum = Convert.ToDouble(range.Minimum, CultureInfo.InvariantCulture);
             Maximum = Convert.ToDouble(range.Maximum, CultureInfo.InvariantCulture);
         }
+
+        Straylight.Framework.Rules.EditRangeAttribute? edit = property.GetAttribute<Straylight.Framework.Rules.EditRangeAttribute>();
+        if (edit is not null)
+        {
+            Minimum = edit.Minimum;
+            Maximum = edit.Maximum;
+        }
     }
 
     public double? Minimum { get; }

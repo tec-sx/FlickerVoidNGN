@@ -7,7 +7,7 @@ using Straylight.Framework.Rules;
 
 namespace Straylight.Editor.Assets.Data;
 
-/// <summary>Reads a definition file as the game's kind of its <c>type</c>, and writes it back with its <c>$schema</c> and <c>type</c> first.</summary>
+/// <summary>Reads a definition file as the game's kind of its <c>type</c>, or of its extension when a kind claimed it, and writes it back with its <c>$schema</c> and <c>type</c> first.</summary>
 public sealed class DefinitionFormat
 {
     private const string TypeProperty = "type";
@@ -17,6 +17,7 @@ public sealed class DefinitionFormat
     private readonly string _path;
     private JsonTypeInfo? _typeInfo;
     private string _type = "";
+    private bool _ownExtension;
 
     public DefinitionFormat(DefinitionLibrary definitions, string path)
     {
@@ -47,6 +48,13 @@ public sealed class DefinitionFormat
             type = text;
         }
 
+        bool own = false;
+        if (type is null)
+        {
+            type = _definitions.FindKindByExtension(Path.GetExtension(_path));
+            own = type is not null;
+        }
+
         if (type is null)
         {
             throw new InvalidDataException(_path + " names no type.");
@@ -75,6 +83,7 @@ public sealed class DefinitionFormat
 
         _typeInfo = typeInfo;
         _type = type;
+        _ownExtension = own;
         return read;
     }
 
@@ -87,7 +96,10 @@ public sealed class DefinitionFormat
             file[SchemaProperty] = schema;
         }
 
-        file[TypeProperty] = _type;
+        if (!_ownExtension)
+        {
+            file[TypeProperty] = _type;
+        }
         JsonObject? fields = written as JsonObject;
         if (fields is not null)
         {
@@ -99,6 +111,12 @@ public sealed class DefinitionFormat
 
             for (int i = 0; i < names.Count; i++)
             {
+                if (_ownExtension && string.Equals(names[i], TypeProperty, StringComparison.Ordinal))
+                {
+                    fields.Remove(names[i]);
+                    continue;
+                }
+
                 JsonNode? moved = fields[names[i]];
                 fields.Remove(names[i]);
                 file[names[i]] = moved;

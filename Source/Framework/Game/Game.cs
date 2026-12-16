@@ -1,7 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
+using Microsoft.Extensions.Logging;
 using Straylight.Engine;
 using Straylight.Engine.Managers.Graphics.Windowing;
+using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Engine.Services.Time;
 using Straylight.Framework.Behaviour;
@@ -119,6 +122,7 @@ public sealed class Game : IDisposable
             Facts = new FactDatabase(Tags);
             Rules = new RuleTypes(Tags);
             Definitions = new DefinitionLibrary(resources);
+            Rules.Definitions = Definitions;
             Clock = new WorldClock();
             Random = new RandomStreams(Tags, ChooseSeed(options.Seed));
             Events = new EventLists();
@@ -208,6 +212,12 @@ public sealed class Game : IDisposable
             if (options.DataFolder is not null)
             {
                 Definitions.LoadFolder(options.DataFolder);
+                LogCategory data = Engine.Log.Category("Data");
+                IReadOnlyList<string> problems = Definitions.Problems;
+                for (int i = 0; i < problems.Count; i++)
+                {
+                    data.Write(LogLevel.Warning, problems[i]);
+                }
             }
 
             Tags.Seal();

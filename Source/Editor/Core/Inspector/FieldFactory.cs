@@ -3,6 +3,8 @@ using System.Numerics;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
 
+using Straylight.Framework.Rules;
+
 
 namespace Straylight.Editor.Core.Inspector;
 
@@ -71,7 +73,8 @@ public static class FieldFactory
         if (type == typeof(float) || type == typeof(double) || type == typeof(int))
         {
             RangeAttribute? range = property.GetAttribute<RangeAttribute>();
-            if (range is not null)
+            EditRangeAttribute? edit = property.GetAttribute<EditRangeAttribute>();
+            if (range is not null || edit is not null)
             {
                 return new RangedNumberFieldViewModel(property);
             }
@@ -156,6 +159,12 @@ public static class FieldFactory
     private static Func<IReadOnlyList<string>>? GetFinder(IEditableValue property, FindContentFiles? files)
     {
         ContentFileAttribute? file = property.GetAttribute<ContentFileAttribute>();
+        EditFileAttribute? edit = property.GetAttribute<EditFileAttribute>();
+        if (edit is not null && files is not null)
+        {
+            return new ContentFinder(files, edit.Extensions).Find;
+        }
+
         if (file is null || files is null)
         {
             return null;

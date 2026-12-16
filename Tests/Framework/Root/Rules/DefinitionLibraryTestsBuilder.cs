@@ -29,6 +29,7 @@ public sealed class DefinitionLibraryTestsBuilder : IDisposable
     public DefinitionLibrary Build()
     {
         DefinitionLibrary library = new DefinitionLibrary(Resources.Resources);
+        Rules.Definitions = library;
         library.RegisterKind("item", Json.ItemDefinition);
         return library;
     }

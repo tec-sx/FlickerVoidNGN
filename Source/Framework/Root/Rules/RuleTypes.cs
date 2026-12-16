@@ -30,9 +30,20 @@ public sealed class RuleTypes
 
     /// <summary>
     /// Options for a kit's generated JSON context (<c>new KitJson(rules.CreateJsonOptions())</c>): names in camel case, fields
-    /// included, tags read by name, keyed texts as their objects, and conditions, effects and requirements through the kinds
+    /// included, tags read by name, keyed texts as their objects, references to definitions by their ids, and conditions, effects and requirements through the kinds
     /// declared (written back as they were read).
     /// </summary>
+    public TagRegistry Tags
+    {
+        get
+        {
+            return _tags;
+        }
+    }
+
+    /// <summary>The library whose kinds a <see cref="DefinitionRef{T}"/> names, set once as the game is made.</summary>
+    public DefinitionLibrary? Definitions { get; set; }
+
     public JsonSerializerOptions CreateJsonOptions()
     {
         JsonSerializerOptions options = new JsonSerializerOptions();
@@ -43,6 +54,7 @@ public sealed class RuleTypes
         options.Converters.Add(new RuleJsonConverter<ConditionSet>(this));
         options.Converters.Add(new RuleJsonConverter<EffectList>(this));
         options.Converters.Add(new RuleJsonConverter<Requirement>(this));
+        options.Converters.Add(new DefinitionRefConverterFactory(this));
         return options;
     }
 
