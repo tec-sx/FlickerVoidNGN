@@ -139,7 +139,7 @@ public sealed partial class MainWindowViewModel
     }
 
     /// <summary>
-    /// An environment's or a material's held edits reach the game at once, as do their saves and discards; an undo of the dock's file
+    /// An environment's, a material's or a flow's held edits reach the game at once, as do their saves and discards; an undo of the dock's file
     /// opens the dock on it again.
     /// </summary>
     private void HandleContentChanged(string fullPath)
@@ -155,6 +155,7 @@ public sealed partial class MainWindowViewModel
 
     private void HandleContentRestored(string fullPath)
     {
+        ReopenFlows(fullPath);
         if (DayDockPath is null)
         {
             return;
@@ -169,7 +170,7 @@ public sealed partial class MainWindowViewModel
 
     private static bool IsShownInGame(string fullPath)
     {
-        string[] extensions = new string[] { ".slenv", ".slmat", ".slmaster" };
+        string[] extensions = new string[] { ".slenv", ".slmat", ".slmaster", ".slflow" };
         for (int i = 0; i < extensions.Length; i++)
         {
             if (fullPath.EndsWith(extensions[i], StringComparison.OrdinalIgnoreCase))

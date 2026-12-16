@@ -1,0 +1,49 @@
+using System;
+using System.Collections.Generic;
+using System.Text.Json.Nodes;
+
+using Straylight.Editor.Core.Inspector;
+
+namespace Straylight.Editor.Core.Flows;
+
+/// <summary>A flow node's object as the root of its fields: a write copies the new values into the node in place and tells the graph.</summary>
+public sealed class FlowNodeRoot : IJsonRoot
+{
+    private readonly JsonObject _node;
+    private readonly Action _edited;
+
+    public FlowNodeRoot(JsonObject node, Action edited)
+    {
+        _node = node;
+        _edited = edited;
+    }
+
+    public JsonNode? Read()
+    {
+        return _node;
+    }
+
+    public void Write(JsonNode? value)
+    {
+        JsonObject? written = value as JsonObject;
+        if (written is null)
+        {
+            return;
+        }
+
+        List<string> keys = new List<string>();
+        foreach (KeyValuePair<string, JsonNode?> property in written)
+        {
+            keys.Add(property.Key);
+        }
+
+        foreach (string key in keys)
+        {
+            JsonNode? child = written[key];
+            written.Remove(key);
+            _node[key] = child;
+        }
+
+        _edited();
+    }
+}

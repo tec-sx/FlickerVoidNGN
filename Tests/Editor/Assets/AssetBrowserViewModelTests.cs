@@ -280,7 +280,7 @@ public sealed class AssetBrowserViewModelTests : IDisposable
 
         browser.Assets.Should().ContainSingle().Which.Type.Should().Be(AssetTypes.Flow);
         string text = _builder.ReadFile("New Flow.slflow");
-        text.Should().Contain("flow.schema.json").And.Contain("\"$type\": \"start\"");
+        text.Should().Contain("flow.schema.json").And.Contain("\"type\": \"start\"");
     }
 
     [Fact]

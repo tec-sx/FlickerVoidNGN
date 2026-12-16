@@ -77,7 +77,7 @@ public static class AssetTypes
 
     public static AssetType Flow { get; } = new("Flow", "Flow", "#B48EC9", ".slflow")
     {
-        New = new AssetNew("Flow Graph", "New Flow", "flow", AssetNew.Json("\"nodes\": [ { \"$type\": \"start\", \"id\": \"start\" } ],\n  \"links\": []")) { Group = FlowGroup },
+        New = new AssetNew("Flow Graph", "New Flow", "flow", AssetNew.Json("\"nodes\": [ { \"id\": \"start\", \"type\": \"start\" } ],\n  \"links\": []")) { Group = FlowGroup },
     };
 
     /// <summary>Layered music on a grid of bars, edited in the music editor.</summary>

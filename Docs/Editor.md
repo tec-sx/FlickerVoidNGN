@@ -32,6 +32,11 @@
 - Files are read as the engine reads them (`MaterialFiles` over the Engine's `MaterialJson`) through `MaterialLibrary`: the project's content, unsaved edits included, then the game's built content. The engine's masters and materials (`Engine/...`) are only read: picking one offers New instance. Edits are held unsaved (`MaterialDocument`, one undo step each) and reach the game at once, as environments do.
 - The preview (`MaterialPreview`) is drawn by the edited game's own renderer: a scene of the editor's (sphere, cube, plane and two lamps, models from `PreviewMeshes`) loaded apart on the last layer and drawn by a view of its own for one still frame (`EditorView.RenderApart`), read back; Day, Night and Indoors set the view's mood and the engine's reflection panoramas. Drag turns the shape, right-drag the light. Nothing is drawn while the game plays.
 
+## Flow editor
+
+- A double-click on a `.slflow` opens the old graph editor in the file's document tab: the canvas (pan, zoom, minimap, F to frame), nodes coloured by what they do (`FlowNodeLook`), wires dragged from pin to pin, Shift+A or a wire dropped on empty space for the Add menu (the root's kinds under Flow, the game's and its extensions' under Game, from `FlowNodeTypes`); the side column shows the selected node's values and the list of every node.
+- The file is edited as JSON in place (`FlowDocument`, `FlowGraphViewModel`), so a node keeps every value the game reads, and its fields are the inspector's JSON fields (`JsonFieldValue` over `FlowNodeRoot`), nested objects included. A node's place is kept as its `x` and `y`, which the game ignores; a file written by hand is laid out left to right until a node is moved. A link names its output only when the kind has more than one (`branch`: `true`, `false`). Edits are held unsaved, one undo step each, and reach the game at once.
+
 ## Other parts
 
 - The content drawer is the old asset browser over an editor-side `ContentManager` on the game's built content: a write, move or delete of a game file goes to the source folder the build manifest names, else to the project's `SourceContent` (a game that copies its content, as the courtyard does), never into the engine's folders. It has folders, filter chips, groups of a character and its files, New, Import and Reimport, rename, move, delete. New makes scenes, materials, moods, environments, lenses, flows, music and ambiences.
@@ -40,9 +45,8 @@
 
 ## Steps still to come
 
-1. Flow editor (the Day dock and the material editor are done).
-2. Character and animation tools: the model import popup, New Character, clip and setup editors.
-3. Music editor and the sound preview.
+1. Character and animation tools: the model import popup, New Character, clip and setup editors (the Day dock, the material and flow editors are done).
+2. Music editor and the sound preview.
 - The building, foliage, vehicle, prop and creator panels return with their kits.
 
 ## Build and test

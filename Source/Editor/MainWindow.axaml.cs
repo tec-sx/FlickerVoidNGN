@@ -6,11 +6,13 @@ using Avalonia.Markup.Xaml;
 
 using Straylight.Editor.Controls;
 using Straylight.Editor.Core.Environments;
+using Straylight.Editor.Core.Flows;
 using Straylight.Editor.Core.Menus;
 using Straylight.Editor.Core.Settings;
 using Straylight.Editor.Core.Undo;
 using Straylight.Editor.Documents;
 using Straylight.Editor.Environments;
+using Straylight.Editor.Flows;
 using Straylight.Editor.Inspector;
 using Straylight.Editor.Materials;
 using Straylight.Editor.Persistence.Projects;
@@ -134,6 +136,7 @@ public sealed partial class MainWindow : Window
             main.Viewport.PropertyChanged += HandleViewportChanged;
             main.EnvironmentRequested += ShowEnvironment;
             main.MaterialRequested += ShowMaterial;
+            main.FlowRequested += ShowFlow;
             EnvironmentEditorView dayDock = this.GetControl<EnvironmentEditorView>("DayDock");
             dayDock.CloseRequested += main.CloseDayDock;
         }
@@ -261,6 +264,32 @@ public sealed partial class MainWindow : Window
         {
             editor.SelectedMaterial = path;
         }
+    }
+
+    /// <summary>Shows the graph in its file's document tab, opening one unless the file has one already.</summary>
+    private void ShowFlow(string path, FlowGraphViewModel graph)
+    {
+        if (DataContext is not MainWindowViewModel main)
+        {
+            return;
+        }
+
+        if (main.Documents.Find(path) is { Content: FlowEditorView open } document)
+        {
+            open.DataContext = graph;
+            if (document.Side is Control shownSide)
+            {
+                shownSide.DataContext = graph;
+            }
+
+            main.Documents.Show(document);
+            return;
+        }
+
+        FlowEditorView view = new() { DataContext = graph, History = main.GetFlowHistory(path) };
+        FlowSideView side = new() { DataContext = graph };
+        EditorDocument created = new(path, graph.Title, view, () => main.CloseFlow(path), icon: "Flow") { Side = side };
+        main.Documents.Show(created);
     }
 
     /// <summary>A played game takes the keys: the viewport gets the focus as play starts.</summary>

@@ -48,6 +48,12 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
+        if (asset.Type == AssetTypes.Flow)
+        {
+            OpenFlow(asset.Path);
+            return;
+        }
+
         Viewport.Status = asset.Type.Name + " files have no editor yet.";
     }
 

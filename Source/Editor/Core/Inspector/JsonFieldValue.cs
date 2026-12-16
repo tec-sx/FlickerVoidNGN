@@ -13,27 +13,33 @@ namespace Straylight.Editor.Core.Inspector;
 
 /// <summary>
 /// One value inside a component's JSON on an entity, found by its keys from the component down; its type is read from the value it
-/// holds (a number, a switch, a text, three numbers, a rotation, a list of texts, an object). Writes go through the edited scene as a
-/// copy of the whole component with the value replaced.
+/// holds (a number, a switch, a text, three numbers, a rotation, a list of texts, an object). Writes go to its root, such as the edited
+/// scene, as a copy of the whole root with the value replaced.
 /// </summary>
 public sealed class JsonFieldValue : IEditableValue
 {
-    private readonly EditorScene _scene;
-    private readonly Entity _entity;
-    private readonly string _kind;
+    private readonly IJsonRoot _root;
+    private readonly string _name;
     private readonly string[] _path;
     private readonly JsonNode? _fallback;
 
     /// <param name="path">The keys from the component's object to the value; empty for the component itself.</param>
     /// <param name="fallback">What the value is when the component doesn't hold it, such as a transform's scale of one.</param>
     public JsonFieldValue(EditorScene scene, Entity entity, string kind, string[] path, JsonNode? fallback)
+        : this(new ComponentJsonRoot(scene, entity, kind), kind, path, fallback)
     {
-        _scene = scene;
-        _entity = entity;
-        _kind = kind;
+    }
+
+    /// <param name="name">What the root itself is called, the label of a value with an empty path.</param>
+    /// <param name="path">The keys from the root's object to the value; empty for the root itself.</param>
+    /// <param name="fallback">What the value is when the root doesn't hold it.</param>
+    public JsonFieldValue(IJsonRoot root, string name, string[] path, JsonNode? fallback)
+    {
+        _root = root;
+        _name = name;
         _path = path;
         _fallback = fallback;
-        string key = kind;
+        string key = name;
         if (path.Length > 0)
         {
             key = path[path.Length - 1];
@@ -109,7 +115,7 @@ public sealed class JsonFieldValue : IEditableValue
                 fallback = found.DeepClone();
             }
 
-            children.Add(new JsonFieldValue(_scene, _entity, _kind, path, fallback));
+            children.Add(new JsonFieldValue(_root, _name, path, fallback));
         }
 
         return children;
@@ -197,10 +203,10 @@ public sealed class JsonFieldValue : IEditableValue
     public void Set(object? value)
     {
         JsonNode? written = ToNode(value);
-        JsonNode? component = _scene.GetComponent(_entity, _kind);
+        JsonNode? component = _root.Read();
         if (_path.Length == 0)
         {
-            _scene.SetComponent(_entity, _kind, written);
+            _root.Write(written);
             return;
         }
 
@@ -229,7 +235,7 @@ public sealed class JsonFieldValue : IEditableValue
         }
 
         parent[_path[_path.Length - 1]] = written;
-        _scene.SetComponent(_entity, _kind, root);
+        _root.Write(root);
     }
 
     public string ToJson(object? value)
@@ -254,10 +260,10 @@ public sealed class JsonFieldValue : IEditableValue
         return node;
     }
 
-    /// <summary>The value as the scene file holds it, or null where the file leaves it out.</summary>
+    /// <summary>The value as the root holds it, or null where the root leaves it out.</summary>
     private JsonNode? ReadHeld()
     {
-        JsonNode? node = _scene.GetComponent(_entity, _kind);
+        JsonNode? node = _root.Read();
         for (int index = 0; index < _path.Length && node is not null; index++)
         {
             JsonObject? obj = node as JsonObject;

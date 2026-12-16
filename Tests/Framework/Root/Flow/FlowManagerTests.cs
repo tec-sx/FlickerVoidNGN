@@ -32,6 +32,22 @@ public class FlowManagerTests
         """;
 
     [Fact]
+    public void TheKindsOfNodeAreListedInTheOrderDeclaredWithTheirOutputs()
+    {
+        using FlowManagerTestsBuilder builder = new FlowManagerTestsBuilder();
+        FlowManager flow = builder.Build();
+
+        FlowNodeTypes types = flow.Nodes;
+
+        types.GetName(0).Should().Be("start");
+        types.Count.Should().BeGreaterThan(6);
+        types.GetName(types.Count - 1).Should().Be("choice");
+        types.GetOutputs("branch").ToArray().Should().Equal("true", "false");
+        types.GetOutputs("wait").IsEmpty.Should().BeTrue("a node with one output names none");
+        types.Has("ring").Should().BeFalse();
+    }
+
+    [Fact]
     public void ARunGoesThroughItsNodesWaitingOnTimeAndFacts()
     {
         using FlowManagerTestsBuilder builder = NewBuilder();

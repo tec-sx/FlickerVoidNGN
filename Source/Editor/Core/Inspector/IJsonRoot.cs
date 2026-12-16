@@ -1,0 +1,13 @@
+using System.Text.Json.Nodes;
+
+namespace Straylight.Editor.Core.Inspector;
+
+/// <summary>Where a JSON value's fields read and write: the whole object they sit in, such as a component on an entity or a flow's node.</summary>
+public interface IJsonRoot
+{
+    /// <summary>The object as it is held now, or null where nothing is held.</summary>
+    JsonNode? Read();
+
+    /// <summary>Holds a whole new object in place of the old one.</summary>
+    void Write(JsonNode? value);
+}

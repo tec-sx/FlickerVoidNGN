@@ -15,6 +15,13 @@ public sealed class FlowNodeTypes
 
     private readonly Dictionary<string, Func<JsonElement, FlowNode>> _readers = new Dictionary<string, Func<JsonElement, FlowNode>>(StringComparer.Ordinal);
     private readonly Dictionary<string, string[]> _outputs = new Dictionary<string, string[]>(StringComparer.Ordinal);
+    private readonly List<string> _names = new List<string>();
+
+    /// <summary>How many kinds are declared; with <see cref="GetName"/>, for an editor's list of nodes.</summary>
+    public int Count
+    {
+        get { return _names.Count; }
+    }
 
     /// <param name="outputs">The outputs' names, by number, so links may name them; a node with one output needs none.</param>
     public void Register<T>(string name, JsonTypeInfo<T> json, string[]? outputs = null) where T : FlowNode
@@ -36,6 +43,30 @@ public sealed class FlowNodeTypes
         }
 
         _outputs.Add(name, outputs);
+        _names.Add(name);
+    }
+
+    /// <summary>The kind declared at the place, in the order declared.</summary>
+    public string GetName(int index)
+    {
+        return _names[index];
+    }
+
+    public bool Has(string type)
+    {
+        return _readers.ContainsKey(type);
+    }
+
+    /// <summary>The names of the kind's outputs, by number; empty for one with a single output or a kind nobody declared.</summary>
+    public ReadOnlySpan<string> GetOutputs(string type)
+    {
+        string[]? outputs;
+        if (!_outputs.TryGetValue(type, out outputs))
+        {
+            return ReadOnlySpan<string>.Empty;
+        }
+
+        return outputs;
     }
 
     /// <summary>A node as files write it; a kind nobody declared throws, naming it.</summary>
