@@ -81,7 +81,7 @@ public sealed class SoundManager : IDisposable
     public bool HasDevice => _hasDevice;
 
     /// <summary>Whether a device pulls the sound, one that plays to nowhere included.</summary>
-    internal bool IsPulled
+    public bool IsPulled
     {
         get
         {

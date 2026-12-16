@@ -670,6 +670,127 @@ public sealed class MusicPlayerTests : IDisposable
         _builder.Audio.CountWarnings().Should().Be(2);
     }
 
+    [Fact]
+    public void SeeksToABarAndPlaysTheClipFromItsPlaceThere()
+    {
+        string music = _builder.WithArrangement("Street", MusicPlayerTestsBuilder.Layer("Lead", "TwoBars.wav", bars: 2));
+        _builder.Build();
+        Start(music);
+        PlayTo(1.5);
+
+        _builder.Music.Seek(2, AudioBusType.Music);
+        _builder.PlayFor(Bar / 2);
+
+        _builder.Music.GetPosition(AudioBusType.Music).Bar.Should().Be(2);
+        _builder.HeardAt(_builder.Position - 1).Should().BeApproximately(0.3f, Close);
+    }
+
+    [Fact]
+    public void PreviewsAnArrangementHeldInMemoryFromABar()
+    {
+        _builder.Build();
+        MusicArrangement arrangement = new MusicArrangement();
+        arrangement.Path = "Held.slmusic";
+        arrangement.BeatsPerMinute = 480;
+        MusicLayer lead = new MusicLayer("Lead");
+        lead.Clips.Add(new MusicClip("TwoBars.wav", 1, 2));
+        arrangement.Layers.Add(lead);
+
+        _builder.Music.Preview(arrangement, 2);
+        _builder.PlayFor(Bar / 2);
+
+        _builder.Music.GetCurrent(AudioBusType.Music).Should().BeSameAs(arrangement);
+        _builder.HeardAt(_builder.Position - 1).Should().BeApproximately(0.3f, Close);
+    }
+
+    [Fact]
+    public void PlaysEveryLayerWhateverItsConditionsWhileToldToIgnoreThem()
+    {
+        string pad = MusicPlayerTestsBuilder.Layer("Pad", "Drums.wav", more: """ "when": [ { "type": "fact", "fact": "Time.Dusk" } ] """);
+        string music = _builder.WithArrangement("Street", Bass + ", " + pad);
+        _builder.Build();
+        _builder.Music.IgnoreConditions = true;
+        Start(music);
+
+        PlayTo(1.5);
+
+        _builder.HeardAtBar(_first, 1.4).Should().BeApproximately(0.3f, Close);
+    }
+
+    [Fact]
+    public void TellsTheBarsLeftBeforeAChangeAlreadyScheduled()
+    {
+        string music = _builder.WithArrangement("Street", LongBass + ", " + InnDrums, TwoCues);
+        _builder.Build();
+        Start(music);
+        PlayTo(1.25);
+        _builder.Music.GetBarsToChange(AudioBusType.Music).Should().Be(double.NaN);
+
+        _builder.Music.Ask(_builder.Tag("Music.Street.Inn"));
+        PlayTo(1.5);
+
+        _builder.Music.GetBarsToChange(AudioBusType.Music).Should().BeApproximately(1.5, 0.05);
+        long frame = _builder.Music.GetFrameOfBar(2, AudioBusType.Music);
+        frame.Should().Be(_first + Bar);
+    }
+
+    [Fact]
+    public void MutesAndSolosLayersWithoutTakingThemOut()
+    {
+        string music = _builder.WithArrangement("Street", Bass + ", " + MusicPlayerTestsBuilder.Layer("Drums", "Drums.wav"));
+        _builder.Build();
+        Start(music);
+        PlayTo(1.5);
+        _builder.HeardAtBar(_first, 1.4).Should().BeApproximately(0.3f, Close);
+
+        _builder.Music.SetLayerMuted("Drums", true);
+        PlayTo(2.5);
+        _builder.HeardAtBar(_first, 2.4).Should().BeApproximately(0.1f, Close);
+        _builder.Music.IsLayerOn("Drums", AudioBusType.Music).Should().BeTrue();
+
+        _builder.Music.SetLayerMuted("Drums", false);
+        _builder.Music.SetLayerSoloed("Drums", true);
+        PlayTo(3.5);
+        _builder.HeardAtBar(_first, 3.4).Should().BeApproximately(0.2f, Close);
+    }
+
+    [Fact]
+    public void ScalesALayersGainAndMetersItsLevel()
+    {
+        string music = _builder.WithArrangement("Street", Bass);
+        _builder.Build();
+        SoundMeters meters = new SoundMeters();
+        Start(music);
+        _builder.Music.SetLayerGain("Bass", 0.5f);
+        PlayTo(1.5);
+        _builder.Audio.Sound.TakeMeters(meters);
+        PlayTo(2.5);
+
+        _builder.Audio.Sound.TakeMeters(meters);
+
+        _builder.Music.GetLayerLevel("Bass", AudioBusType.Music, meters).Should().BeApproximately(0.05f, Close);
+        _builder.Music.GetLayerLevel("Missing", AudioBusType.Music, meters).Should().Be(0);
+    }
+
+    [Fact]
+    public void MetersAShotLayersLevel()
+    {
+        _builder.WithClip("Sting", 0.5f);
+        string music = _builder.WithArrangement("Street", Bass, "\"tempo\": 480, \"shots\": [ { \"name\": \"Music.Shot.Key\", \"sound\": \"Sting.wav\", \"blocks\": [ 1.25 ] } ]");
+        _builder.Build();
+        SoundMeters meters = new SoundMeters();
+        Start(music);
+        PlayTo(1.1);
+        _builder.Music.Trigger(_builder.Tag("Music.Shot.Key"));
+        _builder.Audio.Sound.TakeMeters(meters);
+
+        PlayTo(1.4);
+        _builder.Audio.Sound.TakeMeters(meters);
+
+        _builder.Music.GetShotLevel(_builder.Tag("Music.Shot.Key"), AudioBusType.Music, meters).Should().BeApproximately(0.5f, Close);
+        _builder.Music.GetShotLevel(_builder.Tag("Music.Shot.Missing"), AudioBusType.Music, meters).Should().Be(0);
+    }
+
     private string WithHub(string settings)
     {
         _builder.WithClip("Song", 0.6f);

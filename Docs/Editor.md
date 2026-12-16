@@ -56,6 +56,14 @@
 - Live shows the game's characters that play the setup (`AnimatorTable.GetSetupPath`), with their states, parameters (set ones held), tags and which nodes ran.
 - Not yet: the timeline preview in a copy of the level (`SceneTimelinePreview`), node costs, node readings beyond ran and value, and the pinned pose in live.
 
+## Music editor
+
+- Opening a music or ambience file (`.slmusic`) gives the old music editor as a document tab: the transport, cues, lanes of layers and shots with their clips' pictures, the side panel (Layer, Cue, Marker; Sounds and Arrangements) and the dock (Mixer, Clip, Live), which also opens under the level from the strip's Music tab while the music plays on. The viewport shows the music playing as a chip that mutes, the music areas as boxes with name chips, and, with a music area picked, Add music area, Walk the fox here and Listen from the fox.
+- The editor keeps its own copy of the music file model (`Music/Files`, as the content builder keeps its formats), read and written by `MusicFiles` in the extension's format: a layer's scatter as one object, a shot's blocks as bars, enums and buses in camel case. A layer's `when` is kept as the file's JSON. The editor's own keys (a layer's `icon` and `group`, a cue's `color` and `triggers`, a shot's `triggers`) stay in the file; the game skips them. Edits are held unsaved (`MusicDocument`, one undo step each).
+- `MusicPreview` is a small game of its own: the project's content and tags through its `GameSetup`, Engine sound and only the Music extension, nothing drawn. It plays the arrangement as the editor holds it (written, then read by the extension's `MusicReading`), from a bar, its conditions ignored unless the timeline runs on hours; `MusicPreviewPlayer` asks the extension's `MusicPlayer` by names (cues, layers, shots, files). The mixer reads the sound manager's meters, taken once a frame and held until asked; the limiter and bus volumes are the Engine's `SoundSettings`; mix states are the Framework's `MixStates`, from `Audio/Mix.slmix` (`MixSet`, whose defaults are the Framework's `Mix.Indoors` and `Mix.Paused`). The content drawer plays sounds through the same preview, and the clips' lengths and pictures come from its clips (`ClipCatalog`). With no output device the Engine plays to SDL's dummy driver, and the editor says so.
+- As in the game, a cue is asked for by its name or a tag under it (the newest ask wins); a cue's `triggers` count too in the editor. A music area is a `trigger` whose kind is under `Music`, asking for that kind; the listener is the first entity holding the role the areas are activated by (`ListenerAreas`).
+- Mix files have no editor of their own yet (Edit mix makes the file and shows it in the content drawer).
+
 ## Other parts
 
 - The content drawer is the old asset browser over an editor-side `ContentManager` on the game's built content: a write, move or delete of a game file goes to the source folder the build manifest names, else to the project's `SourceContent` (a game that copies its content rather than building it), never into the engine's folders. It shows the game's own content, not the engine's or the extensions'. It has folders, filter chips, groups of a character and its files, New, Import and Reimport, rename, move, delete. The editor runs the content builder watching the manifest's folders (`ContentBuildProcess`, stopped with the editor), so a file written there is built into the content the game reads; the courtyard builds its content (`FlickerVoidContent`) for that. New makes scenes, materials, moods, environments, lenses, flows, music and ambiences.
@@ -64,7 +72,7 @@
 
 ## Steps still to come
 
-1. Music editor and the sound preview (the Day dock, the material and flow editors, model import, New Character, the character tool and the setup editor are done).
+1. The References viewer, the texture and data settings panels, the shots lane and the timeline preview in a copy of the level (the Day dock, the material, flow, setup and music editors, model import, New Character and the character tool are done).
 - The building, foliage, vehicle, prop and creator panels return with their kits.
 
 ## Build and test

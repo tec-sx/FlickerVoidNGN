@@ -64,6 +64,12 @@ public sealed class EditorScene : IDisposable
         get { return Project.SourceContent; }
     }
 
+    /// <summary>The game's code the scene is shown with; <see cref="Reload"/> replaces it.</summary>
+    public GameCode Code
+    {
+        get { return _code; }
+    }
+
     /// <summary>The game's built content, which holds the engine's own files beside the project's.</summary>
     public string BuiltContent
     {

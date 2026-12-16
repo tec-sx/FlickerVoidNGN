@@ -15,7 +15,7 @@ namespace Straylight.Extensions.Presentation.Music;
 /// "bar", "bars", "leave": "bar", "enter": "start" }</c>; a marker <c>{ "name": tag, "bar", "layer" }</c>; a shot <c>{ "name": tag,
 /// "sound", "blocks": [ bars ], "gain", "bus" }</c>. What can't be read is a problem of the file.
 /// </summary>
-internal static class MusicReading
+public static class MusicReading
 {
     /// <summary>The fastest tempo read, in beats a minute: anything faster is taken as this.</summary>
     public const float MaxTempo = 960;

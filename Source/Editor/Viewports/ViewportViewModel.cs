@@ -108,7 +108,7 @@ public sealed partial class ViewportViewModel : ObservableObject
 
     /// <summary>Shows the world as the game will, without the grid, icons, selection and gizmo.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsGridVisible))]
+    [NotifyPropertyChangedFor(nameof(IsGridVisible), nameof(ShowsMusicTools))]
     public partial bool IsGameView { get; set; }
 
     public bool IsGridVisible => ShowGrid && !IsGameView && !IsPlaying;
@@ -617,6 +617,7 @@ public sealed partial class ViewportViewModel : ObservableObject
     private void HandleSelectionChanged()
     {
         OnPropertyChanged(nameof(SelectionText));
+        NotifyMusic();
     }
 
     /// <summary>Frames the scene a newly opened file holds.</summary>

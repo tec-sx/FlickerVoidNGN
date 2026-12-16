@@ -91,5 +91,6 @@ public sealed partial class ViewportViewModel
         OnPropertyChanged(nameof(IsCreating));
         OnPropertyChanged(nameof(CreatorFile));
         OnPropertyChanged(nameof(IsCharacter));
+        NotifyMusic();
     }
 }

@@ -74,6 +74,12 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
+        if (asset.Type == AssetTypes.Music || asset.Type == AssetTypes.Ambience)
+        {
+            OpenMusic(asset.Path);
+            return;
+        }
+
         if (asset.Type == AssetTypes.AnimationSetup)
         {
             OpenSetup(asset.Path);

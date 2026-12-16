@@ -13,6 +13,7 @@ using Straylight.Editor.Controls;
 using Straylight.Editor.Core.Environments;
 using Straylight.Editor.Core.Flows;
 using Straylight.Editor.Core.Menus;
+using Straylight.Editor.Core.Music;
 using Straylight.Editor.Core.Settings;
 using Straylight.Editor.Core.Undo;
 using Straylight.Editor.Documents;
@@ -20,6 +21,7 @@ using Straylight.Editor.Environments;
 using Straylight.Editor.Flows;
 using Straylight.Editor.Inspector;
 using Straylight.Editor.Materials;
+using Straylight.Editor.Music;
 using Straylight.Editor.Persistence.Projects;
 using Straylight.Editor.Projects;
 using Straylight.Editor.Scenes;
@@ -35,6 +37,8 @@ public sealed partial class MainWindow : Window
 
     /// <summary>The project the editor reopens on once this window has closed, chosen with Open Project.</summary>
     private string? _reopenProject;
+    private TimeSpan? _lastMusicFrame;
+    private bool _musicFrameRequested;
 
     /// <summary>Ctrl+K opens the command palette in the middle of the window.</summary>
     private void HandlePaletteKeyDown(object? sender, KeyEventArgs e)
@@ -175,6 +179,7 @@ public sealed partial class MainWindow : Window
             main.MaterialRequested += ShowMaterial;
             main.FlowRequested += ShowFlow;
             main.SetupRequested += ShowSetup;
+            main.MusicRequested += ShowMusic;
             main.PropertyChanged += HandleMainChanged;
             EnvironmentEditorView dayDock = this.GetControl<EnvironmentEditorView>("DayDock");
             dayDock.CloseRequested += main.CloseDayDock;
@@ -205,6 +210,8 @@ public sealed partial class MainWindow : Window
             {
                 main.Documents.Close(document);
             }
+
+            main.CloseSound();
         }
 
         if (_reopenProject is null)
@@ -359,9 +366,84 @@ public sealed partial class MainWindow : Window
         main.Documents.Show(created);
     }
 
+    /// <summary>Shows the music cue in its file's document tab, opening one unless the file has one already.</summary>
+    private void ShowMusic(string path, MusicEditorViewModel editor)
+    {
+        if (DataContext is not MainWindowViewModel main)
+        {
+            return;
+        }
+
+        if (main.Documents.Find(path) is { Content: MusicEditorView open } document)
+        {
+            if (open.DataContext is MusicEditorViewModel previous)
+            {
+                previous.Dispose();
+            }
+
+            open.DataContext = editor;
+            if (document.Side is Control shownSide)
+            {
+                shownSide.DataContext = editor;
+            }
+
+            main.Documents.Show(document);
+            return;
+        }
+
+        MusicEditorView view = new() { DataContext = editor, History = main.GetMusicHistory(path) };
+        MusicSideView side = new() { DataContext = editor };
+        EditorDocument created = new(path, editor.Title, view, () => CloseMusic(main, view, path), icon: editor.Icon) { Side = side };
+        main.Documents.Show(created);
+    }
+
+    private static void CloseMusic(MainWindowViewModel main, MusicEditorView view, string path)
+    {
+        if (view.DataContext is MusicEditorViewModel editor)
+        {
+            editor.Dispose();
+        }
+
+        main.CloseMusic(path);
+    }
+
+    /// <summary>
+    /// Asks for the next frame while a music editor is open, shown or not: the preview's clock runs with the frames drawn, so the
+    /// music plays on while the level is shown, and a timer would wait behind everything else the window does.
+    /// </summary>
+    private void RequestMusicFrame()
+    {
+        if (_musicFrameRequested || DataContext is not MainWindowViewModel { HasMusic: true })
+        {
+            _lastMusicFrame = null;
+            return;
+        }
+
+        _musicFrameRequested = true;
+        RequestAnimationFrame(HandleMusicFrame);
+    }
+
+    private void HandleMusicFrame(TimeSpan time)
+    {
+        _musicFrameRequested = false;
+        if (_lastMusicFrame is { } last && DataContext is MainWindowViewModel main)
+        {
+            TimeSpan elapsed = time - last;
+            main.TickMusic(elapsed);
+        }
+
+        _lastMusicFrame = time;
+        RequestMusicFrame();
+    }
+
     /// <summary>The setup shown beside the character is undone through its file's history.</summary>
     private void HandleMainChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(MainWindowViewModel.Music))
+        {
+            RequestMusicFrame();
+        }
+
         if (e.PropertyName != nameof(MainWindowViewModel.CharacterSetup) || sender is not MainWindowViewModel main || main.CharacterSetup is not { } setup)
         {
             return;

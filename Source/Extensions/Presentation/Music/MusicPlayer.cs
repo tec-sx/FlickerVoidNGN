@@ -40,6 +40,9 @@ public sealed class MusicPlayer
     /// </summary>
     public int Lookahead = LookaheadFrames;
 
+    /// <summary>Plays every layer whatever its conditions say, as a tool previewing an arrangement wants.</summary>
+    public bool IgnoreConditions;
+
     private readonly AudioManager _audio;
     private readonly SoundManager _sound;
     private readonly AudioLibrary _sounds;
@@ -60,6 +63,10 @@ public sealed class MusicPlayer
     private readonly List<ClipPatternSource> _pool = new List<ClipPatternSource>(Room * 4);
     private readonly VoiceHandle[] _voices = new VoiceHandle[SoundManager.MaxVoices];
     private readonly ClipPatternSource?[] _sources = new ClipPatternSource?[SoundManager.MaxVoices];
+    private readonly HashSet<string> _muted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _soloed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, float> _scales = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
+    private int _shape;
     private SeededRandom _random;
     private int _voiceCount;
     private long _askCount;
@@ -338,6 +345,143 @@ public sealed class MusicPlayer
         return index >= 0 && sequencer.IsLayerOn(index);
     }
 
+    /// <summary>
+    /// Plays an arrangement held in memory, as a tool holds it while it is edited, in place of its bus's music and from a bar, at
+    /// once and without fills; the cue there stays wanted until something asks for another.
+    /// </summary>
+    public void Preview(MusicArrangement arrangement, double bar)
+    {
+        StopNow(arrangement.Bus);
+        Playing playing = CreatePlaying(arrangement);
+        GatherAsked();
+        UpdateWants(playing, CreateContext());
+        playing.Sequencer.Hour = _clock.Hour;
+        playing.Sequencer.Seek(Horizon, bar, _output);
+        Apply(playing);
+        _stacks[(int)arrangement.Bus].Add(playing);
+    }
+
+    /// <summary>Jumps the bus's music to a bar (counted from 1) at once and without fills.</summary>
+    public void Seek(double bar, AudioBusType bus)
+    {
+        List<Playing> stack = _stacks[(int)bus];
+        if (stack.Count == 0)
+        {
+            return;
+        }
+
+        Playing top = stack[stack.Count - 1];
+        top.Sequencer.Seek(Horizon, bar, _output);
+        Apply(top);
+    }
+
+    /// <summary>The bars heard before a change already scheduled on a bus leaves its cue; NaN when none is.</summary>
+    public double GetBarsToChange(AudioBusType bus)
+    {
+        List<Playing> stack = _stacks[(int)bus];
+        if (stack.Count == 0)
+        {
+            return double.NaN;
+        }
+
+        MusicSequencer sequencer = stack[stack.Count - 1].Sequencer;
+        long exit = sequencer.GetQueuedExit();
+        if (exit < 0 || sequencer.BarFrames <= 0)
+        {
+            return double.NaN;
+        }
+
+        long left = Math.Max(0, exit - _sound.Position);
+        return left / sequencer.BarFrames;
+    }
+
+    /// <summary>The frame a bar of the bus's music is reached on this pass, counted from 1 with fractions; -1 without music or a tempo.</summary>
+    public long GetFrameOfBar(double bar, AudioBusType bus)
+    {
+        List<Playing> stack = _stacks[(int)bus];
+        if (stack.Count == 0)
+        {
+            return -1;
+        }
+
+        return stack[stack.Count - 1].Sequencer.GetFrameOfBar(bar, _sound.Position);
+    }
+
+    /// <summary>Silences a layer by name in whatever plays, keeping it on.</summary>
+    public void SetLayerMuted(string layer, bool muted)
+    {
+        if (muted)
+        {
+            _muted.Add(layer);
+        }
+        else
+        {
+            _muted.Remove(layer);
+        }
+
+        _shape++;
+    }
+
+    /// <summary>While any layer is soloed, only the soloed ones sound.</summary>
+    public void SetLayerSoloed(string layer, bool soloed)
+    {
+        if (soloed)
+        {
+            _soloed.Add(layer);
+        }
+        else
+        {
+            _soloed.Remove(layer);
+        }
+
+        _shape++;
+    }
+
+    /// <summary>Scales a layer's gain by name in whatever plays, over its file's own.</summary>
+    public void SetLayerGain(string layer, float gain)
+    {
+        _scales[layer] = Math.Max(0, gain);
+        _shape++;
+    }
+
+    /// <summary>The loudest a layer of the bus's music played in the meters taken; 0 for a layer it has not.</summary>
+    public float GetLayerLevel(string layer, AudioBusType bus, SoundMeters meters)
+    {
+        List<Playing> stack = _stacks[(int)bus];
+        if (stack.Count == 0)
+        {
+            return 0;
+        }
+
+        Playing top = stack[stack.Count - 1];
+        int index = FindLayer(top.Sequencer, layer);
+        if (index < 0)
+        {
+            return 0;
+        }
+
+        return PeakOf(top, index, -1, meters);
+    }
+
+    /// <summary>The loudest a shot layer of the bus's music played in the meters taken; 0 for a shot it has not.</summary>
+    public float GetShotLevel(Tag shot, AudioBusType bus, SoundMeters meters)
+    {
+        List<Playing> stack = _stacks[(int)bus];
+        if (stack.Count == 0 || shot.IsNone)
+        {
+            return 0;
+        }
+
+        Playing top = stack[stack.Count - 1];
+        int index = top.Arrangement.FindShot(shot);
+        if (index < 0)
+        {
+            return 0;
+        }
+
+        return PeakOf(top, -1, index, meters);
+    }
+
     /// <summary>The bus's stack from the top down, as many as <paramref name="entries"/> holds; the count written.</summary>
     public int GetStack(AudioBusType bus, Span<MusicStackEntry> entries)
     {
@@ -443,6 +587,11 @@ public sealed class MusicPlayer
             FireAskedShots(top);
             top.Sequencer.Advance(position, horizon, _output);
             Apply(top);
+            if (top.Shape != _shape)
+            {
+                ApplyGains(top);
+            }
+
             if (simulating)
             {
                 Scatter(top, context);
@@ -918,7 +1067,7 @@ public sealed class MusicPlayer
             return false;
         }
 
-        return layer.When.Conditions.Length == 0 || layer.When.Evaluate(in context);
+        return IgnoreConditions || layer.When.Conditions.Length == 0 || layer.When.Evaluate(in context);
     }
 
     private void FireAskedShots(Playing playing)
@@ -957,7 +1106,7 @@ public sealed class MusicPlayer
             }
 
             VoiceDescription description = new VoiceDescription(BusOf(arrangement, start.Layer, start.Shot));
-            float gain = GainOf(arrangement, start.Layer, start.Shot);
+            float gain = GainOf(arrangement, start.Layer, start.Shot) * Shape(arrangement, start.Layer);
             description.Left = gain;
             description.Right = gain;
             description.StartFrame = start.Frame;
@@ -989,7 +1138,7 @@ public sealed class MusicPlayer
             }
 
             Hold(voice, source);
-            playing.Voices.Add(new PlayedVoice(start.Id, voice, end));
+            playing.Voices.Add(new PlayedVoice(start.Id, voice, end, start.Layer, start.Shot, gain));
         }
 
         List<MusicVoiceStop> stops = _output.Stops;
@@ -1024,6 +1173,71 @@ public sealed class MusicPlayer
                 playing.Voices.RemoveAt(i);
             }
         }
+    }
+
+    /// <summary>What a tool's mute, solo and scale make of a layer's gain: 1 for none and for what is not a layer.</summary>
+    private float Shape(MusicArrangement arrangement, int layer)
+    {
+        if (layer < 0 || _shape == 0)
+        {
+            return 1;
+        }
+
+        string name = arrangement.Layers[layer].Name;
+        if (_muted.Contains(name) || (_soloed.Count > 0 && !_soloed.Contains(name)))
+        {
+            return 0;
+        }
+
+        float scale;
+        if (_scales.TryGetValue(name, out scale))
+        {
+            return scale;
+        }
+
+        return 1;
+    }
+
+    /// <summary>Sets the gain of every layer voice an arrangement plays to its shaped one, after a tool changed mute, solo or a scale.</summary>
+    private void ApplyGains(Playing playing)
+    {
+        playing.Shape = _shape;
+        MusicArrangement arrangement = playing.Arrangement;
+        for (int i = 0; i < playing.Voices.Count; i++)
+        {
+            PlayedVoice played = playing.Voices[i];
+            if (played.Layer < 0)
+            {
+                continue;
+            }
+
+            float gain = GainOf(arrangement, played.Layer, -1) * Shape(arrangement, played.Layer);
+            if (MathF.Abs(gain - played.Gain) < 0.0001f)
+            {
+                continue;
+            }
+
+            _sound.SetVoice(played.Voice, gain, gain);
+            playing.Voices[i] = new PlayedVoice(played.Id, played.Voice, played.End, played.Layer, played.Shot, gain);
+        }
+    }
+
+    private static float PeakOf(Playing playing, int layer, int shot, SoundMeters meters)
+    {
+        float peak = 0;
+        for (int i = 0; i < playing.Voices.Count; i++)
+        {
+            PlayedVoice played = playing.Voices[i];
+            bool layerVoice = layer >= 0 && played.Layer == layer;
+            bool shotVoice = shot >= 0 && played.Layer < 0 && played.Shot == shot;
+            if (layerVoice || shotVoice)
+            {
+                float level = meters.GetPeak(played.Voice);
+                peak = MathF.Max(peak, level);
+            }
+        }
+
+        return peak;
     }
 
     private static SoundClip? ClipOf(Playing playing, in MusicVoiceStart start)
@@ -1241,12 +1455,18 @@ public sealed class MusicPlayer
         public readonly int Id;
         public readonly VoiceHandle Voice;
         public readonly long End;
+        public readonly int Layer;
+        public readonly int Shot;
+        public readonly float Gain;
 
-        public PlayedVoice(int id, VoiceHandle voice, long end)
+        public PlayedVoice(int id, VoiceHandle voice, long end, int layer, int shot, float gain)
         {
             Id = id;
             Voice = voice;
             End = end;
+            Layer = layer;
+            Shot = shot;
+            Gain = gain;
         }
     }
 
@@ -1283,6 +1503,9 @@ public sealed class MusicPlayer
 
         /// <summary>The bar a restored arrangement started from.</summary>
         public double StartBar = 1;
+
+        /// <summary>The tool's mute, solo and scales last applied to its voices.</summary>
+        public int Shape;
 
         public Playing(MusicArrangement arrangement, MusicSequencer sequencer, SoundClip?[][] clips, SoundClip?[][] fills, SoundClip?[] shots)
         {

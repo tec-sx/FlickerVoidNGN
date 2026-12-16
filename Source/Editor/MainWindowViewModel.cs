@@ -68,6 +68,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Assets = new AssetBrowserViewModel(content, codeFolder);
         Assets.Opened += OpenAsset;
         Assets.ModelPreviews = CreateModelPreview;
+        Assets.Sounds = GetSoundPreview;
+        Documents.PropertyChanged += HandleDocumentsChanged;
         viewport.Scene.Opened += HandleSceneOpened;
         viewport.Scene.UnsavedChanged += HandleUnsavedChanged;
         viewport.Scene.SettingsChanged += HandleGameChanged;

@@ -33,6 +33,8 @@ public sealed partial class ViewportViewModel
             overlay.AddIcon(icon.Position, icon.Icon, icon.Color);
         }
 
+        DrawMusicAreas(overlay);
+
         foreach (Entity entity in Selection.Entities)
         {
             if (world.IsAlive(entity))

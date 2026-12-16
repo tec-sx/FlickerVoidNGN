@@ -162,6 +162,7 @@ public sealed partial class MainWindowViewModel
     private void HandleContentRestored(string fullPath)
     {
         ReopenFlows(fullPath);
+        ReopenMusic(fullPath);
         ReshowCharacterSetup(fullPath);
         foreach (string setup in _openSetups.Keys.ToList())
         {

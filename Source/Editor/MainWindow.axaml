@@ -16,6 +16,8 @@
         xmlns:clipViews="using:Straylight.Editor.Assets.Clips"
         xmlns:blendSpaceViews="using:Straylight.Editor.Assets.BlendSpaces"
         xmlns:setupViews="using:Straylight.Editor.Setups"
+        xmlns:music="using:Straylight.Editor.Music"
+        xmlns:mix="using:Straylight.Editor.Controls.Mix"
         Title="{Binding Title}"
         Width="1280" Height="720"
         ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="30">
@@ -171,6 +173,14 @@
             <TextBlock Text="Day" />
           </StackPanel>
         </ToggleButton>
+        <ToggleButton DockPanel.Dock="Left" Classes="stripTab" IsVisible="{Binding HasMusic}" IsChecked="{Binding Music.DockOpen, Mode=OneWay, FallbackValue=False}"
+                      Command="{Binding ToggleMusicDockCommand}"
+                      ToolTip.Tip="Open or close the music dock: the mixer, the clip and what plays live, under the music editor or the level.">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{x:Static shell:LucideIcons.Music}" />
+            <TextBlock Text="Music" />
+          </StackPanel>
+        </ToggleButton>
         <Border DockPanel.Dock="Right" Classes="stripCell">
           <StackPanel Orientation="Horizontal" Spacing="6">
             <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Select}" />
@@ -183,16 +193,34 @@
             <TextBlock Text="{Binding Assets.Build.Line}" Classes.failed="{Binding Assets.Build.HasFailed}" />
           </StackPanel>
         </Border>
+        <Border DockPanel.Dock="Right" Classes="stripCell" IsVisible="{Binding HasMusic}"
+                ToolTip.Tip="The music's master volume in the editor; the game's own is set in its settings.">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Volume}" />
+            <TextBlock Text="Master" VerticalAlignment="Center" />
+            <mix:VolumeBar Width="72" Height="14" Decibels="{Binding Music.Mixer.Master.Decibels, FallbackValue=0}" VerticalAlignment="Center" Cursor="Hand" />
+          </StackPanel>
+        </Border>
         <Panel>
-        <!-- While models import, the strip says what the popup holds in place of the viewport's line. -->
+        <!-- While models import, the strip says what the popup holds in place of the viewport's or the music's line. -->
         <TextBlock Text="{Binding Assets.ModelImport.Status, FallbackValue={x:Null}}" Classes="muted" TextTrimming="CharacterEllipsis" Margin="12,0"
                    IsVisible="{Binding Assets.ModelImport, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <TextBlock Text="{Binding Assets.NewCharacter.Status, FallbackValue={x:Null}}" Classes="muted" TextTrimming="CharacterEllipsis" Margin="12,0"
                    IsVisible="{Binding Assets.NewCharacter, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Text="{Binding Music.StatusLine, FallbackValue={x:Null}}" Classes="muted" TextTrimming="CharacterEllipsis" Margin="12,0">
+          <TextBlock.IsVisible>
+            <MultiBinding Converter="{x:Static BoolConverters.And}">
+              <Binding Path="IsMusicShown" />
+              <Binding Path="Assets.ModelImport" Converter="{x:Static ObjectConverters.IsNull}" />
+              <Binding Path="Assets.NewCharacter" Converter="{x:Static ObjectConverters.IsNull}" />
+            </MultiBinding>
+          </TextBlock.IsVisible>
+        </TextBlock>
         <TextBlock Text="{Binding Viewport.Status}" Classes="muted" TextTrimming="CharacterEllipsis" Margin="12,0"
                    ToolTip.Tip="Shift+A over the viewport adds an entity at the camera's pivot. Alt+left drag orbits, Alt+middle drag pans, Alt+right drag or the wheel zooms; hold the right button to look round and fly with WASD, Q and E.">
           <TextBlock.IsVisible>
             <MultiBinding Converter="{x:Static BoolConverters.And}">
+              <Binding Path="!IsMusicShown" />
               <Binding Path="Assets.ModelImport" Converter="{x:Static ObjectConverters.IsNull}" />
               <Binding Path="Assets.NewCharacter" Converter="{x:Static ObjectConverters.IsNull}" />
             </MultiBinding>
@@ -299,6 +327,13 @@
           <controls:HeightGrip Value="{Binding DayDockHeight}"><Border /></controls:HeightGrip>
         </Panel>
         <!-- The playback dock under the character while the Character Tool has a clip chosen (board 1). -->
+        <!-- The music dock under the level: the mixer, the clip and what plays live, of the arrangement playing. -->
+        <Panel Grid.Row="2" IsVisible="{Binding IsMusicDockShown}">
+          <Border Height="{Binding Music.DockHeight, FallbackValue=236}" Background="{DynamicResource EditorPanelBrush}">
+            <music:MusicDockView DataContext="{Binding Music}" />
+          </Border>
+          <controls:HeightGrip Value="{Binding Music.DockHeight, FallbackValue=236}" Minimum="160"><Border /></controls:HeightGrip>
+        </Panel>
         <Panel Grid.Row="3" IsVisible="{Binding HasClipDock}">
           <Border Height="{Binding ClipDockHeight}" Background="{DynamicResource EditorPanelBrush}">
             <clipViews:ClipDockView DataContext="{Binding ClipDock}" />

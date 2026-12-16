@@ -195,6 +195,52 @@ public sealed class MusicSequencer
         _wantChanged = _regions[region].Loops && _wantedRegion != region;
     }
 
+    /// <summary>Jumps to a bar (counted from 1) on a frame, at once and without fills, and wants the cue there, so it stays.</summary>
+    public void Seek(long frame, double bar, MusicSequence output)
+    {
+        Stop(frame, output, false, true);
+        int region = FindRegion(bar - 1);
+        if (_regions[region].Loops)
+        {
+            _wantedRegion = region;
+        }
+
+        Start(frame, output, bar, false);
+    }
+
+    /// <summary>The frame a change already scheduled leaves the cue heard on; -1 when none is.</summary>
+    public long GetQueuedExit()
+    {
+        if (!IsPlaying || !_hasTransition)
+        {
+            return -1;
+        }
+
+        return _transitionExit;
+    }
+
+    /// <summary>The frame a bar of the arrangement (counted from 1) is reached on in the region heard, this pass; -1 when nothing plays or without a tempo.</summary>
+    public long GetFrameOfBar(double bar, long heard)
+    {
+        if (!IsPlaying || !HasGrid)
+        {
+            return -1;
+        }
+
+        Segment segment = SegmentAt(Math.Max(heard, _segments[0].Start));
+        Region region = _regions[segment.Region];
+        double local = bar - 1 - region.Bar;
+        double elapsed = local;
+        if (region.Loops && local >= 0 && local < region.Bars)
+        {
+            double now = Elapsed(segment, Math.Max(heard, segment.Start));
+            double pass = Math.Floor((now / region.Bars) + Epsilon);
+            elapsed = (pass * region.Bars) + local;
+        }
+
+        return FrameOf(segment, elapsed);
+    }
+
     /// <summary>The frames the fill-ins of a start with them play before its frame: the longest of the layers coming in.</summary>
     public long GetFillInFrames()
     {
