@@ -138,10 +138,13 @@ public sealed partial class MainWindowViewModel
         }
     }
 
-    /// <summary>An environment file's held edits reach the game at once; an undo of the dock's file opens the dock on it again.</summary>
+    /// <summary>
+    /// An environment's or a material's held edits reach the game at once, as do their saves and discards; an undo of the dock's file
+    /// opens the dock on it again.
+    /// </summary>
     private void HandleContentChanged(string fullPath)
     {
-        if (!fullPath.EndsWith(".slenv", StringComparison.OrdinalIgnoreCase))
+        if (!IsShownInGame(fullPath))
         {
             return;
         }
@@ -162,6 +165,20 @@ public sealed partial class MainWindowViewModel
         {
             OpenEnvironment(DayDockPath);
         }
+    }
+
+    private static bool IsShownInGame(string fullPath)
+    {
+        string[] extensions = new string[] { ".slenv", ".slmat", ".slmaster" };
+        for (int i = 0; i < extensions.Length; i++)
+        {
+            if (fullPath.EndsWith(extensions[i], StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void ShowEnvironmentFile(string path)

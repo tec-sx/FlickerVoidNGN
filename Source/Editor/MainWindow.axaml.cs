@@ -12,6 +12,7 @@ using Straylight.Editor.Core.Undo;
 using Straylight.Editor.Documents;
 using Straylight.Editor.Environments;
 using Straylight.Editor.Inspector;
+using Straylight.Editor.Materials;
 using Straylight.Editor.Persistence.Projects;
 using Straylight.Editor.Projects;
 using Straylight.Editor.Scenes;
@@ -59,6 +60,7 @@ public sealed partial class MainWindow : Window
 
         List<MenuChoice> choices = [.. viewModel.PaletteChoices];
         int first = choices.FindIndex(choice => choice.Group == "View");
+        choices.Insert(first, new MenuChoice("Materials", () => HandleMaterialsClick(null, new RoutedEventArgs()), "Commands", "Materials"));
         choices.Insert(first, new MenuChoice("Project settings", () => HandleProjectSettingsClick(null, new RoutedEventArgs()), "Commands", "Settings"));
         SearchMenu.ShowPalette(this, choices);
     }
@@ -131,6 +133,7 @@ public sealed partial class MainWindow : Window
             main.AskUnsaved = AskUnsaved;
             main.Viewport.PropertyChanged += HandleViewportChanged;
             main.EnvironmentRequested += ShowEnvironment;
+            main.MaterialRequested += ShowMaterial;
             EnvironmentEditorView dayDock = this.GetControl<EnvironmentEditorView>("DayDock");
             dayDock.CloseRequested += main.CloseDayDock;
         }
@@ -228,6 +231,37 @@ public sealed partial class MainWindow : Window
 
     /// <summary>The project settings' tab.</summary>
     private const string ProjectSettingsKey = "Project settings";
+
+    /// <summary>The material editor's tab: one editor lists every material.</summary>
+    private const string MaterialsKey = "Materials";
+
+    private void HandleMaterialsClick(object? sender, RoutedEventArgs e)
+    {
+        ShowMaterial(null);
+    }
+
+    /// <summary>Shows the material editor in its document tab, opening it once, and selects the material when one is given.</summary>
+    private void ShowMaterial(string? path)
+    {
+        if (DataContext is not MainWindowViewModel main)
+        {
+            return;
+        }
+
+        EditorDocument? open = main.Documents.Find(MaterialsKey);
+        if (open is null)
+        {
+            MaterialEditorViewModel created = main.CreateMaterialEditor();
+            MaterialEditorView view = new() { DataContext = created };
+            open = new EditorDocument(MaterialsKey, "Materials", view, created.Dispose, created.SaveCommand, "Materials");
+        }
+
+        main.Documents.Show(open);
+        if (path is not null && open.Content is MaterialEditorView { DataContext: MaterialEditorViewModel editor })
+        {
+            editor.SelectedMaterial = path;
+        }
+    }
 
     /// <summary>A played game takes the keys: the viewport gets the focus as play starts.</summary>
     private void HandleViewportChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)

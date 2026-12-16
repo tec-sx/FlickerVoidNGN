@@ -26,15 +26,21 @@
 - The strip's Day tab (or a double-click on a `.slenv`) opens the old Day dock under the viewport on the environment the scene's `sceneEnvironment` names: the values of the world's light under Sun, Sky, Fog, Weather and Grade, shown at the cursor's hour over the mood's defaults; editing one writes a key at the quarter hour; the eye shows its curve or colour strip; the clock plays the day on.
 - `EnvironmentCurves` reads and writes the extension's `.slenv` format (`values`, keys with `time`, `value`, `ease`, `in`, `out`) with the old editor's curves (`Core/Curves`). Edits are held unsaved in the content (`EnvironmentDocument`, one undo step each) and reach the game at once (`EditorScene.ShowFile`, laid in the view's memory source, kept through a restart). The hour goes to the world clock (`EditorScene.SetHour`); an environment other than the scene's is shown in its place without changing the file (`EnvironmentOverride`).
 
+## Material editor
+
+- The project menu's Materials (or a double-click on a `.slmat`) opens the old material editor in a document tab: the tree of masters and materials, each under the one it is an instance of; the parent and a row per parameter (the scene shader's from the built `Engine/Rendering/Scene.slparams`, then the master's), greyed while kept from a parent; New and New instance.
+- Files are read as the engine reads them (`MaterialFiles` over the Engine's `MaterialJson`) through `MaterialLibrary`: the project's content, unsaved edits included, then the game's built content. The engine's masters and materials (`Engine/...`) are only read: picking one offers New instance. Edits are held unsaved (`MaterialDocument`, one undo step each) and reach the game at once, as environments do.
+- The preview (`MaterialPreview`) is drawn by the edited game's own renderer: a scene of the editor's (sphere, cube, plane and two lamps, models from `PreviewMeshes`) loaded apart on the last layer and drawn by a view of its own for one still frame (`EditorView.RenderApart`), read back; Day, Night and Indoors set the view's mood and the engine's reflection panoramas. Drag turns the shape, right-drag the light. Nothing is drawn while the game plays.
+
 ## Other parts
 
-- The content drawer is the old asset browser over an editor-side `ContentManager` and the content build's manifest: folders, filter chips, groups of a character and its files, New, Import and Reimport, rename, move, delete. New makes scenes, materials, moods, environments, lenses, flows, music and ambiences.
+- The content drawer is the old asset browser over an editor-side `ContentManager` on the game's built content: a write, move or delete of a game file goes to the source folder the build manifest names, else to the project's `SourceContent` (a game that copies its content, as the courtyard does), never into the engine's folders. It has folders, filter chips, groups of a character and its files, New, Import and Reimport, rename, move, delete. New makes scenes, materials, moods, environments, lenses, flows, music and ambiences.
 - Project settings list the Engine's config variables (`ConfigurationManager`) and save them to the game's settings file.
 - The project's tags (`Tags.sltags`, `ProjectTags`) are counted in every content file under keys that name tags (`ContentTags`), renamed and removed there too.
 
 ## Steps still to come
 
-1. Material editor and flow editor (the Day dock is done; the edit picture shows the scene's day, as `sceneEnvironment` activates while editing).
+1. Flow editor (the Day dock and the material editor are done).
 2. Character and animation tools: the model import popup, New Character, clip and setup editors.
 3. Music editor and the sound preview.
 - The building, foliage, vehicle, prop and creator panels return with their kits.

@@ -52,6 +52,9 @@
                   <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Discard}" /></MenuItem.Icon>
                 </MenuItem>
                 <Separator />
+                <MenuItem Header="Materials" Click="HandleMaterialsClick" ToolTip.Tip="Open the material editor in a tab.">
+                  <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Materials}" /></MenuItem.Icon>
+                </MenuItem>
                 <MenuItem Header="Project settings" Click="HandleProjectSettingsClick"
                           ToolTip.Tip="The graphics settings, kept in the project's Content/Settings.fvsettings.">
                   <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Settings}" /></MenuItem.Icon>

@@ -15,10 +15,30 @@ public sealed class ContentManager : IContentManager
     private readonly ContentBuildManifest? _manifest;
     private readonly ConcurrentDictionary<string, string> _fullPaths = new(StringComparer.Ordinal);
 
+    private readonly string? _source;
+
     public ContentManager(string rootDirectory)
+        : this(rootDirectory, null)
+    {
+    }
+
+    /// <summary>
+    /// Over built content whose game files come from <paramref name="sourceDirectory"/>, where every write, move and delete of a file that
+    /// is not the engine's goes too, as when the build manifest names no folder of the game's, which copies its content as it is.
+    /// </summary>
+    public ContentManager(string rootDirectory, string? sourceDirectory)
     {
         string fullRoot = Path.GetFullPath(rootDirectory);
         RootDirectory = Path.TrimEndingDirectorySeparator(fullRoot);
+        if (sourceDirectory is not null)
+        {
+            string fullSource = Path.GetFullPath(sourceDirectory);
+            _source = Path.TrimEndingDirectorySeparator(fullSource);
+            if (PathComparer.Equals(_source, RootDirectory))
+            {
+                _source = null;
+            }
+        }
 
         _loaded = new Dictionary<string, object>(PathComparer);
         _manifest = ContentBuildManifest.Find(RootDirectory);
@@ -219,30 +239,64 @@ public sealed class ContentManager : IContentManager
         return FindSourcePath(fullPath) ?? fullPath;
     }
 
-    /// <summary>The source file a built file comes from, when the build manifest names a game source folder that holds it.</summary>
+    /// <summary>
+    /// The source file a built file comes from: in the game source folder the build manifest names that holds it, else in the source
+    /// folder given, unless it is the engine's.
+    /// </summary>
     private string? FindSourcePath(string fullPath)
     {
-        if (_manifest is null)
+        if (_manifest is not null)
         {
-            return null;
-        }
-
-        foreach (ContentBuildFolder folder in _manifest.Folders)
-        {
-            if (folder.Engine)
+            foreach (ContentBuildFolder folder in _manifest.Folders)
             {
-                continue;
-            }
+                string relative = Path.GetRelativePath(folder.Output, fullPath);
+                bool outside = Path.IsPathRooted(relative) || relative == ".." || relative.StartsWith(ParentPrefix, StringComparison.Ordinal);
+                if (outside)
+                {
+                    continue;
+                }
 
-            string relative = Path.GetRelativePath(folder.Output, fullPath);
-            bool outside = Path.IsPathRooted(relative) || relative == ".." || relative.StartsWith(ParentPrefix, StringComparison.Ordinal);
-            if (!outside)
-            {
+                if (folder.Engine)
+                {
+                    return null;
+                }
+
                 return Path.Combine(folder.Source, relative);
             }
         }
 
-        return null;
+        if (_source is null)
+        {
+            return null;
+        }
+
+        string inRoot = Path.GetRelativePath(RootDirectory, fullPath);
+        bool outsideRoot = Path.IsPathRooted(inRoot) || inRoot == ".." || inRoot.StartsWith(ParentPrefix, StringComparison.Ordinal);
+        if (outsideRoot || IsEngineFolder(inRoot))
+        {
+            return null;
+        }
+
+        return Path.Combine(_source, inRoot);
+    }
+
+    /// <summary>Whether a path under the content root is in the engine's or an extension's folder, which the game doesn't own.</summary>
+    private static bool IsEngineFolder(string relative)
+    {
+        string[] folders = new string[] { "Engine", "Extensions" };
+        for (int i = 0; i < folders.Length; i++)
+        {
+            string folder = folders[i];
+            if (relative.Length >= folder.Length && relative.StartsWith(folder, StringComparison.OrdinalIgnoreCase))
+            {
+                if (relative.Length == folder.Length || relative[folder.Length] == Path.DirectorySeparatorChar || relative[folder.Length] == '/')
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private static StringComparer CreatePathComparer()

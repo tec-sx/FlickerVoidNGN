@@ -88,7 +88,7 @@ public sealed partial class App : Application
 
     private Window CreateEditor(EditorProject project, string? scene)
     {
-        ContentManager disk = new ContentManager(project.ContentFolder);
+        ContentManager disk = new ContentManager(project.ContentFolder, project.SourceContent);
         UnsavedContent unsaved = new UnsavedContent(disk);
         _content = unsaved;
         GameCode code = GameCode.Load(project.Program);

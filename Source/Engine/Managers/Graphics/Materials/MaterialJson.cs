@@ -11,7 +11,7 @@ namespace Straylight.Engine.Managers.Graphics.Materials;
 /// Reads material, master and shader parameter files with <see cref="JsonDocument"/>: comments and trailing commas allowed, a name the
 /// file kind does not know refused, as the content check refuses it.
 /// </summary>
-internal static class MaterialJson
+public static class MaterialJson
 {
     private static readonly JsonDocumentOptions Options = CreateOptions();
 

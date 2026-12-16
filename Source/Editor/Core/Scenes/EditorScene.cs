@@ -61,6 +61,12 @@ public sealed class EditorScene : IDisposable
         get { return Project.SourceContent; }
     }
 
+    /// <summary>The game's built content, which holds the engine's own files beside the project's.</summary>
+    public string BuiltContent
+    {
+        get { return _code.BuiltContent; }
+    }
+
     /// <summary>The game that shows the scene; <see cref="Reload"/> and <see cref="Restart"/> replace it, so read it each time.</summary>
     public EditorView View
     {

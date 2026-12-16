@@ -188,6 +188,36 @@ public sealed class EditorView : IDisposable
         Game.Engine.Resources.DeliverChanges();
     }
 
+    /// <summary>Gives the game a file of the editor's own, such as a preview's model, before anything reads it; it is never changed after.</summary>
+    public void AddFile(string path, byte[] contents)
+    {
+        if (_edited.Add(path))
+        {
+            _edits.Add(path, contents);
+        }
+    }
+
+    /// <summary>
+    /// Runs one still frame that draws only the view, one of the editor's own on a layer apart such as a preview's, and leaves the edit
+    /// picture as it was; false, with nothing drawn, while the game is played.
+    /// </summary>
+    public bool RenderApart(RenderView view)
+    {
+        if (_playing)
+        {
+            return false;
+        }
+
+        bool shown = _view.Enabled;
+        _view.Enabled = false;
+        view.Enabled = true;
+        Game.Engine.Time.Advance(_step);
+        Game.RunFrame();
+        view.Enabled = false;
+        _view.Enabled = shown;
+        return true;
+    }
+
     /// <summary>Sets the world clock to the hour of its day (day 1 before any), as the Day dock's cursor does; the day's light follows.</summary>
     public void SetHour(float hour)
     {
