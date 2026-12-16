@@ -1,0 +1,173 @@
+using System;
+using System.Runtime.InteropServices;
+
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
+using Avalonia.Threading;
+
+using Straylight.Editor.Shell;
+
+namespace Straylight.Editor.Viewports;
+
+/// <summary>
+/// The viewport: draws the game's picture of the open scene from the editor's camera about 60 times a second and passes the
+/// mouse to the camera: the right button turns it about its point, the middle slides the point, the wheel comes nearer.
+/// </summary>
+public sealed class ViewportControl : Control
+{
+    private const float DegreesPerPixel = 0.3f;
+
+    private readonly DispatcherTimer _timer;
+    private WriteableBitmap? _bitmap;
+    private byte[] _pixels = Array.Empty<byte>();
+    private bool _drawn;
+    private Point _lastPointer;
+    private bool _turning;
+    private bool _sliding;
+    private int _version = -1;
+
+    public ViewportControl()
+    {
+        Focusable = true;
+        ClipToBounds = true;
+        _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(16), DispatcherPriority.Render, Tick);
+    }
+
+    private MainViewModel? Model
+    {
+        get { return DataContext as MainViewModel; }
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _timer.Start();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        _timer.Stop();
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    public override void Render(DrawingContext context)
+    {
+        Rect bounds = new Rect(Bounds.Size);
+        context.FillRectangle(Brushes.Black, bounds);
+        if (_bitmap is not null && _drawn)
+        {
+            Rect source = new Rect(0, 0, _bitmap.PixelSize.Width, _bitmap.PixelSize.Height);
+            context.DrawImage(_bitmap, source, bounds);
+        }
+    }
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        PointerPointProperties properties = e.GetCurrentPoint(this).Properties;
+        _turning = properties.IsRightButtonPressed;
+        _sliding = properties.IsMiddleButtonPressed;
+        _lastPointer = e.GetPosition(this);
+        Focus();
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        PointerPointProperties properties = e.GetCurrentPoint(this).Properties;
+        _turning = properties.IsRightButtonPressed;
+        _sliding = properties.IsMiddleButtonPressed;
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        Point position = e.GetPosition(this);
+        Vector moved = position - _lastPointer;
+        _lastPointer = position;
+        MainViewModel? model = Model;
+        if (model is null)
+        {
+            return;
+        }
+
+        if (_turning)
+        {
+            model.Camera.Orbit((float)(-moved.X * DegreesPerPixel), (float)(moved.Y * DegreesPerPixel));
+        }
+        else if (_sliding && Bounds.Height > 0)
+        {
+            float right = (float)(moved.X / Bounds.Height);
+            float up = (float)(-moved.Y / Bounds.Height);
+            model.Camera.Pan(right, up);
+        }
+    }
+
+    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+    {
+        base.OnPointerWheelChanged(e);
+        MainViewModel? model = Model;
+        if (model is not null)
+        {
+            model.Camera.Zoom((float)e.Delta.Y);
+        }
+    }
+
+    private void Tick(object? sender, EventArgs e)
+    {
+        MainViewModel? model = Model;
+        if (model is null || !IsEffectivelyVisible)
+        {
+            return;
+        }
+
+        double scaling = 1;
+        TopLevel? top = TopLevel.GetTopLevel(this);
+        if (top is not null)
+        {
+            scaling = top.RenderScaling;
+        }
+
+        int width = Math.Max(1, (int)(Bounds.Width * scaling));
+        int height = Math.Max(1, (int)(Bounds.Height * scaling));
+        if (_bitmap is null || _bitmap.PixelSize.Width != width || _bitmap.PixelSize.Height != height)
+        {
+            _bitmap = new WriteableBitmap(new PixelSize(width, height), new Vector(96 * scaling, 96 * scaling), PixelFormat.Rgba8888, AlphaFormat.Opaque);
+            _pixels = new byte[width * height * 4];
+        }
+
+        if (!model.Render(width, height, _pixels))
+        {
+            return;
+        }
+
+        using (ILockedFramebuffer frame = _bitmap.Lock())
+        {
+            int rowBytes = width * 4;
+            for (int y = 0; y < height; y++)
+            {
+                IntPtr row = frame.Address + (y * frame.RowBytes);
+                Marshal.Copy(_pixels, y * rowBytes, row, rowBytes);
+            }
+        }
+
+        _drawn = true;
+        int version = -1;
+        if (model.Document is not null)
+        {
+            version = model.Document.Version;
+        }
+
+        if (version != _version)
+        {
+            _version = version;
+            model.NoteEdit();
+        }
+
+        InvalidateVisual();
+    }
+}

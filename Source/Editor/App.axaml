@@ -1,0 +1,51 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:inspector="using:Straylight.Editor.Inspector"
+             x:Class="Straylight.Editor.App"
+             RequestedThemeVariant="Dark">
+  <!-- One template per kind of field, picked by the field's type: no component needs editor code of its own. -->
+  <Application.DataTemplates>
+    <DataTemplate DataType="inspector:NumberField">
+      <Grid ColumnDefinitions="100,*" Margin="0,1">
+        <TextBlock Classes="label" Text="{Binding Label}" />
+        <TextBox Grid.Column="1" Text="{Binding Value, UpdateSourceTrigger=LostFocus}" />
+      </Grid>
+    </DataTemplate>
+    <DataTemplate DataType="inspector:BoolField">
+      <Grid ColumnDefinitions="100,*" Margin="0,1">
+        <TextBlock Classes="label" Text="{Binding Label}" />
+        <CheckBox Grid.Column="1" IsChecked="{Binding Value}" />
+      </Grid>
+    </DataTemplate>
+    <DataTemplate DataType="inspector:TextField">
+      <Grid ColumnDefinitions="100,*" Margin="0,1">
+        <TextBlock Classes="label" Text="{Binding Label}" />
+        <TextBox Grid.Column="1" Text="{Binding Value, UpdateSourceTrigger=LostFocus}" />
+      </Grid>
+    </DataTemplate>
+    <DataTemplate DataType="inspector:VectorField">
+      <Grid ColumnDefinitions="100,*,*,*,*" ColumnSpacing="3" Margin="0,1">
+        <TextBlock Classes="label" Text="{Binding Label}" />
+        <TextBox Grid.Column="1" Text="{Binding X, UpdateSourceTrigger=LostFocus}" BorderBrush="{StaticResource EditorAxisXBrush}" />
+        <TextBox Grid.Column="2" Text="{Binding Y, UpdateSourceTrigger=LostFocus}" BorderBrush="{StaticResource EditorAxisYBrush}" />
+        <TextBox Grid.Column="3" Text="{Binding Z, UpdateSourceTrigger=LostFocus}" BorderBrush="{StaticResource EditorAxisZBrush}" IsVisible="{Binding HasZ}" />
+        <TextBox Grid.Column="4" Text="{Binding W, UpdateSourceTrigger=LostFocus}" IsVisible="{Binding HasW}" />
+      </Grid>
+    </DataTemplate>
+    <DataTemplate DataType="inspector:JsonField">
+      <Grid ColumnDefinitions="100,*" Margin="0,1">
+        <TextBlock Classes="label" Text="{Binding Label}" />
+        <TextBox Grid.Column="1" Text="{Binding Text, UpdateSourceTrigger=LostFocus}" Classes.invalid="{Binding !IsValid}" FontFamily="monospace" />
+      </Grid>
+    </DataTemplate>
+    <DataTemplate DataType="inspector:GroupField">
+      <StackPanel Margin="0,2,0,0">
+        <TextBlock Classes="label" Text="{Binding Label}" />
+        <ItemsControl ItemsSource="{Binding Children}" Margin="10,0,0,0" />
+      </StackPanel>
+    </DataTemplate>
+  </Application.DataTemplates>
+  <Application.Styles>
+    <StyleInclude Source="/Themes/EditorTheme.axaml" />
+  </Application.Styles>
+</Application>

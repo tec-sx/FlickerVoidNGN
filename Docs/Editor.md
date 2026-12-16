@@ -1,0 +1,24 @@
+# Editor
+
+`Source/Editor` (`Straylight.Editor`) is the editor on the Straylight Framework, an Avalonia program. Its first iteration is the core the kits' editor UI builds on: a project, a scene's outline, an inspector and a viewport. The old editor (`Source/EditorLegacy`) is kept only as a reference for what comes next.
+
+## Projects
+
+- A project is a `.slproject` JSON file: `name`, `game` (the game's C# project), `content` (its source content folder, `Content` by default) and `startScene`. Paths are relative to the file.
+- Opening a project builds the game (`dotnet build -c Debug -p:UseAppHost=false`, off the window's thread), loads its assembly and makes its `GameSetup` (`GameLoader`). The Straylight assemblies the editor holds serve the game; the game's other assemblies and its native libraries are found in its output folder (the native ones are loaded ahead, so packages that open them by name find them).
+- `RecentProjects` keeps the last ten project files in the user's local application data (`Straylight/Editor/RecentProjects.txt`); the editor opens the one named on its command line, else the last one.
+
+## Scenes and the inspector
+
+- `SceneDocument` holds a scene file whole as JSON, so components the editor knows nothing of stay as they are; `SceneEntity` is one entry (id, name, parent, components). Each change raises `Version`; `Save` writes the file into the content folder, two spaces a level.
+- The outline lists the entities under their parents (`OutlineNode`). The inspector shows the chosen entity's name and a card per component, its fields made from the JSON by kind (`FieldReader`): numbers, switches, texts, rows of two to four numbers (`VectorField`, X Y Z in the axes' colours), objects as indented groups, and anything else as JSON text, kept out of the file while it is no JSON. A field writes back into the scene as it is edited.
+
+## Viewport
+
+- `EditorView` makes the game through its setup with no window, sound or input, never playing, and draws through a view of its own (`RenderManager.CreateView`, off screen) from the editor's camera; the main view is left disabled. The open scene is read from a memory file source laid last over the game's, so an edit shows before it is saved: each new version is written there and the scene loaded again.
+- Each frame the picture is copied to a readback buffer and into an Avalonia bitmap (`ViewportControl`, about 60 times a second). This copy is the first iteration's way; sharing the texture with Avalonia's compositor, as the old editor did, comes later.
+- `OrbitCamera`: circles a point as a boom does (yaw, pitch, distance), orthographic by default; the right button turns it, the middle slides the point, the wheel comes nearer, F frames the chosen entity.
+
+## Build and test
+
+- `dotnet run --project Source/Editor -- Samples/Courtyard/Courtyard.slproject` opens the courtyard. Tests: `Tests/Editor` (the viewport's tests draw a box on any GPU, lavapipe too).

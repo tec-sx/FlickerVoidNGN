@@ -1,0 +1,95 @@
+<!-- The editor's theme: lamp-lit browns with one amber accent, never grey; 1 px lines, compact rows. Fluent stays underneath for
+     the controls drawn as they are. Views use these resources and classes, never their own colours. -->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <FluentTheme DensityStyle="Compact">
+    <FluentTheme.Palettes>
+      <ColorPaletteResources x:Key="Dark"
+                             RegionColor="#120D09" Accent="#F5A639" ErrorText="#E0664A"
+                             AltHigh="#0B0705" AltLow="#0B0705" AltMedium="#0B0705" AltMediumHigh="#0B0705" AltMediumLow="#0B0705"
+                             BaseHigh="#EDE5D8" BaseLow="#2A2119" BaseMedium="#8F8372" BaseMediumHigh="#B6AB99" BaseMediumLow="#6B6052"
+                             ChromeAltLow="#B6AB99" ChromeBlackHigh="#0C0A08" ChromeBlackLow="#B6AB99" ChromeBlackMedium="#0B0705"
+                             ChromeBlackMediumLow="#2A2119" ChromeDisabledHigh="#2A2119" ChromeDisabledLow="#6B6052" ChromeGray="#8F8372"
+                             ChromeHigh="#3A2F26" ChromeLow="#17110C" ChromeMedium="#241C14" ChromeMediumLow="#2A2119" ChromeWhite="#EDE5D8"
+                             ListLow="#2A2119" ListMedium="#34291F" />
+    </FluentTheme.Palettes>
+  </FluentTheme>
+
+  <Styles.Resources>
+    <SolidColorBrush x:Key="EditorDeepBrush" Color="#0B0705" />
+    <SolidColorBrush x:Key="EditorFrameBrush" Color="#120D09" />
+    <SolidColorBrush x:Key="EditorPanelBrush" Color="#1D1610" />
+    <SolidColorBrush x:Key="EditorControlBrush" Color="#2A2119" />
+    <SolidColorBrush x:Key="EditorListBrush" Color="#16100B" />
+    <SolidColorBrush x:Key="EditorLineBrush" Color="#3A2F26" />
+    <SolidColorBrush x:Key="EditorTextBrush" Color="#EDE5D8" />
+    <SolidColorBrush x:Key="EditorMutedTextBrush" Color="#B6AB99" />
+    <SolidColorBrush x:Key="EditorHintBrush" Color="#8F8372" />
+    <SolidColorBrush x:Key="EditorAccentBrush" Color="#F5A639" />
+    <SolidColorBrush x:Key="EditorAccentInkBrush" Color="#211201" />
+    <SolidColorBrush x:Key="EditorDeleteBrush" Color="#E0664A" />
+    <SolidColorBrush x:Key="EditorAxisXBrush" Color="#E0664A" />
+    <SolidColorBrush x:Key="EditorAxisYBrush" Color="#A6C33F" />
+    <SolidColorBrush x:Key="EditorAxisZBrush" Color="#5B9BE0" />
+  </Styles.Resources>
+
+  <Style Selector="Window">
+    <Setter Property="Background" Value="{StaticResource EditorFrameBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource EditorTextBrush}" />
+    <Setter Property="FontSize" Value="12" />
+  </Style>
+  <Style Selector="TextBlock.heading">
+    <Setter Property="Foreground" Value="{StaticResource EditorMutedTextBrush}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Margin" Value="8,5" />
+  </Style>
+  <Style Selector="TextBlock.muted">
+    <Setter Property="Foreground" Value="{StaticResource EditorHintBrush}" />
+  </Style>
+  <Style Selector="TextBlock.label">
+    <Setter Property="Foreground" Value="{StaticResource EditorMutedTextBrush}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="Border.panel">
+    <Setter Property="Background" Value="{StaticResource EditorPanelBrush}" />
+  </Style>
+  <Style Selector="Border.card">
+    <Setter Property="Background" Value="{StaticResource EditorListBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource EditorLineBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="Padding" Value="8,4,8,6" />
+  </Style>
+  <Style Selector="Border.bar">
+    <Setter Property="Background" Value="{StaticResource EditorDeepBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource EditorLineBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+  <Style Selector="GridSplitter">
+    <Setter Property="Background" Value="{StaticResource EditorLineBrush}" />
+    <Setter Property="MinWidth" Value="1" />
+  </Style>
+  <Style Selector="Button.quiet">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Padding" Value="8,3" />
+  </Style>
+  <Style Selector="Button.primary">
+    <Setter Property="Background" Value="{StaticResource EditorAccentBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource EditorAccentInkBrush}" />
+    <Setter Property="Padding" Value="10,3" />
+  </Style>
+  <Style Selector="TreeView">
+    <Setter Property="Background" Value="{StaticResource EditorListBrush}" />
+  </Style>
+  <Style Selector="TreeViewItem">
+    <Setter Property="MinHeight" Value="22" />
+    <Setter Property="Padding" Value="2,0" />
+  </Style>
+  <Style Selector="TextBox, NumericUpDown">
+    <Setter Property="MinHeight" Value="22" />
+    <Setter Property="Background" Value="{StaticResource EditorDeepBrush}" />
+  </Style>
+  <Style Selector="TextBox.invalid">
+    <Setter Property="BorderBrush" Value="{StaticResource EditorDeleteBrush}" />
+  </Style>
+</Styles>

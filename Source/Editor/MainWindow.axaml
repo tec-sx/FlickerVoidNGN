@@ -1,0 +1,67 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="using:Straylight.Editor.Shell"
+        xmlns:viewports="using:Straylight.Editor.Viewports"
+        x:Class="Straylight.Editor.MainWindow"
+        x:DataType="shell:MainViewModel"
+        Title="{Binding Title}" Width="1600" Height="900">
+  <Window.KeyBindings>
+    <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}" />
+    <KeyBinding Gesture="F" Command="{Binding FrameCommand}" />
+  </Window.KeyBindings>
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Classes="bar" Padding="6,3">
+      <DockPanel>
+        <StackPanel Orientation="Horizontal" Spacing="4">
+          <Button Classes="quiet" Content="Open project" Click="OpenProject" />
+          <Button Classes="primary" Content="Save" Command="{Binding SaveCommand}" />
+          <TextBlock Text="{Binding ProjectName}" VerticalAlignment="Center" Margin="10,0" FontWeight="SemiBold" />
+        </StackPanel>
+        <TextBlock DockPanel.Dock="Right" Text="{Binding StatusLine}" ToolTip.Tip="{Binding Status}" Classes="muted" MaxLines="1" VerticalAlignment="Center" HorizontalAlignment="Right"
+                   TextTrimming="CharacterEllipsis" Margin="10,0" />
+      </DockPanel>
+    </Border>
+    <Grid ColumnDefinitions="260,1,*,1,340">
+      <Border Classes="panel">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Top" Classes="heading" Text="Scene" />
+          <TreeView ItemsSource="{Binding Outline}" SelectedItem="{Binding Selected}">
+            <TreeView.ItemTemplate>
+              <TreeDataTemplate DataType="shell:OutlineNode" ItemsSource="{Binding Children}">
+                <TextBlock Text="{Binding Name}" />
+              </TreeDataTemplate>
+            </TreeView.ItemTemplate>
+          </TreeView>
+        </DockPanel>
+      </Border>
+      <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
+      <viewports:ViewportControl Grid.Column="2" />
+      <GridSplitter Grid.Column="3" ResizeDirection="Columns" />
+      <Border Grid.Column="4" Classes="panel">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Top" Classes="heading" Text="Inspector" />
+          <Border DockPanel.Dock="Top" Classes="card" IsVisible="{Binding HasSelection}">
+            <Grid ColumnDefinitions="100,*">
+              <TextBlock Classes="label" Text="name" />
+              <TextBox Grid.Column="1" Text="{Binding SelectedName, UpdateSourceTrigger=LostFocus}" />
+            </Grid>
+          </Border>
+          <ScrollViewer>
+            <ItemsControl ItemsSource="{Binding Components}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="shell:ComponentCard">
+                  <Border Classes="card">
+                    <StackPanel>
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{StaticResource EditorAccentBrush}" Margin="0,2,0,4" />
+                      <ItemsControl ItemsSource="{Binding Fields}" />
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Grid>
+  </DockPanel>
+</Window>

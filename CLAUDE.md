@@ -11,6 +11,8 @@ New code goes in four levels. Each one may use only the levels below it.
 3. **Extensions** (`Source/Extensions/<Branch>/<Name>`, `Straylight.Extensions.<Branch>.<Name>`): systems a game switches on by listing them as modules, such as Music, Character, Biped/Quadruped/Volant, Camera, Environment and Debug. Read `Docs/Extensions.md` first.
 4. **Kits**: templates copied into a game and changed there. They are not built yet: discuss and design them with the owner first.
 
+The editor (`Source/Editor`, `Straylight.Editor`) opens a game's `.slproject` through the game's `GameSetup`. Read `Docs/Editor.md` first.
+
 `Source/EngineLegacy`, `Source/EditorLegacy`, their tests and `Docs/Modules` are not built: read them only as a reference for the kits and the editor.
 
 ## Stack

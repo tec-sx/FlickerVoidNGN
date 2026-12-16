@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Source/Editor/Straylight.Editor.csproj" />
+  </ItemGroup>
+  <!-- Builds the Engine's graphics content into Content/Engine/Rendering beside the tests, for the viewport's tests. -->
+  <Import Project="../../Source/Tools/Builder/FlickerVoid.Tools.Builder.targets" />
+</Project>

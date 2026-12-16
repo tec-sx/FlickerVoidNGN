@@ -52,21 +52,13 @@ public static class Program
     public static int Main(string[] args)
     {
         string content = Path.Combine(AppContext.BaseDirectory, "Content");
-        using FolderSource files = new FolderSource(content);
-        MemoryFileSource made = new MemoryFileSource("made", false);
-        Skeleton keeper = KeeperBody.ReadSkeleton(content);
-        float[] reach = CourtyardLooks.Add(keeper, made);
-        KeeperBody.Add(keeper, reach, made);
+        using CourtyardSetup setup = new CourtyardSetup();
+        setup.ShowsDebugPage = HasSwitch(args, "--debug");
         GameOptions defaults = new GameOptions();
-        defaults.Engine.ManualTime = true;
-        defaults.Engine.Workers = 0;
+        setup.Configure(defaults, content);
         defaults.Engine.Log.Outputs = new ILogOutput[] { new ConsoleLogOutput() };
-        defaults.Engine.Resources.Sources = new IFileSource[] { files, made };
-        defaults.TagsFile = "Tags.sltags";
         defaults.StartScene = "Scenes/Courtyard.slscene";
-        defaults.Modules = new GameModule[] { new MusicExtension(), new CameraExtension(), new EnvironmentExtension(), new CharacterExtension(), new DebugExtension(HasSwitch(args, "--debug")), new CourtyardKit() };
         defaults.FrameLimit = 600;
-        defaults.Seed = 1;
         defaults.Engine.Input = true;
         defaults.InputMap = "Input/Courtyard.slinput";
         defaults.Engine.Sound = new SoundOptions();
