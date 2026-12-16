@@ -59,4 +59,19 @@ public sealed class OrbitCameraTests
 
         camera.Target.X.Should().BeApproximately(-1, 1e-4f, "dragging right moves the world right, so the point goes left");
     }
+
+    [Fact]
+    public void CastsThroughThePixelAPointIsSeenAt()
+    {
+        OrbitCamera camera = new OrbitCamera();
+        Vector3 point = new Vector3(2, 1, -3);
+
+        bool seen = camera.TryGetPixel(point, 200, 100, out Vector2 pixel);
+        Straylight.Engine.Services.SLMath.Ray ray = camera.GetRay(pixel, 200, 100);
+
+        seen.Should().BeTrue();
+        Vector3 toPoint = point - ray.Origin;
+        Vector3 across = toPoint - (ray.Direction * Vector3.Dot(toPoint, ray.Direction));
+        across.Length().Should().BeLessThan(1e-3f);
+    }
 }

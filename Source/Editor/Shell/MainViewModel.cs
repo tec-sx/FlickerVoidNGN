@@ -222,6 +222,43 @@ public sealed class MainViewModel : Bindable, IDisposable
         return true;
     }
 
+    /// <summary>Chooses what is under a pixel of the viewport's picture, or nothing.</summary>
+    public void PickAt(System.Numerics.Vector2 pixel)
+    {
+        if (_view is null)
+        {
+            return;
+        }
+
+        string id = _view.Pick(Camera, pixel);
+        Selected = FindNode(_outline, id);
+    }
+
+    private static OutlineNode? FindNode(List<OutlineNode> nodes, string id)
+    {
+        if (id.Length == 0)
+        {
+            return null;
+        }
+
+        for (int index = 0; index < nodes.Count; index++)
+        {
+            OutlineNode node = nodes[index];
+            if (string.Equals(node.Entity.Id, id, StringComparison.Ordinal))
+            {
+                return node;
+            }
+
+            OutlineNode? under = FindNode(node.Children, id);
+            if (under is not null)
+            {
+                return under;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>Tells the window an edit was made through a field.</summary>
     public void NoteEdit()
     {

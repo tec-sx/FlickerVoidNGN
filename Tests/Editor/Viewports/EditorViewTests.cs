@@ -31,16 +31,19 @@ public sealed class EditorViewTests : IDisposable
     public void ShowsAnEditBeforeItIsSaved()
     {
         EditorView view = _builder.Build();
+        SceneDocument empty = _builder.Scene(EditorViewTestsBuilder.BoxAt(40, 0, 0));
+        view.Show(empty);
+        uint background = _builder.Middle(_builder.Render());
         SceneDocument document = _builder.Scene(EditorViewTestsBuilder.BoxAt(0, 0, 0));
         view.Show(document);
-        _builder.Render();
+        _builder.Middle(_builder.Render()).Should().NotBe(background);
 
         document.Entities[0].Entry["transform"]!["position"] = new System.Text.Json.Nodes.JsonArray(40, 0, 0);
         document.MarkChanged();
         view.Show(document);
         byte[] pixels = _builder.Render();
 
-        _builder.Middle(pixels).Should().Be(_builder.Corner(pixels), "the box was moved out of the picture");
+        _builder.Middle(pixels).Should().Be(background, "the box was moved out of the picture");
     }
 
     [Fact]
@@ -67,5 +70,19 @@ public sealed class EditorViewTests : IDisposable
         view.Show(document);
 
         view.Problem.Should().NotBeEmpty();
+    }
+
+    [Fact]
+    public void PicksTheEntitySeenNearestAClick()
+    {
+        EditorView view = _builder.Build();
+        SceneDocument document = _builder.Scene(EditorViewTestsBuilder.BoxAt(0, 0, 0));
+        view.Show(document);
+        _builder.Render();
+        System.Numerics.Vector2 middle = new System.Numerics.Vector2(EditorViewTestsBuilder.Size / 2f, EditorViewTestsBuilder.Size / 2f);
+
+        string picked = view.Pick(_builder.Camera, middle);
+
+        picked.Should().Be("0000000000000001");
     }
 }

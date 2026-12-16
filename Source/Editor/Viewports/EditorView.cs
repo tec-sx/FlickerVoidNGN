@@ -1,15 +1,21 @@
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 
 using Straylight.Engine.Managers.Graphics;
 using Straylight.Engine.Managers.Graphics.Buffers;
 using Straylight.Engine.Managers.Graphics.Commands;
 using Straylight.Engine.Managers.Graphics.Devices;
+using Straylight.Engine.Managers.Graphics.Rendering;
 using Straylight.Engine.Managers.Graphics.Textures;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
+using Straylight.Engine.Services.SLMath;
 using Straylight.Editor.Scenes;
 using Straylight.Framework;
+using Straylight.Framework.Entities;
+using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Presentation.Direction;
 using Straylight.Framework.Presentation.Graphics;
 using Straylight.Framework.Scenes;
 
@@ -24,6 +30,9 @@ public sealed class EditorView : IDisposable
 {
     /// <summary>The main view is left unseen: the editor draws through a view of its own, which it can make anew at any size.</summary>
     private const int UnseenSize = 8;
+
+    /// <summary>How near, in pixels, a click must fall to an entity's place to choose an entity with no body.</summary>
+    public const float PickRadius = 24;
 
     public readonly Game Game;
 
@@ -40,6 +49,7 @@ public sealed class EditorView : IDisposable
     private SceneDocument? _document;
     private int _shownVersion = -1;
     private string _problem = string.Empty;
+    private bool _cut = true;
 
     public EditorView(GameSetup setup, string builtContent, int width, int height, ILogOutput[] log)
     {
@@ -123,6 +133,7 @@ public sealed class EditorView : IDisposable
         }
 
         Game.Engine.Resources.DeliverChanges();
+        _cut = true;
         if (_scene is not null)
         {
             Game.Scenes.Unload(_scene);
@@ -161,6 +172,7 @@ public sealed class EditorView : IDisposable
         _height = height;
         _view = MakeView(graphics, width, height);
         _readback = MakeReadback(out _pitch);
+        _cut = true;
     }
 
     /// <summary>Runs a frame, the world still, and copies the picture from the camera into the pixels: 4 bytes each, red first, row by row.</summary>
@@ -173,7 +185,14 @@ public sealed class EditorView : IDisposable
         }
 
         _view.Camera = camera.ToSetup();
-        _view.Cut = true;
+        _view.Cut = _cut;
+        _cut = false;
+        DirectionManager? direction = Game.Direction;
+        if (direction is not null)
+        {
+            _view.Mood = direction.Mood.Current;
+        }
+
         Game.Engine.Time.Advance(_step);
         Game.RunFrame();
         GpuTexture target = _view.Target!;
@@ -193,6 +212,64 @@ public sealed class EditorView : IDisposable
         }
     }
 
+    /// <summary>
+    /// The id of what is under a pixel of the picture: the body the ray from the camera hits first, else the entity whose place is
+    /// seen nearest the pixel within <see cref="PickRadius"/>, such as a light or a camera; empty for nothing.
+    /// </summary>
+    public string Pick(OrbitCamera camera, Vector2 pixel)
+    {
+        if (_document is null)
+        {
+            return string.Empty;
+        }
+
+        Ray ray = camera.GetRay(pixel, _width, _height);
+        RayHit hit;
+        if (Game.Physics.Raycast(in ray, camera.FarPlane, LayerMask.All, out hit))
+        {
+            EntityId hitId = Game.Names.GetId(hit.Entity);
+            if (!hitId.IsNone)
+            {
+                return hitId.ToString();
+            }
+        }
+
+        string nearest = string.Empty;
+        float best = PickRadius * PickRadius;
+        IReadOnlyList<SceneEntity> entities = _document.Entities;
+        for (int index = 0; index < entities.Count; index++)
+        {
+            string id = entities[index].Id;
+            EntityId parsed;
+            if (!EntityId.TryParse(id, out parsed))
+            {
+                continue;
+            }
+
+            Entity entity = Game.Names.Find(parsed);
+            if (entity.IsNone || !Game.Transforms.Has(entity))
+            {
+                continue;
+            }
+
+            Vector3 position = Game.Transforms.GetWorldPosition(entity);
+            Vector2 seen;
+            if (!camera.TryGetPixel(position, _width, _height, out seen))
+            {
+                continue;
+            }
+
+            float distance = Vector2.DistanceSquared(seen, pixel);
+            if (distance < best)
+            {
+                best = distance;
+                nearest = id;
+            }
+        }
+
+        return nearest;
+    }
+
     public void Dispose()
     {
         RenderView view = _view;
@@ -206,7 +283,18 @@ public sealed class EditorView : IDisposable
     {
         RenderViewDescription description = new RenderViewDescription(width, height, RenderLayers.World);
         description.OffScreen = true;
-        return graphics.CreateView(in description);
+        RenderView view = graphics.CreateView(in description);
+        Renderer main = graphics.MainView.Renderer;
+        view.Renderer.RayTracing = main.RayTracing;
+        view.Renderer.RayReconstruction = main.RayReconstruction;
+        view.Renderer.Upscaling = main.Upscaling;
+        view.Renderer.Probes = main.Probes;
+        view.Renderer.LiveProbes = main.LiveProbes;
+        view.Renderer.LocalLights = main.LocalLights;
+        view.Renderer.GpuLightClusters = main.GpuLightClusters;
+        view.Renderer.DepthFades = main.DepthFades;
+        view.Renderer.Sky = true;
+        return view;
     }
 
     private GpuBuffer MakeReadback(out int pitch)

@@ -2,6 +2,7 @@ using System;
 using System.Numerics;
 
 using Straylight.Engine.Managers.Graphics.Cameras;
+using Straylight.Engine.Services.SLMath;
 using Straylight.Framework.Presentation.Direction;
 
 namespace Straylight.Editor.Viewports;
@@ -85,6 +86,61 @@ public sealed class OrbitCamera
         float fitted = MathF.Max(size * 2, SmallestHeight * 4);
         Height = fitted;
         Distance = MathF.Max(fitted * 2, NearestDistance * 4);
+    }
+
+    /// <summary>The ray through a pixel of a picture of the size, from the near plane, as the game's pointer casts it.</summary>
+    public Ray GetRay(Vector2 pixel, int width, int height)
+    {
+        float across = ((2 * pixel.X) / width) - 1;
+        float upward = 1 - ((2 * pixel.Y) / height);
+        float aspect = (float)width / height;
+        Quaternion rotation = Rotation;
+        Vector3 right = Vector3.Transform(Vector3.UnitX, rotation);
+        Vector3 up = Vector3.Transform(Vector3.UnitY, rotation);
+        Vector3 forward = Vector3.Transform(-Vector3.UnitZ, rotation);
+        Vector3 position = Position;
+        if (Orthographic)
+        {
+            float half = Height * 0.5f;
+            Vector3 side = right * (across * half * aspect);
+            Vector3 lift = up * (upward * half);
+            Vector3 near = forward * NearPlane;
+            return new Ray(position + side + lift + near, forward);
+        }
+
+        float spread = MathF.Tan(FieldOfView * (MathF.PI / 360));
+        Vector3 sideways = right * (across * spread * aspect);
+        Vector3 raised = up * (upward * spread);
+        Vector3 direction = Vector3.Normalize(forward + sideways + raised);
+        return new Ray(position, direction);
+    }
+
+    /// <summary>Where a point is seen in a picture of the size, in pixels from the top left; false for a point behind the camera.</summary>
+    public bool TryGetPixel(Vector3 point, int width, int height, out Vector2 pixel)
+    {
+        pixel = default;
+        Quaternion rotation = Rotation;
+        Vector3 right = Vector3.Transform(Vector3.UnitX, rotation);
+        Vector3 up = Vector3.Transform(Vector3.UnitY, rotation);
+        Vector3 forward = Vector3.Transform(-Vector3.UnitZ, rotation);
+        Vector3 offset = point - Position;
+        float depth = Vector3.Dot(offset, forward);
+        if (depth <= NearPlane)
+        {
+            return false;
+        }
+
+        float aspect = (float)width / height;
+        float halfHeight = Height * 0.5f;
+        if (!Orthographic)
+        {
+            halfHeight = depth * MathF.Tan(FieldOfView * (MathF.PI / 360));
+        }
+
+        float across = Vector3.Dot(offset, right) / (halfHeight * aspect);
+        float upward = Vector3.Dot(offset, up) / halfHeight;
+        pixel = new Vector2((across + 1) * 0.5f * width, (1 - upward) * 0.5f * height);
+        return true;
     }
 
     public CameraSetup ToSetup()

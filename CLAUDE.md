@@ -37,7 +37,7 @@ The editor (`Source/Editor`, `Straylight.Editor`) opens a game's `.slproject` th
 - Work TDD: write the tests first, as the spec. Use xUnit v3, AwesomeAssertions and NSubstitute. Each class under test is built by `<Class>TestsBuilder.cs` beside its tests.
 - Tests mirror the sources under `Tests/`. Graphics tests run on any GPU, including lavapipe in the cloud (set `LP_PERF=no_rast_linear`), and skip when there is none.
 - Build and test with `dotnet build FlickerVoidNGN.slnx` and `dotnet test --solution FlickerVoidNGN.slnx`. Samples: `Samples/FlickerVoid.Samples.slnx` (Straylight; list every project a sample references, or Visual Studio stops on NU1105).
-- `Samples/Courtyard` is the gate sample: a small game on every extension, headless by default, with `--window`, `--sound` and `--debug`.
+- `Samples/Courtyard` is the gate sample: a small game on every extension, headless by default, with `--window`, `--sound`, `--debug` and `--vsync` (off by default, to show the headroom).
 
 ## Work
 

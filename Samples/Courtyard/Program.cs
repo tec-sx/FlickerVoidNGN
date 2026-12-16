@@ -69,6 +69,7 @@ public static class Program
             defaults.Engine.Graphics.Window = new WindowOptions();
             defaults.Engine.Graphics.Window.Title = "Straylight: courtyard";
             defaults.Engine.Graphics.Device.Validation = HasSwitch(args, "--validation");
+            defaults.Engine.Graphics.VSync = HasSwitch(args, "--vsync");
         }
 
         GameOptions options = GameOptions.FromArguments(args, defaults);

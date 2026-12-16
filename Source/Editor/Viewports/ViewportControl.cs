@@ -29,6 +29,8 @@ public sealed class ViewportControl : Control
     private bool _turning;
     private bool _sliding;
     private int _version = -1;
+    private Point? _leftPressedAt;
+    private const double ClickSlop = 4;
 
     public ViewportControl()
     {
@@ -72,12 +74,32 @@ public sealed class ViewportControl : Control
         _turning = properties.IsRightButtonPressed;
         _sliding = properties.IsMiddleButtonPressed;
         _lastPointer = e.GetPosition(this);
+        _leftPressedAt = null;
+        if (properties.IsLeftButtonPressed)
+        {
+            _leftPressedAt = _lastPointer;
+        }
+
         Focus();
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
+        Point released = e.GetPosition(this);
+        MainViewModel? model = Model;
+        if (_leftPressedAt is not null && model is not null && e.InitialPressMouseButton == MouseButton.Left)
+        {
+            Vector moved = released - _leftPressedAt.Value;
+            if (Math.Abs(moved.X) <= ClickSlop && Math.Abs(moved.Y) <= ClickSlop)
+            {
+                double scaling = GetScaling();
+                System.Numerics.Vector2 pixel = new System.Numerics.Vector2((float)(released.X * scaling), (float)(released.Y * scaling));
+                model.PickAt(pixel);
+            }
+        }
+
+        _leftPressedAt = null;
         PointerPointProperties properties = e.GetCurrentPoint(this).Properties;
         _turning = properties.IsRightButtonPressed;
         _sliding = properties.IsMiddleButtonPressed;
@@ -117,6 +139,17 @@ public sealed class ViewportControl : Control
         }
     }
 
+    private double GetScaling()
+    {
+        TopLevel? top = TopLevel.GetTopLevel(this);
+        if (top is null)
+        {
+            return 1;
+        }
+
+        return top.RenderScaling;
+    }
+
     private void Tick(object? sender, EventArgs e)
     {
         MainViewModel? model = Model;
@@ -125,13 +158,7 @@ public sealed class ViewportControl : Control
             return;
         }
 
-        double scaling = 1;
-        TopLevel? top = TopLevel.GetTopLevel(this);
-        if (top is not null)
-        {
-            scaling = top.RenderScaling;
-        }
-
+        double scaling = GetScaling();
         int width = Math.Max(1, (int)(Bounds.Width * scaling));
         int height = Math.Max(1, (int)(Bounds.Height * scaling));
         if (_bitmap is null || _bitmap.PixelSize.Width != width || _bitmap.PixelSize.Height != height)

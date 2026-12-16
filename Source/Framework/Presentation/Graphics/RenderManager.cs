@@ -59,6 +59,7 @@ public sealed class RenderManager : IDisposable
         if (graphics.Swapchain is not null && !main.OffScreen)
         {
             Renderer renderer = graphics.CreateRenderer(graphics.Swapchain.Format);
+            renderer.Sky = true;
             MainView = new RenderView(renderer, null, main.Layer);
         }
         else
