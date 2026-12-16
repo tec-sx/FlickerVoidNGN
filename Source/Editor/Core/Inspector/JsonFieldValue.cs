@@ -1,0 +1,459 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Numerics;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+using Straylight.Editor.Core.Scenes;
+
+using Entity = Straylight.Editor.Game.SceneEntity;
+
+namespace Straylight.Editor.Core.Inspector;
+
+/// <summary>
+/// One value inside a component's JSON on an entity, found by its keys from the component down; its type is read from the value it
+/// holds (a number, a switch, a text, three numbers, a rotation, a list of texts, an object). Writes go through the edited scene as a
+/// copy of the whole component with the value replaced.
+/// </summary>
+public sealed class JsonFieldValue : IEditableValue
+{
+    private readonly EditorScene _scene;
+    private readonly Entity _entity;
+    private readonly string _kind;
+    private readonly string[] _path;
+    private readonly JsonNode? _fallback;
+
+    /// <param name="path">The keys from the component's object to the value; empty for the component itself.</param>
+    /// <param name="fallback">What the value is when the component doesn't hold it, such as a transform's scale of one.</param>
+    public JsonFieldValue(EditorScene scene, Entity entity, string kind, string[] path, JsonNode? fallback)
+    {
+        _scene = scene;
+        _entity = entity;
+        _kind = kind;
+        _path = path;
+        _fallback = fallback;
+        string key = kind;
+        if (path.Length > 0)
+        {
+            key = path[path.Length - 1];
+        }
+
+        Key = key;
+        Label = DisplayNames.FromIdentifier(key);
+        JsonNode? node = Read();
+        Type = GetType(key, node);
+    }
+
+    public string Key { get; }
+
+    public string Label { get; }
+
+    public Type Type { get; }
+
+    public bool CanWrite
+    {
+        get { return Type != typeof(JsonNode); }
+    }
+
+    public bool AcceptsNull
+    {
+        get { return false; }
+    }
+
+    public JsonSerializerOptions? Options
+    {
+        get { return null; }
+    }
+
+    public TAttribute? GetAttribute<TAttribute>()
+        where TAttribute : Attribute
+    {
+        return null;
+    }
+
+    /// <summary>The values this object holds, each a field of its own: those the file has, then those only the defaults have.</summary>
+    public List<JsonFieldValue> GetChildren()
+    {
+        List<JsonFieldValue> children = new List<JsonFieldValue>();
+        JsonObject? held = ReadHeld() as JsonObject;
+        JsonObject? defaults = _fallback as JsonObject;
+        List<string> keys = new List<string>();
+        if (defaults is not null)
+        {
+            foreach (KeyValuePair<string, JsonNode?> property in defaults)
+            {
+                keys.Add(property.Key);
+            }
+        }
+
+        if (held is not null)
+        {
+            foreach (KeyValuePair<string, JsonNode?> property in held)
+            {
+                if (!keys.Contains(property.Key))
+                {
+                    keys.Add(property.Key);
+                }
+            }
+        }
+
+        for (int index = 0; index < keys.Count; index++)
+        {
+            string[] path = new string[_path.Length + 1];
+            Array.Copy(_path, path, _path.Length);
+            path[_path.Length] = keys[index];
+            JsonNode? fallback = null;
+            if (defaults is not null && defaults[keys[index]] is JsonNode found)
+            {
+                fallback = found.DeepClone();
+            }
+
+            children.Add(new JsonFieldValue(_scene, _entity, _kind, path, fallback));
+        }
+
+        return children;
+    }
+
+    public object? Get()
+    {
+        JsonNode? node = Read();
+        if (Type == typeof(float))
+        {
+            return ReadFloat(node);
+        }
+
+        if (Type == typeof(bool))
+        {
+            JsonValue? value = node as JsonValue;
+            bool flag;
+            return value is not null && value.TryGetValue(out flag) && flag;
+        }
+
+        if (Type == typeof(string))
+        {
+            JsonValue? value = node as JsonValue;
+            string? text;
+            if (value is not null && value.TryGetValue(out text))
+            {
+                return text;
+            }
+
+            return string.Empty;
+        }
+
+        if (Type == typeof(Vector3))
+        {
+            JsonArray? array = node as JsonArray;
+            if (array is null)
+            {
+                float uniform = ReadFloat(node);
+                return new Vector3(uniform, uniform, uniform);
+            }
+
+            return new Vector3(ReadFloat(array[0]), ReadFloat(array[1]), ReadFloat(array[2]));
+        }
+
+        if (Type == typeof(Quaternion))
+        {
+            JsonArray? array = node as JsonArray;
+            if (array is null || array.Count < 4)
+            {
+                return Quaternion.Identity;
+            }
+
+            Quaternion rotation = new Quaternion(ReadFloat(array[0]), ReadFloat(array[1]), ReadFloat(array[2]), ReadFloat(array[3]));
+            if (rotation.LengthSquared() < 1e-12f)
+            {
+                return Quaternion.Identity;
+            }
+
+            return Quaternion.Normalize(rotation);
+        }
+
+        if (Type == typeof(string[]))
+        {
+            JsonArray? array = node as JsonArray;
+            List<string> items = new List<string>();
+            if (array is not null)
+            {
+                for (int index = 0; index < array.Count; index++)
+                {
+                    JsonValue? value = array[index] as JsonValue;
+                    string? text;
+                    if (value is not null && value.TryGetValue(out text) && text is not null)
+                    {
+                        items.Add(text);
+                    }
+                }
+            }
+
+            return items.ToArray();
+        }
+
+        return node;
+    }
+
+    public void Set(object? value)
+    {
+        JsonNode? written = ToNode(value);
+        JsonNode? component = _scene.GetComponent(_entity, _kind);
+        if (_path.Length == 0)
+        {
+            _scene.SetComponent(_entity, _kind, written);
+            return;
+        }
+
+        JsonObject root;
+        JsonObject? existing = component as JsonObject;
+        if (existing is null)
+        {
+            root = new JsonObject();
+        }
+        else
+        {
+            root = (JsonObject)existing.DeepClone();
+        }
+
+        JsonObject parent = root;
+        for (int index = 0; index < _path.Length - 1; index++)
+        {
+            JsonObject? next = parent[_path[index]] as JsonObject;
+            if (next is null)
+            {
+                next = new JsonObject();
+                parent[_path[index]] = next;
+            }
+
+            parent = next;
+        }
+
+        parent[_path[_path.Length - 1]] = written;
+        _scene.SetComponent(_entity, _kind, root);
+    }
+
+    public string ToJson(object? value)
+    {
+        JsonNode? node = ToNode(value);
+        if (node is null)
+        {
+            return "null";
+        }
+
+        return node.ToJsonString();
+    }
+
+    private JsonNode? Read()
+    {
+        JsonNode? node = ReadHeld();
+        if (node is null)
+        {
+            return _fallback;
+        }
+
+        return node;
+    }
+
+    /// <summary>The value as the scene file holds it, or null where the file leaves it out.</summary>
+    private JsonNode? ReadHeld()
+    {
+        JsonNode? node = _scene.GetComponent(_entity, _kind);
+        for (int index = 0; index < _path.Length && node is not null; index++)
+        {
+            JsonObject? obj = node as JsonObject;
+            if (obj is null)
+            {
+                return null;
+            }
+
+            node = obj[_path[index]];
+        }
+
+        return node;
+    }
+
+    private JsonNode? ToNode(object? value)
+    {
+        if (value is null)
+        {
+            return null;
+        }
+
+        if (value is float)
+        {
+            return JsonValue.Create(Round((float)value));
+        }
+
+        if (value is double)
+        {
+            return JsonValue.Create((double)value);
+        }
+
+        if (value is int)
+        {
+            return JsonValue.Create((int)value);
+        }
+
+        if (value is bool)
+        {
+            return JsonValue.Create((bool)value);
+        }
+
+        string? text = value as string;
+        if (text is not null)
+        {
+            return JsonValue.Create(text);
+        }
+
+        if (value is Vector3)
+        {
+            Vector3 vector = (Vector3)value;
+            JsonArray array = new JsonArray();
+            array.Add(Round(vector.X));
+            array.Add(Round(vector.Y));
+            array.Add(Round(vector.Z));
+            return array;
+        }
+
+        if (value is Quaternion)
+        {
+            Quaternion rotation = (Quaternion)value;
+            JsonArray array = new JsonArray();
+            array.Add(Round(rotation.X));
+            array.Add(Round(rotation.Y));
+            array.Add(Round(rotation.Z));
+            array.Add(Round(rotation.W));
+            return array;
+        }
+
+        IEnumerable<string>? texts = value as IEnumerable<string>;
+        if (texts is not null)
+        {
+            JsonArray array = new JsonArray();
+            foreach (string item in texts)
+            {
+                array.Add(item);
+            }
+
+            return array;
+        }
+
+        JsonNode? node = value as JsonNode;
+        if (node is not null)
+        {
+            return node.DeepClone();
+        }
+
+        return null;
+    }
+
+    /// <summary>The type a value is edited as, from what it holds and its key.</summary>
+    private static Type GetType(string key, JsonNode? node)
+    {
+        JsonValue? value = node as JsonValue;
+        if (value is not null)
+        {
+            JsonValueKind kind = value.GetValueKind();
+            if (kind == JsonValueKind.Number)
+            {
+                if (string.Equals(key, "scale", StringComparison.Ordinal))
+                {
+                    return typeof(Vector3);
+                }
+
+                return typeof(float);
+            }
+
+            if (kind == JsonValueKind.True || kind == JsonValueKind.False)
+            {
+                return typeof(bool);
+            }
+
+            if (kind == JsonValueKind.String)
+            {
+                return typeof(string);
+            }
+
+            return typeof(JsonNode);
+        }
+
+        JsonArray? array = node as JsonArray;
+        if (array is not null)
+        {
+            if (IsNumbers(array, 3))
+            {
+                return typeof(Vector3);
+            }
+
+            if (IsNumbers(array, 4) && key.Contains("otation", StringComparison.Ordinal))
+            {
+                return typeof(Quaternion);
+            }
+
+            if (IsTexts(array))
+            {
+                return typeof(string[]);
+            }
+
+            return typeof(JsonNode);
+        }
+
+        if (node is JsonObject)
+        {
+            return typeof(JsonObject);
+        }
+
+        return typeof(JsonNode);
+    }
+
+    private static bool IsNumbers(JsonArray array, int count)
+    {
+        if (array.Count != count)
+        {
+            return false;
+        }
+
+        for (int index = 0; index < count; index++)
+        {
+            JsonValue? value = array[index] as JsonValue;
+            if (value is null || value.GetValueKind() != JsonValueKind.Number)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool IsTexts(JsonArray array)
+    {
+        for (int index = 0; index < array.Count; index++)
+        {
+            JsonValue? value = array[index] as JsonValue;
+            if (value is null || value.GetValueKind() != JsonValueKind.String)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static float ReadFloat(JsonNode? node)
+    {
+        JsonValue? value = node as JsonValue;
+        double number;
+        if (value is null || !value.TryGetValue(out number))
+        {
+            return 0;
+        }
+
+        return (float)number;
+    }
+
+    private static double Round(float value)
+    {
+        string text = value.ToString("R", CultureInfo.InvariantCulture);
+        return double.Parse(text, CultureInfo.InvariantCulture);
+    }
+}

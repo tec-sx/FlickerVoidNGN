@@ -1,88 +1,103 @@
-using System;
+using System.Diagnostics;
+using System.Numerics;
 using System.Runtime.InteropServices;
 
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Rendering;
 using Avalonia.Platform;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
-using Straylight.Engine.Managers.Input;
+using Straylight.Editor.Assets;
+using Straylight.Editor.Controls;
+using Straylight.Editor.Core.Cameras;
+using Straylight.Editor.Core.Menus;
+using Straylight.Editor.Core.Undo;
+using Straylight.Editor.Core.Viewports;
+using Straylight.Editor.Game;
+using InputEvent = Straylight.Engine.Managers.Input.InputEvent;
 
-using MouseButton = Avalonia.Input.MouseButton;
-using Straylight.Editor.Shell;
+using AvaloniaPixelFormat = Avalonia.Platform.PixelFormat;
 
 namespace Straylight.Editor.Viewports;
 
 /// <summary>
-/// The viewport: draws the game's picture of the open scene from the editor's camera about 60 times a second and passes the
-/// mouse to the camera by <see cref="CameraGesture"/>, draws the gizmo over the chosen entity and drags its handles; a left click
-/// without Alt picks what is under it. While the game plays, the mouse and the keys are the game's.
+/// The view of a <see cref="ViewportViewModel"/>: shows the game's frames, copied from the GPU each frame, and passes the mouse and
+/// keys over it to the view model's camera; while the game plays they go to the game. A frame is drawn each time Avalonia draws one.
 /// </summary>
-public sealed class ViewportControl : Control
+public sealed partial class ViewportControl : Control, ICustomHitTest
 {
-    private const float DegreesPerPixel = 0.3f;
+    /// <summary>Avalonia reports a wheel notch as a delta of one.</summary>
+    private const float NotchesPerDelta = 1;
+
+    /// <summary>How far the mouse may move, in pixels, for a right-click to open the options menu rather than look round.</summary>
     private const double ClickSlop = 4;
-    private const double HandleThickness = 2.5;
-    private const double ArrowPixels = 7;
 
-    private static readonly IBrush AxisX = new SolidColorBrush(Color.FromRgb(0xE0, 0x66, 0x4A));
-    private static readonly IBrush AxisY = new SolidColorBrush(Color.FromRgb(0xA6, 0xC3, 0x3F));
-    private static readonly IBrush AxisZ = new SolidColorBrush(Color.FromRgb(0x5B, 0x9B, 0xE0));
-    private static readonly IBrush Hovered = new SolidColorBrush(Color.FromRgb(0xF5, 0xA6, 0x39));
-    private static readonly IBrush Middle = new SolidColorBrush(Color.FromRgb(0xED, 0xE5, 0xD8));
-
-    private readonly DispatcherTimer _timer;
+    private readonly Stopwatch _clock = new();
+    private readonly HashSet<ViewportKey> _keys = [];
     private WriteableBitmap? _bitmap;
-    private byte[] _pixels = Array.Empty<byte>();
+    private byte[] _pixels = [];
     private bool _drawn;
-    private Point _lastPointer;
-    private CameraGestureType _gesture;
-    private int _version = -1;
-    private Point? _leftPressedAt;
-    private bool _dragging;
-    private GizmoAxisType _hovered;
+    private bool _running;
+    private bool _updateQueued;
+    private ViewportButtons _buttons;
+    private bool _alt;
+    private Point? _lastPointer;
+    private Point? _rightPressedAt;
+    private Vector2 _mouseDelta;
+    private float _wheel;
 
     public ViewportControl()
     {
         Focusable = true;
         ClipToBounds = true;
-        _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(16), DispatcherPriority.Render, Tick);
+        DragDrop.SetAllowDrop(this, true);
+        AddHandler(DragDrop.DragOverEvent, HandleDragOver);
+        AddHandler(DragDrop.DropEvent, HandleDrop);
     }
 
-    private MainViewModel? Model
+    private ViewportViewModel? ViewModel => DataContext as ViewportViewModel;
+
+    public bool HitTest(Point point)
     {
-        get { return DataContext as MainViewModel; }
+        Rect bounds = new(Bounds.Size);
+        return bounds.Contains(point);
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _timer.Start();
+        Initialize();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        _timer.Stop();
         base.OnDetachedFromVisualTree(e);
+        _running = false;
     }
 
     public override void Render(DrawingContext context)
     {
-        Rect bounds = new Rect(Bounds.Size);
+        Rect bounds = new(Bounds.Size);
         context.FillRectangle(Brushes.Black, bounds);
         if (_bitmap is not null && _drawn)
         {
-            Rect source = new Rect(0, 0, _bitmap.PixelSize.Width, _bitmap.PixelSize.Height);
+            Rect source = new(0, 0, _bitmap.PixelSize.Width, _bitmap.PixelSize.Height);
             context.DrawImage(_bitmap, source, bounds);
         }
+    }
 
-        MainViewModel? model = Model;
-        if (model is not null && model.Gizmo.IsPlaced && !model.IsPlaying)
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == BoundsProperty)
         {
-            DrawGizmo(context, model.Gizmo, 1 / GetScaling());
+            QueueNextFrame();
         }
     }
 
@@ -90,357 +105,440 @@ public sealed class ViewportControl : Control
     {
         base.OnPointerPressed(e);
         Focus();
-        MainViewModel? model = Model;
-        PointerPoint point = e.GetCurrentPoint(this);
-        PointerPointProperties properties = point.Properties;
-        _lastPointer = e.GetPosition(this);
-        _leftPressedAt = null;
-        if (model is not null && model.IsPlaying)
+        e.Pointer.Capture(this);
+        if (ViewModel is { IsPlaying: true } playing)
         {
-            MouseButton pressed = ToButton(properties.PointerUpdateKind);
-            model.Feed(InputEvent.MouseMoved((float)(_lastPointer.X * GetScaling()), (float)(_lastPointer.Y * GetScaling())));
-            model.Feed(InputEvent.ButtonDown(ViewportKeys.ToButton(pressed)));
-            e.Pointer.Capture(this);
+            PointerPoint pressedPoint = e.GetCurrentPoint(this);
+            Vector2 at = ToPixels(pressedPoint.Position);
+            playing.Feed(InputEvent.MouseMoved(at.X, at.Y));
+            MouseButton button = ToButton(pressedPoint.Properties.PointerUpdateKind);
+            playing.Feed(InputEvent.ButtonDown(GameKeys.ToButton(button)));
             e.Handled = true;
             return;
         }
 
-        _gesture = ChooseGesture(e.KeyModifiers, properties);
-        if (properties.IsLeftButtonPressed && _gesture == CameraGestureType.None && model is not null)
+        TrackPointer(e);
+        PointerPoint point = e.GetCurrentPoint(this);
+        bool leftClick = point.Properties.PointerUpdateKind == PointerUpdateKind.LeftButtonPressed;
+        if (point.Properties.PointerUpdateKind == PointerUpdateKind.RightButtonPressed)
         {
-            if (model.BeginGizmo(ToPixel(_lastPointer)))
-            {
-                _dragging = true;
-                e.Pointer.Capture(this);
-                return;
-            }
-
-            _leftPressedAt = _lastPointer;
+            _rightPressedAt = point.Position;
         }
+
+        if (leftClick && !_alt)
+        {
+            ViewportViewModel? viewModel = ViewModel;
+            PixelSize size = GetPixelSize();
+            Vector2 pixel = ToPixels(point.Position);
+            if (e.ClickCount == 2)
+            {
+                viewModel?.DoubleClicked(pixel, size.Width, size.Height, e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+            }
+            else
+            {
+                viewModel?.PointerPressed(pixel, size.Width, size.Height, e.KeyModifiers.HasFlag(KeyModifiers.Shift), e.KeyModifiers.HasFlag(KeyModifiers.Control));
+            }
+        }
+
+        e.Handled = true;
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
-        Point released = e.GetPosition(this);
-        MainViewModel? model = Model;
-        if (model is not null && model.IsPlaying)
+        if (ViewModel is { IsPlaying: true } playing)
         {
-            model.Feed(InputEvent.ButtonUp(ViewportKeys.ToButton(e.InitialPressMouseButton)));
+            playing.Feed(InputEvent.ButtonUp(GameKeys.ToButton(e.InitialPressMouseButton)));
             e.Pointer.Capture(null);
             e.Handled = true;
             return;
         }
 
-        if (_dragging)
+        TrackPointer(e);
+        if (e.InitialPressMouseButton == MouseButton.Left)
         {
-            _dragging = false;
-            e.Pointer.Capture(null);
-            if (model is not null)
-            {
-                model.EndGizmo();
-            }
+            ViewModel?.PointerReleased();
         }
-        else if (_leftPressedAt is not null && model is not null && e.InitialPressMouseButton == MouseButton.Left)
+
+        if (_buttons == ViewportButtons.None)
         {
-            Vector moved = released - _leftPressedAt.Value;
+            e.Pointer.Capture(null);
+        }
+
+        Point released = e.GetPosition(this);
+        if (e.InitialPressMouseButton == MouseButton.Right && _rightPressedAt is { } pressed && !_alt)
+        {
+            Point moved = released - pressed;
             if (Math.Abs(moved.X) <= ClickSlop && Math.Abs(moved.Y) <= ClickSlop)
             {
-                model.PickAt(ToPixel(released));
+                ShowOptions(released);
             }
         }
 
-        _leftPressedAt = null;
-        PointerPointProperties properties = e.GetCurrentPoint(this).Properties;
-        _gesture = ChooseGesture(e.KeyModifiers, properties);
-    }
+        if (e.InitialPressMouseButton == MouseButton.Right)
+        {
+            _rightPressedAt = null;
+        }
 
-    private static CameraGestureType ChooseGesture(KeyModifiers modifiers, PointerPointProperties properties)
-    {
-        bool alt = (modifiers & KeyModifiers.Alt) != 0;
-        return CameraGesture.Choose(alt, properties.IsLeftButtonPressed, properties.IsMiddleButtonPressed, properties.IsRightButtonPressed);
+        e.Handled = true;
     }
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        Point position = e.GetPosition(this);
-        Vector moved = position - _lastPointer;
-        _lastPointer = position;
-        MainViewModel? model = Model;
-        if (model is null)
+        if (ViewModel is { IsPlaying: true } playing)
         {
+            Vector2 at = ToPixels(e.GetPosition(this));
+            playing.Feed(InputEvent.MouseMoved(at.X, at.Y));
             return;
         }
 
-        if (model.IsPlaying)
-        {
-            System.Numerics.Vector2 seen = ToPixel(position);
-            model.Feed(InputEvent.MouseMoved(seen.X, seen.Y));
-            return;
-        }
+        TrackPointer(e);
+        PointerPoint point = e.GetCurrentPoint(this);
+        PixelSize size = GetPixelSize();
+        Vector2 pixel = ToPixels(point.Position);
+        ViewModel?.PointerMoved(pixel, size.Width, size.Height);
+    }
 
-        if (_dragging)
-        {
-            bool snap = (e.KeyModifiers & KeyModifiers.Control) != 0;
-            model.DragGizmo(ToPixel(position), snap);
-            return;
-        }
+    protected override void OnPointerExited(PointerEventArgs e)
+    {
+        base.OnPointerExited(e);
+        ViewModel?.PointerLeft();
+    }
 
-        GizmoAxisType hovered = model.Gizmo.HitTest(ToPixel(position));
-        if (hovered != _hovered)
-        {
-            _hovered = hovered;
-            InvalidateVisual();
-        }
-
-        if (_gesture == CameraGestureType.Orbit)
-        {
-            model.Camera.Orbit((float)(-moved.X * DegreesPerPixel), (float)(moved.Y * DegreesPerPixel));
-        }
-        else if (_gesture == CameraGestureType.Pan && Bounds.Height > 0)
-        {
-            float right = (float)(moved.X / Bounds.Height);
-            float up = (float)(-moved.Y / Bounds.Height);
-            model.Camera.Pan(right, up);
-        }
-        else if (_gesture == CameraGestureType.Zoom)
-        {
-            float notches = CameraGesture.GetZoomNotches((float)moved.X, (float)moved.Y);
-            model.Camera.Zoom(notches);
-        }
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        base.OnPointerCaptureLost(e);
+        _buttons = ViewportButtons.None;
+        _lastPointer = null;
+        ViewModel?.PointerReleased();
     }
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
         base.OnPointerWheelChanged(e);
-        MainViewModel? model = Model;
-        if (model is null)
+        if (ViewModel is { IsPlaying: true } playing)
         {
+            playing.Feed(InputEvent.Scrolled((float)e.Delta.Y));
+            e.Handled = true;
             return;
         }
 
-        if (model.IsPlaying)
-        {
-            model.Feed(InputEvent.Scrolled((float)e.Delta.Y));
-            return;
-        }
-
-        model.Camera.Zoom((float)e.Delta.Y);
+        _wheel += (float)e.Delta.Y * NotchesPerDelta;
+        _alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
+        e.Handled = true;
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        MainViewModel? model = Model;
-        if (model is not null && model.IsPlaying)
+        base.OnKeyDown(e);
+        if (ViewModel is { IsPlaying: true } playing && !IsStopKey(e))
         {
-            model.Feed(InputEvent.KeyDown(ViewportKeys.ToKey(e.PhysicalKey)));
+            playing.Feed(InputEvent.KeyDown(GameKeys.ToKey(e.PhysicalKey)));
             e.Handled = true;
             return;
         }
 
-        base.OnKeyDown(e);
+        _alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
+        if (ViewportKeys.From(e.Key) is { } key)
+        {
+            _keys.Add(key);
+            ViewModel?.KeyPressed(key, _buttons, e.KeyModifiers.HasFlag(KeyModifiers.Control));
+        }
+
+        // Alt alone would otherwise move focus to the window's access keys; Ctrl shortcuts (undo, save) go on to the window.
+        e.Handled = !e.KeyModifiers.HasFlag(KeyModifiers.Control);
     }
 
     protected override void OnKeyUp(KeyEventArgs e)
     {
-        MainViewModel? model = Model;
-        if (model is not null && model.IsPlaying)
+        base.OnKeyUp(e);
+        if (ViewModel is { IsPlaying: true } playing)
         {
-            model.Feed(InputEvent.KeyUp(ViewportKeys.ToKey(e.PhysicalKey)));
+            playing.Feed(InputEvent.KeyUp(GameKeys.ToKey(e.PhysicalKey)));
             e.Handled = true;
             return;
         }
 
-        base.OnKeyUp(e);
+        if (ViewportKeys.From(e.Key) is { } key)
+        {
+            _keys.Remove(key);
+        }
+
+        _alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
+        e.Handled = true;
+    }
+
+    protected override void OnLostFocus(FocusChangedEventArgs e)
+    {
+        base.OnLostFocus(e);
+        _keys.Clear();
+        _alt = false;
     }
 
     protected override void OnTextInput(TextInputEventArgs e)
     {
-        MainViewModel? model = Model;
-        if (model is not null && model.IsPlaying && e.Text is not null)
+        base.OnTextInput(e);
+        if (ViewModel is { IsPlaying: true } playing && e.Text is { } text)
         {
-            for (int index = 0; index < e.Text.Length; index++)
+            for (int index = 0; index < text.Length; index++)
             {
-                model.Feed(InputEvent.TextTyped(e.Text[index]));
+                playing.Feed(InputEvent.TextTyped(text[index]));
             }
 
             e.Handled = true;
-            return;
         }
+    }
 
-        base.OnTextInput(e);
+    /// <summary>Shift+Escape stops a game played in the viewport; every other key goes to the game.</summary>
+    private static bool IsStopKey(KeyEventArgs e)
+    {
+        return e.Key == Key.Escape && e.KeyModifiers.HasFlag(KeyModifiers.Shift);
     }
 
     private static MouseButton ToButton(PointerUpdateKind kind)
     {
-        if (kind == PointerUpdateKind.MiddleButtonPressed)
+        switch (kind)
         {
-            return MouseButton.Middle;
-        }
-
-        if (kind == PointerUpdateKind.RightButtonPressed)
-        {
-            return MouseButton.Right;
-        }
-
-        if (kind == PointerUpdateKind.XButton1Pressed)
-        {
-            return MouseButton.XButton1;
-        }
-
-        if (kind == PointerUpdateKind.XButton2Pressed)
-        {
-            return MouseButton.XButton2;
-        }
-
-        return MouseButton.Left;
-    }
-
-    // A point of the control as a pixel of the picture, which is drawn at the screen's scaling.
-    private System.Numerics.Vector2 ToPixel(Point point)
-    {
-        double scaling = GetScaling();
-        return new System.Numerics.Vector2((float)(point.X * scaling), (float)(point.Y * scaling));
-    }
-
-    private void DrawGizmo(DrawingContext context, TransformGizmo gizmo, double toControl)
-    {
-        Point origin = ToPoint(gizmo.Origin, toControl);
-        GizmoAxisType active = gizmo.DragAxis;
-        if (active == GizmoAxisType.None)
-        {
-            active = _hovered;
-        }
-
-        for (int axis = 1; axis <= 3; axis++)
-        {
-            GizmoAxisType type = (GizmoAxisType)axis;
-            if (!gizmo.IsShown(type))
-            {
-                continue;
-            }
-
-            IBrush brush = GetBrush(type, active);
-            Pen pen = new Pen(brush, HandleThickness);
-            if (gizmo.Mode == GizmoModeType.Rotate)
-            {
-                ReadOnlySpan<System.Numerics.Vector2> ring = gizmo.GetRing(type);
-                for (int index = 0; index + 1 < ring.Length; index++)
-                {
-                    context.DrawLine(pen, ToPoint(ring[index], toControl), ToPoint(ring[index + 1], toControl));
-                }
-
-                continue;
-            }
-
-            Point end = ToPoint(gizmo.GetEnd(type), toControl);
-            context.DrawLine(pen, origin, end);
-            if (gizmo.Mode == GizmoModeType.Scale)
-            {
-                Rect box = new Rect(end.X - ArrowPixels * 0.5, end.Y - ArrowPixels * 0.5, ArrowPixels, ArrowPixels);
-                context.FillRectangle(brush, box);
-            }
-            else
-            {
-                DrawArrowHead(context, brush, origin, end);
-            }
-        }
-
-        if (gizmo.Mode == GizmoModeType.Scale)
-        {
-            IBrush middle = Middle;
-            if (active == GizmoAxisType.All)
-            {
-                middle = Hovered;
-            }
-
-            double size = TransformGizmo.MiddlePixels * toControl * 1.2;
-            context.FillRectangle(middle, new Rect(origin.X - size * 0.5, origin.Y - size * 0.5, size, size));
+            case PointerUpdateKind.MiddleButtonPressed:
+                return MouseButton.Middle;
+            case PointerUpdateKind.RightButtonPressed:
+                return MouseButton.Right;
+            case PointerUpdateKind.XButton1Pressed:
+                return MouseButton.XButton1;
+            case PointerUpdateKind.XButton2Pressed:
+                return MouseButton.XButton2;
+            default:
+                return MouseButton.Left;
         }
     }
 
-    private static void DrawArrowHead(DrawingContext context, IBrush brush, Point from, Point to)
+    private double GetScaling() => TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+
+    /// <summary>A right-click that didn't look round: selects what is under the mouse and offers what to do with it.</summary>
+    private void ShowOptions(Point position)
     {
-        Vector along = to - from;
-        double length = Math.Sqrt((along.X * along.X) + (along.Y * along.Y));
-        if (length <= 0)
+        if (ViewModel is not { } viewModel)
         {
             return;
         }
 
-        Vector unit = along / length;
-        Vector across = new Vector(-unit.Y, unit.X);
-        Point tip = to + (unit * ArrowPixels);
-        Point left = to + (across * (ArrowPixels * 0.5));
-        Point right = to - (across * (ArrowPixels * 0.5));
-        StreamGeometry geometry = new StreamGeometry();
-        using (StreamGeometryContext figure = geometry.Open())
+        PixelSize size = GetPixelSize();
+        Vector2 pixel = ToPixels(position);
+        _keys.Clear();
+        viewModel.SelectAt(pixel, size.Width, size.Height);
+        MenuChoice add = EditorMenus.AddEntry(this);
+        MenuChoice duplicate = new("Duplicate", viewModel.DuplicateSelected, "Entity", "Duplicate", "Ctrl+D");
+        MenuChoice delete = new("Delete", viewModel.DeleteSelected, "Entity", "Delete", "Delete");
+        MenuChoice frame = new("Frame Selected", viewModel.FrameSelected, "View", "Search", "F");
+        List<MenuChoice> choices = [add, frame];
+        if (viewModel.Selection.Selected is not null)
         {
-            figure.BeginFigure(tip, true);
-            figure.LineTo(left);
-            figure.LineTo(right);
-            figure.EndFigure(true);
+            choices.Add(duplicate);
+            choices.Add(delete);
         }
 
-        context.DrawGeometry(brush, null, geometry);
+        AddUndoChoices(choices, viewModel.Scene.History);
+        EditorMenus.ShowOptions(this, choices, MenuGrouping.Separators);
     }
 
-    private static IBrush GetBrush(GizmoAxisType axis, GizmoAxisType active)
+    private static void AddUndoChoices(List<MenuChoice> choices, UndoHistory history)
     {
-        if (axis == active)
+        if (history.UndoName is { } undoName)
         {
-            return Hovered;
+            choices.Add(new MenuChoice($"Undo {undoName}", () => history.Undo(), "Edit", "Undo", "Ctrl+Z"));
         }
 
-        if (axis == GizmoAxisType.X)
+        if (history.RedoName is { } redoName)
         {
-            return AxisX;
+            choices.Add(new MenuChoice($"Redo {redoName}", () => history.Redo(), "Edit", "Redo", "Ctrl+Y"));
         }
-
-        if (axis == GizmoAxisType.Y)
-        {
-            return AxisY;
-        }
-
-        return AxisZ;
     }
 
-    private static Point ToPoint(System.Numerics.Vector2 pixel, double toControl)
+    private void HandleDragOver(object? sender, DragEventArgs e)
     {
-        return new Point(pixel.X * toControl, pixel.Y * toControl);
+        bool placeable = AssetDrag.GetPlaceable(e.DataTransfer) is not null;
+        e.DragEffects = placeable ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
     }
 
-    private double GetScaling()
+    private void HandleDrop(object? sender, DragEventArgs e)
     {
+        string? asset = AssetDrag.GetPlaceable(e.DataTransfer);
+        if (asset is null || ViewModel is not { } viewModel)
+        {
+            return;
+        }
+
+        Point position = e.GetPosition(this);
+        PixelSize size = GetPixelSize();
+        Vector2 pixel = ToPixels(position);
+        viewModel.DropAsset(asset, pixel, size.Width, size.Height);
+        Focus();
+        e.Handled = true;
+    }
+
+    private PixelSize GetPixelSize()
+    {
+        double scaling = GetScaling();
+        return PixelSize.FromSize(Bounds.Size, scaling);
+    }
+
+    private Vector2 ToPixels(Point position)
+    {
+        float scaling = (float)GetScaling();
+        return new Vector2((float)position.X, (float)position.Y) * scaling;
+    }
+
+    private void TrackPointer(PointerEventArgs e)
+    {
+        PointerPoint point = e.GetCurrentPoint(this);
+        PointerPointProperties properties = point.Properties;
+        ViewportButtons buttons = ViewportButtons.None;
+        if (properties.IsLeftButtonPressed)
+        {
+            buttons |= ViewportButtons.Left;
+        }
+
+        if (properties.IsMiddleButtonPressed)
+        {
+            buttons |= ViewportButtons.Middle;
+        }
+
+        if (properties.IsRightButtonPressed)
+        {
+            buttons |= ViewportButtons.Right;
+        }
+
+        _buttons = buttons;
+        _alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
+        if (_lastPointer is { } last)
+        {
+            Point moved = point.Position - last;
+            _mouseDelta += new Vector2((float)moved.X, (float)moved.Y);
+        }
+
+        _lastPointer = point.Position;
+    }
+
+    private void Initialize()
+    {
+        ViewportViewModel? viewModel = ViewModel;
+        if (viewModel is null)
+        {
+            return;
+        }
+
+        _running = true;
+        _clock.Restart();
+        QueueNextFrame();
+    }
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (this.IsAttachedToVisualTree() && !_running)
+        {
+            Initialize();
+        }
+    }
+
+    /// <summary>How often a hidden viewport looks whether it is shown again.</summary>
+    public static readonly TimeSpan HiddenInterval = TimeSpan.FromMilliseconds(200);
+
+    private void QueueNextFrame()
+    {
+        if (!_running || _updateQueued)
+        {
+            return;
+        }
+
         TopLevel? top = TopLevel.GetTopLevel(this);
         if (top is null)
         {
-            return 1;
+            return;
         }
 
-        return top.RenderScaling;
+        _updateQueued = true;
+        top.RequestAnimationFrame(UpdateFrame);
     }
 
-    private void Tick(object? sender, EventArgs e)
+    private void UpdateFrame(TimeSpan time)
     {
-        MainViewModel? model = Model;
-        if (model is null || !IsEffectivelyVisible)
+        _updateQueued = false;
+        if (!_running)
         {
             return;
         }
 
+        // Hidden behind another editor: nothing is drawn, and the loop only looks again now and then.
+        if (!IsEffectivelyVisible || ViewModel is not { } viewModel)
+        {
+            _clock.Restart();
+            DispatcherTimer.RunOnce(QueueNextFrame, HiddenInterval, DispatcherPriority.Background);
+            return;
+        }
+
+        PixelSize size = GetPixelSize();
+        if (size.Width > 0 && size.Height > 0)
+        {
+            float seconds = (float)_clock.Elapsed.TotalSeconds;
+            _clock.Restart();
+            try
+            {
+                MoveCamera(seconds, size.Height);
+                Draw(viewModel, size);
+            }
+            catch (Exception exception) when (exception is InvalidOperationException or IOException or Straylight.Engine.Services.Resources.ResourceException)
+            {
+                viewModel.Status = exception.Message;
+            }
+        }
+
+        QueueNextFrame();
+    }
+
+    /// <summary>Hands the input gathered since the last frame to the view model, with the mouse in pixels.</summary>
+    private void MoveCamera(float seconds, int viewportHeight)
+    {
+        ViewportViewModel? viewModel = ViewModel;
+        if (viewModel is null || viewModel.IsPlaying)
+        {
+            _mouseDelta = Vector2.Zero;
+            _wheel = 0;
+            return;
+        }
+
         double scaling = GetScaling();
-        int width = Math.Max(1, (int)(Bounds.Width * scaling));
-        int height = Math.Max(1, (int)(Bounds.Height * scaling));
+        Vector2 pixels = _mouseDelta * (float)scaling;
+        ViewportInput input = new(_buttons, _alt, _keys, pixels, _wheel);
+        viewModel.Update(input, seconds, viewportHeight);
+        _mouseDelta = Vector2.Zero;
+        _wheel = 0;
+    }
+
+    /// <summary>Runs the game's frame at the viewport's size and copies its picture into the bitmap shown.</summary>
+    private void Draw(ViewportViewModel viewModel, PixelSize size)
+    {
+        EditorView view = viewModel.Scene.View;
+        view.Resize(size.Width, size.Height);
+        viewModel.Scene.ShowChanges();
+        view.Grid.Visible = viewModel.IsGridVisible;
+        view.Grid.CellSize = viewModel.GridSize;
+        view.Grid.MajorCellSize = viewModel.GridSize * 10;
+        viewModel.BuildOverlay(view.Overlay, size.Height);
+        int width = view.Width;
+        int height = view.Height;
         if (_bitmap is null || _bitmap.PixelSize.Width != width || _bitmap.PixelSize.Height != height)
         {
-            _bitmap = new WriteableBitmap(new PixelSize(width, height), new Vector(96 * scaling, 96 * scaling), PixelFormat.Rgba8888, AlphaFormat.Opaque);
+            double scaling = GetScaling();
+            _bitmap = new WriteableBitmap(new PixelSize(width, height), new Avalonia.Vector(96 * scaling, 96 * scaling), AvaloniaPixelFormat.Rgba8888, AlphaFormat.Opaque);
             _pixels = new byte[width * height * 4];
         }
 
-        if (!model.Render(width, height, _pixels))
+        if (!view.Render(viewModel.Camera, _pixels))
         {
+            viewModel.StopPlaying();
             return;
         }
 
@@ -455,18 +553,7 @@ public sealed class ViewportControl : Control
         }
 
         _drawn = true;
-        int version = -1;
-        if (model.Document is not null)
-        {
-            version = model.Document.Version;
-        }
-
-        if (version != _version)
-        {
-            _version = version;
-            model.NoteEdit();
-        }
-
+        viewModel.FrameDrawn();
         InvalidateVisual();
     }
 }

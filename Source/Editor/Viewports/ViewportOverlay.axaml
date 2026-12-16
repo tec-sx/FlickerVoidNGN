@@ -1,0 +1,141 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="using:Straylight.Editor"
+             xmlns:viewports="using:Straylight.Editor.Viewports"
+             xmlns:controls="using:Straylight.Editor.Controls"
+             xmlns:inspector="using:Straylight.Editor.Inspector"
+             xmlns:toasts="using:Straylight.Editor.Core.Toasts"
+             x:Class="Straylight.Editor.Viewports.ViewportOverlay"
+             x:DataType="viewports:ViewportViewModel">
+  <Panel>
+    <Panel.Styles>
+      <Style Selector="Border.areaChip">
+        <Setter Property="Background" Value="{DynamicResource EditorPanelBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource EditorAccentBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="3" />
+        <Setter Property="Padding" Value="7,3" />
+      </Style>
+    </Panel.Styles>
+    <!-- Warnings, under the bars at the top: why something asked for wasn't done and what to do; a click or a few seconds takes one away. -->
+    <ItemsControl x:Name="Toasts" ItemsSource="{Binding Toasts.Items}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="60,52,60,0">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="toasts:ToastViewModel">
+          <Button Classes="toast" Command="{Binding DismissCommand}" HorizontalAlignment="Center" ToolTip.Tip="Click to dismiss">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Warning}" VerticalAlignment="Top" Margin="0,2,0,0" />
+              <TextBlock Text="{Binding Message}" TextWrapping="Wrap" MaxWidth="460" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <viewports:ToolRailView x:Name="Rail" Margin="12,50,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" DataContext="{Binding ToolRail}" />
+    <!-- The bars along the top (rule R30): the tools in hand at the left, the picture at the right; they wrap rather than cover
+         each other as the view narrows. -->
+    <controls:OverlayBars x:Name="TopBars" Margin="12" VerticalAlignment="Top">
+      <!-- The level's tools in hand: select, move, turn and scale, the axes they follow, and the snap of the tool chosen. -->
+      <Border Classes="viewportBar">
+        <StackPanel Orientation="Horizontal">
+          <!-- A creator's object or mesh, and in the mesh the kind of element a click selects. -->
+          <ToggleButton Classes="viewportIcon text flat" IsChecked="{Binding IsLocalSpace}" ToolTip.Tip="The axes the handles follow: the world's, or the selected entity's own.">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Panel>
+                <PathIcon Data="{x:Static shell:LucideIcons.WorldSpace}" IsVisible="{Binding !IsLocalSpace}" />
+                <PathIcon Data="{x:Static shell:LucideIcons.LocalSpace}" IsVisible="{Binding IsLocalSpace}" />
+              </Panel>
+              <Panel>
+                <TextBlock Text="World" IsVisible="{Binding !IsLocalSpace}" VerticalAlignment="Center" />
+                <TextBlock Text="Local" IsVisible="{Binding IsLocalSpace}" VerticalAlignment="Center" />
+              </Panel>
+            </StackPanel>
+          </ToggleButton>
+          <Border Classes="vsep" />
+          <StackPanel Orientation="Horizontal" IsVisible="{Binding ShowsMoveSnap}">
+            <ToggleButton Classes="viewportIcon" IsChecked="{Binding Gizmo.MoveSnap.IsOn}" ToolTip.Tip="Snap moves to the grid">
+              <PathIcon Data="{x:Static shell:LucideIcons.Snap}" />
+            </ToggleButton>
+            <ComboBox Classes="viewportSnap" ItemsSource="{Binding Gizmo.MoveSnap.Steps}" SelectedItem="{Binding Gizmo.MoveSnap.Step}"
+                      ToolTip.Tip="Grid size, in metres">
+              <ComboBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding StringFormat='{}{0} m'}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" IsVisible="{Binding IsRotateMode}">
+            <ToggleButton Classes="viewportIcon" IsChecked="{Binding Gizmo.RotateSnap.IsOn}" ToolTip.Tip="Snap turns to steps">
+              <PathIcon Data="{x:Static shell:LucideIcons.Snap}" />
+            </ToggleButton>
+            <ComboBox Classes="viewportSnap" ItemsSource="{Binding Gizmo.RotateSnap.Steps}" SelectedItem="{Binding Gizmo.RotateSnap.Step}"
+                      ToolTip.Tip="Turn step, in degrees">
+              <ComboBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding StringFormat='{}{0}°'}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" IsVisible="{Binding IsScaleMode}">
+            <ToggleButton Classes="viewportIcon" IsChecked="{Binding Gizmo.ScaleSnap.IsOn}" ToolTip.Tip="Snap scaling to steps of the starting scale">
+              <PathIcon Data="{x:Static shell:LucideIcons.Snap}" />
+            </ToggleButton>
+            <ComboBox Classes="viewportSnap" ItemsSource="{Binding Gizmo.ScaleSnap.Steps}" SelectedItem="{Binding Gizmo.ScaleSnap.Step}"
+                      ToolTip.Tip="Scale step, as a share of the starting scale">
+              <ComboBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding StringFormat='{}{0} x'}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+      <!-- The picture: the hour of the day, what is drawn over the scene, the projection and the game's view. -->
+      <Border Classes="viewportBar" controls:OverlayBars.Side="Right">
+        <StackPanel Orientation="Horizontal">
+          <Button Classes="viewportIcon text" ToolTip.Tip="The hour the viewport is lit at.">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Classes="accent" Data="{x:Static shell:LucideIcons.Sun}" />
+              <TextBlock Text="{Binding HourText}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <!-- The music playing, while it plays: its cue, bar and beat, which opens its arrangement, and the speaker that mutes it. -->
+          <Border Classes="vsep" />
+          <Button Classes="viewportIcon text" ToolTip.Tip="What the viewport draws over the scene.">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{x:Static shell:LucideIcons.Visible}" />
+              <TextBlock Text="Show" VerticalAlignment="Center" />
+              <PathIcon Classes="small faint" Data="{x:Static shell:LucideIcons.Expand}" />
+            </StackPanel>
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedRight">
+                <!-- What the viewport draws, each a checkbox with its size beside it where it has one (the owner's design B). -->
+                <Grid ColumnDefinitions="*,84" RowDefinitions="26,26,26,26" Width="200">
+                  <CheckBox Content="Grid" IsChecked="{Binding ShowGrid, Mode=TwoWay}" VerticalAlignment="Center" />
+                  <inspector:DragNumberBox Grid.Column="1" Margin="16,0,0,0" Value="{Binding GridCentimetres, Mode=TwoWay}" Minimum="10" Maximum="500" Step="10" Axis="cm"
+                                           VerticalAlignment="Center" IsEnabled="{Binding ShowGrid}" />
+                  <CheckBox Grid.Row="1" Grid.ColumnSpan="2" Content="Depth fade" IsChecked="{Binding ShowDepthFade, Mode=TwoWay}"
+                            VerticalAlignment="Center" />
+                </Grid>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+          <ToggleButton Classes="viewportIcon" IsChecked="{Binding IsPerspective}" ToolTip.Tip="Perspective or orthographic view">
+            <PathIcon Data="{x:Static shell:LucideIcons.Perspective}" />
+          </ToggleButton>
+          <Border Classes="vsep" />
+          <ToggleButton Classes="viewportIcon" IsChecked="{Binding IsGameView}"
+                        ToolTip.Tip="Game View (G): hides the grid, sky, icons, selection and gizmo to show the world as the game will.">
+            <PathIcon Data="{x:Static shell:LucideIcons.GameView}" />
+          </ToggleButton>
+        </StackPanel>
+      </Border>
+    </controls:OverlayBars>
+    <viewports:NavigationGizmo x:Name="Gizmo" Width="80" Height="80" Camera="{Binding Camera}" Margin="12,48,12,0" HorizontalAlignment="Right" VerticalAlignment="Top" />
+  </Panel>
+</UserControl>

@@ -1,9 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <ImplicitUsings>disable</ImplicitUsings>
+    <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Avalonia.Headless" />
     <ProjectReference Include="../../Source/Editor/Straylight.Editor.csproj" />
+  </ItemGroup>
+  <!-- The editor's grid, overlay and icon shaders and its icons, built to Content/Editor as beside the editor. -->
+  <ItemGroup>
+    <FlickerVoidContent Include="../../Source/Editor/Core/Shaders" OutputFolder="Editor" />
+    <FlickerVoidContent Include="../../Source/Editor/Core/Icons" OutputFolder="Editor/Icons" />
   </ItemGroup>
   <!-- Builds the Engine's graphics content into Content/Engine/Rendering beside the tests, for the viewport's tests. -->
   <Import Project="../../Source/Tools/Builder/FlickerVoid.Tools.Builder.targets" />

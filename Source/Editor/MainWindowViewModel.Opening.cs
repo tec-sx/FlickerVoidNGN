@@ -1,0 +1,86 @@
+using System.ComponentModel;
+using System.Diagnostics;
+
+using Straylight.Editor.Assets;
+using Straylight.Editor.Core.Scenes;
+
+namespace Straylight.Editor;
+
+public sealed partial class MainWindowViewModel
+{
+    /// <summary>Shows the content file in the asset browser and opens it as a double-click would; a missing file is reported.</summary>
+    public void OpenContentFile(string path)
+    {
+        AssetEntry? asset = Assets.Reveal(path);
+        if (asset is null)
+        {
+            Viewport.Status = path + " is not in the content folder.";
+            return;
+        }
+
+        OpenAsset(asset);
+    }
+
+    /// <summary>Opens a scene in the viewport and code in its program; the other editors come back step by step.</summary>
+    private void OpenAsset(AssetEntry asset)
+    {
+        if (asset.Type == AssetTypes.Scene)
+        {
+            _ = OpenScene(asset.Path);
+            return;
+        }
+
+        if (asset.Type == AssetTypes.Code)
+        {
+            OpenCode(asset);
+            return;
+        }
+
+        Viewport.Status = asset.Type.Name + " files have no editor yet.";
+    }
+
+    private void OpenCode(AssetEntry asset)
+    {
+        string fullPath = Assets.GetFullPath(asset);
+        ProcessStartInfo start = new ProcessStartInfo(fullPath);
+        start.UseShellExecute = true;
+        try
+        {
+            using Process? process = Process.Start(start);
+        }
+        catch (Win32Exception exception)
+        {
+            Viewport.Status = "Can't open " + fullPath + ": " + exception.Message;
+        }
+    }
+
+    /// <summary>Opens a scene in place of the open one, first asking what to do with the open scene's unsaved edits.</summary>
+    private async Task OpenScene(string path)
+    {
+        EditorScene scene = Viewport.Scene;
+        if (scene.IsUnsaved && scene.ScenePath is not null && AskUnsaved is not null)
+        {
+            string[] unsaved = new string[] { scene.ScenePath };
+            UnsavedAssetsChoice? choice = await AskUnsaved(unsaved);
+            if (choice == UnsavedAssetsChoice.Save)
+            {
+                Viewport.Save();
+            }
+            else if (choice != UnsavedAssetsChoice.Discard)
+            {
+                return;
+            }
+        }
+
+        Viewport.StopPlaying();
+        try
+        {
+            Viewport.Scene.Open(path);
+            Viewport.Status = "Opened " + path + ".";
+        }
+        catch (Exception exception) when (exception is InvalidDataException or IOException or System.Text.Json.JsonException or InvalidOperationException)
+        {
+            Viewport.Status = "Can't open " + path + ": " + exception.Message;
+        }
+    }
+}

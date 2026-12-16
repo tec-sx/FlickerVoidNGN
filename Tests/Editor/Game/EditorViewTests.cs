@@ -1,0 +1,148 @@
+using System;
+using System.Numerics;
+using System.Text.Json.Nodes;
+
+using Straylight.Editor.Game;
+
+namespace Straylight.Editor.Tests.Game;
+
+[Collection(Straylight.Editor.Tests.GameCollection.Name)]
+public sealed class EditorViewTests : IDisposable
+{
+    private readonly EditorViewTestsBuilder _builder = new EditorViewTestsBuilder();
+
+    public void Dispose()
+    {
+        _builder.Dispose();
+    }
+
+    [Fact]
+    public void DrawsTheSceneFromTheEditorsCamera()
+    {
+        EditorView view = _builder.Build();
+        _builder.Show(EditorViewTestsBuilder.BoxAt(0, 0, 0));
+
+        byte[] pixels = _builder.Render();
+
+        view.Problem.Should().BeEmpty();
+        _builder.Middle(pixels).Should().NotBe(_builder.Corner(pixels), "the box covers the middle and not the corner");
+    }
+
+    [Fact]
+    public void ShowsAnEditBeforeItIsSaved()
+    {
+        _builder.Build();
+        _builder.Show(EditorViewTestsBuilder.BoxAt(40, 0, 0));
+        uint background = _builder.Middle(_builder.Render());
+        _builder.Show(EditorViewTestsBuilder.BoxAt(0, 0, 0));
+        _builder.Middle(_builder.Render()).Should().NotBe(background);
+
+        _builder.Show(EditorViewTestsBuilder.BoxAt(40, 0, 0));
+        byte[] pixels = _builder.Render();
+
+        _builder.Middle(pixels).Should().Be(background, "the box was moved out of the picture");
+    }
+
+    [Fact]
+    public void MovesAnEntityAtOnceForADrag()
+    {
+        EditorView view = _builder.Build();
+        _builder.Show(EditorViewTestsBuilder.BoxAt(40, 0, 0));
+        uint background = _builder.Middle(_builder.Render());
+        SceneDocument document = EditorViewTestsBuilder.Document(EditorViewTestsBuilder.BoxAt(0, 0, 0));
+        view.Show(document.Path, document.ToText());
+        _builder.Render();
+        SceneEntity box = document.Entities[0];
+
+        box.Entry["transform"]!["position"] = new JsonArray(40.0, 0.0, 0.0);
+        view.ShowLive(box);
+        byte[] pixels = _builder.Render();
+
+        Vector3 position;
+        Quaternion rotation;
+        view.TryGetWorld(EditorViewTestsBuilder.BoxId, out position, out rotation).Should().BeTrue();
+        position.X.Should().Be(40);
+        _builder.Middle(pixels).Should().Be(background, "the box was moved out of the picture");
+    }
+
+    [Fact]
+    public void PlaysTheGameThroughItsOwnPictureAtTheViewsSize()
+    {
+        EditorView view = _builder.Build();
+        _builder.Show(EditorViewTestsBuilder.BoxAt(0, 0, 0));
+        view.Resize(48, 32);
+
+        view.Play();
+        bool ran = _builder.RenderRan();
+
+        ran.Should().BeTrue();
+        view.IsPlaying.Should().BeTrue();
+        view.Game.IsPlaying.Should().BeTrue();
+        view.Game.Graphics!.MainView.Target!.Description.Width.Should().Be(48);
+        view.Game.Graphics.MainView.Enabled.Should().BeTrue();
+    }
+
+    [Fact]
+    public void MakesThePictureAnewAtANewSize()
+    {
+        EditorView view = _builder.Build();
+        _builder.Show(EditorViewTestsBuilder.BoxAt(0, 0, 0));
+
+        view.Resize(48, 32);
+        byte[] pixels = _builder.Render();
+
+        view.Width.Should().Be(48);
+        view.Height.Should().Be(32);
+        _builder.Middle(pixels).Should().NotBe(_builder.Corner(pixels));
+    }
+
+    [Fact]
+    public void TellsOfASceneItCouldNotShow()
+    {
+        EditorView view = _builder.Build();
+
+        _builder.Show("{ \"id\": \"zz\", \"name\": \"Bad\" }");
+
+        view.Problem.Should().NotBeEmpty();
+    }
+
+    [Fact]
+    public void PicksTheMeshUnderAClick()
+    {
+        EditorView view = _builder.Build();
+        SceneDocument document = EditorViewTestsBuilder.Document(EditorViewTestsBuilder.BoxAt(0, 0, 0));
+        view.Show(document.Path, document.ToText());
+        _builder.Render();
+        Vector2 middle = new Vector2(EditorViewTestsBuilder.Size / 2f, EditorViewTestsBuilder.Size / 2f);
+
+        string picked = view.Pick(_builder.Camera, middle, document.Entities);
+
+        picked.Should().Be(EditorViewTestsBuilder.BoxId);
+    }
+
+    [Fact]
+    public void PicksNothingWhereNoEntityIsSeen()
+    {
+        EditorView view = _builder.Build();
+        SceneDocument document = EditorViewTestsBuilder.Document(EditorViewTestsBuilder.BoxOnlyAt(40, 0, 0));
+        view.Show(document.Path, document.ToText());
+        _builder.Render();
+
+        Vector2 middle = new Vector2(EditorViewTestsBuilder.Size / 2f, EditorViewTestsBuilder.Size / 2f);
+
+        string picked = view.Pick(_builder.Camera, middle, document.Entities);
+
+        picked.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void TurnsTheSkyAndLightsOfItsOwnPictureOnAndOff()
+    {
+        EditorView view = _builder.Build();
+
+        view.SetSwitch(ViewSwitchType.LocalLights, false);
+
+        view.GetSwitch(ViewSwitchType.LocalLights).Should().BeFalse();
+        view.Game.Graphics!.MainView.Renderer.LocalLights.Should().BeTrue("the game's own view keeps its settings");
+    }
+}

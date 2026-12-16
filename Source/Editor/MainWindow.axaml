@@ -1,112 +1,275 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:shell="using:Straylight.Editor.Shell"
+        xmlns:shell="using:Straylight.Editor"
+        xmlns:inspector="using:Straylight.Editor.Inspector"
+        xmlns:assets="using:Straylight.Editor.Assets"
         xmlns:viewports="using:Straylight.Editor.Viewports"
+        xmlns:scenes="using:Straylight.Editor.Scenes"
+        xmlns:controls="using:Straylight.Editor.Controls"
+        xmlns:documents="using:Straylight.Editor.Documents"
         x:Class="Straylight.Editor.MainWindow"
-        x:DataType="shell:MainViewModel"
-        Title="{Binding Title}" Width="1600" Height="900">
+        x:DataType="shell:MainWindowViewModel"
+        xmlns:chrome="using:Avalonia.Controls.Chrome"
+        Title="{Binding Title}"
+        Width="1280" Height="720"
+        ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="30">
   <Window.KeyBindings>
-    <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}" />
+    <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveShownCommand}" />
+    <KeyBinding Gesture="Ctrl+Shift+S" Command="{Binding SaveAssetsCommand}" />
+    <KeyBinding Gesture="Ctrl+Space" Command="{Binding ToggleContentCommand}" />
+    <KeyBinding Gesture="F5" Command="{Binding PlayCommand}" />
+    <KeyBinding Gesture="Ctrl+Alt+F11" Command="{Binding CompileCommand}" />
+    <KeyBinding Gesture="Ctrl+D" Command="{Binding Viewport.DuplicateSelectedCommand}" />
   </Window.KeyBindings>
-  <DockPanel>
-    <Border DockPanel.Dock="Top" Classes="bar" Padding="6,3">
-      <DockPanel>
-        <StackPanel Orientation="Horizontal" Spacing="4">
-          <Button Classes="quiet" Content="Open project" Click="OpenProject" />
-          <Button Classes="primary" Content="Save" Command="{Binding SaveCommand}" ToolTip.Tip="Ctrl+S" />
-          <Button Classes="quiet" Content="Undo" Command="{Binding UndoCommand}" ToolTip.Tip="Ctrl+Z" />
-          <Button Classes="quiet" Content="Redo" Command="{Binding RedoCommand}" ToolTip.Tip="Ctrl+Y" />
-          <TextBlock Text="{Binding ProjectName}" VerticalAlignment="Center" Margin="10,0" FontWeight="SemiBold" />
+  <Grid RowDefinitions="30,*,24">
+    <!-- The top bar: the project's menu and the document tabs, the command search in the middle, then what is unsaved, undo,
+         Compile and Play. The empty bar behind them drags the window, whose own buttons are drawn over its right end. -->
+    <Border Classes="topBar">
+      <Grid ColumnDefinitions="*,Auto,*">
+        <Border Grid.ColumnSpan="3" Background="Transparent" chrome:WindowDecorationProperties.ElementRole="TitleBar" />
+        <StackPanel Orientation="Horizontal">
+          <Button Classes="quiet project" ToolTip.Tip="The project: open another, save, the material editor, the settings.">
+            <StackPanel Orientation="Horizontal" Spacing="7">
+              <PathIcon Classes="logo" Data="{x:Static shell:LucideIcons.Logo}" />
+              <TextBlock Text="{Binding ProjectName}" Classes="title" VerticalAlignment="Center" />
+              <PathIcon Classes="small faint" Data="{x:Static shell:LucideIcons.Expand}" />
+            </StackPanel>
+            <Button.Flyout>
+              <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                <MenuItem Header="Open project..." Click="HandleOpenProjectClick" ToolTip.Tip="Open another project; the editor reopens on it.">
+                  <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.FolderOpen}" /></MenuItem.Icon>
+                </MenuItem>
+                <Separator />
+                <MenuItem Header="Save" InputGesture="Ctrl+S" Command="{Binding SaveShownCommand}"
+                          ToolTip.Tip="Save what is shown: the scene, the creation's file in the creator, or the open document.">
+                  <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Save}" /></MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="Save assets" InputGesture="Ctrl+Shift+S" Command="{Binding SaveAssetsCommand}" ToolTip.Tip="Save the edited materials, moods and other assets.">
+                  <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.SaveAssets}" /></MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="Discard asset edits" Command="{Binding DiscardAssetsCommand}" ToolTip.Tip="Forget the unsaved asset edits.">
+                  <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Discard}" /></MenuItem.Icon>
+                </MenuItem>
+                <Separator />
+                <MenuItem Header="Project settings" Click="HandleProjectSettingsClick"
+                          ToolTip.Tip="The graphics settings, kept in the project's Content/Settings.fvsettings.">
+                  <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.Settings}" /></MenuItem.Icon>
+                </MenuItem>
+                <Separator />
+                <MenuItem Header="Open in Visual Studio" Command="{Binding OpenInVisualStudioCommand}" ToolTip.Tip="Opens the project's solution. Needs an open project.">
+                  <MenuItem.Icon><PathIcon Classes="filled" Data="{x:Static shell:LucideIcons.VisualStudio}" /></MenuItem.Icon>
+                </MenuItem>
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
+          <!-- The document tabs (rule R6): the level, then every editor opened in place. -->
+          <Button Classes="docTab" Classes.shown="{Binding Documents.IsLevelShown}" Command="{Binding Documents.ShowLevelCommand}"
+                  ToolTip.Tip="The level's viewport; the open editors stay in their tabs.">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{x:Static shell:LucideIcons.Scene}" />
+              <TextBlock Text="{Binding LevelName}" VerticalAlignment="Center" />
+              <Ellipse Classes="unsavedDot" IsVisible="{Binding IsLevelUnsaved}" ToolTip.Tip="The scene has unsaved edits (Ctrl+S)." />
+            </StackPanel>
+          </Button>
+          <ListBox Classes="docTabs" ItemsSource="{Binding Documents.Documents}" SelectedItem="{Binding Documents.Selected}">
+            <ListBox.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" />
+              </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.ItemTemplate>
+              <DataTemplate DataType="documents:EditorDocument">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <PathIcon Data="{Binding Icon, Converter={x:Static shell:LucideIcons.ByName}}" Foreground="{Binding Icon, Converter={x:Static assets:IconTint.ByName}}" />
+                  <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                  <Button Classes="icon small" Margin="2,0,-4,0" Focusable="False"
+                          Command="{Binding $parent[Window].((shell:MainWindowViewModel)DataContext).Documents.CloseCommand}" CommandParameter="{Binding}"
+                          ToolTip.Tip="Close the tab; unsaved edits stay held until they are saved.">
+                    <PathIcon Data="{x:Static shell:LucideIcons.Close}" />
+                  </Button>
+                </StackPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
         </StackPanel>
-        <TextBlock DockPanel.Dock="Right" Text="{Binding StatusLine}" ToolTip.Tip="{Binding Status}" Classes="muted" MaxLines="1" VerticalAlignment="Center" HorizontalAlignment="Right"
-                   TextTrimming="CharacterEllipsis" Margin="10,0" />
-      </DockPanel>
-    </Border>
-    <Grid ColumnDefinitions="260,1,*,1,340">
-      <Border Classes="panel">
-        <Grid RowDefinitions="*,1,220">
+        <Button Grid.Column="1" Classes="command" Click="HandleCommandClick" Focusable="False" ToolTip.Tip="Search every command and run it (Ctrl+K).">
           <DockPanel>
-            <DockPanel DockPanel.Dock="Top">
-              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" IsEnabled="{Binding IsEditing}">
-                <Button Classes="small" Content="+" Command="{Binding AddCommand}" ToolTip.Tip="Ctrl+Shift+N" />
-                <Button Classes="small" Content="Copy" Command="{Binding DuplicateCommand}" ToolTip.Tip="Ctrl+D" IsEnabled="{Binding HasSelection}" />
-                <Button Classes="small" Content="Delete" Command="{Binding DeleteCommand}" ToolTip.Tip="Delete" IsEnabled="{Binding HasSelection}" />
-              </StackPanel>
-              <TextBlock Classes="heading" Text="Scene" />
-            </DockPanel>
-            <TreeView ItemsSource="{Binding Outline}" SelectedItem="{Binding Selected}">
-              <TreeView.ItemTemplate>
-                <TreeDataTemplate DataType="shell:OutlineNode" ItemsSource="{Binding Children}">
-                  <TextBlock Text="{Binding Name}" />
-                </TreeDataTemplate>
-              </TreeView.ItemTemplate>
-            </TreeView>
+            <PathIcon DockPanel.Dock="Left" Classes="small" Data="{x:Static shell:LucideIcons.Search}" Margin="0,0,8,0" />
+            <Border DockPanel.Dock="Right" Classes="kbd"><TextBlock Text="Ctrl K" /></Border>
+            <TextBlock Text="Search or run a command" VerticalAlignment="Center" />
           </DockPanel>
-          <GridSplitter Grid.Row="1" ResizeDirection="Rows" />
-          <DockPanel Grid.Row="2">
-            <DockPanel DockPanel.Dock="Top">
-              <Button DockPanel.Dock="Right" Classes="small" Content="Refresh" Command="{Binding RefreshContentCommand}" VerticalAlignment="Center" />
-              <TextBlock Classes="heading" Text="Content" />
-            </DockPanel>
-            <TreeView ItemsSource="{Binding Content}" DoubleTapped="OpenContent">
-              <TreeView.ItemTemplate>
-                <TreeDataTemplate DataType="shell:ContentNode" ItemsSource="{Binding Children}">
-                  <TextBlock Text="{Binding Label}" />
-                </TreeDataTemplate>
-              </TreeView.ItemTemplate>
-            </TreeView>
-          </DockPanel>
-        </Grid>
-      </Border>
-      <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
-      <Grid Grid.Column="2">
-        <viewports:ViewportControl x:Name="Viewport" />
-        <Border Classes="overlay" HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="{Binding IsEditing}">
-          <StackPanel Orientation="Horizontal" Spacing="1">
-            <ToggleButton Classes="tool" Content="Select" IsChecked="{Binding IsSelectTool, Mode=OneWay}" Command="{Binding SelectToolCommand}" ToolTip.Tip="Q" />
-            <ToggleButton Classes="tool" Content="Move" IsChecked="{Binding IsMoveTool, Mode=OneWay}" Command="{Binding MoveToolCommand}" ToolTip.Tip="W" />
-            <ToggleButton Classes="tool" Content="Rotate" IsChecked="{Binding IsRotateTool, Mode=OneWay}" Command="{Binding RotateToolCommand}" ToolTip.Tip="E" />
-            <ToggleButton Classes="tool" Content="Scale" IsChecked="{Binding IsScaleTool, Mode=OneWay}" Command="{Binding ScaleToolCommand}" ToolTip.Tip="R" />
+        </Button>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
+          <Button Classes="quiet unsaved" Command="{Binding SaveEverythingCommand}" IsVisible="{Binding HasUnsavedChanges}" ToolTip.Tip="{Binding UnsavedTip}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{x:Static shell:LucideIcons.Unsaved}" />
+              <TextBlock Text="{Binding UnsavedText}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Border Classes="vsep" IsVisible="{Binding HasUnsavedChanges}" />
+          <Button Classes="icon" Command="{Binding UndoCommand}" Focusable="False" ToolTip.Tip="{Binding UndoTip}">
+            <PathIcon Data="{x:Static shell:LucideIcons.Undo}" />
+          </Button>
+          <Button Classes="icon" Command="{Binding RedoCommand}" Focusable="False" ToolTip.Tip="{Binding RedoTip}">
+            <PathIcon Data="{x:Static shell:LucideIcons.Redo}" />
+          </Button>
+          <Border Classes="vsep" />
+          <Button Classes="quiet" Command="{Binding CompileCommand}"
+                  ToolTip.Tip="Compile (Ctrl+Alt+F11): builds the project's code again and reloads it, keeping the scene's unsaved edits. Needs an open project.">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{x:Static shell:LucideIcons.Code}" />
+              <TextBlock Text="Compile" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="primary" Command="{Binding PlayCommand}" Margin="2,0" IsVisible="{Binding !Viewport.IsPlaying}"
+                  ToolTip.Tip="Play (F5): plays the game in the viewport from the scene as it is now, without saving it.">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Classes="solid" Data="{x:Static shell:LucideIcons.Play}" />
+              <TextBlock Text="Play" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="primary" Command="{Binding PlayCommand}" Margin="2,0" IsVisible="{Binding Viewport.IsPlaying}"
+                  ToolTip.Tip="Stop (Shift+Escape): back to editing the scene as it was before Play.">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Classes="solid" Data="{x:Static shell:LucideIcons.Stop}" />
+              <TextBlock Text="Stop" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="icon" Click="HandleProjectSettingsClick" Margin="2,0,6,0"
+                  ToolTip.Tip="Project Settings: the graphics settings, kept in the project's Content/Settings.fvsettings.">
+            <PathIcon Data="{x:Static shell:LucideIcons.Settings}" />
+          </Button>
+          <!-- Room for the window's own three buttons, drawn over the bar's end. -->
+          <Border Width="132" IsVisible="{Binding $parent[Window].IsExtendedIntoWindowDecorations}" IsHitTestVisible="False" />
+        </StackPanel>
+      </Grid>
+    </Border>
+    <!-- The bottom strip: the docks' tabs, the last message, then the selection. -->
+    <Border Grid.Row="2" Classes="strip">
+      <DockPanel>
+        <ToggleButton DockPanel.Dock="Left" Classes="stripTab" IsChecked="{Binding IsContentOpen}"
+                      ToolTip.Tip="Open or close the content drawer (Ctrl+Space): the files of the project.">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{x:Static shell:LucideIcons.Folder}" />
+            <TextBlock Text="Content" />
+            <Border Classes="kbd"><TextBlock Text="Ctrl Space" /></Border>
+          </StackPanel>
+        </ToggleButton>
+        <Border DockPanel.Dock="Right" Classes="stripCell">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Select}" />
+            <TextBlock Text="{Binding Viewport.SelectionText}" />
           </StackPanel>
         </Border>
-        <Border Classes="overlay" HorizontalAlignment="Center" VerticalAlignment="Top">
-          <Button Classes="tool" Content="{Binding PlayLabel}" Command="{Binding PlayCommand}" ToolTip.Tip="Ctrl+P; Escape in the game may end it" />
+        <Border DockPanel.Dock="Right" Classes="stripCell" IsVisible="{Binding Assets.Build.HasLine}" ToolTip.Tip="{Binding Assets.Build.Details}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Model}" />
+            <TextBlock Text="{Binding Assets.Build.Line}" Classes.failed="{Binding Assets.Build.HasFailed}" />
+          </StackPanel>
         </Border>
+        <TextBlock Text="{Binding Viewport.Status}" Classes="muted" TextTrimming="CharacterEllipsis" Margin="12,0"
+                   ToolTip.Tip="Shift+A over the viewport adds an entity at the camera's pivot. Alt+left drag orbits, Alt+middle drag pans, Alt+right drag or the wheel zooms; hold the right button to look round and fly with WASD, Q and E." />
+      </DockPanel>
+    </Border>
+    <!-- The viewport over the docks, and the side column beside them: the context panel over the outliner, or under it once
+         swapped. Every edge between them drags. -->
+    <Grid Grid.Row="1">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" MinWidth="320" />
+        <ColumnDefinition Width="1" />
+        <ColumnDefinition Width="{Binding SideWidth, Mode=TwoWay}" MinWidth="240" MaxWidth="900" />
+      </Grid.ColumnDefinitions>
+      <Grid RowDefinitions="*,Auto,Auto,Auto,Auto">
+        <Panel>
+        <ContentControl Content="{Binding Documents.Selected.Content}" IsVisible="{Binding !Documents.IsLevelShown}" />
+        <Border Classes="well viewport" IsVisible="{Binding Documents.IsLevelShown}">
+        <Panel>
+          <viewports:ViewportControl x:Name="Viewport" DataContext="{Binding Viewport}"
+                                     controls:EditorMenus.AddChoices="{Binding $parent[Window].((shell:MainWindowViewModel)DataContext).AddChoices}" />
+          <viewports:ViewportOverlay DataContext="{Binding Viewport}" IsVisible="{Binding !IsPlaying}" />
+        </Panel>
+        </Border>
+        </Panel>
+        <Panel Grid.Row="4" IsVisible="{Binding IsContentOpen}">
+          <assets:AssetBrowserView x:Name="ContentDrawer" DataContext="{Binding Assets}" Height="{Binding $parent[Window].((shell:MainWindowViewModel)DataContext).ContentHeight}" />
+          <controls:HeightGrip Value="{Binding ContentHeight}"><Border /></controls:HeightGrip>
+        </Panel>
       </Grid>
-      <GridSplitter Grid.Column="3" ResizeDirection="Columns" />
-      <Border Grid.Column="4" Classes="panel">
-        <DockPanel>
-          <TextBlock DockPanel.Dock="Top" Classes="heading" Text="Inspector" />
-          <Border DockPanel.Dock="Top" Classes="card" IsVisible="{Binding HasSelection}">
-            <Grid ColumnDefinitions="100,*" RowDefinitions="Auto,4,Auto">
-              <TextBlock Classes="label" Text="name" />
-              <TextBox Grid.Column="1" Text="{Binding SelectedName, UpdateSourceTrigger=LostFocus}" />
-              <TextBlock Grid.Row="2" Classes="label" Text="parent" />
-              <ComboBox Grid.Row="2" Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding Parents}" SelectedItem="{Binding SelectedParent}">
-                <ComboBox.ItemTemplate>
-                  <DataTemplate DataType="shell:ParentChoice">
-                    <TextBlock Text="{Binding Label}" />
-                  </DataTemplate>
-                </ComboBox.ItemTemplate>
-              </ComboBox>
-            </Grid>
-          </Border>
-          <ScrollViewer>
-            <ItemsControl ItemsSource="{Binding Components}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate DataType="shell:ComponentCard">
-                  <Border Classes="card">
+      <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
+      <ContentControl Grid.Column="2" Content="{Binding Documents.Selected.Side}" IsVisible="{Binding Documents.HasSide}"
+                      Background="{DynamicResource EditorPanelBrush}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+      <Grid Grid.Column="2" RowDefinitions="*,1,*" Background="{DynamicResource EditorPanelBrush}" IsVisible="{Binding !Documents.HasSide}">
+        <!-- The context panel holds only what is selected or open, the newest in front; empty, it says how to fill it. -->
+        <Panel Grid.Row="{Binding ContextRow}">
+          <TextBlock Classes="hint" IsVisible="{Binding !HasContext}" TextWrapping="Wrap" Margin="12" VerticalAlignment="Top"
+                     Text="Select an entity to edit it here." />
+          <TabControl x:Name="SidePanel" SelectedIndex="{Binding SideTab}" IsVisible="{Binding HasContext}">
+            <TabItem IsVisible="{Binding ShowsInspector}">
+              <TabItem.Header>
+                <StackPanel Classes="tabHeader">
+                  <PathIcon Data="{x:Static shell:LucideIcons.Inspector}" />
+                  <TextBlock Text="Inspector" />
+                </StackPanel>
+              </TabItem.Header>
+              <inspector:InspectorView DataContext="{Binding Inspector}" />
+            </TabItem>
+          </TabControl>
+        </Panel>
+        <GridSplitter Grid.Row="1" ResizeDirection="Rows" />
+        <!-- The outliner: the scene's entities and the selection's whole tree, or the creation's parts in the creator, and the view's
+             mood. Its corner button swaps it with the context panel. -->
+        <Panel Grid.Row="{Binding OutlinerRow}">
+          <TabControl x:Name="Outliner" SelectedIndex="{Binding OutlinerTab}">
+            <TabItem>
+              <TabItem.Header>
+                <StackPanel Classes="tabHeader">
+                  <PathIcon Data="{x:Static shell:LucideIcons.Scene}" />
+                  <TextBlock Text="Scene" />
+                </StackPanel>
+              </TabItem.Header>
+              <scenes:SceneTreeView x:Name="SceneTree" DataContext="{Binding SceneTree}"
+                                    controls:EditorMenus.AddChoices="{Binding $parent[Window].((shell:MainWindowViewModel)DataContext).AddChoices}" />
+            </TabItem>
+            <TabItem>
+              <TabItem.Header>
+                <StackPanel Classes="tabHeader">
+                  <PathIcon Data="{x:Static shell:LucideIcons.Network}" />
+                  <TextBlock Text="Entity" ToolTip.Tip="{Binding EntityTree.Title, StringFormat='The whole tree of {0}'}" />
+                </StackPanel>
+              </TabItem.Header>
+              <scenes:EntityTreeView x:Name="EntityTree" DataContext="{Binding EntityTree}" />
+            </TabItem>
+            <TabItem>
+              <TabItem.Header>
+                <StackPanel Classes="tabHeader">
+                  <PathIcon Data="{x:Static shell:LucideIcons.Visible}" />
+                  <TextBlock Text="View" />
+                </StackPanel>
+              </TabItem.Header>
+              <DockPanel>
+                <Border DockPanel.Dock="Top" Classes="entityHeader">
+                  <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                    <Border Classes="iconTile"><PathIcon Data="{x:Static shell:LucideIcons.Mood}" /></Border>
+                    <TextBlock Grid.Column="1" Text="{Binding MoodHeading}" Classes="title" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="What the viewport draws; the game's own views keep everything." />
+                  </Grid>
+                </Border>
+                <ScrollViewer>
+                  <controls:PanelCard Header="View" Icon="{x:Static shell:LucideIcons.Visible}">
                     <StackPanel>
-                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{StaticResource EditorAccentBrush}" Margin="0,2,0,4" />
-                      <ItemsControl ItemsSource="{Binding Fields}" />
+                      <ItemsControl ItemsSource="{Binding ViewSettings.Fields}" ItemTemplate="{StaticResource FieldRow}" />
                     </StackPanel>
-                  </Border>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </ScrollViewer>
-        </DockPanel>
-      </Border>
+                  </controls:PanelCard>
+                </ScrollViewer>
+              </DockPanel>
+            </TabItem>
+          </TabControl>
+          <Button Classes="icon" Command="{Binding SwapPanelsCommand}" Focusable="False" HorizontalAlignment="Right" VerticalAlignment="Top"
+                  Margin="2" ToolTip.Tip="Swap the outliner and the context panel.">
+            <PathIcon Data="{x:Static shell:LucideIcons.Swap}" />
+          </Button>
+        </Panel>
+      </Grid>
     </Grid>
-  </DockPanel>
+  </Grid>
 </Window>

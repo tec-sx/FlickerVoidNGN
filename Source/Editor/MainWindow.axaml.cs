@@ -1,156 +1,235 @@
-using System;
-using System.Collections.Generic;
-
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
-using Avalonia.Platform.Storage;
 
+using Straylight.Editor.Controls;
+using Straylight.Editor.Core.Menus;
+using Straylight.Editor.Core.Settings;
+using Straylight.Editor.Core.Undo;
+using Straylight.Editor.Documents;
+using Straylight.Editor.Inspector;
+using Straylight.Editor.Persistence.Projects;
 using Straylight.Editor.Projects;
-using Straylight.Editor.Shell;
+using Straylight.Editor.Scenes;
+using Straylight.Editor.Settings;
+using Straylight.Editor.Viewports;
 
 namespace Straylight.Editor;
 
-/// <summary>
-/// The editor's window: the bar, the scene's outline and the content, the viewport and the inspector. Its keys work while no text is
-/// typed and no game plays: Q W E R choose the tool, F frames, Delete, Ctrl+D copies, Ctrl+Shift+N adds, Ctrl+Z and Ctrl+Y undo
-/// and redo, Ctrl+P plays and stops.
-/// </summary>
+/// <summary>The editor's main window: the top bar, the scene view, the content drawer, the inspector over the outliner and the bottom strip.</summary>
 public sealed partial class MainWindow : Window
 {
-    public MainWindow()
-    {
-        AvaloniaXamlLoader.Load(this);
-        AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
-    }
+    private bool _closingDecided;
 
-    private MainViewModel? Model
-    {
-        get { return DataContext as MainViewModel; }
-    }
+    /// <summary>The project the editor reopens on once this window has closed, chosen with Open Project.</summary>
+    private string? _reopenProject;
 
-    private void OnKey(object? sender, KeyEventArgs e)
+    /// <summary>Ctrl+K opens the command palette in the middle of the window.</summary>
+    private void HandlePaletteKeyDown(object? sender, KeyEventArgs e)
     {
-        MainViewModel? model = Model;
-        if (model is null)
+        bool stop = e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.Shift;
+        if (stop && DataContext is MainWindowViewModel playing && playing.Viewport.IsPlaying)
         {
-            return;
-        }
-
-        bool control = (e.KeyModifiers & KeyModifiers.Control) != 0;
-        bool shift = (e.KeyModifiers & KeyModifiers.Shift) != 0;
-        if (control && e.Key == Key.P)
-        {
-            model.PlayCommand.Execute(null);
+            playing.Viewport.StopPlaying();
             e.Handled = true;
             return;
         }
 
-        if (model.IsPlaying || FocusManager is null || FocusManager.GetFocusedElement() is TextBox)
+        if (e.Key == Key.K && e.KeyModifiers == KeyModifiers.Control)
         {
-            return;
+            ShowPalette();
+            e.Handled = true;
         }
-
-        bool handled = true;
-        if (control && e.Key == Key.Z && !shift)
-        {
-            model.UndoCommand.Execute(null);
-        }
-        else if (control && (e.Key == Key.Y || (e.Key == Key.Z && shift)))
-        {
-            model.RedoCommand.Execute(null);
-        }
-        else if (control && e.Key == Key.D)
-        {
-            model.DuplicateCommand.Execute(null);
-        }
-        else if (control && shift && e.Key == Key.N)
-        {
-            model.AddCommand.Execute(null);
-        }
-        else if (control || (e.KeyModifiers & KeyModifiers.Alt) != 0)
-        {
-            handled = false;
-        }
-        else if (e.Key == Key.Delete)
-        {
-            model.DeleteCommand.Execute(null);
-        }
-        else if (e.Key == Key.F)
-        {
-            model.FrameCommand.Execute(null);
-        }
-        else if (e.Key == Key.Q)
-        {
-            model.SelectToolCommand.Execute(null);
-        }
-        else if (e.Key == Key.W)
-        {
-            model.MoveToolCommand.Execute(null);
-        }
-        else if (e.Key == Key.E)
-        {
-            model.RotateToolCommand.Execute(null);
-        }
-        else if (e.Key == Key.R)
-        {
-            model.ScaleToolCommand.Execute(null);
-        }
-        else
-        {
-            handled = false;
-        }
-
-        e.Handled = handled;
     }
 
-    private void OpenContent(object? sender, TappedEventArgs e)
+    /// <summary>The top bar's search box opens the command palette, as Ctrl+K does.</summary>
+    private void HandleCommandClick(object? sender, RoutedEventArgs e) => ShowPalette();
+
+    /// <summary>Opens the command palette under the top bar: the view model's choices and the tabs only the window opens.</summary>
+    private void ShowPalette()
     {
-        TreeView? tree = sender as TreeView;
-        MainViewModel? model = Model;
-        if (tree is null || model is null)
+        if (DataContext is not MainWindowViewModel viewModel)
         {
             return;
         }
 
-        ContentNode? node = tree.SelectedItem as ContentNode;
-        if (node is not null)
+        List<MenuChoice> choices = [.. viewModel.PaletteChoices];
+        int first = choices.FindIndex(choice => choice.Group == "View");
+        choices.Insert(first, new MenuChoice("Project settings", () => HandleProjectSettingsClick(null, new RoutedEventArgs()), "Commands", "Settings"));
+        SearchMenu.ShowPalette(this, choices);
+    }
+
+    public MainWindow()
+    {
+        AvaloniaXamlLoader.Load(this);
+        this.GetControl<SceneTreeView>("SceneTree").DeleteRequested += HandleOutlineDelete;
+        this.GetControl<EntityTreeView>("EntityTree").DeleteRequested += HandleOutlineDelete;
+        UndoShortcuts.Attach(this, FindHistory);
+        AddHandler(KeyDownEvent, HandlePaletteKeyDown, RoutingStrategies.Tunnel);
+#if DEBUG
+        RedrawDiagnostics.Attach(this);
+#endif
+    }
+
+    /// <summary>The history the top bar's undo and redo work on.</summary>
+    private UndoHistory? FindHistory()
+    {
+        if (DataContext is not MainWindowViewModel main)
         {
-            model.OpenContent(node);
+            return null;
+        }
+
+        return main.GetHistory();
+    }
+
+    private void HandleOutlineDelete()
+    {
+        if (DataContext is MainWindowViewModel main)
+        {
+            main.Viewport.DeleteSelected();
         }
     }
 
+    /// <summary>Asks whether to save or discard the unsaved scene and assets before closing, and keeps the window open on cancel.</summary>
+    protected override async void OnClosing(WindowClosingEventArgs e)
+    {
+        base.OnClosing(e);
+        if (_closingDecided || DataContext is not MainWindowViewModel main || !main.HasUnsavedChanges)
+        {
+            return;
+        }
+
+        e.Cancel = true;
+        UnsavedAssetsChoice? choice = await AskUnsaved(main.UnsavedPaths);
+        switch (choice)
+        {
+            case UnsavedAssetsChoice.Save:
+                main.SaveAll();
+                break;
+            case UnsavedAssetsChoice.Discard:
+                main.DiscardAssets();
+                break;
+            default:
+                _reopenProject = null;
+                return;
+        }
+
+        _closingDecided = true;
+        Close();
+    }
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (DataContext is MainWindowViewModel main)
+        {
+            AddHandler(AssetPickerView.OpenRequestedEvent, HandleOpenAsset);
+            main.AskUnsaved = AskUnsaved;
+            main.Viewport.PropertyChanged += HandleViewportChanged;
+        }
+    }
+
+    /// <summary>Starts the editor again on the project chosen with Open Project, as Unreal does, since a run loads one game's code.</summary>
     protected override void OnClosed(EventArgs e)
     {
-        MainViewModel? model = DataContext as MainViewModel;
-        if (model is not null)
+        base.OnClosed(e);
+        if (DataContext is MainWindowViewModel main)
         {
-            model.Dispose();
+            EditorDocument[] open = [.. main.Documents.Documents];
+            foreach (EditorDocument document in open)
+            {
+                main.Documents.Close(document);
+            }
         }
 
-        base.OnClosed(e);
-    }
-
-    private async void OpenProject(object? sender, RoutedEventArgs e)
-    {
-        FilePickerOpenOptions options = new FilePickerOpenOptions();
-        options.Title = "Open a project";
-        options.AllowMultiple = false;
-        FilePickerFileType type = new FilePickerFileType("Straylight project");
-        type.Patterns = new string[] { "*" + EditorProject.Extension };
-        options.FileTypeFilter = new FilePickerFileType[] { type };
-        IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(options);
-        if (files.Count == 0)
+        if (_reopenProject is null)
         {
             return;
         }
 
-        string? path = files[0].TryGetLocalPath();
-        MainViewModel? model = DataContext as MainViewModel;
-        if (path is not null && model is not null)
+        string editor = Environment.ProcessPath!;
+        if (Path.GetFileNameWithoutExtension(editor) == "dotnet")
         {
-            model.Open(path);
+            editor = typeof(MainWindow).Assembly.Location;
         }
+
+        ProcessGameLauncher launcher = new();
+        launcher.Launch(editor, [_reopenProject]);
+    }
+
+    /// <summary>Shows the project picker; the project it opens replaces this one after the unsaved prompt.</summary>
+    private async void HandleOpenProjectClick(object? sender, RoutedEventArgs e)
+    {
+        string folder = ProjectPickerViewModel.GetDefaultProjectsFolder();
+        string recentFile = RecentProjects.GetDefaultFile();
+        RecentProjects recent = new(recentFile);
+        ProjectPickerViewModel picker = new(folder, recent, new DotnetProjectBuilder(), new TemplateProjectCreator());
+        ProjectPickerWindow window = new() { DataContext = picker };
+        string? chosen = null;
+        picker.Opened += project =>
+        {
+            chosen = project.File;
+            window.Close();
+        };
+        await window.ShowDialog(this);
+        if (chosen is null)
+        {
+            return;
+        }
+
+        _reopenProject = chosen;
+        Close();
+    }
+
+    private Task<UnsavedAssetsChoice?> AskUnsaved(IReadOnlyList<string> paths)
+    {
+        UnsavedAssetsDialog dialog = new(paths);
+        return dialog.ShowDialog<UnsavedAssetsChoice?>(this);
+    }
+
+    /// <summary>Shows the project settings in their document tab, opening it once.</summary>
+    private void HandleProjectSettingsClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel main)
+        {
+            return;
+        }
+
+        EditorDocument? open = main.Documents.Find(ProjectSettingsKey);
+        if (open is null)
+        {
+            ProjectSettingsViewModel settings = new(main.Viewport.Scene);
+            ProjectSettingsView view = new() { DataContext = settings };
+            open = new EditorDocument(ProjectSettingsKey, "Project settings", view, settings.Dispose, icon: "Settings");
+        }
+
+        main.Documents.Show(open);
+    }
+
+    /// <summary>The project settings' tab.</summary>
+    private const string ProjectSettingsKey = "Project settings";
+
+    /// <summary>A played game takes the keys: the viewport gets the focus as play starts.</summary>
+    private void HandleViewportChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(ViewportViewModel.IsPlaying) || DataContext is not MainWindowViewModel main || !main.Viewport.IsPlaying)
+        {
+            return;
+        }
+
+        ViewportControl viewport = this.GetControl<ViewportControl>("Viewport");
+        viewport.Focus();
+    }
+
+    private void HandleOpenAsset(object? sender, OpenAssetEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel main)
+        {
+            main.OpenContentFile(e.Path);
+        }
+
+        e.Handled = true;
     }
 }

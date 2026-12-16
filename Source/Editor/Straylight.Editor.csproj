@@ -1,20 +1,39 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!-- The editor: the old editor's views and view models, bound to the Straylight Framework through the game's GameSetup. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <ImplicitUsings>disable</ImplicitUsings>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
-    <ApplicationIcon></ApplicationIcon>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+    <TieredPGO>false</TieredPGO>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Controls.ColorPicker" />
     <PackageReference Include="Avalonia.Desktop" />
     <PackageReference Include="Avalonia.Fonts.Inter" />
     <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Console" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Framework/Game/Straylight.Framework.Game.csproj" />
+    <!-- The content build's manifest and status files, which the asset browser reads. -->
+    <ProjectReference Include="../Tools/Builder/FlickerVoid.Tools.Builder.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Straylight.Editor.Tests" />
   </ItemGroup>
+  <ItemGroup>
+    <AvaloniaResource Include="Projects/DefaultSplash.jpg" />
+  </ItemGroup>
+  <!-- The viewport's grid, overlay and icon shaders and the icons, built to Content/Editor beside the editor. -->
+  <ItemGroup>
+    <FlickerVoidContent Include="Core/Shaders" OutputFolder="Editor" />
+    <FlickerVoidContent Include="Core/Icons" OutputFolder="Editor/Icons" />
+    <None Remove="Core/Shaders/**;Core/Icons/**" />
+  </ItemGroup>
+  <Import Project="../Tools/Builder/FlickerVoid.Tools.Builder.targets" />
 </Project>

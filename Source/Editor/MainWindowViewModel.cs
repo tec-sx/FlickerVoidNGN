@@ -1,0 +1,365 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Text.Json.Nodes;
+
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+using Straylight.Editor.Assets;
+using Straylight.Editor.Core.Inspector;
+using Straylight.Editor.Core.Menus;
+using Straylight.Editor.Core.Scenes;
+using Straylight.Editor.Core.Undo;
+using Straylight.Editor.Core.Viewports;
+using Straylight.Editor.Documents;
+using Straylight.Editor.Persistence.Layout;
+using Straylight.Editor.Persistence.Projects;
+using Straylight.Editor.Projects;
+using Straylight.Editor.Viewports;
+
+using Entity = Straylight.Editor.Game.SceneEntity;
+
+namespace Straylight.Editor;
+
+/// <summary>
+/// The editor's main window: its title, the scene view, the asset browser, the inspector, the view settings and Play, which
+/// plays the game in the viewport from the scene as edited.
+/// </summary>
+public sealed partial class MainWindowViewModel : ObservableObject
+{
+    private const string ViewHeading = "Viewport";
+
+    private readonly GameCompiler? _compiler;
+    private readonly string? _solution;
+    private readonly UnsavedContent _content;
+    private UndoHistory? _watchedHistory;
+
+    /// <summary>
+    /// Shows the scene over <paramref name="content"/>, the project's content with its unsaved edits; the asset browser shows
+    /// <paramref name="codeFolder"/>, the project's source folder; <paramref name="compiler"/> builds the project's code again
+    /// and reloads it, and <paramref name="solution"/> is the project's solution, opened in Visual Studio;
+    /// <paramref name="layout"/> remembers how the panels are arranged.
+    /// </summary>
+    public MainWindowViewModel(
+        ViewportViewModel viewport,
+        InspectorViewModel inspector,
+        UnsavedContent content,
+        string? codeFolder,
+        GameCompiler? compiler,
+        string? solution,
+        EditorLayout? layout)
+    {
+        _layout = layout;
+        RestoreLayout();
+        _compiler = compiler;
+        _solution = solution;
+        _content = content;
+        _content.UnsavedChanged += HandleUnsavedChanged;
+        _content.ChangedOnDisk += HandleChangedOnDisk;
+        Viewport = viewport;
+        Inspector = inspector;
+        SceneTree = new SceneTreeViewModel(viewport.Scene);
+        EntityTree = new EntityTreeViewModel(viewport.Scene);
+        ViewSettings = new ViewSettingsViewModel(viewport.Scene.View);
+        Assets = new AssetBrowserViewModel(content, codeFolder);
+        Assets.Opened += OpenAsset;
+        viewport.Scene.Opened += HandleSceneOpened;
+        viewport.Scene.UnsavedChanged += HandleUnsavedChanged;
+        viewport.Scene.SettingsChanged += HandleGameChanged;
+        viewport.PropertyChanged += HandleViewportChanged;
+        viewport.Selection.Changed += HandleSelectionChanged;
+        WatchHistory();
+    }
+
+    /// <summary>
+    /// Asks what to do with the listed unsaved files before an action would lose their edits: save them, discard them, or
+    /// cancel the action with null. Without it, the edits are dropped.
+    /// </summary>
+    public Func<IReadOnlyList<string>, Task<UnsavedAssetsChoice?>>? AskUnsaved { get; set; }
+
+    /// <summary>What the viewport draws, switched beside the outliner; made anew with each game.</summary>
+    [ObservableProperty]
+    public partial ViewSettingsViewModel ViewSettings { get; private set; }
+
+    /// <summary>The View tab's heading.</summary>
+    public string MoodHeading
+    {
+        get { return ViewHeading; }
+    }
+
+    public ViewportViewModel Viewport { get; }
+
+    public InspectorViewModel Inspector { get; }
+
+    /// <summary>The open scene's entities, to select one that is hard to click in the viewport.</summary>
+    public SceneTreeViewModel SceneTree { get; }
+
+    /// <summary>The Entity tab: the selected entity's whole tree.</summary>
+    public EntityTreeViewModel EntityTree { get; }
+
+    /// <summary>The content folder's files; opening a scene shows it.</summary>
+    public AssetBrowserViewModel Assets { get; }
+
+    /// <summary>The editors opened in place, as tabs over the viewport.</summary>
+    public DocumentTabs Documents { get; } = new DocumentTabs();
+
+    /// <summary>Plays the game in the viewport from the scene as edited, or stops it; the top bar's Play and F5.</summary>
+    [RelayCommand]
+    public void Play()
+    {
+        if (Viewport.IsPlaying)
+        {
+            Viewport.StopPlaying();
+            return;
+        }
+
+        Documents.ShowLevel();
+        Viewport.Play();
+    }
+
+    /// <summary>Builds the project's game again and reloads its code into the scene, keeping the scene's unsaved edits.</summary>
+    [RelayCommand(CanExecute = nameof(CanCompile))]
+    public async Task Compile()
+    {
+        Viewport.StopPlaying();
+        Viewport.Status = "Compiling the project's code...";
+        Stopwatch watch = Stopwatch.StartNew();
+        try
+        {
+            await _compiler!.Compile();
+            double seconds = watch.Elapsed.TotalSeconds;
+            Viewport.Status = "Compiled and reloaded the game in " + seconds.ToString("0.0", CultureInfo.InvariantCulture) + " s.";
+        }
+        catch (ProjectBuildException exception)
+        {
+            string error = GetFirstError(exception.Message);
+            Viewport.Status = "Compile failed: " + error;
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or InvalidOperationException or BadImageFormatException or TypeLoadException or MissingMethodException)
+        {
+            Viewport.Status = "Compiled, but can't reload the game's code: " + exception.Message;
+        }
+    }
+
+    /// <summary>Opens the project's solution in Visual Studio, as its local solution with the engine's projects the game builds (<see cref="LocalSolution"/>).</summary>
+    [RelayCommand(CanExecute = nameof(CanOpenInVisualStudio))]
+    public void OpenInVisualStudio()
+    {
+        try
+        {
+            string solution = LocalSolution.Write(_solution!);
+            VisualStudio.Open(solution);
+            Viewport.Status = "Opening " + Path.GetFileName(solution) + " in Visual Studio.";
+        }
+        catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or IOException or InvalidOperationException or UnauthorizedAccessException or System.Xml.XmlException)
+        {
+            Viewport.Status = "Can't open " + _solution + ": " + exception.Message;
+        }
+    }
+
+    public string Title
+    {
+        get
+        {
+            string? scene = Viewport.Scene.ScenePath;
+            string title = "Straylight Editor";
+            if (scene is not null)
+            {
+                title = scene + " - " + title;
+            }
+
+            if (HasUnsavedChanges)
+            {
+                title = "* " + title;
+            }
+
+            return title;
+        }
+    }
+
+    /// <summary>Whether assets hold edits that are not saved.</summary>
+    public bool HasUnsaved
+    {
+        get { return _content.HasUnsaved; }
+    }
+
+    /// <summary>Whether the scene or assets hold edits that are not saved.</summary>
+    public bool HasUnsavedChanges
+    {
+        get { return _content.HasUnsaved || Viewport.Scene.IsUnsaved; }
+    }
+
+    /// <summary>The files with unsaved edits, the open scene first, for the prompt shown before the editor closes.</summary>
+    public IReadOnlyList<string> UnsavedPaths
+    {
+        get
+        {
+            List<string> paths = new List<string>();
+            EditorScene scene = Viewport.Scene;
+            if (scene.IsUnsaved && scene.ScenePath is not null)
+            {
+                paths.Add(scene.ScenePath);
+            }
+
+            paths.AddRange(_content.UnsavedPaths);
+            return paths;
+        }
+    }
+
+    /// <summary>Saves the open scene and every asset with unsaved edits.</summary>
+    public void SaveAll()
+    {
+        if (Viewport.Scene.IsUnsaved)
+        {
+            Viewport.Save();
+        }
+
+        if (_content.HasUnsaved)
+        {
+            SaveAssets();
+        }
+    }
+
+    /// <summary>Saves every asset with unsaved edits.</summary>
+    [RelayCommand(CanExecute = nameof(HasUnsaved))]
+    public void SaveAssets()
+    {
+        int count = _content.UnsavedPaths.Count;
+        _content.SaveAll();
+        Viewport.Status = "Saved " + count + " asset(s).";
+    }
+
+    /// <summary>Forgets every unsaved asset edit, going back to the files on disk.</summary>
+    [RelayCommand(CanExecute = nameof(HasUnsaved))]
+    public void DiscardAssets()
+    {
+        int count = _content.UnsavedPaths.Count;
+        _content.DiscardAll();
+        Viewport.Status = "Discarded the edits of " + count + " asset(s).";
+    }
+
+    /// <summary>The kinds of entity the viewport's Add menu (Shift+A) offers, each in its group.</summary>
+    public IReadOnlyList<MenuChoice> AddChoices
+    {
+        get
+        {
+            if (_addChoices is null)
+            {
+                List<MenuChoice> choices = new List<MenuChoice>();
+                foreach (EntityPreset preset in EntityPreset.All)
+                {
+                    PresetChoice choice = new PresetChoice(this, preset);
+                    choices.Add(new MenuChoice(preset.Name, choice.Add, preset.Group, preset.Icon));
+                }
+
+                _addChoices = choices;
+            }
+
+            return _addChoices;
+        }
+    }
+
+    private IReadOnlyList<MenuChoice>? _addChoices;
+
+    /// <summary>Adds an entity of the preset at the camera's pivot to the open scene and selects it.</summary>
+    public void AddEntity(EntityPreset preset)
+    {
+        EditorScene scene = Viewport.Scene;
+        if (scene.ScenePath is null)
+        {
+            Viewport.Status = "Open a scene before adding entities: double-click one in the content browser.";
+            return;
+        }
+
+        JsonObject entry = preset.Create(scene.Entities, Viewport.Camera.Pivot);
+        Entity entity = scene.AddEntity(entry);
+        scene.Selection.Select(entity);
+        Viewport.Status = "Added " + entity.Name + ".";
+    }
+
+    private bool CanCompile()
+    {
+        return _compiler is not null;
+    }
+
+    private bool CanOpenInVisualStudio()
+    {
+        return _solution is not null;
+    }
+
+    /// <summary>The build output's first compiler error, else its first line, for the status bar.</summary>
+    private static string GetFirstError(string output)
+    {
+        string[] lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        foreach (string line in lines)
+        {
+            if (line.Contains(": error ", StringComparison.Ordinal))
+            {
+                return line;
+            }
+        }
+
+        if (lines.Length == 0)
+        {
+            return output;
+        }
+
+        return lines[0];
+    }
+
+    private void HandleUnsavedChanged()
+    {
+        OnPropertyChanged(nameof(HasUnsaved));
+        OnPropertyChanged(nameof(HasUnsavedChanges));
+        OnPropertyChanged(nameof(Title));
+        RaiseTopBarChanged();
+        SaveAssetsCommand.NotifyCanExecuteChanged();
+        DiscardAssetsCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>Keeps the unsaved edits of a file changed on disk and says so: saving overwrites the change, discarding takes it.</summary>
+    private void HandleChangedOnDisk(string fullPath)
+    {
+        string path = Path.GetRelativePath(_content.RootDirectory, fullPath);
+        Viewport.Status = path + " changed on disk; its unsaved edits are kept. Save to overwrite it or discard to take the change.";
+    }
+
+    private void HandleSceneOpened()
+    {
+        OnPropertyChanged(nameof(Title));
+        RaiseTopBarChanged();
+        WatchHistory();
+    }
+
+    /// <summary>A new game (after Stop or Compile) has a new view, whose switches the View tab shows.</summary>
+    private void HandleGameChanged()
+    {
+        ViewSettings = new ViewSettingsViewModel(Viewport.Scene.View);
+    }
+
+    private void HandleViewportChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ViewportViewModel.Mode))
+        {
+            WatchHistory();
+        }
+    }
+
+    /// <summary>One preset of the Add menu, adding its entity when chosen.</summary>
+    private sealed class PresetChoice
+    {
+        private readonly MainWindowViewModel _owner;
+        private readonly EntityPreset _preset;
+
+        public PresetChoice(MainWindowViewModel owner, EntityPreset preset)
+        {
+            _owner = owner;
+            _preset = preset;
+        }
+
+        public void Add()
+        {
+            _owner.AddEntity(_preset);
+        }
+    }
+}

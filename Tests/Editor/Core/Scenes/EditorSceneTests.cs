@@ -1,0 +1,282 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Numerics;
+using System.Text.Json.Nodes;
+
+using Straylight.Editor.Core.Scenes;
+using Straylight.Framework.Entities;
+
+using Entity = Straylight.Editor.Game.SceneEntity;
+
+namespace Straylight.Editor.Core.Tests.Scenes;
+
+[Collection(Straylight.Editor.Tests.GameCollection.Name)]
+public sealed class EditorSceneTests : IDisposable
+{
+    private const string Yard = "Scenes/Yard.slscene";
+
+    private const string Bell = "{ \"id\": \"0000000000000001\", \"name\": \"Bell\", \"transform\": { \"position\": [0, 2, 0] } }";
+
+    private const string Rope = "{ \"id\": \"0000000000000002\", \"name\": \"Rope\", \"parent\": \"0000000000000001\", \"transform\": { \"position\": [1, 0, 0] } }";
+
+    private const string Cart = "{ \"id\": \"000000000000000a\", \"name\": \"Cart\" }";
+
+    private readonly EditorSceneTestsBuilder _builder = new EditorSceneTestsBuilder();
+
+    public void Dispose()
+    {
+        _builder.Dispose();
+    }
+
+    [Fact]
+    public void OpensASceneFileAndListsItsEntitiesInFileOrder()
+    {
+        EditorScene scene = _builder.Open(Yard, Bell + ", " + Rope + ", " + Cart);
+
+        scene.ScenePath.Should().Be(Yard);
+        scene.Entities.Count.Should().Be(3);
+        scene.Entities[2].Name.Should().Be("Cart");
+        scene.IsUnsaved.Should().BeFalse();
+    }
+
+    [Fact]
+    public void SavesAMoveIntoTheOpenSceneFile()
+    {
+        EditorScene scene = _builder.Open(Yard, Cart);
+        Entity cart = scene.Find("Cart")!;
+        Transform moved = Transform.Identity;
+        moved.Position = new Vector3(2, 1, 0);
+
+        scene.SetLocalTransform(cart, in moved);
+        bool saved = scene.Save();
+
+        saved.Should().BeTrue();
+        JsonNode? file = JsonNode.Parse(_builder.ReadScene(Yard));
+        JsonNode? position = file!["entities"]![0]!["transform"]!["position"];
+        position!.ToJsonString().Should().Be("[2,1,0]");
+        scene.IsUnsaved.Should().BeFalse();
+    }
+
+    [Fact]
+    public void CannotSaveWithoutAnOpenScene()
+    {
+        bool saved = _builder.Scene.Save();
+
+        saved.Should().BeFalse();
+    }
+
+    [Fact]
+    public void AFailedOpenKeepsTheOpenScene()
+    {
+        EditorScene scene = _builder.Open(Yard, Cart);
+        _builder.WithScene("Scenes/Broken.slscene", "{ \"entities\": [ { ");
+
+        Action open = OpenBroken;
+
+        open.Should().Throw<Exception>();
+        scene.ScenePath.Should().Be(Yard);
+        scene.Find("Cart").Should().NotBeNull();
+    }
+
+    [Fact]
+    public void OpeningAnotherSceneClearsTheSelectionAndTheHistory()
+    {
+        EditorScene scene = _builder.Open(Yard, Cart);
+        _builder.WithScene("Scenes/Hall.slscene", "{ \"entities\": [ " + Bell + " ] }");
+        Entity cart = scene.Find("Cart")!;
+        scene.Selection.Select(cart);
+        scene.RenameEntity(cart, "Wagon");
+
+        scene.Open("Scenes/Hall.slscene");
+
+        scene.Selection.Selected.Should().BeNull();
+        scene.History.CanUndo.Should().BeFalse();
+        scene.Find("Bell").Should().NotBeNull();
+    }
+
+    [Fact]
+    public void GivesAnAddedEntityAnIdNoOtherEntityHas()
+    {
+        EditorScene scene = _builder.Open(Yard, Bell + ", " + Cart);
+        JsonObject entry = new JsonObject();
+        entry["id"] = "0000000000000001";
+        entry["name"] = "Lamp";
+
+        Entity lamp = scene.AddEntity(entry);
+
+        lamp.Id.Should().NotBe("0000000000000001").And.NotBe("000000000000000a");
+        scene.Entities.Count.Should().Be(3);
+        scene.IsUnsaved.Should().BeTrue();
+    }
+
+    [Fact]
+    public void DuplicatesAnEntityWithWhatHangsUnderItUnderFreeNames()
+    {
+        EditorScene scene = _builder.Open(Yard, Bell + ", " + Rope + ", " + Cart);
+        Entity bell = scene.Find("Bell")!;
+
+        Entity copy = scene.DuplicateEntity(bell)!;
+
+        copy.Name.Should().Be("Bell 2");
+        IReadOnlyList<Entity> under = scene.GetChildren(copy);
+        under.Should().ContainSingle().Which.Name.Should().Be("Rope 2");
+        scene.Entities.Count.Should().Be(5);
+        scene.Entities[2].Should().BeSameAs(copy, "the copy stands after the original and what hangs under it");
+    }
+
+    [Fact]
+    public void DestroysAnEntityWithEverythingNestedUnderIt()
+    {
+        EditorScene scene = _builder.Open(Yard, Bell + ", " + Rope + ", " + Cart);
+
+        scene.DestroyEntity(scene.Find("Bell")!);
+
+        scene.Entities.Should().ContainSingle().Which.Name.Should().Be("Cart");
+        scene.Capture().Should().NotContain("Rope");
+    }
+
+    [Fact]
+    public void RenamesAnEntityButRefusesAnEmptyName()
+    {
+        EditorScene scene = _builder.Open(Yard, Cart);
+        Entity cart = scene.Find("Cart")!;
+
+        bool renamed = scene.RenameEntity(cart, "  Wagon ");
+        bool emptied = scene.RenameEntity(cart, " ");
+
+        renamed.Should().BeTrue();
+        emptied.Should().BeFalse();
+        cart.Name.Should().Be("Wagon");
+    }
+
+    [Fact]
+    public void NestsAnEntityUnderAnotherButNeverUnderItselfOrWhatHangsUnderIt()
+    {
+        EditorScene scene = _builder.Open(Yard, Bell + ", " + Rope + ", " + Cart);
+        Entity bell = scene.Find("Bell")!;
+        Entity rope = scene.Find("Rope")!;
+        Entity cart = scene.Find("Cart")!;
+
+        bool underRope = scene.SetParent(bell, rope);
+        bool underItself = scene.SetParent(bell, bell);
+        bool underCart = scene.SetParent(bell, cart);
+
+        underRope.Should().BeFalse();
+        underItself.Should().BeFalse();
+        underCart.Should().BeTrue();
+        scene.GetParent(bell).Should().BeSameAs(cart);
+    }
+
+    [Fact]
+    public void KeepsAnEntityWhereItWasInTheWorldWhenItIsNested()
+    {
+        EditorScene scene = _builder.Open(Yard, Bell + ", " + Cart);
+        Entity bell = scene.Find("Bell")!;
+        Entity cart = scene.Find("Cart")!;
+        Transform away = Transform.Identity;
+        away.Position = new Vector3(5, 0, 0);
+        scene.SetLocalTransform(cart, in away);
+
+        scene.SetParent(bell, cart);
+
+        scene.GetWorldTransform(bell).Position.Should().Be(new Vector3(0, 2, 0));
+        scene.GetLocalTransform(bell).Position.Should().Be(new Vector3(-5, 2, 0));
+    }
+
+    [Fact]
+    public void PlacesANestedEntityUnderItsParentsPlace()
+    {
+        EditorScene scene = _builder.Open(Yard, Bell + ", " + Rope);
+
+        Transform world = scene.GetWorldTransform(scene.Find("Rope")!);
+
+        world.Position.Should().Be(new Vector3(1, 2, 0));
+    }
+
+    [Fact]
+    public void UndoesAndRedoesAnAddAndARemove()
+    {
+        EditorScene scene = _builder.Open(Yard, Cart);
+        JsonObject entry = new JsonObject();
+        entry["name"] = "Lamp";
+        scene.AddEntity(entry);
+        scene.DestroyEntity(scene.Find("Cart")!);
+
+        scene.History.Undo().Should().BeTrue();
+        scene.Find("Cart").Should().NotBeNull();
+        scene.History.Undo().Should().BeTrue();
+        scene.Find("Lamp").Should().BeNull();
+        scene.History.Undo().Should().BeFalse("nothing is left to undo");
+        scene.History.Redo().Should().BeTrue();
+        scene.Find("Lamp").Should().NotBeNull();
+        scene.History.CanRedo.Should().BeTrue();
+    }
+
+    [Fact]
+    public void TakesAWholeDragBackInOneUndo()
+    {
+        EditorScene scene = _builder.Open(Yard, Cart);
+        Entity cart = scene.Find("Cart")!;
+        Transform moved = Transform.Identity;
+
+        scene.History.BeginGroup("Move Cart");
+        for (int step = 1; step <= 3; step++)
+        {
+            moved.Position = new Vector3(step, 0, 0);
+            scene.SetLocalTransform(cart, in moved);
+        }
+
+        scene.History.EndGroup();
+        scene.History.Undo();
+
+        scene.Find("Cart")!.Entry["transform"].Should().BeNull("one undo takes the whole drag back");
+    }
+
+    [Fact]
+    public void HidesEntitiesFromTheGameButKeepsThemInTheFile()
+    {
+        EditorScene scene = _builder.Open(Yard, Bell + ", " + Cart);
+        Entity cart = scene.Find("Cart")!;
+        Entity[] hidden = new Entity[] { cart };
+
+        scene.SetHidden(hidden, true);
+
+        scene.IsHidden(cart).Should().BeTrue();
+        scene.Capture().Should().Contain("Cart");
+        scene.ShowAll();
+        scene.IsHidden(cart).Should().BeFalse();
+    }
+
+    [Fact]
+    public void AddsAndRemovesAComponentWithUndo()
+    {
+        EditorScene scene = _builder.Open(Yard, Cart);
+        Entity cart = scene.Find("Cart")!;
+
+        scene.AddComponent(cart, "pointLight");
+
+        scene.HasComponent(cart, "pointLight").Should().BeTrue();
+        scene.History.Undo();
+        scene.HasComponent(scene.Find("Cart")!, "pointLight").Should().BeFalse();
+    }
+
+    [Fact]
+    public void RestartingMakesANewGameAndKeepsTheEdits()
+    {
+        EditorScene scene = _builder.Open(Yard, Cart);
+        scene.RenameEntity(scene.Find("Cart")!, "Wagon");
+        object before = scene.View;
+
+        scene.Restart();
+
+        scene.View.Should().NotBeSameAs(before);
+        scene.Find("Wagon").Should().NotBeNull();
+        scene.IsUnsaved.Should().BeTrue();
+    }
+
+    private void OpenBroken()
+    {
+        _builder.Scene.Open("Scenes/Broken.slscene");
+    }
+}
