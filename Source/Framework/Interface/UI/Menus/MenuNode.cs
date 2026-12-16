@@ -25,10 +25,10 @@ public sealed class MenuNode : INotifyPropertyChanged
     public readonly LocalizedText Title;
 
     /// <summary>What it shows itself, beside its children's: a view model with a view of its own.</summary>
-    public readonly MenuContent? Content;
+    public MenuContent? Content { get; }
 
     /// <summary>Chooses it among its parent's children, as a click on its tab does.</summary>
-    public readonly UICommand SelectCommand;
+    public UICommand SelectCommand { get; }
 
     private readonly MenuNode[] _children;
     private string _number;

@@ -15,6 +15,7 @@
   </Folder>
   <Folder Name="/Source/Kits/">
     <Project Path="Source/Kits/Interaction/Straylight.Kits.Interaction.csproj" />
+    <Project Path="Source/Kits/Interface/Straylight.Kits.Interface.csproj" />
     <Project Path="Source/Kits/Inventory/Straylight.Kits.Inventory.csproj" />
     <Project Path="Source/Kits/Map/Straylight.Kits.Map.csproj" />
   </Folder>
@@ -60,6 +61,7 @@
   </Folder>
   <Folder Name="/Tests/Kits/">
     <Project Path="Tests/Kits/Interaction/Straylight.Kits.Interaction.Tests.csproj" />
+    <Project Path="Tests/Kits/Interface/Straylight.Kits.Interface.Tests.csproj" />
     <Project Path="Tests/Kits/Inventory/Straylight.Kits.Inventory.Tests.csproj" />
     <Project Path="Tests/Kits/Map/Straylight.Kits.Map.Tests.csproj" />
   </Folder>

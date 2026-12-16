@@ -37,10 +37,10 @@ public sealed class Menu : INotifyPropertyChanged
     /// <summary>False keeps Back and <see cref="Close"/> from closing it, as the title's menu; the stack still can.</summary>
     public bool CanClose = true;
 
-    public readonly UICommand BackCommand;
-    public readonly UICommand CloseCommand;
-    public readonly UICommand NextPageCommand;
-    public readonly UICommand PreviousPageCommand;
+    public UICommand BackCommand { get; }
+    public UICommand CloseCommand { get; }
+    public UICommand NextPageCommand { get; }
+    public UICommand PreviousPageCommand { get; }
 
     private MenuStack? _stack;
     private TextManager? _texts;

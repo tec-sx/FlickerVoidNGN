@@ -1,0 +1,797 @@
+<!-- The controls' looks. One lit look each, the focused one: the pointer hands the focus to what it is over (the engine's pointer
+     focus), so the mouse and the keys never light two things. Yellow marks where the player is, less of it at each level down: the
+     whole bar for pages, an underline for sections, a pip for parts; the yellow slab with a cut corner is the one thing that acts. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="clr-namespace:Straylight.Kits.Interface.Controls;assembly=Straylight.Kits.Interface">
+  <Style TargetType="{x:Type controls:HudFrame}">
+    <Setter Property="Stroke" Value="{StaticResource HudFaintBrush}" />
+    <Setter Property="Fill" Value="{StaticResource PanelBrush}" />
+    <Setter Property="Padding" Value="16,12" />
+  </Style>
+
+  <!-- The HUD's choices read as lines of text with a bar that lights up, not as boxes. -->
+  <Style x:Key="Choice" TargetType="{x:Type Button}">
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="2,0,0,0" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Padding" Value="10,3" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="{x:Type Button}">
+          <Border x:Name="Box" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}">
+            <ContentPresenter x:Name="Content" Margin="{TemplateBinding Padding}"
+                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Box" Property="Background" Value="#22FFFFFF" />
+              <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource HudTintBrush}" />
+            </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Box" Property="Background" Value="#22FFFFFF" />
+              <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource HudTintBrush}" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+              <Setter TargetName="Box" Property="Background" Value="#38FFFFFF" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter TargetName="Box" Property="Background" Value="Transparent" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- The bar's Close: a yellow square with a cross in ink. -->
+  <Style x:Key="Close" TargetType="{x:Type Button}">
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+    <Setter Property="Width" Value="50" />
+    <Setter Property="Height" Value="50" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="{x:Type Button}">
+          <Border x:Name="Box" Background="{TemplateBinding Background}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Box" Property="Background" Value="{StaticResource AccentLitBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- A thin bar in the tint over a faint track. -->
+  <Style TargetType="{x:Type ProgressBar}">
+    <Setter Property="Foreground" Value="{StaticResource HudTintBrush}" />
+    <Setter Property="Background" Value="{StaticResource HudFaintBrush}" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="{x:Type ProgressBar}">
+          <Grid x:Name="PART_Track" Background="{TemplateBinding Background}">
+            <Rectangle x:Name="PART_Indicator" Fill="{TemplateBinding Foreground}" HorizontalAlignment="Left" />
+          </Grid>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- Icons: a geometry as the content, sized by the control. -->
+  <Style x:Key="LineIcon" TargetType="{x:Type ContentControl}">
+    <Setter Property="Width" Value="20" />
+    <Setter Property="Height" Value="20" />
+    <Setter Property="Foreground" Value="{StaticResource HudTintBrush}" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="{x:Type ContentControl}">
+          <Viewbox>
+            <Path Width="24" Height="24" Data="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"
+                  Stroke="{TemplateBinding Foreground}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                  StrokeLineJoin="Round" />
+          </Viewbox>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <Style x:Key="PictureIcon" TargetType="{x:Type ContentControl}">
+    <Setter Property="Width" Value="48" />
+    <Setter Property="Height" Value="48" />
+    <Setter Property="Foreground" Value="{StaticResource HudTintBrush}" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="{x:Type ContentControl}">
+          <Viewbox>
+            <Path Width="512" Height="512" Data="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"
+                  Fill="{TemplateBinding Foreground}" />
+          </Viewbox>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- A key's cap, for hints. -->
+  <Style x:Key="KeyCap" TargetType="{x:Type ContentControl}">
+    <Setter Property="Foreground" Value="{StaticResource HudTintBrush}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="{x:Type ContentControl}">
+          <Border BorderBrush="{TemplateBinding Foreground}" BorderThickness="1" MinWidth="22" Height="20" Padding="5,0" CornerRadius="2">
+            <TextBlock Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" FontSize="12" FontWeight="SemiBold"
+                       CharacterSpacing="60" Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Center"
+                       VerticalAlignment="Center" TextWrapping="NoWrap" />
+          </Border>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- A small tag: a save's kind, a status. -->
+  <Style x:Key="Chip" TargetType="{x:Type ContentControl}">
+    <Setter Property="Foreground" Value="{StaticResource HudMutedBrush}" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="{x:Type ContentControl}">
+          <Border BorderBrush="{TemplateBinding Foreground}" BorderThickness="1" Height="20" Padding="7,0">
+            <TextBlock Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" FontSize="11" FontWeight="SemiBold"
+                       CharacterSpacing="154" Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center" TextWrapping="NoWrap" />
+          </Border>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- Pages: names in the heading font on the yellow bar, the one shown at full strength. -->
+  <Style x:Key="BarTab" TargetType="{x:Type RadioButton}">
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="MinWidth" Value="170" />
+    <Setter Property="Height" Value="50" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="{x:Type RadioButton}">
+          <Border Background="{StaticResource AccentBrush}">
+            <TextBlock x:Name="Label" Style="{StaticResource TabText}" Foreground="{StaticResource InkFaintBrush}"
+                       Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" Margin="16,4,16,6"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="NoWrap" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Label" Property="Foreground" Value="{StaticResource InkMutedBrush}" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Label" Property="Foreground" Value="{StaticResource InkBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- Sections of a page: a number and a name on the strip under the bar, underlined in yellow when shown. Tag is the number. -->
+  <Style x:Key="SectionTab" TargetType="{x:Type RadioButton}">
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Margin" Value="0,0,44,0" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="{x:Type RadioButton}">
+          <Grid Background="Transparent" Height="44">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <TextBlock x:Name="Number" Style="{StaticResource Index}" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
+                         VerticalAlignment="Center" Margin="0,3,10,0" />
+              <TextBlock x:Name="Label" Style="{StaticResource SectionText}" Foreground="{StaticResource HudMutedBrush}"
+                         Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" VerticalAlignment="Center" />
+            </StackPanel>
+            <Rectangle x:Name="Slab" Height="3" VerticalAlignment="Bottom" Fill="{StaticResource AccentBrush}" Visibility="Hidden" />
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Label" Property="Foreground" Value="{StaticResource HudTintBrush}" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Label" Property="Foreground" Value="{StaticResource HudTintBrush}" />
+              <Setter TargetName="Number" Property="Foreground" Value="{StaticResource AccentBrush}" />
+              <Setter TargetName="Slab" Property="Visibility" Value="Visible" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter TargetName="Label" Property="Foreground" Value="{StaticResource HudFaintBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- Parts of a section: a column of names at the left, the one shown boxed with a yellow pip. -->
+  <Style x:Key="RailItem" TargetType="{x:Type RadioButton}">
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Margin" Value="0,0,0,6" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="{x:Type RadioButton}">
+          <Grid Background="Transparent" Width="248" Height="44">
+            <Path x:Name="Box" Data="M 0.5,0.5 L 247.5,0.5 L 247.5,33.5 L 237.5,43.5 L 0.5,43.5 Z" Stroke="{StaticResource HudTintBrush}"
+                  StrokeThickness="1" Fill="{StaticResource HoverBrush}" Visibility="Hidden" />
+            <Rectangle x:Name="Pip" Width="6" Height="6" Fill="{StaticResource HudFaintBrush}" HorizontalAlignment="Left"
+                       VerticalAlignment="Center" Margin="16,0,0,0" />
+            <TextBlock x:Name="Label" Style="{StaticResource Strong}" Foreground="{StaticResource HudMutedBrush}"
+                       Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" VerticalAlignment="Center"
+                       Margin="36,0,0,0" />
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Label" Property="Foreground" Value="{StaticResource HudTintBrush}" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Box" Property="Visibility" Value="Visible" />
+              <Setter TargetName="Pip" Property="Fill" Value="{StaticResource AccentBrush}" />
+              <Setter TargetName="Label" Property="Foreground" Value="{StaticResource HudTintBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- A page's big choices (Continue, New game, Exit): a yellow slab when lit, its text in ink. Its data context is a choice with a
+       Number, a Title and a Line under it. -->
+  <Style x:Key="BigAction" TargetType="{x:Type Button}">
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Width" Value="640" />
+    <Setter Property="Height" Value="100" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="{x:Type Button}">
+          <Grid Background="Transparent">
+            <Path x:Name="Slab" Data="M 0,0 L 640,0 L 640,78 L 618,100 L 0,100 Z" Fill="{StaticResource AccentBrush}" Visibility="Hidden" />
+            <Rectangle x:Name="Bar" Width="2" Fill="{StaticResource HudFaintBrush}" HorizontalAlignment="Left" />
+            <StackPanel Margin="28,0,26,0" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock x:Name="Number" Style="{StaticResource Index}" Text="{Binding Number}" VerticalAlignment="Bottom" Margin="0,0,16,10" />
+                <TextBlock x:Name="Name" Style="{StaticResource Display}" Text="{Binding Title}" />
+              </StackPanel>
+              <TextBlock x:Name="Line" Style="{StaticResource Small}" Text="{Binding Line}" Margin="38,-2,0,0" TextWrapping="NoWrap" />
+            </StackPanel>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Slab" Property="Visibility" Value="Visible" />
+              <Setter TargetName="Bar" Property="Visibility" Value="Hidden" />
+              <Setter TargetName="Number" Property="Foreground" Value="{StaticResource InkMutedBrush}" />
+              <Setter TargetName="Name" Property="Foreground" Value="{StaticResource InkBrush}" />
+              <Setter TargetName="Line" Property="Foreground" Value="{StaticResource InkMutedBrush}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter TargetName="Name" Property="Foreground" Value="{StaticResource HudFaintBrush}" />
+              <Setter TargetName="Line" Property="Foreground" Value="{StaticResource HudFaintBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- The main button of a card or a question: a yellow slab with a cut corner, faint while it can't be taken. Quiet is the quieter
+       one, an outline. -->
+  <Style x:Key="Primary" TargetType="{x:Type Button}">
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Height" Value="40" />
+    <Setter Property="MinWidth" Value="150" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="{x:Type Button}">
+          <Grid>
+            <Border x:Name="Box" Background="{StaticResource AccentBrush}" />
+            <Path Data="M 0,0 L 10,0 L 0,10 Z" Fill="{StaticResource WellBrush}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                  RenderTransformOrigin="0.5,0.5">
+              <Path.RenderTransform>
+                <RotateTransform Angle="180" />
+              </Path.RenderTransform>
+            </Path>
+            <TextBlock x:Name="Text" Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" FontWeight="SemiBold"
+                       FontSize="15" CharacterSpacing="110" Foreground="{StaticResource InkBrush}" HorizontalAlignment="Center"
+                       VerticalAlignment="Center" Margin="22,0" TextWrapping="NoWrap" />
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Box" Property="Background" Value="#FFC21A" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter TargetName="Box" Property="Background" Value="{StaticResource AccentFaintBrush}" />
+              <Setter TargetName="Text" Property="Foreground" Value="{StaticResource HudFaintBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <Style x:Key="Quiet" TargetType="{x:Type Button}">
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Height" Value="40" />
+    <Setter Property="MinWidth" Value="150" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="{x:Type Button}">
+          <Border x:Name="Box" Background="Transparent" BorderBrush="{StaticResource HudMutedBrush}" BorderThickness="1">
+            <TextBlock x:Name="Text" Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" FontWeight="SemiBold"
+                       FontSize="15" CharacterSpacing="110" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="22,0"
+                       TextWrapping="NoWrap" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Box" Property="Background" Value="{StaticResource HoverBrush}" />
+              <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource HudTintBrush}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource HudFaintBrush}" />
+              <Setter TargetName="Text" Property="Foreground" Value="{StaticResource HudFaintBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- A setting's row: its name (Tag) at the left, its editor at the right, lit with a yellow bar while the editor has the focus,
+       faint while it can't be changed. -->
+  <Style x:Key="Row" TargetType="{x:Type ContentControl}">
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Height" Value="48" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="{x:Type ContentControl}">
+          <Grid Background="Transparent">
+            <Rectangle x:Name="Fill" Fill="{StaticResource HoverBrush}" Visibility="Hidden" />
+            <Rectangle x:Name="Bar" Width="3" Fill="{StaticResource AccentBrush}" HorizontalAlignment="Left" Visibility="Hidden" />
+            <Rectangle Height="1" Fill="{StaticResource LineBrush}" VerticalAlignment="Bottom" />
+            <TextBlock x:Name="Name" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontSize="18"
+                       Foreground="{StaticResource HudMutedBrush}" VerticalAlignment="Center" Margin="18,0,0,0" TextWrapping="NoWrap" />
+            <ContentPresenter HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,18,0" />
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+              <Setter TargetName="Fill" Property="Visibility" Value="Visible" />
+              <Setter TargetName="Bar" Property="Visibility" Value="Visible" />
+              <Setter TargetName="Name" Property="Foreground" Value="{StaticResource HudTintBrush}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter TargetName="Name" Property="Foreground" Value="{StaticResource HudFaintBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- A choice among a few: arrows either side of the value. -->
+  <Style x:Key="ArrowButton" TargetType="{x:Type RepeatButton}">
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Width" Value="28" />
+    <Setter Property="Height" Value="28" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="{x:Type RepeatButton}">
+          <Border x:Name="Box" Background="Transparent" BorderBrush="{StaticResource HudFaintBrush}" BorderThickness="1">
+            <ContentControl Style="{StaticResource LineIcon}" Width="16" Height="16"
+                            Content="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource HudTintBrush}" />
+              <Setter TargetName="Box" Property="Background" Value="{StaticResource HoverBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- A choice among a few, as a slider of whole steps: arrows either side of the value's name (ValueText of the row's view model).
+       Left and right change it at once. -->
+  <Style x:Key="Pick" TargetType="{x:Type Slider}">
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="IsFocusEngagementEnabled" Value="False" />
+    <Setter Property="IsSnapToTickEnabled" Value="True" />
+    <Setter Property="TickFrequency" Value="1" />
+    <Setter Property="SmallChange" Value="1" />
+    <Setter Property="LargeChange" Value="1" />
+    <Setter Property="Minimum" Value="0" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="{x:Type Slider}">
+          <Grid Width="260" Height="28" Background="Transparent">
+            <RepeatButton Style="{StaticResource ArrowButton}" Content="{StaticResource Line.Left}" Command="Slider.DecreaseSmall"
+                          HorizontalAlignment="Left" />
+            <TextBlock x:Name="Text" Text="{Binding ValueText}" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center"
+                       VerticalAlignment="Center" TextWrapping="NoWrap" />
+            <RepeatButton Style="{StaticResource ArrowButton}" Content="{StaticResource Line.Right}" Command="Slider.IncreaseSmall"
+                          HorizontalAlignment="Right" />
+            <Track x:Name="PART_Track" Visibility="Collapsed" />
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter TargetName="Text" Property="Foreground" Value="{StaticResource HudFaintBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- An amount: a thin track filled up to a slab; left and right change it at once. -->
+  <Style x:Key="SliderFill" TargetType="{x:Type RepeatButton}">
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="{x:Type RepeatButton}">
+          <Grid Background="Transparent">
+            <Rectangle Height="4" Fill="{StaticResource HudTintBrush}" VerticalAlignment="Center" />
+          </Grid>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <Style x:Key="SliderGap" TargetType="{x:Type RepeatButton}">
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="{x:Type RepeatButton}">
+          <Grid Background="Transparent" />
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <Style x:Key="SliderThumb" TargetType="{x:Type Thumb}">
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="{x:Type Thumb}">
+          <Rectangle Width="8" Height="20" Fill="{StaticResource HudTintBrush}" />
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <!-- On or off, as a slider of two steps (0 off, 1 on), so left and right flip it at once: two cells, the chosen one filled, and a
+       click on either takes it. The row's view model names them (Off and On). -->
+  <Style x:Key="Switch" TargetType="{x:Type Slider}">
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="IsFocusEngagementEnabled" Value="False" />
+    <Setter Property="Minimum" Value="0" />
+    <Setter Property="Maximum" Value="1" />
+    <Setter Property="SmallChange" Value="1" />
+    <Setter Property="LargeChange" Value="1" />
+    <Setter Property="IsSnapToTickEnabled" Value="True" />
+    <Setter Property="TickFrequency" Value="1" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="{x:Type Slider}">
+          <Grid Width="132" Height="28" Background="Transparent">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border x:Name="OffBox" Grid.Column="0" Background="{StaticResource HudTintBrush}" BorderBrush="{StaticResource HudTintBrush}"
+                    BorderThickness="1">
+              <TextBlock x:Name="OffText" Text="{Binding Off}" FontSize="13" FontWeight="SemiBold" CharacterSpacing="154"
+                         Foreground="{StaticResource InkBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <Border x:Name="OnBox" Grid.Column="1" Background="Transparent" BorderBrush="{StaticResource HudFaintBrush}"
+                    BorderThickness="0,1,1,1">
+              <TextBlock x:Name="OnText" Text="{Binding On}" FontSize="13" FontWeight="SemiBold" CharacterSpacing="154"
+                         Foreground="{StaticResource HudFaintBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <RepeatButton Grid.Column="0" Style="{StaticResource SliderGap}" Command="Slider.DecreaseSmall" />
+            <RepeatButton Grid.Column="1" Style="{StaticResource SliderGap}" Command="Slider.IncreaseSmall" />
+            <Track x:Name="PART_Track" Visibility="Collapsed" />
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="Value" Value="1">
+              <Setter TargetName="OffBox" Property="Background" Value="Transparent" />
+              <Setter TargetName="OffBox" Property="BorderBrush" Value="{StaticResource HudFaintBrush}" />
+              <Setter TargetName="OffBox" Property="BorderThickness" Value="1,1,0,1" />
+              <Setter TargetName="OffText" Property="Foreground" Value="{StaticResource HudFaintBrush}" />
+              <Setter TargetName="OnBox" Property="Background" Value="{StaticResource HudTintBrush}" />
+              <Setter TargetName="OnBox" Property="BorderBrush" Value="{StaticResource HudTintBrush}" />
+              <Setter TargetName="OnBox" Property="BorderThickness" Value="1" />
+              <Setter TargetName="OnText" Property="Foreground" Value="{StaticResource InkBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style x:Key="Amount" TargetType="{x:Type Slider}">
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="IsFocusEngagementEnabled" Value="False" />
+    <Setter Property="SmallChange" Value="5" />
+    <Setter Property="LargeChange" Value="10" />
+    <Setter Property="Width" Value="260" />
+    <Setter Property="Height" Value="24" />
+    <Setter Property="Minimum" Value="0" />
+    <Setter Property="Maximum" Value="100" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="{x:Type Slider}">
+          <Grid>
+            <Rectangle Height="4" Fill="{StaticResource HudFaintBrush}" VerticalAlignment="Center" />
+            <Track x:Name="PART_Track">
+              <Track.DecreaseRepeatButton>
+                <RepeatButton Style="{StaticResource SliderFill}" Command="Slider.DecreaseLarge" />
+              </Track.DecreaseRepeatButton>
+              <Track.IncreaseRepeatButton>
+                <RepeatButton Style="{StaticResource SliderGap}" Command="Slider.IncreaseLarge" />
+              </Track.IncreaseRepeatButton>
+              <Track.Thumb>
+                <Thumb Style="{StaticResource SliderThumb}" />
+              </Track.Thumb>
+            </Track>
+          </Grid>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- A save's card: its picture over its story, outlined in yellow when chosen. -->
+  <Style x:Key="SlotCard" TargetType="{x:Type RadioButton}">
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="{x:Type RadioButton}">
+          <Grid Background="Transparent">
+            <Border x:Name="Box" Background="{StaticResource WellBrush}" BorderBrush="{StaticResource HudFaintBrush}" BorderThickness="1">
+              <ContentPresenter />
+            </Border>
+            <Border x:Name="Ticks" Width="18" Height="18" Margin="-5,-5,0,0" BorderBrush="{StaticResource AccentBrush}" BorderThickness="2,2,0,0"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" Visibility="Hidden" />
+            <Border x:Name="Ticks2" Width="18" Height="18" Margin="0,0,-5,-5" BorderBrush="{StaticResource AccentBrush}" BorderThickness="0,0,2,2"
+                    HorizontalAlignment="Right" VerticalAlignment="Bottom" Visibility="Hidden" />
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource HudTintBrush}" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+              <Setter TargetName="Box" Property="BorderThickness" Value="2" />
+              <Setter TargetName="Ticks" Property="Visibility" Value="Visible" />
+              <Setter TargetName="Ticks2" Property="Visibility" Value="Visible" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- A card that takes the focus to be read, such as a kink's: a frame around its content, lit white while in focus. -->
+  <Style x:Key="Card" TargetType="{x:Type ContentControl}">
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Focusable" Value="True" />
+    <Setter Property="Padding" Value="26,22" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="{x:Type ContentControl}">
+          <controls:HudFrame x:Name="Frame" Padding="{TemplateBinding Padding}" Chamfer="16">
+            <ContentPresenter />
+          </controls:HudFrame>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Frame" Property="Stroke" Value="{StaticResource HudTintBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- A node of a tree (a perk): Tag says where it stands (Taken, Available or Locked), the content is its picture. Taken is filled
+       yellow, what can be taken is outlined in white with a cyan corner, the rest is faint with a lock; the one looked at wears
+       corner brackets. -->
+  <Style x:Key="Node" TargetType="{x:Type RadioButton}">
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Width" Value="92" />
+    <Setter Property="Height" Value="92" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="{x:Type RadioButton}">
+          <Grid Background="Transparent">
+            <Path x:Name="Shape" Data="M 13.5,0.5 L 91.5,0.5 L 91.5,78.5 L 78.5,91.5 L 0.5,91.5 L 0.5,13.5 Z"
+                  Fill="{StaticResource WellBrush}" Stroke="{StaticResource HudFaintBrush}" StrokeThickness="1" />
+            <ContentControl x:Name="Picture" Style="{StaticResource PictureIcon}" Width="54" Height="54"
+                            Foreground="{StaticResource HudFaintBrush}"
+                            Content="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" />
+            <Path x:Name="Corner" Data="M 76,0.5 L 91.5,0.5 L 91.5,16 Z" Fill="{StaticResource CoolBrush}" Visibility="Hidden" />
+            <ContentControl x:Name="Lock" Style="{StaticResource LineIcon}" Width="13" Height="13" Content="{StaticResource Line.Lock}"
+                            Foreground="{StaticResource HudFaintBrush}" HorizontalAlignment="Right" VerticalAlignment="Top"
+                            Margin="0,6,6,0" />
+            <Path x:Name="Ring" Margin="-7" Stroke="{StaticResource HudTintBrush}" StrokeThickness="2" Visibility="Hidden"
+                  Data="M 1,15 L 1,1 L 15,1 M 91,1 L 105,1 L 105,15 M 105,91 L 105,105 L 91,105 M 15,105 L 1,105 L 1,91" />
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="Tag" Value="Taken">
+              <Setter TargetName="Shape" Property="Fill" Value="{StaticResource AccentBrush}" />
+              <Setter TargetName="Shape" Property="Stroke" Value="{StaticResource AccentBrush}" />
+              <Setter TargetName="Picture" Property="Foreground" Value="{StaticResource InkBrush}" />
+              <Setter TargetName="Lock" Property="Visibility" Value="Hidden" />
+            </Trigger>
+            <Trigger Property="Tag" Value="Available">
+              <Setter TargetName="Shape" Property="Stroke" Value="{StaticResource HudTintBrush}" />
+              <Setter TargetName="Picture" Property="Foreground" Value="{StaticResource HudTintBrush}" />
+              <Setter TargetName="Corner" Property="Visibility" Value="Visible" />
+              <Setter TargetName="Lock" Property="Visibility" Value="Hidden" />
+            </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- A bar that is the accent's colour, for what the player spends or gains. -->
+  <Style x:Key="AccentMeter" TargetType="{x:Type ProgressBar}" BasedOn="{StaticResource {x:Type ProgressBar}}">
+    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+    <Setter Property="Height" Value="4" />
+  </Style>
+
+  <!-- A mark of a row of them (a perk taken, a kink's stage reached), lit in the accent's colour while IsOn; PipRow lays them out. -->
+  <DataTemplate x:Key="Pip">
+    <Rectangle x:Name="Mark" Width="22" Height="8" Margin="5,0,0,0" Fill="{StaticResource LineBrush}" />
+    <DataTemplate.Triggers>
+      <DataTrigger Binding="{Binding IsOn}" Value="True">
+        <Setter TargetName="Mark" Property="Fill" Value="{StaticResource AccentBrush}" />
+      </DataTrigger>
+    </DataTemplate.Triggers>
+  </DataTemplate>
+  <ItemsPanelTemplate x:Key="PipRow">
+    <StackPanel Orientation="Horizontal" />
+  </ItemsPanelTemplate>
+
+  <!-- A list's pages: the page shown of how many between arrows, shown while there is more than one. Its data context is a
+       PagerViewModel. -->
+  <DataTemplate x:Key="Pager">
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Visibility="{Binding HasPages, Converter={StaticResource Visible}}">
+      <RepeatButton Style="{StaticResource ArrowButton}" Content="{StaticResource Line.Left}" Width="40" Height="40" Focusable="True"
+                    Command="{Binding PreviousCommand}" />
+      <TextBlock Style="{StaticResource Strong}" Text="{Binding Text}" Width="96" TextAlignment="Center" VerticalAlignment="Center" />
+      <RepeatButton Style="{StaticResource ArrowButton}" Content="{StaticResource Line.Right}" Width="40" Height="40" Focusable="True"
+                    Command="{Binding NextCommand}" />
+    </StackPanel>
+  </DataTemplate>
+
+  <!-- A key as a binding shows it: larger than a hint's cap. -->
+  <Style x:Key="BindCap" TargetType="{x:Type ContentControl}">
+    <Setter Property="Foreground" Value="{StaticResource HudTintBrush}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="6,0,0,0" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="{x:Type ContentControl}">
+          <Border BorderBrush="{TemplateBinding Foreground}" BorderThickness="1" MinWidth="30" Height="28" Padding="8,0" CornerRadius="2">
+            <TextBlock Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" FontSize="14" FontWeight="SemiBold"
+                       CharacterSpacing="60" Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Center"
+                       VerticalAlignment="Center" TextWrapping="NoWrap" />
+          </Border>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- One of a few cells in a row or a column (a map's storeys, a filter): the chosen one filled white. -->
+  <Style x:Key="Seg" TargetType="{x:Type RadioButton}">
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Height" Value="32" />
+    <Setter Property="MinWidth" Value="132" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="{x:Type RadioButton}">
+          <Border x:Name="Box" Background="#B40B0B0D" BorderBrush="{StaticResource HudFaintBrush}" BorderThickness="1">
+            <Grid Margin="10,0">
+              <TextBlock x:Name="Number" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontSize="13"
+                         FontWeight="SemiBold" CharacterSpacing="154" Foreground="{StaticResource HudFaintBrush}"
+                         HorizontalAlignment="Left" VerticalAlignment="Center" />
+              <TextBlock x:Name="Label" Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" FontSize="13"
+                         FontWeight="SemiBold" CharacterSpacing="154" Foreground="{StaticResource HudMutedBrush}"
+                         HorizontalAlignment="Right" VerticalAlignment="Center" TextWrapping="NoWrap" />
+            </Grid>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource HudTintBrush}" />
+              <Setter TargetName="Label" Property="Foreground" Value="{StaticResource HudTintBrush}" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Box" Property="Background" Value="{StaticResource HudTintBrush}" />
+              <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource HudTintBrush}" />
+              <Setter TargetName="Label" Property="Foreground" Value="{StaticResource InkBrush}" />
+              <Setter TargetName="Number" Property="Foreground" Value="{StaticResource InkMutedBrush}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource LineBrush}" />
+              <Setter TargetName="Label" Property="Foreground" Value="{StaticResource HudFaintBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- A square button with a line icon as its content (a map's zoom). -->
+  <Style x:Key="IconButton" TargetType="{x:Type Button}">
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Width" Value="36" />
+    <Setter Property="Height" Value="36" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="{x:Type Button}">
+          <Border x:Name="Box" Background="#B40B0B0D" BorderBrush="{StaticResource HudFaintBrush}" BorderThickness="1">
+            <ContentControl Style="{StaticResource LineIcon}" Width="18" Height="18"
+                            Content="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource HudTintBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- A cell of a grid of things (items, slots): its content in the middle, such as the item's picture, and how many (Tag), ticked at
+       two corners when chosen. -->
+  <Style x:Key="ItemCell" TargetType="{x:Type RadioButton}">
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Width" Value="112" />
+    <Setter Property="Height" Value="112" />
+    <Setter Property="Margin" Value="0,0,8,8" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="{x:Type RadioButton}">
+          <Grid Background="Transparent">
+            <Border x:Name="Box" Background="{StaticResource WellBrush}" BorderBrush="{StaticResource HudFaintBrush}" BorderThickness="1" />
+            <ContentPresenter Margin="8" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontSize="15" FontWeight="SemiBold"
+                       HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,9,5" />
+            <Path x:Name="Ticks" Stroke="{StaticResource AccentBrush}" StrokeThickness="2" Visibility="Hidden"
+                  Data="M 1,16 L 1,1 L 16,1 M 111,96 L 111,111 L 96,111" />
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource HudTintBrush}" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource HudTintBrush}" />
+              <Setter TargetName="Box" Property="Background" Value="{StaticResource HoverBrush}" />
+              <Setter TargetName="Ticks" Property="Visibility" Value="Visible" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+</ResourceDictionary>

@@ -24,8 +24,8 @@ public sealed class Question : INotifyPropertyChanged
     /// <summary>Seconds before it answers no by itself; 0: never.</summary>
     public readonly float AnswersItselfAfter;
 
-    public readonly UICommand AcceptCommand;
-    public readonly UICommand DeclineCommand;
+    public UICommand AcceptCommand { get; }
+    public UICommand DeclineCommand { get; }
 
     private readonly Action _yes;
     private readonly Action? _no;

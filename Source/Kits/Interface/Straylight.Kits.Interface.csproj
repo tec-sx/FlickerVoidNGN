@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Noesis.GUI" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Framework/Game/Straylight.Framework.Game.csproj" />
+    <ProjectReference Include="../../Framework/Interface/UI/Straylight.Framework.Interface.UI.csproj" />
+    <ProjectReference Include="../../Framework/Interface/Input/Straylight.Framework.Interface.Input.csproj" />
+    <ProjectReference Include="../../Framework/Root/Straylight.Framework.csproj" />
+    <ProjectReference Include="../../Engine/Services/Straylight.Engine.Services.csproj" />
+    <ProjectReference Include="../Interaction/Straylight.Kits.Interaction.csproj" />
+    <ProjectReference Include="../Inventory/Straylight.Kits.Inventory.csproj" />
+    <ProjectReference Include="../Map/Straylight.Kits.Map.csproj" />
+  </ItemGroup>
+  <!-- The views, the theme, fonts and pictures ship inside the assembly, named by their path under Views (/Images/MapGrid.png). -->
+  <ItemGroup>
+    <EmbeddedResource Include="Views/**" Exclude="Views/**/*.txt" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+  <!-- Debug builds name the folder the XAML is written in, so a running game reads it from there and remakes a view as it is saved. -->
+  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+    <AssemblyMetadata Include="XamlSourceFolder" Value="$(MSBuildProjectDirectory)/Views" />
+  </ItemGroup>
+  <!-- The views bind to the kit's view models by reflection: NativeAOT keeps the kit's own types whole. -->
+  <ItemGroup>
+    <TrimmerRootAssembly Include="Straylight.Kits.Interface" />
+  </ItemGroup>
+</Project>

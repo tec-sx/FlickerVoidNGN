@@ -1,0 +1,9 @@
+<!-- The views of everything the menus show, each a template for its view model's type. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <ResourceDictionary.MergedDictionaries>
+    <ResourceDictionary Source="/Title/FlowView.xaml" />
+    <ResourceDictionary Source="/Hub/ItemsView.xaml" />
+    <ResourceDictionary Source="/Hub/MapView.xaml" />
+  </ResourceDictionary.MergedDictionaries>
+</ResourceDictionary>

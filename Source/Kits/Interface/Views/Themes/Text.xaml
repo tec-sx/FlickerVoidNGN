@@ -1,0 +1,112 @@
+<!-- Text styles. Rajdhani for text, Glitch Goblin for headings; letter spacing is in thousandths of an em. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Style TargetType="{x:Type TextBlock}">
+    <Setter Property="FontFamily" Value="{StaticResource TextFont}" />
+    <Setter Property="Foreground" Value="{StaticResource HudTintBrush}" />
+    <Setter Property="FontSize" Value="17" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <!-- A list's line of text. -->
+  <DataTemplate x:Key="Line">
+    <TextBlock Text="{Binding}" />
+  </DataTemplate>
+
+  <!-- The menus' big words: a page's choices (44), a card's title (28). -->
+  <Style x:Key="Display" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource {x:Type TextBlock}}">
+    <Setter Property="FontFamily" Value="{StaticResource HeadingFont}" />
+    <Setter Property="FontSize" Value="44" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+  </Style>
+  <Style x:Key="Title" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource {x:Type TextBlock}}">
+    <Setter Property="FontFamily" Value="{StaticResource HeadingFont}" />
+    <Setter Property="FontSize" Value="28" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+  </Style>
+  <Style x:Key="Heading" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource {x:Type TextBlock}}">
+    <Setter Property="FontFamily" Value="{StaticResource HeadingFont}" />
+    <Setter Property="FontSize" Value="18" />
+    <Setter Property="CharacterSpacing" Value="56" />
+  </Style>
+  <!-- Small capitals over a group or a value. -->
+  <Style x:Key="Label" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource {x:Type TextBlock}}">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="CharacterSpacing" Value="154" />
+    <Setter Property="Foreground" Value="{StaticResource HudMutedBrush}" />
+  </Style>
+  <!-- A number before a name: a section's 01. -->
+  <Style x:Key="Index" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource Label}">
+    <Setter Property="Foreground" Value="{StaticResource HudFaintBrush}" />
+  </Style>
+  <Style x:Key="SectionText" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource {x:Type TextBlock}}">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontSize" Value="20" />
+    <Setter Property="CharacterSpacing" Value="110" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+  </Style>
+  <!-- The bottom bar's words, in ink on the yellow. -->
+  <Style x:Key="Crumb" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource Label}">
+    <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+  </Style>
+  <Style x:Key="Small" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource {x:Type TextBlock}}">
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="Foreground" Value="{StaticResource HudMutedBrush}" />
+  </Style>
+  <Style x:Key="Strong" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource {x:Type TextBlock}}">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontSize" Value="17" />
+    <Setter Property="CharacterSpacing" Value="60" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+  </Style>
+  <Style x:Key="Muted" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource {x:Type TextBlock}}">
+    <Setter Property="Foreground" Value="{StaticResource HudMutedBrush}" />
+    <Setter Property="FontSize" Value="15" />
+  </Style>
+  <Style x:Key="MutedLocked" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource Muted}">
+    <Setter Property="Foreground" Value="{StaticResource HudFaintBrush}" />
+  </Style>
+  <Style x:Key="Value" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource {x:Type TextBlock}}">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontSize" Value="20" />
+  </Style>
+  <Style x:Key="TabText" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource {x:Type TextBlock}}">
+    <Setter Property="FontFamily" Value="{StaticResource HeadingFont}" />
+    <Setter Property="FontSize" Value="24" />
+    <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+    <Setter Property="TextDecorations" Value="Underline" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+  </Style>
+  <Style x:Key="CellText" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource {x:Type TextBlock}}">
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="TextAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style x:Key="CountText" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource {x:Type TextBlock}}">
+    <Setter Property="FontSize" Value="15" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="VerticalAlignment" Value="Bottom" />
+  </Style>
+  <Style x:Key="SlotText" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource {x:Type TextBlock}}">
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+  </Style>
+  <Style x:Key="ActionText" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource {x:Type TextBlock}}">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontSize" Value="15" />
+    <Setter Property="CharacterSpacing" Value="67" />
+  </Style>
+
+  <!-- A list's entry: a name over a line about it (Name, Description). -->
+  <DataTemplate x:Key="JournalEntry">
+    <StackPanel Margin="0,3,0,8" Spacing="1">
+      <TextBlock Style="{StaticResource Heading}" Text="{Binding Name}" />
+      <TextBlock Style="{StaticResource Muted}" Text="{Binding Description}"
+                 Visibility="{Binding Description, Converter={StaticResource Visible}}" />
+    </StackPanel>
+  </DataTemplate>
+</ResourceDictionary>

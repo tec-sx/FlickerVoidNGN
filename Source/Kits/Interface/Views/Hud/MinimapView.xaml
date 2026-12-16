@@ -1,0 +1,70 @@
+<!-- The minimap: the map grid, its markers and the view cone inside a round clip, turned so the camera's view points up, under the
+     compass ring. A template for the MinimapModel. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:minimap="clr-namespace:Straylight.Kits.Interface.Hud;assembly=Straylight.Kits.Interface">
+  <DataTemplate DataType="{x:Type minimap:MinimapModel}">
+    <Grid Width="220" Height="220">
+      <Grid Margin="22">
+        <Grid.Clip>
+          <EllipseGeometry Center="88,88" RadiusX="88" RadiusY="88" />
+        </Grid.Clip>
+        <Ellipse Fill="#E6020414" />
+        <!-- Turned about the minimap's centre, which is where the protagonist stands. -->
+        <Grid RenderTransformOrigin="0.5,0.5">
+          <Grid.RenderTransform>
+            <RotateTransform Angle="{Binding RingAngle}" />
+          </Grid.RenderTransform>
+          <Rectangle Width="768" Height="768" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.85">
+            <Rectangle.Fill>
+              <ImageBrush ImageSource="/Images/MapGrid.png" TileMode="Tile" Viewport="0,0,128,128" ViewportUnits="Absolute" />
+            </Rectangle.Fill>
+            <Rectangle.RenderTransform>
+              <TranslateTransform X="{Binding MapX}" Y="{Binding MapY}" />
+            </Rectangle.RenderTransform>
+          </Rectangle>
+        </Grid>
+        <!-- Markers sit at their offset from the centre: dots, and a diamond for the one the player follows. -->
+        <ItemsControl ItemsSource="{Binding Markers}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <Grid />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Grid Width="12" Height="12" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Visibility="{Binding IsShown, Converter={StaticResource Visible}}">
+                <Grid.RenderTransform>
+                  <TranslateTransform X="{Binding X}" Y="{Binding Y}" />
+                </Grid.RenderTransform>
+                <Ellipse Width="7" Height="7" Fill="{StaticResource HudTintBrush}" Stroke="#E6020414" StrokeThickness="1"
+                         Visibility="{Binding IsTracked, Converter={StaticResource Visible}, ConverterParameter=Not}" />
+                <Path Data="M 6,0 L 12,6 L 6,12 L 0,6 Z" Fill="{StaticResource AccentBrush}" Stroke="#E6020414" StrokeThickness="1"
+                      Visibility="{Binding IsTracked, Converter={StaticResource Visible}}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Image Source="/Images/EyeRange.png" Width="176" Height="176" HorizontalAlignment="Center" VerticalAlignment="Center"
+               RenderTransformOrigin="0.5,0.5">
+          <Image.RenderTransform>
+            <RotateTransform Angle="{Binding FacingAngle}" />
+          </Image.RenderTransform>
+        </Image>
+        <!-- The arrow's point of turning, (5,7), is the protagonist. -->
+        <Path Data="M 5,0 L 10,13 L 5,10 L 0,13 Z" Width="10" Height="14" Fill="{StaticResource HudTintBrush}"
+              HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+          <Path.RenderTransform>
+            <RotateTransform Angle="{Binding FacingAngle}" />
+          </Path.RenderTransform>
+        </Path>
+      </Grid>
+      <Image Source="/Images/CompassRing.png" RenderTransformOrigin="0.5,0.5">
+        <Image.RenderTransform>
+          <RotateTransform Angle="{Binding RingAngle}" />
+        </Image.RenderTransform>
+      </Image>
+    </Grid>
+  </DataTemplate>
+</ResourceDictionary>
