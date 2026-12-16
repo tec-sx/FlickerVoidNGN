@@ -29,7 +29,7 @@
 
 ## Steps still to come
 
-1. Day dock (the environment's hour and sun in edit mode; until then the edit picture has no sun and the hour shows the clock's start), material editor, flow editor.
+1. Day dock (the environment's curves over the day, under the viewport), material editor, flow editor. The edit picture already shows the scene's day at its start hour, as `sceneEnvironment` activates while editing.
 2. Character and animation tools: the model import popup, New Character, clip and setup editors.
 3. Music editor and the sound preview.
 - The building, foliage, vehicle, prop and creator panels return with their kits.

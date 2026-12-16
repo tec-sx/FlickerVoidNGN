@@ -374,6 +374,27 @@ public class SceneManagerTests
     }
 
     [Fact]
+    public void AKindThatActivatesWhileEditingIsActivatedAsItsScenesLoadAndLeftActiveByPlayAndStop()
+    {
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder()
+            .WithFile("Scenes/Inn.slscene", Inn)
+            .WithFile("Door.slentity", Door);
+        builder.Tags.Declare("Interactable.Door");
+        builder.Targets.ActivatesWhileEditing = true;
+        SceneManager scenes = builder.Build();
+
+        scenes.Load("Scenes/Inn.slscene");
+        scenes.Play();
+        scenes.Stop();
+
+        builder.Calls.Should().Equal(
+            "doorSwing.Read 2",
+            "target.Read 1",
+            "target.Activate 1",
+            "doorSwing.Activate 2");
+    }
+
+    [Fact]
     public void TravelIsDoneAtTheFramesEndAndTakesTheTravellersToTheArrival()
     {
         string cellar = """

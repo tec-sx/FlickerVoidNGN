@@ -35,6 +35,17 @@ public sealed class EnvironmentExtensionTests : IDisposable
     }
 
     [Fact]
+    public void WhileEditingTheScenesDayShowsItsStartHourAndTheClockHolds()
+    {
+        _builder.WithFile("Environments/Yard.slenv", Day).WithScene(Scene(3600, 12)).Editing().Build();
+        _builder.Run(1.5f);
+
+        _builder.Game.IsPlaying.Should().BeFalse();
+        _builder.Game.Clock.Hour.Should().Be(12);
+        _builder.Direction.Mood.Current.SunIntensity.Should().BeApproximately(3, 1e-4f);
+    }
+
+    [Fact]
     public void TheClockRunsAtTheScenesSpeedAndTheLightAndTheFactsFollowIt()
     {
         _builder.WithFile("Environments/Yard.slenv", Day).WithScene(Scene(3600, 9)).Build();

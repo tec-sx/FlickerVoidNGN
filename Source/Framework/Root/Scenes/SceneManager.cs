@@ -272,6 +272,11 @@ public sealed class SceneManager
         ReadOnlySpan<ComponentKind> kinds = _kinds.All;
         for (int k = 0; k < kinds.Length; k++)
         {
+            if (kinds[k].ActivatesWhileEditing)
+            {
+                continue;
+            }
+
             int count = GatherLoaded(kinds[k]);
             if (count > 0)
             {
@@ -292,6 +297,11 @@ public sealed class SceneManager
         ReadOnlySpan<ComponentKind> kinds = _kinds.All;
         for (int k = kinds.Length - 1; k >= 0; k--)
         {
+            if (kinds[k].ActivatesWhileEditing)
+            {
+                continue;
+            }
+
             int count = GatherLoaded(kinds[k]);
             if (count > 0)
             {
@@ -558,10 +568,7 @@ public sealed class SceneManager
         }
 
         AddLoaded(scene);
-        if (_playing)
-        {
-            ActivateScene(scene);
-        }
+        ActivateScene(scene);
 
         AddEvent(SceneEventType.Loaded, scene, Tag.None);
     }
@@ -623,7 +630,7 @@ public sealed class SceneManager
         return output;
     }
 
-    // The scene's rows of every kind activated, kind by kind.
+    // The scene's rows of every kind activated, kind by kind: while editing only those of kinds that activate while editing.
     private void ActivateScene(Scene scene)
     {
         ReadOnlySpan<ComponentKind> kinds = _kinds.All;
@@ -631,6 +638,11 @@ public sealed class SceneManager
         for (int k = 0; k < kinds.Length; k++)
         {
             ComponentKind kind = kinds[k];
+            if (!_playing && !kind.ActivatesWhileEditing)
+            {
+                continue;
+            }
+
             int count = 0;
             for (int i = 0; i < entities.Length; i++)
             {
@@ -692,10 +704,7 @@ public sealed class SceneManager
             AddLoaded(scene);
         }
 
-        if (_playing)
-        {
-            Activate();
-        }
+        Activate();
 
         AddEvent(SceneEventType.Loaded, scene, Tag.None);
         problem = string.Empty;
@@ -730,10 +739,7 @@ public sealed class SceneManager
             }
         }
 
-        if (_playing)
-        {
-            Activate();
-        }
+        Activate();
     }
 
     // The build's entities made in one batch, named, read kind by kind, and added to the scene.
@@ -831,12 +837,17 @@ public sealed class SceneManager
         }
     }
 
-    // The build's rows of every kind activated, kind by kind.
+    // The build's rows of every kind activated, kind by kind: while editing only those of kinds that activate while editing.
     private void Activate()
     {
         ReadOnlySpan<ComponentKind> kinds = _kinds.All;
         for (int k = 0; k < kinds.Length; k++)
         {
+            if (!_playing && !kinds[k].ActivatesWhileEditing)
+            {
+                continue;
+            }
+
             BuildKind? rows = _build.FindKind(kinds[k].Name);
             if (rows is not null)
             {

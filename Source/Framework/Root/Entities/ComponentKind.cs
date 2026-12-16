@@ -17,6 +17,12 @@ public abstract class ComponentKind
     /// <summary>Kinds are read in this order, lowest first, so a body finds its transform already there.</summary>
     public readonly int Order;
 
+    /// <summary>
+    /// Whether its rows are activated as their scenes load while editing too, when the game never plays, such as a scene's day light
+    /// that the editor shows; Play and Stop leave them active.
+    /// </summary>
+    public bool ActivatesWhileEditing;
+
     protected ComponentKind(string name, int order)
     {
         Name = name;

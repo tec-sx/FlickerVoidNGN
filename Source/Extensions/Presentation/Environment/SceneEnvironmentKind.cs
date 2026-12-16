@@ -12,7 +12,7 @@ namespace Straylight.Extensions.Presentation.Environment;
 /// "latitude": 45, "north": 0, "declination": 0 }</c>. As its scene plays the day's light is drawn from the file along the sun's
 /// path of the place (latitude in degrees north; north the way north lies, degrees turned clockwise seen from above from -Z;
 /// the sun's declination), the world clock runs at its speed (game hours to a real hour, 0 holding it), and a clock no scene or
-/// save has set yet starts at its hour of day 1. When no scene with one plays, the day has no light of its own. Not saved: the
+/// save has set yet starts at its hour of day 1. It activates while editing too, so the editor shows the day's light. When no scene with one plays, the day has no light of its own. Not saved: the
 /// clock keeps its own time.
 /// </summary>
 internal sealed class SceneEnvironmentKind : ComponentKind
@@ -31,6 +31,7 @@ internal sealed class SceneEnvironmentKind : ComponentKind
         _light = light;
         _clock = clock;
         _rows = new Row[_map.Capacity];
+        ActivatesWhileEditing = true;
     }
 
     public override void Read(ReadOnlySpan<Entity> entities, ReadOnlySpan<JsonElement> data, SceneContext context)
