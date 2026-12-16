@@ -64,6 +64,12 @@
 - As in the game, a cue is asked for by its name or a tag under it (the newest ask wins); a cue's `triggers` count too in the editor. A music area is a `trigger` whose kind is under `Music`, asking for that kind; the listener is the first entity holding the role the areas are activated by (`ListenerAreas`).
 - Mix files have no editor of their own yet (Edit mix makes the file and shows it in the content drawer).
 
+## References, data and textures
+
+- References (the content drawer's menu, Alt+Shift+R) opens the old graph tab: the file in the middle, what names it to the left and what it names to the right, with the old side panel. `ReferenceIndex` reads every file of the project's content, the project file and the code: a text content file (`.sl` and letters) by `ContentNames`, which takes every content path in it as a file it names and every other word as a tag, matched against the `id` of the `.sldata` definitions; where each name stands is its keys from the top, an object in a list with a `name` standing by that name (`Bell › trigger › kind`). Code names the content paths in its texts, a model the images and buffers beside it.
+- Opening a definition (`.sldata`) gives the old Data tab in the context panel: the form of the game's own kind for its `type` (`DefinitionLibrary.GetJson`), held unsaved (`DataDocument`), written back with its `$schema` and `type` first. A kind the game does not declare can't be opened. The Framework has no data tables, so the old table view is not ported.
+- Opening an image gives the old texture editor tab: the fields of its `.sltexture` (the content builder's `TextureSettings`) and a preview of what the build makes of it. The Engine has no canvas files, so the canvas part is not ported.
+
 ## Other parts
 
 - The content drawer is the old asset browser over an editor-side `ContentManager` on the game's built content: a write, move or delete of a game file goes to the source folder the build manifest names, else to the project's `SourceContent` (a game that copies its content rather than building it), never into the engine's folders. It shows the game's own content, not the engine's or the extensions'. It has folders, filter chips, groups of a character and its files, New, Import and Reimport, rename, move, delete. The editor runs the content builder watching the manifest's folders (`ContentBuildProcess`, stopped with the editor), so a file written there is built into the content the game reads; the courtyard builds its content (`FlickerVoidContent`) for that. New makes scenes, materials, moods, environments, lenses, flows, music and ambiences.
@@ -72,7 +78,7 @@
 
 ## Steps still to come
 
-1. The References viewer, the texture and data settings panels, the shots lane and the timeline preview in a copy of the level (the Day dock, the material, flow, setup and music editors, model import, New Character and the character tool are done).
+1. The shots lane and the timeline preview in a copy of the level (the Day dock, the material, flow, setup, music and data editors, References, the texture editor, model import, New Character and the character tool are done).
 - The building, foliage, vehicle, prop and creator panels return with their kits.
 
 ## Build and test

@@ -21,16 +21,16 @@ public sealed partial class MainWindowViewModel
     public const int InspectorTab = 0;
 
     /// <summary>The context panel's Character tab, shown while the Character Tool makes a character.</summary>
-    public const int CharacterTab = 1;
+    public const int CharacterTab = 2;
 
     /// <summary>The context panel's Preset tab, shown while the clip dock's Compression tab has a preset chosen.</summary>
-    public const int PresetTab = 2;
+    public const int PresetTab = 3;
 
     /// <summary>The context panel's Clip tab, shown while the Character Tool's explorer has a clip chosen.</summary>
-    public const int ClipTab = 3;
+    public const int ClipTab = 4;
 
     /// <summary>The context panel's Blend space tab, shown while the Character Tool's explorer has a blend space chosen.</summary>
-    public const int BlendSpaceTab = 4;
+    public const int BlendSpaceTab = 5;
 
     /// <summary>The outliner's Scene tab.</summary>
     public const int SceneTab = 0;
@@ -176,8 +176,9 @@ public sealed partial class MainWindowViewModel
                 new("Save assets", SaveAssets, "Commands", "SaveAssets", "Ctrl+Shift+S"),
                 new("Undo", Undo, "Commands", "Undo", "Ctrl+Z"),
                 new("Redo", Redo, "Commands", "Redo", "Ctrl+Y"),
-                new("Open or close the content drawer", ToggleContent, "View", "Folder", "Ctrl+Space"),
                 new("Edit the day's light", ToggleDayDock, "Commands", "Sun", Detail: "opens the Day dock"),
+                new("References", ShowSelectedReferences, "Commands", "References", "Alt+Shift+R"),
+                new("Open or close the content drawer", ToggleContent, "View", "Folder", "Ctrl+Space"),
                 new("Swap the outliner and the context panel", SwapPanels, "View", "Swap"),
             ];
             IReadOnlyList<MenuChoice> setup = FindSetupChoices();
@@ -274,6 +275,7 @@ public sealed partial class MainWindowViewModel
     private void NotifyContext()
     {
         OnPropertyChanged(nameof(ShowsInspector));
+        OnPropertyChanged(nameof(ShowsData));
         OnPropertyChanged(nameof(ShowsCharacter));
         OnPropertyChanged(nameof(ShowsPreset));
         OnPropertyChanged(nameof(ShowsClip));

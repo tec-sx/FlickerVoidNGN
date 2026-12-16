@@ -53,6 +53,19 @@ public class DefinitionLibraryTests
     }
 
     [Fact]
+    public void GivesToolsHowADeclaredKindIsReadAndWritten()
+    {
+        using DefinitionLibraryTestsBuilder builder = new DefinitionLibraryTestsBuilder();
+        DefinitionLibrary library = builder.Build();
+
+        System.Text.Json.Serialization.Metadata.JsonTypeInfo? json = library.GetJson("item");
+
+        json.Should().NotBeNull();
+        json!.Type.Should().Be(typeof(ItemDefinition));
+        library.GetJson("quest").Should().BeNull();
+    }
+
+    [Fact]
     public void AKindAbsentFromTheGameIsLeftOut()
     {
         using DefinitionLibraryTestsBuilder builder = new DefinitionLibraryTestsBuilder();

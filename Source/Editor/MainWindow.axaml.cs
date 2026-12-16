@@ -3,8 +3,11 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
+using Avalonia.VisualTree;
 
 using Straylight.Editor.Assets;
+using Straylight.Editor.Assets.References;
+using Straylight.Editor.Assets.Textures;
 using Straylight.Editor.Core.Setups;
 using Straylight.Editor.Setups;
 using Straylight.Editor.Assets.Characters;
@@ -24,8 +27,10 @@ using Straylight.Editor.Materials;
 using Straylight.Editor.Music;
 using Straylight.Editor.Persistence.Projects;
 using Straylight.Editor.Projects;
+using Straylight.Editor.References;
 using Straylight.Editor.Scenes;
 using Straylight.Editor.Settings;
+using Straylight.Editor.Textures;
 using Straylight.Editor.Viewports;
 
 namespace Straylight.Editor;
@@ -128,7 +133,26 @@ public sealed partial class MainWindow : Window
             return null;
         }
 
+        TrackSidePanelFocus();
         return main.GetHistory();
+    }
+
+    /// <summary>Tells the view model whether the keyboard is in the context panel, so the top bar's undo and redo follow it.</summary>
+    private void TrackSidePanelFocus()
+    {
+        if (DataContext is not MainWindowViewModel main)
+        {
+            return;
+        }
+
+        TabControl side = this.GetControl<TabControl>("SidePanel");
+        Visual? focused = null;
+        if (FocusManager is not null)
+        {
+            focused = FocusManager.GetFocusedElement() as Visual;
+        }
+
+        main.SidePanelFocused = focused is not null && side.IsVisualAncestorOf(focused);
     }
 
     private void HandleOutlineDelete()
@@ -180,6 +204,8 @@ public sealed partial class MainWindow : Window
             main.FlowRequested += ShowFlow;
             main.SetupRequested += ShowSetup;
             main.MusicRequested += ShowMusic;
+            main.ReferencesRequested += ShowReferences;
+            main.TextureRequested += ShowTexture;
             main.PropertyChanged += HandleMainChanged;
             EnvironmentEditorView dayDock = this.GetControl<EnvironmentEditorView>("DayDock");
             dayDock.CloseRequested += main.CloseDayDock;
@@ -363,6 +389,59 @@ public sealed partial class MainWindow : Window
         view.Status = text => main.Viewport.Status = text;
         SetupSideView side = new() { DataContext = editor };
         EditorDocument created = new(path, editor.Title, view, () => main.CloseSetup(path), icon: "Network") { Side = side };
+        main.Documents.Show(created);
+    }
+
+    /// <summary>The references' tab: one tab shows one file's references at a time.</summary>
+    private const string ReferencesKey = "References";
+
+    /// <summary>Shows the file's references in their tab, opening it once; an open tab puts the file in the middle.</summary>
+    private void ShowReferences(string path, Func<ReferenceGraphViewModel> create)
+    {
+        if (DataContext is not MainWindowViewModel main)
+        {
+            return;
+        }
+
+        if (main.Documents.Find(ReferencesKey) is { Content: ReferenceGraphView { DataContext: ReferenceGraphViewModel shown } } open)
+        {
+            shown.Center(path);
+            main.Documents.Show(open);
+            return;
+        }
+
+        ReferenceGraphViewModel graph = create();
+        ReferenceGraphView view = new() { DataContext = graph };
+        ReferenceSideView side = new() { DataContext = graph };
+        EditorDocument created = new(ReferencesKey, "References: " + graph.Title, view, graph.Close, icon: "References") { Side = side };
+        graph.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(ReferenceGraphViewModel.Title))
+            {
+                created.Title = "References: " + graph.Title;
+            }
+        };
+        main.Documents.Show(created);
+    }
+
+    /// <summary>Shows the texture's settings in its file's document tab.</summary>
+    private void ShowTexture(TextureEditorViewModel editor)
+    {
+        if (DataContext is not MainWindowViewModel main)
+        {
+            return;
+        }
+
+        if (main.Documents.Find(editor.Path) is { } open)
+        {
+            editor.Dispose();
+            main.Documents.Show(open);
+            return;
+        }
+
+        TextureEditorView view = new() { DataContext = editor };
+        UndoShortcuts.Attach(view, () => editor.History);
+        EditorDocument created = new(editor.Path, editor.Heading, view, editor.Dispose, editor.SaveCommand, "Texture");
         main.Documents.Show(created);
     }
 

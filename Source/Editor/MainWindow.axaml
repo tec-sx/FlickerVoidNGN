@@ -18,6 +18,8 @@
         xmlns:setupViews="using:Straylight.Editor.Setups"
         xmlns:music="using:Straylight.Editor.Music"
         xmlns:mix="using:Straylight.Editor.Controls.Mix"
+        xmlns:data="using:Straylight.Editor.Data"
+        xmlns:dataModels="using:Straylight.Editor.Core.Data"
         Title="{Binding Title}"
         Width="1280" Height="720"
         ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="30">
@@ -378,6 +380,24 @@
                 </StackPanel>
               </TabItem.Header>
               <inspector:InspectorView DataContext="{Binding Inspector}" />
+            </TabItem>
+            <TabItem IsVisible="{Binding ShowsData}">
+              <TabItem.Header>
+                <StackPanel Classes="tabHeader">
+                  <PathIcon Data="{x:Static shell:LucideIcons.Data}" />
+                  <TextBlock Text="{Binding DataTitle}" ToolTip.Tip="{Binding DataHeading}" />
+                  <Button Classes="icon small" Margin="2,0,-4,0" Command="{Binding CloseDataCommand}" Focusable="False" ToolTip.Tip="Close the data asset; unsaved edits stay held.">
+                    <PathIcon Data="{x:Static shell:LucideIcons.Close}" />
+                  </Button>
+                </StackPanel>
+              </TabItem.Header>
+              <ScrollViewer>
+                <ContentControl Content="{Binding DataContent}">
+                  <ContentControl.DataTemplates>
+                    <DataTemplate DataType="dataModels:DataObjectViewModel"><data:DataView /></DataTemplate>
+                  </ContentControl.DataTemplates>
+                </ContentControl>
+              </ScrollViewer>
             </TabItem>
             <TabItem IsVisible="{Binding ShowsCharacter}">
               <TabItem.Header>

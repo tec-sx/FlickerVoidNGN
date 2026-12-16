@@ -6,9 +6,19 @@ namespace Straylight.Editor;
 
 public sealed partial class MainWindowViewModel
 {
-    /// <summary>The history the top bar's undo and redo work on: in the Character Tool the file edited last (the character, a clip, a blend space or a preset), else the scene's.</summary>
+    /// <summary>The history the top bar's undo and redo work on: the Data tab's file while the keyboard is in it, in the Character Tool the file edited last (the character, a clip, a blend space or a preset), else the scene's.</summary>
     public UndoHistory? GetHistory()
     {
+        if (SidePanelFocused && SideTab == DataTab)
+        {
+            if (_dataPath is null)
+            {
+                return null;
+            }
+
+            return _content.GetHistory(_dataPath);
+        }
+
         if (Character is not null && _characterEdited is not null)
         {
             return _content.GetHistory(_characterEdited);

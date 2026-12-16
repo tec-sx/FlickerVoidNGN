@@ -1,0 +1,155 @@
+using System.IO;
+using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
+
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+using Straylight.Editor.Assets;
+using Straylight.Editor.Assets.Data;
+using Straylight.Editor.Assets.Textures;
+using Straylight.Editor.Core.Data;
+using Straylight.Editor.Core.Scenes;
+using Straylight.Framework.Rules;
+
+namespace Straylight.Editor;
+
+/// <summary>The Data tab, which edits a definition file, and the texture editor's tab for an image's settings.</summary>
+public sealed partial class MainWindowViewModel
+{
+    /// <summary>The context panel's Data tab, shown while a definition file is open.</summary>
+    public const int DataTab = 1;
+
+    private string? _dataPath;
+
+    /// <summary>Raised to show an image's settings in a document tab.</summary>
+    public event Action<TextureEditorViewModel>? TextureRequested;
+
+    public bool ShowsData
+    {
+        get
+        {
+            return _contextTabs.Contains(DataTab);
+        }
+    }
+
+    /// <summary>Whether the keyboard is in the context panel, which makes the top bar's undo and redo work on the Data tab's file.</summary>
+    [ObservableProperty]
+    public partial bool SidePanelFocused { get; set; }
+
+    /// <summary>What the Data tab edits: the form of the definition last opened in the content browser, until it is closed.</summary>
+    [ObservableProperty]
+    public partial object? DataContent { get; private set; }
+
+    /// <summary>The open definition's path, marked with an asterisk when it has unsaved edits.</summary>
+    public string DataHeading
+    {
+        get
+        {
+            if (_dataPath is null)
+            {
+                return "Open a data asset in the content browser to edit it.";
+            }
+
+            if (_content.IsUnsaved(_dataPath))
+            {
+                return _dataPath + " *";
+            }
+
+            return _dataPath;
+        }
+    }
+
+    /// <summary>The Data tab's name: the open definition's file without its folder and extension, starred while it is unsaved.</summary>
+    public string DataTitle
+    {
+        get
+        {
+            if (_dataPath is null)
+            {
+                return "Data";
+            }
+
+            string name = Path.GetFileNameWithoutExtension(_dataPath);
+            if (_content.IsUnsaved(_dataPath))
+            {
+                return name + " *";
+            }
+
+            return name;
+        }
+    }
+
+    /// <summary>Closes the definition open in the Data tab; its unsaved edits stay held.</summary>
+    [RelayCommand]
+    public void CloseData()
+    {
+        _dataPath = null;
+        DataContent = null;
+        NotifyData();
+        HideContext(DataTab);
+        WatchHistory();
+    }
+
+    partial void OnSidePanelFocusedChanged(bool value)
+    {
+        WatchHistory();
+    }
+
+    /// <summary>Edits the definition in the Data tab, its edits held unsaved like a material's; a file that can't be read is reported.</summary>
+    private void OpenData(string path)
+    {
+        EditorScene scene = Viewport.Scene;
+        DefinitionLibrary definitions = scene.Game.Definitions;
+        DataDocument document;
+        try
+        {
+            document = new DataDocument(_content, definitions, path);
+        }
+        catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            Viewport.Status = "Can't open " + path + ": " + exception.Message;
+            return;
+        }
+
+        JsonTypeInfo typeInfo = document.TypeInfo;
+        ContentFileFinder files = new ContentFileFinder(_content);
+        string title = Path.GetFileNameWithoutExtension(path);
+        DataObjectViewModel form = new DataObjectViewModel(title, document.Asset, typeInfo, document.Hold, files.Find);
+        _dataPath = path;
+        DataContent = form;
+        NotifyData();
+        ShowContext(DataTab);
+        WatchHistory();
+    }
+
+    /// <summary>Edits an image's settings in a texture editor tab, previewed from the source image.</summary>
+    private void OpenTexture(string path)
+    {
+        if (path.EndsWith(".dds", StringComparison.OrdinalIgnoreCase))
+        {
+            Viewport.Status = path + " is built; open its source image instead.";
+            return;
+        }
+
+        ContentFileFinder files = new ContentFileFinder(_content);
+        TextureEditorViewModel editor;
+        try
+        {
+            editor = new TextureEditorViewModel(_content, path, Assets.GetSourcePath, files.Find);
+        }
+        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
+        {
+            Viewport.Status = "Can't open " + path + ": " + exception.Message;
+            return;
+        }
+
+        TextureRequested?.Invoke(editor);
+    }
+
+    private void NotifyData()
+    {
+        OnPropertyChanged(nameof(DataHeading));
+        OnPropertyChanged(nameof(DataTitle));
+    }
+}

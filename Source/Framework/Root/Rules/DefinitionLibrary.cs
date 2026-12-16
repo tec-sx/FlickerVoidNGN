@@ -119,6 +119,17 @@ public sealed class DefinitionLibrary
         return false;
     }
 
+    /// <summary>How files of the declared kind are read and written, as tools edit them; null when the kind was not declared.</summary>
+    public JsonTypeInfo? GetJson(string type)
+    {
+        if (_byName.TryGetValue(type, out Kind? kind))
+        {
+            return kind.Json;
+        }
+
+        return null;
+    }
+
     /// <summary>Every definition of the kind, in the order they were read.</summary>
     public ReadOnlySpan<T> All<T>() where T : Definition
     {
@@ -133,6 +144,8 @@ public sealed class DefinitionLibrary
 
     private abstract class Kind
     {
+        public abstract JsonTypeInfo Json { get; }
+
         public abstract Definition Read(JsonElement data);
 
         public abstract void Add(Definition definition);
@@ -147,6 +160,14 @@ public sealed class DefinitionLibrary
         public Kind(JsonTypeInfo<T> json)
         {
             _json = json;
+        }
+
+        public override JsonTypeInfo Json
+        {
+            get
+            {
+                return _json;
+            }
         }
 
         public ReadOnlySpan<T> Items

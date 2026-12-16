@@ -16,7 +16,7 @@ namespace Straylight.Editor;
 public sealed partial class MainWindowViewModel
 {
     /// <summary>The context panel's Setup tab, shown while the Character Tool's explorer has a setup chosen.</summary>
-    public const int SetupTab = 5;
+    public const int SetupTab = 6;
 
     /// <summary>
     /// The setup chosen in the Character Tool's explorer, edited over the viewport's left side while the character plays it live

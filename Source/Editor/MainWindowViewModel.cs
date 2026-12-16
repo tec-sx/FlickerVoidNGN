@@ -67,6 +67,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _codeFolder = codeFolder;
         Assets = new AssetBrowserViewModel(content, codeFolder);
         Assets.Opened += OpenAsset;
+        Assets.ReferencesRequested += ShowReferences;
         Assets.ModelPreviews = CreateModelPreview;
         Assets.Sounds = GetSoundPreview;
         Documents.PropertyChanged += HandleDocumentsChanged;
@@ -322,6 +323,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(HasUnsavedChanges));
         OnPropertyChanged(nameof(Title));
         RaiseTopBarChanged();
+        NotifyData();
         SaveAssetsCommand.NotifyCanExecuteChanged();
         DiscardAssetsCommand.NotifyCanExecuteChanged();
     }
