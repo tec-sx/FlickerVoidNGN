@@ -15,7 +15,7 @@ namespace Straylight.Editor.Viewports;
 
 /// <summary>
 /// The viewport: draws the game's picture of the open scene from the editor's camera about 60 times a second and passes the
-/// mouse to the camera: the right button turns it about its point, the middle slides the point, the wheel comes nearer.
+/// mouse to the camera by <see cref="CameraGesture"/>; a left click without Alt picks what is under it.
 /// </summary>
 public sealed class ViewportControl : Control
 {
@@ -26,8 +26,7 @@ public sealed class ViewportControl : Control
     private byte[] _pixels = Array.Empty<byte>();
     private bool _drawn;
     private Point _lastPointer;
-    private bool _turning;
-    private bool _sliding;
+    private CameraGestureType _gesture;
     private int _version = -1;
     private Point? _leftPressedAt;
     private const double ClickSlop = 4;
@@ -71,11 +70,10 @@ public sealed class ViewportControl : Control
     {
         base.OnPointerPressed(e);
         PointerPointProperties properties = e.GetCurrentPoint(this).Properties;
-        _turning = properties.IsRightButtonPressed;
-        _sliding = properties.IsMiddleButtonPressed;
+        _gesture = ChooseGesture(e.KeyModifiers, properties);
         _lastPointer = e.GetPosition(this);
         _leftPressedAt = null;
-        if (properties.IsLeftButtonPressed)
+        if (properties.IsLeftButtonPressed && _gesture == CameraGestureType.None)
         {
             _leftPressedAt = _lastPointer;
         }
@@ -101,8 +99,13 @@ public sealed class ViewportControl : Control
 
         _leftPressedAt = null;
         PointerPointProperties properties = e.GetCurrentPoint(this).Properties;
-        _turning = properties.IsRightButtonPressed;
-        _sliding = properties.IsMiddleButtonPressed;
+        _gesture = ChooseGesture(e.KeyModifiers, properties);
+    }
+
+    private static CameraGestureType ChooseGesture(KeyModifiers modifiers, PointerPointProperties properties)
+    {
+        bool alt = (modifiers & KeyModifiers.Alt) != 0;
+        return CameraGesture.Choose(alt, properties.IsLeftButtonPressed, properties.IsMiddleButtonPressed, properties.IsRightButtonPressed);
     }
 
     protected override void OnPointerMoved(PointerEventArgs e)
@@ -117,15 +120,20 @@ public sealed class ViewportControl : Control
             return;
         }
 
-        if (_turning)
+        if (_gesture == CameraGestureType.Orbit)
         {
             model.Camera.Orbit((float)(-moved.X * DegreesPerPixel), (float)(moved.Y * DegreesPerPixel));
         }
-        else if (_sliding && Bounds.Height > 0)
+        else if (_gesture == CameraGestureType.Pan && Bounds.Height > 0)
         {
             float right = (float)(moved.X / Bounds.Height);
             float up = (float)(-moved.Y / Bounds.Height);
             model.Camera.Pan(right, up);
+        }
+        else if (_gesture == CameraGestureType.Zoom)
+        {
+            float notches = CameraGesture.GetZoomNotches((float)moved.X, (float)moved.Y);
+            model.Camera.Zoom(notches);
         }
     }
 

@@ -31,7 +31,7 @@ namespace Straylight.Samples.Courtyard;
 
 /// <summary>
 /// The first program on the Straylight Framework: a game with the Music and Character extensions and one small kit loads a courtyard,
-/// plays it in steps of 1/60 s and prints what its keepers decide and do; the keepers are characters, their feet stood on the yard's
+/// plays it in steps of 1/60 s (with a window, by the real clock until the window closes) and prints what its keepers decide and do; the keepers are characters, their feet stood on the yard's
 /// ground. A bell rings after four seconds and they gather and bow; the game is
 /// saved at five seconds and laid back at seven. The keepers' rig, clips and models are made in memory before the game starts
 /// (<see cref="KeeperBody"/>, <see cref="CourtyardLooks"/>). It is seen through the scene's camera, held on a boom from above at an
@@ -40,13 +40,15 @@ namespace Straylight.Samples.Courtyard;
 /// from the middle of the yard, turned as the camera looks: the bell, the keepers' bows, the lantern's hum, the wind and the birds
 /// of the evening; with no device the program mixes the sound itself, and <c>--sound</c> plays it on the machine's.
 /// It reads the player's hand through the input map <c>Input/Courtyard.slinput</c>: a click tells what is under the pointer and Escape
-/// ends the game; with no window the program clicks on a keeper itself at 4.5 seconds. <c>--frames N</c> plays N frames (600 when not given, 0 for no end), <c>--seed N</c> changes their walks.
+/// ends the game; with no window the program clicks on a keeper itself at 4.5 seconds. <c>--frames N</c> plays N frames (600 when not given with no window, no end with one; 0 for no end), <c>--seed N</c> changes their walks.
 /// </summary>
 public static class Program
 {
     private const int SaveFrame = 300;
     private const int LoadFrame = 420;
     private const int PointFrame = 270;
+    private static readonly TimeSpan SaveTime = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan LoadTime = TimeSpan.FromSeconds(7);
     private const int FramesPerStep = AudioFormat.SampleRate / 60;
 
     public static int Main(string[] args)
@@ -58,13 +60,16 @@ public static class Program
         setup.Configure(defaults, content);
         defaults.Engine.Log.Outputs = new ILogOutput[] { new ConsoleLogOutput() };
         defaults.StartScene = "Scenes/Courtyard.slscene";
+        bool window = HasSwitch(args, "--window");
+        defaults.Engine.ManualTime = !window;
         defaults.FrameLimit = 600;
         defaults.Engine.Input = true;
         defaults.InputMap = "Input/Courtyard.slinput";
         defaults.Engine.Sound = new SoundOptions();
         defaults.Engine.Sound.OpenDevice = HasSwitch(args, "--sound");
-        if (HasSwitch(args, "--window"))
+        if (window)
         {
+            defaults.FrameLimit = 0;
             defaults.Engine.Graphics = new GraphicsOptions();
             defaults.Engine.Graphics.Window = new WindowOptions();
             defaults.Engine.Graphics.Window.Title = "Straylight: courtyard";
@@ -109,6 +114,8 @@ public static class Program
         float[] mixed = new float[FramesPerStep * AudioFormat.Channels];
         bool mixing = game.Engine.Sound is not null && !game.Engine.Sound.HasDevice;
         bool clicking = game.Engine.Graphics is null && game.Engine.Input is not null;
+        bool manual = game.Engine.Time.IsManual;
+        TimeSpan before = TimeSpan.Zero;
         int frame = 0;
         while (true)
         {
@@ -121,7 +128,11 @@ public static class Program
                 game.Engine.Input!.Events.Add(InputEvent.ButtonUp(MouseButton.Left));
             }
 
-            game.Engine.Time.Advance(step);
+            if (manual)
+            {
+                game.Engine.Time.Advance(step);
+            }
+
             if (!game.RunFrame())
             {
                 break;
@@ -133,12 +144,27 @@ public static class Program
             }
 
             frame++;
-            if (frame == SaveFrame)
+            TimeSpan now = game.Engine.Time.Total;
+            bool saving;
+            bool loading;
+            if (manual)
+            {
+                saving = frame == SaveFrame;
+                loading = frame == LoadFrame;
+            }
+            else
+            {
+                saving = before < SaveTime && now >= SaveTime;
+                loading = before < LoadTime && now >= LoadTime;
+            }
+
+            before = now;
+            if (saving)
             {
                 game.Saves.Write("Courtyard", SaveKindType.Manual);
                 Console.WriteLine("  saving");
             }
-            else if (frame == LoadFrame)
+            else if (loading)
             {
                 string problem;
                 if (!game.Saves.Load("Courtyard", out problem))

@@ -17,7 +17,7 @@
 
 - `EditorView` makes the game through its setup with no window, sound or input, never playing, and draws through a view of its own (`RenderManager.CreateView`, off screen) from the editor's camera; the main view is left disabled. The open scene is read from a memory file source laid last over the game's, so an edit shows before it is saved: each new version is written there and the scene loaded again. The view takes the game's renderer settings (ray tracing, reconstruction, upscaling, probes, local lights, depth fades), the sky and the mood Direction builds, and keeps its temporal history from frame to frame, cut only when the scene is reloaded or the view resized.
 - Each frame the picture is copied to a readback buffer and into an Avalonia bitmap (`ViewportControl`, about 60 times a second). This copy is the first iteration's way; sharing the texture with Avalonia's compositor, as the old editor did, comes later.
-- `OrbitCamera`: circles a point as a boom does (yaw, pitch, distance), orthographic by default; the right button turns it, the middle slides the point, the wheel comes nearer, F frames the chosen entity. A left click picks: the first body a physics ray hits, else the entity whose place is seen nearest the click within 24 pixels (`EditorView.Pick`).
+- `OrbitCamera`: circles a point as a boom does (yaw, pitch, distance), orthographic by default; Alt and the left button turn it, Alt and the middle slide the point, Alt and the right (drag right or down) or the wheel come nearer, F frames the chosen entity (`CameraGesture`). A left click without Alt picks: the first body a physics ray hits, else the entity whose place is seen nearest the click within 24 pixels (`EditorView.Pick`).
 
 ## Build and test
 
