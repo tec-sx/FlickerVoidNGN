@@ -1,0 +1,251 @@
+using System.Numerics;
+using Straylight.Framework.Entities;
+
+namespace Straylight.Kits.Interaction.Tests;
+
+public sealed class InteractionKitTests : IDisposable
+{
+    private readonly InteractionKitTestsBuilder _builder = new InteractionKitTestsBuilder();
+
+    public void Dispose()
+    {
+        _builder.Dispose();
+    }
+
+    [Fact]
+    public void APressOnTheThingInFrontDoesItsOfferAndAppliesItsEffects()
+    {
+        _builder.Build();
+        _builder.Run();
+
+        Entity focus = _builder.Interactions.GetFocus(_builder.Find(InteractionKitTestsBuilder.Ada));
+        ReadOnlySpan<OfferView> offers = _builder.Interactions.GetOffers(_builder.Find(InteractionKitTestsBuilder.Ada));
+        bool taken = _builder.Tap();
+
+        focus.Should().Be(_builder.Find(InteractionKitTestsBuilder.Bell));
+        offers.Length.Should().Be(1);
+        offers[0].Display.Text.Should().Be("Ring");
+        offers[0].CanDo.Should().BeTrue();
+        taken.Should().BeTrue();
+        _builder.Fact("Bell.Rung").Should().Be(1);
+    }
+
+    [Fact]
+    public void TheNearestThingInFrontIsFocusedAndOneBehindIsNot()
+    {
+        _builder.WithBellAt(new Vector3(0, 0, -1)).Build();
+        _builder.Run();
+
+        Entity behind = _builder.Interactions.GetFocus(_builder.Find(InteractionKitTestsBuilder.Ada));
+        _builder.Move(InteractionKitTestsBuilder.Bell, new Vector3(0.5f, 0, 2));
+        _builder.Run();
+
+        behind.IsNone.Should().BeTrue();
+        _builder.Interactions.GetFocus(_builder.Find(InteractionKitTestsBuilder.Ada)).Should().Be(_builder.Find(InteractionKitTestsBuilder.Bell));
+    }
+
+    [Fact]
+    public void AnOfferOutOfReachWaitsUntilTheInteractorComesNear()
+    {
+        _builder.WithBellAt(new Vector3(0, 0, 3)).Build();
+        _builder.Run();
+
+        bool taken = _builder.Interactions.Press(_builder.Find(InteractionKitTestsBuilder.Ada), _builder.Tag("Input.Use"));
+        InteractionEvent told = _builder.Interactions.Events.AsSpan()[^1];
+        _builder.Run();
+        int before = _builder.Fact("Bell.Rung");
+        _builder.Move(InteractionKitTestsBuilder.Ada, new Vector3(0, 0, 2));
+        _builder.Run();
+
+        taken.Should().BeTrue();
+        before.Should().Be(0);
+        _builder.Fact("Bell.Rung").Should().Be(1);
+        _builder.Count(InteractionEventType.Succeeded).Should().Be(1);
+        told.Type.Should().Be(InteractionEventType.Approach);
+    }
+
+    [Fact]
+    public void AHoldLetGoEarlyEndsReleasedAndOneHeldLongEnoughSucceeds()
+    {
+        _builder.WithBellData("""
+            { "type": "interactable", "id": "Interactable.Bell", "offers": [
+              { "gesture": "hold", "seconds": 0.5, "effects": [ { "type": "addFact", "fact": "Bell.Rung" } ] } ] }
+            """).Build();
+        _builder.Run();
+        Entity ada = _builder.Find(InteractionKitTestsBuilder.Ada);
+
+        _builder.Tap();
+        _builder.Run();
+        InteractionEndType early = _builder.LastEnd();
+        _builder.Interactions.Press(ada, _builder.Tag("Input.Use"));
+        _builder.Run(0.3f);
+        float progress = _builder.Interactions.GetOffers(ada)[0].Progress;
+        _builder.Run(0.3f);
+
+        early.Should().Be(InteractionEndType.Released);
+        progress.Should().BeInRange(0.5f, 0.7f);
+        _builder.Fact("Bell.Rung").Should().Be(1);
+    }
+
+    [Fact]
+    public void AMashNeedsItsPressesInsideItsSeconds()
+    {
+        _builder.WithBellData("""
+            { "type": "interactable", "id": "Interactable.Bell", "offers": [
+              { "gesture": "mash", "presses": 3, "seconds": 0.5, "effects": [ { "type": "addFact", "fact": "Bell.Rung" } ] } ] }
+            """).Build();
+        _builder.Run();
+
+        _builder.Tap();
+        _builder.Run(0.6f);
+        InteractionEndType slow = _builder.LastEnd();
+        _builder.Tap();
+        _builder.Tap();
+        _builder.Tap();
+
+        slow.Should().Be(InteractionEndType.TimedOut);
+        _builder.Fact("Bell.Rung").Should().Be(1);
+    }
+
+    [Fact]
+    public void AHoverOfferIsDoneByRestingTheFocusOnIt()
+    {
+        _builder.WithAda("\"interactor\": { \"definition\": \"Interactor.Person\", \"focus\": \"script\" }")
+            .WithBellData("""
+            { "type": "interactable", "id": "Interactable.Bell", "offers": [
+              { "gesture": "hover", "seconds": 0.2, "effects": [ { "type": "addFact", "fact": "Bell.Rung" } ] } ] }
+            """).Build();
+        _builder.Run();
+        int unfocused = _builder.Fact("Bell.Rung");
+
+        _builder.Interactions.SetFocus(_builder.Find(InteractionKitTestsBuilder.Ada), _builder.Find(InteractionKitTestsBuilder.Bell));
+        _builder.Run(0.3f);
+
+        unfocused.Should().Be(0);
+        _builder.Fact("Bell.Rung").Should().Be(1);
+    }
+
+    [Fact]
+    public void AnOfferWhoseConditionsFailShowsWhatItNeedsOrHides()
+    {
+        _builder.WithBellData("""
+            { "type": "interactable", "id": "Interactable.Bell", "offers": [
+              { "action": "Interaction.Action.Ring", "conditions": [ { "type": "fact", "fact": "Quest.Started", "failureText": { "key": "Needs.Quest", "text": "Not yet" } } ] },
+              { "action": "Interaction.Action.Kick", "input": "Input.Kick", "hideWhenFailed": true, "conditions": [ { "type": "fact", "fact": "Quest.Started" } ] } ] }
+            """).Build();
+        _builder.Run();
+
+        ReadOnlySpan<OfferView> offers = _builder.Interactions.GetOffers(_builder.Find(InteractionKitTestsBuilder.Ada));
+        int shown = offers.Length;
+        bool canDo = offers[0].CanDo;
+        string needs = offers[0].Needs.Text;
+        bool taken = _builder.Tap();
+
+        shown.Should().Be(1);
+        canDo.Should().BeFalse();
+        needs.Should().Be("Not yet");
+        taken.Should().BeFalse();
+    }
+
+    [Fact]
+    public void UsesRunOutAndACooldownHoldsTheThingOff()
+    {
+        _builder.WithBellData("""
+            { "type": "interactable", "id": "Interactable.Bell", "cooldown": 0.5, "offers": [
+              { "uses": 2, "effects": [ { "type": "addFact", "fact": "Bell.Rung" } ] } ] }
+            """).Build();
+        _builder.Run();
+
+        _builder.Tap();
+        _builder.Tap();
+        int cooled = _builder.Fact("Bell.Rung");
+        _builder.Run(0.5f);
+        _builder.Tap();
+        _builder.Run(0.5f);
+        _builder.Tap();
+
+        cooled.Should().Be(1);
+        _builder.Fact("Bell.Rung").Should().Be(2);
+    }
+
+    [Fact]
+    public void AnInteractorOfAKindTheThingDoesNotTakeOrWhoseActionIsBlockedCannotDoIt()
+    {
+        _builder.WithData("Dog.sldata", """
+            { "type": "interactor", "id": "Interactor.Dog", "kind": "Interactor.Dog", "blockedActions": [ "Interaction.Action.Kick" ] }
+            """).WithAda("\"interactor\": { \"definition\": \"Interactor.Dog\" }").WithBellData("""
+            { "type": "interactable", "id": "Interactable.Bell", "offers": [ { "action": "Interaction.Action.Kick", "effects": [ { "type": "addFact", "fact": "Bell.Kicked" } ] } ] }
+            """).Build();
+        _builder.Run();
+
+        bool kicked = _builder.Tap();
+
+        kicked.Should().BeFalse();
+        _builder.Interactions.GetOffers(_builder.Find(InteractionKitTestsBuilder.Ada))[0].CanDo.Should().BeFalse();
+    }
+
+    [Fact]
+    public void AThingBehindAWallIsNotFocusedWhenItIsOccluded()
+    {
+        _builder.WithBellAt(new Vector3(0, 0, 3)).WithBellData("""
+            { "type": "interactable", "id": "Interactable.Bell", "occluded": true, "offers": [ { } ] }
+            """).Build();
+        _builder.AddWall(new Vector3(0, 1, 1.5f), new Vector3(2, 2, 0.1f));
+        _builder.Run();
+
+        _builder.Interactions.GetFocus(_builder.Find(InteractionKitTestsBuilder.Ada)).IsNone.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ThePlayingInteractorCarriesItsGrantedTags()
+    {
+        _builder.Build();
+        _builder.Run();
+
+        _builder.Game.EntityTags.Has(_builder.Find(InteractionKitTestsBuilder.Ada), _builder.Tag("Role.Keeper")).Should().BeTrue();
+    }
+
+    [Fact]
+    public void AKeyOfferUnlocksTheDoorWhoseOfferNeededItAndTheLockIsSaved()
+    {
+        _builder.WithBellData("""
+            { "type": "interactable", "id": "Interactable.Bell", "offers": [
+              { "action": "Interaction.Action.Open", "effects": [ { "type": "setFact", "fact": "Door.Open" } ] },
+              { "action": "Interaction.Action.Unlock", "input": "Input.Kick", "effects": [ { "type": "unlock" } ] } ] }
+            """).WithBell("\"interactable\": { \"definition\": \"Interactable.Bell\" }, \"lock\": { \"locked\": false }").Build();
+        _builder.Run();
+        Entity door = _builder.Find(InteractionKitTestsBuilder.Bell);
+        _builder.Interactions.Locks.SetLocked(door, true);
+
+        _builder.Tap("Input.Kick");
+        bool lockedAfterKey = _builder.Interactions.Locks.IsLocked(door);
+        _builder.Save();
+        _builder.Interactions.Locks.SetLocked(door, true);
+        _builder.Load();
+
+        lockedAfterKey.Should().BeFalse();
+        _builder.Interactions.Locks.IsLocked(_builder.Find(InteractionKitTestsBuilder.Bell)).Should().BeFalse();
+    }
+
+    [Fact]
+    public void AToggleTurnsToTheOtherSideAndAppliesThatSidesEffects()
+    {
+        _builder.WithBellData("""
+            { "type": "interactable", "id": "Interactable.Bell", "offers": [
+              { "action": "Interaction.Action.Switch", "effects": [ { "type": "toggle" } ] } ] }
+            """).WithBell("\"interactable\": { \"definition\": \"Interactable.Bell\" }, \"toggle\": { \"onEffects\": [ { \"type\": \"setFact\", \"fact\": \"Lamp.Lit\" } ], \"offEffects\": [ { \"type\": \"setFact\", \"fact\": \"Lamp.Lit\", \"value\": false } ] }").Build();
+        _builder.Run();
+        Entity lamp = _builder.Find(InteractionKitTestsBuilder.Bell);
+
+        _builder.Tap();
+        bool lit = _builder.Game.Facts.GetBool(_builder.Tag("Lamp.Lit"));
+        bool on = _builder.Interactions.Toggles.IsOn(lamp);
+        _builder.Tap();
+
+        lit.Should().BeTrue();
+        on.Should().BeTrue();
+        _builder.Interactions.Toggles.IsOn(lamp).Should().BeFalse();
+        _builder.Game.Facts.GetBool(_builder.Tag("Lamp.Lit")).Should().BeFalse();
+        _builder.Write(lamp, "toggle").Should().Contain("onEffects");
+    }
+}

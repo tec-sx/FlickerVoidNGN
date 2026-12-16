@@ -23,6 +23,31 @@ public class GameTests
     }
 
     [Fact]
+    public void TheDataFolderIsReadOnceTheModulesDeclaredTheirKinds()
+    {
+        GameTestsBuilder builder = new GameTestsBuilder().WithFile("Data/Ale.sldata", "{ \"type\": \"drink\", \"id\": \"Drink.Ale\" }");
+        GameTestsBuilder.TestModule module = new GameTestsBuilder.TestModule("Drinks", builder.Calls);
+        module.OnLoad = game =>
+        {
+            game.Tags.Declare("Drink.Ale");
+            GameTestsJson json = new GameTestsJson(game.Rules.CreateJsonOptions());
+            game.Definitions.RegisterKind("drink", json.Drink);
+        };
+        builder.WithModule(module);
+        GameOptions options = builder.CreateOptions();
+        options.DataFolder = "Data";
+
+        using Game game = Game.Create(options);
+
+        game.Definitions.Get<Drink>(game.Tags.Get("Drink.Ale")).Should().NotBeNull();
+    }
+
+    /// <summary>A kind of data a module declares.</summary>
+    public sealed class Drink : Definition
+    {
+    }
+
+    [Fact]
     public void TheStartSceneLoadsAndPlays()
     {
         GameTestsBuilder builder = new GameTestsBuilder().WithStartScene();
@@ -366,4 +391,10 @@ public class GameTests
         none.StartScene.Should().Be("Scenes/Title.slscene");
         none.FrameLimit.Should().Be(0);
     }
+}
+
+[System.Text.Json.Serialization.JsonSourceGenerationOptions(PropertyNamingPolicy = System.Text.Json.Serialization.JsonKnownNamingPolicy.CamelCase, IncludeFields = true)]
+[System.Text.Json.Serialization.JsonSerializable(typeof(GameTests.Drink))]
+internal sealed partial class GameTestsJson : System.Text.Json.Serialization.JsonSerializerContext
+{
 }

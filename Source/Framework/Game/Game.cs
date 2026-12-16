@@ -205,6 +205,11 @@ public sealed class Game : IDisposable
                 _loadedModules = i + 1;
             }
 
+            if (options.DataFolder is not null)
+            {
+                Definitions.LoadFolder(options.DataFolder);
+            }
+
             Tags.Seal();
             for (int i = 0; i < modules.Length; i++)
             {

@@ -30,7 +30,8 @@ public sealed class RuleTypes
 
     /// <summary>
     /// Options for a kit's generated JSON context (<c>new KitJson(rules.CreateJsonOptions())</c>): names in camel case, fields
-    /// included, tags read by name and keyed texts as their objects.
+    /// included, tags read by name, keyed texts as their objects, and conditions, effects and requirements through the kinds
+    /// declared (written back as they were read).
     /// </summary>
     public JsonSerializerOptions CreateJsonOptions()
     {
@@ -39,6 +40,9 @@ public sealed class RuleTypes
         options.IncludeFields = true;
         options.Converters.Add(new TagJsonConverter(_tags));
         options.Converters.Add(new LocalizedTextJsonConverter());
+        options.Converters.Add(new RuleJsonConverter<ConditionSet>(this));
+        options.Converters.Add(new RuleJsonConverter<EffectList>(this));
+        options.Converters.Add(new RuleJsonConverter<Requirement>(this));
         return options;
     }
 

@@ -255,6 +255,31 @@ public class RuleTypesTests
         effect.Should().Throw<InvalidOperationException>().WithMessage("*setFact*");
     }
 
+    [Fact]
+    public void AKitsDataReadsItsRulesAndWritesThemBackAsWritten()
+    {
+        RuleTypesTestsBuilder builder = new RuleTypesTestsBuilder();
+        builder.Tags.Declare("Quest.Started");
+        builder.Tags.Declare("Quest.Done");
+        RuleTypes rules = builder.Build();
+        RuleTypesTestsJson json = new RuleTypesTestsJson(rules.CreateJsonOptions());
+        const string text = "{\"when\":[{\"type\":\"fact\",\"fact\":\"Quest.Started\"}],\"then\":[{\"type\":\"setFact\",\"fact\":\"Quest.Done\"}]}";
+
+        Offer offer = JsonSerializer.Deserialize(text, json.Offer)!;
+        string written = JsonSerializer.Serialize(offer, json.Offer);
+
+        offer.When.Conditions.Should().ContainSingle().Which.Should().BeOfType<FactIs>();
+        offer.Then.Effects.Should().ContainSingle().Which.Should().BeOfType<SetFact>();
+        written.Should().Be(text);
+    }
+
+    /// <summary>A kit's data holding rules, as an offer of an interactable does.</summary>
+    public sealed class Offer
+    {
+        public ConditionSet When = ConditionSet.Empty;
+        public EffectList Then = EffectList.Empty;
+    }
+
     /// <summary>A kit's condition: the instigator has at least so many of an item, kept here as a fact about the item.</summary>
     public sealed class Carries : Condition
     {
@@ -282,6 +307,7 @@ public class RuleTypesTests
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, IncludeFields = true)]
 [JsonSerializable(typeof(RuleTypesTests.Carries))]
 [JsonSerializable(typeof(RuleTypesTests.Give))]
+[JsonSerializable(typeof(RuleTypesTests.Offer))]
 internal sealed partial class RuleTypesTestsJson : JsonSerializerContext
 {
 }

@@ -22,6 +22,9 @@ public sealed class GameOptions
     /// <summary>The project's declared tags, a path for the Resource Manager; null for none.</summary>
     public string? TagsFile;
 
+    /// <summary>The folder whose <c>.sldata</c> definitions are read once the modules declared their kinds; null for none.</summary>
+    public string? DataFolder;
+
     /// <summary>The scene loaded once the modules started; null for none.</summary>
     public string? StartScene;
 

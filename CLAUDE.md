@@ -9,7 +9,7 @@ New code goes in four levels. Each one may use only the levels below it.
 1. **Engine** (`Source/Engine`, `Straylight.Engine.*`): the only way to the machine (files, memory, time, threads, input, GPU, window, sound), with services and managers under one `EngineCore`. Optimized to the limit. Read `Docs/Engine.md` first.
 2. **Framework** (`Source/Framework`, `Straylight.Framework.*`): the kit for making kits. Entities are ids, and their data lives in tables owned by managers (Physics, Navigation, Animation, Graphics, Audio, Direction, Input, UI), with `Game` and `GameModule` at the top. It names nothing the player meets and knows no module. Read `Docs/Framework.md` first.
 3. **Extensions** (`Source/Extensions/<Branch>/<Name>`, `Straylight.Extensions.<Branch>.<Name>`): systems a game switches on by listing them as modules, such as Music, Character, Biped/Quadruped/Volant, Camera, Environment and Debug. Read `Docs/Extensions.md` first.
-4. **Kits**: templates copied into a game and changed there. They are not built yet: discuss and design them with the owner first.
+4. **Kits** (`Source/Kits/<Name>`, `Straylight.Kits.<Name>`): templates copied into a game and changed there; the first set is built for the owner to discuss. Read `Docs/Kits.md` first.
 
 The editor (`Source/Editor`, `Straylight.Editor`) opens a game's `.slproject` through the game's `GameSetup`. Read `Docs/Editor.md` first.
 
