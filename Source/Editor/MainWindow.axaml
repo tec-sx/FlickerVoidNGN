@@ -7,14 +7,15 @@
         Title="{Binding Title}" Width="1600" Height="900">
   <Window.KeyBindings>
     <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}" />
-    <KeyBinding Gesture="F" Command="{Binding FrameCommand}" />
   </Window.KeyBindings>
   <DockPanel>
     <Border DockPanel.Dock="Top" Classes="bar" Padding="6,3">
       <DockPanel>
         <StackPanel Orientation="Horizontal" Spacing="4">
           <Button Classes="quiet" Content="Open project" Click="OpenProject" />
-          <Button Classes="primary" Content="Save" Command="{Binding SaveCommand}" />
+          <Button Classes="primary" Content="Save" Command="{Binding SaveCommand}" ToolTip.Tip="Ctrl+S" />
+          <Button Classes="quiet" Content="Undo" Command="{Binding UndoCommand}" ToolTip.Tip="Ctrl+Z" />
+          <Button Classes="quiet" Content="Redo" Command="{Binding RedoCommand}" ToolTip.Tip="Ctrl+Y" />
           <TextBlock Text="{Binding ProjectName}" VerticalAlignment="Center" Margin="10,0" FontWeight="SemiBold" />
         </StackPanel>
         <TextBlock DockPanel.Dock="Right" Text="{Binding StatusLine}" ToolTip.Tip="{Binding Status}" Classes="muted" MaxLines="1" VerticalAlignment="Center" HorizontalAlignment="Right"
@@ -23,27 +24,71 @@
     </Border>
     <Grid ColumnDefinitions="260,1,*,1,340">
       <Border Classes="panel">
-        <DockPanel>
-          <TextBlock DockPanel.Dock="Top" Classes="heading" Text="Scene" />
-          <TreeView ItemsSource="{Binding Outline}" SelectedItem="{Binding Selected}">
-            <TreeView.ItemTemplate>
-              <TreeDataTemplate DataType="shell:OutlineNode" ItemsSource="{Binding Children}">
-                <TextBlock Text="{Binding Name}" />
-              </TreeDataTemplate>
-            </TreeView.ItemTemplate>
-          </TreeView>
-        </DockPanel>
+        <Grid RowDefinitions="*,1,220">
+          <DockPanel>
+            <DockPanel DockPanel.Dock="Top">
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" IsEnabled="{Binding IsEditing}">
+                <Button Classes="small" Content="+" Command="{Binding AddCommand}" ToolTip.Tip="Ctrl+Shift+N" />
+                <Button Classes="small" Content="Copy" Command="{Binding DuplicateCommand}" ToolTip.Tip="Ctrl+D" IsEnabled="{Binding HasSelection}" />
+                <Button Classes="small" Content="Delete" Command="{Binding DeleteCommand}" ToolTip.Tip="Delete" IsEnabled="{Binding HasSelection}" />
+              </StackPanel>
+              <TextBlock Classes="heading" Text="Scene" />
+            </DockPanel>
+            <TreeView ItemsSource="{Binding Outline}" SelectedItem="{Binding Selected}">
+              <TreeView.ItemTemplate>
+                <TreeDataTemplate DataType="shell:OutlineNode" ItemsSource="{Binding Children}">
+                  <TextBlock Text="{Binding Name}" />
+                </TreeDataTemplate>
+              </TreeView.ItemTemplate>
+            </TreeView>
+          </DockPanel>
+          <GridSplitter Grid.Row="1" ResizeDirection="Rows" />
+          <DockPanel Grid.Row="2">
+            <DockPanel DockPanel.Dock="Top">
+              <Button DockPanel.Dock="Right" Classes="small" Content="Refresh" Command="{Binding RefreshContentCommand}" VerticalAlignment="Center" />
+              <TextBlock Classes="heading" Text="Content" />
+            </DockPanel>
+            <TreeView ItemsSource="{Binding Content}" DoubleTapped="OpenContent">
+              <TreeView.ItemTemplate>
+                <TreeDataTemplate DataType="shell:ContentNode" ItemsSource="{Binding Children}">
+                  <TextBlock Text="{Binding Label}" />
+                </TreeDataTemplate>
+              </TreeView.ItemTemplate>
+            </TreeView>
+          </DockPanel>
+        </Grid>
       </Border>
       <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
-      <viewports:ViewportControl Grid.Column="2" />
+      <Grid Grid.Column="2">
+        <viewports:ViewportControl x:Name="Viewport" />
+        <Border Classes="overlay" HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="{Binding IsEditing}">
+          <StackPanel Orientation="Horizontal" Spacing="1">
+            <ToggleButton Classes="tool" Content="Select" IsChecked="{Binding IsSelectTool, Mode=OneWay}" Command="{Binding SelectToolCommand}" ToolTip.Tip="Q" />
+            <ToggleButton Classes="tool" Content="Move" IsChecked="{Binding IsMoveTool, Mode=OneWay}" Command="{Binding MoveToolCommand}" ToolTip.Tip="W" />
+            <ToggleButton Classes="tool" Content="Rotate" IsChecked="{Binding IsRotateTool, Mode=OneWay}" Command="{Binding RotateToolCommand}" ToolTip.Tip="E" />
+            <ToggleButton Classes="tool" Content="Scale" IsChecked="{Binding IsScaleTool, Mode=OneWay}" Command="{Binding ScaleToolCommand}" ToolTip.Tip="R" />
+          </StackPanel>
+        </Border>
+        <Border Classes="overlay" HorizontalAlignment="Center" VerticalAlignment="Top">
+          <Button Classes="tool" Content="{Binding PlayLabel}" Command="{Binding PlayCommand}" ToolTip.Tip="Ctrl+P; Escape in the game may end it" />
+        </Border>
+      </Grid>
       <GridSplitter Grid.Column="3" ResizeDirection="Columns" />
       <Border Grid.Column="4" Classes="panel">
         <DockPanel>
           <TextBlock DockPanel.Dock="Top" Classes="heading" Text="Inspector" />
           <Border DockPanel.Dock="Top" Classes="card" IsVisible="{Binding HasSelection}">
-            <Grid ColumnDefinitions="100,*">
+            <Grid ColumnDefinitions="100,*" RowDefinitions="Auto,4,Auto">
               <TextBlock Classes="label" Text="name" />
               <TextBox Grid.Column="1" Text="{Binding SelectedName, UpdateSourceTrigger=LostFocus}" />
+              <TextBlock Grid.Row="2" Classes="label" Text="parent" />
+              <ComboBox Grid.Row="2" Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding Parents}" SelectedItem="{Binding SelectedParent}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate DataType="shell:ParentChoice">
+                    <TextBlock Text="{Binding Label}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
             </Grid>
           </Border>
           <ScrollViewer>

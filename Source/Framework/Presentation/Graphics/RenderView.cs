@@ -26,18 +26,38 @@ public sealed class RenderView : IDisposable
     /// <summary>The Engine's renderer drawing it, with its settings (rays, upscaling, depth fades) and its passes.</summary>
     public readonly Renderer Renderer;
 
-    /// <summary>The texture it draws into; null for the main view drawing into the window.</summary>
-    public readonly GpuTexture? Target;
+    private GpuTexture? _target;
 
     internal uint Cuts;
 
     internal RenderView(Renderer renderer, GpuTexture? target, int layer)
     {
         Renderer = renderer;
-        Target = target;
+        _target = target;
         Layer = layer;
         CameraProjection lens = CameraProjection.Perspective(60, 0.1f, 1000);
         Camera = CameraSetup.FromPose(in lens, Vector3.Zero, Quaternion.Identity);
+    }
+
+    /// <summary>The texture it draws into; null for the main view drawing into the window.</summary>
+    public GpuTexture? Target
+    {
+        get
+        {
+            return _target;
+        }
+    }
+
+    /// <summary>Takes a new texture to draw into, the old one disposed; the GPU must be done with the old one.</summary>
+    internal void Retarget(GpuTexture target)
+    {
+        if (_target is not null)
+        {
+            _target.Dispose();
+        }
+
+        _target = target;
+        Cut = true;
     }
 
     /// <summary>The light and the look it draws with: sun, sky, ambient, fog, grade; the renderer's own.</summary>
@@ -57,9 +77,9 @@ public sealed class RenderView : IDisposable
     public void Dispose()
     {
         Renderer.Dispose();
-        if (Target is not null)
+        if (_target is not null)
         {
-            Target.Dispose();
+            _target.Dispose();
         }
     }
 }

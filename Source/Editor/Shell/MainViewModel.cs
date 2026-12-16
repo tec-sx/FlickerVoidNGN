@@ -18,13 +18,17 @@ namespace Straylight.Editor.Shell;
 
 /// <summary>
 /// The editor's window: the open project and scene, the outline of its entities, the chosen one's components in the inspector,
-/// and the view of the game the viewport draws. Opening a project builds its game first, off the window's thread.
+/// the project's content, the gizmo over the chosen entity and the view of the game the viewport draws, which it can play. Opening
+/// a project builds its game first, off the window's thread. Scenes opened stay open with their changes until saved.
 /// </summary>
 public sealed class MainViewModel : Bindable, IDisposable
 {
     public const int FirstViewSize = 640;
 
+    public const string NewEntityName = "Entity";
+
     public readonly OrbitCamera Camera = new OrbitCamera();
+    public readonly TransformGizmo Gizmo = new TransformGizmo();
     public readonly RecentProjects Recent;
 
     private EditorProject? _project;
@@ -37,17 +41,171 @@ public sealed class MainViewModel : Bindable, IDisposable
     private string? _builtAssembly;
     private string _buildProblem = string.Empty;
     private bool _busy;
+    private readonly Dictionary<string, SceneDocument> _open = new Dictionary<string, SceneDocument>(StringComparer.Ordinal);
+    private List<ContentNode> _content = new List<ContentNode>();
+    private List<ParentChoice> _parents = new List<ParentChoice>();
+    private object? _drag;
+    private Vector3 _dragScale = Vector3.One;
+    private Matrix4x4 _dragParent = Matrix4x4.Identity;
 
     public MainViewModel(RecentProjects recent)
     {
         Recent = recent;
         SaveCommand = new Command(Save);
         FrameCommand = new Command(FrameSelected);
+        UndoCommand = new Command(Undo);
+        RedoCommand = new Command(Redo);
+        AddCommand = new Command(AddEntity);
+        DuplicateCommand = new Command(DuplicateSelected);
+        DeleteCommand = new Command(DeleteSelected);
+        PlayCommand = new Command(TogglePlay);
+        SelectToolCommand = new Command(ChooseSelect);
+        MoveToolCommand = new Command(ChooseMove);
+        RotateToolCommand = new Command(ChooseRotate);
+        ScaleToolCommand = new Command(ChooseScale);
+        RefreshContentCommand = new Command(ReadContent);
+        Gizmo.Mode = GizmoModeType.Move;
     }
 
     public Command SaveCommand { get; }
 
     public Command FrameCommand { get; }
+
+    public Command UndoCommand { get; }
+
+    public Command RedoCommand { get; }
+
+    public Command AddCommand { get; }
+
+    public Command DuplicateCommand { get; }
+
+    public Command DeleteCommand { get; }
+
+    public Command PlayCommand { get; }
+
+    public Command SelectToolCommand { get; }
+
+    public Command MoveToolCommand { get; }
+
+    public Command RotateToolCommand { get; }
+
+    public Command ScaleToolCommand { get; }
+
+    public Command RefreshContentCommand { get; }
+
+    public GizmoModeType GizmoMode
+    {
+        get { return Gizmo.Mode; }
+        set
+        {
+            if (value == Gizmo.Mode)
+            {
+                return;
+            }
+
+            Gizmo.Mode = value;
+            Raise(nameof(GizmoMode));
+            Raise(nameof(IsSelectTool));
+            Raise(nameof(IsMoveTool));
+            Raise(nameof(IsRotateTool));
+            Raise(nameof(IsScaleTool));
+        }
+    }
+
+    public bool IsSelectTool
+    {
+        get { return Gizmo.Mode == GizmoModeType.Select; }
+    }
+
+    public bool IsMoveTool
+    {
+        get { return Gizmo.Mode == GizmoModeType.Move; }
+    }
+
+    public bool IsRotateTool
+    {
+        get { return Gizmo.Mode == GizmoModeType.Rotate; }
+    }
+
+    public bool IsScaleTool
+    {
+        get { return Gizmo.Mode == GizmoModeType.Scale; }
+    }
+
+    public bool IsPlaying
+    {
+        get { return _view is not null && _view.IsPlaying; }
+    }
+
+    public bool IsEditing
+    {
+        get { return !IsPlaying; }
+    }
+
+    public string PlayLabel
+    {
+        get
+        {
+            if (IsPlaying)
+            {
+                return "Stop";
+            }
+
+            return "Play";
+        }
+    }
+
+    /// <summary>The project's content folder as the content browser lists it.</summary>
+    public List<ContentNode> Content
+    {
+        get { return _content; }
+    }
+
+    /// <summary>What the chosen entity can hang under: the root, then every entity but itself and those under it.</summary>
+    public List<ParentChoice> Parents
+    {
+        get { return _parents; }
+    }
+
+    public ParentChoice? SelectedParent
+    {
+        get
+        {
+            if (_selected is null)
+            {
+                return null;
+            }
+
+            string parent = _selected.Entity.ParentId;
+            for (int index = 0; index < _parents.Count; index++)
+            {
+                if (string.Equals(_parents[index].Id, parent, StringComparison.Ordinal))
+                {
+                    return _parents[index];
+                }
+            }
+
+            return null;
+        }
+        set
+        {
+            if (value is null || _selected is null || _document is null)
+            {
+                return;
+            }
+
+            if (string.Equals(value.Id, _selected.Entity.ParentId, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            string id = _selected.Entity.Id;
+            if (_document.SetParent(_selected.Entity, value.Id))
+            {
+                Rebuild(id);
+            }
+        }
+    }
 
     public string Title
     {
@@ -147,6 +305,7 @@ public sealed class MainViewModel : Bindable, IDisposable
 
             _selected = value;
             ReadComponents();
+            ReadParents();
             Raise(nameof(Selected));
             Raise(nameof(SelectedName));
             Raise(nameof(HasSelection));
@@ -198,6 +357,8 @@ public sealed class MainViewModel : Bindable, IDisposable
         }
 
         CloseView();
+        _open.Clear();
+        _document = null;
         _project = project;
         Recent.Add(project.FilePath);
         _busy = true;
@@ -218,14 +379,148 @@ public sealed class MainViewModel : Bindable, IDisposable
 
         _view.Resize(width, height);
         _view.Show(_document);
-        _view.Render(Camera, pixels);
+        if (!_view.Render(Camera, pixels))
+        {
+            // The game asked to end, as by its quit key: playing stops.
+            Dispatcher.UIThread.Post(StopPlaying);
+            return false;
+        }
+
+        PlaceGizmo();
         return true;
+    }
+
+    /// <summary>Gives the game played in the viewport a mouse or key event.</summary>
+    public void Feed(Straylight.Engine.Managers.Input.InputEvent input)
+    {
+        if (_view is not null)
+        {
+            _view.Feed(input);
+        }
+    }
+
+    /// <summary>Starts dragging a handle of the gizmo under the pixel; false when none is there.</summary>
+    public bool BeginGizmo(Vector2 pixel)
+    {
+        if (_selected is null || _document is null || _view is null || IsPlaying)
+        {
+            return false;
+        }
+
+        GizmoAxisType axis = Gizmo.HitTest(pixel);
+        if (axis == GizmoAxisType.None)
+        {
+            return false;
+        }
+
+        _drag = new object();
+        _dragScale = SceneEntity.ReadScale(_selected.Entity.Entry);
+        _dragParent = _view.GetParentWorld(_selected.Entity.Id);
+        Gizmo.Begin(axis, pixel);
+        return true;
+    }
+
+    /// <summary>Moves, turns or scales the chosen entity by the drag so far; Ctrl snaps.</summary>
+    public void DragGizmo(Vector2 pixel, bool snap)
+    {
+        if (_drag is null || _selected is null || _document is null || _view is null)
+        {
+            return;
+        }
+
+        SceneEntity entity = _selected.Entity;
+        if (Gizmo.Mode == GizmoModeType.Move)
+        {
+            Vector3 world = Gizmo.GetMoved(pixel, snap);
+            Vector3 local = world;
+            Matrix4x4 inverse;
+            if (Matrix4x4.Invert(_dragParent, out inverse))
+            {
+                local = Vector3.Transform(world, inverse);
+            }
+
+            _document.SetPosition(entity, local, _drag);
+        }
+        else if (Gizmo.Mode == GizmoModeType.Rotate)
+        {
+            Quaternion world = Gizmo.GetTurned(pixel, snap);
+            Vector3 parentScale;
+            Quaternion parentRotation;
+            Vector3 parentPosition;
+            if (!Matrix4x4.Decompose(_dragParent, out parentScale, out parentRotation, out parentPosition))
+            {
+                parentRotation = Quaternion.Identity;
+            }
+
+            Quaternion undo = Quaternion.Inverse(parentRotation);
+            Quaternion local = Quaternion.Concatenate(world, undo);
+            _document.SetRotation(entity, Quaternion.Normalize(local), _drag);
+        }
+        else if (Gizmo.Mode == GizmoModeType.Scale)
+        {
+            Vector3 scale = Gizmo.GetScaled(pixel, _dragScale, snap);
+            _document.SetScale(entity, scale, _drag);
+        }
+
+        _view.ShowLive(_document, entity);
+    }
+
+    /// <summary>Ends the drag: the change is one step to undo, and the scene is loaded again with it.</summary>
+    public void EndGizmo()
+    {
+        if (_drag is null)
+        {
+            return;
+        }
+
+        _drag = null;
+        Gizmo.End();
+        if (_document is not null)
+        {
+            _document.EndEdit();
+            _document.MarkChanged();
+        }
+
+        ReadComponents();
+        Raise(nameof(Title));
+    }
+
+    /// <summary>Opens a scene of the content, keeping the one open with its changes.</summary>
+    public void OpenContent(ContentNode node)
+    {
+        if (node.IsScene && _project is not null && _view is not null && !IsPlaying)
+        {
+            OpenScene(node.Path);
+        }
+    }
+
+    private void PlaceGizmo()
+    {
+        if (_view is null || _selected is null || _view.IsPlaying)
+        {
+            Gizmo.Hide();
+            return;
+        }
+
+        Vector3 position;
+        Quaternion rotation;
+        if (!_view.TryGetWorld(_selected.Entity.Id, out position, out rotation))
+        {
+            return;
+        }
+
+        Gizmo.Place(Camera, _view.Width, _view.Height, position, rotation);
     }
 
     /// <summary>Chooses what is under a pixel of the viewport's picture, or nothing.</summary>
     public void PickAt(System.Numerics.Vector2 pixel)
     {
         if (_view is null)
+        {
+            return;
+        }
+
+        if (_view.IsPlaying)
         {
             return;
         }
@@ -297,32 +592,13 @@ public sealed class MainViewModel : Bindable, IDisposable
             return;
         }
 
-        GameSetup setup;
-        try
+        if (!StartView(FirstViewSize, FirstViewSize))
         {
-            setup = GameLoader.CreateSetup(_builtAssembly);
-        }
-        catch (InvalidOperationException exception)
-        {
-            SetStatus(exception.Message);
-            return;
-        }
-
-        string content = GameLoader.GetBuiltContent(_builtAssembly);
-        ILogOutput[] log = new ILogOutput[] { new ConsoleLogOutput() };
-        try
-        {
-            _view = new EditorView(setup, content, FirstViewSize, FirstViewSize, log);
-        }
-        catch (Exception exception)
-        {
-            // Whatever the game throws as it starts, the editor stays up and tells of it.
-            setup.Dispose();
-            SetStatus("The game could not start: " + exception.Message);
             return;
         }
 
         Raise(nameof(View));
+        ReadContent();
         if (project.StartScene.Length > 0)
         {
             OpenScene(project.StartScene);
@@ -333,18 +609,55 @@ public sealed class MainViewModel : Bindable, IDisposable
         }
     }
 
+    // Makes the game's setup and the view of it; false, told in the status, when the game would not start.
+    private bool StartView(int width, int height)
+    {
+        GameSetup setup;
+        try
+        {
+            setup = GameLoader.CreateSetup(_builtAssembly!);
+        }
+        catch (InvalidOperationException exception)
+        {
+            SetStatus(exception.Message);
+            return false;
+        }
+
+        string content = GameLoader.GetBuiltContent(_builtAssembly!);
+        ILogOutput[] log = new ILogOutput[] { new ConsoleLogOutput() };
+        try
+        {
+            _view = new EditorView(setup, content, width, height, log);
+        }
+        catch (Exception exception)
+        {
+            // Whatever the game throws as it starts, the editor stays up and tells of it.
+            setup.Dispose();
+            SetStatus("The game could not start: " + exception.Message);
+            return false;
+        }
+
+        Raise(nameof(View));
+        return true;
+    }
+
     private void OpenScene(string path)
     {
         EditorProject project = _project!;
-        SceneDocument document;
-        try
+        SceneDocument? document;
+        if (!_open.TryGetValue(path, out document))
         {
-            document = SceneDocument.Open(project.ContentFolder, path);
-        }
-        catch (Exception exception) when (exception is IOException || exception is InvalidDataException)
-        {
-            SetStatus(exception.Message);
-            return;
+            try
+            {
+                document = SceneDocument.Open(project.ContentFolder, path);
+            }
+            catch (Exception exception) when (exception is IOException || exception is InvalidDataException)
+            {
+                SetStatus(exception.Message);
+                return;
+            }
+
+            _open.Add(path, document);
         }
 
         _document = document;
@@ -383,7 +696,13 @@ public sealed class MainViewModel : Bindable, IDisposable
             return;
         }
 
-        Vector3 position = ReadPosition(_selected.Entity.Entry);
+        Vector3 position = SceneEntity.ReadPosition(_selected.Entity.Entry);
+        Quaternion rotation;
+        if (_view is not null)
+        {
+            _view.TryGetWorld(_selected.Entity.Id, out position, out rotation);
+        }
+
         Camera.Frame(position, 2);
     }
 
@@ -432,36 +751,230 @@ public sealed class MainViewModel : Bindable, IDisposable
         return one;
     }
 
-    private static Vector3 ReadPosition(JsonObject entry)
+    private void Undo()
     {
-        JsonObject? transform = entry["transform"] as JsonObject;
-        if (transform is null)
+        if (_document is null || IsPlaying || !_document.Undo())
         {
-            return Vector3.Zero;
+            return;
         }
 
-        JsonArray? position = transform["position"] as JsonArray;
-        if (position is null || position.Count < 3)
-        {
-            return Vector3.Zero;
-        }
-
-        float x = ReadNumber(position[0]);
-        float y = ReadNumber(position[1]);
-        float z = ReadNumber(position[2]);
-        return new Vector3(x, y, z);
+        Rebuild(SelectedId());
     }
 
-    private static float ReadNumber(JsonNode? node)
+    private void Redo()
     {
-        JsonValue? value = node as JsonValue;
-        double number;
-        if (value is null || !value.TryGetValue(out number))
+        if (_document is null || IsPlaying || !_document.Redo())
         {
-            return 0;
+            return;
         }
 
-        return (float)number;
+        Rebuild(SelectedId());
+    }
+
+    private void AddEntity()
+    {
+        if (_document is null || IsPlaying)
+        {
+            return;
+        }
+
+        string parent = string.Empty;
+        if (_selected is not null)
+        {
+            parent = _selected.Entity.ParentId;
+        }
+
+        Vector3 place = Camera.Target;
+        Matrix4x4 parentWorld = Matrix4x4.Identity;
+        if (_view is not null && parent.Length > 0)
+        {
+            parentWorld = _view.GetParentWorld(_selected!.Entity.Id);
+        }
+
+        Matrix4x4 inverse;
+        if (Matrix4x4.Invert(parentWorld, out inverse))
+        {
+            place = Vector3.Transform(place, inverse);
+        }
+
+        SceneEntity added = _document.Add(NewEntityName, parent, place);
+        Rebuild(added.Id);
+    }
+
+    private void DuplicateSelected()
+    {
+        if (_document is null || _selected is null || IsPlaying)
+        {
+            return;
+        }
+
+        SceneEntity copy = _document.Duplicate(_selected.Entity);
+        Rebuild(copy.Id);
+    }
+
+    private void DeleteSelected()
+    {
+        if (_document is null || _selected is null || IsPlaying)
+        {
+            return;
+        }
+
+        _document.Remove(_selected.Entity);
+        Rebuild(string.Empty);
+    }
+
+    private string SelectedId()
+    {
+        if (_selected is null)
+        {
+            return string.Empty;
+        }
+
+        return _selected.Entity.Id;
+    }
+
+    // The outline made again after entities were added, taken out, moved under others or brought back by an undo.
+    private void Rebuild(string selectId)
+    {
+        if (_document is null)
+        {
+            return;
+        }
+
+        _outline = OutlineNode.Build(_document, string.Empty);
+        Raise(nameof(Outline));
+        _selected = null;
+        Selected = FindNode(_outline, selectId);
+        if (_selected is null)
+        {
+            ReadComponents();
+            ReadParents();
+        }
+
+        Raise(nameof(Title));
+    }
+
+    private void ReadParents()
+    {
+        List<ParentChoice> parents = new List<ParentChoice>();
+        if (_selected is not null && _document is not null)
+        {
+            parents.Add(new ParentChoice(string.Empty, "(scene)"));
+            IReadOnlyList<SceneEntity> entities = _document.Entities;
+            for (int index = 0; index < entities.Count; index++)
+            {
+                SceneEntity entity = entities[index];
+                if (!IsUnder(entity, _selected.Entity.Id))
+                {
+                    parents.Add(new ParentChoice(entity.Id, entity.Name));
+                }
+            }
+        }
+
+        _parents = parents;
+        Raise(nameof(Parents));
+        Raise(nameof(SelectedParent));
+    }
+
+    // Whether the entity is the one of the id or hangs somewhere under it.
+    private bool IsUnder(SceneEntity entity, string id)
+    {
+        SceneEntity? current = entity;
+        int guard = 0;
+        while (current is not null && guard < 4096)
+        {
+            if (string.Equals(current.Id, id, StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            string parent = current.ParentId;
+            if (parent.Length == 0)
+            {
+                return false;
+            }
+
+            current = _document!.Find(parent);
+            guard++;
+        }
+
+        return false;
+    }
+
+    private void ReadContent()
+    {
+        if (_project is null)
+        {
+            return;
+        }
+
+        _content = ContentNode.Build(_project.ContentFolder);
+        Raise(nameof(Content));
+    }
+
+    private void TogglePlay()
+    {
+        if (IsPlaying)
+        {
+            StopPlaying();
+            return;
+        }
+
+        if (_view is null || _document is null)
+        {
+            return;
+        }
+
+        EndGizmo();
+        _view.Play();
+        RaisePlaying();
+        SetStatus("Playing " + _document.Path + ". Stop to edit again.");
+    }
+
+    // Stopping is making the game anew, so nothing the play changed stays.
+    private void StopPlaying()
+    {
+        if (!IsPlaying || _builtAssembly is null)
+        {
+            return;
+        }
+
+        int width = _view!.Width;
+        int height = _view.Height;
+        CloseView();
+        StartView(width, height);
+        RaisePlaying();
+        if (_document is not null)
+        {
+            SetStatus("Stopped. " + _document.Path + " is as it was edited.");
+        }
+    }
+
+    private void RaisePlaying()
+    {
+        Raise(nameof(IsPlaying));
+        Raise(nameof(IsEditing));
+        Raise(nameof(PlayLabel));
+    }
+
+    private void ChooseSelect()
+    {
+        GizmoMode = GizmoModeType.Select;
+    }
+
+    private void ChooseMove()
+    {
+        GizmoMode = GizmoModeType.Move;
+    }
+
+    private void ChooseRotate()
+    {
+        GizmoMode = GizmoModeType.Rotate;
+    }
+
+    private void ChooseScale()
+    {
+        GizmoMode = GizmoModeType.Scale;
     }
 
     private void SetStatus(string text)

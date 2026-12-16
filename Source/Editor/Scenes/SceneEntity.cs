@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 using System.Text.Json.Nodes;
 
 namespace Straylight.Editor.Scenes;
@@ -10,6 +11,10 @@ public sealed class SceneEntity
     public const string IdKey = "id";
     public const string NameKey = "name";
     public const string ParentKey = "parent";
+    public const string TransformKey = "transform";
+    public const string PositionKey = "position";
+    public const string RotationKey = "rotation";
+    public const string ScaleKey = "scale";
 
     public readonly JsonObject Entry;
 
@@ -64,6 +69,87 @@ public sealed class SceneEntity
         return !string.Equals(key, IdKey, StringComparison.Ordinal)
             && !string.Equals(key, NameKey, StringComparison.Ordinal)
             && !string.Equals(key, ParentKey, StringComparison.Ordinal);
+    }
+
+    /// <summary>The local place in an entry's transform, zero when it has none.</summary>
+    public static Vector3 ReadPosition(JsonObject entry)
+    {
+        Span<float> numbers = stackalloc float[3];
+        numbers.Clear();
+        ReadNumbers(entry, PositionKey, numbers);
+        return new Vector3(numbers[0], numbers[1], numbers[2]);
+    }
+
+    public static Quaternion ReadRotation(JsonObject entry)
+    {
+        Span<float> numbers = stackalloc float[4];
+        numbers.Clear();
+        numbers[3] = 1;
+        ReadNumbers(entry, RotationKey, numbers);
+        Quaternion rotation = new Quaternion(numbers[0], numbers[1], numbers[2], numbers[3]);
+        if (rotation.LengthSquared() < 1e-12f)
+        {
+            return Quaternion.Identity;
+        }
+
+        return Quaternion.Normalize(rotation);
+    }
+
+    /// <summary>The local scale, one number standing for all three axes.</summary>
+    public static Vector3 ReadScale(JsonObject entry)
+    {
+        JsonObject? transform = entry[TransformKey] as JsonObject;
+        if (transform is not null)
+        {
+            float uniform;
+            if (TryReadNumber(transform[ScaleKey], out uniform))
+            {
+                return new Vector3(uniform, uniform, uniform);
+            }
+        }
+
+        Span<float> numbers = stackalloc float[3];
+        numbers.Fill(1);
+        ReadNumbers(entry, ScaleKey, numbers);
+        return new Vector3(numbers[0], numbers[1], numbers[2]);
+    }
+
+    private static void ReadNumbers(JsonObject entry, string key, Span<float> numbers)
+    {
+        JsonObject? transform = entry[TransformKey] as JsonObject;
+        if (transform is null)
+        {
+            return;
+        }
+
+        JsonArray? array = transform[key] as JsonArray;
+        if (array is null || array.Count < numbers.Length)
+        {
+            return;
+        }
+
+        for (int index = 0; index < numbers.Length; index++)
+        {
+            float number;
+            if (TryReadNumber(array[index], out number))
+            {
+                numbers[index] = number;
+            }
+        }
+    }
+
+    private static bool TryReadNumber(JsonNode? node, out float number)
+    {
+        number = 0;
+        JsonValue? value = node as JsonValue;
+        double read;
+        if (value is null || !value.TryGetValue(out read))
+        {
+            return false;
+        }
+
+        number = (float)read;
+        return true;
     }
 
     private string ReadText(string key)

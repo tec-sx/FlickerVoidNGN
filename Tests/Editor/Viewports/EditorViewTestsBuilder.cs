@@ -63,6 +63,13 @@ public sealed class EditorViewTestsBuilder : IDisposable
         return pixels;
     }
 
+    public bool RenderRan()
+    {
+        EditorView view = _view!;
+        byte[] pixels = new byte[view.Width * view.Height * 4];
+        return view.Render(Camera, pixels);
+    }
+
     public uint Middle(byte[] pixels)
     {
         EditorView view = _view!;

@@ -29,6 +29,7 @@ public abstract class FieldItem : Bindable
 
     protected void Write(JsonNode? value)
     {
+        Document.BeginEdit(this);
         Owner[Key] = value;
         Document.MarkChanged();
     }

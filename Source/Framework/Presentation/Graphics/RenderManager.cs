@@ -120,6 +120,33 @@ public sealed class RenderManager : IDisposable
         return view;
     }
 
+    /// <summary>
+    /// Draws the main view at a new size from the next frame, for a main view drawn off screen (an editor's viewport); one drawn into
+    /// the window follows the window.
+    /// </summary>
+    public void ResizeMainView(int width, int height)
+    {
+        GpuTexture? target = MainView.Target;
+        if (target is null)
+        {
+            throw new InvalidOperationException("The main view draws into the window and follows its size.");
+        }
+
+        if (width <= 0 || height <= 0)
+        {
+            throw new ArgumentException("A view is at least one pixel wide and high.");
+        }
+
+        if (target.Description.Width == width && target.Description.Height == height)
+        {
+            return;
+        }
+
+        _graphics.Device.WaitIdle();
+        GpuTexture made = MakeTarget(width, height);
+        MainView.Retarget(made);
+    }
+
     /// <summary>Takes the view down once the GPU is done with it; the main view stays.</summary>
     public void DestroyView(RenderView view)
     {
@@ -273,12 +300,17 @@ public sealed class RenderManager : IDisposable
             throw new ArgumentException("A view is at least one pixel wide and high.", nameof(description));
         }
 
-        TextureUsage usage = TextureUsage.RenderTarget | TextureUsage.ShaderRead | TextureUsage.CopySource;
-        TextureDescription texture = new TextureDescription(description.Width, description.Height, PixelFormat.Rgba8UNorm, usage);
-        texture.Name = "View";
-        GpuTexture target = _graphics.Device.CreateTexture(texture);
+        GpuTexture target = MakeTarget(description.Width, description.Height);
         Renderer renderer = _graphics.CreateRenderer(PixelFormat.Rgba8UNorm);
         return new RenderView(renderer, target, description.Layer);
+    }
+
+    private GpuTexture MakeTarget(int width, int height)
+    {
+        TextureUsage usage = TextureUsage.RenderTarget | TextureUsage.ShaderRead | TextureUsage.CopySource;
+        TextureDescription texture = new TextureDescription(width, height, PixelFormat.Rgba8UNorm, usage);
+        texture.Name = "View";
+        return _graphics.Device.CreateTexture(texture);
     }
 
     private void Draw(CommandList commands, RenderView view, GpuTexture target)

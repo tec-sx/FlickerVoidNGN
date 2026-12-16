@@ -36,6 +36,24 @@ public sealed class RenderManagerTests : IDisposable
     }
 
     [Fact]
+    public void ResizesTheMainViewDrawnOffScreen()
+    {
+        Game game = _builder.Build();
+        AddFloor(game);
+        const int Wider = RenderManagerTestsBuilder.Size * 2;
+
+        game.Graphics!.ResizeMainView(Wider, RenderManagerTestsBuilder.Size);
+        _builder.Run(1);
+
+        GpuTexture target = game.Graphics.MainView.Target!;
+        target.Description.Width.Should().Be(Wider);
+        target.Description.Height.Should().Be(RenderManagerTestsBuilder.Size);
+        uint[] pixels = _builder.ReadPixels(target);
+        int middle = (RenderManagerTestsBuilder.Size / 2 * Wider) + (Wider / 2);
+        pixels[middle].Should().NotBe(pixels[0], "the floor is drawn across the wider picture");
+    }
+
+    [Fact]
     public void AViewDrawsOnlyItsOwnLayer()
     {
         Game game = _builder.Build();

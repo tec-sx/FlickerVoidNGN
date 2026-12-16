@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Numerics;
 
 using Straylight.Engine.Managers.Graphics;
@@ -8,6 +9,7 @@ using Straylight.Engine.Managers.Graphics.Commands;
 using Straylight.Engine.Managers.Graphics.Devices;
 using Straylight.Engine.Managers.Graphics.Rendering;
 using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Engine.Managers.Input;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Engine.Services.SLMath;
@@ -22,9 +24,10 @@ using Straylight.Framework.Scenes;
 namespace Straylight.Editor.Viewports;
 
 /// <summary>
-/// The game made by its setup with no window, no sound and no hands, never playing, which draws the open scene from the editor's
-/// camera into a picture of its own and copies it to the CPU for the viewport. The open scene is read from the editor's copy, so
-/// an edit shows before it is saved.
+/// The game made by its setup with no window and no sound, which draws the open scene from the editor's camera into a picture of its
+/// own and copies it to the CPU for the viewport. The open scene is read from the editor's copy, so an edit shows before it is saved.
+/// Once played it runs by the real clock and shows its own main picture, through its own cameras with its interface over, the
+/// viewport's mouse and keys given to it; a game is played once, and stopping it is making the view anew.
 /// </summary>
 public sealed class EditorView : IDisposable
 {
@@ -50,6 +53,11 @@ public sealed class EditorView : IDisposable
     private int _shownVersion = -1;
     private string _problem = string.Empty;
     private bool _cut = true;
+    private bool _playing;
+    private long _lastFrame;
+
+    /// <summary>A frame longer than this, such as a pause in the debugger, counts as this long while playing.</summary>
+    private static readonly TimeSpan LongestFrame = TimeSpan.FromMilliseconds(100);
 
     public EditorView(GameSetup setup, string builtContent, int width, int height, ILogOutput[] log)
     {
@@ -60,10 +68,8 @@ public sealed class EditorView : IDisposable
         options.Engine.Log.Outputs = log;
         options.Engine.Graphics = new GraphicsOptions();
         options.Engine.Sound = null;
-        options.Engine.Input = false;
-        options.InputMap = null;
+        options.Engine.Input = true;
         options.UserBindingsFile = null;
-        options.Interface = false;
         options.StartScene = null;
         options.StartPlaying = false;
         options.MainView = new RenderViewDescription(UnseenSize, UnseenSize, RenderLayers.World);
@@ -92,6 +98,11 @@ public sealed class EditorView : IDisposable
         get { return _height; }
     }
 
+    public bool IsPlaying
+    {
+        get { return _playing; }
+    }
+
     /// <summary>What went wrong showing the scene last, empty when it showed.</summary>
     public string Problem
     {
@@ -115,6 +126,11 @@ public sealed class EditorView : IDisposable
     /// <summary>Shows the scene; it is loaded again whenever it has changed since.</summary>
     public void Show(SceneDocument document)
     {
+        if (_playing)
+        {
+            return;
+        }
+
         if (ReferenceEquals(document, _document) && document.Version == _shownVersion)
         {
             return;
@@ -171,12 +187,60 @@ public sealed class EditorView : IDisposable
         _width = width;
         _height = height;
         _view = MakeView(graphics, width, height);
+        _view.Enabled = !_playing;
+        if (_playing)
+        {
+            graphics.ResizeMainView(width, height);
+            SetScreen();
+        }
+
         _readback = MakeReadback(out _pitch);
         _cut = true;
     }
 
-    /// <summary>Runs a frame, the world still, and copies the picture from the camera into the pixels: 4 bytes each, red first, row by row.</summary>
-    public void Render(OrbitCamera camera, Span<byte> pixels)
+    /// <summary>Plays the game from the scene as shown: the world runs, through the game's cameras, until the view is made anew.</summary>
+    public void Play()
+    {
+        if (_playing)
+        {
+            return;
+        }
+
+        _playing = true;
+        RenderManager graphics = Graphics;
+        graphics.ResizeMainView(_width, _height);
+        graphics.MainView.Enabled = true;
+        _view.Enabled = false;
+        SetScreen();
+        Game.Play();
+        _lastFrame = Stopwatch.GetTimestamp();
+    }
+
+    /// <summary>Gives the playing game a mouse or key event; nothing while editing.</summary>
+    public void Feed(InputEvent input)
+    {
+        InputManager? hands = Game.Engine.Input;
+        if (!_playing || hands is null)
+        {
+            return;
+        }
+
+        hands.Events.Add(input);
+    }
+
+    private void SetScreen()
+    {
+        if (Game.Input is not null)
+        {
+            Game.Input.Pointer.SetScreen(_width, _height);
+        }
+    }
+
+    /// <summary>
+    /// Runs a frame and copies the picture into the pixels, 4 bytes each, red first, row by row: while editing the world still, from
+    /// the camera; while playing by the real clock, the game's own. False, with nothing copied, once the game asked to end.
+    /// </summary>
+    public bool Render(OrbitCamera camera, Span<byte> pixels)
     {
         int rowBytes = _width * 4;
         if (pixels.Length < rowBytes * _height)
@@ -184,18 +248,41 @@ public sealed class EditorView : IDisposable
             throw new ArgumentException("The pixels hold less than the picture.", nameof(pixels));
         }
 
-        _view.Camera = camera.ToSetup();
-        _view.Cut = _cut;
-        _cut = false;
-        DirectionManager? direction = Game.Direction;
-        if (direction is not null)
+        GpuTexture target;
+        if (_playing)
         {
-            _view.Mood = direction.Mood.Current;
+            long now = Stopwatch.GetTimestamp();
+            TimeSpan elapsed = Stopwatch.GetElapsedTime(_lastFrame, now);
+            _lastFrame = now;
+            if (elapsed > LongestFrame)
+            {
+                elapsed = LongestFrame;
+            }
+
+            Game.Engine.Time.Advance(elapsed);
+            if (!Game.RunFrame())
+            {
+                return false;
+            }
+
+            target = Graphics.MainView.Target!;
+        }
+        else
+        {
+            _view.Camera = camera.ToSetup();
+            _view.Cut = _cut;
+            _cut = false;
+            DirectionManager? direction = Game.Direction;
+            if (direction is not null)
+            {
+                _view.Mood = direction.Mood.Current;
+            }
+
+            Game.Engine.Time.Advance(_step);
+            Game.RunFrame();
+            target = _view.Target!;
         }
 
-        Game.Engine.Time.Advance(_step);
-        Game.RunFrame();
-        GpuTexture target = _view.Target!;
         GraphicsDevice device = _view.Renderer.Device;
         using CommandList commands = device.CreateCommandList();
         commands.Begin();
@@ -210,6 +297,8 @@ public sealed class EditorView : IDisposable
             long offset = (long)y * _pitch;
             _readback.Read(row, offset);
         }
+
+        return true;
     }
 
     /// <summary>
@@ -268,6 +357,77 @@ public sealed class EditorView : IDisposable
         }
 
         return nearest;
+    }
+
+    /// <summary>Where the entity of the id stands in the world and how it is turned, as the game has it; false for none.</summary>
+    public bool TryGetWorld(string id, out Vector3 position, out Quaternion rotation)
+    {
+        position = Vector3.Zero;
+        rotation = Quaternion.Identity;
+        Entity entity = FindPlaced(id);
+        if (entity.IsNone)
+        {
+            return false;
+        }
+
+        position = Game.Transforms.GetWorldPosition(entity);
+        rotation = Game.Transforms.GetWorldRotation(entity);
+        return true;
+    }
+
+    /// <summary>The world matrix of what the entity hangs under, the identity for a root.</summary>
+    public Matrix4x4 GetParentWorld(string id)
+    {
+        Entity entity = FindPlaced(id);
+        if (entity.IsNone)
+        {
+            return Matrix4x4.Identity;
+        }
+
+        Entity parent = Game.Transforms.GetParent(entity);
+        if (parent.IsNone || !Game.Transforms.Has(parent))
+        {
+            return Matrix4x4.Identity;
+        }
+
+        return Game.Transforms.GetWorld(parent);
+    }
+
+    /// <summary>
+    /// Moves the entity in the game to its place in the document at once, without loading the scene again, for a drag; the scene is
+    /// loaded again at the document's next change.
+    /// </summary>
+    public void ShowLive(SceneDocument document, SceneEntity sceneEntity)
+    {
+        Entity entity = FindPlaced(sceneEntity.Id);
+        if (entity.IsNone || !ReferenceEquals(document, _document))
+        {
+            return;
+        }
+
+        Transform local = Transform.Identity;
+        local.Position = SceneEntity.ReadPosition(sceneEntity.Entry);
+        local.Rotation = SceneEntity.ReadRotation(sceneEntity.Entry);
+        local.Scale = SceneEntity.ReadScale(sceneEntity.Entry);
+        Game.Transforms.SetLocal(entity, in local);
+        _shownVersion = document.Version;
+    }
+
+    private Entity FindPlaced(string id)
+    {
+        EntityId parsed;
+        if (!EntityId.TryParse(id, out parsed))
+        {
+            return Entity.None;
+        }
+
+        Entity entity = Game.Names.Find(parsed);
+        if (entity.IsNone || !Game.Transforms.Has(entity))
+        {
+            return Entity.None;
+        }
+
+        return entity;
     }
 
     public void Dispose()
