@@ -7,6 +7,7 @@ The level above the Framework extensions (`Docs/Extensions.md`): ready set-ups f
 | Kit | Namespace | Holds | Built |
 | --- | --- | --- | --- |
 | Interaction | `Straylight.Kits.Interaction` | `InteractionKit`, `Interactions`, `InteractionSystem`, `InteractableDefinition`, `InteractorDefinition`, `InteractionOffer`, `GestureType`, `FocusModeType`, `OfferView`, `InteractionEvent`, `InteractionEventType`, `InteractionEndType`; the data `interactable` and `interactor`; the scene kinds `interactable`, `interactor`, `lock` and `toggle`; the conditions `locked` and `toggledOn`; the effects `lock`, `unlock` and `toggle` | yes |
+| Inventory | `Straylight.Kits.Inventory` | `InventoryKit`, `Inventories`, `Inventory`, `ItemStack`, `ItemDefinition`, `ItemReference`, `InventoryCondition`, `InventoryEffect`, `InventoryRuleType`, `InventoryEvent`, `InventoryEventType`, `InventorySystem`; the data `item`; the scene kinds `inventory` and `pickup`; the conditions `carries`, `carriesTagged`, `hasMoney` and `wearing`; the effects `giveItem`, `takeItem`, `giveMoney`, `takeMoney`, `takeAll` and `pickUp` | yes |
 
 ## Rules
 
@@ -28,3 +29,13 @@ Ported from the old engine's interaction system, itself the Unreal FVInteraction
 - **What a prompt shows**: `GetOffers(interactor)` gives each offer of the focus (`OfferView`: input, action, text, gesture, can it be done, in reach, what it needs, how far along).
 - **Events** (`game.Events.Get<InteractionEvent>()`): focused, unfocused, approach, started, succeeded and ended, with how it ended (`InteractionEndType`).
 - **Locks and toggles**: `"lock": { "locked": true, "needs": { ... } }` with the condition `locked` and the effects `lock` and `unlock`; `"toggle": { "on": false, "onEffects": [ ... ], "offEffects": [ ... ] }` with the condition `toggledOn` and the effect `toggle` (`to` true or false, else the other side). Each names its thing by `entity` (an id), else the target, or `"on": "instigator"`. Saves keep locks, toggles and each interactable's uses, cooldown and whether it is on.
+
+## Inventory
+
+Ported from the old engine's inventory, without its grid footprints, charges and loot tables (left for the discussion).
+
+- **Items** (`"type": "item"`): a category tag, kilograms of one, how many a stack holds (`maxStack`, 0 for no end), what it is worth, `questItem`, what using one does (`useEffects`, with the owner as instigator and target) and whether it is used up (`consumed`), and the slot it is worn in (`slot`).
+- **Inventories** (`"inventory": { "capacity": 20, "maxWeight": 0, "money": 5, "items": [ { "item": "Item.Ale", "count": 2 } ], "worn": [ "Item.Coat" ] }`) on the protagonist, a chest, a shopkeeper: an `Inventory` object each (they are few), its stacks in the order they came, limits in stacks and kilograms (0 for none), its money and what it wears, a slot to an item. `Inventories` gives, takes, moves (one item, or everything with the money: `MoveAll`), changes money (never below none), uses, equips (taking off what the slot held) and picks up (`"pickup": { "item": "Item.Ale", "count": 1 }` lying in the world; taken whole, its entity is destroyed, which the scene's save keeps).
+- **Rules**, about the instigator unless `"on": "target"`: `carries` (`item`, `count`), `carriesTagged` (`category`, `count`), `hasMoney` (`amount`), `wearing` (`item`); `giveItem`, `takeItem`, `giveMoney`, `takeMoney`, `takeAll` (the target's everything to the instigator) and `pickUp`. Items are named by id and found when first asked, as rules inside data are read before all the data is.
+- **Events** (`InventoryEvent`): added, removed, money changed, used, equipped, unequipped and picked up, cleared first in the frame. Saves keep each inventory's items, money and what it wears, and what is left of a pickup taken in part.
+
