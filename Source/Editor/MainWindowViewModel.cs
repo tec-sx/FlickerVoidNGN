@@ -56,6 +56,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _content = content;
         _content.UnsavedChanged += HandleUnsavedChanged;
         _content.ChangedOnDisk += HandleChangedOnDisk;
+        _content.Changed += HandleContentChanged;
+        _content.Restored += HandleContentRestored;
         Viewport = viewport;
         Inspector = inspector;
         SceneTree = new SceneTreeViewModel(viewport.Scene);

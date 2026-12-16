@@ -154,6 +154,7 @@ public sealed partial class MainWindowViewModel
                 new("Undo", Undo, "Commands", "Undo", "Ctrl+Z"),
                 new("Redo", Redo, "Commands", "Redo", "Ctrl+Y"),
                 new("Open or close the content drawer", ToggleContent, "View", "Folder", "Ctrl+Space"),
+                new("Edit the day's light", ToggleDayDock, "Commands", "Sun", Detail: "opens the Day dock"),
                 new("Swap the outliner and the context panel", SwapPanels, "View", "Swap"),
             ];
             foreach (AssetEntry asset in Assets.FindFiles())

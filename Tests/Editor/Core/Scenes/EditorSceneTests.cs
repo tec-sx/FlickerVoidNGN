@@ -275,6 +275,32 @@ public sealed class EditorSceneTests : IDisposable
         scene.IsUnsaved.Should().BeTrue();
     }
 
+    [Fact]
+    public void FindsTheEnvironmentTheScenesDayIsDrawnFrom()
+    {
+        string day = "{ \"id\": \"0000000000000003\", \"name\": \"Day\", \"sceneEnvironment\": { \"environment\": \"Environments/Yard.slenv\" } }";
+        EditorScene scene = _builder.Open(Yard, Cart + ", " + day);
+
+        string? found = scene.FindEnvironment();
+
+        found.Should().Be("Environments/Yard.slenv");
+    }
+
+    [Fact]
+    public void ShowsAnotherEnvironmentWithoutChangingTheFile()
+    {
+        string day = "{ \"id\": \"0000000000000003\", \"name\": \"Day\", \"sceneEnvironment\": { \"environment\": \"Environments/Yard.slenv\" } }";
+        EditorScene scene = _builder.Open(Yard, day);
+
+        scene.EnvironmentOverride = "Environments/Night.slenv";
+        scene.ShowChanges();
+        scene.SetHour(9);
+
+        scene.FindEnvironment().Should().Be("Environments/Yard.slenv");
+        scene.Capture().Should().NotContain("Night");
+        scene.Game.Clock.Hour.Should().Be(9);
+    }
+
     private void OpenBroken()
     {
         _builder.Scene.Open("Scenes/Broken.slscene");

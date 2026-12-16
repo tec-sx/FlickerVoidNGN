@@ -62,7 +62,7 @@ public static class AssetTypes
     /// <summary>A place's light and air over the day, edited in the environment editor.</summary>
     public static AssetType Environment { get; } = new("Environment", "Mood", "#D9B23A", ".slenv")
     {
-        New = new AssetNew("Environment", "New Environment", "environment", AssetNew.Json("\"numbers\": {},\n  \"colors\": {}")) { Group = LookGroup },
+        New = new AssetNew("Environment", "New Environment", "environment", AssetNew.Json("\"values\": {}")) { Group = LookGroup },
     };
 
     /// <summary>The glass the main camera draws with: bloom, tonemapper, canvas and depth fade.</summary>

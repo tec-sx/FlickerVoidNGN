@@ -21,6 +21,11 @@
 - A click picks the nearest of the physics hit and the mesh boxes the ray meets, else the entity whose place is seen nearest within 24 pixels, such as a light (`EditorView.Pick`); icons are hit first.
 - Play (the top bar's button, Ctrl+P): the game plays from the scene as shown, by the real clock, through its own main view at the viewport's size, with the viewport's input; Stop (the button or Shift+Escape) makes the game anew from the scene, so nothing the play changed stays. Edits are not shown while playing.
 
+## Day dock
+
+- The strip's Day tab (or a double-click on a `.slenv`) opens the old Day dock under the viewport on the environment the scene's `sceneEnvironment` names: the values of the world's light under Sun, Sky, Fog, Weather and Grade, shown at the cursor's hour over the mood's defaults; editing one writes a key at the quarter hour; the eye shows its curve or colour strip; the clock plays the day on.
+- `EnvironmentCurves` reads and writes the extension's `.slenv` format (`values`, keys with `time`, `value`, `ease`, `in`, `out`) with the old editor's curves (`Core/Curves`). Edits are held unsaved in the content (`EnvironmentDocument`, one undo step each) and reach the game at once (`EditorScene.ShowFile`, laid in the view's memory source, kept through a restart). The hour goes to the world clock (`EditorScene.SetHour`); an environment other than the scene's is shown in its place without changing the file (`EnvironmentOverride`).
+
 ## Other parts
 
 - The content drawer is the old asset browser over an editor-side `ContentManager` and the content build's manifest: folders, filter chips, groups of a character and its files, New, Import and Reimport, rename, move, delete. New makes scenes, materials, moods, environments, lenses, flows, music and ambiences.
@@ -29,7 +34,7 @@
 
 ## Steps still to come
 
-1. Day dock (the environment's curves over the day, under the viewport), material editor, flow editor. The edit picture already shows the scene's day at its start hour, as `sceneEnvironment` activates while editing.
+1. Material editor and flow editor (the Day dock is done; the edit picture shows the scene's day, as `sceneEnvironment` activates while editing).
 2. Character and animation tools: the model import popup, New Character, clip and setup editors.
 3. Music editor and the sound preview.
 - The building, foliage, vehicle, prop and creator panels return with their kits.

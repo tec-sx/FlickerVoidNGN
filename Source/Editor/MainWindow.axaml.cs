@@ -5,10 +5,12 @@ using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 
 using Straylight.Editor.Controls;
+using Straylight.Editor.Core.Environments;
 using Straylight.Editor.Core.Menus;
 using Straylight.Editor.Core.Settings;
 using Straylight.Editor.Core.Undo;
 using Straylight.Editor.Documents;
+using Straylight.Editor.Environments;
 using Straylight.Editor.Inspector;
 using Straylight.Editor.Persistence.Projects;
 using Straylight.Editor.Projects;
@@ -128,7 +130,23 @@ public sealed partial class MainWindow : Window
             AddHandler(AssetPickerView.OpenRequestedEvent, HandleOpenAsset);
             main.AskUnsaved = AskUnsaved;
             main.Viewport.PropertyChanged += HandleViewportChanged;
+            main.EnvironmentRequested += ShowEnvironment;
+            EnvironmentEditorView dayDock = this.GetControl<EnvironmentEditorView>("DayDock");
+            dayDock.CloseRequested += main.CloseDayDock;
         }
+    }
+
+    /// <summary>Shows the environment in the Day dock under the viewport, undone through its file's history.</summary>
+    private void ShowEnvironment(string path, EnvironmentEditorViewModel editor)
+    {
+        MainWindowViewModel? main = DataContext as MainWindowViewModel;
+        if (main is null)
+        {
+            return;
+        }
+
+        EnvironmentEditorView dock = this.GetControl<EnvironmentEditorView>("DayDock");
+        dock.History = main.GetEnvironmentHistory(path);
     }
 
     /// <summary>Starts the editor again on the project chosen with Open Project, as Unreal does, since a run loads one game's code.</summary>

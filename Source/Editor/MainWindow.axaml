@@ -10,6 +10,7 @@
         x:Class="Straylight.Editor.MainWindow"
         x:DataType="shell:MainWindowViewModel"
         xmlns:chrome="using:Avalonia.Controls.Chrome"
+        xmlns:environments="using:Straylight.Editor.Environments"
         Title="{Binding Title}"
         Width="1280" Height="720"
         ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="30">
@@ -155,6 +156,13 @@
             <Border Classes="kbd"><TextBlock Text="Ctrl Space" /></Border>
           </StackPanel>
         </ToggleButton>
+        <ToggleButton DockPanel.Dock="Left" Classes="stripTab" IsChecked="{Binding IsDayDockOpen, Mode=OneWay}" Command="{Binding ToggleDayDockCommand}"
+                      ToolTip.Tip="Open or close the Day dock: the scene's environment over the day, edited under the viewport it lights.">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{x:Static shell:LucideIcons.Sun}" />
+            <TextBlock Text="Day" />
+          </StackPanel>
+        </ToggleButton>
         <Border DockPanel.Dock="Right" Classes="stripCell">
           <StackPanel Orientation="Horizontal" Spacing="6">
             <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Select}" />
@@ -189,6 +197,12 @@
           <viewports:ViewportOverlay DataContext="{Binding Viewport}" IsVisible="{Binding !IsPlaying}" />
         </Panel>
         </Border>
+        </Panel>
+        <!-- The Day dock: an opened environment's day, edited under the viewport it lights. -->
+        <Panel Grid.Row="1" IsVisible="{Binding IsDayDockOpen}">
+          <environments:EnvironmentEditorView x:Name="DayDock" DataContext="{Binding DayDock}"
+                                              Height="{Binding $parent[Window].((shell:MainWindowViewModel)DataContext).DayDockHeight}" />
+          <controls:HeightGrip Value="{Binding DayDockHeight}"><Border /></controls:HeightGrip>
         </Panel>
         <Panel Grid.Row="4" IsVisible="{Binding IsContentOpen}">
           <assets:AssetBrowserView x:Name="ContentDrawer" DataContext="{Binding Assets}" Height="{Binding $parent[Window].((shell:MainWindowViewModel)DataContext).ContentHeight}" />

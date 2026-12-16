@@ -30,7 +30,13 @@ public sealed class EditorScene : IDisposable
     public const string TemplateKey = "template";
     private const string TransformName = SceneEntity.TransformKey;
 
+    private const string SceneEnvironmentKey = "sceneEnvironment";
+    private const string EnvironmentKey = "environment";
+
     private readonly HashSet<Entity> _hidden = new HashSet<Entity>();
+    private readonly Dictionary<string, string> _shownFiles = new Dictionary<string, string>(StringComparer.Ordinal);
+    private string? _environment;
+    private float _hour = -1;
     private readonly ILogOutput[] _log;
     private SceneDocument? _document;
     private EditorView _view;
@@ -146,7 +152,102 @@ public sealed class EditorScene : IDisposable
 
         _reload = false;
         string text = _document.ToText(_hidden);
+        if (_environment is not null)
+        {
+            text = ReplaceEnvironment(text, _environment);
+        }
+
         _view.Show(_document.Path, text);
+        if (_hour >= 0)
+        {
+            _view.SetHour(_hour);
+        }
+    }
+
+    /// <summary>
+    /// The environment the picture's day is drawn from in place of the one the scene names, as while the Day dock edits another;
+    /// null for the scene's own. The file is never changed.
+    /// </summary>
+    public string? EnvironmentOverride
+    {
+        get { return _environment; }
+        set
+        {
+            if (string.Equals(_environment, value, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _environment = value;
+            _reload = true;
+        }
+    }
+
+    /// <summary>The environment the open scene's day is drawn from, or null when it names none.</summary>
+    public string? FindEnvironment()
+    {
+        IReadOnlyList<Entity> entities = Entities;
+        for (int index = 0; index < entities.Count; index++)
+        {
+            if (!HasComponent(entities[index], SceneEnvironmentKey))
+            {
+                continue;
+            }
+
+            string path = ReadText(entities[index], SceneEnvironmentKey, EnvironmentKey, string.Empty);
+            if (path.Length > 0)
+            {
+                return path;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Shows the day at the hour, held there until another is set; it stays through a reload or a restart.</summary>
+    public void SetHour(float hour)
+    {
+        _hour = hour;
+        _view.SetHour(hour);
+    }
+
+    /// <summary>Gives the game a content file as edited, such as an environment the Day dock edits; it stays through a restart.</summary>
+    public void ShowFile(string path, string text)
+    {
+        _shownFiles[path] = text;
+        _view.ShowFile(path, text);
+    }
+
+    private static string ReplaceEnvironment(string text, string environment)
+    {
+        JsonObject? file = JsonNode.Parse(text) as JsonObject;
+        JsonArray? entries = null;
+        if (file is not null)
+        {
+            entries = file[SceneDocument.EntitiesKey] as JsonArray;
+        }
+
+        if (entries is null)
+        {
+            return text;
+        }
+
+        for (int index = 0; index < entries.Count; index++)
+        {
+            JsonObject? entry = entries[index] as JsonObject;
+            JsonObject? day = null;
+            if (entry is not null)
+            {
+                day = entry[SceneEnvironmentKey] as JsonObject;
+            }
+
+            if (day is not null)
+            {
+                day[EnvironmentKey] = environment;
+            }
+        }
+
+        return file!.ToJsonString();
     }
 
     /// <summary>Writes the scene into its file; false without an open scene.</summary>
@@ -182,6 +283,11 @@ public sealed class EditorScene : IDisposable
         _view = next;
         _code = code;
         old.Dispose();
+        foreach (KeyValuePair<string, string> shown in _shownFiles)
+        {
+            next.ShowFile(shown.Key, shown.Value);
+        }
+
         _reload = true;
         SettingsChanged?.Invoke();
     }

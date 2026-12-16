@@ -158,15 +158,7 @@ public sealed class EditorView : IDisposable
             return;
         }
 
-        if (_edited.Add(path))
-        {
-            _edits.Add(path, text);
-        }
-        else
-        {
-            _edits.Change(path, text);
-        }
-
+        LayFile(path, text);
         _scenePath = path;
         Game.Engine.Resources.DeliverChanges();
         _cut = true;
@@ -187,6 +179,25 @@ public sealed class EditorView : IDisposable
         {
             _problem = problem;
         }
+    }
+
+    /// <summary>Gives the game a content file as edited, such as an environment, in place of the saved one; it reads it again.</summary>
+    public void ShowFile(string path, string text)
+    {
+        LayFile(path, text);
+        Game.Engine.Resources.DeliverChanges();
+    }
+
+    /// <summary>Sets the world clock to the hour of its day (day 1 before any), as the Day dock's cursor does; the day's light follows.</summary>
+    public void SetHour(float hour)
+    {
+        int day = Game.Clock.Day;
+        if (day < 1)
+        {
+            day = 1;
+        }
+
+        Game.Clock.Set(day, hour);
     }
 
     /// <summary>Makes the picture anew at the size, for a viewport that was resized.</summary>
@@ -523,6 +534,18 @@ public sealed class EditorView : IDisposable
         local.Rotation = SceneEntity.ReadRotation(sceneEntity.Entry);
         local.Scale = SceneEntity.ReadScale(sceneEntity.Entry);
         Game.Transforms.SetLocal(entity, in local);
+    }
+
+    private void LayFile(string path, string text)
+    {
+        if (_edited.Add(path))
+        {
+            _edits.Add(path, text);
+        }
+        else
+        {
+            _edits.Change(path, text);
+        }
     }
 
     /// <summary>The name of the GPU the game draws on.</summary>
