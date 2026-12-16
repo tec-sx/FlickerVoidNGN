@@ -164,4 +164,39 @@ public sealed class CourtyardHudTests
         builder.Kit.HubMenu.IsOpen.Should().BeFalse();
         builder.Kit.HudView!.IsVisible.Should().BeTrue();
     }
+
+    [Fact]
+    public void ATalkPutsTheConversationInTheActionBarAndAStartedQuestShowsItsNextStep()
+    {
+        using CourtyardHudTestsBuilder builder = new CourtyardHudTestsBuilder();
+        builder.Build();
+        builder.Run(0.1f);
+
+        builder.Talk();
+        builder.Frame();
+
+        builder.Kit.Hud!.Bottom.Should().BeSameAs(builder.Hud.Conversation);
+        ConversationPanel panel = builder.Hud.Conversation;
+        panel.HasLine.Should().BeTrue();
+        panel.Speaker.Should().Be("The bell");
+        panel.Line.Should().Be("Dong.");
+        panel.Waits.Should().BeTrue();
+        builder.Dialogue.Conversations.Advance();
+        builder.Frame();
+        builder.Frame();
+        panel.HasChoices.Should().BeTrue();
+        panel.Choices[0].Text.Should().Be("Ring?");
+        panel.Choices[2].IsShown.Should().BeFalse();
+        builder.Dialogue.Conversations.Choose(0).Should().BeTrue();
+        builder.Run(0.1f);
+
+        builder.Kit.Hud.Bottom.Should().BeSameAs(builder.Hud.Actions, "the conversation ended");
+        WaypointPanel waypoint = builder.Hud.Waypoint;
+        waypoint.HasQuest.Should().BeTrue();
+        waypoint.QuestName.Should().Be("Ring out");
+        waypoint.QuestStep.Should().Be("Ring the bell");
+        builder.Kit.OpenHubAt(builder.Hud.MapNode);
+        builder.Frame();
+        builder.Hud.Map!.Journal!.Entries.Should().ContainSingle().Which.Name.Should().Be("Ring out");
+    }
 }

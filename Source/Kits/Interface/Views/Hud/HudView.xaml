@@ -77,7 +77,7 @@
       </StackPanel>
     </controls:HudFrame>
 
-    <controls:HudFrame VerticalAlignment="Bottom" Height="76" Padding="28,14" Chamfer="14" IsHitTestVisible="False">
+    <controls:HudFrame VerticalAlignment="Bottom" MinHeight="76" Padding="28,14" Chamfer="14" IsHitTestVisible="False">
       <Grid>
         <ContentControl Content="{Binding Bottom}" Focusable="False" VerticalAlignment="Center" />
         <ContentControl Content="{Binding HubHint}" ContentTemplate="{StaticResource QuietHint}" Focusable="False"

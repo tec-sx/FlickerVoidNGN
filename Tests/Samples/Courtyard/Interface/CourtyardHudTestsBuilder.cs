@@ -8,19 +8,22 @@ using Straylight.Engine.Services.Resources;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Interface.UI.Menus;
+using Straylight.Kits.Dialogue;
 using Straylight.Kits.Interaction;
 using Straylight.Kits.Interface;
 using Straylight.Kits.Inventory;
 using Straylight.Kits.Map;
+using Straylight.Kits.Story;
 using Straylight.Samples.Courtyard.Interface;
 
 namespace Straylight.Samples.Courtyard.Tests.Interface;
 
 /// <summary>
-/// A playing game with an interface and no window, its screen 1280 by 720, the Interaction, Inventory, Map and Interface kits and the
-/// courtyard's pages and HUD parts (<see cref="CourtyardHud"/>) pushed into the kit's shell:
+/// A playing game with an interface and no window, its screen 1280 by 720, the Interaction, Inventory, Map, Dialogue, Story and Interface
+/// kits, and the courtyard's pages and HUD parts (<see cref="CourtyardHud"/>) pushed into the kit's shell:
 /// Ada, the player and the navigator, at the middle facing +Z (south), carrying three ales, a coat and twelve coins; a bell a metre
-/// in front whose offer rings it; a well ten metres south and an inn twenty metres north on a town map of a hundred metres. Its
+/// in front whose offer rings it and which talks (a line, then a choice whose first option starts the quest Ring out, done as
+/// <c>Bell.Rung</c> becomes true); a well ten metres south and an inn twenty metres north on a town map of a hundred metres. Its
 /// map binds Use to E, the hub to Tab, Back to Escape, Accept to Enter, the pages to R and F. Disposing it fails the test on any
 /// warning or error logged (NoesisGUI logs a binding to a missing property and a missing resource).
 /// </summary>
@@ -34,7 +37,7 @@ public sealed class CourtyardHudTestsBuilder : IDisposable
 
     public const string Tags = """
         { "tags": [ "Item.Ale", "Item.Coat", "Item.Drink", "Slot.Coat", "Interactable.Bell", "Interactor.Person", "Interaction.Action.Ring",
-          "Bell.Rung", "Map.Town", "Marker.Inn", "Marker.Well", "Thing.Bell" ] }
+          "Bell.Rung", "Map.Town", "Marker.Inn", "Marker.Well", "Thing.Bell", "Speaker.Bell", "Quest.Ring", "Quest.Ring.Do", "Bell.Asked" ] }
         """;
 
     public const string Map = """
@@ -71,6 +74,16 @@ public sealed class CourtyardHudTestsBuilder : IDisposable
             + "{ \"action\": \"Interaction.Action.Ring\", \"display\": { \"key\": \"Bell.Ring\", \"text\": \"Ring\" }, \"effects\": [ { \"type\": \"addFact\", \"fact\": \"Bell.Rung\" } ] } ] }");
         Files.Add("Data/Town.sldata", "{ \"type\": \"map\", \"id\": \"Map.Town\", \"name\": { \"key\": \"Map.Town.Name\", \"text\": \"Town\" }, \"layers\": [ { \"name\": \"Streets\", \"displayName\": { \"key\": \"Map.Town.Streets\", \"text\": \"Streets\" }, \"bounds\": [-50, -50, 50, 50] } ] }");
         Files.Add("Data/Inn.sldata", "{ \"type\": \"marker\", \"id\": \"Marker.Inn\", \"name\": { \"key\": \"Marker.Inn.Name\", \"text\": \"Inn\" } }");
+        Files.Add("Data/Bell.slspeaker", "{ \"id\": \"Speaker.Bell\", \"name\": { \"key\": \"Speaker.Bell.Name\", \"text\": \"The bell\" } }");
+        Files.Add("Data/Ring.slquest", "{ \"id\": \"Quest.Ring\", \"name\": { \"key\": \"Quest.Ring.Name\", \"text\": \"Ring out\" }, \"objectives\": [ "
+            + "{ \"id\": \"Quest.Ring.Do\", \"text\": { \"key\": \"Quest.Ring.Do\", \"text\": \"Ring the bell\" }, \"doneWhen\": [ { \"type\": \"fact\", \"fact\": \"Bell.Rung\" } ] } ] }");
+        Files.Add("Flows/Bell.slflow", "{ \"nodes\": [ { \"id\": \"start\", \"type\": \"start\" }, "
+            + "{ \"id\": \"hello\", \"type\": \"line\", \"text\": { \"key\": \"Bell.Hello\", \"text\": \"Dong.\" } }, "
+            + "{ \"id\": \"ask\", \"type\": \"choice\", \"options\": [ { \"text\": { \"key\": \"Bell.Ask\", \"text\": \"Ring?\" }, "
+            + "\"effects\": [ { \"type\": \"startQuest\", \"quest\": \"Quest.Ring\" } ] }, { \"text\": { \"key\": \"Bell.Bye\", \"text\": \"Bye.\" } } ] }, "
+            + "{ \"id\": \"end\", \"type\": \"end\" } ], "
+            + "\"links\": [ { \"from\": \"start\", \"to\": \"hello\" }, { \"from\": \"hello\", \"to\": \"ask\" }, { \"from\": \"ask\", \"output\": \"first\", \"to\": \"end\" }, "
+            + "{ \"from\": \"ask\", \"output\": \"second\", \"to\": \"end\" } ] }");
         Files.Add("Data/Well.sldata", "{ \"type\": \"marker\", \"id\": \"Marker.Well\", \"name\": { \"key\": \"Marker.Well.Name\", \"text\": \"Well\" } }");
     }
 
@@ -83,6 +96,10 @@ public sealed class CourtyardHudTestsBuilder : IDisposable
     public InventoryKit Inventory { get; } = new InventoryKit();
 
     public MapKit MapKit { get; } = new MapKit();
+
+    public DialogueKit Dialogue { get; } = new DialogueKit();
+
+    public StoryKit Story { get; } = new StoryKit();
 
     public InterfaceKit Kit
     {
@@ -122,14 +139,15 @@ public sealed class CourtyardHudTestsBuilder : IDisposable
             + "{ \"id\": \"" + Ada + "\", \"name\": \"Ada\", \"transform\": { \"position\": [0, 0, 0] }, "
             + "\"interactor\": { \"definition\": \"Interactor.Person\", \"player\": true }, \"mapNavigator\": { }, "
             + "\"inventory\": { \"money\": 12, \"items\": [ { \"item\": \"Item.Ale\", \"count\": 3 }, { \"item\": \"Item.Coat\" } ] } }, "
-            + "{ \"id\": \"" + Bell + "\", \"name\": \"Bell\", \"transform\": { \"position\": [0, 0, 1] }, \"interactable\": { \"definition\": \"Interactable.Bell\" } }, "
+            + "{ \"id\": \"" + Bell + "\", \"name\": \"Bell\", \"transform\": { \"position\": [0, 0, 1] }, \"interactable\": { \"definition\": \"Interactable.Bell\" }, "
+            + "\"dialogue\": { \"speaker\": \"Speaker.Bell\", \"conversation\": \"Flows/Bell.slflow\" } }, "
             + "{ \"id\": \"" + Inn + "\", \"name\": \"Inn\", \"transform\": { \"position\": [0, 0, -20] }, \"mapMarker\": { \"definition\": \"Marker.Inn\" } }, "
             + "{ \"id\": \"" + Well + "\", \"name\": \"Well\", \"transform\": { \"position\": [0, 0, 10] }, \"mapMarker\": { \"definition\": \"Marker.Well\" } } ] }";
         Files.Add("Start.slscene", scene);
         Files.Add("Tags.sltags", Tags);
         Files.Add("Input/Controls.slinput", Map);
         _kit = new InterfaceKit(_showTitle, "0.1");
-        _hud = new HudModule(Interaction, Inventory, MapKit, _kit);
+        _hud = new HudModule(this);
         GameOptions options = new GameOptions();
         options.Engine.ManualTime = true;
         options.Engine.Workers = 0;
@@ -141,7 +159,7 @@ public sealed class CourtyardHudTestsBuilder : IDisposable
         options.TagsFile = "Tags.sltags";
         options.DataFolder = "Data";
         options.Seed = 5;
-        options.Modules = new GameModule[] { Interaction, Inventory, MapKit, _kit, _hud };
+        options.Modules = new GameModule[] { Interaction, Inventory, MapKit, Dialogue, Story, _kit, _hud };
         options.StartScene = "Start.slscene";
         _game = Game.Create(options);
         _game.UI!.LayoutSize = new Vector2(1280, 720);
@@ -163,6 +181,16 @@ public sealed class CourtyardHudTestsBuilder : IDisposable
         T? shown = content as T;
         shown.Should().NotBeNull("the hub shows a " + typeof(T).Name);
         return shown!;
+    }
+
+    /// <summary>Ada talks to the bell, as a Talk offer would, and a frame goes by.</summary>
+    public void Talk()
+    {
+        using System.Text.Json.JsonDocument document = System.Text.Json.JsonDocument.Parse("{ \"type\": \"talk\" }");
+        Framework.Rules.Effect talk = _game!.Rules.ReadEffect(document.RootElement);
+        Framework.Rules.RuleContext context = _game.Flow.CreateContext(Find(Ada), Find(Bell));
+        talk.Apply(in context);
+        Frame();
     }
 
     public void Frame()
@@ -223,17 +251,11 @@ public sealed class CourtyardHudTestsBuilder : IDisposable
     /// <summary>Adds the courtyard's pages and HUD parts as the courtyard's kit does, without the rest of the courtyard.</summary>
     private sealed class HudModule : GameModule
     {
-        private readonly InteractionKit _interaction;
-        private readonly InventoryKit _inventory;
-        private readonly MapKit _map;
-        private readonly InterfaceKit _kit;
+        private readonly CourtyardHudTestsBuilder _builder;
 
-        public HudModule(InteractionKit interaction, InventoryKit inventory, MapKit map, InterfaceKit kit)
+        public HudModule(CourtyardHudTestsBuilder builder)
         {
-            _interaction = interaction;
-            _inventory = inventory;
-            _map = map;
-            _kit = kit;
+            _builder = builder;
         }
 
         public CourtyardHud? Hud { get; private set; }
@@ -252,7 +274,8 @@ public sealed class CourtyardHudTestsBuilder : IDisposable
 
         public override void Start(Game game)
         {
-            Hud = new CourtyardHud(game, _kit, _interaction.Interactions, _inventory.Inventories, _map.Maps);
+            Hud = new CourtyardHud(game, _builder.Kit, _builder.Interaction.Interactions, _builder.Inventory.Inventories, _builder.MapKit.Maps,
+                _builder.Dialogue.Conversations, _builder.Story.Quests);
             game.Frame.Add(FramePhaseType.Interface, Hud);
         }
     }

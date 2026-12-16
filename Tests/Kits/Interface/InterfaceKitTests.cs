@@ -82,6 +82,21 @@ public sealed class InterfaceKitTests
     }
 
     [Fact]
+    public void BackDoesNotOpenTheHubWhileAnotherContextHoldsTheKeys()
+    {
+        using InterfaceKitTestsBuilder builder = new InterfaceKitTestsBuilder();
+        builder.Build();
+        builder.Run(0.1f);
+        builder.Game.Input!.PushContext(builder.Game.Tags.Declare("Input.Context.Talk"));
+
+        builder.Tap(Key.Escape);
+        builder.Frame();
+
+        builder.Game.Input.WasPressed(builder.Game.Tags.Get(InterfaceKit.BackAction)).Should().BeFalse();
+        builder.Kit.HubMenu.Should().BeNull("the talk context reads Back for itself");
+    }
+
+    [Fact]
     public void TheHubHoldsThreePagesAtMostAndTakesNoneOnceMade()
     {
         using InterfaceKitTestsBuilder builder = new InterfaceKitTestsBuilder();

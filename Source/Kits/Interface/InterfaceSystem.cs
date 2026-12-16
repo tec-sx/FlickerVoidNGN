@@ -1,18 +1,21 @@
 using Straylight.Framework;
 using Straylight.Framework.Interface.Input;
 using Straylight.Framework.Interface.UI;
+using Straylight.Framework.Rules;
 using Straylight.Kits.Interface.Hud;
 
 namespace Straylight.Kits.Interface;
 
 /// <summary>
-/// The interface kit's turn, before the UI and paused or not: opens the hub on its keys while no menu is open, hides the HUD under a
+/// The interface kit's turn, before the UI and paused or not: opens the hub on its keys while no menu is open and only the world's
+/// input context is held, hides the HUD under a
 /// menu, and keeps the notes panel up to date. What the game put in the HUD the game updates. It makes nothing each frame.
 /// </summary>
 public sealed class InterfaceSystem : GameSystem
 {
     private readonly InterfaceKit _kit;
     private readonly Game _game;
+    private readonly Tag _worldContext;
     private bool _openOnNextFrame;
 
     public InterfaceSystem(InterfaceKit kit, Game game)
@@ -21,6 +24,10 @@ public sealed class InterfaceSystem : GameSystem
         _kit = kit;
         _game = game;
         RunsWhilePaused = true;
+        if (game.Input is not null)
+        {
+            _worldContext = game.Input.Context;
+        }
     }
 
     public override void Update(in FrameTime time)
@@ -41,7 +48,8 @@ public sealed class InterfaceSystem : GameSystem
         }
 
         _openOnNextFrame = false;
-        if (!menuOpen && input is not null)
+        // Another context over the world's (a conversation) owns the keys: the hub waits until it is let go.
+        if (!menuOpen && input is not null && input.Context == _worldContext)
         {
             if (input.WasPressed(_kit.HubInput))
             {

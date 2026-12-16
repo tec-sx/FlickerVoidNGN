@@ -4,22 +4,26 @@ using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Interface.UI;
 using Straylight.Framework.Interface.UI.Menus;
+using Straylight.Framework.Rules;
 using Straylight.Framework.Texts;
+using Straylight.Kits.Dialogue;
 using Straylight.Kits.Interaction;
 using Straylight.Kits.Interface;
 using Straylight.Kits.Interface.Hud;
 using Straylight.Kits.Interface.Title;
 using Straylight.Kits.Inventory;
 using Straylight.Kits.Map;
+using Straylight.Kits.Story;
 using Straylight.Samples.Courtyard.Interface.Hud;
 using Straylight.Samples.Courtyard.Interface.Pages;
 
 namespace Straylight.Samples.Courtyard.Interface;
 
 /// <summary>
-/// The courtyard's pages and HUD parts, pushed into the Interface kit's shell: the compass in the top strip, the minimap and the
-/// waypoint at the top right, the offers of what the player points at in the action bar, and the ITEMS and MAP pages after GAME. Its
-/// turn, after the kit's and paused or not, brings them up to date from the interactions and the maps; it makes nothing each frame.
+/// The courtyard's pages and HUD parts, pushed into the Interface kit's shell: the compass in the top strip, the minimap, the waypoint
+/// and the tracked quest's next step at the top right, the offers of what the player points at in the action bar (the conversation in
+/// its place while one goes on), and the ITEMS and MAP pages after GAME, the MAP page with the quests. Its turn, after the kit's and
+/// paused or not, brings them up to date from the interactions, the maps, the conversation and the quests; it makes nothing each frame.
 /// </summary>
 public sealed class CourtyardHud : GameSystem
 {
@@ -32,16 +36,24 @@ public sealed class CourtyardHud : GameSystem
     private readonly InterfaceKit _kit;
     private readonly Interactions? _interactions;
     private readonly Maps? _maps;
+    private readonly Conversations? _conversations;
+    private readonly Kits.Story.Quests? _quests;
+    private readonly string[] _choiceKeys = new string[ChoiceNode.MaxOptions];
     private readonly CompassMark[] _marks = new CompassMark[MaxMarks];
     private bool _compassShown;
+    private bool _talking;
+    private bool _questsRead;
 
-    public CourtyardHud(Game game, InterfaceKit kit, Interactions? interactions, Inventories? inventories, Maps? maps)
+    public CourtyardHud(Game game, InterfaceKit kit, Interactions? interactions, Inventories? inventories, Maps? maps, Conversations? conversations,
+        Kits.Story.Quests? quests)
         : base("courtyard hud")
     {
         _game = game;
         _kit = kit;
         _interactions = interactions;
         _maps = maps;
+        _conversations = conversations;
+        _quests = quests;
         RunsWhilePaused = true;
         if (game.UI is not null)
         {
@@ -51,6 +63,8 @@ public sealed class CourtyardHud : GameSystem
         Compass = new CompassModel(game.Texts);
         Waypoint = new WaypointPanel(game.Texts.Get(in CourtyardTexts.Tracked));
         Actions = new ActionsModel();
+        Conversation = new ConversationPanel();
+        SetHints(game);
         kit.AddTemplates("Views/CourtyardTemplates.xaml");
         kit.SetHudPart(HudPartType.TopRight, Waypoint);
         kit.SetHudPart(HudPartType.Bottom, Actions);
@@ -65,6 +79,10 @@ public sealed class CourtyardHud : GameSystem
         {
             Map = new MapContent(game, maps);
             MapNode = kit.AddHubPage(MapPage, Map);
+            if (quests is not null)
+            {
+                Map.Journal = new JournalModel(quests, game.Texts);
+            }
         }
     }
 
@@ -73,6 +91,9 @@ public sealed class CourtyardHud : GameSystem
     public WaypointPanel Waypoint { get; }
 
     public ActionsModel Actions { get; }
+
+    /// <summary>The action bar while a conversation goes on.</summary>
+    public ConversationPanel Conversation { get; }
 
     /// <summary>The ITEMS page; null where the game has no inventories.</summary>
     public ItemsContent? Items { get; }
@@ -98,8 +119,138 @@ public sealed class CourtyardHud : GameSystem
             return;
         }
 
-        UpdatePrompt();
+        UpdateTalk();
+        if (!_talking)
+        {
+            UpdatePrompt();
+        }
+
         UpdateWays();
+        UpdateQuest();
+    }
+
+    private void SetHints(Game game)
+    {
+        for (int i = 0; i < _choiceKeys.Length; i++)
+        {
+            _choiceKeys[i] = string.Empty;
+        }
+
+        if (game.Input is null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < _choiceKeys.Length; i++)
+        {
+            Tag choose = game.Tags.Declare(DialogueKit.ChooseActions[i]);
+            _choiceKeys[i] = game.Input.Hints.Get(choose);
+        }
+
+        Tag accept = game.Tags.Declare(DialogueKit.AcceptAction);
+        Tag back = game.Tags.Declare(DialogueKit.BackAction);
+        Conversation.ContinueHint.Show(game.Input.Hints.Get(accept), game.Texts.Get(in CourtyardTexts.Continue));
+        Conversation.LeaveHint.Show(game.Input.Hints.Get(back), game.Texts.Get(in CourtyardTexts.Leave));
+    }
+
+    private void UpdateTalk()
+    {
+        bool talking = _conversations is not null && _conversations.IsActive;
+        if (talking != _talking)
+        {
+            _talking = talking;
+            object part = Actions;
+            if (talking)
+            {
+                part = Conversation;
+            }
+
+            _kit.SetHudPart(HudPartType.Bottom, part);
+        }
+
+        if (!talking)
+        {
+            return;
+        }
+
+        if (_conversations!.HasLine)
+        {
+            string speaker = string.Empty;
+            SpeakerDefinition? who = _conversations.Speaker;
+            if (who is not null)
+            {
+                speaker = _game.Texts.Get(in who.Name);
+            }
+
+            LocalizedText said = _conversations.Text;
+            Conversation.ShowLine(speaker, _game.Texts.Get(in said), _conversations.LineWaits);
+        }
+        else
+        {
+            Conversation.HideLine();
+        }
+
+        ReadOnlySpan<ChoiceView> choices = _conversations.Choices;
+        for (int i = 0; i < Conversation.Choices.Count; i++)
+        {
+            ChoiceSlot slot = Conversation.Choices[i];
+            if (i >= choices.Length)
+            {
+                slot.Hide();
+                continue;
+            }
+
+            ref readonly ChoiceView choice = ref choices[i];
+            string reason = string.Empty;
+            if (!choice.IsAvailable && !choice.Reason.IsEmpty)
+            {
+                reason = _game.Texts.Get(in choice.Reason);
+            }
+
+            slot.Show(_choiceKeys[i], _game.Texts.Get(in choice.Text), choice.IsAvailable, reason);
+        }
+
+        Conversation.SetHasChoices(choices.Length > 0);
+    }
+
+    /// <summary>The tracked quest's next step, read again at the start and as facts change.</summary>
+    private void UpdateQuest()
+    {
+        if (_quests is null)
+        {
+            return;
+        }
+
+        if (_interactions is not null)
+        {
+            _quests.Player = _interactions.FindPlayer();
+        }
+
+        if (_questsRead && _game.Facts.Changes.Length == 0)
+        {
+            return;
+        }
+
+        _questsRead = true;
+        QuestDefinition? quest = _quests.Tracked;
+        if (quest is null)
+        {
+            Waypoint.HideQuest();
+            return;
+        }
+
+        string step = string.Empty;
+        for (int i = 0; i < quest.Objectives.Length; i++)
+        {
+            QuestObjective objective = quest.Objectives[i];
+            if (!_quests.IsDone(objective) && _quests.IsShown(objective))
+            {
+                step = _game.Texts.Get(in objective.Text);
+                break;
+            }
+        }
+
+        Waypoint.ShowQuest(_game.Texts.Get(in quest.Name), step);
     }
 
     private void UpdateNow()

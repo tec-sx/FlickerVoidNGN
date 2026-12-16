@@ -24,10 +24,12 @@
     <Project Path="../Source/Framework/Presentation/Direction/Straylight.Framework.Presentation.Direction.csproj" />
     <Project Path="../Source/Framework/Presentation/Graphics/Straylight.Framework.Presentation.Graphics.csproj" />
     <Project Path="../Source/Framework/Root/Straylight.Framework.csproj" />
+    <Project Path="../Source/Kits/Dialogue/Straylight.Kits.Dialogue.csproj" />
     <Project Path="../Source/Kits/Interaction/Straylight.Kits.Interaction.csproj" />
     <Project Path="../Source/Kits/Interface/Straylight.Kits.Interface.csproj" />
     <Project Path="../Source/Kits/Inventory/Straylight.Kits.Inventory.csproj" />
     <Project Path="../Source/Kits/Map/Straylight.Kits.Map.csproj" />
+    <Project Path="../Source/Kits/Story/Straylight.Kits.Story.csproj" />
   </Folder>
   <Project Path="Courtyard/Straylight.Samples.Courtyard.csproj" />
   <Project Path="../Tests/Samples/Courtyard/Straylight.Samples.Courtyard.Tests.csproj" />

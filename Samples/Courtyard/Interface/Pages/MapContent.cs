@@ -66,6 +66,9 @@ public sealed class MapContent : MenuContent
 
     public MapTexts Texts { get; }
 
+    /// <summary>The quests panel; null in a game with no story.</summary>
+    public JournalModel? Journal { get; set; }
+
     public string Note { get; }
 
     public string TrackLabel { get; }
@@ -307,6 +310,11 @@ public sealed class MapContent : MenuContent
 
     public override void Show()
     {
+        if (Journal is not null)
+        {
+            Journal.Fill();
+        }
+
         _map = _maps.Map;
         _chosen = null;
         _storeys = new List<MapStorey>();

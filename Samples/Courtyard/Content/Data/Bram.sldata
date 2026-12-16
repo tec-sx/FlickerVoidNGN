@@ -1,0 +1,2 @@
+{ "type": "interactable", "id": "Interactable.Bram", "name": { "key": "Interactable.Bram.Name", "text": "Bram" }, "kind": "Thing.Keeper",
+  "offers": [ { "action": "Interaction.Action.Talk", "display": { "key": "Interactable.Bram.Talk", "text": "Talk" }, "effects": [ { "type": "talk" } ] } ] }

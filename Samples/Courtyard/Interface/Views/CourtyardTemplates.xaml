@@ -5,6 +5,7 @@
     <ResourceDictionary Source="/Views/Hud/CompassView.xaml" />
     <ResourceDictionary Source="/Views/Hud/WaypointView.xaml" />
     <ResourceDictionary Source="/Views/Hud/PromptView.xaml" />
+    <ResourceDictionary Source="/Views/Hud/ConversationView.xaml" />
     <ResourceDictionary Source="/Views/Pages/ItemsView.xaml" />
     <ResourceDictionary Source="/Views/Pages/MapView.xaml" />
   </ResourceDictionary.MergedDictionaries>

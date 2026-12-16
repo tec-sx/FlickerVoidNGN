@@ -12,14 +12,16 @@ using Straylight.Extensions.Presentation.Environment;
 using Straylight.Extensions.Presentation.Music;
 using Straylight.Framework;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
+using Straylight.Kits.Dialogue;
 using Straylight.Kits.Interaction;
 using Straylight.Kits.Interface;
 using Straylight.Kits.Inventory;
 using Straylight.Kits.Map;
+using Straylight.Kits.Story;
 
 namespace Straylight.Samples.Courtyard;
 
-/// <summary>The courtyard as a game: its extensions, the Interaction, Inventory, Map and Interface kits and its own kit, its content folder and the keepers' bodies and looks made in memory.</summary>
+/// <summary>The courtyard as a game: its extensions, the Interaction, Inventory, Map, Dialogue, Story and Interface kits and its own kit, its content folder and the keepers' bodies and looks made in memory.</summary>
 public sealed class CourtyardSetup : GameSetup
 {
     /// <summary>Whether the debug page shows from the start.</summary>
@@ -37,7 +39,7 @@ public sealed class CourtyardSetup : GameSetup
         options.Engine.Workers = 0;
         options.Engine.Resources.Sources = new IFileSource[] { _files, made };
         options.TagsFile = "Tags.sltags";
-        options.Modules = new GameModule[] { new MusicExtension(), new CameraExtension(), new EnvironmentExtension(), new CharacterExtension(), new BipedExtension(), new QuadrupedExtension(), new VolantExtension(), new DebugExtension(ShowsDebugPage), new InteractionKit(), new InventoryKit(), new MapKit(), new InterfaceKit(), new CourtyardKit() };
+        options.Modules = new GameModule[] { new MusicExtension(), new CameraExtension(), new EnvironmentExtension(), new CharacterExtension(), new BipedExtension(), new QuadrupedExtension(), new VolantExtension(), new DebugExtension(ShowsDebugPage), new InteractionKit(), new InventoryKit(), new MapKit(), new DialogueKit(), new StoryKit(), new InterfaceKit(), new CourtyardKit() };
         options.DataFolder = "Data";
         options.Seed = 1;
     }

@@ -238,6 +238,51 @@
             </StackPanel>
           </controls:HudFrame>
 
+          <!-- The quests: the tracked one first, each with its objectives, done ones faint and struck. -->
+          <controls:HudFrame HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="20" Width="360" Padding="22,14" Chamfer="12"
+                             Visibility="{Binding Journal.HasEntries, Converter={StaticResource Visible}}">
+            <StackPanel>
+              <TextBlock Style="{StaticResource Label}" Text="{Binding Journal.Label}" />
+              <ItemsControl ItemsSource="{Binding Journal.Entries}" Focusable="False" Margin="0,6,0,0">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <StackPanel Margin="0,6">
+                      <Grid>
+                        <TextBlock Style="{StaticResource Heading}" Text="{Binding Name}" TextTrimming="CharacterEllipsis" Margin="0,0,90,0" />
+                        <ContentControl Style="{StaticResource Chip}" Content="{Binding State}" HorizontalAlignment="Right" />
+                      </Grid>
+                      <ItemsControl ItemsSource="{Binding Objectives}" Focusable="False" Margin="0,4,0,0"
+                                    Visibility="{Binding IsOver, Converter={StaticResource Visible}, ConverterParameter=Not}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate>
+                            <StackPanel Orientation="Horizontal" Margin="0,2">
+                              <Path Data="M 4,0 L 8,4 L 4,8 L 0,4 Z" Fill="{StaticResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                              <TextBlock Text="{Binding Text}" VerticalAlignment="Center">
+                                <TextBlock.Style>
+                                  <Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                    <Style.Triggers>
+                                      <DataTrigger Binding="{Binding IsDone}" Value="True">
+                                        <Setter Property="Foreground" Value="{StaticResource HudFaintBrush}" />
+                                        <Setter Property="TextDecorations" Value="Strikethrough" />
+                                      </DataTrigger>
+                                      <DataTrigger Binding="{Binding IsOptional}" Value="True">
+                                        <Setter Property="FontStyle" Value="Italic" />
+                                      </DataTrigger>
+                                    </Style.Triggers>
+                                  </Style>
+                                </TextBlock.Style>
+                              </TextBlock>
+                            </StackPanel>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </controls:HudFrame>
+
           <!-- The scale, north, the zoom and the way back to the player. -->
           <StackPanel HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="20" Orientation="Horizontal">
             <StackPanel VerticalAlignment="Bottom" Margin="0,0,24,2">

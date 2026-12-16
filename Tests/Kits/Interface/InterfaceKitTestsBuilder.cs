@@ -16,7 +16,7 @@ namespace Straylight.Kits.Interface.Tests;
 /// <summary>
 /// A playing game with an interface and no window, its screen 1280 by 720, the Interface kit alone and a module of the test's that
 /// pushes a page (NOTES, a <see cref="FakePage"/>) into the hub and a part (a <see cref="FakePart"/>) into the HUD's action bar, with
-/// their templates. Its map binds the hub to Tab, Back to Escape, Accept to Enter, the pages to R and F. Disposing it fails the test
+/// their templates. Its map binds the hub to Tab, Back to Escape (read in a talk context too), Accept to Enter, the pages to R and F. Disposing it fails the test
 /// on any warning or error logged (NoesisGUI logs a binding to a missing property and a missing resource).
 /// </summary>
 public sealed class InterfaceKitTestsBuilder : IDisposable
@@ -37,7 +37,8 @@ public sealed class InterfaceKitTestsBuilder : IDisposable
           ],
           "contexts": [
             { "id": "Input.Context.World", "actions": [ "Input.Hub", "Input.Back" ] },
-            { "id": "Input.Context.Menu", "actions": [ "Input.Back", "Input.Accept", "Input.Navigate", "Input.NextPage", "Input.PreviousPage" ] }
+            { "id": "Input.Context.Menu", "actions": [ "Input.Back", "Input.Accept", "Input.Navigate", "Input.NextPage", "Input.PreviousPage" ] },
+            { "id": "Input.Context.Talk", "actions": [ "Input.Back" ] }
           ],
           "world": "Input.Context.World"
         }

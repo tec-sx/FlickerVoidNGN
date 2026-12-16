@@ -29,4 +29,10 @@ public static class CourtyardTexts
     public static readonly LocalizedText South = new LocalizedText("Interface.Compass.South", "S", "The compass's south.");
     public static readonly LocalizedText West = new LocalizedText("Interface.Compass.West", "W", "The compass's west.");
     public static readonly LocalizedText Tracked = new LocalizedText("Interface.Hud.Tracked", "TRACKED", "Over the waypoint at the HUD's top right.");
+    public static readonly LocalizedText Quests = new LocalizedText("Interface.Journal.Quests", "QUESTS", "Over the quests on the map page.");
+    public static readonly LocalizedText Active = new LocalizedText("Interface.Journal.Active", "GOING ON", "A quest that goes on.");
+    public static readonly LocalizedText Completed = new LocalizedText("Interface.Journal.Completed", "DONE", "A quest completed.");
+    public static readonly LocalizedText Failed = new LocalizedText("Interface.Journal.Failed", "FAILED", "A quest failed.");
+    public static readonly LocalizedText Continue = new LocalizedText("Interface.Talk.Continue", "Continue", "The key hint that goes on from a line.");
+    public static readonly LocalizedText Leave = new LocalizedText("Interface.Talk.Leave", "Leave", "The key hint that leaves a conversation.");
 }

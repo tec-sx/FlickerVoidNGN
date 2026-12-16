@@ -5,10 +5,12 @@ using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Flow;
 using Straylight.Framework.Rules;
+using Straylight.Kits.Dialogue;
 using Straylight.Kits.Interaction;
 using Straylight.Kits.Interface;
 using Straylight.Kits.Inventory;
 using Straylight.Kits.Map;
+using Straylight.Kits.Story;
 using Straylight.Samples.Courtyard.Interface;
 
 namespace Straylight.Samples.Courtyard;
@@ -88,7 +90,11 @@ public sealed class CourtyardKit : GameModule
         InteractionKit? interaction;
         InventoryKit? inventory;
         MapKit? map;
+        DialogueKit? dialogue;
+        StoryKit? story;
         game.Modules.TryGet<InteractionKit>(out interaction);
+        game.Modules.TryGet<DialogueKit>(out dialogue);
+        game.Modules.TryGet<StoryKit>(out story);
         game.Modules.TryGet<InventoryKit>(out inventory);
         game.Modules.TryGet<MapKit>(out map);
         Interactions? interactions = null;
@@ -109,7 +115,19 @@ public sealed class CourtyardKit : GameModule
             maps = map.Maps;
         }
 
-        Hud = new CourtyardHud(game, kit, interactions, inventories, maps);
+        Conversations? conversations = null;
+        Kits.Story.Quests? quests = null;
+        if (dialogue is not null)
+        {
+            conversations = dialogue.Conversations;
+        }
+
+        if (story is not null)
+        {
+            quests = story.Quests;
+        }
+
+        Hud = new CourtyardHud(game, kit, interactions, inventories, maps, conversations, quests);
         game.Frame.Add(FramePhaseType.Interface, Hud);
     }
 
