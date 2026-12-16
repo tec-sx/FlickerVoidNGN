@@ -1,0 +1,3 @@
+{ "type": "interactable", "id": "Interactable.Basket", "name": { "key": "Interactable.Basket.Name", "text": "Apple basket" }, "kind": "Thing.Basket",
+  "offers": [ { "action": "Interaction.Action.Take", "display": { "key": "Interactable.Basket.Take", "text": "Take" }, "gesture": "hold", "seconds": 0.6,
+    "effects": [ { "type": "pickUp" } ] } ] }

@@ -10,7 +10,7 @@ namespace Straylight.Samples.Courtyard;
 
 /// <summary>
 /// The player's hand in the yard, first in the frame: pointing (the left button or the pad's lowest button) tells what is under the
-/// pointer, and quitting (Escape or the pad's Start) ends the game; paused or not.
+/// pointer, and quitting (F10) ends the game; paused or not.
 /// </summary>
 public sealed class ControlSystem : GameSystem
 {

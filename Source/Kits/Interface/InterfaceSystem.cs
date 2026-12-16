@@ -73,6 +73,8 @@ public sealed class InterfaceSystem : GameSystem
             _kit.HudView.IsVisible = !menuOpen;
         }
 
+        ui.Hud.IsVisible = !menuOpen;
+
         if (menuOpen)
         {
             return;

@@ -10,8 +10,8 @@ using Straylight.Framework.Texts;
 namespace Straylight.Samples.Courtyard;
 
 /// <summary>
-/// The kit's interface, where the game has one: the HUD's notes at the bottom left (the bell's ringing told for four seconds), a
-/// keeper turning on a stage in a portrait at the top right, and a marker over the bell, kept on screen, placed again when a load
+/// The kit's interface, where the game has one: the HUD's notes, which the Interface kit shows (the bell's ringing told for four
+/// seconds), a keeper turning on a stage in a portrait at the top left, and a marker over the bell, kept on screen, placed again when a load
 /// brings a new bell. Runs last in the frame, paused or not.
 /// </summary>
 public sealed class CourtyardInterface : GameSystem
@@ -39,14 +39,12 @@ public sealed class CourtyardInterface : GameSystem
         _ui = ui;
         RunsWhilePaused = true;
         ui.Views.AddSource(typeof(CourtyardInterface).Assembly, null);
-        View notes = ui.Views.Load("Views/Notes.xaml", ui.Hud.Notes);
-        ui.Hud.Place(HudPlaceType.BottomLeft, notes, 0);
         StageDescription description = new StageDescription(StageLayer);
         description.Mood = "Moods/Evening.slmood";
         Stage = ui.Stages.Create(StagePath, description);
         Labelled portrait = new Labelled(game.Texts.Get(in KeeperName), Stage);
         View view = ui.Views.Load("Views/Portrait.xaml", portrait);
-        ui.Hud.Place(HudPlaceType.TopRight, view, 0);
+        ui.Hud.Place(HudPlaceType.TopLeft, view, 0);
     }
 
     /// <summary>Where the bell's marker stands, as the interface was last laid out.</summary>

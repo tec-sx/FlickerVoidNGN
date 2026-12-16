@@ -39,8 +39,8 @@ namespace Straylight.Samples.Courtyard;
 /// nothing; <c>--window</c> draws the courtyard in one, and <c>--validation</c> turns the graphics device's checks on. It is heard
 /// from the middle of the yard, turned as the camera looks: the bell, the keepers' bows, the lantern's hum, the wind and the birds
 /// of the evening; with no device the program mixes the sound itself, and <c>--sound</c> plays it on the machine's.
-/// It reads the player's hand through the input map <c>Input/Courtyard.slinput</c>: a click tells what is under the pointer and Escape
-/// ends the game; with no window the program clicks on a keeper itself at 4.5 seconds. <c>--frames N</c> plays N frames (600 when not given with no window, no end with one; 0 for no end), <c>--seed N</c> changes their walks.
+/// It reads the player's hand through the input map <c>Input/Courtyard.slinput</c>: a click tells what is under the pointer and F10
+/// ends the game (Escape and Tab open the Interface kit's hub); with no window the program clicks on a keeper itself at 4.5 seconds. <c>--frames N</c> plays N frames (600 when not given with no window, no end with one; 0 for no end), <c>--seed N</c> changes their walks.
 /// </summary>
 public static class Program
 {

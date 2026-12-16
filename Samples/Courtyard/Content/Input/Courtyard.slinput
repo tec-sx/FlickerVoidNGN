@@ -1,10 +1,19 @@
 {
   "actions": [
     { "id": "Input.Point", "bindings": [ { "button": "Left" }, { "gamepad": "South" } ] },
-    { "id": "Input.Quit", "bindings": [ { "key": "Escape" }, { "gamepad": "Start" } ] }
+    { "id": "Input.Use", "bindings": [ { "key": "E" }, { "gamepad": "West" } ] },
+    { "id": "Input.Hub", "bindings": [ { "key": "Tab" }, { "gamepad": "North" } ] },
+    { "id": "Input.Back", "bindings": [ { "key": "Escape" }, { "gamepad": "Start" }, { "gamepad": "East" } ] },
+    { "id": "Input.Accept", "bindings": [ { "key": "Enter" }, { "gamepad": "South" } ] },
+    { "id": "Input.Navigate", "bindings": [
+      { "key": "Up", "value": [0, 1] }, { "key": "Left", "value": [-1, 0] }, { "key": "Down", "value": [0, -1] }, { "key": "Right", "value": [1, 0] } ] },
+    { "id": "Input.NextPage", "bindings": [ { "key": "R" }, { "gamepad": "RightShoulder" } ] },
+    { "id": "Input.PreviousPage", "bindings": [ { "key": "F" }, { "gamepad": "LeftShoulder" } ] },
+    { "id": "Input.Quit", "bindings": [ { "key": "F10" } ] }
   ],
   "contexts": [
-    { "id": "Input.Context.Yard", "actions": [ "Input.Point", "Input.Quit" ] }
+    { "id": "Input.Context.Yard", "actions": [ "Input.Point", "Input.Use", "Input.Hub", "Input.Back", "Input.Quit" ] },
+    { "id": "Input.Context.Menu", "actions": [ "Input.Point", "Input.Back", "Input.Accept", "Input.Navigate", "Input.NextPage", "Input.PreviousPage", "Input.Quit" ] }
   ],
   "world": "Input.Context.Yard"
 }

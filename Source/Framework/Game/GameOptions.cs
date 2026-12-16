@@ -80,6 +80,7 @@ public sealed class GameOptions
         options.ExistingEngine = defaults.ExistingEngine;
         options.Modules = defaults.Modules;
         options.TagsFile = defaults.TagsFile;
+        options.DataFolder = defaults.DataFolder;
         options.StartScene = defaults.StartScene;
         options.StartPlaying = defaults.StartPlaying;
         options.SavesFolder = defaults.SavesFolder;

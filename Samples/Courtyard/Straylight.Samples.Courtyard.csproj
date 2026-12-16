@@ -12,6 +12,10 @@
     <ProjectReference Include="../../Source/Extensions/Presentation/Camera/Straylight.Extensions.Presentation.Camera.csproj" />
     <ProjectReference Include="../../Source/Extensions/Presentation/Environment/Straylight.Extensions.Presentation.Environment.csproj" />
     <ProjectReference Include="../../Source/Extensions/Interface/Debug/Straylight.Extensions.Interface.Debug.csproj" />
+    <ProjectReference Include="../../Source/Kits/Interaction/Straylight.Kits.Interaction.csproj" />
+    <ProjectReference Include="../../Source/Kits/Inventory/Straylight.Kits.Inventory.csproj" />
+    <ProjectReference Include="../../Source/Kits/Map/Straylight.Kits.Map.csproj" />
+    <ProjectReference Include="../../Source/Kits/Interface/Straylight.Kits.Interface.csproj" />
   </ItemGroup>
   <ItemGroup>
     <FlickerVoidContent Include="Content" />

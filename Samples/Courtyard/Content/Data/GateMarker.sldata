@@ -1,0 +1,1 @@
+{ "type": "marker", "id": "Marker.Gate", "name": { "key": "Marker.Gate.Name", "text": "Gate" }, "discover": true, "discoverRadius": 5 }

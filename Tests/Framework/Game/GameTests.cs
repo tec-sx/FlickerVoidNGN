@@ -391,6 +391,19 @@ public class GameTests
         none.StartScene.Should().Be("Scenes/Title.slscene");
         none.FrameLimit.Should().Be(0);
     }
+
+    [Fact]
+    public void ArgumentsKeepWhatTheDefaultsName()
+    {
+        GameOptions defaults = new GameOptions();
+        defaults.TagsFile = "Tags.sltags";
+        defaults.DataFolder = "Data";
+
+        GameOptions options = GameOptions.FromArguments(Array.Empty<string>(), defaults);
+
+        options.TagsFile.Should().Be("Tags.sltags");
+        options.DataFolder.Should().Be("Data");
+    }
 }
 
 [System.Text.Json.Serialization.JsonSourceGenerationOptions(PropertyNamingPolicy = System.Text.Json.Serialization.JsonKnownNamingPolicy.CamelCase, IncludeFields = true)]
