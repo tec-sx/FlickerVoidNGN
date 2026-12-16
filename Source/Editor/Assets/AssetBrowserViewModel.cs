@@ -33,6 +33,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
         ListNewChoices();
         ImportChoices = ListImports();
         Build = new ContentBuildViewModel(content);
+        Build.PropertyChanged += HandleBuildChanged;
         _catalogs = AssetCatalog.ForContent(content);
         if (codeFolder is not null)
         {
@@ -265,7 +266,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
     public void MoveTo(AssetEntry item, string folder)
     {
         Status = "";
-        if (RefuseCode(item.Path) || RefuseCode(folder))
+        if (RefuseCode(item.Path) || RefuseCode(folder) || RefuseWhileImporting())
         {
             return;
         }
@@ -321,7 +322,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
     {
         Status = "";
         string? path = SelectedAsset?.Path ?? SelectedFolder?.Path;
-        if (RefuseCode(path))
+        if (RefuseCode(path) || RefuseWhileImporting())
         {
             return;
         }
@@ -383,7 +384,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
     {
         Status = "";
         string? path = SelectedAsset?.Path ?? SelectedFolder?.Path;
-        if (RefuseCode(path))
+        if (RefuseCode(path) || RefuseWhileImporting())
         {
             return;
         }
@@ -518,7 +519,7 @@ public sealed partial class AssetBrowserViewModel : ObservableObject
         bool recursive = types.Count > 0 || text.Length > 0;
         AssetCatalog catalog = FindCatalog(folder);
         IReadOnlyList<AssetEntry> found = catalog.Find(folder, recursive, types, text);
-        Assets = found;
+        Assets = MarkImporting(found);
         List<AssetEntry> items = [];
         if (!recursive && SelectedFolder is not null)
         {

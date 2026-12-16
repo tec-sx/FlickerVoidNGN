@@ -4,6 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia.Headless" />
+    <PackageReference Include="SharpGLTF.Toolkit" />
     <ProjectReference Include="../../Source/Editor/Straylight.Editor.csproj" />
   </ItemGroup>
   <!-- The editor's grid, overlay and icon shaders and its icons, built to Content/Editor as beside the editor. -->

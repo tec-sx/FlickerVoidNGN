@@ -20,7 +20,7 @@ public sealed class AssetType(string name, string icon, string color, params str
 
     /// <summary>
     /// Whether files of this type are creations, which own the files named after them with any extension (Van.blend and Van.png for
-    /// Van.fvvehicle); any other file owns only the files named after its whole name (Paper.png.fvtexture for Paper.png).
+    /// Van.fvvehicle); any other file owns only the files named after its whole name (Paper.png.sltexture for Paper.png).
     /// </summary>
     public bool IsCreation { get; init; }
 

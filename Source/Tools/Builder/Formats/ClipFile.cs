@@ -8,13 +8,13 @@ using Straylight.Framework.Gameplay.Animation.Clips;
 namespace FlickerVoid.Tools.Builder.Formats;
 
 /// <summary>
-/// A <c>Name.fvclip</c> file: the take a clip is built from, whether it loops, what its root motion does, the speed to use for
+/// A <c>Name.slclip</c> file: the take a clip is built from, whether it loops, what its root motion does, the speed to use for
 /// a clip made in place, its events, curves and tags, and how closely its compression follows the take. The content build
-/// bakes it into <c>Name.fvclip.bin</c>.
+/// bakes it into <c>Name.slclip.bin</c>.
 /// </summary>
 public sealed class ClipFile
 {
-    public const string Extension = ".fvclip";
+    public const string Extension = ContentFiles.Clip;
 
     [JsonPropertyName("$schema")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -64,7 +64,7 @@ public sealed class ClipFile
         return (Source[..mark], Source[(mark + 1)..]);
     }
 
-    /// <summary>Whether the clip names a preset file (<c>.fvcompression</c>) rather than one of the engine's own.</summary>
+    /// <summary>Whether the clip names a preset file (<c>.slcompression</c>) rather than one of the engine's own.</summary>
     public bool NamesPresetFile => Compression.EndsWith(CompressionPresetFile.Extension, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
@@ -76,7 +76,7 @@ public sealed class ClipFile
     {
         string presetName = Compression.Length == 0 ? CompressionSettings.Body.Name : Compression;
         CompressionSettings chosen = preset ?? CompressionSettings.FindPreset(presetName)
-            ?? throw new InvalidDataException($"No compression preset is called {Compression}; there are Body, Fine and Crowd and the project's .fvcompression files.");
+            ?? throw new InvalidDataException($"No compression preset is called {Compression}; there are Body, Fine and Crowd and the project's .slcompression files.");
         Dictionary<string, float> joints = new(chosen.Joints, StringComparer.Ordinal);
         foreach ((string joint, float multiplier) in Joints)
         {

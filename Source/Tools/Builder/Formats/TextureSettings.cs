@@ -10,13 +10,13 @@ using Straylight.Framework.Gameplay.Animation.Clips;
 namespace FlickerVoid.Tools.Builder.Formats;
 
 /// <summary>
-/// A <c>Name.png.fvtexture</c> file beside an image: how the content build makes a texture of it, cropped, shrunk to a size
+/// A <c>Name.png.sltexture</c> file beside an image: how the content build makes a texture of it, cropped, shrunk to a size
 /// limit, tinted and compressed. An image without one is built whole, untinted, as BC7.
 /// </summary>
 public sealed record TextureSettings
 {
     /// <summary>The extension a settings file adds to its image's name.</summary>
-    public const string Extension = ".fvtexture";
+    public const string Extension = ContentFiles.TextureSettings;
 
     [JsonPropertyName("$schema")]
     public string? Schema { get; set; }

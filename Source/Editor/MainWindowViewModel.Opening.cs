@@ -2,12 +2,20 @@ using System.ComponentModel;
 using System.Diagnostics;
 
 using Straylight.Editor.Assets;
+using Straylight.Editor.Assets.Models;
 using Straylight.Editor.Core.Scenes;
 
 namespace Straylight.Editor;
 
 public sealed partial class MainWindowViewModel
 {
+    /// <summary>What draws the import popup's preview: the edited game's renderer, on a layer of its own.</summary>
+    private IModelPreview? CreateModelPreview()
+    {
+        EditorScene scene = Viewport.Scene;
+        return new ModelPreview(scene, _content);
+    }
+
     /// <summary>Shows the content file in the asset browser and opens it as a double-click would; a missing file is reported.</summary>
     public void OpenContentFile(string path)
     {

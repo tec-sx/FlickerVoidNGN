@@ -9,14 +9,14 @@ using Straylight.Framework.Gameplay.Animation.Clips;
 namespace FlickerVoid.Tools.Builder.Formats;
 
 /// <summary>
-/// A <c>Name.glb.fvimport</c> file beside a model: how the content build imports it (its normals, its size, the skeleton a
+/// A <c>Name.glb.slimport</c> file beside a model: how the content build imports it (its normals, its size, the skeleton a
 /// character on it is posed on and the takes left out) and where the editor's import writes its takes' clip files. A model
 /// without one keeps the normals its file has, made flat where it has none, as glTF asks.
 /// </summary>
 public sealed record ModelImportSettings
 {
     /// <summary>The extension a settings file adds to its model's name.</summary>
-    public const string Extension = ".fvimport";
+    public const string Extension = ContentFiles.ModelSettings;
 
     [JsonPropertyName("$schema")]
     public string? Schema { get; set; }
@@ -31,7 +31,7 @@ public sealed record ModelImportSettings
     [Range(0.0001, 10000)]
     public float Scale { get; set; } = 1;
 
-    /// <summary>The skeleton (<c>.fvskeleton</c>) a character on the model is posed on, unless its animator or setup names one; empty for its own joints.</summary>
+    /// <summary>The skeleton (<c>.slskeleton</c>) a character on the model is posed on, unless its animator or setup names one; empty for its own joints.</summary>
     public string Skeleton { get; set; } = "";
 
     /// <summary>The takes the build leaves out of the model's rig, by name.</summary>

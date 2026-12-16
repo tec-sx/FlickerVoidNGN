@@ -3,12 +3,9 @@ using System.Globalization;
 using System.Numerics;
 using System.Text;
 
-using Straylight.Engine.Managers.Graphics.Buffers;
-using Straylight.Engine.Managers.Graphics.Commands;
-using Straylight.Engine.Managers.Graphics.Devices;
-using Straylight.Engine.Managers.Graphics.Materials;
+using Straylight.Engine.Managers.Graphics.Cameras;
 using Straylight.Engine.Managers.Graphics.Rendering;
-using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Engine.Managers.Graphics.Materials;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Presentation.Direction;
 using Straylight.Framework.Presentation.Graphics;
@@ -57,30 +54,25 @@ public sealed class MaterialPreview : IMaterialPreview, IDisposable
     private static readonly Vector3 NightLampPlace = new Vector3(-1.2f, 0.6f, 1.1f);
     private static readonly Vector3 IndoorLampPlace = new Vector3(0.4f, 1.6f, 0.8f);
 
-    private readonly EditorScene _scene;
+    private readonly PreviewStage _stage;
     private readonly LightingMood _mood = new LightingMood();
-    private EditorView? _shownBy;
-    private Scene? _stage;
-    private RenderView? _view;
-    private GpuBuffer? _readback;
-    private int _pitch;
-    private int _size;
 
     public MaterialPreview(EditorScene scene)
     {
-        _scene = scene;
+        _stage = new PreviewStage(scene, Layer);
     }
 
     /// <summary>Null while the game is played, or when the game draws nothing.</summary>
     public byte[]? Render(MaterialFile material, PreviewView view, int size)
     {
-        EditorView editor = _scene.View;
-        if (editor.IsPlaying || editor.Game.Graphics is null)
+        bool isNew;
+        EditorView? editor = _stage.Begin(out isNew);
+        if (editor is null)
         {
             return null;
         }
 
-        if (editor != _shownBy)
+        if (isNew)
         {
             Build(editor);
         }
@@ -90,28 +82,19 @@ public sealed class MaterialPreview : IMaterialPreview, IDisposable
         editor.ShowFile(MaterialPath, text);
         Place(editor, view);
         Light(editor, view.Mood, view.LightYaw);
-        RenderView drawn = Resize(editor.Game.Graphics, size);
-        drawn.Mood = _mood;
-        drawn.Camera = MakeCamera().ToSetup();
-        drawn.Cut = true;
-        if (!editor.RenderApart(drawn))
-        {
-            return null;
-        }
-
-        return ReadPixels(drawn);
+        CameraSetup camera = MakeCamera().ToSetup();
+        TimeSpan still = TimeSpan.FromSeconds(1.0 / 60);
+        return _stage.Render(_mood, camera, size, size, still);
     }
 
     public void Dispose()
     {
-        TakeDown();
+        _stage.Dispose();
     }
 
-    /// <summary>Lays the models and the scene in the game the editor shows now and loads the scene apart, the last game's taken down.</summary>
+    /// <summary>Lays the models and the scene in the game the editor shows now and loads the scene apart.</summary>
     private void Build(EditorView editor)
     {
-        TakeDown();
-        _shownBy = editor;
         byte[] sphere = PreviewMeshes.CreateSphere(0.75f, 32, 48);
         byte[] cube = PreviewMeshes.CreateCube(0.95f);
         byte[] plane = PreviewMeshes.CreatePlane(1.3f);
@@ -120,13 +103,13 @@ public sealed class MaterialPreview : IMaterialPreview, IDisposable
         editor.AddFile(PlanePath, plane);
         editor.ShowFile(MaterialPath, "{ \"parameters\": {} }");
         editor.ShowFile(ScenePath, WriteScene());
-        _stage = editor.Game.Scenes.LoadApart(ScenePath);
+        _stage.Load(ScenePath);
     }
 
     /// <summary>Shows the shape picked turned by the view's yaw, and the mood's lamp turned about it by the light's.</summary>
     private void Place(EditorView editor, PreviewView view)
     {
-        Scene stage = _stage!;
+        Scene stage = _stage.Stage!;
         Quaternion turned = Quaternion.CreateFromAxisAngle(Vector3.UnitY, view.Yaw);
         Show(editor, stage.Find(SphereId), view.Shape == PreviewShape.Sphere, turned);
         Show(editor, stage.Find(CubeId), view.Shape == PreviewShape.Cube, turned);
@@ -195,7 +178,7 @@ public sealed class MaterialPreview : IMaterialPreview, IDisposable
             lit.ReflectionIntensity = 0.5f;
         }
 
-        Scene stage = _stage!;
+        Scene stage = _stage.Stage!;
         PlaceLamp(editor, stage.Find(NightLampId), mood == PreviewMood.Night, NightLampPlace, turn);
         PlaceLamp(editor, stage.Find(IndoorLampId), mood == PreviewMood.Indoors, IndoorLampPlace, turn);
     }
@@ -222,110 +205,6 @@ public sealed class MaterialPreview : IMaterialPreview, IDisposable
         float distance = MathF.Sqrt((CameraHeight * CameraHeight) + (CameraDistance * CameraDistance));
         camera.LookAt(Vector3.Zero, 0, pitch, distance);
         return camera;
-    }
-
-    /// <summary>The view at the size, made anew with its readback when the size changed.</summary>
-    private RenderView Resize(RenderManager graphics, int size)
-    {
-        if (_view is not null && _size == size)
-        {
-            return _view;
-        }
-
-        DestroyView();
-        RenderViewDescription description = new RenderViewDescription(size, size, Layer);
-        description.OffScreen = true;
-        RenderView view = graphics.CreateView(in description);
-        view.Enabled = false;
-        Renderer main = graphics.MainView.Renderer;
-        view.Renderer.RayTracing = main.RayTracing;
-        view.Renderer.LocalLights = true;
-        view.Renderer.Probes = false;
-        view.Renderer.LiveProbes = false;
-        view.Renderer.Sky = false;
-        view.Renderer.DepthFades = false;
-        GpuTexture target = view.Target!;
-        TextureDescription texture = target.Description;
-        _pitch = texture.Format.GetCopyRowPitch(texture.Width);
-        BufferDescription readback = new BufferDescription((long)_pitch * texture.Height, BufferUsage.CopyDestination, MemoryLocation.Readback);
-        _readback = view.Renderer.Device.CreateBuffer(in readback);
-        _view = view;
-        _size = size;
-        return view;
-    }
-
-    private byte[] ReadPixels(RenderView view)
-    {
-        GpuTexture target = view.Target!;
-        GraphicsDevice device = view.Renderer.Device;
-        GpuBuffer readback = _readback!;
-        using (CommandList commands = device.CreateCommandList())
-        {
-            commands.Begin();
-            commands.Barrier(target, ResourceState.CopySource);
-            commands.CopyTextureToBuffer(target, readback, 0, 0);
-            commands.End();
-            device.Submit(commands);
-            device.WaitIdle();
-        }
-
-        int rowBytes = _size * 4;
-        byte[] pixels = new byte[rowBytes * _size];
-        for (int y = 0; y < _size; y++)
-        {
-            Span<byte> row = pixels.AsSpan(y * rowBytes, rowBytes);
-            long offset = (long)y * _pitch;
-            readback.Read(row, offset);
-        }
-
-        return pixels;
-    }
-
-    /// <summary>Takes the view and the scene down from the game shown last, unless that game is gone already.</summary>
-    private void TakeDown()
-    {
-        if (_shownBy is null)
-        {
-            return;
-        }
-
-        if (_shownBy == _scene.View)
-        {
-            DestroyView();
-            if (_stage is not null)
-            {
-                _shownBy.Game.Scenes.Unload(_stage);
-            }
-        }
-        else
-        {
-            _readback?.Dispose();
-        }
-
-        _view = null;
-        _readback = null;
-        _stage = null;
-        _shownBy = null;
-        _size = 0;
-    }
-
-    private void DestroyView()
-    {
-        if (_view is null)
-        {
-            return;
-        }
-
-        RenderManager? graphics = _shownBy!.Game.Graphics;
-        _view.Renderer.Device.WaitIdle();
-        _readback?.Dispose();
-        _readback = null;
-        if (graphics is not null)
-        {
-            graphics.DestroyView(_view);
-        }
-
-        _view = null;
     }
 
     private static string WriteScene()

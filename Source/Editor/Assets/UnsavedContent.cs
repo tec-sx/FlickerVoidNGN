@@ -11,7 +11,7 @@ namespace Straylight.Editor.Assets;
 /// </summary>
 public sealed class UnsavedContent : IContentManager
 {
-    private static readonly string[] TrackedExtensions = [".slmat", ".slmood", ".slenv", ".sllens", ".fvtexture", ".sldata", ".slmusic", ".slsound", ".slmix", ".slflow", ".slcharacter", ".slanim", ".slmotions", ".slclip", ".fvclip", ".slblend", ".fvcompression", ".fvimport", ".slstates", ".slsequence", ".sltags"];
+    private static readonly string[] TrackedExtensions = [".slmat", ".slmood", ".slenv", ".sllens", ".sltexture", ".sldata", ".slmusic", ".slsound", ".slmix", ".slflow", ".slcharacter", ".slanim", ".slmotions", ".slclip", ".slblend", ".slcompression", ".slimport", ".slactor", ".slskeleton", ".slstates", ".slsequence", ".sltags"];
 
     private readonly IContentManager _disk;
     private readonly Dictionary<string, byte[]> _unsaved = new(ContentManager.PathComparer);

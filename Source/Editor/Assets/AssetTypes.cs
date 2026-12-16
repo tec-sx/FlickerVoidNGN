@@ -32,7 +32,7 @@ public static class AssetTypes
     };
 
     /// <summary>An animation clip: a take of a model, its events, curves and compression.</summary>
-    public static AssetType Clip { get; } = new("Clip", "Film", "#F0868C", ".slclip", ClipFile.Extension);
+    public static AssetType Clip { get; } = new("Clip", "Film", "#F0868C", ClipFile.Extension);
 
     /// <summary>A blend space: clips placed on axes of parameters, blended by where the parameters are.</summary>
     public static AssetType BlendSpace { get; } = new("Blend Space", "ChartScatter", "#9A8CF0", ".slblend");
@@ -134,8 +134,8 @@ public static class AssetTypes
     ];
 
     /// <summary>
-    /// Whether the file holds the settings of the file it is named after (an image's <c>.fvtexture</c>, a model's
-    /// <c>.fvimport</c>), which that file's editor changes and the browser never lists.
+    /// Whether the file holds the settings of the file it is named after (an image's <c>.sltexture</c>, a model's
+    /// <c>.slimport</c>), which that file's editor changes and the browser never lists.
     /// </summary>
     public static bool IsSettings(string path)
     {

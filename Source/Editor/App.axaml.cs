@@ -22,6 +22,7 @@ public sealed partial class App : Application
 {
     private EditorScene? _scene;
     private UnsavedContent? _content;
+    private ContentBuildProcess? _builder;
     private ProjectPickerWindow? _pickerWindow;
     private IClassicDesktopStyleApplicationLifetime? _desktop;
 
@@ -91,6 +92,7 @@ public sealed partial class App : Application
         ContentManager disk = new ContentManager(project.ContentFolder, project.SourceContent);
         UnsavedContent unsaved = new UnsavedContent(disk);
         _content = unsaved;
+        _builder = ContentBuildProcess.Start(project.ContentFolder);
         GameCode code = GameCode.Load(project.Program);
         ILogOutput[] log = new ILogOutput[] { new ConsoleLogOutput() };
         _scene = new EditorScene(project, code, log);
@@ -170,6 +172,11 @@ public sealed partial class App : Application
         if (_scene is not null)
         {
             _scene.Dispose();
+        }
+
+        if (_builder is not null)
+        {
+            _builder.Dispose();
         }
     }
 

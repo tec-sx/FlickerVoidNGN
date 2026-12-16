@@ -203,6 +203,15 @@ public sealed class EditorView : IDisposable
     /// </summary>
     public bool RenderApart(RenderView view)
     {
+        return RenderApart(view, _step);
+    }
+
+    /// <summary>
+    /// As <see cref="RenderApart(RenderView)"/>, the frame <paramref name="step"/> long by the real clock, so what plays by it, such as
+    /// a preview's actor, plays on by as much.
+    /// </summary>
+    public bool RenderApart(RenderView view, TimeSpan step)
+    {
         if (_playing)
         {
             return false;
@@ -211,7 +220,7 @@ public sealed class EditorView : IDisposable
         bool shown = _view.Enabled;
         _view.Enabled = false;
         view.Enabled = true;
-        Game.Engine.Time.Advance(_step);
+        Game.Engine.Time.Advance(step);
         Game.RunFrame();
         view.Enabled = false;
         _view.Enabled = shown;

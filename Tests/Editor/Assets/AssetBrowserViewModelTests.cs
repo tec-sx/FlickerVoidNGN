@@ -300,35 +300,35 @@ public sealed class AssetBrowserViewModelTests : IDisposable
     [Fact]
     public void TakesAnImagesSettingsAlongWhenItIsRenamedOrDeleted()
     {
-        AssetBrowserViewModel browser = _builder.WithFile("Paper.png", "").WithFile("Paper.png.fvtexture").Build();
+        AssetBrowserViewModel browser = _builder.WithFile("Paper.png", "").WithFile("Paper.png.sltexture").Build();
         browser.SelectedAsset = browser.Assets[0];
 
         browser.RenameCommand.Execute("Linen");
 
-        _builder.Exists("Linen.png.fvtexture").Should().BeTrue();
-        _builder.Exists("Paper.png.fvtexture").Should().BeFalse();
+        _builder.Exists("Linen.png.sltexture").Should().BeTrue();
+        _builder.Exists("Paper.png.sltexture").Should().BeFalse();
         browser.DeleteCommand.Execute(null);
-        _builder.Exists("Linen.png.fvtexture").Should().BeFalse();
+        _builder.Exists("Linen.png.sltexture").Should().BeFalse();
     }
 
     [Fact]
     public void TakesAModelsSettingsAlongWhenItIsRenamedOrDeleted()
     {
-        AssetBrowserViewModel browser = _builder.WithFile("Fox.glb").WithFile("Fox.glb.fvimport").Build();
+        AssetBrowserViewModel browser = _builder.WithFile("Fox.glb").WithFile("Fox.glb.slimport").Build();
         browser.SelectedAsset = browser.Assets[0];
 
         browser.RenameCommand.Execute("Wolf");
 
-        _builder.Exists("Wolf.glb.fvimport").Should().BeTrue();
-        _builder.Exists("Fox.glb.fvimport").Should().BeFalse();
+        _builder.Exists("Wolf.glb.slimport").Should().BeTrue();
+        _builder.Exists("Fox.glb.slimport").Should().BeFalse();
         browser.DeleteCommand.Execute(null);
-        _builder.Exists("Wolf.glb.fvimport").Should().BeFalse();
+        _builder.Exists("Wolf.glb.slimport").Should().BeFalse();
     }
 
     [Fact]
     public void NeverListsSettingsFilesEvenInAnOpenGroup()
     {
-        AssetBrowserViewModel browser = _builder.WithFile("Van.slcharacter").WithFile("Van.blend").WithFile("Van.png.fvtexture").WithFile("Fox.glb").WithFile("Fox.glb.fvimport").Build();
+        AssetBrowserViewModel browser = _builder.WithFile("Van.slcharacter").WithFile("Van.blend").WithFile("Van.png.sltexture").WithFile("Fox.glb").WithFile("Fox.glb.slimport").Build();
         AssetEntry van = browser.Items.Single(static item => item.Path == "Van.slcharacter");
 
         browser.ToggleExpandedCommand.Execute(van);
@@ -363,13 +363,13 @@ public sealed class AssetBrowserViewModelTests : IDisposable
     [Fact]
     public void RenamesAGroupFromAnyOfItsFiles()
     {
-        AssetBrowserViewModel browser = _builder.WithFile("Van.slcharacter").WithFile("Van.blend").WithFile("Van.png", "").WithFile("Van.png.fvtexture").Build();
+        AssetBrowserViewModel browser = _builder.WithFile("Van.slcharacter").WithFile("Van.blend").WithFile("Van.png", "").WithFile("Van.png.sltexture").Build();
         browser.ToggleExpandedCommand.Execute(browser.Items[0]);
         browser.SelectedAsset = browser.Items[1];
 
         browser.RenameCommand.Execute("Truck");
 
-        string[] renamed = ["Truck.slcharacter", "Truck.blend", "Truck.png", "Truck.png.fvtexture"];
+        string[] renamed = ["Truck.slcharacter", "Truck.blend", "Truck.png", "Truck.png.sltexture"];
         renamed.Should().AllSatisfy(path => _builder.Exists(path).Should().BeTrue());
         _builder.Exists("Van.blend").Should().BeFalse();
         browser.SelectedAsset!.Path.Should().Be("Truck.slcharacter");

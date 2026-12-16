@@ -4,6 +4,8 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 
+using Straylight.Editor.Assets;
+using Straylight.Editor.Assets.Models;
 using Straylight.Editor.Controls;
 using Straylight.Editor.Core.Environments;
 using Straylight.Editor.Core.Flows;
@@ -67,6 +69,8 @@ public sealed partial class MainWindow : Window
         SearchMenu.ShowPalette(this, choices);
     }
 
+    private readonly ImportPopupPlacement _importPlacement;
+
     public MainWindow()
     {
         AvaloniaXamlLoader.Load(this);
@@ -77,6 +81,11 @@ public sealed partial class MainWindow : Window
 #if DEBUG
         RedrawDiagnostics.Attach(this);
 #endif
+        Canvas importLayer = this.GetControl<Canvas>("ImportLayer");
+        ModelImportView import = this.GetControl<ModelImportView>("ModelImport");
+        Border notch = this.GetControl<Border>("ImportNotch");
+        AssetBrowserView drawer = this.GetControl<AssetBrowserView>("ContentDrawer");
+        _importPlacement = new ImportPopupPlacement(importLayer, import, notch, drawer, () => (import.DataContext as ModelImportViewModel)?.Selected?.Path);
     }
 
     /// <summary>The history the top bar's undo and redo work on.</summary>

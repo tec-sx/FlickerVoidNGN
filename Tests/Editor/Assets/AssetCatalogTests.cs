@@ -70,21 +70,21 @@ public sealed class AssetCatalogTests : IDisposable
     [Fact]
     public void KeepsTheSettingsOfAnImageAndAModelWithThemButNeverListsThem()
     {
-        AssetCatalog catalog = _builder.WithFile("Paper.png").WithFile("Paper.png.fvtexture").WithFile("Fox.glb").WithFile("Fox.glb.fvimport").Build();
+        AssetCatalog catalog = _builder.WithFile("Paper.png").WithFile("Paper.png.sltexture").WithFile("Fox.glb").WithFile("Fox.glb.slimport").Build();
 
         IReadOnlyList<AssetEntry> assets = catalog.Find("", recursive: true, type: null, text: "");
 
         assets.Select(static asset => asset.Path).Should().Equal("Fox.glb", "Paper.png");
         assets.Should().AllSatisfy(static asset => asset.Owned.Should().BeEmpty());
         assets.Should().AllSatisfy(static asset => asset.IsGrouped.Should().BeFalse("a file whose only companion is its settings shows alone"));
-        assets[0].Settings.Select(static settings => settings.Path).Should().Equal("Fox.glb.fvimport");
-        assets[1].Settings.Select(static settings => settings.Path).Should().Equal("Paper.png.fvtexture");
+        assets[0].Settings.Select(static settings => settings.Path).Should().Equal("Fox.glb.slimport");
+        assets[1].Settings.Select(static settings => settings.Path).Should().Equal("Paper.png.sltexture");
     }
 
     [Fact]
     public void GroupsTheFilesNamedAfterACreationUnderIt()
     {
-        AssetCatalog catalog = _builder.WithFile("Van.slcharacter").WithFile("Van.blend").WithFile("Van.png").WithFile("Van.png.fvtexture")
+        AssetCatalog catalog = _builder.WithFile("Van.slcharacter").WithFile("Van.blend").WithFile("Van.png").WithFile("Van.png.sltexture")
             .WithFile("Vandal.slscene").Build();
 
         IReadOnlyList<AssetEntry> assets = catalog.Find("", recursive: false, type: null, text: "");
@@ -92,7 +92,7 @@ public sealed class AssetCatalogTests : IDisposable
         assets.Select(static asset => asset.Path).Should().Equal("Van.slcharacter", "Vandal.slscene");
         AssetEntry van = assets[0];
         van.Owned.Select(static owned => owned.Path).Should().Equal("Van.blend", "Van.png");
-        van.Settings.Select(static settings => settings.Path).Should().Equal("Van.png.fvtexture");
+        van.Settings.Select(static settings => settings.Path).Should().Equal("Van.png.sltexture");
         van.Owned.Should().AllSatisfy(static owned => owned.Owner.Should().Be("Van.slcharacter"));
         van.Owned[0].Name.Should().Be("Van");
         van.Owned[0].Label.Should().Be("Van.blend");

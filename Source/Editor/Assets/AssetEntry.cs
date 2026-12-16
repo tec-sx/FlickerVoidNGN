@@ -11,7 +11,7 @@ public sealed record AssetEntry(string Path, string Name, AssetType Type)
     public IReadOnlyList<AssetEntry> Owned { get; init; } = [];
 
     /// <summary>
-    /// The settings files named after this one (Paper.png.fvtexture, Fox.glb.fvimport), which go with it but the browser never
+    /// The settings files named after this one (Paper.png.sltexture, Fox.glb.slimport), which go with it but the browser never
     /// lists, as only this file's own editor changes them.
     /// </summary>
     public IReadOnlyList<AssetEntry> Settings { get; init; } = [];

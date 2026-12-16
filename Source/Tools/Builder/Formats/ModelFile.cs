@@ -10,7 +10,7 @@ using Straylight.Framework.Gameplay.Animation.Clips;
 namespace FlickerVoid.Tools.Builder.Formats;
 
 /// <summary>
-/// Reads and writes a model as the content build bakes it (<c>Name.fvmodel</c>): its morphs' names, then its parts' vertices,
+/// Reads and writes a model as the content build bakes it (<c>Name.slmodel</c>): its morphs' names, then its parts' vertices,
 /// indices, skins, morph moves and materials with their textures as DDS images, all little-endian.
 /// </summary>
 public static class ModelFile

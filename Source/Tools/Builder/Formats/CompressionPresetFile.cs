@@ -8,13 +8,13 @@ using Straylight.Framework.Gameplay.Animation.Clips;
 namespace FlickerVoid.Tools.Builder.Formats;
 
 /// <summary>
-/// A <c>Name.fvcompression</c> file: a compression preset clips name, its tolerance (the largest error in millimetres, measured
+/// A <c>Name.slcompression</c> file: a compression preset clips name, its tolerance (the largest error in millimetres, measured
 /// so far out from each joint, and a turn in degrees), the tolerance's multipliers by joint mask, the rate the keys are kept at,
 /// whether resting and still tracks are kept as keys, and the folders and tags of the clips it applies to.
 /// </summary>
 public sealed class CompressionPresetFile
 {
-    public const string Extension = ".fvcompression";
+    public const string Extension = ContentFiles.CompressionPreset;
 
     /// <summary>The format this engine writes and the newest it reads.</summary>
     public const int CurrentFormat = 1;
