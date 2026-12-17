@@ -125,12 +125,12 @@
         ]
       },
       "camera": {
-        "projection": "orthographic",
+        "projection": "perspective",
         "height": 15,
         "far": 100
       },
       "boom": {
-        "length": 32,
+        "length": 16.560736,
         "layers": [],
         "turnSettle": 0.5
       },
@@ -141,25 +141,31 @@
       "name": "Bell Camera",
       "transform": {
         "position": [
-          0,
-          1.5,
-          0
+          0.082442254,
+          0.6236206,
+          0.14279546
         ],
         "rotation": [
-          -0.167731,
-          0.254887,
-          0.044943,
-          0.951251
+          -0.08968738,
+          0.257701,
+          0.024031278,
+          0.961753
         ]
       },
       "camera": {
-        "projection": "orthographic",
+        "projection": "perspective",
         "height": 6,
         "far": 100
       },
       "boom": {
-        "length": 12,
-        "layers": []
+        "length": 11.34,
+        "layers": [],
+        "cameraRotation": [
+          -0.048948,
+          0,
+          -0,
+          0.998801
+        ]
       }
     },
     {
