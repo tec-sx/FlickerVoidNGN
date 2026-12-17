@@ -36,7 +36,7 @@ public sealed class EditorIcons
                 continue;
             }
 
-            Vector3 position = world.GetWorldTransform(entity).Position;
+            Vector3 position = ScenePlacement.GetShown(world, entity).Position;
             if (world.HasComponent(entity, "pointLight"))
             {
                 Vector4 color = new(ReadColor(world, entity, "pointLight"), 1);

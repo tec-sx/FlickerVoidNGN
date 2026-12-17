@@ -41,6 +41,7 @@ public sealed partial class ViewportViewModel
             {
                 Transform shown = GetShownTransform(world, entity);
                 DrawSelection(overlay, world, entity, shown);
+                DrawBoom(overlay, world, entity, shown);
             }
         }
 
@@ -49,7 +50,7 @@ public sealed partial class ViewportViewModel
             return;
         }
 
-        Transform transform = GetShownTransform(world, selected);
+        Transform transform = ScenePlacement.GetHandle(world, selected);
         Gizmo.Draw(overlay, Camera, transform, viewportHeight);
     }
 
@@ -70,23 +71,22 @@ public sealed partial class ViewportViewModel
         return selected.Id;
     }
 
-    /// <summary>
-    /// Where the entity is shown: its place in the scene, or, for a camera a boom, a follow or a rail places, where the game put
-    /// it, so its view, its preview and the gizmo's local axes are the camera's own.
-    /// </summary>
     private static Transform GetShownTransform(EditorScene world, Entity entity)
     {
-        Transform transform = world.GetWorldTransform(entity);
-        bool placed = world.HasComponent(entity, "boom") || world.HasComponent(entity, "follow") || world.HasComponent(entity, "cameraRail");
-        Vector3 position;
-        Quaternion rotation;
-        if (placed && world.View.TryGetWorld(entity.Id, out position, out rotation))
+        return ScenePlacement.GetShown(world, entity);
+    }
+
+    /// <summary>A boomed camera's arm: a line from its pivot to where the game placed it, and a dot on the pivot.</summary>
+    private static void DrawBoom(OverlayBuilder overlay, EditorScene world, Entity entity, in Transform shown)
+    {
+        Vector3 pivot;
+        if (!ScenePlacement.TryGetPivot(world, entity, out pivot))
         {
-            transform.Position = position;
-            transform.Rotation = rotation;
+            return;
         }
 
-        return transform;
+        overlay.AddLine(pivot, shown.Position, SelectionColor, SelectionLineWidth);
+        overlay.AddHandle(pivot, 4, SelectionColor, SelectionColor);
     }
 
     /// <summary>A mesh's box, a point light's reach as three circles, a spot light's cone, a camera's view, or a volume's box.</summary>

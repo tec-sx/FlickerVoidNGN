@@ -45,7 +45,7 @@ public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformG
 
         if (Selection.Selected is { } selected && world.IsAlive(selected))
         {
-            Transform transform = world.GetWorldTransform(selected);
+            Transform transform = ScenePlacement.GetHandle(world, selected);
             if (gizmo.BeginDrag(camera, transform, pixel, width, height))
             {
                 List<Entity> moved = [.. Selection.Entities];
@@ -91,6 +91,13 @@ public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformG
 
         if (gizmo.IsDragging)
         {
+            if (world.HasComponent(selected, ScenePlacement.BoomKey))
+            {
+                Transform handled = gizmo.Drag(camera, pixel, width, height);
+                ScenePlacement.SetHandle(world, selected, in handled);
+                return;
+            }
+
             Transform before = world.GetWorldTransform(selected);
             Transform dragged = gizmo.Drag(camera, pixel, width, height);
             scene.SetWorldTransform(selected, dragged);
@@ -103,7 +110,7 @@ public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformG
             return;
         }
 
-        Transform transform = world.GetWorldTransform(selected);
+        Transform transform = ScenePlacement.GetHandle(world, selected);
         gizmo.Hover(camera, transform, pixel, width, height);
     }
 
