@@ -1,27 +1,24 @@
 using System.Numerics;
-using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Physics;
 
 namespace Straylight.Framework.Presentation.Direction.Cameras;
 
 /// <summary>
-/// An arm from a pivot on a target to the entity at its end, a camera most often: its length and turn (yaw about up, pitch down from
-/// level, in degrees), whether the turn is from behind the target, the pitch's limits, the ball it keeps clear of walls with, and how
-/// it eases. <see cref="Of"/> gives the defaults scene files leave out.
+/// A spring arm, as Unreal's: its entity's place is the arm's origin and its entity's turn the arm's, the camera held at the arm's
+/// end <see cref="Length"/> back along the turned +Z, looking along the arm, then turned on its own by <see cref="CameraRotation"/>.
+/// A turn code adds (yaw about up, pitch down from level, in degrees, the pitch inside its limits), the ball it keeps clear of walls
+/// with, and how it eases. A camera follows something by being its child. <see cref="Of"/> gives the defaults scene files leave out.
 /// </summary>
 public struct BoomDescription
 {
-    public Entity Target;
-
-    /// <summary>The pivot from the target's place, in the world's axes: a shoulder's height.</summary>
-    public Vector3 Offset;
-
     public float Length;
+
+    /// <summary>The camera's own turn at the arm's end, after the arm's.</summary>
+    public Quaternion CameraRotation;
+
+    /// <summary>The turn code adds to the arm's, such as a mouse, a stick or a sequence.</summary>
     public float Yaw;
     public float Pitch;
-
-    /// <summary>Whether the yaw is from behind the target, so the arm swings round as the target turns.</summary>
-    public bool TurnsWithTarget;
 
     public float MinPitch;
     public float MaxPitch;
@@ -32,7 +29,7 @@ public struct BoomDescription
     /// <summary>The bodies the arm keeps clear of; none never pulls it in.</summary>
     public LayerMask Layers;
 
-    /// <summary>Seconds the pivot takes to come 95% of the way to its target.</summary>
+    /// <summary>Seconds the origin the camera hangs from takes to come 95% of the way to the entity's place, a camera lag.</summary>
     public float Settle;
 
     /// <summary>Seconds a turn takes to come 95% of the way.</summary>
@@ -41,12 +38,11 @@ public struct BoomDescription
     /// <summary>Seconds the arm takes to come 95% of the way back out once a wall is gone; it is pulled in at once.</summary>
     public float ReturnSettle;
 
-    public static BoomDescription Of(Entity target)
+    public static BoomDescription Of()
     {
         BoomDescription description = new BoomDescription();
-        description.Target = target;
         description.Length = 4;
-        description.Pitch = 20;
+        description.CameraRotation = Quaternion.Identity;
         description.MinPitch = -80;
         description.MaxPitch = 80;
         description.Radius = 0.2f;

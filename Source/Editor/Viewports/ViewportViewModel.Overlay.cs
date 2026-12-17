@@ -41,7 +41,7 @@ public sealed partial class ViewportViewModel
             {
                 Transform shown = GetShownTransform(world, entity);
                 DrawSelection(overlay, world, entity, shown);
-                DrawBoom(overlay, world, entity, shown);
+                DrawBoom(overlay, world, entity);
             }
         }
 
@@ -50,8 +50,13 @@ public sealed partial class ViewportViewModel
             return;
         }
 
-        Transform transform = ScenePlacement.GetHandle(world, selected);
+        Transform transform = world.GetWorldTransform(selected);
         Gizmo.Draw(overlay, Camera, transform, viewportHeight);
+        Transform end;
+        if (ScenePlacement.TryGetArmEnd(world, selected, out end))
+        {
+            CameraGizmo.Draw(overlay, Camera, end, viewportHeight);
+        }
     }
 
     /// <summary>The selected camera, shown live in the viewport's corner while editing, as the old editor did; empty for none.</summary>
@@ -76,17 +81,18 @@ public sealed partial class ViewportViewModel
         return ScenePlacement.GetShown(world, entity);
     }
 
-    /// <summary>A boomed camera's arm: a line from its pivot to where the game placed it, and a dot on the pivot.</summary>
-    private static void DrawBoom(OverlayBuilder overlay, EditorScene world, Entity entity, in Transform shown)
+    /// <summary>A boomed camera's arm: a line from its entity, the origin, to the camera at its end, and a dot on the origin.</summary>
+    private static void DrawBoom(OverlayBuilder overlay, EditorScene world, Entity entity)
     {
-        Vector3 pivot;
-        if (!ScenePlacement.TryGetPivot(world, entity, out pivot))
+        Transform end;
+        if (!ScenePlacement.TryGetArmEnd(world, entity, out end))
         {
             return;
         }
 
-        overlay.AddLine(pivot, shown.Position, SelectionColor, SelectionLineWidth);
-        overlay.AddHandle(pivot, 4, SelectionColor, SelectionColor);
+        Transform origin = world.GetWorldTransform(entity);
+        overlay.AddLine(origin.Position, end.Position, SelectionColor, SelectionLineWidth);
+        overlay.AddHandle(origin.Position, 4, SelectionColor, SelectionColor);
     }
 
     /// <summary>A mesh's box, a point light's reach as three circles, a spot light's cone, a camera's view, or a volume's box.</summary>

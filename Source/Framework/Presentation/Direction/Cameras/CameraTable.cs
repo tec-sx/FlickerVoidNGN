@@ -36,6 +36,9 @@ public sealed class CameraTable
     private Vector3[] _positions;
     private Quaternion[] _rotations;
     private CameraProjection[] _projections;
+    private bool[] _armed;
+    private Vector3[] _armPositions;
+    private Quaternion[] _armRotations;
 
     public CameraTable(TransformManager transforms)
     {
@@ -53,6 +56,9 @@ public sealed class CameraTable
         _positions = new Vector3[capacity];
         _rotations = new Quaternion[capacity];
         _projections = new CameraProjection[capacity];
+        _armed = new bool[capacity];
+        _armPositions = new Vector3[capacity];
+        _armRotations = new Quaternion[capacity];
     }
 
     public int Count
@@ -99,6 +105,7 @@ public sealed class CameraTable
         _punchAmounts[row] = 0;
         _punchAges[row] = -1;
         _projections[row] = description.Projection;
+        _armed[row] = false;
         _positions[row] = _transforms.GetWorldPosition(entity);
         _rotations[row] = _transforms.GetWorldRotation(entity);
     }
@@ -106,6 +113,30 @@ public sealed class CameraTable
     public bool Has(Entity entity)
     {
         return _map.Has(entity);
+    }
+
+    /// <summary>Where an arm holds the camera this frame, in place of its entity's own place, which is the arm's origin.</summary>
+    internal void SetArmPose(Entity entity, Vector3 position, Quaternion rotation)
+    {
+        int row = _map.GetRow(entity);
+        if (row < 0)
+        {
+            return;
+        }
+
+        _armed[row] = true;
+        _armPositions[row] = position;
+        _armRotations[row] = rotation;
+    }
+
+    /// <summary>The camera is seen from its entity's place again, as when its arm goes.</summary>
+    internal void ClearArmPose(Entity entity)
+    {
+        int row = _map.GetRow(entity);
+        if (row >= 0)
+        {
+            _armed[row] = false;
+        }
     }
 
     public void Remove(Entity entity)
@@ -270,8 +301,19 @@ public sealed class CameraTable
         for (int row = 0; row < entities.Length; row++)
         {
             ref readonly CameraDescription description = ref _descriptions[row];
-            Vector3 position = _transforms.GetWorldPosition(entities[row]);
-            Quaternion rotation = _transforms.GetWorldRotation(entities[row]);
+            Vector3 position;
+            Quaternion rotation;
+            if (_armed[row])
+            {
+                position = _armPositions[row];
+                rotation = _armRotations[row];
+            }
+            else
+            {
+                position = _transforms.GetWorldPosition(entities[row]);
+                rotation = _transforms.GetWorldRotation(entities[row]);
+            }
+
             if (description.HasLimits)
             {
                 position = Vector3.Clamp(position, description.LimitMin, description.LimitMax);
@@ -431,6 +473,9 @@ public sealed class CameraTable
             _positions[to] = _positions[from];
             _rotations[to] = _rotations[from];
             _projections[to] = _projections[from];
+            _armed[to] = _armed[from];
+            _armPositions[to] = _armPositions[from];
+            _armRotations[to] = _armRotations[from];
         }
 
         _descriptions[from] = default;
@@ -451,5 +496,8 @@ public sealed class CameraTable
         Array.Resize(ref _positions, size);
         Array.Resize(ref _rotations, size);
         Array.Resize(ref _projections, size);
+        Array.Resize(ref _armed, size);
+        Array.Resize(ref _armPositions, size);
+        Array.Resize(ref _armRotations, size);
     }
 }

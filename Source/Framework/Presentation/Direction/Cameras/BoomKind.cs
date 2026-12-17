@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 using System.Text.Json;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Physics;
@@ -8,10 +9,10 @@ using Straylight.Framework.Scenes;
 namespace Straylight.Framework.Presentation.Direction.Cameras;
 
 /// <summary>
-/// Booms in scene files: <c>"boom": { "target": "&lt;id&gt;", "offset": [0, 1.5, 0], "length": 4, "yaw": 0, "pitch": 20,
-/// "turnsWithTarget": false, "minPitch": -80, "maxPitch": 80, "radius": 0.2, "layers": ["static"], "settle": 0, "turnSettle": 0,
-/// "returnSettle": 0.3 }</c>, each value left out for its default (an empty list of layers never pulls the arm in). Saves keep the
-/// turn and the length once code set them.
+/// Booms in scene files: <c>"boom": { "length": 4, "cameraRotation": [0, 0, 0, 1], "yaw": 0, "pitch": 0, "minPitch": -80,
+/// "maxPitch": 80, "radius": 0.2, "layers": ["static"], "settle": 0, "turnSettle": 0, "returnSettle": 0.3 }</c>, each value left out
+/// for its default (an empty list of layers never pulls the arm in); the entity's transform is the arm's origin and turn. Saves keep
+/// the turn and the length once code set them.
 /// </summary>
 internal sealed class BoomKind : ComponentKind
 {
@@ -21,13 +22,11 @@ internal sealed class BoomKind : ComponentKind
     private static readonly string[] LayerNames = new string[] { "static", "moving", "character", "debris" };
 
     private readonly BoomTable _booms;
-    private readonly EntityNames _names;
 
-    public BoomKind(BoomTable booms, EntityNames names)
+    public BoomKind(BoomTable booms)
         : base(Key, 62)
     {
         _booms = booms;
-        _names = names;
     }
 
     public override bool IsSaved
@@ -49,18 +48,10 @@ internal sealed class BoomKind : ComponentKind
                 continue;
             }
 
-            bool missing;
-            Entity target = DirectionReading.ReadEntity(row, "target"u8, context, i, Key, out missing);
-            if (missing)
-            {
-                continue;
-            }
-
-            BoomDescription description = BoomDescription.Of(target);
-            description.Offset = DirectionReading.ReadVector(row, "offset"u8, description.Offset);
+            BoomDescription description = BoomDescription.Of();
             description.Length = DirectionReading.ReadNumber(row, "length"u8, description.Length, 0, float.MaxValue);
+            description.CameraRotation = DirectionReading.ReadRotation(row, "cameraRotation"u8, description.CameraRotation);
             description.Yaw = DirectionReading.ReadNumber(row, "yaw"u8, description.Yaw);
-            description.TurnsWithTarget = DirectionReading.ReadSwitch(row, "turnsWithTarget"u8, false);
             description.MinPitch = DirectionReading.ReadNumber(row, "minPitch"u8, description.MinPitch, -90, 90);
             description.MaxPitch = DirectionReading.ReadNumber(row, "maxPitch"u8, description.MaxPitch, description.MinPitch, 90);
             description.Pitch = DirectionReading.ReadNumber(row, "pitch"u8, description.Pitch, description.MinPitch, description.MaxPitch);
@@ -81,21 +72,22 @@ internal sealed class BoomKind : ComponentKind
     public override void Write(Entity entity, Utf8JsonWriter writer)
     {
         ref readonly BoomDescription description = ref _booms.GetDescription(entity);
-        BoomDescription defaults = BoomDescription.Of(Entity.None);
+        BoomDescription defaults = BoomDescription.Of();
         writer.WriteStartObject();
-        DirectionReading.WriteEntity(writer, "target", description.Target, _names);
-        if (description.Offset != defaults.Offset)
+        WriteNumber(writer, "length", description.Length, defaults.Length);
+        Quaternion turn = description.CameraRotation;
+        if (turn != defaults.CameraRotation)
         {
-            DirectionReading.WriteVector(writer, "offset", description.Offset);
+            writer.WriteStartArray("cameraRotation");
+            writer.WriteNumberValue(turn.X);
+            writer.WriteNumberValue(turn.Y);
+            writer.WriteNumberValue(turn.Z);
+            writer.WriteNumberValue(turn.W);
+            writer.WriteEndArray();
         }
 
-        WriteNumber(writer, "length", description.Length, defaults.Length);
         WriteNumber(writer, "yaw", description.Yaw, defaults.Yaw);
         WriteNumber(writer, "pitch", description.Pitch, defaults.Pitch);
-        if (description.TurnsWithTarget)
-        {
-            writer.WriteBoolean("turnsWithTarget", true);
-        }
 
         WriteNumber(writer, "minPitch", description.MinPitch, defaults.MinPitch);
         WriteNumber(writer, "maxPitch", description.MaxPitch, defaults.MaxPitch);

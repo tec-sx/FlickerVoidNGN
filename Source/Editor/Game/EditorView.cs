@@ -821,6 +821,23 @@ public sealed class EditorView : IDisposable
     }
 
     /// <summary>Where the entity of the id stands in the world and how it is turned, as the game has it; false for none.</summary>
+    /// <summary>Where the game shows the camera from this frame, such as the end of its boom; false for an entity with no camera.</summary>
+    public bool TryGetCameraPose(string id, out Vector3 position, out Quaternion rotation)
+    {
+        position = Vector3.Zero;
+        rotation = Quaternion.Identity;
+        DirectionManager? direction = Game.Direction;
+        Entity entity = FindPlaced(id);
+        if (direction is null || entity.IsNone || !direction.Cameras.Has(entity))
+        {
+            return false;
+        }
+
+        position = direction.Cameras.GetShownPosition(entity);
+        rotation = direction.Cameras.GetShownRotation(entity);
+        return true;
+    }
+
     public bool TryGetWorld(string id, out Vector3 position, out Quaternion rotation)
     {
         position = Vector3.Zero;

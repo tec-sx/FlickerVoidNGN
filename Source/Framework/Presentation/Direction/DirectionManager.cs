@@ -75,7 +75,7 @@ public sealed class DirectionManager : IDisposable
         Library = new DirectionLibrary(resources, tags, textures, log);
         Cameras = new CameraTable(transforms);
         Follows = new FollowTable(transforms);
-        Booms = new BoomTable(transforms, physics);
+        Booms = new BoomTable(transforms, physics, Cameras);
         CameraRails = new CameraRailTable(transforms, rails);
         Mood = new MoodDirector();
         Targets = new SequenceTargets();
@@ -83,7 +83,7 @@ public sealed class DirectionManager : IDisposable
         Section = new DirectionSection(Sequences);
         kinds.Register(new CameraKind(Cameras));
         kinds.Register(new FollowKind(Follows, names));
-        kinds.Register(new BoomKind(Booms, names));
+        kinds.Register(new BoomKind(Booms));
         kinds.Register(new CameraRailKind(CameraRails, rails, names));
         RegisterTarget(tags, "Track.Position.X", ToolTargetType.PositionX, transforms);
         RegisterTarget(tags, "Track.Position.Y", ToolTargetType.PositionY, transforms);

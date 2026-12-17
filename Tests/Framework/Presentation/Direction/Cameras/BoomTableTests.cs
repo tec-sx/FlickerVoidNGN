@@ -11,8 +11,8 @@ public sealed class BoomTableTests : IDisposable
         {
           "entities": [
             { "id": "00000000000000a1", "name": "Keeper", "transform": { "position": [0, 0, 0] } },
-            { "id": "00000000000000c1", "name": "Camera", "transform": { "position": [0, 0, 0] },
-              "boom": { "target": "00000000000000a1", "offset": [0, 1.5, 0], "length": 4, "pitch": 30, "turnSettle": 0.2 } }
+            { "id": "00000000000000c1", "name": "Camera", "parent": "00000000000000a1", "transform": { "position": [0, 1.5, 0] },
+              "camera": {}, "boom": { "length": 4, "pitch": 30, "turnSettle": 0.2 } }
           ]
         }
         """;
@@ -30,22 +30,42 @@ public sealed class BoomTableTests : IDisposable
         _builder.WithScene(Yard).Build();
         Entity camera = _builder.Find("00000000000000c1");
 
-        _builder.Write(camera, "boom").Should().Be("{\"target\":\"00000000000000a1\",\"offset\":[0,1.5,0],\"pitch\":30,\"turnSettle\":0.2}");
+        _builder.Write(camera, "boom").Should().Be("{\"pitch\":30,\"turnSettle\":0.2}");
     }
 
     [Fact]
-    public void TheArmHoldsTheCameraBehindAndAboveThePivotLookingAtIt()
+    public void TheArmHoldsTheCameraBehindAndAboveItsEntityLookingAtItAndNeverMovesTheEntity()
     {
         _builder.WithScene(Yard).Build();
         Entity camera = _builder.Find("00000000000000c1");
 
         _builder.Run();
 
-        Vector3 place = _builder.Game.Transforms.GetWorldPosition(camera);
+        Vector3 place = _builder.Direction.Cameras.GetShownPosition(camera);
         Vector3.Distance(place, new Vector3(0, 3.5f, 4 * MathF.Cos(MathF.PI / 6))).Should().BeLessThan(1e-4f);
-        Vector3 forward = Vector3.Transform(-Vector3.UnitZ, _builder.Game.Transforms.GetWorldRotation(camera));
+        Vector3 forward = Vector3.Transform(-Vector3.UnitZ, _builder.Direction.Cameras.GetShownRotation(camera));
         Vector3 toward = Vector3.Normalize(new Vector3(0, 1.5f, 0) - place);
         Vector3.Distance(forward, toward).Should().BeLessThan(1e-4f);
+        _builder.Game.Transforms.GetWorldPosition(camera).Should().Be(new Vector3(0, 1.5f, 0), "the entity is the arm's origin");
+    }
+
+    [Fact]
+    public void TheEntitysTurnTurnsTheArmAndTheCamerasOwnTurnComesAfter()
+    {
+        _builder.Build();
+        Quaternion east = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2);
+        Entity camera = _builder.AddEntity(Vector3.Zero, east);
+        CameraDescription lens = CameraDescription.Of(Straylight.Engine.Managers.Graphics.Cameras.CameraProjection.Perspective(50, 0.1f, 100));
+        _builder.Direction.Cameras.Add(camera, in lens);
+        BoomDescription description = BoomDescription.Of();
+        description.CameraRotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2);
+        _builder.Direction.Booms.Add(camera, in description);
+
+        _builder.Run();
+
+        Vector3.Distance(_builder.Direction.Cameras.GetShownPosition(camera), new Vector3(4, 0, 0)).Should().BeLessThan(1e-4f, "the entity's +z faces +x");
+        Vector3 forward = Vector3.Transform(-Vector3.UnitZ, _builder.Direction.Cameras.GetShownRotation(camera));
+        Vector3.Distance(forward, new Vector3(0, 0, 1)).Should().BeLessThan(1e-4f, "turned a quarter more on its own, it looks along +z");
     }
 
     [Fact]
@@ -56,25 +76,8 @@ public sealed class BoomTableTests : IDisposable
 
         _builder.Run();
 
-        Vector3 place = _builder.Game.Transforms.GetWorldPosition(camera);
+        Vector3 place = _builder.Direction.Cameras.GetShownPosition(camera);
         Vector3.Distance(place, new Vector3(0, 3.5f, 4 * MathF.Cos(MathF.PI / 6))).Should().BeLessThan(1e-4f);
-    }
-
-    [Fact]
-    public void ABoomThatTurnsWithItsTargetStaysBehindIt()
-    {
-        _builder.Build();
-        Quaternion east = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2);
-        Entity keeper = _builder.AddEntity(Vector3.Zero, east);
-        Entity camera = _builder.AddEntity(Vector3.Zero);
-        BoomDescription description = BoomDescription.Of(keeper);
-        description.Pitch = 0;
-        description.TurnsWithTarget = true;
-        _builder.Direction.Booms.Add(camera, in description);
-
-        _builder.Run();
-
-        Vector3.Distance(_builder.Game.Transforms.GetWorldPosition(camera), new Vector3(-4, 0, 0)).Should().BeLessThan(1e-4f, "the keeper faces +x, so behind it is -x");
     }
 
     [Fact]

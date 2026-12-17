@@ -7,35 +7,43 @@ using Straylight.Framework.Gameplay.Physics;
 namespace Straylight.Framework.Presentation.Direction.Cameras;
 
 /// <summary>
-/// Booms (spring arms): each holds its entity at the end of an arm from a pivot on its target, looking back at the pivot. The turn
-/// is set and added to by code (a mouse, a stick, a sequence) and eased; the pitch stays inside its limits. A ball of the boom's
-/// radius is cast from the pivot along the arm each frame: the arm is pulled in to where it meets a body at once, and eases back out
-/// once the way is clear. A turn or length set is saved. Pattern: data-oriented table.
+/// Booms (spring arms, as Unreal's): each arm starts at its entity's place, turned as its entity is, and holds the entity's camera at
+/// its end, looking along it, the camera's own turn after; the entity itself never moves, so the editor and the transform tree place
+/// the origin (a camera follows something by being its child). The turn code adds (a mouse, a stick, a sequence) is eased and its
+/// pitch stays inside its limits. A ball of the boom's radius is cast from the origin along the arm each frame: the arm is pulled in
+/// to where it meets a body at once, and eases back out once the way is clear. A turn or length set is saved. Pattern: data-oriented
+/// table.
 /// </summary>
 public sealed class BoomTable
 {
     private readonly EntityMap _map = new EntityMap(4);
     private readonly TransformManager _transforms;
     private readonly PhysicsManager _physics;
+    private readonly CameraTable _cameras;
     private BoomDescription[] _descriptions;
     private float[] _shownYaws;
     private float[] _shownPitches;
     private float[] _shownLengths;
     private Vector3[] _pivots;
+    private Vector3[] _positions;
+    private Quaternion[] _rotations;
     private bool[] _placed;
     private bool[] _changed;
     private int _casts;
 
-    public BoomTable(TransformManager transforms, PhysicsManager physics)
+    public BoomTable(TransformManager transforms, PhysicsManager physics, CameraTable cameras)
     {
         _transforms = transforms;
         _physics = physics;
+        _cameras = cameras;
         int capacity = _map.Capacity;
         _descriptions = new BoomDescription[capacity];
         _shownYaws = new float[capacity];
         _shownPitches = new float[capacity];
         _shownLengths = new float[capacity];
         _pivots = new Vector3[capacity];
+        _positions = new Vector3[capacity];
+        _rotations = new Quaternion[capacity];
         _placed = new bool[capacity];
         _changed = new bool[capacity];
     }
@@ -65,7 +73,7 @@ public sealed class BoomTable
         }
     }
 
-    /// <summary>Puts the entity on a boom, or puts it on again; it needs a place, which the boom moves.</summary>
+    /// <summary>Puts the entity on a boom, or puts it on again; its place is the arm's origin, and its camera, if any, hangs at the end.</summary>
     public void Add(Entity entity, in BoomDescription description)
     {
         int row = _map.GetRow(entity);
@@ -93,6 +101,7 @@ public sealed class BoomTable
     {
         int row;
         int moved;
+        _cameras.ClearArmPose(entity);
         if (_map.Remove(entity, out row, out moved))
         {
             _descriptions[row] = _descriptions[moved];
@@ -100,6 +109,8 @@ public sealed class BoomTable
             _shownPitches[row] = _shownPitches[moved];
             _shownLengths[row] = _shownLengths[moved];
             _pivots[row] = _pivots[moved];
+            _positions[row] = _positions[moved];
+            _rotations[row] = _rotations[moved];
             _placed[row] = _placed[moved];
             _changed[row] = _changed[moved];
         }
@@ -119,10 +130,25 @@ public sealed class BoomTable
         return ref _descriptions[row];
     }
 
-    public void SetTarget(Entity entity, Entity target)
+    /// <summary>Where the arm holds its end this frame, the camera's place.</summary>
+    public Vector3 GetShownPosition(Entity entity)
     {
         int row = GetRowOf(entity);
-        _descriptions[row].Target = target;
+        return _positions[row];
+    }
+
+    /// <summary>How the arm's end is turned this frame, the camera's own turn included.</summary>
+    public Quaternion GetShownRotation(Entity entity)
+    {
+        int row = GetRowOf(entity);
+        return _rotations[row];
+    }
+
+    /// <summary>Sets the camera's own turn at the arm's end.</summary>
+    public void SetCameraRotation(Entity entity, Quaternion rotation)
+    {
+        int row = GetRowOf(entity);
+        _descriptions[row].CameraRotation = Quaternion.Normalize(rotation);
     }
 
     /// <summary>The yaw the boom turns to, in degrees.</summary>
@@ -209,47 +235,40 @@ public sealed class BoomTable
         Update(0);
     }
 
-    /// <summary>Once a frame while the game runs, by its seconds: pivots, turns and arms eased, balls cast, entities placed.</summary>
+    /// <summary>Once a frame while the game runs, by its seconds: origins, turns and arms eased, balls cast, cameras placed.</summary>
     internal void Update(float seconds)
     {
         _casts = 0;
         ReadOnlySpan<Entity> entities = _map.Entities;
         for (int row = 0; row < entities.Length; row++)
         {
-            ref readonly BoomDescription description = ref _descriptions[row];
-            Entity target = description.Target;
-            if (target.IsNone || !_transforms.Has(target))
+            Entity entity = entities[row];
+            if (!_transforms.Has(entity))
             {
                 continue;
             }
 
-            Vector3 targetPosition = _transforms.GetWorldPosition(target);
-            Vector3 goal = targetPosition + description.Offset;
-            float yaw = description.Yaw;
-            if (description.TurnsWithTarget)
-            {
-                Quaternion targetRotation = _transforms.GetWorldRotation(target);
-                float heading = Aim.GetHeading(targetRotation);
-                yaw += heading + 180;
-            }
-
+            ref readonly BoomDescription description = ref _descriptions[row];
+            Vector3 goal = _transforms.GetWorldPosition(entity);
+            Quaternion origin = _transforms.GetWorldRotation(entity);
             bool placed = _placed[row];
             Vector3 pivot = goal;
-            float shownYaw = yaw;
+            float shownYaw = description.Yaw;
             float shownPitch = description.Pitch;
             if (placed)
             {
                 pivot = Damping.Toward(_pivots[row], goal, seconds, description.Settle);
-                shownYaw = Damping.TowardAngle(_shownYaws[row], yaw, seconds, description.TurnSettle);
+                shownYaw = Damping.TowardAngle(_shownYaws[row], description.Yaw, seconds, description.TurnSettle);
                 shownPitch = Damping.Toward(_shownPitches[row], description.Pitch, seconds, description.TurnSettle);
             }
 
-            Quaternion rotation = Aim.FromYawPitch(shownYaw, shownPitch);
-            Vector3 arm = Vector3.Transform(Vector3.UnitZ, rotation);
+            Quaternion added = Aim.FromYawPitch(shownYaw, shownPitch);
+            Quaternion arm = Quaternion.Normalize(origin * added);
+            Vector3 along = Vector3.Transform(Vector3.UnitZ, arm);
             float free = description.Length;
             if (description.Layers.Bits != 0 && free > 0)
             {
-                Ray ray = new Ray(pivot, arm);
+                Ray ray = new Ray(pivot, along);
                 RayHit hit;
                 _casts++;
                 if (_physics.SphereCast(in ray, description.Radius, free, description.Layers, out hit))
@@ -269,8 +288,11 @@ public sealed class BoomTable
             _shownPitches[row] = shownPitch;
             _shownLengths[row] = length;
             _placed[row] = true;
-            Vector3 position = pivot + (arm * length);
-            _transforms.SetWorld(entities[row], position, rotation);
+            Vector3 position = pivot + (along * length);
+            Quaternion rotation = Quaternion.Normalize(arm * description.CameraRotation);
+            _positions[row] = position;
+            _rotations[row] = rotation;
+            _cameras.SetArmPose(entity, position, rotation);
         }
     }
 
@@ -293,6 +315,8 @@ public sealed class BoomTable
         Array.Resize(ref _shownPitches, size);
         Array.Resize(ref _shownLengths, size);
         Array.Resize(ref _pivots, size);
+        Array.Resize(ref _positions, size);
+        Array.Resize(ref _rotations, size);
         Array.Resize(ref _placed, size);
         Array.Resize(ref _changed, size);
     }

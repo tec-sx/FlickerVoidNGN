@@ -16,7 +16,7 @@ public sealed class DirectionManagerTests : IDisposable
             { "id": "00000000000000c1", "name": "Wide", "transform": { "position": [0, 5, 10] }, "camera": { "lens": "Cameras/Wide.sllens" },
               "follow": { "target": "00000000000000a1", "offset": [0, 5, 10], "look": "target" } },
             { "id": "00000000000000c2", "name": "Close", "transform": { "position": [0, 2, 3] }, "camera": { "lens": "Cameras/Close.sllens" },
-              "boom": { "target": "00000000000000a1" } },
+              "boom": {} },
             { "id": "00000000000000b1", "name": "Track", "transform": { "position": [0, 0, 0] }, "rail": { "points": [[0, 0, 0], [5, 0, 0]] } },
             { "id": "00000000000000c3", "name": "Dolly", "transform": { "position": [0, 0, 0] }, "cameraRail": { "rail": "00000000000000b1" } }
           ]

@@ -52,7 +52,7 @@ public sealed partial class ViewportViewModel : ObservableObject
         Validation = validation;
         Camera.LookAt(Vector3.Zero, MathF.PI / 4, -0.5f, 12);
         _controller = new EditorCameraController(Camera);
-        SceneMode = new SceneMode(scene, Camera, Gizmo, Icons);
+        SceneMode = new SceneMode(scene, Camera, Gizmo, CameraGizmo, Icons);
         Mode = SceneMode;
         ToolRail = new ToolRailViewModel(this);
         Selection.Changed += HandleSelectionChanged;
@@ -77,6 +77,17 @@ public sealed partial class ViewportViewModel : ObservableObject
     public EditorSelection Selection => Scene.Selection;
 
     public TransformGizmo Gizmo { get; } = new();
+
+    /// <summary>The second gizmo on a boomed camera: it turns the camera on its own at the arm's end.</summary>
+    public TransformGizmo CameraGizmo { get; } = MakeCameraGizmo();
+
+    private static TransformGizmo MakeCameraGizmo()
+    {
+        TransformGizmo gizmo = new TransformGizmo();
+        gizmo.Mode = GizmoMode.Rotate;
+        gizmo.Space = GizmoSpace.Local;
+        return gizmo;
+    }
 
     public EditorIcons Icons { get; } = new();
 
@@ -293,6 +304,7 @@ public sealed partial class ViewportViewModel : ObservableObject
         }
 
         Gizmo.EndDrag();
+        CameraGizmo.EndDrag();
         Scene.ShowChanges();
         Scene.View.Play();
         IsPlaying = true;

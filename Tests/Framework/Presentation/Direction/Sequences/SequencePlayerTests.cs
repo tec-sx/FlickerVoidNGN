@@ -264,11 +264,10 @@ public sealed class SequencePlayerTests : IDisposable
               "duration": 1 }
             """;
         _builder.WithFile("Sequences/Moves.slsequence", moves).Build();
-        Entity keeper = _builder.AddEntity(Vector3.Zero);
         Entity camera = _builder.AddEntity(Vector3.Zero);
         CameraDescription lens = CameraDescription.Of(CameraProjection.Perspective(50, 0.1f, 100));
         _builder.Direction.Cameras.Add(camera, in lens);
-        BoomDescription boom = BoomDescription.Of(keeper);
+        BoomDescription boom = BoomDescription.Of();
         _builder.Direction.Booms.Add(camera, in boom);
 
         _builder.Direction.Sequences.Play(Find("Sequences/Moves.slsequence"), camera);

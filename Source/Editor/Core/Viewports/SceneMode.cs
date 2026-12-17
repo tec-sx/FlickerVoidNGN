@@ -18,9 +18,12 @@ namespace Straylight.Editor.Core.Viewports;
 /// there, icons first; dragging the gizmo moves the whole selection with it, as one undo step. The game view hides gizmos and icons,
 /// so it selects meshes only.
 /// </summary>
-public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformGizmo gizmo, EditorIcons icons)
+public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformGizmo gizmo, TransformGizmo cameraGizmo, EditorIcons icons)
     : IViewportMode
 {
+    /// <summary>The boom's arm turn when the camera's own gizmo began to turn it: the camera's turn is the drag's after it.</summary>
+    private Quaternion _armTurn = Quaternion.Identity;
+
     /// <summary>Whether the viewport shows the world as the game will, without gizmos and icons.</summary>
     public bool IsGameView { get; set; }
 
@@ -45,7 +48,17 @@ public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformG
 
         if (Selection.Selected is { } selected && world.IsAlive(selected))
         {
-            Transform transform = ScenePlacement.GetHandle(world, selected);
+            Transform end;
+            if (ScenePlacement.TryGetArmEnd(world, selected, out end) && cameraGizmo.BeginDrag(camera, end, pixel, width, height))
+            {
+                Quaternion own = ScenePlacement.GetCameraRotation(world, selected);
+                Quaternion undone = Quaternion.Inverse(own);
+                _armTurn = end.Rotation * undone;
+                scene.History.BeginGroup("Turn camera of " + selected.Name);
+                return;
+            }
+
+            Transform transform = world.GetWorldTransform(selected);
             if (gizmo.BeginDrag(camera, transform, pixel, width, height))
             {
                 List<Entity> moved = [.. Selection.Entities];
@@ -78,7 +91,11 @@ public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformG
         Selection.Select(picked);
     }
 
-    public void PointerLeft() => gizmo.Leave();
+    public void PointerLeft()
+    {
+        gizmo.Leave();
+        cameraGizmo.Leave();
+    }
 
     /// <summary>Drags the gizmo, or finds the handle under the mouse.</summary>
     public void PointerMoved(Vector2 pixel, int width, int height)
@@ -89,15 +106,17 @@ public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformG
             return;
         }
 
+        if (cameraGizmo.IsDragging)
+        {
+            Transform turned = cameraGizmo.Drag(camera, pixel, width, height);
+            Quaternion unturned = Quaternion.Inverse(_armTurn);
+            Quaternion own = unturned * turned.Rotation;
+            ScenePlacement.SetCameraRotation(world, selected, own);
+            return;
+        }
+
         if (gizmo.IsDragging)
         {
-            if (world.HasComponent(selected, ScenePlacement.BoomKey))
-            {
-                Transform handled = gizmo.Drag(camera, pixel, width, height);
-                ScenePlacement.SetHandle(world, selected, in handled);
-                return;
-            }
-
             Transform before = world.GetWorldTransform(selected);
             Transform dragged = gizmo.Drag(camera, pixel, width, height);
             scene.SetWorldTransform(selected, dragged);
@@ -110,7 +129,18 @@ public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformG
             return;
         }
 
-        Transform transform = ScenePlacement.GetHandle(world, selected);
+        Transform end;
+        if (ScenePlacement.TryGetArmEnd(world, selected, out end))
+        {
+            GizmoAxis turning = cameraGizmo.Hover(camera, end, pixel, width, height);
+            if (turning != GizmoAxis.None)
+            {
+                gizmo.Leave();
+                return;
+            }
+        }
+
+        Transform transform = world.GetWorldTransform(selected);
         gizmo.Hover(camera, transform, pixel, width, height);
     }
 
@@ -120,12 +150,13 @@ public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformG
 
     public void PointerReleased()
     {
-        if (gizmo.IsDragging)
+        if (gizmo.IsDragging || cameraGizmo.IsDragging)
         {
             scene.History.EndGroup();
         }
 
         gizmo.EndDrag();
+        cameraGizmo.EndDrag();
     }
 
     /// <summary>An undo step's name for a verb on entities: the one entity's name, or how many there are.</summary>

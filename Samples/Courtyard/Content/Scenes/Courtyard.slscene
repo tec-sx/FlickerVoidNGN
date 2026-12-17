@@ -113,9 +113,15 @@
       "name": "Yard Camera",
       "transform": {
         "position": [
-          18,
-          20,
-          18
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          -0.300786,
+          0.361834,
+          0.12459,
+          0.873545
         ]
       },
       "camera": {
@@ -124,15 +130,7 @@
         "far": 100
       },
       "boom": {
-        "target": "0000000000000001",
-        "offset": [
-          0,
-          -1,
-          0
-        ],
         "length": 32,
-        "yaw": 45,
-        "pitch": 38,
         "layers": [],
         "turnSettle": 0.5
       },
@@ -143,9 +141,15 @@
       "name": "Bell Camera",
       "transform": {
         "position": [
-          6,
-          6,
-          6
+          0,
+          1.5,
+          0
+        ],
+        "rotation": [
+          -0.167731,
+          0.254887,
+          0.044943,
+          0.951251
         ]
       },
       "camera": {
@@ -154,15 +158,7 @@
         "far": 100
       },
       "boom": {
-        "target": "0000000000000001",
-        "offset": [
-          0,
-          0.5,
-          0
-        ],
         "length": 12,
-        "yaw": 30,
-        "pitch": 20,
         "layers": []
       }
     },
