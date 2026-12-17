@@ -20,6 +20,7 @@ internal enum ReleaseKind : byte
     DlssFeature,
     RenderPass,
     Framebuffer,
+    Semaphore,
 }
 
 /// <summary>A Vulkan object or a bindless slot to let go of once the GPU has passed a timeline value.</summary>

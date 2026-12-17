@@ -56,6 +56,8 @@ public sealed class EditorView : IDisposable
     private OverlayPass _overlay = null!;
     private GridPass _grid = null!;
     private GpuBuffer _readback;
+    private SharedTexture? _shared;
+    private CommandListRing? _sharedCommands;
     private int _pitch;
     private int _width;
     private int _height;
@@ -66,6 +68,9 @@ public sealed class EditorView : IDisposable
     private bool _cut = true;
     private bool _playing;
     private long _lastFrame;
+
+    /// <summary>How many frames' copies into the shared texture may be on the GPU at once.</summary>
+    private const int SharedFramesInFlight = 3;
 
     /// <summary>A frame longer than this, such as a pause in the debugger, counts as this long while playing.</summary>
     private static readonly TimeSpan LongestFrame = TimeSpan.FromMilliseconds(100);
@@ -269,6 +274,12 @@ public sealed class EditorView : IDisposable
         device.WaitIdle();
         graphics.DestroyView(_view);
         _readback.Dispose();
+        if (_shared is not null)
+        {
+            _shared.Dispose();
+            _shared = null;
+        }
+
         _width = width;
         _height = height;
         _view = MakeView(graphics, width, height);
@@ -341,38 +352,9 @@ public sealed class EditorView : IDisposable
         }
 
         GpuTexture target;
-        if (_playing)
+        if (!RunViewFrame(camera, out target))
         {
-            long now = Stopwatch.GetTimestamp();
-            TimeSpan elapsed = Stopwatch.GetElapsedTime(_lastFrame, now);
-            _lastFrame = now;
-            if (elapsed > LongestFrame)
-            {
-                elapsed = LongestFrame;
-            }
-
-            Game.Engine.Time.Advance(elapsed);
-            if (!Game.RunFrame())
-            {
-                return false;
-            }
-
-            target = Graphics.MainView.Target!;
-        }
-        else
-        {
-            _view.Camera = camera.ToSetup();
-            _view.Cut = _cut;
-            _cut = false;
-            DirectionManager? direction = Game.Direction;
-            if (direction is not null)
-            {
-                _view.Mood = direction.Mood.Current;
-            }
-
-            Game.Engine.Time.Advance(_step);
-            Game.RunFrame();
-            target = _view.Target!;
+            return false;
         }
 
         GraphicsDevice device = _view.Renderer.Device;
@@ -397,6 +379,105 @@ public sealed class EditorView : IDisposable
             _readback.Read(row, offset);
         }
 
+        return true;
+    }
+
+    /// <summary>Runs a frame, as <see cref="Render(EditorCamera, Span{byte})"/> does, and gives the texture it drew; false once the game asked to end.</summary>
+    private bool RunViewFrame(EditorCamera camera, out GpuTexture target)
+    {
+        if (_playing)
+        {
+            long now = Stopwatch.GetTimestamp();
+            TimeSpan elapsed = Stopwatch.GetElapsedTime(_lastFrame, now);
+            _lastFrame = now;
+            if (elapsed > LongestFrame)
+            {
+                elapsed = LongestFrame;
+            }
+
+            Game.Engine.Time.Advance(elapsed);
+            if (!Game.RunFrame())
+            {
+                target = Graphics.MainView.Target!;
+                return false;
+            }
+
+            target = Graphics.MainView.Target!;
+        }
+        else
+        {
+            _view.Camera = camera.ToSetup();
+            _view.Cut = _cut;
+            _cut = false;
+            DirectionManager? direction = Game.Direction;
+            if (direction is not null)
+            {
+                _view.Mood = direction.Mood.Current;
+            }
+
+            Game.Engine.Time.Advance(_step);
+            Game.RunFrame();
+            target = _view.Target!;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Whether the device can hand the picture to another graphics API on the GPU (<see cref="RenderShared"/>); otherwise the picture
+    /// is read back to the CPU.
+    /// </summary>
+    public bool CanShare
+    {
+        get { return _view.Renderer.Device.CanShare; }
+    }
+
+    /// <summary>The texture <see cref="RenderShared"/> copies the picture into, made at the view's size on the first frame after a resize.</summary>
+    public SharedTexture? Shared
+    {
+        get { return _shared; }
+    }
+
+    /// <summary>
+    /// Runs a frame and copies the picture into <see cref="Shared"/> on the GPU, after the importer released the last one and before
+    /// Ready is signalled; the CPU never waits for the GPU. Gives whether the shared texture was made anew (it must be imported again);
+    /// false from the method, with nothing copied, once the game asked to end.
+    /// </summary>
+    public bool RenderShared(EditorCamera camera, out bool made)
+    {
+        made = false;
+        GpuTexture target;
+        if (!RunViewFrame(camera, out target))
+        {
+            return false;
+        }
+
+        GraphicsDevice device = _view.Renderer.Device;
+        if (_shared is null)
+        {
+            TextureDescription description = new TextureDescription(_width, _height, PixelFormat.Rgba8UNorm, TextureUsage.CopySource);
+            description.Name = "Editor viewport";
+            _shared = device.CreateSharedTexture(in description);
+            made = true;
+        }
+
+        GpuTexture shown = _shared.Texture;
+        _shared.BeginFrame();
+        if (_sharedCommands is null)
+        {
+            _sharedCommands = new CommandListRing(device, SharedFramesInFlight);
+        }
+
+        CommandList commands = _sharedCommands.Next();
+
+        commands.Begin();
+        commands.Barrier(target, ResourceState.CopySource);
+        commands.Barrier(shown, ResourceState.CopyDestination);
+        commands.CopyTexture(target, shown);
+        commands.Barrier(shown, ResourceState.CopySource);
+        commands.End();
+        device.Submit(commands);
+        _shared.EndFrame();
         return true;
     }
 
@@ -717,6 +798,16 @@ public sealed class EditorView : IDisposable
         RenderView view = _view;
         view.Renderer.Device.WaitIdle();
         _readback.Dispose();
+        if (_shared is not null)
+        {
+            _shared.Dispose();
+        }
+
+        if (_sharedCommands is not null)
+        {
+            _sharedCommands.Dispose();
+        }
+
         Game.Dispose();
         _setup.Dispose();
     }

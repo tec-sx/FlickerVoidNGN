@@ -33,8 +33,15 @@ if (options.Project is not null)
 
 App.StartOptions = options;
 App.StartProject = project;
+// Avalonia runs on Vulkan, as the engine does, so the viewport shows the engine's shared texture without a copy through the CPU.
+Win32PlatformOptions win32 = new Win32PlatformOptions();
+win32.RenderingMode = new Win32RenderingMode[] { Win32RenderingMode.Vulkan };
+X11PlatformOptions x11 = new X11PlatformOptions();
+x11.RenderingMode = new X11RenderingMode[] { X11RenderingMode.Vulkan };
 AppBuilder.Configure<App>()
     .UsePlatformDetect()
     .WithInterFont()
+    .With(win32)
+    .With(x11)
     .StartWithClassicDesktopLifetime(args);
 return 0;

@@ -94,6 +94,7 @@ public sealed unsafe class GraphicsDevice : IDisposable
     private ulong _submitted;
     private ulong _acquireValue;
     private bool _canPresent;
+    private bool _canShare;
     private bool _disposed;
 
     /// <summary>Opens the best GPU there is: a discrete one, else an integrated one; throws <see cref="GraphicsUnavailableException"/> when none can run the engine.</summary>
@@ -224,6 +225,15 @@ public sealed unsafe class GraphicsDevice : IDisposable
     /// <summary>Whether the instance has a window surface extension and the device the swapchain extension.</summary>
     internal bool CanPresent => _canPresent;
 
+    /// <summary>
+    /// Whether the device exports memory and semaphores as the system's handles (NT handles on Windows, file descriptors elsewhere),
+    /// which <see cref="CreateSharedTexture"/> needs.
+    /// </summary>
+    public bool CanShare
+    {
+        get { return _canShare; }
+    }
+
     /// <summary>The timeline value of the last submission.</summary>
     internal ulong SubmittedValue => _submitted;
 
@@ -295,6 +305,17 @@ public sealed unsafe class GraphicsDevice : IDisposable
         }
 
         return texture;
+    }
+
+    /// <summary>A texture another graphics API shows, such as the editor's interface; see <see cref="SharedTexture"/>.</summary>
+    public SharedTexture CreateSharedTexture(in TextureDescription description)
+    {
+        if (!_canShare)
+        {
+            throw new InvalidOperationException("The Vulkan driver can't export memory and semaphores.");
+        }
+
+        return new SharedTexture(this, description);
     }
 
     public GpuSampler CreateSampler(in SamplerDescription description)
@@ -1038,6 +1059,23 @@ public sealed unsafe class GraphicsDevice : IDisposable
             AddMissing(extensions, KhrSwapchain.ExtensionName);
         }
 
+        string memoryExtension = KhrExternalMemoryFd.ExtensionName;
+        string semaphoreExtension = KhrExternalSemaphoreFd.ExtensionName;
+        if (OperatingSystem.IsWindows())
+        {
+            memoryExtension = KhrExternalMemoryWin32.ExtensionName;
+            semaphoreExtension = KhrExternalSemaphoreWin32.ExtensionName;
+        }
+
+        bool memoryPresent = Vk.IsDeviceExtensionPresent(PhysicalDevice, memoryExtension);
+        bool semaphorePresent = Vk.IsDeviceExtensionPresent(PhysicalDevice, semaphoreExtension);
+        _canShare = memoryPresent && semaphorePresent && ExportsSemaphores();
+        if (_canShare)
+        {
+            AddMissing(extensions, memoryExtension);
+            AddMissing(extensions, semaphoreExtension);
+        }
+
         nint extensionNames = SilkMarshal.StringArrayToPtr(extensions);
         try
         {
@@ -1095,6 +1133,21 @@ public sealed unsafe class GraphicsDevice : IDisposable
     {
         uint index = FindMemoryType(uint.MaxValue, properties);
         return index != NoMemoryType;
+    }
+
+    /// <summary>
+    /// Whether the driver exports a semaphore as the system's handle: a driver may have the extension and still not export that kind
+    /// (lavapipe 26.2 exports sync files only).
+    /// </summary>
+    private bool ExportsSemaphores()
+    {
+        PhysicalDeviceExternalSemaphoreInfo info = new PhysicalDeviceExternalSemaphoreInfo();
+        info.SType = StructureType.PhysicalDeviceExternalSemaphoreInfo;
+        info.HandleType = SharedTexture.SemaphoreHandleType;
+        ExternalSemaphoreProperties properties = new ExternalSemaphoreProperties();
+        properties.SType = StructureType.ExternalSemaphoreProperties;
+        Vk.GetPhysicalDeviceExternalSemaphoreProperties(PhysicalDevice, &info, &properties);
+        return (properties.ExternalSemaphoreFeatures & ExternalSemaphoreFeatureFlags.ExportableBit) != 0;
     }
 
     private uint FindMemoryType(uint typeBits, MemoryPropertyFlags properties)
@@ -1210,6 +1263,9 @@ public sealed unsafe class GraphicsDevice : IDisposable
                 break;
             case ReleaseKind.Framebuffer:
                 Vk.DestroyFramebuffer(Handle, new Framebuffer(handle), null);
+                break;
+            case ReleaseKind.Semaphore:
+                Vk.DestroySemaphore(Handle, new VkSemaphore(handle), null);
                 break;
         }
     }

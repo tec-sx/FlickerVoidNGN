@@ -9,6 +9,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Rendering;
+using Avalonia.Rendering.Composition;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -20,6 +21,7 @@ using Straylight.Editor.Core.Menus;
 using Straylight.Editor.Core.Undo;
 using Straylight.Editor.Core.Viewports;
 using Straylight.Editor.Game;
+using Straylight.Engine.Managers.Graphics.Textures;
 using InputEvent = Straylight.Engine.Managers.Input.InputEvent;
 
 using AvaloniaPixelFormat = Avalonia.Platform.PixelFormat;
@@ -27,8 +29,10 @@ using AvaloniaPixelFormat = Avalonia.Platform.PixelFormat;
 namespace Straylight.Editor.Viewports;
 
 /// <summary>
-/// The view of a <see cref="ViewportViewModel"/>: shows the game's frames, copied from the GPU each frame, and passes the mouse and
-/// keys over it to the view model's camera; while the game plays they go to the game. A frame is drawn each time Avalonia draws one.
+/// The view of a <see cref="ViewportViewModel"/>: shows the game's frames and passes the mouse and keys over it to the view model's
+/// camera; while the game plays they go to the game. Where Avalonia runs on Vulkan and the device can share, it imports the view's
+/// shared texture and semaphores once per size and draws a frame once Avalonia has taken the one before; elsewhere each frame is read
+/// back into a bitmap.
 /// </summary>
 public sealed partial class ViewportControl : Control, ICustomHitTest
 {
@@ -41,6 +45,14 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
     private readonly Stopwatch _clock = new();
     private readonly HashSet<ViewportKey> _keys = [];
     private WriteableBitmap? _bitmap;
+    private CompositionSurfaceVisual? _visual;
+    private CompositionDrawingSurface? _surface;
+    private ICompositionGpuInterop? _interop;
+    private ICompositionImportedGpuImage? _image;
+    private ICompositionImportedGpuSemaphore? _ready;
+    private ICompositionImportedGpuSemaphore? _released;
+    private Task _lastUpdate = Task.CompletedTask;
+    private bool _sharing;
     private bool _drawn;
     private bool _running;
     private bool _updateQueued;
@@ -74,10 +86,19 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         Initialize();
     }
 
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    protected override async void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
         _running = false;
+        await _lastUpdate;
+        await DisposeImportsAsync();
+        if (_surface is not null)
+        {
+            _surface.Dispose();
+            _surface = null;
+        }
+
+        _sharing = false;
     }
 
     public override void Render(DrawingContext context)
@@ -420,7 +441,7 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         _lastPointer = point.Position;
     }
 
-    private void Initialize()
+    private async void Initialize()
     {
         ViewportViewModel? viewModel = ViewModel;
         if (viewModel is null)
@@ -429,8 +450,71 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         }
 
         _running = true;
+        await StartSharing(viewModel);
         _clock.Restart();
         QueueNextFrame();
+    }
+
+    /// <summary>Shows the frames through Avalonia's compositor where it can import the view's Vulkan images and semaphores.</summary>
+    private async Task StartSharing(ViewportViewModel viewModel)
+    {
+        if (_surface is not null || !viewModel.Scene.View.CanShare)
+        {
+            return;
+        }
+
+        CompositionVisual? self = ElementComposition.GetElementVisual(this);
+        if (self is null)
+        {
+            return;
+        }
+
+        Compositor compositor = self.Compositor;
+        ICompositionGpuInterop? interop = await compositor.TryGetCompositionGpuInterop();
+        if (interop is null)
+        {
+            return;
+        }
+
+        bool images = interop.SupportedImageHandleTypes.Contains(ImageHandleType);
+        bool semaphores = interop.SupportedSemaphoreTypes.Contains(SemaphoreHandleType);
+        if (!images || !semaphores)
+        {
+            return;
+        }
+
+        _interop = interop;
+        _surface = compositor.CreateDrawingSurface();
+        _visual = compositor.CreateSurfaceVisual();
+        _visual.Surface = _surface;
+        ElementComposition.SetElementChildVisual(this, _visual);
+        _sharing = true;
+    }
+
+    private static string ImageHandleType
+    {
+        get
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                return KnownPlatformGraphicsExternalImageHandleTypes.VulkanOpaqueNtHandle;
+            }
+
+            return KnownPlatformGraphicsExternalImageHandleTypes.VulkanOpaquePosixFileDescriptor;
+        }
+    }
+
+    private static string SemaphoreHandleType
+    {
+        get
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                return KnownPlatformGraphicsExternalSemaphoreHandleTypes.VulkanOpaqueNtHandle;
+            }
+
+            return KnownPlatformGraphicsExternalSemaphoreHandleTypes.VulkanOpaquePosixFileDescriptor;
+        }
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -468,6 +552,20 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         if (!_running)
         {
             return;
+        }
+
+        // Avalonia still reads the frame before: the next may only be drawn once it has released it.
+        if (!_lastUpdate.IsCompleted)
+        {
+            QueueNextFrame();
+            return;
+        }
+
+        if (_lastUpdate.IsFaulted)
+        {
+            AggregateException? fault = _lastUpdate.Exception;
+            _lastUpdate = Task.CompletedTask;
+            StopSharing(fault);
         }
 
         // Hidden behind another editor: nothing is drawn, and the loop only looks again now and then.
@@ -528,6 +626,12 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         double frameScaling = GetScaling();
         viewModel.UpdateCharacter(size.Width, size.Height, frameScaling);
         viewModel.BuildOverlay(view.Overlay, size.Height);
+        if (_sharing)
+        {
+            DrawShared(viewModel, view);
+            return;
+        }
+
         int width = view.Width;
         int height = view.Height;
         if (_bitmap is null || _bitmap.PixelSize.Width != width || _bitmap.PixelSize.Height != height)
@@ -560,4 +664,114 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         viewModel.FrameDrawn();
         InvalidateVisual();
     }
+
+    /// <summary>Renders the frame into the view's shared texture and hands it to Avalonia, importing the texture again when it was made anew.</summary>
+    private void DrawShared(ViewportViewModel viewModel, EditorView view)
+    {
+        bool made;
+        if (!view.RenderShared(viewModel.Camera, out made))
+        {
+            viewModel.StopPlaying();
+            return;
+        }
+
+        SharedTexture? shared = view.Shared;
+        if (shared is null || _surface is null || _visual is null)
+        {
+            return;
+        }
+
+        if (made)
+        {
+            Import(shared, view.Width, view.Height);
+        }
+
+        _visual.Size = new Avalonia.Vector(Bounds.Width, Bounds.Height);
+        _lastUpdate = _surface.UpdateWithSemaphoresAsync(_image!, _ready!, _released!);
+        _drawn = true;
+        viewModel.FrameDrawn();
+    }
+
+    /// <summary>Imports the shared texture's memory and semaphores; Avalonia runs the import before any later update.</summary>
+    private void Import(SharedTexture shared, int width, int height)
+    {
+        _ = DisposeImportsAsync();
+        SharedHandles handles = shared.Export();
+        PlatformGraphicsExternalImageVulkanProperties vulkan = new PlatformGraphicsExternalImageVulkanProperties();
+        vulkan.Layout = SharedTexture.ImportLayout;
+        PlatformGraphicsExternalImageProperties properties = new PlatformGraphicsExternalImageProperties();
+        properties.Width = width;
+        properties.Height = height;
+        properties.Format = PlatformGraphicsExternalImageFormat.R8G8B8A8UNorm;
+        properties.MemorySize = (ulong)handles.MemorySize;
+        properties.TopLeftOrigin = true;
+        properties.VulkanProperties = vulkan;
+        ICompositionGpuInterop interop = _interop!;
+        PlatformHandle memory = new PlatformHandle(handles.Memory, ImageHandleType);
+        PlatformHandle ready = new PlatformHandle(handles.Ready, SemaphoreHandleType);
+        PlatformHandle released = new PlatformHandle(handles.Released, SemaphoreHandleType);
+        _image = interop.ImportImage(memory, properties);
+        _ready = interop.ImportSemaphore(ready);
+        _released = interop.ImportSemaphore(released);
+        if (OperatingSystem.IsWindows())
+        {
+            CloseAfterImport(_image.ImportCompleted, handles.Memory);
+            CloseAfterImport(_ready.ImportCompleted, handles.Ready);
+            CloseAfterImport(_released.ImportCompleted, handles.Released);
+        }
+    }
+
+    /// <summary>Goes back to reading frames into a bitmap after Avalonia failed an update, and says why.</summary>
+    private void StopSharing(AggregateException? fault)
+    {
+        _sharing = false;
+        ElementComposition.SetElementChildVisual(this, null);
+        _ = DisposeImportsAsync();
+        ViewportViewModel? viewModel = ViewModel;
+        if (viewModel is not null && fault is not null && fault.InnerException is not null)
+        {
+            viewModel.Status = fault.InnerException.Message;
+        }
+    }
+
+    private async Task DisposeImportsAsync()
+    {
+        ICompositionImportedGpuImage? image = _image;
+        ICompositionImportedGpuSemaphore? ready = _ready;
+        ICompositionImportedGpuSemaphore? released = _released;
+        _image = null;
+        _ready = null;
+        _released = null;
+        if (image is not null)
+        {
+            await image.DisposeAsync();
+        }
+
+        if (ready is not null)
+        {
+            await ready.DisposeAsync();
+        }
+
+        if (released is not null)
+        {
+            await released.DisposeAsync();
+        }
+    }
+
+    /// <summary>Importing an NT handle doesn't take it over the way importing a file descriptor does, so ours is closed once Avalonia has its own.</summary>
+    private static async void CloseAfterImport(Task import, nint handle)
+    {
+        try
+        {
+            await import;
+        }
+        finally
+        {
+            CloseHandle(handle);
+        }
+    }
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CloseHandle(nint handle);
 }

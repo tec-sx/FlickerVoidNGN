@@ -40,11 +40,20 @@ public sealed unsafe class GpuTexture : IDisposable
     private bool _disposed;
 
     internal GpuTexture(GraphicsDevice device, in TextureDescription description, ImageUsageFlags extraUsage)
+        : this(device, description, extraUsage, 0)
+    {
+    }
+
+    /// <summary>With <paramref name="exportTypes"/>, its memory is its own allocation and can be exported as those kinds of handle.</summary>
+    internal GpuTexture(GraphicsDevice device, in TextureDescription description, ImageUsageFlags extraUsage, ExternalMemoryHandleTypeFlags exportTypes)
     {
         _device = device;
         Description = description;
         Vk vk = device.Vk;
 
+        ExternalMemoryImageCreateInfo external = new ExternalMemoryImageCreateInfo();
+        external.SType = StructureType.ExternalMemoryImageCreateInfo;
+        external.HandleTypes = exportTypes;
         ImageCreateInfo info = new ImageCreateInfo();
         info.SType = StructureType.ImageCreateInfo;
         info.ImageType = ImageType.Type2D;
@@ -57,13 +66,31 @@ public sealed unsafe class GpuTexture : IDisposable
         info.Usage = GetUsage(description.Usage) | extraUsage;
         info.SharingMode = SharingMode.Exclusive;
         info.InitialLayout = ImageLayout.Undefined;
+        if (exportTypes != 0)
+        {
+            info.PNext = &external;
+        }
+
         VulkanResult.Check(vk.CreateImage(device.Handle, &info, null, out Image image));
         Handle = image;
         _ownsImage = true;
 
         vk.GetImageMemoryRequirements(device.Handle, image, out MemoryRequirements requirements);
+        MemoryDedicatedAllocateInfo dedicated = new MemoryDedicatedAllocateInfo();
+        dedicated.SType = StructureType.MemoryDedicatedAllocateInfo;
+        dedicated.Image = image;
+        ExportMemoryAllocateInfo export = new ExportMemoryAllocateInfo();
+        export.SType = StructureType.ExportMemoryAllocateInfo;
+        export.PNext = &dedicated;
+        export.HandleTypes = exportTypes;
+        void* next = null;
+        if (exportTypes != 0)
+        {
+            next = &export;
+        }
+
         MemoryPropertyFlags taken;
-        Memory = device.AllocateMemory(requirements, MemoryPropertyFlags.DeviceLocalBit, 0, null, out taken);
+        Memory = device.AllocateMemory(requirements, MemoryPropertyFlags.DeviceLocalBit, 0, next, out taken);
         MemorySize = (long)requirements.Size;
         VulkanResult.Check(vk.BindImageMemory(device.Handle, image, Memory, 0));
 

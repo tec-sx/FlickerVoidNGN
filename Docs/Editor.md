@@ -12,7 +12,7 @@
 
 - `SceneDocument` holds a scene file whole as JSON, so components the editor knows nothing of stay as they are; `SceneEntity` is one entry (id, name, parent, components). `EditorScene` is the old editor's edited scene over it: add, duplicate (with what hangs under it, free names, new ids), delete, rename, nest (a loop refused, the world place kept), folders, templates, hide, components and places. Every edit is a step of the old `UndoHistory` (`EntryStep` for one entry, `EntitiesStep` for an add or a delete); a drag is one group.
 - The game shows the scene through `EditorView`: the game made with no window, sound or input, drawn through an off-screen view of its own from the editor's camera, the main view disabled. The edited scene is laid last as a memory file, so an edit shows before it is saved; a drag moves the entity in the game at once (`ShowLive`). The view takes the game's renderer settings and Direction's mood; the View card's switches (sky, local lights, probes, live probes, ray tracing, depth fades) change only this view.
-- Each frame the picture is copied to a readback buffer (host-cached memory) and read straight into the viewport's bitmap.
+- Avalonia runs on Vulkan (`Program.cs`), as the old editor did. Where the device can share (`GraphicsDevice.CanShare`) and Avalonia can import Vulkan images and semaphores, each frame is copied on the GPU into the view's `SharedTexture`, which the viewport imports once per size and hands to Avalonia's compositor with its two semaphores; the CPU never waits for the GPU. Elsewhere (lavapipe exports no such semaphores), or after Avalonia fails an update, the picture is read back (host-cached memory) straight into the viewport's bitmap.
 
 ## Viewport
 
