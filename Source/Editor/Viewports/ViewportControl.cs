@@ -706,6 +706,8 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         double frameScaling = GetScaling();
         viewModel.UpdateCharacter(size.Width, size.Height, frameScaling);
         viewModel.BuildOverlay(view.Overlay, size.Height);
+        string preview = viewModel.GetPreviewId();
+        view.SetPreview(preview);
         if (_sharing)
         {
             DrawShared(viewModel, view);

@@ -49,6 +49,18 @@ public sealed class BoomTableTests : IDisposable
     }
 
     [Fact]
+    public void WhileEditedTheArmStillPlacesTheCameraAtOnceSoTheEditorShowsWhereItLooksFrom()
+    {
+        _builder.WithScene(Yard).Editing().Build();
+        Entity camera = _builder.Find("00000000000000c1");
+
+        _builder.Run();
+
+        Vector3 place = _builder.Game.Transforms.GetWorldPosition(camera);
+        Vector3.Distance(place, new Vector3(0, 3.5f, 4 * MathF.Cos(MathF.PI / 6))).Should().BeLessThan(1e-4f);
+    }
+
+    [Fact]
     public void ABoomThatTurnsWithItsTargetStaysBehindIt()
     {
         _builder.Build();

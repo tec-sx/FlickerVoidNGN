@@ -108,6 +108,13 @@ public sealed class EditorViewTestsBuilder : IDisposable
         return BitConverter.ToUInt32(pixels, index);
     }
 
+    public uint At(byte[] pixels, int x, int y)
+    {
+        EditorView view = _view!;
+        int index = ((y * view.Width) + x) * 4;
+        return BitConverter.ToUInt32(pixels, index);
+    }
+
     public uint Corner(byte[] pixels)
     {
         return BitConverter.ToUInt32(pixels, 0);

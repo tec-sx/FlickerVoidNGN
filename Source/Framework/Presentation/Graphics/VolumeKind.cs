@@ -31,6 +31,7 @@ internal sealed class VolumeKind : ComponentKind
     public VolumeKind(RenderManager graphics, ResourceManager resources, int volume)
         : base(Keys[volume], 43 + volume)
     {
+        SetChoices("shape", new string[] { "box", "ball" });
         _graphics = graphics;
         _resources = resources;
         _volume = volume;

@@ -68,6 +68,16 @@ public sealed class EditorView : IDisposable
     private bool _cut = true;
     private bool _playing;
     private long _lastFrame;
+    private string _previewId = string.Empty;
+    private RenderView? _preview;
+    private GpuBuffer? _previewReadback;
+    private int _previewPitch;
+    private bool _previewDrawn;
+
+    /// <summary>The camera preview's width as a share of the picture's, its least width and its distance from the corner, as the old editor's.</summary>
+    private const int PreviewShare = 4;
+    private const int PreviewMinimumWidth = 64;
+    private const int PreviewMargin = 12;
 
     /// <summary>How many frames' copies into the shared texture may be on the GPU at once.</summary>
     private const int SharedFramesInFlight = 3;
@@ -239,11 +249,22 @@ public sealed class EditorView : IDisposable
 
         bool shown = _view.Enabled;
         _view.Enabled = false;
+        bool previewShown = false;
+        if (_preview is not null)
+        {
+            previewShown = _preview.Enabled;
+            _preview.Enabled = false;
+        }
+
         view.Enabled = true;
         Game.Engine.Time.Advance(step);
         Game.RunFrame();
         view.Enabled = false;
         _view.Enabled = shown;
+        if (_preview is not null)
+        {
+            _preview.Enabled = previewShown;
+        }
         return true;
     }
 
@@ -273,6 +294,7 @@ public sealed class EditorView : IDisposable
         GraphicsDevice device = graphics.MainView.Renderer.Device;
         device.WaitIdle();
         graphics.DestroyView(_view);
+        DestroyPreview(graphics);
         _readback.Dispose();
         if (_shared is not null)
         {
@@ -307,6 +329,12 @@ public sealed class EditorView : IDisposable
         graphics.ResizeMainView(_width, _height);
         graphics.MainView.Enabled = true;
         _view.Enabled = false;
+        if (_preview is not null)
+        {
+            _preview.Enabled = false;
+        }
+
+        _previewDrawn = false;
         SetScreen();
         Game.Play();
         _lastFrame = Stopwatch.GetTimestamp();
@@ -362,9 +390,25 @@ public sealed class EditorView : IDisposable
         commands.Begin();
         commands.Barrier(target, ResourceState.CopySource);
         commands.CopyTextureToBuffer(target, _readback, 0, 0);
+        GpuBuffer? previewReadback = null;
+        if (_previewDrawn)
+        {
+            GpuTexture previewTarget = _preview!.Target!;
+            previewReadback = GetPreviewReadback(device, previewTarget);
+            commands.Barrier(previewTarget, ResourceState.CopySource);
+            commands.CopyTextureToBuffer(previewTarget, previewReadback, 0, 0);
+        }
+
         commands.End();
         device.Submit(commands);
         device.WaitIdle();
+        if (previewReadback is not null)
+        {
+            ReadAll(pixels, rowPitch, rowBytes);
+            ReadPreview(pixels, rowPitch, previewReadback);
+            return true;
+        }
+
         if (rowPitch == rowBytes && _pitch == rowBytes)
         {
             Span<byte> all = pixels.Slice(0, rowBytes * _height);
@@ -380,6 +424,134 @@ public sealed class EditorView : IDisposable
         }
 
         return true;
+    }
+
+    private void ReadAll(Span<byte> pixels, int rowPitch, int rowBytes)
+    {
+        for (int y = 0; y < _height; y++)
+        {
+            Span<byte> row = pixels.Slice(y * rowPitch, rowBytes);
+            long offset = (long)y * _pitch;
+            _readback.Read(row, offset);
+        }
+    }
+
+    /// <summary>Lays the preview's rows read back over the picture's bottom right corner.</summary>
+    private void ReadPreview(Span<byte> pixels, int rowPitch, GpuBuffer previewReadback)
+    {
+        TextureDescription description = _preview!.Target!.Description;
+        int x;
+        int y;
+        GetPreviewCorner(description.Width, description.Height, out x, out y);
+        int rowBytes = description.Width * 4;
+        for (int row = 0; row < description.Height; row++)
+        {
+            Span<byte> shown = pixels.Slice(((y + row) * rowPitch) + (x * 4), rowBytes);
+            long offset = (long)row * _previewPitch;
+            previewReadback.Read(shown, offset);
+        }
+    }
+
+    private GpuBuffer GetPreviewReadback(GraphicsDevice device, GpuTexture previewTarget)
+    {
+        if (_previewReadback is not null)
+        {
+            return _previewReadback;
+        }
+
+        TextureDescription texture = previewTarget.Description;
+        _previewPitch = texture.Format.GetCopyRowPitch(texture.Width);
+        BufferDescription description = new BufferDescription((long)_previewPitch * texture.Height, BufferUsage.CopyDestination, MemoryLocation.Readback);
+        _previewReadback = device.CreateBuffer(in description);
+        return _previewReadback;
+    }
+
+    private void GetPreviewCorner(int previewWidth, int previewHeight, out int x, out int y)
+    {
+        x = _width - previewWidth - PreviewMargin;
+        y = _height - previewHeight - PreviewMargin;
+    }
+
+    /// <summary>
+    /// Shows the camera entity's view live in the picture's bottom right corner, a quarter of its width, while editing, as the old
+    /// editor did for a selected camera; empty, or an entity with no camera, shows none.
+    /// </summary>
+    public void SetPreview(string id)
+    {
+        _previewId = id;
+    }
+
+    /// <summary>Directs the preview's view through the camera to preview this frame, making it at its size first; none disables it.</summary>
+    private void PreparePreview()
+    {
+        _previewDrawn = false;
+        DirectionManager? direction = Game.Direction;
+        Entity camera = Entity.None;
+        if (_previewId.Length > 0 && direction is not null)
+        {
+            camera = FindPlaced(_previewId);
+            if (!camera.IsNone && !direction.Cameras.Has(camera))
+            {
+                camera = Entity.None;
+            }
+        }
+
+        int width = _width / PreviewShare;
+        int height = (int)((long)width * _height / _width);
+        if (camera.IsNone || width < PreviewMinimumWidth || height < 1)
+        {
+            if (_preview is not null)
+            {
+                _preview.Enabled = false;
+                if (direction is not null)
+                {
+                    direction.Show(_preview, Entity.None);
+                }
+            }
+
+            return;
+        }
+
+        if (_preview is null)
+        {
+            RenderViewDescription description = new RenderViewDescription(width, height, RenderLayers.World);
+            description.OffScreen = true;
+            RenderManager graphics = Graphics;
+            _preview = graphics.CreateView(in description);
+            Renderer main = graphics.MainView.Renderer;
+            _preview.Renderer.RayReconstruction = main.RayReconstruction;
+            _preview.Renderer.Upscaling = main.Upscaling;
+            _preview.Renderer.GpuLightClusters = main.GpuLightClusters;
+            ApplySwitches(_preview.Renderer);
+        }
+
+        _preview.Enabled = true;
+        _preview.Mood = direction!.Mood.Current;
+        direction.Show(_preview, camera);
+        _previewDrawn = true;
+    }
+
+    private void DestroyPreview(RenderManager graphics)
+    {
+        if (_preview is not null)
+        {
+            DirectionManager? direction = Game.Direction;
+            if (direction is not null)
+            {
+                direction.Show(_preview, Entity.None);
+            }
+
+            graphics.DestroyView(_preview);
+            _preview = null;
+        }
+
+        if (_previewReadback is not null)
+        {
+            _previewReadback.Dispose();
+            _previewReadback = null;
+        }
+
+        _previewDrawn = false;
     }
 
     /// <summary>Runs a frame, as <see cref="Render(EditorCamera, Span{byte})"/> does, and gives the texture it drew; false once the game asked to end.</summary>
@@ -415,6 +587,7 @@ public sealed class EditorView : IDisposable
                 _view.Mood = direction.Mood.Current;
             }
 
+            PreparePreview();
             Game.Engine.Time.Advance(_step);
             Game.RunFrame();
             target = _view.Target!;
@@ -474,6 +647,17 @@ public sealed class EditorView : IDisposable
         commands.Barrier(target, ResourceState.CopySource);
         commands.Barrier(shown, ResourceState.CopyDestination);
         commands.CopyTexture(target, shown);
+        if (_previewDrawn)
+        {
+            GpuTexture previewTarget = _preview!.Target!;
+            TextureDescription previewDescription = previewTarget.Description;
+            int x;
+            int y;
+            GetPreviewCorner(previewDescription.Width, previewDescription.Height, out x, out y);
+            commands.Barrier(previewTarget, ResourceState.CopySource);
+            commands.CopyTexture(previewTarget, shown, x, y);
+        }
+
         commands.Barrier(shown, ResourceState.CopySource);
         commands.End();
         device.Submit(commands);
@@ -798,6 +982,11 @@ public sealed class EditorView : IDisposable
         RenderView view = _view;
         view.Renderer.Device.WaitIdle();
         _readback.Dispose();
+        if (_previewReadback is not null)
+        {
+            _previewReadback.Dispose();
+        }
+
         if (_shared is not null)
         {
             _shared.Dispose();

@@ -23,6 +23,13 @@ public sealed class FlowNodeRoot : IJsonRoot
         return _node;
     }
 
+    /// <summary>Flow nodes name no choices yet.</summary>
+    public bool TryGetChoices(string key, out string[] words)
+    {
+        words = Array.Empty<string>();
+        return false;
+    }
+
     public void Write(JsonNode? value)
     {
         JsonObject? written = value as JsonObject;

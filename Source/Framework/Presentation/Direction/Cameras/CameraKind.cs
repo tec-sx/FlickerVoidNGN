@@ -22,6 +22,7 @@ internal sealed class CameraKind : ComponentKind
     public CameraKind(CameraTable cameras)
         : base(Key, 60)
     {
+        SetChoices("projection", new string[] { "perspective", "orthographic" });
         _cameras = cameras;
     }
 

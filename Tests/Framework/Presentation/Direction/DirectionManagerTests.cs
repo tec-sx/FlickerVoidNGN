@@ -36,6 +36,18 @@ public sealed class DirectionManagerTests : IDisposable
     }
 
     [Fact]
+    public void KindsNameTheWordsTheirTextFieldsTakeSoTheEditorOffersThem()
+    {
+        Game game = _builder.Build();
+        ComponentKind camera = game.Components.Find("camera")!;
+        string[] words;
+
+        camera.TryGetChoices("projection", out words).Should().BeTrue();
+        words.Should().Equal("perspective", "orthographic");
+        camera.TryGetChoices("lens", out words).Should().BeFalse();
+    }
+
+    [Fact]
     public void AGameWithoutPresentationHasNoDirectionAndReadsItsKindsAndEffectsQuietly()
     {
         _builder.WithScene(Yard).WithoutPresentation().Build();

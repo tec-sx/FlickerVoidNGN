@@ -26,6 +26,8 @@ internal sealed class RigidBodyKind : ComponentKind
     public RigidBodyKind(PhysicsManager physics, PhysicsScenes scenes)
         : base(Key, 10)
     {
+        SetChoices("kind", KindNames);
+        SetChoices("layer", LayerNames);
         _physics = physics;
         _scenes = scenes;
     }

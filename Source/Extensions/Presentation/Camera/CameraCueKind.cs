@@ -26,6 +26,7 @@ internal sealed class CameraCueKind : ComponentKind
     public CameraCueKind(CameraDirector? director, RuleTypes rules)
         : base(Key, 61)
     {
+        SetChoices("on", new string[] { "enter", "exit", "both" });
         _director = director;
         _rules = rules;
         _rows = new Row[_map.Capacity];

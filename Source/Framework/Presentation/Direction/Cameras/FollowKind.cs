@@ -20,6 +20,7 @@ internal sealed class FollowKind : ComponentKind
     public FollowKind(FollowTable follows, EntityNames names)
         : base(Key, 61)
     {
+        SetChoices("look", new string[] { "none", "target", "withTarget" });
         _follows = follows;
         _names = names;
     }

@@ -106,6 +106,24 @@ public sealed class EditorViewTests : IDisposable
     }
 
     [Fact]
+    public void ShowsTheSelectedCamerasViewInTheCornerWhileEditing()
+    {
+        EditorView view = _builder.Build();
+        string camera = "{ \"id\": \"0000000000000003\", \"name\": \"Shot\", \"transform\": { \"position\": [0, 0, 10] }, \"camera\": { \"fieldOfView\": 40 } }";
+        _builder.Show(EditorViewTestsBuilder.BoxAt(0, 0, 0) + ", " + camera);
+        view.Resize(320, 240);
+        int x = 320 - 80 - 12 + 40;
+        int y = 240 - 60 - 12 + 30;
+        uint background = _builder.At(_builder.Render(), x, y);
+
+        view.SetPreview("0000000000000003");
+        _builder.Render();
+        uint previewed = _builder.At(_builder.Render(), x, y);
+
+        previewed.Should().NotBe(background, "the camera looks at the box, which fills the preview's middle");
+    }
+
+    [Fact]
     public void MakesThePictureAnewAtANewSize()
     {
         EditorView view = _builder.Build();

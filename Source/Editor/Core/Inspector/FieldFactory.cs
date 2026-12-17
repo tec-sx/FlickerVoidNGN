@@ -123,6 +123,12 @@ public static class FieldFactory
             return new ObjectFieldViewModel(json, files);
         }
 
+        string[] words;
+        if (json.TryGetChoices(out words))
+        {
+            return new ChoiceFieldViewModel(json, words);
+        }
+
         if (type == typeof(JsonArray))
         {
             return new JsonListFieldViewModel(json, files);

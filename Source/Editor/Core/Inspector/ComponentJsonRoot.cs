@@ -29,4 +29,17 @@ public sealed class ComponentJsonRoot : IJsonRoot
     {
         _scene.SetComponent(_entity, _kind, value);
     }
+
+    /// <summary>The words the game's kind names for the field (<see cref="Straylight.Framework.Entities.ComponentKind.SetChoices"/>).</summary>
+    public bool TryGetChoices(string key, out string[] words)
+    {
+        Straylight.Framework.Entities.ComponentKind? kind = _scene.View.Game.Components.Find(_kind);
+        if (kind is null)
+        {
+            words = Array.Empty<string>();
+            return false;
+        }
+
+        return kind.TryGetChoices(key, out words);
+    }
 }

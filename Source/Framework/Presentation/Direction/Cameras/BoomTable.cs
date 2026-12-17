@@ -198,6 +198,17 @@ public sealed class BoomTable
         return _changed[row];
     }
 
+    /// <summary>Once a frame while the game is edited: every boom on its turn and length at once, with no easing, its entity placed.</summary>
+    internal void Place()
+    {
+        for (int row = 0; row < _placed.Length; row++)
+        {
+            _placed[row] = false;
+        }
+
+        Update(0);
+    }
+
     /// <summary>Once a frame while the game runs, by its seconds: pivots, turns and arms eased, balls cast, entities placed.</summary>
     internal void Update(float seconds)
     {

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text.Json;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
@@ -23,10 +24,32 @@ public abstract class ComponentKind
     /// </summary>
     public bool ActivatesWhileEditing;
 
+    private readonly Dictionary<string, string[]> _choices = new Dictionary<string, string[]>(StringComparer.Ordinal);
+
     protected ComponentKind(string name, int order)
     {
         Name = name;
         Order = order;
+    }
+
+    /// <summary>Names the words a text field of the kind's rows takes, by the field's key, the default first; tools offer them.</summary>
+    public void SetChoices(string key, string[] words)
+    {
+        _choices[key] = words;
+    }
+
+    /// <summary>The words the text field with the key takes, as <see cref="SetChoices"/> named them; false for a free text.</summary>
+    public bool TryGetChoices(string key, out string[] words)
+    {
+        string[]? found;
+        if (_choices.TryGetValue(key, out found))
+        {
+            words = found;
+            return true;
+        }
+
+        words = Array.Empty<string>();
+        return false;
     }
 
     /// <summary>Whether saves keep this kind's rows; a kind whose rows never change while playing leaves it off.</summary>

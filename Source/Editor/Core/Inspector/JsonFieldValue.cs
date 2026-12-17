@@ -53,6 +53,18 @@ public sealed class JsonFieldValue : IEditableValue
 
     public string Key { get; }
 
+    /// <summary>The words a text value takes, where its root names them; false for a free text or another type.</summary>
+    public bool TryGetChoices(out string[] words)
+    {
+        if (Type != typeof(string))
+        {
+            words = Array.Empty<string>();
+            return false;
+        }
+
+        return _root.TryGetChoices(Key, out words);
+    }
+
     public string Label { get; }
 
     public Type Type { get; }

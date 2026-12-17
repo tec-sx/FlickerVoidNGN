@@ -243,7 +243,7 @@ public sealed class DirectionManager : IDisposable
 
     /// <summary>
     /// Once a frame after the transforms: while the game runs, the sequences and then the followers, riders and booms by its seconds;
-    /// always, every camera's shown pose, shaken and punched by the same seconds (held while paused or edited).
+    /// while edited, the booms placed at once (the editor shows where their cameras look from); always, every camera's shown pose, shaken and punched by the same seconds (held while paused or edited).
     /// </summary>
     public void Update(float seconds, bool simulating)
     {
@@ -253,6 +253,10 @@ public sealed class DirectionManager : IDisposable
             Follows.Update(seconds);
             CameraRails.Update(seconds);
             Booms.Update(seconds);
+        }
+        else
+        {
+            Booms.Place();
         }
 
         Cameras.Update(seconds);

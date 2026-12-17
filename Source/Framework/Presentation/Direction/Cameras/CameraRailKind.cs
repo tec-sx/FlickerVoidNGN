@@ -24,6 +24,8 @@ internal sealed class CameraRailKind : ComponentKind
     public CameraRailKind(CameraRailTable riders, RailTable rails, EntityNames names)
         : base(Key, 63)
     {
+        SetChoices("drive", new string[] { "target", "distance" });
+        SetChoices("look", new string[] { "target", "along", "none" });
         _riders = riders;
         _rails = rails;
         _names = names;

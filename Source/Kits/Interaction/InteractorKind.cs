@@ -24,6 +24,7 @@ public sealed class InteractorKind : ComponentKind
     public InteractorKind(DefinitionLibrary definitions, TagRegistry tags, TagTable carried)
         : base(Key, 71)
     {
+        SetChoices("focus", new string[] { "nearest", "pointer", "script" });
         _definitions = definitions;
         _tags = tags;
         _carried = carried;

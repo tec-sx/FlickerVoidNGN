@@ -39,7 +39,7 @@ public sealed partial class ViewportViewModel
         {
             if (world.IsAlive(entity))
             {
-                Transform shown = world.GetWorldTransform(entity);
+                Transform shown = GetShownTransform(world, entity);
                 DrawSelection(overlay, world, entity, shown);
             }
         }
@@ -49,8 +49,44 @@ public sealed partial class ViewportViewModel
             return;
         }
 
-        Transform transform = world.GetWorldTransform(selected);
+        Transform transform = GetShownTransform(world, selected);
         Gizmo.Draw(overlay, Camera, transform, viewportHeight);
+    }
+
+    /// <summary>The selected camera, shown live in the viewport's corner while editing, as the old editor did; empty for none.</summary>
+    public string GetPreviewId()
+    {
+        if (IsGameView || IsPlaying || Creator is not null || Selection.Selected is not { } selected)
+        {
+            return string.Empty;
+        }
+
+        EditorScene world = Scene;
+        if (!world.IsAlive(selected) || !world.HasComponent(selected, "camera"))
+        {
+            return string.Empty;
+        }
+
+        return selected.Id;
+    }
+
+    /// <summary>
+    /// Where the entity is shown: its place in the scene, or, for a camera a boom, a follow or a rail places, where the game put
+    /// it, so its view, its preview and the gizmo's local axes are the camera's own.
+    /// </summary>
+    private static Transform GetShownTransform(EditorScene world, Entity entity)
+    {
+        Transform transform = world.GetWorldTransform(entity);
+        bool placed = world.HasComponent(entity, "boom") || world.HasComponent(entity, "follow") || world.HasComponent(entity, "cameraRail");
+        Vector3 position;
+        Quaternion rotation;
+        if (placed && world.View.TryGetWorld(entity.Id, out position, out rotation))
+        {
+            transform.Position = position;
+            transform.Rotation = rotation;
+        }
+
+        return transform;
     }
 
     /// <summary>A mesh's box, a point light's reach as three circles, a spot light's cone, a camera's view, or a volume's box.</summary>
