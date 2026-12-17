@@ -56,6 +56,8 @@ public sealed partial class ViewportViewModel
         if (ScenePlacement.TryGetArmEnd(world, selected, out end))
         {
             CameraGizmo.Draw(overlay, Camera, end, viewportHeight);
+            Vector3 toOrigin = ScenePlacement.GetTowardOrigin(world, selected, end);
+            ArmHandle.Draw(overlay, Camera, end.Position, toOrigin, viewportHeight);
         }
     }
 

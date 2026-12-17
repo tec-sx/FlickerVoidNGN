@@ -18,7 +18,7 @@ namespace Straylight.Editor.Core.Viewports;
 /// there, icons first; dragging the gizmo moves the whole selection with it, as one undo step. The game view hides gizmos and icons,
 /// so it selects meshes only.
 /// </summary>
-public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformGizmo gizmo, TransformGizmo cameraGizmo, EditorIcons icons)
+public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformGizmo gizmo, TransformGizmo cameraGizmo, ArmLengthHandle armHandle, EditorIcons icons)
     : IViewportMode
 {
     /// <summary>The boom's arm turn when the camera's own gizmo began to turn it: the camera's turn is the drag's after it.</summary>
@@ -49,7 +49,19 @@ public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformG
         if (Selection.Selected is { } selected && world.IsAlive(selected))
         {
             Transform end;
-            if (ScenePlacement.TryGetArmEnd(world, selected, out end) && cameraGizmo.BeginDrag(camera, end, pixel, width, height))
+            bool armed = ScenePlacement.TryGetArmEnd(world, selected, out end);
+            if (armed)
+            {
+                Vector3 toOrigin = ScenePlacement.GetTowardOrigin(world, selected, end);
+                float length = ScenePlacement.GetArmLength(world, selected);
+                if (armHandle.BeginDrag(camera, end.Position, toOrigin, length, pixel, width, height))
+                {
+                    scene.History.BeginGroup("Change arm length of " + selected.Name);
+                    return;
+                }
+            }
+
+            if (armed && cameraGizmo.BeginDrag(camera, end, pixel, width, height))
             {
                 Quaternion own = ScenePlacement.GetCameraRotation(world, selected);
                 Quaternion undone = Quaternion.Inverse(own);
@@ -95,6 +107,7 @@ public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformG
     {
         gizmo.Leave();
         cameraGizmo.Leave();
+        armHandle.Leave();
     }
 
     /// <summary>Drags the gizmo, or finds the handle under the mouse.</summary>
@@ -103,6 +116,13 @@ public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformG
         EditorScene world = scene;
         if (Selection.Selected is not { } selected || !world.IsAlive(selected))
         {
+            return;
+        }
+
+        if (armHandle.IsDragging)
+        {
+            float length = armHandle.Drag(camera, pixel, width, height);
+            ScenePlacement.SetArmLength(world, selected, length);
             return;
         }
 
@@ -132,6 +152,14 @@ public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformG
         Transform end;
         if (ScenePlacement.TryGetArmEnd(world, selected, out end))
         {
+            Vector3 toOrigin = ScenePlacement.GetTowardOrigin(world, selected, end);
+            if (armHandle.Hover(camera, end.Position, toOrigin, pixel, width, height))
+            {
+                cameraGizmo.Leave();
+                gizmo.Leave();
+                return;
+            }
+
             GizmoAxis turning = cameraGizmo.Hover(camera, end, pixel, width, height);
             if (turning != GizmoAxis.None)
             {
@@ -150,13 +178,14 @@ public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformG
 
     public void PointerReleased()
     {
-        if (gizmo.IsDragging || cameraGizmo.IsDragging)
+        if (gizmo.IsDragging || cameraGizmo.IsDragging || armHandle.IsDragging)
         {
             scene.History.EndGroup();
         }
 
         gizmo.EndDrag();
         cameraGizmo.EndDrag();
+        armHandle.EndDrag();
     }
 
     /// <summary>An undo step's name for a verb on entities: the one entity's name, or how many there are.</summary>

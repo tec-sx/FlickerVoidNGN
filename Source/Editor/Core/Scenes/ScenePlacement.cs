@@ -62,6 +62,41 @@ public static class ScenePlacement
         return true;
     }
 
+    public const string LengthKey = "length";
+
+    /// <summary>How long the boom's arm is in the file; the game's default when it names none.</summary>
+    public const float DefaultLength = 4;
+
+    /// <summary>The way from the camera at the arm's end back to the arm's origin, as the game shows it.</summary>
+    public static Vector3 GetTowardOrigin(EditorScene world, Entity entity, in Transform end)
+    {
+        Quaternion own = GetCameraRotation(world, entity);
+        Quaternion undone = Quaternion.Inverse(own);
+        Quaternion arm = end.Rotation * undone;
+        Vector3 along = Vector3.Transform(Vector3.UnitZ, arm);
+        return -along;
+    }
+
+    public static float GetArmLength(EditorScene world, Entity entity)
+    {
+        return world.ReadNumber(entity, BoomKey, LengthKey, DefaultLength);
+    }
+
+    /// <summary>Writes the arm's length into its boom, as one undoable edit.</summary>
+    public static void SetArmLength(EditorScene world, Entity entity, float length)
+    {
+        JsonObject? held = world.GetComponent(entity, BoomKey) as JsonObject;
+        if (held is null)
+        {
+            return;
+        }
+
+        JsonObject boom = (JsonObject)held.DeepClone();
+        double rounded = Round(length);
+        boom[LengthKey] = rounded;
+        world.SetComponent(entity, BoomKey, boom);
+    }
+
     /// <summary>The camera's own turn at its boom's end, as the file holds it.</summary>
     public static Quaternion GetCameraRotation(EditorScene world, Entity entity)
     {

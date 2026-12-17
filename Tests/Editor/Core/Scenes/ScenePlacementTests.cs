@@ -64,4 +64,21 @@ public sealed class ScenePlacementTests : IDisposable
         Vector3 origin = new Vector3(2, 1, 0);
         Vector3.Distance(end.Position, origin).Should().BeApproximately(6, 1e-3f, "the camera sits at the arm's end, never at its origin");
     }
+
+    [Fact]
+    public void TheArmsLengthIsWrittenIntoItsBoomAndTheWayBackPointsAtTheOrigin()
+    {
+        EditorScene scene = _builder.Open(Yard, Camera);
+        Entity camera = scene.FindById("0000000000000002")!;
+
+        ScenePlacement.SetArmLength(scene, camera, 9);
+        scene.ShowChanges();
+
+        ScenePlacement.GetArmLength(scene, camera).Should().Be(9);
+        Transform end;
+        ScenePlacement.TryGetArmEnd(scene, camera, out end).Should().BeTrue();
+        Vector3 toOrigin = ScenePlacement.GetTowardOrigin(scene, camera, end);
+        Vector3 origin = end.Position + (toOrigin * 9);
+        Vector3.Distance(origin, new Vector3(2, 1, 0)).Should().BeLessThan(1e-3f);
+    }
 }
