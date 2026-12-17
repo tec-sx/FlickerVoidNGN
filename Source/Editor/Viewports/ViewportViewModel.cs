@@ -69,6 +69,10 @@ public sealed partial class ViewportViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsGridVisible))]
     public partial bool IsPlaying { get; set; }
 
+    /// <summary>Whether the game played in the viewport holds the mouse and keys; Shift+F1 frees them, a click in the viewport takes them again.</summary>
+    [ObservableProperty]
+    public partial bool IsCaptured { get; set; }
+
 
     public EditorSelection Selection => Scene.Selection;
 
@@ -292,7 +296,32 @@ public sealed partial class ViewportViewModel : ObservableObject
         Scene.ShowChanges();
         Scene.View.Play();
         IsPlaying = true;
-        Status = "Playing " + Scene.ScenePath + ". Shift+Escape or Stop goes back to editing.";
+        IsCaptured = true;
+        Status = "Playing " + Scene.ScenePath + ". Shift+F1 frees the mouse, Shift+Escape or Stop goes back to editing.";
+    }
+
+    /// <summary>Gives the mouse and keys to the game played in the viewport, as a click in it does.</summary>
+    public void Capture()
+    {
+        if (!IsPlaying)
+        {
+            return;
+        }
+
+        IsCaptured = true;
+        Status = "Playing " + Scene.ScenePath + ". Shift+F1 frees the mouse.";
+    }
+
+    /// <summary>Takes the mouse and keys back from the game, which plays on; Shift+F1.</summary>
+    public void Release()
+    {
+        if (!IsCaptured)
+        {
+            return;
+        }
+
+        IsCaptured = false;
+        Status = "Mouse and keys freed. Click in the viewport to give them back to the game.";
     }
 
     /// <summary>Stops the game played in the viewport: the game is made anew and shows the scene as edited.</summary>
@@ -305,6 +334,7 @@ public sealed partial class ViewportViewModel : ObservableObject
         }
 
         IsPlaying = false;
+        IsCaptured = false;
         Scene.Restart();
         Status = "Stopped playing.";
     }
@@ -624,5 +654,6 @@ public sealed partial class ViewportViewModel : ObservableObject
     private void HandleSceneOpened()
     {
         IsPlaying = false;
+        IsCaptured = false;
     }
 }

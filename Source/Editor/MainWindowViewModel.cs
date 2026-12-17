@@ -30,6 +30,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private const string ViewHeading = "Viewport";
 
     private readonly GameCompiler? _compiler;
+    private readonly IGameLauncher _launcher = new ProcessGameLauncher();
     private readonly string? _solution;
     private readonly UnsavedContent _content;
     private readonly string? _codeFolder;
@@ -112,7 +113,35 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// <summary>The editors opened in place, as tabs over the viewport.</summary>
     public DocumentTabs Documents { get; } = new DocumentTabs();
 
-    /// <summary>Plays the game in the viewport from the scene as edited, or stops it; the top bar's Play and F5.</summary>
+    /// <summary>Where Play runs the game; the Play button's menu sets it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPlayInEditor), nameof(IsPlayStandalone), nameof(PlayTip))]
+    public partial PlayModeType PlayMode { get; set; }
+
+    public bool IsPlayInEditor
+    {
+        get { return PlayMode == PlayModeType.InEditor; }
+    }
+
+    public bool IsPlayStandalone
+    {
+        get { return PlayMode == PlayModeType.Standalone; }
+    }
+
+    public string PlayTip
+    {
+        get
+        {
+            if (PlayMode == PlayModeType.Standalone)
+            {
+                return "Play standalone (F5): the game in a window of its own, from the saved scene.";
+            }
+
+            return "Play in editor (F5): the game in the viewport, from the scene as it is now, without saving it.";
+        }
+    }
+
+    /// <summary>Plays the game the chosen way, or stops the one in the viewport; the top bar's Play and F5.</summary>
     [RelayCommand]
     public void Play()
     {
@@ -122,8 +151,63 @@ public sealed partial class MainWindowViewModel : ObservableObject
             return;
         }
 
+        if (PlayMode == PlayModeType.Standalone)
+        {
+            PlayStandaloneNow();
+            return;
+        }
+
         Documents.ShowLevel();
         Viewport.Play();
+    }
+
+    /// <summary>Plays in the viewport from now on, and plays.</summary>
+    [RelayCommand]
+    public void PlayInEditor()
+    {
+        PlayMode = PlayModeType.InEditor;
+        Play();
+    }
+
+    /// <summary>Plays standalone from now on, and plays.</summary>
+    [RelayCommand]
+    public void PlayStandalone()
+    {
+        PlayMode = PlayModeType.Standalone;
+        Play();
+    }
+
+    /// <summary>Starts the built game in its own window on the scene shown, as it was saved.</summary>
+    private void PlayStandaloneNow()
+    {
+        string? scene = Viewport.Scene.ScenePath;
+        string program = Viewport.Scene.Code.Program;
+        List<string> arguments = new List<string>();
+        arguments.Add("--window");
+        arguments.Add("--sound");
+        if (scene is not null)
+        {
+            arguments.Add("--scene");
+            arguments.Add(scene);
+        }
+
+        try
+        {
+            _launcher.Launch(program, arguments);
+        }
+        catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
+        {
+            Viewport.Status = "Can't start " + Path.GetFileName(program) + ": " + exception.Message;
+            return;
+        }
+
+        string status = "Playing " + Path.GetFileNameWithoutExtension(program) + " standalone.";
+        if (Viewport.Scene.IsUnsaved)
+        {
+            status = status + " It plays the saved scene: the unsaved edits are not in it.";
+        }
+
+        Viewport.Status = status;
     }
 
     /// <summary>Builds the project's game again and reloads its code into the scene, keeping the scene's unsaved edits.</summary>

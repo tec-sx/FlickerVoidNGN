@@ -85,6 +85,12 @@ public static class Program
             Console.WriteLine("Stress yard: " + counts.ToString());
         }
 
+        string? scene = ReadText(args, "--scene");
+        if (scene is not null)
+        {
+            defaults.StartScene = scene;
+        }
+
         string? writeTo = ReadText(args, "--write-stress");
         if (writeTo is not null)
         {

@@ -6,6 +6,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Rendering;
@@ -52,6 +53,7 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
     private ICompositionImportedGpuSemaphore? _ready;
     private ICompositionImportedGpuSemaphore? _released;
     private Task _lastUpdate = Task.CompletedTask;
+    private TopLevel? _top;
     private bool _sharing;
     private bool _drawn;
     private bool _running;
@@ -83,12 +85,29 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        TopLevel? top = TopLevel.GetTopLevel(this);
+        if (top is not null)
+        {
+            top.AddHandler(KeyDownEvent, HandleCapturedKeyDown, RoutingStrategies.Tunnel);
+            top.AddHandler(KeyUpEvent, HandleCapturedKeyUp, RoutingStrategies.Tunnel);
+            top.AddHandler(TextInputEvent, HandleCapturedTextInput, RoutingStrategies.Tunnel);
+            _top = top;
+        }
+
         Initialize();
     }
 
     protected override async void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
+        if (_top is not null)
+        {
+            _top.RemoveHandler(KeyDownEvent, HandleCapturedKeyDown);
+            _top.RemoveHandler(KeyUpEvent, HandleCapturedKeyUp);
+            _top.RemoveHandler(TextInputEvent, HandleCapturedTextInput);
+            _top = null;
+        }
+
         _running = false;
         await _lastUpdate;
         await DisposeImportsAsync();
@@ -126,6 +145,13 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         base.OnPointerPressed(e);
         Focus();
         e.Pointer.Capture(this);
+        if (ViewModel is { IsPlaying: true, IsCaptured: false } released)
+        {
+            released.Capture();
+            e.Handled = true;
+            return;
+        }
+
         if (ViewModel is { IsPlaying: true } playing)
         {
             PointerPoint pressedPoint = e.GetCurrentPoint(this);
@@ -168,7 +194,11 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         base.OnPointerReleased(e);
         if (ViewModel is { IsPlaying: true } playing)
         {
-            playing.Feed(InputEvent.ButtonUp(GameKeys.ToButton(e.InitialPressMouseButton)));
+            if (playing.IsCaptured)
+            {
+                playing.Feed(InputEvent.ButtonUp(GameKeys.ToButton(e.InitialPressMouseButton)));
+            }
+
             e.Pointer.Capture(null);
             e.Handled = true;
             return;
@@ -208,8 +238,12 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         base.OnPointerMoved(e);
         if (ViewModel is { IsPlaying: true } playing)
         {
-            Vector2 at = ToPixels(e.GetPosition(this));
-            playing.Feed(InputEvent.MouseMoved(at.X, at.Y));
+            if (playing.IsCaptured)
+            {
+                Vector2 at = ToPixels(e.GetPosition(this));
+                playing.Feed(InputEvent.MouseMoved(at.X, at.Y));
+            }
+
             return;
         }
 
@@ -239,7 +273,11 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         base.OnPointerWheelChanged(e);
         if (ViewModel is { IsPlaying: true } playing)
         {
-            playing.Feed(InputEvent.Scrolled((float)e.Delta.Y));
+            if (playing.IsCaptured)
+            {
+                playing.Feed(InputEvent.Scrolled((float)e.Delta.Y));
+            }
+
             e.Handled = true;
             return;
         }
@@ -252,9 +290,8 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (ViewModel is { IsPlaying: true } playing && !IsStopKey(e))
+        if (ViewModel is { IsPlaying: true } && !IsStopKey(e))
         {
-            playing.Feed(InputEvent.KeyDown(GameKeys.ToKey(e.PhysicalKey)));
             e.Handled = true;
             return;
         }
@@ -273,9 +310,8 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
     protected override void OnKeyUp(KeyEventArgs e)
     {
         base.OnKeyUp(e);
-        if (ViewModel is { IsPlaying: true } playing)
+        if (ViewModel is { IsPlaying: true })
         {
-            playing.Feed(InputEvent.KeyUp(GameKeys.ToKey(e.PhysicalKey)));
             e.Handled = true;
             return;
         }
@@ -296,24 +332,68 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         _alt = false;
     }
 
-    protected override void OnTextInput(TextInputEventArgs e)
+    /// <summary>
+    /// While a game played here holds the mouse and keys, every key goes to it before the window's own handling, Tab and the
+    /// window's shortcuts too, wherever the focus is; Shift+F1 frees them and Shift+Escape stops the game.
+    /// </summary>
+    private void HandleCapturedKeyDown(object? sender, KeyEventArgs e)
     {
-        base.OnTextInput(e);
-        if (ViewModel is { IsPlaying: true } playing && e.Text is { } text)
+        ViewportViewModel? viewModel = ViewModel;
+        if (viewModel is null || !viewModel.IsCaptured || IsStopKey(e))
         {
-            for (int index = 0; index < text.Length; index++)
-            {
-                playing.Feed(InputEvent.TextTyped(text[index]));
-            }
-
-            e.Handled = true;
+            return;
         }
+
+        if (IsReleaseKey(e))
+        {
+            viewModel.Release();
+            e.Handled = true;
+            return;
+        }
+
+        viewModel.Feed(InputEvent.KeyDown(GameKeys.ToKey(e.PhysicalKey)));
+        e.Handled = true;
+    }
+
+    private void HandleCapturedKeyUp(object? sender, KeyEventArgs e)
+    {
+        ViewportViewModel? viewModel = ViewModel;
+        if (viewModel is null || !viewModel.IsCaptured)
+        {
+            return;
+        }
+
+        viewModel.Feed(InputEvent.KeyUp(GameKeys.ToKey(e.PhysicalKey)));
+        e.Handled = true;
+    }
+
+    private void HandleCapturedTextInput(object? sender, TextInputEventArgs e)
+    {
+        ViewportViewModel? viewModel = ViewModel;
+        if (viewModel is null || !viewModel.IsCaptured || e.Text is null)
+        {
+            return;
+        }
+
+        string text = e.Text;
+        for (int index = 0; index < text.Length; index++)
+        {
+            viewModel.Feed(InputEvent.TextTyped(text[index]));
+        }
+
+        e.Handled = true;
     }
 
     /// <summary>Shift+Escape stops a game played in the viewport; every other key goes to the game.</summary>
     private static bool IsStopKey(KeyEventArgs e)
     {
         return e.Key == Key.Escape && e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+    }
+
+    /// <summary>Shift+F1 frees the mouse and keys from the game played in the viewport, as in Unreal; a click in the viewport takes them again.</summary>
+    private static bool IsReleaseKey(KeyEventArgs e)
+    {
+        return e.Key == Key.F1 && e.KeyModifiers.HasFlag(KeyModifiers.Shift);
     }
 
     private static MouseButton ToButton(PointerUpdateKind kind)

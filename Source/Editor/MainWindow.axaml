@@ -134,19 +134,32 @@
               <TextBlock Text="Compile" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
-          <Button Classes="primary" Command="{Binding PlayCommand}" Margin="2,0" IsVisible="{Binding !Viewport.IsPlaying}"
-                  ToolTip.Tip="Play (F5): plays the game in the viewport from the scene as it is now, without saving it.">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <PathIcon Classes="solid" Data="{x:Static shell:LucideIcons.Play}" />
-              <TextBlock Text="Play" VerticalAlignment="Center" />
+          <!-- Play as one pill: the button plays the chosen way, the dots open the choice (owner's sketch, 2026-12-17). -->
+          <Border Classes="playPill" Margin="2,0" IsVisible="{Binding !Viewport.IsPlaying}">
+            <StackPanel Orientation="Horizontal">
+              <Button Classes="primary playMain" Command="{Binding PlayCommand}" Focusable="False" ToolTip.Tip="{Binding PlayTip}">
+                <PathIcon Classes="solid" Data="{x:Static shell:LucideIcons.Play}" />
+              </Button>
+              <Button Classes="primary playMore" Focusable="False" ToolTip.Tip="Play options">
+                <PathIcon Data="{x:Static shell:LucideIcons.More}" RenderTransform="rotate(90deg)" />
+                <Button.Flyout>
+                  <MenuFlyout Placement="BottomEdgeAlignedRight">
+                    <MenuItem Header="In editor" Command="{Binding PlayInEditorCommand}" ToggleType="Radio" IsChecked="{Binding IsPlayInEditor, Mode=OneWay}"
+                              ToolTip.Tip="Plays the game in the viewport, from the scene as it is now. Shift+F1 frees the mouse, a click takes it again.">
+                      <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.GameView}" /></MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem Header="Standalone" Command="{Binding PlayStandaloneCommand}" ToggleType="Radio" IsChecked="{Binding IsPlayStandalone, Mode=OneWay}"
+                              ToolTip.Tip="Plays the built game in a window of its own, from the saved scene.">
+                      <MenuItem.Icon><PathIcon Data="{x:Static shell:LucideIcons.OpenExternal}" /></MenuItem.Icon>
+                    </MenuItem>
+                  </MenuFlyout>
+                </Button.Flyout>
+              </Button>
             </StackPanel>
-          </Button>
-          <Button Classes="primary" Command="{Binding PlayCommand}" Margin="2,0" IsVisible="{Binding Viewport.IsPlaying}"
-                  ToolTip.Tip="Stop (Shift+Escape): back to editing the scene as it was before Play.">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <PathIcon Classes="solid" Data="{x:Static shell:LucideIcons.Stop}" />
-              <TextBlock Text="Stop" VerticalAlignment="Center" />
-            </StackPanel>
+          </Border>
+          <Button Classes="primary" Command="{Binding PlayCommand}" Margin="2,0" IsVisible="{Binding Viewport.IsPlaying}" Focusable="False"
+                  CornerRadius="12" Padding="14,0" ToolTip.Tip="Stop (Shift+Escape): back to editing the scene as it was before Play.">
+            <PathIcon Classes="solid" Data="{x:Static shell:LucideIcons.Stop}" />
           </Button>
           <Button Classes="icon" Click="HandleProjectSettingsClick" Margin="2,0,6,0"
                   ToolTip.Tip="Project Settings: the graphics settings, kept in the project's Content/Settings.fvsettings.">

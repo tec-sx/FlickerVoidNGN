@@ -19,7 +19,7 @@
 - The old gizmo, grid, icons and overlay passes, on the Engine's `GraphicsDevice` and `ResourceManager`; their shaders and icons build to `Content/Editor`. The gizmo keeps its plane handles; W, E, R, Q and the overlay buttons choose the mode.
 - Camera: Alt and the left button orbit, Alt and the middle pan, Alt and the right or the wheel zoom; F frames.
 - A click picks the nearest of the physics hit and the mesh boxes the ray meets, else the entity whose place is seen nearest within 24 pixels, such as a light (`EditorView.Pick`); icons are hit first.
-- Play (the top bar's button, Ctrl+P): the game plays from the scene as shown, by the real clock, through its own main view at the viewport's size, with the viewport's input; Stop (the button or Shift+Escape) makes the game anew from the scene, so nothing the play changed stays. Edits are not shown while playing.
+- Play (the top bar's button, Ctrl+P): the game plays from the scene as shown, by the real clock, through its own main view at the viewport's size, with the viewport's input; Stop (the button or Shift+Escape) makes the game anew from the scene, so nothing the play changed stays. Edits are not shown while playing. While playing, the game holds the mouse and keys (Tab and the window's shortcuts too, by a tunnel handler on the window); Shift+F1 frees them and a click in the viewport gives them back, as in Unreal. The Play pill's dots choose In editor or Standalone: Standalone starts the built game (`dotnet <game>.dll --window --sound --scene <scene>`) in its own window on the saved scene.
 
 ## Day dock
 
