@@ -143,6 +143,28 @@
         </Button>
       </StackPanel>
     </DataTemplate>
+    <DataTemplate DataType="inspector:JsonListFieldViewModel">
+      <StackPanel Spacing="1">
+        <ItemsControl ItemsSource="{Binding Items}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="inspector:FieldViewModel">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource FieldRow}" />
+                <Button Grid.Column="1" Classes="icon" ToolTip.Tip="Remove" VerticalAlignment="Top"
+                        IsEnabled="{Binding !IsReadOnly}"
+                        Command="{Binding $parent[ItemsControl].((inspector:JsonListFieldViewModel)DataContext).RemoveCommand}"
+                        CommandParameter="{Binding}">
+                  <PathIcon Data="{x:Static shell:LucideIcons.Remove}" />
+                </Button>
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button Classes="icon" ToolTip.Tip="Add" Command="{Binding AddCommand}" IsEnabled="{Binding !IsReadOnly}" HorizontalAlignment="Left">
+          <PathIcon Data="{x:Static shell:LucideIcons.Add}" />
+        </Button>
+      </StackPanel>
+    </DataTemplate>
     <DataTemplate DataType="inspector:EnumFieldViewModel">
       <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding Value}" IsEnabled="{Binding !IsReadOnly}"
                 HorizontalAlignment="Stretch" />

@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 
 using BCnEncoder.Shared;
+using MemoryPropertyFlags = Silk.NET.Vulkan.MemoryPropertyFlags;
 
 using Straylight.Engine.Managers.Graphics.Buffers;
 using Straylight.Engine.Managers.Graphics.Commands;
@@ -86,6 +87,20 @@ public sealed class GraphicsDeviceTests : IDisposable
         byte[] read = new byte[data.Length];
         readback.Read(read);
         read.Should().Equal(data);
+    }
+
+    [Fact]
+    public void ReadbackBuffersTakeCachedMemoryWhereTheDeviceHasIt()
+    {
+        using GraphicsDevice device = CreateDevice();
+        MemoryPropertyFlags cached = MemoryPropertyFlags.HostVisibleBit | MemoryPropertyFlags.HostCoherentBit | MemoryPropertyFlags.HostCachedBit;
+        BufferDescription description = new BufferDescription(4096, BufferUsage.CopyDestination, MemoryLocation.Readback);
+        using GpuBuffer readback = device.CreateBuffer(description);
+
+        bool offered = device.HasMemoryType(cached);
+        bool taken = (readback.MemoryFlags & MemoryPropertyFlags.HostCachedBit) != 0;
+
+        taken.Should().Be(offered, "the CPU reads a readback buffer, and uncached memory reads it many times slower");
     }
 
     [Fact]

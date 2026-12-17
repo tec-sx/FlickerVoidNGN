@@ -325,6 +325,63 @@ public sealed class FlowGraphViewModelTests
         canvas.SelectedFields[0].Should().BeOfType<ObjectFieldViewModel>();
     }
 
+    private const string Effects = """
+        {
+          "nodes": [
+            { "id": "start", "type": "start" },
+            { "id": "ring", "type": "applyEffects", "effects": [
+              { "type": "setFact", "fact": "Bell.Rung", "value": true },
+              { "type": "shakeCamera", "strength": 0.3, "seconds": 0.8 } ] }
+          ],
+          "links": [ { "from": "start", "to": "ring" } ]
+        }
+        """;
+
+    [Fact]
+    public void ShowsAListOfEffectsAsAFieldPerEffectNamedByItsType()
+    {
+        FlowGraphViewModel canvas = _builder.Build(Effects);
+
+        canvas.Select(canvas.Nodes[1]);
+
+        JsonListFieldViewModel list = canvas.SelectedFields.Single().Should().BeOfType<JsonListFieldViewModel>().Subject;
+        list.Label.Should().Be("Effects");
+        list.Items.Select(item => item.Label).Should().Equal("Set Fact", "Shake Camera");
+        ObjectFieldViewModel shake = list.Items[1].Should().BeOfType<ObjectFieldViewModel>().Subject;
+        shake.Fields.Select(field => field.Label).Should().Equal("Type", "Strength", "Seconds");
+    }
+
+    [Fact]
+    public void EditsAValueInsideAListOfEffects()
+    {
+        FlowGraphViewModel canvas = _builder.Build(Effects);
+        canvas.Select(canvas.Nodes[1]);
+        JsonListFieldViewModel list = (JsonListFieldViewModel)canvas.SelectedFields[0];
+        ObjectFieldViewModel shake = (ObjectFieldViewModel)list.Items[1];
+        NumberFieldViewModel strength = (NumberFieldViewModel)shake.Fields[1];
+
+        strength.Value = 0.5;
+
+        _builder.File["nodes"]![1]!["effects"]![1]!["strength"]!.GetValue<double>().Should().Be(0.5);
+        _builder.File["nodes"]![1]!["effects"]![0]!["fact"]!.GetValue<string>().Should().Be("Bell.Rung");
+        _builder.Edits.Should().Be(1);
+    }
+
+    [Fact]
+    public void AddsAnEffectAsACopyOfTheLastAndRemovesOne()
+    {
+        FlowGraphViewModel canvas = _builder.Build(Effects);
+        canvas.Select(canvas.Nodes[1]);
+        JsonListFieldViewModel list = (JsonListFieldViewModel)canvas.SelectedFields[0];
+
+        list.Add();
+        list.Remove(list.Items[0]);
+
+        JsonArray effects = _builder.File["nodes"]![1]!["effects"]!.AsArray();
+        effects.Select(effect => effect!["type"]!.GetValue<string>()).Should().Equal("shakeCamera", "shakeCamera");
+        list.Items.Should().HaveCount(2);
+    }
+
     [Fact]
     public void EachNodeHasAKindAndAnIconAndOnlyNodesWithValuesHaveABody()
     {

@@ -29,6 +29,9 @@ public sealed unsafe class GpuBuffer : IDisposable
     /// <summary>The state the last recorded barrier left it in.</summary>
     internal ResourceState State;
 
+    /// <summary>The properties of the memory it was given, such as cached for a readback buffer where the device has such memory.</summary>
+    internal readonly MemoryPropertyFlags MemoryFlags;
+
     private readonly GraphicsDevice _device;
     private readonly DeviceMemory _memory;
     private readonly byte* _mapped;
@@ -62,7 +65,15 @@ public sealed unsafe class GpuBuffer : IDisposable
             next = &addressFlags;
         }
 
-        _memory = device.AllocateMemory(requirements, properties, next);
+        MemoryPropertyFlags preferred = 0;
+        if (description.Memory == MemoryLocation.Readback)
+        {
+            preferred = MemoryPropertyFlags.HostCachedBit;
+        }
+
+        MemoryPropertyFlags taken;
+        _memory = device.AllocateMemory(requirements, properties, preferred, next, out taken);
+        MemoryFlags = taken;
         VulkanResult.Check(vk.BindBufferMemory(device.Handle, buffer, _memory, 0));
         if (addressed)
         {

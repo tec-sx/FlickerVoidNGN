@@ -123,6 +123,11 @@ public static class FieldFactory
             return new ObjectFieldViewModel(json, files);
         }
 
+        if (type == typeof(JsonArray))
+        {
+            return new JsonListFieldViewModel(json, files);
+        }
+
         if (type == typeof(string) && files is not null)
         {
             string? text = json.Get() as string;

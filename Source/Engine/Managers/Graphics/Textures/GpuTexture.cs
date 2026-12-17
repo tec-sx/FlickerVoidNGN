@@ -62,7 +62,8 @@ public sealed unsafe class GpuTexture : IDisposable
         _ownsImage = true;
 
         vk.GetImageMemoryRequirements(device.Handle, image, out MemoryRequirements requirements);
-        Memory = device.AllocateMemory(requirements, MemoryPropertyFlags.DeviceLocalBit, null);
+        MemoryPropertyFlags taken;
+        Memory = device.AllocateMemory(requirements, MemoryPropertyFlags.DeviceLocalBit, 0, null, out taken);
         MemorySize = (long)requirements.Size;
         VulkanResult.Check(vk.BindImageMemory(device.Handle, image, Memory, 0));
 

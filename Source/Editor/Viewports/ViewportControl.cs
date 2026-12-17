@@ -41,7 +41,6 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
     private readonly Stopwatch _clock = new();
     private readonly HashSet<ViewportKey> _keys = [];
     private WriteableBitmap? _bitmap;
-    private byte[] _pixels = [];
     private bool _drawn;
     private bool _running;
     private bool _updateQueued;
@@ -535,23 +534,26 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         {
             double scaling = GetScaling();
             _bitmap = new WriteableBitmap(new PixelSize(width, height), new Avalonia.Vector(96 * scaling, 96 * scaling), AvaloniaPixelFormat.Rgba8888, AlphaFormat.Opaque);
-            _pixels = new byte[width * height * 4];
         }
 
-        if (!view.Render(viewModel.Camera, _pixels))
+        // The picture is read back straight into the bitmap's memory, with no copy between.
+        bool rendered;
+        using (ILockedFramebuffer frame = _bitmap.Lock())
+        {
+            int length = frame.RowBytes * height;
+            Span<byte> pixels;
+            unsafe
+            {
+                pixels = new Span<byte>((void*)frame.Address, length);
+            }
+
+            rendered = view.Render(viewModel.Camera, pixels, frame.RowBytes);
+        }
+
+        if (!rendered)
         {
             viewModel.StopPlaying();
             return;
-        }
-
-        using (ILockedFramebuffer frame = _bitmap.Lock())
-        {
-            int rowBytes = width * 4;
-            for (int y = 0; y < height; y++)
-            {
-                IntPtr row = frame.Address + (y * frame.RowBytes);
-                Marshal.Copy(_pixels, y * rowBytes, row, rowBytes);
-            }
         }
 
         _drawn = true;

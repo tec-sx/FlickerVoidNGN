@@ -328,7 +328,14 @@ public sealed class EditorView : IDisposable
     public bool Render(EditorCamera camera, Span<byte> pixels)
     {
         int rowBytes = _width * 4;
-        if (pixels.Length < rowBytes * _height)
+        return Render(camera, pixels, rowBytes);
+    }
+
+    /// <summary>As <see cref="Render(EditorCamera, Span{byte})"/>, with rows <paramref name="rowPitch"/> bytes apart, such as a bitmap's.</summary>
+    public bool Render(EditorCamera camera, Span<byte> pixels, int rowPitch)
+    {
+        int rowBytes = _width * 4;
+        if (rowPitch < rowBytes || pixels.Length < rowPitch * (_height - 1) + rowBytes)
         {
             throw new ArgumentException("The pixels hold less than the picture.", nameof(pixels));
         }
@@ -376,9 +383,16 @@ public sealed class EditorView : IDisposable
         commands.End();
         device.Submit(commands);
         device.WaitIdle();
+        if (rowPitch == rowBytes && _pitch == rowBytes)
+        {
+            Span<byte> all = pixels.Slice(0, rowBytes * _height);
+            _readback.Read(all, 0);
+            return true;
+        }
+
         for (int y = 0; y < _height; y++)
         {
-            Span<byte> row = pixels.Slice(y * rowBytes, rowBytes);
+            Span<byte> row = pixels.Slice(y * rowPitch, rowBytes);
             long offset = (long)y * _pitch;
             _readback.Read(row, offset);
         }

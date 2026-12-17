@@ -72,6 +72,8 @@ public sealed unsafe class GraphicsDevice : IDisposable
     /// <summary>The bits of a timestamp the queue writes; the rest are undefined.</summary>
     internal readonly ulong TimestampMask;
 
+    private const uint NoMemoryType = uint.MaxValue;
+
     private readonly LogCategory _log;
     private readonly ExtDebugUtils? _debugUtils;
     private readonly DebugUtilsMessengerEXT _messenger;
@@ -541,10 +543,24 @@ public sealed unsafe class GraphicsDevice : IDisposable
         VulkanResult.Check(Vk.WaitSemaphores(Handle, &info, ulong.MaxValue));
     }
 
-    /// <summary>Allocates memory with the properties; <paramref name="next"/> chains allocation structures such as device address flags.</summary>
-    internal DeviceMemory AllocateMemory(in MemoryRequirements requirements, MemoryPropertyFlags properties, void* next)
+    /// <summary>
+    /// Allocates memory with the properties, and with the preferred ones too where a memory type has both; <paramref name="next"/>
+    /// chains allocation structures such as device address flags; <paramref name="taken"/> are the properties the memory has.
+    /// </summary>
+    internal DeviceMemory AllocateMemory(in MemoryRequirements requirements, MemoryPropertyFlags properties, MemoryPropertyFlags preferred, void* next, out MemoryPropertyFlags taken)
     {
-        uint typeIndex = FindMemoryType(requirements.MemoryTypeBits, properties);
+        uint typeIndex = FindMemoryType(requirements.MemoryTypeBits, properties | preferred);
+        if (typeIndex == NoMemoryType)
+        {
+            typeIndex = FindMemoryType(requirements.MemoryTypeBits, properties);
+        }
+
+        if (typeIndex == NoMemoryType)
+        {
+            throw new InvalidOperationException("No Vulkan memory type has the properties asked for.");
+        }
+
+        taken = _memoryProperties.MemoryTypes[(int)typeIndex].PropertyFlags;
         MemoryAllocateInfo info = new MemoryAllocateInfo();
         info.SType = StructureType.MemoryAllocateInfo;
         info.PNext = next;
@@ -1074,6 +1090,13 @@ public sealed unsafe class GraphicsDevice : IDisposable
         return properties12;
     }
 
+    /// <summary>Whether any memory type has all the properties.</summary>
+    internal bool HasMemoryType(MemoryPropertyFlags properties)
+    {
+        uint index = FindMemoryType(uint.MaxValue, properties);
+        return index != NoMemoryType;
+    }
+
     private uint FindMemoryType(uint typeBits, MemoryPropertyFlags properties)
     {
         for (uint index = 0; index < _memoryProperties.MemoryTypeCount; index++)
@@ -1086,7 +1109,7 @@ public sealed unsafe class GraphicsDevice : IDisposable
             }
         }
 
-        throw new InvalidOperationException("No Vulkan memory type has the properties asked for.");
+        return NoMemoryType;
     }
 
     private SemaphoreSubmitInfo TimelineInfo(ulong value)

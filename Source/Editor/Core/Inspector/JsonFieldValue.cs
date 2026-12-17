@@ -46,8 +46,8 @@ public sealed class JsonFieldValue : IEditableValue
         }
 
         Key = key;
-        Label = DisplayNames.FromIdentifier(key);
         JsonNode? node = Read();
+        Label = GetLabel(key, node, IsItem());
         Type = GetType(key, node);
     }
 
@@ -119,6 +119,27 @@ public sealed class JsonFieldValue : IEditableValue
         }
 
         return children;
+    }
+
+    /// <summary>The items this list holds, each a field of its own.</summary>
+    public List<JsonFieldValue> GetItems()
+    {
+        List<JsonFieldValue> items = new List<JsonFieldValue>();
+        JsonArray? held = Read() as JsonArray;
+        if (held is null)
+        {
+            return items;
+        }
+
+        for (int index = 0; index < held.Count; index++)
+        {
+            string[] path = new string[_path.Length + 1];
+            Array.Copy(_path, path, _path.Length);
+            path[_path.Length] = index.ToString(CultureInfo.InvariantCulture);
+            items.Add(new JsonFieldValue(_root, _name, path, null));
+        }
+
+        return items;
     }
 
     public object? Get()
@@ -203,13 +224,13 @@ public sealed class JsonFieldValue : IEditableValue
     public void Set(object? value)
     {
         JsonNode? written = ToNode(value);
-        JsonNode? component = _root.Read();
         if (_path.Length == 0)
         {
             _root.Write(written);
             return;
         }
 
+        JsonNode? component = _root.Read();
         JsonObject root;
         JsonObject? existing = component as JsonObject;
         if (existing is null)
@@ -221,21 +242,74 @@ public sealed class JsonFieldValue : IEditableValue
             root = (JsonObject)existing.DeepClone();
         }
 
-        JsonObject parent = root;
+        JsonNode parent = root;
         for (int index = 0; index < _path.Length - 1; index++)
         {
-            JsonObject? next = parent[_path[index]] as JsonObject;
+            JsonNode? next = GetChild(parent, _path[index]);
             if (next is null)
             {
                 next = new JsonObject();
-                parent[_path[index]] = next;
+                SetChild(parent, _path[index], next);
             }
 
             parent = next;
         }
 
-        parent[_path[_path.Length - 1]] = written;
+        SetChild(parent, _path[_path.Length - 1], written);
         _root.Write(root);
+    }
+
+    /// <summary>The value under a key of an object, or at an index of a list.</summary>
+    private static JsonNode? GetChild(JsonNode container, string key)
+    {
+        JsonArray? array = container as JsonArray;
+        if (array is not null)
+        {
+            int index = ReadIndex(key);
+            if (index < 0 || index >= array.Count)
+            {
+                return null;
+            }
+
+            return array[index];
+        }
+
+        JsonObject? obj = container as JsonObject;
+        if (obj is null)
+        {
+            return null;
+        }
+
+        return obj[key];
+    }
+
+    private static void SetChild(JsonNode container, string key, JsonNode? value)
+    {
+        JsonArray? array = container as JsonArray;
+        if (array is not null)
+        {
+            int index = ReadIndex(key);
+            if (index >= 0 && index < array.Count)
+            {
+                array[index] = value;
+            }
+
+            return;
+        }
+
+        JsonObject obj = (JsonObject)container;
+        obj[key] = value;
+    }
+
+    private static int ReadIndex(string key)
+    {
+        int index;
+        if (!int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out index))
+        {
+            return -1;
+        }
+
+        return index;
     }
 
     public string ToJson(object? value)
@@ -266,16 +340,50 @@ public sealed class JsonFieldValue : IEditableValue
         JsonNode? node = _root.Read();
         for (int index = 0; index < _path.Length && node is not null; index++)
         {
-            JsonObject? obj = node as JsonObject;
-            if (obj is null)
-            {
-                return null;
-            }
-
-            node = obj[_path[index]];
+            node = GetChild(node, _path[index]);
         }
 
         return node;
+    }
+
+    /// <summary>Whether this value is an item of a list rather than a value under a key.</summary>
+    private bool IsItem()
+    {
+        if (_path.Length == 0)
+        {
+            return false;
+        }
+
+        JsonNode? node = _root.Read();
+        for (int index = 0; index < _path.Length - 1 && node is not null; index++)
+        {
+            node = GetChild(node, _path[index]);
+        }
+
+        return node is JsonArray;
+    }
+
+    /// <summary>A value's label: its key, or for an item of a list the kind it names, such as Set Fact, else its number.</summary>
+    private static string GetLabel(string key, JsonNode? node, bool item)
+    {
+        if (!item)
+        {
+            return DisplayNames.FromIdentifier(key);
+        }
+
+        JsonObject? obj = node as JsonObject;
+        if (obj is not null)
+        {
+            JsonValue? type = obj["type"] as JsonValue;
+            string? text;
+            if (type is not null && type.TryGetValue(out text) && !string.IsNullOrEmpty(text))
+            {
+                return DisplayNames.FromIdentifier(text);
+            }
+        }
+
+        int number = ReadIndex(key) + 1;
+        return "Item " + number.ToString(CultureInfo.InvariantCulture);
     }
 
     private JsonNode? ToNode(object? value)
@@ -401,6 +509,11 @@ public sealed class JsonFieldValue : IEditableValue
                 return typeof(string[]);
             }
 
+            if (IsObjects(array))
+            {
+                return typeof(JsonArray);
+            }
+
             return typeof(JsonNode);
         }
 
@@ -423,6 +536,19 @@ public sealed class JsonFieldValue : IEditableValue
         {
             JsonValue? value = array[index] as JsonValue;
             if (value is null || value.GetValueKind() != JsonValueKind.Number)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool IsObjects(JsonArray array)
+    {
+        for (int index = 0; index < array.Count; index++)
+        {
+            if (array[index] is not JsonObject)
             {
                 return false;
             }

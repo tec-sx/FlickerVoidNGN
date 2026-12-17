@@ -12,7 +12,7 @@
 
 - `SceneDocument` holds a scene file whole as JSON, so components the editor knows nothing of stay as they are; `SceneEntity` is one entry (id, name, parent, components). `EditorScene` is the old editor's edited scene over it: add, duplicate (with what hangs under it, free names, new ids), delete, rename, nest (a loop refused, the world place kept), folders, templates, hide, components and places. Every edit is a step of the old `UndoHistory` (`EntryStep` for one entry, `EntitiesStep` for an add or a delete); a drag is one group.
 - The game shows the scene through `EditorView`: the game made with no window, sound or input, drawn through an off-screen view of its own from the editor's camera, the main view disabled. The edited scene is laid last as a memory file, so an edit shows before it is saved; a drag moves the entity in the game at once (`ShowLive`). The view takes the game's renderer settings and Direction's mood; the View card's switches (sky, local lights, probes, live probes, ray tracing, depth fades) change only this view.
-- Each frame the picture is copied to a readback buffer and into the viewport's bitmap.
+- Each frame the picture is copied to a readback buffer (host-cached memory) and read straight into the viewport's bitmap.
 
 ## Viewport
 
@@ -35,7 +35,7 @@
 ## Flow editor
 
 - A double-click on a `.slflow` opens the old graph editor in the file's document tab: the canvas (pan, zoom, minimap, F to frame), nodes coloured by what they do (`FlowNodeLook`), wires dragged from pin to pin, Shift+A or a wire dropped on empty space for the Add menu (the root's kinds under Flow, the game's and its extensions' under Game, from `FlowNodeTypes`); the side column shows the selected node's values and the list of every node.
-- The file is edited as JSON in place (`FlowDocument`, `FlowGraphViewModel`), so a node keeps every value the game reads, and its fields are the inspector's JSON fields (`JsonFieldValue` over `FlowNodeRoot`), nested objects included. A node's place is kept as its `x` and `y`, which the game ignores; a file written by hand is laid out left to right until a node is moved. A link names its output only when the kind has more than one (`branch`: `true`, `false`). Edits are held unsaved, one undo step each, and reach the game at once.
+- The file is edited as JSON in place (`FlowDocument`, `FlowGraphViewModel`), so a node keeps every value the game reads, and its fields are the inspector's JSON fields (`JsonFieldValue` over `FlowNodeRoot`), nested objects included, and a list of objects such as a node's effects or conditions is a field per item named by its `type` (`JsonListFieldViewModel`: add copies the last item, remove takes one out). A node's place is kept as its `x` and `y`, which the game ignores; a file written by hand is laid out left to right until a node is moved. A link names its output only when the kind has more than one (`branch`: `true`, `false`). Edits are held unsaved, one undo step each, and reach the game at once.
 
 ## Model import
 
