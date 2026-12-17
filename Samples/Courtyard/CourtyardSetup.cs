@@ -36,7 +36,6 @@ public sealed class CourtyardSetup : GameSetup
         Skeleton keeper = KeeperBody.ReadSkeleton(contentFolder);
         float[] reach = CourtyardLooks.Add(keeper, made);
         KeeperBody.Add(keeper, reach, made);
-        options.Engine.Workers = 0;
         options.Engine.Resources.Sources = new IFileSource[] { _files, made };
         options.TagsFile = "Tags.sltags";
         options.Modules = new GameModule[] { new MusicExtension(), new CameraExtension(), new EnvironmentExtension(), new CharacterExtension(), new BipedExtension(), new QuadrupedExtension(), new VolantExtension(), new DebugExtension(ShowsDebugPage), new InteractionKit(), new InventoryKit(), new MapKit(), new DialogueKit(), new StoryKit(), new InterfaceKit(), new CourtyardKit() };

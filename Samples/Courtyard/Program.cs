@@ -4,6 +4,7 @@ using System.IO;
 using System.Numerics;
 using Straylight.Engine.Managers.Graphics;
 using Straylight.Engine.Managers.Graphics.Devices;
+using Straylight.Engine.Managers.Graphics.Rendering;
 using Straylight.Engine.Managers.Graphics.Windowing;
 using Straylight.Engine.Managers.Input;
 using Straylight.Engine.Managers.Sound;
@@ -62,6 +63,35 @@ public static class Program
         defaults.StartScene = "Scenes/Courtyard.slscene";
         bool window = HasSwitch(args, "--window");
         defaults.Engine.ManualTime = !window;
+
+        // With no window the run is the gate's: every job on this thread, so the same frames give the same lines.
+        if (!window)
+        {
+            defaults.Engine.Workers = 0;
+        }
+
+        bool stress = HasSwitch(args, "--stress");
+        if (stress)
+        {
+            StressCounts counts = StressCounts.FromArguments(args);
+            MemoryFileSource stressFiles = MakeStressYard(content, counts);
+            IFileSource[] sources = defaults.Engine.Resources.Sources;
+            IFileSource[] withStress = new IFileSource[sources.Length + 1];
+            Array.Copy(sources, withStress, sources.Length);
+            withStress[sources.Length] = stressFiles;
+            defaults.Engine.Resources.Sources = withStress;
+            defaults.StartScene = StressScene.ScenePath;
+            ReportSystem.Quiet = true;
+            Console.WriteLine("Stress yard: " + counts.ToString());
+        }
+
+        string? writeTo = ReadText(args, "--write-stress");
+        if (writeTo is not null)
+        {
+            StressCounts counts = StressCounts.FromArguments(args);
+            WriteStressYard(content, writeTo, counts);
+            return 0;
+        }
         defaults.FrameLimit = 600;
         defaults.Engine.Input = true;
         defaults.InputMap = "Input/Courtyard.slinput";
@@ -90,12 +120,69 @@ public static class Program
             return 1;
         }
 
-        int result = Play(game);
+        bool profiling = HasSwitch(args, "--profile");
+        if (profiling && game.Graphics is not null)
+        {
+            game.Graphics.MainView.Renderer.Profiling = true;
+        }
+
+        int result = Play(game, stress, profiling);
         game.Dispose();
         return result;
     }
 
-    private static int Play(Game game)
+    private static MemoryFileSource MakeStressYard(string content, StressCounts counts)
+    {
+        string courtyard = File.ReadAllText(Path.Combine(content, "Scenes", "Courtyard.slscene"));
+        string yard = File.ReadAllText(Path.Combine(content, "Environments", "Yard.slenv"));
+        string scene = StressScene.MakeScene(courtyard, counts);
+        string environment = StressScene.MakeEnvironment(yard);
+        MemoryFileSource files = new MemoryFileSource("stress", false);
+        byte[] sceneBytes = System.Text.Encoding.UTF8.GetBytes(scene);
+        byte[] environmentBytes = System.Text.Encoding.UTF8.GetBytes(environment);
+        files.Add(StressScene.ScenePath, sceneBytes);
+        files.Add(StressScene.EnvironmentPath, environmentBytes);
+        return files;
+    }
+
+    // Writes the stress yard's scene and day into a content folder, such as the sample's own, for the editor to open.
+    private static void WriteStressYard(string content, string folder, StressCounts counts)
+    {
+        string courtyard = File.ReadAllText(Path.Combine(content, "Scenes", "Courtyard.slscene"));
+        string yard = File.ReadAllText(Path.Combine(content, "Environments", "Yard.slenv"));
+        string scene = StressScene.MakeScene(courtyard, counts);
+        string environment = StressScene.MakeEnvironment(yard);
+        string scenePath = Path.Combine(folder, StressScene.ScenePath);
+        string environmentPath = Path.Combine(folder, StressScene.EnvironmentPath);
+        string? sceneFolder = Path.GetDirectoryName(scenePath);
+        string? environmentFolder = Path.GetDirectoryName(environmentPath);
+        if (sceneFolder != null)
+        {
+            Directory.CreateDirectory(sceneFolder);
+        }
+        if (environmentFolder != null)
+        {
+            Directory.CreateDirectory(environmentFolder);
+        }
+        File.WriteAllText(scenePath, scene);
+        File.WriteAllText(environmentPath, environment);
+        Console.WriteLine("Wrote " + scenePath + " and " + environmentPath + ": " + counts.ToString());
+    }
+
+    private static string? ReadText(string[] args, string name)
+    {
+        for (int i = 0; i + 1 < args.Length; i++)
+        {
+            if (args[i] == name)
+            {
+                return args[i + 1];
+            }
+        }
+
+        return null;
+    }
+
+    private static int Play(Game game, bool stress, bool profiling)
     {
         if (game.Direction is not null)
         {
@@ -117,6 +204,8 @@ public static class Program
         bool manual = game.Engine.Time.IsManual;
         TimeSpan before = TimeSpan.Zero;
         int frame = 0;
+        FrameTimes times = new FrameTimes();
+        long last = System.Diagnostics.Stopwatch.GetTimestamp();
         while (true)
         {
             if (clicking && frame + 1 == PointFrame)
@@ -138,13 +227,23 @@ public static class Program
                 break;
             }
 
+            long now = System.Diagnostics.Stopwatch.GetTimestamp();
+            double frameMilliseconds = System.Diagnostics.Stopwatch.GetElapsedTime(last, now).TotalMilliseconds;
+            last = now;
+            times.Add(frame, frameMilliseconds);
+
             if (mixing)
             {
                 game.Engine.Sound!.Render(mixed);
             }
 
             frame++;
-            TimeSpan now = game.Engine.Time.Total;
+            if (stress)
+            {
+                continue;
+            }
+
+            TimeSpan played = game.Engine.Time.Total;
             bool saving;
             bool loading;
             if (manual)
@@ -154,11 +253,11 @@ public static class Program
             }
             else
             {
-                saving = before < SaveTime && now >= SaveTime;
-                loading = before < LoadTime && now >= LoadTime;
+                saving = before < SaveTime && played >= SaveTime;
+                loading = before < LoadTime && played >= LoadTime;
             }
 
-            before = now;
+            before = played;
             if (saving)
             {
                 game.Saves.Write("Courtyard", SaveKindType.Manual);
@@ -177,7 +276,20 @@ public static class Program
             }
         }
 
-        PrintEnd(game, frame);
+        if (stress)
+        {
+            PrintStressEnd(game, frame, times);
+        }
+        else
+        {
+            PrintEnd(game, frame);
+        }
+
+        if (profiling)
+        {
+            PrintProfile(game);
+        }
+
         return 0;
     }
 
@@ -318,5 +430,52 @@ public static class Program
             double microseconds = profile.GetMilliseconds(i) * 1000;
             Console.WriteLine("  " + profile.GetName(i).PadRight(12) + microseconds.ToString("0.0", CultureInfo.InvariantCulture));
         }
+    }
+
+    // The stress run's end: the frames' times after the first second, the tables' sizes, and the CPU's rows of the last frame.
+    private static void PrintStressEnd(Game game, int frames, FrameTimes times)
+    {
+        Console.WriteLine();
+        Console.WriteLine(frames + " frames played; after the first 60: " + times.Describe());
+        if (game.Graphics is not null)
+        {
+            Straylight.Framework.Presentation.Graphics.GraphicsStatistics drawn = game.Graphics.Statistics;
+            Console.WriteLine("Graphics: " + drawn.ToString());
+        }
+
+        FrameProfile profile = game.Frame.Profile;
+        Console.WriteLine("The last frame on the CPU, in milliseconds:");
+        for (int i = 0; i < profile.Count; i++)
+        {
+            double milliseconds = profile.GetMilliseconds(i);
+            Console.WriteLine("  " + profile.GetName(i).PadRight(16) + milliseconds.ToString("0.000", CultureInfo.InvariantCulture));
+        }
+    }
+
+    // The main view's renderer, step by step, averaged over its last window of frames: CPU and GPU milliseconds a frame.
+    private static void PrintProfile(Game game)
+    {
+        if (game.Graphics is null)
+        {
+            return;
+        }
+
+        RenderProfile profile = game.Graphics.MainView.Renderer.Profile;
+        Console.WriteLine("Renderer, over its last " + profile.Window + " frames, in milliseconds a frame (CPU, GPU):");
+        ReadOnlySpan<string> names = profile.Names;
+        ReadOnlySpan<int> depths = profile.Depths;
+        ReadOnlySpan<double> cpu = profile.CpuMilliseconds;
+        ReadOnlySpan<double> gpu = profile.GpuMilliseconds;
+        for (int i = 0; i < profile.Count; i++)
+        {
+            string name = new string(' ', 2 + (depths[i] * 2)) + names[i];
+            string cpuText = cpu[i].ToString("0.000", CultureInfo.InvariantCulture);
+            string gpuText = gpu[i].ToString("0.000", CultureInfo.InvariantCulture);
+            Console.WriteLine(name.PadRight(28) + cpuText.PadLeft(9) + gpuText.PadLeft(9));
+        }
+
+        string frameCpu = profile.FrameCpuMilliseconds.ToString("0.000", CultureInfo.InvariantCulture);
+        string frameGpu = profile.FrameGpuMilliseconds.ToString("0.000", CultureInfo.InvariantCulture);
+        Console.WriteLine("  " + "whole frame".PadRight(26) + frameCpu.PadLeft(9) + frameGpu.PadLeft(9));
     }
 }

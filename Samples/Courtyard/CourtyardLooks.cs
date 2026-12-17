@@ -10,7 +10,7 @@ namespace Straylight.Samples.Courtyard;
 
 /// <summary>
 /// The courtyard's models, made of blocks as the program starts and kept in memory where the content build would bake them, as a
-/// sample has no content build: the ground, the cart, the crate, the bell on its post and the keepers' body, a block on each bone
+/// sample has no content build: the ground, the cart, the crate, the bell on its post, the stress yard's lantern post and wall, and the keepers' body, a block on each bone
 /// skinned wholly to its joint, in three colours (tunic, skin, legs), and how far each joint's blocks reach, which the rig keeps.
 /// </summary>
 public static class CourtyardLooks
@@ -57,6 +57,20 @@ public static class CourtyardLooks
         bell.Begin(Bronze);
         bell.Box(new Vector3(0.6f, 1.22f, 0), new Vector3(0.34f, 0.4f, 0.34f), -1);
         Write(files, "Models/Bell.glb", bell);
+
+        // The stress yard's lantern post, 2.6 m high about its middle, its lamp 1 m above it; and a stretch of wall 4 m long, 3 m high.
+        BlockModel post = new BlockModel();
+        post.Begin(Iron);
+        post.Box(Vector3.Zero, new Vector3(0.12f, 2.6f, 0.12f), -1);
+        post.Box(new Vector3(0, 1f, 0), new Vector3(0.3f, 0.3f, 0.3f), -1);
+        Write(files, "Models/Post.glb", post);
+
+        BlockModel wall = new BlockModel();
+        wall.Begin(Stone);
+        wall.Box(Vector3.Zero, new Vector3(4, 3, 0.4f), -1);
+        wall.Begin(Wood);
+        wall.Box(new Vector3(0, 1.6f, 0), new Vector3(4.2f, 0.2f, 0.6f), -1);
+        Write(files, "Models/Wall.glb", wall);
 
         float[] reach = new float[keeper.JointCount];
         BlockModel body = MakeKeeper(keeper, reach);

@@ -174,9 +174,17 @@ public sealed class ReportSystem : GameSystem
         }
     }
 
+    /// <summary>Whether lines are left unprinted, as the stress yard's hundred walkers would flood the console and its cost.</summary>
+    public static bool Quiet;
+
     /// <summary>A line with the game's time in front.</summary>
     public static void Print(in FrameTime time, string text)
     {
+        if (Quiet)
+        {
+            return;
+        }
+
         string seconds = time.Total.ToString("0.00", CultureInfo.InvariantCulture);
         Console.WriteLine(seconds.PadLeft(6) + " s  " + text);
     }
