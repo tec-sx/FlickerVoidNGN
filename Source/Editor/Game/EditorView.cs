@@ -91,6 +91,10 @@ public sealed class EditorView : IDisposable
         GameOptions options = new GameOptions();
         setup.Configure(options, builtContent);
         options.Engine.ManualTime = true;
+
+        // Every job on the frame's own thread: the Engine's workers each check in before a job returns, and Avalonia's threads share
+        // the cores here, so a late worker stalled the editor's frames (15-20 fps against 30 on the owner's PC, 2026-12-17).
+        options.Engine.Workers = 0;
         options.Engine.Log.Outputs = log;
         SettingsFile = options.Engine.SettingsFile;
         options.Engine.Graphics = new GraphicsOptions();
