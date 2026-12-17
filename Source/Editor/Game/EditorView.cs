@@ -193,10 +193,22 @@ public sealed class EditorView : IDisposable
         {
             _scene = scene;
             _problem = string.Empty;
+            PlaceCameras();
         }
         else
         {
             _problem = problem;
+        }
+    }
+
+    // A scene loaded or an entity moved puts its cameras at their entities until a frame runs; the overlay is built before the frame,
+    // so the cameras on booms are placed now, or the editor would show them at their arms' origins for that frame.
+    private void PlaceCameras()
+    {
+        DirectionManager? direction = Game.Direction;
+        if (direction is not null)
+        {
+            direction.Update(0, false);
         }
     }
 
@@ -888,6 +900,7 @@ public sealed class EditorView : IDisposable
         local.Rotation = SceneEntity.ReadRotation(sceneEntity.Entry);
         local.Scale = SceneEntity.ReadScale(sceneEntity.Entry);
         Game.Transforms.SetLocal(entity, in local);
+        PlaceCameras();
     }
 
     private void LayFile(string path, string text)

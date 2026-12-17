@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Text.Json.Nodes;
 
 using Straylight.Editor.Core.Scenes;
+using Straylight.Framework.Entities;
 
 using Entity = Straylight.Editor.Game.SceneEntity;
 
@@ -46,5 +47,21 @@ public sealed class ScenePlacementTests : IDisposable
         Entity camera = scene.FindById("0000000000000002")!;
 
         ScenePlacement.GetCameraRotation(scene, camera).Should().Be(Quaternion.Identity);
+    }
+
+    [Fact]
+    public void TheArmEndIsWhereTheCameraLooksFromAsSoonAsAnEditIsShownBeforeAFrameRuns()
+    {
+        EditorScene scene = _builder.Open(Yard, Camera);
+        Entity camera = scene.FindById("0000000000000002")!;
+        Quaternion turn = Quaternion.CreateFromAxisAngle(Vector3.UnitX, 0.3f);
+        ScenePlacement.SetCameraRotation(scene, camera, turn);
+
+        scene.ShowChanges();
+
+        Transform end;
+        ScenePlacement.TryGetArmEnd(scene, camera, out end).Should().BeTrue();
+        Vector3 origin = new Vector3(2, 1, 0);
+        Vector3.Distance(end.Position, origin).Should().BeApproximately(6, 1e-3f, "the camera sits at the arm's end, never at its origin");
     }
 }
