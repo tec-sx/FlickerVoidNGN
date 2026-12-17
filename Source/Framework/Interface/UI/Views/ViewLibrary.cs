@@ -66,8 +66,9 @@ public sealed class ViewLibrary
     /// <summary>Adds the assembly's views, fonts and pictures, its XAML read from the folder first when one is given and is there.</summary>
     public void AddSource(Assembly assembly, string? sourceFolder)
     {
-        ViewSources.Add(assembly, sourceFolder);
-        if (_sources.IndexOf(assembly) < 0)
+        bool newUse = _sources.IndexOf(assembly) < 0;
+        ViewSources.Add(assembly, sourceFolder, newUse);
+        if (newUse)
         {
             _sources.Add(assembly);
         }
@@ -75,8 +76,10 @@ public sealed class ViewLibrary
 
     public void RemoveSource(Assembly assembly)
     {
-        ViewSources.Remove(assembly);
-        _sources.Remove(assembly);
+        if (_sources.Remove(assembly))
+        {
+            ViewSources.Remove(assembly);
+        }
     }
 
     /// <summary>The resource dictionary every view reads its styles, brushes and templates from.</summary>

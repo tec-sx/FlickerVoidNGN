@@ -15,6 +15,7 @@ internal static class ViewSources
 {
     private static readonly Lock Gate = new Lock();
     private static readonly List<ViewSource> Sources = new List<ViewSource>();
+    private static readonly List<int> Uses = new List<int>();
     private static readonly List<string> Saved = new List<string>();
     private static XamlFiles? _xaml;
 
@@ -27,26 +28,38 @@ internal static class ViewSources
         Noesis.GUI.SetTextureProvider(new PictureFiles());
     }
 
-    /// <summary>Adds the assembly's files, or makes them newest again with the folder given when it was added before.</summary>
-    public static void Add(Assembly assembly, string? sourceFolder)
+    /// <summary>
+    /// Adds the assembly's files, or makes them newest again with the folder given when it was added before. A new use counts, so a
+    /// game made while another of the same code still runs, as the editor's after a Stop, keeps them when the other goes.
+    /// </summary>
+    public static void Add(Assembly assembly, string? sourceFolder, bool newUse)
     {
         lock (Gate)
         {
+            int uses = 0;
             for (int i = 0; i < Sources.Count; i++)
             {
                 if (ReferenceEquals(Sources[i].Assembly, assembly))
                 {
+                    uses = Uses[i];
                     Sources[i].Dispose();
                     Sources.RemoveAt(i);
+                    Uses.RemoveAt(i);
                     break;
                 }
             }
 
             Sources.Add(new ViewSource(assembly, sourceFolder));
+            if (newUse)
+            {
+                uses++;
+            }
+
+            Uses.Add(uses);
         }
     }
 
-    /// <summary>Takes the assembly's files away.</summary>
+    /// <summary>Takes away one add of the assembly's files, and the files with the last.</summary>
     public static void Remove(Assembly assembly)
     {
         lock (Gate)
@@ -55,8 +68,15 @@ internal static class ViewSources
             {
                 if (ReferenceEquals(Sources[i].Assembly, assembly))
                 {
+                    Uses[i] = Uses[i] - 1;
+                    if (Uses[i] > 0)
+                    {
+                        return;
+                    }
+
                     Sources[i].Dispose();
                     Sources.RemoveAt(i);
+                    Uses.RemoveAt(i);
                     return;
                 }
             }

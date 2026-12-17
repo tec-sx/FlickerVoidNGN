@@ -171,4 +171,20 @@ public sealed class ViewLibraryTests
 
         UIManagerTestsBuilder.Find<Noesis.TextBlock>(view, "Text").Text.Should().Be("The cellar key");
     }
+
+    [Fact]
+    public void AnInterfaceGoneLeavesTheSourcesANewerOneAddedToo()
+    {
+        ViewLibraryTestsBuilder first = new ViewLibraryTestsBuilder();
+        first.Build();
+        using ViewLibraryTestsBuilder second = new ViewLibraryTestsBuilder();
+        ViewLibrary next = second.Build();
+        first.Dispose();
+
+        View view = next.Load("Views/Label.xaml", new TitledModel());
+        second.Game.UI.Layers.Add(view, LayerStack.HudOrder);
+        second.Game.Frame();
+
+        UIManagerTestsBuilder.Find<Noesis.TextBlock>(view, "Text").Text.Should().Be("The cellar key");
+    }
 }

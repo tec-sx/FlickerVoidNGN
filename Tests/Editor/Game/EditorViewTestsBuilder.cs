@@ -72,6 +72,14 @@ public sealed class EditorViewTestsBuilder : IDisposable
         return _view;
     }
 
+    /// <summary>Disposes the view and makes the game anew from a new setup, as Stop does after Play.</summary>
+    public EditorView Rebuild()
+    {
+        _view!.Dispose();
+        _view = null;
+        return Build();
+    }
+
     public void Show(string entities)
     {
         string text = Scene(entities);

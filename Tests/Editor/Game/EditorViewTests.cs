@@ -83,6 +83,29 @@ public sealed class EditorViewTests : IDisposable
     }
 
     [Fact]
+    public void PlaysAgainInTheGameMadeAnewAfterAStop()
+    {
+        EditorView first = _builder.Build();
+        _builder.Show(EditorViewTestsBuilder.BoxAt(0, 0, 0));
+        first.Play();
+        _builder.RenderRan();
+        _builder.RenderRan();
+        EditorView second = _builder.Rebuild();
+        _builder.Show(EditorViewTestsBuilder.BoxAt(0, 0, 0));
+        _builder.RenderRan();
+        second.Play();
+        long before = second.Game.Engine.Time.FrameCount;
+
+        bool ran = _builder.RenderRan();
+        ran = ran && _builder.RenderRan();
+
+        ran.Should().BeTrue();
+        second.Game.IsPlaying.Should().BeTrue();
+        second.Game.Engine.Time.FrameCount.Should().BeGreaterThan(before);
+        second.Game.Graphics!.MainView.Enabled.Should().BeTrue();
+    }
+
+    [Fact]
     public void MakesThePictureAnewAtANewSize()
     {
         EditorView view = _builder.Build();
