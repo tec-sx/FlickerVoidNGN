@@ -16,7 +16,7 @@
     { "id": "000000000000000b", "name": "Bell Camera", "transform": { "position": [6, 6, 6] },
       "camera": { "projection": "orthographic", "height": 6, "far": 100 },
       "boom": { "target": "0000000000000001", "offset": [0, 0.5, 0], "length": 12, "yaw": 30, "pitch": 20, "layers": [] } },
-    { "id": "000000000000000c", "name": "Day", "sceneEnvironment": { "environment": "Environments/Yard.slenv", "speed": 0, "startHour": 18, "latitude": 45, "north": 0, "declination": 20.9 } },
+    { "id": "000000000000000c", "name": "Day", "sceneEnvironment": { "environment": "Environments/Yard.slenv", "speed": 0, "startHour": 18, "startDay": 10, "latitude": 45, "north": 0, "declination": 20.9 } },
     { "id": "0000000000000002", "name": "Ada", "transform": { "position": [6, 0.9, 0] }, "tags": [ "Role.Keeper" ],
       "rigidBody": { "kind": "kinematic", "layer": "character", "shape": { "capsule": [0.3, 1.8] } },
       "mover": { "speed": 1.5, "groundOffset": 0.9 }, "walker": { "radius": 2, "gather": "0000000000000001" },

@@ -8,11 +8,11 @@ using Straylight.Framework.Scenes;
 namespace Straylight.Extensions.Presentation.Environment;
 
 /// <summary>
-/// A scene's day in its file: <c>"sceneEnvironment": { "environment": "Environments/Yard.slenv", "speed": 60, "startHour": 18,
+/// A scene's day in its file: <c>"sceneEnvironment": { "environment": "Environments/Yard.slenv", "speed": 60, "startHour": 18, "startDay": 1,
 /// "latitude": 45, "north": 0, "declination": 0 }</c>. As its scene plays the day's light is drawn from the file along the sun's
 /// path of the place (latitude in degrees north; north the way north lies, degrees turned clockwise seen from above from -Z;
 /// the sun's declination), the world clock runs at its speed (game hours to a real hour, 0 holding it), and a clock no scene or
-/// save has set yet starts at its hour of day 1. It activates while editing too, so the editor shows the day's light. When no scene with one plays, the day has no light of its own. Not saved: the
+/// save has set yet starts at its hour of its start day (1 unless given; the moon's age follows the day, so day 1 has a new moon). It activates while editing too, so the editor shows the day's light. When no scene with one plays, the day has no light of its own. Not saved: the
 /// clock keeps its own time.
 /// </summary>
 internal sealed class SceneEnvironmentKind : ComponentKind
@@ -49,6 +49,8 @@ internal sealed class SceneEnvironmentKind : ComponentKind
             row.Path = EnvironmentReading.ReadText(item, "environment"u8, "");
             row.Speed = EnvironmentReading.ReadNumber(item, "speed"u8, 0, 0, float.MaxValue);
             row.StartHour = EnvironmentReading.ReadNumber(item, "startHour"u8, 12, 0, 23.999f);
+            float startDay = EnvironmentReading.ReadNumber(item, "startDay"u8, 1, 1, 100000);
+            row.StartDay = (int)startDay;
             float latitude = EnvironmentReading.ReadNumber(item, "latitude"u8, 45, -90, 90);
             float north = EnvironmentReading.ReadNumber(item, "north"u8, 0, -360, 360);
             float declination = EnvironmentReading.ReadNumber(item, "declination"u8, 0, -23.44f, 23.44f);
@@ -79,6 +81,7 @@ internal sealed class SceneEnvironmentKind : ComponentKind
 
             writer.WriteNumber("speed", row.Speed);
             writer.WriteNumber("startHour", row.StartHour);
+            writer.WriteNumber("startDay", row.StartDay);
             writer.WriteNumber("latitude", row.Sun.Latitude);
             writer.WriteNumber("north", row.Sun.North);
             writer.WriteNumber("declination", row.Sun.Declination);
@@ -139,7 +142,7 @@ internal sealed class SceneEnvironmentKind : ComponentKind
             _clock.Speed = row.Speed;
             if (_clock.Day == 0 && _clock.Hour == 0)
             {
-                _clock.Set(1, row.StartHour);
+                _clock.Set(row.StartDay, row.StartHour);
             }
 
             if (_light is not null)
@@ -179,6 +182,7 @@ internal sealed class SceneEnvironmentKind : ComponentKind
         public string Path;
         public float Speed;
         public float StartHour;
+        public int StartDay;
         public SunPath Sun;
         public bool Active;
     }

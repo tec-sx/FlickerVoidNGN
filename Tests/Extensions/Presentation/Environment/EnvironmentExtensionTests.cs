@@ -35,6 +35,19 @@ public sealed class EnvironmentExtensionTests : IDisposable
     }
 
     [Fact]
+    public void TheScenesDayStartsOnItsStartDaySoTheMoonCanBeOld()
+    {
+        string scene = Scene(0, 21).Replace("\"latitude\": 45", "\"latitude\": 45, \"startDay\": 10");
+        _builder.WithFile("Environments/Yard.slenv", Day).WithScene(scene).Build();
+        _builder.Run();
+
+        _builder.Game.Clock.Day.Should().Be(10);
+        _builder.Game.Clock.Hour.Should().Be(21);
+        string row = _builder.Write(_builder.Find("0000000000000001"), "sceneEnvironment");
+        row.Should().Contain("\"startDay\":10");
+    }
+
+    [Fact]
     public void WhileEditingTheScenesDayShowsItsStartHourAndTheClockHolds()
     {
         _builder.WithFile("Environments/Yard.slenv", Day).WithScene(Scene(3600, 12)).Editing().Build();
