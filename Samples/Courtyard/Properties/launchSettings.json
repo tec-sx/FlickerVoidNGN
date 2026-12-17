@@ -12,6 +12,18 @@
       "commandName": "Project",
       "commandLineArgs": "--window --sound --validation"
     },
+    "Courtyard (stress, profile)": {
+      "commandName": "Project",
+      "commandLineArgs": "--window --stress --profile"
+    },
+    "Courtyard (stress x2, profile)": {
+      "commandName": "Project",
+      "commandLineArgs": "--window --stress --profile --lights 400 --shadowed 16 --props 1200 --crowd 200 --fog 12"
+    },
+    "Courtyard (stress, debug page)": {
+      "commandName": "Project",
+      "commandLineArgs": "--window --stress --debug"
+    },
     "Courtyard (headless)": {
       "commandName": "Project"
     }
