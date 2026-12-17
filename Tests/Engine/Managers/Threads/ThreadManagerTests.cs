@@ -119,6 +119,7 @@ public sealed class ThreadManagerTests : IDisposable
         MainThreadJob job = new MainThreadJob();
         job.Threads = threads;
         job.OnMain = new int[1];
+        job.Started = new int[2];
         bool onOther = true;
 
         Thread other = new Thread(() => onOther = threads.IsMainThread);
@@ -128,7 +129,7 @@ public sealed class ThreadManagerTests : IDisposable
 
         threads.IsMainThread.Should().BeTrue();
         onOther.Should().BeFalse();
-        job.OnMain[0].Should().BeInRange(1, 63);
+        job.OnMain[0].Should().BeInRange(1, 63, "the caller ran some of the ranges and the workers the rest");
     }
 
     [Fact]
