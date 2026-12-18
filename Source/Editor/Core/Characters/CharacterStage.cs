@@ -8,19 +8,20 @@ using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Scenes;
 using Straylight.Editor.Core.Undo;
 using Straylight.Editor.Core.Viewports;
+using Straylight.Engine.Managers.Graphics.Scene;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation.Animators;
 using Straylight.Framework.Gameplay.Animation.Clips;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
-
-using SceneEntity = Straylight.Editor.Game.SceneEntity;
+using Straylight.Framework.Presentation.Graphics;
 
 namespace Straylight.Editor.Core.Characters;
 
 /// <summary>
 /// The character the Character Tool makes, alone in the viewport in place of the level (board 1): a scene of the editor's own
-/// holding the character at the origin under the level's day, playing a take, a clip or a blend space through a setup of the full
-/// body and its jiggle chains, held at a time or moving on. The level stays open as it was and comes back when the stage closes.
+/// holding the character at the origin and the work light, drawn in the workshop's dark room, playing a take, a clip or a blend
+/// space through a setup of the full body and its jiggle chains, held at a time or moving on. The level stays open as it was and
+/// comes back when the stage closes.
 /// </summary>
 public sealed class CharacterStage : IViewportMode, IDisposable
 {
@@ -29,9 +30,6 @@ public sealed class CharacterStage : IViewportMode, IDisposable
 
     /// <summary>The setup the stage plays through: the full body, then the file's jiggle chains.</summary>
     public const string SetupPath = "Editor/Character/Preview.slanim";
-
-    /// <summary>The entity of the level whose day the stage keeps.</summary>
-    private const string EnvironmentKind = "sceneEnvironment";
 
     /// <summary>How far the played time may be from the time asked before it is set to it: a frame and a half at 60 frames a second.</summary>
     private const float SameTime = 1.5f / 60;
@@ -52,8 +50,6 @@ public sealed class CharacterStage : IViewportMode, IDisposable
 
     private static readonly EntityId TwinId = new EntityId(0x5E1EC7ED00000202);
 
-    private static readonly EntityId DayId = new EntityId(0x5E1EC7ED00000203);
-
     private static readonly EntityId LightId = new EntityId(0x5E1EC7ED00000204);
 
     /// <summary>How far the work light reaches past the view's pivot.</summary>
@@ -62,7 +58,6 @@ public sealed class CharacterStage : IViewportMode, IDisposable
     private readonly EditorScene _scene;
     private readonly EditorCamera _camera;
     private readonly Func<bool> _save;
-    private readonly JsonNode? _day;
     private readonly Dictionary<string, float> _parameters = new Dictionary<string, float>(StringComparer.Ordinal);
     private string _plays = "";
     private string _setup = "";
@@ -78,7 +73,6 @@ public sealed class CharacterStage : IViewportMode, IDisposable
         _save = save;
         Path = path;
         History = history;
-        _day = FindDay(scene);
         scene.ShowFile(SetupPath, SetupText);
         Show();
     }
@@ -123,7 +117,7 @@ public sealed class CharacterStage : IViewportMode, IDisposable
 
     /// <summary>
     /// Plays the character by real seconds, as the level is held while editing, at the level of detail the character bar chose, and
-    /// keeps the work light at the view, so the character shows however the level's day lights it.
+    /// moves the work light to the view, reaching past its pivot.
     /// </summary>
     public void Update()
     {
@@ -133,6 +127,7 @@ public sealed class CharacterStage : IViewportMode, IDisposable
             Transform place = Transform.Identity;
             place.Position = _camera.Position;
             _scene.Game.Transforms.SetLocal(light, in place);
+            Reach(light);
         }
 
         Entity root;
@@ -383,15 +378,6 @@ public sealed class CharacterStage : IViewportMode, IDisposable
         }
 
         entities.Add(WriteLight());
-        if (_day is not null)
-        {
-            JsonObject day = new JsonObject();
-            day["id"] = DayId.ToString();
-            day["name"] = "Day";
-            day[EnvironmentKind] = _day.DeepClone();
-            entities.Add(day);
-        }
-
         JsonObject scene = new JsonObject();
         scene["entities"] = entities;
         return scene.ToJsonString();
@@ -444,13 +430,11 @@ public sealed class CharacterStage : IViewportMode, IDisposable
         return character;
     }
 
-    /// <summary>The light at the view that shows the character however the level is lit, reaching past the view's pivot.</summary>
+    /// <summary>The light at the view that shows the character in the workshop, a plain point light reaching past the view's pivot.</summary>
     private JsonObject WriteLight()
     {
         JsonObject light = new JsonObject();
-        light["color"] = new JsonArray(1, 1, 1);
-        light["intensity"] = 4;
-        light["range"] = (_camera.PivotDistance * 2) + WorkLightReach;
+        light["range"] = GetReach();
         JsonObject place = new JsonObject();
         Vector3 position = _camera.Position;
         place["position"] = new JsonArray(position.X, position.Y, position.Z);
@@ -462,19 +446,29 @@ public sealed class CharacterStage : IViewportMode, IDisposable
         return entity;
     }
 
-    /// <summary>The level's day, as the entity holding its environment names it; null for a level with none.</summary>
-    private static JsonNode? FindDay(EditorScene scene)
+    /// <summary>Gives the work light the reach the view's pivot asks, when the pivot moved.</summary>
+    private void Reach(Entity entity)
     {
-        IReadOnlyList<SceneEntity> entities = scene.Entities;
-        for (int index = 0; index < entities.Count; index++)
+        RenderManager? graphics = _scene.Game.Graphics;
+        if (graphics is null || !graphics.Lights.Has(entity))
         {
-            JsonNode? day = scene.GetComponent(entities[index], EnvironmentKind);
-            if (day is not null)
-            {
-                return day.DeepClone();
-            }
+            return;
         }
 
-        return null;
+        PointLight light = graphics.Lights.GetPoint(entity);
+        float reach = GetReach();
+        if (light.Range == reach)
+        {
+            return;
+        }
+
+        light.Range = reach;
+        graphics.Lights.AddPoint(entity, in light);
+    }
+
+    /// <summary>How far the work light reaches: past the view's pivot by <see cref="WorkLightReach"/>.</summary>
+    private float GetReach()
+    {
+        return (_camera.PivotDistance * 2) + WorkLightReach;
     }
 }

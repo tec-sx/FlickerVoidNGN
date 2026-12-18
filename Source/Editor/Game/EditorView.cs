@@ -73,6 +73,7 @@ public sealed class EditorView : IDisposable
     private GpuBuffer? _previewReadback;
     private int _previewPitch;
     private bool _previewDrawn;
+    private LightingMood? _drawnMood;
 
     /// <summary>The camera preview's width as a share of the picture's, its least width and its distance from the corner, as the old editor's.</summary>
     private const int PreviewShare = 4;
@@ -104,6 +105,7 @@ public sealed class EditorView : IDisposable
         options.StartScene = null;
         options.StartPlaying = false;
         options.MainView = new RenderViewDescription(UnseenSize, UnseenSize, RenderLayers.World);
+        options.MainView.Srgb = true;
         _edits = new MemoryFileSource("editor", false);
         IFileSource[] sources = options.Engine.Resources.Sources;
         IFileSource[] withEdits = new IFileSource[sources.Length + 2];
@@ -147,6 +149,16 @@ public sealed class EditorView : IDisposable
     public bool IsPlaying
     {
         get { return _playing; }
+    }
+
+    /// <summary>
+    /// The mood the edit picture draws in place of the game's, such as a creator's workshop; null draws the mood the game's direction
+    /// lays. Read, never changed.
+    /// </summary>
+    public LightingMood? DrawnMood
+    {
+        get { return _drawnMood; }
+        set { _drawnMood = value; }
     }
 
     /// <summary>What went wrong showing the scene last, empty when it showed.</summary>
@@ -532,6 +544,7 @@ public sealed class EditorView : IDisposable
         {
             RenderViewDescription description = new RenderViewDescription(width, height, RenderLayers.World);
             description.OffScreen = true;
+            description.Srgb = true;
             RenderManager graphics = Graphics;
             _preview = graphics.CreateView(in description);
             Renderer main = graphics.MainView.Renderer;
@@ -598,7 +611,11 @@ public sealed class EditorView : IDisposable
             _view.Cut = _cut;
             _cut = false;
             DirectionManager? direction = Game.Direction;
-            if (direction is not null)
+            if (_drawnMood is not null)
+            {
+                _view.Mood = _drawnMood;
+            }
+            else if (direction is not null)
             {
                 _view.Mood = direction.Mood.Current;
             }
@@ -1091,6 +1108,7 @@ public sealed class EditorView : IDisposable
     {
         RenderViewDescription description = new RenderViewDescription(width, height, RenderLayers.World);
         description.OffScreen = true;
+        description.Srgb = true;
         RenderView view = graphics.CreateView(in description);
         Renderer main = graphics.MainView.Renderer;
         view.Renderer.RayReconstruction = main.RayReconstruction;

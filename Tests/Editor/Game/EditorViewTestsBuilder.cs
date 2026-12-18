@@ -19,6 +19,9 @@ public sealed class EditorViewTestsBuilder : IDisposable
 
     public const string BoxId = "0000000000000001";
 
+    /// <summary>How many frames a change of mood is given to settle in the picture's frame-to-frame history.</summary>
+    private const int SettleFrames = 8;
+
     public readonly EditorCamera Camera = new EditorCamera();
 
     private EditorView? _view;
@@ -92,6 +95,26 @@ public sealed class EditorViewTestsBuilder : IDisposable
         byte[] pixels = new byte[view.Width * view.Height * 4];
         view.Render(Camera, pixels);
         return pixels;
+    }
+
+    /// <summary>
+    /// Renders frames until what is kept from frame to frame has followed a change, and gives the brightest of the top left corner's
+    /// red, green and blue, where the sky shows.
+    /// </summary>
+    public int RenderCornerBrightness()
+    {
+        byte[] pixels = Render();
+        for (int frame = 0; frame < SettleFrames; frame++)
+        {
+            pixels = Render();
+        }
+
+        uint corner = Corner(pixels);
+        int red = (int)(corner & 0xFF);
+        int green = (int)((corner >> 8) & 0xFF);
+        int blue = (int)((corner >> 16) & 0xFF);
+        int most = Math.Max(green, blue);
+        return Math.Max(red, most);
     }
 
     public bool RenderRan()

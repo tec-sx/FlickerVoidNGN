@@ -25,7 +25,7 @@ public sealed class OverlayPassTests : IDisposable
         uint[] pixels = _builder.Render();
 
         OverlayPassTestsBuilder.Channels(pixels[(Centre * Size) + Centre]).Should().Be(((byte)0, (byte)255, (byte)0));
-        pixels[0].Should().Be(_builder.Background);
+        OverlayPassTestsBuilder.Channels(pixels[0]).Should().Be(((byte)0, (byte)0, (byte)0));
     }
 
     [Fact]

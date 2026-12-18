@@ -54,6 +54,34 @@ public sealed class RenderManagerTests : IDisposable
     }
 
     [Fact]
+    public void AViewDrawsLinearValuesUnlessMadeForAScreen()
+    {
+        Game game = _builder.Build();
+        RenderViewDescription linear = new RenderViewDescription(RenderManagerTestsBuilder.Size, RenderManagerTestsBuilder.Size, RenderLayers.World);
+        RenderViewDescription screen = linear;
+        screen.Srgb = true;
+
+        RenderView sampled = game.Graphics!.CreateView(in linear);
+        RenderView shown = game.Graphics.CreateView(in screen);
+
+        sampled.Target!.Description.Format.Should().Be(PixelFormat.Rgba8UNorm);
+        shown.Target!.Description.Format.Should().Be(PixelFormat.Rgba8UNormSrgb, "the bytes are what a screen shows, as an editor copies them");
+        shown.Renderer.ColorFormat.Should().Be(PixelFormat.Rgba8UNormSrgb);
+    }
+
+    [Fact]
+    public void TheMainViewMadeForAScreenStaysSoWhenResized()
+    {
+        Game game = _builder.WithScreenMainView().Build();
+        const int Wider = RenderManagerTestsBuilder.Size * 2;
+
+        game.Graphics!.ResizeMainView(Wider, RenderManagerTestsBuilder.Size);
+        _builder.Run(1);
+
+        game.Graphics.MainView.Target!.Description.Format.Should().Be(PixelFormat.Rgba8UNormSrgb);
+    }
+
+    [Fact]
     public void AViewDrawsOnlyItsOwnLayer()
     {
         Game game = _builder.Build();

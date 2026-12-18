@@ -703,6 +703,7 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         view.Grid.Visible = viewModel.IsGridVisible;
         view.Grid.CellSize = viewModel.GridSize;
         view.Grid.MajorCellSize = viewModel.GridSize * 10;
+        view.DrawnMood = viewModel.GetDrawnMood();
         double frameScaling = GetScaling();
         viewModel.UpdateCharacter(size.Width, size.Height, frameScaling);
         viewModel.BuildOverlay(view.Overlay, size.Height);

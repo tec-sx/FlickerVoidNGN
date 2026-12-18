@@ -141,6 +141,7 @@ public sealed class PreviewStage : IDisposable
         DestroyView();
         RenderViewDescription description = new RenderViewDescription(width, height, _layer);
         description.OffScreen = true;
+        description.Srgb = true;
         RenderView view = graphics.CreateView(in description);
         view.Enabled = false;
         Renderer main = graphics.MainView.Renderer;

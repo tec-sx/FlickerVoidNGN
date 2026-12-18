@@ -37,6 +37,7 @@ public sealed class RenderManagerTestsBuilder : IDisposable
 
     private readonly List<string> _scenes = new List<string>();
     private bool _graphics = true;
+    private bool _screenMainView;
     private Game? _game;
 
     public MemoryFileSource Files { get; } = new MemoryFileSource("content");
@@ -65,6 +66,13 @@ public sealed class RenderManagerTestsBuilder : IDisposable
     {
         Files.Add(path, json);
         _scenes.Add(path);
+        return this;
+    }
+
+    /// <summary>A main view whose texture keeps its picture as a screen shows it (sRGB), as an editor's viewport does.</summary>
+    public RenderManagerTestsBuilder WithScreenMainView()
+    {
+        _screenMainView = true;
         return this;
     }
 
@@ -108,6 +116,7 @@ public sealed class RenderManagerTestsBuilder : IDisposable
         }
 
         options.MainView = new RenderViewDescription(Size, Size, RenderLayers.World);
+        options.MainView.Srgb = _screenMainView;
         options.TagsFile = "Tags.sltags";
         options.Saves = SavesFolder;
         options.Seed = 3;

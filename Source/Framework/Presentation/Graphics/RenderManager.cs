@@ -143,7 +143,7 @@ public sealed class RenderManager : IDisposable
         }
 
         _graphics.Device.WaitIdle();
-        GpuTexture made = MakeTarget(width, height);
+        GpuTexture made = MakeTarget(width, height, target.Description.Format);
         MainView.Retarget(made);
     }
 
@@ -300,15 +300,21 @@ public sealed class RenderManager : IDisposable
             throw new ArgumentException("A view is at least one pixel wide and high.", nameof(description));
         }
 
-        GpuTexture target = MakeTarget(description.Width, description.Height);
-        Renderer renderer = _graphics.CreateRenderer(PixelFormat.Rgba8UNorm);
+        PixelFormat format = PixelFormat.Rgba8UNorm;
+        if (description.Srgb)
+        {
+            format = PixelFormat.Rgba8UNormSrgb;
+        }
+
+        GpuTexture target = MakeTarget(description.Width, description.Height, format);
+        Renderer renderer = _graphics.CreateRenderer(format);
         return new RenderView(renderer, target, description.Layer);
     }
 
-    private GpuTexture MakeTarget(int width, int height)
+    private GpuTexture MakeTarget(int width, int height, PixelFormat format)
     {
         TextureUsage usage = TextureUsage.RenderTarget | TextureUsage.ShaderRead | TextureUsage.CopySource;
-        TextureDescription texture = new TextureDescription(width, height, PixelFormat.Rgba8UNorm, usage);
+        TextureDescription texture = new TextureDescription(width, height, format, usage);
         texture.Name = "View";
         return _graphics.Device.CreateTexture(texture);
     }

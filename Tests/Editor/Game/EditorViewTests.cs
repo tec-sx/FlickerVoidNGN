@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Text.Json.Nodes;
 
 using Straylight.Editor.Game;
+using Straylight.Editor.Viewports;
 
 namespace Straylight.Editor.Tests.Game;
 
@@ -174,6 +175,23 @@ public sealed class EditorViewTests : IDisposable
         string picked = view.Pick(_builder.Camera, middle, document.Entities);
 
         picked.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void DrawsTheMoodItIsGivenInPlaceOfTheGamesAndTheGamesAgainWithout()
+    {
+        EditorView view = _builder.Build();
+        _builder.Show(EditorViewTestsBuilder.BoxAt(0, 0, 0));
+        int sky = _builder.RenderCornerBrightness();
+
+        view.DrawnMood = ViewportViewModel.GetWorkshopMood();
+        int workshop = _builder.RenderCornerBrightness();
+        view.DrawnMood = null;
+        int again = _builder.RenderCornerBrightness();
+
+        workshop.Should().BeInRange(18, 40, "the workshop is the old editor's dark grey room, its picture kept as a screen shows it");
+        sky.Should().BeGreaterThan(workshop + 20, "the game's mood draws its sky");
+        again.Should().BeCloseTo(sky, 2);
     }
 
     [Fact]
