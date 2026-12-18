@@ -87,6 +87,20 @@ public sealed record EntityPreset(string Name, IReadOnlyList<string> Components,
     }
 
     /// <summary>The starting JSON of a component added in the inspector: what a preset starts it with, or an empty object.</summary>
+    /// <summary>
+    /// The component a new one of the kind needs beside it, added empty with it: an animator's model is drawn by a mesh look with
+    /// no mesh of its own; null for none.
+    /// </summary>
+    public static string? GetCompanion(string component)
+    {
+        if (component == "animator")
+        {
+            return "meshLook";
+        }
+
+        return null;
+    }
+
     public static JsonNode CreateComponent(string component)
     {
         string json = Defaults.GetValueOrDefault(component, "{}");

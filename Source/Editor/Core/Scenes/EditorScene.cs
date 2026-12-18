@@ -987,6 +987,12 @@ public sealed class EditorScene : IDisposable
 
         JsonObject before = (JsonObject)entity.Entry.DeepClone();
         entity.Entry[kind] = CreateComponent(kind);
+        string? companion = EntityPreset.GetCompanion(kind);
+        if (companion is not null && entity.Entry[companion] is null)
+        {
+            entity.Entry[companion] = new JsonObject();
+        }
+
         RecordEntry("Add " + kind + " to " + entity.Name, entity, before, false);
         _reload = true;
     }

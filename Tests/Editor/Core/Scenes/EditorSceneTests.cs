@@ -272,6 +272,7 @@ public sealed class EditorSceneTests : IDisposable
 
         System.Text.Json.Nodes.JsonObject animator = (System.Text.Json.Nodes.JsonObject)scene.GetComponent(cart, "animator")!;
         animator["actor"]!.GetValue<string>().Should().BeEmpty("an animator needs an actor, which the game refuses to go without");
+        scene.GetComponent(cart, "meshLook").Should().NotBeNull("the actor's model is drawn by a mesh look beside it");
         shown.Fields.Should().Contain(static field => field is Straylight.Editor.Core.Inspector.AssetFieldViewModel && field.Label == "Actor");
     }
 
