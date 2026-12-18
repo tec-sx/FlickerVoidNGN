@@ -78,6 +78,26 @@ public sealed class GraphicsScenesTests : IDisposable
     }
 
     [Fact]
+    public void AnAnimatedLookWithAnEmptyMeshNameTakesItsAnimatorsModel()
+    {
+        string scene = """
+            {
+              "entities": [
+                { "id": "0000000000000002", "name": "Arm", "transform": { "position": [0, 0, 2] },
+                  "animator": { "model": "Models/Arm.glb", "skeleton": "Models/Arm.slskeleton", "plays": { "FullBody": "Arm/Swing.slclip" } },
+                  "meshLook": { "mesh": "" } }
+              ]
+            }
+            """;
+        _builder.WithScene("Scenes/Yard.slscene", scene);
+        Game game = _builder.Build();
+        _builder.Run(2);
+
+        Entity arm = Find(game, 2);
+        game.Graphics!.Meshes.GetMesh(arm)!.Name.Should().Be(MeshTable.GetBuiltPath("Models/Arm.glb"));
+    }
+
+    [Fact]
     public void WritesEachRowBackAsItWasRead()
     {
         _builder.WithScene("Scenes/Yard.slscene", Yard);

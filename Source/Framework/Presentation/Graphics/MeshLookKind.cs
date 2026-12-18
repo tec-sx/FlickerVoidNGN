@@ -62,7 +62,7 @@ internal sealed class MeshLookKind : ComponentKind
             MeshFlags flags = ReadFlags(row, context, i);
             Material[] materials = _scenes.ReadMaterials(row, context, i);
             Entity entity = entities[i];
-            bool namesMesh = row.TryGetProperty("mesh"u8, out JsonElement _);
+            bool namesMesh = NamesMesh(row);
             if (!namesMesh && _animators.Has(entity))
             {
                 looks.AddForAnimator(entity, materials, flags);
@@ -86,6 +86,24 @@ internal sealed class MeshLookKind : ComponentKind
             looks.SetLayer(entity, layer);
             looks.ClearChanged(entity);
         }
+    }
+
+    // An empty name is no mesh, as tools write it for a look still to be filled.
+    private static bool NamesMesh(JsonElement row)
+    {
+        JsonElement mesh;
+        if (!row.TryGetProperty("mesh"u8, out mesh))
+        {
+            return false;
+        }
+
+        if (mesh.ValueKind != JsonValueKind.String)
+        {
+            return true;
+        }
+
+        string? name = mesh.GetString();
+        return name is not null && name.Length > 0;
     }
 
     public override void Write(Entity entity, Utf8JsonWriter writer)
