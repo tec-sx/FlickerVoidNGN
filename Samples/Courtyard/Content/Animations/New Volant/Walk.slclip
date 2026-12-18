@@ -1,0 +1,13 @@
+{
+  "source": "Characters/New Volant.glb#Walk",
+  "loop": true,
+  "rootMotion": "Mover",
+  "speed": 1.0161289,
+  "events": [],
+  "curves": {},
+  "tags": [],
+  "warps": [],
+  "compression": "",
+  "joints": {},
+  "namesPresetFile": false
+}

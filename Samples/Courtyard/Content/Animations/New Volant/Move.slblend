@@ -1,0 +1,22 @@
+{
+  "axes": [
+    {
+      "name": "Speed",
+      "measure": "Speed"
+    }
+  ],
+  "examples": [
+    {
+      "clip": "Animations/New Volant/Idle.slclip",
+      "position": [
+        0
+      ]
+    },
+    {
+      "clip": "Animations/New Volant/Walk.slclip"
+    },
+    {
+      "clip": "Animations/New Volant/Run.slclip"
+    }
+  ]
+}

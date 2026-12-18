@@ -395,6 +395,23 @@
       "meshLook": {
         "mesh": "Models/Crate.glb"
       }
+    },
+    {
+      "name": "Bird",
+      "transform": {
+        "position": [
+          0.47466755,
+          5.4670224,
+          0.19743824
+        ]
+      },
+      "id": "0000000000000010",
+      "animator": {
+        "actor": "Characters/New Volant.slcharacter"
+      },
+      "meshLook": {
+        "mesh": ""
+      }
     }
   ]
 }
