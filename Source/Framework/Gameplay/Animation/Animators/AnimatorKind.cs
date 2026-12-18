@@ -4,6 +4,7 @@ using System.Numerics;
 using System.Text.Json;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation.Actors;
+using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Gameplay.Animation.Skeletons;
 using Straylight.Framework.Gameplay.Animation.Logic;
 using Straylight.Framework.Gameplay.Animation.Timelines;
@@ -33,6 +34,7 @@ internal sealed class AnimatorKind : ComponentKind
         _timelines = timelines;
         SetStart("{ \"actor\": \"\" }");
         SetFiles("actor", new string[] { ActorFile.Extension });
+        SetFiles("setup", new string[] { PoseGraphFile.Extension });
         SetFiles("skeleton", new string[] { SkeletonFile.Extension });
     }
 

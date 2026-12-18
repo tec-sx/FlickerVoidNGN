@@ -42,6 +42,25 @@ public sealed class AnimationScenesTests
     }
 
     [Fact]
+    public void AnAnimatorsFilesArePickedAmongTheirKind()
+    {
+        AnimationScenesTestsBuilder builder = new AnimationScenesTestsBuilder();
+        using Game game = builder.Build();
+        ComponentKind animator = game.Components.Find("animator")!;
+
+        string[] actor;
+        string[] setup;
+        string[] skeleton;
+        animator.TryGetFiles("actor", out actor).Should().BeTrue();
+        animator.TryGetFiles("setup", out setup).Should().BeTrue("the old inspector picked an animator's setup among the setups");
+        animator.TryGetFiles("skeleton", out skeleton).Should().BeTrue();
+
+        actor.Should().Contain(".slactor");
+        setup.Should().Equal(".slanim");
+        skeleton.Should().Equal(".slskeleton");
+    }
+
+    [Fact]
     public void AWrittenSceneReadsBackTheSame()
     {
         AnimationScenesTestsBuilder builder = new AnimationScenesTestsBuilder();

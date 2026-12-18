@@ -1,0 +1,21 @@
+{
+  "skeleton": "Extensions/Volant/Volant.slskeleton",
+  "scopes": ["FullBody"],
+  "nodes": [
+    { "type": "scope", "id": "body", "scope": "FullBody", "x": 40, "y": 80 },
+    { "type": "output", "id": "output", "x": 300, "y": 80 }
+  ],
+  "links": [
+    { "from": "body", "to": "output", "input": "Pose" }
+  ],
+  "machines": {
+    "Body": {
+      "scope": "FullBody",
+      "entry": "Float",
+      "states": {
+        "Float": { "plays": "Animations/New Volant/Float.slclip", "x": 60, "y": 60 }
+      },
+      "transitions": []
+    }
+  }
+}
