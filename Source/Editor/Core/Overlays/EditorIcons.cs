@@ -37,6 +37,7 @@ public sealed class EditorIcons
             }
 
             Vector3 position = ScenePlacement.GetShown(world, entity).Position;
+            int before = _icons.Count;
             if (world.HasComponent(entity, "pointLight"))
             {
                 Vector4 color = new(ReadColor(world, entity, "pointLight"), 1);
@@ -59,6 +60,11 @@ public sealed class EditorIcons
             if (world.HasComponent(entity, "cameraCue"))
             {
                 Add(entity, position, EditorIcon.CameraCue, PlainColor, selected);
+            }
+
+            if (_icons.Count == before && !world.View.IsDrawn(entity.Id))
+            {
+                Add(entity, position, EditorIcon.Diamond, PlainColor, selected);
             }
         }
     }

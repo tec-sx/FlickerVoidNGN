@@ -25,6 +25,8 @@ public abstract class ComponentKind
     public bool ActivatesWhileEditing;
 
     private readonly Dictionary<string, string[]> _choices = new Dictionary<string, string[]>(StringComparer.Ordinal);
+    private readonly Dictionary<string, string[]> _files = new Dictionary<string, string[]>(StringComparer.Ordinal);
+    private string _start = string.Empty;
 
     protected ComponentKind(string name, int order)
     {
@@ -50,6 +52,39 @@ public abstract class ComponentKind
 
         words = Array.Empty<string>();
         return false;
+    }
+
+    /// <summary>Names the file types a text field of the kind's rows names a content file of, such as <c>.slactor</c>; tools offer the files.</summary>
+    public void SetFiles(string key, string[] extensions)
+    {
+        _files[key] = extensions;
+    }
+
+    /// <summary>The file types the text field with the key names, as <see cref="SetFiles"/> named them; false for any other field.</summary>
+    public bool TryGetFiles(string key, out string[] extensions)
+    {
+        string[]? found;
+        if (_files.TryGetValue(key, out found))
+        {
+            extensions = found;
+            return true;
+        }
+
+        extensions = Array.Empty<string>();
+        return false;
+    }
+
+    /// <summary>The JSON a new row starts from in tools, for a kind that refuses an empty object; the fields to fill.</summary>
+    public void SetStart(string json)
+    {
+        _start = json;
+    }
+
+    /// <summary>The JSON a new row starts from, as <see cref="SetStart"/> named it; false when an empty object will do.</summary>
+    public bool TryGetStart(out string json)
+    {
+        json = _start;
+        return _start.Length > 0;
     }
 
     /// <summary>Whether saves keep this kind's rows; a kind whose rows never change while playing leaves it off.</summary>

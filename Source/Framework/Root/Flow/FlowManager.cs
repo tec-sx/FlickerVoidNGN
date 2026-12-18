@@ -58,6 +58,10 @@ public sealed class FlowManager
         Nodes.Register("waitFor", ReadWaitFor);
         Nodes.Register("branch", ReadBranch, new string[] { "true", "false" });
         Nodes.Register("applyEffects", ReadApplyEffects);
+        Nodes.SetStart("wait", "{ \"seconds\": 1 }");
+        Nodes.SetStart("waitFor", "{ \"conditions\": [] }");
+        Nodes.SetStart("branch", "{ \"conditions\": [] }");
+        Nodes.SetStart("applyEffects", "{ \"effects\": [] }");
         FlowGraphLoader loader = new FlowGraphLoader(Nodes);
         resources.Register(ResourceType.Binary<FlowGraph>("flow", loader, new string[] { Extension }));
     }

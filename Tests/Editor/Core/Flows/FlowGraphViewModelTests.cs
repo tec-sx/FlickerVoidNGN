@@ -184,6 +184,18 @@ public sealed class FlowGraphViewModelTests
     }
 
     [Fact]
+    public void ANewNodeStartsWithTheFieldsItsKindNamesSoTheyShowToFill()
+    {
+        FlowGraphViewModel canvas = _builder.Build(Graph);
+
+        FlowNodeViewModel added = canvas.AddNode("wait", 100, 200);
+
+        added.Node["seconds"]!.GetValue<double>().Should().Be(1);
+        added.Node["type"]!.GetValue<string>().Should().Be("wait");
+        canvas.SelectedFields.Should().Contain(static field => field.Label == "Seconds");
+    }
+
+    [Fact]
     public void AddsANodeWithAFreeIdToTheFile()
     {
         FlowGraphViewModel canvas = _builder.Build(Graph);

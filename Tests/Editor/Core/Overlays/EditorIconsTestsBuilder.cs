@@ -63,6 +63,27 @@ internal sealed class EditorIconsTestsBuilder : IDisposable
         return Add(position, "probeVolume", new JsonObject());
     }
 
+    /// <summary>An entity with a place only, which the game draws nothing for.</summary>
+    public Entity AddEmpty(Vector3 position)
+    {
+        JsonObject transform = new JsonObject();
+        transform["position"] = ToArray(position);
+        JsonObject entry = new JsonObject();
+        entry["name"] = "Empty";
+        entry["transform"] = transform;
+        return World.AddEntity(entry);
+    }
+
+    /// <summary>An entity the game draws a mesh for.</summary>
+    public Entity AddMesh(Vector3 position)
+    {
+        JsonObject look = new JsonObject();
+        look["mesh"] = Straylight.Editor.Tests.TestGameSetup.BoxModel;
+        Entity entity = Add(position, "meshLook", look);
+        World.ShowChanges();
+        return entity;
+    }
+
     public void Dispose()
     {
         _scene.Dispose();

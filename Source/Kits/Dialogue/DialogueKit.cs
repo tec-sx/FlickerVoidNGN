@@ -60,6 +60,8 @@ public sealed class DialogueKit : GameModule
         _conversations = new Conversations(game, kind, events);
         game.Flow.Nodes.Register("line", ReadLine);
         game.Flow.Nodes.Register("choice", ReadChoice, ChoiceNode.Outputs);
+        game.Flow.Nodes.SetStart("line", "{ \"text\": { \"key\": \"\", \"text\": \"\" }, \"seconds\": 0 }");
+        game.Flow.Nodes.SetStart("choice", "{ \"options\": [ { \"text\": { \"key\": \"\", \"text\": \"\" }, \"conditions\": [], \"effects\": [] } ] }");
         game.Rules.RegisterEffect("talk", ReadTalk);
         game.Rules.RegisterCondition("inConversation", ReadInConversation);
         _system = new DialogueSystem(_conversations, game.Input, game.Tags);

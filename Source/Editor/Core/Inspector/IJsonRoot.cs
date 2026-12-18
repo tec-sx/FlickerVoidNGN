@@ -13,4 +13,7 @@ public interface IJsonRoot
 
     /// <summary>The words a text field with the key takes, such as a camera's projection; false for a free text.</summary>
     bool TryGetChoices(string key, out string[] words);
+
+    /// <summary>The file types a text field with the key names a content file of, such as an animator's actor; false for any other.</summary>
+    bool TryGetFiles(string key, out string[] extensions);
 }

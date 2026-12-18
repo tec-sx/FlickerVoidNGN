@@ -936,6 +936,24 @@ public sealed class EditorView : IDisposable
     }
 
     /// <summary>The box around the mesh the entity of the id draws, in the mesh's own space; false for none.</summary>
+    /// <summary>Whether the game draws something for the entity of the id: a mesh, or an animated actor.</summary>
+    public bool IsDrawn(string id)
+    {
+        Entity entity = FindPlaced(id);
+        if (entity.IsNone)
+        {
+            return false;
+        }
+
+        RenderManager? graphics = Game.Graphics;
+        if (graphics is not null && graphics.Meshes.Has(entity))
+        {
+            return true;
+        }
+
+        return Game.Animation.Animators.Has(entity);
+    }
+
     public bool TryGetMeshBox(string id, out Bounds box)
     {
         box = Bounds.Empty;

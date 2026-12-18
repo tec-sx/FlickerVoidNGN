@@ -262,6 +262,25 @@ public sealed class EditorSceneTests : IDisposable
     }
 
     [Fact]
+    public void ANewComponentStartsWithTheFieldsTheGamesKindNamesAndAFilePickerForItsFiles()
+    {
+        EditorScene scene = _builder.Open(Yard, Cart);
+        Entity cart = scene.Find("Cart")!;
+
+        scene.AddComponent(cart, "animator");
+        Straylight.Editor.Core.Inspector.ComponentViewModel shown = new Straylight.Editor.Core.Inspector.ComponentViewModel(scene, cart, "animator", FindNoFiles);
+
+        System.Text.Json.Nodes.JsonObject animator = (System.Text.Json.Nodes.JsonObject)scene.GetComponent(cart, "animator")!;
+        animator["actor"]!.GetValue<string>().Should().BeEmpty("an animator needs an actor, which the game refuses to go without");
+        shown.Fields.Should().Contain(static field => field is Straylight.Editor.Core.Inspector.AssetFieldViewModel && field.Label == "Actor");
+    }
+
+    private static IReadOnlyList<string> FindNoFiles(IReadOnlyList<string> extensions, string? dataType, string? kind)
+    {
+        return Array.Empty<string>();
+    }
+
+    [Fact]
     public void RestartingMakesANewGameAndKeepsTheEdits()
     {
         EditorScene scene = _builder.Open(Yard, Cart);

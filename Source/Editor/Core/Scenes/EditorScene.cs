@@ -986,9 +986,26 @@ public sealed class EditorScene : IDisposable
         }
 
         JsonObject before = (JsonObject)entity.Entry.DeepClone();
-        entity.Entry[kind] = EntityPreset.CreateComponent(kind);
+        entity.Entry[kind] = CreateComponent(kind);
         RecordEntry("Add " + kind + " to " + entity.Name, entity, before, false);
         _reload = true;
+    }
+
+    /// <summary>A new component: what the game's kind starts it with, else the editor's preset for it, else an empty object.</summary>
+    private JsonNode CreateComponent(string kind)
+    {
+        Straylight.Framework.Entities.ComponentKind? found = _view.Game.Components.Find(kind);
+        string start;
+        if (found is not null && found.TryGetStart(out start))
+        {
+            JsonNode? parsed = JsonNode.Parse(start);
+            if (parsed is not null)
+            {
+                return parsed;
+            }
+        }
+
+        return EntityPreset.CreateComponent(kind);
     }
 
     public void RemoveComponent(Entity entity, string kind)

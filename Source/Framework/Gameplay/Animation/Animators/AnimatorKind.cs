@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Numerics;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Gameplay.Animation.Actors;
+using Straylight.Framework.Gameplay.Animation.Skeletons;
 using Straylight.Framework.Gameplay.Animation.Logic;
 using Straylight.Framework.Gameplay.Animation.Timelines;
 using Straylight.Framework.Saves;
@@ -29,6 +31,9 @@ internal sealed class AnimatorKind : ComponentKind
     {
         _animators = animators;
         _timelines = timelines;
+        SetStart("{ \"actor\": \"\" }");
+        SetFiles("actor", new string[] { ActorFile.Extension });
+        SetFiles("skeleton", new string[] { SkeletonFile.Extension });
     }
 
     public override bool IsSaved

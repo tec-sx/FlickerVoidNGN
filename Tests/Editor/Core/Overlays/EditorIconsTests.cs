@@ -104,4 +104,17 @@ public sealed class EditorIconsTests : IDisposable
 
         hit.Should().Be(near);
     }
+
+    [Fact]
+    public void ShowsAnEntityTheGameDrawsNothingForAndNoIconShowsByADiamond()
+    {
+        Entity empty = _builder.AddEmpty(new Vector3(0, 2, 0));
+        _builder.AddMesh(new Vector3(3, 0, 0));
+        _builder.AddCamera(Vector3.One);
+
+        _icons.Collect(_builder.World, null);
+
+        IconInstance[] diamonds = [.. _icons.Icons.Where(static icon => icon.Icon == EditorIcon.Diamond)];
+        diamonds.Should().ContainSingle().Which.Entity.Should().Be(empty, "the mesh is drawn and the camera has its own icon");
+    }
 }

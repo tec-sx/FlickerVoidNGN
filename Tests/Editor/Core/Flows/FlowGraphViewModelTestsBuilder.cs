@@ -41,6 +41,7 @@ internal sealed class FlowGraphViewModelTestsBuilder
         types.Register("branch", ReadNothing, new string[] { "true", "false" });
         types.Register("applyEffects", ReadNothing);
         types.Register("ring", ReadNothing);
+        types.SetStart("wait", "{ \"seconds\": 1 }");
         return types;
     }
 

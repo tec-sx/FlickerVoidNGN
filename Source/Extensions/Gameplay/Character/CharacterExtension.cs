@@ -65,6 +65,12 @@ public sealed class CharacterExtension : GameModule
     public override void Load(Game game)
     {
         Load(game.Animation, game.Physics, game.Transforms, game.Entities);
+        ComponentKind? animator = game.Components.Find("animator");
+        if (animator is not null)
+        {
+            animator.SetFiles("actor", new string[] { ".slactor", CharacterTrait.Extension });
+        }
+
         if (game.Direction is not null && _trait is not null)
         {
             _viewpoint = new ViewpointSystem(_trait, game.Direction);

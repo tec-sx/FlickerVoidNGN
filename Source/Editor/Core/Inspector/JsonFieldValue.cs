@@ -65,6 +65,18 @@ public sealed class JsonFieldValue : IEditableValue
         return _root.TryGetChoices(Key, out words);
     }
 
+    /// <summary>The file types a text value names a content file of, where its root names them; false for any other.</summary>
+    public bool TryGetFiles(out string[] extensions)
+    {
+        if (Type != typeof(string))
+        {
+            extensions = Array.Empty<string>();
+            return false;
+        }
+
+        return _root.TryGetFiles(Key, out extensions);
+    }
+
     public string Label { get; }
 
     public Type Type { get; }

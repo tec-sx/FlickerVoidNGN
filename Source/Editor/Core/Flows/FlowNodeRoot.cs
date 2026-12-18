@@ -30,6 +30,13 @@ public sealed class FlowNodeRoot : IJsonRoot
         return false;
     }
 
+    /// <summary>Flow nodes name no file types yet.</summary>
+    public bool TryGetFiles(string key, out string[] extensions)
+    {
+        extensions = Array.Empty<string>();
+        return false;
+    }
+
     public void Write(JsonNode? value)
     {
         JsonObject? written = value as JsonObject;

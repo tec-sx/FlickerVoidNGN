@@ -16,6 +16,7 @@ public sealed class FlowNodeTypes
     private readonly Dictionary<string, Func<JsonElement, FlowNode>> _readers = new Dictionary<string, Func<JsonElement, FlowNode>>(StringComparer.Ordinal);
     private readonly Dictionary<string, string[]> _outputs = new Dictionary<string, string[]>(StringComparer.Ordinal);
     private readonly List<string> _names = new List<string>();
+    private readonly Dictionary<string, string> _starts = new Dictionary<string, string>(StringComparer.Ordinal);
 
     /// <summary>How many kinds are declared; with <see cref="GetName"/>, for an editor's list of nodes.</summary>
     public int Count
@@ -44,6 +45,26 @@ public sealed class FlowNodeTypes
 
         _outputs.Add(name, outputs);
         _names.Add(name);
+    }
+
+    /// <summary>The JSON a new node of the kind starts from in tools, without its <c>type</c>: the fields to fill.</summary>
+    public void SetStart(string type, string json)
+    {
+        _starts[type] = json;
+    }
+
+    /// <summary>The JSON a new node of the kind starts from, as <see cref="SetStart"/> named it; false for a kind that named none.</summary>
+    public bool TryGetStart(string type, out string json)
+    {
+        string? found;
+        if (_starts.TryGetValue(type, out found))
+        {
+            json = found;
+            return true;
+        }
+
+        json = string.Empty;
+        return false;
     }
 
     /// <summary>The kind declared at the place, in the order declared.</summary>

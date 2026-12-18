@@ -42,4 +42,17 @@ public sealed class ComponentJsonRoot : IJsonRoot
 
         return kind.TryGetChoices(key, out words);
     }
+
+    /// <summary>The file types the game's kind names for the field (<see cref="Straylight.Framework.Entities.ComponentKind.SetFiles"/>).</summary>
+    public bool TryGetFiles(string key, out string[] extensions)
+    {
+        Straylight.Framework.Entities.ComponentKind? kind = _scene.View.Game.Components.Find(_kind);
+        if (kind is null)
+        {
+            extensions = Array.Empty<string>();
+            return false;
+        }
+
+        return kind.TryGetFiles(key, out extensions);
+    }
 }

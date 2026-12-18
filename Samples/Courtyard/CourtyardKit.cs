@@ -56,6 +56,7 @@ public sealed class CourtyardKit : GameModule
         game.Components.Register(new WalkerKind(this));
         game.Behaviour.Tasks.Register("pickPoint", ReadPickPoint);
         game.Flow.Nodes.Register("ring", ReadRing);
+        game.Flow.Nodes.SetStart("ring", "{ \"signal\": \"\" }");
         Report = new ReportSystem(this);
         game.Frame.Add(FramePhaseType.Presentation, Report);
         if (game.Input is not null)

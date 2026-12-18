@@ -89,6 +89,8 @@ public sealed class CameraExtension : GameModule
         game.Rules.RegisterEffect(FadeScreenEffect.Name, reader.ReadFade);
         game.Flow.Nodes.Register(SwitchCameraEffect.Name, reader.ReadSwitchNode);
         game.Flow.Nodes.Register(FadeScreenEffect.Name, reader.ReadFadeNode);
+        game.Flow.Nodes.SetStart(SwitchCameraEffect.Name, "{ \"switch\": \"switch\", \"camera\": \"\", \"transition\": { \"type\": \"cut\" } }");
+        game.Flow.Nodes.SetStart(FadeScreenEffect.Name, "{ \"amount\": 1, \"seconds\": 1, \"color\": [0, 0, 0] }");
     }
 
     /// <summary>Reads the camera's effects and flow nodes, made with the director or with none for a game without presentation.</summary>

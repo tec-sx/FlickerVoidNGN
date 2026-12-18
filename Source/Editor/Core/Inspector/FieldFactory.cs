@@ -134,6 +134,12 @@ public static class FieldFactory
             return new JsonListFieldViewModel(json, files);
         }
 
+        string[] named;
+        if (files is not null && json.TryGetFiles(out named))
+        {
+            return new AssetFieldViewModel(json, new ContentFinder(files, named).Find);
+        }
+
         if (type == typeof(string) && files is not null)
         {
             string? text = json.Get() as string;

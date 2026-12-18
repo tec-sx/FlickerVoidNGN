@@ -208,12 +208,45 @@ public sealed partial class FlowGraphViewModel : ObservableObject, ICanvasGraph
         node["type"] = type;
         node["x"] = Math.Round(x, 1);
         node["y"] = Math.Round(y, 1);
+        AddStart(node, type);
         _nodes.Add(node);
         FlowNodeViewModel created = CreateNode(node);
         Nodes.Add(created);
         Select(created);
         _edited();
         return created;
+    }
+
+    /// <summary>Gives a new node the fields its kind starts with, so the inspector shows them to fill.</summary>
+    private void AddStart(JsonObject node, string type)
+    {
+        string json;
+        if (!_types.TryGetStart(type, out json))
+        {
+            return;
+        }
+
+        JsonObject? start = JsonNode.Parse(json) as JsonObject;
+        if (start is null)
+        {
+            return;
+        }
+
+        List<string> keys = new List<string>();
+        foreach (KeyValuePair<string, JsonNode?> property in start)
+        {
+            keys.Add(property.Key);
+        }
+
+        foreach (string key in keys)
+        {
+            JsonNode? value = start[key];
+            start.Remove(key);
+            if (node[key] is null)
+            {
+                node[key] = value;
+            }
+        }
     }
 
     /// <summary>Removes the node and every wire to or from it.</summary>
