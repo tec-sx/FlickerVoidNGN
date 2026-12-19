@@ -1,0 +1,9 @@
+{
+  "$note": "The plain pack's door: a doorway of 1 by 2.1 metres and one leaf on a hinge at its left, held shut until the game drives the hinge.",
+  "entities": [
+    { "id": "0000000000000001", "name": "Door", "fitting": { "width": 1, "height": 2.1, "anchor": "bottom" } },
+    { "id": "0000000000000002", "name": "Leaf", "parent": "0000000000000001", "transform": { "position": [0, 0.01, 0] },
+      "solid": { "box": [0.98, 2.08, 0.05], "body": "dynamic", "mass": 30 },
+      "joint": { "type": "hinge", "point": [-0.49, 1.04, 0], "axis": [0, 1, 0], "min": -100, "max": 100, "maxForce": 400, "target": 0, "speed": 90 } }
+  ]
+}

@@ -487,14 +487,18 @@ public sealed class Game : IDisposable
         RemoveDestroyed();
     }
 
+    /// <summary>Takes the entities destroyed since the last time out of every table, again while that destroys more, as a building's parts go with it.</summary>
     private void RemoveDestroyed()
     {
-        ReadOnlySpan<Entity> all = Entities.Destroyed;
-        if (all.Length == _handledDestroyed)
+        while (Entities.Destroyed.Length != _handledDestroyed)
         {
-            return;
+            RemoveDestroyedOnce();
         }
+    }
 
+    private void RemoveDestroyedOnce()
+    {
+        ReadOnlySpan<Entity> all = Entities.Destroyed;
         ReadOnlySpan<Entity> destroyed = all.Slice(_handledDestroyed);
         _handledDestroyed = all.Length;
         Scenes.RemoveDestroyed(destroyed);

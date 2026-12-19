@@ -1,0 +1,9 @@
+{
+  "$note": "The plain pack's sliding door: a doorway of 1.2 by 2.1 metres and a leaf on a slider along the wall, shut at 0 and open at 1.1.",
+  "entities": [
+    { "id": "0000000000000001", "name": "Sliding Door", "fitting": { "width": 1.2, "height": 2.1, "anchor": "bottom" } },
+    { "id": "0000000000000002", "name": "Leaf", "parent": "0000000000000001", "transform": { "position": [0, 0.01, 0.2] },
+      "solid": { "box": [1.26, 2.08, 0.05], "body": "dynamic", "mass": 35 },
+      "joint": { "type": "slider", "point": [0, 1.04, 0], "axis": [1, 0, 0], "min": 0, "max": 1.1, "maxForce": 600, "target": 0, "speed": 1 } }
+  ]
+}
