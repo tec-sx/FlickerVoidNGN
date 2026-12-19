@@ -16,6 +16,12 @@ public static class InterfaceTexts
 
     public static readonly LocalizedText GamePage = new LocalizedText("Interface.Page.Game", "GAME", "The page of the big choices.");
     public static readonly LocalizedText TitleRoot = new LocalizedText("Interface.Title", "Title", "The title's menu.");
+    public static readonly LocalizedText PauseRoot = new LocalizedText("Interface.PauseMenu", "Pause", "The pause menu.");
+    public static readonly LocalizedText Continue = new LocalizedText("Interface.Game.Continue", "Continue", "Loads the newest save.");
+    public static readonly LocalizedText ContinueLine = new LocalizedText("Interface.Game.ContinueLine", "From the last save", "Under Continue.");
+    public static readonly LocalizedText MainMenu = new LocalizedText("Interface.Game.MainMenu", "Main menu", "Leaves the game for the title.");
+    public static readonly LocalizedText MainMenuLine = new LocalizedText("Interface.Game.MainMenuLine", "Back to the title", "Under Main menu.");
+    public static readonly LocalizedText MainMenuAsk = new LocalizedText("Interface.Game.MainMenuAsk", "Leave for the main menu?", "Asked before leaving the game for the title.");
     public static readonly LocalizedText HubRoot = new LocalizedText("Interface.HubMenu", "Hub", "The hub's menu.");
 
     public static readonly LocalizedText Resume = new LocalizedText("Interface.Game.Resume", "Resume", "Closes the hub.");

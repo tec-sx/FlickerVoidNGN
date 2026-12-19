@@ -43,7 +43,7 @@ public sealed class InterfaceSystem : GameSystem
         ActionManager? input = _game.Input;
         if (!menuOpen && _openOnNextFrame)
         {
-            _kit.OpenHub();
+            _kit.OpenBackMenu();
             menuOpen = true;
         }
 

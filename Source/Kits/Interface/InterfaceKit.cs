@@ -7,9 +7,11 @@ using Straylight.Framework.Interface.UI.Layers;
 using Straylight.Framework.Interface.UI.Menus;
 using Straylight.Framework.Interface.UI.Views;
 using Straylight.Framework.Rules;
+using Straylight.Framework.Saves;
 using Straylight.Framework.Texts;
 using Straylight.Kits.Interface.Hud;
 using Straylight.Kits.Interface.Menus;
+using Straylight.Kits.Interface.Saves;
 using Straylight.Kits.Interface.Title;
 
 namespace Straylight.Kits.Interface;
@@ -42,6 +44,12 @@ public sealed class InterfaceKit : GameModule
     private InterfaceSystem? _system;
     private MenuShell? _hub;
     private MenuShell? _title;
+    private MenuShell? _pause;
+    private SavesContent? _load;
+    private SavesContent? _save;
+    private TitleAction? _continue;
+    private FlowContent? _pauseFlow;
+    private readonly SaveInfo[] _newest = new SaveInfo[1];
     private MenuNode? _gamePage;
     private MenuNode? _hubKeyPage;
     private FlowContent? _flow;
@@ -96,11 +104,19 @@ public sealed class InterfaceKit : GameModule
         }
     }
 
-    /// <summary>The GAME page's content, whose card of what is going on now the game fills; null in a game with no interface.</summary>
+    /// <summary>
+    /// The GAME page's content, whose card of what is going on now the game fills: the hub's, or the pause menu's with no GAME page in
+    /// the hub; null in a game with no interface.
+    /// </summary>
     public FlowContent? GameFlow
     {
         get
         {
+            if (!HasGamePage)
+            {
+                return _pauseFlow;
+            }
+
             return _flow;
         }
     }
@@ -129,6 +145,27 @@ public sealed class InterfaceKit : GameModule
         get
         {
             return _title;
+        }
+    }
+
+    /// <summary>The pause menu Back opens over a game whose hub has no GAME page; made as it first opens.</summary>
+    public MenuShell? PauseMenu
+    {
+        get
+        {
+            return _pause;
+        }
+    }
+
+    /// <summary>The scene Main menu on the pause menu goes back to, under the title; empty stays in the scene played.</summary>
+    public string TitleScene { get; set; } = string.Empty;
+
+    /// <summary>Whether the title's menu shows.</summary>
+    public bool IsOnTitle
+    {
+        get
+        {
+            return _title is not null && _title.Menu.IsOpen;
         }
     }
 
@@ -181,7 +218,10 @@ public sealed class InterfaceKit : GameModule
         _flow = new FlowContent(game, actions, labels, false, _version);
         _gamePage = new MenuNode(InterfaceTexts.GamePage, _flow, Array.Empty<MenuNode>());
         _pages.Add(_gamePage);
+        _load = new SavesContent(game, this, false);
+        _save = new SavesContent(game, this, true);
         _title = MakeTitle(game, ui);
+        _pause = MakePause(game, ui);
         _system = new InterfaceSystem(this, game);
         game.Frame.Add(FramePhaseType.Interface, _system);
         if (_showTitle)
@@ -295,7 +335,7 @@ public sealed class InterfaceKit : GameModule
         }
     }
 
-    /// <summary>Shows the title's menu, which Back does not close.</summary>
+    /// <summary>Shows the title's menu, which Back does not close, at its GAME page.</summary>
     public void ShowTitle()
     {
         if (_title is null || _game is null || _game.UI is null)
@@ -303,7 +343,63 @@ public sealed class InterfaceKit : GameModule
             return;
         }
 
+        if (_continue is not null)
+        {
+            int saves = _game.Saves.List(_newest);
+            _continue.TakeCommand.IsEnabled = saves > 0;
+        }
+
+        _title.Menu.Go(_title.Menu.Root.Children[0]);
         _game.UI.Menus.Open(_title.Menu);
+    }
+
+    /// <summary>Opens the pause menu over the game at its GAME page, the game held paused, as Back does with no GAME page in the hub.</summary>
+    public void OpenPauseMenu()
+    {
+        if (_game is null || _game.UI is null)
+        {
+            return;
+        }
+
+        if (_pause is null)
+        {
+            _pause = MakePause(_game, _game.UI);
+        }
+
+        _pause.Menu.Go(_pause.Menu.Root.Children[0]);
+        if (!_pause.Menu.IsOpen)
+        {
+            _game.UI.Menus.Open(_pause.Menu);
+        }
+    }
+
+    /// <summary>What Back opens over the world: the hub's GAME page, or the pause menu when the hub has none.</summary>
+    public void OpenBackMenu()
+    {
+        if (HasGamePage)
+        {
+            OpenHub();
+            return;
+        }
+
+        OpenPauseMenu();
+    }
+
+    /// <summary>Loads the save, laid back at the frame's end, and closes the main menu it was chosen on.</summary>
+    public void LoadSave(string slot)
+    {
+        if (_game is null || _game.UI is null)
+        {
+            return;
+        }
+
+        string problem;
+        if (!_game.Saves.Load(slot, out problem))
+        {
+            return;
+        }
+
+        CloseMainMenus();
     }
 
     internal Tag HubInput
@@ -371,13 +467,17 @@ public sealed class InterfaceKit : GameModule
     private MenuShell MakeTitle(Game game, UIManager ui)
     {
         TextManager texts = game.Texts;
-        TitleAction[] actions = new TitleAction[2];
-        actions[0] = new TitleAction("01", texts.Get(in InterfaceTexts.NewGame), texts.Get(in InterfaceTexts.NewGameLine), new UICommand(StartGame));
-        actions[1] = new TitleAction("02", texts.Get(in InterfaceTexts.Quit), texts.Get(in InterfaceTexts.QuitLine), new UICommand(Quit));
+        TitleAction[] actions = new TitleAction[3];
+        _continue = new TitleAction("01", texts.Get(in InterfaceTexts.Continue), texts.Get(in InterfaceTexts.ContinueLine), new UICommand(Continue));
+        actions[0] = _continue;
+        actions[1] = new TitleAction("02", texts.Get(in InterfaceTexts.NewGame), texts.Get(in InterfaceTexts.NewGameLine), new UICommand(StartGame));
+        actions[2] = new TitleAction("03", texts.Get(in InterfaceTexts.Quit), texts.Get(in InterfaceTexts.QuitLine), new UICommand(Quit));
         FlowLabels labels = MakeFlowLabels(texts);
         FlowContent flow = new FlowContent(game, actions, labels, true, _version);
-        MenuNode page = new MenuNode(InterfaceTexts.GamePage, flow, Array.Empty<MenuNode>());
-        MenuNode root = new MenuNode(InterfaceTexts.TitleRoot, null, new MenuNode[] { page });
+        MenuNode[] pages = new MenuNode[2];
+        pages[0] = new MenuNode(InterfaceTexts.GamePage, flow, Array.Empty<MenuNode>());
+        pages[1] = MakeSavesPage(false);
+        MenuNode root = new MenuNode(InterfaceTexts.TitleRoot, null, pages);
         AnswerTexts answers = new AnswerTexts(texts.Get(in InterfaceTexts.Yes), texts.Get(in InterfaceTexts.No));
         MenuShell shell = MenuShell.Create(ui, root, string.Empty, answers);
         shell.Menu.InputContext = game.Tags.Get(MenuContext);
@@ -385,6 +485,37 @@ public sealed class InterfaceKit : GameModule
         shell.Menu.CanClose = false;
         AddHints(game, shell);
         return shell;
+    }
+
+    private MenuShell MakePause(Game game, UIManager ui)
+    {
+        TextManager texts = game.Texts;
+        TitleAction[] actions = new TitleAction[3];
+        actions[0] = new TitleAction("01", texts.Get(in InterfaceTexts.Resume), texts.Get(in InterfaceTexts.ResumeLine), new UICommand(ClosePause));
+        actions[1] = new TitleAction("02", texts.Get(in InterfaceTexts.MainMenu), texts.Get(in InterfaceTexts.MainMenuLine), new UICommand(AskMainMenu));
+        actions[2] = new TitleAction("03", texts.Get(in InterfaceTexts.Quit), texts.Get(in InterfaceTexts.QuitLine), new UICommand(AskQuit));
+        FlowLabels labels = MakeFlowLabels(texts);
+        _pauseFlow = new FlowContent(game, actions, labels, false, _version);
+        MenuNode[] pages = new MenuNode[2];
+        pages[0] = new MenuNode(InterfaceTexts.GamePage, _pauseFlow, Array.Empty<MenuNode>());
+        pages[1] = MakeSavesPage(true);
+        MenuNode root = new MenuNode(InterfaceTexts.PauseRoot, null, pages);
+        AnswerTexts answers = new AnswerTexts(texts.Get(in InterfaceTexts.Yes), texts.Get(in InterfaceTexts.No));
+        MenuShell shell = MenuShell.Create(ui, root, texts.Get(in InterfaceTexts.Paused), answers);
+        shell.Menu.InputContext = game.Tags.Get(MenuContext);
+        shell.Menu.PauseReason = game.Tags.Get(PauseReason);
+        AddHints(game, shell);
+        return shell;
+    }
+
+    /// <summary>SAVES: LOAD and SAVE, SAVE shut on the title, where there is no game to save.</summary>
+    private MenuNode MakeSavesPage(bool inGame)
+    {
+        MenuNode[] sections = new MenuNode[2];
+        sections[0] = new MenuNode(SaveTexts.LoadSection, _load, Array.Empty<MenuNode>());
+        sections[1] = new MenuNode(SaveTexts.SaveSection, _save, Array.Empty<MenuNode>());
+        sections[1].IsEnabled = inGame;
+        return new MenuNode(SaveTexts.SavesPage, null, sections);
     }
 
     private static FlowLabels MakeFlowLabels(TextManager texts)
@@ -437,13 +568,84 @@ public sealed class InterfaceKit : GameModule
 
     private void AskQuit()
     {
-        if (_hub is null)
+        Question question = new Question(InterfaceTexts.QuitAsk, InterfaceTexts.QuitAskLine, Quit, null, 0);
+        if (_pause is not null && _pause.Menu.IsOpen)
+        {
+            _pause.Menu.Ask(question);
+            return;
+        }
+
+        if (_hub is not null)
+        {
+            _hub.Menu.Ask(question);
+        }
+    }
+
+    private void ClosePause()
+    {
+        if (_pause is not null && _game is not null && _game.UI is not null)
+        {
+            _game.UI.Menus.Close(_pause.Menu);
+        }
+    }
+
+    private void AskMainMenu()
+    {
+        if (_pause is null)
         {
             return;
         }
 
-        Question question = new Question(InterfaceTexts.QuitAsk, InterfaceTexts.QuitAskLine, Quit, null, 0);
-        _hub.Menu.Ask(question);
+        Question question = new Question(InterfaceTexts.MainMenuAsk, InterfaceTexts.QuitAskLine, GoToMainMenu, null, 0);
+        _pause.Menu.Ask(question);
+    }
+
+    /// <summary>Leaves the game for the title, forgetting it as a new game would, in the title's scene when one is set.</summary>
+    private void GoToMainMenu()
+    {
+        if (_game is null)
+        {
+            return;
+        }
+
+        ClosePause();
+        _game.Saves.Reset();
+        if (TitleScene.Length > 0)
+        {
+            _game.Scenes.Travel(TitleScene, default);
+        }
+
+        ShowTitle();
+    }
+
+    /// <summary>Loads the newest save, as Continue on the title does.</summary>
+    private void Continue()
+    {
+        if (_game is null)
+        {
+            return;
+        }
+
+        int saves = _game.Saves.List(_newest);
+        if (saves > 0)
+        {
+            LoadSave(_newest[0].Slot);
+        }
+    }
+
+    private void CloseMainMenus()
+    {
+        if (_game is null || _game.UI is null)
+        {
+            return;
+        }
+
+        if (_title is not null && _title.Menu.IsOpen)
+        {
+            _game.UI.Menus.Close(_title.Menu);
+        }
+
+        ClosePause();
     }
 
     private void StartGame()

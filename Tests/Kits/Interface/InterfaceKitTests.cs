@@ -2,6 +2,7 @@ using System;
 using Straylight.Engine.Managers.Input;
 using Straylight.Framework.Interface.UI.Menus;
 using Straylight.Kits.Interface.Hud;
+using Straylight.Kits.Interface.Saves;
 using Straylight.Kits.Interface.Title;
 
 namespace Straylight.Kits.Interface.Tests;
@@ -71,6 +72,64 @@ public sealed class InterfaceKitTests
         builder.Kit.HubMenu.Path.Should().Be("NOTES");
         builder.Kit.HubMenu.Menu.Root.Children.Count.Should().Be(2);
         builder.JournalNode!.Children.Count.Should().Be(2);
+    }
+
+    [Fact]
+    public void BackOpensThePauseMenuWhenTheHubHasNoGamePageAndClosesItAgain()
+    {
+        using InterfaceKitTestsBuilder builder = new InterfaceKitTestsBuilder();
+        builder.WithoutGamePage().Build();
+        builder.Run(0.1f);
+
+        builder.Tap(Key.Escape);
+        bool opened = builder.Kit.PauseMenu!.IsOpen;
+        string path = builder.Kit.PauseMenu.Path;
+        bool paused = builder.Game.UI!.Menus.IsPausing(builder.Game.Tags.Get(InterfaceKit.PauseReason));
+        builder.Tap(Key.Escape);
+
+        opened.Should().BeTrue();
+        path.Should().Be("GAME");
+        paused.Should().BeTrue();
+        builder.Kit.GameFlow.Should().BeSameAs(builder.Kit.PauseMenu.Pages[0].Content);
+        builder.Kit.PauseMenu.IsOpen.Should().BeFalse();
+        builder.Kit.HubMenu.Should().BeNull("Back opens the pause menu, not the hub");
+    }
+
+    [Fact]
+    public void SavingInASlotListsItUnderLoadAndLoadingItAsksThenClosesThePauseMenu()
+    {
+        using InterfaceKitTestsBuilder builder = new InterfaceKitTestsBuilder();
+        builder.WithoutGamePage().Build();
+        builder.Run(0.1f);
+        builder.Kit.OpenPauseMenu();
+        builder.Frame();
+        MenuNode saves = builder.Kit.PauseMenu!.Pages[1];
+        builder.Kit.PauseMenu.Menu.Go(saves.Children[1]);
+        builder.Frame();
+        SavesContent save = (SavesContent)saves.Children[1].Content!;
+
+        string chip = save.Cards[0].Chip;
+        bool wasEmpty = save.Cards[0].IsEmpty;
+        save.TakeChosenCommand.Execute(null);
+        builder.Frame();
+        builder.Frame();
+        bool written = !save.Cards[0].IsEmpty;
+        builder.Kit.PauseMenu.Menu.Go(saves.Children[0]);
+        builder.Frame();
+        SavesContent load = (SavesContent)saves.Children[0].Content!;
+        string listed = load.Cards[0].Slot;
+        load.TakeChosenCommand.Execute(null);
+        bool asked = builder.Kit.PauseMenu.Question is not null;
+        builder.Kit.PauseMenu.Question!.AcceptCommand.Execute(null);
+        builder.Frame();
+
+        chip.Should().Be("SLOT 01");
+        wasEmpty.Should().BeTrue();
+        written.Should().BeTrue();
+        listed.Should().Be("Save1");
+        asked.Should().BeTrue("loading in a game loses what is not saved");
+        builder.Kit.PauseMenu.IsOpen.Should().BeFalse();
+        builder.Game.Saves.Events.Length.Should().Be(1, "the save is laid back");
     }
 
     [Fact]
@@ -173,7 +232,9 @@ public sealed class InterfaceKitTests
         FlowContent flow = (FlowContent)builder.Kit.TitleMenu.Menu.Current.Content!;
         flow.IsTitle.Should().BeTrue();
         flow.Version.Should().Be("0.1");
-        flow.Actions[0].TakeCommand.Execute(null);
+        flow.Actions[0].IsEnabled.Should().BeFalse("Continue needs a save");
+        builder.Kit.TitleMenu.Pages[1].Children[1].IsEnabled.Should().BeFalse("there is no game to save on the title");
+        flow.Actions[1].TakeCommand.Execute(null);
         builder.Frame();
         builder.Kit.TitleMenu.IsOpen.Should().BeFalse();
         builder.Kit.HubMenu.Should().BeNull("the hub is made as it first opens");
