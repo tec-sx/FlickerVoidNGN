@@ -1,11 +1,12 @@
 using Straylight.Editor.Core.Cameras;
+using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Scenes;
 
 namespace Straylight.Editor.Core.Tools;
 
 /// <summary>
 /// One thing a tool adds to the scene in Greybox: the entity it makes, the heading of the right-click menu it is listed under, the
-/// key that adds it, if any, and whether the tool rail shows it.
+/// key that adds it by default, if any, and whether the tool rail shows it.
 /// </summary>
 public sealed class AddEntry
 {
@@ -43,23 +44,26 @@ public sealed class AddEntry
         get { return _heading; }
     }
 
-    public ViewportKey? Key
+    /// <summary>The key that adds it until the person binds another, or null for none.</summary>
+    public ViewportKey? DefaultKey
     {
         get { return _key; }
     }
+
+    /// <summary>The binding that adds it, given by the tools' list when the entry is added.</summary>
+    public KeyBinding? Binding { get; set; }
 
     /// <summary>The key as the menus and the rail's tip show it, or null for none.</summary>
     public string? Gesture
     {
         get
         {
-            if (_key is null)
+            if (Binding is null)
             {
                 return null;
             }
 
-            ViewportKey key = _key.Value;
-            return key.ToString();
+            return Binding.Gesture;
         }
     }
 

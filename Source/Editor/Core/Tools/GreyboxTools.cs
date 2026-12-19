@@ -16,6 +16,7 @@ public static class GreyboxTools
 {
     public const string Heading = "Add";
     public const string SolidKind = "solid";
+    public const string Section = "Greybox";
 
     private const int CylinderSides = 16;
     private const float PlaneThickness = 0.05f;
@@ -32,10 +33,10 @@ public static class GreyboxTools
         Solid wedgeShape = Solid.Wedge(one);
         string wedge = WriteSolid(wedgeShape);
         string plane = "{ \"box\": [" + Number(PlaneSize) + ", " + Number(PlaneThickness) + ", " + Number(PlaneSize) + "] }";
-        tools.Add(Make("Box", "Cube", box, ViewportKey.B, true));
-        tools.Add(Make("Cylinder", "Cylinder", cylinder, null, true));
-        tools.Add(Make("Wedge", "Wedge", wedge, null, false));
-        tools.Add(Make("Plane", "Plane", plane, null, false));
+        tools.Add(Make("Box", "Cube", box, ViewportKey.B, true), Section);
+        tools.Add(Make("Cylinder", "Cylinder", cylinder, null, true), Section);
+        tools.Add(Make("Wedge", "Wedge", wedge, null, false), Section);
+        tools.Add(Make("Plane", "Plane", plane, null, false), Section);
     }
 
     private static AddEntry Make(string name, string icon, string row, ViewportKey? key, bool onRail)

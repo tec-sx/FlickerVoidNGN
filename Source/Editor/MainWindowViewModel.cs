@@ -76,7 +76,31 @@ public sealed partial class MainWindowViewModel : ObservableObject
         viewport.MeshTools.PropertyChanged += HandleMeshToolsChanged;
         viewport.Drawn += TickCharacter;
         viewport.Selection.Changed += HandleSelectionChanged;
+        KeepKeyBindings(viewport.Scene.Tools.Bindings);
         WatchHistory();
+    }
+
+    /// <summary>Sets the bindings the layout file changed, then keeps every change of them there.</summary>
+    private void KeepKeyBindings(Straylight.Editor.Core.Input.KeyBindings bindings)
+    {
+        if (_layout is null)
+        {
+            return;
+        }
+
+        bindings.ReadChanges(_layout.KeyBindings);
+        bindings.Changed += SaveKeyBindings;
+    }
+
+    private void SaveKeyBindings()
+    {
+        if (_layout is null)
+        {
+            return;
+        }
+
+        Dictionary<string, string> changes = Viewport.Scene.Tools.Bindings.WriteChanges();
+        _layout.SetKeyBindings(changes);
     }
 
     /// <summary>

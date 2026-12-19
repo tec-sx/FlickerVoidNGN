@@ -7,7 +7,7 @@ using Straylight.Engine.Services.Configuration;
 namespace Straylight.Editor.Core.Settings;
 
 /// <summary>One saved console variable on a project settings page, named for people, which saves the settings file when it is set.</summary>
-public abstract class SettingViewModel(ConfigVariable variable, Action saved) : ObservableObject
+public abstract class SettingViewModel(ConfigVariable variable, Action saved) : ObservableObject, ISettingsRow
 {
     public ConfigVariable Variable { get; } = variable;
 

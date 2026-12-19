@@ -23,6 +23,9 @@ public sealed class EditorLayoutFile
 
     public int AudioBufferFrames { get; set; } = EditorLayout.DefaultAudioBufferFrames;
 
+    /// <summary>The key bindings changed from their defaults, by binding id ("Mesh.Extrude"), each as "B" or "Ctrl+R".</summary>
+    public Dictionary<string, string> KeyBindings { get; set; } = [];
+
     /// <summary>The Timelines view's stand-ins: by setup, timeline and binding, the entity each binding is previewed with.</summary>
     public Dictionary<string, Dictionary<string, Dictionary<string, TimelineStandIn>>> TimelineStandIns { get; set; } = [];
 }

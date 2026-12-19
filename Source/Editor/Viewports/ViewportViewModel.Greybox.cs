@@ -162,14 +162,14 @@ public sealed partial class ViewportViewModel
     }
 
     /// <summary>A key in Greybox: Tab leaves it, a tool's key adds its shape at the pivot. True when the key was used.</summary>
-    private bool GreyboxKeyPressed(ViewportKey key)
+    private bool GreyboxKeyPressed(ViewportKey key, bool ctrl)
     {
         if (!_greybox)
         {
             return false;
         }
 
-        AddEntry? entry = Tools.FindByKey(key);
+        AddEntry? entry = Tools.FindByKey(key, ctrl);
         if (entry is null)
         {
             return false;

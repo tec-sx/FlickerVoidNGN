@@ -3,6 +3,7 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 using Straylight.Editor.Core.Gizmos;
+using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Meshes;
 using Straylight.Editor.Core.Tools;
 
@@ -22,7 +23,20 @@ public sealed partial class ToolRailViewModel : ObservableObject
         _viewport = viewport;
         viewport.PropertyChanged += HandleViewportChanged;
         viewport.MeshTools.PropertyChanged += HandleToolsChanged;
+        viewport.Tools.Bindings.Changed += Refresh;
         Groups = Build();
+    }
+
+    /// <summary>The key of a binding as the rail's tips show it, or null for none.</summary>
+    private string? GetGesture(string id)
+    {
+        KeyBinding? binding = _viewport.Tools.Bindings.Get(id);
+        if (binding is null)
+        {
+            return null;
+        }
+
+        return binding.Gesture;
     }
 
     /// <summary>The tools in groups, a hairline between each two.</summary>
@@ -41,10 +55,10 @@ public sealed partial class ToolRailViewModel : ObservableObject
         [
             new ToolGroup(
             [
-                new ToolItem("Select", "Q", nameof(LucideIcons.Select), () => _viewport.GizmoMode = GizmoMode.Select, mode == GizmoMode.Select),
-                new ToolItem("Move", "W", nameof(LucideIcons.Move), () => _viewport.GizmoMode = GizmoMode.Move, mode == GizmoMode.Move),
-                new ToolItem("Rotate", "E", nameof(LucideIcons.Rotate), () => _viewport.GizmoMode = GizmoMode.Rotate, mode == GizmoMode.Rotate),
-                new ToolItem("Scale", "R", nameof(LucideIcons.Scale), () => _viewport.GizmoMode = GizmoMode.Scale, mode == GizmoMode.Scale),
+                new ToolItem("Select", GetGesture(ViewportBindings.Select), nameof(LucideIcons.Select), () => _viewport.GizmoMode = GizmoMode.Select, mode == GizmoMode.Select),
+                new ToolItem("Move", GetGesture(ViewportBindings.Move), nameof(LucideIcons.Move), () => _viewport.GizmoMode = GizmoMode.Move, mode == GizmoMode.Move),
+                new ToolItem("Rotate", GetGesture(ViewportBindings.Rotate), nameof(LucideIcons.Rotate), () => _viewport.GizmoMode = GizmoMode.Rotate, mode == GizmoMode.Rotate),
+                new ToolItem("Scale", GetGesture(ViewportBindings.Scale), nameof(LucideIcons.Scale), () => _viewport.GizmoMode = GizmoMode.Scale, mode == GizmoMode.Scale),
             ], false),
         ];
         MeshToolsViewModel tools = _viewport.MeshTools;
@@ -63,17 +77,17 @@ public sealed partial class ToolRailViewModel : ObservableObject
     }
 
     /// <summary>The entered solid's tools, as the old editor's mesh mode had them, then the mirror switch.</summary>
-    private static void AddMeshGroups(List<ToolGroup> groups, MeshToolsViewModel tools)
+    private void AddMeshGroups(List<ToolGroup> groups, MeshToolsViewModel tools)
     {
         MeshDragTool? active = tools.ActiveTool;
         List<ToolItem> shaping = new List<ToolItem>();
-        shaping.Add(new ToolItem("Extrude", "X", nameof(LucideIcons.Extrude), tools.DragExtrude, active == MeshDragTool.Extrude));
-        shaping.Add(new ToolItem("Inset", "I", nameof(LucideIcons.Inset), tools.DragInset, active == MeshDragTool.Inset));
-        shaping.Add(new ToolItem("Bevel", "B", nameof(LucideIcons.Bevel), tools.DragBevel, active == MeshDragTool.Bevel));
-        shaping.Add(new ToolItem("Loop cut", "L", nameof(LucideIcons.LoopCut), tools.LoopCut, false));
+        shaping.Add(new ToolItem("Extrude", GetGesture(ViewportBindings.Extrude), nameof(LucideIcons.Extrude), tools.DragExtrude, active == MeshDragTool.Extrude));
+        shaping.Add(new ToolItem("Inset", GetGesture(ViewportBindings.Inset), nameof(LucideIcons.Inset), tools.DragInset, active == MeshDragTool.Inset));
+        shaping.Add(new ToolItem("Bevel", GetGesture(ViewportBindings.Bevel), nameof(LucideIcons.Bevel), tools.DragBevel, active == MeshDragTool.Bevel));
+        shaping.Add(new ToolItem("Loop cut", GetGesture(ViewportBindings.LoopCut), nameof(LucideIcons.LoopCut), tools.LoopCut, false));
         groups.Add(new ToolGroup(shaping, true));
         List<ToolItem> switches = new List<ToolItem>();
-        switches.Add(new ToolItem("Mirror", "M", nameof(LucideIcons.Mirror), tools.ToggleMirror, tools.Mirror));
+        switches.Add(new ToolItem("Mirror", GetGesture(ViewportBindings.Mirror), nameof(LucideIcons.Mirror), tools.ToggleMirror, tools.Mirror));
         groups.Add(new ToolGroup(switches, true));
     }
 

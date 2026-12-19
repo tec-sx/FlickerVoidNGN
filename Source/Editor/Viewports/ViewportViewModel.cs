@@ -12,6 +12,7 @@ using Straylight.Editor.Core.Gizmos;
 using Straylight.Editor.Core.Toasts;
 using Straylight.Editor.Core.Overlays;
 using Straylight.Editor.Core.Scenes;
+using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Selection;
 using Straylight.Editor.Core.Viewports;
 using Straylight.Editor.Game;
@@ -405,9 +406,9 @@ public sealed partial class ViewportViewModel : ObservableObject
     public event Action? Drawn;
 
     /// <summary>
-    /// Q, W, E and R switch the gizmo, unless the right button is held, when they fly the camera; G toggles the game view; Escape
-    /// leaves the creator; Tab switches between Composition and Greybox, where a tool's key adds its shape; an entered solid takes its
-    /// mesh keys first.
+    /// The keys as bound (<see cref="ViewportBindings"/>, by default the old editor's): Q, W, E and R switch the gizmo, unless the right
+    /// button is held, when they fly the camera; G toggles the game view; Tab switches between Composition and Greybox, where a tool's
+    /// key adds its shape; Escape leaves the creator; an entered solid takes its mesh keys first.
     /// </summary>
     public void KeyPressed(ViewportKey key, ViewportButtons held, bool ctrl = false)
     {
@@ -421,42 +422,57 @@ public sealed partial class ViewportViewModel : ObservableObject
             return;
         }
 
-        if (key == ViewportKey.Tab)
+        if (key == ViewportKey.Escape)
+        {
+            LeaveCreator();
+            return;
+        }
+
+        KeyBindings bindings = Tools.Bindings;
+        if (bindings.Is(ViewportBindings.SwitchMode, key, ctrl))
         {
             IsGreybox = !IsGreybox;
             return;
         }
 
-        if (GreyboxKeyPressed(key))
+        if (GreyboxKeyPressed(key, ctrl))
         {
             return;
         }
 
-        switch (key)
+        KeyBinding? binding = bindings.Find(ViewportBindings.Viewport, key, ctrl);
+        if (binding is null)
         {
-            case ViewportKey.Q:
+            return;
+        }
+
+        RunViewportAction(binding.Id);
+    }
+
+    private void RunViewportAction(string id)
+    {
+        switch (id)
+        {
+            case ViewportBindings.Select:
                 GizmoMode = GizmoMode.Select;
                 break;
-            case ViewportKey.W:
+            case ViewportBindings.Move:
                 GizmoMode = GizmoMode.Move;
                 break;
-            case ViewportKey.E:
+            case ViewportBindings.Rotate:
                 GizmoMode = GizmoMode.Rotate;
                 break;
-            case ViewportKey.R:
+            case ViewportBindings.Scale:
                 GizmoMode = GizmoMode.Scale;
                 break;
-            case ViewportKey.G:
+            case ViewportBindings.GameView:
                 IsGameView = !IsGameView;
                 break;
-            case ViewportKey.Delete:
+            case ViewportBindings.Delete:
                 DeleteSelected();
                 break;
-            case ViewportKey.F:
+            case ViewportBindings.Frame:
                 FrameSelected();
-                break;
-            case ViewportKey.Escape:
-                LeaveCreator();
                 break;
         }
     }

@@ -140,6 +140,19 @@ public sealed class EditorLayout
         Save();
     }
 
+    /// <summary>The key bindings changed from their defaults, by binding id.</summary>
+    public IReadOnlyDictionary<string, string> KeyBindings
+    {
+        get { return _layout.KeyBindings; }
+    }
+
+    /// <summary>Keeps the key bindings changed from their defaults; saved at once.</summary>
+    public void SetKeyBindings(Dictionary<string, string> changes)
+    {
+        _layout.KeyBindings = changes;
+        Save();
+    }
+
     public static string GetDefaultFile()
     {
         string data = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);

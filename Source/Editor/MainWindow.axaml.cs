@@ -78,6 +78,7 @@ public sealed partial class MainWindow : Window
         int first = choices.FindIndex(choice => choice.Group == "View");
         choices.Insert(first, new MenuChoice("Materials", () => HandleMaterialsClick(null, new RoutedEventArgs()), "Commands", "Materials"));
         choices.Insert(first, new MenuChoice("Project settings", () => HandleProjectSettingsClick(null, new RoutedEventArgs()), "Commands", "Settings"));
+        choices.Insert(first, new MenuChoice("Editor settings", () => HandleEditorSettingsClick(null, new RoutedEventArgs()), "Commands", "Keyboard"));
         SearchMenu.ShowPalette(this, choices);
     }
 
@@ -287,27 +288,43 @@ public sealed partial class MainWindow : Window
         return dialog.ShowDialog<UnsavedAssetsChoice?>(this);
     }
 
-    /// <summary>Shows the project settings in their document tab, opening it once.</summary>
+    /// <summary>Shows the settings page on its Project tab (the gear), opening it once.</summary>
     private void HandleProjectSettingsClick(object? sender, RoutedEventArgs e)
+    {
+        ShowSettings(SettingsScope.Project);
+    }
+
+    /// <summary>Shows the settings page on its Editor tab.</summary>
+    private void HandleEditorSettingsClick(object? sender, RoutedEventArgs e)
+    {
+        ShowSettings(SettingsScope.Editor);
+    }
+
+    private void ShowSettings(SettingsScope scope)
     {
         if (DataContext is not MainWindowViewModel main)
         {
             return;
         }
 
-        EditorDocument? open = main.Documents.Find(ProjectSettingsKey);
+        EditorDocument? open = main.Documents.Find(SettingsKey);
         if (open is null)
         {
-            ProjectSettingsViewModel settings = new(main.Viewport.Scene);
-            ProjectSettingsView view = new() { DataContext = settings };
-            open = new EditorDocument(ProjectSettingsKey, "Project settings", view, settings.Dispose, icon: "Settings");
+            SettingsViewModel created = new SettingsViewModel(main.Viewport.Scene, scope);
+            SettingsView view = new SettingsView();
+            view.DataContext = created;
+            open = new EditorDocument(SettingsKey, "Settings", view, created.Dispose, icon: "Settings");
+        }
+        else if (open.Content is SettingsView shownView && shownView.DataContext is SettingsViewModel shown)
+        {
+            shown.Choose(scope);
         }
 
         main.Documents.Show(open);
     }
 
-    /// <summary>The project settings' tab.</summary>
-    private const string ProjectSettingsKey = "Project settings";
+    /// <summary>The settings page's tab.</summary>
+    private const string SettingsKey = "Settings";
 
     /// <summary>The material editor's tab: one editor lists every material.</summary>
     private const string MaterialsKey = "Materials";

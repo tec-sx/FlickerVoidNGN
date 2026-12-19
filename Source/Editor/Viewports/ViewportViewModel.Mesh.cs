@@ -3,6 +3,7 @@ using System.Numerics;
 using CommunityToolkit.Mvvm.Input;
 
 using Straylight.Editor.Core.Cameras;
+using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Meshes;
 using Straylight.Editor.Core.Overlays;
 
@@ -182,8 +183,9 @@ public sealed partial class ViewportViewModel
     }
 
     /// <summary>
-    /// The keys of the entered solid: 1, 2 and 3 pick points, edges or faces, X extrudes, I insets and B bevels by an amount the mouse
-    /// then sets (a click or Enter keeps it, Escape cancels it), L or Ctrl+R cuts a loop, M mirrors and Escape leaves. True when taken.
+    /// The keys of the entered solid, as bound (by default 1, 2 and 3 pick points, edges or faces, X extrudes, I insets and B bevels by
+    /// an amount the mouse then sets, a click or Enter keeping it and Escape cancelling it, L cuts a loop, M mirrors); Escape leaves.
+    /// True when taken.
     /// </summary>
     private bool PressMeshKey(ViewportKey key, bool ctrl)
     {
@@ -207,49 +209,57 @@ public sealed partial class ViewportViewModel
             return false;
         }
 
-        switch (key)
+        if (key == ViewportKey.Escape)
         {
-            case ViewportKey.One:
-                MeshTools.Element = MeshElement.Point;
-                return true;
-            case ViewportKey.Two:
-                MeshTools.Element = MeshElement.Edge;
-                return true;
-            case ViewportKey.Three:
-                MeshTools.Element = MeshElement.Face;
-                return true;
-            case ViewportKey.X:
-                MeshTools.DragExtrude();
-                return true;
-            case ViewportKey.I:
-                MeshTools.DragInset();
-                return true;
-            case ViewportKey.B:
-                MeshTools.DragBevel();
-                return true;
-            case ViewportKey.L:
-                MeshTools.LoopCut();
-                return true;
-            case ViewportKey.R:
-                if (!ctrl)
-                {
-                    return false;
-                }
+            LeaveMeshCore();
+            return true;
+        }
 
+        KeyBindings bindings = Tools.Bindings;
+        KeyBinding? binding = bindings.Find(ViewportBindings.Mesh, key, ctrl);
+        if (binding is not null)
+        {
+            RunMeshAction(binding.Id);
+            return true;
+        }
+
+        // The scene's mode switch and Delete wait until the mesh is left; Greybox's keys don't add shapes in it.
+        if (bindings.Is(ViewportBindings.SwitchMode, key, ctrl) || bindings.Is(ViewportBindings.Delete, key, ctrl))
+        {
+            return true;
+        }
+
+        return Tools.FindByKey(key, ctrl) is not null;
+    }
+
+    private void RunMeshAction(string id)
+    {
+        switch (id)
+        {
+            case ViewportBindings.Points:
+                MeshTools.Element = MeshElement.Point;
+                break;
+            case ViewportBindings.Edges:
+                MeshTools.Element = MeshElement.Edge;
+                break;
+            case ViewportBindings.Faces:
+                MeshTools.Element = MeshElement.Face;
+                break;
+            case ViewportBindings.Extrude:
+                MeshTools.DragExtrude();
+                break;
+            case ViewportBindings.Inset:
+                MeshTools.DragInset();
+                break;
+            case ViewportBindings.Bevel:
+                MeshTools.DragBevel();
+                break;
+            case ViewportBindings.LoopCut:
                 MeshTools.LoopCut();
-                return true;
-            case ViewportKey.M:
+                break;
+            case ViewportBindings.Mirror:
                 MeshTools.Mirror = !MeshTools.Mirror;
-                return true;
-            case ViewportKey.Escape:
-                LeaveMeshCore();
-                return true;
-            case ViewportKey.Tab:
-                return true;
-            case ViewportKey.Delete:
-                return true;
-            default:
-                return false;
+                break;
         }
     }
 

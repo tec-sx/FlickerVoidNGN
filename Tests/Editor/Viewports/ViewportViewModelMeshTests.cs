@@ -4,6 +4,7 @@ using System.Numerics;
 using System.Text.Json.Nodes;
 
 using Straylight.Editor.Core.Cameras;
+using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Meshes;
 using Straylight.Editor.Core.Tools;
 using Straylight.Editor.Viewports;
@@ -113,6 +114,26 @@ public sealed class ViewportViewModelMeshTests : IDisposable
         viewport.Scene.Entities.Count.Should().Be(count, "B bevels in a mesh instead of adding a box");
         stillIn.Should().BeFalse("Escape with no tool pending leaves the mesh");
         viewport.IsGreybox.Should().BeFalse("Tab works again once out");
+    }
+
+    [Fact]
+    public void AReboundKeyStartsTheToolAndTheOldOneNoLonger()
+    {
+        ViewportViewModel viewport = _builder.Build(Block);
+        KeyBindings bindings = viewport.Tools.Bindings;
+        KeyBinding extrude = bindings.Get(ViewportBindings.Extrude)!;
+        bindings.Set(extrude, new KeyChord(ViewportKey.V));
+        Entity block = viewport.Scene.Find("Block")!;
+        viewport.EnterMesh(block);
+        viewport.Mesh!.MeshSelection.SelectFaces(new int[] { 0 });
+
+        viewport.KeyPressed(ViewportKey.X, ViewportButtons.None);
+        bool byOldKey = viewport.MeshTools.IsConfirming;
+        viewport.KeyPressed(ViewportKey.V, ViewportButtons.None);
+
+        byOldKey.Should().BeFalse();
+        viewport.MeshTools.IsConfirming.Should().BeTrue();
+        viewport.ToolRail.Groups[1].Items[0].Key.Should().Be("V", "the rail's tip shows the key as bound");
     }
 
     [Fact]

@@ -2,13 +2,16 @@ using System;
 using System.Collections.Generic;
 
 using Straylight.Editor.Core.Cameras;
+using Straylight.Editor.Core.Input;
+using Straylight.Editor.Core.Settings;
 using Straylight.Editor.Game;
 
 namespace Straylight.Editor.Core.Tools;
 
 /// <summary>
 /// The one list of the editor's tools: what each adds in Greybox, the kinds whose entities Greybox picks, and the kinds whose edits
-/// are shown at once by reading the one row again instead of loading the scene. The Greybox base adds itself first; the Architect and
+/// are shown at once by reading the one row again instead of loading the scene, every tool's key bindings, and what each adds to
+/// the settings page. The Greybox base adds itself first; the Architect and
 /// later tools add themselves the same way.
 /// </summary>
 public sealed class EditorTools
@@ -16,13 +19,36 @@ public sealed class EditorTools
     private readonly List<AddEntry> _entries = new List<AddEntry>();
     private readonly HashSet<string> _liveKinds = new HashSet<string>(StringComparer.Ordinal);
     private readonly List<string> _shapeKinds = new List<string>();
+    private readonly KeyBindings _bindings = new KeyBindings();
+    private readonly List<ISettingsProvider> _settings = new List<ISettingsProvider>();
 
     /// <summary>The list with the Greybox base's shapes in it.</summary>
     public static EditorTools CreateDefault()
     {
         EditorTools tools = new EditorTools();
+        ViewportBindings.Register(tools.Bindings);
+        tools.AddSettings(new GraphicsSettings());
+        tools.AddSettings(new KeyBindingSettings());
         GreyboxTools.Register(tools);
         return tools;
+    }
+
+    /// <summary>Every tool's keys, in sections by tool.</summary>
+    public KeyBindings Bindings
+    {
+        get { return _bindings; }
+    }
+
+    /// <summary>What the tools add to the settings page, in the order added.</summary>
+    public IReadOnlyList<ISettingsProvider> Settings
+    {
+        get { return _settings; }
+    }
+
+    /// <summary>Adds a tool's or an extension's categories and sections to the settings page.</summary>
+    public void AddSettings(ISettingsProvider settings)
+    {
+        _settings.Add(settings);
     }
 
     /// <summary>What Greybox adds, in the order added, its right-click menu grouped by heading.</summary>
@@ -31,8 +57,16 @@ public sealed class EditorTools
         get { return _entries; }
     }
 
-    public void Add(AddEntry entry)
+    /// <summary>Adds what a tool adds, with a binding in the tool's section (its default key, or none for the person to bind).</summary>
+    public void Add(AddEntry entry, string section)
     {
+        KeyChord chord = KeyChord.None;
+        if (entry.DefaultKey is not null)
+        {
+            chord = new KeyChord(entry.DefaultKey.Value);
+        }
+
+        entry.Binding = _bindings.Add(section, entry.Name, entry.Name, chord);
         _entries.Add(entry);
     }
 
@@ -70,12 +104,12 @@ public sealed class EditorTools
     }
 
     /// <summary>The entry the key adds, or null.</summary>
-    public AddEntry? FindByKey(ViewportKey key)
+    public AddEntry? FindByKey(ViewportKey key, bool ctrl)
     {
         for (int index = 0; index < _entries.Count; index++)
         {
             AddEntry entry = _entries[index];
-            if (entry.Key is not null && entry.Key.Value == key)
+            if (entry.Binding is not null && entry.Binding.Chord.Matches(key, ctrl))
             {
                 return entry;
             }
