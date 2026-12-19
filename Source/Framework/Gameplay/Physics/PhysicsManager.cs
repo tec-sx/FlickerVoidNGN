@@ -267,6 +267,7 @@ public sealed class PhysicsManager : IDisposable
         _table.Layers[row] = description.Layer;
         _table.Shapes[row] = description.Shape;
         _table.Obstacles[row] = description.IsObstacle;
+        _table.Owned[row] = description.IsOwned;
         _table.Masses[row] = description.Mass;
         _table.Frictions[row] = description.Friction;
         _table.Restitutions[row] = description.Restitution;
@@ -365,6 +366,7 @@ public sealed class PhysicsManager : IDisposable
         description.Restitution = _table.Restitutions[row];
         description.Layer = _table.Layers[row];
         description.IsObstacle = _table.Obstacles[row];
+        description.IsOwned = _table.Owned[row];
         return description;
     }
 
@@ -378,6 +380,13 @@ public sealed class PhysicsManager : IDisposable
     public bool IsObstacle(Entity entity)
     {
         return _table.Obstacles[RowOf(entity)];
+    }
+
+    /// <summary>Whether another table made the body and writes it (<see cref="BodyDescription.IsOwned"/>).</summary>
+    public bool IsOwned(Entity entity)
+    {
+        int row = _table.Map.GetRow(entity);
+        return row >= 0 && _table.Owned[row];
     }
 
     /// <summary>False for a body asleep or one that never moves.</summary>

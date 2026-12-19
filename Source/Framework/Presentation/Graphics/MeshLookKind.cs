@@ -141,9 +141,11 @@ internal sealed class MeshLookKind : ComponentKind
         writer.WriteEndObject();
     }
 
+    // A look another table owns, such as a solid's, is written by that table's kind.
     public override bool Has(Entity entity)
     {
-        return _graphics.Meshes.Has(entity);
+        MeshLookTable looks = _graphics.Meshes;
+        return looks.Has(entity) && !looks.IsOwned(entity);
     }
 
     public override void Remove(Entity entity)

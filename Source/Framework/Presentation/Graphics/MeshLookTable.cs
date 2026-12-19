@@ -44,6 +44,7 @@ public sealed class MeshLookTable
     private bool[] _visible;
     private bool[] _inactive;
     private bool[] _fromAnimator;
+    private bool[] _owned;
     private string?[] _animatorModel;
     private bool[] _changed;
     private int[] _movedStamp;
@@ -75,6 +76,7 @@ public sealed class MeshLookTable
         _visible = new bool[capacity];
         _inactive = new bool[capacity];
         _fromAnimator = new bool[capacity];
+        _owned = new bool[capacity];
         _animatorModel = new string?[capacity];
         _changed = new bool[capacity];
         _movedStamp = new int[capacity];
@@ -108,6 +110,25 @@ public sealed class MeshLookTable
         int row = Begin(entity, materials, flags);
         _mesh[row] = mesh;
         AddSceneRow(row);
+    }
+
+    /// <summary>
+    /// A look another table makes, keeps and writes, such as a solid's: the meshLook kind neither writes nor removes it, and its
+    /// owner gives it another mesh when its shape changes.
+    /// </summary>
+    public void AddOwned(Entity entity, Mesh mesh, ReadOnlySpan<Material> materials, MeshFlags flags)
+    {
+        int row = Begin(entity, materials, flags);
+        _mesh[row] = mesh;
+        _owned[row] = true;
+        AddSceneRow(row);
+    }
+
+    /// <summary>Whether another table made the look with <see cref="AddOwned"/>.</summary>
+    public bool IsOwned(Entity entity)
+    {
+        int row = _map.GetRow(entity);
+        return row >= 0 && _owned[row];
     }
 
     /// <summary>A look drawn with its animator's model, which it takes once its character is made and again if that changes.</summary>
@@ -499,6 +520,7 @@ public sealed class MeshLookTable
         _visible[row] = true;
         _inactive[row] = !_entities.IsActive(entity);
         _fromAnimator[row] = false;
+        _owned[row] = false;
         _animatorModel[row] = null;
         _changed[row] = false;
         _movedStamp[row] = 0;
@@ -568,6 +590,7 @@ public sealed class MeshLookTable
         _visible[to] = _visible[from];
         _inactive[to] = _inactive[from];
         _fromAnimator[to] = _fromAnimator[from];
+        _owned[to] = _owned[from];
         _animatorModel[to] = _animatorModel[from];
         _changed[to] = _changed[from];
         _movedStamp[to] = _movedStamp[from];
@@ -806,6 +829,7 @@ public sealed class MeshLookTable
         Array.Resize(ref _visible, capacity);
         Array.Resize(ref _inactive, capacity);
         Array.Resize(ref _fromAnimator, capacity);
+        Array.Resize(ref _owned, capacity);
         Array.Resize(ref _animatorModel, capacity);
         Array.Resize(ref _changed, capacity);
         Array.Resize(ref _movedStamp, capacity);

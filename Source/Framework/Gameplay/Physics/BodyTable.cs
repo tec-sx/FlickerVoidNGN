@@ -17,6 +17,7 @@ internal sealed class BodyTable
     public PhysicsLayerType[] Layers;
     public ShapeHandle[] Shapes;
     public bool[] Obstacles;
+    public bool[] Owned;
     public float[] Masses;
     public float[] Frictions;
     public float[] Restitutions;
@@ -40,6 +41,7 @@ internal sealed class BodyTable
         Layers = new PhysicsLayerType[size];
         Shapes = new ShapeHandle[size];
         Obstacles = new bool[size];
+        Owned = new bool[size];
         Masses = new float[size];
         Frictions = new float[size];
         Restitutions = new float[size];
@@ -89,6 +91,7 @@ internal sealed class BodyTable
             Layers[row] = Layers[movedRow];
             Shapes[row] = Shapes[movedRow];
             Obstacles[row] = Obstacles[movedRow];
+            Owned[row] = Owned[movedRow];
             Masses[row] = Masses[movedRow];
             Frictions[row] = Frictions[movedRow];
             Restitutions[row] = Restitutions[movedRow];
@@ -114,6 +117,7 @@ internal sealed class BodyTable
         Array.Resize(ref Layers, size);
         Array.Resize(ref Shapes, size);
         Array.Resize(ref Obstacles, size);
+        Array.Resize(ref Owned, size);
         Array.Resize(ref Masses, size);
         Array.Resize(ref Frictions, size);
         Array.Resize(ref Restitutions, size);

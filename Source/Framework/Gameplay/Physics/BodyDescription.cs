@@ -13,6 +13,9 @@ public struct BodyDescription
     /// <summary>Paths go round it.</summary>
     public bool IsObstacle;
 
+    /// <summary>Another table makes, keeps and writes the body, such as a solid's: the rigidBody kind neither writes nor removes it.</summary>
+    public bool IsOwned;
+
     /// <summary>A body of the kind on its usual layer: statics on Static, the rest on Moving, with a friction of 0.5.</summary>
     public static BodyDescription Of(BodyKindType kind, ShapeHandle shape)
     {

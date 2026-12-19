@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine;
+using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Managers.Graphics.Windowing;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
@@ -22,6 +23,7 @@ using Straylight.Framework.Interface.UI.Menus;
 using Straylight.Framework.Presentation.Audio;
 using Straylight.Framework.Presentation.Direction;
 using Straylight.Framework.Presentation.Graphics;
+using Straylight.Framework.Presentation.Solids;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
@@ -63,6 +65,9 @@ public sealed class Game : IDisposable
 
     /// <summary>What the world looks like and the views that show it; null without presentation or without the Engine's Graphics.</summary>
     public readonly RenderManager? Graphics;
+
+    /// <summary>The entities shaped by solids: drawn when the game draws, given bodies always.</summary>
+    public readonly SolidTable Solids;
 
     /// <summary>The sounds and the mix the world is heard with; null without presentation or without the Engine's Sound.</summary>
     public readonly AudioManager? Audio;
@@ -145,6 +150,14 @@ public sealed class Game : IDisposable
             {
                 RenderManager.LeaveOutKinds(Components);
             }
+
+            MeshTable? meshes = null;
+            if (Graphics is not null)
+            {
+                meshes = Engine.Graphics!.Meshes;
+            }
+
+            Solids = new SolidTable(Transforms, Components, Physics, Graphics, meshes, resources, Engine.Log.Category("Solids"));
 
             if (options.Presentation && Engine.Sound is not null)
             {
@@ -573,6 +586,11 @@ public sealed class Game : IDisposable
         if (Audio is not null)
         {
             Audio.Dispose();
+        }
+
+        if (Solids is not null)
+        {
+            Solids.Dispose();
         }
 
         if (Graphics is not null)

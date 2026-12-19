@@ -157,6 +157,18 @@ public sealed class ShapeTable : IDisposable
         }
     }
 
+    /// <summary>
+    /// Triangles of one closed shape wound counter-clockwise seen from outside, such as a solid's, for static and kinematic bodies:
+    /// as <see cref="AddTriangles"/>, but when the ground is built what lies within them is not ground.
+    /// </summary>
+    public ShapeHandle AddClosedTriangles(ReadOnlySpan<Vector3> points, ReadOnlySpan<int> indices)
+    {
+        ShapeHandle shape = AddTriangles(points, indices);
+        int[] solids = new int[] { 0, indices.Length / 3 };
+        _solids[SlotOf(shape)] = solids;
+        return shape;
+    }
+
     /// <summary>Shapes put together, each at its place about the body's (the places' scales are not used).</summary>
     public ShapeHandle AddCompound(ReadOnlySpan<ShapeHandle> shapes, ReadOnlySpan<Transform> places)
     {

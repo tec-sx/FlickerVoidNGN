@@ -102,6 +102,27 @@ public sealed class ShapeTableTests : IDisposable
     }
 
     [Fact]
+    public void ClosedTrianglesAreNamedAsOneSolidWhenTheGroundIsBuilt()
+    {
+        ShapeTable shapes = _builder.Build();
+        Vector3[] points = new Vector3[] { Vector3.Zero, Vector3.UnitX, -Vector3.UnitZ, Vector3.UnitY };
+        int[] indices = new int[] { 0, 2, 1, 0, 1, 3, 1, 2, 3, 0, 3, 2 };
+        ShapeHandle open = shapes.AddTriangles(points, indices);
+        ShapeHandle closed = shapes.AddClosedTriangles(points, indices);
+        TriangleList openTriangles = new TriangleList();
+        TriangleList closedTriangles = new TriangleList();
+
+        shapes.WriteTriangles(open, Matrix4x4.Identity, openTriangles);
+        shapes.WriteTriangles(closed, Matrix4x4.Identity, closedTriangles);
+
+        shapes.GetKind(closed).Should().Be(ShapeKindType.Triangles);
+        openTriangles.SolidCount.Should().Be(0);
+        closedTriangles.SolidCount.Should().Be(1);
+        closedTriangles.Solids[0].Should().Be(0);
+        closedTriangles.Solids[1].Should().Be(4);
+    }
+
+    [Fact]
     public void TrianglesAreRefusedForADynamicBody()
     {
         ShapeTable shapes = _builder.Build();

@@ -118,9 +118,10 @@ internal sealed class RigidBodyKind : ComponentKind
         writer.WriteEndObject();
     }
 
+    // A body another table owns, such as a solid's, is written by that table's kind.
     public override bool Has(Entity entity)
     {
-        return _physics.HasBody(entity);
+        return _physics.HasBody(entity) && !_physics.IsOwned(entity);
     }
 
     public override void Remove(Entity entity)
