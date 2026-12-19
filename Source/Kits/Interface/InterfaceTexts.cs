@@ -11,6 +11,7 @@ public static class InterfaceTexts
     public static readonly LocalizedText Back = new LocalizedText("Interface.Menu.Back", "Back", "The key hint that leaves a menu.");
     public static readonly LocalizedText Choose = new LocalizedText("Interface.Menu.Choose", "Choose", "The key hint that takes what is in focus.");
     public static readonly LocalizedText Pages = new LocalizedText("Interface.Menu.Pages", "Pages", "The key hint that turns the pages.");
+    public static readonly LocalizedText Section = new LocalizedText("Interface.Menu.Section", "Section", "The key hint that chooses a section of the page.");
     public static readonly LocalizedText Hub = new LocalizedText("Interface.Hud.Hub", "Hub", "The HUD's key hint that opens the hub.");
 
     public static readonly LocalizedText GamePage = new LocalizedText("Interface.Page.Game", "GAME", "The page of the big choices.");

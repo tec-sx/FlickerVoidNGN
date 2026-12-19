@@ -29,6 +29,9 @@ public sealed class InterfaceKit : GameModule
     public const string NavigateAction = "Input.Navigate";
     public const string NextPageAction = "Input.NextPage";
     public const string PreviousPageAction = "Input.PreviousPage";
+
+    /// <summary>The actions that choose a page's first, second and third section: <c>Input.Section.1</c> to <c>.3</c>.</summary>
+    public static readonly string[] SectionActions = new string[] { "Input.Section.1", "Input.Section.2", "Input.Section.3" };
     public const string MenuContext = "Input.Context.Menu";
     public const string PauseReason = "Pause.Menu";
 
@@ -138,6 +141,11 @@ public sealed class InterfaceKit : GameModule
         game.Tags.Declare(NavigateAction);
         game.Tags.Declare(NextPageAction);
         game.Tags.Declare(PreviousPageAction);
+        for (int i = 0; i < SectionActions.Length; i++)
+        {
+            game.Tags.Declare(SectionActions[i]);
+        }
+
         game.Tags.Declare(MenuContext);
         game.Tags.Declare(PauseReason);
     }
@@ -341,6 +349,10 @@ public sealed class InterfaceKit : GameModule
         actions.Navigate = game.Tags.Get(NavigateAction);
         actions.NextPage = game.Tags.Get(NextPageAction);
         actions.PreviousPage = game.Tags.Get(PreviousPageAction);
+        for (int i = 0; i < SectionActions.Length; i++)
+        {
+            actions.Sections[i] = game.Tags.Get(SectionActions[i]);
+        }
     }
 
     private MenuShell MakeHub(Game game, UIManager ui)
@@ -392,6 +404,25 @@ public sealed class InterfaceKit : GameModule
         string accept = game.Input.Hints.Get(game.Tags.Get(AcceptAction));
         string next = game.Input.Hints.Get(game.Tags.Get(NextPageAction));
         shell.AddHint(accept, game.Texts.Get(in InterfaceTexts.Choose));
+        string[] sections = new string[SectionActions.Length];
+        int bound = 0;
+        for (int i = 0; i < SectionActions.Length; i++)
+        {
+            Tag section = game.Tags.Get(SectionActions[i]);
+            string key = game.Input.Hints.Get(section);
+            if (key.Length > 0)
+            {
+                sections[bound] = key;
+                bound++;
+            }
+        }
+
+        if (bound > 0)
+        {
+            Array.Resize(ref sections, bound);
+            shell.AddHint(sections, game.Texts.Get(in InterfaceTexts.Section));
+        }
+
         shell.AddHint(next, game.Texts.Get(in InterfaceTexts.Pages));
         shell.AddHint(back, game.Texts.Get(in InterfaceTexts.Back));
     }

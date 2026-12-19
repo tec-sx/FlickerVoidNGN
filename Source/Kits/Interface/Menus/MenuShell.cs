@@ -139,6 +139,14 @@ public sealed class MenuShell : Model
         _hints.Add(hint);
     }
 
+    /// <summary>Adds a key hint of several keys to the bottom bar, such as 1 2 3 for the sections.</summary>
+    public void AddHint(string[] keys, string label)
+    {
+        KeyHint hint = new KeyHint();
+        hint.Show(keys, label);
+        _hints.Add(hint);
+    }
+
     private void OnMenuChanged(object? sender, PropertyChangedEventArgs changed)
     {
         string? name = changed.PropertyName;

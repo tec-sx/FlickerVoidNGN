@@ -48,4 +48,13 @@ public sealed class KeyHint : Model
 
         Set(ref _label, label, LabelChanged);
     }
+
+    /// <summary>Shows a key cap for each key, and the label.</summary>
+    public void Show(string[] keys, string label)
+    {
+        _key = string.Join(" ", keys);
+        _keys = keys;
+        Notify(KeysChanged);
+        Set(ref _label, label, LabelChanged);
+    }
 }

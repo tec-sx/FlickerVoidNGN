@@ -35,11 +35,14 @@ public sealed class InterfaceKitTestsBuilder : IDisposable
             { "id": "Input.Navigate", "bindings": [
               { "key": "Up", "value": [0, 1] }, { "key": "Left", "value": [-1, 0] }, { "key": "Down", "value": [0, -1] }, { "key": "Right", "value": [1, 0] } ] },
             { "id": "Input.NextPage", "bindings": [ { "key": "R" } ] },
-            { "id": "Input.PreviousPage", "bindings": [ { "key": "F" } ] }
+            { "id": "Input.PreviousPage", "bindings": [ { "key": "F" } ] },
+            { "id": "Input.Section.1", "bindings": [ { "key": "Number1" } ] },
+            { "id": "Input.Section.2", "bindings": [ { "key": "Number2" } ] },
+            { "id": "Input.Section.3", "bindings": [ { "key": "Number3" } ] }
           ],
           "contexts": [
             { "id": "Input.Context.World", "actions": [ "Input.Hub", "Input.Back" ] },
-            { "id": "Input.Context.Menu", "actions": [ "Input.Back", "Input.Accept", "Input.Navigate", "Input.NextPage", "Input.PreviousPage" ] },
+            { "id": "Input.Context.Menu", "actions": [ "Input.Back", "Input.Accept", "Input.Navigate", "Input.NextPage", "Input.PreviousPage", "Input.Section.1", "Input.Section.2", "Input.Section.3" ] },
             { "id": "Input.Context.Talk", "actions": [ "Input.Back" ] }
           ],
           "world": "Input.Context.World"

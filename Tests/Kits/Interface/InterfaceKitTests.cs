@@ -74,6 +74,22 @@ public sealed class InterfaceKitTests
     }
 
     [Fact]
+    public void TheSectionKeysChooseASectionOfThePageShown()
+    {
+        using InterfaceKitTestsBuilder builder = new InterfaceKitTestsBuilder();
+        builder.WithoutGamePage().Build();
+        builder.Run(0.1f);
+        builder.Tap(Key.Tab);
+        builder.Kit.HubMenu!.Menu.Go(builder.JournalNode!);
+        builder.Run(0.1f);
+
+        builder.Tap(Key.Number2);
+
+        builder.Kit.HubMenu.Path.Should().Be("JOURNAL / LETTERS / NOTES");
+        builder.Kit.HubMenu.Hints[1].Keys.Should().Equal("1", "2", "3");
+    }
+
+    [Fact]
     public void ThePathNamesEveryLevelDownToThePartShown()
     {
         using InterfaceKitTestsBuilder builder = new InterfaceKitTestsBuilder();
