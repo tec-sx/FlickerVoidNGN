@@ -139,12 +139,13 @@ public sealed partial class MainWindowViewModel
     }
 
     /// <summary>
-    /// An environment's, a material's or a flow's held edits reach the game at once, as do their saves and discards; an undo of the dock's file
+    /// An environment's, a mood's, a material's or a flow's held edits reach the game at once, as do their saves and discards; an undo of the dock's file
     /// opens the dock on it again.
     /// </summary>
     private void HandleContentChanged(string fullPath)
     {
         FollowCharacterEdit(fullPath);
+        ReopenChangedMood(fullPath);
         if (Character is not null)
         {
             ShowCharacter(fullPath);
@@ -161,6 +162,8 @@ public sealed partial class MainWindowViewModel
 
     private void HandleContentRestored(string fullPath)
     {
+        ReopenRestoredMood(fullPath);
+        ReopenData(fullPath);
         ReopenFlows(fullPath);
         ReopenMusic(fullPath);
         ReshowCharacterSetup(fullPath);
@@ -192,7 +195,7 @@ public sealed partial class MainWindowViewModel
 
     private static bool IsShownInGame(string fullPath)
     {
-        string[] extensions = new string[] { ".slenv", ".slmat", ".slmaster", ".slflow", ".slcharacter", ".slblend", ".slanim", ".slmotions" };
+        string[] extensions = new string[] { ".slenv", ".slmood", ".slmat", ".slmaster", ".slflow", ".slcharacter", ".slblend", ".slanim", ".slmotions" };
         for (int i = 0; i < extensions.Length; i++)
         {
             if (fullPath.EndsWith(extensions[i], StringComparison.OrdinalIgnoreCase))

@@ -29,6 +29,7 @@ public sealed class MoodDirector
     private readonly MoodSample _from = new MoodSample();
     private readonly MoodSample _shown = new MoodSample();
     private Lens? _lens;
+    private MoodFile? _top;
     private MoodFile?[] _moods = new MoodFile?[8];
     private float[] _weights = new float[8];
     private float[] _targets = new float[8];
@@ -107,6 +108,22 @@ public sealed class MoodDirector
 
         _lens = lens;
         StartBlend(seconds);
+    }
+
+    /// <summary>A mood laid over every layer and the lens at once, such as the editor's View tab or a game started with <c>--mood</c>; null for none.</summary>
+    public MoodFile? Top
+    {
+        get { return _top; }
+        set
+        {
+            if (ReferenceEquals(value, _top))
+            {
+                return;
+            }
+
+            _top = value;
+            _dirty = true;
+        }
     }
 
     /// <summary>
@@ -279,6 +296,11 @@ public sealed class MoodDirector
         if (_lens is not null)
         {
             _lens.Apply(_work);
+        }
+
+        if (_top is not null)
+        {
+            _top.Blend(_work, 1);
         }
     }
 

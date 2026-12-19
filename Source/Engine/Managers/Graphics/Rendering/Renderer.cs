@@ -225,6 +225,9 @@ public sealed class Renderer : IDisposable
     /// </summary>
     public bool FlatLook { get; set; }
 
+    /// <summary>Whether the canvas the mood names is drawn; on by default, and the editor's viewport can leave it out.</summary>
+    public bool Canvas { get; set; } = true;
+
     /// <summary>Whether the depth fade is drawn; on by default.</summary>
     public bool DepthFades { get; set; } = true;
 
@@ -417,6 +420,11 @@ public sealed class Renderer : IDisposable
         context.MaxSkinWeights = Math.Clamp(MaxSkinWeights, 1, SkinningPass.MostWeights);
         context.FlatLook = FlatLook;
         context.Sky = Sky;
+        context.Canvas = TextureHandle.None;
+        if (Canvas)
+        {
+            context.Canvas = Mood.Canvas;
+        }
         context.DepthFade = new DepthFade();
         if (DepthFades)
         {

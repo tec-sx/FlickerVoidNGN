@@ -96,9 +96,53 @@ public sealed partial class MainWindowViewModel
         WatchHistory();
     }
 
+    /// <summary>Edits a sound or a mix in the Data tab, as the old editor's data types did, its edits held unsaved like a material's.</summary>
+    private void OpenTypedData(string path)
+    {
+        TypedDocument? document;
+        try
+        {
+            document = TypedDocument.Open(_content, path);
+        }
+        catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            Viewport.Status = "Can't open " + path + ": " + exception.Message;
+            return;
+        }
+
+        if (document is null)
+        {
+            return;
+        }
+
+        ContentFileFinder files = new ContentFileFinder(_content);
+        string title = Path.GetFileNameWithoutExtension(path);
+        DataObjectViewModel form = new DataObjectViewModel(title, document.Asset, document.TypeInfo, document.Hold, files.Find);
+        _dataPath = path;
+        DataContent = form;
+        NotifyData();
+        ShowContext(DataTab);
+        WatchHistory();
+    }
+
+    /// <summary>Shows the Data tab's file again after an undo or redo changed it.</summary>
+    private void ReopenData(string fullPath)
+    {
+        if (_dataPath is not null && IsPath(_dataPath, fullPath))
+        {
+            OpenData(_dataPath);
+        }
+    }
+
     /// <summary>Edits the definition in the Data tab, its edits held unsaved like a material's; a file that can't be read is reported.</summary>
     private void OpenData(string path)
     {
+        if (TypedDocument.FindType(path) is not null)
+        {
+            OpenTypedData(path);
+            return;
+        }
+
         EditorScene scene = Viewport.Scene;
         DefinitionLibrary definitions = scene.Game.Definitions;
         WriteSchemas(definitions);

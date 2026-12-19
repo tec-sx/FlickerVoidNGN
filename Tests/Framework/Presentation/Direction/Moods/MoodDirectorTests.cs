@@ -99,6 +99,22 @@ public sealed class MoodDirectorTests
     }
 
     [Fact]
+    public void TheTopMoodLiesOverTheLensAndTakingItAwayShowsWhatLiesUnder()
+    {
+        _moods.SetLens(new Lens(Mood(MoodValues.Bloom, 0.9f)), 0);
+        _moods.Update(0);
+
+        _moods.Top = Mood(MoodValues.Bloom, 0.3f);
+        _moods.Update(0);
+        _moods.Current.Bloom.Should().BeApproximately(0.3f, 1e-6f);
+        _moods.Current.Exposure.Should().Be(1, "it moves only the values it names");
+
+        _moods.Top = null;
+        _moods.Update(0);
+        _moods.Current.Bloom.Should().Be(0.9f);
+    }
+
+    [Fact]
     public void AChangedLensBlendsFromWhatWasShown()
     {
         _moods.SetLens(new Lens(Mood(MoodValues.Bloom, 0)), 0);

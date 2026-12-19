@@ -162,6 +162,17 @@ public sealed partial class ViewportViewModel : ObservableObject
         }
     }
 
+    /// <summary>Draws the canvas the scene is painted on; off shows the scene without it, in the viewport only.</summary>
+    public bool ShowCanvas
+    {
+        get { return Scene.View.GetSwitch(ViewSwitchType.Canvas); }
+        set
+        {
+            Scene.View.SetSwitch(ViewSwitchType.Canvas, value);
+            OnPropertyChanged(nameof(ShowCanvas));
+        }
+    }
+
     private const int MinutesInHour = 60;
     private const int MinutesInDay = 24 * MinutesInHour;
 

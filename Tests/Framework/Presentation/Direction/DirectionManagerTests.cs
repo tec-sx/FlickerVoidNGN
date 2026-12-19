@@ -275,6 +275,45 @@ public sealed class DirectionManagerTests : IDisposable
     }
 
     [Fact]
+    public void TheTopMoodLiesOverTheLensAndIsReadAgainWhenItsFileChanges()
+    {
+        _builder.WithScene(Yard)
+            .WithFile("Cameras/Wide.sllens", "{ \"bloom\": 0.5 }")
+            .WithFile("Moods/View.slmood", "{ \"bloom\": 0.2 }")
+            .Build();
+        DirectionManager direction = _builder.Direction;
+        direction.Show(_builder.Find("00000000000000c1"));
+
+        direction.TopMood = "Moods/View.slmood";
+        _builder.Run();
+        float laid = direction.Mood.Current.Bloom;
+        _builder.Files.Change("Moods/View.slmood", "{ \"bloom\": 0.7 }");
+        _builder.Run();
+        _builder.Run();
+        float changed = direction.Mood.Current.Bloom;
+        direction.TopMood = null;
+        _builder.Run();
+
+        laid.Should().BeApproximately(0.2f, 1e-6f);
+        changed.Should().BeApproximately(0.7f, 1e-6f);
+        direction.Mood.Current.Bloom.Should().Be(0.5f);
+    }
+
+    [Fact]
+    public void AGameGivenAMoodLaysItOverAll()
+    {
+        _builder.WithScene(Yard)
+            .WithFile("Moods/View.slmood", "{ \"exposure\": 3 }")
+            .WithMood("Moods/View.slmood")
+            .Build();
+
+        _builder.Run();
+
+        _builder.Direction.TopMood.Should().Be("Moods/View.slmood");
+        _builder.Direction.Mood.Current.Exposure.Should().Be(3);
+    }
+
+    [Fact]
     public void ShowingAfterABlendToTheSameCameraIsNoCut()
     {
         _builder.WithScene(Yard).WithGraphics().Build();

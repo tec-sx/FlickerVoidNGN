@@ -121,6 +121,21 @@ public sealed class RendererTests : IDisposable
     }
 
     [Fact]
+    public void ShowsTheCanvasWhereNothingIsPaintedUnlessToldToLeaveItOut()
+    {
+        Renderer renderer = _builder.Build();
+        _builder.LookAhead();
+        renderer.Mood.Canvas = _builder.LoadTexture("Canvas.dds", 255, 0, 0);
+
+        uint[] shown = _builder.Render();
+        renderer.Canvas = false;
+        uint[] left = _builder.Render();
+
+        RendererTestsBuilder.Red(RendererTestsBuilder.Pixel(shown, Middle, Corner)).Should().BeGreaterThan(200, "bare canvas shows where nothing was painted");
+        RendererTestsBuilder.Pixel(left, Middle, Corner).Should().Be(0u, "the editor's viewport can leave the canvas out");
+    }
+
+    [Fact]
     public void CullsMeshesOutsideTheView()
     {
         Renderer renderer = _builder.Build();

@@ -28,6 +28,9 @@ public sealed class GameOptions
     /// <summary>The scene loaded once the modules started; null for none.</summary>
     public string? StartScene;
 
+    /// <summary>A mood file laid over all once the modules started, the lens included (<see cref="Presentation.Direction.DirectionManager.TopMood"/>); null for none.</summary>
+    public string? Mood;
+
     /// <summary>False: the editor's state, where looks are attached and nothing is simulated.</summary>
     public bool StartPlaying;
 
@@ -72,7 +75,7 @@ public sealed class GameOptions
         Interface = true;
     }
 
-    /// <summary>The defaults with what the command line changes: <c>--scene</c>, <c>--frames</c>, <c>--saves</c>, <c>--seed</c>.</summary>
+    /// <summary>The defaults with what the command line changes: <c>--scene</c>, <c>--mood</c>, <c>--frames</c>, <c>--saves</c>, <c>--seed</c>.</summary>
     public static GameOptions FromArguments(string[] arguments, GameOptions defaults)
     {
         GameOptions options = new GameOptions();
@@ -82,6 +85,7 @@ public sealed class GameOptions
         options.TagsFile = defaults.TagsFile;
         options.DataFolder = defaults.DataFolder;
         options.StartScene = defaults.StartScene;
+        options.Mood = defaults.Mood;
         options.StartPlaying = defaults.StartPlaying;
         options.SavesFolder = defaults.SavesFolder;
         options.Saves = defaults.Saves;
@@ -100,6 +104,10 @@ public sealed class GameOptions
             {
                 case "--scene":
                     options.StartScene = value;
+                    i++;
+                    break;
+                case "--mood":
+                    options.Mood = value;
                     i++;
                     break;
                 case "--frames":

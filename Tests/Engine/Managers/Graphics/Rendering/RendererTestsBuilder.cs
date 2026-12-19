@@ -180,6 +180,25 @@ internal sealed class RendererTestsBuilder : IDisposable
         return model.Add(FloorCorners, FloorIndices);
     }
 
+    /// <summary>A texture of one colour, two pixels square, written as its built file and loaded through the Resource Manager.</summary>
+    public TextureHandle LoadTexture(string name, byte red, byte green, byte blue)
+    {
+        TextureDescription description = new TextureDescription(2, 2, PixelFormat.Rgba8UNormSrgb, TextureUsage.ShaderRead);
+        byte[] pixels = new byte[description.GetDataSize()];
+        for (int i = 0; i + 3 < pixels.Length; i += 4)
+        {
+            pixels[i] = red;
+            pixels[i + 1] = green;
+            pixels[i + 2] = blue;
+            pixels[i + 3] = 255;
+        }
+
+        byte[] bytes = DdsFile.Write(description, pixels);
+        _graphics.Files.Add(name, bytes);
+        Texture texture = _graphics.Resources.Load<Texture>(name);
+        return texture.Handle;
+    }
+
     /// <summary>Writes the model as its built file and loads it through the Resource Manager.</summary>
     public MeshHandle LoadModel(string name, ModelFileWriter model)
     {

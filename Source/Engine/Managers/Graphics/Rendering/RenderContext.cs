@@ -161,6 +161,9 @@ public sealed class RenderContext
     /// <summary>Whether the sky fills what the scene leaves empty.</summary>
     public bool Sky { get; internal set; }
 
+    /// <summary>The canvas the picture is laid on: the mood's, or none where the renderer leaves it out.</summary>
+    public TextureHandle Canvas { get; internal set; }
+
     /// <summary>Whether opaque surfaces are drawn flat instead of lit.</summary>
     public bool FlatLook { get; internal set; }
 

@@ -497,12 +497,16 @@
                   <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                     <Border Classes="iconTile"><PathIcon Data="{x:Static shell:LucideIcons.Mood}" /></Border>
                     <TextBlock Grid.Column="1" Text="{Binding MoodHeading}" Classes="title" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                               ToolTip.Tip="What the viewport draws; the game's own views keep everything." />
+                               ToolTip.Tip="The lighting mood the viewport draws with. Open a mood file in the content drawer to edit it." />
                   </Grid>
                 </Border>
                 <ScrollViewer>
                   <controls:PanelCard Header="View" Icon="{x:Static shell:LucideIcons.Visible}">
                     <StackPanel>
+                      <controls:PanelRow Label="Canvas"
+                                         ToolTip.Tip="Draw the canvas the scene is painted on. Off hides it in the viewport only; the mood and lens keep it.">
+                        <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding Viewport.ShowCanvas}" HorizontalAlignment="Left" />
+                      </controls:PanelRow>
                       <ItemsControl ItemsSource="{Binding ViewSettings.Fields}" ItemTemplate="{StaticResource FieldRow}" />
                     </StackPanel>
                   </controls:PanelCard>

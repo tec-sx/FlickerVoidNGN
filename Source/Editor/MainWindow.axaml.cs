@@ -137,7 +137,7 @@ public sealed partial class MainWindow : Window
         return main.GetHistory();
     }
 
-    /// <summary>Tells the view model whether the keyboard is in the context panel, so the top bar's undo and redo follow it.</summary>
+    /// <summary>Tells the view model whether the keyboard is in the context panel or the outliner, so the top bar's undo and redo follow it.</summary>
     private void TrackSidePanelFocus()
     {
         if (DataContext is not MainWindowViewModel main)
@@ -152,7 +152,9 @@ public sealed partial class MainWindow : Window
             focused = FocusManager.GetFocusedElement() as Visual;
         }
 
+        TabControl outliner = this.GetControl<TabControl>("Outliner");
         main.SidePanelFocused = focused is not null && side.IsVisualAncestorOf(focused);
+        main.OutlinerFocused = focused is not null && outliner.IsVisualAncestorOf(focused);
     }
 
     private void HandleOutlineDelete()

@@ -4,10 +4,7 @@ namespace Straylight.Editor.Game;
 public enum ViewSwitchType
 {
     Sky,
-    LocalLights,
-    Probes,
-    LiveProbes,
-    RayTracing,
     DepthFades,
+    Canvas,
     Count,
 }

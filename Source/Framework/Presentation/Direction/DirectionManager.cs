@@ -55,6 +55,7 @@ public sealed class DirectionManager : IDisposable
     private Entity[] _viewDrawn = new Entity[2];
     private int _viewCount;
     private long _cuts;
+    private string? _topMood;
     private bool _disposed;
 
     public DirectionManager(
@@ -120,6 +121,16 @@ public sealed class DirectionManager : IDisposable
         {
             return _picture;
         }
+    }
+
+    /// <summary>
+    /// The mood file laid over all, the lens included (<see cref="MoodDirector.Top"/>), read again when it changes: the editor's View
+    /// tab, or the command line's <c>--mood</c>; null for none.
+    /// </summary>
+    public string? TopMood
+    {
+        get { return _topMood; }
+        set { _topMood = value; }
     }
 
     /// <summary>
@@ -295,6 +306,13 @@ public sealed class DirectionManager : IDisposable
 
         bool between = _between;
         _between = false;
+        MoodFile? top = null;
+        if (_topMood is not null)
+        {
+            top = Library.FindMood(_topMood);
+        }
+
+        Mood.Top = top;
         Mood.Update(seconds);
         if (_graphics is null)
         {

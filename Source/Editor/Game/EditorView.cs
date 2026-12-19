@@ -74,6 +74,8 @@ public sealed class EditorView : IDisposable
     private int _previewPitch;
     private bool _previewDrawn;
     private LightingMood? _drawnMood;
+    private string? _moodPath;
+    private string? _playMood;
 
     /// <summary>The camera preview's width as a share of the picture's, its least width and its distance from the corner, as the old editor's.</summary>
     private const int PreviewShare = 4;
@@ -119,9 +121,14 @@ public sealed class EditorView : IDisposable
         graphics.MainView.Enabled = false;
         _width = Math.Max(1, width);
         _height = Math.Max(1, height);
-        ReadSwitches(graphics.MainView.Renderer);
+        ReadSwitches();
         _view = MakeView(graphics, _width, _height);
         _readback = MakeReadback(out _pitch);
+        GraphicsManager? engineGraphics = Game.Engine.Graphics;
+        if (engineGraphics is not null)
+        {
+            engineGraphics.Settings.Changed += HandleSettingsChanged;
+        }
     }
 
     /// <summary>What the next edit frame draws over the picture: icons, the selection and the gizmo.</summary>
@@ -159,6 +166,26 @@ public sealed class EditorView : IDisposable
     {
         get { return _drawnMood; }
         set { _drawnMood = value; }
+    }
+
+    /// <summary>The renderer of the editor's own picture.</summary>
+    internal Renderer Renderer
+    {
+        get { return _view.Renderer; }
+    }
+
+    /// <summary>The mood file the View tab edits, laid over the game's mood and lens in the edit picture (<see cref="DirectionManager.TopMood"/>); null for none.</summary>
+    public string? MoodPath
+    {
+        get { return _moodPath; }
+        set { _moodPath = value; }
+    }
+
+    /// <summary>The mood file laid over the game's own while it plays, as the old editor gave the game the viewport's mood; null plays the game's own.</summary>
+    public string? PlayMood
+    {
+        get { return _playMood; }
+        set { _playMood = value; }
     }
 
     /// <summary>What went wrong showing the scene last, empty when it showed.</summary>
@@ -547,11 +574,7 @@ public sealed class EditorView : IDisposable
             description.Srgb = true;
             RenderManager graphics = Graphics;
             _preview = graphics.CreateView(in description);
-            Renderer main = graphics.MainView.Renderer;
-            _preview.Renderer.RayReconstruction = main.RayReconstruction;
-            _preview.Renderer.Upscaling = main.Upscaling;
-            _preview.Renderer.GpuLightClusters = main.GpuLightClusters;
-            ApplySwitches(_preview.Renderer);
+            ApplySettings(_preview.Renderer);
         }
 
         _preview.Enabled = true;
@@ -586,6 +609,7 @@ public sealed class EditorView : IDisposable
     /// <summary>Runs a frame, as <see cref="Render(EditorCamera, Span{byte})"/> does, and gives the texture it drew; false once the game asked to end.</summary>
     private bool RunViewFrame(EditorCamera camera, out GpuTexture target)
     {
+        LayMood();
         if (_playing)
         {
             long now = Stopwatch.GetTimestamp();
@@ -627,6 +651,25 @@ public sealed class EditorView : IDisposable
         }
 
         return true;
+    }
+
+    // The View tab's mood lies over all while editing; while playing, the mood Play was given.
+    private void LayMood()
+    {
+        DirectionManager? direction = Game.Direction;
+        if (direction is null)
+        {
+            return;
+        }
+
+        if (_playing)
+        {
+            direction.TopMood = _playMood;
+        }
+        else
+        {
+            direction.TopMood = _moodPath;
+        }
     }
 
     /// <summary>
@@ -1048,6 +1091,12 @@ public sealed class EditorView : IDisposable
 
     public void Dispose()
     {
+        GraphicsManager? engineGraphics = Game.Engine.Graphics;
+        if (engineGraphics is not null)
+        {
+            engineGraphics.Settings.Changed -= HandleSettingsChanged;
+        }
+
         RenderView view = _view;
         view.Renderer.Device.WaitIdle();
         _readback.Dispose();
@@ -1080,28 +1129,43 @@ public sealed class EditorView : IDisposable
     public void SetSwitch(ViewSwitchType type, bool on)
     {
         _switches[(int)type] = on;
-        ApplySwitches(_view.Renderer);
+        HandleSettingsChanged();
     }
 
-    /// <summary>The switches start as the game's main view has them, with the sky drawn.</summary>
-    private void ReadSwitches(Renderer main)
+    /// <summary>Every part is drawn at first.</summary>
+    private void ReadSwitches()
     {
-        _switches[(int)ViewSwitchType.Sky] = true;
-        _switches[(int)ViewSwitchType.LocalLights] = main.LocalLights;
-        _switches[(int)ViewSwitchType.Probes] = main.Probes;
-        _switches[(int)ViewSwitchType.LiveProbes] = main.LiveProbes;
-        _switches[(int)ViewSwitchType.RayTracing] = main.RayTracing;
-        _switches[(int)ViewSwitchType.DepthFades] = main.DepthFades;
+        for (int index = 0; index < _switches.Length; index++)
+        {
+            _switches[index] = true;
+        }
     }
 
-    private void ApplySwitches(Renderer renderer)
+    // The project's graphics settings as an editor viewport takes them (r.ViewportUpscaling for its upscaling), then the view's own
+    // switches: the sky, the canvas, and the depth fade only where the settings draw it too.
+    private void ApplySettings(Renderer renderer)
     {
+        GraphicsManager? engineGraphics = Game.Engine.Graphics;
+        if (engineGraphics is not null)
+        {
+            engineGraphics.Settings.ApplyToViewport(renderer);
+        }
+
         renderer.Sky = _switches[(int)ViewSwitchType.Sky];
-        renderer.LocalLights = _switches[(int)ViewSwitchType.LocalLights];
-        renderer.Probes = _switches[(int)ViewSwitchType.Probes];
-        renderer.LiveProbes = _switches[(int)ViewSwitchType.LiveProbes];
-        renderer.RayTracing = _switches[(int)ViewSwitchType.RayTracing];
-        renderer.DepthFades = _switches[(int)ViewSwitchType.DepthFades];
+        renderer.Canvas = _switches[(int)ViewSwitchType.Canvas];
+        if (!_switches[(int)ViewSwitchType.DepthFades])
+        {
+            renderer.DepthFades = false;
+        }
+    }
+
+    private void HandleSettingsChanged()
+    {
+        ApplySettings(_view.Renderer);
+        if (_preview is not null)
+        {
+            ApplySettings(_preview.Renderer);
+        }
     }
 
     private RenderView MakeView(RenderManager graphics, int width, int height)
@@ -1110,11 +1174,7 @@ public sealed class EditorView : IDisposable
         description.OffScreen = true;
         description.Srgb = true;
         RenderView view = graphics.CreateView(in description);
-        Renderer main = graphics.MainView.Renderer;
-        view.Renderer.RayReconstruction = main.RayReconstruction;
-        view.Renderer.Upscaling = main.Upscaling;
-        view.Renderer.GpuLightClusters = main.GpuLightClusters;
-        ApplySwitches(view.Renderer);
+        ApplySettings(view.Renderer);
         GraphicsDevice device = view.Renderer.Device;
         _grid = new GridPass(device, Game.Engine.Resources, view.Renderer.ColorFormat);
         _overlay = new OverlayPass(device, Game.Engine.Resources, view.Renderer.ColorFormat);

@@ -377,18 +377,20 @@ public class GameTests
     }
 
     [Fact]
-    public void ArgumentsChooseTheSceneTheFramesAndTheSavesFolder()
+    public void ArgumentsChooseTheSceneTheMoodTheFramesAndTheSavesFolder()
     {
         GameOptions defaults = new GameOptions();
         defaults.StartScene = "Scenes/Title.slscene";
 
-        GameOptions options = GameOptions.FromArguments(new string[] { "--scene", "Scenes/Main.slscene", "--frames", "120", "--saves", "/tmp/saves" }, defaults);
+        GameOptions options = GameOptions.FromArguments(new string[] { "--scene", "Scenes/Main.slscene", "--mood", "Moods/Dusk.slmood", "--frames", "120", "--saves", "/tmp/saves" }, defaults);
         GameOptions none = GameOptions.FromArguments(Array.Empty<string>(), defaults);
 
         options.StartScene.Should().Be("Scenes/Main.slscene");
+        options.Mood.Should().Be("Moods/Dusk.slmood");
         options.FrameLimit.Should().Be(120);
         options.SavesFolder.Should().Be("/tmp/saves");
         none.StartScene.Should().Be("Scenes/Title.slscene");
+        none.Mood.Should().BeNull();
         none.FrameLimit.Should().Be(0);
     }
 

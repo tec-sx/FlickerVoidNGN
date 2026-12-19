@@ -259,6 +259,8 @@
                                            VerticalAlignment="Center" IsVisible="{Binding IsCharacter}" IsEnabled="{Binding CharacterOverlay.ShowsJoints}" />
                   <CheckBox Grid.Row="1" Grid.ColumnSpan="2" Content="Depth fade" IsChecked="{Binding ShowDepthFade, Mode=TwoWay}" IsVisible="{Binding !IsCharacter}"
                             VerticalAlignment="Center" />
+                  <CheckBox Grid.Row="2" Grid.ColumnSpan="2" Content="Canvas" IsChecked="{Binding ShowCanvas, Mode=TwoWay}" IsVisible="{Binding !IsCharacter}"
+                            VerticalAlignment="Center" />
                 </Grid>
               </Flyout>
             </Button.Flyout>

@@ -33,6 +33,7 @@ public sealed class DirectionManagerTestsBuilder : IDisposable
     private bool _presentation = true;
     private bool _playing = true;
     private bool _graphics;
+    private string? _mood;
     private Game? _game;
 
     public MemoryFileSource Files { get; } = new MemoryFileSource("content");
@@ -84,6 +85,13 @@ public sealed class DirectionManagerTestsBuilder : IDisposable
     }
 
     /// <summary>A game drawing on whatever GPU there is; the test is skipped where there is none.</summary>
+    /// <summary>The game is started with a mood laid over all, as the command line's <c>--mood</c>.</summary>
+    public DirectionManagerTestsBuilder WithMood(string path)
+    {
+        _mood = path;
+        return this;
+    }
+
     public DirectionManagerTestsBuilder WithGraphics()
     {
         _graphics = true;
@@ -118,6 +126,7 @@ public sealed class DirectionManagerTestsBuilder : IDisposable
         options.Seed = 3;
         options.StartScene = _scene;
         options.StartPlaying = _playing;
+        options.Mood = _mood;
         try
         {
             _game = Game.Create(options);

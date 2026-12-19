@@ -231,6 +231,11 @@ public sealed class Game : IDisposable
                 Scenes.Load(options.StartScene);
             }
 
+            if (options.Mood is not null && Direction is not null)
+            {
+                Direction.TopMood = options.Mood;
+            }
+
             _clockSection.CaptureStart();
             if (options.StartPlaying)
             {

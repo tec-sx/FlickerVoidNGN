@@ -348,12 +348,20 @@ public sealed class EditorScene : IDisposable
         return _document.ToText();
     }
 
-    /// <summary>Replaces the game with one made by a new setup, such as after the game's code was built again; edits stay.</summary>
+    /// <summary>Replaces the game with one made by a new setup, such as after the game's code was built again; edits, the View tab's mood and the view's switches stay.</summary>
     public void Reload(GameCode code)
     {
         GameSetup setup = code.CreateSetup();
         EditorView next = new EditorView(setup, code.BuiltContent, _view.Width, _view.Height, _log);
         EditorView old = _view;
+        next.MoodPath = old.MoodPath;
+        for (int index = 0; index < (int)ViewSwitchType.Count; index++)
+        {
+            ViewSwitchType type = (ViewSwitchType)index;
+            bool on = old.GetSwitch(type);
+            next.SetSwitch(type, on);
+        }
+
         _view = next;
         _code = code;
         old.Dispose();

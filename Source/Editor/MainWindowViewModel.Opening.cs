@@ -50,6 +50,12 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
+        if (asset.Type == AssetTypes.Mood)
+        {
+            ShowMood(asset.Path);
+            return;
+        }
+
         if (asset.Type == AssetTypes.Material)
         {
             MaterialRequested?.Invoke(asset.Path);
@@ -92,7 +98,7 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
-        if (asset.Type == AssetTypes.Data)
+        if (asset.Type == AssetTypes.Data || asset.Type == AssetTypes.Sound || asset.Type == AssetTypes.Mix)
         {
             OpenData(asset.Path);
             return;

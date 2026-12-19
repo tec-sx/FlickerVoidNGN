@@ -27,8 +27,6 @@ namespace Straylight.Editor;
 /// </summary>
 public sealed partial class MainWindowViewModel : ObservableObject
 {
-    private const string ViewHeading = "Viewport";
-
     private readonly GameCompiler? _compiler;
     private readonly IGameLauncher _launcher = new ProcessGameLauncher();
     private readonly string? _solution;
@@ -64,7 +62,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Inspector = inspector;
         SceneTree = new SceneTreeViewModel(viewport.Scene);
         EntityTree = new EntityTreeViewModel(viewport.Scene);
-        ViewSettings = new ViewSettingsViewModel(viewport.Scene.View);
+        ViewSettings = MakeDefaultMoodSettings();
         _codeFolder = codeFolder;
         Assets = new AssetBrowserViewModel(content, codeFolder);
         Assets.Opened += OpenAsset;
@@ -74,7 +72,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Documents.PropertyChanged += HandleDocumentsChanged;
         viewport.Scene.Opened += HandleSceneOpened;
         viewport.Scene.UnsavedChanged += HandleUnsavedChanged;
-        viewport.Scene.SettingsChanged += HandleGameChanged;
         viewport.PropertyChanged += HandleViewportChanged;
         viewport.Drawn += TickCharacter;
         viewport.Selection.Changed += HandleSelectionChanged;
@@ -87,15 +84,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// </summary>
     public Func<IReadOnlyList<string>, Task<UnsavedAssetsChoice?>>? AskUnsaved { get; set; }
 
-    /// <summary>What the viewport draws, switched beside the outliner; made anew with each game.</summary>
+    /// <summary>The viewport's lighting and post-processing, tweaked beside the inspector.</summary>
     [ObservableProperty]
     public partial ViewSettingsViewModel ViewSettings { get; private set; }
-
-    /// <summary>The View tab's heading.</summary>
-    public string MoodHeading
-    {
-        get { return ViewHeading; }
-    }
 
     public ViewportViewModel Viewport { get; }
 
@@ -158,6 +149,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
 
         Documents.ShowLevel();
+        Viewport.Scene.View.PlayMood = FindMoodToPlay();
         Viewport.Play();
     }
 
@@ -189,6 +181,13 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             arguments.Add("--scene");
             arguments.Add(scene);
+        }
+
+        string? mood = WritePlayMood();
+        if (mood is not null)
+        {
+            arguments.Add("--mood");
+            arguments.Add(mood);
         }
 
         try
@@ -407,6 +406,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(HasUnsavedChanges));
         OnPropertyChanged(nameof(Title));
         RaiseTopBarChanged();
+        OnPropertyChanged(nameof(MoodHeading));
         NotifyData();
         SaveAssetsCommand.NotifyCanExecuteChanged();
         DiscardAssetsCommand.NotifyCanExecuteChanged();
@@ -423,13 +423,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(Title));
         RaiseTopBarChanged();
-        WatchHistory();
-    }
-
-    /// <summary>A new game (after Stop or Compile) has a new view, whose switches the View tab shows.</summary>
-    private void HandleGameChanged()
-    {
-        ViewSettings = new ViewSettingsViewModel(Viewport.Scene.View);
+        ShowSceneMood();
     }
 
     private void HandleViewportChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)

@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 
 using Straylight.Editor.Game;
 using Straylight.Editor.Viewports;
+using Straylight.Engine.Managers.Graphics.Rendering;
 
 namespace Straylight.Editor.Tests.Game;
 
@@ -195,13 +196,41 @@ public sealed class EditorViewTests : IDisposable
     }
 
     [Fact]
-    public void TurnsTheSkyAndLightsOfItsOwnPictureOnAndOff()
+    public void DrawsAsTheProjectsGraphicsSettingsSayWithItsOwnSwitchesOver()
     {
         EditorView view = _builder.Build();
+        GraphicsSettings settings = view.Game.Engine.Graphics!.Settings;
 
-        view.SetSwitch(ViewSwitchType.LocalLights, false);
+        settings.LocalLights.Set(false);
+        view.SetSwitch(ViewSwitchType.DepthFades, false);
+        view.SetSwitch(ViewSwitchType.Canvas, false);
 
-        view.GetSwitch(ViewSwitchType.LocalLights).Should().BeFalse();
-        view.Game.Graphics!.MainView.Renderer.LocalLights.Should().BeTrue("the game's own view keeps its settings");
+        view.Renderer.LocalLights.Should().BeFalse("the viewport follows the project's settings, as the old one did");
+        view.Renderer.DepthFades.Should().BeFalse();
+        view.Renderer.Canvas.Should().BeFalse();
+        view.Renderer.Sky.Should().BeTrue();
+        view.GetSwitch(ViewSwitchType.Canvas).Should().BeFalse();
+        view.Game.Graphics!.MainView.Renderer.Canvas.Should().BeTrue("the game's own view keeps its canvas");
+    }
+
+    [Fact]
+    public void LaysTheViewTabsMoodOverTheGamesAndPlaysWithTheMoodItIsGiven()
+    {
+        EditorView view = _builder.Build();
+        _builder.Show(EditorViewTestsBuilder.BoxAt(0, 0, 0));
+        view.ShowFile("Moods/Test.slmood", "{ \"exposure\": 3 }");
+
+        view.MoodPath = "Moods/Test.slmood";
+        _builder.Render();
+        float edited = view.Game.Direction!.Mood.Current.Exposure;
+        view.Play();
+        _builder.RenderRan();
+        float played = view.Game.Direction.Mood.Current.Exposure;
+        view.PlayMood = "Moods/Test.slmood";
+        _builder.RenderRan();
+
+        edited.Should().BeApproximately(3, 1e-5f);
+        played.Should().Be(1, "the game plays with its own mood unless given one");
+        view.Game.Direction.Mood.Current.Exposure.Should().BeApproximately(3, 1e-5f);
     }
 }

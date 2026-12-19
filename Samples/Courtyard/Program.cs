@@ -91,6 +91,12 @@ public static class Program
             defaults.StartScene = scene;
         }
 
+        string? mood = ReadText(args, "--mood");
+        if (mood is not null)
+        {
+            defaults.Mood = mood;
+        }
+
         string? writeTo = ReadText(args, "--write-stress");
         if (writeTo is not null)
         {

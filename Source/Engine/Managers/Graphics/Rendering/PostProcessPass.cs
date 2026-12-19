@@ -93,7 +93,7 @@ internal sealed class PostProcessPass : IDisposable
             bloom = targets.Bloom[0].BindlessIndex;
         }
 
-        uint canvas = LightGatherPass.GetIndexOrNone(context.Textures, mood.Canvas);
+        uint canvas = LightGatherPass.GetIndexOrNone(context.Textures, context.Canvas);
         CanvasView canvasView = CanvasView.From(context.View, context.Camera.Projection, context.Height, mood.CanvasTiling);
         GpuTexture output = context.ColorTarget;
         commands.Barrier(output, ResourceState.RenderTarget);

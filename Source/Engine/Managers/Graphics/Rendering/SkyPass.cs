@@ -68,7 +68,7 @@ internal sealed class SkyPass : IDisposable
         SkyConstants constants = new SkyConstants();
         constants.Grade = Grading.From(mood);
         constants.CanvasTint = mood.CanvasTint;
-        constants.Canvas = LightGatherPass.GetIndexOrNone(context.Textures, mood.Canvas);
+        constants.Canvas = LightGatherPass.GetIndexOrNone(context.Textures, context.Canvas);
         constants.Frame = context.FrameBuffer;
         constants.Output = targets.Hdr.BindlessIndex;
         constants.WrapSampler = context.Sampler.BindlessIndex;
