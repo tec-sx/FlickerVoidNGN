@@ -1,0 +1,279 @@
+using System.Numerics;
+
+using CommunityToolkit.Mvvm.Input;
+
+using Straylight.Editor.Core.Cameras;
+using Straylight.Editor.Core.Meshes;
+using Straylight.Editor.Core.Overlays;
+
+using Entity = Straylight.Editor.Game.SceneEntity;
+
+namespace Straylight.Editor.Viewports;
+
+public sealed partial class ViewportViewModel
+{
+    /// <summary>The solid entered in place, whose points, edges and faces clicks select; null in the scene.</summary>
+    public MeshMode? Mesh
+    {
+        get { return Mode as MeshMode; }
+    }
+
+    /// <summary>Whether a solid of the scene is entered in place.</summary>
+    public bool IsMeshEntered
+    {
+        get { return Mode is MeshMode; }
+    }
+
+    /// <summary>The name of the scene, shown before the entered solid's name at the top of the viewport.</summary>
+    public string MeshSceneName
+    {
+        get { return System.IO.Path.GetFileNameWithoutExtension(Scene.ScenePath ?? "Scene"); }
+    }
+
+    /// <summary>The name of the entered solid's entity, or empty in the scene.</summary>
+    public string MeshEntityName
+    {
+        get
+        {
+            MeshMode? mesh = Mesh;
+            if (mesh is null)
+            {
+                return string.Empty;
+            }
+
+            return mesh.Entity.Name;
+        }
+    }
+
+    /// <summary>The mesh tools of the entered solid: the element picked, the pending drag tool and its options.</summary>
+    public MeshToolsViewModel MeshTools { get; private set; } = null!;
+
+    private void CreateMeshTools()
+    {
+        MeshTools = new MeshToolsViewModel(GetMesh, Report, Warn, LeaveMeshCore);
+    }
+
+    private MeshMode? GetMesh()
+    {
+        return Mesh;
+    }
+
+    private void Report(string message)
+    {
+        Status = message;
+    }
+
+    /// <summary>
+    /// Enters the entity's solid in place: the rest of the scene greys out and can't be picked, and clicks then select its points,
+    /// edges or faces. True when it entered; else the reason is warned.
+    /// </summary>
+    public bool EnterMesh(Entity entity)
+    {
+        if (Scene.View.IsPlaying || IsCreating)
+        {
+            return false;
+        }
+
+        if (!Scene.Tools.IsShape(entity))
+        {
+            Warn(entity.Name + " is no shape to edit.");
+            return false;
+        }
+
+        LeaveMeshCore();
+        string problem;
+        MeshMode? mesh = MeshMode.Enter(Scene, Camera, entity, out problem);
+        if (mesh is null)
+        {
+            Warn(problem);
+            return false;
+        }
+
+        SceneMode.PointerReleased();
+        Selection.Select(entity);
+        mesh.Gizmo = Gizmo;
+        mesh.Changed += MeshTools.Refresh;
+        Mode = mesh;
+        NotifyMesh();
+        Status = "Editing " + entity.Name + ". 1, 2 and 3 pick points, edges or faces; Escape leaves.";
+        return true;
+    }
+
+    /// <summary>Leaves the entered solid for the scene, cancelling a pending tool.</summary>
+    [RelayCommand]
+    public void LeaveMesh()
+    {
+        LeaveMeshCore();
+    }
+
+    private void LeaveMeshCore()
+    {
+        MeshMode? mesh = Mesh;
+        if (mesh is null)
+        {
+            return;
+        }
+
+        mesh.Changed -= MeshTools.Refresh;
+        Mode = SceneMode;
+        mesh.Dispose();
+        NotifyMesh();
+        Status = "Left " + mesh.Entity.Name + ".";
+    }
+
+    /// <summary>Picks points (1), edges (2) or faces (3) of the entered solid.</summary>
+    [RelayCommand]
+    public void ChooseElement(string element)
+    {
+        if (element == "Point")
+        {
+            MeshTools.Element = MeshElement.Point;
+        }
+        else if (element == "Edge")
+        {
+            MeshTools.Element = MeshElement.Edge;
+        }
+        else
+        {
+            MeshTools.Element = MeshElement.Face;
+        }
+    }
+
+    /// <summary>A double click in the scene enters the shape under the mouse; in an entered solid it selects the loop through what is hit.</summary>
+    private bool DoubleClickMesh(Vector2 pixel, int width, int height, bool additive)
+    {
+        MeshMode? mesh = Mesh;
+        if (mesh is not null)
+        {
+            mesh.PressMesh(pixel, width, height, additive, true);
+            return true;
+        }
+
+        SelectAt(pixel, width, height);
+        Entity? picked = Selection.Selected;
+        if (picked is null || !Scene.Tools.IsShape(picked))
+        {
+            return false;
+        }
+
+        return EnterMesh(picked);
+    }
+
+    /// <summary>A left click in the entered solid keeps a pending tool where the mouse put it, else drags the gizmo, else selects.</summary>
+    private bool PressMesh(Vector2 pixel, int width, int height, bool additive, bool loop)
+    {
+        MeshMode? mesh = Mesh;
+        if (mesh is null)
+        {
+            return false;
+        }
+
+        if (MeshTools.Settle())
+        {
+            return true;
+        }
+
+        if (!mesh.BeginGizmoDrag(pixel, width, height))
+        {
+            mesh.PressMesh(pixel, width, height, additive, loop);
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// The keys of the entered solid: 1, 2 and 3 pick points, edges or faces, X extrudes, I insets and B bevels by an amount the mouse
+    /// then sets (a click or Enter keeps it, Escape cancels it), L or Ctrl+R cuts a loop, M mirrors and Escape leaves. True when taken.
+    /// </summary>
+    private bool PressMeshKey(ViewportKey key, bool ctrl)
+    {
+        if (Mesh is null)
+        {
+            return false;
+        }
+
+        if (MeshTools.IsDragging)
+        {
+            if (key == ViewportKey.Escape)
+            {
+                return MeshTools.CancelDrag();
+            }
+
+            if (key == ViewportKey.Enter)
+            {
+                return MeshTools.ConfirmDrag();
+            }
+
+            return false;
+        }
+
+        switch (key)
+        {
+            case ViewportKey.One:
+                MeshTools.Element = MeshElement.Point;
+                return true;
+            case ViewportKey.Two:
+                MeshTools.Element = MeshElement.Edge;
+                return true;
+            case ViewportKey.Three:
+                MeshTools.Element = MeshElement.Face;
+                return true;
+            case ViewportKey.X:
+                MeshTools.DragExtrude();
+                return true;
+            case ViewportKey.I:
+                MeshTools.DragInset();
+                return true;
+            case ViewportKey.B:
+                MeshTools.DragBevel();
+                return true;
+            case ViewportKey.L:
+                MeshTools.LoopCut();
+                return true;
+            case ViewportKey.R:
+                if (!ctrl)
+                {
+                    return false;
+                }
+
+                MeshTools.LoopCut();
+                return true;
+            case ViewportKey.M:
+                MeshTools.Mirror = !MeshTools.Mirror;
+                return true;
+            case ViewportKey.Escape:
+                LeaveMeshCore();
+                return true;
+            case ViewportKey.Tab:
+                return true;
+            case ViewportKey.Delete:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>Draws the entered solid's points, edges and faces, its selection and the gizmo, instead of the scene's icons.</summary>
+    private bool DrawMesh(OverlayBuilder overlay, int viewportHeight)
+    {
+        MeshMode? mesh = Mesh;
+        if (mesh is null)
+        {
+            return false;
+        }
+
+        mesh.Draw(overlay, viewportHeight);
+        return true;
+    }
+
+    private void NotifyMesh()
+    {
+        OnPropertyChanged(nameof(Mode));
+        OnPropertyChanged(nameof(Mesh));
+        OnPropertyChanged(nameof(IsMeshEntered));
+        OnPropertyChanged(nameof(MeshSceneName));
+        OnPropertyChanged(nameof(MeshEntityName));
+        MeshTools.Refresh();
+        ToolRail.Refresh();
+    }
+}

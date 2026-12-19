@@ -15,10 +15,10 @@ public sealed partial class ViewportViewModel
         Mode.PointerPressed(pixel, width, height);
     }
 
-    /// <summary>A left click: Shift adds to the selection, Ctrl is kept for the kits' mesh tools.</summary>
+    /// <summary>A left click: in an entered solid Shift adds to the selection and Ctrl selects the loop through what is hit.</summary>
     public void PointerPressed(Vector2 pixel, int width, int height, bool additive, bool loop)
     {
-        if (PressJoint(pixel, width, height))
+        if (PressJoint(pixel, width, height) || PressMesh(pixel, width, height, additive, loop))
         {
             return;
         }
@@ -26,7 +26,7 @@ public sealed partial class ViewportViewModel
         Mode.PointerPressed(pixel, width, height);
     }
 
-    /// <summary>A double click selects what is under the mouse; the kits' creators open what it places from here.</summary>
+    /// <summary>A double click enters the shape under the mouse in place, else selects what is there; in an entered solid it selects a loop.</summary>
     public void DoubleClicked(Vector2 pixel, int width, int height, bool additive)
     {
         if (IsCreating)
@@ -34,7 +34,7 @@ public sealed partial class ViewportViewModel
             return;
         }
 
-        SelectAt(pixel, width, height);
+        DoubleClickMesh(pixel, width, height, additive);
     }
 
     /// <summary>Selects what is under the mouse in the scene: an icon first, then a mesh, or nothing; the game view has no icons.</summary>
@@ -42,6 +42,7 @@ public sealed partial class ViewportViewModel
 
     public void PointerMoved(Vector2 pixel, int width, int height)
     {
+        MeshTools.Point(pixel, width, height);
         HoverCharacter(pixel, width, height);
         Mode.PointerMoved(pixel, width, height);
     }

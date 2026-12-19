@@ -159,6 +159,12 @@ public sealed partial class InspectorViewModel : ObservableObject
         Rebuild();
     }
 
+    /// <summary>Builds the fields again from the rows, for an edit that changed which fields a row has (a box edited into points and faces).</summary>
+    public void Reread()
+    {
+        Rebuild();
+    }
+
     /// <summary>Shows changes made elsewhere, such as by a gizmo, and clears when the entity is gone.</summary>
     public void Refresh()
     {

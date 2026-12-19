@@ -54,6 +54,7 @@ public sealed partial class ViewportViewModel : ObservableObject
         _controller = new EditorCameraController(Camera);
         SceneMode = new SceneMode(scene, Camera, Gizmo, CameraGizmo, ArmHandle, Icons);
         Mode = SceneMode;
+        CreateMeshTools();
         ToolRail = new ToolRailViewModel(this);
         Selection.Changed += HandleSelectionChanged;
         scene.Opened += HandleSceneOpened;
@@ -405,11 +406,17 @@ public sealed partial class ViewportViewModel : ObservableObject
 
     /// <summary>
     /// Q, W, E and R switch the gizmo, unless the right button is held, when they fly the camera; G toggles the game view; Escape
-    /// leaves the creator; Tab switches between Composition and Greybox, where a tool's key adds its shape.
+    /// leaves the creator; Tab switches between Composition and Greybox, where a tool's key adds its shape; an entered solid takes its
+    /// mesh keys first.
     /// </summary>
     public void KeyPressed(ViewportKey key, ViewportButtons held, bool ctrl = false)
     {
         if ((held & ViewportButtons.Right) != 0)
+        {
+            return;
+        }
+
+        if (PressMeshKey(key, ctrl))
         {
             return;
         }

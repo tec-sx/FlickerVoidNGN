@@ -1,0 +1,718 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using System.Text.Json.Nodes;
+
+using Straylight.Editor.Core.Cameras;
+using Straylight.Editor.Core.Gizmos;
+using Straylight.Editor.Core.Overlays;
+using Straylight.Editor.Core.Scenes;
+using Straylight.Editor.Core.Undo;
+using Straylight.Editor.Core.Viewports;
+using Straylight.Framework.Entities;
+using Straylight.Framework.Presentation.Solids;
+
+using Entity = Straylight.Editor.Game.SceneEntity;
+
+namespace Straylight.Editor.Core.Meshes;
+
+/// <summary>
+/// The viewport's mode while a solid of the scene is entered in place (a double-click on it): the rest of the scene is drawn black and
+/// white and can't be picked, clicks select the solid's points, edges or faces (1, 2, 3), the gizmo moves, turns and scales what is
+/// selected, and Extrude, Inset and Bevel follow the mouse until a click keeps them. Every change is written to the entity's
+/// <c>solid</c> row and shown at once; undo and save stay the scene's. The old editor's creator mesh mode, on the Framework's solids.
+/// </summary>
+public sealed class MeshMode : IViewportMode, IDisposable
+{
+    private const string SolidKind = "solid";
+
+    private readonly EditorScene _scene;
+    private readonly EditorCamera _camera;
+    private readonly Entity _entity;
+    private SolidMesh _solid;
+    private JsonNode? _readRow;
+    private SolidMesh? _dragSolid;
+    private MeshElement _dragElement;
+    private int[] _dragFaces = Array.Empty<int>();
+    private SolidEdge[] _dragEdges = Array.Empty<SolidEdge>();
+    private MeshDragOptions _dragOptions;
+    private float _dragAmount;
+    private bool _dragShown;
+    private Transform _gizmoStart;
+    private Transform _gizmoPart;
+    private SolidMesh? _gizmoSolid;
+
+    private MeshMode(EditorScene scene, EditorCamera camera, Entity entity, SolidMesh solid)
+    {
+        _scene = scene;
+        _camera = camera;
+        _entity = entity;
+        _solid = solid;
+        _readRow = entity.Entry[SolidKind];
+        MeshSelection = new MeshSelection(solid);
+        scene.Edited += RefreshMesh;
+        scene.View.GreyAllBut(entity.Id);
+    }
+
+    /// <summary>Enters the entity's solid in place; null, with the reason, when it has none or its shape can't be edited here.</summary>
+    public static MeshMode? Enter(EditorScene scene, EditorCamera camera, Entity entity, out string problem)
+    {
+        JsonNode? row = entity.Entry[SolidKind];
+        SolidMesh? solid = SolidRow.Read(row, out problem);
+        if (solid is null)
+        {
+            return null;
+        }
+
+        return new MeshMode(scene, camera, entity, solid);
+    }
+
+    /// <summary>The entity whose solid is entered.</summary>
+    public Entity Entity
+    {
+        get { return _entity; }
+    }
+
+    public UndoHistory History
+    {
+        get { return _scene.History; }
+    }
+
+    /// <summary>What is selected of the solid.</summary>
+    public MeshSelection MeshSelection { get; private set; }
+
+    /// <summary>The solid as it is now.</summary>
+    public SolidMesh Solid
+    {
+        get { return _solid; }
+    }
+
+    /// <summary>Whether edits are made on both sides of the solid's centre line across X.</summary>
+    public bool Mirror { get; set; }
+
+    /// <summary>The gizmo that moves, turns and scales the selection; null leaves it out.</summary>
+    public TransformGizmo? Gizmo { get; set; }
+
+    /// <summary>The element under the mouse, drawn lit.</summary>
+    public MeshHit? Hover { get; private set; }
+
+    /// <summary>The tool following the mouse, or null.</summary>
+    public MeshDragTool? MeshDrag { get; private set; }
+
+    /// <summary>How many faces (or edges, for a bevel) the pending tool works on; 0 with none pending.</summary>
+    public int DragCount
+    {
+        get
+        {
+            if (MeshDrag is null)
+            {
+                return 0;
+            }
+
+            if (MeshDrag == MeshDragTool.Bevel)
+            {
+                return _dragEdges.Length;
+            }
+
+            return _dragFaces.Length;
+        }
+    }
+
+    /// <summary>Raised when the selection, the element kind, the mirror or the tool in hand changed.</summary>
+    public event Action? Changed;
+
+    public bool Save()
+    {
+        return _scene.Save();
+    }
+
+    public void SetElement(MeshElement element)
+    {
+        MeshSelection.SetElement(element);
+        Changed?.Invoke();
+    }
+
+    public void PointerPressed(Vector2 pixel, int width, int height)
+    {
+        if (!BeginGizmoDrag(pixel, width, height))
+        {
+            PressMesh(pixel, width, height, false, false);
+        }
+    }
+
+    /// <summary>Selects what is under the mouse: Shift adds to the selection or takes away, a loop (double-click) selects the loop through it.</summary>
+    public void PressMesh(Vector2 pixel, int width, int height, bool additive, bool loop)
+    {
+        Matrix4x4 toWorld = GetToWorld();
+        MeshPicker picker = new MeshPicker(_solid, toWorld, _camera, width, height);
+        MeshHit? hit = picker.Pick(MeshSelection.Element, pixel);
+        if (loop && hit is not null)
+        {
+            MeshSelection.SelectLoop(hit.Value, additive);
+        }
+        else
+        {
+            MeshSelection.Select(hit, additive);
+        }
+
+        Changed?.Invoke();
+    }
+
+    public bool MoveMesh(Vector3 offset)
+    {
+        if (MeshSelection.Points.Count == 0)
+        {
+            return false;
+        }
+
+        SolidMesh edited = MeshEdit.Move(_solid, MeshSelection.Points, offset);
+        return ApplyEdit(_solid, edited);
+    }
+
+    public bool RotateMesh(Vector3 degrees)
+    {
+        if (MeshSelection.Points.Count == 0)
+        {
+            return false;
+        }
+
+        SolidMesh edited = MeshEdit.Rotate(_solid, MeshSelection.Points, degrees);
+        return ApplyEdit(_solid, edited);
+    }
+
+    public bool ScaleMesh(Vector3 factor)
+    {
+        if (MeshSelection.Points.Count == 0)
+        {
+            return false;
+        }
+
+        SolidMesh edited = MeshEdit.Scale(_solid, MeshSelection.Points, factor);
+        return ApplyEdit(_solid, edited);
+    }
+
+    public bool ExtrudeMesh(float distance)
+    {
+        IReadOnlySet<int> faces = GetFaces(_solid, MeshSelection);
+        MeshResult? result = MeshExtrude.Faces(_solid, faces, distance);
+        return ApplyResult(result);
+    }
+
+    public bool InsetMesh(float thickness)
+    {
+        IReadOnlySet<int> faces = GetFaces(_solid, MeshSelection);
+        MeshResult? result = MeshInset.Faces(_solid, faces, thickness);
+        return ApplyResult(result);
+    }
+
+    public bool BevelMesh(float width, int rows, bool round)
+    {
+        IReadOnlySet<SolidEdge> edges = GetEdges(_solid, MeshSelection);
+        MeshResult? result = MeshBevel.Edges(_solid, edges, width, rows, round);
+        return ApplyResult(result);
+    }
+
+    /// <summary>Cuts loops across the ring of faces under the mouse, as one undo step; false when no face is there.</summary>
+    public bool LoopCutMesh(Vector2 pixel, int width, int height, int cuts, float slide)
+    {
+        Matrix4x4 toWorld = GetToWorld();
+        MeshPicker picker = new MeshPicker(_solid, toWorld, _camera, width, height);
+        MeshHit? hit = picker.Pick(MeshElement.Face, pixel);
+        if (hit is null)
+        {
+            return false;
+        }
+
+        MeshResult? result = CutLoops(_solid, hit.Value.Edge, cuts, slide);
+        return ApplyResult(result);
+    }
+
+    /// <summary>Starts a tool that follows the mouse; false when the selection has nothing it works on.</summary>
+    public bool BeginMeshDrag(MeshDragTool tool, MeshDragOptions options)
+    {
+        EndMeshDrag(true);
+        bool bevel = tool == MeshDragTool.Bevel;
+        if ((bevel && MeshSelection.Edges.Count == 0) || (!bevel && MeshSelection.Faces.Count == 0))
+        {
+            return false;
+        }
+
+        _dragSolid = _solid;
+        _dragElement = MeshSelection.Element;
+        _dragFaces = ToArray(MeshSelection.Faces);
+        _dragEdges = ToArray(MeshSelection.Edges);
+        _dragOptions = options;
+        _dragAmount = 0;
+        _dragShown = false;
+        MeshDrag = tool;
+        History.BeginGroup(tool.ToString());
+        Changed?.Invoke();
+        return true;
+    }
+
+    /// <summary>Shows the tool in hand at the amount, from the solid as it was when the tool was taken.</summary>
+    public bool DragMesh(float amount)
+    {
+        if (MeshDrag is null || _dragSolid is null)
+        {
+            return false;
+        }
+
+        MeshDragTool tool = MeshDrag.Value;
+        SolidMesh start = _dragSolid;
+        _dragAmount = amount;
+        MeshSelection selection = StartOfDrag(start);
+        MeshResult? result = null;
+        if (amount > 0 || (tool == MeshDragTool.Extrude && amount < 0))
+        {
+            result = RunDragTool(tool, start, selection, amount);
+        }
+
+        if (result is null)
+        {
+            if (_dragShown)
+            {
+                _dragShown = false;
+                MeshSelection = selection;
+                Write(start);
+            }
+
+            return false;
+        }
+
+        MeshSelection next = new MeshSelection(result.Solid);
+        SelectResult(next, result);
+        _dragShown = true;
+        MeshSelection = next;
+        Write(result.Solid);
+        return true;
+    }
+
+    public float DragAmount
+    {
+        get { return _dragAmount; }
+    }
+
+    public bool SetMeshDragOptions(MeshDragOptions options)
+    {
+        if (MeshDrag is null)
+        {
+            return false;
+        }
+
+        _dragOptions = options;
+        return DragMesh(_dragAmount);
+    }
+
+    /// <summary>Keeps the tool's last amount as one undo step, or takes it back.</summary>
+    public void EndMeshDrag(bool keep)
+    {
+        if (MeshDrag is null)
+        {
+            return;
+        }
+
+        MeshDrag = null;
+        SolidMesh start = _dragSolid!;
+        _dragSolid = null;
+        if (keep)
+        {
+            History.EndGroup();
+        }
+        else
+        {
+            if (_dragShown)
+            {
+                Write(start);
+            }
+
+            History.CancelGroup();
+            MeshSelection = StartOfDrag(start);
+        }
+
+        Changed?.Invoke();
+    }
+
+    /// <summary>The amount a mouse move from one point to another gives a dragged tool: metres at the pivot, up being more.</summary>
+    public float GetMeshDragAmount(Vector2 from, Vector2 to, int height)
+    {
+        float perPixel = _camera.WorldUnitsPerPixel(_camera.Pivot, height);
+        return (from.Y - to.Y) * perPixel;
+    }
+
+    public void PointerLeft()
+    {
+        if (Gizmo is not null)
+        {
+            Gizmo.Leave();
+            if (Gizmo.IsDragging)
+            {
+                return;
+            }
+        }
+
+        Hover = null;
+    }
+
+    public void PointerMoved(Vector2 pixel, int width, int height)
+    {
+        if (Gizmo is not null && Gizmo.IsDragging)
+        {
+            DragGizmo(pixel, width, height);
+            return;
+        }
+
+        Transform target;
+        if (Gizmo is not null && TryGetGizmoTarget(out target))
+        {
+            Gizmo.Hover(_camera, target, pixel, width, height);
+        }
+
+        Matrix4x4 toWorld = GetToWorld();
+        MeshPicker picker = new MeshPicker(_solid, toWorld, _camera, width, height);
+        Hover = picker.Pick(MeshSelection.Element, pixel);
+    }
+
+    public void PointerReleased()
+    {
+        if (Gizmo is not null && Gizmo.IsDragging)
+        {
+            Gizmo.EndDrag();
+            _gizmoSolid = null;
+            History.EndGroup();
+        }
+    }
+
+    public void Update()
+    {
+    }
+
+    /// <summary>The selection's middle, placed and turned with the entity, where the gizmo stands; false with nothing selected.</summary>
+    public bool TryGetGizmoTarget(out Transform target)
+    {
+        target = Transform.Identity;
+        if (MeshSelection.Points.Count == 0 || !_scene.IsAlive(_entity))
+        {
+            return false;
+        }
+
+        Transform placed = _scene.GetWorldTransform(_entity);
+        Vector3 centre = MeshEdit.GetCentre(_solid, MeshSelection.Points);
+        Matrix4x4 toWorld = ToMatrix(placed);
+        target.Position = Vector3.Transform(centre, toWorld);
+        target.Rotation = placed.Rotation;
+        target.Scale = Vector3.One;
+        return true;
+    }
+
+    public bool BeginGizmoDrag(Vector2 pixel, int width, int height)
+    {
+        Transform target;
+        if (Gizmo is null || Gizmo.Mode == GizmoMode.Select || !TryGetGizmoTarget(out target))
+        {
+            return false;
+        }
+
+        if (!Gizmo.BeginDrag(_camera, target, pixel, width, height))
+        {
+            return false;
+        }
+
+        _gizmoStart = target;
+        _gizmoPart = _scene.GetWorldTransform(_entity);
+        _gizmoSolid = _solid;
+        History.BeginGroup(Gizmo.Mode.ToString() + " " + _entity.Name);
+        return true;
+    }
+
+    /// <summary>Draws the solid's points, edges and faces, the selection and what is under the mouse, then the gizmo.</summary>
+    public void Draw(OverlayBuilder overlay, int viewportHeight)
+    {
+        Matrix4x4 toWorld = GetToWorld();
+        MeshOverlay.Draw(overlay, _camera, _solid, toWorld, MeshSelection, Hover);
+        Transform target;
+        if (Gizmo is not null && TryGetGizmoTarget(out target))
+        {
+            Gizmo.Draw(overlay, _camera, target, viewportHeight);
+        }
+    }
+
+    public void Dispose()
+    {
+        EndMeshDrag(false);
+        _scene.Edited -= RefreshMesh;
+        _scene.View.GreyAllBut(null);
+    }
+
+    private void DragGizmo(Vector2 pixel, int width, int height)
+    {
+        if (Gizmo is null || _gizmoSolid is null)
+        {
+            return;
+        }
+
+        SolidMesh start = _gizmoSolid;
+        Transform dragged = Gizmo.Drag(_camera, pixel, width, height);
+        Quaternion partTurn = _gizmoPart.Rotation;
+        Quaternion inverse = Quaternion.Inverse(partTurn);
+        SolidMesh edited;
+        if (Gizmo.Mode == GizmoMode.Move)
+        {
+            Vector3 moved = dragged.Position - _gizmoStart.Position;
+            Vector3 local = Vector3.Transform(moved, inverse);
+            Vector3 scale = SafeScale(_gizmoPart.Scale);
+            edited = MeshEdit.Move(start, MeshSelection.Points, local / scale);
+        }
+        else if (Gizmo.Mode == GizmoMode.Rotate)
+        {
+            Quaternion undone = Quaternion.Inverse(_gizmoStart.Rotation);
+            Quaternion world = dragged.Rotation * undone;
+            Quaternion turn = inverse * world * partTurn;
+            Quaternion normal = Quaternion.Normalize(turn);
+            edited = MeshEdit.Rotate(start, MeshSelection.Points, normal);
+        }
+        else
+        {
+            edited = MeshEdit.Scale(start, MeshSelection.Points, dragged.Scale);
+        }
+
+        ApplyEdit(start, edited);
+    }
+
+    // A move, turn or scale of the selected points: the selection follows, as the solid keeps its faces.
+    private bool ApplyEdit(SolidMesh start, SolidMesh edited)
+    {
+        SolidMesh shown = edited;
+        if (Mirror)
+        {
+            shown = MeshMirror.Follow(start, edited, MeshSelection.Points);
+        }
+
+        MeshSelection.TryFollow(shown);
+        Write(shown);
+        return true;
+    }
+
+    private bool ApplyResult(MeshResult? result)
+    {
+        if (result is null)
+        {
+            return false;
+        }
+
+        MeshSelection next = new MeshSelection(result.Solid);
+        SelectResult(next, result);
+        MeshSelection = next;
+        Write(result.Solid);
+        Changed?.Invoke();
+        return true;
+    }
+
+    private static void SelectResult(MeshSelection selection, MeshResult result)
+    {
+        if (result.Edges.Count > 0)
+        {
+            selection.SelectEdges(result.Edges);
+        }
+        else
+        {
+            selection.SelectFaces(result.Faces);
+        }
+    }
+
+    // The solid written into the entity's row, which the game shows at once.
+    private void Write(SolidMesh solid)
+    {
+        _solid = solid;
+        JsonNode? row = _entity.Entry[SolidKind];
+        JsonObject written = SolidRow.Write(row, solid);
+        _scene.SetComponent(_entity, SolidKind, written);
+        _readRow = _entity.Entry[SolidKind];
+    }
+
+    private MeshSelection StartOfDrag(SolidMesh start)
+    {
+        MeshSelection selection = new MeshSelection(start);
+        selection.SetElement(_dragElement);
+        if (_dragElement == MeshElement.Edge)
+        {
+            selection.SelectEdges(_dragEdges);
+        }
+        else
+        {
+            selection.SelectFaces(_dragFaces);
+        }
+
+        return selection;
+    }
+
+    private MeshResult? RunDragTool(MeshDragTool tool, SolidMesh solid, MeshSelection selection, float amount)
+    {
+        if (tool == MeshDragTool.Extrude)
+        {
+            IReadOnlySet<int> faces = GetFaces(solid, selection);
+            return MeshExtrude.Faces(solid, faces, amount);
+        }
+
+        if (tool == MeshDragTool.Inset)
+        {
+            IReadOnlySet<int> faces = GetFaces(solid, selection);
+            return MeshInset.Faces(solid, faces, amount);
+        }
+
+        IReadOnlySet<SolidEdge> edges = GetEdges(solid, selection);
+        return MeshBevel.Edges(solid, edges, amount, _dragOptions.Rows, _dragOptions.Round);
+    }
+
+    private IReadOnlySet<int> GetFaces(SolidMesh solid, MeshSelection selected)
+    {
+        if (Mirror)
+        {
+            return MeshMirror.ExpandFaces(solid, selected.Faces);
+        }
+
+        return selected.Faces;
+    }
+
+    private IReadOnlySet<SolidEdge> GetEdges(SolidMesh solid, MeshSelection selected)
+    {
+        if (Mirror)
+        {
+            return MeshMirror.ExpandEdges(solid, selected.Edges);
+        }
+
+        return selected.Edges;
+    }
+
+    // With the mirror on, the ring across the centre line from the edge's is cut the same, unless it is the same ring.
+    private MeshResult? CutLoops(SolidMesh solid, SolidEdge edge, int cuts, float slide)
+    {
+        MeshResult? first = MeshLoopCut.Cut(solid, edge, cuts, slide);
+        if (first is null || !Mirror)
+        {
+            return first;
+        }
+
+        int[] twins = MeshMirror.FindTwins(solid);
+        if (twins[edge.A] < 0 || twins[edge.B] < 0)
+        {
+            return first;
+        }
+
+        SolidEdge twin = SolidEdge.Of(twins[edge.A], twins[edge.B]);
+        MeshTopology cut = new MeshTopology(first.Solid);
+        MeshTopology before = new MeshTopology(solid);
+        List<SolidEdge> ring = before.GetEdgeRing(edge);
+        if (twin == edge || !cut.Has(twin) || ring.Contains(twin))
+        {
+            return first;
+        }
+
+        float[] slides = new float[] { slide, -slide };
+        for (int index = 0; index < slides.Length; index++)
+        {
+            MeshResult? tried = MeshLoopCut.Cut(first.Solid, twin, cuts, slides[index]);
+            if (tried is not null && AllTwinned(tried.Solid))
+            {
+                List<SolidEdge> edges = new List<SolidEdge>();
+                edges.AddRange(first.Edges);
+                edges.AddRange(tried.Edges);
+                return new MeshResult(tried.Solid, tried.Faces) { Edges = edges };
+            }
+        }
+
+        return first;
+    }
+
+    private static bool AllTwinned(SolidMesh solid)
+    {
+        int[] twins = MeshMirror.FindTwins(solid);
+        for (int index = 0; index < twins.Length; index++)
+        {
+            if (twins[index] < 0)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // An undo or redo, or another edit of the entity, gives it another shape: the selection follows it when it can.
+    private void RefreshMesh()
+    {
+        JsonNode? row = _entity.Entry[SolidKind];
+        if (ReferenceEquals(row, _readRow) || MeshDrag is not null)
+        {
+            return;
+        }
+
+        _readRow = row;
+        string problem;
+        SolidMesh? solid = SolidRow.Read(row, out problem);
+        if (solid is null)
+        {
+            return;
+        }
+
+        _solid = solid;
+        if (MeshSelection.TryFollow(solid))
+        {
+            Changed?.Invoke();
+            return;
+        }
+
+        MeshSelection selection = new MeshSelection(solid);
+        selection.SetElement(MeshSelection.Element);
+        MeshSelection = selection;
+        Changed?.Invoke();
+    }
+
+    private Matrix4x4 GetToWorld()
+    {
+        Transform placed = _scene.GetWorldTransform(_entity);
+        return ToMatrix(placed);
+    }
+
+    private static Matrix4x4 ToMatrix(in Transform transform)
+    {
+        Matrix4x4 scale = Matrix4x4.CreateScale(transform.Scale);
+        Matrix4x4 rotation = Matrix4x4.CreateFromQuaternion(transform.Rotation);
+        Matrix4x4 translation = Matrix4x4.CreateTranslation(transform.Position);
+        return scale * rotation * translation;
+    }
+
+    private static Vector3 SafeScale(Vector3 scale)
+    {
+        Vector3 safe = scale;
+        if (safe.X == 0)
+        {
+            safe.X = 1;
+        }
+
+        if (safe.Y == 0)
+        {
+            safe.Y = 1;
+        }
+
+        if (safe.Z == 0)
+        {
+            safe.Z = 1;
+        }
+
+        return safe;
+    }
+
+    private static T[] ToArray<T>(IReadOnlySet<T> values)
+    {
+        T[] array = new T[values.Count];
+        int index = 0;
+        foreach (T value in values)
+        {
+            array[index] = value;
+            index++;
+        }
+
+        return array;
+    }
+}

@@ -73,6 +73,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         viewport.Scene.Opened += HandleSceneOpened;
         viewport.Scene.UnsavedChanged += HandleUnsavedChanged;
         viewport.PropertyChanged += HandleViewportChanged;
+        viewport.MeshTools.PropertyChanged += HandleMeshToolsChanged;
         viewport.Drawn += TickCharacter;
         viewport.Selection.Changed += HandleSelectionChanged;
         WatchHistory();

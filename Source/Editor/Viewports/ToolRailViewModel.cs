@@ -3,6 +3,7 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 using Straylight.Editor.Core.Gizmos;
+using Straylight.Editor.Core.Meshes;
 using Straylight.Editor.Core.Tools;
 
 namespace Straylight.Editor.Viewports;
@@ -20,6 +21,7 @@ public sealed partial class ToolRailViewModel : ObservableObject
     {
         _viewport = viewport;
         viewport.PropertyChanged += HandleViewportChanged;
+        viewport.MeshTools.PropertyChanged += HandleToolsChanged;
         Groups = Build();
     }
 
@@ -45,12 +47,34 @@ public sealed partial class ToolRailViewModel : ObservableObject
                 new ToolItem("Scale", "R", nameof(LucideIcons.Scale), () => _viewport.GizmoMode = GizmoMode.Scale, mode == GizmoMode.Scale),
             ], false),
         ];
+        MeshToolsViewModel tools = _viewport.MeshTools;
+        if (tools.IsMeshMode)
+        {
+            AddMeshGroups(groups, tools);
+            return groups;
+        }
+
         if (_viewport.IsGreybox)
         {
             AddGreyboxGroup(groups);
         }
 
         return groups;
+    }
+
+    /// <summary>The entered solid's tools, as the old editor's mesh mode had them, then the mirror switch.</summary>
+    private static void AddMeshGroups(List<ToolGroup> groups, MeshToolsViewModel tools)
+    {
+        MeshDragTool? active = tools.ActiveTool;
+        List<ToolItem> shaping = new List<ToolItem>();
+        shaping.Add(new ToolItem("Extrude", "X", nameof(LucideIcons.Extrude), tools.DragExtrude, active == MeshDragTool.Extrude));
+        shaping.Add(new ToolItem("Inset", "I", nameof(LucideIcons.Inset), tools.DragInset, active == MeshDragTool.Inset));
+        shaping.Add(new ToolItem("Bevel", "B", nameof(LucideIcons.Bevel), tools.DragBevel, active == MeshDragTool.Bevel));
+        shaping.Add(new ToolItem("Loop cut", "L", nameof(LucideIcons.LoopCut), tools.LoopCut, false));
+        groups.Add(new ToolGroup(shaping, true));
+        List<ToolItem> switches = new List<ToolItem>();
+        switches.Add(new ToolItem("Mirror", "M", nameof(LucideIcons.Mirror), tools.ToggleMirror, tools.Mirror));
+        groups.Add(new ToolGroup(switches, true));
     }
 
     /// <summary>The shapes the tools put on the rail, each added at the camera's pivot.</summary>
@@ -81,6 +105,15 @@ public sealed partial class ToolRailViewModel : ObservableObject
     private void HandleViewportChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(ViewportViewModel.GizmoMode) || e.PropertyName == nameof(ViewportViewModel.IsGreybox))
+        {
+            Refresh();
+        }
+    }
+
+    private void HandleToolsChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        string? name = e.PropertyName;
+        if (name == nameof(MeshToolsViewModel.IsMeshMode) || name == nameof(MeshToolsViewModel.ActiveTool) || name == nameof(MeshToolsViewModel.Mirror))
         {
             Refresh();
         }

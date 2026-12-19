@@ -426,6 +426,20 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         PixelSize size = GetPixelSize();
         Vector2 pixel = ToPixels(position);
         _keys.Clear();
+        if (viewModel.MeshTools.CancelDrag())
+        {
+            return;
+        }
+
+        if (viewModel.IsMeshEntered)
+        {
+            List<MenuChoice> tools = [.. viewModel.MeshTools.GetMenu()];
+            tools.Add(new MenuChoice("Done", viewModel.LeaveMesh, "Mesh", null, "Esc"));
+            AddUndoChoices(tools, viewModel.Scene.History);
+            EditorMenus.ShowOptions(this, tools, MenuGrouping.Separators);
+            return;
+        }
+
         viewModel.SelectAt(pixel, size.Width, size.Height);
         if (viewModel.IsGreybox && viewModel.Selection.Selected is null)
         {
@@ -714,6 +728,7 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         view.DrawnMood = viewModel.GetDrawnMood();
         double frameScaling = GetScaling();
         viewModel.UpdateCharacter(size.Width, size.Height, frameScaling);
+        viewModel.MeshTools.Place(frameScaling);
         viewModel.BuildOverlay(view.Overlay, size.Height);
         string preview = viewModel.GetPreviewId();
         view.SetPreview(preview);

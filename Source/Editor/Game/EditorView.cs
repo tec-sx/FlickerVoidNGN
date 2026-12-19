@@ -10,6 +10,7 @@ using Straylight.Engine.Managers.Graphics.Buffers;
 using Straylight.Engine.Managers.Graphics.Commands;
 using Straylight.Engine.Managers.Graphics.Devices;
 using Straylight.Engine.Managers.Graphics.Rendering;
+using Straylight.Engine.Managers.Graphics.Scene;
 using Straylight.Engine.Managers.Graphics.Textures;
 using Straylight.Engine.Managers.Input;
 using Straylight.Engine.Services.Logging;
@@ -78,6 +79,7 @@ public sealed class EditorView : IDisposable
     private bool _previewDrawn;
     private LightingMood? _drawnMood;
     private bool _greybox;
+    private string? _keptInColour;
     private string? _moodPath;
     private string? _playMood;
 
@@ -253,6 +255,7 @@ public sealed class EditorView : IDisposable
             _scene = scene;
             _problem = string.Empty;
             PlaceCameras();
+            ApplyGreyed();
         }
         else
         {
@@ -1063,7 +1066,53 @@ public sealed class EditorView : IDisposable
             element = document.RootElement.Clone();
         }
 
-        return Game.Scenes.ReadAgain(entity, kind, element);
+        bool read = Game.Scenes.ReadAgain(entity, kind, element);
+        ApplyGreyed();
+        return read;
+    }
+
+    /// <summary>
+    /// Draws every look of the scene black and white but the entity's of the id, as while a shape is entered; null draws them all in
+    /// colour again. Kept across loads.
+    /// </summary>
+    public void GreyAllBut(string? id)
+    {
+        _keptInColour = id;
+        ApplyGreyed();
+    }
+
+    private void ApplyGreyed()
+    {
+        RenderManager? graphics = Game.Graphics;
+        if (_scene is null || graphics is null)
+        {
+            return;
+        }
+
+        MeshLookTable looks = graphics.Meshes;
+        ReadOnlySpan<Entity> entities = _scene.Entities;
+        for (int index = 0; index < entities.Length; index++)
+        {
+            Entity entity = entities[index];
+            if (!looks.Has(entity))
+            {
+                continue;
+            }
+
+            EntityId id = Game.Names.GetId(entity);
+            bool kept = _keptInColour is null || string.Equals(id.ToString(), _keptInColour, StringComparison.Ordinal);
+            MeshFlags flags = looks.GetFlags(entity);
+            MeshFlags wanted = flags | MeshFlags.Greyed;
+            if (kept)
+            {
+                wanted = flags & ~MeshFlags.Greyed;
+            }
+
+            if (wanted != flags)
+            {
+                looks.SetFlags(entity, wanted);
+            }
+        }
     }
 
     private void LayFile(string path, string text)

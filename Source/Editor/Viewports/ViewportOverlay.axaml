@@ -120,6 +120,50 @@
       </ItemsControl.ItemTemplate>
     </ItemsControl>
     <viewports:ToolRailView x:Name="Rail" Margin="12,50,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" DataContext="{Binding ToolRail}" />
+    <!-- The solid entered in place, at the top in the middle: where it is, and Done (Escape) back to the scene. -->
+    <Border Classes="viewportBar" Margin="12,52,12,0" Height="34" Padding="10,3,4,3" HorizontalAlignment="Center" VerticalAlignment="Top"
+            IsVisible="{Binding IsMeshEntered}">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <TextBlock Text="{Binding MeshSceneName}" Classes="faint" VerticalAlignment="Center" />
+        <TextBlock Text="›" Classes="faint" VerticalAlignment="Center" />
+        <TextBlock Text="{Binding MeshEntityName}" VerticalAlignment="Center" FontWeight="Medium" />
+        <Border Classes="vsep" Margin="0" />
+        <Button Classes="viewportIcon text" Height="26" Command="{Binding LeaveMeshCommand}" ToolTip.Tip="Back to the scene (Escape)">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBlock Text="Done" VerticalAlignment="Center" />
+            <TextBlock Text="Esc" Classes="faint small" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+      </StackPanel>
+    </Border>
+    <!-- A tool with a pending result waits here: Apply (Enter) keeps it, Cancel (Escape) puts the mesh back. -->
+    <Border Classes="viewportBar low" Margin="12" Height="34" HorizontalAlignment="Center" VerticalAlignment="Bottom" Padding="10,3,4,3"
+            IsVisible="{Binding MeshTools.IsConfirming}">
+      <StackPanel Orientation="Horizontal" Spacing="8" DataContext="{Binding MeshTools}" x:DataType="viewports:MeshToolsViewModel">
+        <TextBlock Text="{Binding ToolName}" VerticalAlignment="Center" FontWeight="Medium" />
+        <TextBlock Text="·" Classes="faint" VerticalAlignment="Center" />
+        <TextBlock Text="{Binding DragSummary}" Classes="faint" VerticalAlignment="Center" />
+        <Border Classes="vsep" Margin="0" />
+        <Button Classes="viewportIcon text" Height="26" Command="{Binding CancelCommand}" ToolTip.Tip="Put the mesh back (Escape)">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBlock Text="Cancel" VerticalAlignment="Center" />
+            <TextBlock Text="Esc" Classes="faint small" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Button Classes="viewportIcon text accent" Height="26" Padding="10,0" Command="{Binding ApplyCommand}" ToolTip.Tip="Keep the result (Enter)">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBlock Text="Apply" VerticalAlignment="Center" />
+            <TextBlock Text="Enter" Classes="small" VerticalAlignment="Center" Opacity="0.7" />
+          </StackPanel>
+        </Button>
+      </StackPanel>
+    </Border>
+    <!-- The pending tool's amount beside the mouse. -->
+    <Canvas IsHitTestVisible="False" IsVisible="{Binding MeshTools.IsFollowing}">
+      <Border Classes="planTag" Canvas.Left="{Binding MeshTools.CursorLeft}" Canvas.Top="{Binding MeshTools.CursorTop}">
+        <TextBlock Classes="title small" Text="{Binding MeshTools.CursorText}" />
+      </Border>
+    </Canvas>
     <!-- The bars along the top (rule R30): the tools in hand at the left, the picture at the right; they wrap rather than cover
          each other as the view narrows. -->
     <controls:OverlayBars x:Name="TopBars" Margin="12" VerticalAlignment="Top">
@@ -169,7 +213,13 @@
               <TextBlock Text="Greybox" VerticalAlignment="Center" />
             </StackPanel>
           </ToggleButton>
-          <TextBlock Text="Tab" Classes="faint" VerticalAlignment="Center" Margin="4,0,5,0" />
+          <!-- In an entered solid: what clicks select (1, 2, 3). -->
+          <StackPanel Orientation="Horizontal" IsVisible="{Binding IsMeshMode}" DataContext="{Binding MeshTools}" x:DataType="viewports:MeshToolsViewModel">
+            <Border Classes="vsep" />
+            <ToggleButton Classes="viewportIcon text" IsChecked="{Binding IsPoint}" ToolTip.Tip="Points (1)" Content="Point" />
+            <ToggleButton Classes="viewportIcon text" IsChecked="{Binding IsEdge}" ToolTip.Tip="Edges (2)" Content="Edge" />
+            <ToggleButton Classes="viewportIcon text" IsChecked="{Binding IsFace}" ToolTip.Tip="Faces (3)" Content="Face" />
+          </StackPanel>
         </StackPanel>
       </Border>
       <!-- The level's tools in hand: select, move, turn and scale, the axes they follow, and the snap of the tool chosen. -->

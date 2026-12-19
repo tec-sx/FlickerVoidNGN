@@ -10,6 +10,8 @@ using Straylight.Editor.Core.Menus;
 using Straylight.Editor.Core.Scenes;
 using Straylight.Editor.Persistence.Layout;
 
+using Straylight.Editor.Viewports;
+
 namespace Straylight.Editor;
 
 public sealed partial class MainWindowViewModel
@@ -31,6 +33,9 @@ public sealed partial class MainWindowViewModel
 
     /// <summary>The context panel's Blend space tab, shown while the Character Tool's explorer has a blend space chosen.</summary>
     public const int BlendSpaceTab = 5;
+
+    /// <summary>The context panel's Tool tab, shown while a solid is entered in place: the numbers of the tool in hand.</summary>
+    public const int ToolTab = 7;
 
     /// <summary>The outliner's Scene tab.</summary>
     public const int SceneTab = 0;
@@ -69,6 +74,8 @@ public sealed partial class MainWindowViewModel
     public bool ShowsClip => _contextTabs.Contains(ClipTab);
 
     public bool ShowsBlendSpace => _contextTabs.Contains(BlendSpaceTab);
+
+    public bool ShowsTool => _contextTabs.Contains(ToolTab);
 
     /// <summary>Whether the context panel shows anything; when not, it says how to fill it.</summary>
     public bool HasContext => _contextTabs.Count > 0;
@@ -281,7 +288,33 @@ public sealed partial class MainWindowViewModel
         OnPropertyChanged(nameof(ShowsClip));
         OnPropertyChanged(nameof(ShowsBlendSpace));
         OnPropertyChanged(nameof(ShowsSetup));
+        OnPropertyChanged(nameof(ShowsTool));
         OnPropertyChanged(nameof(HasContext));
+    }
+
+    /// <summary>The Tool tab comes in front while a solid is entered in place, and goes when it is left.</summary>
+    private void HandleMeshToolsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(MeshToolsViewModel.HasToolOptions))
+        {
+            return;
+        }
+
+        bool wanted = Viewport.MeshTools.HasToolOptions;
+        if (wanted == ShowsTool)
+        {
+            return;
+        }
+
+        if (wanted)
+        {
+            ShowContext(ToolTab);
+        }
+        else
+        {
+            HideContext(ToolTab);
+            Inspector.Reread();
+        }
     }
 
     /// <summary>Shows the inspector while an entity is selected, in front when the selection changes to one.</summary>
