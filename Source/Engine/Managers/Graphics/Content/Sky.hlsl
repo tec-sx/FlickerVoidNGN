@@ -8,9 +8,10 @@
 // lets the canvas's threads through it whole, and it is painted at the gradient times the canvas's average brightness,
 // a wash the paper shows through, as dark as the sky is. Over it, as light that the grade, bloom and flares take as they take the scene's, the sun's
 // disc and glow, the moon's disc, lit on the side facing the sun, and its corona, and the stars, turning about the pole with
-// the sun and drowned where the sky is bright; the ground hides them below the horizon.
+// the sun and drowned where the sky is bright; the ground hides them below the horizon. Last, the fog volume over its whole range.
 // A thread a pixel.
 
+#include "FogVolume.hlsl"
 #include "Frame.hlsl"
 #include "Grade.hlsl"
 #include "Haze.hlsl"
@@ -301,6 +302,13 @@ void ComputeMain(uint3 id : SV_DispatchThreadID)
     float3 stars = StarLight(sky, direction, pixelRadians, gradient) * saturate(mask.a);
     float3 bodies = SunLight(sky, direction, mask.b) + MoonLight(sky, direction) + stars;
     light += bodies * SkyShare(sky, elevation);
+
+    // The sky lies past the fog's range, so it is seen through all the fog the volume holds, and thick fog hides it as it hides the far.
+    if (frame.FogVolume != None)
+    {
+        float4 fog = SampleFog(frame, pixel, frame.FogRange);
+        light = light * fog.a + fog.rgb;
+    }
 
     RWTextures[Sky.Output][id.xy] = float4(light, SkyCoverage);
 }

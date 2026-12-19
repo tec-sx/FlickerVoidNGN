@@ -121,6 +121,25 @@ public sealed class RendererTests : IDisposable
     }
 
     [Fact]
+    public void SeesTheSkyThroughTheFog()
+    {
+        Renderer renderer = _builder.Build();
+        _builder.LookAhead();
+        renderer.Sky = true;
+
+        uint[] clear = _builder.Render();
+        renderer.Mood.FogDensity = 1;
+        renderer.Mood.FogColor = new Vector3(1, 0.1f, 0.1f);
+        renderer.Mood.FogRange = 20;
+        uint[] foggy = _builder.Render();
+
+        uint before = RendererTestsBuilder.Pixel(clear, Middle, Corner);
+        uint after = RendererTestsBuilder.Pixel(foggy, Middle, Corner);
+        RendererTestsBuilder.Blue(before).Should().BeGreaterThan(RendererTestsBuilder.Red(before), "the clear zenith is blue");
+        RendererTestsBuilder.Red(after).Should().BeGreaterThan(RendererTestsBuilder.Blue(after) + 10, "thick red fog hides the blue zenith");
+    }
+
+    [Fact]
     public void ShowsTheCanvasWhereNothingIsPaintedUnlessToldToLeaveItOut()
     {
         Renderer renderer = _builder.Build();
