@@ -10,10 +10,12 @@ public sealed class Note : INotifyPropertyChanged
 {
     private static readonly PropertyChangedEventArgs TextChanged = new PropertyChangedEventArgs(nameof(Text));
     private static readonly PropertyChangedEventArgs IconChanged = new PropertyChangedEventArgs(nameof(Icon));
+    private static readonly PropertyChangedEventArgs WordChanged = new PropertyChangedEventArgs(nameof(Word));
     private static readonly PropertyChangedEventArgs ShownChanged = new PropertyChangedEventArgs(nameof(IsShown));
 
     private string _text = string.Empty;
     private string? _icon;
+    private string _word = string.Empty;
     private bool _shown;
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -34,6 +36,15 @@ public sealed class Note : INotifyPropertyChanged
         }
     }
 
+    /// <summary>What happened to what the note is about (TAKEN, UPDATED), shown after it; empty for none.</summary>
+    public string Word
+    {
+        get
+        {
+            return _word;
+        }
+    }
+
     public bool IsShown
     {
         get
@@ -42,8 +53,14 @@ public sealed class Note : INotifyPropertyChanged
         }
     }
 
-    internal void Fill(string text, string? icon, bool shown)
+    internal void Fill(string text, string word, string? icon, bool shown)
     {
+        if (!string.Equals(_word, word, System.StringComparison.Ordinal))
+        {
+            _word = word;
+            PropertyChanged?.Invoke(this, WordChanged);
+        }
+
         if (!string.Equals(_text, text, System.StringComparison.Ordinal))
         {
             _text = text;

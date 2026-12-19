@@ -58,6 +58,22 @@ public sealed class InterfaceKitTests
     }
 
     [Fact]
+    public void AHubWithoutTheGamePageOpensAtTheGamesFirstPageAndTakesPagesOfSections()
+    {
+        using InterfaceKitTestsBuilder builder = new InterfaceKitTestsBuilder();
+        builder.WithoutGamePage().Build();
+        builder.Run(0.1f);
+
+        builder.Tap(Key.Tab);
+
+        builder.Kit.HasGamePage.Should().BeFalse();
+        builder.Kit.HubMenu!.IsOpen.Should().BeTrue();
+        builder.Kit.HubMenu.Path.Should().Be("NOTES");
+        builder.Kit.HubMenu.Menu.Root.Children.Count.Should().Be(2);
+        builder.JournalNode!.Children.Count.Should().Be(2);
+    }
+
+    [Fact]
     public void BackOpensTheGamePageAndClosesItAgain()
     {
         using InterfaceKitTestsBuilder builder = new InterfaceKitTestsBuilder();

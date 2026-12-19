@@ -6,13 +6,14 @@ using Straylight.Kits.Interface.Menus;
 namespace Straylight.Kits.Interface.Hud;
 
 /// <summary>
-/// What the HUD's frame (Hud/HudView.xaml) binds to: three places the game fills with its own view models (a strip along the top, a
-/// panel at the top right, the action bar along the bottom), the latest notes under the top right panel and the key to the hub. A
+/// What the HUD's frame (Hud/HudView.xaml) binds to: four places the game fills with its own view models (a strip along the top, a
+/// panel at the top left and one at the top right, the action bar along the bottom), the latest notes under the top right panel and the key to the hub. A
 /// place with nothing in it is not drawn; each view model is shown by the template the game adds for its type.
 /// </summary>
 public sealed class HudShell : Model
 {
     private static readonly PropertyChangedEventArgs TopChanged = new PropertyChangedEventArgs(nameof(Top));
+    private static readonly PropertyChangedEventArgs TopLeftChanged = new PropertyChangedEventArgs(nameof(TopLeft));
     private static readonly PropertyChangedEventArgs TopRightChanged = new PropertyChangedEventArgs(nameof(TopRight));
     private static readonly PropertyChangedEventArgs BottomChanged = new PropertyChangedEventArgs(nameof(Bottom));
     private static readonly PropertyChangedEventArgs CornerChanged = new PropertyChangedEventArgs(nameof(ShowsCorner));
@@ -20,6 +21,7 @@ public sealed class HudShell : Model
 
     private readonly NoteQueue _notes;
     private object? _top;
+    private object? _topLeft;
     private object? _topRight;
     private object? _bottom;
     private bool _hasNotes;
@@ -35,6 +37,15 @@ public sealed class HudShell : Model
         get
         {
             return _top;
+        }
+    }
+
+    /// <summary>A panel at the top left, such as the player's portrait and how they are.</summary>
+    public object? TopLeft
+    {
+        get
+        {
+            return _topLeft;
         }
     }
 
@@ -81,13 +92,18 @@ public sealed class HudShell : Model
 
     public KeyHint HubHint { get; } = new KeyHint();
 
-    /// <summary>Puts the game's view model in one of the three places; null empties it.</summary>
+    /// <summary>Puts the game's view model in one of the four places; null empties it.</summary>
     public void Set(HudPartType part, object? model)
     {
         if (part == HudPartType.Top)
         {
             _top = model;
             Notify(TopChanged);
+        }
+        else if (part == HudPartType.TopLeft)
+        {
+            _topLeft = model;
+            Notify(TopLeftChanged);
         }
         else if (part == HudPartType.TopRight)
         {
@@ -107,6 +123,11 @@ public sealed class HudShell : Model
         if (part == HudPartType.Top)
         {
             return _top;
+        }
+
+        if (part == HudPartType.TopLeft)
+        {
+            return _topLeft;
         }
 
         if (part == HudPartType.TopRight)

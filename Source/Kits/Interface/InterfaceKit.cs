@@ -102,14 +102,14 @@ public sealed class InterfaceKit : GameModule
         }
     }
 
-    /// <summary>The page <c>Input.Hub</c> opens the hub at; the GAME page unless set.</summary>
+    /// <summary>The page <c>Input.Hub</c> opens the hub at; the first page unless set.</summary>
     public MenuNode? HubKeyPage
     {
         get
         {
-            if (_hubKeyPage is null)
+            if (_hubKeyPage is null && _pages.Count > 0)
             {
-                return _gamePage;
+                return _pages[0];
             }
 
             return _hubKeyPage;
@@ -183,10 +183,59 @@ public sealed class InterfaceKit : GameModule
     }
 
     /// <summary>
+    /// Whether the hub has the kit's GAME page first (Resume, Quit, where the player is), as it does unless the game leaves it out
+    /// for a pause menu of its own, before the hub first opens.
+    /// </summary>
+    public bool HasGamePage
+    {
+        get
+        {
+            return _gamePage is not null && _pages.Contains(_gamePage);
+        }
+
+        set
+        {
+            if (_hub is not null)
+            {
+                throw new InvalidOperationException("The hub is made: its pages are set before it first opens.");
+            }
+
+            if (_gamePage is null || value == HasGamePage)
+            {
+                return;
+            }
+
+            if (value)
+            {
+                _pages.Insert(0, _gamePage);
+            }
+            else
+            {
+                _pages.Remove(_gamePage);
+            }
+        }
+    }
+
+    /// <summary>Adds a page of the game's made of sections (a rail of up to three tabs, each a page of its own or of tabs again).</summary>
+    public MenuNode AddHubPage(LocalizedText title, MenuNode[] sections)
+    {
+        MenuNode page = new MenuNode(title, null, sections);
+        AddPage(page);
+        return page;
+    }
+
+    /// <summary>
     /// Adds a page of the game's to the hub, after GAME and those added before; a hub holds three pages at most, as the player sees
     /// three of anything at most. Pages are added before the hub first opens. Returns the page, to open the hub at it.
     /// </summary>
     public MenuNode AddHubPage(LocalizedText title, MenuContent content)
+    {
+        MenuNode page = new MenuNode(title, content, Array.Empty<MenuNode>());
+        AddPage(page);
+        return page;
+    }
+
+    private void AddPage(MenuNode page)
     {
         if (_hub is not null)
         {
@@ -198,9 +247,7 @@ public sealed class InterfaceKit : GameModule
             throw new InvalidOperationException("The hub holds " + MenuNode.MaxChildren.ToString(System.Globalization.CultureInfo.InvariantCulture) + " pages at most.");
         }
 
-        MenuNode page = new MenuNode(title, content, Array.Empty<MenuNode>());
         _pages.Add(page);
-        return page;
     }
 
     /// <summary>Adds the game's templates for the view models it pushes into the HUD and the hub: a resource dictionary of its views.</summary>
@@ -231,10 +278,13 @@ public sealed class InterfaceKit : GameModule
         }
     }
 
-    /// <summary>Opens the hub at its GAME page, the game held paused.</summary>
+    /// <summary>Opens the hub at its first page (GAME unless left out), the game held paused.</summary>
     public void OpenHub()
     {
-        OpenHubAt(_gamePage);
+        if (_pages.Count > 0)
+        {
+            OpenHubAt(_pages[0]);
+        }
     }
 
     /// <summary>Shows the title's menu, which Back does not close.</summary>

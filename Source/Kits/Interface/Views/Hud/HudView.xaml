@@ -1,4 +1,4 @@
-<!-- The HUD's frame to the owner's sketch: a strip along the top, a panel at the top right over the latest notes, and the action bar
+<!-- The HUD's frame to the owner's sketch: a strip along the top, a panel at the top left, one at the top right over the latest notes, and the action bar
      along the bottom with the key to the hub at its right. What each holds is the game's: a view model whose template the game adds.
      It takes no clicks, so the mouse is the world's. Its data context is a HudShell. -->
 <Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -48,6 +48,11 @@
       <ContentControl Content="{Binding Top}" Focusable="False" />
     </controls:HudFrame>
 
+    <controls:HudFrame HorizontalAlignment="Left" VerticalAlignment="Top" Padding="14,12" Chamfer="12" IsHitTestVisible="False"
+                       Visibility="{Binding TopLeft, Converter={StaticResource Visible}}">
+      <ContentControl Content="{Binding TopLeft}" Focusable="False" />
+    </controls:HudFrame>
+
     <controls:HudFrame HorizontalAlignment="Right" VerticalAlignment="Top" Width="280" Padding="18,10,18,12" Chamfer="12" IsHitTestVisible="False"
                        Visibility="{Binding ShowsCorner, Converter={StaticResource Visible}}">
       <StackPanel>
@@ -69,6 +74,7 @@
                   <ContentControl Style="{StaticResource LineIcon}" Content="{StaticResource Line.Package}" Width="18" Height="18"
                                   HorizontalAlignment="Left" Visibility="{Binding Icon, Converter={StaticResource Visible}, ConverterParameter=Not}" />
                   <TextBlock Grid.Column="1" Text="{Binding Text}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="2" Style="{StaticResource Label}" Text="{Binding Word}" VerticalAlignment="Center" Margin="8,0,0,0" />
                 </Grid>
               </DataTemplate>
             </ItemsControl.ItemTemplate>

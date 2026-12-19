@@ -14,6 +14,7 @@ public sealed class NoteQueue
     private readonly TextManager _texts;
     private readonly ObservableCollection<Note> _slots = new ObservableCollection<Note>();
     private LocalizedText[] _said;
+    private LocalizedText[] _words;
     private string?[] _icons;
     private float[] _remaining;
     private int _count;
@@ -22,6 +23,7 @@ public sealed class NoteQueue
     {
         _texts = texts;
         _said = Array.Empty<LocalizedText>();
+        _words = Array.Empty<LocalizedText>();
         _icons = Array.Empty<string?>();
         _remaining = Array.Empty<float>();
         Shown = 3;
@@ -63,12 +65,15 @@ public sealed class NoteQueue
             int keep = Math.Min(_count, value);
             int drop = _count - keep;
             LocalizedText[] said = new LocalizedText[value];
+            LocalizedText[] words = new LocalizedText[value];
             string?[] icons = new string?[value];
             float[] remaining = new float[value];
             Array.Copy(_said, drop, said, 0, keep);
+            Array.Copy(_words, drop, words, 0, keep);
             Array.Copy(_icons, drop, icons, 0, keep);
             Array.Copy(_remaining, drop, remaining, 0, keep);
             _said = said;
+            _words = words;
             _icons = icons;
             _remaining = remaining;
             _count = keep;
@@ -89,6 +94,13 @@ public sealed class NoteQueue
     /// <summary>Notes the text, in the chosen language, with the icon the kit's panel shows by its name, for the seconds.</summary>
     public void Post(in LocalizedText text, string? icon, float seconds)
     {
+        LocalizedText none = default;
+        Post(in text, in none, icon, seconds);
+    }
+
+    /// <summary>Notes the text and what happened to it (the word, such as TAKEN), with the icon, for the seconds.</summary>
+    public void Post(in LocalizedText text, in LocalizedText word, string? icon, float seconds)
+    {
         if (!(seconds > 0))
         {
             throw new ArgumentOutOfRangeException(nameof(seconds), "A note shows for some time.");
@@ -100,6 +112,7 @@ public sealed class NoteQueue
         }
 
         _said[_count] = text;
+        _words[_count] = word;
         _icons[_count] = icon;
         _remaining[_count] = seconds;
         _count++;
@@ -112,6 +125,7 @@ public sealed class NoteQueue
         for (int i = 0; i < _count; i++)
         {
             _said[i] = default;
+            _words[i] = default;
             _icons[i] = null;
         }
 
@@ -147,10 +161,12 @@ public sealed class NoteQueue
     {
         int after = _count - index - 1;
         Array.Copy(_said, index + 1, _said, index, after);
+        Array.Copy(_words, index + 1, _words, index, after);
         Array.Copy(_icons, index + 1, _icons, index, after);
         Array.Copy(_remaining, index + 1, _remaining, index, after);
         _count--;
         _said[_count] = default;
+        _words[_count] = default;
         _icons[_count] = null;
     }
 
@@ -162,11 +178,17 @@ public sealed class NoteQueue
             if (i < _count)
             {
                 string text = _texts.Get(in _said[i]);
-                slot.Fill(text, _icons[i], true);
+                string word = string.Empty;
+                if (!_words[i].IsEmpty)
+                {
+                    word = _texts.Get(in _words[i]);
+                }
+
+                slot.Fill(text, word, _icons[i], true);
             }
             else
             {
-                slot.Fill(string.Empty, null, false);
+                slot.Fill(string.Empty, string.Empty, null, false);
             }
         }
     }

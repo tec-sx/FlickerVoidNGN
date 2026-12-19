@@ -4,6 +4,7 @@ namespace Straylight.Kits.Interface.Hud;
 public enum HudPartType
 {
     Top,
+    TopLeft,
     TopRight,
     Bottom,
 }

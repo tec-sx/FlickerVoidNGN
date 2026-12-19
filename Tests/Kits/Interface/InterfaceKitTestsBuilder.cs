@@ -96,6 +96,24 @@ public sealed class InterfaceKitTestsBuilder : IDisposable
     }
 
     /// <summary>The title's menu shows as the game starts.</summary>
+    public static readonly LocalizedText JournalPage = new LocalizedText("Tests.Page.Journal", "JOURNAL", "The test's page of sections.");
+
+    /// <summary>The hub without the kit's GAME page, and a second page of the game's made of two sections.</summary>
+    public InterfaceKitTestsBuilder WithoutGamePage()
+    {
+        _module.LeavesOutGame = true;
+        return this;
+    }
+
+    /// <summary>The page of sections, with <see cref="WithoutGamePage"/>.</summary>
+    public MenuNode? JournalNode
+    {
+        get
+        {
+            return _module.Journal;
+        }
+    }
+
     public InterfaceKitTestsBuilder WithTitle()
     {
         _showTitle = true;
@@ -195,6 +213,8 @@ public sealed class InterfaceKitTestsBuilder : IDisposable
     {
         public InterfaceKit Kit = null!;
         public MenuNode? Node;
+        public MenuNode? Journal;
+        public bool LeavesOutGame;
 
         public FakePage Page { get; } = new FakePage();
 
@@ -218,6 +238,14 @@ public sealed class InterfaceKitTestsBuilder : IDisposable
             Kit.AddTemplates("Tests/Templates.xaml");
             Kit.SetHudPart(HudPartType.Bottom, Part);
             Node = Kit.AddHubPage(NotesPage, Page);
+            if (LeavesOutGame)
+            {
+                Kit.HasGamePage = false;
+                MenuNode[] sections = new MenuNode[2];
+                sections[0] = new MenuNode(NotesPage, new FakePage(), Array.Empty<MenuNode>());
+                sections[1] = new MenuNode(InterfaceKitTestsBuilder.NotesPage, new FakePage(), Array.Empty<MenuNode>());
+                Journal = Kit.AddHubPage(JournalPage, sections);
+            }
         }
     }
 }

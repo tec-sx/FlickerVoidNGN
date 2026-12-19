@@ -13,6 +13,21 @@ public sealed class NoteQueueTests
     private static readonly LocalizedText Bell = new LocalizedText("Note.Bell", "The bell rang", null);
     private static readonly LocalizedText Lantern = new LocalizedText("Note.Lantern", "The lantern is lit", null);
     private static readonly LocalizedText Cart = new LocalizedText("Note.Cart", "The cart left", null);
+    private static readonly LocalizedText Taken = new LocalizedText("Note.Taken", "TAKEN", null);
+
+    [Fact]
+    public void ANoteCanSayWhatHappenedBesideWhatItIsAbout()
+    {
+        using NoteQueueTestsBuilder builder = new NoteQueueTestsBuilder();
+        NoteQueue notes = builder.Build();
+
+        notes.Post(Lantern, Taken, "Item", 2);
+        notes.Post(Bell, null, 2);
+
+        notes.Slots[0].Text.Should().Be("The lantern is lit");
+        notes.Slots[0].Word.Should().Be("TAKEN");
+        notes.Slots[1].Word.Should().BeEmpty("a note with no word says none");
+    }
 
     [Fact]
     public void NotesShowTheOldestFirstAndLeaveAfterTheirTime()
