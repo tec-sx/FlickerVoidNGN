@@ -3,6 +3,7 @@ using System.Numerics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
+using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Meshes;
 using Straylight.Editor.Core.Menus;
 
@@ -15,6 +16,7 @@ public sealed partial class MeshToolsViewModel : ObservableObject
     private readonly Action _leave;
     private readonly Action<string> _report;
     private readonly Action<string> _warn;
+    private readonly KeyBindings _bindings;
     private readonly MeshTransformBar _transform = new();
     private Vector2 _pointer;
     private (int Width, int Height) _size = (1, 1);
@@ -22,8 +24,9 @@ public sealed partial class MeshToolsViewModel : ObservableObject
     private bool _dragSettled;
     private bool _dragWrites;
 
-    public MeshToolsViewModel(Func<MeshMode?> creator, Action<string> report, Action<string> warn, Action leave)
+    public MeshToolsViewModel(Func<MeshMode?> creator, Action<string> report, Action<string> warn, Action leave, KeyBindings bindings)
     {
+        _bindings = bindings;
         _creator = creator;
         _report = report;
         _warn = warn;
@@ -379,13 +382,25 @@ public sealed partial class MeshToolsViewModel : ObservableObject
         const string Switches = "Switches";
         return
         [
-            new MenuChoice("Extrude", DragExtrude, Tools, null, "X"),
-            new MenuChoice("Inset", DragInset, Tools, null, "I"),
-            new MenuChoice("Bevel", DragBevel, Tools, null, "B"),
-            new MenuChoice("Loop Cut", LoopCut, Tools, null, "L"),
+            new MenuChoice("Extrude", DragExtrude, Tools, null, GetGesture(ViewportBindings.Extrude)),
+            new MenuChoice("Inset", DragInset, Tools, null, GetGesture(ViewportBindings.Inset)),
+            new MenuChoice("Bevel", DragBevel, Tools, null, GetGesture(ViewportBindings.Bevel)),
+            new MenuChoice("Loop Cut", LoopCut, Tools, null, GetGesture(ViewportBindings.LoopCut)),
             new MenuChoice(Describe("Mirror", Mirror), () => Mirror = !Mirror, Switches),
             new MenuChoice(Describe("Round Bevels", Round), () => Round = !Round, Switches),
         ];
+    }
+
+    /// <summary>The key of a binding as the menu shows it, or null for none.</summary>
+    private string? GetGesture(string id)
+    {
+        KeyBinding? binding = _bindings.Get(id);
+        if (binding is null)
+        {
+            return null;
+        }
+
+        return binding.Gesture;
     }
 
     partial void OnAmountChanged(double value) => TypeDragAmount(value, thickness: false);

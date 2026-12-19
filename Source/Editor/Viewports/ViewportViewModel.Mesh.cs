@@ -51,7 +51,7 @@ public sealed partial class ViewportViewModel
 
     private void CreateMeshTools()
     {
-        MeshTools = new MeshToolsViewModel(GetMesh, Report, Warn, LeaveMeshCore);
+        MeshTools = new MeshToolsViewModel(GetMesh, Report, Warn, LeaveMeshCore, Tools.Bindings);
     }
 
     private MeshMode? GetMesh()
