@@ -14,7 +14,6 @@ internal struct PostConstants
     public uint BloomTexture;
     public uint Canvas;
     public uint ClampSampler;
-    public uint WrapSampler;
     public float CanvasImageHeight;
     public Vector3 CanvasTint;
     public float CanvasPanRight;
@@ -27,4 +26,5 @@ internal struct PostConstants
     public uint Dirt;
     public uint Flare;
     public Vector3 VignetteColor;
+    public uint WrapSampler;
 }

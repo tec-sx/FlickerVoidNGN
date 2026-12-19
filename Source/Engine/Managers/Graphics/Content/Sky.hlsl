@@ -19,10 +19,10 @@
 struct SkyConstants
 {
     Grading Grade;
-    float3 CanvasTint;
     uint Canvas;
     uint Frame;
     uint Output;
+    float3 CanvasTint;
     uint WrapSampler;
     float Orthographic;
     uint Data;

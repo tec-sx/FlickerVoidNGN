@@ -336,6 +336,8 @@ public sealed class MoodValueProperty : IEditableValue
             case MoodValues.Contrast:
             case MoodValues.Saturation:
                 return new RangeAttribute(0d, 3d);
+            case MoodValues.Power:
+                return new RangeAttribute(0.25d, 3d);
             case MoodValues.WhitePoint:
                 return new RangeAttribute(1d, 20d);
             case MoodValues.SkyFieldOfView:

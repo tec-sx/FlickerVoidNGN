@@ -1,5 +1,6 @@
 // The mood's grade, which Post.hlsl lays on the lit scene: exposure, contrast about middle grey, saturation and tint, then the
-// tonemapper's curve into the screen's range. Ungrade turns it back: from a colour meant for the screen to the light that
+// tonemapper's curve into the screen's range, then each channel raised to the power (above 1 the middle tones and shadows sink
+// and white stays). The tint is three numbers so the struct packs to 36 bytes beside the push constants after it. Ungrade turns it back: from a colour meant for the screen to the light that
 // grades to it, so passes that paint into the lit scene before the grade (the sky, the depth fade's far colour) look on screen
 // as they were picked.
 
@@ -7,12 +8,15 @@
 
 struct Grading
 {
-    float3 Tint;
+    float TintRed;
+    float TintGreen;
+    float TintBlue;
     float Exposure;
     float Contrast;
     float Saturation;
     uint Tonemapper;
     float WhitePoint;
+    float Power;
 };
 
 // Linear middle grey, which contrast pivots on.
@@ -99,16 +103,20 @@ float3 Grade(Grading grading, float3 color)
     color = pow(max(color, 0) / MiddleGrey, grading.Contrast) * MiddleGrey;
     float luminance = dot(color, ToLuminance);
     color = lerp(luminance, color, grading.Saturation);
-    color *= grading.Tint;
-    return Tonemap(grading, color);
+    float3 tint = float3(grading.TintRed, grading.TintGreen, grading.TintBlue);
+    color *= tint;
+    float3 toned = Tonemap(grading, color);
+    return pow(max(toned, 0), grading.Power);
 }
 
 // The light the grade turns into the screen colour, each step undone in turn; saturation keeps luminance, so it is undone
 // about the colour's own.
 float3 Ungrade(Grading grading, float3 screen)
 {
-    float3 color = Untonemap(grading, saturate(screen));
-    color /= max(grading.Tint, 1e-4);
+    float3 toned = pow(saturate(screen), 1 / max(grading.Power, 1e-4));
+    float3 color = Untonemap(grading, toned);
+    float3 tint = float3(grading.TintRed, grading.TintGreen, grading.TintBlue);
+    color /= max(tint, 1e-4);
     float luminance = dot(color, ToLuminance);
     color = max(luminance + (color - luminance) / max(grading.Saturation, 1e-4), 0);
     color = pow(color / MiddleGrey, 1 / max(grading.Contrast, 1e-4)) * MiddleGrey;

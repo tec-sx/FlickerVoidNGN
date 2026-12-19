@@ -7,17 +7,17 @@ namespace Straylight.Framework.Presentation.Direction.Moods;
 
 /// <summary>
 /// The values of the Engine's lighting mood by the names files give them (the field's name, starting small: <c>sunColor</c>), each
-/// with its kind and its owner, and laid out as one row of 113 numbers (a colour or a direction three of them) with five choices
+/// with its kind and its owner, and laid out as one row of 114 numbers (a colour or a direction three of them) with five choices
 /// beside, so moods blend as rows of numbers and are written into the Engine's <see cref="LightingMood"/> once a frame. The table
 /// is the one place that lists them; its order is the mood's. Pattern: Table.
 /// </summary>
 public static class MoodValues
 {
     /// <summary>How many values a mood has.</summary>
-    public const int Count = 84;
+    public const int Count = 85;
 
     /// <summary>How many numbers a row of them takes.</summary>
-    public const int FloatCount = 113;
+    public const int FloatCount = 114;
 
     public const int SunDirection = 0;
     public const int Ambient = 1;
@@ -87,22 +87,23 @@ public static class MoodValues
     public const int FlareThresholdRange = 65;
     public const int Exposure = 66;
     public const int Contrast = 67;
-    public const int Saturation = 68;
-    public const int Tint = 69;
-    public const int Tonemapper = 70;
-    public const int WhitePoint = 71;
-    public const int Canvas = 72;
-    public const int CanvasTiling = 73;
-    public const int CanvasIntensity = 74;
-    public const int CanvasTint = 75;
-    public const int SkyFieldOfView = 76;
-    public const int DepthNearStart = 77;
-    public const int DepthNearEnd = 78;
-    public const int DepthNearAmount = 79;
-    public const int DepthNearBurn = 80;
-    public const int DepthFarStart = 81;
-    public const int DepthFarEnd = 82;
-    public const int DepthFarAmount = 83;
+    public const int Power = 68;
+    public const int Saturation = 69;
+    public const int Tint = 70;
+    public const int Tonemapper = 71;
+    public const int WhitePoint = 72;
+    public const int Canvas = 73;
+    public const int CanvasTiling = 74;
+    public const int CanvasIntensity = 75;
+    public const int CanvasTint = 76;
+    public const int SkyFieldOfView = 77;
+    public const int DepthNearStart = 78;
+    public const int DepthNearEnd = 79;
+    public const int DepthNearAmount = 80;
+    public const int DepthNearBurn = 81;
+    public const int DepthFarStart = 82;
+    public const int DepthFarEnd = 83;
+    public const int DepthFarAmount = 84;
 
     private static readonly string[] Names = new string[Count];
     private static readonly MoodValueKindType[] Kinds = new MoodValueKindType[Count];
@@ -182,6 +183,7 @@ public static class MoodValues
         Add("flareThresholdRange", MoodValueKindType.Number, MoodOwnerType.Lens);
         Add("exposure", MoodValueKindType.Number, MoodOwnerType.World);
         Add("contrast", MoodValueKindType.Number, MoodOwnerType.World);
+        Add("power", MoodValueKindType.Number, MoodOwnerType.World);
         Add("saturation", MoodValueKindType.Number, MoodOwnerType.World);
         Add("tint", MoodValueKindType.Color, MoodOwnerType.World);
         Add("tonemapper", MoodValueKindType.Tonemapper, MoodOwnerType.Lens);
@@ -388,6 +390,8 @@ public static class MoodValues
         at++;
         mood.Contrast = numbers[at];
         at++;
+        mood.Power = numbers[at];
+        at++;
         mood.Saturation = numbers[at];
         at++;
         mood.Tint = new Vector3(numbers[at], numbers[at + 1], numbers[at + 2]);
@@ -557,6 +561,8 @@ public static class MoodValues
         numbers[at] = mood.Exposure;
         at++;
         numbers[at] = mood.Contrast;
+        at++;
+        numbers[at] = mood.Power;
         at++;
         numbers[at] = mood.Saturation;
         at++;

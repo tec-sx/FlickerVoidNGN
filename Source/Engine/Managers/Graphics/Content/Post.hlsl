@@ -17,7 +17,6 @@ struct PostConstants
     uint BloomTexture;
     uint Canvas;
     uint ClampSampler;
-    uint WrapSampler;
     float CanvasImageHeight;
     float3 CanvasTint;
     float CanvasPanRight;
@@ -30,6 +29,7 @@ struct PostConstants
     uint Dirt;
     uint Flare;
     float3 VignetteColor;
+    uint WrapSampler;
 };
 
 [[vk::push_constant]] ConstantBuffer<PostConstants> Post : register(b0, space0);

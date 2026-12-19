@@ -8,10 +8,10 @@ namespace Straylight.Engine.Managers.Graphics.Rendering;
 internal struct SkyConstants
 {
     public Grading Grade;
-    public Vector3 CanvasTint;
     public uint Canvas;
     public uint Frame;
     public uint Output;
+    public Vector3 CanvasTint;
     public uint WrapSampler;
     public float Orthographic;
     public uint Data;

@@ -89,7 +89,7 @@ public sealed class MoodValueInfo
             return "Sky";
         }
 
-        if (name == "exposure" || name == "contrast" || name == "saturation" || name == "tint")
+        if (name == "exposure" || name == "contrast" || name == "power" || name == "saturation" || name == "tint")
         {
             return "Grade";
         }

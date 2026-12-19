@@ -241,6 +241,9 @@ public sealed class LightingMood
     /// <summary>Spreads colors away from middle grey (above 1) or toward it (below 1).</summary>
     public float Contrast = 1;
 
+    /// <summary>Raises each screen colour to this power after the tonemapper: above 1 deepens the middle tones and shadows and keeps white.</summary>
+    public float Power = 1;
+
     /// <summary>0 turns the image grey, 1 leaves it, above 1 deepens colors.</summary>
     public float Saturation = 1;
 
@@ -308,6 +311,7 @@ public sealed class LightingMood
         copy.Bloom = 0;
         copy.Exposure = 1;
         copy.Contrast = 1;
+        copy.Power = 1;
         copy.Saturation = 1;
         copy.Tint = Vector3.One;
         copy.Tonemapper = Tonemapper.None;

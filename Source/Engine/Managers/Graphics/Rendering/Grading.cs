@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace Straylight.Engine.Managers.Graphics.Rendering;
 
-/// <summary>The mood's grade as shaders read it (Grading in Grade.hlsl): exposure, contrast, saturation, tint and the tonemapper.</summary>
+/// <summary>The mood's grade as shaders read it (Grading in Grade.hlsl): exposure, contrast, saturation, tint, the tonemapper and the power after it.</summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct Grading
 {
@@ -13,6 +13,7 @@ internal struct Grading
     public float Saturation;
     public uint Tonemapper;
     public float WhitePoint;
+    public float Power;
 
     public static Grading From(LightingMood mood)
     {
@@ -23,6 +24,7 @@ internal struct Grading
         grading.Saturation = mood.Saturation;
         grading.Tonemapper = (uint)mood.Tonemapper;
         grading.WhitePoint = mood.WhitePoint;
+        grading.Power = mood.Power;
         return grading;
     }
 }

@@ -121,6 +121,28 @@ public sealed class RendererTests : IDisposable
     }
 
     [Fact]
+    public void PowerDeepensTheMiddleTonesOfTheGradedImage()
+    {
+        Renderer renderer = _builder.Build();
+        MeshHandle floor = _builder.AddFloorMesh("Floor", false);
+        _builder.Place(floor, 1, Vector3.Zero);
+        renderer.Mood.SunIntensity = 0;
+        renderer.Mood.MoonIntensity = 0;
+        renderer.Mood.Tonemapper = Tonemapper.None;
+
+        uint[] plain = _builder.Render();
+        renderer.Mood.Power = 2;
+        uint[] deep = _builder.Render();
+
+        uint before = RendererTestsBuilder.Pixel(plain, Middle, Middle);
+        uint after = RendererTestsBuilder.Pixel(deep, Middle, Middle);
+        float red = RendererTestsBuilder.Red(before) / 255f;
+        float expected = red * red * 255f;
+        RendererTestsBuilder.Red(after).Should().BeLessThan(RendererTestsBuilder.Red(before), "a power above 1 darkens what is below white");
+        ((float)RendererTestsBuilder.Red(after)).Should().BeApproximately(expected, 6, "the screen colour is raised to the power");
+    }
+
+    [Fact]
     public void SeesTheSkyThroughTheFog()
     {
         Renderer renderer = _builder.Build();
