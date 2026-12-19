@@ -1,0 +1,15 @@
+namespace Straylight.Kits.Interface.Settings;
+
+/// <summary>A group of a settings part's rows under its title, such as DISPLAY.</summary>
+public sealed class SettingGroup
+{
+    public SettingGroup(string title, SettingLine[] lines)
+    {
+        Title = title;
+        Lines = lines;
+    }
+
+    public string Title { get; }
+
+    public SettingLine[] Lines { get; }
+}

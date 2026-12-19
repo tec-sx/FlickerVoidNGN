@@ -15,6 +15,9 @@ public sealed class MenuShell : Model
     private static readonly PropertyChangedEventArgs OpenChanged = new PropertyChangedEventArgs(nameof(IsOpen));
     private static readonly PropertyChangedEventArgs QuestionChanged = new PropertyChangedEventArgs(nameof(Question));
     private static readonly PropertyChangedEventArgs PathChanged = new PropertyChangedEventArgs(nameof(Path));
+    private static readonly PropertyChangedEventArgs SplashChanged = new PropertyChangedEventArgs(nameof(ShowsSplash));
+
+    private bool _showsSplash;
 
     private readonly List<KeyHint> _hints = new List<KeyHint>();
     private Menu? _menu;
@@ -37,6 +40,26 @@ public sealed class MenuShell : Model
     }
 
     public string BarLabel { get; }
+
+    /// <summary>
+    /// Whether the menu shows the game's title picture behind it, under a shade where the menu is, as the title's does: the
+    /// <c>TitleSplash</c> template the game adds, if any, over the dark void.
+    /// </summary>
+    public bool ShowsSplash
+    {
+        get
+        {
+            return _showsSplash;
+        }
+        set
+        {
+            if (_showsSplash != value)
+            {
+                _showsSplash = value;
+                Notify(SplashChanged);
+            }
+        }
+    }
 
     public AnswerTexts Texts { get; }
 

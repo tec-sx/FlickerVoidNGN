@@ -95,6 +95,15 @@ public sealed class TextManager
         }
     }
 
+    /// <summary>The cultures the tables give, as a list of languages offers them; the written language needs none.</summary>
+    public string[] GetCultures()
+    {
+        string[] cultures = new string[_tables.Count];
+        _tables.Keys.CopyTo(cultures, 0);
+        Array.Sort(cultures, StringComparer.Ordinal);
+        return cultures;
+    }
+
     public void Add(StringTable table)
     {
         if (!_tables.TryGetValue(table.Culture, out Dictionary<string, string>? texts))

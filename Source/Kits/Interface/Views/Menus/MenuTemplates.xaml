@@ -88,9 +88,30 @@
   <DataTemplate x:Key="VoidBackdrop">
     <Rectangle Fill="{StaticResource VoidBrush}" />
   </DataTemplate>
+  <!-- The game's picture is its TitleSplash template, found among its templates; with none the void shows. -->
+  <DataTemplate x:Key="SplashBackdrop">
+    <Grid>
+      <Rectangle Fill="{StaticResource VoidBrush}" />
+      <ContentControl ContentTemplate="{DynamicResource TitleSplash}" Content="{Binding}" Focusable="False" />
+      <Rectangle>
+        <Rectangle.Fill>
+          <RadialGradientBrush Center="0.22,0.36" GradientOrigin="0.22,0.36" RadiusX="0.40" RadiusY="0.33">
+            <GradientStop Color="#E6060608" Offset="0" />
+            <GradientStop Color="#C0060608" Offset="0.6" />
+            <GradientStop Color="#00060608" Offset="1" />
+          </RadialGradientBrush>
+        </Rectangle.Fill>
+      </Rectangle>
+    </Grid>
+  </DataTemplate>
   <Style x:Key="Backdrop" TargetType="{x:Type ContentControl}">
     <Setter Property="Focusable" Value="False" />
     <Setter Property="ContentTemplate" Value="{StaticResource VoidBackdrop}" />
+    <Style.Triggers>
+      <DataTrigger Binding="{Binding ShowsSplash}" Value="True">
+        <Setter Property="ContentTemplate" Value="{StaticResource SplashBackdrop}" />
+      </DataTrigger>
+    </Style.Triggers>
   </Style>
 
   <!-- A question over the menu: the screen dimmed but for the bottom bar, which shows the keys that answer, and a frame with the

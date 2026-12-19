@@ -2,7 +2,9 @@ using System;
 using System.Numerics;
 using System.Text;
 using Microsoft.Extensions.Logging;
+using Straylight.Engine.Managers.Graphics.Windowing;
 using Straylight.Engine.Managers.Input;
+using Straylight.Engine.Services.Configuration;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework;
@@ -233,8 +235,27 @@ public sealed class InterfaceKitTestsBuilder : IDisposable
             }
         }
 
+        /// <summary>Gives the headless game the variables of a window, a renderer and a mixer, which it lacks, for the settings' rows.</summary>
         public override void Load(Game game)
         {
+            ConfigurationManager configuration = game.Engine.Configuration;
+            if (configuration.FindVariable("window.Mode") is null)
+            {
+                ConfigVariable mode = ConfigVariable.CreateChoice("window.Mode", "The test window's mode.", WindowMode.Windowed, false);
+                configuration.Add(mode);
+            }
+
+            if (configuration.FindVariable("r.VSync") is null)
+            {
+                ConfigVariable vSync = ConfigVariable.CreateBoolean("r.VSync", "The test renderer's v-sync.", true, false);
+                configuration.Add(vSync);
+            }
+
+            if (configuration.FindVariable("audio.Master") is null)
+            {
+                ConfigVariable master = ConfigVariable.CreateNumber("audio.Master", "The test mixer's volume.", 1, false);
+                configuration.Add(master);
+            }
         }
 
         public override void Start(Game game)

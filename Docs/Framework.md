@@ -93,7 +93,7 @@ Every part of the plan is built.
 
 - **`LocalizedText`**: a text the player reads, as files write it: `{ "key": "Item.Ale.Name", "text": "Ale", "note": "for the translator" }`. Every text the player sees is one.
 - **`StringTable`**: one language's texts by key, read from a `.slstrings` file (`{ "culture": "pl", "texts": { "Hub.Close": { "text": "Zamknij" } } }`).
-- **`TextManager`** turns keyed texts into the language chosen by the `loc.Culture` variable (declared by the manager when nothing else has, `en` at first). A text in the language it was written in needs no table; `LoadTables` reads the `.slstrings` tables of a folder, several of one language adding up. A key no table has shows its text as written. `Declare` gives texts that live in code (an interface's fixed labels), found by `Get(key)`, which gives the key itself when nothing has it. `CultureChanged` is raised when the language changes, so views build their texts again.
+- **`TextManager`** turns keyed texts into the language chosen by the `loc.Culture` variable (declared by the manager when nothing else has, `en` at first). A text in the language it was written in needs no table; `LoadTables` reads the `.slstrings` tables of a folder, several of one language adding up. A key no table has shows its text as written. `Declare` gives texts that live in code (an interface's fixed labels), found by `Get(key)`, which gives the key itself when nothing has it. `GetCultures` lists the languages the tables give, as a settings row offers them. `CultureChanged` is raised when the language changes, so views build their texts again.
 
 ## Curves
 

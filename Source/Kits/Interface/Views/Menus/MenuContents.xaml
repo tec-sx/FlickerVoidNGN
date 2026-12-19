@@ -4,5 +4,7 @@
   <ResourceDictionary.MergedDictionaries>
     <ResourceDictionary Source="/Title/FlowView.xaml" />
     <ResourceDictionary Source="/Saves/SavesView.xaml" />
+    <ResourceDictionary Source="/Settings/SettingsView.xaml" />
+    <ResourceDictionary Source="/Settings/KeyBindingsView.xaml" />
   </ResourceDictionary.MergedDictionaries>
 </ResourceDictionary>

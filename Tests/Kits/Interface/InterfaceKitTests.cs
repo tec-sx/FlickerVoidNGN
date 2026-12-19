@@ -3,6 +3,7 @@ using Straylight.Engine.Managers.Input;
 using Straylight.Framework.Interface.UI.Menus;
 using Straylight.Kits.Interface.Hud;
 using Straylight.Kits.Interface.Saves;
+using Straylight.Kits.Interface.Settings;
 using Straylight.Kits.Interface.Title;
 
 namespace Straylight.Kits.Interface.Tests;
@@ -103,7 +104,7 @@ public sealed class InterfaceKitTests
         builder.Run(0.1f);
         builder.Kit.OpenPauseMenu();
         builder.Frame();
-        MenuNode saves = builder.Kit.PauseMenu!.Pages[1];
+        MenuNode saves = builder.Kit.PauseMenu!.Pages[2];
         builder.Kit.PauseMenu.Menu.Go(saves.Children[1]);
         builder.Frame();
         SavesContent save = (SavesContent)saves.Children[1].Content!;
@@ -233,11 +234,107 @@ public sealed class InterfaceKitTests
         flow.IsTitle.Should().BeTrue();
         flow.Version.Should().Be("0.1");
         flow.Actions[0].IsEnabled.Should().BeFalse("Continue needs a save");
-        builder.Kit.TitleMenu.Pages[1].Children[1].IsEnabled.Should().BeFalse("there is no game to save on the title");
+        builder.Kit.TitleMenu.Pages[2].Children[1].IsEnabled.Should().BeFalse("there is no game to save on the title");
         flow.Actions[1].TakeCommand.Execute(null);
         builder.Frame();
         builder.Kit.TitleMenu.IsOpen.Should().BeFalse();
         builder.Kit.HubMenu.Should().BeNull("the hub is made as it first opens");
     }
 
+    [Fact]
+    public void TheSettingsRowsSetTheirVariables()
+    {
+        using InterfaceKitTestsBuilder builder = new InterfaceKitTestsBuilder();
+        builder.WithoutGamePage().Build();
+        builder.Run(0.1f);
+        builder.Kit.OpenPauseMenu();
+        builder.Frame();
+        MenuNode settings = builder.Kit.PauseMenu!.Pages[1];
+        MenuNode system = settings.Children[0];
+        builder.Kit.PauseMenu.Menu.Go(system.Children[1]);
+        builder.Frame();
+        SettingsContent sound = (SettingsContent)system.Children[1].Content!;
+        SettingLine master = sound.Groups[0].Lines[0];
+        master.Value = 0.5f;
+        builder.Frame();
+        builder.Kit.PauseMenu.Menu.Go(system.Children[0]);
+        builder.Frame();
+        SettingsContent graphics = (SettingsContent)system.Children[0].Content!;
+        SettingLine vSync = graphics.Groups[0].Lines[1];
+        vSync.Value = 0;
+        builder.Frame();
+
+        settings.Title.Text.Should().Be("SETTINGS");
+        builder.Kit.PauseMenu.Path.Should().Be("SETTINGS / SYSTEM / GRAPHICS");
+        master.Name.Should().Be("Everything");
+        master.IsAmount.Should().BeTrue();
+        builder.Game.Engine.Configuration.FindVariable("audio.Master")!.Number.Should().Be(0.5f);
+        vSync.Name.Should().Be("V-sync");
+        vSync.IsSwitch.Should().BeTrue();
+        builder.Game.Engine.Configuration.FindVariable("r.VSync")!.Boolean.Should().BeFalse();
+        system.Children[2].IsEnabled.Should().BeTrue("the text's language is always there to choose");
+    }
+
+    [Fact]
+    public void AWindowChangeAsksToBeKeptAndGoesBackWhenNot()
+    {
+        using InterfaceKitTestsBuilder builder = new InterfaceKitTestsBuilder();
+        builder.WithoutGamePage().Build();
+        builder.Run(0.1f);
+        builder.Kit.OpenPauseMenu();
+        builder.Frame();
+        MenuNode graphicsNode = builder.Kit.PauseMenu!.Pages[1].Children[0].Children[0];
+        builder.Kit.PauseMenu.Menu.Go(graphicsNode);
+        builder.Frame();
+        SettingsContent graphics = (SettingsContent)graphicsNode.Content!;
+        SettingLine window = graphics.Groups[0].Lines[0];
+        window.Value = 1;
+        builder.Frame();
+        string changed = builder.Game.Engine.Configuration.FindVariable("window.Mode")!.Text;
+        bool asked = builder.Kit.PauseMenu.Question is not null;
+        builder.Kit.PauseMenu.Question!.DeclineCommand.Execute(null);
+        builder.Frame();
+
+        changed.Should().Be("Borderless");
+        asked.Should().BeTrue("a window may not show, so its change is kept only when the player says so");
+        builder.Game.Engine.Configuration.FindVariable("window.Mode")!.Text.Should().Be("Windowed");
+    }
+
+    [Fact]
+    public void AKeyBindingRowBindsTheKeyHeardNamesAClashAndBacksKeyKeepsTheOldKey()
+    {
+        using InterfaceKitTestsBuilder builder = new InterfaceKitTestsBuilder();
+        builder.WithoutGamePage().Build();
+        builder.Run(0.1f);
+        builder.Kit.OpenPauseMenu();
+        builder.Frame();
+        MenuNode bindingsNode = builder.Kit.PauseMenu!.Pages[1].Children[1].Children[0];
+        builder.Kit.PauseMenu.Menu.Go(bindingsNode);
+        builder.Frame();
+        KeyBindingsContent bindings = (KeyBindingsContent)bindingsNode.Content!;
+        BindingLine hub = bindings.Groups[0].Lines[0];
+        BindingLine next = bindings.Groups[1].Lines[0];
+        string before = hub.Keys[0];
+        hub.ListenCommand.Execute(null);
+        builder.Tap(Key.H);
+        string bound = hub.Keys[0];
+        hub.ListenCommand.Execute(null);
+        builder.Tap(Key.Escape);
+        bool keptOpen = builder.Kit.PauseMenu.IsOpen;
+        next.ListenCommand.Execute(null);
+        builder.Tap(Key.F);
+
+        bindings.Groups.Length.Should().Be(2, "the talk context reads only Back, which the world's column has");
+        bindings.Groups[0].Title.Should().Be("WORLD");
+        bindings.Groups[1].Title.Should().Be("MENU");
+        hub.Name.Should().Be("Hub");
+        next.Name.Should().Be("Next page");
+        before.Should().Be("TAB");
+        bound.Should().Be("H");
+        hub.Keys[0].Should().Be("H", "Back's key keeps the old one");
+        keptOpen.Should().BeTrue("Back's key stops the listening, not the menu");
+        next.IsListening.Should().BeTrue("a key another action takes waits on");
+        next.Clash.Should().Be("TAKEN BY PREVIOUS PAGE");
+        next.Keys[0].Should().Be("R");
+    }
 }

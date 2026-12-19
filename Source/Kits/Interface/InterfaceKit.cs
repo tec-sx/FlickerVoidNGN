@@ -12,6 +12,7 @@ using Straylight.Framework.Texts;
 using Straylight.Kits.Interface.Hud;
 using Straylight.Kits.Interface.Menus;
 using Straylight.Kits.Interface.Saves;
+using Straylight.Kits.Interface.Settings;
 using Straylight.Kits.Interface.Title;
 
 namespace Straylight.Kits.Interface;
@@ -32,6 +33,9 @@ public sealed class InterfaceKit : GameModule
     public const string NextPageAction = "Input.NextPage";
     public const string PreviousPageAction = "Input.PreviousPage";
 
+    /// <summary>The action that puts the key binding in focus back to the game's, in KEY BINDINGS.</summary>
+    public const string DefaultAction = "Input.Default";
+
     /// <summary>The actions that choose a page's first, second and third section: <c>Input.Section.1</c> to <c>.3</c>.</summary>
     public static readonly string[] SectionActions = new string[] { "Input.Section.1", "Input.Section.2", "Input.Section.3" };
     public const string MenuContext = "Input.Context.Menu";
@@ -50,6 +54,8 @@ public sealed class InterfaceKit : GameModule
     private TitleAction? _continue;
     private FlowContent? _pauseFlow;
     private readonly SaveInfo[] _newest = new SaveInfo[1];
+    private readonly BindingLayout _bindingLayout = new BindingLayout();
+    private SettingsParts? _settings;
     private MenuNode? _gamePage;
     private MenuNode? _hubKeyPage;
     private FlowContent? _flow;
@@ -57,6 +63,27 @@ public sealed class InterfaceKit : GameModule
     private View? _hudView;
     private Tag _hubAction;
     private Tag _backAction;
+
+    /// <summary>The parts of the SETTINGS page the title's menu and the pause menu share; made as the kit starts.</summary>
+    public SettingsParts? Settings
+    {
+        get
+        {
+            return _settings;
+        }
+    }
+
+    /// <summary>
+    /// How KEY BINDINGS is laid out, set before the kit starts: the game's columns and names for actions. With no column there is one
+    /// for each of the input map's first three contexts.
+    /// </summary>
+    public BindingLayout BindingLayout
+    {
+        get
+        {
+            return _bindingLayout;
+        }
+    }
 
     /// <summary>A kit that shows the title's menu as the game starts, or not, with the game's version under it.</summary>
     public InterfaceKit(bool showTitle, string version)
@@ -160,6 +187,9 @@ public sealed class InterfaceKit : GameModule
     /// <summary>The scene Main menu on the pause menu goes back to, under the title; empty stays in the scene played.</summary>
     public string TitleScene { get; set; } = string.Empty;
 
+    /// <summary>The scene New game travels to, the saved state put back to a new game's first; none plays on in the scene shown.</summary>
+    public string NewGameScene { get; set; } = string.Empty;
+
     /// <summary>Whether the title's menu shows.</summary>
     public bool IsOnTitle
     {
@@ -178,6 +208,7 @@ public sealed class InterfaceKit : GameModule
         game.Tags.Declare(NavigateAction);
         game.Tags.Declare(NextPageAction);
         game.Tags.Declare(PreviousPageAction);
+        game.Tags.Declare(DefaultAction);
         for (int i = 0; i < SectionActions.Length; i++)
         {
             game.Tags.Declare(SectionActions[i]);
@@ -220,6 +251,7 @@ public sealed class InterfaceKit : GameModule
         _pages.Add(_gamePage);
         _load = new SavesContent(game, this, false);
         _save = new SavesContent(game, this, true);
+        _settings = new SettingsParts(game, _bindingLayout);
         _title = MakeTitle(game, ui);
         _pause = MakePause(game, ui);
         _system = new InterfaceSystem(this, game);
@@ -474,15 +506,17 @@ public sealed class InterfaceKit : GameModule
         actions[2] = new TitleAction("03", texts.Get(in InterfaceTexts.Quit), texts.Get(in InterfaceTexts.QuitLine), new UICommand(Quit));
         FlowLabels labels = MakeFlowLabels(texts);
         FlowContent flow = new FlowContent(game, actions, labels, true, _version);
-        MenuNode[] pages = new MenuNode[2];
+        MenuNode[] pages = new MenuNode[3];
         pages[0] = new MenuNode(InterfaceTexts.GamePage, flow, Array.Empty<MenuNode>());
-        pages[1] = MakeSavesPage(false);
+        pages[1] = MakeSettingsPage();
+        pages[2] = MakeSavesPage(false);
         MenuNode root = new MenuNode(InterfaceTexts.TitleRoot, null, pages);
         AnswerTexts answers = new AnswerTexts(texts.Get(in InterfaceTexts.Yes), texts.Get(in InterfaceTexts.No));
         MenuShell shell = MenuShell.Create(ui, root, string.Empty, answers);
         shell.Menu.InputContext = game.Tags.Get(MenuContext);
         shell.Menu.PauseReason = game.Tags.Get(PauseReason);
         shell.Menu.CanClose = false;
+        shell.ShowsSplash = true;
         AddHints(game, shell);
         return shell;
     }
@@ -496,9 +530,10 @@ public sealed class InterfaceKit : GameModule
         actions[2] = new TitleAction("03", texts.Get(in InterfaceTexts.Quit), texts.Get(in InterfaceTexts.QuitLine), new UICommand(AskQuit));
         FlowLabels labels = MakeFlowLabels(texts);
         _pauseFlow = new FlowContent(game, actions, labels, false, _version);
-        MenuNode[] pages = new MenuNode[2];
+        MenuNode[] pages = new MenuNode[3];
         pages[0] = new MenuNode(InterfaceTexts.GamePage, _pauseFlow, Array.Empty<MenuNode>());
-        pages[1] = MakeSavesPage(true);
+        pages[1] = MakeSettingsPage();
+        pages[2] = MakeSavesPage(true);
         MenuNode root = new MenuNode(InterfaceTexts.PauseRoot, null, pages);
         AnswerTexts answers = new AnswerTexts(texts.Get(in InterfaceTexts.Yes), texts.Get(in InterfaceTexts.No));
         MenuShell shell = MenuShell.Create(ui, root, texts.Get(in InterfaceTexts.Paused), answers);
@@ -506,6 +541,16 @@ public sealed class InterfaceKit : GameModule
         shell.Menu.PauseReason = game.Tags.Get(PauseReason);
         AddHints(game, shell);
         return shell;
+    }
+
+    private MenuNode MakeSettingsPage()
+    {
+        if (_settings is null)
+        {
+            throw new InvalidOperationException("The settings are made before the menus.");
+        }
+
+        return _settings.MakePage();
     }
 
     /// <summary>SAVES: LOAD and SAVE, SAVE shut on the title, where there is no game to save.</summary>
@@ -650,9 +695,16 @@ public sealed class InterfaceKit : GameModule
 
     private void StartGame()
     {
-        if (_title is not null && _game is not null && _game.UI is not null)
+        if (_title is null || _game is null || _game.UI is null)
         {
-            _game.UI.Menus.Close(_title.Menu);
+            return;
+        }
+
+        _game.UI.Menus.Close(_title.Menu);
+        if (NewGameScene.Length > 0)
+        {
+            _game.Saves.Reset();
+            _game.Scenes.Travel(NewGameScene, default);
         }
     }
 
