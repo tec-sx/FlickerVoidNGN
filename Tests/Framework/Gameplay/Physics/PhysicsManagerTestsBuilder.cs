@@ -3,6 +3,7 @@ using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Logging;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
+using Straylight.Framework.Scenes;
 
 namespace Straylight.Framework.Gameplay.Physics.Tests;
 
@@ -53,6 +54,9 @@ public sealed class PhysicsManagerTestsBuilder : IDisposable
         }
     }
 
+    /// <summary>The volumes whose shapes triggers without their own take.</summary>
+    public VolumeShapes Volumes { get; } = new VolumeShapes();
+
     public PhysicsManagerTestsBuilder WithWorkers(int workers)
     {
         _workers = workers;
@@ -62,7 +66,8 @@ public sealed class PhysicsManagerTestsBuilder : IDisposable
     public PhysicsManager Build()
     {
         _threads = new ThreadManager(_workers, Log.Category("Threads"));
-        _physics = new PhysicsManager(Transforms, Names, Kinds, Tags, EntityTags, _threads, Log.Category("Physics"));
+        Kinds.Register(new VolumeShapeKind(Volumes));
+        _physics = new PhysicsManager(Transforms, Names, Kinds, Volumes, Tags, EntityTags, _threads, Log.Category("Physics"));
         return _physics;
     }
 

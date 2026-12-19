@@ -212,14 +212,16 @@ public static class StressScene
         {
             Vector place = Scatter(random, 6, Reach * 0.6f);
             JsonObject bank = Entity(ref id, "Fog Bank", new Vector(place.X, 1.5f, place.Z), 0);
+            JsonObject volume = new JsonObject();
+            volume["shape"] = "box";
+            volume["size"] = Array3(8, 3, 8);
+            bank["volume"] = volume;
             JsonObject fog = new JsonObject();
-            fog["shape"] = "box";
-            fog["size"] = Array3(8, 3, 8);
             fog["density"] = 0.15f;
             fog["color"] = Array3(0.8f, 0.85f, 0.9f);
             fog["edgeSoftness"] = 0.4f;
             fog["noise"] = 0.5f;
-            bank["fogVolume"] = fog;
+            bank["fog"] = fog;
             entities.Add((JsonNode)bank);
         }
     }

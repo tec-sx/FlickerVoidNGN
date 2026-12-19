@@ -2,6 +2,7 @@ using System.Numerics;
 
 using Entity = Straylight.Editor.Game.SceneEntity;
 
+using Straylight.Editor.Core.Music;
 using Straylight.Editor.Core.Overlays;
 using Straylight.Editor.Core.Scenes;
 using Straylight.Engine.Services.SLMath;
@@ -13,6 +14,8 @@ public sealed partial class ViewportViewModel
 {
     /// <summary>How strongly Greybox draws the icons of lights, cameras and the rest, which it never picks.</summary>
     private const float GreyboxIconAlpha = 0.3f;
+
+    private static readonly Vector4 MusicAreaColor = new Vector4(0.55f, 0.85f, 0.5f, 0.8f);
 
     /// <summary>Fills the overlay with this frame's icons, the selection's outline or reach, and the gizmo.</summary>
     public void BuildOverlay(OverlayBuilder overlay, int viewportHeight)
@@ -47,10 +50,7 @@ public sealed partial class ViewportViewModel
             overlay.AddIcon(icon.Position, icon.Icon, color);
         }
 
-        if (!_greybox)
-        {
-            DrawMusicAreas(overlay);
-        }
+        DrawVolumes(overlay, world);
 
         foreach (Entity entity in Selection.Entities)
         {
@@ -144,39 +144,44 @@ public sealed partial class ViewportViewModel
             DrawFrustum(overlay, world, selected, transform);
         }
 
-        string[] volumes = ["probeVolume", "fogVolume", "indoorVolume"];
-        foreach (string volume in volumes)
+        VolumeOutline outline;
+        if (VolumeOutline.TryRead(selected.Entry, out outline))
         {
-            if (world.HasComponent(selected, volume) && world.GetComponent(selected, volume) is System.Text.Json.Nodes.JsonObject held)
-            {
-                Vector3 size = ReadVector(held, "size", new Vector3(4, 3, 4));
-                Vector3 half = size / 2;
-                overlay.AddBox(-half, half, matrix, SelectionColor, SelectionLineWidth);
-            }
-        }
-
-        if (world.GetComponent(selected, "trigger") is System.Text.Json.Nodes.JsonObject trigger
-            && trigger["shape"] is System.Text.Json.Nodes.JsonObject shape)
-        {
-            Vector3 half = ReadVector(shape, "box", Vector3.Zero);
-            if (half != Vector3.Zero)
-            {
-                overlay.AddBox(-half, half, matrix, SelectionColor, SelectionLineWidth);
-            }
+            outline.Draw(overlay, matrix, SelectionColor, SelectionLineWidth, true);
         }
     }
 
-    private static Vector3 ReadVector(System.Text.Json.Nodes.JsonObject held, string key, Vector3 fallback)
+    /// <summary>The box or ball of every volume that is not selected, thin and dashed so many never hide the scene; music areas green.</summary>
+    private void DrawVolumes(OverlayBuilder overlay, EditorScene world)
     {
-        if (held[key] is not System.Text.Json.Nodes.JsonArray array || array.Count < 3)
+        foreach (Entity entity in world.Entities)
         {
-            return fallback;
-        }
+            if (world.IsHidden(entity) || Selection.Contains(entity))
+            {
+                continue;
+            }
 
-        float x = (float)(array[0]?.GetValue<double>() ?? 0);
-        float y = (float)(array[1]?.GetValue<double>() ?? 0);
-        float z = (float)(array[2]?.GetValue<double>() ?? 0);
-        return new Vector3(x, y, z);
+            VolumeOutline outline;
+            if (!VolumeOutline.TryRead(entity.Entry, out outline))
+            {
+                continue;
+            }
+
+            Vector4 color = VolumeOutline.PlainColor;
+            if (ListenerAreas.IsMusicArea(entity))
+            {
+                color = MusicAreaColor;
+            }
+
+            if (_greybox)
+            {
+                color.W = color.W * GreyboxIconAlpha;
+            }
+
+            Transform shown = GetShownTransform(world, entity);
+            Matrix4x4 matrix = ToMatrix(shown);
+            outline.Draw(overlay, matrix, color, OverlayLines.Thin, false);
+        }
     }
 
     /// <summary>The spot light's outer cone along its -Z, out to its range.</summary>

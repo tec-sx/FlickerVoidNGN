@@ -10,9 +10,9 @@ using Straylight.Framework.Scenes;
 namespace Straylight.Framework.Presentation.Graphics;
 
 /// <summary>
-/// Volumes in scene files, one kind each: <c>"fogVolume": { "shape": "box", "size": [4, 3, 4], "density": 0.2, "color": [1, 1, 1],
-/// "edgeSoftness": 0.3, "heightFalloff": 0, "noise": 0 }</c> (shape <c>box</c> or <c>ball</c>), <c>"indoorVolume": { "size": [6, 3, 6],
-/// "ambient": 0.2, "outsideMuted": 0.8 }</c> and <c>"probeVolume": { "size": [6, 3, 6], "counts": [3, 2, 3], "baked": "Light/Hall.slprobes" }</c>,
+/// What a volume means to graphics, one kind each, on an entity with a <c>volume</c> whose shape and size it takes: <c>"fog":
+/// { "density": 0.2, "color": [1, 1, 1], "edgeSoftness": 0.3, "heightFalloff": 0, "noise": 0 }</c> (a ball's fog is round),
+/// <c>"indoor": { "ambient": 0.2, "outsideMuted": 0.8 }</c> and <c>"probes": { "counts": [3, 2, 3], "baked": "Light/Hall.slprobes" }</c>,
 /// each with a <c>layer</c> at will. Not saved: nothing about a volume changes while playing.
 /// </summary>
 internal sealed class VolumeKind : ComponentKind
@@ -21,18 +21,19 @@ internal sealed class VolumeKind : ComponentKind
     public const int Indoor = 1;
     public const int Probes = 2;
 
-    internal static readonly string[] Keys = new string[] { "fogVolume", "indoorVolume", "probeVolume" };
+    internal static readonly string[] Keys = new string[] { "fog", "indoor", "probes" };
 
     private readonly RenderManager _graphics;
+    private readonly VolumeShapes _shapes;
     private readonly ResourceManager _resources;
     private readonly int _volume;
     private readonly Dictionary<IrradianceProbes, string> _baked = new Dictionary<IrradianceProbes, string>();
 
-    public VolumeKind(RenderManager graphics, ResourceManager resources, int volume)
+    public VolumeKind(RenderManager graphics, VolumeShapes shapes, ResourceManager resources, int volume)
         : base(Keys[volume], 43 + volume)
     {
-        SetChoices("shape", new string[] { "box", "ball" });
         _graphics = graphics;
+        _shapes = shapes;
         _resources = resources;
         _volume = volume;
     }
@@ -55,22 +56,34 @@ internal sealed class VolumeKind : ComponentKind
             }
 
             Entity entity = entities[i];
+            VolumeShape shape;
+            if (!_shapes.TryGet(entity, out shape))
+            {
+                context.Problem(i, "its " + Keys[_volume] + " has no volume to fill: give the entity a volume.");
+                continue;
+            }
+
             if (_volume == Fog)
             {
-                FogVolume fog = ReadFog(row, context, i);
+                FogVolume fog = ReadFog(row);
+                fog.Size = shape.Size;
+                if (shape.Type == VolumeShapeType.Ball)
+                {
+                    fog.Shape = FogShape.Ball;
+                }
+
                 volumes.AddFog(entity, in fog);
             }
             else if (_volume == Indoor)
             {
-                IndoorDescription indoor = new IndoorDescription(Vector3.One, 0.2f, 0.8f);
-                indoor.Size = GraphicsScenes.ReadVector(row, "size"u8, indoor.Size);
+                IndoorDescription indoor = new IndoorDescription(shape.Size, 0.2f, 0.8f);
                 indoor.Ambient = GraphicsScenes.ReadNumber(row, "ambient"u8, indoor.Ambient);
                 indoor.OutsideMuted = GraphicsScenes.ReadNumber(row, "outsideMuted"u8, indoor.OutsideMuted);
                 volumes.AddIndoor(entity, in indoor);
             }
             else
             {
-                ProbeDescription probes = ReadProbes(row, context, i);
+                ProbeDescription probes = ReadProbes(row, shape.Size, context, i);
                 volumes.AddProbes(entity, in probes);
             }
 
@@ -85,14 +98,6 @@ internal sealed class VolumeKind : ComponentKind
         if (_volume == Fog)
         {
             FogVolume fog = volumes.GetFog(entity);
-            string shape = "box";
-            if (fog.Shape == FogShape.Ball)
-            {
-                shape = "ball";
-            }
-
-            writer.WriteString("shape", shape);
-            GraphicsScenes.WriteVector(writer, "size", fog.Size);
             writer.WriteNumber("density", fog.Density);
             GraphicsScenes.WriteVector(writer, "color", fog.Color);
             writer.WriteNumber("edgeSoftness", fog.EdgeSoftness);
@@ -102,14 +107,12 @@ internal sealed class VolumeKind : ComponentKind
         else if (_volume == Indoor)
         {
             IndoorDescription indoor = volumes.GetIndoor(entity);
-            GraphicsScenes.WriteVector(writer, "size", indoor.Size);
             writer.WriteNumber("ambient", indoor.Ambient);
             writer.WriteNumber("outsideMuted", indoor.OutsideMuted);
         }
         else
         {
             ProbeDescription probes = volumes.GetProbes(entity);
-            GraphicsScenes.WriteVector(writer, "size", probes.Size);
             writer.WriteStartArray("counts");
             writer.WriteNumberValue(probes.CountX);
             writer.WriteNumberValue(probes.CountY);
@@ -145,20 +148,9 @@ internal sealed class VolumeKind : ComponentKind
     {
     }
 
-    private static FogVolume ReadFog(JsonElement row, SceneContext context, int index)
+    private static FogVolume ReadFog(JsonElement row)
     {
         FogVolume fog = FogVolume.Default();
-        string shape = GraphicsScenes.ReadText(row, "shape"u8, "box");
-        if (shape == "ball")
-        {
-            fog.Shape = FogShape.Ball;
-        }
-        else if (shape != "box")
-        {
-            context.Problem(index, "its fog's shape " + shape + " is neither box nor ball; it is a box.");
-        }
-
-        fog.Size = GraphicsScenes.ReadVector(row, "size"u8, fog.Size);
         fog.Density = GraphicsScenes.ReadNumber(row, "density"u8, fog.Density);
         fog.Color = GraphicsScenes.ReadVector(row, "color"u8, fog.Color);
         fog.EdgeSoftness = GraphicsScenes.ReadNumber(row, "edgeSoftness"u8, fog.EdgeSoftness);
@@ -168,10 +160,9 @@ internal sealed class VolumeKind : ComponentKind
     }
 
     // Baked probes that can't be read, or were baked with other counts, are told and left out.
-    private ProbeDescription ReadProbes(JsonElement row, SceneContext context, int index)
+    private ProbeDescription ReadProbes(JsonElement row, Vector3 size, SceneContext context, int index)
     {
-        ProbeDescription probes = new ProbeDescription(Vector3.One, 1, 1, 1);
-        probes.Size = GraphicsScenes.ReadVector(row, "size"u8, probes.Size);
+        ProbeDescription probes = new ProbeDescription(size, 1, 1, 1);
         Span<float> counts = stackalloc float[3];
         JsonElement value;
         if (row.TryGetProperty("counts"u8, out value) && GraphicsScenes.ReadNumbers(value, counts))

@@ -60,7 +60,25 @@ internal sealed class EditorIconsTestsBuilder : IDisposable
 
     public Entity AddIrradianceVolume(Vector3 position)
     {
-        return Add(position, "probeVolume", new JsonObject());
+        return AddVolume(position, "probes");
+    }
+
+    /// <summary>A 2 m volume box that the given kind reads; none for an empty kind.</summary>
+    public Entity AddVolume(Vector3 position, string kind)
+    {
+        JsonObject volume = JsonNode.Parse("{ \"shape\": \"box\", \"size\": [2, 2, 2] }")!.AsObject();
+        JsonObject transform = new JsonObject();
+        transform["position"] = ToArray(position);
+        JsonObject entry = new JsonObject();
+        entry["name"] = "Volume " + World.Entities.Count.ToString(CultureInfo.InvariantCulture);
+        entry["transform"] = transform;
+        entry["volume"] = volume;
+        if (kind.Length > 0)
+        {
+            entry[kind] = new JsonObject();
+        }
+
+        return World.AddEntity(entry);
     }
 
     /// <summary>An entity with a place only, which the game draws nothing for.</summary>

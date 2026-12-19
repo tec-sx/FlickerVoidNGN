@@ -121,16 +121,4 @@ public sealed partial class ViewportViewModel
         OnPropertyChanged(nameof(IsMusicAreaSelected));
         OnPropertyChanged(nameof(ShowsMusicTools));
     }
-
-    private void DrawMusicAreas(OverlayBuilder overlay)
-    {
-        Vector4 green = new Vector4(0.55f, 0.85f, 0.5f, 1);
-        foreach (Entity area in ListenerAreas.FindAreas(Scene))
-        {
-            Transform transform = Scene.GetWorldTransform(area);
-            Matrix4x4 matrix = ToMatrix(transform);
-            Vector3 half = ListenerAreas.ReadHalfSize(area);
-            overlay.AddBox(-half, half, matrix, green, 1.5f);
-        }
-    }
 }

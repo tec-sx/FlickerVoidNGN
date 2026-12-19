@@ -8,14 +8,14 @@ public static class SceneIcons
     /// <summary>Scene component names and their icons, most telling first: a character with a mesh is a character.</summary>
     private static readonly string[] Components =
     {
-        "camera", "animator", "character", "pointLight", "spotLight", "probeVolume", "sceneMood", "sceneEnvironment", "sceneMusic",
-        "soundEmitter", "trigger", "cameraCue", "fogVolume", "rigidBody", "meshLook",
+        "camera", "animator", "character", "pointLight", "spotLight", "probes", "sceneMood", "sceneEnvironment", "sceneMusic",
+        "soundEmitter", "trigger", "cameraCue", "fog", "indoor", "rigidBody", "meshLook", "volume",
     };
 
     private static readonly string[] Icons =
     {
         "Camera", "Character", "Character", "PointLight", "SpotLight", "Probe", "Mood", "Environment", "Music",
-        "Sound", "Trigger", "Camera", "Environment", "Cube", "Model",
+        "Sound", "Trigger", "Camera", "Environment", "Grid", "Cube", "Model", "Grid",
     };
 
     public const string Folder = "Folder";

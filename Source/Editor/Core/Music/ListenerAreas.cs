@@ -158,8 +158,24 @@ public static class ListenerAreas
         return entry;
     }
 
+    /// <summary>Half the area's box: its volume's, else its trigger's own.</summary>
     public static Vector3 ReadHalfSize(Entity area)
     {
+        JsonObject? volume = area.Entry["volume"] as JsonObject;
+        JsonArray? size = null;
+        if (volume is not null)
+        {
+            size = volume["size"] as JsonArray;
+        }
+
+        if (size is not null && size.Count == 3)
+        {
+            float width = ReadNumber(size[0]);
+            float height = ReadNumber(size[1]);
+            float depth = ReadNumber(size[2]);
+            return new Vector3(width / 2, height / 2, depth / 2);
+        }
+
         JsonObject? trigger = area.Entry[TriggerKey] as JsonObject;
         JsonObject? shape = null;
         if (trigger is not null)

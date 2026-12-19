@@ -46,6 +46,9 @@ public sealed class Game : IDisposable
 
     /// <summary>Rails laid on entities, for whatever rides one: a camera, a tram, a patrol.</summary>
     public readonly RailTable Rails;
+
+    /// <summary>The volumes of the loaded entities: one shape each, given a meaning by the entity's other rows.</summary>
+    public readonly VolumeShapes Volumes;
     public readonly EntityNames Names;
     public readonly TagRegistry Tags;
     public readonly TagTable EntityTags;
@@ -134,17 +137,19 @@ public sealed class Game : IDisposable
             Texts = new TextManager(resources, Engine.Configuration);
             Components.Register(new TransformKind(Transforms));
             Components.Register(new TagKind(EntityTags, Tags));
+            Volumes = new VolumeShapes();
+            Components.Register(new VolumeShapeKind(Volumes));
             Rails = new RailTable(Transforms);
             Components.Register(new RailKind(Rails));
             Scenes = new SceneManager(Entities, Names, Transforms, Components, Tags, EntityTags, resources, Engine.Log.Category("Scenes"));
             Flow = new FlowManager(Tags, Rules, Facts, EntityTags, Entities, Names, resources, Engine.Log.Category("Flow"));
             Behaviour = new BehaviourManager(Tags, Rules, Facts, EntityTags, Entities, Names, resources, Engine.Log.Category("Behaviour"));
-            Physics = new PhysicsManager(Transforms, Names, Components, Tags, EntityTags, Engine.Threads, Engine.Log.Category("Physics"));
+            Physics = new PhysicsManager(Transforms, Names, Components, Volumes, Tags, EntityTags, Engine.Threads, Engine.Log.Category("Physics"));
             Navigation = new NavigationManager(Transforms, Components, Behaviour.Tasks, Tags, Physics, Engine.Threads, options.Navigation, Engine.Log.Category("Navigation"));
             Animation = new AnimationManager(Entities, Transforms, Names, Components, Behaviour.Tasks, Tags, EntityTags, Facts, Rules, Navigation, resources, Engine.Threads, Engine.Log.Category("Animation"));
             if (options.Presentation && Engine.Graphics is not null)
             {
-                Graphics = new RenderManager(Entities, Transforms, Components, Animation, Engine.Graphics, resources, in options.MainView, Engine.Log.Category("Render"));
+                Graphics = new RenderManager(Entities, Transforms, Components, Volumes, Animation, Engine.Graphics, resources, in options.MainView, Engine.Log.Category("Render"));
             }
             else
             {

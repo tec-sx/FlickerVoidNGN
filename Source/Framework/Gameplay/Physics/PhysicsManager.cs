@@ -117,7 +117,7 @@ public sealed class PhysicsManager : IDisposable
         }
     }
 
-    public PhysicsManager(TransformManager transforms, EntityNames names, ComponentKinds kinds, TagRegistry tags, TagTable entityTags, ThreadManager threads, LogCategory log)
+    public PhysicsManager(TransformManager transforms, EntityNames names, ComponentKinds kinds, VolumeShapes volumes, TagRegistry tags, TagTable entityTags, ThreadManager threads, LogCategory log)
     {
         _transforms = transforms;
         _log = log;
@@ -159,7 +159,7 @@ public sealed class PhysicsManager : IDisposable
         Joints = new JointTable(this, transforms);
         PhysicsScenes scenes = new PhysicsScenes(Shapes);
         kinds.Register(new RigidBodyKind(this, scenes));
-        kinds.Register(new TriggerKind(this, scenes, tags));
+        kinds.Register(new TriggerKind(this, scenes, volumes, tags));
         _jointKind = new JointKind(this, names);
         kinds.Register(_jointKind);
     }

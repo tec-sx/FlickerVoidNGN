@@ -42,6 +42,25 @@ public sealed class EditorIconsTests : IDisposable
     }
 
     [Fact]
+    public void ShowsVolumesByWhatReadsThem()
+    {
+        _builder.AddVolume(new Vector3(-2, 0, 0), "fog");
+        _builder.AddVolume(new Vector3(-1, 0, 0), "indoor");
+        _builder.AddVolume(new Vector3(1, 0, 0), "trigger");
+        _builder.AddVolume(new Vector3(2, 0, 0), string.Empty);
+
+        _icons.Collect(_builder.World, null);
+
+        List<EditorIcon> shown = new List<EditorIcon>();
+        foreach (IconInstance icon in _icons.Icons)
+        {
+            shown.Add(icon.Icon);
+        }
+
+        shown.Should().Equal(EditorIcon.Fog, EditorIcon.Indoor, EditorIcon.Trigger, EditorIcon.Volume);
+    }
+
+    [Fact]
     public void ShowsCameraCuesByACueIconAtTheirArea()
     {
         Entity cue = _builder.AddCameraCue(new Vector3(2, 0, 0));

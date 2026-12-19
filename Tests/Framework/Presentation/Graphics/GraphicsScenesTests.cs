@@ -25,11 +25,11 @@ public sealed class GraphicsScenesTests : IDisposable
             { "id": "0000000000000004", "name": "Torch", "transform": { "position": [2, 2, 0] },
               "spotLight": { "intensity": 3, "innerAngle": 10, "outerAngle": 25, "on": false } },
             { "id": "0000000000000005", "name": "Mist", "transform": { "position": [0, 0.5, 0] },
-              "fogVolume": { "shape": "ball", "size": [3, 1, 3], "density": 0.4, "heightFalloff": 2 } },
+              "volume": { "shape": "ball", "size": [3, 1, 3] }, "fog": { "density": 0.4, "heightFalloff": 2 } },
             { "id": "0000000000000006", "name": "Hall", "transform": { "position": [0, 1.5, 0] },
-              "indoorVolume": { "size": [6, 3, 6], "ambient": 0.25, "outsideMuted": 0.7 } },
+              "volume": { "size": [6, 3, 6] }, "indoor": { "ambient": 0.25, "outsideMuted": 0.7 } },
             { "id": "0000000000000007", "name": "Light", "transform": { "position": [0, 1.5, 0] },
-              "probeVolume": { "size": [6, 3, 6], "counts": [3, 2, 3] } },
+              "volume": { "size": [6, 3, 6] }, "probes": { "counts": [3, 2, 3] } },
             { "id": "0000000000000008", "name": "Grass", "transform": { "position": [5, 0, 0] },
               "instanceBatch": { "mesh": "Models/Arm.glb", "minScale": 0.8, "maxScale": 1.2, "copies": [ [0, 0, 1, 0, 0.5], [1, 0, 0, 90, 1] ] } }
           ]
@@ -66,6 +66,7 @@ public sealed class GraphicsScenesTests : IDisposable
         scene.FogVolumes.Count.Should().Be(1);
         scene.FogVolumes.Volume[0].Shape.Should().Be(FogShape.Ball);
         scene.FogVolumes.Volume[0].HeightFalloff.Should().Be(2);
+        scene.FogVolumes.Volume[0].Size.Should().Be(new Vector3(3, 1, 3), "the fog fills its volume");
         scene.Indoors.Count.Should().Be(1);
         scene.Indoors.Max[0].Should().Be(new Vector3(3, 3, 3));
         scene.ProbeVolumes.Count.Should().Be(1);
@@ -107,8 +108,9 @@ public sealed class GraphicsScenesTests : IDisposable
         Written(game, "meshLook", 2).Should().Be("{}");
         Written(game, "pointLight", 3).Should().Be("""{"color":[1,0.8,0.6],"intensity":6,"range":9,"sourceRadius":0.05,"castsShadows":true}""");
         Written(game, "spotLight", 4).Should().Be("""{"color":[1,1,1],"intensity":3,"range":5,"innerAngle":10,"outerAngle":25,"sourceRadius":0.05,"on":false}""");
-        Written(game, "indoorVolume", 6).Should().Be("""{"size":[6,3,6],"ambient":0.25,"outsideMuted":0.7}""");
-        Written(game, "probeVolume", 7).Should().Be("""{"size":[6,3,6],"counts":[3,2,3]}""");
+        Written(game, "indoor", 6).Should().Be("""{"ambient":0.25,"outsideMuted":0.7}""");
+        Written(game, "probes", 7).Should().Be("""{"counts":[3,2,3]}""");
+        Written(game, "volume", 5).Should().Be("""{"shape":"ball","size":[3,1,3]}""");
     }
 
     [Fact]

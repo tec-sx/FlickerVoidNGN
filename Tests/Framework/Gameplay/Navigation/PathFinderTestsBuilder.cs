@@ -79,7 +79,7 @@ public sealed class PathFinderTestsBuilder : IDisposable
     public PathFinder Build()
     {
         _threads = new ThreadManager(_workers, Log.Category("Threads"));
-        _physics = new PhysicsManager(Transforms, Names, Kinds, Tags, EntityTags, _threads, Log.Category("Physics"));
+        _physics = new PhysicsManager(Transforms, Names, Kinds, new VolumeShapes(), Tags, EntityTags, _threads, Log.Category("Physics"));
         _paths = new PathFinder(_physics, _threads, Options, Log.Category("Navigation"));
         return _paths;
     }

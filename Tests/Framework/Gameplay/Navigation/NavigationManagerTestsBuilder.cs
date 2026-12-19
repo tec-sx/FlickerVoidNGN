@@ -80,7 +80,7 @@ public sealed class NavigationManagerTestsBuilder : IDisposable
     public NavigationManager Build()
     {
         _threads = new ThreadManager(0, Log.Category("Threads"));
-        _physics = new PhysicsManager(Transforms, Names, Kinds, Tags, EntityTags, _threads, Log.Category("Physics"));
+        _physics = new PhysicsManager(Transforms, Names, Kinds, new VolumeShapes(), Tags, EntityTags, _threads, Log.Category("Physics"));
         _navigation = new NavigationManager(Transforms, Kinds, Tasks, Tags, _physics, _threads, Options, Log.Category("Navigation"));
         return _navigation;
     }

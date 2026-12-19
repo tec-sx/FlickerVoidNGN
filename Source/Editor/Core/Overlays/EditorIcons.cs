@@ -10,9 +10,9 @@ using Straylight.Framework.Entities;
 namespace Straylight.Editor.Core.Overlays;
 
 /// <summary>
-/// The icons that show and pick entities with nothing else to see: lights (in their colour), cameras, irradiance volumes and camera
-/// cues (an outlined camera with a trigger badge at the centre of their trigger area, so they never look like cameras). They
-/// keep their size on screen and are drawn over everything, so a light inside a wall can still be clicked.
+/// The icons that show and pick entities with nothing else to see: lights (in their colour), cameras, volumes by what reads them
+/// (probes, fog, indoor, trigger, or none yet) and camera cues (an outlined camera with a trigger badge at the centre of their
+/// trigger area, so they never look like cameras). They keep their size on screen and are drawn over everything, so a light inside a wall can still be clicked.
 /// </summary>
 public sealed class EditorIcons
 {
@@ -52,14 +52,31 @@ public sealed class EditorIcons
             {
                 Add(entity, position, EditorIcon.Camera, PlainColor, selected);
             }
-            else if (world.HasComponent(entity, "probeVolume"))
+            else if (world.HasComponent(entity, "probes"))
             {
                 Add(entity, position, EditorIcon.IrradianceVolume, PlainColor, selected);
+            }
+            else if (world.HasComponent(entity, "fog"))
+            {
+                Add(entity, position, EditorIcon.Fog, PlainColor, selected);
+            }
+            else if (world.HasComponent(entity, "indoor"))
+            {
+                Add(entity, position, EditorIcon.Indoor, PlainColor, selected);
             }
 
             if (world.HasComponent(entity, "cameraCue"))
             {
                 Add(entity, position, EditorIcon.CameraCue, PlainColor, selected);
+            }
+            else if (world.HasComponent(entity, "trigger"))
+            {
+                Add(entity, position, EditorIcon.Trigger, PlainColor, selected);
+            }
+
+            if (_icons.Count == before && world.HasComponent(entity, "volume"))
+            {
+                Add(entity, position, EditorIcon.Volume, PlainColor, selected);
             }
 
             if (_icons.Count == before && !world.View.IsDrawn(entity.Id))

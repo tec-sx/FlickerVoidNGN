@@ -135,6 +135,30 @@ public sealed class PhysicsScenesTests
     }
 
     [Fact]
+    public void ATriggerWithoutItsOwnShapeTakesItsVolumesAndWritesNone()
+    {
+        string scene = """
+            {
+              "entities": [
+                { "id": "0000000000000004", "name": "Keeper", "transform": { "position": [1.5, 0.9, 0] }, "tags": [ "Role.Keeper" ], "rigidBody": { "kind": "kinematic", "layer": "character", "shape": { "capsule": [0.3, 1.8] } } },
+                { "id": "0000000000000005", "name": "Yard", "transform": { "position": [0, 1, 0] }, "volume": { "shape": "box", "size": [4, 2, 4] }, "trigger": { "kind": "Area.Yard", "activatedBy": "Role.Keeper" } }
+              ]
+            }
+            """;
+        using Game game = _builder.WithScene("Scenes/Volume.slscene", scene).Build("Scenes/Volume.slscene");
+        PhysicsScenesTestsBuilder.Run(game, 0.1f);
+        Entity yard = PhysicsScenesTestsBuilder.Find(game, PhysicsScenesTestsBuilder.Yard);
+        Entity keeper = PhysicsScenesTestsBuilder.Find(game, PhysicsScenesTestsBuilder.Keeper);
+
+        game.Physics.Shapes.GetSize(game.Physics.Triggers.GetShape(yard)).Should().Be(new Vector3(2, 1, 2));
+        game.Physics.Triggers.IsInside(yard, keeper).Should().BeTrue("the keeper stands inside the volume's box");
+        game.Scenes.Save(game.Scenes.Main!, "Scenes/Copy.slscene");
+        string written = ReadText("Scenes/Copy.slscene");
+        written.Should().Contain("\"volume\"").And.Contain("\"trigger\"");
+        written.Should().NotContain("{\"box\"", "the trigger takes the volume's shape and writes none of its own");
+    }
+
+    [Fact]
     public void ASceneWrittenBackReadsAsTheSameBodiesAreasAndJoints()
     {
         using Game game = _builder.NotPlaying().Build();

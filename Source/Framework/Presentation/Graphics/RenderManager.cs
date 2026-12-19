@@ -45,7 +45,7 @@ public sealed class RenderManager : IDisposable
     private bool _disposed;
 
     /// <summary>The main view draws into the window when there is one and the description doesn't ask otherwise, else into a texture of its size.</summary>
-    public RenderManager(EntityManager entities, TransformManager transforms, ComponentKinds kinds, AnimationManager animation, GraphicsManager graphics, ResourceManager resources, in RenderViewDescription main, LogCategory log)
+    public RenderManager(EntityManager entities, TransformManager transforms, ComponentKinds kinds, VolumeShapes volumes, AnimationManager animation, GraphicsManager graphics, ResourceManager resources, in RenderViewDescription main, LogCategory log)
     {
         _entities = entities;
         _transforms = transforms;
@@ -72,9 +72,9 @@ public sealed class RenderManager : IDisposable
         kinds.Register(new MeshLookKind(this, scenes, animation.Animators));
         kinds.Register(new LightKind(this, resources, false));
         kinds.Register(new LightKind(this, resources, true));
-        kinds.Register(new VolumeKind(this, resources, VolumeKind.Fog));
-        kinds.Register(new VolumeKind(this, resources, VolumeKind.Indoor));
-        kinds.Register(new VolumeKind(this, resources, VolumeKind.Probes));
+        kinds.Register(new VolumeKind(this, volumes, resources, VolumeKind.Fog));
+        kinds.Register(new VolumeKind(this, volumes, resources, VolumeKind.Indoor));
+        kinds.Register(new VolumeKind(this, volumes, resources, VolumeKind.Probes));
         kinds.Register(new InstanceBatchKind(this, scenes));
     }
 

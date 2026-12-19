@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text.Json;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
@@ -7,7 +8,8 @@ using Straylight.Framework.Scenes;
 namespace Straylight.Framework.Gameplay.Physics;
 
 /// <summary>
-/// Areas in scene files: <c>"trigger": { "shape": { "box": [2, 1, 2] }, "kind": "Area.BellYard", "activatedBy": "Role.Keeper" }</c>,
+/// Areas in scene files: <c>"trigger": { "kind": "Area.BellYard", "activatedBy": "Role.Keeper" }</c> on an entity with a
+/// <c>volume</c>, whose shape it takes, or with its own <c>"shape": { "box": [2, 1, 2] }</c> (half sizes, a sphere or a capsule);
 /// the kind a declared tag and <c>activatedBy</c> one too or left out. Not saved: after a save is laid back the areas tell again
 /// who is in them.
 /// </summary>
@@ -17,13 +19,16 @@ internal sealed class TriggerKind : ComponentKind
 
     private readonly PhysicsManager _physics;
     private readonly PhysicsScenes _scenes;
+    private readonly VolumeShapes _volumes;
     private readonly TagRegistry _tags;
+    private readonly HashSet<Entity> _ofVolume = new HashSet<Entity>();
 
-    public TriggerKind(PhysicsManager physics, PhysicsScenes scenes, TagRegistry tags)
+    public TriggerKind(PhysicsManager physics, PhysicsScenes scenes, VolumeShapes volumes, TagRegistry tags)
         : base(Key, 11)
     {
         _physics = physics;
         _scenes = scenes;
+        _volumes = volumes;
         _tags = tags;
     }
 
@@ -38,7 +43,17 @@ internal sealed class TriggerKind : ComponentKind
                 continue;
             }
 
-            if (!_scenes.TryReadShape(row, context, i, out ShapeHandle shape))
+            Entity entity = entities[i];
+            ShapeHandle shape;
+            VolumeShape volume;
+            JsonElement own;
+            bool ofVolume = false;
+            if (!row.TryGetProperty("shape"u8, out own) && _volumes.TryGet(entity, out volume))
+            {
+                shape = _scenes.GetVolumeShape(in volume);
+                ofVolume = true;
+            }
+            else if (!_scenes.TryReadShape(row, context, i, out shape))
             {
                 continue;
             }
@@ -55,7 +70,15 @@ internal sealed class TriggerKind : ComponentKind
                 continue;
             }
 
-            _physics.Triggers.Add(entities[i], shape, kind, activatedBy);
+            _physics.Triggers.Add(entity, shape, kind, activatedBy);
+            if (ofVolume)
+            {
+                _ofVolume.Add(entity);
+            }
+            else
+            {
+                _ofVolume.Remove(entity);
+            }
         }
     }
 
@@ -63,7 +86,11 @@ internal sealed class TriggerKind : ComponentKind
     {
         TriggerTable triggers = _physics.Triggers;
         writer.WriteStartObject();
-        _scenes.WriteShape(writer, triggers.GetShape(entity));
+        if (!_ofVolume.Contains(entity))
+        {
+            _scenes.WriteShape(writer, triggers.GetShape(entity));
+        }
+
         writer.WriteString("kind", _tags.GetName(triggers.GetKind(entity)));
         Tag activatedBy = triggers.GetActivatedBy(entity);
         if (!activatedBy.IsNone)
@@ -82,11 +109,21 @@ internal sealed class TriggerKind : ComponentKind
     public override void Remove(Entity entity)
     {
         _physics.Triggers.Remove(entity);
+        _ofVolume.Remove(entity);
     }
 
     public override void RemoveDestroyed(ReadOnlySpan<Entity> destroyed)
     {
         _physics.Triggers.RemoveDestroyed(destroyed);
+        if (_ofVolume.Count == 0)
+        {
+            return;
+        }
+
+        for (int i = 0; i < destroyed.Length; i++)
+        {
+            _ofVolume.Remove(destroyed[i]);
+        }
     }
 
     // None when the property is left out; false when it names no declared tag.

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Text.Json;
+using Straylight.Framework.Entities;
 using Straylight.Framework.Scenes;
 
 namespace Straylight.Framework.Gameplay.Physics;
@@ -68,6 +69,31 @@ internal sealed class PhysicsScenes
 
         _shared.Add(key, shape);
         return true;
+    }
+
+    /// <summary>The shape of a volume: a box of its size, or a ball as wide as its size across X.</summary>
+    public ShapeHandle GetVolumeShape(in VolumeShape volume)
+    {
+        Vector4 key;
+        if (volume.Type == VolumeShapeType.Ball)
+        {
+            key = new Vector4(volume.Size.X / 2, 0, 0, (float)ShapeKindType.Sphere);
+        }
+        else
+        {
+            Vector3 half = volume.Size / 2;
+            key = new Vector4(half.X, half.Y, half.Z, (float)ShapeKindType.Box);
+        }
+
+        ShapeHandle shape;
+        if (_shared.TryGetValue(key, out shape))
+        {
+            return shape;
+        }
+
+        shape = Make(key);
+        _shared.Add(key, shape);
+        return shape;
     }
 
     public void WriteShape(Utf8JsonWriter writer, ShapeHandle shape)
