@@ -11,7 +11,7 @@ The level above the Framework extensions (`Docs/Extensions.md`): ready set-ups f
 | Interface | `Straylight.Kits.Interface` | `InterfaceKit`, `InterfaceSystem`, `InterfaceTexts`, `Model`; `Menus` (`MenuShell`, `KeyHint`, `AnswerTexts`), `Title` (`FlowContent`, `TitleAction`, `FlowLabels`), `Hud` (`HudShell`, `HudPartType`); the views, theme, fonts and pictures under `Views` | yes |
 | Dialogue | `Straylight.Kits.Dialogue` | `DialogueKit`, `Conversations`, `DialogueSystem`, `SpeakerDefinition`, `DialogueKind`, `Participant`, `LineNode`, `ChoiceNode`, `ChoiceOption`, `ChoiceView`, `TalkEffect`, `InConversationCondition`, `DialogueEvent`, `DialogueEventType` | yes |
 | Map | `Straylight.Kits.Map` | `MapKit`, `Maps`, `MapSystem`, `MapSection`, `MapDefinition`, `MapLayer`, `MarkerDefinition`, `MapMarker`, `MapMarkerView`, `CompassMark`, `MapEvent`, `MapEventType`, `MapEffect`, `MapRuleType`, `DiscoveredCondition`; the data `map` and `marker`; the scene kinds `mapMarker` and `mapNavigator`; the condition `discovered`; the effects `discoverMarker`, `trackMarker` and `clearWaypoint` | yes |
-| Story | `Straylight.Kits.Story` | `StoryKit`, `Quests`, `StorySystem`, `QuestDefinition`, `QuestObjective`, `QuestStateType`, `QuestIsCondition`, `QuestEffect`, `QuestRuleType`, `QuestEvent`, `QuestEventType` | yes |
+| Story | `Straylight.Kits.Story` | `StoryKit`, `Quests`, `StorySystem`, `StoryEventsSystem`, `QuestDefinition`, `QuestObjective`, `QuestStateType`, `QuestIsCondition`, `QuestEffect`, `QuestRuleType`, `QuestEvent`, `QuestEventType` | yes |
 
 ## Rules
 
@@ -70,7 +70,7 @@ Ported from the old engine's quests.
 
 - **Quests** are data with their own extension: a `.slquest` file gives `startWhen` (empty: only an effect starts it), `objectives` (each an `id`, `text`, `doneWhen`, `shownWhen`, `optional`), `failWhen`, `onStarted`, `onCompleted`, `onFailed`; `Needed` is worked out as it loads.
 - **State in facts**: a quest's id holds its `QuestStateType`, an objective's id is true once done, `Story.Tracked` names the tracked quest; saves keep them with the facts.
-- **`Quests`**: `GetState`, `IsDone`, `IsShown`, `Start`, `Complete`, `Fail`, `CompleteObjective`, `Track`, `Tracked` (a started quest is tracked when none is; an ended one passes it to one still going on), `Player` (whom conditions are checked for). `StorySystem` evaluates them at the start and as facts change, again while their effects change facts (8 passes at most).
+- **`Quests`**: `GetState`, `IsDone`, `IsShown`, `Start`, `Complete`, `Fail`, `CompleteObjective`, `Track`, `Tracked` (a started quest is tracked when none is; an ended one passes it to one still going on), `Player` (whom conditions are checked for). `StorySystem` evaluates them at the start and as facts change, again while their effects change facts (8 passes at most); `StoryEventsSystem` clears the quest events first in the frame, so a reader later in the frame sees every change of it.
 - **Rules**: the condition `questIs` (`quest`, `state`); the effects `startQuest`, `completeQuest`, `failQuest`, `trackQuest` (`quest`) and `completeObjective` (`objective`).
 - Not ported: a quest's own flow graph, knowledge entries (facts cover them).
 

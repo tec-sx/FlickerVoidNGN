@@ -1,3 +1,5 @@
+using Straylight.Framework;
+
 namespace Straylight.Kits.Story.Tests;
 
 public sealed class StoryKitTests
@@ -85,5 +87,40 @@ public sealed class StoryKitTests
 
         builder.Quests.Tracked.Should().BeSameAs(builder.Quest("Quest.Inn"));
         builder.Quests.Events.AsSpan().Length.Should().BeGreaterThan(0);
+    }
+
+    [Fact]
+    public void AQuestStartedEarlierInTheLogicIsToldToTheRestOfTheFrame()
+    {
+        using StoryKitTestsBuilder builder = new StoryKitTestsBuilder();
+        builder.Build();
+        builder.Settle();
+        StartInn start = new StartInn(builder.Quests, builder.Quest("Quest.Inn"));
+        builder.Game.Frame.Add(FramePhaseType.Logic, start, 0);
+
+        builder.Frame();
+
+        builder.Quests.Events.Count.Should().Be(2, "the kit clears its events at the start of the frame, not after the logic told them");
+        builder.Quests.Events.AsSpan()[0].Type.Should().Be(QuestEventType.Started);
+        builder.Quests.Events.AsSpan()[1].Type.Should().Be(QuestEventType.Tracked, "a quest started is tracked when none is");
+    }
+
+    /// <summary>Starts the inn's quest in the logic before the kit's turn, as an interaction's effect would.</summary>
+    private sealed class StartInn : GameSystem
+    {
+        private readonly Quests _quests;
+        private readonly QuestDefinition _inn;
+
+        public StartInn(Quests quests, QuestDefinition inn)
+            : base("start inn")
+        {
+            _quests = quests;
+            _inn = inn;
+        }
+
+        public override void Update(in FrameTime time)
+        {
+            _quests.Start(_inn);
+        }
     }
 }

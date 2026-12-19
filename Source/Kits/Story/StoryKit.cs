@@ -15,6 +15,7 @@ public sealed class StoryKit : GameModule
 
     private Quests? _quests;
     private StorySystem? _system;
+    private StoryEventsSystem? _events;
 
     public override string Name
     {
@@ -41,6 +42,8 @@ public sealed class StoryKit : GameModule
         _quests = new Quests(game, events);
         StoryRuleReader reader = new StoryRuleReader(_quests, game.Definitions, game.Tags);
         reader.Register(game.Rules);
+        _events = new StoryEventsSystem(_quests);
+        game.Frame.Add(FramePhaseType.Logic, _events, StoryEventsSystem.Order);
         _system = new StorySystem(_quests, game);
         game.Frame.Add(FramePhaseType.Logic, _system, StorySystem.Order);
     }
@@ -50,6 +53,11 @@ public sealed class StoryKit : GameModule
         if (_system is not null)
         {
             game.Frame.Remove(_system);
+        }
+
+        if (_events is not null)
+        {
+            game.Frame.Remove(_events);
         }
     }
 }

@@ -2,7 +2,7 @@ using Straylight.Framework;
 
 namespace Straylight.Kits.Story;
 
-/// <summary>The story kit's turn, late in the logic: clears last frame's events, and evaluates the quests at the start and as facts change.</summary>
+/// <summary>The story kit's turn, late in the logic: evaluates the quests at the start and as facts change (its events are cleared by <see cref="StoryEventsSystem"/>).</summary>
 public sealed class StorySystem : GameSystem
 {
     public const int Order = 50;
@@ -20,7 +20,6 @@ public sealed class StorySystem : GameSystem
 
     public override void Update(in FrameTime time)
     {
-        _quests.Events.Clear();
         if (_started && _game.Facts.Changes.Length == 0)
         {
             return;
