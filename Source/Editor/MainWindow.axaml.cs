@@ -66,6 +66,27 @@ public sealed partial class MainWindow : Window
         if (e.KeyModifiers == KeyModifiers.None && DataContext is MainWindowViewModel editing)
         {
             HandleMeshKeys(editing.Viewport.MeshTools, e);
+            HandleBuildingKeys(editing.Viewport, e);
+        }
+    }
+
+    /// <summary>While a building is drawn, Escape takes a step back and Enter closes or keeps it, wherever the keyboard is.</summary>
+    private static void HandleBuildingKeys(ViewportViewModel viewport, KeyEventArgs e)
+    {
+        if (e.Handled || viewport.BuildingDraw is null || e.Source is TextBox)
+        {
+            return;
+        }
+
+        if (e.Key == Key.Escape)
+        {
+            viewport.ArchitectTools.CancelDraw();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Enter)
+        {
+            viewport.ArchitectTools.ApplyDraw();
+            e.Handled = true;
         }
     }
 

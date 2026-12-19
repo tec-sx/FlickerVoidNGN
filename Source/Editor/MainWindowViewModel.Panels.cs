@@ -49,6 +49,9 @@ public sealed partial class MainWindowViewModel
     /// <summary>The outliner's creator tab: the character's explorer in the Character Tool.</summary>
     public const int PartsTab = 3;
 
+    /// <summary>The outliner's tab of the building entered: its rooms, walls and openings.</summary>
+    public const int BuildingPartsTab = 4;
+
     private const int UpperRow = 0;
     private const int LowerRow = 2;
 
@@ -300,7 +303,13 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
-        bool wanted = Viewport.MeshTools.HasToolOptions;
+        UpdateToolTab();
+    }
+
+    /// <summary>The Tool tab is in front while a solid or a building is entered or a building is drawn, and goes when they end.</summary>
+    private void UpdateToolTab()
+    {
+        bool wanted = Viewport.MeshTools.HasToolOptions || Viewport.ArchitectTools.HasToolOptions;
         if (wanted == ShowsTool)
         {
             return;

@@ -197,6 +197,25 @@ public sealed class ArchitectExtensionTests
     }
 
     [Fact]
+    public void ASceneUnloadedAndLoadedAgainAtOnceMakesTheBuildingAgain()
+    {
+        using ArchitectExtensionTestsBuilder builder = new ArchitectExtensionTestsBuilder();
+        string plan = ArchitectExtensionTestsBuilder.Room(Doorway);
+        builder.WithBuilding(plan, string.Empty).Build();
+        Scene first = builder.Game.Scenes.Main!;
+
+        builder.Game.Scenes.Unload(first);
+        Scene? again;
+        string problem;
+        bool loaded = builder.Game.Scenes.TryLoad("Start.slscene", out again, out problem);
+        builder.Run();
+
+        loaded.Should().BeTrue(problem);
+        builder.Buildings.Count.Should().Be(1);
+        builder.Game.Entities.IsAlive(builder.FindPart("wall.5")).Should().BeTrue();
+    }
+
+    [Fact]
     public void ThePlainPacksDoorCutsItsOpeningAndHangsItsLeafOnAHinge()
     {
         using ArchitectExtensionTestsBuilder builder = new ArchitectExtensionTestsBuilder();

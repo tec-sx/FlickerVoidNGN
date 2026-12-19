@@ -34,6 +34,11 @@ public sealed partial class ViewportViewModel
             return;
         }
 
+        if (Mesh is null && DoubleClickArchitect(pixel, width, height))
+        {
+            return;
+        }
+
         DoubleClickMesh(pixel, width, height, additive);
     }
 

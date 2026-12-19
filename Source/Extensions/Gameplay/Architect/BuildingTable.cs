@@ -35,6 +35,7 @@ public sealed class BuildingTable
     private readonly RoomFinder _rooms = new RoomFinder();
     private readonly List<OpeningShape> _cut = new List<OpeningShape>();
     private readonly List<Entity> _kept = new List<Entity>();
+    private readonly List<Entity> _dead = new List<Entity>();
     private OpeningShape[] _cutArray = new OpeningShape[8];
     private EntityId _buildingId;
 
@@ -105,6 +106,7 @@ public sealed class BuildingTable
             throw new InvalidOperationException("The entity is a building already.");
         }
 
+        DestroyDead();
         Building record = TakeReleased(building);
         record.Plan = plan;
         record.Fittings.Clear();
@@ -215,6 +217,38 @@ public sealed class BuildingTable
         }
     }
 
+    // Destroys now the parts of buildings destroyed this frame, freeing their ids, as a scene unloaded and loaded again at once
+    // makes the same buildings again before the frame's end.
+    private void DestroyDead()
+    {
+        _dead.Clear();
+        foreach (KeyValuePair<Entity, Building> pair in _buildings)
+        {
+            if (!_game.Entities.IsAlive(pair.Key))
+            {
+                _dead.Add(pair.Key);
+            }
+        }
+
+        for (int i = 0; i < _dead.Count; i++)
+        {
+            Entity dead = _dead[i];
+            Building record = _buildings[dead];
+            _buildings.Remove(dead);
+            DestroyParts(record);
+        }
+
+        for (int i = _released.Count - 1; i >= 0; i--)
+        {
+            Building released = _released[i];
+            if (!_game.Entities.IsAlive(released.Entity))
+            {
+                DestroyParts(released);
+                _released.RemoveAt(i);
+            }
+        }
+    }
+
     private Building TakeReleased(Entity building)
     {
         for (int i = 0; i < _released.Count; i++)
@@ -239,6 +273,7 @@ public sealed class BuildingTable
             Entity part = record.Parts[i];
             _owners.Remove(part);
             _game.Entities.Destroy(part);
+            _game.Names.Remove(part);
         }
 
         record.Parts.Clear();

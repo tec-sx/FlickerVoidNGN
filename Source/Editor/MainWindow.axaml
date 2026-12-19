@@ -476,7 +476,14 @@
                   <TextBlock Text="Tool" />
                 </StackPanel>
               </TabItem.Header>
-              <viewports:ToolOptionsView DataContext="{Binding Viewport.MeshTools}" />
+              <Panel>
+                <Panel IsVisible="{Binding !Viewport.ArchitectTools.HasToolOptions}">
+                  <viewports:ToolOptionsView DataContext="{Binding Viewport.MeshTools}" />
+                </Panel>
+                <Panel IsVisible="{Binding Viewport.ArchitectTools.HasToolOptions}">
+                  <viewports:ArchitectToolsView DataContext="{Binding Viewport.ArchitectTools}" />
+                </Panel>
+              </Panel>
             </TabItem>
           </TabControl>
         </Panel>
@@ -544,6 +551,15 @@
                   <characters:CharacterExplorerView DataContext="{Binding Character, FallbackValue={x:Null}}" />
                 </Panel>
               </Panel>
+            </TabItem>
+            <TabItem IsVisible="{Binding Viewport.IsArchitect}">
+              <TabItem.Header>
+                <StackPanel Classes="tabHeader">
+                  <PathIcon Data="{x:Static shell:LucideIcons.Layers}" />
+                  <TextBlock Text="Parts" />
+                </StackPanel>
+              </TabItem.Header>
+              <viewports:ArchitectPartsView DataContext="{Binding Viewport.ArchitectTools}" />
             </TabItem>
           </TabControl>
           <Button Classes="icon" Command="{Binding SwapPanelsCommand}" Focusable="False" HorizontalAlignment="Right" VerticalAlignment="Top"

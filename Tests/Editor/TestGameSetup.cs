@@ -3,12 +3,13 @@ using System.Numerics;
 
 using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Services.Resources;
+using Straylight.Extensions.Gameplay.Architect;
 using Straylight.Framework;
 using Straylight.Framework.Presentation.Graphics;
 
 namespace Straylight.Editor.Tests;
 
-/// <summary>A game for the editor's tests: no modules, the Engine's built content and a box model made in memory.</summary>
+/// <summary>A game for the editor's tests: the Architect as its one module, the Engine's built content and a box model made in memory.</summary>
 public sealed class TestGameSetup : GameSetup
 {
     public const string BoxModel = "Models/Box.glb";
@@ -25,7 +26,7 @@ public sealed class TestGameSetup : GameSetup
         options.Engine.Workers = 0;
         options.Engine.Resources.Sources = new IFileSource[] { _files, made };
         options.TagsFile = "Tags.sltags";
-        options.Modules = Array.Empty<GameModule>();
+        options.Modules = new GameModule[] { new ArchitectExtension() };
     }
 
     public override void Dispose()

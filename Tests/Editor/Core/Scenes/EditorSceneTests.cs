@@ -353,6 +353,11 @@ public sealed class EditorSceneTests : IDisposable
 
         for (int index = 0; index < entries.Count; index++)
         {
+            if (entries[index].Draws is not null)
+            {
+                continue;
+            }
+
             names.Add(entries[index].Name);
             JsonObject made = entries[index].Preset.Create(scene.Entities, Vector3.Zero);
             scene.AddEntity(made);
@@ -364,6 +369,11 @@ public sealed class EditorSceneTests : IDisposable
         scene.View.Problem.Should().BeEmpty();
         for (int index = 0; index < entries.Count; index++)
         {
+            if (entries[index].Draws is not null)
+            {
+                continue;
+            }
+
             Entity shape = scene.Find(entries[index].Name)!;
             EntityId id = EntityId.Parse(shape.Id);
             Straylight.Framework.Entities.Entity made = scene.Game.Names.Find(id);

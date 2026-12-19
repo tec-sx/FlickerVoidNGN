@@ -91,6 +91,16 @@ public sealed partial class ViewportViewModel
     /// <summary>Adds the shape of the entry standing where the point is, snapped to the grid across when snap is on, and selects it.</summary>
     public Entity? AddShape(AddEntry entry, Vector3 point)
     {
+        if (entry.Draws is not null)
+        {
+            if (IsOffered(entry))
+            {
+                StartBuilding(point);
+            }
+
+            return null;
+        }
+
         if (Scene.ScenePath is null)
         {
             Warn("Open a scene before adding shapes: double-click one in the content browser.");
@@ -153,6 +163,11 @@ public sealed partial class ViewportViewModel
         for (int index = 0; index < entries.Count; index++)
         {
             AddEntry entry = entries[index];
+            if (!IsOffered(entry))
+            {
+                continue;
+            }
+
             AddShapeChoice choice = new AddShapeChoice(this, entry, point, atPivot);
             Action run = choice.Run;
             choices.Add(new MenuChoice(entry.Name, run, entry.Heading, entry.Icon, entry.Gesture));
@@ -170,7 +185,7 @@ public sealed partial class ViewportViewModel
         }
 
         AddEntry? entry = Tools.FindByKey(key, ctrl);
-        if (entry is null)
+        if (entry is null || !IsOffered(entry))
         {
             return false;
         }

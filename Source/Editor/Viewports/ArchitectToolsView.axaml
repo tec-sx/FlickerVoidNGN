@@ -1,0 +1,177 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:viewports="using:Straylight.Editor.Viewports"
+             xmlns:inspector="using:Straylight.Editor.Inspector"
+             xmlns:controls="using:Straylight.Editor.Controls"
+             xmlns:shell="using:Straylight.Editor"
+             x:Class="Straylight.Editor.Viewports.ArchitectToolsView"
+             x:DataType="viewports:ArchitectToolsViewModel">
+  <!-- The Architect's Tool tab: the Building tool's settings while a shape is drawn; inside a building the picked part's numbers,
+       the storey's, and the settings of the tool in hand. -->
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Classes="entityHeader">
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+        <Border Classes="iconTile"><PathIcon Data="{x:Static shell:LucideIcons.Building}" /></Border>
+        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+          <TextBlock Text="{Binding PartTitle}" Classes="title" TextTrimming="CharacterEllipsis" />
+          <TextBlock Text="{Binding PartDetail}" Classes="faint small" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+      </Grid>
+    </Border>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel>
+        <!-- Drawing a building: how, how thick, what it snaps to. -->
+        <StackPanel IsVisible="{Binding IsDrawing}">
+          <controls:PanelCard Header="Shape" Icon="{x:Static shell:LucideIcons.Building}">
+            <StackPanel>
+              <controls:PanelRow Label="Draw">
+                <UniformGrid Rows="1">
+                  <ToggleButton Classes="segment" Content="Corners" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" IsChecked="{Binding IsCorners}" />
+                  <ToggleButton Classes="segment" Content="Rectangle" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,3" IsChecked="{Binding IsRectangle}" />
+                </UniformGrid>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Wall" ToolTip.Tip="The walls' thickness, in metres">
+                <inspector:DragNumberBox Value="{Binding DrawWall}" Minimum="0.05" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Floor" ToolTip.Tip="The floor's thickness, in metres">
+                <inspector:DragNumberBox Value="{Binding DrawFloor}" Minimum="0" />
+              </controls:PanelRow>
+            </StackPanel>
+          </controls:PanelCard>
+          <controls:PanelCard Header="Snaps to" Icon="{x:Static shell:LucideIcons.Snap}">
+            <StackPanel>
+              <controls:PanelRow Label="Right angles">
+                <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding SnapsRightAngles}" />
+              </controls:PanelRow>
+            </StackPanel>
+          </controls:PanelCard>
+        </StackPanel>
+        <!-- Inside a building: the picked part. -->
+        <StackPanel IsVisible="{Binding IsInside}">
+          <controls:PanelCard Header="Wall" Icon="{x:Static shell:LucideIcons.Wall}" IsVisible="{Binding ShowsWall}">
+            <StackPanel>
+              <controls:PanelRow Label="Length">
+                <TextBlock Text="{Binding WallLength}" VerticalAlignment="Center" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Thickness" ToolTip.Tip="In metres">
+                <inspector:DragNumberBox Value="{Binding WallThickness}" Minimum="0.02" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="To the ceiling">
+                <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding IsWallToCeiling}" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Height" IsVisible="{Binding !IsWallToCeiling}" ToolTip.Tip="In metres; the green handle drags it">
+                <inspector:DragNumberBox Value="{Binding WallHeight}" Minimum="0.2" />
+              </controls:PanelRow>
+            </StackPanel>
+          </controls:PanelCard>
+          <controls:PanelCard Header="Opening" Icon="{x:Static shell:LucideIcons.Window}" IsVisible="{Binding ShowsOpening}">
+            <StackPanel>
+              <controls:PanelRow Label="Width" ToolTip.Tip="In metres">
+                <inspector:DragNumberBox Value="{Binding OpeningWidth}" Minimum="0.1" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Height" ToolTip.Tip="In metres">
+                <inspector:DragNumberBox Value="{Binding OpeningHeight}" Minimum="0.1" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Along" ToolTip.Tip="Its middle from the wall's start, in metres">
+                <inspector:DragNumberBox Value="{Binding OpeningAlong}" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Anchor">
+                <ComboBox SelectedIndex="{Binding AnchorIndex}" HorizontalAlignment="Stretch">
+                  <ComboBoxItem>Bottom</ComboBoxItem>
+                  <ComboBoxItem>Top</ComboBoxItem>
+                  <ComboBoxItem>Free</ComboBoxItem>
+                </ComboBox>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Lift" IsVisible="{Binding IsFree}" ToolTip.Tip="From the floor, in metres">
+                <inspector:DragNumberBox Value="{Binding OpeningLift}" Minimum="0" />
+              </controls:PanelRow>
+            </StackPanel>
+          </controls:PanelCard>
+          <controls:PanelCard Header="Corners" Icon="{x:Static shell:LucideIcons.Arc}" IsVisible="{Binding ShowsOpening}">
+            <StackPanel>
+              <controls:PanelRow Label="Profile">
+                <ComboBox SelectedIndex="{Binding ProfileIndex}" HorizontalAlignment="Stretch">
+                  <ComboBoxItem>Round</ComboBoxItem>
+                  <ComboBoxItem>Pointed</ComboBoxItem>
+                  <ComboBoxItem>Straight</ComboBoxItem>
+                  <ComboBoxItem>Scooped</ComboBoxItem>
+                </ComboBox>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Top" ToolTip.Tip="Top left and top right: 0 square, 1 the most that fits">
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="3">
+                  <inspector:DragNumberBox Grid.Column="0" Value="{Binding TopLeft}" Minimum="0" Maximum="1" />
+                  <inspector:DragNumberBox Grid.Column="1" Value="{Binding TopRight}" Minimum="0" Maximum="1" />
+                </Grid>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Bottom" ToolTip.Tip="Bottom left and bottom right">
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="3">
+                  <inspector:DragNumberBox Grid.Column="0" Value="{Binding BottomLeft}" Minimum="0" Maximum="1" />
+                  <inspector:DragNumberBox Grid.Column="1" Value="{Binding BottomRight}" Minimum="0" Maximum="1" />
+                </Grid>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Link the top">
+                <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding LinksTop}" />
+              </controls:PanelRow>
+            </StackPanel>
+          </controls:PanelCard>
+          <controls:PanelCard Header="Room" Icon="{x:Static shell:LucideIcons.Room}" IsVisible="{Binding ShowsRoom}">
+            <StackPanel>
+              <controls:PanelRow Label="Name">
+                <TextBox Text="{Binding RoomName}" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Light" ToolTip.Tip="The room's own ambient light, 0 to 1">
+                <inspector:DragNumberBox Value="{Binding RoomAmbient}" Minimum="0" Maximum="1" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Outside muted" ToolTip.Tip="How much of the outside light the room keeps out, 0 to 1">
+                <inspector:DragNumberBox Value="{Binding RoomOutsideMuted}" Minimum="0" Maximum="1" />
+              </controls:PanelRow>
+            </StackPanel>
+          </controls:PanelCard>
+          <!-- The tool in hand. -->
+          <controls:PanelCard Header="New opening" Icon="{x:Static shell:LucideIcons.Window}" Note="O" IsVisible="{Binding ShowsNewOpening}">
+            <StackPanel>
+              <controls:PanelRow Label="Width">
+                <inspector:DragNumberBox Value="{Binding NewWidth}" Minimum="0.1" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Height">
+                <inspector:DragNumberBox Value="{Binding NewHeight}" Minimum="0.1" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Anchor">
+                <ComboBox SelectedIndex="{Binding NewAnchorIndex}" HorizontalAlignment="Stretch">
+                  <ComboBoxItem>Bottom</ComboBoxItem>
+                  <ComboBoxItem>Top</ComboBoxItem>
+                  <ComboBoxItem>Free</ComboBoxItem>
+                </ComboBox>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Lift" IsVisible="{Binding IsNewFree}">
+                <inspector:DragNumberBox Value="{Binding NewLift}" Minimum="0" />
+              </controls:PanelRow>
+            </StackPanel>
+          </controls:PanelCard>
+          <controls:PanelCard Header="Doors and windows" Icon="{x:Static shell:LucideIcons.Door}" Note="D" IsVisible="{Binding ShowsFittings}">
+            <StackPanel>
+              <ListBox ItemsSource="{Binding FittingNames}" SelectedIndex="{Binding FittingIndex}" MaxHeight="220" />
+              <TextBlock Classes="hint small" Text="No fittings in the content." IsVisible="{Binding HasNoFittings}" />
+            </StackPanel>
+          </controls:PanelCard>
+          <controls:PanelCard Header="Storey" Icon="{x:Static shell:LucideIcons.Layers}">
+            <StackPanel>
+              <controls:PanelRow Label="Height" ToolTip.Tip="Floor to ceiling, in metres">
+                <inspector:DragNumberBox Value="{Binding StoreyHeight}" Minimum="0.2" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Wall" ToolTip.Tip="The walls' thickness where a wall has none of its own, in metres">
+                <inspector:DragNumberBox Value="{Binding PlanWallThickness}" Minimum="0.02" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Floor" ToolTip.Tip="The floor's thickness, in metres">
+                <inspector:DragNumberBox Value="{Binding PlanFloor}" Minimum="0" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Ceiling">
+                <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding HasCeiling}" />
+              </controls:PanelRow>
+            </StackPanel>
+          </controls:PanelCard>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

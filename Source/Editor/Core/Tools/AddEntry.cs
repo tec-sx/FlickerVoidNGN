@@ -71,4 +71,10 @@ public sealed class AddEntry
     {
         get { return _onRail; }
     }
+
+    /// <summary>
+    /// The kind a tool draws instead of adding its preset at once, such as the Architect's building, shown only when the game has the
+    /// kind; null for an entry that adds its preset.
+    /// </summary>
+    public string? Draws { get; set; }
 }

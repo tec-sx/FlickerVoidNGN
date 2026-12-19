@@ -97,13 +97,46 @@ public sealed class ViewportViewModelGreyboxTests : IDisposable
         List<MenuChoice> choices = viewport.GetGreyboxChoices(new Vector3(4, 0, 0));
         choices[2].Run();
 
-        choices.Count.Should().Be(4);
+        choices.Count.Should().Be(5);
         choices[0].Name.Should().Be("Box");
         choices[0].Gesture.Should().Be("B");
         choices[0].Group.Should().Be("Add");
         choices[3].Name.Should().Be("Plane");
+        choices[4].Name.Should().Be("Building");
         Entity wedge = viewport.Scene.Find("Wedge")!;
         Entity.ReadPosition(wedge.Entry).Should().Be(new Vector3(4, 0, 0));
+    }
+
+    [Fact]
+    public void GreyboxsBuildingIsDrawnThenEnteredAndLeft()
+    {
+        ViewportViewModel viewport = _builder.Build();
+        viewport.IsGreybox = true;
+        List<MenuChoice> choices = viewport.GetGreyboxChoices(Vector3.Zero);
+        viewport.Camera.LookAt(new Vector3(2, 0, 2), 0.4f, -0.9f, 14);
+
+        choices[4].Run();
+        ClickGround(viewport, 0, 0);
+        ClickGround(viewport, 4, 0);
+        ClickGround(viewport, 4, 4);
+        viewport.ArchitectTools.ApplyDraw();
+        viewport.ArchitectTools.ApplyDraw();
+
+        viewport.IsArchitect.Should().BeTrue();
+        viewport.EnteredName.Should().Be("Building 1");
+        viewport.ArchitectTools.Parts.Should().NotBeEmpty();
+        viewport.LeaveEntered();
+        viewport.IsArchitect.Should().BeFalse();
+        viewport.Scene.Find("Building 1").Should().NotBeNull();
+    }
+
+    private static void ClickGround(ViewportViewModel viewport, float x, float z)
+    {
+        Vector3 point = new Vector3(x, 0, z);
+        System.Numerics.Vector2 pixel = viewport.Camera.Project(point, 640, 480);
+        viewport.PointerMoved(pixel, 640, 480);
+        viewport.PointerPressed(pixel, 640, 480);
+        viewport.PointerReleased();
     }
 
     [Fact]

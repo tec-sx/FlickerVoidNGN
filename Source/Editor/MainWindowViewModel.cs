@@ -468,11 +468,30 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             NotifyCreator();
             WatchHistory();
+            UpdateToolTab();
+        }
+
+        if (e.PropertyName == nameof(ViewportViewModel.IsArchitect))
+        {
+            ShowBuildingParts();
         }
 
         if (e.PropertyName == nameof(ViewportViewModel.IsGreybox))
         {
             OnPropertyChanged(nameof(AddChoices));
+        }
+    }
+
+    /// <summary>The outliner shows the building's parts while one is entered, and the scene again after.</summary>
+    private void ShowBuildingParts()
+    {
+        if (Viewport.IsArchitect)
+        {
+            OutlinerTab = BuildingPartsTab;
+        }
+        else if (OutlinerTab == BuildingPartsTab)
+        {
+            OutlinerTab = SceneTab;
         }
     }
 

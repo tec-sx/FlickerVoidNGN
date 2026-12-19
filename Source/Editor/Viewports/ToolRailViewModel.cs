@@ -50,6 +50,12 @@ public sealed partial class ToolRailViewModel : ObservableObject
 
     private IReadOnlyList<ToolGroup> Build()
     {
+        Core.Architect.ArchitectMode? architect = _viewport.Architect;
+        if (architect is not null)
+        {
+            return BuildArchitect(architect);
+        }
+
         GizmoMode mode = _viewport.GizmoMode;
         List<ToolGroup> groups =
         [
@@ -106,6 +112,30 @@ public sealed partial class ToolRailViewModel : ObservableObject
         return item;
     }
 
+    /// <summary>The tools inside a building, in place of the gizmo's: picking and changing the plan, then adding to it.</summary>
+    private IReadOnlyList<ToolGroup> BuildArchitect(Core.Architect.ArchitectMode architect)
+    {
+        List<ToolGroup> groups = new List<ToolGroup>();
+        List<ToolItem> changing = new List<ToolItem>();
+        changing.Add(CreateArchitectItem(architect, "Select", Core.Architect.ArchitectTools.Select, nameof(LucideIcons.Select), Core.Architect.ArchitectToolType.Select));
+        changing.Add(CreateArchitectItem(architect, "Push wall", Core.Architect.ArchitectTools.PushWall, nameof(LucideIcons.PushWall), Core.Architect.ArchitectToolType.PushWall));
+        changing.Add(CreateArchitectItem(architect, "Move corner", Core.Architect.ArchitectTools.MoveCorner, nameof(LucideIcons.MoveCorner), Core.Architect.ArchitectToolType.MoveCorner));
+        groups.Add(new ToolGroup(changing, false));
+        List<ToolItem> adding = new List<ToolItem>();
+        adding.Add(CreateArchitectItem(architect, "Wall", Core.Architect.ArchitectTools.Wall, nameof(LucideIcons.Wall), Core.Architect.ArchitectToolType.Wall));
+        adding.Add(CreateArchitectItem(architect, "Opening", Core.Architect.ArchitectTools.Opening, nameof(LucideIcons.Window), Core.Architect.ArchitectToolType.Opening));
+        adding.Add(CreateArchitectItem(architect, "Door or window", Core.Architect.ArchitectTools.Fitting, nameof(LucideIcons.Door), Core.Architect.ArchitectToolType.Fitting));
+        groups.Add(new ToolGroup(adding, true));
+        return groups;
+    }
+
+    private ToolItem CreateArchitectItem(Core.Architect.ArchitectMode architect, string name, string binding, string icon, Core.Architect.ArchitectToolType tool)
+    {
+        ArchitectRailTool chosen = new ArchitectRailTool(_viewport, tool);
+        Action run = chosen.Run;
+        return new ToolItem(name, GetGesture(binding), icon, run, architect.Tool == tool);
+    }
+
     /// <summary>The shapes the tools put on the rail, each added at the camera's pivot.</summary>
     private void AddGreyboxGroup(List<ToolGroup> groups)
     {
@@ -114,7 +144,7 @@ public sealed partial class ToolRailViewModel : ObservableObject
         for (int index = 0; index < entries.Count; index++)
         {
             AddEntry entry = entries[index];
-            if (!entry.OnRail)
+            if (!entry.OnRail || !_viewport.IsOffered(entry))
             {
                 continue;
             }
@@ -122,7 +152,8 @@ public sealed partial class ToolRailViewModel : ObservableObject
             RailShape shape = new RailShape(_viewport, entry);
             Action run = shape.Run;
             string icon = entry.Icon ?? nameof(LucideIcons.Cube);
-            items.Add(new ToolItem(entry.Name, entry.Gesture, icon, run, false));
+            bool drawing = entry.Draws is not null && _viewport.IsDrawingBuilding;
+            items.Add(new ToolItem(entry.Name, entry.Gesture, icon, run, drawing));
         }
 
         if (items.Count > 0)
@@ -146,6 +177,24 @@ public sealed partial class ToolRailViewModel : ObservableObject
         if (mesh)
         {
             Refresh();
+        }
+    }
+
+    /// <summary>One of the Architect's tools on the rail: a click puts it in hand.</summary>
+    private sealed class ArchitectRailTool
+    {
+        private readonly ViewportViewModel _viewport;
+        private readonly Core.Architect.ArchitectToolType _tool;
+
+        public ArchitectRailTool(ViewportViewModel viewport, Core.Architect.ArchitectToolType tool)
+        {
+            _viewport = viewport;
+            _tool = tool;
+        }
+
+        public void Run()
+        {
+            _viewport.ArchitectTools.Choose(_tool);
         }
     }
 

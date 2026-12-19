@@ -56,6 +56,7 @@ public sealed partial class ViewportViewModel : ObservableObject
         SceneMode = new SceneMode(scene, Camera, Gizmo, CameraGizmo, ArmHandle, Icons);
         Mode = SceneMode;
         CreateMeshTools();
+        CreateArchitectTools();
         ToolRail = new ToolRailViewModel(this);
         Selection.Changed += HandleSelectionChanged;
         scene.Opened += HandleSceneOpened;
@@ -417,7 +418,7 @@ public sealed partial class ViewportViewModel : ObservableObject
             return;
         }
 
-        if (PressMeshKey(key, ctrl))
+        if (PressArchitectKey(key, ctrl) || PressMeshKey(key, ctrl))
         {
             return;
         }

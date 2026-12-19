@@ -1,0 +1,762 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Numerics;
+
+using Straylight.Extensions.Gameplay.Architect.Making;
+using Straylight.Extensions.Gameplay.Architect.Plans;
+
+namespace Straylight.Editor.Core.Architect;
+
+/// <summary>
+/// The Architect's edits of a storey's plan, ported from the old building creator: pushing a wall along its normal, moving a corner,
+/// splitting a wall, drawing walls (which join the corners and walls they meet and cross), taking walls, corners and openings out,
+/// adding openings, and keeping a room for every space the walls close. Openings stay at their distance along their wall.
+/// </summary>
+public static class PlanEdits
+{
+    /// <summary>How near a point must come to a corner or a wall to join it, in metres.</summary>
+    public const float Join = 0.15f;
+
+    /// <summary>How far an opening's side keeps from the end of its wall, past the wall meeting it there, in metres.</summary>
+    public const float EndClearance = 0.05f;
+
+    private const float Tiny = 1e-4f;
+
+    /// <summary>An id no corner, wall or opening of the storey has.</summary>
+    public static int NextId(PlanStorey storey)
+    {
+        int highest = 0;
+        for (int i = 0; i < storey.Corners.Count; i++)
+        {
+            highest = Math.Max(highest, storey.Corners[i].Id);
+        }
+
+        for (int i = 0; i < storey.Walls.Count; i++)
+        {
+            highest = Math.Max(highest, storey.Walls[i].Id);
+        }
+
+        for (int i = 0; i < storey.Openings.Count; i++)
+        {
+            highest = Math.Max(highest, storey.Openings[i].Id);
+        }
+
+        return highest + 1;
+    }
+
+    /// <summary>
+    /// A new storey of outside walls round the points, walked counter-clockwise across X and Z as the building kind's start is, a room
+    /// in the middle; null for fewer than three points or a shape with no area.
+    /// </summary>
+    public static PlanStorey? MakeOutline(ReadOnlySpan<Vector2> points, float height, string room)
+    {
+        if (points.Length < 3)
+        {
+            return null;
+        }
+
+        float area = PlanGeometry.SignedArea(points);
+        if (MathF.Abs(area) < Tiny)
+        {
+            return null;
+        }
+
+        PlanStorey storey = new PlanStorey();
+        storey.Height = height;
+        int count = points.Length;
+        for (int i = 0; i < count; i++)
+        {
+            int at = i;
+            if (area < 0)
+            {
+                at = count - 1 - i;
+            }
+
+            storey.Corners.Add(new PlanCorner(i + 1, points[at].X, points[at].Y));
+        }
+
+        for (int i = 0; i < count; i++)
+        {
+            int from = i + 1;
+            int to = ((i + 1) % count) + 1;
+            storey.Walls.Add(new PlanWall(count + i + 1, from, to, true));
+        }
+
+        Vector2 inside = GetInsidePoint(points);
+        storey.Rooms.Add(new PlanRoom(room, inside.X, inside.Y));
+        return storey;
+    }
+
+    /// <summary>The corner within <paramref name="radius"/> of the point, the nearest; null when there is none.</summary>
+    public static PlanCorner? FindCorner(PlanStorey storey, Vector2 point, float radius)
+    {
+        PlanCorner? best = null;
+        float nearest = radius;
+        for (int i = 0; i < storey.Corners.Count; i++)
+        {
+            PlanCorner corner = storey.Corners[i];
+            Vector2 at = PlanGeometry.PointOf(corner);
+            float distance = Vector2.Distance(at, point);
+            if (distance <= nearest)
+            {
+                nearest = distance;
+                best = corner;
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>The wall whose centre line passes within <paramref name="radius"/> of the point, with the distance along it; null for none.</summary>
+    public static PlanWall? FindWall(PlanStorey storey, Vector2 point, float radius, out float along)
+    {
+        along = 0;
+        PlanWall? best = null;
+        float nearest = radius;
+        for (int i = 0; i < storey.Walls.Count; i++)
+        {
+            PlanWall wall = storey.Walls[i];
+            Vector2 start;
+            Vector2 end;
+            if (!PlanGeometry.TryGetLine(storey, wall, out start, out end))
+            {
+                continue;
+            }
+
+            float distance;
+            float at = Project(start, end, point, out distance);
+            if (distance <= nearest)
+            {
+                nearest = distance;
+                best = wall;
+                along = at;
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>How far along the line from start to end the point lies, clamped to it, and how far from it.</summary>
+    public static float Project(Vector2 start, Vector2 end, Vector2 point, out float distance)
+    {
+        Vector2 line = end - start;
+        float length = line.Length();
+        if (length < Tiny)
+        {
+            distance = Vector2.Distance(start, point);
+            return 0;
+        }
+
+        Vector2 way = line / length;
+        Vector2 toPoint = point - start;
+        float along = Math.Clamp(Vector2.Dot(toPoint, way), 0, length);
+        Vector2 nearest = start + (way * along);
+        distance = Vector2.Distance(nearest, point);
+        return along;
+    }
+
+    public static float GetLength(PlanStorey storey, PlanWall wall)
+    {
+        Vector2 start;
+        Vector2 end;
+        if (!PlanGeometry.TryGetLine(storey, wall, out start, out end))
+        {
+            return 0;
+        }
+
+        return Vector2.Distance(start, end);
+    }
+
+    /// <summary>The way out of the wall's right side (outside, for an outside wall walked round counter-clockwise).</summary>
+    public static Vector2 GetNormal(PlanStorey storey, PlanWall wall)
+    {
+        Vector2 start;
+        Vector2 end;
+        if (!PlanGeometry.TryGetLine(storey, wall, out start, out end) || Vector2.DistanceSquared(start, end) < Tiny)
+        {
+            return Vector2.UnitY;
+        }
+
+        Vector2 chord = Vector2.Normalize(end - start);
+        Vector2 left = PlanGeometry.Left(chord);
+        return -left;
+    }
+
+    /// <summary>
+    /// Pushes the wall along its normal by the distance, both its corners with it, so the walls meeting it stretch; the openings on
+    /// those walls keep their distance from the pushed wall and move with it.
+    /// </summary>
+    public static void PushWall(PlanStorey storey, int wallId, float distance, float clearance)
+    {
+        PlanWall? wall = storey.FindWall(wallId);
+        if (wall is null || MathF.Abs(distance) < Tiny)
+        {
+            return;
+        }
+
+        List<PlanOpening> held = new List<PlanOpening>();
+        List<bool> fromEnds = new List<bool>();
+        List<float> kept = new List<float>();
+        for (int i = 0; i < storey.Openings.Count; i++)
+        {
+            PlanOpening opening = storey.Openings[i];
+            PlanWall? other = storey.FindWall(opening.Wall);
+            if (other is null || other == wall)
+            {
+                continue;
+            }
+
+            bool atFrom = other.From == wall.From || other.From == wall.To;
+            bool atTo = other.To == wall.From || other.To == wall.To;
+            if (atFrom == atTo)
+            {
+                continue;
+            }
+
+            float before = opening.Along;
+            if (!atFrom)
+            {
+                float length = GetLength(storey, other);
+                before = length - opening.Along;
+            }
+
+            held.Add(opening);
+            fromEnds.Add(atFrom);
+            kept.Add(before);
+        }
+
+        Vector2 normal = GetNormal(storey, wall);
+        Vector2 offset = normal * distance;
+        MoveBy(storey, wall.From, offset);
+        MoveBy(storey, wall.To, offset);
+        for (int i = 0; i < held.Count; i++)
+        {
+            PlanOpening opening = held[i];
+            opening.Along = kept[i];
+            if (!fromEnds[i])
+            {
+                PlanWall other = storey.FindWall(opening.Wall)!;
+                float length = GetLength(storey, other);
+                opening.Along = length - kept[i];
+            }
+        }
+
+        KeepOpenings(storey, clearance);
+    }
+
+    /// <summary>Moves the corner to the point; the walls meeting it follow.</summary>
+    public static void MoveCorner(PlanStorey storey, int cornerId, Vector2 point, float clearance)
+    {
+        PlanCorner? corner = storey.FindCorner(cornerId);
+        if (corner is null)
+        {
+            return;
+        }
+
+        corner.X = point.X;
+        corner.Z = point.Y;
+        KeepOpenings(storey, clearance);
+    }
+
+    /// <summary>
+    /// Splits the wall at the distance along it with a new corner: two walls of its kind, and each opening on the half it stands on.
+    /// The new corner's id; -1 when the point is at an end.
+    /// </summary>
+    public static int SplitWall(PlanStorey storey, int wallId, float along)
+    {
+        PlanWall? wall = storey.FindWall(wallId);
+        Vector2 start;
+        Vector2 end;
+        if (wall is null || !PlanGeometry.TryGetLine(storey, wall, out start, out end))
+        {
+            return -1;
+        }
+
+        float length = Vector2.Distance(start, end);
+        if (along <= Join || along >= length - Join)
+        {
+            return -1;
+        }
+
+        Vector2 way = (end - start) / length;
+        Vector2 point = start + (way * along);
+        PlanCorner corner = new PlanCorner(NextId(storey), point.X, point.Y);
+        storey.Corners.Add(corner);
+        PlanWall second = new PlanWall(NextId(storey), corner.Id, wall.To, wall.Outside);
+        second.Thickness = wall.Thickness;
+        second.Height = wall.Height;
+        wall.To = corner.Id;
+        storey.Walls.Add(second);
+        for (int i = 0; i < storey.Openings.Count; i++)
+        {
+            PlanOpening opening = storey.Openings[i];
+            if (opening.Wall == wall.Id && opening.Along > along)
+            {
+                opening.Wall = second.Id;
+                opening.Along -= along;
+            }
+        }
+
+        return corner.Id;
+    }
+
+    /// <summary>
+    /// Draws a wall from one point to another: each end joins a corner or a wall near it (a wall is split there), and the new wall is
+    /// split where it crosses other walls, so rooms close. The ids of the walls drawn, start first.
+    /// </summary>
+    public static List<int> AddWall(PlanStorey storey, Vector2 from, Vector2 to, bool outside)
+    {
+        List<int> walls = new List<int>();
+        if (Vector2.Distance(from, to) < Join)
+        {
+            return walls;
+        }
+
+        int start = JoinPoint(storey, from);
+        int end = JoinPoint(storey, to);
+        if (start == end)
+        {
+            return walls;
+        }
+
+        Vector2 a = PlanGeometry.PointOf(storey.FindCorner(start)!);
+        Vector2 b = PlanGeometry.PointOf(storey.FindCorner(end)!);
+        List<float> crossingsAt = new List<float>();
+        List<int> crossingCorners = new List<int>();
+        PlanWall[] others = storey.Walls.ToArray();
+        for (int i = 0; i < others.Length; i++)
+        {
+            PlanWall other = others[i];
+            if (other.From == start || other.To == start || other.From == end || other.To == end)
+            {
+                continue;
+            }
+
+            Vector2 c = PlanGeometry.PointOf(storey.FindCorner(other.From)!);
+            Vector2 d = PlanGeometry.PointOf(storey.FindCorner(other.To)!);
+            Vector2 hit;
+            float t;
+            if (!Cross(a, b, c, d, out hit, out t))
+            {
+                continue;
+            }
+
+            float along = Vector2.Distance(c, hit);
+            int corner = SplitWall(storey, other.Id, along);
+            if (corner < 0)
+            {
+                continue;
+            }
+
+            int at = 0;
+            while (at < crossingsAt.Count && crossingsAt[at] < t)
+            {
+                at++;
+            }
+
+            crossingsAt.Insert(at, t);
+            crossingCorners.Insert(at, corner);
+        }
+
+        List<int> chain = new List<int>();
+        chain.Add(start);
+        chain.AddRange(crossingCorners);
+        chain.Add(end);
+        for (int i = 1; i < chain.Count; i++)
+        {
+            if (chain[i - 1] == chain[i] || HasWall(storey, chain[i - 1], chain[i]))
+            {
+                continue;
+            }
+
+            PlanWall wall = new PlanWall(NextId(storey), chain[i - 1], chain[i], outside);
+            storey.Walls.Add(wall);
+            walls.Add(wall.Id);
+        }
+
+        SyncRooms(storey);
+        return walls;
+    }
+
+    /// <summary>Takes the wall out with its openings; corners left with no wall go too. The fittings of the openings taken out are added to <paramref name="freed"/>.</summary>
+    public static void RemoveWall(PlanStorey storey, int wallId, List<PlanOpening> freed)
+    {
+        PlanWall? wall = storey.FindWall(wallId);
+        if (wall is null)
+        {
+            return;
+        }
+
+        storey.Walls.Remove(wall);
+        RemoveOpeningsOf(storey, wallId, freed);
+        RemoveLoneCorners(storey, -1);
+        SyncRooms(storey);
+    }
+
+    /// <summary>
+    /// Takes the corner out: where two walls meet there they become one wall from end to end, keeping the first's openings; otherwise
+    /// every wall meeting it goes.
+    /// </summary>
+    public static void RemoveCorner(PlanStorey storey, int cornerId, List<PlanOpening> freed, float clearance)
+    {
+        List<PlanWall> walls = GetWallsAt(storey, cornerId);
+        if (walls.Count == 2)
+        {
+            PlanWall first = walls[0];
+            PlanWall second = walls[1];
+            int far = second.To;
+            if (second.To == cornerId)
+            {
+                far = second.From;
+            }
+
+            if (first.From == cornerId)
+            {
+                first.From = far;
+            }
+            else
+            {
+                first.To = far;
+            }
+
+            storey.Walls.Remove(second);
+            RemoveOpeningsOf(storey, second.Id, freed);
+            if (first.From == first.To)
+            {
+                storey.Walls.Remove(first);
+                RemoveOpeningsOf(storey, first.Id, freed);
+            }
+        }
+        else
+        {
+            for (int i = 0; i < walls.Count; i++)
+            {
+                storey.Walls.Remove(walls[i]);
+                RemoveOpeningsOf(storey, walls[i].Id, freed);
+            }
+        }
+
+        RemoveLoneCorners(storey, cornerId);
+        KeepOpenings(storey, clearance);
+        SyncRooms(storey);
+    }
+
+    /// <summary>The walls that start or end at the corner.</summary>
+    public static List<PlanWall> GetWallsAt(PlanStorey storey, int cornerId)
+    {
+        List<PlanWall> found = new List<PlanWall>();
+        for (int i = 0; i < storey.Walls.Count; i++)
+        {
+            PlanWall wall = storey.Walls[i];
+            if (wall.From == cornerId || wall.To == cornerId)
+            {
+                found.Add(wall);
+            }
+        }
+
+        return found;
+    }
+
+    /// <summary>Adds an opening through the wall, centred at the distance along it and held clear of the wall's ends; its id.</summary>
+    public static int AddOpening(PlanStorey storey, int wallId, float along, float width, float height, OpeningAnchorType anchor, float lift, float clearance)
+    {
+        PlanOpening opening = new PlanOpening(NextId(storey), wallId, along);
+        opening.Width = width;
+        opening.Height = height;
+        opening.Anchor = anchor;
+        opening.Lift = lift;
+        storey.Openings.Add(opening);
+        KeepOpenings(storey, clearance);
+        return opening.Id;
+    }
+
+    /// <summary>Holds every opening on its wall: clear of its ends, and in the middle when the wall is too short for it.</summary>
+    public static void KeepOpenings(PlanStorey storey, float clearance)
+    {
+        for (int i = 0; i < storey.Openings.Count; i++)
+        {
+            PlanOpening opening = storey.Openings[i];
+            PlanWall? wall = storey.FindWall(opening.Wall);
+            if (wall is null)
+            {
+                continue;
+            }
+
+            float length = GetLength(storey, wall);
+            float half = (opening.Width / 2) + clearance;
+            if (length <= 2 * half)
+            {
+                opening.Along = length / 2;
+                continue;
+            }
+
+            opening.Along = Math.Clamp(opening.Along, half, length - half);
+        }
+    }
+
+    /// <summary>
+    /// Keeps a room for every space the walls close: a space without one gets a new room named in order, a room whose space is gone is
+    /// dropped, and a room's point moves inside its space when it fell out.
+    /// </summary>
+    public static void SyncRooms(PlanStorey storey)
+    {
+        List<Vector2[]> faces = new List<Vector2[]>();
+        RoomFinder finder = new RoomFinder();
+        finder.FindFaces(storey, faces);
+        List<PlanRoom> rooms = new List<PlanRoom>();
+        bool[] taken = new bool[storey.Rooms.Count];
+        for (int f = 0; f < faces.Count; f++)
+        {
+            Vector2[] face = faces[f];
+            PlanRoom? found = null;
+            for (int r = 0; r < storey.Rooms.Count; r++)
+            {
+                PlanRoom room = storey.Rooms[r];
+                Vector2 point = new Vector2(room.X, room.Z);
+                if (!taken[r] && PlanGeometry.Contains(face, point) && IsSmallestAround(faces, f, point))
+                {
+                    taken[r] = true;
+                    found = room;
+                    break;
+                }
+            }
+
+            if (found is null)
+            {
+                // A room that lost its space to a split takes the first part of it.
+                for (int r = 0; r < storey.Rooms.Count && found is null; r++)
+                {
+                    PlanRoom room = storey.Rooms[r];
+                    Vector2 point = new Vector2(room.X, room.Z);
+                    if (!taken[r] && PlanGeometry.Contains(face, point))
+                    {
+                        taken[r] = true;
+                        found = room;
+                    }
+                }
+            }
+
+            Vector2 inside = GetInsidePoint(face);
+            if (found is null)
+            {
+                string name = NextRoomName(storey, rooms);
+                found = new PlanRoom(name, inside.X, inside.Y);
+            }
+            else
+            {
+                Vector2 point = new Vector2(found.X, found.Z);
+                if (!PlanGeometry.Contains(face, point) || !IsSmallestAround(faces, f, point))
+                {
+                    found.X = inside.X;
+                    found.Z = inside.Y;
+                }
+            }
+
+            rooms.Add(found);
+        }
+
+        storey.Rooms.Clear();
+        storey.Rooms.AddRange(rooms);
+    }
+
+    /// <summary>The floor area of the room's space, in square metres; 0 when no walls close it.</summary>
+    public static float GetRoomArea(PlanStorey storey, PlanRoom room)
+    {
+        List<Vector2[]> faces = new List<Vector2[]>();
+        RoomFinder finder = new RoomFinder();
+        finder.FindFaces(storey, faces);
+        Vector2 point = new Vector2(room.X, room.Z);
+        float best = 0;
+        for (int f = 0; f < faces.Count; f++)
+        {
+            if (!PlanGeometry.Contains(faces[f], point))
+            {
+                continue;
+            }
+
+            float area = PlanGeometry.SignedArea(faces[f]);
+            if (best == 0 || area < best)
+            {
+                best = area;
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>A point well inside the polygon: its centre when that is inside, else a point just inside its first side.</summary>
+    public static Vector2 GetInsidePoint(ReadOnlySpan<Vector2> polygon)
+    {
+        Vector2 centre = Vector2.Zero;
+        for (int i = 0; i < polygon.Length; i++)
+        {
+            centre += polygon[i];
+        }
+
+        centre /= polygon.Length;
+        if (PlanGeometry.Contains(polygon, centre))
+        {
+            return centre;
+        }
+
+        Vector2 first = polygon[0];
+        Vector2 second = polygon[1];
+        Vector2 middle = (first + second) / 2;
+        Vector2 side = Vector2.Normalize(second - first);
+        float area = PlanGeometry.SignedArea(polygon);
+        Vector2 inward = PlanGeometry.Left(side);
+        if (area < 0)
+        {
+            inward = -inward;
+        }
+
+        return middle + (inward * 0.3f);
+    }
+
+    private static bool IsSmallestAround(List<Vector2[]> faces, int face, Vector2 point)
+    {
+        float area = PlanGeometry.SignedArea(faces[face]);
+        for (int i = 0; i < faces.Count; i++)
+        {
+            if (i == face || !PlanGeometry.Contains(faces[i], point))
+            {
+                continue;
+            }
+
+            float other = PlanGeometry.SignedArea(faces[i]);
+            if (other < area)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static string NextRoomName(PlanStorey storey, List<PlanRoom> rooms)
+    {
+        for (int number = 1; ; number++)
+        {
+            string name = "Room " + number.ToString(CultureInfo.InvariantCulture);
+            if (!HasRoom(rooms, name) && !HasRoom(storey.Rooms, name))
+            {
+                return name;
+            }
+        }
+    }
+
+    private static bool HasRoom(List<PlanRoom> rooms, string name)
+    {
+        for (int i = 0; i < rooms.Count; i++)
+        {
+            if (string.Equals(rooms[i].Name, name, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static void MoveBy(PlanStorey storey, int cornerId, Vector2 offset)
+    {
+        PlanCorner? corner = storey.FindCorner(cornerId);
+        if (corner is null)
+        {
+            return;
+        }
+
+        corner.X += offset.X;
+        corner.Z += offset.Y;
+    }
+
+    private static void RemoveOpeningsOf(PlanStorey storey, int wallId, List<PlanOpening> freed)
+    {
+        for (int i = storey.Openings.Count - 1; i >= 0; i--)
+        {
+            if (storey.Openings[i].Wall == wallId)
+            {
+                freed.Add(storey.Openings[i]);
+                storey.Openings.RemoveAt(i);
+            }
+        }
+    }
+
+    private static void RemoveLoneCorners(PlanStorey storey, int also)
+    {
+        for (int i = storey.Corners.Count - 1; i >= 0; i--)
+        {
+            int id = storey.Corners[i].Id;
+            if (id == also || GetWallsAt(storey, id).Count == 0)
+            {
+                storey.Corners.RemoveAt(i);
+            }
+        }
+    }
+
+    // A corner at the point: one near it, a split of a wall near it, or a new one.
+    private static int JoinPoint(PlanStorey storey, Vector2 point)
+    {
+        PlanCorner? corner = FindCorner(storey, point, Join);
+        if (corner is not null)
+        {
+            return corner.Id;
+        }
+
+        float along;
+        PlanWall? wall = FindWall(storey, point, Join, out along);
+        if (wall is not null)
+        {
+            int split = SplitWall(storey, wall.Id, along);
+            if (split >= 0)
+            {
+                return split;
+            }
+        }
+
+        PlanCorner added = new PlanCorner(NextId(storey), point.X, point.Y);
+        storey.Corners.Add(added);
+        return added.Id;
+    }
+
+    private static bool HasWall(PlanStorey storey, int first, int second)
+    {
+        for (int i = 0; i < storey.Walls.Count; i++)
+        {
+            PlanWall wall = storey.Walls[i];
+            if ((wall.From == first && wall.To == second) || (wall.From == second && wall.To == first))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // Where segment a-b crosses segment c-d inside both (not at their ends), with how far along a-b.
+    private static bool Cross(Vector2 a, Vector2 b, Vector2 c, Vector2 d, out Vector2 point, out float t)
+    {
+        point = Vector2.Zero;
+        t = 0;
+        Vector2 r = b - a;
+        Vector2 s = d - c;
+        float denominator = PlanGeometry.Cross(r, s);
+        if (MathF.Abs(denominator) < Tiny)
+        {
+            return false;
+        }
+
+        Vector2 toC = c - a;
+        t = PlanGeometry.Cross(toC, s) / denominator;
+        float u = PlanGeometry.Cross(toC, r) / denominator;
+        float margin = 0.01f;
+        if (t <= margin || t >= 1 - margin || u <= margin || u >= 1 - margin)
+        {
+            return false;
+        }
+
+        point = a + (r * t);
+        return true;
+    }
+}

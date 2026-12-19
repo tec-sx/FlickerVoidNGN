@@ -79,6 +79,38 @@ public sealed class RoomFinder
         return found;
     }
 
+    /// <summary>Adds every loop of walls that closes a space, its points walked round it counter-clockwise, as tools list rooms.</summary>
+    public void FindFaces(PlanStorey storey, List<Vector2[]> faces)
+    {
+        BuildGraph(storey);
+        _walked.Clear();
+        for (int from = 0; from < _out.Count; from++)
+        {
+            List<int> leaving = _out[from];
+            for (int e = 0; e < leaving.Count; e++)
+            {
+                int to = leaving[e];
+                if (_walked.Contains(Key(from, to)))
+                {
+                    continue;
+                }
+
+                WalkFace(from, to);
+                if (_face.Count < 3)
+                {
+                    continue;
+                }
+
+                Vector2[] face = _face.ToArray();
+                float area = PlanGeometry.SignedArea(face);
+                if (area > 0)
+                {
+                    faces.Add(face);
+                }
+            }
+        }
+    }
+
     private void BuildGraph(PlanStorey storey)
     {
         _cornerIds.Clear();

@@ -30,6 +30,7 @@ public sealed class EditorTools
         tools.AddSettings(new GraphicsSettings());
         tools.AddSettings(new KeyBindingSettings());
         GreyboxTools.Register(tools);
+        Architect.ArchitectTools.Register(tools);
         return tools;
     }
 

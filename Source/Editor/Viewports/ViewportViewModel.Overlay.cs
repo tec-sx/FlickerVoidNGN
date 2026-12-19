@@ -32,7 +32,7 @@ public sealed partial class ViewportViewModel
             return;
         }
 
-        if (DrawMesh(overlay, viewportHeight))
+        if (DrawMesh(overlay, viewportHeight) || DrawArchitect(overlay, viewportHeight))
         {
             return;
         }

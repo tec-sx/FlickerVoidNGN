@@ -433,6 +433,14 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
             return;
         }
 
+        if (viewModel.IsArchitect || viewModel.IsDrawingBuilding)
+        {
+            List<MenuChoice> building = viewModel.ArchitectTools.GetMenu();
+            AddUndoChoices(building, viewModel.Scene.History);
+            EditorMenus.ShowOptions(this, building, MenuGrouping.Separators);
+            return;
+        }
+
         if (viewModel.IsMeshEntered)
         {
             List<MenuChoice> tools = [.. viewModel.MeshTools.GetMenu()];
@@ -753,6 +761,7 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         view.DrawnMood = viewModel.GetDrawnMood();
         double frameScaling = GetScaling();
         viewModel.UpdateCharacter(size.Width, size.Height, frameScaling);
+        viewModel.UpdateArchitect(size.Width, size.Height, frameScaling);
         viewModel.MeshTools.Place(frameScaling);
         ShowToolCursor(viewModel.MeshTools.ShowsToolCursor);
         viewModel.BuildOverlay(view.Overlay, size.Height);

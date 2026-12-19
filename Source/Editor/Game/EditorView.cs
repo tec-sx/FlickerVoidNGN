@@ -783,10 +783,10 @@ public sealed class EditorView : IDisposable
         RayHit hit;
         if (Game.Physics.Raycast(in ray, EditorCamera.FarPlane, LayerMask.All, out hit))
         {
-            EntityId bodyId = Game.Names.GetId(hit.Entity);
-            if (!bodyId.IsNone)
+            string placedId = FindPlacedAncestor(hit.Entity, entities);
+            if (placedId.Length > 0)
             {
-                hitId = bodyId.ToString();
+                hitId = placedId;
                 hitDistance = hit.Distance;
             }
         }
@@ -855,9 +855,8 @@ public sealed class EditorView : IDisposable
         float hitDistance = EditorCamera.FarPlane;
         for (int index = 0; index < count && hitId.Length == 0; index++)
         {
-            EntityId bodyId = Game.Names.GetId(hits[index].Entity);
-            string id = bodyId.ToString();
-            if (!bodyId.IsNone && Contains(shapes, id))
+            string id = FindPlacedAncestor(hits[index].Entity, shapes);
+            if (id.Length > 0)
             {
                 hitId = id;
                 hitDistance = hits[index].Distance;
@@ -882,6 +881,31 @@ public sealed class EditorView : IDisposable
         }
 
         return hitId;
+    }
+
+    /// <summary>
+    /// The id of the first of the entities that is the hit entity or holds it, climbing its parents: a building's wall is made in
+    /// code under the building, which is what the scene places. Empty for none.
+    /// </summary>
+    private string FindPlacedAncestor(Entity hit, IReadOnlyList<SceneEntity> entities)
+    {
+        Entity current = hit;
+        while (!current.IsNone)
+        {
+            EntityId id = Game.Names.GetId(current);
+            if (!id.IsNone)
+            {
+                string text = id.ToString();
+                if (Contains(entities, text))
+                {
+                    return text;
+                }
+            }
+
+            current = Game.Transforms.GetParent(current);
+        }
+
+        return string.Empty;
     }
 
     private static bool Contains(IReadOnlyList<SceneEntity> entities, string id)
@@ -1121,7 +1145,7 @@ public sealed class EditorView : IDisposable
             }
 
             EntityId id = Game.Names.GetId(entity);
-            bool kept = _keptInColour is null || string.Equals(id.ToString(), _keptInColour, StringComparison.Ordinal);
+            bool kept = _keptInColour is null || IsUnderKept(entity);
             MeshFlags flags = looks.GetFlags(entity);
             MeshFlags wanted = flags | MeshFlags.Greyed;
             if (kept)
@@ -1146,6 +1170,24 @@ public sealed class EditorView : IDisposable
         }
 
         _shownAgain = null;
+    }
+
+    /// <summary>Whether the entity is the one kept in colour or under it, as a building's fittings are.</summary>
+    private bool IsUnderKept(Entity entity)
+    {
+        Entity current = entity;
+        while (!current.IsNone)
+        {
+            EntityId id = Game.Names.GetId(current);
+            if (!id.IsNone && string.Equals(id.ToString(), _keptInColour, StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            current = Game.Transforms.GetParent(current);
+        }
+
+        return false;
     }
 
     private void LayFile(string path, string text)

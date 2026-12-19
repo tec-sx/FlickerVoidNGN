@@ -1,0 +1,18 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:viewports="using:Straylight.Editor.Viewports"
+             x:Class="Straylight.Editor.Viewports.ArchitectPartsView"
+             x:DataType="viewports:ArchitectToolsViewModel">
+  <!-- The outliner inside a building: the building, its rooms, walls and openings; a click picks the part. -->
+  <ListBox ItemsSource="{Binding Parts}" SelectedIndex="{Binding PartIndex}">
+    <ListBox.ItemTemplate>
+      <DataTemplate x:DataType="viewports:ArchitectPart">
+        <StackPanel Orientation="Horizontal" Spacing="6" Margin="{Binding Margin}">
+          <PathIcon Classes="small" Data="{Binding Icon}" />
+          <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding Kind}" Classes="faint small" VerticalAlignment="Center" />
+        </StackPanel>
+      </DataTemplate>
+    </ListBox.ItemTemplate>
+  </ListBox>
+</UserControl>

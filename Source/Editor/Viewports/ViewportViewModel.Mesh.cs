@@ -81,7 +81,7 @@ public sealed partial class ViewportViewModel
             return false;
         }
 
-        LeaveMeshCore();
+        LeaveEntered();
         string problem;
         MeshMode? mesh = MeshMode.Enter(Scene, Camera, entity, out problem);
         if (mesh is null)
@@ -305,6 +305,8 @@ public sealed partial class ViewportViewModel
         OnPropertyChanged(nameof(IsMeshEntered));
         OnPropertyChanged(nameof(MeshSceneName));
         OnPropertyChanged(nameof(MeshEntityName));
+        OnPropertyChanged(nameof(IsEntered));
+        OnPropertyChanged(nameof(EnteredName));
         MeshTools.Refresh();
         ToolRail.Refresh();
     }

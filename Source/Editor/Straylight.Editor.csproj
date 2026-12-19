@@ -23,6 +23,7 @@
     <ProjectReference Include="../Framework/Game/Straylight.Framework.Game.csproj" />
     <!-- The content build's manifest and status files, which the asset browser reads. -->
     <ProjectReference Include="../Tools/Builder/FlickerVoid.Tools.Builder.csproj" />
+    <ProjectReference Include="../Extensions/Gameplay/Architect/Straylight.Extensions.Gameplay.Architect.csproj" />
     <ProjectReference Include="../Extensions/Gameplay/Character/Straylight.Extensions.Gameplay.Character.csproj" />
     <ProjectReference Include="../Extensions/Presentation/Music/Straylight.Extensions.Presentation.Music.csproj" />
   </ItemGroup>
