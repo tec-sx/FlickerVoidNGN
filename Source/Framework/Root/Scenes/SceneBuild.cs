@@ -109,6 +109,16 @@ internal sealed class SceneBuild
         return root;
     }
 
+    /// <summary>An entity already made, as the only place, with one row to be read again; it stays under its parent.</summary>
+    public void AddMade(Entity entity, EntityId id, string? name, Entity parent, string kind, JsonElement row)
+    {
+        _rows.Clear();
+        _rows.Add(new KeyValuePair<string, JsonElement>(kind, row));
+        int place = AddEntity(id, EntityId.None, parent, name, SceneOriginType.Authored, 0, null);
+        _rows.Clear();
+        Entities[place] = entity;
+    }
+
     /// <summary>Finds every parent and puts parents before their children; false, with the problem, when two entities share an id.</summary>
     public bool Finish(EntityNames names, out string? problem)
     {

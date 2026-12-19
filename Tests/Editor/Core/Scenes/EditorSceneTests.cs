@@ -321,6 +321,59 @@ public sealed class EditorSceneTests : IDisposable
         scene.Game.Clock.Hour.Should().Be(9);
     }
 
+    [Fact]
+    public void AnEditOfASolidShowsAtOnceWithoutLoadingTheSceneAgain()
+    {
+        string block = "{ \"id\": \"0000000000000005\", \"name\": \"Block\", \"transform\": {}, \"solid\": { \"box\": [1, 1, 1] } }";
+        EditorScene scene = _builder.Open(Yard, Bell + ", " + block);
+        scene.ShowChanges();
+        EntityId id = EntityId.Parse("0000000000000005");
+        Straylight.Framework.Entities.Entity before = scene.Game.Names.Find(id);
+        Entity entity = scene.Find("Block")!;
+        JsonNode wide = JsonNode.Parse("{ \"box\": [4, 1, 1] }")!;
+
+        scene.SetComponent(entity, "solid", wide);
+        scene.ShowChanges();
+
+        scene.Game.Names.Find(id).Should().Be(before, "the scene was not loaded again");
+        scene.Game.Solids.GetDescription(before).Box.X.Should().Be(4);
+        scene.IsUnsaved.Should().BeTrue();
+        scene.History.Undo();
+        scene.ShowChanges();
+        Straylight.Framework.Entities.Entity after = scene.Game.Names.Find(id);
+        scene.Game.Solids.GetDescription(after).Box.X.Should().Be(1);
+    }
+
+    [Fact]
+    public void GreyboxsShapesAreEachASolidTheGameReads()
+    {
+        EditorScene scene = _builder.Open(Yard, Bell);
+        IReadOnlyList<Straylight.Editor.Core.Tools.AddEntry> entries = scene.Tools.Entries;
+        List<string> names = new List<string>();
+
+        for (int index = 0; index < entries.Count; index++)
+        {
+            names.Add(entries[index].Name);
+            JsonObject made = entries[index].Preset.Create(scene.Entities, Vector3.Zero);
+            scene.AddEntity(made);
+        }
+
+        scene.ShowChanges();
+
+        names.Should().Equal("Box", "Cylinder", "Wedge", "Plane");
+        scene.View.Problem.Should().BeEmpty();
+        for (int index = 0; index < entries.Count; index++)
+        {
+            Entity shape = scene.Find(entries[index].Name)!;
+            EntityId id = EntityId.Parse(shape.Id);
+            Straylight.Framework.Entities.Entity made = scene.Game.Names.Find(id);
+            scene.Game.Solids.Has(made).Should().BeTrue(entries[index].Name + " is a solid");
+            scene.Tools.IsShape(shape).Should().BeTrue();
+        }
+
+        scene.Tools.IsShape(scene.Find("Bell")!).Should().BeFalse();
+    }
+
     private void OpenBroken()
     {
         _builder.Scene.Open("Scenes/Broken.slscene");

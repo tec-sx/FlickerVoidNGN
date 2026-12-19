@@ -32,6 +32,7 @@ public sealed partial class ViewportViewModel
     public void EnterCreator(CharacterStage creator, string file)
     {
         LeaveCreator();
+        IsGreybox = false;
         SceneMode.PointerReleased();
         Selection.Select(null);
         Mode = creator;

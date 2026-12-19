@@ -8,6 +8,7 @@ using System.Text.Json.Nodes;
 
 using Straylight.Editor.Core.Projects;
 using Straylight.Editor.Core.Selection;
+using Straylight.Editor.Core.Tools;
 using Straylight.Editor.Core.Undo;
 using Straylight.Editor.Game;
 using Straylight.Editor.Persistence.Projects;
@@ -57,6 +58,9 @@ public sealed class EditorScene : IDisposable
     }
 
     public EditorProject Project { get; }
+
+    /// <summary>The editor's tools: what Greybox adds and picks, and the kinds whose edits show at once.</summary>
+    public EditorTools Tools { get; } = EditorTools.CreateDefault();
 
     /// <summary>The project's content folder, where scene files are read and saved.</summary>
     public string ContentFolder
@@ -972,14 +976,21 @@ public sealed class EditorScene : IDisposable
             entity.Entry[kind] = value.DeepClone();
         }
 
-        bool live = string.Equals(kind, TransformName, StringComparison.Ordinal) && value is not null;
-        RecordEntry("Edit " + entity.Name, entity, before, false);
-        if (live)
+        bool moved = string.Equals(kind, TransformName, StringComparison.Ordinal) && value is not null;
+        bool live = Tools.IsLive(kind) && value is not null;
+        bool shown = false;
+        if (moved)
         {
-            _document!.MarkChanged();
+            // A move shows at once, and the scene is loaded again once it is recorded, so bodies follow.
             _view.ShowLive(entity);
         }
-        else
+        else if (live && !_reload)
+        {
+            shown = _view.ShowLiveRow(entity, kind);
+        }
+
+        RecordEntry("Edit " + entity.Name, entity, before, false, shown);
+        if (!shown && !moved)
         {
             _reload = true;
         }
@@ -1052,7 +1063,6 @@ public sealed class EditorScene : IDisposable
         JsonObject before = (JsonObject)entity.Entry.DeepClone();
         SceneTransforms.Write(entity.Entry, in local);
         RecordEntry("Move " + entity.Name, entity, before, false);
-        _document!.MarkChanged();
         _view.ShowLive(entity);
     }
 
@@ -1137,8 +1147,13 @@ public sealed class EditorScene : IDisposable
 
     private void RecordEntry(string verb, Entity entity, JsonObject before, bool entities)
     {
+        RecordEntry(verb, entity, before, entities, false);
+    }
+
+    private void RecordEntry(string verb, Entity entity, JsonObject before, bool entities, bool shown)
+    {
         JsonObject after = (JsonObject)entity.Entry.DeepClone();
-        EntryStep step = new EntryStep(verb, this, entity, before, after);
+        EntryStep step = new EntryStep(verb, this, entity, before, after, shown);
         History.Record(step);
         _document?.MarkChanged();
         if (entities)
@@ -1150,8 +1165,14 @@ public sealed class EditorScene : IDisposable
         MarkEdited();
     }
 
+    // A step recorded after the game showed it at once (a drag, a live row) needs no reload; every other change does.
     private void HandleHistoryChanged()
     {
+        if (History.RecordedShown)
+        {
+            return;
+        }
+
         _reload = true;
     }
 

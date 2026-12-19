@@ -43,6 +43,9 @@ public sealed class EditorView : IDisposable
     /// <summary>How near, in pixels, a click must fall to an entity's place to choose an entity with no body.</summary>
     public const float PickRadius = 24;
 
+    /// <summary>How many bodies along a ray Greybox looks through for a shape.</summary>
+    private const int ShapeHits = 16;
+
     public readonly Straylight.Framework.Game Game;
 
     /// <summary>The game's settings file, a content path, or null when the game names none.</summary>
@@ -74,6 +77,7 @@ public sealed class EditorView : IDisposable
     private int _previewPitch;
     private bool _previewDrawn;
     private LightingMood? _drawnMood;
+    private bool _greybox;
     private string? _moodPath;
     private string? _playMood;
 
@@ -166,6 +170,22 @@ public sealed class EditorView : IDisposable
     {
         get { return _drawnMood; }
         set { _drawnMood = value; }
+    }
+
+    /// <summary>Whether the edit picture is drawn as Greybox draws it: flat, each face one tone by the way it faces, with no sky.</summary>
+    public bool IsGreybox
+    {
+        get { return _greybox; }
+        set
+        {
+            if (_greybox == value)
+            {
+                return;
+            }
+
+            _greybox = value;
+            HandleSettingsChanged();
+        }
     }
 
     /// <summary>The renderer of the editor's own picture.</summary>
@@ -812,6 +832,66 @@ public sealed class EditorView : IDisposable
         return nearest;
     }
 
+    /// <summary>
+    /// The id of the nearest of the shapes under a pixel of the picture, as Greybox picks: a body the ray hits, or the mesh box of a
+    /// shape without a body; anything else is seen through. Empty for none.
+    /// </summary>
+    public string PickShape(EditorCamera camera, Vector2 pixel, IReadOnlyList<SceneEntity> shapes)
+    {
+        if (_scene is null || shapes.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        Ray ray = camera.GetRay(pixel, _width, _height);
+        Span<RayHit> hits = stackalloc RayHit[ShapeHits];
+        int count = Game.Physics.RaycastAll(in ray, EditorCamera.FarPlane, LayerMask.All, hits);
+        string hitId = string.Empty;
+        float hitDistance = EditorCamera.FarPlane;
+        for (int index = 0; index < count && hitId.Length == 0; index++)
+        {
+            EntityId bodyId = Game.Names.GetId(hits[index].Entity);
+            string id = bodyId.ToString();
+            if (!bodyId.IsNone && Contains(shapes, id))
+            {
+                hitId = id;
+                hitDistance = hits[index].Distance;
+            }
+        }
+
+        for (int index = 0; index < shapes.Count; index++)
+        {
+            string id = shapes[index].Id;
+            Entity entity = FindPlaced(id);
+            float distance;
+            if (entity.IsNone || Game.Physics.HasBody(entity))
+            {
+                continue;
+            }
+
+            if (TryHitMeshBox(id, in ray, out distance) && distance < hitDistance)
+            {
+                hitDistance = distance;
+                hitId = id;
+            }
+        }
+
+        return hitId;
+    }
+
+    private static bool Contains(IReadOnlyList<SceneEntity> entities, string id)
+    {
+        for (int index = 0; index < entities.Count; index++)
+        {
+            if (string.Equals(entities[index].Id, id, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>How far along the ray it meets the box of the entity's mesh, turned and scaled with the entity; false for no meeting.</summary>
     private bool TryHitMeshBox(string id, in Ray ray, out float distance)
     {
@@ -961,6 +1041,29 @@ public sealed class EditorView : IDisposable
         local.Scale = SceneEntity.ReadScale(sceneEntity.Entry);
         Game.Transforms.SetLocal(entity, in local);
         PlaceCameras();
+    }
+
+    /// <summary>
+    /// Shows an edit of one row of the entity at once: its kind reads the row again in the game, without loading the scene (a solid
+    /// dragged in the mesh editor). False when the game can't, and the scene must be loaded again.
+    /// </summary>
+    public bool ShowLiveRow(SceneEntity sceneEntity, string kind)
+    {
+        Entity entity = FindPlaced(sceneEntity.Id);
+        JsonNode? row = sceneEntity.Entry[kind];
+        if (entity.IsNone || _playing || row is null)
+        {
+            return false;
+        }
+
+        string text = row.ToJsonString();
+        JsonElement element;
+        using (JsonDocument document = JsonDocument.Parse(text))
+        {
+            element = document.RootElement.Clone();
+        }
+
+        return Game.Scenes.ReadAgain(entity, kind, element);
     }
 
     private void LayFile(string path, string text)
@@ -1153,6 +1256,12 @@ public sealed class EditorView : IDisposable
 
         renderer.Sky = _switches[(int)ViewSwitchType.Sky];
         renderer.Canvas = _switches[(int)ViewSwitchType.Canvas];
+        renderer.FlatLook = false;
+        if (_greybox && renderer == _view.Renderer)
+        {
+            renderer.Sky = false;
+            renderer.FlatLook = true;
+        }
         if (!_switches[(int)ViewSwitchType.DepthFades])
         {
             renderer.DepthFades = false;

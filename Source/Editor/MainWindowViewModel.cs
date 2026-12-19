@@ -330,11 +330,21 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Viewport.Status = "Discarded the edits of " + count + " asset(s).";
     }
 
-    /// <summary>The kinds of entity the viewport's Add menu (Shift+A) offers, each in its group.</summary>
+    /// <summary>The kinds of entity the viewport's Add menu (Shift+A) offers, each in its group; in Greybox, the tools' shapes.</summary>
     public IReadOnlyList<MenuChoice> AddChoices
     {
         get
         {
+            if (Viewport.IsGreybox)
+            {
+                if (_greyboxChoices is null)
+                {
+                    _greyboxChoices = Viewport.GetGreyboxChoices();
+                }
+
+                return _greyboxChoices;
+            }
+
             if (_addChoices is null)
             {
                 List<MenuChoice> choices = new List<MenuChoice>();
@@ -352,6 +362,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     }
 
     private IReadOnlyList<MenuChoice>? _addChoices;
+    private IReadOnlyList<MenuChoice>? _greyboxChoices;
 
     /// <summary>Adds an entity of the preset at the camera's pivot to the open scene and selects it.</summary>
     public void AddEntity(EntityPreset preset)
@@ -432,6 +443,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             NotifyCreator();
             WatchHistory();
+        }
+
+        if (e.PropertyName == nameof(ViewportViewModel.IsGreybox))
+        {
+            OnPropertyChanged(nameof(AddChoices));
         }
     }
 

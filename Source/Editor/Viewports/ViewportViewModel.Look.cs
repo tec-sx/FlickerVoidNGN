@@ -8,10 +8,10 @@ public sealed partial class ViewportViewModel
 {
     private readonly LightingMood _workshop = GetWorkshopMood();
 
-    /// <summary>The mood the viewport draws in place of the game's: the workshop's while a creation is made; null draws the game's own.</summary>
+    /// <summary>The mood the viewport draws in place of the game's: the workshop's while a creation is made or in Greybox; null draws the game's own.</summary>
     public LightingMood? GetDrawnMood()
     {
-        if (IsCreating)
+        if (IsCreating || _greybox)
         {
             return _workshop;
         }

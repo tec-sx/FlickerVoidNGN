@@ -1,0 +1,139 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+
+using Straylight.Editor.Core.Cameras;
+using Straylight.Editor.Core.Menus;
+using Straylight.Editor.Core.Tools;
+using Straylight.Editor.Viewports;
+
+using Entity = Straylight.Editor.Game.SceneEntity;
+
+namespace Straylight.Editor.Tests.Viewports;
+
+[Collection(GameCollection.Name)]
+public sealed class ViewportViewModelGreyboxTests : IDisposable
+{
+    private const int Size = 64;
+
+    private const string Block = "{ \"id\": \"0000000000000003\", \"name\": \"Block\", \"transform\": { \"position\": [0, -0.5, 0] }, \"solid\": { \"box\": [1, 1, 1] } }";
+
+    private const string Crate = "{ \"id\": \"0000000000000004\", \"name\": \"Crate\", \"transform\": {}, \"meshLook\": { \"mesh\": \"" + TestGameSetup.BoxModel + "\" } }";
+
+    private readonly ViewportViewModelGreyboxTestsBuilder _builder = new ViewportViewModelGreyboxTestsBuilder();
+
+    public void Dispose()
+    {
+        _builder.Dispose();
+    }
+
+    [Fact]
+    public void TabSwitchesToGreyboxWithItsLookSnapAndShapesAndBack()
+    {
+        ViewportViewModel viewport = _builder.Build();
+
+        viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None);
+        bool greybox = viewport.IsGreybox;
+        bool snapped = viewport.Gizmo.MoveSnap.IsOn;
+        bool flat = viewport.Scene.View.IsGreybox;
+        bool workshop = viewport.GetDrawnMood() is not null;
+        IReadOnlyList<ToolGroup> rail = viewport.ToolRail.Groups;
+        viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None);
+
+        greybox.Should().BeTrue();
+        snapped.Should().BeTrue();
+        flat.Should().BeTrue();
+        workshop.Should().BeTrue();
+        rail.Count.Should().Be(2);
+        rail[1].Items[0].Name.Should().Be("Box");
+        rail[1].Items[1].Name.Should().Be("Cylinder");
+        viewport.IsGreybox.Should().BeFalse();
+        viewport.IsComposition.Should().BeTrue();
+        viewport.Gizmo.MoveSnap.IsOn.Should().BeFalse("the snap is given back as it was");
+        viewport.Scene.View.IsGreybox.Should().BeFalse();
+        viewport.GetDrawnMood().Should().BeNull();
+        viewport.ToolRail.Groups.Count.Should().Be(1);
+    }
+
+    [Fact]
+    public void AddsAShapeSnappedToTheGridAcrossAndSelectsIt()
+    {
+        ViewportViewModel viewport = _builder.Build();
+        viewport.IsGreybox = true;
+        AddEntry box = viewport.Tools.Entries[0];
+
+        Entity? added = viewport.AddShape(box, new Vector3(1.12f, 0.3f, 2.38f));
+
+        added.Should().NotBeNull();
+        added!.Name.Should().Be("Box");
+        viewport.Selection.Selected.Should().Be(added);
+        Vector3 position = Entity.ReadPosition(added.Entry);
+        position.Should().Be(new Vector3(1, 0.3f, 2.5f));
+        viewport.Scene.HasComponent(added, "solid").Should().BeTrue();
+    }
+
+    [Fact]
+    public void AShapesKeyAddsItOnTheGroundUnderThePivotOnlyInGreybox()
+    {
+        ViewportViewModel viewport = _builder.Build();
+        viewport.Camera.LookAt(new Vector3(2, 3, -1), 0.5f, -0.4f, 10);
+
+        viewport.KeyPressed(ViewportKey.B, ViewportButtons.None);
+        Entity? inComposition = viewport.Scene.Find("Box");
+        viewport.IsGreybox = true;
+        viewport.KeyPressed(ViewportKey.B, ViewportButtons.None);
+
+        inComposition.Should().BeNull();
+        Entity box = viewport.Scene.Find("Box")!;
+        Entity.ReadPosition(box.Entry).Should().Be(new Vector3(2, 0, -1));
+    }
+
+    [Fact]
+    public void GreyboxsAddMenuListsTheToolsShapesUnderTheirHeading()
+    {
+        ViewportViewModel viewport = _builder.Build();
+        viewport.IsGreybox = true;
+
+        List<MenuChoice> choices = viewport.GetGreyboxChoices(new Vector3(4, 0, 0));
+        choices[2].Run();
+
+        choices.Count.Should().Be(4);
+        choices[0].Name.Should().Be("Box");
+        choices[0].Gesture.Should().Be("B");
+        choices[0].Group.Should().Be("Add");
+        choices[3].Name.Should().Be("Plane");
+        Entity wedge = viewport.Scene.Find("Wedge")!;
+        Entity.ReadPosition(wedge.Entry).Should().Be(new Vector3(4, 0, 0));
+    }
+
+    [Fact]
+    public void GreyboxPicksOnlyShapesAndLetsGoOfWhatIsNotOne()
+    {
+        ViewportViewModel viewport = _builder.Build(Crate + ", " + Block);
+        viewport.Camera.LookAt(Vector3.Zero, 0.4f, -0.3f, 20);
+        Vector2 middle = new Vector2(Size / 2f, Size / 2f);
+        viewport.SelectAt(middle, Size, Size);
+        Entity? inComposition = viewport.Selection.Selected;
+
+        viewport.IsGreybox = true;
+        Entity? kept = viewport.Selection.Selected;
+        viewport.SelectAt(middle, Size, Size);
+
+        inComposition.Should().NotBeNull();
+        inComposition!.Name.Should().Be("Crate");
+        kept.Should().BeNull("a mesh is not a shape");
+        viewport.Selection.Selected!.Name.Should().Be("Block");
+    }
+
+    [Fact]
+    public void GreyboxCannotBeEnteredWhilePlaying()
+    {
+        ViewportViewModel viewport = _builder.Build();
+        viewport.Play();
+
+        viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None);
+
+        viewport.IsGreybox.Should().BeFalse();
+        viewport.StopPlaying();
+    }
+}

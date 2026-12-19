@@ -405,11 +405,22 @@ public sealed partial class ViewportViewModel : ObservableObject
 
     /// <summary>
     /// Q, W, E and R switch the gizmo, unless the right button is held, when they fly the camera; G toggles the game view; Escape
-    /// leaves the creator.
+    /// leaves the creator; Tab switches between Composition and Greybox, where a tool's key adds its shape.
     /// </summary>
     public void KeyPressed(ViewportKey key, ViewportButtons held, bool ctrl = false)
     {
         if ((held & ViewportButtons.Right) != 0)
+        {
+            return;
+        }
+
+        if (key == ViewportKey.Tab)
+        {
+            IsGreybox = !IsGreybox;
+            return;
+        }
+
+        if (GreyboxKeyPressed(key))
         {
             return;
         }

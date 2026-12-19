@@ -196,6 +196,12 @@
             <TextBlock Text="Music" />
           </StackPanel>
         </ToggleButton>
+        <Border DockPanel.Dock="Left" Classes="stripCell" IsVisible="{Binding Viewport.IsGreybox}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Cube}" />
+            <TextBlock Text="Greybox" />
+          </StackPanel>
+        </Border>
         <Border DockPanel.Dock="Right" Classes="stripCell">
           <StackPanel Orientation="Horizontal" Spacing="6">
             <PathIcon Classes="small" Data="{x:Static shell:LucideIcons.Select}" />

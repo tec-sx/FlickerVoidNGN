@@ -427,6 +427,14 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         Vector2 pixel = ToPixels(position);
         _keys.Clear();
         viewModel.SelectAt(pixel, size.Width, size.Height);
+        if (viewModel.IsGreybox && viewModel.Selection.Selected is null)
+        {
+            Vector3 point = viewModel.FindAddPoint(pixel, size.Width, size.Height);
+            List<MenuChoice> shapes = viewModel.GetGreyboxChoices(point);
+            SearchMenu.Show(this, shapes, MenuGrouping.Separators);
+            return;
+        }
+
         MenuChoice add = EditorMenus.AddEntry(this);
         MenuChoice duplicate = new("Duplicate", viewModel.DuplicateSelected, "Entity", "Duplicate", "Ctrl+D");
         MenuChoice delete = new("Delete", viewModel.DeleteSelected, "Entity", "Delete", "Delete");

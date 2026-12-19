@@ -154,6 +154,24 @@
           <ComboBox Classes="viewportSnap" ItemsSource="{x:Static characters:CharacterOverlay.Methods}" SelectedIndex="{Binding MethodIndex}" ToolTip.Tip="Skinning" />
         </StackPanel>
       </Border>
+      <!-- The scene's two modes: Composition, as the game draws it, and Greybox, where shapes are made; Tab switches. -->
+      <Border Classes="viewportBar" IsVisible="{Binding !IsCreating}">
+        <StackPanel Orientation="Horizontal" Spacing="2">
+          <ToggleButton Classes="viewportIcon text" IsChecked="{Binding IsComposition, Mode=OneWay}" Command="{Binding ChooseCompositionCommand}" ToolTip.Tip="Composition: the scene as the game draws it (Tab)">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{x:Static shell:LucideIcons.Scene}" />
+              <TextBlock Text="Composition" VerticalAlignment="Center" />
+            </StackPanel>
+          </ToggleButton>
+          <ToggleButton Classes="viewportIcon text" IsChecked="{Binding IsGreybox, Mode=OneWay}" Command="{Binding ChooseGreyboxCommand}" ToolTip.Tip="Greybox: make and shape (Tab)">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{x:Static shell:LucideIcons.Cube}" />
+              <TextBlock Text="Greybox" VerticalAlignment="Center" />
+            </StackPanel>
+          </ToggleButton>
+          <TextBlock Text="Tab" Classes="faint" VerticalAlignment="Center" Margin="4,0,5,0" />
+        </StackPanel>
+      </Border>
       <!-- The level's tools in hand: select, move, turn and scale, the axes they follow, and the snap of the tool chosen. -->
       <Border Classes="viewportBar" IsVisible="{Binding !IsCharacter}">
         <StackPanel Orientation="Horizontal">

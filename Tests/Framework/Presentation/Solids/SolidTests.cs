@@ -90,6 +90,21 @@ public sealed class SolidTests
     }
 
     [Fact]
+    public void AWedgeStandsOnItsOriginAndSlopesDownToTheFront()
+    {
+        Solid wedge = Solid.Wedge(new Vector3(2, 1, 3));
+
+        wedge.PointCount.Should().Be(6);
+        wedge.FaceCount.Should().Be(5);
+        wedge.GetBounds().Min.Should().Be(new Vector3(-1, 0, -1.5f));
+        wedge.GetBounds().Max.Should().Be(new Vector3(1, 1, 1.5f));
+        Vector3 slope = wedge.GetNormal(2);
+        slope.Y.Should().BeGreaterThan(0);
+        slope.Z.Should().BeGreaterThan(0);
+        slope.X.Should().BeApproximately(0, Precision);
+    }
+
+    [Fact]
     public void ACylinderStandsOnItsOriginWithFlatSides()
     {
         Solid cylinder = Solid.Cylinder(0.4f, 0.3f, 12);

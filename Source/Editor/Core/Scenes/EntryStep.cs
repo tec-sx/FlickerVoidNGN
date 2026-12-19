@@ -13,14 +13,22 @@ internal sealed class EntryStep : UndoStep
     private readonly Entity _entity;
     private readonly JsonObject _before;
     private JsonObject _after;
+    private bool _shown;
 
-    public EntryStep(string name, EditorScene scene, Entity entity, JsonObject before, JsonObject after)
+    public EntryStep(string name, EditorScene scene, Entity entity, JsonObject before, JsonObject after, bool shown)
         : base(name)
     {
         _scene = scene;
         _entity = entity;
         _before = before;
         _after = after;
+        _shown = shown;
+    }
+
+    /// <summary>Whether the game showed the edit at once, as a drag; the steps merged into it must all have been.</summary>
+    public override bool IsShown
+    {
+        get { return _shown; }
     }
 
     public override long Size
@@ -53,6 +61,7 @@ internal sealed class EntryStep : UndoStep
         }
 
         _after = step._after;
+        _shown = _shown && step._shown;
         return true;
     }
 }

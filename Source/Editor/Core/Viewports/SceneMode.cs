@@ -27,6 +27,11 @@ public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformG
     /// <summary>Whether the viewport shows the world as the game will, without gizmos and icons.</summary>
     public bool IsGameView { get; set; }
 
+    /// <summary>Whether the scene is in Greybox, where a click picks only shapes and sees through the rest.</summary>
+    public bool IsGreybox { get; set; }
+
+    private readonly List<Entity> _shapes = new List<Entity>();
+
     public UndoHistory History => scene.History;
 
     private EditorSelection Selection => scene.Selection;
@@ -88,6 +93,15 @@ public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformG
     {
         EditorScene world = scene;
         Entity? picked = null;
+        if (IsGreybox)
+        {
+            CollectShapes();
+            string shapeId = scene.View.PickShape(camera, pixel, _shapes);
+            Entity? shape = scene.FindById(shapeId);
+            Selection.Select(shape);
+            return;
+        }
+
         if (!IsGameView)
         {
             icons.Collect(world, Selection.Selected);
@@ -101,6 +115,19 @@ public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformG
         }
 
         Selection.Select(picked);
+    }
+
+    /// <summary>The scene's shapes that are shown: what Greybox picks.</summary>
+    private void CollectShapes()
+    {
+        _shapes.Clear();
+        foreach (Entity entity in scene.Entities)
+        {
+            if (scene.Tools.IsShape(entity) && !scene.IsHidden(entity))
+            {
+                _shapes.Add(entity);
+            }
+        }
     }
 
     public void PointerLeft()

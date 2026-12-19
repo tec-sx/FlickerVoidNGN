@@ -164,6 +164,60 @@ public sealed class EditorViewTests : IDisposable
     }
 
     [Fact]
+    public void PicksOnlyTheShapesItIsGivenSeeingThroughTheRest()
+    {
+        EditorView view = _builder.Build();
+        string block = "{ \"id\": \"0000000000000003\", \"name\": \"Block\", \"transform\": { \"position\": [0, -0.5, 0] }, \"solid\": { \"box\": [1, 1, 1] } }";
+        SceneDocument document = EditorViewTestsBuilder.Document(EditorViewTestsBuilder.BoxOnlyAt(0, 0, 0) + ", " + block);
+        view.Show(document.Path, document.ToText());
+        _builder.Render();
+        Vector2 middle = new Vector2(EditorViewTestsBuilder.Size / 2f, EditorViewTestsBuilder.Size / 2f);
+        List<SceneEntity> shapes = new List<SceneEntity>();
+        shapes.Add(document.Entities[1]);
+
+        string any = view.Pick(_builder.Camera, middle, document.Entities);
+        string shape = view.PickShape(_builder.Camera, middle, shapes);
+
+        any.Should().Be(EditorViewTestsBuilder.BoxId, "the mesh's box is met first");
+        shape.Should().Be("0000000000000003");
+    }
+
+    [Fact]
+    public void DrawsGreyboxFlatWithoutTheSkyAndAsBeforeAfter()
+    {
+        EditorView view = _builder.Build();
+
+        view.IsGreybox = true;
+        bool flat = view.Renderer.FlatLook;
+        bool sky = view.Renderer.Sky;
+        view.IsGreybox = false;
+
+        flat.Should().BeTrue();
+        sky.Should().BeFalse();
+        view.Renderer.FlatLook.Should().BeFalse();
+        view.Renderer.Sky.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ShowsAnEditedRowAtOnceByReadingItAgain()
+    {
+        EditorView view = _builder.Build();
+        string block = "{ \"id\": \"0000000000000003\", \"name\": \"Block\", \"transform\": {}, \"solid\": { \"box\": [1, 1, 1] } }";
+        SceneDocument document = EditorViewTestsBuilder.Document(block);
+        view.Show(document.Path, document.ToText());
+        _builder.Render();
+        SceneEntity entity = document.Entities[0];
+        Straylight.Framework.Entities.Entity before = view.Game.Names.Find(Straylight.Framework.Entities.EntityId.Parse("0000000000000003"));
+        entity.Entry["solid"] = System.Text.Json.Nodes.JsonNode.Parse("{ \"box\": [3, 1, 1] }");
+
+        bool shown = view.ShowLiveRow(entity, "solid");
+
+        shown.Should().BeTrue();
+        view.Game.Solids.GetDescription(before).Box.X.Should().Be(3);
+        view.Game.Names.Find(Straylight.Framework.Entities.EntityId.Parse("0000000000000003")).Should().Be(before, "the scene was not loaded again");
+    }
+
+    [Fact]
     public void PicksNothingWhereNoEntityIsSeen()
     {
         EditorView view = _builder.Build();

@@ -546,6 +546,109 @@ public class SceneManagerTests
         scenes.Apart.ToArray().Should().Equal(apart);
     }
 
+    [Fact]
+    public void ReadingOneRowAgainChangesThatEntityAloneWithoutLoadingTheScene()
+    {
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.slscene", Inn);
+        builder.Tags.Declare("Interactable.Door");
+        SceneManager scenes = builder.Build();
+        scenes.Load("Scenes/Inn.slscene");
+        Entity door = builder.Find(0xa2);
+        Entity crate = builder.Find(0xa4);
+        builder.Calls.Clear();
+        using JsonDocument row = JsonDocument.Parse("{ \"angle\": 45, \"locked\": false }");
+
+        bool read = scenes.ReadAgain(door, "doorSwing", row.RootElement);
+
+        read.Should().BeTrue();
+        builder.Swings.Get(door).Angle.Should().Be(45);
+        builder.Swings.Get(door).Locked.Should().BeFalse();
+        builder.Swings.Get(crate).Angle.Should().Be(0);
+        builder.Calls.Should().Equal("doorSwing.Read 1");
+        builder.Entities.Count.Should().Be(4);
+    }
+
+    [Fact]
+    public void ARowReadAgainWhilePlayingIsActivated()
+    {
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.slscene", Inn);
+        builder.Tags.Declare("Interactable.Door");
+        SceneManager scenes = builder.Build();
+        scenes.Load("Scenes/Inn.slscene");
+        scenes.Play();
+        builder.Calls.Clear();
+        using JsonDocument row = JsonDocument.Parse("{ \"angle\": 45 }");
+
+        scenes.ReadAgain(builder.Find(0xa2), "doorSwing", row.RootElement);
+
+        builder.Calls.Should().Equal("doorSwing.Read 1", "doorSwing.Activate 1");
+    }
+
+    [Fact]
+    public void ARowReadAgainResolvesItsReferencesAmongTheLoaded()
+    {
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.slscene", Inn);
+        builder.Tags.Declare("Interactable.Door");
+        SceneManager scenes = builder.Build();
+        scenes.Load("Scenes/Inn.slscene");
+        Entity lamp = builder.Find(0xa3);
+        using JsonDocument row = JsonDocument.Parse("{ \"entity\": \"00000000000000a4\" }");
+
+        scenes.ReadAgain(lamp, "target", row.RootElement);
+
+        builder.Targets.GetTarget(lamp).Should().Be(builder.Find(0xa4));
+    }
+
+    [Fact]
+    public void ARowReadAgainIsGivenToAnEntityThatHadNone()
+    {
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.slscene", Inn);
+        builder.Tags.Declare("Interactable.Door");
+        SceneManager scenes = builder.Build();
+        scenes.Load("Scenes/Inn.slscene");
+        Entity inn = builder.Find(0xa1);
+        using JsonDocument row = JsonDocument.Parse("{ \"angle\": 10 }");
+
+        scenes.ReadAgain(inn, "doorSwing", row.RootElement);
+
+        builder.Swings.Has(inn).Should().BeTrue();
+        builder.Swings.Get(inn).Angle.Should().Be(10);
+    }
+
+    [Fact]
+    public void ARowOfAKindNobodyDeclaredOrOfAnEntityNoSceneHasIsNotReadAgain()
+    {
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.slscene", Inn);
+        builder.Tags.Declare("Interactable.Door");
+        SceneManager scenes = builder.Build();
+        scenes.Load("Scenes/Inn.slscene");
+        Entity lamp = builder.Find(0xa3);
+        Entity loose = builder.Entities.Create();
+        using JsonDocument row = JsonDocument.Parse("{ \"ghosts\": 3 }");
+
+        bool unknown = scenes.ReadAgain(lamp, "haunting", row.RootElement);
+        bool outside = scenes.ReadAgain(loose, "doorSwing", row.RootElement);
+
+        unknown.Should().BeFalse();
+        outside.Should().BeFalse();
+        builder.Swings.Has(loose).Should().BeFalse();
+    }
+
+    [Fact]
+    public void AProblemInARowReadAgainNamesTheSceneAndTheEntity()
+    {
+        using SceneManagerTestsBuilder builder = new SceneManagerTestsBuilder().WithFile("Scenes/Inn.slscene", Inn);
+        builder.Tags.Declare("Interactable.Door");
+        SceneManager scenes = builder.Build();
+        scenes.Load("Scenes/Inn.slscene");
+        Entity lamp = builder.Find(0xa3);
+        using JsonDocument row = JsonDocument.Parse("{ \"entity\": \"00000000000000ff\" }");
+
+        scenes.ReadAgain(lamp, "target", row.RootElement);
+
+        builder.CountWarnings("Scenes/Inn.slscene: Lamp (00000000000000a3): its target is not loaded").Should().Be(1);
+    }
+
     private static SceneFile ReadWritten(SceneManagerTestsBuilder builder, string path)
     {
         byte[] bytes = builder.Resources.Resources.ReadBytes(path);

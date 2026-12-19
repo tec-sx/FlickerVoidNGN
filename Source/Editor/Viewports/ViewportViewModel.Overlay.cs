@@ -11,6 +11,9 @@ namespace Straylight.Editor.Viewports;
 
 public sealed partial class ViewportViewModel
 {
+    /// <summary>How strongly Greybox draws the icons of lights, cameras and the rest, which it never picks.</summary>
+    private const float GreyboxIconAlpha = 0.3f;
+
     /// <summary>Fills the overlay with this frame's icons, the selection's outline or reach, and the gizmo.</summary>
     public void BuildOverlay(OverlayBuilder overlay, int viewportHeight)
     {
@@ -30,10 +33,19 @@ public sealed partial class ViewportViewModel
         Icons.Collect(world, Selection.Selected);
         foreach (IconInstance icon in Icons.Icons)
         {
-            overlay.AddIcon(icon.Position, icon.Icon, icon.Color);
+            Vector4 color = icon.Color;
+            if (_greybox)
+            {
+                color.W = color.W * GreyboxIconAlpha;
+            }
+
+            overlay.AddIcon(icon.Position, icon.Icon, color);
         }
 
-        DrawMusicAreas(overlay);
+        if (!_greybox)
+        {
+            DrawMusicAreas(overlay);
+        }
 
         foreach (Entity entity in Selection.Entities)
         {

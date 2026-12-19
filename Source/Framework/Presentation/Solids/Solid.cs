@@ -234,6 +234,34 @@ public sealed class Solid
         return Create(points, corners, sizes);
     }
 
+    /// <summary>
+    /// A wedge of the size standing on its origin, centred across: full height at the back (-Z), sloping down to the front edge (+Z);
+    /// the slope is face 2.
+    /// </summary>
+    public static Solid Wedge(Vector3 size)
+    {
+        Vector3 half = size / 2;
+        Vector3[] points = new Vector3[]
+        {
+            new Vector3(-half.X, 0, -half.Z),
+            new Vector3(half.X, 0, -half.Z),
+            new Vector3(-half.X, size.Y, -half.Z),
+            new Vector3(half.X, size.Y, -half.Z),
+            new Vector3(-half.X, 0, half.Z),
+            new Vector3(half.X, 0, half.Z),
+        };
+        int[] corners = new int[]
+        {
+            5, 1, 3,
+            0, 4, 2,
+            4, 5, 3, 2,
+            0, 1, 5, 4,
+            1, 0, 2, 3,
+        };
+        int[] sizes = new int[] { 3, 3, 4, 4, 4 };
+        return Create(points, corners, sizes);
+    }
+
     /// <summary>A cylinder of flat sides standing on its origin around the up axis, its points going round counter-clockwise seen from above.</summary>
     public static Solid Cylinder(float radius, float height, int sides)
     {

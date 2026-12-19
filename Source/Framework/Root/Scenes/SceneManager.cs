@@ -349,6 +349,77 @@ public sealed class SceneManager
     }
 
     /// <summary>
+    /// Reads one row of an entity of a loaded scene again, in place of the one it has, without loading the scene: the editor shows an
+    /// edit this way while it is dragged. The row is activated as a load would. False when no kind has the name or no scene has the
+    /// entity.
+    /// </summary>
+    public bool ReadAgain(Entity entity, string kindName, JsonElement row)
+    {
+        ComponentKind? kind = _kinds.Find(kindName);
+        Scene? scene = FindScene(entity);
+        if (kind is null || scene is null)
+        {
+            return false;
+        }
+
+        if (kind.Has(entity))
+        {
+            kind.Remove(entity);
+        }
+
+        EntityId id = _names.GetId(entity);
+        string name = _names.GetName(entity);
+        Entity parent = _transforms.GetParent(entity);
+        _build.Begin(scene.Path);
+        _build.AddMade(entity, id, name, parent, kindName, row);
+        BuildKind? rows = _build.FindKind(kindName);
+        if (rows is null)
+        {
+            return false;
+        }
+
+        ReadOnlySpan<Entity> entities = new ReadOnlySpan<Entity>(_build.Entities, 0, 1);
+        ReadOnlySpan<JsonElement> data = new ReadOnlySpan<JsonElement>(rows.Data, 0, 1);
+        _context.Begin(_build, rows.Places);
+        try
+        {
+            kind.Read(entities, data, _context);
+        }
+        finally
+        {
+            _context.End();
+        }
+
+        if ((_playing || kind.ActivatesWhileEditing) && kind.Has(entity))
+        {
+            kind.Activate(entities);
+        }
+
+        return true;
+    }
+
+    private Scene? FindScene(Entity entity)
+    {
+        for (int s = 0; s < _loadedCount; s++)
+        {
+            if (_loaded[s].Contains(entity))
+            {
+                return _loaded[s];
+            }
+        }
+
+        for (int s = 0; s < _apartCount; s++)
+        {
+            if (_apart[s].Contains(entity))
+            {
+                return _apart[s];
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// Writes the scene's file entries as they are now, for the editor: a placed copy writes only what differs from its template, and
     /// the rows of kinds nobody declared are written back as they were read. Parts, spawned copies and travellers are not written.
     /// </summary>
