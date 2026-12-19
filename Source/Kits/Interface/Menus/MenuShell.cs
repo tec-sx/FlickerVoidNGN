@@ -93,7 +93,7 @@ public sealed class MenuShell : Model
         }
     }
 
-    /// <summary>The page and the section shown, as the bottom bar tells where the player is.</summary>
+    /// <summary>The page and each level under it down to the one shown (JOURNAL / LETTERS / SENT), as the bottom bar tells where the player is.</summary>
     public string Path
     {
         get
@@ -163,11 +163,14 @@ public sealed class MenuShell : Model
         MenuNode? page = menu.Page;
         if (page is not null)
         {
-            path = page.Text;
-            if (!ReferenceEquals(menu.Current, page))
+            MenuNode? level = menu.Current;
+            while (level is not null && !ReferenceEquals(level, page))
             {
-                path = path + " / " + menu.Current.Text;
+                path = " / " + level.Text + path;
+                level = level.Parent;
             }
+
+            path = page.Text + path;
         }
 
         Set(ref _path, path, PathChanged);

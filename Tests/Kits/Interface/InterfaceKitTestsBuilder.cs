@@ -23,6 +23,8 @@ public sealed class InterfaceKitTestsBuilder : IDisposable
 {
     public const float FrameSeconds = 0.02f;
     public static readonly LocalizedText NotesPage = new LocalizedText("Tests.Page.Notes", "NOTES", "The test's page.");
+    public static readonly LocalizedText SectionTitle = new LocalizedText("Tests.Section.Letters", "LETTERS", "A test section with parts.");
+    public static readonly LocalizedText PartTitle = new LocalizedText("Tests.Part.Sent", "SENT", "A test part.");
 
     public const string Map = """
         {
@@ -243,7 +245,10 @@ public sealed class InterfaceKitTestsBuilder : IDisposable
                 Kit.HasGamePage = false;
                 MenuNode[] sections = new MenuNode[2];
                 sections[0] = new MenuNode(NotesPage, new FakePage(), Array.Empty<MenuNode>());
-                sections[1] = new MenuNode(InterfaceKitTestsBuilder.NotesPage, new FakePage(), Array.Empty<MenuNode>());
+                MenuNode[] parts = new MenuNode[2];
+                parts[0] = new MenuNode(NotesPage, new FakePage(), Array.Empty<MenuNode>());
+                parts[1] = new MenuNode(PartTitle, new FakePage(), Array.Empty<MenuNode>());
+                sections[1] = new MenuNode(SectionTitle, null, parts);
                 Journal = Kit.AddHubPage(JournalPage, sections);
             }
         }

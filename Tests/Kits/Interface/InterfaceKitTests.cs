@@ -74,6 +74,21 @@ public sealed class InterfaceKitTests
     }
 
     [Fact]
+    public void ThePathNamesEveryLevelDownToThePartShown()
+    {
+        using InterfaceKitTestsBuilder builder = new InterfaceKitTestsBuilder();
+        builder.WithoutGamePage().Build();
+        builder.Run(0.1f);
+        builder.Tap(Key.Tab);
+        MenuNode part = builder.JournalNode!.Children[1].Children[1];
+
+        builder.Kit.HubMenu!.Menu.Go(part);
+        builder.Run(0.1f);
+
+        builder.Kit.HubMenu.Path.Should().Be("JOURNAL / LETTERS / SENT");
+    }
+
+    [Fact]
     public void BackOpensTheGamePageAndClosesItAgain()
     {
         using InterfaceKitTestsBuilder builder = new InterfaceKitTestsBuilder();
