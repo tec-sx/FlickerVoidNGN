@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Meshes;
 using Straylight.Editor.Core.Menus;
+using Straylight.Framework.Presentation.Solids;
 
 namespace Straylight.Editor.Viewports;
 
@@ -23,6 +24,11 @@ public sealed partial class MeshToolsViewModel : ObservableObject
     private Vector2 _dragFrom;
     private bool _dragSettled;
     private bool _dragWrites;
+    private float _dragStart;
+    private bool _arrowDragging;
+    private bool _heldDrag;
+    private Vector2 _arrowFrom;
+    private float _arrowStart;
 
     public MeshToolsViewModel(Func<MeshMode?> creator, Action<string> report, Action<string> warn, Action leave, KeyBindings bindings)
     {
@@ -53,6 +59,14 @@ public sealed partial class MeshToolsViewModel : ObservableObject
             {
                 noun = "edges";
             }
+            else if (mesh.MeshDrag == MeshDragTool.Weld)
+            {
+                noun = "points";
+            }
+            else if (mesh.MeshDrag == MeshDragTool.LoopCut)
+            {
+                noun = "cuts";
+            }
 
             if (count == 1)
             {
@@ -75,7 +89,13 @@ public sealed partial class MeshToolsViewModel : ObservableObject
             }
 
             float amount = mesh.DragAmount;
-            return amount.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " m";
+            string number = amount.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+            if (mesh.MeshDrag == MeshDragTool.LoopCut)
+            {
+                return "slide " + number;
+            }
+
+            return number + " m";
         }
     }
 
@@ -88,12 +108,13 @@ public sealed partial class MeshToolsViewModel : ObservableObject
     /// <summary>Places the amount label beside the mouse for the frame; the mouse is in pixels, the label in the view's units.</summary>
     public void Place(double scaling)
     {
+        double safe = Math.Max(scaling, 0.01);
+        PlaceBox(safe);
         if (!IsDragging)
         {
             return;
         }
 
-        double safe = Math.Max(scaling, 0.01);
         double left = _pointer.X / safe + 16;
         double top = _pointer.Y / safe - 28;
         if (left == CursorLeft && top == CursorTop)
@@ -107,8 +128,57 @@ public sealed partial class MeshToolsViewModel : ObservableObject
         OnPropertyChanged(nameof(CursorTop));
     }
 
+    /// <summary>Whether a box drawn over the mesh is selecting what it holds.</summary>
+    public bool IsBoxing { get; private set; }
+
+    public double BoxLeft { get; private set; }
+
+    public double BoxTop { get; private set; }
+
+    public double BoxWidth { get; private set; }
+
+    public double BoxHeight { get; private set; }
+
+    // The box over the view as the mesh draws it, in the view's own units.
+    private void PlaceBox(double scaling)
+    {
+        MeshMode? mesh = _creator();
+        bool boxing = mesh is not null && mesh.IsBoxing;
+        if (!boxing)
+        {
+            if (IsBoxing)
+            {
+                IsBoxing = false;
+                OnPropertyChanged(nameof(IsBoxing));
+            }
+
+            return;
+        }
+
+        Vector2 min = Vector2.Min(mesh!.BoxFrom, mesh.BoxTo);
+        Vector2 max = Vector2.Max(mesh.BoxFrom, mesh.BoxTo);
+        BoxLeft = min.X / scaling;
+        BoxTop = min.Y / scaling;
+        BoxWidth = (max.X - min.X) / scaling;
+        BoxHeight = (max.Y - min.Y) / scaling;
+        IsBoxing = true;
+        OnPropertyChanged(nameof(IsBoxing));
+        OnPropertyChanged(nameof(BoxLeft));
+        OnPropertyChanged(nameof(BoxTop));
+        OnPropertyChanged(nameof(BoxWidth));
+        OnPropertyChanged(nameof(BoxHeight));
+    }
+
     [ObservableProperty]
     public partial double Amount { get; set; } = 0.25;
+
+    /// <summary>A weld's distance: points of the selection closer than it are joined.</summary>
+    [ObservableProperty]
+    public partial double Distance { get; set; } = 0.1;
+
+    /// <summary>The distance within which a loop cut's new points weld to the nearest old one; 0 welds none.</summary>
+    [ObservableProperty]
+    public partial double WeldDistance { get; set; }
 
     [ObservableProperty]
     public partial double Thickness { get; set; } = 0.1;
@@ -207,8 +277,33 @@ public sealed partial class MeshToolsViewModel : ObservableObject
         }
     }
 
-    /// <summary>The tool whose amount is following the mouse, or null.</summary>
+    /// <summary>The tool whose result waits for Apply, or null.</summary>
     public MeshDragTool? ActiveTool => _creator()?.MeshDrag;
+
+    /// <summary>The tool chosen on the rail and waiting for a click on what it works on, or null.</summary>
+    public MeshDragTool? Armed => _creator()?.Armed;
+
+    /// <summary>Whether the element kind can be chosen: not while a tool waits for Apply or Cancel.</summary>
+    public bool CanChoose => IsMeshMode && !IsConfirming;
+
+    /// <summary>The mouse's look over the view: a cross while a tool on the rail waits for its click.</summary>
+    public bool ShowsToolCursor => Armed is not null && !IsConfirming;
+
+    /// <summary>X-ray: the entered solid shown as its edges alone, and a box selecting what is behind too.</summary>
+    public bool SeeThrough
+    {
+        get => _creator()?.SeeThrough == true;
+        set
+        {
+            MeshMode? mesh = _creator();
+            if (mesh is not null)
+            {
+                mesh.SeeThrough = value;
+            }
+
+            Refresh();
+        }
+    }
 
     /// <summary>Whether the Tool tab has something to show: the mesh is entered.</summary>
     public bool HasToolOptions => IsMeshMode;
@@ -218,7 +313,13 @@ public sealed partial class MeshToolsViewModel : ObservableObject
     {
         get
         {
-            return ActiveTool?.ToString() ?? "Selection";
+            MeshDragTool? tool = ActiveTool;
+            if (tool is null)
+            {
+                return "Selection";
+            }
+
+            return GetName(tool.Value);
         }
     }
 
@@ -228,8 +329,12 @@ public sealed partial class MeshToolsViewModel : ObservableObject
 
     public bool ShowsBevel => ActiveTool == MeshDragTool.Bevel;
 
-    /// <summary>What the thickness is called for the held tool: a hollow's wall, else a width.</summary>
-    public string ThicknessName => "Width";
+    public bool ShowsLoopCut => ActiveTool == MeshDragTool.LoopCut;
+
+    public bool ShowsWeld => ActiveTool == MeshDragTool.Weld;
+
+    /// <summary>What the thickness is called for the held tool: an inset's thickness, a bevel's width.</summary>
+    public string ThicknessName => ActiveTool == MeshDragTool.Inset ? "Thickness" : "Width";
 
     /// <summary>Whether no tool is held, so the options of the tools that act at once and the numeric transform show.</summary>
     public bool ShowsResting => IsMeshMode && ActiveTool is null;
@@ -244,6 +349,12 @@ public sealed partial class MeshToolsViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowsThickness));
         OnPropertyChanged(nameof(ThicknessName));
         OnPropertyChanged(nameof(ShowsBevel));
+        OnPropertyChanged(nameof(ShowsLoopCut));
+        OnPropertyChanged(nameof(ShowsWeld));
+        OnPropertyChanged(nameof(Armed));
+        OnPropertyChanged(nameof(CanChoose));
+        OnPropertyChanged(nameof(ShowsToolCursor));
+        OnPropertyChanged(nameof(SeeThrough));
         OnPropertyChanged(nameof(ShowsResting));
         OnPropertyChanged(nameof(IsCreating));
         OnPropertyChanged(nameof(IsDragging));
@@ -271,12 +382,29 @@ public sealed partial class MeshToolsViewModel : ObservableObject
     {
         _pointer = pixel;
         _size = (width, height);
-        if (_dragSettled || _creator() is not { MeshDrag: { } tool } creator)
+        if (_creator() is not { MeshDrag: { } tool } creator)
         {
             return;
         }
 
-        float amount = creator.GetMeshDragAmount(_dragFrom, pixel, height);
+        float amount;
+        if (_arrowDragging)
+        {
+            amount = _arrowStart + creator.GetArrowAmount(_arrowFrom, pixel, width, height);
+        }
+        else if (_heldDrag)
+        {
+            amount = _dragStart + creator.GetMeshDragAmount(_dragFrom, pixel, height);
+        }
+        else if (_dragSettled)
+        {
+            return;
+        }
+        else
+        {
+            amount = _dragStart + creator.GetMeshDragAmount(_dragFrom, pixel, height);
+        }
+
         if (tool != MeshDragTool.Extrude)
         {
             amount = MathF.Max(amount, 0);
@@ -290,12 +418,194 @@ public sealed partial class MeshToolsViewModel : ObservableObject
         {
             Thickness = shown;
         }
+        else if (tool == MeshDragTool.Weld)
+        {
+            Distance = shown;
+        }
         else
         {
             Amount = shown;
         }
 
         _dragWrites = false;
+    }
+
+    /// <summary>A press on an extrude's arrow while it waits for Apply: the arrow then sets its amount until the button is let go. False when the press is elsewhere.</summary>
+    public bool PressArrow(Vector2 pixel, int width, int height)
+    {
+        MeshMode? mesh = _creator();
+        if (mesh is null || !mesh.HitsArrow(pixel, width, height))
+        {
+            return false;
+        }
+
+        _arrowDragging = true;
+        _arrowFrom = pixel;
+        _arrowStart = mesh.DragAmount;
+        _dragSettled = true;
+        OnPropertyChanged(nameof(IsFollowing));
+        return true;
+    }
+
+    /// <summary>The left button let go: the arrow stops setting the amount.</summary>
+    public void Release()
+    {
+        _arrowDragging = false;
+        _heldDrag = false;
+    }
+
+    /// <summary>
+    /// Chooses a tool on the rail: it waits for a click on what it works on (a face, an edge for a bevel), showing what the click
+    /// would do, and then starts there as its key would. A weld starts at once on the points selected, as it needs two. Nothing while
+    /// another tool waits for Apply.
+    /// </summary>
+    public void Arm(MeshDragTool tool)
+    {
+        MeshMode? mesh = _creator();
+        if (mesh is null || IsConfirming)
+        {
+            return;
+        }
+
+        if (tool == MeshDragTool.Weld)
+        {
+            BeginDrag(tool);
+            return;
+        }
+
+        if (mesh.Armed == tool)
+        {
+            Disarm();
+            return;
+        }
+
+        mesh.Armed = tool;
+        mesh.PreviewCuts = (int)Cuts;
+        MeshElement element = MeshMode.GetArmedElement(tool);
+        mesh.MeshSelection.SetElement(element);
+        string what = "a face";
+        if (tool == MeshDragTool.Bevel)
+        {
+            what = "an edge";
+        }
+
+        _report(GetName(tool) + ": click " + what + " to start; Escape puts the tool down.");
+        Refresh();
+    }
+
+    /// <summary>Puts down the tool chosen on the rail; false when none was.</summary>
+    public bool Disarm()
+    {
+        MeshMode? mesh = _creator();
+        if (mesh is null || mesh.Armed is null)
+        {
+            return false;
+        }
+
+        mesh.Armed = null;
+        Refresh();
+        return true;
+    }
+
+    /// <summary>A click while a tool waits for one: on what the tool works on it starts there; false when the click is on nothing, so it selects as usual.</summary>
+    public bool PressArmed(Vector2 pixel, int width, int height, bool additive)
+    {
+        MeshMode? mesh = _creator();
+        if (mesh is null || mesh.Armed is null || IsConfirming)
+        {
+            return false;
+        }
+
+        MeshDragTool tool = mesh.Armed.Value;
+        MeshElement element = MeshMode.GetArmedElement(tool);
+        MeshHit? hit = mesh.Pick(element, pixel, width, height);
+        if (hit is null)
+        {
+            return false;
+        }
+
+        _pointer = pixel;
+        _size = (width, height);
+        if (tool == MeshDragTool.LoopCut)
+        {
+            BeginLoopCut(hit.Value.Edge);
+            return true;
+        }
+
+        if (!IsSelected(mesh.MeshSelection, hit.Value))
+        {
+            mesh.MeshSelection.SetElement(element);
+            mesh.MeshSelection.Select(hit, additive);
+        }
+
+        BeginDrag(tool);
+        if (!IsDragging)
+        {
+            return true;
+        }
+
+        // A tool started by a click follows the held button and waits for Apply once it is let go; an extrude follows its arrow.
+        _dragSettled = true;
+        if (tool == MeshDragTool.Extrude)
+        {
+            _arrowDragging = true;
+            _arrowFrom = pixel;
+            _arrowStart = 0;
+        }
+        else
+        {
+            _heldDrag = true;
+        }
+
+        _report(GetName(tool) + ": drag to set it, then tune it in the Tool tab; Enter applies, Escape cancels.");
+        OnPropertyChanged(nameof(IsFollowing));
+        return true;
+    }
+
+    private static bool IsSelected(MeshSelection selection, MeshHit hit)
+    {
+        if (hit.Element == MeshElement.Edge)
+        {
+            return selection.Edges.Contains(hit.Edge);
+        }
+
+        if (hit.Element == MeshElement.Point)
+        {
+            return selection.Points.Contains(hit.Index);
+        }
+
+        return selection.Faces.Contains(hit.Index);
+    }
+
+    private static string GetName(MeshDragTool tool)
+    {
+        if (tool == MeshDragTool.LoopCut)
+        {
+            return "Loop cut";
+        }
+
+        return tool.ToString();
+    }
+
+    // A loop cut across the ring through the edge waits for Apply, its cuts, slide and weld set in the Tool tab.
+    private void BeginLoopCut(SolidEdge edge)
+    {
+        MeshMode? mesh = _creator();
+        if (mesh is null)
+        {
+            return;
+        }
+
+        MeshDragOptions options = new MeshDragOptions((int)Rows, Round, (int)Cuts, (float)WeldDistance);
+        if (!mesh.BeginLoopCut(edge, options, (float)Slide))
+        {
+            _warn("Point at a face with a ring of quads.");
+            return;
+        }
+
+        _dragSettled = true;
+        _report("Loop cut: set its cuts, slide and weld in the Tool tab; Enter applies and Escape cancels.");
+        Refresh();
     }
 
     /// <summary>
@@ -309,16 +619,37 @@ public sealed partial class MeshToolsViewModel : ObservableObject
             return;
         }
 
-        MeshDragOptions options = new((int)Rows, Round);
+        MeshDragOptions options = new MeshDragOptions((int)Rows, Round, (int)Cuts, (float)WeldDistance);
+        float start = 0;
+        if (tool == MeshDragTool.Weld)
+        {
+            start = creator.GetSelectionReach();
+        }
+
         if (!creator.BeginMeshDrag(tool, options))
         {
             string what = tool == MeshDragTool.Bevel ? "edges" : "faces";
+            if (tool == MeshDragTool.Weld)
+            {
+                what = "two points or more";
+            }
+
             _warn($"Select {what} first.");
             return;
         }
 
         _dragFrom = _pointer;
+        _dragStart = start;
         _dragSettled = false;
+        _arrowDragging = false;
+        _heldDrag = false;
+        if (tool == MeshDragTool.Weld)
+        {
+            creator.DragMesh(start);
+            _dragWrites = true;
+            Distance = Math.Round(start, 3);
+            _dragWrites = false;
+        }
         _report($"{tool}: move the mouse up or down and click to set it, then tune it in the Tool tab; Enter applies, Escape cancels.");
         Refresh();
     }
@@ -375,17 +706,47 @@ public sealed partial class MeshToolsViewModel : ObservableObject
     [RelayCommand]
     public void DragBevel() => BeginDrag(MeshDragTool.Bevel);
 
+    /// <summary>Welds the selected points (J): they meet at their middle, a smaller distance joining only those that near.</summary>
+    [RelayCommand]
+    public void DragWeld() => BeginDrag(MeshDragTool.Weld);
+
+    [RelayCommand]
+    public void ArmExtrude() => Arm(MeshDragTool.Extrude);
+
+    [RelayCommand]
+    public void ArmInset() => Arm(MeshDragTool.Inset);
+
+    [RelayCommand]
+    public void ArmBevel() => Arm(MeshDragTool.Bevel);
+
+    [RelayCommand]
+    public void ArmLoopCut() => Arm(MeshDragTool.LoopCut);
+
+    [RelayCommand]
+    public void ArmWeld() => Arm(MeshDragTool.Weld);
+
     /// <summary>The right-click menu of the mesh: the tools, then the switches with what each is set to.</summary>
     public IReadOnlyList<MenuChoice> GetMenu()
     {
         const string Tools = "Tools";
         const string Switches = "Switches";
+        if (IsConfirming)
+        {
+            return
+            [
+                new MenuChoice("Apply", Apply, Tools, null, "Enter"),
+                new MenuChoice("Cancel", Cancel, Tools, null, "Esc"),
+            ];
+        }
+
         return
         [
             new MenuChoice("Extrude", DragExtrude, Tools, null, GetGesture(ViewportBindings.Extrude)),
             new MenuChoice("Inset", DragInset, Tools, null, GetGesture(ViewportBindings.Inset)),
             new MenuChoice("Bevel", DragBevel, Tools, null, GetGesture(ViewportBindings.Bevel)),
             new MenuChoice("Loop Cut", LoopCut, Tools, null, GetGesture(ViewportBindings.LoopCut)),
+            new MenuChoice("Weld", DragWeld, Tools, null, GetGesture(ViewportBindings.Weld)),
+            new MenuChoice(Describe("X-ray", SeeThrough), () => SeeThrough = !SeeThrough, Switches, null, GetGesture(ViewportBindings.SeeThrough)),
             new MenuChoice(Describe("Mirror", Mirror), () => Mirror = !Mirror, Switches),
             new MenuChoice(Describe("Round Bevels", Round), () => Round = !Round, Switches),
         ];
@@ -403,19 +764,41 @@ public sealed partial class MeshToolsViewModel : ObservableObject
         return binding.Gesture;
     }
 
-    partial void OnAmountChanged(double value) => TypeDragAmount(value, thickness: false);
+    partial void OnAmountChanged(double value) => TypeDragAmount(value, MeshDragTool.Extrude);
 
-    partial void OnThicknessChanged(double value) => TypeDragAmount(value, thickness: true);
+    partial void OnThicknessChanged(double value)
+    {
+        TypeDragAmount(value, MeshDragTool.Inset);
+        TypeDragAmount(value, MeshDragTool.Bevel);
+    }
 
     partial void OnRowsChanged(double value) => RefreshDragOptions();
+
+    partial void OnDistanceChanged(double value) => TypeDragAmount(value, MeshDragTool.Weld);
+
+    partial void OnSlideChanged(double value) => TypeDragAmount(value, MeshDragTool.LoopCut);
+
+    partial void OnCutsChanged(double value)
+    {
+        MeshMode? mesh = _creator();
+        if (mesh is not null)
+        {
+            mesh.PreviewCuts = (int)value;
+        }
+
+        RefreshDragOptions();
+    }
+
+    partial void OnWeldDistanceChanged(double value) => RefreshDragOptions();
 
     partial void OnRoundChanged(bool value) => RefreshDragOptions();
 
     // Rows and roundness reach a pending bevel at once.
     private void RefreshDragOptions()
     {
-        MeshDragOptions options = new((int)Rows, Round);
+        MeshDragOptions options = new MeshDragOptions((int)Rows, Round, (int)Cuts, (float)WeldDistance);
         _creator()?.SetMeshDragOptions(options);
+        RefreshAmount();
     }
 
     private static string Describe(string name, bool on) => on ? $"{name}: On" : $"{name}: Off";
@@ -423,9 +806,9 @@ public sealed partial class MeshToolsViewModel : ObservableObject
     private static bool UsesThickness(MeshDragTool tool) => tool is MeshDragTool.Inset or MeshDragTool.Bevel;
 
     // A number typed while its tool is dragged sets the amount, and the mouse lets go of it.
-    private void TypeDragAmount(double value, bool thickness)
+    private void TypeDragAmount(double value, MeshDragTool typed)
     {
-        if (_dragWrites || _creator() is not { MeshDrag: { } tool } creator || UsesThickness(tool) != thickness)
+        if (_dragWrites || _creator() is not { MeshDrag: { } tool } creator || tool != typed)
         {
             return;
         }
@@ -443,12 +826,19 @@ public sealed partial class MeshToolsViewModel : ObservableObject
         }
 
         creator.EndMeshDrag(keep);
+        _arrowDragging = false;
         _report(keep ? "Kept." : "Cancelled.");
         Refresh();
         return true;
     }
 
     /// <summary>Turns the mirror on or off (M).</summary>
+    [RelayCommand]
+    public void ToggleSeeThrough()
+    {
+        SeeThrough = !SeeThrough;
+    }
+
     [RelayCommand]
     public void ToggleMirror()
     {
@@ -468,8 +858,25 @@ public sealed partial class MeshToolsViewModel : ObservableObject
     [RelayCommand]
     public void Bevel() => Run(creator => creator.BevelMesh((float)Thickness, (int)Rows, Round), "Select edges to bevel, or one can't take it.");
 
+    /// <summary>Starts a loop cut across the ring of the face under the mouse (L), waiting for Apply.</summary>
     [RelayCommand]
-    public void LoopCut() => Run(creator => creator.LoopCutMesh(_pointer, _size.Width, _size.Height, (int)Cuts, (float)Slide), "Point at a face with a ring of quads.");
+    public void LoopCut()
+    {
+        MeshMode? mesh = _creator();
+        if (mesh is null)
+        {
+            return;
+        }
+
+        MeshHit? hit = mesh.PickFace(_pointer, _size.Width, _size.Height);
+        if (hit is null)
+        {
+            _warn("Point at a face with a ring of quads.");
+            return;
+        }
+
+        BeginLoopCut(hit.Value.Edge);
+    }
 
     [RelayCommand]
     public void ApplyTransform() => Run(creator => _transform.Apply(creator), "Select points, edges or faces first.");

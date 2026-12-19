@@ -15,7 +15,7 @@
         <StackPanel>
           <controls:PanelRow Label="Amount" IsVisible="{Binding ShowsAmount}"
                              ToolTip.Tip="How far the faces go, in metres; the mouse sets it until a number is typed">
-            <inspector:DragNumberBox Value="{Binding Amount}" Minimum="0" />
+            <inspector:DragNumberBox Value="{Binding Amount}" />
           </controls:PanelRow>
           <controls:PanelRow Label="{Binding ThicknessName}" IsVisible="{Binding ShowsThickness}"
                              ToolTip.Tip="Inset thickness, bevel width or hollow wall, in metres">
@@ -26,6 +26,20 @@
           </controls:PanelRow>
           <controls:PanelRow Label="Round" IsVisible="{Binding ShowsBevel}" ToolTip.Tip="A curve toward the old edge, or flat">
             <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding Round}" />
+          </controls:PanelRow>
+          <controls:PanelRow Label="Cuts" IsVisible="{Binding ShowsLoopCut}" ToolTip.Tip="Loop cuts">
+            <inspector:DragNumberBox Value="{Binding Cuts}" Minimum="1" Maximum="8" Step="1" />
+          </controls:PanelRow>
+          <controls:PanelRow Label="Slide" IsVisible="{Binding ShowsLoopCut}" ToolTip.Tip="Loop slide, -1 to 1">
+            <inspector:DragNumberBox Value="{Binding Slide}" Minimum="-1" Maximum="1" />
+          </controls:PanelRow>
+          <controls:PanelRow Label="Weld" IsVisible="{Binding ShowsLoopCut}"
+                             ToolTip.Tip="New points this close to a point already there join it, in metres; 0 joins none">
+            <inspector:DragNumberBox Value="{Binding WeldDistance}" Minimum="0" />
+          </controls:PanelRow>
+          <controls:PanelRow Label="Distance" IsVisible="{Binding ShowsWeld}"
+                             ToolTip.Tip="Selected points this close join at their middle, in metres">
+            <inspector:DragNumberBox Value="{Binding Distance}" Minimum="0" />
           </controls:PanelRow>
         </StackPanel>
       </controls:PanelCard>
@@ -59,8 +73,11 @@
             <controls:PanelRow Label="Slide" ToolTip.Tip="Loop slide, -1 to 1">
               <inspector:DragNumberBox Value="{Binding Slide}" Minimum="-1" Maximum="1" />
             </controls:PanelRow>
+            <controls:PanelRow Label="Weld" ToolTip.Tip="New points this close to a point already there join it, in metres; 0 joins none">
+              <inspector:DragNumberBox Value="{Binding WeldDistance}" Minimum="0" />
+            </controls:PanelRow>
             <TextBlock Classes="hint small" TextWrapping="Wrap" Margin="0,4,0,0"
-                       Text="Double-click an edge for its loop, Shift adds. Q W E R switch the gizmo; X, I and B start a tool, then Enter applies and Escape cancels." />
+                       Text="Double-click an edge for its loop, Shift adds; drag on empty space for a box, Z for X-ray. X, I, B, L and J start a tool at once, the rail's tools wait for a click; Enter applies and Escape cancels." />
           </StackPanel>
         </controls:PanelCard>
       </StackPanel>

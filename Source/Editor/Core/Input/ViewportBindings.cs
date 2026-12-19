@@ -28,6 +28,8 @@ public static class ViewportBindings
     public const string Bevel = "Mesh.Bevel";
     public const string LoopCut = "Mesh.LoopCut";
     public const string Mirror = "Mesh.Mirror";
+    public const string Weld = "Mesh.Weld";
+    public const string SeeThrough = "Mesh.SeeThrough";
 
     public static void Register(KeyBindings bindings)
     {
@@ -47,5 +49,7 @@ public static class ViewportBindings
         bindings.Add(Mesh, "Bevel", "Bevel", new KeyChord(ViewportKey.B));
         bindings.Add(Mesh, "LoopCut", "Loop cut", new KeyChord(ViewportKey.L));
         bindings.Add(Mesh, "Mirror", "Mirror", new KeyChord(ViewportKey.M));
+        bindings.Add(Mesh, "Weld", "Weld", new KeyChord(ViewportKey.J));
+        bindings.Add(Mesh, "SeeThrough", "X-ray", new KeyChord(ViewportKey.Z));
     }
 }

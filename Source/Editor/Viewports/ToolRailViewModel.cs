@@ -76,19 +76,34 @@ public sealed partial class ToolRailViewModel : ObservableObject
         return groups;
     }
 
-    /// <summary>The entered solid's tools, as the old editor's mesh mode had them, then the mirror switch.</summary>
+    /// <summary>
+    /// The entered solid's tools, as the old editor's mesh mode had them, then the weld and the mirror and X-ray switches. A tool chosen
+    /// here waits for a click on what it works on; while one waits for Apply the others are greyed out.
+    /// </summary>
     private void AddMeshGroups(List<ToolGroup> groups, MeshToolsViewModel tools)
     {
-        MeshDragTool? active = tools.ActiveTool;
         List<ToolItem> shaping = new List<ToolItem>();
-        shaping.Add(new ToolItem("Extrude", GetGesture(ViewportBindings.Extrude), nameof(LucideIcons.Extrude), tools.DragExtrude, active == MeshDragTool.Extrude));
-        shaping.Add(new ToolItem("Inset", GetGesture(ViewportBindings.Inset), nameof(LucideIcons.Inset), tools.DragInset, active == MeshDragTool.Inset));
-        shaping.Add(new ToolItem("Bevel", GetGesture(ViewportBindings.Bevel), nameof(LucideIcons.Bevel), tools.DragBevel, active == MeshDragTool.Bevel));
-        shaping.Add(new ToolItem("Loop cut", GetGesture(ViewportBindings.LoopCut), nameof(LucideIcons.LoopCut), tools.LoopCut, false));
+        shaping.Add(CreateMeshItem(tools, "Extrude", ViewportBindings.Extrude, nameof(LucideIcons.Extrude), tools.ArmExtrude, MeshDragTool.Extrude));
+        shaping.Add(CreateMeshItem(tools, "Inset", ViewportBindings.Inset, nameof(LucideIcons.Inset), tools.ArmInset, MeshDragTool.Inset));
+        shaping.Add(CreateMeshItem(tools, "Bevel", ViewportBindings.Bevel, nameof(LucideIcons.Bevel), tools.ArmBevel, MeshDragTool.Bevel));
+        shaping.Add(CreateMeshItem(tools, "Loop cut", ViewportBindings.LoopCut, nameof(LucideIcons.LoopCut), tools.ArmLoopCut, MeshDragTool.LoopCut));
+        shaping.Add(CreateMeshItem(tools, "Weld", ViewportBindings.Weld, nameof(LucideIcons.Weld), tools.ArmWeld, MeshDragTool.Weld));
         groups.Add(new ToolGroup(shaping, true));
         List<ToolItem> switches = new List<ToolItem>();
-        switches.Add(new ToolItem("Mirror", GetGesture(ViewportBindings.Mirror), nameof(LucideIcons.Mirror), tools.ToggleMirror, tools.Mirror));
+        ToolItem mirror = new ToolItem("Mirror", GetGesture(ViewportBindings.Mirror), nameof(LucideIcons.Mirror), tools.ToggleMirror, tools.Mirror);
+        mirror.IsEnabled = !tools.IsConfirming;
+        switches.Add(mirror);
+        ToolItem seeThrough = new ToolItem("X-ray", GetGesture(ViewportBindings.SeeThrough), nameof(LucideIcons.Scan), tools.ToggleSeeThrough, tools.SeeThrough);
+        switches.Add(seeThrough);
         groups.Add(new ToolGroup(switches, true));
+    }
+
+    private ToolItem CreateMeshItem(MeshToolsViewModel tools, string name, string binding, string icon, Action run, MeshDragTool tool)
+    {
+        bool isActive = tools.ActiveTool == tool || tools.Armed == tool;
+        ToolItem item = new ToolItem(name, GetGesture(binding), icon, run, isActive);
+        item.IsEnabled = !tools.IsConfirming || tools.ActiveTool == tool;
+        return item;
     }
 
     /// <summary>The shapes the tools put on the rail, each added at the camera's pivot.</summary>
@@ -127,7 +142,8 @@ public sealed partial class ToolRailViewModel : ObservableObject
     private void HandleToolsChanged(object? sender, PropertyChangedEventArgs e)
     {
         string? name = e.PropertyName;
-        if (name == nameof(MeshToolsViewModel.IsMeshMode) || name == nameof(MeshToolsViewModel.ActiveTool) || name == nameof(MeshToolsViewModel.Mirror))
+        bool mesh = name == nameof(MeshToolsViewModel.IsMeshMode) || name == nameof(MeshToolsViewModel.ActiveTool) || name == nameof(MeshToolsViewModel.Mirror);
+        if (mesh)
         {
             Refresh();
         }

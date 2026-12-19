@@ -26,6 +26,12 @@ public sealed class MeshPicker
 
     /// <summary>Picks in the solid as placed by <paramref name="toWorld"/>, seen by the camera in a viewport of the given size in pixels.</summary>
     public MeshPicker(SolidMesh solid, Matrix4x4 toWorld, EditorCamera camera, int width, int height)
+        : this(solid, toWorld, camera, width, height, false)
+    {
+    }
+
+    /// <summary>As above; with <paramref name="seeThrough"/> (X-ray) the points and edges behind the solid are picked and boxed too.</summary>
+    public MeshPicker(SolidMesh solid, Matrix4x4 toWorld, EditorCamera camera, int width, int height, bool seeThrough)
     {
         _solid = solid;
         _toWorld = toWorld;
@@ -36,8 +42,76 @@ public sealed class MeshPicker
         _facing = new bool[solid.Faces.Count];
         for (int face = 0; face < _facing.Length; face++)
         {
-            _facing[face] = IsFacingCamera(solid, toWorld, camera, face);
+            _facing[face] = seeThrough || IsFacingCamera(solid, toWorld, camera, face);
         }
+    }
+
+    /// <summary>
+    /// What a box over the view holds, between two corners in pixels: the points inside it, the edges with both ends inside, or the
+    /// faces whose middle is inside, of those that can be seen (all of them with X-ray).
+    /// </summary>
+    public void GetBoxed(MeshElement element, Vector2 corner, Vector2 other, List<int> numbers, List<SolidEdge> edges)
+    {
+        Vector2 min = Vector2.Min(corner, other);
+        Vector2 max = Vector2.Max(corner, other);
+        if (element == MeshElement.Point)
+        {
+            for (int point = 0; point < _solid.Points.Count; point++)
+            {
+                if (IsShown(point) && IsInBox(_solid.Points[point], min, max))
+                {
+                    numbers.Add(point);
+                }
+            }
+
+            return;
+        }
+
+        if (element == MeshElement.Edge)
+        {
+            foreach (SolidEdge edge in _topology.Edges)
+            {
+                if (IsShown(edge) && IsInBox(_solid.Points[edge.A], min, max) && IsInBox(_solid.Points[edge.B], min, max))
+                {
+                    edges.Add(edge);
+                }
+            }
+
+            return;
+        }
+
+        for (int face = 0; face < _solid.Faces.Count; face++)
+        {
+            if (!_facing[face])
+            {
+                continue;
+            }
+
+            IReadOnlyList<int> corners = _solid.Faces[face];
+            Vector3 middle = Vector3.Zero;
+            for (int at = 0; at < corners.Count; at++)
+            {
+                middle += _solid.Points[corners[at]];
+            }
+
+            middle /= corners.Count;
+            if (IsInBox(middle, min, max))
+            {
+                numbers.Add(face);
+            }
+        }
+    }
+
+    private bool IsInBox(Vector3 local, Vector2 min, Vector2 max)
+    {
+        Vector3 world = Vector3.Transform(local, _toWorld);
+        if (!IsInFront(world))
+        {
+            return false;
+        }
+
+        Vector2 screen = _camera.Project(world, _width, _height);
+        return screen.X >= min.X && screen.X <= max.X && screen.Y >= min.Y && screen.Y <= max.Y;
     }
 
     /// <summary>Whether the face's outside turns toward the camera.</summary>

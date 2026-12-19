@@ -28,5 +28,9 @@ public sealed partial class ToolItem : ObservableObject
     [ObservableProperty]
     public partial bool IsActive { get; set; }
 
+    /// <summary>False while another tool waits for Apply or Cancel.</summary>
+    [ObservableProperty]
+    public partial bool IsEnabled { get; set; } = true;
+
     public string Tip => Key is null ? Name : $"{Name} ({Key})";
 }

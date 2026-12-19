@@ -147,6 +147,42 @@ public sealed class MeshSelection
         Flush();
     }
 
+    /// <summary>Selects exactly these points, in point mode.</summary>
+    public void SelectPoints(IEnumerable<int> points)
+    {
+        ClearPrimary();
+        Element = MeshElement.Point;
+        _points.UnionWith(points);
+        Flush();
+    }
+
+    /// <summary>
+    /// Selects what a box drawn over the view holds, of the current kind (points or faces by number, edges by their ends), replacing
+    /// the selection or added to it when <paramref name="additive"/>.
+    /// </summary>
+    public void SelectBoxed(IEnumerable<int> numbers, IEnumerable<SolidEdge> edges, bool additive)
+    {
+        if (!additive)
+        {
+            ClearPrimary();
+        }
+
+        if (Element == MeshElement.Point)
+        {
+            _points.UnionWith(numbers);
+        }
+        else if (Element == MeshElement.Edge)
+        {
+            _edges.UnionWith(edges);
+        }
+        else
+        {
+            _faces.UnionWith(numbers);
+        }
+
+        Flush();
+    }
+
     public void SelectAll()
     {
         ClearPrimary();

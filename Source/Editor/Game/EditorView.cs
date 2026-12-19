@@ -80,6 +80,8 @@ public sealed class EditorView : IDisposable
     private LightingMood? _drawnMood;
     private bool _greybox;
     private string? _keptInColour;
+    private string? _seeThrough;
+    private string? _shownAgain;
     private string? _moodPath;
     private string? _playMood;
 
@@ -1081,6 +1083,25 @@ public sealed class EditorView : IDisposable
         ApplyGreyed();
     }
 
+    /// <summary>Hides the look of the entity of the id, as X-ray shows an entered shape as its edges alone; null shows it again. Kept across loads.</summary>
+    public void SetSeeThrough(string? id)
+    {
+        if (string.Equals(id, _seeThrough, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _shownAgain = _seeThrough;
+        _seeThrough = id;
+        ApplyGreyed();
+    }
+
+    /// <summary>The id of the entity whose look X-ray hides, or null.</summary>
+    public string? SeeThrough
+    {
+        get { return _seeThrough; }
+    }
+
     private void ApplyGreyed()
     {
         RenderManager? graphics = Game.Graphics;
@@ -1112,7 +1133,19 @@ public sealed class EditorView : IDisposable
             {
                 looks.SetFlags(entity, wanted);
             }
+
+            string text = id.ToString();
+            if (string.Equals(text, _seeThrough, StringComparison.Ordinal))
+            {
+                looks.SetVisible(entity, false);
+            }
+            else if (string.Equals(text, _shownAgain, StringComparison.Ordinal))
+            {
+                looks.SetVisible(entity, true);
+            }
         }
+
+        _shownAgain = null;
     }
 
     private void LayFile(string path, string text)

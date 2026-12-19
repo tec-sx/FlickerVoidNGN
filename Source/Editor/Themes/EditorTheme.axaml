@@ -2634,6 +2634,11 @@
     <Setter Property="Foreground" Value="{StaticResource EditorTextBrush}" />
     <Setter Property="HorizontalAlignment" Value="Center" />
   </Style>
+  <Style Selector="Border.selectBox">
+    <Setter Property="Background" Value="#18F5A639" />
+    <Setter Property="BorderBrush" Value="{StaticResource EditorAccentBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
   <Style Selector="Border.planTag">
     <Setter Property="Background" Value="{StaticResource EditorOverlayBrush}" />
     <Setter Property="BorderBrush" Value="{StaticResource EditorOverlayLineBrush}" />

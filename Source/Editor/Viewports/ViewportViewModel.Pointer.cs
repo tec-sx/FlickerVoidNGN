@@ -53,5 +53,9 @@ public sealed partial class ViewportViewModel
         Mode.PointerLeft();
     }
 
-    public void PointerReleased() => Mode.PointerReleased();
+    public void PointerReleased()
+    {
+        MeshTools.Release();
+        Mode.PointerReleased();
+    }
 }

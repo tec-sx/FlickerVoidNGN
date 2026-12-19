@@ -48,7 +48,9 @@ public sealed class ViewportViewModelMeshTests : IDisposable
         options.Should().BeTrue();
         rail.Count.Should().Be(3);
         rail[1].Items[0].Name.Should().Be("Extrude");
+        rail[1].Items[4].Name.Should().Be("Weld");
         rail[2].Items[0].Name.Should().Be("Mirror");
+        rail[2].Items[1].Name.Should().Be("X-ray");
         viewport.IsMeshEntered.Should().BeFalse();
         viewport.Mode.Should().Be(viewport.SceneMode);
         viewport.MeshTools.HasToolOptions.Should().BeFalse();
@@ -148,5 +150,185 @@ public sealed class ViewportViewModelMeshTests : IDisposable
 
         entered.Should().BeFalse();
         viewport.IsMeshEntered.Should().BeFalse();
+    }
+
+    [Fact]
+    public void AToolChosenOnTheRailWaitsForAClickOnAFace()
+    {
+        ViewportViewModel viewport = EnterBlock();
+        Vector2 middle = new Vector2(Size / 2f, Size / 2f);
+
+        viewport.ToolRail.Groups[1].Items[0].Command.Execute(null);
+        bool waitingAtOnce = viewport.MeshTools.IsConfirming;
+        bool cross = viewport.MeshTools.ShowsToolCursor;
+        bool lit = viewport.ToolRail.Groups[1].Items[0].IsActive;
+        viewport.PointerPressed(middle, Size, Size, false, false);
+        bool started = viewport.MeshTools.IsConfirming;
+        viewport.PointerReleased();
+        viewport.MeshTools.Amount = 0.5;
+        viewport.KeyPressed(ViewportKey.Enter, ViewportButtons.None);
+
+        waitingAtOnce.Should().BeFalse("the rail's extrude waits for a click");
+        cross.Should().BeTrue();
+        lit.Should().BeTrue();
+        started.Should().BeTrue("a click on a face starts the extrude there");
+        CountPoints(viewport).Should().Be(12);
+    }
+
+    [Fact]
+    public void EscapePutsDownAToolChosenOnTheRailAndStaysInTheMesh()
+    {
+        ViewportViewModel viewport = EnterBlock();
+
+        viewport.MeshTools.ArmInset();
+        viewport.KeyPressed(ViewportKey.Escape, ViewportButtons.None);
+
+        viewport.MeshTools.Armed.Should().BeNull();
+        viewport.IsMeshEntered.Should().BeTrue();
+    }
+
+    [Fact]
+    public void WhileAToolWaitsForApplyTheOthersAreGreyedAndTheirKeysDoNothing()
+    {
+        ViewportViewModel viewport = EnterBlock();
+        viewport.Mesh!.MeshSelection.SelectFaces(new int[] { 0 });
+
+        viewport.KeyPressed(ViewportKey.X, ViewportButtons.None);
+        IReadOnlyList<ToolGroup> rail = viewport.ToolRail.Groups;
+        viewport.KeyPressed(ViewportKey.I, ViewportButtons.None);
+        MeshDragTool? held = viewport.MeshTools.ActiveTool;
+        bool canChoose = viewport.MeshTools.CanChoose;
+        viewport.KeyPressed(ViewportKey.Escape, ViewportButtons.None);
+
+        rail[1].Items[0].IsEnabled.Should().BeTrue("the extrude itself stays");
+        rail[1].Items[1].IsEnabled.Should().BeFalse();
+        rail[1].Items[3].IsEnabled.Should().BeFalse();
+        rail[2].Items[0].IsEnabled.Should().BeFalse();
+        held.Should().Be(MeshDragTool.Extrude, "I waits until the extrude is applied or cancelled");
+        canChoose.Should().BeFalse();
+        viewport.MeshTools.IsConfirming.Should().BeFalse("Escape cancels the extrude");
+        viewport.IsMeshEntered.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ALoopCutWaitsForApplyWithItsCutsSetInTheToolTab()
+    {
+        ViewportViewModel viewport = EnterBlock();
+        Vector2 middle = new Vector2(Size / 2f, Size / 2f);
+
+        viewport.MeshTools.ArmLoopCut();
+        viewport.PointerPressed(middle, Size, Size, false, false);
+        bool waiting = viewport.MeshTools.IsConfirming;
+        bool shows = viewport.MeshTools.ShowsLoopCut;
+        int before = CountPoints(viewport);
+        viewport.MeshTools.Cuts = 2;
+        viewport.KeyPressed(ViewportKey.Enter, ViewportButtons.None);
+
+        waiting.Should().BeTrue();
+        shows.Should().BeTrue();
+        before.Should().Be(12, "the cut shows before Apply");
+        CountPoints(viewport).Should().Be(16, "two loops of four points");
+    }
+
+    [Fact]
+    public void ALoopCutNearAnEdgeWeldsOntoThePointsThere()
+    {
+        ViewportViewModel viewport = EnterBlock();
+        Vector2 middle = new Vector2(Size / 2f, Size / 2f);
+
+        viewport.MeshTools.ArmLoopCut();
+        viewport.PointerPressed(middle, Size, Size, false, false);
+        viewport.MeshTools.Slide = 0.96;
+        viewport.MeshTools.WeldDistance = 0.05;
+        viewport.KeyPressed(ViewportKey.Enter, ViewportButtons.None);
+
+        CountPoints(viewport).Should().Be(8, "the loop's points join the corners beside it");
+    }
+
+    [Fact]
+    public void ADragOnEmptySpaceSelectsTheFacesInItsBoxAndXrayTakesTheHiddenOnesToo()
+    {
+        ViewportViewModel viewport = EnterBlock();
+        MeshMode mesh = viewport.Mesh!;
+        viewport.KeyPressed(ViewportKey.Three, ViewportButtons.None);
+
+        DragBox(viewport);
+        int seen = mesh.MeshSelection.Faces.Count;
+        viewport.KeyPressed(ViewportKey.Z, ViewportButtons.None);
+        bool seeThrough = viewport.MeshTools.SeeThrough;
+        DragBox(viewport);
+
+        seen.Should().BeInRange(1, 3, "only the faces turned to the camera");
+        seeThrough.Should().BeTrue();
+        mesh.MeshSelection.Faces.Count.Should().Be(6);
+    }
+
+    [Fact]
+    public void WeldingTheTopCornersJoinsThemAtTheirMiddle()
+    {
+        ViewportViewModel viewport = EnterBlock();
+        MeshMode mesh = viewport.Mesh!;
+        viewport.KeyPressed(ViewportKey.One, ViewportButtons.None);
+        List<int> top = GetTopPoints(mesh);
+        mesh.MeshSelection.SelectPoints(top);
+
+        viewport.KeyPressed(ViewportKey.J, ViewportButtons.None);
+        bool welding = viewport.MeshTools.ShowsWeld;
+        viewport.MeshTools.Distance = 2;
+        viewport.KeyPressed(ViewportKey.Enter, ViewportButtons.None);
+
+        welding.Should().BeTrue();
+        CountPoints(viewport).Should().Be(5);
+    }
+
+    private ViewportViewModel EnterBlock()
+    {
+        ViewportViewModel viewport = _builder.Build(Block);
+        viewport.Camera.LookAt(Vector3.Zero, 0.4f, -0.3f, 20);
+        Entity block = viewport.Scene.Find("Block")!;
+        viewport.EnterMesh(block).Should().BeTrue();
+        return viewport;
+    }
+
+    private static void DragBox(ViewportViewModel viewport)
+    {
+        Vector2 corner = new Vector2(1, 1);
+        Vector2 other = new Vector2(Size - 1, Size - 1);
+        viewport.PointerPressed(corner, Size, Size, false, false);
+        viewport.PointerMoved(other, Size, Size);
+        viewport.PointerReleased();
+    }
+
+    private static int CountPoints(ViewportViewModel viewport)
+    {
+        JsonNode? row = viewport.Scene.Find("Block")!.Entry["solid"];
+        JsonNode? points = row!["points"];
+        if (points is null)
+        {
+            return 8;
+        }
+
+        return points.AsArray().Count;
+    }
+
+    private static List<int> GetTopPoints(MeshMode mesh)
+    {
+        IReadOnlyList<Vector3> points = mesh.Solid.Points;
+        float top = float.MinValue;
+        for (int index = 0; index < points.Count; index++)
+        {
+            top = MathF.Max(top, points[index].Y);
+        }
+
+        List<int> found = new List<int>();
+        for (int index = 0; index < points.Count; index++)
+        {
+            if (points[index].Y > top - 0.001f)
+            {
+                found.Add(index);
+            }
+        }
+
+        return found;
     }
 }

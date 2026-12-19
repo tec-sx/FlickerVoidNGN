@@ -60,6 +60,40 @@ public sealed partial class MainWindow : Window
         {
             ShowPalette();
             e.Handled = true;
+            return;
+        }
+
+        if (e.KeyModifiers == KeyModifiers.None && DataContext is MainWindowViewModel editing)
+        {
+            HandleMeshKeys(editing.Viewport.MeshTools, e);
+        }
+    }
+
+    /// <summary>
+    /// Escape cancels a mesh tool waiting for Apply (or puts down one chosen on the rail) and Enter applies it, wherever the keyboard
+    /// is, as a click on the rail or the Tool tab takes it from the viewport; Enter in a text box still sets its number first.
+    /// </summary>
+    private static void HandleMeshKeys(MeshToolsViewModel tools, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            if (tools.IsDragging)
+            {
+                tools.CancelDrag();
+                e.Handled = true;
+            }
+            else if (tools.Disarm())
+            {
+                e.Handled = true;
+            }
+
+            return;
+        }
+
+        if (e.Key == Key.Enter && tools.IsDragging && e.Source is not TextBox)
+        {
+            tools.ConfirmDrag();
+            e.Handled = true;
         }
     }
 

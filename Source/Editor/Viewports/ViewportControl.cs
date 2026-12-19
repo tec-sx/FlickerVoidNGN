@@ -46,6 +46,8 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
     private readonly Stopwatch _clock = new();
     private readonly HashSet<ViewportKey> _keys = [];
     private WriteableBitmap? _bitmap;
+    private Cursor? _toolCursor;
+    private bool _showsToolCursor;
     private CompositionSurfaceVisual? _visual;
     private CompositionDrawingSurface? _surface;
     private ICompositionGpuInterop? _interop;
@@ -716,6 +718,29 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         _wheel = 0;
     }
 
+    /// <summary>A cross over the view while a mesh tool chosen on the rail waits for its click.</summary>
+    private void ShowToolCursor(bool shows)
+    {
+        if (shows == _showsToolCursor)
+        {
+            return;
+        }
+
+        _showsToolCursor = shows;
+        if (!shows)
+        {
+            Cursor = Cursor.Default;
+            return;
+        }
+
+        if (_toolCursor is null)
+        {
+            _toolCursor = new Cursor(StandardCursorType.Cross);
+        }
+
+        Cursor = _toolCursor;
+    }
+
     /// <summary>Runs the game's frame at the viewport's size and copies its picture into the bitmap shown.</summary>
     private void Draw(ViewportViewModel viewModel, PixelSize size)
     {
@@ -729,6 +754,7 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         double frameScaling = GetScaling();
         viewModel.UpdateCharacter(size.Width, size.Height, frameScaling);
         viewModel.MeshTools.Place(frameScaling);
+        ShowToolCursor(viewModel.MeshTools.ShowsToolCursor);
         viewModel.BuildOverlay(view.Overlay, size.Height);
         string preview = viewModel.GetPreviewId();
         view.SetPreview(preview);

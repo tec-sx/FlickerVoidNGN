@@ -35,6 +35,31 @@ public sealed class MeshMode : IViewportMode, IDisposable
     private MeshElement _dragElement;
     private int[] _dragFaces = Array.Empty<int>();
     private SolidEdge[] _dragEdges = Array.Empty<SolidEdge>();
+    private int[] _dragPoints = Array.Empty<int>();
+    private SolidEdge _dragRing;
+    private Vector3 _arrowBase;
+    private Vector3 _arrowNormal;
+    private bool _boxing;
+    private bool _boxAdditive;
+    private Vector2 _boxFrom;
+    private Vector2 _boxTo;
+    private int _boxWidth = 1;
+    private int _boxHeight = 1;
+    private bool _seeThrough;
+    private SolidMesh? _previewSolid;
+    private SolidEdge _previewEdge;
+    private int _previewCuts;
+    private List<SolidEdge> _previewEdges = new List<SolidEdge>();
+    private SolidMesh? _previewOf;
+
+    /// <summary>The arrow's length on screen, in pixels, as an extrude shows the way its faces go.</summary>
+    public const float ArrowPixels = 70;
+
+    /// <summary>How near the mouse must be to the arrow, in pixels, to take it.</summary>
+    public const float ArrowReach = 9;
+
+    /// <summary>How far the mouse must go, in pixels, before a press on nothing draws a box.</summary>
+    public const float BoxSlop = 3;
     private MeshDragOptions _dragOptions;
     private float _dragAmount;
     private bool _dragShown;
@@ -99,6 +124,58 @@ public sealed class MeshMode : IViewportMode, IDisposable
     /// <summary>The tool following the mouse, or null.</summary>
     public MeshDragTool? MeshDrag { get; private set; }
 
+    /// <summary>
+    /// The tool chosen on the rail and waiting for a click on what it works on (a face, or an edge for a bevel), or null; what is under
+    /// the mouse shows what the click would do.
+    /// </summary>
+    public MeshDragTool? Armed { get; set; }
+
+    /// <summary>How many loops an armed loop cut shows over the ring under the mouse.</summary>
+    public int PreviewCuts { get; set; } = 1;
+
+    /// <summary>Whether a press on nothing is drawing a box, which selects what it holds as the button is let go.</summary>
+    public bool IsBoxing
+    {
+        get { return _boxing; }
+    }
+
+    /// <summary>Where the box was begun, in pixels from the viewport's top left.</summary>
+    public Vector2 BoxFrom
+    {
+        get { return _boxFrom; }
+    }
+
+    /// <summary>Where the box's other corner is, in pixels.</summary>
+    public Vector2 BoxTo
+    {
+        get { return _boxTo; }
+    }
+
+    /// <summary>
+    /// X-ray: the solid is drawn as its edges alone, its look hidden, and the points and edges behind it are picked and boxed too.
+    /// </summary>
+    public bool SeeThrough
+    {
+        get { return _seeThrough; }
+        set
+        {
+            if (_seeThrough == value)
+            {
+                return;
+            }
+
+            _seeThrough = value;
+            string? id = null;
+            if (value)
+            {
+                id = _entity.Id;
+            }
+
+            _scene.View.SetSeeThrough(id);
+            Changed?.Invoke();
+        }
+    }
+
     /// <summary>How many faces (or edges, for a bevel) the pending tool works on; 0 with none pending.</summary>
     public int DragCount
     {
@@ -112,6 +189,16 @@ public sealed class MeshMode : IViewportMode, IDisposable
             if (MeshDrag == MeshDragTool.Bevel)
             {
                 return _dragEdges.Length;
+            }
+
+            if (MeshDrag == MeshDragTool.Weld)
+            {
+                return _dragPoints.Length;
+            }
+
+            if (MeshDrag == MeshDragTool.LoopCut)
+            {
+                return _dragOptions.Cuts;
             }
 
             return _dragFaces.Length;
@@ -143,9 +230,18 @@ public sealed class MeshMode : IViewportMode, IDisposable
     /// <summary>Selects what is under the mouse: Shift adds to the selection or takes away, a loop (double-click) selects the loop through it.</summary>
     public void PressMesh(Vector2 pixel, int width, int height, bool additive, bool loop)
     {
-        Matrix4x4 toWorld = GetToWorld();
-        MeshPicker picker = new MeshPicker(_solid, toWorld, _camera, width, height);
+        MeshPicker picker = CreatePicker(width, height);
         MeshHit? hit = picker.Pick(MeshSelection.Element, pixel);
+        if (hit is null && !loop)
+        {
+            _boxing = true;
+            _boxAdditive = additive;
+            _boxFrom = pixel;
+            _boxTo = pixel;
+            _boxWidth = width;
+            _boxHeight = height;
+        }
+
         if (loop && hit is not null)
         {
             MeshSelection.SelectLoop(hit.Value, additive);
@@ -215,8 +311,7 @@ public sealed class MeshMode : IViewportMode, IDisposable
     /// <summary>Cuts loops across the ring of faces under the mouse, as one undo step; false when no face is there.</summary>
     public bool LoopCutMesh(Vector2 pixel, int width, int height, int cuts, float slide)
     {
-        Matrix4x4 toWorld = GetToWorld();
-        MeshPicker picker = new MeshPicker(_solid, toWorld, _camera, width, height);
+        MeshPicker picker = CreatePicker(width, height);
         MeshHit? hit = picker.Pick(MeshElement.Face, pixel);
         if (hit is null)
         {
@@ -227,12 +322,29 @@ public sealed class MeshMode : IViewportMode, IDisposable
         return ApplyResult(result);
     }
 
-    /// <summary>Starts a tool that follows the mouse; false when the selection has nothing it works on.</summary>
-    public bool BeginMeshDrag(MeshDragTool tool, MeshDragOptions options)
+    /// <summary>The face under the pixel, with the edge of it nearest the mouse, or null.</summary>
+    public MeshHit? PickFace(Vector2 pixel, int width, int height)
+    {
+        MeshPicker picker = CreatePicker(width, height);
+        return picker.Pick(MeshElement.Face, pixel);
+    }
+
+    /// <summary>The element of the kind under the pixel, or null.</summary>
+    public MeshHit? Pick(MeshElement element, Vector2 pixel, int width, int height)
+    {
+        MeshPicker picker = CreatePicker(width, height);
+        return picker.Pick(element, pixel);
+    }
+
+    /// <summary>
+    /// Starts a loop cut across the ring through the edge, waiting for Apply as the dragged tools do: its slide is the tool's amount,
+    /// its cuts and weld distance its options. False when the ring can't be cut.
+    /// </summary>
+    public bool BeginLoopCut(SolidEdge edge, MeshDragOptions options, float slide)
     {
         EndMeshDrag(true);
-        bool bevel = tool == MeshDragTool.Bevel;
-        if ((bevel && MeshSelection.Edges.Count == 0) || (!bevel && MeshSelection.Faces.Count == 0))
+        MeshResult? tried = CutLoops(_solid, edge, options.Cuts, slide);
+        if (tried is null)
         {
             return false;
         }
@@ -241,6 +353,51 @@ public sealed class MeshMode : IViewportMode, IDisposable
         _dragElement = MeshSelection.Element;
         _dragFaces = ToArray(MeshSelection.Faces);
         _dragEdges = ToArray(MeshSelection.Edges);
+        _dragPoints = ToArray(MeshSelection.Points);
+        _dragRing = edge;
+        _dragOptions = options;
+        _dragAmount = slide;
+        _dragShown = false;
+        MeshDrag = MeshDragTool.LoopCut;
+        History.BeginGroup("Loop cut");
+        DragMesh(slide);
+        Changed?.Invoke();
+        return true;
+    }
+
+    /// <summary>How far apart the selected points lie at most: the weld distance that joins them all.</summary>
+    public float GetSelectionReach()
+    {
+        float reach = 0;
+        foreach (int first in MeshSelection.Points)
+        {
+            foreach (int second in MeshSelection.Points)
+            {
+                float apart = Vector3.Distance(_solid.Points[first], _solid.Points[second]);
+                if (apart > reach)
+                {
+                    reach = apart;
+                }
+            }
+        }
+
+        return reach;
+    }
+
+    /// <summary>Starts a tool that follows the mouse; false when the selection has nothing it works on.</summary>
+    public bool BeginMeshDrag(MeshDragTool tool, MeshDragOptions options)
+    {
+        EndMeshDrag(true);
+        if (!HasWhatItWorksOn(tool))
+        {
+            return false;
+        }
+
+        _dragSolid = _solid;
+        _dragElement = MeshSelection.Element;
+        _dragFaces = ToArray(MeshSelection.Faces);
+        _dragEdges = ToArray(MeshSelection.Edges);
+        _dragPoints = ToArray(MeshSelection.Points);
         _dragOptions = options;
         _dragAmount = 0;
         _dragShown = false;
@@ -248,6 +405,27 @@ public sealed class MeshMode : IViewportMode, IDisposable
         History.BeginGroup(tool.ToString());
         Changed?.Invoke();
         return true;
+    }
+
+    /// <summary>Whether the selection has what the tool works on: faces, edges for a bevel, two points for a weld.</summary>
+    public bool HasWhatItWorksOn(MeshDragTool tool)
+    {
+        if (tool == MeshDragTool.Bevel)
+        {
+            return MeshSelection.Edges.Count > 0;
+        }
+
+        if (tool == MeshDragTool.Weld)
+        {
+            return MeshSelection.Points.Count > 1;
+        }
+
+        if (tool == MeshDragTool.LoopCut)
+        {
+            return true;
+        }
+
+        return MeshSelection.Faces.Count > 0;
     }
 
     /// <summary>Shows the tool in hand at the amount, from the solid as it was when the tool was taken.</summary>
@@ -263,7 +441,7 @@ public sealed class MeshMode : IViewportMode, IDisposable
         _dragAmount = amount;
         MeshSelection selection = StartOfDrag(start);
         MeshResult? result = null;
-        if (amount > 0 || (tool == MeshDragTool.Extrude && amount < 0))
+        if (amount > 0 || (tool == MeshDragTool.Extrude && amount < 0) || tool == MeshDragTool.LoopCut)
         {
             result = RunDragTool(tool, start, selection, amount);
         }
@@ -362,19 +540,53 @@ public sealed class MeshMode : IViewportMode, IDisposable
             return;
         }
 
+        if (_boxing)
+        {
+            _boxTo = pixel;
+            Changed?.Invoke();
+            return;
+        }
+
         Transform target;
-        if (Gizmo is not null && TryGetGizmoTarget(out target))
+        if (Gizmo is not null && MeshDrag is null && TryGetGizmoTarget(out target))
         {
             Gizmo.Hover(_camera, target, pixel, width, height);
         }
 
-        Matrix4x4 toWorld = GetToWorld();
-        MeshPicker picker = new MeshPicker(_solid, toWorld, _camera, width, height);
-        Hover = picker.Pick(MeshSelection.Element, pixel);
+        MeshPicker picker = CreatePicker(width, height);
+        MeshElement element = MeshSelection.Element;
+        if (Armed is not null && MeshDrag is null)
+        {
+            element = GetArmedElement(Armed.Value);
+        }
+
+        Hover = picker.Pick(element, pixel);
+    }
+
+    /// <summary>What an armed tool is clicked on: an edge for a bevel, a point for a weld, else a face.</summary>
+    public static MeshElement GetArmedElement(MeshDragTool tool)
+    {
+        if (tool == MeshDragTool.Bevel)
+        {
+            return MeshElement.Edge;
+        }
+
+        if (tool == MeshDragTool.Weld)
+        {
+            return MeshElement.Point;
+        }
+
+        return MeshElement.Face;
     }
 
     public void PointerReleased()
     {
+        if (_boxing)
+        {
+            FinishBox();
+            return;
+        }
+
         if (Gizmo is not null && Gizmo.IsDragging)
         {
             Gizmo.EndDrag();
@@ -408,7 +620,7 @@ public sealed class MeshMode : IViewportMode, IDisposable
     public bool BeginGizmoDrag(Vector2 pixel, int width, int height)
     {
         Transform target;
-        if (Gizmo is null || Gizmo.Mode == GizmoMode.Select || !TryGetGizmoTarget(out target))
+        if (Gizmo is null || MeshDrag is not null || Gizmo.Mode == GizmoMode.Select || !TryGetGizmoTarget(out target))
         {
             return false;
         }
@@ -429,12 +641,103 @@ public sealed class MeshMode : IViewportMode, IDisposable
     public void Draw(OverlayBuilder overlay, int viewportHeight)
     {
         Matrix4x4 toWorld = GetToWorld();
-        MeshOverlay.Draw(overlay, _camera, _solid, toWorld, MeshSelection, Hover);
+        MeshOverlay.Draw(overlay, _camera, _solid, toWorld, MeshSelection, Hover, _seeThrough);
+        DrawLoopPreview(overlay, toWorld);
+        Vector3 from;
+        Vector3 to;
+        if (TryGetArrow(viewportHeight, out from, out to))
+        {
+            MeshOverlay.DrawArrow(overlay, from, to);
+            return;
+        }
+
         Transform target;
-        if (Gizmo is not null && TryGetGizmoTarget(out target))
+        if (Gizmo is not null && MeshDrag is null && TryGetGizmoTarget(out target))
         {
             Gizmo.Draw(overlay, _camera, target, viewportHeight);
         }
+    }
+
+    /// <summary>
+    /// The arrow an extrude shows, in the world: from the middle of the faces it pushes along the way they go, while it waits for
+    /// Apply, or over the face under the mouse while Extrude is armed. False when there is none.
+    /// </summary>
+    public bool TryGetArrow(int viewportHeight, out Vector3 from, out Vector3 to)
+    {
+        from = Vector3.Zero;
+        to = Vector3.Zero;
+        Matrix4x4 toWorld = GetToWorld();
+        Vector3 centre;
+        Vector3 normal;
+        if (MeshDrag == MeshDragTool.Extrude)
+        {
+            if (!TryGetFacesMiddle(_solid, MeshSelection.Faces, out centre, out normal))
+            {
+                return false;
+            }
+        }
+        else if (MeshDrag is null && Armed == MeshDragTool.Extrude && Hover is { Element: MeshElement.Face } hovered)
+        {
+            HashSet<int> one = new HashSet<int>();
+            one.Add(hovered.Index);
+            if (!TryGetFacesMiddle(_solid, one, out centre, out normal))
+            {
+                return false;
+            }
+        }
+        else
+        {
+            return false;
+        }
+
+        from = Vector3.Transform(centre, toWorld);
+        Vector3 worldNormal = Vector3.Normalize(Vector3.TransformNormal(normal, toWorld));
+        float length = _camera.WorldUnitsPerPixel(from, Math.Max(viewportHeight, 1)) * ArrowPixels;
+        to = from + (worldNormal * length);
+        _arrowBase = from;
+        _arrowNormal = worldNormal;
+        return true;
+    }
+
+    /// <summary>Whether the pixel is on the arrow of an extrude waiting for Apply.</summary>
+    public bool HitsArrow(Vector2 pixel, int width, int height)
+    {
+        Vector3 from;
+        Vector3 to;
+        if (MeshDrag != MeshDragTool.Extrude || !TryGetArrow(height, out from, out to))
+        {
+            return false;
+        }
+
+        Vector2 start = _camera.Project(from, width, height);
+        Vector2 end = _camera.Project(to, width, height);
+        Vector2 along = end - start;
+        float length = along.LengthSquared();
+        float t = 0;
+        if (length > 0)
+        {
+            t = Math.Clamp(Vector2.Dot(pixel - start, along) / length, 0, 1);
+        }
+
+        Vector2 closest = start + (along * t);
+        return Vector2.Distance(closest, pixel) <= ArrowReach;
+    }
+
+    /// <summary>The metres a mouse move from one pixel to another drags the arrow along the way the faces go.</summary>
+    public float GetArrowAmount(Vector2 from, Vector2 to, int width, int height)
+    {
+        Vector3 tip = _arrowBase + _arrowNormal;
+        Vector2 start = _camera.Project(_arrowBase, width, height);
+        Vector2 end = _camera.Project(tip, width, height);
+        Vector2 perMetre = end - start;
+        float squared = perMetre.LengthSquared();
+        if (squared < 1e-6f)
+        {
+            return 0;
+        }
+
+        Vector2 moved = to - from;
+        return Vector2.Dot(moved, perMetre) / squared;
     }
 
     public void Dispose()
@@ -442,6 +745,7 @@ public sealed class MeshMode : IViewportMode, IDisposable
         EndMeshDrag(false);
         _scene.Edited -= RefreshMesh;
         _scene.View.GreyAllBut(null);
+        _scene.View.SetSeeThrough(null);
     }
 
     private void DragGizmo(Vector2 pixel, int width, int height)
@@ -510,7 +814,11 @@ public sealed class MeshMode : IViewportMode, IDisposable
 
     private static void SelectResult(MeshSelection selection, MeshResult result)
     {
-        if (result.Edges.Count > 0)
+        if (result.Points.Count > 0)
+        {
+            selection.SelectPoints(result.Points);
+        }
+        else if (result.Edges.Count > 0)
         {
             selection.SelectEdges(result.Edges);
         }
@@ -538,6 +846,10 @@ public sealed class MeshMode : IViewportMode, IDisposable
         {
             selection.SelectEdges(_dragEdges);
         }
+        else if (_dragElement == MeshElement.Point)
+        {
+            selection.SelectPoints(_dragPoints);
+        }
         else
         {
             selection.SelectFaces(_dragFaces);
@@ -560,8 +872,113 @@ public sealed class MeshMode : IViewportMode, IDisposable
             return MeshInset.Faces(solid, faces, amount);
         }
 
+        if (tool == MeshDragTool.LoopCut)
+        {
+            MeshResult? cut = CutLoops(solid, _dragRing, _dragOptions.Cuts, amount);
+            if (cut is null || _dragOptions.Weld <= 0)
+            {
+                return cut;
+            }
+
+            return MeshWeld.NewPointsToNearest(cut, solid.Points.Count, _dragOptions.Weld);
+        }
+
+        if (tool == MeshDragTool.Weld)
+        {
+            return MeshWeld.Points(solid, selection.Points, amount);
+        }
+
         IReadOnlySet<SolidEdge> edges = GetEdges(solid, selection);
         return MeshBevel.Edges(solid, edges, amount, _dragOptions.Rows, _dragOptions.Round);
+    }
+
+    private MeshPicker CreatePicker(int width, int height)
+    {
+        Matrix4x4 toWorld = GetToWorld();
+        return new MeshPicker(_solid, toWorld, _camera, width, height, _seeThrough);
+    }
+
+    // The box let go: what it holds is selected, unless it never grew past a click.
+    private void FinishBox()
+    {
+        _boxing = false;
+        Vector2 size = Vector2.Abs(_boxTo - _boxFrom);
+        if (size.X > BoxSlop || size.Y > BoxSlop)
+        {
+            MeshPicker picker = CreatePicker(_boxWidth, _boxHeight);
+            List<int> numbers = new List<int>();
+            List<SolidEdge> edges = new List<SolidEdge>();
+            picker.GetBoxed(MeshSelection.Element, _boxFrom, _boxTo, numbers, edges);
+            MeshSelection.SelectBoxed(numbers, edges, _boxAdditive);
+        }
+
+        Changed?.Invoke();
+    }
+
+    // The middle of the faces and the way they face together, in the solid's own space.
+    private static bool TryGetFacesMiddle(SolidMesh solid, IReadOnlySet<int> faces, out Vector3 centre, out Vector3 normal)
+    {
+        centre = Vector3.Zero;
+        normal = Vector3.Zero;
+        int corners = 0;
+        foreach (int face in faces)
+        {
+            IReadOnlyList<int> points = solid.Faces[face];
+            for (int corner = 0; corner < points.Count; corner++)
+            {
+                Vector3 current = solid.Points[points[corner]];
+                Vector3 next = solid.Points[points[(corner + 1) % points.Count]];
+                centre += current;
+                normal += Vector3.Cross(current, next);
+                corners++;
+            }
+        }
+
+        if (corners == 0 || normal.LengthSquared() < 1e-12f)
+        {
+            return false;
+        }
+
+        centre /= corners;
+        normal = Vector3.Normalize(normal);
+        return true;
+    }
+
+    // An armed loop cut shows the loops it would cut across the ring under the mouse.
+    private void DrawLoopPreview(OverlayBuilder overlay, in Matrix4x4 toWorld)
+    {
+        if (MeshDrag is not null || Armed != MeshDragTool.LoopCut || Hover is not { Element: MeshElement.Face } hovered)
+        {
+            return;
+        }
+
+        if (!ReferenceEquals(_previewOf, _solid) || _previewEdge != hovered.Edge || _previewCuts != PreviewCuts)
+        {
+            _previewOf = _solid;
+            _previewEdge = hovered.Edge;
+            _previewCuts = PreviewCuts;
+            MeshResult? cut = MeshLoopCut.Cut(_solid, hovered.Edge, PreviewCuts, 0);
+            _previewEdges = new List<SolidEdge>();
+            _previewSolid = null;
+            if (cut is not null)
+            {
+                _previewSolid = cut.Solid;
+                _previewEdges.AddRange(cut.Edges);
+            }
+        }
+
+        if (_previewSolid is null)
+        {
+            return;
+        }
+
+        for (int index = 0; index < _previewEdges.Count; index++)
+        {
+            SolidEdge edge = _previewEdges[index];
+            Vector3 from = Vector3.Transform(_previewSolid.Points[edge.A], toWorld);
+            Vector3 to = Vector3.Transform(_previewSolid.Points[edge.B], toWorld);
+            overlay.AddLine(from, to, MeshOverlay.HoverColor, OverlayLines.Bold);
+        }
     }
 
     private IReadOnlySet<int> GetFaces(SolidMesh solid, MeshSelection selected)

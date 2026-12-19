@@ -19,6 +19,9 @@ public static class MeshOverlay
     public static readonly Vector4 HoverColor = new(1, 0.9f, 0.5f, 1);
     public static readonly Vector4 HoverFill = new(1, 0.9f, 0.5f, 0.25f);
 
+    public static readonly Vector4 ArrowColor = new(1, 0.75f, 0.2f, 1);
+
+    private const float ArrowHeadPixels = 7;
     private const float EdgeWidth = OverlayLines.Thin;
     private const float SelectedWidth = OverlayLines.Bold;
     private const float PointHalf = 3;
@@ -27,11 +30,17 @@ public static class MeshOverlay
     /// <summary>Adds the solid as placed by <paramref name="toWorld"/> to an overlay begun for the camera.</summary>
     public static void Draw(OverlayBuilder overlay, EditorCamera camera, SolidMesh solid, in Matrix4x4 toWorld, MeshSelection selection, MeshHit? hover)
     {
+        Draw(overlay, camera, solid, toWorld, selection, hover, false);
+    }
+
+    /// <summary>As above; with <paramref name="seeThrough"/> (X-ray) every edge, point and selected face is drawn, those behind too.</summary>
+    public static void Draw(OverlayBuilder overlay, EditorCamera camera, SolidMesh solid, in Matrix4x4 toWorld, MeshSelection selection, MeshHit? hover, bool seeThrough)
+    {
         MeshTopology topology = new(solid);
         bool[] facing = new bool[solid.Faces.Count];
         for (int face = 0; face < facing.Length; face++)
         {
-            facing[face] = MeshPicker.IsFacingCamera(solid, toWorld, camera, face);
+            facing[face] = seeThrough || MeshPicker.IsFacingCamera(solid, toWorld, camera, face);
         }
 
         DrawSelectedFaces(overlay, solid, toWorld, selection, facing);
@@ -60,6 +69,15 @@ public static class MeshOverlay
         {
             DrawHover(overlay, solid, toWorld, found);
         }
+    }
+
+    /// <summary>The arrow an extrude is tuned by: a bold line along the way the faces go and a cone at its tip.</summary>
+    public static void DrawArrow(OverlayBuilder overlay, Vector3 from, Vector3 to)
+    {
+        Vector3 along = to - from;
+        Vector3 neck = from + (along * 0.78f);
+        overlay.AddLine(from, neck, ArrowColor, SelectedWidth);
+        overlay.AddCone(neck, to, ArrowHeadPixels, ArrowColor);
     }
 
     private static bool IsEdgeFacing(MeshTopology topology, SolidEdge edge, bool[] facing)

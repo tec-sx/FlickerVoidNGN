@@ -158,6 +158,11 @@
         </Button>
       </StackPanel>
     </Border>
+    <!-- The box a drag on empty space draws over the mesh. -->
+    <Canvas IsHitTestVisible="False" IsVisible="{Binding MeshTools.IsBoxing}">
+      <Border Classes="selectBox" Canvas.Left="{Binding MeshTools.BoxLeft}" Canvas.Top="{Binding MeshTools.BoxTop}"
+              Width="{Binding MeshTools.BoxWidth}" Height="{Binding MeshTools.BoxHeight}" />
+    </Canvas>
     <!-- The pending tool's amount beside the mouse. -->
     <Canvas IsHitTestVisible="False" IsVisible="{Binding MeshTools.IsFollowing}">
       <Border Classes="planTag" Canvas.Left="{Binding MeshTools.CursorLeft}" Canvas.Top="{Binding MeshTools.CursorTop}">
@@ -216,9 +221,12 @@
           <!-- In an entered solid: what clicks select (1, 2, 3). -->
           <StackPanel Orientation="Horizontal" IsVisible="{Binding IsMeshMode}" DataContext="{Binding MeshTools}" x:DataType="viewports:MeshToolsViewModel">
             <Border Classes="vsep" />
-            <ToggleButton Classes="viewportIcon text" IsChecked="{Binding IsPoint}" ToolTip.Tip="Points (1)" Content="Point" />
-            <ToggleButton Classes="viewportIcon text" IsChecked="{Binding IsEdge}" ToolTip.Tip="Edges (2)" Content="Edge" />
-            <ToggleButton Classes="viewportIcon text" IsChecked="{Binding IsFace}" ToolTip.Tip="Faces (3)" Content="Face" />
+            <ToggleButton Classes="viewportIcon text" IsChecked="{Binding IsPoint}" IsEnabled="{Binding CanChoose}" ToolTip.Tip="Points (1)" Content="Point" />
+            <ToggleButton Classes="viewportIcon text" IsChecked="{Binding IsEdge}" IsEnabled="{Binding CanChoose}" ToolTip.Tip="Edges (2)" Content="Edge" />
+            <ToggleButton Classes="viewportIcon text" IsChecked="{Binding IsFace}" IsEnabled="{Binding CanChoose}" ToolTip.Tip="Faces (3)" Content="Face" />
+            <ToggleButton Classes="viewportIcon" IsChecked="{Binding SeeThrough}" ToolTip.Tip="X-ray (Z)">
+              <PathIcon Data="{x:Static shell:LucideIcons.Scan}" />
+            </ToggleButton>
           </StackPanel>
         </StackPanel>
       </Border>

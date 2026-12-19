@@ -1,9 +1,11 @@
 namespace Straylight.Editor.Core.Meshes;
 
-/// <summary>A mesh tool whose amount the mouse sets while it is held: the mesh shows each amount until a click keeps it.</summary>
+/// <summary>A mesh tool whose result waits for Apply: the mesh shows each amount the mouse or the Tool tab sets until it is kept.</summary>
 public enum MeshDragTool
 {
     Extrude,
     Inset,
     Bevel,
+    LoopCut,
+    Weld,
 }

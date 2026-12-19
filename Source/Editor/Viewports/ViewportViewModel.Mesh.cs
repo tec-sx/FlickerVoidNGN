@@ -169,7 +169,17 @@ public sealed partial class ViewportViewModel
             return false;
         }
 
+        if (MeshTools.PressArrow(pixel, width, height))
+        {
+            return true;
+        }
+
         if (MeshTools.Settle())
+        {
+            return true;
+        }
+
+        if (MeshTools.PressArmed(pixel, width, height, additive))
         {
             return true;
         }
@@ -206,11 +216,17 @@ public sealed partial class ViewportViewModel
                 return MeshTools.ConfirmDrag();
             }
 
-            return false;
+            // Other tools wait until the pending one is applied or cancelled.
+            return true;
         }
 
         if (key == ViewportKey.Escape)
         {
+            if (MeshTools.Disarm())
+            {
+                return true;
+            }
+
             LeaveMeshCore();
             return true;
         }
@@ -259,6 +275,12 @@ public sealed partial class ViewportViewModel
                 break;
             case ViewportBindings.Mirror:
                 MeshTools.Mirror = !MeshTools.Mirror;
+                break;
+            case ViewportBindings.Weld:
+                MeshTools.DragWeld();
+                break;
+            case ViewportBindings.SeeThrough:
+                MeshTools.SeeThrough = !MeshTools.SeeThrough;
                 break;
         }
     }
