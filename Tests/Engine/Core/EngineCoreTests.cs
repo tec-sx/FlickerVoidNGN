@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Logging;
+
 using Silk.NET.SDL;
 
 using Straylight.Engine.Managers.Graphics.Commands;
@@ -7,6 +9,8 @@ using Straylight.Engine.Managers.Input;
 using Straylight.Engine.Managers.Sound;
 using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Configuration;
+using Straylight.Engine.Services.Logging;
+using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Engine.Tests;
 
@@ -163,6 +167,48 @@ public sealed class EngineCoreTests : IDisposable
     }
 
     [Fact]
+    public void FlushesTheLogWhenAFrameThatWroteALineEnds()
+    {
+        EngineCore engine = _builder.Build();
+        Straylight.Engine.Services.Logging.LogCategory game = engine.Log.Category("Game");
+        engine.BeginFrame();
+        engine.EndFrame();
+        int start = _builder.Flushes;
+
+        engine.BeginFrame();
+        engine.EndFrame();
+        int quiet = _builder.Flushes - start;
+        engine.BeginFrame();
+        game.Write(LogLevel.Information, "A line.");
+        engine.EndFrame();
+
+        quiet.Should().Be(0);
+        (_builder.Flushes - start).Should().Be(1);
+    }
+
+    [Fact]
+    public void RecordsWhatEndsTheProgramUnlessToldNotTo()
+    {
+        EngineOptions options = new EngineOptions();
+
+        options.Log.RecordCrashes.Should().BeTrue();
+    }
+
+    [Fact]
+    public void AFailureWhileTakingDownAFailedStartDoesNotHideWhyItFailed()
+    {
+        _builder.WithOnlySource(new BrokenSource());
+
+        Action start = () => _builder.Build();
+
+        start.Should().Throw<InvalidOperationException>().WithMessage("The source cannot be read.");
+        List<string> errors = _builder.GetMessages(LogLevel.Error);
+        errors.Should().HaveCount(2);
+        errors[0].Should().Be("The engine could not start.");
+        errors[1].Should().Be("Taking down the parts made before that failed as well.");
+    }
+
+    [Fact]
     public void BeginsNoFrameOnceExitWasAsked()
     {
         EngineCore engine = _builder.Build();
@@ -220,5 +266,58 @@ public sealed class EngineCoreTests : IDisposable
     public void Dispose()
     {
         _builder.Dispose();
+    }
+
+    /// <summary>A source that fails when asked for a file and again when it is disposed.</summary>
+    private sealed class BrokenSource : IFileSource, IDisposable
+    {
+        public string Name => "Broken";
+
+        public bool CanWrite => false;
+
+        public bool Exists(string path)
+        {
+            throw new InvalidOperationException("The source cannot be read.");
+        }
+
+        public Stream OpenRead(string path)
+        {
+            throw new InvalidOperationException("The source cannot be read.");
+        }
+
+        public void List(string folder, string pattern, List<string> paths)
+        {
+        }
+
+        public Stream OpenWrite(string path)
+        {
+            throw new NotSupportedException();
+        }
+
+        public void CreateFolder(string path)
+        {
+        }
+
+        public void Delete(string path)
+        {
+        }
+
+        public void Move(string path, string newPath)
+        {
+        }
+
+        public string? GetFullPath(string path)
+        {
+            return null;
+        }
+
+        public void CollectChanges(List<string> changed)
+        {
+        }
+
+        public void Dispose()
+        {
+            throw new IOException("The source cannot be closed.");
+        }
     }
 }

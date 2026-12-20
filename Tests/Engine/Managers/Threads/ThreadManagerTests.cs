@@ -60,6 +60,28 @@ public sealed class ThreadManagerTests : IDisposable
     }
 
     [Fact]
+    public void LogsTheFailuresOfACallThatAreNotThrown()
+    {
+        ThreadManager threads = _builder.WithWorkers(2).Build();
+        EveryRangeFailingJob failing = default;
+
+        Action run = () => threads.For(ref failing, 8, 1);
+
+        run.Should().Throw<InvalidOperationException>();
+        int errors = 0;
+        for (int index = 0; index < _builder.Output.Count; index++)
+        {
+            if (_builder.Output.GetLevel(index) == Microsoft.Extensions.Logging.LogLevel.Error)
+            {
+                errors++;
+                _builder.Output.GetText(index).ToString().Should().StartWith("A job failed in a call whose first failure is thrown");
+            }
+        }
+
+        errors.Should().Be(7, "eight ranges failed and one failure is thrown");
+    }
+
+    [Fact]
     public void AFailureInAJobIsThrownOnTheCallerAndTheJobsStillRun()
     {
         ThreadManager threads = _builder.WithWorkers(2).Build();

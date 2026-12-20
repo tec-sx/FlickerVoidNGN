@@ -21,6 +21,10 @@ public sealed class Log : IDisposable
     private ILogOutput[] _outputs;
     private LogLevel _level;
     private LogFactory? _factory;
+    private UnhandledExceptionEventHandler? _onUnhandled;
+
+    /// <summary>Whether a line was written that no flush followed; written under the lock, read at the end of a frame.</summary>
+    private volatile bool _unflushed;
 
     public Log(LogOptions options)
     {
@@ -32,6 +36,11 @@ public sealed class Log : IDisposable
         _utcOffset = TimeZoneInfo.Local.GetUtcOffset(now);
         _outputs = (ILogOutput[])options.Outputs.Clone();
         _level = options.Level;
+        if (options.RecordCrashes)
+        {
+            _onUnhandled = OnUnhandled;
+            AppDomain.CurrentDomain.UnhandledException += _onUnhandled;
+        }
     }
 
     /// <summary>Every category made so far, in the order they were made.</summary>
@@ -153,11 +162,46 @@ public sealed class Log : IDisposable
             {
                 output.Flush();
             }
+
+            _unflushed = false;
         }
+    }
+
+    /// <summary>
+    /// Flushes the outputs when a line was written since the last flush, so what a frame logged is in the file once the frame is
+    /// over. A frame that wrote nothing pays one read of a flag.
+    /// </summary>
+    public void EndFrame()
+    {
+        if (_unflushed)
+        {
+            Flush();
+        }
+    }
+
+    /// <summary>Writes an exception nothing caught, at Critical, which flushes: the last lines of a program that ends on it.</summary>
+    internal void RecordCrash(Exception exception)
+    {
+        lock (_lock)
+        {
+            if (_outputs.Length == 0)
+            {
+                return;
+            }
+        }
+
+        LogCategory program = Category("Program");
+        Dispatch(program, LogLevel.Critical, "The program ends on an exception nothing caught.", exception);
     }
 
     public void Dispose()
     {
+        if (_onUnhandled != null)
+        {
+            AppDomain.CurrentDomain.UnhandledException -= _onUnhandled;
+            _onUnhandled = null;
+        }
+
         lock (_lock)
         {
             foreach (ILogOutput output in _outputs)
@@ -186,6 +230,39 @@ public sealed class Log : IDisposable
             {
                 outputs[index].Write(in entry);
             }
+
+            // A warning or worse may be the last thing a program says, so it is not left in a buffer.
+            if (level >= LogLevel.Warning)
+            {
+                for (int index = 0; index < outputs.Length; index++)
+                {
+                    outputs[index].Flush();
+                }
+
+                _unflushed = false;
+            }
+            else
+            {
+                _unflushed = true;
+            }
+        }
+    }
+
+    /// <summary>The runtime's last call before it ends the program on an exception; nothing thrown here may hide that exception.</summary>
+    private void OnUnhandled(object sender, UnhandledExceptionEventArgs arguments)
+    {
+        Exception? exception = arguments.ExceptionObject as Exception;
+        if (exception == null)
+        {
+            return;
+        }
+
+        try
+        {
+            RecordCrash(exception);
+        }
+        catch (Exception)
+        {
         }
     }
 }

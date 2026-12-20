@@ -94,7 +94,7 @@ public sealed partial class App : Application
         _content = unsaved;
         _builder = ContentBuildProcess.Start(project.ContentFolder);
         GameCode code = GameCode.Load(project.Program);
-        ILogOutput[] log = new ILogOutput[] { new ConsoleLogOutput() };
+        ILogOutput[] log = LogOutputs.ForProgram("Editor");
         _scene = new EditorScene(project, code, log);
         ViewportViewModel viewport = new ViewportViewModel(_scene, StartOptions.Validation);
         string? shown = scene;

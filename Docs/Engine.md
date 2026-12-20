@@ -51,7 +51,7 @@ The namespace of the math library is `SLMath` because a namespace named `Math` h
 
 ```csharp
 EngineOptions options = new EngineOptions();
-options.Log.Outputs = new ILogOutput[] { new ConsoleLogOutput() };
+options.Log.Outputs = LogOutputs.ForProgram("Bleeders");
 options.Resources.Sources = new IFileSource[] { new FolderSource(contentFolder) };
 options.SettingsFile = "Settings.slsettings";
 options.Input = true;
@@ -71,9 +71,9 @@ while (engine.BeginFrame())
 engine.Dispose();
 ```
 
-`EngineCore.Create` makes the parts in the order Log, Memory, Time, Configuration, Resources, Threads, Input, Graphics, Sound; the game's settings file and then the player's (`UserSettingsFile`, both paths for the Resource Manager) are applied right after Resources, so every variable a manager declares starts at its saved value, and the window opens in the mode and at the size `window.Mode` and `window.Size` give. `Input`, `Graphics` and `Sound` are null unless asked for; `Workers` is all cores but two unless set, and 0 runs every job on the caller. If a part fails, the parts made before it are taken down and the exception goes on to the caller. `Dispose` takes them down in reverse.
+`EngineCore.Create` makes the parts in the order Log, Memory, Time, Configuration, Resources, Threads, Input, Graphics, Sound; the game's settings file and then the player's (`UserSettingsFile`, both paths for the Resource Manager) are applied right after Resources, so every variable a manager declares starts at its saved value, and the window opens in the mode and at the size `window.Mode` and `window.Size` give. `Input`, `Graphics` and `Sound` are null unless asked for; `Workers` is all cores but two unless set, and 0 runs every job on the caller. If a part fails, the parts made before it are taken down and the exception goes on to the caller; a failure while taking them down is logged and never thrown in its place. `Dispose` takes them down in reverse.
 
-`BeginFrame` reads the clock, pumps the window's events into Input's buffer, lets Input apply them and delivers the files that changed; it returns false, with no frame to run, once `RequestExit` was called or the window is closing. `EndFrame` lets Sound take the voices that ended into `Finished`, lets Input forget the frame's presses, empties the frame arena and closes the clock's frame. Neither allocates. The loop is the program's own; drawing is Framework's, through `engine.Graphics`.
+`BeginFrame` reads the clock, pumps the window's events into Input's buffer, lets Input apply them and delivers the files that changed; it returns false, with no frame to run, once `RequestExit` was called or the window is closing. `EndFrame` lets Sound take the voices that ended into `Finished`, lets Input forget the frame's presses, empties the frame arena, closes the clock's frame and flushes the log's outputs when the frame wrote a line. Neither allocates. The loop is the program's own; drawing is Framework's, through `engine.Graphics`.
 
 `Samples/InputBoard` (`Straylight.Samples.InputBoard`) is a program on the engine alone: a window whose board lights up with what the keyboard, the mouse and a gamepad do, drawn as cleared rectangles, with the frame's time as a bar. Escape quits, F11 switches between windowed and borderless, F10 turns v-sync on and off; `--frames N` and `--validation` are for CI.
 
@@ -81,7 +81,9 @@ engine.Dispose();
 
 ### Log
 
-`new Log(options)` makes the log with its outputs; `log.Category("Sound")` gives a part its `LogCategory`, whose level is one comparison in the caller (`IsOn`). A message is a span of characters, built with `LogText` over a `stackalloc` buffer, so writing allocates nothing. Levels set before a category exists wait for it. `FileLogOutput` is the one file the engine writes without the Resource Manager, as the log starts first. `MemoryLogOutput` keeps the last lines, one array per field, for the console window, which redraws when its `Version` goes up. `log.AsFactory()` gives libraries that want an `ILoggerFactory` one over the same categories.
+`new Log(options)` makes the log with its outputs; `log.Category("Sound")` gives a part its `LogCategory`, whose level is one comparison in the caller (`IsOn`). A message is a span of characters, built with `LogText` over a `stackalloc` buffer, so writing allocates nothing. Levels set before a category exists wait for it. `FileLogOutput` is the one file the engine writes without the Resource Manager, as the log starts first.
+
+**What is left after a run.** `LogOutputs.ForProgram("Courtyard")` gives a program the terminal and a log file in the user's data folder, `Straylight/<program>/Logs/<program>.log` under the local application data (`RunLogs`). The four runs before are kept beside it as `<program>.1.log` (the last run) to `<program>.4.log`; a second run of the same program at the same time writes `<program>-<process id>.log`, and where no file can be made the program starts with the terminal alone. The editor and the samples start this way. A line at Warning or above is flushed to its outputs as it is written, and `log.EndFrame()`, which `EngineCore.EndFrame` calls, flushes once when the frame wrote anything, at the cost of reading one flag when it did not; so the file on disk is never more than a frame behind. With `LogOptions.RecordCrashes`, which `EngineOptions` turns on, an exception nothing caught is written at Critical with its stack before the runtime ends the program, so the last lines of the file say why it ended. `MemoryLogOutput` keeps the last lines, one array per field, for the console window, which redraws when its `Version` goes up. `log.AsFactory()` gives libraries that want an `ILoggerFactory` one over the same categories.
 
 ### Configuration
 
@@ -115,7 +117,7 @@ The `ResourceManager` reads every file through one set of relative paths (forwar
 
 ### Threads
 
-`new ThreadManager(workers, log)` starts the worker threads; `ThreadManager.DefaultWorkerCount(cores)` leaves two cores for the main and sound threads, and 0 workers runs every job on the caller, as tests want. A job is a struct that meets `IRangeJob`: `For(ref job, count, batch)` splits 0 to `count` into ranges of `batch`, the workers and the caller take ranges from one counter, and the call returns when all are done, with the job as the ranges left it. The manager calls the struct's own `Execute` through a function pointer to a generic runner made for that struct, so no call goes through the interface and running a job allocates nothing. Each range must touch only its own indices. A failure in a range is thrown on the caller once every range has run. A `For` called inside a job, or from a second thread while one runs, runs on its own thread. `IsMainThread` tells the thread that made the manager, and `AssertMainThread` checks it in development builds only.
+`new ThreadManager(workers, log)` starts the worker threads; `ThreadManager.DefaultWorkerCount(cores)` leaves two cores for the main and sound threads, and 0 workers runs every job on the caller, as tests want. A job is a struct that meets `IRangeJob`: `For(ref job, count, batch)` splits 0 to `count` into ranges of `batch`, the workers and the caller take ranges from one counter, and the call returns when all are done, with the job as the ranges left it. The manager calls the struct's own `Execute` through a function pointer to a generic runner made for that struct, so no call goes through the interface and running a job allocates nothing. Each range must touch only its own indices. A failure in a range is thrown on the caller once every range has run; when more than one range fails, the first is thrown and each of the others is logged as an error. A `For` called inside a job, or from a second thread while one runs, runs on its own thread. `IsMainThread` tells the thread that made the manager, and `AssertMainThread` checks it in development builds only.
 
 ### Input
 

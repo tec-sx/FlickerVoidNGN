@@ -59,7 +59,7 @@ public static class Program
         setup.ShowsDebugPage = HasSwitch(args, "--debug");
         GameOptions defaults = new GameOptions();
         setup.Configure(defaults, content);
-        defaults.Engine.Log.Outputs = new ILogOutput[] { new ConsoleLogOutput() };
+        defaults.Engine.Log.Outputs = LogOutputs.ForProgram("Courtyard");
         defaults.StartScene = "Scenes/Courtyard.slscene";
         bool window = HasSwitch(args, "--window");
         defaults.Engine.ManualTime = !window;

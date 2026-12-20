@@ -230,7 +230,12 @@ public sealed unsafe class ThreadManager : IDisposable
             catch (Exception exception)
             {
                 ExceptionDispatchInfo captured = ExceptionDispatchInfo.Capture(exception);
-                Interlocked.CompareExchange(ref _failure, captured, null);
+                ExceptionDispatchInfo? first = Interlocked.CompareExchange(ref _failure, captured, null);
+                if (first is not null)
+                {
+                    // Only the first failure is thrown on the caller; the others would vanish without this line.
+                    _log.Write(LogLevel.Error, "A job failed in a call whose first failure is thrown; this is another one.", exception);
+                }
             }
         }
     }

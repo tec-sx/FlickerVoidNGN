@@ -20,18 +20,22 @@ internal sealed unsafe class EngineCoreTestsBuilder : IDisposable
 {
     private readonly MemoryFileSource _files = new MemoryFileSource("Test files");
     private readonly MemoryLogOutput _output = new MemoryLogOutput(256, 65536);
+    private readonly FlushCounter _flushes = new FlushCounter();
     private readonly EngineOptions _options = new EngineOptions();
     private EngineCore? _engine;
 
     public EngineCoreTestsBuilder()
     {
-        _options.Log.Outputs = new ILogOutput[] { _output };
+        _options.Log.Outputs = new ILogOutput[] { _output, _flushes };
         _options.Resources.Sources = new IFileSource[] { _files };
         _options.Workers = 0;
         _options.ManualTime = true;
     }
 
     public MemoryFileSource Files => _files;
+
+    /// <summary>How often the log's outputs were flushed.</summary>
+    public int Flushes => _flushes.Count;
 
     public EngineCoreTestsBuilder WithInput()
     {
@@ -62,6 +66,14 @@ internal sealed unsafe class EngineCoreTestsBuilder : IDisposable
             _options.UserSettingsFile = "Player.slsettings";
         }
 
+        return this;
+    }
+
+    /// <summary>The engine's files come from this source, and it reads its settings from it as it starts.</summary>
+    public EngineCoreTestsBuilder WithOnlySource(IFileSource source)
+    {
+        _options.Resources.Sources = new IFileSource[] { source };
+        _options.SettingsFile = "Settings.slsettings";
         return this;
     }
 
@@ -141,6 +153,21 @@ internal sealed unsafe class EngineCoreTestsBuilder : IDisposable
             List<string> errors = GetMessages(LogLevel.Error);
             _engine.Dispose();
             errors.Should().BeEmpty("the engine logged no errors");
+        }
+    }
+
+    /// <summary>An output that only counts the flushes.</summary>
+    private sealed class FlushCounter : ILogOutput
+    {
+        public int Count { get; private set; }
+
+        public void Write(in LogEntry entry)
+        {
+        }
+
+        public void Flush()
+        {
+            Count++;
         }
     }
 }

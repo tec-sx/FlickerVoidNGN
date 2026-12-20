@@ -83,7 +83,17 @@ public sealed class EngineCore : IDisposable
                 _log.Write(LogLevel.Critical, "The engine could not start.", exception);
             }
 
-            DisposeParts();
+            // What failed while starting is the exception the caller gets; a failure while taking down is logged, never thrown over it.
+            try
+            {
+                DisposeParts();
+            }
+            catch (Exception second)
+            {
+                _log.Write(LogLevel.Error, "Taking down the parts made before that failed as well.", second);
+                Log.Dispose();
+            }
+
             throw;
         }
     }
@@ -126,8 +136,8 @@ public sealed class EngineCore : IDisposable
     }
 
     /// <summary>
-    /// Ends a frame: sound takes the voices that ended, input forgets the frame's presses, the frame arena empties, and the clock
-    /// closes the frame's timings.
+    /// Ends a frame: sound takes the voices that ended, input forgets the frame's presses, the frame arena empties, the clock
+    /// closes the frame's timings, and the log's outputs are flushed when the frame wrote a line.
     /// </summary>
     public void EndFrame()
     {
@@ -143,6 +153,7 @@ public sealed class EngineCore : IDisposable
 
         Memory.EndFrame();
         Time.EndFrame();
+        Log.EndFrame();
     }
 
     /// <summary>The next <see cref="BeginFrame"/> returns false.</summary>

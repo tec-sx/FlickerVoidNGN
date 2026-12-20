@@ -32,7 +32,7 @@ public static class Program
         }
 
         EngineOptions options = new EngineOptions();
-        options.Log.Outputs = new ILogOutput[] { new ConsoleLogOutput() };
+        options.Log.Outputs = LogOutputs.ForProgram("InputBoard");
         options.Input = true;
         options.Graphics = new GraphicsOptions();
         options.Graphics.Window = new WindowOptions();

@@ -161,4 +161,133 @@ public class LogTests
         {
         }
     }
+
+    [Theory]
+    [InlineData(LogLevel.Information, 0)]
+    [InlineData(LogLevel.Warning, 1)]
+    [InlineData(LogLevel.Error, 1)]
+    [InlineData(LogLevel.Critical, 1)]
+    public void FlushesItsOutputsAtOnceForAWarningOrWorse(LogLevel level, int flushes)
+    {
+        CountingOutput output = new CountingOutput();
+        Log log = MakeLog(output);
+        LogCategory engine = log.Category("Engine");
+
+        engine.Write(level, "A line.");
+
+        output.Flushes.Should().Be(flushes);
+    }
+
+    [Fact]
+    public void FlushesAtTheEndOfAFrameThatWroteALineAndOfNoOther()
+    {
+        CountingOutput output = new CountingOutput();
+        Log log = MakeLog(output);
+        LogCategory engine = log.Category("Engine");
+
+        log.EndFrame();
+        int quiet = output.Flushes;
+        engine.Write(LogLevel.Information, "A line.");
+        log.EndFrame();
+        int wrote = output.Flushes;
+        log.EndFrame();
+        engine.Write(LogLevel.Warning, "Flushed as it was written.");
+        log.EndFrame();
+
+        quiet.Should().Be(0);
+        wrote.Should().Be(1);
+        output.Flushes.Should().Be(2, "a frame whose lines are all flushed has nothing left to flush");
+    }
+
+    [Fact]
+    public void AWarningIsInTheFileWhileTheProgramStillRuns()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "straylight-flush-" + Guid.NewGuid().ToString("N"));
+        string path = Path.Combine(folder, "Game.log");
+        LogOptions options = new LogOptions();
+        options.Outputs = new ILogOutput[] { new FileLogOutput(path) };
+        Log log = new Log(options);
+        try
+        {
+            LogCategory engine = log.Category("Engine");
+            engine.Write(LogLevel.Information, "Buffered until the frame ends.");
+            string before = ReadShared(path);
+            engine.Write(LogLevel.Warning, "Something is wrong.");
+            string after = ReadShared(path);
+
+            before.Should().BeEmpty();
+            after.Should().Contain("Buffered until the frame ends.").And.Contain("Something is wrong.");
+        }
+        finally
+        {
+            log.Dispose();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void RecordsAnExceptionNothingCaughtAndFlushes()
+    {
+        CountingOutput output = new CountingOutput();
+        Log log = MakeLog(output);
+        InvalidOperationException exception = new InvalidOperationException("The thing that ended it.");
+
+        log.RecordCrash(exception);
+
+        output.Lines.Should().ContainSingle().Which.Should().Be("Critical Program: The program ends on an exception nothing caught. The thing that ended it.");
+        output.Flushes.Should().Be(1);
+    }
+
+    [Fact]
+    public void RecordsNoCrashOnceItIsDisposed()
+    {
+        CountingOutput output = new CountingOutput();
+        LogOptions options = new LogOptions();
+        options.Outputs = new ILogOutput[] { output };
+        options.RecordCrashes = true;
+        Log log = new Log(options);
+
+        log.Dispose();
+        log.RecordCrash(new InvalidOperationException("Late."));
+
+        output.Lines.Should().BeEmpty();
+    }
+
+    private static Log MakeLog(ILogOutput output)
+    {
+        LogOptions options = new LogOptions();
+        options.Outputs = new ILogOutput[] { output };
+        return new Log(options);
+    }
+
+    private static string ReadShared(string path)
+    {
+        using FileStream stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using StreamReader reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
+
+    /// <summary>Keeps the lines it was given and counts the flushes.</summary>
+    private sealed class CountingOutput : ILogOutput
+    {
+        public List<string> Lines { get; } = new List<string>();
+
+        public int Flushes { get; private set; }
+
+        public void Write(in LogEntry entry)
+        {
+            string line = entry.Level + " " + entry.Category + ": " + entry.Message.ToString();
+            if (entry.Exception != null)
+            {
+                line += " " + entry.Exception.Message;
+            }
+
+            Lines.Add(line);
+        }
+
+        public void Flush()
+        {
+            Flushes++;
+        }
+    }
 }

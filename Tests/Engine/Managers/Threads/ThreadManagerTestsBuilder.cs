@@ -93,6 +93,15 @@ internal struct FailingJob : IRangeJob
     }
 }
 
+/// <summary>Throws in every range.</summary>
+internal struct EveryRangeFailingJob : IRangeJob
+{
+    public void Execute(int start, int end)
+    {
+        throw new InvalidOperationException("Failed at " + start + ".");
+    }
+}
+
 /// <summary>Runs a counting job from inside each of its own ranges.</summary>
 internal struct NestingJob : IRangeJob
 {

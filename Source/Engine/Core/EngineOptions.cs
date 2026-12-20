@@ -37,6 +37,7 @@ public sealed class EngineOptions
     public EngineOptions()
     {
         Log = new LogOptions();
+        Log.RecordCrashes = true;
         Memory = new MemoryOptions();
         Resources = new ResourceOptions();
         Workers = -1;
