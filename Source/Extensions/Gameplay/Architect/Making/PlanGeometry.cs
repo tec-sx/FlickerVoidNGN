@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Straylight.Extensions.Gameplay.Architect.Plans;
+using Straylight.Framework.Entities;
 
 namespace Straylight.Extensions.Gameplay.Architect.Making;
 
@@ -60,6 +61,28 @@ public static class PlanGeometry
 
         start = PointOf(from);
         end = PointOf(to);
+        return true;
+    }
+
+    /// <summary>
+    /// Where an opening stands under its building: the foot of its middle on its wall's centre line, turned so its X runs along the
+    /// wall and its Z to the wall's left, as <see cref="DoorLeaf"/>'s space; false for a wall of no length.
+    /// </summary>
+    public static bool TryGetOpeningPlace(PlanStorey storey, PlanWall wall, in OpeningShape shape, out Transform place)
+    {
+        place = Transform.Identity;
+        Vector2 start;
+        Vector2 end;
+        if (!TryGetLine(storey, wall, out start, out end) || Vector2.DistanceSquared(start, end) < 1e-8f)
+        {
+            return false;
+        }
+
+        Vector2 way = Vector2.Normalize(end - start);
+        Vector2 middle = start + (way * shape.Along);
+        float turn = MathF.Atan2(-way.Y, way.X);
+        place.Position = new Vector3(middle.X, storey.Level + shape.Bottom, middle.Y);
+        place.Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, turn);
         return true;
     }
 

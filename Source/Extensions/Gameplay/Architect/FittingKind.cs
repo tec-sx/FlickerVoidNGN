@@ -9,8 +9,9 @@ namespace Straylight.Extensions.Gameplay.Architect;
 
 /// <summary>
 /// Fittings in scene and template files, on a door's or window's root: <c>"fitting": { "width": 1.8, "height": 1.8, "anchor": "free",
-/// "lift": 0.2, "corners": [1, 1, 1, 1], "resize": false }</c>, the opening it cuts. Read before buildings, so a building finds the
-/// fittings its openings name.
+/// "lift": 0.2, "corners": [1, 1, 1, 1], "frame": 0.06, "glass": true, "door": { ... }, "resize": false }</c>, the look an opening it is
+/// placed in starts with (the plan's opening writes the same keys). Read before buildings, so a building finds the fittings its
+/// openings name.
 /// </summary>
 public sealed class FittingKind : ComponentKind
 {
@@ -56,37 +57,14 @@ public sealed class FittingKind : ComponentKind
             }
 
             FittingDescription fitting = new FittingDescription();
-            fitting.Width = PlanJson.ReadNumber(row, "width"u8, fitting.Width);
-            fitting.Height = PlanJson.ReadNumber(row, "height"u8, fitting.Height);
-            fitting.Lift = PlanJson.ReadNumber(row, "lift"u8, 0);
-            fitting.Resize = PlanJson.ReadBoolean(row, "resize"u8, false);
-            string anchor = PlanJson.ReadText(row, "anchor"u8);
-            if (anchor.Length > 0)
-            {
-                int found = PlanJson.Find(PlanJson.Anchors, anchor);
-                if (found < 0)
-                {
-                    context.Problem(i, "its fitting has the anchor " + anchor + ", not bottom, top or free.");
-                    continue;
-                }
-
-                fitting.Anchor = (OpeningAnchorType)found;
-            }
-
-            JsonElement corners;
             string problem;
-            if (row.TryGetProperty("corners"u8, out corners) && !PlanJson.TryReadCorners(corners, fitting.Corners, out problem))
+            if (!PlanJson.TryReadLook(row, fitting.Opening, out problem))
             {
                 context.Problem(i, "its fitting" + problem);
                 continue;
             }
 
-            if (fitting.Width <= 0 || fitting.Height <= 0)
-            {
-                context.Problem(i, "its fitting is not wider and higher than zero.");
-                continue;
-            }
-
+            fitting.Resize = PlanJson.ReadBoolean(row, "resize"u8, false);
             _fittings[entities[i]] = fitting;
         }
     }
@@ -95,15 +73,7 @@ public sealed class FittingKind : ComponentKind
     {
         FittingDescription fitting = _fittings[entity];
         writer.WriteStartObject();
-        writer.WriteNumber("width", fitting.Width);
-        writer.WriteNumber("height", fitting.Height);
-        writer.WriteString("anchor", PlanJson.Anchors[(int)fitting.Anchor]);
-        if (fitting.Anchor == OpeningAnchorType.Free)
-        {
-            writer.WriteNumber("lift", fitting.Lift);
-        }
-
-        PlanJson.WriteCorners(writer, fitting.Corners);
+        PlanJson.WriteLook(writer, fitting.Opening);
         if (fitting.Resize)
         {
             writer.WriteBoolean("resize", true);

@@ -64,15 +64,28 @@
               </controls:PanelRow>
             </StackPanel>
           </controls:PanelCard>
+          <controls:PanelCard Header="Doors and windows" Icon="{x:Static shell:LucideIcons.Door}" Note="D" IsVisible="{Binding ShowsFittings}">
+            <StackPanel>
+              <ListBox ItemsSource="{Binding FittingNames}" SelectedIndex="{Binding FittingIndex}" MaxHeight="220" />
+              <TextBlock Classes="hint small" Text="No fittings in the content." IsVisible="{Binding HasNoFittings}" />
+            </StackPanel>
+          </controls:PanelCard>
           <controls:PanelCard Header="Opening" Icon="{x:Static shell:LucideIcons.Window}" IsVisible="{Binding ShowsOpening}">
             <StackPanel>
+              <controls:PanelRow Label="Kind">
+                <ComboBox SelectedIndex="{Binding KindIndex}" HorizontalAlignment="Stretch">
+                  <ComboBoxItem>Door</ComboBoxItem>
+                  <ComboBoxItem>Doorway</ComboBoxItem>
+                  <ComboBoxItem>Window</ComboBoxItem>
+                </ComboBox>
+              </controls:PanelRow>
               <controls:PanelRow Label="Width" ToolTip.Tip="In metres">
                 <inspector:DragNumberBox Value="{Binding OpeningWidth}" Minimum="0.1" />
               </controls:PanelRow>
               <controls:PanelRow Label="Height" ToolTip.Tip="In metres">
                 <inspector:DragNumberBox Value="{Binding OpeningHeight}" Minimum="0.1" />
               </controls:PanelRow>
-              <controls:PanelRow Label="Along" ToolTip.Tip="Its middle from the wall's start, in metres">
+              <controls:PanelRow Label="Along" IsVisible="{Binding ShowsAlong}" ToolTip.Tip="Its middle from the wall's start, in metres">
                 <inspector:DragNumberBox Value="{Binding OpeningAlong}" />
               </controls:PanelRow>
               <controls:PanelRow Label="Anchor">
@@ -84,6 +97,12 @@
               </controls:PanelRow>
               <controls:PanelRow Label="Lift" IsVisible="{Binding IsFree}" ToolTip.Tip="From the floor, in metres">
                 <inspector:DragNumberBox Value="{Binding OpeningLift}" Minimum="0" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="">
+                <UniformGrid Rows="1" ColumnSpacing="3">
+                  <Button Content="On the floor" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding PutOnFloorCommand}" />
+                  <Button Content="Centre on wall" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding CentreOnWallCommand}" IsVisible="{Binding ShowsAlong}" />
+                </UniformGrid>
               </controls:PanelRow>
             </StackPanel>
           </controls:PanelCard>
@@ -114,6 +133,100 @@
               </controls:PanelRow>
             </StackPanel>
           </controls:PanelCard>
+          <controls:PanelCard Header="Leaf" Icon="{x:Static shell:LucideIcons.Door}" IsVisible="{Binding ShowsDoor}">
+            <StackPanel>
+              <controls:PanelRow Label="Leaves">
+                <ComboBox SelectedIndex="{Binding LeavesIndex}" HorizontalAlignment="Stretch">
+                  <ComboBoxItem>Single</ComboBoxItem>
+                  <ComboBoxItem>Double</ComboBoxItem>
+                </ComboBox>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Moves">
+                <ComboBox SelectedIndex="{Binding MotionIndex}" HorizontalAlignment="Stretch">
+                  <ComboBoxItem>Swings</ComboBoxItem>
+                  <ComboBoxItem>Slides</ComboBoxItem>
+                </ComboBox>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Hinge" IsVisible="{Binding ShowsHinge}">
+                <ComboBox SelectedIndex="{Binding HingeIndex}" HorizontalAlignment="Stretch">
+                  <ComboBoxItem>Left</ComboBoxItem>
+                  <ComboBoxItem>Right</ComboBoxItem>
+                  <ComboBoxItem>Top</ComboBoxItem>
+                </ComboBox>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Slides to" IsVisible="{Binding ShowsSlide}">
+                <ComboBox SelectedIndex="{Binding SlideIndex}" HorizontalAlignment="Stretch">
+                  <ComboBoxItem>Left</ComboBoxItem>
+                  <ComboBoxItem>Right</ComboBoxItem>
+                  <ComboBoxItem>Up</ComboBoxItem>
+                </ComboBox>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Opens">
+                <ComboBox SelectedIndex="{Binding OpensIndex}" HorizontalAlignment="Stretch">
+                  <ComboBoxItem>Out</ComboBoxItem>
+                  <ComboBoxItem>In</ComboBoxItem>
+                </ComboBox>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Angle" IsVisible="{Binding IsSwing}" ToolTip.Tip="How far it swings open, in degrees">
+                <inspector:DragNumberBox Value="{Binding DoorAngle}" Minimum="1" Maximum="179" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Thickness" ToolTip.Tip="In metres">
+                <inspector:DragNumberBox Value="{Binding LeafThickness}" Minimum="0.01" />
+              </controls:PanelRow>
+            </StackPanel>
+          </controls:PanelCard>
+          <controls:PanelCard Header="Handle" Icon="{x:Static shell:LucideIcons.Hand}" IsVisible="{Binding ShowsDoor}">
+            <StackPanel>
+              <controls:PanelRow Label="Height" ToolTip.Tip="Up from the door's foot, in metres; the orange dot drags it">
+                <inspector:DragNumberBox Value="{Binding HandleHeight}" Minimum="0" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Inset" ToolTip.Tip="In from the leaf's free edge, in metres">
+                <inspector:DragNumberBox Value="{Binding HandleInset}" Minimum="0" />
+              </controls:PanelRow>
+            </StackPanel>
+          </controls:PanelCard>
+          <controls:PanelCard Header="Frame and window" Icon="{x:Static shell:LucideIcons.Window}" IsVisible="{Binding ShowsOpening}">
+            <StackPanel>
+              <controls:PanelRow Label="Frame width" ToolTip.Tip="In metres; 0 has none">
+                <inspector:DragNumberBox Value="{Binding FrameWidth}" Minimum="0" Maximum="1" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Glass" IsVisible="{Binding ShowsWindowGlass}">
+                <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding WindowGlass}" />
+              </controls:PanelRow>
+              <StackPanel IsVisible="{Binding ShowsDoor}">
+                <controls:PanelRow Label="Window">
+                  <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding HasLeafWindow}" />
+                </controls:PanelRow>
+                <StackPanel IsVisible="{Binding HasLeafWindow}">
+                  <controls:PanelRow Label="Width" ToolTip.Tip="In metres">
+                    <inspector:DragNumberBox Value="{Binding LeafWindowWidth}" Minimum="0.05" />
+                  </controls:PanelRow>
+                  <controls:PanelRow Label="Height" ToolTip.Tip="In metres">
+                    <inspector:DragNumberBox Value="{Binding LeafWindowHeight}" Minimum="0.05" />
+                  </controls:PanelRow>
+                  <controls:PanelRow Label="From the floor" ToolTip.Tip="In metres">
+                    <inspector:DragNumberBox Value="{Binding LeafWindowFrom}" Minimum="0" />
+                  </controls:PanelRow>
+                  <controls:PanelRow Label="Glass">
+                    <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding LeafGlass}" />
+                  </controls:PanelRow>
+                </StackPanel>
+              </StackPanel>
+            </StackPanel>
+          </controls:PanelCard>
+          <controls:PanelCard Header="Cut" Icon="{x:Static shell:LucideIcons.Cut}" IsVisible="{Binding ShowsOpening}" IsExpanded="False">
+            <StackPanel>
+              <controls:PanelRow Label="Margin" IsVisible="{Binding ShowsDoor}" ToolTip.Tip="How much larger than the leaf the hole is on every side, in metres">
+                <inspector:DragNumberBox Value="{Binding DoorMargin}" Minimum="0" Maximum="0.5" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Fits its wall" IsVisible="{Binding ShowsAlong}">
+                <TextBlock Text="{Binding Fits}" Classes.warning="{Binding IsMisfit}" VerticalAlignment="Center" TextWrapping="Wrap" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="" IsVisible="{Binding ShowsAlong}">
+                <Button Content="Remove opening" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding RemovePartCommand}" />
+              </controls:PanelRow>
+            </StackPanel>
+          </controls:PanelCard>
           <controls:PanelCard Header="Room" Icon="{x:Static shell:LucideIcons.Room}" IsVisible="{Binding ShowsRoom}">
             <StackPanel>
               <controls:PanelRow Label="Name">
@@ -125,33 +238,6 @@
               <controls:PanelRow Label="Outside muted" ToolTip.Tip="How much of the outside light the room keeps out, 0 to 1">
                 <inspector:DragNumberBox Value="{Binding RoomOutsideMuted}" Minimum="0" Maximum="1" />
               </controls:PanelRow>
-            </StackPanel>
-          </controls:PanelCard>
-          <!-- The tool in hand. -->
-          <controls:PanelCard Header="New opening" Icon="{x:Static shell:LucideIcons.Window}" Note="O" IsVisible="{Binding ShowsNewOpening}">
-            <StackPanel>
-              <controls:PanelRow Label="Width">
-                <inspector:DragNumberBox Value="{Binding NewWidth}" Minimum="0.1" />
-              </controls:PanelRow>
-              <controls:PanelRow Label="Height">
-                <inspector:DragNumberBox Value="{Binding NewHeight}" Minimum="0.1" />
-              </controls:PanelRow>
-              <controls:PanelRow Label="Anchor">
-                <ComboBox SelectedIndex="{Binding NewAnchorIndex}" HorizontalAlignment="Stretch">
-                  <ComboBoxItem>Bottom</ComboBoxItem>
-                  <ComboBoxItem>Top</ComboBoxItem>
-                  <ComboBoxItem>Free</ComboBoxItem>
-                </ComboBox>
-              </controls:PanelRow>
-              <controls:PanelRow Label="Lift" IsVisible="{Binding IsNewFree}">
-                <inspector:DragNumberBox Value="{Binding NewLift}" Minimum="0" />
-              </controls:PanelRow>
-            </StackPanel>
-          </controls:PanelCard>
-          <controls:PanelCard Header="Doors and windows" Icon="{x:Static shell:LucideIcons.Door}" Note="D" IsVisible="{Binding ShowsFittings}">
-            <StackPanel>
-              <ListBox ItemsSource="{Binding FittingNames}" SelectedIndex="{Binding FittingIndex}" MaxHeight="220" />
-              <TextBlock Classes="hint small" Text="No fittings in the content." IsVisible="{Binding HasNoFittings}" />
             </StackPanel>
           </controls:PanelCard>
           <controls:PanelCard Header="Storey" Icon="{x:Static shell:LucideIcons.Layers}">

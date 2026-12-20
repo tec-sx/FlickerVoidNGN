@@ -1,6 +1,6 @@
 namespace Straylight.Editor.Core.Architect;
 
-/// <summary>What a held button drags in the Architect: nothing, a wall pushed, a corner moved, an opening slid, or a wall's height.</summary>
+/// <summary>What a held button drags in the Architect: nothing, a wall pushed, a corner moved, an opening slid, a wall's height, or a door's handle.</summary>
 public enum ArchitectDragType
 {
     None,
@@ -8,4 +8,5 @@ public enum ArchitectDragType
     Corner,
     Slide,
     Height,
+    Handle,
 }

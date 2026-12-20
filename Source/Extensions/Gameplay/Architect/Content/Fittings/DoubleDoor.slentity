@@ -1,12 +1,7 @@
 {
-  "$note": "The plain pack's double door: a doorway of 1.6 by 2.2 metres and two leaves, each on a hinge at its outer side.",
+  "$note": "The plain pack's double door: a doorway of 1.6 by 2.2 metres with a frame and two leaves, each hinged at its outer side.",
   "entities": [
-    { "id": "0000000000000001", "name": "Double Door", "fitting": { "width": 1.6, "height": 2.2, "anchor": "bottom" } },
-    { "id": "0000000000000002", "name": "Left Leaf", "parent": "0000000000000001", "transform": { "position": [-0.4, 0.01, 0] },
-      "solid": { "box": [0.79, 2.18, 0.05], "body": "dynamic", "mass": 25 },
-      "joint": { "type": "hinge", "point": [-0.395, 1.09, 0], "axis": [0, 1, 0], "min": -100, "max": 100, "maxForce": 400, "target": 0, "speed": 90 } },
-    { "id": "0000000000000003", "name": "Right Leaf", "parent": "0000000000000001", "transform": { "position": [0.4, 0.01, 0] },
-      "solid": { "box": [0.79, 2.18, 0.05], "body": "dynamic", "mass": 25 },
-      "joint": { "type": "hinge", "point": [0.395, 1.09, 0], "axis": [0, 1, 0], "min": -100, "max": 100, "maxForce": 400, "target": 0, "speed": 90 } }
+    { "id": "0000000000000001", "name": "Double Door",
+      "fitting": { "width": 1.6, "height": 2.2, "anchor": "bottom", "frame": 0.06, "door": { "leaves": 2, "motion": "swing", "opens": "out", "angle": 90 } } }
   ]
 }

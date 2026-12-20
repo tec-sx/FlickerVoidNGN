@@ -182,6 +182,17 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
                 return mode.OpeningName(opening);
             }
 
+            if (mode.EditsDraft)
+            {
+                FittingChoice? fitting = mode.Fitting;
+                if (mode.Tool == ArchitectToolType.Fitting && fitting is not null)
+                {
+                    return "New " + fitting.Name;
+                }
+
+                return "New opening";
+            }
+
             if (mode.SelectedCorner is not null)
             {
                 return "Corner " + mode.SelectedId.ToString(CultureInfo.InvariantCulture);
@@ -213,9 +224,10 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
                 return wall.Outside ? "Outside wall" : "Inside wall";
             }
 
-            if (mode.SelectedOpening is not null)
+            PlanOpening? opening = mode.EditedOpening;
+            if (opening is not null)
             {
-                return "Opening";
+                return GetKindName(opening);
             }
 
             if (mode.SelectedCorner is not null)
@@ -352,7 +364,7 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
             if (opening is not null && !_refreshing)
             {
                 opening.Width = (float)Math.Max(value, 0.1);
-                Apply("Set the opening's width");
+                ApplyOpening("Set the opening's width");
             }
         }
     }
@@ -375,7 +387,7 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
             if (opening is not null && !_refreshing)
             {
                 opening.Height = (float)Math.Max(value, 0.1);
-                Apply("Set the opening's height");
+                ApplyOpening("Set the opening's height");
             }
         }
     }
@@ -398,7 +410,7 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
             if (opening is not null && !_refreshing)
             {
                 opening.Along = (float)value;
-                Apply("Slide the opening");
+                ApplyOpening("Slide the opening");
             }
         }
     }
@@ -422,7 +434,7 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
             if (opening is not null && !_refreshing && value >= 0 && value <= (int)OpeningAnchorType.Free)
             {
                 opening.Anchor = (OpeningAnchorType)value;
-                Apply("Set the opening's anchor");
+                ApplyOpening("Set the opening's anchor");
             }
         }
     }
@@ -454,7 +466,7 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
             if (opening is not null && !_refreshing)
             {
                 opening.Lift = (float)Math.Max(value, 0);
-                Apply("Set the opening's lift");
+                ApplyOpening("Set the opening's lift");
             }
         }
     }
@@ -516,7 +528,7 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
                 opening.Corners[i] = corner;
             }
 
-            Apply("Set the opening's corners");
+            ApplyOpening("Set the opening's corners");
         }
     }
 
@@ -677,113 +689,6 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
             {
                 mode.Storey.Ceiling = value;
                 Apply(value ? "Add the ceiling" : "Take the ceiling out");
-            }
-        }
-    }
-
-    public bool ShowsNewOpening
-    {
-        get
-        {
-            ArchitectMode? mode = _viewport.Architect;
-            return mode is not null && mode.Tool == ArchitectToolType.Opening;
-        }
-    }
-
-    public double NewWidth
-    {
-        get
-        {
-            ArchitectMode? mode = _viewport.Architect;
-            if (mode is null)
-            {
-                return 1;
-            }
-
-            return mode.NewWidth;
-        }
-        set
-        {
-            ArchitectMode? mode = _viewport.Architect;
-            if (mode is not null)
-            {
-                mode.NewWidth = (float)Math.Max(value, 0.1);
-            }
-        }
-    }
-
-    public double NewHeight
-    {
-        get
-        {
-            ArchitectMode? mode = _viewport.Architect;
-            if (mode is null)
-            {
-                return 2.1;
-            }
-
-            return mode.NewHeight;
-        }
-        set
-        {
-            ArchitectMode? mode = _viewport.Architect;
-            if (mode is not null)
-            {
-                mode.NewHeight = (float)Math.Max(value, 0.1);
-            }
-        }
-    }
-
-    public int NewAnchorIndex
-    {
-        get
-        {
-            ArchitectMode? mode = _viewport.Architect;
-            if (mode is null)
-            {
-                return 0;
-            }
-
-            return (int)mode.NewAnchor;
-        }
-        set
-        {
-            ArchitectMode? mode = _viewport.Architect;
-            if (mode is not null && value >= 0 && value <= (int)OpeningAnchorType.Free)
-            {
-                mode.NewAnchor = (OpeningAnchorType)value;
-                OnPropertyChanged(nameof(IsNewFree));
-            }
-        }
-    }
-
-    public bool IsNewFree
-    {
-        get
-        {
-            ArchitectMode? mode = _viewport.Architect;
-            return mode is not null && mode.NewAnchor == OpeningAnchorType.Free;
-        }
-    }
-
-    public double NewLift
-    {
-        get
-        {
-            ArchitectMode? mode = _viewport.Architect;
-            if (mode is null)
-            {
-                return 0.9;
-            }
-
-            return mode.NewLift;
-        }
-        set
-        {
-            ArchitectMode? mode = _viewport.Architect;
-            if (mode is not null)
-            {
-                mode.NewLift = (float)Math.Max(value, 0);
             }
         }
     }
@@ -995,7 +900,7 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
         for (int i = 0; i < storey.Openings.Count; i++)
         {
             PlanOpening opening = storey.Openings[i];
-            string kind = opening.Fitting.IsNone ? "Opening" : "Fitting";
+            string kind = GetKindName(opening);
             wanted.Add(new ArchitectPart(PlanPartType.Opening, opening.Id, mode.OpeningName(opening), kind, 2));
         }
 
@@ -1089,7 +994,7 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
             SetCornerSize(opening, 1 - index, size);
         }
 
-        Apply("Set the opening's corners");
+        ApplyOpening("Set the opening's corners");
     }
 
     private static void SetCornerSize(PlanOpening opening, int index, float size)
@@ -1124,7 +1029,25 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
             return null;
         }
 
-        return mode.SelectedOpening;
+        return mode.EditedOpening;
+    }
+
+    // A change to the opening shown: one step of the plan for a placed one, none for the one the tool places next.
+    private void ApplyOpening(string name)
+    {
+        ArchitectMode? mode = _viewport.Architect;
+        if (mode is null)
+        {
+            return;
+        }
+
+        if (mode.EditsDraft)
+        {
+            mode.EditDraft();
+            return;
+        }
+
+        mode.Apply(name);
     }
 
     private PlanRoom? GetRoom()

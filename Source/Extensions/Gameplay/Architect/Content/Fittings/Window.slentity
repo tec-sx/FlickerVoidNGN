@@ -1,8 +1,6 @@
 {
-  "$note": "The plain pack's window: a hole of 1.2 by 1.2 metres, 0.9 above the floor, and a thin pane in it that blocks no path.",
+  "$note": "The plain pack's window: a hole of 1.2 by 1.2 metres, 0.9 above the floor, with a frame and a pane of glass.",
   "entities": [
-    { "id": "0000000000000001", "name": "Window", "fitting": { "width": 1.2, "height": 1.2, "anchor": "free", "lift": 0.9 } },
-    { "id": "0000000000000002", "name": "Pane", "parent": "0000000000000001", "transform": { "position": [0, 0, 0] },
-      "solid": { "box": [1.2, 1.2, 0.02], "obstacle": false } }
+    { "id": "0000000000000001", "name": "Window", "fitting": { "width": 1.2, "height": 1.2, "anchor": "free", "lift": 0.9, "frame": 0.06, "glass": true } }
   ]
 }

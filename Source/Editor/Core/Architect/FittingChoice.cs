@@ -1,6 +1,8 @@
+using Straylight.Extensions.Gameplay.Architect.Plans;
+
 namespace Straylight.Editor.Core.Architect;
 
-/// <summary>A fitting a pack offers: its template's path in the content, its name and pack, and the opening its <c>fitting</c> row asks for.</summary>
+/// <summary>A fitting a pack offers: its template's path in the content, its name and pack, and the look its <c>fitting</c> row gives an opening.</summary>
 public sealed class FittingChoice
 {
     public FittingChoice(string path, string name, string pack)
@@ -8,6 +10,7 @@ public sealed class FittingChoice
         Path = path;
         Name = name;
         Pack = pack;
+        Opening.HasLook = true;
     }
 
     public string Path { get; }
@@ -16,12 +19,6 @@ public sealed class FittingChoice
 
     public string Pack { get; }
 
-    public float Width { get; set; } = 1;
-
-    public float Height { get; set; } = 2.1f;
-
-    /// <summary>The anchor's name as the row writes it: bottom, top or free.</summary>
-    public string Anchor { get; set; } = "bottom";
-
-    public float Lift { get; set; }
+    /// <summary>The opening it cuts: size, anchor, corners, frame, glass and door, copied into each opening it is placed in.</summary>
+    public PlanOpening Opening { get; } = new PlanOpening(0, 0, 0);
 }

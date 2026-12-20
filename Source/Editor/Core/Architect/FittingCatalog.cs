@@ -4,6 +4,7 @@ using System.IO;
 using System.Text.Json;
 
 using Straylight.Engine.Services.Resources;
+using Straylight.Extensions.Gameplay.Architect.Plans;
 
 namespace Straylight.Editor.Core.Architect;
 
@@ -86,27 +87,14 @@ public static class FittingCatalog
             string folder = Path.GetDirectoryName(path) ?? string.Empty;
             string pack = Path.GetFileName(folder);
             FittingChoice choice = new FittingChoice(path, name, pack);
-            choice.Width = ReadNumber(row, "width", choice.Width);
-            choice.Height = ReadNumber(row, "height", choice.Height);
-            choice.Lift = ReadNumber(row, "lift", choice.Lift);
-            JsonElement anchor;
-            if (row.TryGetProperty("anchor", out anchor) && anchor.ValueKind == JsonValueKind.String)
+            string problem;
+            if (!PlanJson.TryReadLook(row, choice.Opening, out problem))
             {
-                choice.Anchor = anchor.GetString() ?? choice.Anchor;
+                return null;
             }
 
+            choice.Opening.HasLook = true;
             return choice;
         }
-    }
-
-    private static float ReadNumber(JsonElement row, string key, float fallback)
-    {
-        JsonElement value;
-        if (row.TryGetProperty(key, out value) && value.ValueKind == JsonValueKind.Number)
-        {
-            return value.GetSingle();
-        }
-
-        return fallback;
     }
 }

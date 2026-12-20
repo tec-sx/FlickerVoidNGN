@@ -73,6 +73,11 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
     private Vector2 _hoverFloor;
     private PlanPick _hover = PlanPick.None;
     private ArchitectToolType _tool;
+    private FittingChoice? _fitting;
+    private bool _handlePicked;
+    private readonly OpeningOverlay _openingOverlay = new OpeningOverlay();
+    private readonly PlanOpening _openingDraft = MakeDraft();
+    private readonly PlanOpening _fittingDraft = MakeDraft();
 
     private ArchitectMode(EditorScene scene, EditorCamera camera, Entity building, GizmoSnap snap, BuildingPlan plan)
     {
@@ -181,6 +186,12 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
             CancelDrag();
             _tool = value;
             _hasWallStart = false;
+            if (value == ArchitectToolType.Opening || value == ArchitectToolType.Fitting)
+            {
+                SelectedType = PlanPartType.None;
+                SelectedId = -1;
+            }
+
             Changed?.Invoke();
         }
     }
@@ -190,17 +201,64 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
     /// <summary>The id of the selected wall, corner or opening, or the index of the selected room; -1 for none.</summary>
     public int SelectedId { get; private set; }
 
-    /// <summary>The fitting the Fitting tool places.</summary>
-    public FittingChoice? Fitting { get; set; }
+    /// <summary>The fitting the Fitting tool places; picking one starts the next opening from its look.</summary>
+    public FittingChoice? Fitting
+    {
+        get { return _fitting; }
+        set
+        {
+            _fitting = value;
+            if (value is not null)
+            {
+                _fittingDraft.CopyLook(value.Opening);
+            }
 
-    /// <summary>The size and place of an opening the Opening tool cuts.</summary>
-    public float NewWidth { get; set; } = 1;
+            Changed?.Invoke();
+        }
+    }
 
-    public float NewHeight { get; set; } = 2.1f;
+    /// <summary>
+    /// The opening the tool in hand places next, which the Tool tab edits before it is placed: the Opening tool's doorway, or the
+    /// picked fitting's look for the Door or window tool.
+    /// </summary>
+    public PlanOpening Draft
+    {
+        get
+        {
+            if (_tool == ArchitectToolType.Fitting)
+            {
+                return _fittingDraft;
+            }
 
-    public OpeningAnchorType NewAnchor { get; set; } = OpeningAnchorType.Bottom;
+            return _openingDraft;
+        }
+    }
 
-    public float NewLift { get; set; } = 0.9f;
+    /// <summary>The opening the Tool tab shows: the one picked, else the one the tool in hand places next, else none.</summary>
+    public PlanOpening? EditedOpening
+    {
+        get
+        {
+            PlanOpening? picked = SelectedOpening;
+            if (picked is not null)
+            {
+                return picked;
+            }
+
+            if (_tool == ArchitectToolType.Opening || _tool == ArchitectToolType.Fitting)
+            {
+                return Draft;
+            }
+
+            return null;
+        }
+    }
+
+    /// <summary>Whether the Tool tab edits the opening the tool places next, which is no part of the plan yet.</summary>
+    public bool EditsDraft
+    {
+        get { return SelectedOpening is null && EditedOpening is not null; }
+    }
 
     /// <summary>Whether a drag is under way.</summary>
     public bool IsDragging
@@ -274,6 +332,7 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
 
     public void Select(PlanPartType type, int id)
     {
+        _handlePicked = false;
         SelectedType = type;
         SelectedId = id;
         if (type == PlanPartType.None)
@@ -281,6 +340,12 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
             SelectedId = -1;
         }
 
+        Changed?.Invoke();
+    }
+
+    /// <summary>Tells that the opening the tool places next was changed in the Tool tab: no step, as it is no part of the plan.</summary>
+    public void EditDraft()
+    {
         Changed?.Invoke();
     }
 
@@ -309,6 +374,15 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
         if (_tool == ArchitectToolType.Opening || _tool == ArchitectToolType.Fitting)
         {
             PressOpening(ray);
+            return;
+        }
+
+        PlanOpening? selectedOpening = SelectedOpening;
+        if (_tool == ArchitectToolType.Select && selectedOpening is not null && selectedOpening.Door is not null && HitsDoorHandle(selectedOpening, pixel))
+        {
+            BeginDrag(ArchitectDragType.Handle, "Move " + OpeningName(selectedOpening) + "'s handle", pixel, ray, Storey.Level);
+            _handlePicked = true;
+            Changed?.Invoke();
             return;
         }
 
@@ -628,7 +702,12 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
                 width = 2;
             }
 
-            DrawOpening(overlay, storey, opening.Wall, opening.Along, opening.Width, opening, color, width);
+            bool isPicked = SelectedType == PlanPartType.Opening && SelectedId == opening.Id;
+            bool isHovered = _hover.Type == PlanPartType.Opening && _hover.Id == opening.Id;
+            if (_openingOverlay.Begin(_plan, storey, opening, opening.Wall, opening.Along, _world))
+            {
+                _openingOverlay.Draw(overlay, _camera.Position, color, width, isPicked, isHovered, isPicked && _handlePicked);
+            }
         }
 
         for (int i = 0; i < storey.Corners.Count; i++)
@@ -694,13 +773,10 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
             return;
         }
 
-        float width = NewWidth;
-        if (_tool == ArchitectToolType.Fitting && Fitting is not null)
+        if (_openingOverlay.Begin(_plan, storey, Draft, wallId, along, _world))
         {
-            width = Fitting.Width;
+            _openingOverlay.Draw(overlay, _camera.Position, PreviewColor, 2, false, false, false);
         }
-
-        DrawOpening(overlay, storey, wallId, along, width, null, PreviewColor, 2);
     }
 
     // A wall's top outline; whole, as when picked or under the mouse, its box with the edges the wall hides too.
@@ -737,83 +813,13 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
         }
     }
 
-    // An opening's outline on its wall's centre plane: the one of the plan, or the preview of one at the place.
-    private void DrawOpening(OverlayBuilder overlay, PlanStorey storey, int wallId, float along, float width, PlanOpening? opening, Vector4 color, float lineWidth)
+    // A doorway of a metre by 2.1 on the floor, with a look of its own, as the Opening tool starts.
+    private static PlanOpening MakeDraft()
     {
-        PlanWall? wall = storey.FindWall(wallId);
-        Vector2 start;
-        Vector2 end;
-        if (wall is null || !PlanGeometry.TryGetLine(storey, wall, out start, out end) || Vector2.DistanceSquared(start, end) < 1e-8f)
-        {
-            return;
-        }
-
-        float wallHeight = BuildingPlan.GetHeight(storey, wall);
-        float bottom;
-        float top;
-        if (opening is not null)
-        {
-            OpeningShape shape = WallMaker.Resolve(opening, opening.Width, opening.Height, opening.Corners, wallHeight);
-            bottom = shape.Bottom;
-            top = shape.Top;
-            width = shape.Width;
-            along = shape.Along;
-        }
-        else
-        {
-            GetNewSpan(wallHeight, out bottom, out top);
-        }
-
-        Vector2 way = Vector2.Normalize(end - start);
-        float half = width / 2;
-        Vector2 left = start + (way * (along - half));
-        Vector2 right = start + (way * (along + half));
-        float level = storey.Level;
-        Vector3 a = ToWorld(new Vector3(left.X, level + bottom, left.Y));
-        Vector3 b = ToWorld(new Vector3(right.X, level + bottom, right.Y));
-        Vector3 c = ToWorld(new Vector3(right.X, level + top, right.Y));
-        Vector3 d = ToWorld(new Vector3(left.X, level + top, left.Y));
-        overlay.AddLine(a, b, color, lineWidth);
-        overlay.AddLine(b, c, color, lineWidth);
-        overlay.AddLine(c, d, color, lineWidth);
-        overlay.AddLine(d, a, color, lineWidth);
-    }
-
-    // The bottom and top of an opening the tool would cut, by its anchor.
-    private void GetNewSpan(float wallHeight, out float bottom, out float top)
-    {
-        float height = NewHeight;
-        OpeningAnchorType anchor = NewAnchor;
-        float lift = NewLift;
-        if (_tool == ArchitectToolType.Fitting && Fitting is not null)
-        {
-            height = Fitting.Height;
-            anchor = GetAnchor(Fitting);
-            lift = Fitting.Lift;
-        }
-
-        bottom = 0;
-        if (anchor == OpeningAnchorType.Top)
-        {
-            bottom = wallHeight - height;
-        }
-        else if (anchor == OpeningAnchorType.Free)
-        {
-            bottom = lift;
-        }
-
-        top = MathF.Min(bottom + height, wallHeight);
-    }
-
-    private static OpeningAnchorType GetAnchor(FittingChoice fitting)
-    {
-        int found = PlanJson.Find(PlanJson.Anchors, fitting.Anchor);
-        if (found < 0)
-        {
-            return OpeningAnchorType.Bottom;
-        }
-
-        return (OpeningAnchorType)found;
+        PlanOpening draft = new PlanOpening(0, 0, 0);
+        draft.HasLook = true;
+        draft.Lift = 0.9f;
+        return draft;
     }
 
     private void PressWall(Ray ray)
@@ -867,7 +873,7 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
         }
 
         History.BeginGroup("Add opening");
-        int id = PlanEdits.AddOpening(Storey, wallId, along, NewWidth, NewHeight, NewAnchor, NewLift, Clearance);
+        int id = PlanEdits.AddOpening(Storey, wallId, along, _openingDraft, Clearance);
         Write();
         History.EndGroup();
         Select(PlanPartType.Opening, id);
@@ -891,8 +897,7 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
         entry[EditorScene.TemplateKey] = fitting.Path;
         Entity placed = _scene.AddEntity(entry);
         _scene.SetParent(placed, _building);
-        OpeningAnchorType anchor = GetAnchor(fitting);
-        int id = PlanEdits.AddOpening(Storey, wallId, along, fitting.Width, fitting.Height, anchor, fitting.Lift, Clearance);
+        int id = PlanEdits.AddOpening(Storey, wallId, along, _fittingDraft, Clearance);
         PlanOpening opening = Storey.FindOpening(id)!;
         opening.Fitting = EntityId.Parse(placed.Id);
         Write();
@@ -955,13 +960,7 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
         PlanWall wall = Storey.FindWall(wallId)!;
         float length = PlanEdits.GetLength(Storey, wall);
         along = _snap.Apply(_hover.Along);
-        float width = NewWidth;
-        if (_tool == ArchitectToolType.Fitting && Fitting is not null)
-        {
-            width = Fitting.Width;
-        }
-
-        float half = (width / 2) + Clearance;
+        float half = (Draft.Width / 2) + Clearance;
         if (length <= 2 * half)
         {
             along = length / 2;
@@ -1037,6 +1036,20 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
         {
             Vector2 point = Snap(new Vector2(floor.X, floor.Z));
             PlanEdits.MoveCorner(storey, SelectedId, point, Clearance);
+        }
+        else if (_drag == ArchitectDragType.Handle)
+        {
+            PlanOpening? opening = storey.FindOpening(SelectedId);
+            if (opening is null || opening.Door is null || !_openingOverlay.Begin(_plan, storey, opening, opening.Wall, opening.Along, _world))
+            {
+                return;
+            }
+
+            Ray world = _camera.GetRay(pixel, _width, _height);
+            if (!_openingOverlay.DragHandle(opening.Door, world, _snap.IsOn))
+            {
+                return;
+            }
         }
         else if (_drag == ArchitectDragType.Slide && onFloor)
         {
@@ -1145,6 +1158,16 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
         }
 
         return best;
+    }
+
+    private bool HitsDoorHandle(PlanOpening opening, Vector2 pixel)
+    {
+        if (!_openingOverlay.Begin(_plan, Storey, opening, opening.Wall, opening.Along, _world))
+        {
+            return false;
+        }
+
+        return _openingOverlay.FindHandle(_camera, pixel, _width, _height, HandleReach) >= 0;
     }
 
     private bool HitsHeightHandle(PlanWall wall, Vector2 pixel)

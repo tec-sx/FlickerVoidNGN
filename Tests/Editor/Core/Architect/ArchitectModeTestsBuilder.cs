@@ -32,14 +32,13 @@ internal sealed class ArchitectModeTestsBuilder : IDisposable
 
     public const string DoorPath = "Fittings/Door.slentity";
 
-    public const string Door = "{ \"entities\": [ { \"id\": \"0000000000000001\", \"name\": \"Door\", \"fitting\": { \"width\": 1, \"height\": 2.1, \"anchor\": \"bottom\" } }, "
-        + "{ \"id\": \"0000000000000002\", \"name\": \"Leaf\", \"parent\": \"0000000000000001\", \"solid\": { \"box\": [0.98, 2.08, 0.05] } } ] }";
-
-    /// <summary>The plain door, a template of a fitting and its leaf, in the content.</summary>
+    /// <summary>The plain pack's door, as built beside the tests, in the content; the fitting that places it.</summary>
     public FittingChoice WithDoor()
     {
-        _scene.WithScene(DoorPath, System.IO.File.ReadAllText("/home/user/FlickerVoidNGN/Source/Extensions/Gameplay/Architect/Content/Fittings/Door.slentity"));
-        FittingChoice door = new FittingChoice(DoorPath, "Door", "Fittings");
+        string built = System.IO.Path.Combine(AppContext.BaseDirectory, "Content", "Extensions", "Architect", "Fittings", "Door.slentity");
+        string text = System.IO.File.ReadAllText(built);
+        _scene.WithScene(DoorPath, text);
+        FittingChoice door = FittingCatalog.Read(DoorPath, text)!;
         return door;
     }
 

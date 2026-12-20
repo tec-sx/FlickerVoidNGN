@@ -114,10 +114,10 @@ public sealed class ArchitectExtensionTests
     }
 
     [Fact]
-    public void AFittingStandsInItsOpeningAndGivesItsWidth()
+    public void AFittingStandsInItsOpeningWhichKeepsItsOwnSize()
     {
         using ArchitectExtensionTestsBuilder builder = new ArchitectExtensionTestsBuilder();
-        string opening = "{ \"id\": 11, \"wall\": 5, \"along\": 3, \"width\": 1, \"height\": 2.1, \"anchor\": \"bottom\", \"fitting\": \"00000000000000c1\" }";
+        string opening = "{ \"id\": 11, \"wall\": 5, \"along\": 3, \"width\": 2, \"height\": 2.1, \"anchor\": \"bottom\", \"fitting\": \"00000000000000c1\" }";
         string fitting = "{ \"id\": \"00000000000000c1\", \"name\": \"Gate\", \"fitting\": { \"width\": 1.4, \"height\": 2.2, \"anchor\": \"bottom\" } }";
         string plan = ArchitectExtensionTestsBuilder.Room(opening);
         builder.WithBuilding(plan, fitting).Build();
@@ -130,8 +130,74 @@ public sealed class ArchitectExtensionTests
         position.Y.Should().BeApproximately(0, 0.001f);
         position.Z.Should().BeApproximately(0, 0.001f);
         builder.Buildings.FindFitting(builder.Building, 11).Should().Be(gate);
-        float wide = builder.CastAlongZ(2.4f, 1, -2, 20);
-        wide.Should().BeApproximately(5.85f, 0.02f, "the hole is as wide as the fitting");
+        float through = builder.CastAlongZ(2.2f, 1, -2, 20);
+        through.Should().BeApproximately(5.85f, 0.02f, "the hole is as wide as the plan's opening, which an edit changes at once");
+        builder.CountWarnings().Should().Be(0, builder.LogText());
+    }
+
+    [Fact]
+    public void AnOpeningsOwnDoorMakesItsLeafOnAHingeAndItsFrame()
+    {
+        using ArchitectExtensionTestsBuilder builder = new ArchitectExtensionTestsBuilder();
+        string opening = "{ \"id\": 11, \"wall\": 5, \"along\": 3, \"width\": 1.2, \"height\": 2.1, \"anchor\": \"bottom\", \"frame\": 0.06, \"glass\": false, " +
+            "\"door\": { \"leaves\": 1, \"motion\": \"swing\", \"hinge\": \"right\", \"opens\": \"out\", \"angle\": 90 } }";
+        string plan = ArchitectExtensionTestsBuilder.Room(opening);
+        builder.WithBuilding(plan, string.Empty).Build();
+        builder.Run();
+
+        List<Entity> leaves = new List<Entity>();
+        builder.Buildings.GetLeaves(builder.Building, 11, leaves).Should().Be(1, builder.LogText());
+        builder.Game.Transforms.GetParent(leaves[0]).Should().Be(builder.Building);
+        builder.FindPart("frame.11").IsNone.Should().BeFalse();
+        builder.FindPart("door.11.leaf").Should().Be(leaves[0]);
+        float shut = builder.CastAlongZ(3, 1, -2, 20);
+        shut.Should().BeLessThan(2.1f, "the shut leaf fills the doorway");
+
+        builder.Buildings.OpenDoor(builder.Building, 11, true);
+        builder.Run(2);
+
+        float open = builder.CastAlongZ(3, 1, -2, 20);
+        open.Should().BeApproximately(5.85f, 0.02f, "the leaf has swung out of the doorway");
+        builder.CountWarnings().Should().Be(0, builder.LogText());
+    }
+
+    [Fact]
+    public void ASlidingDoorSlidesItsLeafAsideWhenOpened()
+    {
+        using ArchitectExtensionTestsBuilder builder = new ArchitectExtensionTestsBuilder();
+        string opening = "{ \"id\": 11, \"wall\": 5, \"along\": 3, \"width\": 1.2, \"height\": 2.1, \"anchor\": \"bottom\", \"frame\": 0, \"glass\": false, " +
+            "\"door\": { \"motion\": \"slide\", \"slide\": \"left\", \"opens\": \"out\" } }";
+        string plan = ArchitectExtensionTestsBuilder.Room(opening);
+        builder.WithBuilding(plan, string.Empty).Build();
+        builder.Run();
+
+        float shut = builder.CastAlongZ(3, 1, -2, 20);
+        shut.Should().BeLessThan(1.85f, "the leaf lies over the wall's outer face");
+
+        builder.Buildings.OpenDoor(builder.Building, 11, true);
+        builder.Run(2.5f);
+
+        float open = builder.CastAlongZ(3, 1, -2, 20);
+        open.Should().BeApproximately(5.85f, 0.02f, "the leaf has slid off the doorway");
+        builder.CountWarnings().Should().Be(0, builder.LogText());
+    }
+
+    [Fact]
+    public void ADoubleDoorMakesTwoLeavesInTheFittingItStandsIn()
+    {
+        using ArchitectExtensionTestsBuilder builder = new ArchitectExtensionTestsBuilder();
+        string opening = "{ \"id\": 11, \"wall\": 5, \"along\": 3, \"width\": 1.6, \"height\": 2.2, \"anchor\": \"bottom\", \"fitting\": \"00000000000000c1\" }";
+        string placed = "{ \"id\": \"00000000000000c1\", \"name\": \"Gate\", \"template\": \"" + ArchitectExtension.Fittings + "DoubleDoor.slentity\" }";
+        string plan = ArchitectExtensionTestsBuilder.Room(opening);
+        builder.WithBuilding(plan, placed).Build();
+        builder.Run();
+
+        Entity gate = builder.Find("00000000000000c1");
+        List<Entity> leaves = new List<Entity>();
+        builder.Buildings.GetLeaves(builder.Building, 11, leaves).Should().Be(2, "an opening with no look of its own takes its fitting's");
+        builder.Game.Transforms.GetParent(leaves[0]).Should().Be(gate);
+        builder.Game.Transforms.GetParent(leaves[1]).Should().Be(gate);
+        builder.Buildings.OpenDoor(gate, true).Should().BeTrue();
         builder.CountWarnings().Should().Be(0, builder.LogText());
     }
 
@@ -228,7 +294,7 @@ public sealed class ArchitectExtensionTests
     }
 
     [Fact]
-    public void ThePlainPacksDoorCutsItsOpeningAndHangsItsLeafOnAHinge()
+    public void ThePlainPacksDoorCutsThePlansOpeningAndHangsItsLeafOnAHinge()
     {
         using ArchitectExtensionTestsBuilder builder = new ArchitectExtensionTestsBuilder();
         string opening = "{ \"id\": 11, \"wall\": 5, \"along\": 3, \"width\": 2, \"height\": 2.5, \"anchor\": \"bottom\", \"fitting\": \"00000000000000c1\" }";
@@ -238,19 +304,15 @@ public sealed class ArchitectExtensionTests
         builder.Run();
 
         Entity root = builder.Find("00000000000000c1");
-        EntityId rootId = EntityId.Parse("00000000000000c1");
-        EntityId localId = EntityId.Parse("0000000000000002");
-        EntityId leafId = rootId.Combine(localId);
-        Entity leaf = builder.Game.Names.Find(leafId);
-        leaf.IsNone.Should().BeFalse(builder.LogText());
-        ComponentKind? joints = builder.Game.Components.Find("joint");
-        joints!.Has(leaf).Should().BeTrue("the leaf hangs on its hinge");
+        List<Entity> leaves = new List<Entity>();
+        builder.Buildings.GetLeaves(builder.Building, 11, leaves).Should().Be(1, builder.LogText());
+        builder.Game.Transforms.GetParent(leaves[0]).Should().Be(root);
         Vector3 position = builder.Game.Transforms.GetWorldPosition(root);
         position.X.Should().BeApproximately(3, 0.001f);
-        float beside = builder.CastAlongZ(2.2f, 1, -2, 20);
-        beside.Should().BeApproximately(1.85f, 0.02f, "the door's own size of one metre is cut, not the plan's two");
-        float leafHit = builder.CastAlongZ(3, 1, -2, 20);
-        leafHit.Should().BeLessThan(2.1f, "the shut leaf fills the doorway");
+        float beside = builder.CastAlongZ(1.8f, 1, -2, 20);
+        beside.Should().BeApproximately(1.85f, 0.02f);
+        float leafHit = builder.CastAlongZ(2.2f, 1, -2, 20);
+        leafHit.Should().BeLessThan(2.1f, "the shut leaf fills the plan's two metres");
         builder.CountWarnings().Should().Be(0, builder.LogText());
     }
 

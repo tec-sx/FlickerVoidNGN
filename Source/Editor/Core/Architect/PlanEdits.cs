@@ -720,17 +720,60 @@ public static class PlanEdits
         return found;
     }
 
-    /// <summary>Adds an opening through the wall, centred at the distance along it and held clear of the wall's ends; its id.</summary>
-    public static int AddOpening(PlanStorey storey, int wallId, float along, float width, float height, OpeningAnchorType anchor, float lift, float clearance)
+    /// <summary>Adds an opening of the look through the wall, centred at the distance along it and held clear of the wall's ends; its id.</summary>
+    public static int AddOpening(PlanStorey storey, int wallId, float along, PlanOpening look, float clearance)
     {
         PlanOpening opening = new PlanOpening(NextId(storey), wallId, along);
-        opening.Width = width;
-        opening.Height = height;
-        opening.Anchor = anchor;
-        opening.Lift = lift;
+        opening.CopyLook(look);
         storey.Openings.Add(opening);
         KeepOpenings(storey, clearance);
         return opening.Id;
+    }
+
+    /// <summary>What keeps the opening from being cut as it is, as the old creator's Fits row told it; empty when it fits.</summary>
+    public static string GetMisfit(BuildingPlan plan, PlanStorey storey, PlanOpening opening, float clearance)
+    {
+        PlanWall? wall = storey.FindWall(opening.Wall);
+        if (wall is null)
+        {
+            return "it is in no wall";
+        }
+
+        float length = GetLength(storey, wall);
+        float half = opening.Width / 2;
+        if (opening.Along - half < clearance - Tiny || opening.Along + half > length - clearance + Tiny)
+        {
+            return "it is wider than its wall clear of the corners";
+        }
+
+        float wallHeight = BuildingPlan.GetHeight(storey, wall);
+        float bottom = 0;
+        if (opening.Anchor == OpeningAnchorType.Free)
+        {
+            bottom = opening.Lift;
+        }
+
+        if (bottom + opening.Height > wallHeight + Tiny)
+        {
+            return "it is higher than its wall";
+        }
+
+        for (int i = 0; i < storey.Openings.Count; i++)
+        {
+            PlanOpening other = storey.Openings[i];
+            if (other == opening || other.Wall != opening.Wall)
+            {
+                continue;
+            }
+
+            float apart = MathF.Abs(other.Along - opening.Along);
+            if (apart < half + (other.Width / 2) + WallMaker.Margin)
+            {
+                return "it overlaps opening " + other.Id.ToString(CultureInfo.InvariantCulture);
+            }
+        }
+
+        return string.Empty;
     }
 
     /// <summary>Holds every opening on its wall: clear of its ends, and in the middle when the wall is too short for it.</summary>

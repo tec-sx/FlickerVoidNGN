@@ -3,16 +3,12 @@ using Straylight.Extensions.Gameplay.Architect.Plans;
 namespace Straylight.Extensions.Gameplay.Architect;
 
 /// <summary>
-/// What a fitting (a door or a window, a template of solids, a joint and tags) asks of the opening it cuts: its size, where it holds
-/// in the wall's height when first placed, its corners, and whether it may be resized (the hole then keeps its own size and the
-/// fitting is stretched to it).
+/// What a fitting (a door or a window, a template with tags and its own decoration) gives the opening it is placed in: the opening's
+/// size, anchor, corners, frame, glass and door, which the opening then keeps as its own, and whether the template's root is stretched
+/// to the hole.
 /// </summary>
 public sealed class FittingDescription
 {
-    public float Width = 1;
-    public float Height = 2.1f;
-    public OpeningAnchorType Anchor;
-    public float Lift;
-    public readonly OpeningCorner[] Corners = new OpeningCorner[PlanOpening.CornerCount];
+    public readonly PlanOpening Opening = new PlanOpening(0, 0, 0);
     public bool Resize;
 }

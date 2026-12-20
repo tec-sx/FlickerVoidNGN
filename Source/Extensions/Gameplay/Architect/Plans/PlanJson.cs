@@ -16,6 +16,10 @@ public static class PlanJson
 {
     public static readonly string[] Anchors = new string[] { "bottom", "top", "free" };
     public static readonly string[] Profiles = new string[] { "round", "pointed", "straight", "scooped" };
+    public static readonly string[] Motions = new string[] { "swing", "slide" };
+    public static readonly string[] Hinges = new string[] { "left", "right", "top" };
+    public static readonly string[] Slides = new string[] { "left", "right", "up" };
+    public static readonly string[] Opens = new string[] { "out", "in" };
 
     private static readonly JsonElement EmptyList = MakeEmptyList();
 
@@ -167,36 +171,10 @@ public static class PlanJson
         }
 
         PlanOpening made = new PlanOpening(id, wall, along);
-        made.Width = ReadNumber(item, "width"u8, made.Width);
-        made.Height = ReadNumber(item, "height"u8, made.Height);
-        made.Lift = ReadNumber(item, "lift"u8, 0);
-        if (made.Width <= 0 || made.Height <= 0)
+        if (!TryReadLook(item, made, out problem))
         {
-            problem = "its building's opening " + id + " is not wider and higher than zero.";
+            problem = "its building's opening " + id + problem;
             return false;
-        }
-
-        string anchor = ReadText(item, "anchor"u8);
-        if (anchor.Length > 0)
-        {
-            int found = Find(Anchors, anchor);
-            if (found < 0)
-            {
-                problem = "its building's opening " + id + " has the anchor " + anchor + ", not bottom, top or free.";
-                return false;
-            }
-
-            made.Anchor = (OpeningAnchorType)found;
-        }
-
-        JsonElement corners;
-        if (item.TryGetProperty("corners"u8, out corners))
-        {
-            if (!TryReadCorners(corners, made.Corners, out problem))
-            {
-                problem = "its building's opening " + id + problem;
-                return false;
-            }
         }
 
         string fitting = ReadText(item, "fitting"u8);
@@ -214,6 +192,168 @@ public static class PlanJson
 
         opening = made;
         return true;
+    }
+
+    /// <summary>
+    /// An opening's size, anchor, lift, corners, frame, glass and door, as a plan's opening and a fitting's row write them; the problem,
+    /// without the opening's name, when they can't be read.
+    /// </summary>
+    public static bool TryReadLook(JsonElement row, PlanOpening into, out string problem)
+    {
+        problem = string.Empty;
+        into.Width = ReadNumber(row, "width"u8, into.Width);
+        into.Height = ReadNumber(row, "height"u8, into.Height);
+        into.Lift = Math.Max(ReadNumber(row, "lift"u8, 0), 0);
+        if (into.Width <= 0 || into.Height <= 0)
+        {
+            problem = " is not wider and higher than zero.";
+            return false;
+        }
+
+        string anchor = ReadText(row, "anchor"u8);
+        if (anchor.Length > 0)
+        {
+            int found = Find(Anchors, anchor);
+            if (found < 0)
+            {
+                problem = " has the anchor " + anchor + ", not bottom, top or free.";
+                return false;
+            }
+
+            into.Anchor = (OpeningAnchorType)found;
+        }
+
+        JsonElement corners;
+        if (row.TryGetProperty("corners"u8, out corners) && !TryReadCorners(corners, into.Corners, out problem))
+        {
+            return false;
+        }
+
+        into.Frame = Math.Max(ReadNumber(row, "frame"u8, 0), 0);
+        into.Glass = ReadBoolean(row, "glass"u8, false);
+        JsonElement door;
+        into.HasLook = row.TryGetProperty("frame"u8, out door) || row.TryGetProperty("glass"u8, out door);
+        into.Door = null;
+        if (row.TryGetProperty("door"u8, out door))
+        {
+            into.HasLook = true;
+            PlanDoor made;
+            if (!TryReadDoor(door, out made, out problem))
+            {
+                return false;
+            }
+
+            into.Door = made;
+        }
+
+        return true;
+    }
+
+    /// <summary>The look <see cref="TryReadLook"/> reads; the frame, glass and door only when the opening has a look of its own.</summary>
+    public static void WriteLook(Utf8JsonWriter writer, PlanOpening opening)
+    {
+        writer.WriteNumber("width", opening.Width);
+        writer.WriteNumber("height", opening.Height);
+        writer.WriteString("anchor", Anchors[(int)opening.Anchor]);
+        if (opening.Anchor == OpeningAnchorType.Free)
+        {
+            writer.WriteNumber("lift", opening.Lift);
+        }
+
+        WriteCorners(writer, opening.Corners);
+        if (!opening.HasLook)
+        {
+            return;
+        }
+
+        writer.WriteNumber("frame", opening.Frame);
+        writer.WriteBoolean("glass", opening.Glass);
+        if (opening.Door is not null)
+        {
+            WriteDoor(writer, opening.Door);
+        }
+    }
+
+    private static bool TryReadDoor(JsonElement row, out PlanDoor door, out string problem)
+    {
+        door = new PlanDoor();
+        problem = string.Empty;
+        if (row.ValueKind != JsonValueKind.Object)
+        {
+            problem = "'s door is not an object.";
+            return false;
+        }
+
+        float leaves = ReadNumber(row, "leaves"u8, 1);
+        door.Double = leaves > 1.5f;
+        int motion = ReadWord(row, "motion"u8, Motions, 0);
+        int hinge = ReadWord(row, "hinge"u8, Hinges, (int)DoorHingeType.Right);
+        int slide = ReadWord(row, "slide"u8, Slides, 0);
+        int opens = ReadWord(row, "opens"u8, Opens, 0);
+        if (motion < 0 || hinge < 0 || slide < 0 || opens < 0)
+        {
+            problem = "'s door has a motion other than swing or slide, a hinge other than left, right or top, a slide other than left, right or up, or opens other than out or in.";
+            return false;
+        }
+
+        door.Motion = (DoorMotionType)motion;
+        door.Hinge = (DoorHingeType)hinge;
+        door.Slide = (DoorSlideType)slide;
+        door.Outward = opens == 0;
+        door.Angle = Math.Clamp(ReadNumber(row, "angle"u8, door.Angle), 1, 179);
+        door.Thickness = Math.Max(ReadNumber(row, "thickness"u8, door.Thickness), 0.01f);
+        door.Margin = Math.Max(ReadNumber(row, "margin"u8, door.Margin), 0);
+        door.HandleHeight = Math.Max(ReadNumber(row, "handleHeight"u8, door.HandleHeight), 0);
+        door.HandleInset = Math.Max(ReadNumber(row, "handleInset"u8, door.HandleInset), 0);
+        door.WindowWidth = Math.Max(ReadNumber(row, "windowWidth"u8, 0), 0);
+        door.WindowHeight = Math.Max(ReadNumber(row, "windowHeight"u8, door.WindowHeight), 0.01f);
+        door.WindowFrom = Math.Max(ReadNumber(row, "windowFrom"u8, door.WindowFrom), 0);
+        door.Glass = ReadBoolean(row, "windowGlass"u8, true);
+        return true;
+    }
+
+    private static void WriteDoor(Utf8JsonWriter writer, PlanDoor door)
+    {
+        writer.WriteStartObject("door");
+        int leaves = 1;
+        if (door.Double)
+        {
+            leaves = 2;
+        }
+
+        writer.WriteNumber("leaves", leaves);
+        writer.WriteString("motion", Motions[(int)door.Motion]);
+        writer.WriteString("hinge", Hinges[(int)door.Hinge]);
+        writer.WriteString("slide", Slides[(int)door.Slide]);
+        string opens = Opens[1];
+        if (door.Outward)
+        {
+            opens = Opens[0];
+        }
+
+        writer.WriteString("opens", opens);
+        writer.WriteNumber("angle", door.Angle);
+        writer.WriteNumber("thickness", door.Thickness);
+        writer.WriteNumber("margin", door.Margin);
+        writer.WriteNumber("handleHeight", door.HandleHeight);
+        writer.WriteNumber("handleInset", door.HandleInset);
+        writer.WriteNumber("windowWidth", door.WindowWidth);
+        writer.WriteNumber("windowHeight", door.WindowHeight);
+        writer.WriteNumber("windowFrom", door.WindowFrom);
+        writer.WriteBoolean("windowGlass", door.Glass);
+        writer.WriteEndObject();
+    }
+
+    // The word's place in the list, the fallback when the row has none, or -1 for a word not in it.
+    private static int ReadWord(JsonElement row, ReadOnlySpan<byte> name, string[] words, int fallback)
+    {
+        string word = ReadText(row, name);
+        if (word.Length == 0)
+        {
+            return fallback;
+        }
+
+        return Find(words, word);
     }
 
     /// <summary>An opening's corners; the problem, without the opening's name, when they can't be read.</summary>
@@ -387,15 +527,7 @@ public static class PlanJson
         writer.WriteNumber("id", opening.Id);
         writer.WriteNumber("wall", opening.Wall);
         writer.WriteNumber("along", opening.Along);
-        writer.WriteNumber("width", opening.Width);
-        writer.WriteNumber("height", opening.Height);
-        writer.WriteString("anchor", Anchors[(int)opening.Anchor]);
-        if (opening.Anchor == OpeningAnchorType.Free)
-        {
-            writer.WriteNumber("lift", opening.Lift);
-        }
-
-        WriteCorners(writer, opening.Corners);
+        WriteLook(writer, opening);
         if (!opening.Fitting.IsNone)
         {
             string id = opening.Fitting.ToString();

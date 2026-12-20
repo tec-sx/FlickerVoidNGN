@@ -1,4 +1,5 @@
 using Straylight.Editor.Core.Architect;
+using Straylight.Extensions.Gameplay.Architect.Plans;
 
 namespace Straylight.Editor.Core.Tests.Architect;
 
@@ -14,9 +15,10 @@ public sealed class FittingCatalogTests
         choice.Should().NotBeNull();
         choice!.Name.Should().Be("Window");
         choice.Pack.Should().Be("Fittings");
-        choice.Width.Should().Be(1.2f);
-        choice.Anchor.Should().Be("free");
-        choice.Lift.Should().Be(0.9f);
+        choice.Opening.Width.Should().Be(1.2f);
+        choice.Opening.Anchor.Should().Be(OpeningAnchorType.Free);
+        choice.Opening.Lift.Should().Be(0.9f);
+        choice.Opening.HasLook.Should().BeTrue();
     }
 
     [Fact]

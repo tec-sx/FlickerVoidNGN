@@ -6,6 +6,7 @@ using Straylight.Extensions.Gameplay.Architect.Making;
 using Straylight.Extensions.Gameplay.Architect.Plans;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Gameplay.Physics;
 using Straylight.Framework.Presentation.Graphics;
 using Straylight.Framework.Presentation.Solids;
 
@@ -24,6 +25,17 @@ public sealed class BuildingTable
     private const ulong CeilingPart = 2;
     private const ulong WallPart = 3;
     private const ulong RoomPart = 4;
+    private const ulong LeafPart = 5;
+    private const ulong LeafGlassPart = 6;
+    private const ulong FramePart = 7;
+    private const ulong PanePart = 8;
+
+    /// <summary>The glass a window's pane and a leaf's window are drawn with.</summary>
+    public const string GlassMaterial = "Engine/Rendering/Materials/Window.slmat";
+
+    private const float LeafDensity = 600;
+    private const float HingeTorque = 400;
+    private const float SlideForce = 600;
 
     private readonly Game _game;
     private readonly FittingKind _fittings;
@@ -32,6 +44,8 @@ public sealed class BuildingTable
     private readonly List<Building> _released = new List<Building>();
     private readonly WallMaker _walls = new WallMaker();
     private readonly FloorMaker _floors = new FloorMaker();
+    private readonly DoorMaker _doors = new DoorMaker();
+    private readonly DoorLeaf[] _leaves = new DoorLeaf[2];
     private readonly RoomFinder _rooms = new RoomFinder();
     private readonly List<OpeningShape> _cut = new List<OpeningShape>();
     private readonly List<Entity> _kept = new List<Entity>();
@@ -93,6 +107,64 @@ public sealed class BuildingTable
         }
 
         return record.Fittings[at];
+    }
+
+    /// <summary>The door's leaves of the opening, as made last; none for an opening without a door.</summary>
+    public int GetLeaves(Entity building, int opening, List<Entity> into)
+    {
+        into.Clear();
+        Building record = _buildings[building];
+        for (int i = 0; i < record.Doors.Count; i++)
+        {
+            if (record.Doors[i].Opening == opening)
+            {
+                into.Add(record.Doors[i].Leaf);
+            }
+        }
+
+        return into.Count;
+    }
+
+    /// <summary>Opens or shuts the door of the opening: its leaves turn or slide to their open place or back, at their speed.</summary>
+    public void OpenDoor(Entity building, int opening, bool open)
+    {
+        Building record = _buildings[building];
+        JointTable joints = _game.Physics.Joints;
+        for (int i = 0; i < record.Doors.Count; i++)
+        {
+            DoorPart door = record.Doors[i];
+            if (door.Opening != opening || !joints.Contains(door.Joint))
+            {
+                continue;
+            }
+
+            float target = 0;
+            if (open)
+            {
+                target = door.Open;
+            }
+
+            joints.SetTarget(door.Joint, target, door.Speed);
+        }
+    }
+
+    /// <summary>Opens or shuts the door a fitting stands in, as the game's own door logic does; false when the fitting is in no door.</summary>
+    public bool OpenDoor(Entity fitting, bool open)
+    {
+        foreach (KeyValuePair<Entity, Building> pair in _buildings)
+        {
+            List<DoorPart> doors = pair.Value.Doors;
+            for (int i = 0; i < doors.Count; i++)
+            {
+                if (doors[i].Fitting == fitting)
+                {
+                    OpenDoor(pair.Key, doors[i].Opening, open);
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -284,6 +356,7 @@ public sealed class BuildingTable
     {
         _kept.Clear();
         record.OpeningIds.Clear();
+        record.Doors.Clear();
         _buildingId = _game.Names.GetId(building);
         BuildingPlan plan = record.Plan;
         int fitting = 0;
@@ -319,7 +392,7 @@ public sealed class BuildingTable
             for (int w = 0; w < storey.Walls.Count; w++)
             {
                 PlanWall wall = storey.Walls[w];
-                ReadOnlySpan<OpeningShape> cut = CutOpenings(building, record, storey, wall, first);
+                ReadOnlySpan<OpeningShape> cut = CutOpenings(building, record, storey, s, wall, first, problems);
                 Solid? made = _walls.Make(plan, storey, wall, cut, problems);
                 if (made is not null)
                 {
@@ -349,11 +422,13 @@ public sealed class BuildingTable
         }
     }
 
-    // The openings of the wall as cut, each fitting placed in its own; fittings are numbered across the building from first.
-    private ReadOnlySpan<OpeningShape> CutOpenings(Entity building, Building record, PlanStorey storey, PlanWall wall, int first)
+    // The openings of the wall as cut, each fitting placed in its own with the door, frame and glass of the opening; fittings are
+    // numbered across the building from first.
+    private ReadOnlySpan<OpeningShape> CutOpenings(Entity building, Building record, PlanStorey storey, int storeyIndex, PlanWall wall, int first, List<string> problems)
     {
         _cut.Clear();
         float wallHeight = BuildingPlan.GetHeight(storey, wall);
+        float thickness = record.Plan.GetThickness(wall);
         for (int i = 0; i < storey.Openings.Count; i++)
         {
             PlanOpening opening = storey.Openings[i];
@@ -374,26 +449,32 @@ public sealed class BuildingTable
                 fits = _fittings.Find(fitting);
             }
 
-            float width = opening.Width;
-            float height = opening.Height;
-            OpeningCorner[] corners = opening.Corners;
-            if (fits is not null && !fits.Resize)
+            if (fits is null)
             {
-                width = fits.Width;
-                height = fits.Height;
+                fitting = Entity.None;
             }
 
-            if (fits is not null)
+            // An opening placed before openings had a look of their own takes its fitting's.
+            PlanOpening look = opening;
+            if (!opening.HasLook && fits is not null)
             {
-                corners = fits.Corners;
+                look = fits.Opening;
             }
 
-            OpeningShape shape = WallMaker.Resolve(opening, width, height, corners, wallHeight);
+            OpeningShape shape = WallMaker.Resolve(opening, opening.Width, opening.Height, opening.Corners, wallHeight);
             _cut.Add(shape);
+            Transform place;
+            if (!PlanGeometry.TryGetOpeningPlace(storey, wall, in shape, out place))
+            {
+                continue;
+            }
+
             if (fits is not null)
             {
-                PlaceFitting(building, storey, wall, fitting, fits, in shape, height);
+                PlaceFitting(building, fitting, fits, in place, in shape, look.Door is null);
             }
+
+            MakeLook(building, record, storeyIndex, opening.Id, look, in shape, thickness, fitting, in place, problems);
         }
 
         if (_cutArray.Length < _cut.Count)
@@ -405,31 +486,20 @@ public sealed class BuildingTable
         return new ReadOnlySpan<OpeningShape>(_cutArray, 0, _cut.Count);
     }
 
-    // A fitting stands under the building at its opening's middle and foot, its X along the wall, stretched to a resized hole.
-    private void PlaceFitting(Entity building, PlanStorey storey, PlanWall wall, Entity fitting, FittingDescription fits, in OpeningShape shape, float height)
+    // A fitting stands under the building at its opening's place, stretched to the hole when it may be and has no door.
+    private void PlaceFitting(Entity building, Entity fitting, FittingDescription fits, in Transform place, in OpeningShape shape, bool stretch)
     {
-        Vector2 start;
-        Vector2 end;
-        if (!PlanGeometry.TryGetLine(storey, wall, out start, out end) || Vector2.DistanceSquared(start, end) < 1e-8f)
-        {
-            return;
-        }
-
-        Vector2 way = Vector2.Normalize(end - start);
-        Vector2 middle = start + (way * shape.Along);
-        float turn = MathF.Atan2(-way.Y, way.X);
-        Transform place = Transform.Identity;
-        place.Position = new Vector3(middle.X, storey.Level + shape.Bottom, middle.Y);
-        place.Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, turn);
-        if (fits.Resize)
-        {
-            place.Scale = new Vector3(shape.Width / fits.Width, height / fits.Height, 1);
-        }
-
         TransformManager transforms = _game.Transforms;
         if (!transforms.Has(fitting))
         {
             return;
+        }
+
+        Transform local = place;
+        if (fits.Resize && stretch)
+        {
+            float height = shape.Top - shape.Bottom;
+            local.Scale = new Vector3(shape.Width / fits.Opening.Width, height / fits.Opening.Height, 1);
         }
 
         if (transforms.GetParent(fitting) != building)
@@ -437,7 +507,154 @@ public sealed class BuildingTable
             transforms.SetParent(fitting, building);
         }
 
-        transforms.SetLocal(fitting, in place);
+        transforms.SetLocal(fitting, in local);
+    }
+
+    // The frame round the opening, a window's pane, and a door's leaves with their hinges or slides and the glass in their windows.
+    private void MakeLook(Entity building, Building record, int storeyIndex, int openingId, PlanOpening look, in OpeningShape shape, float thickness, Entity fitting,
+        in Transform place, List<string> problems)
+    {
+        ulong storey = (ulong)storeyIndex;
+        ulong number = (ulong)openingId;
+        string what = openingId.ToString(CultureInfo.InvariantCulture);
+        string material = record.Plan.Material;
+        Solid? frame = _doors.MakeFrame(in shape, look.Frame, thickness);
+        if (frame is not null)
+        {
+            EntityId id = PartId(FramePart, storey, number);
+            PlacePart(building, record, building, id, PartName("frame", storeyIndex, what), frame, in place, material, SolidBodyType.None, 0);
+        }
+
+        if (look.Glass && look.Door is null)
+        {
+            Solid? pane = _doors.MakePane(in shape);
+            if (pane is not null)
+            {
+                EntityId id = PartId(PanePart, storey, number);
+                PlacePart(building, record, building, id, PartName("glass", storeyIndex, what), pane, in place, GlassMaterial, SolidBodyType.None, 0);
+            }
+        }
+
+        PlanDoor? door = look.Door;
+        if (door is null)
+        {
+            return;
+        }
+
+        Span<DoorLeaf> leaves = new Span<DoorLeaf>(_leaves);
+        int count = DoorMaker.GetLeaves(in shape, thickness, door, leaves);
+        Entity parent = building;
+        if (!fitting.IsNone)
+        {
+            parent = fitting;
+        }
+
+        for (int i = 0; i < count; i++)
+        {
+            DoorLeaf leaf = leaves[i];
+            Solid? made = _doors.MakeLeaf(in shape, door, in leaf);
+            if (made is null)
+            {
+                problems.Add("its opening " + openingId + "'s door leaf is too small to make.");
+                continue;
+            }
+
+            Transform local = Transform.Identity;
+            local.Position = leaf.Pivot;
+            if (parent == building)
+            {
+                local.Position = place.Position + Vector3.Transform(leaf.Pivot, place.Rotation);
+                local.Rotation = place.Rotation;
+            }
+
+            ulong leafNumber = (number * 4) + (ulong)i;
+            string leafName = what + ".leaf";
+            if (i > 0)
+            {
+                leafName = leafName + "." + i.ToString(CultureInfo.InvariantCulture);
+            }
+
+            float volume = (leaf.High - leaf.Low) * (leaf.Top - leaf.Bottom) * (leaf.Far - leaf.Near);
+            EntityId leafId = PartId(LeafPart, storey, leafNumber);
+            Entity part = PlacePart(building, record, parent, leafId, PartName("door", storeyIndex, leafName), made, in local, material, SolidBodyType.Dynamic,
+                volume * LeafDensity);
+            JointHandle joint = AddJoint(part, in leaf);
+            DoorPart kept = new DoorPart();
+            kept.Opening = openingId;
+            kept.Fitting = fitting;
+            kept.Leaf = part;
+            kept.Joint = joint;
+            kept.Open = leaf.Open;
+            kept.Speed = PlanDoor.Speed;
+            if (leaf.Slides)
+            {
+                kept.Speed = PlanDoor.SlideSpeed;
+            }
+
+            record.Doors.Add(kept);
+            Solid? glass = _doors.MakeLeafGlass(door, in leaf);
+            if (glass is not null)
+            {
+                EntityId glassId = PartId(LeafGlassPart, storey, leafNumber);
+                PlacePart(building, record, part, glassId, PartName("door", storeyIndex, leafName + ".glass"), glass, Transform.Identity, GlassMaterial,
+                    SolidBodyType.None, 0);
+            }
+        }
+    }
+
+    private JointHandle AddJoint(Entity leaf, in DoorLeaf made)
+    {
+        JointTable joints = _game.Physics.Joints;
+        if (made.Slides)
+        {
+            SliderDescription slider = new SliderDescription();
+            slider.Axis = made.Axis;
+            slider.Min = 0;
+            slider.Max = made.Open;
+            slider.MaxForce = SlideForce;
+            return joints.AddSlider(leaf, Entity.None, slider);
+        }
+
+        HingeDescription hinge = new HingeDescription();
+        hinge.Point = Vector3.Zero;
+        hinge.Axis = made.Axis;
+        hinge.Min = 0;
+        hinge.Max = made.Open;
+        hinge.MaxTorque = HingeTorque;
+        return joints.AddHinge(leaf, Entity.None, hinge);
+    }
+
+    // A part of the opening with a solid of its own, under the parent at the place: made anew in its kept entity, so a body and its
+    // joint start again from the place.
+    private Entity PlacePart(Entity building, Building record, Entity parent, EntityId id, string name, Solid solid, in Transform place, string material,
+        SolidBodyType body, float mass)
+    {
+        SolidTable solids = _game.Solids;
+        TransformManager transforms = _game.Transforms;
+        Entity part = FindPart(record, id);
+        if (part.IsNone)
+        {
+            part = MakePart(parent, record, building, id, name, in place);
+        }
+        else
+        {
+            solids.Remove(part);
+            if (transforms.GetParent(part) != parent)
+            {
+                transforms.SetParent(part, parent);
+            }
+
+            transforms.SetLocal(part, in place);
+        }
+
+        SolidDescription description = SolidDescription.Of(solid);
+        description.Material = material;
+        description.Body = body;
+        description.Mass = mass;
+        description.IsObstacle = false;
+        solids.Add(part, in description);
+        _kept.Add(part);
+        return part;
     }
 
     private void PlaceSolid(Entity building, Building record, EntityId id, string name, Solid solid)
@@ -503,8 +720,13 @@ public sealed class BuildingTable
 
     private Entity MakePart(Entity building, Building record, EntityId id, string name, in Transform place)
     {
+        return MakePart(building, record, building, id, name, in place);
+    }
+
+    private Entity MakePart(Entity parent, Building record, Entity building, EntityId id, string name, in Transform place)
+    {
         Entity part = _game.Entities.Create();
-        _game.Transforms.Add(part, in place, building);
+        _game.Transforms.Add(part, in place, parent);
         _game.Names.Set(part, id, name);
         record.Parts.Add(part);
         record.PartIds.Add(id);
@@ -556,5 +778,17 @@ public sealed class BuildingTable
         public readonly List<EntityId> PartIds = new List<EntityId>();
         public readonly List<Entity> Fittings = new List<Entity>();
         public readonly List<int> OpeningIds = new List<int>();
+        public readonly List<DoorPart> Doors = new List<DoorPart>();
+    }
+
+    /// <summary>A door's leaf as made: its opening, the fitting it is under (or none), its joint and how far it opens, at what speed.</summary>
+    private struct DoorPart
+    {
+        public int Opening;
+        public Entity Fitting;
+        public Entity Leaf;
+        public JointHandle Joint;
+        public float Open;
+        public float Speed;
     }
 }

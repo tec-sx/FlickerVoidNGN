@@ -125,6 +125,50 @@ public sealed class ArchitectModeTests : System.IDisposable
     }
 
     [Fact]
+    public void TheDoorToolShowsTheFittingsLookToChangeBeforeItIsPlaced()
+    {
+        FittingChoice door = _builder.WithDoor();
+        ArchitectMode mode = _builder.Enter();
+        mode.Tool = ArchitectToolType.Fitting;
+        mode.Fitting = door;
+        PlanOpening draft = mode.EditedOpening!;
+        draft.Width = 1.4f;
+        draft.Door!.Hinge = DoorHingeType.Top;
+        Vector2 pixel = _builder.See(new Vector3(6.15f, 1, 2));
+
+        mode.PointerMoved(pixel, Width, Height);
+        mode.PointerPressed(pixel, Width, Height);
+        mode.PointerReleased();
+
+        mode.EditsDraft.Should().BeFalse("the placed door is picked");
+        PlanOpening placed = mode.Storey.Openings.Should().ContainSingle().Subject;
+        placed.Width.Should().Be(1.4f);
+        placed.Door.Should().NotBeNull();
+        placed.Door!.Hinge.Should().Be(DoorHingeType.Top);
+        placed.Door.Should().NotBeSameAs(draft.Door, "the placed door keeps a look of its own");
+        placed.Frame.Should().BeGreaterThan(0);
+    }
+
+    [Fact]
+    public void DeletesAPlacedDoorWithItsFitting()
+    {
+        FittingChoice door = _builder.WithDoor();
+        ArchitectMode mode = _builder.Enter();
+        mode.Tool = ArchitectToolType.Fitting;
+        mode.Fitting = door;
+        Vector2 pixel = _builder.See(new Vector3(6.15f, 1, 2));
+        mode.PointerMoved(pixel, Width, Height);
+        mode.PointerPressed(pixel, Width, Height);
+        mode.PointerReleased();
+
+        bool deleted = mode.DeleteSelected();
+
+        deleted.Should().BeTrue();
+        mode.Storey.Openings.Should().BeEmpty();
+        _builder.Scene.Find("Door 1").Should().BeNull();
+    }
+
+    [Fact]
     public void DeletesThePickedWall()
     {
         ArchitectMode mode = _builder.Enter();

@@ -660,12 +660,19 @@ public sealed partial class ViewportViewModel : ObservableObject
         return scale * rotation * translation;
     }
 
-    /// <summary>Destroys the selected entities; the next save leaves them out of the scene file. The creator never edits the level.</summary>
+    /// <summary>Destroys the selected entities, or inside a building its picked part; the next save leaves them out of the scene file. The creator never edits the level.</summary>
     [RelayCommand]
     public void DeleteSelected()
     {
         if (IsPlaying || IsCreating)
         {
+            return;
+        }
+
+        Core.Architect.ArchitectMode? architect = Architect;
+        if (architect is not null)
+        {
+            architect.DeleteSelected();
             return;
         }
 
