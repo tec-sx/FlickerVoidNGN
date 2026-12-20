@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 
+using Straylight.Editor.Core.Architect;
 using Straylight.Extensions.Gameplay.Architect.Plans;
 
 namespace Straylight.Editor.Core.Tests.Architect;
@@ -50,6 +51,47 @@ internal static class PlanEditsTestsBuilder
         }
 
         return storey;
+    }
+
+    /// <summary>A storey of the points as corners numbered from 1 and of walls from 11 joining the pairs of corners listed in turn.</summary>
+    public static PlanStorey Lines(Vector2[] points, int[] pairs)
+    {
+        PlanStorey storey = new PlanStorey();
+        for (int i = 0; i < points.Length; i++)
+        {
+            storey.Corners.Add(new PlanCorner(i + 1, points[i].X, points[i].Y));
+        }
+
+        for (int i = 0; i < pairs.Length / 2; i++)
+        {
+            storey.Walls.Add(new PlanWall(FirstWall + i, pairs[2 * i], pairs[(2 * i) + 1], true));
+        }
+
+        return storey;
+    }
+
+    /// <summary>A door through the wall nearest the point, centred on it.</summary>
+    public static PlanOpening AddDoorAt(PlanStorey storey, Vector2 point)
+    {
+        float along;
+        PlanWall wall = PlanEdits.FindWall(storey, point, 0.1f, out along)!;
+        int id = PlanEdits.NextId(storey);
+        PlanOpening opening = new PlanOpening(id, wall.Id, along);
+        opening.Door = new PlanDoor();
+        storey.Openings.Add(opening);
+        return opening;
+    }
+
+    /// <summary>Where the opening's middle stands, rounded to millimetres.</summary>
+    public static Vector2 OpeningPoint(PlanStorey storey, PlanOpening opening)
+    {
+        PlanWall wall = storey.FindWall(opening.Wall)!;
+        Vector2 from = PointOf(storey, wall.From);
+        Vector2 to = PointOf(storey, wall.To);
+        Vector2 way = Vector2.Normalize(to - from);
+        Vector2 point = from + (way * opening.Along);
+        Vector2 rounded = new Vector2(MathF.Round(point.X, 3), MathF.Round(point.Y, 3));
+        return rounded;
     }
 
     /// <summary>The stretches of Z, lowest first, that the walls standing on the line X = <paramref name="x"/> cover, one per wall.</summary>

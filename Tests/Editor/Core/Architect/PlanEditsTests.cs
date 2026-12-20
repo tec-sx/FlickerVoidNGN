@@ -150,6 +150,63 @@ public sealed class PlanEditsTests
     }
 
     [Fact]
+    public void DeletingAWallJoinsTheHalvesItSplitWithTheirDoorsInPlace()
+    {
+        PlanStorey storey = PlanEditsTestsBuilder.Rectangle();
+        List<int> inner = PlanEdits.AddWall(storey, new Vector2(3, 0), new Vector2(3, 4), false);
+        PlanOpening bottom = PlanEditsTestsBuilder.AddDoorAt(storey, new Vector2(4.5f, 0));
+        PlanOpening top = PlanEditsTestsBuilder.AddDoorAt(storey, new Vector2(1.5f, 4));
+        List<PlanOpening> freed = new List<PlanOpening>();
+
+        PlanEdits.RemoveWall(storey, inner[0], freed);
+
+        storey.Walls.Should().HaveCount(4, "the bottom and the top are one wall each again");
+        storey.Corners.Should().HaveCount(4);
+        freed.Should().BeEmpty();
+        PlanEditsTestsBuilder.OpeningPoint(storey, bottom).Should().Be(new Vector2(4.5f, 0));
+        PlanEditsTestsBuilder.OpeningPoint(storey, top).Should().Be(new Vector2(1.5f, 4));
+        bottom.Door!.Outward.Should().BeTrue("the joined wall runs the same way as the half it was on");
+    }
+
+    [Fact]
+    public void JoinedHalvesThatRanOppositeWaysKeepEachDoorOpeningToItsSide()
+    {
+        Vector2[] points = new Vector2[] { new Vector2(3, 0), new Vector2(0, 0), new Vector2(6, 0), new Vector2(3, 2) };
+        PlanStorey storey = PlanEditsTestsBuilder.Lines(points, new int[] { 1, 2, 1, 3, 1, 4 });
+        PlanOpening left = PlanEditsTestsBuilder.AddDoorAt(storey, new Vector2(2, 0));
+        PlanOpening right = PlanEditsTestsBuilder.AddDoorAt(storey, new Vector2(4, 0));
+        List<PlanOpening> freed = new List<PlanOpening>();
+
+        PlanEdits.RemoveWall(storey, PlanEditsTestsBuilder.FirstWall + 2, freed);
+
+        storey.Walls.Should().HaveCount(1);
+        right.Wall.Should().Be(left.Wall);
+        PlanEditsTestsBuilder.OpeningPoint(storey, left).Should().Be(new Vector2(2, 0));
+        PlanEditsTestsBuilder.OpeningPoint(storey, right).Should().Be(new Vector2(4, 0));
+        left.Door!.Outward.Should().BeTrue("the joined wall runs the way the left half ran");
+        right.Door!.Outward.Should().BeFalse("the right half ran the other way, so its flag turns to open to the same side");
+    }
+
+    [Fact]
+    public void DeletingAWallLeavesASplitMadeElsewhereAndHalvesOfDifferentThickness()
+    {
+        PlanStorey storey = PlanEditsTestsBuilder.Rectangle();
+        PlanEdits.SplitWall(storey, PlanEditsTestsBuilder.FirstWall, 2);
+        List<int> inner = PlanEdits.AddWall(storey, new Vector2(4, 0), new Vector2(4, 4), false);
+        float along;
+        PlanWall topHalf = PlanEdits.FindWall(storey, new Vector2(5, 4), 0.1f, out along)!;
+        topHalf.Thickness = topHalf.Thickness + 0.1f;
+        List<PlanOpening> freed = new List<PlanOpening>();
+
+        PlanEdits.RemoveWall(storey, inner[0], freed);
+
+        PlanEdits.FindCorner(storey, new Vector2(2, 0), 0.01f).Should().NotBeNull("Split wall made that cut on purpose");
+        PlanEdits.FindCorner(storey, new Vector2(4, 0), 0.01f).Should().BeNull("the bottom halves at the deleted wall are joined");
+        PlanEdits.FindCorner(storey, new Vector2(4, 4), 0.01f).Should().NotBeNull("the top halves differ in thickness");
+        storey.Walls.Should().HaveCount(6);
+    }
+
+    [Fact]
     public void SplittingAnArcKeepsBothHalvesOnItsCircle()
     {
         PlanStorey storey = PlanEditsTestsBuilder.Rectangle();

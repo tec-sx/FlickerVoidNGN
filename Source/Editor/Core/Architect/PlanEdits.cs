@@ -1042,7 +1042,10 @@ public static class PlanEdits
         return walls;
     }
 
-    /// <summary>Takes the wall out with its openings; corners left with no wall go too. The fittings of the openings taken out are added to <paramref name="freed"/>.</summary>
+    /// <summary>
+    /// Takes the wall out with its openings; corners left with no wall go too, and at each of its ends two straight walls left on one
+    /// line with the same build become one again. The fittings of the openings taken out are added to <paramref name="freed"/>.
+    /// </summary>
     public static void RemoveWall(PlanStorey storey, int wallId, List<PlanOpening> freed)
     {
         PlanWall? wall = storey.FindWall(wallId);
@@ -1054,7 +1057,107 @@ public static class PlanEdits
         storey.Walls.Remove(wall);
         RemoveOpeningsOf(storey, wallId, freed);
         RemoveLoneCorners(storey, -1);
+        JoinStraightAt(storey, wall.From);
+        JoinStraightAt(storey, wall.To);
         SyncRooms(storey);
+    }
+
+    // Where exactly two straight walls of the same thickness and height meet at the corner and run on along one line, the first runs
+    // over the second's stretch and the corner goes; the second's openings move onto it at the same spots, opening to the same side.
+    private static void JoinStraightAt(PlanStorey storey, int cornerId)
+    {
+        List<PlanWall> walls = GetWallsAt(storey, cornerId);
+        if (walls.Count != 2)
+        {
+            return;
+        }
+
+        PlanWall first = walls[0];
+        PlanWall second = walls[1];
+        bool sameBuild = MathF.Abs(first.Thickness - second.Thickness) < Tiny && MathF.Abs(first.Height - second.Height) < Tiny;
+        if (first.IsArc || second.IsArc || !sameBuild)
+        {
+            return;
+        }
+
+        int firstFar = first.From;
+        if (first.From == cornerId)
+        {
+            firstFar = first.To;
+        }
+
+        int secondFar = second.From;
+        if (second.From == cornerId)
+        {
+            secondFar = second.To;
+        }
+
+        Vector2 a = PointAt(storey, firstFar);
+        Vector2 b = PointAt(storey, secondFar);
+        Vector2 corner = PointAt(storey, cornerId);
+        float length = Vector2.Distance(a, b);
+        if (firstFar == secondFar || length < Tiny || DistanceToLine(a, b, corner) > Overlap)
+        {
+            return;
+        }
+
+        Vector2 way = (b - a) / length;
+        float atCorner = Vector2.Dot(corner - a, way);
+        if (atCorner <= Tiny || atCorner >= length - Tiny)
+        {
+            return;
+        }
+
+        float firstLength = GetLength(storey, first);
+        float secondLength = GetLength(storey, second);
+        bool runsToCorner = first.To == cornerId;
+        bool reversed = (second.To == cornerId) == runsToCorner;
+        for (int i = 0; i < storey.Openings.Count; i++)
+        {
+            PlanOpening opening = storey.Openings[i];
+            if (opening.Wall == first.Id)
+            {
+                if (!runsToCorner)
+                {
+                    opening.Along += secondLength;
+                }
+
+                continue;
+            }
+
+            if (opening.Wall != second.Id)
+            {
+                continue;
+            }
+
+            opening.Wall = first.Id;
+            if (reversed)
+            {
+                opening.Along = secondLength - opening.Along;
+                if (opening.Door is not null)
+                {
+                    opening.Door.Outward = !opening.Door.Outward;
+                }
+            }
+
+            if (runsToCorner)
+            {
+                opening.Along += firstLength;
+            }
+        }
+
+        if (runsToCorner)
+        {
+            first.To = secondFar;
+        }
+        else
+        {
+            first.From = secondFar;
+        }
+
+        first.Outside = first.Outside || second.Outside;
+        storey.Walls.Remove(second);
+        RemoveLoneCorners(storey, cornerId);
     }
 
     /// <summary>
