@@ -51,6 +51,9 @@ public sealed class SoundManager : IDisposable
     private bool _droppedTold;
     private bool _oddTold;
     private bool _clearedTold;
+    private bool _mixerFailureTold;
+    private bool _lateTold;
+    private long _lateSeen;
     private bool _disposed;
 
     /// <summary>
@@ -347,6 +350,14 @@ public sealed class SoundManager : IDisposable
 
         int cleared = _mixer.TakeCleared();
         TellCleared(cleared);
+        if (_device != null)
+        {
+            int failures;
+            Exception? mixerFailure = _device.TakeFailure(out failures);
+            TellMixerFailed(mixerFailure, failures);
+            TellLate(_device.LateCallbacks);
+        }
+
         TellRefused();
         TellDropped();
         TellOdd();
@@ -585,6 +596,42 @@ public sealed class SoundManager : IDisposable
             string message = string.Format(CultureInfo.InvariantCulture, "The mix held a sample that is not finite in {0} blocks: each was silenced, and the reverb, the filters and the limiter started again from silence.", cleared);
             _log.Write(LogLevel.Error, message);
             _clearedTold = true;
+        }
+    }
+
+    /// <summary>Tells once of buffers the mixer threw in, with its first exception, until a frame passes without one.</summary>
+    private void TellMixerFailed(Exception? failure, int count)
+    {
+        if (failure == null)
+        {
+            _mixerFailureTold = false;
+            return;
+        }
+
+        if (!_mixerFailureTold)
+        {
+            string message = string.Format(CultureInfo.InvariantCulture, "The mixer failed while filling {0} of the device's buffers, which played silent instead. Its first failure follows.", count);
+            _log.Write(LogLevel.Error, message, failure);
+            _mixerFailureTold = true;
+        }
+    }
+
+    /// <summary>Warns once of callbacks that came too late, until a frame passes without a new one.</summary>
+    private void TellLate(long lateEver)
+    {
+        long late = lateEver - _lateSeen;
+        _lateSeen = lateEver;
+        if (late == 0)
+        {
+            _lateTold = false;
+            return;
+        }
+
+        if (!_lateTold)
+        {
+            string message = string.Format(CultureInfo.InvariantCulture, "The sound device asked for sound too late {0} times since the last frame ({1} since it opened); what it had queued may have run out, which is heard as a crackle.", late, lateEver);
+            _log.Write(LogLevel.Warning, message);
+            _lateTold = true;
         }
     }
 

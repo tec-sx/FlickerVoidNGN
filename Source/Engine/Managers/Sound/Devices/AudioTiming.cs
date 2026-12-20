@@ -17,6 +17,7 @@ internal sealed class AudioTiming
     private long _lastBegin;
     private long _callbacks;
     private long _late;
+    private long _lateEver;
     private long _longestGap;
     private long _longestRender;
     private long _renderTicks;
@@ -50,6 +51,16 @@ internal sealed class AudioTiming
         if (gap > _lateTicks)
         {
             Interlocked.Increment(ref _late);
+            Interlocked.Increment(ref _lateEver);
+        }
+    }
+
+    /// <summary>The late callbacks since the device opened, which no report starts afresh.</summary>
+    public long LateEver
+    {
+        get
+        {
+            return Interlocked.Read(ref _lateEver);
         }
     }
 

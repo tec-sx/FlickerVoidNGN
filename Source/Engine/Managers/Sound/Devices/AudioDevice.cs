@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Threading;
 
 using Silk.NET.SDL;
 
@@ -31,6 +32,8 @@ internal sealed unsafe class AudioDevice : IDisposable
     private readonly AudioTiming _timing;
     private uint _device;
     private GCHandle _self;
+    private Exception? _failure;
+    private int _failures;
 
     private AudioDevice(Sdl sdl, Mixer mixer, int bufferFrames, string driver)
     {
@@ -100,6 +103,22 @@ internal sealed unsafe class AudioDevice : IDisposable
         return _timing.Take();
     }
 
+    /// <summary>The callbacks that came too late since the device opened; see <see cref="AudioTimingReport.Late"/>.</summary>
+    public long LateCallbacks
+    {
+        get
+        {
+            return _timing.LateEver;
+        }
+    }
+
+    /// <summary>The first exception the mixer threw since the last take, or null, and how many callbacks it threw in; each played silent.</summary>
+    public Exception? TakeFailure(out int count)
+    {
+        count = Interlocked.Exchange(ref _failures, 0);
+        return Interlocked.Exchange(ref _failure, null);
+    }
+
     /// <summary>Stops the device; SDL waits for a callback in progress, so the mixer is the main thread's again afterwards.</summary>
     public void Dispose()
     {
@@ -152,10 +171,12 @@ internal sealed unsafe class AudioDevice : IDisposable
         {
             device._mixer.Render(output);
         }
-        catch (Exception)
+        catch (Exception exception)
         {
-            // An exception may not cross into SDL's thread; the block plays silent instead.
+            // An exception may not cross into SDL's thread; the buffer plays silent instead, and the main thread is told.
             output.Clear();
+            Interlocked.CompareExchange(ref device._failure, exception, null);
+            Interlocked.Increment(ref device._failures);
         }
 
         timing.End(started, output.Length / AudioFormat.Channels);
