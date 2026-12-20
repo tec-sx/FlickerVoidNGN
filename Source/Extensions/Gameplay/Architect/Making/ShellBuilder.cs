@@ -95,9 +95,10 @@ public sealed class ShellBuilder
         _shells++;
     }
 
-    /// <summary>The shells gathered as one solid, or null with none.</summary>
+    /// <summary>The shells gathered as one solid; null with none, or with what is wrong in <see cref="Problem"/> when they make no solid.</summary>
     public Solid? Build()
     {
+        Problem = string.Empty;
         if (_shells == 0)
         {
             return null;
@@ -106,8 +107,19 @@ public sealed class ShellBuilder
         Vector3[] points = _points.ToArray();
         int[] corners = _corners.ToArray();
         int[] sizes = _sizes.ToArray();
-        return Solid.Create(points, corners, sizes);
+        Solid? solid;
+        string problem;
+        if (!Solid.TryCreate(points, corners, sizes, out solid, out problem))
+        {
+            Problem = problem;
+            return null;
+        }
+
+        return solid;
     }
+
+    /// <summary>Why the last <see cref="Build"/> made no solid of the shells it had; empty when it made one or had none.</summary>
+    public string Problem { get; private set; } = string.Empty;
 
     private static Vector3 Newell(ReadOnlySpan<Vector3> loop)
     {

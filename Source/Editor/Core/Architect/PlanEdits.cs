@@ -21,7 +21,16 @@ public static class PlanEdits
     /// <summary>How far an opening's side keeps from the end of its wall, past the wall meeting it there, in metres.</summary>
     public const float EndClearance = 0.05f;
 
+    /// <summary>The shortest a wall may grow by a push or a corner's move, in metres.</summary>
+    public const float ShortestWall = 0.1f;
+
     private const float Tiny = 1e-4f;
+
+    // How far along the pushed wall's normal another wall must run for its corner to slide along it (the cosine of about 80 degrees).
+    private const float SlideShare = 0.17f;
+
+    // How many halvings find how far a push or a move may go.
+    private const int SoundSteps = 20;
 
     /// <summary>An id no corner, wall or opening of the storey has.</summary>
     public static int NextId(PlanStorey storey)
@@ -184,15 +193,26 @@ public static class PlanEdits
     }
 
     /// <summary>
-    /// Pushes the wall along its normal by the distance, both its corners with it, so the walls meeting it stretch; the openings on
-    /// those walls keep their distance from the pushed wall and move with it.
+    /// Pushes the wall along its normal by the distance. Each of its corners where one other wall meets it slides along that wall, so
+    /// the pushed wall grows or shrinks to fit between angled walls; a corner where more or no walls meet moves straight. The push
+    /// stops short where a wall would grow shorter than <see cref="ShortestWall"/>, the walls would cross or the outside walls would turn
+    /// inside out. The openings on the walls
+    /// meeting it keep their distance from the pushed wall. The distance pushed.
     /// </summary>
-    public static void PushWall(PlanStorey storey, int wallId, float distance, float clearance)
+    public static float PushWall(PlanStorey storey, int wallId, float distance, float clearance)
     {
         PlanWall? wall = storey.FindWall(wallId);
-        if (wall is null || MathF.Abs(distance) < Tiny)
+        PlanCorner? from = null;
+        PlanCorner? to = null;
+        if (wall is not null)
         {
-            return;
+            from = storey.FindCorner(wall.From);
+            to = storey.FindCorner(wall.To);
+        }
+
+        if (wall is null || from is null || to is null || MathF.Abs(distance) < Tiny)
+        {
+            return 0;
         }
 
         List<PlanOpening> held = new List<PlanOpening>();
@@ -227,9 +247,35 @@ public static class PlanEdits
         }
 
         Vector2 normal = GetNormal(storey, wall);
-        Vector2 offset = normal * distance;
-        MoveBy(storey, wall.From, offset);
-        MoveBy(storey, wall.To, offset);
+        Vector2 fromStart = new Vector2(from.X, from.Z);
+        Vector2 toStart = new Vector2(to.X, to.Z);
+        Vector2 fromWay = GetSlide(storey, wall, from.Id, normal);
+        Vector2 toWay = GetSlide(storey, wall, to.Id, normal);
+        float area = GetOutlineArea(storey);
+        float pushed = distance;
+        PlaceEnds(from, to, fromStart, toStart, fromWay, toWay, pushed);
+        if (!IsSound(storey, area))
+        {
+            float low = 0;
+            float high = 1;
+            for (int step = 0; step < SoundSteps; step++)
+            {
+                float middle = (low + high) / 2;
+                PlaceEnds(from, to, fromStart, toStart, fromWay, toWay, distance * middle);
+                if (IsSound(storey, area))
+                {
+                    low = middle;
+                }
+                else
+                {
+                    high = middle;
+                }
+            }
+
+            pushed = distance * low;
+            PlaceEnds(from, to, fromStart, toStart, fromWay, toWay, pushed);
+        }
+
         for (int i = 0; i < held.Count; i++)
         {
             PlanOpening opening = held[i];
@@ -243,9 +289,13 @@ public static class PlanEdits
         }
 
         KeepOpenings(storey, clearance);
+        return pushed;
     }
 
-    /// <summary>Moves the corner to the point; the walls meeting it follow.</summary>
+    /// <summary>
+    /// Moves the corner to the point, the walls meeting it following; it stops short where a wall would grow shorter than
+    /// <see cref="ShortestWall"/>, the walls would cross or the outside walls would turn inside out.
+    /// </summary>
     public static void MoveCorner(PlanStorey storey, int cornerId, Vector2 point, float clearance)
     {
         PlanCorner? corner = storey.FindCorner(cornerId);
@@ -254,9 +304,221 @@ public static class PlanEdits
             return;
         }
 
+        float area = GetOutlineArea(storey);
+        Vector2 start = new Vector2(corner.X, corner.Z);
         corner.X = point.X;
         corner.Z = point.Y;
+        if (!IsSound(storey, area))
+        {
+            float low = 0;
+            float high = 1;
+            for (int step = 0; step < SoundSteps; step++)
+            {
+                float middle = (low + high) / 2;
+                Vector2 tried = Vector2.Lerp(start, point, middle);
+                corner.X = tried.X;
+                corner.Z = tried.Y;
+                if (IsSound(storey, area))
+                {
+                    low = middle;
+                }
+                else
+                {
+                    high = middle;
+                }
+            }
+
+            Vector2 kept = Vector2.Lerp(start, point, low);
+            corner.X = kept.X;
+            corner.Z = kept.Y;
+        }
+
         KeepOpenings(storey, clearance);
+    }
+
+    /// <summary>Whether every wall is at least <see cref="ShortestWall"/> long and no two walls that share no corner cross or touch.</summary>
+    public static bool IsSound(PlanStorey storey)
+    {
+        int count = storey.Walls.Count;
+        for (int i = 0; i < count; i++)
+        {
+            Vector2 start;
+            Vector2 end;
+            if (!PlanGeometry.TryGetLine(storey, storey.Walls[i], out start, out end))
+            {
+                continue;
+            }
+
+            if (Vector2.Distance(start, end) < ShortestWall || float.IsNaN(start.X) || float.IsNaN(end.X))
+            {
+                return false;
+            }
+        }
+
+        for (int i = 0; i < count; i++)
+        {
+            PlanWall one = storey.Walls[i];
+            Vector2 oneStart;
+            Vector2 oneEnd;
+            if (!PlanGeometry.TryGetLine(storey, one, out oneStart, out oneEnd))
+            {
+                continue;
+            }
+
+            for (int j = i + 1; j < count; j++)
+            {
+                PlanWall other = storey.Walls[j];
+                if (other.From == one.From || other.From == one.To || other.To == one.From || other.To == one.To)
+                {
+                    continue;
+                }
+
+                Vector2 otherStart;
+                Vector2 otherEnd;
+                if (PlanGeometry.TryGetLine(storey, other, out otherStart, out otherEnd) && Meet(oneStart, oneEnd, otherStart, otherEnd))
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    // Whether the plan is sound and its outside walls still run round the way they did when their loop had the area.
+    private static bool IsSound(PlanStorey storey, float area)
+    {
+        if (!IsSound(storey))
+        {
+            return false;
+        }
+
+        float now = GetOutlineArea(storey);
+        return area == 0 || now * area > 0;
+    }
+
+    // Twice the area of the outside walls' loop, above zero when it runs counter-clockwise; 0 when they close no loop.
+    private static float GetOutlineArea(PlanStorey storey)
+    {
+        List<PlanCorner> corners = new List<PlanCorner>();
+        List<PlanWall> walls = new List<PlanWall>();
+        if (!PlanGeometry.TryGetOutline(storey, corners, walls))
+        {
+            return 0;
+        }
+
+        Span<Vector2> points = stackalloc Vector2[corners.Count];
+        for (int i = 0; i < corners.Count; i++)
+        {
+            points[i] = PlanGeometry.PointOf(corners[i]);
+        }
+
+        float area = PlanGeometry.SignedArea(points);
+        return area;
+    }
+
+    // The way a pushed wall's corner moves for each unit the wall goes along its normal: along the one other wall meeting it there,
+    // unless that wall runs nearly along the pushed one; else straight along the normal.
+    private static Vector2 GetSlide(PlanStorey storey, PlanWall pushed, int cornerId, Vector2 normal)
+    {
+        PlanWall? only = null;
+        int meeting = 0;
+        for (int i = 0; i < storey.Walls.Count; i++)
+        {
+            PlanWall wall = storey.Walls[i];
+            if (wall == pushed || (wall.From != cornerId && wall.To != cornerId))
+            {
+                continue;
+            }
+
+            only = wall;
+            meeting++;
+        }
+
+        PlanCorner? corner = storey.FindCorner(cornerId);
+        if (meeting != 1 || only is null || corner is null)
+        {
+            return normal;
+        }
+
+        int farId = only.To;
+        if (farId == cornerId)
+        {
+            farId = only.From;
+        }
+
+        PlanCorner? far = storey.FindCorner(farId);
+        if (far is null)
+        {
+            return normal;
+        }
+
+        Vector2 here = new Vector2(corner.X, corner.Z);
+        Vector2 there = new Vector2(far.X, far.Z);
+        if (Vector2.DistanceSquared(here, there) < Tiny)
+        {
+            return normal;
+        }
+
+        Vector2 way = Vector2.Normalize(there - here);
+        float share = Vector2.Dot(way, normal);
+        if (MathF.Abs(share) < SlideShare)
+        {
+            return normal;
+        }
+
+        return way / share;
+    }
+
+    private static void PlaceEnds(PlanCorner from, PlanCorner to, Vector2 fromStart, Vector2 toStart, Vector2 fromWay, Vector2 toWay, float distance)
+    {
+        Vector2 fromAt = fromStart + (fromWay * distance);
+        Vector2 toAt = toStart + (toWay * distance);
+        from.X = fromAt.X;
+        from.Z = fromAt.Y;
+        to.X = toAt.X;
+        to.Z = toAt.Y;
+    }
+
+    // Whether two segments cross or touch.
+    private static bool Meet(Vector2 a, Vector2 b, Vector2 c, Vector2 d)
+    {
+        float abC = Cross(b - a, c - a);
+        float abD = Cross(b - a, d - a);
+        float cdA = Cross(d - c, a - c);
+        float cdB = Cross(d - c, b - c);
+        if (((abC > Tiny && abD < -Tiny) || (abC < -Tiny && abD > Tiny)) && ((cdA > Tiny && cdB < -Tiny) || (cdA < -Tiny && cdB > Tiny)))
+        {
+            return true;
+        }
+
+        float reach = ShortestWall / 2;
+        float distance;
+        Project(a, b, c, out distance);
+        if (distance < reach)
+        {
+            return true;
+        }
+
+        Project(a, b, d, out distance);
+        if (distance < reach)
+        {
+            return true;
+        }
+
+        Project(c, d, a, out distance);
+        if (distance < reach)
+        {
+            return true;
+        }
+
+        Project(c, d, b, out distance);
+        return distance < reach;
+    }
+
+    private static float Cross(Vector2 one, Vector2 other)
+    {
+        return (one.X * other.Y) - (one.Y * other.X);
     }
 
     /// <summary>
@@ -657,18 +919,6 @@ public static class PlanEdits
         }
 
         return false;
-    }
-
-    private static void MoveBy(PlanStorey storey, int cornerId, Vector2 offset)
-    {
-        PlanCorner? corner = storey.FindCorner(cornerId);
-        if (corner is null)
-        {
-            return;
-        }
-
-        corner.X += offset.X;
-        corner.Z += offset.Y;
     }
 
     private static void RemoveOpeningsOf(PlanStorey storey, int wallId, List<PlanOpening> freed)

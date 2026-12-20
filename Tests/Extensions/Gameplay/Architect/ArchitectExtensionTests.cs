@@ -42,6 +42,18 @@ public sealed class ArchitectExtensionTests
     }
 
     [Fact]
+    public void APlanWithCornersOnTopOfEachOtherIsAProblemNotAFailure()
+    {
+        using ArchitectExtensionTestsBuilder builder = new ArchitectExtensionTestsBuilder();
+        string room = ArchitectExtensionTestsBuilder.Room(string.Empty);
+        string plan = room.Replace("{ \"id\": 3, \"x\": 6, \"z\": 4 }", "{ \"id\": 3, \"x\": 6, \"z\": 0 }");
+        builder.WithBuilding(plan, string.Empty).Build();
+        builder.Run();
+
+        builder.CountWarnings().Should().BeGreaterThan(0, builder.LogText());
+    }
+
+    [Fact]
     public void ADoorwayLeavesItsWallOpenWhereItIs()
     {
         using ArchitectExtensionTestsBuilder builder = new ArchitectExtensionTestsBuilder();

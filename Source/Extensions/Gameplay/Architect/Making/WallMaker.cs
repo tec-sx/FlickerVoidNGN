@@ -140,7 +140,13 @@ public sealed class WallMaker
         }
 
         AddBlock(cursor, _length, 0, height);
-        return _shells.Build();
+        Solid? solid = _shells.Build();
+        if (solid is null && _shells.Problem.Length > 0)
+        {
+            problems.Add("its wall " + wall.Id + " makes no solid: " + _shells.Problem);
+        }
+
+        return solid;
     }
 
     // Two corners on one side of an opening share its length: made smaller together when they would overlap.
