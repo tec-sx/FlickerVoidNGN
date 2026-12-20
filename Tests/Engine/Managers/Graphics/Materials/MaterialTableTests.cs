@@ -148,6 +148,44 @@ public sealed class MaterialTableTests : IDisposable
         materials.Count.Should().Be(1);
     }
 
+    [Theory]
+    [InlineData("""{ "parameters": { "tint": ["a", 1, 2] } }""", "'tint'")]
+    [InlineData("""{ "parameters": { "tint": [true, 0, 0] } }""", "'tint'")]
+    [InlineData("""{ "parameters": { "tint": [1, 1e60, 1] } }""", "'tint'")]
+    [InlineData("""{ "parameters": { "wrap": 1e60 } }""", "'wrap'")]
+    [InlineData("""{ "parameters": { "wrap": -1e60 } }""", "'wrap'")]
+    [InlineData("""{ "parameters": { "wrap": "half" } }""", "'wrap'")]
+    [InlineData("""{ "parameters": { "wrap": { "value": 1 } } }""", "'wrap'")]
+    public void RefusesAValueOfTheWrongKindOrOneThatIsNoNumberAFloatHolds(string file, string named)
+    {
+        _builder.Files.Add("Odd.slmat", file);
+        MaterialTable materials = _builder.Build().Materials;
+
+        Material? material;
+        string? problem;
+        bool loaded = _builder.Resources.TryLoad<Material>("Odd.slmat", out material, out problem);
+
+        loaded.Should().BeFalse();
+        material.Should().BeNull();
+        problem.Should().StartWith("Odd.slmat:").And.Contain(named);
+        materials.Count.Should().Be(1, "only the default is in the table");
+    }
+
+    [Fact]
+    public void KeepsItsLastValuesWhenItsChangedFileHoldsAValueOfTheWrongKind()
+    {
+        _builder.Files.Add("Wall.slmat", """{ "parameters": { "wrap": 0.25 } }""");
+        MaterialTable materials = _builder.Build().Materials;
+        Material wall = _builder.Resources.Load<Material>("Wall.slmat");
+        uint[] before = materials.GetValues(wall.Handle).ToArray();
+
+        _builder.Files.Add("Wall.slmat", """{ "parameters": { "wrap": [true] } }""");
+        _builder.Resources.NotifyChanged("Wall.slmat");
+        _builder.Resources.DeliverChanges();
+
+        materials.GetValues(wall.Handle).ToArray().Should().Equal(before);
+    }
+
     [Fact]
     public void PacksAMaterialAgainWhenAParentChanges()
     {

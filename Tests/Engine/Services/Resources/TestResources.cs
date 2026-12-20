@@ -34,15 +34,42 @@ public sealed class Shout : IDisposable
 
 internal sealed class ShoutLoader : IResourceLoader<Shout>
 {
-    public int Loads { get; private set; }
+    private int _loads;
+
+    public int Loads => _loads;
+
+    /// <summary>What the next loads throw instead of reading, as a loader fed a damaged file does.</summary>
+    public Exception? Fault { get; set; }
+
+    /// <summary>Set, a load waits inside the loader until it is signalled, so a test can have a second thread ask meanwhile.</summary>
+    public ManualResetEventSlim? Gate { get; set; }
+
+    /// <summary>Released once for each load that entered the loader.</summary>
+    public SemaphoreSlim Entered { get; } = new SemaphoreSlim(0);
+
+    /// <summary>Set, a file whose text starts with '@' loads the shout the rest names first, as a material loads its parent.</summary>
+    public ResourceManager? Resources { get; set; }
 
     public bool CanSave => true;
 
     public Shout Load(Stream file, string path)
     {
-        Loads++;
+        Interlocked.Increment(ref _loads);
+        Entered.Release();
+        Gate?.Wait();
+        if (Fault != null)
+        {
+            throw Fault;
+        }
+
         StreamReader reader = new StreamReader(file, Encoding.UTF8);
         string text = reader.ReadToEnd();
+        if (Resources != null && text.StartsWith('@'))
+        {
+            Shout named = Resources.Load<Shout>(text.Substring(1));
+            text = named.Text;
+        }
+
         Shout shout = new Shout();
         shout.Text = text.ToUpperInvariant();
         return shout;

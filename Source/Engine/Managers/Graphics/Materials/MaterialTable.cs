@@ -510,7 +510,8 @@ public sealed class MaterialTable : IDisposable
             value = set;
         }
 
-        if (value.ValueKind == JsonValueKind.Number && value.GetSingle() > 0)
+        float cut;
+        if (value.ValueKind == JsonValueKind.Number && value.TryGetSingle(out cut) && cut > 0)
         {
             return MaterialFlags.Cutout;
         }

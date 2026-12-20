@@ -1,3 +1,5 @@
+using Straylight.Engine.Managers.Sound.Clips;
+
 namespace Straylight.Engine.Managers.Sound.Tests;
 
 public sealed class SoundClipLoaderTests : IDisposable
@@ -113,6 +115,102 @@ public sealed class SoundClipLoaderTests : IDisposable
         }
 
         loudest.Should().BeGreaterThan(0.05f);
+    }
+
+    [Fact]
+    public void GivesADamagedOggFileAsItsProblemHoweverItIsDamaged()
+    {
+        string path = Path.Combine(AppContext.BaseDirectory, "Clips", "Tone.ogg");
+        byte[] whole = File.ReadAllBytes(path);
+        Random random = new Random(20261220);
+        int refused = 0;
+        for (int round = 0; round < 300; round++)
+        {
+            byte[] file = (byte[])whole.Clone();
+            if (round % 3 == 0)
+            {
+                int length = random.Next(whole.Length);
+                file = whole.AsSpan(0, length).ToArray();
+            }
+            else
+            {
+                int changes = 1 + random.Next(8);
+                for (int change = 0; change < changes; change++)
+                {
+                    file[random.Next(file.Length)] = (byte)random.Next(256);
+                }
+            }
+
+            string name = "Damaged" + round + ".ogg";
+            _builder.Files.Add(name, file);
+            SoundClip? clip;
+            string? problem;
+            bool loaded = _builder.Resources.TryLoad<SoundClip>(name, out clip, out problem);
+            if (!loaded)
+            {
+                problem.Should().StartWith(name + ":");
+                refused++;
+            }
+            else
+            {
+                clip!.Channels.Should().BeInRange(1, 2);
+                _builder.Resources.Unload(name);
+            }
+        }
+
+        refused.Should().BeGreaterThan(50, "a file cut short has no sound to decode");
+    }
+
+    [Theory]
+    [InlineData(0, 1000L, 4096L, "channels")]
+    [InlineData(9, 1000L, 4096L, "channels")]
+    [InlineData(255, 1000L, 4096L, "channels")]
+    [InlineData(2, -1L, 4096L, "frames")]
+    [InlineData(2, 16777217L, 4096L, "frames")]
+    [InlineData(2, 2000000000L, 1000000000L, "frames")]
+    public void RefusesChannelsAndLengthsNoOggFileHolds(int channels, long frames, long fileBytes, string named)
+    {
+        string? problem = OggDecoder.Check(channels, frames, fileBytes);
+        string? whole = OggDecoder.Check(2, 12000, 9000);
+
+        problem.Should().Contain(named);
+        whole.Should().BeNull();
+    }
+
+    [Fact]
+    public void RefusesAnOggFileThatClaimsMoreChannelsThanSoundHas()
+    {
+        string path = Path.Combine(AppContext.BaseDirectory, "Clips", "Tone.ogg");
+        byte[] file = File.ReadAllBytes(path);
+        int header = file.AsSpan().IndexOf("\u0001vorbis"u8);
+        file[header + 11] = 255;
+        OggPage.Seal(file, 0);
+        _builder.Files.Add("Wide.ogg", file);
+
+        SoundClip? clip;
+        string? problem;
+        bool loaded = _builder.Resources.TryLoad<SoundClip>("Wide.ogg", out clip, out problem);
+
+        loaded.Should().BeFalse();
+        problem.Should().StartWith("Wide.ogg:");
+    }
+
+    [Fact]
+    public void TakesNoMoreMemoryThanADamagedOggFilesBytesCouldHold()
+    {
+        string path = Path.Combine(AppContext.BaseDirectory, "Clips", "Tone.ogg");
+        byte[] file = File.ReadAllBytes(path);
+        int last = OggPage.FindLast(file);
+        BitConverter.TryWriteBytes(new Span<byte>(file, last + 6, 8), 0x0000_7FFF_FFFF_FFFFL);
+        OggPage.Seal(file, last);
+        _builder.Files.Add("Long.ogg", file);
+
+        SoundClip? clip;
+        string? problem;
+        bool loaded = _builder.Resources.TryLoad<SoundClip>("Long.ogg", out clip, out problem);
+
+        loaded.Should().BeFalse("no file of " + file.Length + " bytes holds 140 trillion samples");
+        problem.Should().StartWith("Long.ogg:");
     }
 
     [Fact]

@@ -113,6 +113,30 @@ public sealed class GraphicsManagerTests : IDisposable
         loaded.Distances.Should().Equal(baked.Distances);
     }
 
+    [Theory]
+    [InlineData(-1, 1, 1)]
+    [InlineData(2000, 2000, 2000)]
+    public void GivesABakedProbesFileWithDamagedCountsAsItsProblem(int countX, int countY, int countZ)
+    {
+        IrradianceProbes baked = new IrradianceProbes(1, 1, 1);
+        MemoryStream stream = new MemoryStream();
+        baked.Save(stream);
+        byte[] file = stream.ToArray();
+        BitConverter.TryWriteBytes(new Span<byte>(file, 8, 4), countX);
+        BitConverter.TryWriteBytes(new Span<byte>(file, 12, 4), countY);
+        BitConverter.TryWriteBytes(new Span<byte>(file, 16, 4), countZ);
+        _builder.Files.Add("Probes/Damaged.slprobes", file);
+        _builder.Build();
+
+        IrradianceProbes? loaded;
+        string? problem;
+        bool found = _builder.Resources.TryLoad<IrradianceProbes>("Probes/Damaged.slprobes", out loaded, out problem);
+
+        found.Should().BeFalse();
+        loaded.Should().BeNull();
+        problem.Should().StartWith("Probes/Damaged.slprobes:");
+    }
+
     [Fact]
     public void LoadsNothingOnceItIsDisposed()
     {

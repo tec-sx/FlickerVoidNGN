@@ -1,6 +1,8 @@
 using System;
 using System.Numerics;
 
+using Microsoft.Extensions.Logging;
+
 using Straylight.Engine.Managers.Graphics.Cameras;
 using Straylight.Engine.Managers.Graphics.Commands;
 using Straylight.Engine.Managers.Graphics.Devices;
@@ -58,6 +60,12 @@ internal sealed class RendererTestsBuilder : IDisposable
     {
         _graphics.WithStandInUpscaler();
         return this;
+    }
+
+    /// <summary>How many lines of that level or above hold the text.</summary>
+    public int CountLogged(LogLevel level, string text)
+    {
+        return _graphics.CountLogged(level, text);
     }
 
     public Renderer Build()

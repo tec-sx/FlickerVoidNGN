@@ -249,6 +249,91 @@ public sealed class MeshTableTests : IDisposable
         meshes.Count.Should().Be(0);
     }
 
+    [Theory]
+    [InlineData(0, 2, 1, 2)]
+    [InlineData(0, 1, 1, 3)]
+    [InlineData(-1, 1, 1, 2)]
+    [InlineData(0, 1000000, 1, 2)]
+    public void RefusesMorphMovesThatDontStartInOrderWithinTheMoves(int first, int second, int third, int last)
+    {
+        ModelFileWriter model = new ModelFileWriter();
+        model.Morph("Blink");
+        ModelFileWriter.Part face = model.Add(Triangle, TriangleIndices);
+        face.Skin = MakeSkin(3, 0, 1, 2);
+        face.MorphStarts = new int[] { first, second, third, last };
+        face.Deltas.Add(new ModelFileWriter.Delta(0, new Vector3(0, 0.1f, 0)));
+        face.Deltas.Add(new ModelFileWriter.Delta(0, new Vector3(0.1f, 0, 0)));
+        _builder.Files.Add("Face.slmodel", model.Write());
+        MeshTable meshes = _builder.Build().Meshes;
+
+        Mesh? mesh;
+        string? problem;
+        bool loaded = _builder.Resources.TryLoad<Mesh>("Face.slmodel", out mesh, out problem);
+
+        loaded.Should().BeFalse("a shader walks the moves between a vertex's start and the next one's");
+        problem.Should().StartWith("Face.slmodel:").And.Contain("morph moves");
+        meshes.Count.Should().Be(0);
+    }
+
+    [Fact]
+    public void GivesItsRowAndWhatItMadeBackWhenReadingFailsHalfWay()
+    {
+        ModelFileWriter model = new ModelFileWriter();
+        ModelFileWriter.Part lid = model.Add(Quad, QuadIndices);
+        lid.Texture = MakeImage(4, 2);
+        ModelFileWriter.Part side = model.Add(Triangle, TriangleIndices);
+        side.Texture = MakeImage(2, 2);
+        side.Skin = MakeSkin(3, 0, 1, 2);
+        _builder.Files.Add("Crate.slmodel", model.Write());
+        GraphicsManager graphics = _builder.Build();
+        Texture taken = MakeTexture(graphics, "Crate.slmodel#1");
+        graphics.Device.WaitIdle();
+        int before = graphics.Device.GetInfo().Allocations;
+
+        Mesh? mesh;
+        string? problem;
+        bool loaded = _builder.Resources.TryLoad<Mesh>("Crate.slmodel", out mesh, out problem);
+        graphics.Device.WaitIdle();
+        int after = graphics.Device.GetInfo().Allocations;
+        taken.Dispose();
+        Mesh whole = _builder.Resources.Load<Mesh>("Crate.slmodel");
+
+        loaded.Should().BeFalse();
+        problem.Should().StartWith("Crate.slmodel:").And.Contain("Crate.slmodel#1");
+        after.Should().Be(before, "the first part's painting and the buffers made before the failure were let go");
+        whole.PartCount.Should().Be(2);
+        graphics.Meshes.Count.Should().Be(1, "the failed read gave its row back");
+        graphics.Textures.Count.Should().Be(2);
+    }
+
+    [Fact]
+    public void KeepsItsPaintingsWhenTheChangedFileFailsHalfWay()
+    {
+        ModelFileWriter first = new ModelFileWriter();
+        ModelFileWriter.Part lid = first.Add(Quad, QuadIndices);
+        lid.Texture = MakeImage(4, 2);
+        _builder.Files.Add("Crate.slmodel", first.Write());
+        GraphicsManager graphics = _builder.Build();
+        Mesh loaded = _builder.Resources.Load<Mesh>("Crate.slmodel");
+        TextureHandle painting = graphics.Meshes.GetParts(loaded.Handle)[0].Texture;
+        Texture taken = MakeTexture(graphics, "Crate.slmodel#1");
+
+        ModelFileWriter second = new ModelFileWriter();
+        ModelFileWriter.Part newLid = second.Add(Quad, QuadIndices);
+        newLid.Texture = MakeImage(8, 8);
+        ModelFileWriter.Part side = second.Add(Triangle, TriangleIndices);
+        side.Texture = MakeImage(2, 2);
+        _builder.Files.Add("Crate.slmodel", second.Write());
+        _builder.Resources.NotifyChanged("Crate.slmodel");
+        _builder.Resources.DeliverChanges();
+
+        ReadOnlySpan<MeshPart> parts = graphics.Meshes.GetParts(loaded.Handle);
+        parts.Length.Should().Be(1, "the mesh keeps its last contents");
+        parts[0].Texture.Should().Be(painting);
+        graphics.Textures.Get(painting)!.Description.Width.Should().Be(4, "the old painting was not let go before the new ones were all made");
+        taken.Dispose();
+    }
+
     [Fact]
     public void ReadsAChangedModelAgainBehindTheSameHandle()
     {
@@ -475,6 +560,13 @@ public sealed class MeshTableTests : IDisposable
         }
 
         return skin;
+    }
+
+    private static Texture MakeTexture(GraphicsManager graphics, string name)
+    {
+        TextureDescription description = new TextureDescription(2, 2, PixelFormat.Rgba8UNormSrgb, TextureUsage.ShaderRead);
+        GpuTexture texture = graphics.Device.CreateTexture(description);
+        return graphics.Textures.Add(name, texture);
     }
 
     private static byte[] MakeImage(int width, int height)

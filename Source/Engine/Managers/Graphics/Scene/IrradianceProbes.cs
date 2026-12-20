@@ -18,6 +18,9 @@ public sealed class IrradianceProbes
     /// <summary>The width and height of each probe's octahedral map of distances.</summary>
     public const int DistanceSize = 16;
 
+    /// <summary>The most probes a file's volume has along an axis; a file that counts more is damaged.</summary>
+    public const int MaxCount = 1024;
+
     private const int DistanceTexels = DistanceSize * DistanceSize;
 
     // "FVPR".
@@ -128,11 +131,19 @@ public sealed class IrradianceProbes
         int countX = BinaryPrimitives.ReadInt32LittleEndian(file.Slice(8));
         int countY = BinaryPrimitives.ReadInt32LittleEndian(file.Slice(12));
         int countZ = BinaryPrimitives.ReadInt32LittleEndian(file.Slice(16));
-        IrradianceProbes probes = new IrradianceProbes(countX, countY, countZ);
-        if (file.Length < 20 + probes.ByteCount)
+        if (countX < 1 || countX > MaxCount || countY < 1 || countY > MaxCount || countZ < 1 || countZ > MaxCount)
+        {
+            throw new InvalidDataException("The probes file counts " + countX + " by " + countY + " by " + countZ + " probes; a volume has 1 to " + MaxCount + " each way.");
+        }
+
+        long count = (long)countX * countY * countZ;
+        long byteCount = (count * Unsafe.SizeOf<IrradianceProbe>()) + (count * DistanceTexels * Unsafe.SizeOf<Vector2>());
+        if (file.Length - 20 < byteCount)
         {
             throw new InvalidDataException("The probes file ends before its probes do.");
         }
+
+        IrradianceProbes probes = new IrradianceProbes(countX, countY, countZ);
 
         ReadOnlySpan<byte> body = file.Slice(20, probes.ByteCount);
         probes.ReadFrom(body);

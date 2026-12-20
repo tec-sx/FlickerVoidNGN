@@ -61,6 +61,28 @@ public sealed class IrradianceProbesTests
         load.Should().Throw<InvalidDataException>();
     }
 
+    [Theory]
+    [InlineData(-1, 1, 1)]
+    [InlineData(1, 0, 1)]
+    [InlineData(1, 1, -2147483648)]
+    [InlineData(2000, 2000, 2000)]
+    [InlineData(65536, 65536, 1)]
+    [InlineData(1000, 1, 1)]
+    public void RefusesCountsAFileCannotHold(int countX, int countY, int countZ)
+    {
+        IrradianceProbes probes = new IrradianceProbes(1, 1, 1);
+        using MemoryStream stream = new MemoryStream();
+        probes.Save(stream);
+        byte[] file = stream.ToArray();
+        BitConverter.TryWriteBytes(new Span<byte>(file, 8, 4), countX);
+        BitConverter.TryWriteBytes(new Span<byte>(file, 12, 4), countY);
+        BitConverter.TryWriteBytes(new Span<byte>(file, 16, 4), countZ);
+
+        Action load = () => IrradianceProbes.Load(file);
+
+        load.Should().Throw<InvalidDataException>();
+    }
+
     [Fact]
     public void AsksForABakeAgainOfFilesWithoutDistances()
     {

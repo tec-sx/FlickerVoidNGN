@@ -133,7 +133,7 @@ public sealed class GraphicsManager : IDisposable
     /// <summary>A renderer for one view, such as the game's or an editor viewport's, drawing into targets of the format; dispose it before the manager.</summary>
     public Renderer CreateRenderer(PixelFormat colorFormat)
     {
-        return new Renderer(Device, _resources, Shaders, Meshes, Materials, Textures, colorFormat, _framesInFlight);
+        return new Renderer(Device, _resources, Shaders, Meshes, Materials, Textures, colorFormat, _framesInFlight, _log);
     }
 
     /// <summary>Raised when the window's size in pixels changed; the back buffers follow at the next frame.</summary>

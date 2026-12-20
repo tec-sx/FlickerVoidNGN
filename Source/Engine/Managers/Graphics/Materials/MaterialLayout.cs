@@ -178,7 +178,7 @@ public static class MaterialLayout
     {
         if (value.ValueKind == JsonValueKind.Number && components == 1)
         {
-            float number = value.GetSingle();
+            float number = ReadFinite(parameter, value);
             values[at] = BitConverter.SingleToUInt32Bits(number);
             at++;
             return;
@@ -197,11 +197,24 @@ public static class MaterialLayout
                 break;
             }
 
-            float number = component.GetSingle();
+            float number = ReadFinite(parameter, component);
             values[at] = BitConverter.SingleToUInt32Bits(number);
             at++;
             written++;
         }
+    }
+
+    // A value's kind is asked before it is read, and a number a float can't hold (1e60 reads as infinity) is refused, so no
+    // text, switch or infinity reaches the buffer a shader reads.
+    private static float ReadFinite(ShaderParameter parameter, JsonElement value)
+    {
+        float number = 0;
+        if (value.ValueKind != JsonValueKind.Number || !value.TryGetSingle(out number) || !float.IsFinite(number))
+        {
+            throw new FormatException("The material parameter '" + parameter.Name + "' needs " + parameter.Components + " number(s) a float holds.");
+        }
+
+        return number;
     }
 
     private static JsonElement GetValue(ShaderParameter parameter, MaterialFile? material)

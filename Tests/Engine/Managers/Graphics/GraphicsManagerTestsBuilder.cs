@@ -62,6 +62,23 @@ internal sealed class GraphicsManagerTestsBuilder : IDisposable
         return this;
     }
 
+    /// <summary>How many lines of that level or above hold the text, so a test can tell a problem was told, and told once.</summary>
+    public int CountLogged(LogLevel level, string text)
+    {
+        _log.Flush();
+        int count = 0;
+        for (int index = 0; index < _output.Count; index++)
+        {
+            string line = new string(_output.GetText(index));
+            if (_output.GetLevel(index) >= level && line.Contains(text, StringComparison.Ordinal))
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
     public GraphicsManager Build()
     {
         GraphicsOptions options = new GraphicsOptions();

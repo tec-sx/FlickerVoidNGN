@@ -1,6 +1,8 @@
 using System;
 using System.Buffers.Binary;
 
+using Straylight.Engine.Managers.Graphics.Devices;
+
 namespace Straylight.Engine.Managers.Graphics.Textures;
 
 /// <summary>
@@ -45,18 +47,42 @@ public static class DdsFile
             return false;
         }
 
-        int height = (int)ReadUInt(file, 12);
-        int width = (int)ReadUInt(file, 16);
-        int levels = (int)ReadUInt(file, 28);
+        // Every number is checked before anything is made of it: a damaged header must be refused here, not by the GPU's driver.
+        uint height = ReadUInt(file, 12);
+        uint width = ReadUInt(file, 16);
+        uint levels = ReadUInt(file, 28);
+        if (width < 1 || width > GraphicsLimits.MaxTextureSize || height < 1 || height > GraphicsLimits.MaxTextureSize)
+        {
+            problem = "it is " + width + " by " + height + " pixels; a texture is 1 to " + GraphicsLimits.MaxTextureSize + " each way";
+            return false;
+        }
+
         if (levels < 1)
         {
             levels = 1;
         }
 
-        description = new TextureDescription(width, height, format, TextureUsage.ShaderRead, levels);
-        long size = description.GetDataSize();
+        int fullChain = TextureDescription.CountMipLevels((int)width, (int)height);
+        if (levels > fullChain)
+        {
+            problem = "it claims " + levels + " mip levels; its size has " + fullChain + " levels at most";
+            return false;
+        }
+
+        description = new TextureDescription((int)width, (int)height, format, TextureUsage.ShaderRead, (int)levels);
+        long size = 0;
+        for (int level = 0; level < description.MipLevels; level++)
+        {
+            int levelWidth = Math.Max(1, description.Width >> level);
+            int levelHeight = Math.Max(1, description.Height >> level);
+            long rowSize = format.GetRowSize(levelWidth);
+            long rowCount = format.GetRowCount(levelHeight);
+            size += rowSize * rowCount;
+        }
+
         if (file.Length - HeaderSize < size)
         {
+            description = new TextureDescription();
             problem = "it ends before its last mip level";
             return false;
         }

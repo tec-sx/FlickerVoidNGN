@@ -1,10 +1,13 @@
 using System;
 
+using Microsoft.Extensions.Logging;
+
 using Straylight.Engine.Managers.Graphics.Buffers;
 using Straylight.Engine.Managers.Graphics.Commands;
 using Straylight.Engine.Managers.Graphics.Devices;
 using Straylight.Engine.Managers.Graphics.Pipelines;
 using Straylight.Engine.Managers.Graphics.Scene;
+using Straylight.Engine.Services.Logging;
 
 namespace Straylight.Engine.Managers.Graphics.Rendering;
 
@@ -45,11 +48,14 @@ internal sealed class ProbePass : IDisposable
     private bool _bakes;
     private IrradianceProbes? _uploaded;
     private GpuBuffer? _baked;
+    private readonly LogCategory _log;
+    private int _toldVolume = -1;
 
-    public ProbePass(GraphicsDevice device, ShaderLibrary shaders)
+    public ProbePass(GraphicsDevice device, ShaderLibrary shaders, LogCategory log)
     {
         _device = device;
         _shaders = shaders;
+        _log = log;
     }
 
     /// <summary>Whether the last frame traced probes live, which a renderer sharing them lights with too.</summary>
@@ -197,6 +203,7 @@ internal sealed class ProbePass : IDisposable
     private bool FindBaked(ProbeVolumes volumes, out ProbeGrid grid)
     {
         grid = new ProbeGrid();
+        bool told = false;
         for (int row = 0; row < volumes.Count; row++)
         {
             IrradianceProbes? probes = volumes.Baked[row];
@@ -207,7 +214,13 @@ internal sealed class ProbePass : IDisposable
 
             if (probes.CountX != volumes.CountX[row] || probes.CountY != volumes.CountY[row] || probes.CountZ != volumes.CountZ[row])
             {
-                throw new InvalidOperationException("Volume " + volumes.Id[row] + " has other counts than its baked probes; bake it again.");
+                if (!told)
+                {
+                    TellOtherCounts(volumes.Id[row]);
+                    told = true;
+                }
+
+                continue;
             }
 
             grid = new ProbeGrid(volumes.Center[row], volumes.Size[row], probes.CountX, probes.CountY, probes.CountZ);
@@ -216,6 +229,24 @@ internal sealed class ProbePass : IDisposable
         }
 
         return false;
+    }
+
+    // A volume whose counts were changed after its bake lights with the ambient light alone, as one never baked; the first such
+    // volume of a frame is told, once.
+    private void TellOtherCounts(int volume)
+    {
+        if (_toldVolume == volume || !_log.IsOn(LogLevel.Warning))
+        {
+            return;
+        }
+
+        _toldVolume = volume;
+        Span<char> buffer = stackalloc char[128];
+        LogText text = new LogText(buffer);
+        text.Append("Probe volume ");
+        text.Append(volume);
+        text.Append(" has other counts than its baked probes and lights without them; bake it again.");
+        _log.Write(LogLevel.Warning, text.AsSpan());
     }
 
     // The device releases the old buffer once the GPU is done with it.

@@ -313,6 +313,144 @@ public sealed class ResourceManagerTests : IDisposable
         statistics.Sources.Should().Be(1);
     }
 
+    [Theory]
+    [InlineData(typeof(OverflowException))]
+    [InlineData(typeof(ArgumentException))]
+    [InlineData(typeof(InvalidOperationException))]
+    [InlineData(typeof(IndexOutOfRangeException))]
+    [InlineData(typeof(InvalidDataException))]
+    public void WhateverALoaderThrowsOnADamagedFileIsTheFilesProblem(Type thrown)
+    {
+        MemoryFileSource files = new MemoryFileSource("Game");
+        files.Add("Damaged.shout", "hello");
+        ResourceManager resources = _builder.WithSource(files).Build();
+        _builder.Shouts.Fault = (Exception)Activator.CreateInstance(thrown, "the header asks for too much")!;
+
+        bool loaded = resources.TryLoad("Damaged.shout", out Shout? shout, out string? problem);
+        Action load = () => resources.Load<Shout>("Damaged.shout");
+
+        loaded.Should().BeFalse();
+        shout.Should().BeNull();
+        problem.Should().StartWith("Damaged.shout:").And.Contain("the header asks for too much");
+        load.Should().Throw<ResourceException>().Which.Path.Should().Be("Damaged.shout");
+    }
+
+    [Fact]
+    public void LetsRunningOutOfMemoryThrough()
+    {
+        MemoryFileSource files = new MemoryFileSource("Game");
+        files.Add("Huge.shout", "hello");
+        ResourceManager resources = _builder.WithSource(files).Build();
+        _builder.Shouts.Fault = new OutOfMemoryException();
+
+        Action load = () => resources.TryLoad("Huge.shout", out Shout? shout, out string? problem);
+
+        load.Should().Throw<OutOfMemoryException>();
+    }
+
+    [Fact]
+    public void ADamagedFileIsReadAgainOnceItIsWhole()
+    {
+        MemoryFileSource files = new MemoryFileSource("Game");
+        files.Add("Mended.shout", "hello");
+        ResourceManager resources = _builder.WithSource(files).Build();
+        _builder.Shouts.Fault = new OverflowException();
+        resources.TryLoad("Mended.shout", out Shout? broken, out string? problem);
+        _builder.Shouts.Fault = null;
+
+        Shout mended = resources.Load<Shout>("Mended.shout");
+
+        mended.Text.Should().Be("HELLO");
+    }
+
+    [Fact]
+    public void TwoThreadsAskingForOneFileLoadItOnce()
+    {
+        MemoryFileSource files = new MemoryFileSource("Game");
+        files.Add("Hello.shout", "hello");
+        ResourceManager resources = _builder.WithSource(files).Build();
+        ShoutLoader loader = _builder.Shouts;
+        loader.Gate = new ManualResetEventSlim(false);
+        Shout? first = null;
+        Shout? second = null;
+        Thread one = new Thread(() => first = resources.Load<Shout>("Hello.shout"));
+        Thread two = new Thread(() => second = resources.Load<Shout>("Hello.shout"));
+
+        one.Start();
+        loader.Entered.Wait(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken).Should().BeTrue();
+        two.Start();
+        bool enteredTwice = loader.Entered.Wait(TimeSpan.FromMilliseconds(300), TestContext.Current.CancellationToken);
+        loader.Gate.Set();
+        one.Join();
+        two.Join();
+
+        enteredTwice.Should().BeFalse("the second thread waits for the first one's load");
+        loader.Loads.Should().Be(1);
+        first.Should().NotBeNull();
+        second.Should().BeSameAs(first);
+    }
+
+    [Fact]
+    public void AThreadWaitingForAFailedLoadReadsTheFileItself()
+    {
+        MemoryFileSource files = new MemoryFileSource("Game");
+        files.Add("Hello.shout", "hello");
+        ResourceManager resources = _builder.WithSource(files).Build();
+        ShoutLoader loader = _builder.Shouts;
+        loader.Gate = new ManualResetEventSlim(false);
+        loader.Fault = new OverflowException();
+        string? firstProblem = null;
+        string? secondProblem = null;
+        Thread one = new Thread(() => resources.TryLoad("Hello.shout", out Shout? none, out firstProblem));
+        Thread two = new Thread(() => resources.TryLoad("Hello.shout", out Shout? none, out secondProblem));
+
+        one.Start();
+        loader.Entered.Wait(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken).Should().BeTrue();
+        two.Start();
+        Thread.Sleep(100);
+        loader.Gate.Set();
+        one.Join();
+        two.Join();
+
+        firstProblem.Should().StartWith("Hello.shout:");
+        secondProblem.Should().StartWith("Hello.shout:");
+        loader.Loads.Should().Be(2);
+    }
+
+    [Fact]
+    public void AFileThatLoadsItselfIsAProblemNotAWaitForEver()
+    {
+        MemoryFileSource files = new MemoryFileSource("Game");
+        files.Add("Self.shout", "@Self.shout");
+        files.Add("Outer.shout", "@Inner.shout");
+        files.Add("Inner.shout", "inner");
+        ResourceManager resources = _builder.WithSource(files).Build();
+        _builder.Shouts.Resources = resources;
+
+        bool loaded = resources.TryLoad("Self.shout", out Shout? self, out string? problem);
+        Shout outer = resources.Load<Shout>("Outer.shout");
+
+        loaded.Should().BeFalse();
+        problem.Should().Contain("Self.shout").And.Contain("come back to it");
+        outer.Text.Should().Be("INNER");
+    }
+
+    [Fact]
+    public void AFileThatMayNotBeReadIsAProblemToo()
+    {
+        IFileSource locked = Substitute.For<IFileSource>();
+        locked.Exists("Locked.shout").Returns(true);
+        locked.OpenRead("Locked.shout").Returns(call => throw new UnauthorizedAccessException("Access to the path is denied."));
+        ResourceManager resources = _builder.WithSource(locked).Build();
+
+        bool loaded = resources.TryLoad("Locked.shout", out Shout? shout, out string? problem);
+        Action read = () => resources.ReadBytes("Locked.shout");
+
+        loaded.Should().BeFalse();
+        problem.Should().StartWith("Locked.shout:").And.Contain("denied");
+        read.Should().Throw<ResourceException>();
+    }
+
     public void Dispose()
     {
         _builder.Dispose();

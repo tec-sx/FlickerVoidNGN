@@ -6,6 +6,9 @@ public static class GraphicsLimits
     /// <summary>Bytes of push constants a draw gets; the minimum Vulkan guarantees.</summary>
     public const int PushConstantSize = 128;
 
+    /// <summary>The widest and tallest 2D texture; what every desktop GPU since 2012 draws, so no file may ask for more.</summary>
+    public const int MaxTextureSize = 16384;
+
     /// <summary>Row pitch alignment of buffer-texture copies; Vulkan doesn't need it, but it keeps copies on the alignment drivers prefer.</summary>
     public const int TextureRowPitchAlignment = 256;
 

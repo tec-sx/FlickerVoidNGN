@@ -85,6 +85,34 @@ public sealed class TextureTableTests : IDisposable
         textures.Count.Should().Be(0);
     }
 
+    [Theory]
+    [InlineData(0u, 4u, 1u)]
+    [InlineData(4u, 0u, 1u)]
+    [InlineData(65536u, 65536u, 1u)]
+    [InlineData(0xFFFFFFC0u, 4u, 1u)]
+    [InlineData(4u, 4u, 16777216u)]
+    [InlineData(4u, 4u, 2000000000u)]
+    public void RefusesADamagedHeaderBeforeAnythingIsMadeOnTheGpu(uint width, uint height, uint levels)
+    {
+        byte[] file = MakeFile(4, 4);
+        BitConverter.TryWriteBytes(new Span<byte>(file, 16, 4), width);
+        BitConverter.TryWriteBytes(new Span<byte>(file, 12, 4), height);
+        BitConverter.TryWriteBytes(new Span<byte>(file, 28, 4), levels);
+        _builder.Files.Add("Damaged.dds", file);
+        GraphicsManager graphics = _builder.Build();
+        int before = graphics.Device.GetInfo().Allocations;
+
+        Texture? texture;
+        string? problem;
+        bool loaded = _builder.Resources.TryLoad<Texture>("Damaged.dds", out texture, out problem);
+
+        loaded.Should().BeFalse();
+        texture.Should().BeNull();
+        problem.Should().StartWith("Damaged.dds:");
+        graphics.Textures.Count.Should().Be(0);
+        graphics.Device.GetInfo().Allocations.Should().Be(before);
+    }
+
     [Fact]
     public void LoadsAChangedFileAgainBehindTheSameHandle()
     {

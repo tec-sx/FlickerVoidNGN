@@ -23,6 +23,7 @@ public sealed class ResourceManager : IDisposable
     private readonly MemoryManager _memory;
     private readonly Lock _lock;
     private readonly Dictionary<string, object> _loaded;
+    private readonly Dictionary<string, PendingLoad> _loading;
     private readonly Dictionary<string, Registration> _kinds;
     private readonly Dictionary<string, Registration>.AlternateLookup<ReadOnlySpan<char>> _kindsBySpan;
     private readonly List<string> _queued;
@@ -37,6 +38,7 @@ public sealed class ResourceManager : IDisposable
         _memory = memory;
         _lock = new Lock();
         _loaded = new Dictionary<string, object>(ResourcePath.Comparer);
+        _loading = new Dictionary<string, PendingLoad>(ResourcePath.Comparer);
         _kinds = new Dictionary<string, Registration>(StringComparer.OrdinalIgnoreCase);
         _kindsBySpan = _kinds.GetAlternateLookup<ReadOnlySpan<char>>();
         _queued = new List<string>();
@@ -549,44 +551,106 @@ public sealed class ResourceManager : IDisposable
         _log.Write(LogLevel.Debug, text.AsSpan());
     }
 
+    // One thread reads a file at a time: a second thread that asks for it meanwhile waits and takes the first one's object, so the
+    // file's memory is made once. A file that names itself through the files its loader loads is a problem, not a wait for ever.
     private T? LoadRegistered<T>(string normal, out string? problem)
         where T : class
     {
-        T? kept = FindLoaded<T>(normal, out problem);
-        if (kept is not null || problem is not null)
+        ResourceType<T>? type = null;
+        PendingLoad? mine = null;
+        int thread = Environment.CurrentManagedThreadId;
+        while (mine is null)
         {
-            return kept;
+            T? kept = FindLoaded<T>(normal, out problem);
+            if (kept is not null || problem is not null)
+            {
+                return kept;
+            }
+
+            if (type is null)
+            {
+                type = FindType<T>(normal, out problem);
+                if (type is null)
+                {
+                    return null;
+                }
+            }
+
+            PendingLoad? other = null;
+            lock (_lock)
+            {
+                if (_loaded.ContainsKey(normal))
+                {
+                    continue;
+                }
+
+                if (!_loading.TryGetValue(normal, out other))
+                {
+                    mine = new PendingLoad(thread);
+                    _loading.Add(normal, mine);
+                }
+            }
+
+            if (other is not null)
+            {
+                if (other.Thread == thread)
+                {
+                    problem = normal + ": the files it names come back to it.";
+                    return null;
+                }
+
+                other.Wait();
+            }
         }
 
-        ResourceType<T>? type = FindType<T>(normal, out problem);
-        if (type is null)
-        {
-            return null;
-        }
-
-        IFileSource? source = FindSource(normal);
-        if (source is null)
-        {
-            problem = normal + ": no such file.";
-            return null;
-        }
-
-        Stream file = OpenFile(source, normal);
-        T resource;
         try
         {
-            resource = type.Loader.Load(file, normal);
-        }
-        catch (Exception exception) when (exception is IOException || exception is InvalidDataException || exception is FormatException)
-        {
-            throw new ResourceException(normal, normal + ": " + exception.Message, exception);
+            IFileSource? source = FindSource(normal);
+            if (source is null)
+            {
+                problem = normal + ": no such file.";
+                return null;
+            }
+
+            Stream file = OpenFile(source, normal);
+            T resource;
+            try
+            {
+                resource = type!.Loader.Load(file, normal);
+            }
+            catch (Exception exception) when (IsFilesProblem(exception))
+            {
+                throw new ResourceException(normal, normal + ": " + exception.Message, exception);
+            }
+            finally
+            {
+                file.Dispose();
+            }
+
+            problem = null;
+            return Keep(normal, resource);
         }
         finally
         {
-            file.Dispose();
+            lock (_lock)
+            {
+                _loading.Remove(normal);
+            }
+
+            mine.Finish();
+        }
+    }
+
+    // Whatever a loader throws on a file is the file's problem (a damaged header makes a loader overflow, index past an array or
+    // ask a library for nonsense), but for memory running out, which is the program's, and a problem already named with its path.
+    private static bool IsFilesProblem(Exception exception)
+    {
+        if (exception is ResourceException || exception is OutOfMemoryException)
+        {
+            return false;
         }
 
-        return Keep(normal, resource);
+        return true;
     }
 
     /// <summary>The kept object of the path; a kept object of another type is a problem.</summary>
@@ -755,6 +819,10 @@ public sealed class ResourceManager : IDisposable
         {
             throw new ResourceException(normal, normal + ": " + exception.Message, exception);
         }
+        catch (UnauthorizedAccessException exception)
+        {
+            throw new ResourceException(normal, normal + ": " + exception.Message, exception);
+        }
 
         if (file.CanSeek)
         {
@@ -762,6 +830,38 @@ public sealed class ResourceManager : IDisposable
         }
 
         return file;
+    }
+
+    /// <summary>A file being read, with the thread that reads it, which the threads that ask for it meanwhile wait for.</summary>
+    private sealed class PendingLoad
+    {
+        public readonly int Thread;
+        private bool _finished;
+
+        public PendingLoad(int thread)
+        {
+            Thread = thread;
+        }
+
+        public void Wait()
+        {
+            lock (this)
+            {
+                while (!_finished)
+                {
+                    Monitor.Wait(this);
+                }
+            }
+        }
+
+        public void Finish()
+        {
+            lock (this)
+            {
+                _finished = true;
+                Monitor.PulseAll(this);
+            }
+        }
     }
 
     /// <summary>A registered kind with its name, so a file of another type can say what it is.</summary>

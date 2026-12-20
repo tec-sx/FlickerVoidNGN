@@ -3,6 +3,8 @@ using System.Numerics;
 
 using AwesomeAssertions;
 
+using Microsoft.Extensions.Logging;
+
 using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Managers.Graphics.Rendering;
 using Straylight.Engine.Managers.Graphics.Scene;
@@ -108,6 +110,21 @@ public sealed class RendererProbeTests : IDisposable
         uint pixel = RendererTestsBuilder.Pixel(pixels, BesideTheWall, Middle);
         preview.Context.HasProbes.Should().BeTrue();
         RendererTestsBuilder.Red(pixel).Should().BeGreaterThan(10, "the preview lights with the probes the game view traces");
+    }
+
+    [Fact]
+    public void LightsWithoutAVolumeWhoseCountsDifferFromItsBakedProbesAndSaysSoOnce()
+    {
+        Renderer renderer = _builder.Build();
+        PlaceRoom(renderer);
+        _builder.Scene.ProbeVolumes.Baked[0] = new IrradianceProbes(2, 2, 2);
+
+        _builder.Render();
+        _builder.Render();
+        _builder.Render();
+
+        renderer.Context.HasProbes.Should().BeFalse("a volume of 4 by 2 by 4 probes can't light with 2 by 2 by 2 baked ones");
+        _builder.CountLogged(LogLevel.Warning, "bake it again").Should().Be(1);
     }
 
     /// <summary>

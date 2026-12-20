@@ -15,6 +15,7 @@ using Straylight.Engine.Managers.Graphics.Samplers;
 using Straylight.Engine.Managers.Graphics.Scene;
 using Straylight.Engine.Managers.Graphics.Textures;
 using Straylight.Engine.Managers.Graphics.Upscaling;
+using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
 using Straylight.Engine.Services.SLMath;
 
@@ -99,10 +100,12 @@ public sealed class Renderer : IDisposable
     private bool _drawn;
     private long _lastTimestamp;
     private double _time;
+    private readonly LogCategory _log;
 
-    internal Renderer(GraphicsDevice device, ResourceManager resources, ShaderLibrary shaders, MeshTable meshes, MaterialTable materials, TextureTable textures, PixelFormat colorFormat, int framesInFlight)
+    internal Renderer(GraphicsDevice device, ResourceManager resources, ShaderLibrary shaders, MeshTable meshes, MaterialTable materials, TextureTable textures, PixelFormat colorFormat, int framesInFlight, LogCategory log)
     {
         Device = device;
+        _log = log;
         ColorFormat = colorFormat;
         Profile = new RenderProfile(RenderProfile.DefaultWindow, RenderSteps.Names);
         _meshes = meshes;
@@ -136,7 +139,7 @@ public sealed class Renderer : IDisposable
         _skinning = new SkinningPass(device, shaders, meshes, _history, framesInFlight);
         _rayTracing = new RayTracingPass(device, meshes, _skinning, framesInFlight);
         _shadowRays = new ShadowRayPass(device, shaders);
-        _probes = new ProbePass(device, shaders);
+        _probes = new ProbePass(device, shaders, log);
         _instancing = new InstancingPass(device, shaders, meshes, materials, framesInFlight);
         _lightCull = new LightCullPass(device, shaders, framesInFlight);
         _transparent = new TransparentPass(device, shaders, resources, materials);

@@ -216,6 +216,30 @@ internal static class ModelFile
             {
                 Problem = "part " + index + "'s morph moves don't start once for each vertex";
             }
+            else if (part.Morphed && !StartsInOrder(part))
+            {
+                Problem = "part " + index + "'s morph moves don't start in order within its " + part.DeltaCount + " moves";
+            }
+        }
+
+        // A shader walks a vertex's moves from its start to the next vertex's, so the starts must rise from 0 to the moves' count.
+        private bool StartsInOrder(ModelFilePart part)
+        {
+            ReadOnlySpan<byte> bytes = _file.Slice(part.MorphStartsAt, part.MorphStartCount * sizeof(int));
+            int last = 0;
+            for (int at = 0; at < bytes.Length; at += sizeof(int))
+            {
+                ReadOnlySpan<byte> word = bytes.Slice(at, sizeof(int));
+                int start = BinaryPrimitives.ReadInt32LittleEndian(word);
+                if (start < last || start > part.DeltaCount)
+                {
+                    return false;
+                }
+
+                last = start;
+            }
+
+            return true;
         }
 
         private float ReadSingle()
