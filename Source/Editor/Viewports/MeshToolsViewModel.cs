@@ -654,7 +654,7 @@ public sealed partial class MeshToolsViewModel : ObservableObject
         Refresh();
     }
 
-    /// <summary>Keeps what the pending tool shows; false when no tool is pending.</summary>
+    /// <summary>Keeps what the pending tool shows and puts down the tool taken from the rail, back to Select; false when no tool is pending.</summary>
     public bool ConfirmDrag() => EndDrag(keep: true);
 
     /// <summary>Whether the pending tool's amount still follows the mouse; a click or a typed number lets go of it.</summary>
@@ -826,6 +826,11 @@ public sealed partial class MeshToolsViewModel : ObservableObject
         }
 
         creator.EndMeshDrag(keep);
+        if (keep)
+        {
+            creator.Armed = null;
+        }
+
         _arrowDragging = false;
         _report(keep ? "Kept." : "Cancelled.");
         Refresh();

@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Meshes;
+using Straylight.Editor.Core.Overlays;
 using Straylight.Editor.Core.Tools;
 using Straylight.Editor.Viewports;
 
@@ -229,6 +230,26 @@ public sealed class ViewportViewModelMeshTests : IDisposable
         shows.Should().BeTrue();
         before.Should().Be(12, "the cut shows before Apply");
         CountPoints(viewport).Should().Be(16, "two loops of four points");
+        viewport.MeshTools.Armed.Should().BeNull("Apply puts the rail's tool down, back to Select");
+    }
+
+    [Fact]
+    public void CancellingALoopCutWhileItsLoopIsHoveredForgetsTheHoverAndDrawsWithoutFailing()
+    {
+        ViewportViewModel viewport = EnterBlock();
+        Vector2 middle = new Vector2(Size / 2f, Size / 2f);
+        viewport.MeshTools.ArmLoopCut();
+        viewport.PointerPressed(middle, Size, Size, false, false);
+        viewport.PointerReleased();
+        viewport.PointerMoved(middle, Size, Size);
+
+        viewport.KeyPressed(ViewportKey.Escape, ViewportButtons.None);
+        OverlayBuilder overlay = new OverlayBuilder();
+        viewport.BuildOverlay(overlay, Size);
+
+        CountPoints(viewport).Should().Be(8, "the cut was taken back");
+        viewport.Mesh!.Hover.Should().BeNull("what was hovered named the cut's points");
+        viewport.MeshTools.Armed.Should().Be(MeshDragTool.LoopCut, "Escape keeps the tool, as before");
     }
 
     [Fact]

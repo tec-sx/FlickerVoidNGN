@@ -828,10 +828,11 @@ public sealed class MeshMode : IViewportMode, IDisposable
         }
     }
 
-    // The solid written into the entity's row, which the game shows at once.
+    // The solid written into the entity's row, which the game shows at once; what was hovered named the old solid's points, so it goes.
     private void Write(SolidMesh solid)
     {
         _solid = solid;
+        Hover = null;
         JsonNode? row = _entity.Entry[SolidKind];
         JsonObject written = SolidRow.Write(row, solid);
         _scene.SetComponent(_entity, SolidKind, written);
@@ -1073,6 +1074,7 @@ public sealed class MeshMode : IViewportMode, IDisposable
         }
 
         _solid = solid;
+        Hover = null;
         if (MeshSelection.TryFollow(solid))
         {
             Changed?.Invoke();
