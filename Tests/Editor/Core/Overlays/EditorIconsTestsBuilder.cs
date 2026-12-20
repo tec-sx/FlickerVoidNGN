@@ -102,6 +102,23 @@ internal sealed class EditorIconsTestsBuilder : IDisposable
         return entity;
     }
 
+    /// <summary>An entity with the two kinds, empty, in that order.</summary>
+    public Entity AddWith(Vector3 position, string first, string second)
+    {
+        Entity entity = Add(position, first, new JsonObject());
+        World.AddComponent(entity, second);
+        return entity;
+    }
+
+    /// <summary>A drawn mesh with the kind added after it.</summary>
+    public Entity AddMeshWith(Vector3 position, string kind)
+    {
+        Entity entity = AddMesh(position);
+        World.AddComponent(entity, kind);
+        World.ShowChanges();
+        return entity;
+    }
+
     public void Dispose()
     {
         _scene.Dispose();

@@ -136,6 +136,27 @@ public sealed class ArchitectExtensionTests
     }
 
     [Fact]
+    public void AFittingsFrameStandsUnderItAndTheFittingKindPlacesItsEntities()
+    {
+        using ArchitectExtensionTestsBuilder builder = new ArchitectExtensionTestsBuilder();
+        string opening = "{ \"id\": 11, \"wall\": 5, \"along\": 3, \"width\": 1, \"height\": 2.1, \"anchor\": \"bottom\", \"frame\": 0.06, \"glass\": false, " +
+            "\"fitting\": \"00000000000000c1\" }";
+        string fitting = "{ \"id\": \"00000000000000c1\", \"name\": \"Gate\", \"fitting\": { \"width\": 1, \"height\": 2.1, \"anchor\": \"bottom\" } }";
+        string plan = ArchitectExtensionTestsBuilder.Room(opening);
+        builder.WithBuilding(plan, fitting).Build();
+        builder.Run();
+
+        Entity gate = builder.Find("00000000000000c1");
+        Entity frame = builder.FindPart("frame.11");
+        frame.IsNone.Should().BeFalse(builder.LogText());
+        builder.Game.Transforms.GetParent(frame).Should().Be(gate, "a click on the frame picks the fitting");
+        Vector3 position = builder.Game.Transforms.GetWorldPosition(frame);
+        position.X.Should().BeApproximately(3, 0.001f);
+        builder.Game.Components.Find(FittingKind.Key)!.PlacesEntity.Should().BeTrue("the building stands its fittings in their openings");
+        builder.CountWarnings().Should().Be(0, builder.LogText());
+    }
+
+    [Fact]
     public void AnOpeningsOwnDoorMakesItsLeafOnAHingeAndItsFrame()
     {
         using ArchitectExtensionTestsBuilder builder = new ArchitectExtensionTestsBuilder();

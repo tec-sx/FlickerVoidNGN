@@ -76,7 +76,8 @@ public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformG
             }
 
             Transform transform = world.GetWorldTransform(selected);
-            if (gizmo.BeginDrag(camera, transform, pixel, width, height))
+            bool placed = world.View.IsPlacedByGame(selected.Id);
+            if (!placed && gizmo.BeginDrag(camera, transform, pixel, width, height))
             {
                 List<Entity> moved = [.. Selection.Entities];
                 string verb = gizmo.Mode.ToString();
@@ -195,6 +196,12 @@ public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformG
             }
         }
 
+        if (world.View.IsPlacedByGame(selected.Id))
+        {
+            gizmo.Leave();
+            return;
+        }
+
         Transform transform = world.GetWorldTransform(selected);
         gizmo.Hover(camera, transform, pixel, width, height);
     }
@@ -238,7 +245,7 @@ public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformG
 
         foreach (Entity other in Selection.Entities)
         {
-            if (other == selected || !world.IsAlive(other) || IsUnderSelected(other))
+            if (other == selected || !world.IsAlive(other) || IsUnderSelected(other) || world.View.IsPlacedByGame(other.Id))
             {
                 continue;
             }

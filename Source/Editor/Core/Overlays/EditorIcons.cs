@@ -10,9 +10,10 @@ using Straylight.Framework.Entities;
 namespace Straylight.Editor.Core.Overlays;
 
 /// <summary>
-/// The icons that show and pick entities with nothing else to see: lights (in their colour), cameras, volumes by what reads them
-/// (probes, fog, indoor, trigger, or none yet) and camera cues (an outlined camera with a trigger badge at the centre of their
-/// trigger area, so they never look like cameras). They keep their size on screen and are drawn over everything, so a light inside a wall can still be clicked.
+/// The icons that show and pick entities the game draws nothing for: the icon of the entity's first component that names one
+/// (<see cref="ComponentIcons"/>: lights in their colour, cameras, probes, fog, indoor, camera cues), a trigger's or else a volume's
+/// when none does, as those carry the others, else a diamond; a light's shows on a drawn entity too. They keep their size on screen
+/// and are drawn over everything, so a light inside a wall can still be clicked.
 /// </summary>
 public sealed class EditorIcons
 {
@@ -25,6 +26,9 @@ public sealed class EditorIcons
 
     public IReadOnlyList<IconInstance> Icons => _icons;
 
+    /// <summary>The icon each component kind names.</summary>
+    public ComponentIcons Kinds { get; } = new ComponentIcons();
+
     /// <summary>Gathers this frame's icons from the scene, the selected entity's in the selection colour; hidden entities have none.</summary>
     public void Collect(EditorScene world, Entity? selected)
     {
@@ -36,53 +40,36 @@ public sealed class EditorIcons
                 continue;
             }
 
+            EditorIcon icon = EditorIcon.Diamond;
+            string named = string.Empty;
+            int best = int.MaxValue;
+            foreach (KeyValuePair<string, JsonNode?> property in entity.Entry)
+            {
+                EditorIcon found;
+                int rank;
+                if (Entity.IsComponent(property.Key) && Kinds.TryGet(property.Key, out found, out rank) && rank < best)
+                {
+                    icon = found;
+                    named = property.Key;
+                    best = rank;
+                }
+            }
+
+            bool always = named.Length > 0 && Kinds.IsAlways(named);
+            if (!always && world.View.IsDrawn(entity.Id))
+            {
+                continue;
+            }
+
+            Vector4 color = PlainColor;
+            if (icon == EditorIcon.PointLight || icon == EditorIcon.SpotLight)
+            {
+                Vector3 light = ReadColor(world, entity, named);
+                color = new Vector4(light, 1);
+            }
+
             Vector3 position = ScenePlacement.GetShown(world, entity).Position;
-            int before = _icons.Count;
-            if (world.HasComponent(entity, "pointLight"))
-            {
-                Vector4 color = new(ReadColor(world, entity, "pointLight"), 1);
-                Add(entity, position, EditorIcon.PointLight, color, selected);
-            }
-            else if (world.HasComponent(entity, "spotLight"))
-            {
-                Vector4 color = new(ReadColor(world, entity, "spotLight"), 1);
-                Add(entity, position, EditorIcon.SpotLight, color, selected);
-            }
-            else if (world.HasComponent(entity, "camera"))
-            {
-                Add(entity, position, EditorIcon.Camera, PlainColor, selected);
-            }
-            else if (world.HasComponent(entity, "probes"))
-            {
-                Add(entity, position, EditorIcon.IrradianceVolume, PlainColor, selected);
-            }
-            else if (world.HasComponent(entity, "fog"))
-            {
-                Add(entity, position, EditorIcon.Fog, PlainColor, selected);
-            }
-            else if (world.HasComponent(entity, "indoor"))
-            {
-                Add(entity, position, EditorIcon.Indoor, PlainColor, selected);
-            }
-
-            if (world.HasComponent(entity, "cameraCue"))
-            {
-                Add(entity, position, EditorIcon.CameraCue, PlainColor, selected);
-            }
-            else if (world.HasComponent(entity, "trigger"))
-            {
-                Add(entity, position, EditorIcon.Trigger, PlainColor, selected);
-            }
-
-            if (_icons.Count == before && world.HasComponent(entity, "volume"))
-            {
-                Add(entity, position, EditorIcon.Volume, PlainColor, selected);
-            }
-
-            if (_icons.Count == before && !world.View.IsDrawn(entity.Id))
-            {
-                Add(entity, position, EditorIcon.Diamond, PlainColor, selected);
-            }
+            Add(entity, position, icon, color, selected);
         }
     }
 

@@ -36,7 +36,7 @@ public static class ScenePlacement
             return transform;
         }
 
-        bool placed = world.HasComponent(entity, "follow") || world.HasComponent(entity, "cameraRail");
+        bool placed = world.HasComponent(entity, "follow") || world.HasComponent(entity, "cameraRail") || world.View.IsPlacedByGame(entity.Id);
         if (placed && world.View.TryGetWorld(entity.Id, out position, out rotation))
         {
             transform.Position = position;

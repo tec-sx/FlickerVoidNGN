@@ -6,9 +6,12 @@ using Straylight.Editor.Core.Architect;
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Menus;
 using Straylight.Editor.Core.Tools;
+using Straylight.Editor.Core.Scenes;
 using Straylight.Editor.Core.Viewports;
 using Straylight.Editor.Viewports;
 using Straylight.Extensions.Gameplay.Architect.Plans;
+using Straylight.Framework.Entities;
+using Straylight.Engine.Services.SLMath;
 
 using Entity = Straylight.Editor.Game.SceneEntity;
 
@@ -22,6 +25,14 @@ public sealed class ViewportViewModelGreyboxTests : IDisposable
     private const string Block = "{ \"id\": \"0000000000000003\", \"name\": \"Block\", \"transform\": { \"position\": [0, -0.5, 0] }, \"solid\": { \"box\": [1, 1, 1] } }";
 
     private const string Crate = "{ \"id\": \"0000000000000004\", \"name\": \"Crate\", \"transform\": {}, \"meshLook\": { \"mesh\": \"" + TestGameSetup.BoxModel + "\" } }";
+
+    private const string Hall = "{ \"id\": \"0000000000000007\", \"name\": \"Hall\", \"transform\": {}, \"building\": { \"wall\": 0.3, \"floor\": 0.2, "
+        + "\"storeys\": [ { \"height\": 3, \"corners\": [ { \"id\": 1, \"x\": 0, \"z\": 0 }, { \"id\": 2, \"x\": 6, \"z\": 0 }, { \"id\": 3, \"x\": 6, \"z\": 4 }, { \"id\": 4, \"x\": 0, \"z\": 4 } ], "
+        + "\"walls\": [ { \"id\": 5, \"from\": 1, \"to\": 2, \"outside\": true }, { \"id\": 6, \"from\": 2, \"to\": 3, \"outside\": true }, { \"id\": 7, \"from\": 3, \"to\": 4, \"outside\": true }, { \"id\": 8, \"from\": 4, \"to\": 1, \"outside\": true } ], "
+        + "\"openings\": [ { \"id\": 11, \"wall\": 6, \"along\": 2, \"width\": 1, \"height\": 2.1, \"anchor\": \"bottom\", \"frame\": 0.06, \"glass\": false, \"fitting\": \"00000000000000c1\" } ], "
+        + "\"rooms\": [ { \"name\": \"Hall\", \"x\": 3, \"z\": 2 } ] } ] } }";
+
+    private const string Gate = "{ \"id\": \"00000000000000c1\", \"name\": \"Gate\", \"fitting\": { \"width\": 1, \"height\": 2.1, \"anchor\": \"bottom\" } }";
 
     private readonly ViewportViewModelGreyboxTestsBuilder _builder = new ViewportViewModelGreyboxTestsBuilder();
 
@@ -162,6 +173,33 @@ public sealed class ViewportViewModelGreyboxTests : IDisposable
         same.Should().BeApproximately(0.4, 1e-6);
         name.Should().Be("2 walls");
         double.IsNaN(viewport.ArchitectTools.WallThickness).Should().BeTrue("the picked walls differ, so the field shows none");
+    }
+
+    [Fact]
+    public void ADoorIsShownAtItsOpeningAndCantBeDeletedOrDuplicatedInComposition()
+    {
+        ViewportViewModel viewport = _builder.Build(Hall + ", " + Gate);
+        EditorScene scene = viewport.Scene;
+        Entity gate = scene.Find("Gate")!;
+        Entity hall = scene.Find("Hall")!;
+        int count = scene.Entities.Count;
+        viewport.Selection.Select(gate);
+
+        viewport.DeleteSelected();
+        viewport.DuplicateSelected();
+
+        scene.Find("Gate").Should().NotBeNull("doors are added and removed in the Architect");
+        scene.Entities.Count.Should().Be(count);
+        scene.View.IsPlacedByGame(gate.Id).Should().BeTrue();
+        scene.View.IsPlacedByGame(hall.Id).Should().BeFalse();
+        scene.View.IsDrawn(gate.Id).Should().BeTrue("its frame is made under it");
+        scene.View.IsDrawn(hall.Id).Should().BeTrue("its walls are made under it");
+        Transform shown = ScenePlacement.GetShown(scene, gate);
+        shown.Position.X.Should().BeApproximately(6, 0.2f, "the building stands it in its opening");
+        shown.Position.Z.Should().BeApproximately(2, 0.01f);
+        Bounds box;
+        scene.View.TryGetShownBox(hall.Id, out box).Should().BeTrue();
+        (box.Max.X - box.Min.X).Should().BeGreaterThan(6, "the box holds every wall");
     }
 
     private static void ClickGround(ViewportViewModel viewport, float x, float z)

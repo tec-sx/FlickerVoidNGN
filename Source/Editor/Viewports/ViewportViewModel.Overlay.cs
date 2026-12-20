@@ -67,6 +67,11 @@ public sealed partial class ViewportViewModel
             return;
         }
 
+        if (world.View.IsPlacedByGame(selected.Id))
+        {
+            return;
+        }
+
         Transform transform = world.GetWorldTransform(selected);
         Gizmo.Draw(overlay, Camera, transform, viewportHeight);
         Transform end;
@@ -118,7 +123,12 @@ public sealed partial class ViewportViewModel
     private void DrawSelection(OverlayBuilder overlay, EditorScene world, Entity selected, in Transform transform)
     {
         Matrix4x4 matrix = ToMatrix(transform);
-        if (world.View.TryGetMeshBox(selected.Id, out Bounds box))
+        if (world.View.IsPlacedByGame(selected.Id))
+        {
+            matrix = world.View.GetWorldMatrix(selected.Id);
+        }
+
+        if (world.View.TryGetShownBox(selected.Id, out Bounds box))
         {
             overlay.AddBox(box.Min, box.Max, matrix, SelectionColor, SelectionLineWidth);
         }

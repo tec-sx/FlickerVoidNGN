@@ -61,6 +61,36 @@ public sealed class EditorIconsTests : IDisposable
     }
 
     [Fact]
+    public void ShowsTheIconOfTheFirstComponentThatNamesOne()
+    {
+        _builder.AddWith(new Vector3(-1, 0, 0), "spotLight", "camera");
+        _builder.AddWith(new Vector3(1, 0, 0), "camera", "spotLight");
+
+        _icons.Collect(_builder.World, null);
+
+        List<EditorIcon> shown = new List<EditorIcon>();
+        foreach (IconInstance icon in _icons.Icons)
+        {
+            shown.Add(icon.Icon);
+        }
+
+        shown.Should().Equal(EditorIcon.SpotLight, EditorIcon.Camera);
+    }
+
+    [Fact]
+    public void KeepsALightsIconOnADrawnEntityButNoOtherIcon()
+    {
+        Entity lamp = _builder.AddMeshWith(new Vector3(1, 0, 0), "pointLight");
+        _builder.AddMeshWith(new Vector3(-1, 0, 0), "camera");
+
+        _icons.Collect(_builder.World, null);
+
+        IconInstance icon = _icons.Icons.Should().ContainSingle("a drawn entity shows only a light's icon").Subject;
+        icon.Entity.Should().Be(lamp);
+        icon.Icon.Should().Be(EditorIcon.PointLight);
+    }
+
+    [Fact]
     public void ShowsCameraCuesByACueIconAtTheirArea()
     {
         Entity cue = _builder.AddCameraCue(new Vector3(2, 0, 0));

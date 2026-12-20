@@ -24,6 +24,12 @@ public abstract class ComponentKind
     /// </summary>
     public bool ActivatesWhileEditing;
 
+    /// <summary>
+    /// Whether its system sets the place of the entities with its rows, such as a fitting its building stands in its opening; tools
+    /// show such an entity where the game puts it and never move it.
+    /// </summary>
+    public bool PlacesEntity;
+
     private readonly Dictionary<string, string[]> _choices = new Dictionary<string, string[]>(StringComparer.Ordinal);
     private readonly Dictionary<string, string[]> _files = new Dictionary<string, string[]>(StringComparer.Ordinal);
     private readonly Dictionary<string, double[]> _ranges = new Dictionary<string, double[]>(StringComparer.Ordinal);

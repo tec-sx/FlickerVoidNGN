@@ -514,7 +514,8 @@ public sealed class BuildingTable
         transforms.SetLocal(fitting, in local);
     }
 
-    // The frame round the opening, a window's pane, and a door's leaves with their hinges or slides and the glass in their windows.
+    // The frame round the opening, a window's pane, and a door's leaves with their hinges or slides and the glass in their windows, all
+    // under the opening's fitting when it has one, so they pick and show as the fitting's, else under the building.
     private void MakeLook(Entity building, Building record, int storeyIndex, int openingId, PlanOpening look, in OpeningShape shape, float thickness, Entity fitting,
         in Transform place, List<string> problems)
     {
@@ -522,11 +523,21 @@ public sealed class BuildingTable
         ulong number = (ulong)openingId;
         string what = openingId.ToString(CultureInfo.InvariantCulture);
         string material = record.Plan.Material;
+        Entity parent = building;
+        Transform framePlace = place;
+        if (!fitting.IsNone)
+        {
+            parent = fitting;
+            Transform stood = _game.Transforms.GetLocal(fitting);
+            framePlace = Transform.Identity;
+            framePlace.Scale = Vector3.One / stood.Scale;
+        }
+
         Solid? frame = _doors.MakeFrame(in shape, look.Frame, thickness);
         if (frame is not null)
         {
             EntityId id = PartId(FramePart, storey, number);
-            PlacePart(building, record, building, id, PartName("frame", storeyIndex, what), frame, in place, material, SolidBodyType.None, 0);
+            PlacePart(building, record, parent, id, PartName("frame", storeyIndex, what), frame, in framePlace, material, SolidBodyType.None, 0);
         }
 
         if (look.Glass && look.Door is null)
@@ -535,7 +546,7 @@ public sealed class BuildingTable
             if (pane is not null)
             {
                 EntityId id = PartId(PanePart, storey, number);
-                PlacePart(building, record, building, id, PartName("glass", storeyIndex, what), pane, in place, GlassMaterial, SolidBodyType.None, 0);
+                PlacePart(building, record, parent, id, PartName("glass", storeyIndex, what), pane, in framePlace, GlassMaterial, SolidBodyType.None, 0);
             }
         }
 
@@ -547,11 +558,6 @@ public sealed class BuildingTable
 
         Span<DoorLeaf> leaves = new Span<DoorLeaf>(_leaves);
         int count = DoorMaker.GetLeaves(in shape, thickness, door, leaves);
-        Entity parent = building;
-        if (!fitting.IsNone)
-        {
-            parent = fitting;
-        }
 
         for (int i = 0; i < count; i++)
         {

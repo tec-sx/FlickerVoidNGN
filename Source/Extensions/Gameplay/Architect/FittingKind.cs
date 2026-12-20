@@ -24,6 +24,7 @@ public sealed class FittingKind : ComponentKind
     {
         SetChoices("anchor", PlanJson.Anchors);
         SetStart("{ \"width\": 1, \"height\": 2.1, \"anchor\": \"bottom\" }");
+        PlacesEntity = true;
     }
 
     public int Count

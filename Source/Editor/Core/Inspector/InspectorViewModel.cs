@@ -208,8 +208,14 @@ public sealed partial class InspectorViewModel : ObservableObject
         List<ComponentViewModel> components = [];
         List<string> addable = [];
         IReadOnlyList<string> held = _scene.GetComponents(entity);
+        bool placed = _scene.View.IsPlacedByGame(entity.Id);
         foreach (string component in held)
         {
+            if (placed && component == "transform")
+            {
+                continue;
+            }
+
             ComponentViewModel shown = new(_scene, entity, component, _files);
             shown.IsExpanded = _expanded.GetValueOrDefault(component, components.Count < OpenComponents);
             shown.PropertyChanged += (_, change) => RememberFolding(shown, change.PropertyName);
@@ -218,7 +224,7 @@ public sealed partial class InspectorViewModel : ObservableObject
 
         foreach (string component in _scene.GetKnownComponents())
         {
-            if (!held.Contains(component))
+            if (!held.Contains(component) && !(placed && component == "transform"))
             {
                 addable.Add(component);
             }

@@ -1034,6 +1034,18 @@ public sealed class EditorView : IDisposable
         return true;
     }
 
+    /// <summary>The entity's world matrix in the game, the identity when the game has no such entity.</summary>
+    public Matrix4x4 GetWorldMatrix(string id)
+    {
+        Entity entity = FindPlaced(id);
+        if (entity.IsNone)
+        {
+            return Matrix4x4.Identity;
+        }
+
+        return Game.Transforms.GetWorld(entity);
+    }
+
     /// <summary>The world matrix of what the entity hangs under, the identity for a root.</summary>
     public Matrix4x4 GetParentWorld(string id)
     {
@@ -1223,7 +1235,10 @@ public sealed class EditorView : IDisposable
     }
 
     /// <summary>The box around the mesh the entity of the id draws, in the mesh's own space; false for none.</summary>
-    /// <summary>Whether the game draws something for the entity of the id: a mesh, or an animated actor.</summary>
+    /// <summary>
+    /// Whether the game draws something for the entity of the id: a mesh or an animated actor, of its own or of a part made in code
+    /// under it, such as a building's walls or a door's leaf (entities of the scene under it count as their own).
+    /// </summary>
     public bool IsDrawn(string id)
     {
         Entity entity = FindPlaced(id);
@@ -1232,13 +1247,114 @@ public sealed class EditorView : IDisposable
             return false;
         }
 
+        return IsDrawnWithParts(entity);
+    }
+
+    private bool IsDrawnWithParts(Entity entity)
+    {
         RenderManager? graphics = Game.Graphics;
         if (graphics is not null && graphics.Meshes.Has(entity))
         {
             return true;
         }
 
-        return Game.Animation.Animators.Has(entity);
+        if (Game.Animation.Animators.Has(entity))
+        {
+            return true;
+        }
+
+        Entity child = Game.Transforms.GetFirstChild(entity);
+        while (!child.IsNone)
+        {
+            if (IsPart(child) && IsDrawnWithParts(child))
+            {
+                return true;
+            }
+
+            child = Game.Transforms.GetNextSibling(child);
+        }
+
+        return false;
+    }
+
+    // Whether the entity was made in code rather than read from the scene, as a building's wall is.
+    private bool IsPart(Entity entity)
+    {
+        return _scene is null || !_scene.Contains(entity);
+    }
+
+    /// <summary>
+    /// Whether a system sets the place of the entity of the id, as a building stands a door in its opening (a kind with
+    /// <see cref="ComponentKind.PlacesEntity"/>): it is shown where the game puts it and never moved by hand.
+    /// </summary>
+    public bool IsPlacedByGame(string id)
+    {
+        Entity entity = FindPlaced(id);
+        if (entity.IsNone)
+        {
+            return false;
+        }
+
+        ReadOnlySpan<ComponentKind> kinds = Game.Components.All;
+        for (int i = 0; i < kinds.Length; i++)
+        {
+            if (kinds[i].PlacesEntity && kinds[i].Has(entity))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// The box round what the game draws for the entity of the id, its own mesh and those of the parts made under it (a building's
+    /// walls, a door's leaf and frame), in the entity's own space; false when nothing is drawn.
+    /// </summary>
+    public bool TryGetShownBox(string id, out Bounds box)
+    {
+        box = Bounds.Empty;
+        Entity entity = FindPlaced(id);
+        RenderManager? graphics = Game.Graphics;
+        if (entity.IsNone || graphics is null)
+        {
+            return false;
+        }
+
+        Matrix4x4 world = Game.Transforms.GetWorld(entity);
+        Matrix4x4 toOwn;
+        if (!Matrix4x4.Invert(world, out toOwn))
+        {
+            return false;
+        }
+
+        AddShownBox(entity, in toOwn, graphics, ref box);
+        return box.Min.X <= box.Max.X;
+    }
+
+    private void AddShownBox(Entity entity, in Matrix4x4 toOwn, RenderManager graphics, ref Bounds box)
+    {
+        if (graphics.Meshes.Has(entity))
+        {
+            Straylight.Engine.Managers.Graphics.Meshes.Mesh? mesh = graphics.Meshes.GetMesh(entity);
+            if (mesh is not null && mesh.Box.Min.X <= mesh.Box.Max.X)
+            {
+                Matrix4x4 partToOwn = Game.Transforms.GetWorld(entity) * toOwn;
+                Bounds part = mesh.Box.Transform(in partToOwn);
+                box = box.Include(in part);
+            }
+        }
+
+        Entity child = Game.Transforms.GetFirstChild(entity);
+        while (!child.IsNone)
+        {
+            if (IsPart(child))
+            {
+                AddShownBox(child, in toOwn, graphics, ref box);
+            }
+
+            child = Game.Transforms.GetNextSibling(child);
+        }
     }
 
     public bool TryGetMeshBox(string id, out Bounds box)

@@ -560,7 +560,13 @@ public sealed partial class ViewportViewModel : ObservableObject
         Entity? primary = null;
         List<Entity> alive = [.. Selection.Entities.Where(world.IsAlive)];
         HashSet<Entity> chosen = [.. alive];
-        List<Entity> selected = [.. alive.Where(entity => !IsNestedUnderAny(entity, chosen))];
+        List<Entity> nested = [.. alive.Where(entity => !IsNestedUnderAny(entity, chosen))];
+        List<Entity> selected = KeepMovable(nested);
+        if (selected.Count == 0)
+        {
+            return;
+        }
+
         Scene.History.BeginGroup(DescribeMany("Duplicate", selected));
         foreach (Entity entity in selected)
         {
@@ -581,6 +587,32 @@ public sealed partial class ViewportViewModel : ObservableObject
         {
             Selection.SelectAll(copies, primary);
         }
+    }
+
+    // The entities but those the game places, such as a building's doors, which are added and removed where they are placed; a
+    // warning names one left out.
+    private List<Entity> KeepMovable(IReadOnlyList<Entity> entities)
+    {
+        List<Entity> kept = new List<Entity>();
+        string refused = string.Empty;
+        for (int i = 0; i < entities.Count; i++)
+        {
+            Entity entity = entities[i];
+            if (Scene.View.IsPlacedByGame(entity.Id))
+            {
+                refused = entity.Name;
+                continue;
+            }
+
+            kept.Add(entity);
+        }
+
+        if (refused.Length > 0)
+        {
+            Warn(refused + " is placed by the game, so it can't be duplicated or deleted here.");
+        }
+
+        return kept;
     }
 
     private bool IsNestedUnderAny(Entity entity, HashSet<Entity> entities)
@@ -676,7 +708,13 @@ public sealed partial class ViewportViewModel : ObservableObject
             return;
         }
 
-        List<Entity> selected = [.. Selection.Entities];
+        List<Entity> picked = [.. Selection.Entities];
+        List<Entity> selected = KeepMovable(picked);
+        if (selected.Count == 0)
+        {
+            return;
+        }
+
         Scene.History.BeginGroup(DescribeMany("Delete", selected));
         foreach (Entity entity in selected)
         {
