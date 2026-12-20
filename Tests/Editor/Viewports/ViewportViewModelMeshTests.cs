@@ -54,7 +54,8 @@ public sealed class ViewportViewModelMeshTests : IDisposable
         viewport.IsMeshEntered.Should().BeFalse();
         viewport.Mode.Should().Be(viewport.SceneMode);
         viewport.MeshTools.HasToolOptions.Should().BeFalse();
-        viewport.ToolRail.Groups.Count.Should().Be(1);
+        viewport.IsGreybox.Should().BeTrue("a shape is edited in Greybox, which stays after");
+        viewport.ToolRail.Groups.Count.Should().Be(2, "Greybox's rail is back");
     }
 
     [Fact]

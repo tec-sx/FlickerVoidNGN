@@ -1,3 +1,4 @@
+using Straylight.Editor.Core.Viewports;
 using Straylight.Editor.Persistence.Layout;
 
 namespace Straylight.Editor.Persistence.Tests.Layout;
@@ -105,5 +106,22 @@ public sealed class EditorLayoutTests : IDisposable
         next.GetStandIn("Fox.slanim", "Use.PickUp", "Item")!.Entity.Should().Be("Cellar Key");
         next.GetStandIn("Fox.slanim", "Use.PickUp", "Door").Should().BeNull();
         next.GetStandIn("Innkeeper.slanim", "Use.Door", "Door").Should().BeNull();
+    }
+
+    [Fact]
+    public void KeepsEachModesShadingAndStartsWithGameInCompositionAndGreyboxInGreybox()
+    {
+        EditorLayout layout = _builder.Build();
+        ViewportShading composition = layout.CompositionShading;
+        ViewportShading greybox = layout.GreyboxShading;
+
+        layout.CompositionShading = ViewportShading.Greybox;
+        layout.GreyboxShading = ViewportShading.Game;
+
+        composition.Should().Be(ViewportShading.Game);
+        greybox.Should().Be(ViewportShading.Greybox);
+        EditorLayout next = _builder.Build();
+        next.CompositionShading.Should().Be(ViewportShading.Greybox);
+        next.GreyboxShading.Should().Be(ViewportShading.Game);
     }
 }

@@ -65,8 +65,8 @@ public sealed partial class ViewportViewModel
     }
 
     /// <summary>
-    /// Enters the entity's solid in place: the rest of the scene greys out and can't be picked, and clicks then select its points,
-    /// edges or faces. True when it entered; else the reason is warned.
+    /// Enters the entity's solid in place, in Greybox: the rest of the scene greys out and can't be picked, and clicks then select its
+    /// points, edges or faces. True when it entered; else the reason is warned.
     /// </summary>
     public bool EnterMesh(Entity entity)
     {
@@ -90,6 +90,8 @@ public sealed partial class ViewportViewModel
             return false;
         }
 
+        // A shape is edited in Greybox, which stays after it is left.
+        IsGreybox = true;
         SceneMode.PointerReleased();
         Selection.Select(entity);
         mesh.Gizmo = Gizmo;

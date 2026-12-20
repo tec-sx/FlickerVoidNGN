@@ -138,6 +138,8 @@ public sealed partial class ViewportViewModel
             return false;
         }
 
+        // A building is edited in Greybox, which stays after it is left.
+        IsGreybox = true;
         SceneMode.PointerReleased();
         Selection.Select(building);
         architect.Changed += NotifyArchitect;

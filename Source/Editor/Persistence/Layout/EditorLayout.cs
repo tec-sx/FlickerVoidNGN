@@ -1,5 +1,6 @@
 using System.Text.Json;
 
+using Straylight.Editor.Core.Viewports;
 using Straylight.Editor.Persistence.Projects;
 
 namespace Straylight.Editor.Persistence.Layout;
@@ -105,6 +106,28 @@ public sealed class EditorLayout
         set
         {
             _layout.AudioBufferFrames = value;
+            Save();
+        }
+    }
+
+    /// <summary>How the viewport draws the scene in Composition, the game's look at first; saved as it changes.</summary>
+    public ViewportShading CompositionShading
+    {
+        get { return _layout.CompositionShading; }
+        set
+        {
+            _layout.CompositionShading = value;
+            Save();
+        }
+    }
+
+    /// <summary>How the viewport draws the scene in Greybox, flat at first; saved as it changes.</summary>
+    public ViewportShading GreyboxShading
+    {
+        get { return _layout.GreyboxShading; }
+        set
+        {
+            _layout.GreyboxShading = value;
             Save();
         }
     }

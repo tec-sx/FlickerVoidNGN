@@ -1,3 +1,7 @@
+using System.Text.Json.Serialization;
+
+using Straylight.Editor.Core.Viewports;
+
 namespace Straylight.Editor.Persistence.Layout;
 
 /// <summary>The editor's layout file: how the user arranged the main window's panels.</summary>
@@ -22,6 +26,14 @@ public sealed class EditorLayoutFile
     public double MusicDockHeight { get; set; } = EditorLayout.DefaultMusicDockHeight;
 
     public int AudioBufferFrames { get; set; } = EditorLayout.DefaultAudioBufferFrames;
+
+    /// <summary>How the viewport draws the scene in Composition.</summary>
+    [JsonConverter(typeof(JsonStringEnumConverter<ViewportShading>))]
+    public ViewportShading CompositionShading { get; set; } = ViewportShading.Game;
+
+    /// <summary>How the viewport draws the scene in Greybox.</summary>
+    [JsonConverter(typeof(JsonStringEnumConverter<ViewportShading>))]
+    public ViewportShading GreyboxShading { get; set; } = ViewportShading.Greybox;
 
     /// <summary>The key bindings changed from their defaults, by binding id ("Mesh.Extrude"), each as "B" or "Ctrl+R".</summary>
     public Dictionary<string, string> KeyBindings { get; set; } = [];

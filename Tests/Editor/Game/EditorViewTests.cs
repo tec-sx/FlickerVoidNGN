@@ -187,10 +187,10 @@ public sealed class EditorViewTests : IDisposable
     {
         EditorView view = _builder.Build();
 
-        view.IsGreybox = true;
+        view.IsFlat = true;
         bool flat = view.Renderer.FlatLook;
         bool sky = view.Renderer.Sky;
-        view.IsGreybox = false;
+        view.IsFlat = false;
 
         flat.Should().BeTrue();
         sky.Should().BeFalse();

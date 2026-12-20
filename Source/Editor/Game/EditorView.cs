@@ -78,7 +78,7 @@ public sealed class EditorView : IDisposable
     private int _previewPitch;
     private bool _previewDrawn;
     private LightingMood? _drawnMood;
-    private bool _greybox;
+    private bool _flat;
     private string? _keptInColour;
     private string? _seeThrough;
     private string? _shownAgain;
@@ -176,18 +176,18 @@ public sealed class EditorView : IDisposable
         set { _drawnMood = value; }
     }
 
-    /// <summary>Whether the edit picture is drawn as Greybox draws it: flat, each face one tone by the way it faces, with no sky.</summary>
-    public bool IsGreybox
+    /// <summary>Whether the edit picture is drawn in Greybox shading: flat, each face one tone by the way it faces, with no sky.</summary>
+    public bool IsFlat
     {
-        get { return _greybox; }
+        get { return _flat; }
         set
         {
-            if (_greybox == value)
+            if (_flat == value)
             {
                 return;
             }
 
-            _greybox = value;
+            _flat = value;
             HandleSettingsChanged();
         }
     }
@@ -1381,7 +1381,7 @@ public sealed class EditorView : IDisposable
         renderer.Sky = _switches[(int)ViewSwitchType.Sky];
         renderer.Canvas = _switches[(int)ViewSwitchType.Canvas];
         renderer.FlatLook = false;
-        if (_greybox && renderer == _view.Renderer)
+        if (_flat && renderer == _view.Renderer)
         {
             renderer.Sky = false;
             renderer.FlatLook = true;

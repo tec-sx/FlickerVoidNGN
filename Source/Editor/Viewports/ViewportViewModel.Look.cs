@@ -1,5 +1,6 @@
 using System.Numerics;
 
+using Straylight.Editor.Core.Viewports;
 using Straylight.Engine.Managers.Graphics.Rendering;
 
 namespace Straylight.Editor.Viewports;
@@ -8,10 +9,10 @@ public sealed partial class ViewportViewModel
 {
     private readonly LightingMood _workshop = GetWorkshopMood();
 
-    /// <summary>The mood the viewport draws in place of the game's: the workshop's while a creation is made or in Greybox; null draws the game's own.</summary>
+    /// <summary>The mood the viewport draws in place of the game's: the workshop's while a creation is made or in Greybox shading; null draws the game's own.</summary>
     public LightingMood? GetDrawnMood()
     {
-        if (IsCreating || _greybox)
+        if (IsCreating || Shading == ViewportShading.Greybox)
         {
             return _workshop;
         }

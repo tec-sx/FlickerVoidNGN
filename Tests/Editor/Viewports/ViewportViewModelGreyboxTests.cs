@@ -5,6 +5,7 @@ using System.Numerics;
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Menus;
 using Straylight.Editor.Core.Tools;
+using Straylight.Editor.Core.Viewports;
 using Straylight.Editor.Viewports;
 
 using Entity = Straylight.Editor.Game.SceneEntity;
@@ -35,7 +36,7 @@ public sealed class ViewportViewModelGreyboxTests : IDisposable
         viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None);
         bool greybox = viewport.IsGreybox;
         bool snapped = viewport.Gizmo.MoveSnap.IsOn;
-        bool flat = viewport.Scene.View.IsGreybox;
+        bool flat = viewport.Scene.View.IsFlat;
         bool workshop = viewport.GetDrawnMood() is not null;
         IReadOnlyList<ToolGroup> rail = viewport.ToolRail.Groups;
         viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None);
@@ -50,7 +51,7 @@ public sealed class ViewportViewModelGreyboxTests : IDisposable
         viewport.IsGreybox.Should().BeFalse();
         viewport.IsComposition.Should().BeTrue();
         viewport.Gizmo.MoveSnap.IsOn.Should().BeFalse("the snap is given back as it was");
-        viewport.Scene.View.IsGreybox.Should().BeFalse();
+        viewport.Scene.View.IsFlat.Should().BeFalse();
         viewport.GetDrawnMood().Should().BeNull();
         viewport.ToolRail.Groups.Count.Should().Be(1);
     }
@@ -168,5 +169,62 @@ public sealed class ViewportViewModelGreyboxTests : IDisposable
 
         viewport.IsGreybox.Should().BeFalse();
         viewport.StopPlaying();
+    }
+
+    [Fact]
+    public void ShadingIsGameInCompositionAndGreyboxInGreyboxAndEachModeKeepsItsPick()
+    {
+        ViewportViewModel viewport = _builder.Build();
+        ViewportShading first = viewport.Shading;
+
+        viewport.ChooseShading("Greybox");
+        bool flatInComposition = viewport.Scene.View.IsFlat;
+        bool workshopInComposition = viewport.GetDrawnMood() is not null;
+        viewport.IsGreybox = true;
+        ViewportShading greyboxFirst = viewport.Shading;
+        viewport.ChooseShading("Game");
+        bool flatInGreybox = viewport.Scene.View.IsFlat;
+        bool workshopInGreybox = viewport.GetDrawnMood() is not null;
+        viewport.IsGreybox = false;
+        ViewportShading compositionAgain = viewport.Shading;
+        viewport.IsGreybox = true;
+
+        first.Should().Be(ViewportShading.Game);
+        flatInComposition.Should().BeTrue();
+        workshopInComposition.Should().BeTrue();
+        greyboxFirst.Should().Be(ViewportShading.Greybox);
+        flatInGreybox.Should().BeFalse();
+        workshopInGreybox.Should().BeFalse();
+        compositionAgain.Should().Be(ViewportShading.Greybox);
+        viewport.Shading.Should().Be(ViewportShading.Game);
+        viewport.IsGameShading.Should().BeTrue();
+        viewport.GreyboxShading.Should().Be(ViewportShading.Game);
+        viewport.CompositionShading.Should().Be(ViewportShading.Greybox);
+    }
+
+    [Fact]
+    public void ADoubleClickOnABuildingInCompositionSwitchesToGreyboxAndItStaysAfter()
+    {
+        ViewportViewModel viewport = _builder.Build();
+        viewport.IsGreybox = true;
+        List<MenuChoice> choices = viewport.GetGreyboxChoices(Vector3.Zero);
+        viewport.Camera.LookAt(new Vector3(2, 0, 2), 0.4f, -0.9f, 14);
+        choices[4].Run();
+        ClickGround(viewport, 0, 0);
+        ClickGround(viewport, 4, 0);
+        ClickGround(viewport, 4, 4);
+        viewport.ArchitectTools.ApplyDraw();
+        viewport.ArchitectTools.ApplyDraw();
+        viewport.LeaveEntered();
+        viewport.IsGreybox = false;
+        Entity building = viewport.Scene.Find("Building 1")!;
+
+        bool entered = viewport.EnterArchitect(building);
+        bool greybox = viewport.IsGreybox;
+        viewport.LeaveEntered();
+
+        entered.Should().BeTrue();
+        greybox.Should().BeTrue();
+        viewport.IsGreybox.Should().BeTrue();
     }
 }

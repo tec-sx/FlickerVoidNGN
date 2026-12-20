@@ -8,6 +8,7 @@ using CommunityToolkit.Mvvm.Input;
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Menus;
 using Straylight.Editor.Core.Tools;
+using Straylight.Editor.Core.Viewports;
 using Straylight.Engine.Services.SLMath;
 
 using Entity = Straylight.Editor.Game.SceneEntity;
@@ -19,6 +20,8 @@ public sealed partial class ViewportViewModel
     private bool _greybox;
     private bool _snapBeforeGreybox;
     private bool _gridBeforeGreybox;
+    private ViewportShading _compositionShading = ViewportShading.Game;
+    private ViewportShading _greyboxShading = ViewportShading.Greybox;
 
     /// <summary>
     /// Whether the scene is in Greybox, where shapes are made: the picture is flat on a dark ground with the grid and snap on, a click
@@ -37,7 +40,7 @@ public sealed partial class ViewportViewModel
 
             _greybox = value;
             SceneMode.IsGreybox = value;
-            Scene.View.IsGreybox = value;
+            ApplyShading();
             if (value)
             {
                 _snapBeforeGreybox = Gizmo.MoveSnap.IsOn;
@@ -80,6 +83,89 @@ public sealed partial class ViewportViewModel
         IsGreybox = true;
         OnPropertyChanged(nameof(IsGreybox));
         OnPropertyChanged(nameof(IsComposition));
+    }
+
+    /// <summary>How the viewport draws the scene in the mode it is in; each mode keeps its own, Game in Composition and Greybox in Greybox at first.</summary>
+    public ViewportShading Shading
+    {
+        get { return _greybox ? _greyboxShading : _compositionShading; }
+        set
+        {
+            if (_greybox)
+            {
+                GreyboxShading = value;
+            }
+            else
+            {
+                CompositionShading = value;
+            }
+        }
+    }
+
+    /// <summary>How the viewport draws the scene in Composition.</summary>
+    public ViewportShading CompositionShading
+    {
+        get { return _compositionShading; }
+        set
+        {
+            if (_compositionShading == value)
+            {
+                return;
+            }
+
+            _compositionShading = value;
+            ApplyShading();
+        }
+    }
+
+    /// <summary>How the viewport draws the scene in Greybox.</summary>
+    public ViewportShading GreyboxShading
+    {
+        get { return _greyboxShading; }
+        set
+        {
+            if (_greyboxShading == value)
+            {
+                return;
+            }
+
+            _greyboxShading = value;
+            ApplyShading();
+        }
+    }
+
+    /// <summary>Whether the scene is drawn as the game draws it, for the shading menu.</summary>
+    public bool IsGameShading
+    {
+        get { return Shading == ViewportShading.Game; }
+    }
+
+    /// <summary>Whether the scene is drawn flat, as Greybox draws it, for the shading menu.</summary>
+    public bool IsGreyboxShading
+    {
+        get { return Shading == ViewportShading.Greybox; }
+    }
+
+    /// <summary>The shading menu's entries: "Game" or "Greybox", kept for the mode the viewport is in.</summary>
+    [RelayCommand]
+    public void ChooseShading(string shading)
+    {
+        if (shading == "Greybox")
+        {
+            Shading = ViewportShading.Greybox;
+        }
+        else
+        {
+            Shading = ViewportShading.Game;
+        }
+    }
+
+    private void ApplyShading()
+    {
+        Scene.View.IsFlat = Shading == ViewportShading.Greybox;
+        OnPropertyChanged(nameof(Shading));
+        OnPropertyChanged(nameof(IsGameShading));
+        OnPropertyChanged(nameof(IsGreyboxShading));
     }
 
     /// <summary>The editor's tools: what Greybox adds and picks.</summary>

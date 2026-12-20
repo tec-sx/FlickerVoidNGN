@@ -77,7 +77,39 @@ public sealed partial class MainWindowViewModel : ObservableObject
         viewport.Drawn += TickCharacter;
         viewport.Selection.Changed += HandleSelectionChanged;
         KeepKeyBindings(viewport.Scene.Tools.Bindings);
+        RestoreShading();
         WatchHistory();
+    }
+
+    /// <summary>Gives the viewport each mode's shading the layout file kept.</summary>
+    private void RestoreShading()
+    {
+        if (_layout is null)
+        {
+            return;
+        }
+
+        Viewport.CompositionShading = _layout.CompositionShading;
+        Viewport.GreyboxShading = _layout.GreyboxShading;
+    }
+
+    /// <summary>Keeps each mode's shading in the layout file as the user picks it.</summary>
+    private void SaveShading()
+    {
+        if (_layout is null)
+        {
+            return;
+        }
+
+        if (_layout.CompositionShading != Viewport.CompositionShading)
+        {
+            _layout.CompositionShading = Viewport.CompositionShading;
+        }
+
+        if (_layout.GreyboxShading != Viewport.GreyboxShading)
+        {
+            _layout.GreyboxShading = Viewport.GreyboxShading;
+        }
     }
 
     /// <summary>Sets the bindings the layout file changed, then keeps every change of them there.</summary>
@@ -479,6 +511,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
         if (e.PropertyName == nameof(ViewportViewModel.IsGreybox))
         {
             OnPropertyChanged(nameof(AddChoices));
+        }
+
+        if (e.PropertyName == nameof(ViewportViewModel.Shading))
+        {
+            SaveShading();
         }
     }
 
