@@ -64,6 +64,66 @@
               </controls:PanelRow>
             </StackPanel>
           </controls:PanelCard>
+          <controls:PanelCard Header="Arc" Icon="{x:Static shell:LucideIcons.Arc}" Note="A" IsVisible="{Binding ShowsArc}">
+            <StackPanel>
+              <controls:PanelRow Label="Bulge" ToolTip.Tip="How far the arc's middle stands off its chord, in metres">
+                <inspector:DragNumberBox Value="{Binding ArcBulge}" Minimum="0" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Segments">
+                <inspector:DragNumberBox Value="{Binding ArcSegments}" Minimum="2" Maximum="48" Step="1" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Side">
+                <ComboBox SelectedIndex="{Binding ArcSideIndex}" HorizontalAlignment="Stretch">
+                  <ComboBoxItem>Out</ComboBoxItem>
+                  <ComboBoxItem>In</ComboBoxItem>
+                </ComboBox>
+              </controls:PanelRow>
+              <controls:PanelRow Label="Chord">
+                <TextBlock Text="{Binding ArcChord}" VerticalAlignment="Center" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Along the arc">
+                <TextBlock Text="{Binding WallLength}" VerticalAlignment="Center" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="">
+                <Button Content="Make straight" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding MakeStraightCommand}" />
+              </controls:PanelRow>
+            </StackPanel>
+          </controls:PanelCard>
+          <controls:PanelCard Header="Pillar" Icon="{x:Static shell:LucideIcons.Pillar}" IsVisible="{Binding ShowsPillar}">
+            <StackPanel>
+              <controls:PanelRow Label="X" ToolTip.Tip="In metres">
+                <inspector:DragNumberBox Value="{Binding PillarX}" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Z" ToolTip.Tip="In metres">
+                <inspector:DragNumberBox Value="{Binding PillarZ}" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Size" ToolTip.Tip="In metres">
+                <inspector:DragNumberBox Value="{Binding PillarSize}" Minimum="0.05" Maximum="4" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Shape">
+                <ComboBox SelectedIndex="{Binding PillarShapeIndex}" HorizontalAlignment="Stretch">
+                  <ComboBoxItem>Square</ComboBoxItem>
+                  <ComboBoxItem>Round</ComboBoxItem>
+                </ComboBox>
+              </controls:PanelRow>
+              <controls:PanelRow Label="">
+                <Button Content="Remove pillar" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding RemovePartCommand}" />
+              </controls:PanelRow>
+            </StackPanel>
+          </controls:PanelCard>
+          <controls:PanelCard Header="New pillars" Icon="{x:Static shell:LucideIcons.Pillar}" Note="I" IsVisible="{Binding ShowsNewPillar}">
+            <StackPanel>
+              <controls:PanelRow Label="Size" ToolTip.Tip="In metres">
+                <inspector:DragNumberBox Value="{Binding NewPillarSize}" Minimum="0.05" Maximum="4" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Shape">
+                <ComboBox SelectedIndex="{Binding NewPillarShapeIndex}" HorizontalAlignment="Stretch">
+                  <ComboBoxItem>Square</ComboBoxItem>
+                  <ComboBoxItem>Round</ComboBoxItem>
+                </ComboBox>
+              </controls:PanelRow>
+            </StackPanel>
+          </controls:PanelCard>
           <controls:PanelCard Header="Doors and windows" Icon="{x:Static shell:LucideIcons.Door}" Note="D" IsVisible="{Binding ShowsFittings}">
             <StackPanel>
               <ListBox ItemsSource="{Binding FittingNames}" SelectedIndex="{Binding FittingIndex}" MaxHeight="220" />
@@ -253,6 +313,12 @@
               </controls:PanelRow>
               <controls:PanelRow Label="Ceiling">
                 <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding HasCeiling}" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Corner pillars" ToolTip.Tip="A square pillar at every outside corner">
+                <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding HasCornerPillars}" />
+              </controls:PanelRow>
+              <controls:PanelRow Label="Pillar size" IsVisible="{Binding HasCornerPillars}" ToolTip.Tip="In metres">
+                <inspector:DragNumberBox Value="{Binding CornerPillarSize}" Minimum="0.1" Maximum="3" />
               </controls:PanelRow>
             </StackPanel>
           </controls:PanelCard>

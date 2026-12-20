@@ -9,7 +9,8 @@ namespace Straylight.Extensions.Gameplay.Architect.Making;
 /// <summary>
 /// Makes a wall already open, with no Booleans: the wall is split along its length at each opening's sides into plain blocks, with a
 /// block under an opening that does not stand on the floor and one over an opening that does not reach the top, and a small piece in
-/// each shaped corner, built from its outline's segments. Each block is its own closed shell of one solid, in the building's space.
+/// each shaped corner, built from its outline's segments. An arc's blocks are split again at each of its pieces. Each block is its own
+/// closed shell of one solid, in the building's space.
 /// </summary>
 public sealed class WallMaker
 {
@@ -21,16 +22,14 @@ public sealed class WallMaker
     private readonly Vector2[] _outline = new Vector2[CornerOutline.Segments + 1];
     private readonly List<OpeningShape> _sorted = new List<OpeningShape>();
 
-    private Vector2 _start;
-    private Vector2 _way;
-    private Vector2 _side;
+    private readonly List<Vector2> _path = new List<Vector2>();
+    private readonly List<float> _alongs = new List<float>();
+    private readonly List<Vector2> _lefts = new List<Vector2>();
+    private readonly List<Vector2> _rights = new List<Vector2>();
+
     private float _half;
     private float _length;
     private float _level;
-    private Vector2 _startLeft;
-    private Vector2 _startRight;
-    private Vector2 _endLeft;
-    private Vector2 _endRight;
 
     /// <summary>
     /// Resolves an opening to the shape cut: its size (the fitting's when it gives one), its bottom and top by its anchor, held inside
@@ -77,33 +76,41 @@ public sealed class WallMaker
     /// <summary>The wall's solid with its openings cut, or null for a wall of no length; what could not be cut is told in <paramref name="problems"/>.</summary>
     public Solid? Make(BuildingPlan plan, PlanStorey storey, PlanWall wall, ReadOnlySpan<OpeningShape> openings, List<string> problems)
     {
-        Vector2 end;
-        if (!PlanGeometry.TryGetLine(storey, wall, out _start, out end))
+        if (!PlanGeometry.TryGetPath(storey, wall, _path))
         {
             return null;
         }
 
-        Vector2 run = end - _start;
-        _length = run.Length();
+        _alongs.Clear();
+        float walked = 0;
+        _alongs.Add(0);
+        for (int i = 1; i < _path.Count; i++)
+        {
+            walked += Vector2.Distance(_path[i - 1], _path[i]);
+            _alongs.Add(walked);
+        }
+
+        _length = walked;
         if (_length < 1e-4f)
         {
             return null;
         }
 
-        _way = run / _length;
-        _side = PlanGeometry.Left(_way);
         _half = plan.GetThickness(wall) / 2;
         _level = storey.Level;
-        PlanGeometry.GetSides(plan, storey, wall, out _startLeft, out _startRight, out _endLeft, out _endRight);
+        PlanGeometry.GetSides(plan, storey, wall, _path, _lefts, _rights);
         float height = BuildingPlan.GetHeight(storey, wall);
 
         // A cut across the wall must stay clear of where a mitre bends its ends.
-        float startLeftAlong = Vector2.Dot(_startLeft - _start, _way);
-        float startRightAlong = Vector2.Dot(_startRight - _start, _way);
-        float endLeftAlong = Vector2.Dot(_endLeft - _start, _way);
-        float endRightAlong = Vector2.Dot(_endRight - _start, _way);
-        float first = Math.Max(Math.Max(startLeftAlong, startRightAlong), 0) + Margin;
-        float last = Math.Min(Math.Min(endLeftAlong, endRightAlong), _length) - Margin;
+        int last = _path.Count - 1;
+        Vector2 firstWay = GetWay(0);
+        Vector2 lastWay = GetWay(last - 1);
+        float startLeftAlong = Vector2.Dot(_lefts[0] - _path[0], firstWay);
+        float startRightAlong = Vector2.Dot(_rights[0] - _path[0], firstWay);
+        float endLeftAlong = _length + Vector2.Dot(_lefts[last] - _path[last], lastWay);
+        float endRightAlong = _length + Vector2.Dot(_rights[last] - _path[last], lastWay);
+        float firstClear = Math.Max(Math.Max(startLeftAlong, startRightAlong), 0) + Margin;
+        float lastClear = Math.Min(Math.Min(endLeftAlong, endRightAlong), _length) - Margin;
         Sort(openings);
         _shells.Clear();
         float cursor = 0;
@@ -112,7 +119,7 @@ public sealed class WallMaker
             OpeningShape opening = _sorted[i];
             float from = opening.Along - (opening.Width / 2);
             float to = opening.Along + (opening.Width / 2);
-            if (from < first || to > last)
+            if (from < firstClear || to > lastClear)
             {
                 problems.Add("its opening " + opening.Id + " does not fit in its wall " + wall.Id + " clear of the corners.");
                 continue;
@@ -196,7 +203,8 @@ public sealed class WallMaker
         }
     }
 
-    // A block of the wall from one place along it to another, between two heights above the floor.
+    // A block of the wall from one place along it to another, between two heights above the floor: one prism for each piece of the
+    // centre line it runs along.
     private void AddBlock(float from, float to, float bottom, float top)
     {
         if (to - from < Margin || top - bottom < 1e-4f)
@@ -204,48 +212,87 @@ public sealed class WallMaker
             return;
         }
 
-        Vector2 fromLeft = LeftAt(from);
-        Vector2 toLeft = LeftAt(to);
-        Vector2 toRight = RightAt(to);
-        Vector2 fromRight = RightAt(from);
-        float y = _level + bottom;
-        _loop[0] = new Vector3(fromLeft.X, y, fromLeft.Y);
-        _loop[1] = new Vector3(toLeft.X, y, toLeft.Y);
-        _loop[2] = new Vector3(toRight.X, y, toRight.Y);
-        _loop[3] = new Vector3(fromRight.X, y, fromRight.Y);
-        ReadOnlySpan<Vector3> loop = new ReadOnlySpan<Vector3>(_loop, 0, 4);
         Vector3 up = new Vector3(0, top - bottom, 0);
-        _shells.AddPrism(loop, up);
+        float y = _level + bottom;
+        for (int piece = 0; piece < _path.Count - 1; piece++)
+        {
+            float pieceFrom = Math.Max(from, _alongs[piece]);
+            float pieceTo = Math.Min(to, _alongs[piece + 1]);
+            if (pieceTo - pieceFrom < 1e-5f)
+            {
+                continue;
+            }
+
+            Vector2 fromLeft = SideAt(pieceFrom, piece, true);
+            Vector2 toLeft = SideAt(pieceTo, piece, true);
+            Vector2 toRight = SideAt(pieceTo, piece, false);
+            Vector2 fromRight = SideAt(pieceFrom, piece, false);
+            _loop[0] = new Vector3(fromLeft.X, y, fromLeft.Y);
+            _loop[1] = new Vector3(toLeft.X, y, toLeft.Y);
+            _loop[2] = new Vector3(toRight.X, y, toRight.Y);
+            _loop[3] = new Vector3(fromRight.X, y, fromRight.Y);
+            ReadOnlySpan<Vector3> loop = new ReadOnlySpan<Vector3>(_loop, 0, 4);
+            _shells.AddPrism(loop, up);
+        }
     }
 
-    private Vector2 LeftAt(float along)
+    // The way the piece of the centre line runs.
+    private Vector2 GetWay(int piece)
     {
-        if (along <= 0)
+        Vector2 run = _path[piece + 1] - _path[piece];
+        float length = run.Length();
+        if (length < 1e-6f)
         {
-            return _startLeft;
+            return Vector2.UnitX;
         }
 
-        if (along >= _length)
-        {
-            return _endLeft;
-        }
-
-        return _start + (_way * along) + (_side * _half);
+        return run / length;
     }
 
-    private Vector2 RightAt(float along)
+    // The piece of the centre line the distance along the wall falls in.
+    private int FindPiece(float along)
     {
-        if (along <= 0)
+        int piece = 0;
+        while (piece < _path.Count - 2 && along > _alongs[piece + 1])
         {
-            return _startRight;
+            piece++;
         }
 
-        if (along >= _length)
+        return piece;
+    }
+
+    // A point of the wall's left or right side the distance along it on the piece: where the pieces' sides meet at their ends, else
+    // the piece's side.
+    private Vector2 SideAt(float along, int piece, bool left)
+    {
+        if (along <= _alongs[piece] + 1e-5f)
         {
-            return _endRight;
+            if (left)
+            {
+                return _lefts[piece];
+            }
+
+            return _rights[piece];
         }
 
-        return _start + (_way * along) - (_side * _half);
+        if (along >= _alongs[piece + 1] - 1e-5f)
+        {
+            if (left)
+            {
+                return _lefts[piece + 1];
+            }
+
+            return _rights[piece + 1];
+        }
+
+        Vector2 way = GetWay(piece);
+        Vector2 side = PlanGeometry.Left(way) * _half;
+        if (!left)
+        {
+            side = -side;
+        }
+
+        return _path[piece] + (way * (along - _alongs[piece])) + side;
     }
 
     // The material left in each shaped corner of the hole: the corner itself and its outline, made across the wall's thickness.
@@ -287,7 +334,9 @@ public sealed class WallMaker
             }
 
             ReadOnlySpan<Vector3> loop = new ReadOnlySpan<Vector3>(_loop, 0, count + 1);
-            Vector2 across = _side * (_half * 2);
+            int piece = FindPiece(cornerAlong);
+            Vector2 way = GetWay(piece);
+            Vector2 across = PlanGeometry.Left(way) * (_half * 2);
             Vector3 through = new Vector3(across.X, 0, across.Y);
             _shells.AddPrism(loop, through);
         }
@@ -296,7 +345,10 @@ public sealed class WallMaker
     // A point on the wall's right side, along it and above its floor.
     private Vector3 Place(float along, float up)
     {
-        Vector2 flat = _start + (_way * along) - (_side * _half);
+        int piece = FindPiece(along);
+        Vector2 way = GetWay(piece);
+        Vector2 side = PlanGeometry.Left(way) * _half;
+        Vector2 flat = _path[piece] + (way * (along - _alongs[piece])) - side;
         return new Vector3(flat.X, _level + up, flat.Y);
     }
 }

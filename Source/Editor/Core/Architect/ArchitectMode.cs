@@ -78,6 +78,12 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
     private readonly OpeningOverlay _openingOverlay = new OpeningOverlay();
     private readonly PlanOpening _openingDraft = MakeDraft();
     private readonly PlanOpening _fittingDraft = MakeDraft();
+    private readonly List<Vector2> _path = new List<Vector2>();
+    private readonly List<Vector2> _lefts = new List<Vector2>();
+    private readonly List<Vector2> _rights = new List<Vector2>();
+    private Vector2 _roomStart;
+    private Vector2 _roomEnd;
+    private Vector2 _grab;
 
     private ArchitectMode(EditorScene scene, EditorCamera camera, Entity building, GizmoSnap snap, BuildingPlan plan)
     {
@@ -317,6 +323,25 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
         }
     }
 
+    public PlanPillar? SelectedPillar
+    {
+        get
+        {
+            if (SelectedType != PlanPartType.Pillar)
+            {
+                return null;
+            }
+
+            return Storey.FindPillar(SelectedId);
+        }
+    }
+
+    /// <summary>How wide the Pillar tool's next pillar is.</summary>
+    public float PillarSize { get; set; } = PlanPillar.DefaultSize;
+
+    /// <summary>Whether the Pillar tool's next pillar is round.</summary>
+    public bool PillarRound { get; set; }
+
     public PlanRoom? SelectedRoom
     {
         get
@@ -377,6 +402,24 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
             return;
         }
 
+        if (_tool == ArchitectToolType.Room)
+        {
+            PressRoom(pixel, ray);
+            return;
+        }
+
+        if (_tool == ArchitectToolType.Pillar)
+        {
+            PressPillar(pixel, ray);
+            return;
+        }
+
+        if (_tool == ArchitectToolType.SplitWall || _tool == ArchitectToolType.Arc)
+        {
+            PressOnWall(pixel, ray);
+            return;
+        }
+
         PlanOpening? selectedOpening = SelectedOpening;
         if (_tool == ArchitectToolType.Select && selectedOpening is not null && selectedOpening.Door is not null && HitsDoorHandle(selectedOpening, pixel))
         {
@@ -394,7 +437,7 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
             return;
         }
 
-        if (_tool != ArchitectToolType.PushWall)
+        if (_tool == ArchitectToolType.Select || _tool == ArchitectToolType.MoveCorner)
         {
             int corner = FindCornerAt(pixel);
             if (corner >= 0)
@@ -435,6 +478,10 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
         {
             BeginDrag(ArchitectDragType.Slide, "Slide " + OpeningName(Storey.FindOpening(pick.Id)!), pixel, ray, pick.Point.Y);
         }
+        else if (pick.Type == PlanPartType.Pillar)
+        {
+            BeginPillarDrag(Storey.FindPillar(pick.Id)!, pixel, ray);
+        }
     }
 
     public void PointerMoved(Vector2 pixel, int width, int height)
@@ -454,7 +501,7 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
 
         _hover = PlanPicker.Pick(_plan, Storey, in ray);
         int corner = FindCornerAt(pixel);
-        if (corner >= 0 && _tool != ArchitectToolType.PushWall && _tool != ArchitectToolType.Opening && _tool != ArchitectToolType.Fitting)
+        if (corner >= 0 && (_tool == ArchitectToolType.Select || _tool == ArchitectToolType.MoveCorner))
         {
             _hover.Type = PlanPartType.Corner;
             _hover.Id = corner;
@@ -471,6 +518,12 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
     {
         if (_drag == ArchitectDragType.None)
         {
+            return;
+        }
+
+        if (_drag == ArchitectDragType.Rectangle)
+        {
+            ReleaseRoom();
             return;
         }
 
@@ -528,7 +581,7 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
         return true;
     }
 
-    /// <summary>Takes the selected wall, corner or opening out, with the fittings of the openings that go; false for nothing selected.</summary>
+    /// <summary>Takes the selected wall, corner, opening or pillar out, with the fittings of the openings that go; false for nothing selected.</summary>
     public bool DeleteSelected()
     {
         List<PlanOpening> freed = new List<PlanOpening>();
@@ -553,6 +606,13 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
             Storey.Openings.Remove(opening);
             freed.Add(opening);
         }
+        else if (SelectedType == PlanPartType.Pillar && SelectedPillar is not null)
+        {
+            PlanPillar pillar = SelectedPillar;
+            name = "Delete " + PillarName(pillar);
+            History.BeginGroup(name);
+            Storey.Pillars.Remove(pillar);
+        }
         else
         {
             return false;
@@ -574,6 +634,12 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
     public static string WallName(PlanWall wall)
     {
         return "Wall " + wall.Id.ToString(CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>The name a pillar goes by: Pillar and its id.</summary>
+    public static string PillarName(PlanPillar pillar)
+    {
+        return "Pillar " + pillar.Id.ToString(CultureInfo.InvariantCulture);
     }
 
     /// <summary>The name an opening goes by: its fitting's, else Opening and its id.</summary>
@@ -629,15 +695,47 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
             }
 
             labels.Add(new ArchitectLabel(top, Metres(height) + " m", about, kind));
-            Vector2 start;
-            Vector2 end;
-            if (PlanGeometry.TryGetLine(storey, wall, out start, out end))
+            if (PlanGeometry.TryGetPath(storey, wall, _path))
             {
-                Vector2 middle = (start + end) / 2;
+                float length = PlanGeometry.GetLength(_path);
+                Vector2 way;
+                Vector2 middle = PlanGeometry.GetAlong(_path, length / 2, out way);
                 Vector3 foot = ToWorld(new Vector3(middle.X, storey.Level, middle.Y));
-                float length = Vector2.Distance(start, end);
                 labels.Add(new ArchitectLabel(foot, Metres(length) + " m", WallName(wall), PlanLabelKind.Dimension));
             }
+
+            if (_tool == ArchitectToolType.Arc && wall.IsArc)
+            {
+                string side = "in";
+                if (wall.Bulge < 0)
+                {
+                    side = "out";
+                }
+
+                PlanLabelKind arcKind = PlanLabelKind.Dimension;
+                if (_drag == ArchitectDragType.Arc)
+                {
+                    arcKind = PlanLabelKind.Drag;
+                }
+
+                Vector3 bend = GetArcHandle(wall);
+                float reach = MathF.Abs(wall.Bulge);
+                labels.Add(new ArchitectLabel(bend, "Arc", "bulge " + Metres(reach) + " m " + side, arcKind));
+            }
+        }
+
+        PlanPillar? pillar = SelectedPillar;
+        if (pillar is not null)
+        {
+            Vector3 head = ToWorld(new Vector3(pillar.X, storey.Level + storey.Height, pillar.Z));
+            PlanLabelKind pillarKind = PlanLabelKind.Dimension;
+            if (_drag == ArchitectDragType.Pillar)
+            {
+                pillarKind = PlanLabelKind.Drag;
+            }
+
+            string at = Metres(pillar.X) + ", " + Metres(pillar.Z);
+            labels.Add(new ArchitectLabel(head, PillarName(pillar), at, pillarKind));
         }
 
         PlanOpening? opening = SelectedOpening;
@@ -730,8 +828,32 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
             }
         }
 
+        for (int i = 0; i < storey.Pillars.Count; i++)
+        {
+            PlanPillar pillar = storey.Pillars[i];
+            Vector4 color = WallColor;
+            float width = 1;
+            if (SelectedType == PlanPartType.Pillar && SelectedId == pillar.Id)
+            {
+                color = SelectedColor;
+                width = 2.5f;
+            }
+            else if (_hover.Type == PlanPartType.Pillar && _hover.Id == pillar.Id)
+            {
+                color = HoverColor;
+                width = 2;
+            }
+
+            Vector2 at = new Vector2(pillar.X, pillar.Z);
+            DrawPillar(overlay, storey, at, pillar.Size, pillar.Round, color, width, false);
+        }
+
         PlanWall? picked = SelectedWall;
-        if (picked is not null && _tool != ArchitectToolType.MoveCorner)
+        if (picked is not null && _tool == ArchitectToolType.Arc)
+        {
+            DrawArcHandle(overlay, storey, picked);
+        }
+        else if (picked is not null && _tool != ArchitectToolType.MoveCorner && _tool != ArchitectToolType.SplitWall)
         {
             Vector3 handle = GetHandlePoint(picked);
             float perPixel = _camera.WorldUnitsPerPixel(handle, viewportHeight);
@@ -747,6 +869,40 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
 
     private void DrawPreview(OverlayBuilder overlay, PlanStorey storey)
     {
+        if (_tool == ArchitectToolType.Room && _drag == ArchitectDragType.Rectangle)
+        {
+            Vector2 low = Vector2.Min(_roomStart, _roomEnd);
+            Vector2 high = Vector2.Max(_roomStart, _roomEnd);
+            Vector3 a = ToWorld(new Vector3(low.X, storey.Level, low.Y));
+            Vector3 b = ToWorld(new Vector3(high.X, storey.Level, low.Y));
+            Vector3 c = ToWorld(new Vector3(high.X, storey.Level, high.Y));
+            Vector3 d = ToWorld(new Vector3(low.X, storey.Level, high.Y));
+            overlay.AddDashedLine(a, b, PreviewColor, 2);
+            overlay.AddDashedLine(b, c, PreviewColor, 2);
+            overlay.AddDashedLine(c, d, PreviewColor, 2);
+            overlay.AddDashedLine(d, a, PreviewColor, 2);
+            return;
+        }
+
+        if (_tool == ArchitectToolType.Room && _hasHoverFloor && _drag == ArchitectDragType.None)
+        {
+            Vector3 hover = ToWorld(new Vector3(_hoverFloor.X, storey.Level, _hoverFloor.Y));
+            overlay.AddDot(hover, 4, PreviewColor);
+            return;
+        }
+
+        if (_tool == ArchitectToolType.Pillar && _hasHoverFloor && _drag == ArchitectDragType.None && _hover.Type != PlanPartType.Pillar)
+        {
+            DrawPillar(overlay, storey, _hoverFloor, PillarSize, PillarRound, PreviewColor, 2, true);
+            return;
+        }
+
+        if (_tool == ArchitectToolType.SplitWall && _drag == ArchitectDragType.None)
+        {
+            DrawSplitPreview(overlay, storey);
+            return;
+        }
+
         if (_tool == ArchitectToolType.Wall && _hasHoverFloor)
         {
             Vector3 hover = ToWorld(new Vector3(_hoverFloor.X, storey.Level, _hoverFloor.Y));
@@ -779,38 +935,182 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
         }
     }
 
-    // A wall's top outline; whole, as when picked or under the mouse, its box with the edges the wall hides too.
+    // A wall's top outline along its centre line's pieces; whole, as when picked or under the mouse, its box with the edges the wall
+    // hides too.
     private void DrawWall(OverlayBuilder overlay, PlanStorey storey, PlanWall wall, Vector4 color, float width, bool whole)
     {
-        Vector2 startLeft;
-        Vector2 startRight;
-        Vector2 endLeft;
-        Vector2 endRight;
-        PlanGeometry.GetSides(_plan, storey, wall, out startLeft, out startRight, out endLeft, out endRight);
+        if (!PlanGeometry.TryGetPath(storey, wall, _path))
+        {
+            return;
+        }
+
+        PlanGeometry.GetSides(_plan, storey, wall, _path, _lefts, _rights);
         float bottom = storey.Level;
         float top = storey.Level + BuildingPlan.GetHeight(storey, wall);
-        Span<Vector2> ring = stackalloc Vector2[4];
-        ring[0] = startLeft;
-        ring[1] = endLeft;
-        ring[2] = endRight;
-        ring[3] = startRight;
-        for (int i = 0; i < 4; i++)
+        int last = _lefts.Count - 1;
+        for (int i = 0; i < last; i++)
+        {
+            DrawEdge(overlay, _lefts[i], _lefts[i + 1], bottom, top, color, width, whole);
+            DrawEdge(overlay, _rights[i], _rights[i + 1], bottom, top, color, width, whole);
+        }
+
+        DrawEdge(overlay, _lefts[0], _rights[0], bottom, top, color, width, whole);
+        DrawEdge(overlay, _lefts[last], _rights[last], bottom, top, color, width, whole);
+        if (!whole)
+        {
+            return;
+        }
+
+        DrawUpright(overlay, _lefts[0], bottom, top, color, width);
+        DrawUpright(overlay, _rights[0], bottom, top, color, width);
+        DrawUpright(overlay, _lefts[last], bottom, top, color, width);
+        DrawUpright(overlay, _rights[last], bottom, top, color, width);
+    }
+
+    // One edge of a wall's outline at its top, and at its foot too when it is drawn whole.
+    private void DrawEdge(OverlayBuilder overlay, Vector2 a, Vector2 b, float bottom, float top, Vector4 color, float width, bool whole)
+    {
+        Vector3 highA = ToWorld(new Vector3(a.X, top, a.Y));
+        Vector3 highB = ToWorld(new Vector3(b.X, top, b.Y));
+        overlay.AddLine(highA, highB, color, width);
+        if (!whole)
+        {
+            return;
+        }
+
+        Vector3 lowA = ToWorld(new Vector3(a.X, bottom, a.Y));
+        Vector3 lowB = ToWorld(new Vector3(b.X, bottom, b.Y));
+        overlay.AddLine(lowA, lowB, color, width * 0.6f);
+    }
+
+    private void DrawUpright(OverlayBuilder overlay, Vector2 at, float bottom, float top, Vector4 color, float width)
+    {
+        Vector3 low = ToWorld(new Vector3(at.X, bottom, at.Y));
+        Vector3 high = ToWorld(new Vector3(at.X, top, at.Y));
+        overlay.AddLine(low, high, color, width * 0.6f);
+    }
+
+    // A pillar's outline at its foot and head, square or round, with its uprights; dashed for the one the tool would stand.
+    private void DrawPillar(OverlayBuilder overlay, PlanStorey storey, Vector2 at, float size, bool round, Vector4 color, float width, bool dashed)
+    {
+        const int RoundSides = 16;
+        float half = size / 2;
+        int count = 4;
+        if (round)
+        {
+            count = RoundSides;
+        }
+
+        Span<Vector2> ring = stackalloc Vector2[RoundSides];
+        if (round)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                float angle = MathF.Tau * i / count;
+                ring[i] = at + (new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * half);
+            }
+        }
+        else
+        {
+            ring[0] = at + new Vector2(-half, -half);
+            ring[1] = at + new Vector2(half, -half);
+            ring[2] = at + new Vector2(half, half);
+            ring[3] = at + new Vector2(-half, half);
+        }
+
+        float bottom = storey.Level;
+        float top = storey.Level + storey.Height;
+        for (int i = 0; i < count; i++)
         {
             Vector2 a = ring[i];
-            Vector2 b = ring[(i + 1) % 4];
+            Vector2 b = ring[(i + 1) % count];
             Vector3 lowA = ToWorld(new Vector3(a.X, bottom, a.Y));
             Vector3 lowB = ToWorld(new Vector3(b.X, bottom, b.Y));
             Vector3 highA = ToWorld(new Vector3(a.X, top, a.Y));
             Vector3 highB = ToWorld(new Vector3(b.X, top, b.Y));
-            overlay.AddLine(highA, highB, color, width);
-            if (!whole)
+            if (dashed)
             {
-                continue;
+                overlay.AddDashedLine(lowA, lowB, color, width);
+                overlay.AddDashedLine(highA, highB, color, width);
+            }
+            else
+            {
+                overlay.AddLine(lowA, lowB, color, width * 0.6f);
+                overlay.AddLine(highA, highB, color, width);
             }
 
-            overlay.AddLine(lowA, lowB, color, width * 0.6f);
-            overlay.AddLine(lowA, highA, color, width * 0.6f);
+            bool upright = !round || i % 4 == 0;
+            if (upright && !dashed)
+            {
+                overlay.AddLine(lowA, highA, color, width * 0.6f);
+            }
         }
+    }
+
+    // The Arc tool's handle on the picked wall, as the old editor drew it: the chord dashed at the wall's top, a line from its middle to
+    // the arc's, and handles at its ends and on the arc.
+    private void DrawArcHandle(OverlayBuilder overlay, PlanStorey storey, PlanWall wall)
+    {
+        Vector2 first;
+        Vector2 last;
+        if (!PlanGeometry.TryGetLine(storey, wall, out first, out last))
+        {
+            return;
+        }
+
+        float top = storey.Level + BuildingPlan.GetHeight(storey, wall);
+        Vector3 chordFrom = ToWorld(new Vector3(first.X, top, first.Y));
+        Vector3 chordTo = ToWorld(new Vector3(last.X, top, last.Y));
+        Vector2 middle = (first + last) / 2;
+        Vector3 chordMiddle = ToWorld(new Vector3(middle.X, top, middle.Y));
+        Vector3 handle = GetArcHandle(wall);
+        overlay.AddDashedLine(chordFrom, chordTo, WallColor, 1);
+        overlay.AddLine(chordMiddle, handle, SelectedColor, 2.5f);
+        overlay.AddHandle(chordFrom, 3.5f, WallColor, WallColor);
+        overlay.AddHandle(chordTo, 3.5f, WallColor, WallColor);
+        overlay.AddHandle(handle, 4.5f, SelectedColor, HandleColor);
+    }
+
+    // The middle of the wall's arc at its top, in the world.
+    private Vector3 GetArcHandle(PlanWall wall)
+    {
+        PlanStorey storey = Storey;
+        float top = storey.Level + BuildingPlan.GetHeight(storey, wall);
+        if (!PlanGeometry.TryGetPath(storey, wall, _path))
+        {
+            return ToWorld(new Vector3(0, top, 0));
+        }
+
+        float length = PlanGeometry.GetLength(_path);
+        Vector2 way;
+        Vector2 bent = PlanGeometry.GetAlong(_path, length / 2, out way);
+        return ToWorld(new Vector3(bent.X, top, bent.Y));
+    }
+
+    // Where the Split wall tool would put its corner on the wall under the mouse: a dot on its foot and a line up it.
+    private void DrawSplitPreview(OverlayBuilder overlay, PlanStorey storey)
+    {
+        int wallId;
+        float along;
+        if (!TryGetWallUnderMouse(out wallId, out along))
+        {
+            return;
+        }
+
+        PlanWall wall = storey.FindWall(wallId)!;
+        if (!PlanGeometry.TryGetPath(storey, wall, _path))
+        {
+            return;
+        }
+
+        Vector2 way;
+        Vector2 point = PlanGeometry.GetAlong(_path, along, out way);
+        float top = storey.Level + BuildingPlan.GetHeight(storey, wall);
+        Vector3 foot = ToWorld(new Vector3(point.X, storey.Level, point.Y));
+        Vector3 head = ToWorld(new Vector3(point.X, top, point.Y));
+        overlay.AddLine(foot, head, PreviewColor, 2);
+        overlay.AddDot(foot, 4, PreviewColor);
+        overlay.AddDot(head, 4, PreviewColor);
     }
 
     // A doorway of a metre by 2.1 on the floor, with a look of its own, as the Opening tool starts.
@@ -852,6 +1152,157 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
         _wallStart = point;
         Select(PlanPartType.Wall, walls[walls.Count - 1]);
         Reported?.Invoke("Drew a wall; click on to go on, Escape stops.");
+    }
+
+    // The Split wall tool cuts the wall under the mouse with a corner; the Arc tool picks it and drags its middle sideways.
+    private void PressOnWall(Vector2 pixel, Ray ray)
+    {
+        _hover = PlanPicker.Pick(_plan, Storey, in ray);
+        int wallId;
+        float along;
+        if (!TryGetWallUnderMouse(out wallId, out along))
+        {
+            Select(PlanPartType.None, -1);
+            if (_tool == ArchitectToolType.SplitWall)
+            {
+                Reported?.Invoke("Click a wall where it should be split.");
+            }
+            else
+            {
+                Reported?.Invoke("Click a wall to bend it, then drag its middle sideways.");
+            }
+
+            return;
+        }
+
+        PlanWall wall = Storey.FindWall(wallId)!;
+        if (_tool == ArchitectToolType.SplitWall)
+        {
+            History.BeginGroup("Split " + WallName(wall));
+            int corner = PlanEdits.SplitWall(Storey, wallId, along);
+            if (corner < 0)
+            {
+                History.CancelGroup();
+                Reported?.Invoke("A wall is split away from its ends.");
+                return;
+            }
+
+            Write();
+            History.EndGroup();
+            Select(PlanPartType.Corner, corner);
+            Reported?.Invoke("Split " + WallName(wall) + ".");
+            return;
+        }
+
+        Select(PlanPartType.Wall, wallId);
+        BeginDrag(ArchitectDragType.Arc, "Arc " + WallName(wall), pixel, ray, _hover.Point.Y);
+    }
+
+    // The wall the pick under the mouse lies on, through an opening too, and where along it, snapped.
+    private bool TryGetWallUnderMouse(out int wallId, out float along)
+    {
+        wallId = -1;
+        along = 0;
+        if (_hover.Type == PlanPartType.Wall)
+        {
+            wallId = _hover.Id;
+        }
+        else if (_hover.Type == PlanPartType.Opening)
+        {
+            PlanOpening? opening = Storey.FindOpening(_hover.Id);
+            if (opening is null)
+            {
+                return false;
+            }
+
+            wallId = opening.Wall;
+        }
+        else
+        {
+            return false;
+        }
+
+        along = _snap.Apply(_hover.Along);
+        return Storey.FindWall(wallId) is not null;
+    }
+
+    // The Room tool takes the first corner of its rectangle where it is pressed, and draws the room when let go.
+    private void PressRoom(Vector2 pixel, Ray ray)
+    {
+        Vector3 floor;
+        if (!PlanPicker.TryGetFloorPoint(in ray, Storey.Level, out floor))
+        {
+            return;
+        }
+
+        _roomStart = Snap(new Vector2(floor.X, floor.Z));
+        _roomEnd = _roomStart;
+        Select(PlanPartType.None, -1);
+        BeginDrag(ArchitectDragType.Rectangle, "Draw room", pixel, ray, Storey.Level);
+    }
+
+    private void ReleaseRoom()
+    {
+        _drag = ArchitectDragType.None;
+        string name = PlanEdits.NextRoomName(Storey);
+        if (!PlanEdits.AddRoom(Storey, _roomStart, _roomEnd, name))
+        {
+            History.CancelGroup();
+            Reported?.Invoke("Room: drag from one corner to the other.");
+            Changed?.Invoke();
+            return;
+        }
+
+        Write();
+        History.EndGroup();
+        for (int i = 0; i < Storey.Rooms.Count; i++)
+        {
+            if (Storey.Rooms[i].Name == name)
+            {
+                Select(PlanPartType.Room, i);
+            }
+        }
+
+        Reported?.Invoke("Drew " + name + ".");
+        Changed?.Invoke();
+    }
+
+    // The Pillar tool takes a pillar under the mouse to move it, else stands a new one there and moves it while the button is held.
+    private void PressPillar(Vector2 pixel, Ray ray)
+    {
+        _hover = PlanPicker.Pick(_plan, Storey, in ray);
+        if (_hover.Type == PlanPartType.Pillar)
+        {
+            PlanPillar existing = Storey.FindPillar(_hover.Id)!;
+            Select(PlanPartType.Pillar, existing.Id);
+            BeginPillarDrag(existing, pixel, ray);
+            return;
+        }
+
+        Vector3 floor;
+        if (!PlanPicker.TryGetFloorPoint(in ray, Storey.Level, out floor))
+        {
+            return;
+        }
+
+        Vector2 at = Snap(new Vector2(floor.X, floor.Z));
+        History.BeginGroup("Add pillar");
+        int id = PlanEdits.AddPillar(Storey, at, PillarSize, PillarRound);
+        Write();
+        History.EndGroup();
+        PlanPillar added = Storey.FindPillar(id)!;
+        Select(PlanPartType.Pillar, id);
+        BeginPillarDrag(added, pixel, ray);
+        Reported?.Invoke("Stood " + PillarName(added) + "; drag to move it.");
+    }
+
+    // A pillar dragged keeps where it was taken under the mouse, across the storey's floor.
+    private void BeginPillarDrag(PlanPillar pillar, Vector2 pixel, Ray ray)
+    {
+        Vector3 floor;
+        PlanPicker.TryGetFloorPoint(in ray, Storey.Level, out floor);
+        _grab = new Vector2(pillar.X - floor.X, pillar.Z - floor.Z);
+        BeginDrag(ArchitectDragType.Pillar, "Move " + PillarName(pillar), pixel, ray, Storey.Level);
     }
 
     private void PressOpening(Ray ray)
@@ -1060,18 +1511,53 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
                 wall = storey.FindWall(opening.Wall);
             }
 
-            Vector2 lineStart;
-            Vector2 lineEnd;
-            if (opening is null || wall is null || !PlanGeometry.TryGetLine(storey, wall, out lineStart, out lineEnd))
+            if (opening is null || wall is null || !PlanGeometry.TryGetPath(storey, wall, _path))
             {
                 return;
             }
 
             float distance;
             Vector2 point = new Vector2(floor.X, floor.Z);
-            float along = PlanEdits.Project(lineStart, lineEnd, point, out distance);
+            float along = PlanGeometry.Project(_path, point, out distance);
             opening.Along = _snap.Apply(along);
             PlanEdits.KeepOpenings(storey, Clearance);
+        }
+        else if (_drag == ArchitectDragType.Arc && onFloor)
+        {
+            PlanWall? wall = storey.FindWall(SelectedId);
+            Vector2 first;
+            Vector2 last;
+            if (wall is null || !PlanGeometry.TryGetLine(storey, wall, out first, out last) || Vector2.DistanceSquared(first, last) < 1e-8f)
+            {
+                return;
+            }
+
+            // The arc's middle follows the mouse across the chord, from where it was before the drag.
+            Vector2 chord = Vector2.Normalize(last - first);
+            Vector2 left = PlanGeometry.Left(chord);
+            Vector3 moved = floor - _dragFrom;
+            Vector2 across = new Vector2(moved.X, moved.Z);
+            float bulge = _snap.Apply(wall.Bulge + Vector2.Dot(across, left));
+            PlanEdits.SetBulge(storey, wall.Id, bulge, Clearance);
+        }
+        else if (_drag == ArchitectDragType.Rectangle && onFloor)
+        {
+            _roomEnd = Snap(new Vector2(floor.X, floor.Z));
+            Changed?.Invoke();
+            return;
+        }
+        else if (_drag == ArchitectDragType.Pillar && onFloor)
+        {
+            PlanPillar? pillar = storey.FindPillar(SelectedId);
+            if (pillar is null)
+            {
+                return;
+            }
+
+            Vector2 point = new Vector2(floor.X, floor.Z) + _grab;
+            Vector2 at = Snap(point);
+            pillar.X = at.X;
+            pillar.Z = at.Y;
         }
 
         _dragMoved = true;
@@ -1130,6 +1616,8 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
                 return SelectedCorner is not null;
             case PlanPartType.Opening:
                 return SelectedOpening is not null;
+            case PlanPartType.Pillar:
+                return SelectedPillar is not null;
             case PlanPartType.Room:
                 return SelectedRoom is not null;
             default:
@@ -1181,11 +1669,15 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
     private Vector3 GetHandlePoint(PlanWall wall)
     {
         PlanStorey storey = Storey;
-        Vector2 start;
-        Vector2 end;
-        PlanGeometry.TryGetLine(storey, wall, out start, out end);
-        Vector2 middle = (start + end) / 2;
         float top = storey.Level + BuildingPlan.GetHeight(storey, wall);
+        if (!PlanGeometry.TryGetPath(storey, wall, _path))
+        {
+            return ToWorld(new Vector3(0, top, 0));
+        }
+
+        float length = PlanGeometry.GetLength(_path);
+        Vector2 way;
+        Vector2 middle = PlanGeometry.GetAlong(_path, length / 2, out way);
         return ToWorld(new Vector3(middle.X, top, middle.Y));
     }
 
@@ -1194,16 +1686,15 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
         point = Vector3.Zero;
         PlanStorey storey = Storey;
         PlanWall? wall = storey.FindWall(opening.Wall);
-        Vector2 start;
-        Vector2 end;
-        if (wall is null || !PlanGeometry.TryGetLine(storey, wall, out start, out end) || Vector2.DistanceSquared(start, end) < 1e-8f)
+        if (wall is null || !PlanGeometry.TryGetPath(storey, wall, _path) || PlanGeometry.GetLength(_path) < 1e-4f)
         {
             return false;
         }
 
-        OpeningShape shape = WallMaker.Resolve(opening, opening.Width, opening.Height, opening.Corners, BuildingPlan.GetHeight(storey, wall));
-        Vector2 way = Vector2.Normalize(end - start);
-        Vector2 middle = start + (way * shape.Along);
+        float wallHeight = BuildingPlan.GetHeight(storey, wall);
+        OpeningShape shape = WallMaker.Resolve(opening, opening.Width, opening.Height, opening.Corners, wallHeight);
+        Vector2 way;
+        Vector2 middle = PlanGeometry.GetAlong(_path, shape.Along, out way);
         point = ToWorld(new Vector3(middle.X, storey.Level + shape.Top, middle.Y));
         return true;
     }

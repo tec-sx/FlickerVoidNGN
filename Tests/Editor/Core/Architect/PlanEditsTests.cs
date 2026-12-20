@@ -92,4 +92,33 @@ public sealed class PlanEditsTests
 
         PlanEdits.IsSound(storey).Should().BeFalse();
     }
+
+    [Fact]
+    public void ARoomsAreaIsItsFloorsInSquareMetres()
+    {
+        PlanStorey storey = PlanEditsTestsBuilder.Rectangle();
+        PlanEdits.SyncRooms(storey);
+
+        float area = PlanEdits.GetRoomArea(storey, storey.Rooms[0]);
+
+        area.Should().BeApproximately(24, 0.01f, "the rectangle is six metres by four");
+    }
+
+    [Fact]
+    public void SplittingAnArcKeepsBothHalvesOnItsCircle()
+    {
+        PlanStorey storey = PlanEditsTestsBuilder.Rectangle();
+        PlanWall bottom = storey.FindWall(PlanEditsTestsBuilder.FirstWall)!;
+        PlanEdits.SetBulge(storey, bottom.Id, -1, 0);
+        float length = PlanEdits.GetLength(storey, bottom);
+
+        int corner = PlanEdits.SplitWall(storey, bottom.Id, length / 2);
+
+        PlanWall second = storey.FindWall(storey.Walls[storey.Walls.Count - 1].Id)!;
+        Vector2 middle = PlanEditsTestsBuilder.PointOf(storey, corner);
+        middle.X.Should().BeApproximately(3, 0.02f);
+        middle.Y.Should().BeApproximately(-1, 0.02f, "the split stands on the arc's middle");
+        bottom.Bulge.Should().BeLessThan(0);
+        second.Bulge.Should().BeApproximately(bottom.Bulge, 1e-4f, "the halves are alike");
+    }
 }

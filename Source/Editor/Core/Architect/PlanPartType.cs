@@ -1,6 +1,6 @@
 namespace Straylight.Editor.Core.Architect;
 
-/// <summary>What of a building the Architect picks: a wall, a corner, an opening or a room.</summary>
+/// <summary>What of a building the Architect picks: a wall, a corner, an opening, a room or a pillar.</summary>
 public enum PlanPartType
 {
     None,
@@ -8,4 +8,5 @@ public enum PlanPartType
     Corner,
     Opening,
     Room,
+    Pillar,
 }

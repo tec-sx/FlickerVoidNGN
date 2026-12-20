@@ -9,8 +9,9 @@ using Straylight.Extensions.Gameplay.Architect.Plans;
 namespace Straylight.Editor.Core.Architect;
 
 /// <summary>
-/// Picks a storey's walls, openings and rooms with a ray in the building's own space, from the plan alone: each wall is a box along its
-/// centre line, an opening is the hole in its wall the ray meets, and a room is the floor of the space the ray comes down in.
+/// Picks a storey's walls, openings, pillars and rooms with a ray in the building's own space, from the plan alone: each wall is a box
+/// along each piece of its centre line, an opening is the hole in its wall the ray meets, a pillar is its box, and a room is the floor
+/// of the space the ray comes down in.
 /// </summary>
 public static class PlanPicker
 {
@@ -47,7 +48,28 @@ public static class PlanPicker
                 best.Type = PlanPartType.Opening;
                 best.Id = opening;
             }
+        }
 
+        for (int i = 0; i < storey.Pillars.Count; i++)
+        {
+            PlanPillar pillar = storey.Pillars[i];
+            float distance;
+            if (!HitPillar(storey, pillar, in ray, out distance) || distance >= best.Distance)
+            {
+                continue;
+            }
+
+            best.Type = PlanPartType.Pillar;
+            best.Id = pillar.Id;
+            best.Distance = distance;
+            best.Along = 0;
+            Vector3 travelled = ray.Direction * distance;
+            best.Point = ray.Origin + travelled;
+            best.Height = best.Point.Y - storey.Level;
+        }
+
+        if (best.Type != PlanPartType.None)
+        {
             return best;
         }
 
@@ -156,20 +178,51 @@ public static class PlanPicker
         return true;
     }
 
-    /// <summary>Where the ray meets the wall's box: how far, how far along the wall and how high above the storey's floor.</summary>
+    /// <summary>Where the ray meets the wall's boxes, one along each piece of its centre line: how far, how far along the wall and how high above the storey's floor.</summary>
     public static bool HitWall(BuildingPlan plan, PlanStorey storey, PlanWall wall, in Ray ray, out float distance, out float along, out float height)
     {
-        distance = 0;
+        distance = float.MaxValue;
         along = 0;
         height = 0;
-        Vector2 start;
-        Vector2 end;
-        if (!PlanGeometry.TryGetLine(storey, wall, out start, out end))
+        List<Vector2> path = new List<Vector2>();
+        if (!PlanGeometry.TryGetPath(storey, wall, path))
         {
             return false;
         }
 
-        float length = Vector2.Distance(start, end);
+        float half = plan.GetThickness(wall) / 2;
+        float top = BuildingPlan.GetHeight(storey, wall);
+        bool hit = false;
+        float walked = 0;
+        for (int i = 1; i < path.Count; i++)
+        {
+            Vector2 start = path[i - 1];
+            Vector2 end = path[i];
+            float length = Vector2.Distance(start, end);
+            float pieceDistance;
+            float pieceAlong;
+            float pieceHeight;
+            if (HitBox(storey, start, end, length, half, top, in ray, out pieceDistance, out pieceAlong, out pieceHeight) && pieceDistance < distance)
+            {
+                hit = true;
+                distance = pieceDistance;
+                along = walked + pieceAlong;
+                height = pieceHeight;
+            }
+
+            walked += length;
+        }
+
+        return hit;
+    }
+
+    // Where the ray meets the box along the line from start to end, as wide as twice the half and as high as the top.
+    private static bool HitBox(PlanStorey storey, Vector2 start, Vector2 end, float length, float half, float top, in Ray ray, out float distance,
+        out float along, out float height)
+    {
+        distance = 0;
+        along = 0;
+        height = 0;
         if (length < 1e-4f)
         {
             return false;
@@ -180,8 +233,6 @@ public static class PlanPicker
         Vector3 across = new Vector3(-way2.Y, 0, way2.X);
         Vector3 origin = new Vector3(start.X, storey.Level, start.Y);
         Vector3 fromOrigin = ray.Origin - origin;
-        float half = plan.GetThickness(wall) / 2;
-        float top = BuildingPlan.GetHeight(storey, wall);
         float near = 0;
         float far = float.MaxValue;
         float originAlong = Vector3.Dot(fromOrigin, way);
@@ -206,6 +257,33 @@ public static class PlanPicker
         distance = near;
         along = originAlong + (directionAlong * near);
         height = fromOrigin.Y + (ray.Direction.Y * near);
+        return true;
+    }
+
+    /// <summary>Where the ray meets the pillar's box, standing from the storey's floor to its height; false when it misses.</summary>
+    public static bool HitPillar(PlanStorey storey, PlanPillar pillar, in Ray ray, out float distance)
+    {
+        distance = 0;
+        float half = pillar.Size / 2;
+        Vector3 fromCentre = ray.Origin - new Vector3(pillar.X, storey.Level, pillar.Z);
+        float near = 0;
+        float far = float.MaxValue;
+        if (!ClipSlab(fromCentre.X, ray.Direction.X, -half, half, ref near, ref far))
+        {
+            return false;
+        }
+
+        if (!ClipSlab(fromCentre.Y, ray.Direction.Y, 0, storey.Height, ref near, ref far))
+        {
+            return false;
+        }
+
+        if (!ClipSlab(fromCentre.Z, ray.Direction.Z, -half, half, ref near, ref far))
+        {
+            return false;
+        }
+
+        distance = near;
         return true;
     }
 

@@ -120,9 +120,13 @@ public sealed partial class ToolRailViewModel : ObservableObject
         changing.Add(CreateArchitectItem(architect, "Select", Core.Architect.ArchitectTools.Select, nameof(LucideIcons.Select), Core.Architect.ArchitectToolType.Select));
         changing.Add(CreateArchitectItem(architect, "Push wall", Core.Architect.ArchitectTools.PushWall, nameof(LucideIcons.PushWall), Core.Architect.ArchitectToolType.PushWall));
         changing.Add(CreateArchitectItem(architect, "Move corner", Core.Architect.ArchitectTools.MoveCorner, nameof(LucideIcons.MoveCorner), Core.Architect.ArchitectToolType.MoveCorner));
+        changing.Add(CreateArchitectItem(architect, "Split wall", Core.Architect.ArchitectTools.SplitWall, nameof(LucideIcons.SplitWall), Core.Architect.ArchitectToolType.SplitWall));
+        changing.Add(CreateArchitectItem(architect, "Arc", Core.Architect.ArchitectTools.Arc, nameof(LucideIcons.Arc), Core.Architect.ArchitectToolType.Arc));
         groups.Add(new ToolGroup(changing, false));
         List<ToolItem> adding = new List<ToolItem>();
         adding.Add(CreateArchitectItem(architect, "Wall", Core.Architect.ArchitectTools.Wall, nameof(LucideIcons.Wall), Core.Architect.ArchitectToolType.Wall));
+        adding.Add(CreateArchitectItem(architect, "Room", Core.Architect.ArchitectTools.Room, nameof(LucideIcons.Room), Core.Architect.ArchitectToolType.Room));
+        adding.Add(CreateArchitectItem(architect, "Pillar", Core.Architect.ArchitectTools.Pillar, nameof(LucideIcons.Pillar), Core.Architect.ArchitectToolType.Pillar));
         adding.Add(CreateArchitectItem(architect, "Opening", Core.Architect.ArchitectTools.Opening, nameof(LucideIcons.Window), Core.Architect.ArchitectToolType.Opening));
         adding.Add(CreateArchitectItem(architect, "Door or window", Core.Architect.ArchitectTools.Fitting, nameof(LucideIcons.Door), Core.Architect.ArchitectToolType.Fitting));
         groups.Add(new ToolGroup(adding, true));

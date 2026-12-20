@@ -32,7 +32,7 @@ public static class PlanEdits
     // How many halvings find how far a push or a move may go.
     private const int SoundSteps = 20;
 
-    /// <summary>An id no corner, wall or opening of the storey has.</summary>
+    /// <summary>An id no corner, wall, opening or pillar of the storey has.</summary>
     public static int NextId(PlanStorey storey)
     {
         int highest = 0;
@@ -49,6 +49,11 @@ public static class PlanEdits
         for (int i = 0; i < storey.Openings.Count; i++)
         {
             highest = Math.Max(highest, storey.Openings[i].Id);
+        }
+
+        for (int i = 0; i < storey.Pillars.Count; i++)
+        {
+            highest = Math.Max(highest, storey.Pillars[i].Id);
         }
 
         return highest + 1;
@@ -123,18 +128,17 @@ public static class PlanEdits
         along = 0;
         PlanWall? best = null;
         float nearest = radius;
+        List<Vector2> path = new List<Vector2>();
         for (int i = 0; i < storey.Walls.Count; i++)
         {
             PlanWall wall = storey.Walls[i];
-            Vector2 start;
-            Vector2 end;
-            if (!PlanGeometry.TryGetLine(storey, wall, out start, out end))
+            if (!PlanGeometry.TryGetPath(storey, wall, path))
             {
                 continue;
             }
 
             float distance;
-            float at = Project(start, end, point, out distance);
+            float at = PlanGeometry.Project(path, point, out distance);
             if (distance <= nearest)
             {
                 nearest = distance;
@@ -165,7 +169,20 @@ public static class PlanEdits
         return along;
     }
 
+    /// <summary>The length of the wall's centre line: along an arc for one bent.</summary>
     public static float GetLength(PlanStorey storey, PlanWall wall)
+    {
+        List<Vector2> path = new List<Vector2>();
+        if (!PlanGeometry.TryGetPath(storey, wall, path))
+        {
+            return 0;
+        }
+
+        return PlanGeometry.GetLength(path);
+    }
+
+    /// <summary>The straight length between the wall's corners: an arc's chord.</summary>
+    public static float GetChord(PlanStorey storey, PlanWall wall)
     {
         Vector2 start;
         Vector2 end;
@@ -175,6 +192,29 @@ public static class PlanEdits
         }
 
         return Vector2.Distance(start, end);
+    }
+
+    /// <summary>
+    /// Bends the wall so its middle stands <paramref name="bulge"/> to its left, held to half its chord (a half circle); 0 straightens
+    /// it. Its openings are kept on it.
+    /// </summary>
+    public static void SetBulge(PlanStorey storey, int wallId, float bulge, float clearance)
+    {
+        PlanWall? wall = storey.FindWall(wallId);
+        if (wall is null)
+        {
+            return;
+        }
+
+        float half = GetChord(storey, wall) / 2;
+        wall.Bulge = Math.Clamp(bulge, -half, half);
+        if (MathF.Abs(wall.Bulge) < Tiny)
+        {
+            wall.Bulge = 0;
+        }
+
+        KeepOpenings(storey, clearance);
+        SyncRooms(storey);
     }
 
     /// <summary>The way out of the wall's right side (outside, for an outside wall walked round counter-clockwise).</summary>
@@ -522,33 +562,48 @@ public static class PlanEdits
     }
 
     /// <summary>
-    /// Splits the wall at the distance along it with a new corner: two walls of its kind, and each opening on the half it stands on.
-    /// The new corner's id; -1 when the point is at an end.
+    /// Splits the wall at the distance along it with a new corner: two walls of its kind, an arc's halves bent on the same circle, and
+    /// each opening on the half it stands on. The new corner's id; -1 when the point is at an end.
     /// </summary>
     public static int SplitWall(PlanStorey storey, int wallId, float along)
     {
         PlanWall? wall = storey.FindWall(wallId);
-        Vector2 start;
-        Vector2 end;
-        if (wall is null || !PlanGeometry.TryGetLine(storey, wall, out start, out end))
+        List<Vector2> path = new List<Vector2>();
+        if (wall is null || !PlanGeometry.TryGetPath(storey, wall, path))
         {
             return -1;
         }
 
-        float length = Vector2.Distance(start, end);
+        float length = PlanGeometry.GetLength(path);
         if (along <= Join || along >= length - Join)
         {
             return -1;
         }
 
-        Vector2 way = (end - start) / length;
-        Vector2 point = start + (way * along);
+        Vector2 way;
+        Vector2 point = PlanGeometry.GetAlong(path, along, out way);
+        Vector2 start = path[0];
+        Vector2 end = path[path.Count - 1];
         PlanCorner corner = new PlanCorner(NextId(storey), point.X, point.Y);
         storey.Corners.Add(corner);
         PlanWall second = new PlanWall(NextId(storey), corner.Id, wall.To, wall.Outside);
         second.Thickness = wall.Thickness;
         second.Height = wall.Height;
+        second.Segments = wall.Segments;
         wall.To = corner.Id;
+        float bulge = wall.Bulge;
+        if (wall.IsArc)
+        {
+            float halfChord = Vector2.Distance(start, end) / 2;
+            float reach = MathF.Abs(bulge);
+            float radius = ((halfChord * halfChord) + (reach * reach)) / (2 * reach);
+            float sign = MathF.Sign(bulge);
+            float firstChord = Vector2.Distance(start, point);
+            float secondChord = Vector2.Distance(point, end);
+            wall.Bulge = GetSagitta(radius, firstChord) * sign;
+            second.Bulge = GetSagitta(radius, secondChord) * sign;
+        }
+
         storey.Walls.Add(second);
         for (int i = 0; i < storey.Openings.Count; i++)
         {
@@ -563,9 +618,93 @@ public static class PlanEdits
         return corner.Id;
     }
 
+    // How far the middle of a chord of a circle stands off it.
+    private static float GetSagitta(float radius, float chord)
+    {
+        float half = chord / 2;
+        float inside = Math.Max((radius * radius) - (half * half), 0);
+        return radius - MathF.Sqrt(inside);
+    }
+
+    /// <summary>
+    /// Draws a rectangular room between two opposite corners: four inside walls that join the walls they meet, and a room of the name
+    /// in it in place of the rooms it closes in. False when it is narrower than two joins either way.
+    /// </summary>
+    public static bool AddRoom(PlanStorey storey, Vector2 first, Vector2 second, string name)
+    {
+        Vector2 low = Vector2.Min(first, second);
+        Vector2 high = Vector2.Max(first, second);
+        if (high.X - low.X < 2 * Join || high.Y - low.Y < 2 * Join)
+        {
+            return false;
+        }
+
+        Vector2[] corners = new Vector2[4];
+        corners[0] = low;
+        corners[1] = new Vector2(high.X, low.Y);
+        corners[2] = high;
+        corners[3] = new Vector2(low.X, high.Y);
+        for (int i = 0; i < corners.Length; i++)
+        {
+            Vector2 next = corners[(i + 1) % corners.Length];
+            AddWall(storey, corners[i], next, false);
+        }
+
+        for (int i = storey.Rooms.Count - 1; i >= 0; i--)
+        {
+            Vector2 at = new Vector2(storey.Rooms[i].X, storey.Rooms[i].Z);
+            if (PlanGeometry.Contains(corners, at))
+            {
+                storey.Rooms.RemoveAt(i);
+            }
+        }
+
+        Vector2 middle = (low + high) / 2;
+        storey.Rooms.Add(new PlanRoom(name, middle.X, middle.Y));
+        SyncRooms(storey);
+        return true;
+    }
+
+    /// <summary>The name of the next room: Room 1, Room 2, the first no room of the storey has.</summary>
+    public static string NextRoomName(PlanStorey storey)
+    {
+        List<PlanRoom> none = new List<PlanRoom>();
+        return NextRoomName(storey, none);
+    }
+
+    /// <summary>Stands a pillar at the point; its id.</summary>
+    public static int AddPillar(PlanStorey storey, Vector2 point, float size, bool round)
+    {
+        PlanPillar pillar = new PlanPillar(NextId(storey), point.X, point.Y);
+        pillar.Size = Math.Max(size, PlanPillar.MinimumSize);
+        pillar.Round = round;
+        storey.Pillars.Add(pillar);
+        return pillar.Id;
+    }
+
+    /// <summary>The pillar whose foot holds the point, or the nearest within <paramref name="radius"/> of it; null for none.</summary>
+    public static PlanPillar? FindPillar(PlanStorey storey, Vector2 point, float radius)
+    {
+        PlanPillar? best = null;
+        float nearest = float.MaxValue;
+        for (int i = 0; i < storey.Pillars.Count; i++)
+        {
+            PlanPillar pillar = storey.Pillars[i];
+            Vector2 at = new Vector2(pillar.X, pillar.Z);
+            float distance = Vector2.Distance(at, point) - (pillar.Size / 2);
+            if (distance <= radius && distance < nearest)
+            {
+                nearest = distance;
+                best = pillar;
+            }
+        }
+
+        return best;
+    }
+
     /// <summary>
     /// Draws a wall from one point to another: each end joins a corner or a wall near it (a wall is split there), and the new wall is
-    /// split where it crosses other walls, so rooms close. The ids of the walls drawn, start first.
+    /// split where it crosses other straight walls, so rooms close. The ids of the walls drawn, start first.
     /// </summary>
     public static List<int> AddWall(PlanStorey storey, Vector2 from, Vector2 to, bool outside)
     {
@@ -590,7 +729,7 @@ public static class PlanEdits
         for (int i = 0; i < others.Length; i++)
         {
             PlanWall other = others[i];
-            if (other.From == start || other.To == start || other.From == end || other.To == end)
+            if (other.IsArc || other.From == start || other.To == start || other.From == end || other.To == end)
             {
                 continue;
             }
@@ -657,8 +796,8 @@ public static class PlanEdits
     }
 
     /// <summary>
-    /// Takes the corner out: where two walls meet there they become one wall from end to end, keeping the first's openings; otherwise
-    /// every wall meeting it goes.
+    /// Takes the corner out: where two walls meet there they become one straight wall from end to end, keeping the first's openings;
+    /// otherwise every wall meeting it goes.
     /// </summary>
     public static void RemoveCorner(PlanStorey storey, int cornerId, List<PlanOpening> freed, float clearance)
     {
@@ -682,6 +821,7 @@ public static class PlanEdits
                 first.To = far;
             }
 
+            first.Bulge = 0;
             storey.Walls.Remove(second);
             RemoveOpeningsOf(storey, second.Id, freed);
             if (first.From == first.To)
@@ -880,7 +1020,8 @@ public static class PlanEdits
                 continue;
             }
 
-            float area = PlanGeometry.SignedArea(faces[f]);
+            // The signed area is twice the area.
+            float area = PlanGeometry.SignedArea(faces[f]) / 2;
             if (best == 0 || area < best)
             {
                 best = area;

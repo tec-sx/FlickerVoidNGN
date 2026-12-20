@@ -29,6 +29,8 @@ public sealed class BuildingTable
     private const ulong LeafGlassPart = 6;
     private const ulong FramePart = 7;
     private const ulong PanePart = 8;
+    private const ulong PillarPart = 9;
+    private const ulong CornerPillarPart = 10;
 
     /// <summary>The glass a window's pane and a leaf's window are drawn with.</summary>
     public const string GlassMaterial = "Engine/Rendering/Materials/Window.slmat";
@@ -47,6 +49,7 @@ public sealed class BuildingTable
     private readonly DoorMaker _doors = new DoorMaker();
     private readonly DoorLeaf[] _leaves = new DoorLeaf[2];
     private readonly RoomFinder _rooms = new RoomFinder();
+    private readonly PillarMaker _pillars = new PillarMaker();
     private readonly List<OpeningShape> _cut = new List<OpeningShape>();
     private readonly List<Entity> _kept = new List<Entity>();
     private readonly List<Entity> _dead = new List<Entity>();
@@ -402,6 +405,7 @@ public sealed class BuildingTable
             }
 
             fitting += storey.Openings.Count;
+            PlacePillars(building, record, storey, s);
             for (int r = 0; r < storey.Rooms.Count; r++)
             {
                 PlaceRoom(building, record, storey, storey.Rooms[r], s, r, problems);
@@ -673,6 +677,45 @@ public sealed class BuildingTable
         description.Material = record.Plan.Material;
         solids.Add(part, in description);
         _kept.Add(part);
+    }
+
+    // The storey's pillars, and a square one at each outside corner when it has corner pillars.
+    private void PlacePillars(Entity building, Building record, PlanStorey storey, int storeyIndex)
+    {
+        ulong storeyNumber = (ulong)storeyIndex;
+        for (int i = 0; i < storey.Pillars.Count; i++)
+        {
+            PlanPillar pillar = storey.Pillars[i];
+            Vector2 at = new Vector2(pillar.X, pillar.Z);
+            Solid? made = _pillars.Make(storey, at, pillar.Size, pillar.Round);
+            if (made is not null)
+            {
+                string number = pillar.Id.ToString(CultureInfo.InvariantCulture);
+                PlaceSolid(building, record, PartId(PillarPart, storeyNumber, (ulong)pillar.Id), PartName("pillar", storeyIndex, number), made);
+            }
+        }
+
+        if (!storey.CornerPillars)
+        {
+            return;
+        }
+
+        for (int i = 0; i < storey.Corners.Count; i++)
+        {
+            PlanCorner corner = storey.Corners[i];
+            if (!PillarMaker.IsOutsideCorner(storey, corner))
+            {
+                continue;
+            }
+
+            Vector2 at = PlanGeometry.PointOf(corner);
+            Solid? made = _pillars.Make(storey, at, storey.CornerPillarSize, false);
+            if (made is not null)
+            {
+                string number = corner.Id.ToString(CultureInfo.InvariantCulture);
+                PlaceSolid(building, record, PartId(CornerPillarPart, storeyNumber, (ulong)corner.Id), PartName("corner", storeyIndex, number), made);
+            }
+        }
     }
 
     // A room is an indoor volume over the smallest loop of walls around its point, as high as the storey.

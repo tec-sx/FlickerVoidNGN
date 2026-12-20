@@ -336,4 +336,97 @@ public sealed class ArchitectExtensionTests
         position.Y.Should().BeApproximately(0.9f, 0.001f);
         builder.CountWarnings().Should().Be(0, builder.LogText());
     }
+
+    private const string StraightFront = "{ \"id\": 5, \"from\": 1, \"to\": 2, \"outside\": true }";
+
+    private const string ArcedFront = "{ \"id\": 5, \"from\": 1, \"to\": 2, \"outside\": true, \"bulge\": -1, \"segments\": 12 }";
+
+    [Fact]
+    public void AnArcedWallBendsOutToItsBulgeAndTheFloorFollowsIt()
+    {
+        using ArchitectExtensionTestsBuilder builder = new ArchitectExtensionTestsBuilder();
+        string room = ArchitectExtensionTestsBuilder.Room(string.Empty);
+        string plan = room.Replace(StraightFront, ArcedFront);
+        builder.WithBuilding(plan, string.Empty).Build();
+        builder.Run();
+
+        Bounds wall = builder.Game.Solids.Get(builder.FindPart("wall.5")).GetBounds();
+        Bounds floor = builder.Game.Solids.Get(builder.FindPart("floor")).GetBounds();
+        float middle = builder.CastAlongZ(3, 1, -3, 20);
+        float end = builder.CastAlongZ(0.5f, 1, -3, 20);
+
+        wall.Min.Z.Should().BeApproximately(-1.15f, 0.03f, "the arc's middle stands a metre out, and its outer side half the wall more");
+        floor.Min.Z.Should().BeApproximately(-1.15f, 0.03f, "the floor reaches the arc's outer side");
+        middle.Should().BeApproximately(1.85f, 0.03f);
+        end.Should().BeGreaterThan(2.3f, "near its corner the arc is close to the straight line");
+        builder.CountWarnings().Should().Be(0, builder.LogText());
+    }
+
+    [Fact]
+    public void ADoorwayInAnArcedWallLeavesItOpenAlongTheCurve()
+    {
+        using ArchitectExtensionTestsBuilder builder = new ArchitectExtensionTestsBuilder();
+        string room = ArchitectExtensionTestsBuilder.Room(Doorway);
+        string plan = room.Replace(StraightFront, ArcedFront);
+        builder.WithBuilding(plan, string.Empty).Build();
+        builder.Run();
+
+        float through = builder.CastAlongZ(3, 1, -3, 20);
+        float over = builder.CastAlongZ(3, 2.5f, -3, 20);
+
+        through.Should().BeApproximately(6.85f, 0.03f, "the ray passes the doorway and meets the far wall");
+        over.Should().BeApproximately(1.85f, 0.03f, "the arc goes on over the doorway");
+        builder.CountWarnings().Should().Be(0, builder.LogText());
+    }
+
+    [Fact]
+    public void PillarsStandOnTheFloorAndCornerPillarsAtEachOutsideCorner()
+    {
+        using ArchitectExtensionTestsBuilder builder = new ArchitectExtensionTestsBuilder();
+        string room = ArchitectExtensionTestsBuilder.Room(string.Empty);
+        string pillars = "\"pillars\": [ { \"id\": 20, \"x\": 3, \"z\": 2, \"size\": 0.4, \"round\": true } ], \"cornerPillars\": true, \"rooms\": [";
+        string plan = room.Replace("\"rooms\": [", pillars);
+        builder.WithBuilding(plan, string.Empty).Build();
+        builder.Run();
+
+        Entity pillar = builder.FindPart("pillar.20");
+        float toPillar = builder.CastAlongZ(3, 1, 0.5f, 10);
+        Bounds corner = builder.Game.Solids.Get(builder.FindPart("corner.1")).GetBounds();
+
+        pillar.IsNone.Should().BeFalse(builder.LogText());
+        toPillar.Should().BeApproximately(1.3f, 0.02f, "the round pillar stands 0.2 m round its middle");
+        builder.FindPart("corner.2").IsNone.Should().BeFalse();
+        builder.FindPart("corner.3").IsNone.Should().BeFalse();
+        builder.FindPart("corner.4").IsNone.Should().BeFalse();
+        corner.Min.X.Should().BeApproximately(-0.25f, 0.01f);
+        corner.Max.Y.Should().BeApproximately(3, 0.01f, "a pillar stands up to the storey's height");
+        builder.CountWarnings().Should().Be(0, builder.LogText());
+    }
+
+    [Fact]
+    public void AnArcAndPillarsAreWrittenAsTheyWereRead()
+    {
+        using ArchitectExtensionTestsBuilder builder = new ArchitectExtensionTestsBuilder();
+        string room = ArchitectExtensionTestsBuilder.Room(string.Empty);
+        string pillars = "\"pillars\": [ { \"id\": 20, \"x\": 3, \"z\": 2, \"size\": 0.6, \"round\": true } ], \"cornerPillars\": true, \"cornerPillarSize\": 0.7, \"rooms\": [";
+        string arced = room.Replace(StraightFront, ArcedFront);
+        string plan = arced.Replace("\"rooms\": [", pillars);
+        builder.WithBuilding(plan, string.Empty).Build();
+
+        string written = builder.Write(builder.Building, BuildingKind.Key);
+        BuildingPlan read;
+        string problem;
+        using JsonDocument document = JsonDocument.Parse(written);
+        PlanJson.TryRead(document.RootElement, out read, out problem).Should().BeTrue(problem);
+
+        PlanStorey storey = read.Storeys[0];
+        storey.Walls[0].Bulge.Should().BeApproximately(-1, 0.0001f);
+        storey.Walls[0].Segments.Should().Be(12);
+        storey.Walls[1].Segments.Should().Be(PlanWall.DefaultSegments);
+        storey.Pillars.Should().HaveCount(1);
+        storey.Pillars[0].Size.Should().BeApproximately(0.6f, 0.0001f);
+        storey.Pillars[0].Round.Should().BeTrue();
+        storey.CornerPillars.Should().BeTrue();
+        storey.CornerPillarSize.Should().BeApproximately(0.7f, 0.0001f);
+    }
 }

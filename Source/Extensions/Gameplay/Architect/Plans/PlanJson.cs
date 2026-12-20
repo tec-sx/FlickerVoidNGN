@@ -7,9 +7,10 @@ namespace Straylight.Extensions.Gameplay.Architect.Plans;
 /// <summary>
 /// Reads and writes a building's plan as its scene row: <c>{ "wall": 0.3, "floor": 0.2, "material": "Materials/Plaster.slmat", "storeys": [ { "level": 0, "height": 3,
 /// "ceiling": false, "corners": [ { "id": 1, "x": 0, "z": 0 } ], "walls": [ { "id": 5, "from": 1, "to": 2, "outside": true,
-/// "thickness": 0.15, "height": 1.2 } ], "openings": [ { "id": 11, "wall": 5, "along": 2.1, "width": 1, "height": 2.1, "anchor":
+/// "thickness": 0.15, "height": 1.2, "bulge": 0.8, "segments": 10 } ], "openings": [ { "id": 11, "wall": 5, "along": 2.1, "width": 1, "height": 2.1, "anchor":
 /// "bottom", "lift": 0, "corners": [1, 1, 0, 0], "fitting": "&lt;id&gt;" } ], "rooms": [ { "name": "Hall", "x": 3, "z": 2.5,
-/// "ambient": 0.2, "outsideMuted": 0.8 } ] } ] }</c>. A corner is a plain number (a round corner of that size) or <c>{ "size":
+/// "ambient": 0.2, "outsideMuted": 0.8 } ], "pillars": [ { "id": 20, "x": 1, "z": 2, "size": 0.4, "round": true } ], "cornerPillars":
+/// true, "cornerPillarSize": 0.5 } ] }</c>. A corner is a plain number (a round corner of that size) or <c>{ "size":
 /// [across, up], "profile": "pointed", "amount": 1 }</c>. What is left out takes its default.
 /// </summary>
 public static class PlanJson
@@ -100,6 +101,9 @@ public static class PlanJson
         storey.Level = ReadNumber(value, "level"u8, storey.Level);
         storey.Height = ReadNumber(value, "height"u8, storey.Height);
         storey.Ceiling = ReadBoolean(value, "ceiling"u8, storey.Ceiling);
+        storey.CornerPillars = ReadBoolean(value, "cornerPillars"u8, storey.CornerPillars);
+        float cornerPillarSize = ReadNumber(value, "cornerPillarSize"u8, storey.CornerPillarSize);
+        storey.CornerPillarSize = Math.Max(cornerPillarSize, PlanPillar.MinimumSize);
         if (storey.Height <= 0)
         {
             problem = "a storey of its building is not higher than zero.";
@@ -123,6 +127,14 @@ public static class PlanJson
             PlanWall wall = new PlanWall(id, from, to, outside);
             wall.Thickness = ReadNumber(item, "thickness"u8, 0);
             wall.Height = ReadNumber(item, "height"u8, 0);
+            wall.Bulge = ReadNumber(item, "bulge"u8, 0);
+            int segments = ReadInteger(item, "segments"u8);
+            if (segments == 0)
+            {
+                segments = PlanWall.DefaultSegments;
+            }
+
+            wall.Segments = Math.Clamp(segments, PlanWall.MinimumSegments, PlanWall.MaximumSegments);
             if (storey.FindCorner(from) is null || storey.FindCorner(to) is null || from == to)
             {
                 problem = "its building's wall " + id + " does not run between two of its corners.";
@@ -152,6 +164,18 @@ public static class PlanJson
             room.Ambient = ReadNumber(item, "ambient"u8, room.Ambient);
             room.OutsideMuted = ReadNumber(item, "outsideMuted"u8, room.OutsideMuted);
             storey.Rooms.Add(room);
+        }
+
+        foreach (JsonElement item in ReadList(value, "pillars"u8))
+        {
+            int id = ReadInteger(item, "id"u8);
+            float x = ReadNumber(item, "x"u8, 0);
+            float z = ReadNumber(item, "z"u8, 0);
+            PlanPillar pillar = new PlanPillar(id, x, z);
+            float size = ReadNumber(item, "size"u8, pillar.Size);
+            pillar.Size = Math.Max(size, PlanPillar.MinimumSize);
+            pillar.Round = ReadBoolean(item, "round"u8, false);
+            storey.Pillars.Add(pillar);
         }
 
         return true;
@@ -450,6 +474,16 @@ public static class PlanJson
             writer.WriteBoolean("ceiling", true);
         }
 
+        if (storey.CornerPillars)
+        {
+            writer.WriteBoolean("cornerPillars", true);
+        }
+
+        if (storey.CornerPillarSize != PlanStorey.DefaultCornerPillarSize)
+        {
+            writer.WriteNumber("cornerPillarSize", storey.CornerPillarSize);
+        }
+
         writer.WriteStartArray("corners");
         for (int i = 0; i < storey.Corners.Count; i++)
         {
@@ -485,6 +519,16 @@ public static class PlanJson
                 writer.WriteNumber("height", wall.Height);
             }
 
+            if (wall.IsArc)
+            {
+                writer.WriteNumber("bulge", wall.Bulge);
+            }
+
+            if (wall.Segments != PlanWall.DefaultSegments)
+            {
+                writer.WriteNumber("segments", wall.Segments);
+            }
+
             writer.WriteEndObject();
         }
 
@@ -518,6 +562,32 @@ public static class PlanJson
         }
 
         writer.WriteEndArray();
+        if (storey.Pillars.Count > 0)
+        {
+            writer.WriteStartArray("pillars");
+            for (int i = 0; i < storey.Pillars.Count; i++)
+            {
+                PlanPillar pillar = storey.Pillars[i];
+                writer.WriteStartObject();
+                writer.WriteNumber("id", pillar.Id);
+                writer.WriteNumber("x", pillar.X);
+                writer.WriteNumber("z", pillar.Z);
+                if (pillar.Size != PlanPillar.DefaultSize)
+                {
+                    writer.WriteNumber("size", pillar.Size);
+                }
+
+                if (pillar.Round)
+                {
+                    writer.WriteBoolean("round", true);
+                }
+
+                writer.WriteEndObject();
+            }
+
+            writer.WriteEndArray();
+        }
+
         writer.WriteEndObject();
     }
 

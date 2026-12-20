@@ -179,4 +179,95 @@ public sealed class ArchitectModeTests : System.IDisposable
         deleted.Should().BeTrue();
         mode.Storey.FindWall(7).Should().BeNull();
     }
+
+    [Fact]
+    public void TheSplitWallToolPutsACornerWhereItClicks()
+    {
+        ArchitectMode mode = _builder.Enter();
+        mode.Tool = ArchitectToolType.SplitWall;
+        Vector2 pixel = _builder.See(new Vector3(2, 1.5f, -0.15f));
+
+        mode.PointerPressed(pixel, Width, Height);
+        mode.PointerReleased();
+
+        mode.Storey.Corners.Should().HaveCount(5);
+        mode.Storey.Walls.Should().HaveCount(5);
+        PlanWall first = mode.Storey.FindWall(5)!;
+        PlanCorner split = mode.Storey.FindCorner(first.To)!;
+        split.X.Should().BeApproximately(2, 0.01f);
+        split.Z.Should().BeApproximately(0, 0.01f);
+    }
+
+    [Fact]
+    public void TheArcToolBendsAWallByDraggingItsMiddleAndUndoStraightensIt()
+    {
+        ArchitectMode mode = _builder.Enter();
+        mode.Tool = ArchitectToolType.Arc;
+        Vector2 from = _builder.See(new Vector3(3, 1.5f, -0.15f));
+        Vector2 to = _builder.See(new Vector3(3, 1.5f, -1.15f));
+
+        mode.PointerPressed(from, Width, Height);
+        mode.PointerMoved(to, Width, Height);
+        mode.PointerReleased();
+        float bent = mode.Storey.FindWall(5)!.Bulge;
+        mode.History.Undo();
+
+        bent.Should().BeApproximately(-1, 0.01f, "dragged a metre out of the wall's right, the outside");
+        mode.Storey.FindWall(5)!.Bulge.Should().Be(0);
+        mode.Storey.Corners.Should().HaveCount(4, "an arc moves no corner");
+    }
+
+    [Fact]
+    public void TheRoomToolDrawsARoomOfFourWallsByDraggingACorner()
+    {
+        ArchitectMode mode = _builder.Enter();
+        mode.Tool = ArchitectToolType.Room;
+        Vector2 from = _builder.See(new Vector3(1, 0, 1));
+        Vector2 to = _builder.See(new Vector3(3, 0, 3));
+
+        mode.PointerPressed(from, Width, Height);
+        mode.PointerMoved(to, Width, Height);
+        mode.PointerReleased();
+
+        mode.Storey.Walls.Should().HaveCount(8);
+        mode.Storey.Rooms.Should().HaveCount(2);
+        PlanRoom? drawn = null;
+        for (int i = 0; i < mode.Storey.Rooms.Count; i++)
+        {
+            if (mode.Storey.Rooms[i].X > 1.5f && mode.Storey.Rooms[i].X < 2.5f && mode.Storey.Rooms[i].Z < 2.5f)
+            {
+                drawn = mode.Storey.Rooms[i];
+            }
+        }
+
+        drawn.Should().NotBeNull();
+        drawn!.Name.Should().Be("Room 1");
+    }
+
+    [Fact]
+    public void ThePillarToolStandsAPillarThatIsMovedAndDeleted()
+    {
+        ArchitectMode mode = _builder.Enter();
+        mode.Tool = ArchitectToolType.Pillar;
+        mode.PillarSize = 0.5f;
+        mode.PillarRound = true;
+        Vector2 at = _builder.See(new Vector3(2, 0, 2));
+        Vector2 moved = _builder.See(new Vector3(3, 0, 2));
+
+        mode.PointerPressed(at, Width, Height);
+        mode.PointerMoved(moved, Width, Height);
+        mode.PointerReleased();
+        PlanPillar pillar = mode.Storey.Pillars[0];
+        PlanPartType picked = mode.SelectedType;
+        float x = pillar.X;
+        bool deleted = mode.DeleteSelected();
+
+        picked.Should().Be(PlanPartType.Pillar);
+        pillar.Size.Should().Be(0.5f);
+        pillar.Round.Should().BeTrue();
+        x.Should().BeApproximately(3, 0.01f, "the new pillar follows the drag");
+        pillar.Z.Should().BeApproximately(2, 0.01f);
+        deleted.Should().BeTrue();
+        mode.Storey.Pillars.Should().BeEmpty();
+    }
 }

@@ -198,6 +198,12 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
                 return "Corner " + mode.SelectedId.ToString(CultureInfo.InvariantCulture);
             }
 
+            PlanPillar? pillar = mode.SelectedPillar;
+            if (pillar is not null)
+            {
+                return ArchitectMode.PillarName(pillar);
+            }
+
             PlanRoom? room = mode.SelectedRoom;
             if (room is not null)
             {
@@ -235,6 +241,12 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
                 return "Corner";
             }
 
+            PlanPillar? pillar = mode.SelectedPillar;
+            if (pillar is not null)
+            {
+                return PillarDetail(pillar);
+            }
+
             if (mode.SelectedRoom is not null)
             {
                 return "Room";
@@ -255,13 +267,12 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
         {
             ArchitectMode? mode = _viewport.Architect;
             PlanWall? wall = GetWall();
-            Vector2Pair line;
-            if (mode is null || wall is null || !TryGetLine(mode, wall, out line))
+            if (mode is null || wall is null)
             {
                 return string.Empty;
             }
 
-            float length = System.Numerics.Vector2.Distance(line.Start, line.End);
+            float length = PlanEdits.GetLength(mode.Storey, wall);
             return Metres(length) + " m";
         }
     }
@@ -810,7 +821,11 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
         AddToolChoice(choices, "Select", ArchitectToolType.Select, Core.Architect.ArchitectTools.Select, Tools);
         AddToolChoice(choices, "Push wall", ArchitectToolType.PushWall, Core.Architect.ArchitectTools.PushWall, Tools);
         AddToolChoice(choices, "Move corner", ArchitectToolType.MoveCorner, Core.Architect.ArchitectTools.MoveCorner, Tools);
+        AddToolChoice(choices, "Split wall", ArchitectToolType.SplitWall, Core.Architect.ArchitectTools.SplitWall, Tools);
+        AddToolChoice(choices, "Arc", ArchitectToolType.Arc, Core.Architect.ArchitectTools.Arc, Tools);
         AddToolChoice(choices, "Wall", ArchitectToolType.Wall, Core.Architect.ArchitectTools.Wall, Tools);
+        AddToolChoice(choices, "Room", ArchitectToolType.Room, Core.Architect.ArchitectTools.Room, Tools);
+        AddToolChoice(choices, "Pillar", ArchitectToolType.Pillar, Core.Architect.ArchitectTools.Pillar, Tools);
         AddToolChoice(choices, "Opening", ArchitectToolType.Opening, Core.Architect.ArchitectTools.Opening, Tools);
         AddToolChoice(choices, "Door or window", ArchitectToolType.Fitting, Core.Architect.ArchitectTools.Fitting, Tools);
         choices.Add(new MenuChoice("Delete", DeleteSelected, Building, null, GetGesture(ViewportBindings.Delete)));
@@ -902,6 +917,12 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
             PlanOpening opening = storey.Openings[i];
             string kind = GetKindName(opening);
             wanted.Add(new ArchitectPart(PlanPartType.Opening, opening.Id, mode.OpeningName(opening), kind, 2));
+        }
+
+        for (int i = 0; i < storey.Pillars.Count; i++)
+        {
+            PlanPillar pillar = storey.Pillars[i];
+            wanted.Add(new ArchitectPart(PlanPartType.Pillar, pillar.Id, ArchitectMode.PillarName(pillar), "Pillar", 1));
         }
 
         bool same = wanted.Count == Parts.Count;

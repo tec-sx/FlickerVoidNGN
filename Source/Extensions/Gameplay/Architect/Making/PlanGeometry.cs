@@ -7,8 +7,8 @@ using Straylight.Framework.Entities;
 namespace Straylight.Extensions.Gameplay.Architect.Making;
 
 /// <summary>
-/// The shapes a storey's plan makes across the floor, without Booleans: each wall's centre line and its two sides, mitred where two
-/// walls meet, and polygons' areas, offsets and insides. Points across the floor are X and Z, written as a Vector2's X and Y.
+/// The shapes a storey's plan makes across the floor, without Booleans: each wall's centre line (straight, or an arc's pieces) and its
+/// two sides, mitred where two walls meet, and polygons' areas, offsets and insides. Points across the floor are X and Z, written as a Vector2's X and Y.
 /// Ported from the old building tool's plan geometry.
 /// </summary>
 public static class PlanGeometry
@@ -64,29 +64,181 @@ public static class PlanGeometry
         return true;
     }
 
-    /// <summary>
-    /// Where an opening stands under its building: the foot of its middle on its wall's centre line, turned so its X runs along the
-    /// wall and its Z to the wall's left, as <see cref="DoorLeaf"/>'s space; false for a wall of no length.
-    /// </summary>
-    public static bool TryGetOpeningPlace(PlanStorey storey, PlanWall wall, in OpeningShape shape, out Transform place)
+    /// <summary>The wall's centre line from its start corner to its end corner: two points, or an arc's points; false for a wall with a missing corner.</summary>
+    public static bool TryGetPath(PlanStorey storey, PlanWall wall, List<Vector2> path)
     {
-        place = Transform.Identity;
+        path.Clear();
         Vector2 start;
         Vector2 end;
-        if (!TryGetLine(storey, wall, out start, out end) || Vector2.DistanceSquared(start, end) < 1e-8f)
+        if (!TryGetLine(storey, wall, out start, out end))
         {
             return false;
         }
 
-        Vector2 way = Vector2.Normalize(end - start);
-        Vector2 middle = start + (way * shape.Along);
+        WritePath(start, end, wall.Bulge, wall.Segments, path);
+        return true;
+    }
+
+    /// <summary>The centre line from <paramref name="start"/> to <paramref name="end"/>, bent so its middle stands <paramref name="bulge"/> to the left, in so many pieces.</summary>
+    public static void WritePath(Vector2 start, Vector2 end, float bulge, int segments, List<Vector2> path)
+    {
+        path.Clear();
+        Vector2 chord = end - start;
+        float length = chord.Length();
+        float reach = MathF.Abs(bulge);
+        if (reach < 1e-4f || length < 1e-4f)
+        {
+            path.Add(start);
+            path.Add(end);
+            return;
+        }
+
+        // The arc through both corners whose middle stands the bulge off the chord's middle.
+        float half = length / 2;
+        float radius = ((half * half) + (bulge * bulge)) / (2 * reach);
+        Vector2 middle = (start + end) / 2;
+        Vector2 left = Left(chord / length);
+        float side = MathF.Sign(bulge);
+        Vector2 centre = middle - (left * (side * (radius - reach)));
+        float startAngle = MathF.Atan2(start.Y - centre.Y, start.X - centre.X);
+        float endAngle = MathF.Atan2(end.Y - centre.Y, end.X - centre.X);
+        Vector2 top = middle + (left * bulge);
+        float topAngle = MathF.Atan2(top.Y - centre.Y, top.X - centre.X);
+        float sweep = Wrap(endAngle - startAngle);
+        float toTop = Wrap(topAngle - startAngle);
+        if (MathF.Sign(sweep) != MathF.Sign(toTop) || MathF.Abs(toTop) > MathF.Abs(sweep))
+        {
+            sweep = sweep - (MathF.Sign(sweep) * MathF.Tau);
+        }
+
+        int count = Math.Max(PlanWall.MinimumSegments, segments);
+        path.Add(start);
+        for (int step = 1; step < count; step++)
+        {
+            float angle = startAngle + (sweep * step / count);
+            Vector2 round = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
+            path.Add(centre + (round * radius));
+        }
+
+        path.Add(end);
+    }
+
+    private static float Wrap(float angle)
+    {
+        while (angle > MathF.PI)
+        {
+            angle = angle - MathF.Tau;
+        }
+
+        while (angle < -MathF.PI)
+        {
+            angle = angle + MathF.Tau;
+        }
+
+        return angle;
+    }
+
+    public static float GetLength(List<Vector2> path)
+    {
+        float length = 0;
+        for (int i = 1; i < path.Count; i++)
+        {
+            length += Vector2.Distance(path[i - 1], path[i]);
+        }
+
+        return length;
+    }
+
+    /// <summary>The point the distance along the path, and the way the path runs there; the distance is held to the path.</summary>
+    public static Vector2 GetAlong(List<Vector2> path, float distance, out Vector2 way)
+    {
+        way = Vector2.UnitX;
+        if (path.Count == 0)
+        {
+            return Vector2.Zero;
+        }
+
+        if (path.Count == 1)
+        {
+            return path[0];
+        }
+
+        float left = Math.Max(distance, 0);
+        for (int i = 1; i < path.Count; i++)
+        {
+            Vector2 piece = path[i] - path[i - 1];
+            float length = piece.Length();
+            if (left <= length || i == path.Count - 1)
+            {
+                if (length > 1e-6f)
+                {
+                    way = piece / length;
+                }
+
+                float held = Math.Min(left, length);
+                return path[i - 1] + (way * held);
+            }
+
+            left -= length;
+        }
+
+        return path[path.Count - 1];
+    }
+
+    /// <summary>The distance along the path of the point on it nearest to <paramref name="point"/>, and how far that is.</summary>
+    public static float Project(List<Vector2> path, Vector2 point, out float distance)
+    {
+        distance = float.MaxValue;
+        float along = 0;
+        float walked = 0;
+        for (int i = 1; i < path.Count; i++)
+        {
+            Vector2 start = path[i - 1];
+            Vector2 piece = path[i] - start;
+            float length = piece.Length();
+            float t = 0;
+            if (length > 1e-6f)
+            {
+                t = Vector2.Dot(point - start, piece) / (length * length);
+                t = Math.Clamp(t, 0, 1);
+            }
+
+            Vector2 nearest = start + (piece * t);
+            float away = Vector2.Distance(nearest, point);
+            if (away < distance)
+            {
+                distance = away;
+                along = walked + (t * length);
+            }
+
+            walked += length;
+        }
+
+        return along;
+    }
+
+    /// <summary>
+    /// Where an opening stands under its building: the foot of its middle on its wall's centre line, turned so its X runs along the
+    /// wall there and its Z to the wall's left, as <see cref="DoorLeaf"/>'s space; false for a wall of no length.
+    /// </summary>
+    public static bool TryGetOpeningPlace(PlanStorey storey, PlanWall wall, in OpeningShape shape, out Transform place)
+    {
+        place = Transform.Identity;
+        List<Vector2> path = new List<Vector2>();
+        if (!TryGetPath(storey, wall, path) || GetLength(path) < 1e-4f)
+        {
+            return false;
+        }
+
+        Vector2 way;
+        Vector2 middle = GetAlong(path, shape.Along, out way);
         float turn = MathF.Atan2(-way.Y, way.X);
         place.Position = new Vector3(middle.X, storey.Level + shape.Bottom, middle.Y);
         place.Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, turn);
         return true;
     }
 
-    /// <summary>The way the wall's centre line leaves the corner, when it starts or ends there.</summary>
+    /// <summary>The way the wall's centre line leaves the corner, when it starts or ends there: along an arc's first or last piece.</summary>
     public static Vector2 GetLeaving(PlanStorey storey, PlanWall wall, int corner)
     {
         Vector2 start;
@@ -94,6 +246,21 @@ public static class PlanGeometry
         if (!TryGetLine(storey, wall, out start, out end) || Vector2.DistanceSquared(start, end) < 1e-10f)
         {
             return Vector2.UnitX;
+        }
+
+        if (wall.IsArc)
+        {
+            List<Vector2> path = new List<Vector2>();
+            WritePath(start, end, wall.Bulge, wall.Segments, path);
+            start = path[0];
+            end = path[1];
+            if (wall.To == corner)
+            {
+                start = path[path.Count - 1];
+                end = path[path.Count - 2];
+            }
+
+            return Vector2.Normalize(end - start);
         }
 
         Vector2 way = end - start;
@@ -156,6 +323,58 @@ public static class PlanGeometry
 
         // Seen from the end corner the wall runs the other way, so its left there is the wall's right.
         GetEnd(plan, storey, wall, wall.To, coming, half, out endRight, out endLeft);
+    }
+
+    /// <summary>
+    /// The wall's two sides at every point of its centre line, from start to end: the ends as <see cref="GetSides(BuildingPlan,
+    /// PlanStorey, PlanWall, out Vector2, out Vector2, out Vector2, out Vector2)"/>, an arc's inner points where its pieces' sides meet.
+    /// </summary>
+    public static void GetSides(BuildingPlan plan, PlanStorey storey, PlanWall wall, List<Vector2> path, List<Vector2> left, List<Vector2> right)
+    {
+        left.Clear();
+        right.Clear();
+        int count = path.Count;
+        if (count < 2)
+        {
+            return;
+        }
+
+        float half = plan.GetThickness(wall) / 2;
+        Vector2 startLeft;
+        Vector2 startRight;
+        Vector2 endLeft;
+        Vector2 endRight;
+        GetSides(plan, storey, wall, out startLeft, out startRight, out endLeft, out endRight);
+        left.Add(startLeft);
+        right.Add(startRight);
+        for (int i = 1; i < count - 1; i++)
+        {
+            Vector2 before = path[i] - path[i - 1];
+            Vector2 after = path[i + 1] - path[i];
+            Vector2 leftJoin = JoinSides(path[i], before, after, half);
+            Vector2 rightJoin = JoinSides(path[i], before, after, -half);
+            left.Add(leftJoin);
+            right.Add(rightJoin);
+        }
+
+        left.Add(endLeft);
+        right.Add(endRight);
+    }
+
+    // Where the sides of two pieces meeting at the point meet, the offset to their left; the later piece's side when they run too far.
+    private static Vector2 JoinSides(Vector2 point, Vector2 before, Vector2 after, float offset)
+    {
+        Vector2 beforeWay = Vector2.Normalize(before);
+        Vector2 afterWay = Vector2.Normalize(after);
+        Vector2 first = point + (Left(beforeWay) * offset);
+        Vector2 second = point + (Left(afterWay) * offset);
+        Vector2 met;
+        if (!Meet(first, beforeWay, second, afterWay, out met) || Vector2.Distance(met, point) > MitreLimit * MathF.Abs(offset) * 2)
+        {
+            return second;
+        }
+
+        return met;
     }
 
     /// <summary>The wall's left and right side at the corner, seen walking away from it along <paramref name="leaving"/>.</summary>

@@ -7,7 +7,7 @@ namespace Straylight.Extensions.Gameplay.Architect.Making;
 
 /// <summary>
 /// Finds the room a point is in: the smallest loop of walls around it. The walls' centre lines make a graph of corners; each face of
-/// that graph is walked by always turning the sharpest way at each corner, which keeps the face on the left.
+/// that graph is walked by always turning the sharpest way at each corner, which keeps the face on the left, an arc's points on it.
 /// </summary>
 public sealed class RoomFinder
 {
@@ -17,6 +17,9 @@ public sealed class RoomFinder
     private readonly HashSet<long> _walked = new HashSet<long>();
     private readonly List<Vector2> _face = new List<Vector2>();
     private readonly List<int> _faceCorners = new List<int>();
+    private readonly Dictionary<long, PlanWall> _edgeWalls = new Dictionary<long, PlanWall>();
+    private readonly List<Vector2> _path = new List<Vector2>();
+    private PlanStorey? _storey;
     private Vector2[] _buffer = new Vector2[16];
 
     /// <summary>The bounds across the floor of the smallest loop of walls around the room's point; false when no loop closes it.</summary>
@@ -113,8 +116,10 @@ public sealed class RoomFinder
 
     private void BuildGraph(PlanStorey storey)
     {
+        _storey = storey;
         _cornerIds.Clear();
         _points.Clear();
+        _edgeWalls.Clear();
         for (int i = 0; i < _out.Count; i++)
         {
             _out[i].Clear();
@@ -141,6 +146,15 @@ public sealed class RoomFinder
                 continue;
             }
 
+            long forth = Key(from, to);
+            long back = Key(to, from);
+            if (_edgeWalls.ContainsKey(forth))
+            {
+                continue;
+            }
+
+            _edgeWalls[forth] = wall;
+            _edgeWalls[back] = wall;
             AddSorted(from, to);
             AddSorted(to, from);
         }
@@ -165,10 +179,41 @@ public sealed class RoomFinder
         leaving.Insert(at, to);
     }
 
+    // The angle the wall from one corner to the other leaves at: along its first piece, for an arc.
     private float AngleOf(int from, int to)
     {
         Vector2 way = _points[to] - _points[from];
+        PlanWall? wall;
+        if (_storey is not null && _edgeWalls.TryGetValue(Key(from, to), out wall) && wall.IsArc)
+        {
+            way = PlanGeometry.GetLeaving(_storey, wall, _cornerIds[from]);
+        }
+
         return MathF.Atan2(way.Y, way.X);
+    }
+
+    // An arc's inner points walking its wall from one corner to the other.
+    private void AddArcPoints(int from, int to)
+    {
+        PlanWall? wall;
+        if (_storey is null || !_edgeWalls.TryGetValue(Key(from, to), out wall) || !wall.IsArc)
+        {
+            return;
+        }
+
+        PlanGeometry.TryGetPath(_storey, wall, _path);
+        bool backwards = wall.From != _cornerIds[from];
+        int last = _path.Count - 1;
+        for (int i = 1; i < last; i++)
+        {
+            int at = i;
+            if (backwards)
+            {
+                at = last - i;
+            }
+
+            _face.Add(_path[at]);
+        }
     }
 
     private void WalkFace(int startFrom, int startTo)
@@ -184,6 +229,7 @@ public sealed class RoomFinder
             _walked.Add(Key(from, to));
             _face.Add(_points[from]);
             _faceCorners.Add(from);
+            AddArcPoints(from, to);
             List<int> leaving = _out[to];
             int back = leaving.IndexOf(from);
             int nextIndex = back - 1;
