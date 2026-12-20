@@ -307,7 +307,8 @@ float2 RippleTilt(float2 ground, float rain, float time)
 // tighter. On near flat ground it gathers in puddles, darker still, glossy as a mirror and flat, and drops ring over it.
 void Wet(FrameData frame, float3 worldPosition, inout float3 normal, inout float3 albedo, inout Material material)
 {
-    if (frame.Rain <= 0 || IsIndoors(frame, worldPosition))
+    float3 indoorPoint = IndoorPoint(worldPosition, normal);
+    if (frame.Rain <= 0 || IsIndoors(frame, indoorPoint))
     {
         return;
     }
@@ -487,7 +488,8 @@ void ComputeMain(uint3 id : SV_DispatchThreadID)
         occlusion = 1 - frame.AmbientOcclusion * (1 - reached);
     }
 
-    float3 ambient = frame.Ambient * IndoorAmbient(frame, worldPosition) + SampleProbes(frame, worldPosition, normal, toCamera);
+    float3 indoorPoint = IndoorPoint(worldPosition, normal);
+    float3 ambient = frame.Ambient * IndoorAmbient(frame, indoorPoint) + SampleProbes(frame, worldPosition, normal, toCamera);
     float3 sunLight = sun * frame.SunLight;
     float3 direct = sunLight * sunDiffuse;
     float3 specular = sunLight * sunSpecular;
@@ -514,7 +516,7 @@ void ComputeMain(uint3 id : SV_DispatchThreadID)
         color = color * fog.a + fog.rgb;
     }
 
-    color = MuteOutside(frame, color, worldPosition);
+    color = MuteOutside(frame, color, indoorPoint);
     if ((surface.Flags & FlagGreyed) != 0)
     {
         color = dot(color, float3(0.2126, 0.7152, 0.0722));

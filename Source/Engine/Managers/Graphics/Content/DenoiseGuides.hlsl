@@ -84,8 +84,9 @@ void ComputeMain(uint3 id : SV_DispatchThreadID)
         albedo *= 1 - metalness;
     }
 
-    albedo = MuteOutside(frame, albedo, worldPosition);
-    specular = MuteOutside(frame, specular, worldPosition);
+    float3 indoorPoint = IndoorPoint(worldPosition, normal);
+    albedo = MuteOutside(frame, albedo, indoorPoint);
+    specular = MuteOutside(frame, specular, indoorPoint);
     if ((surface.Flags & FlagGreyed) != 0)
     {
         albedo = dot(albedo, float3(0.2126, 0.7152, 0.0722));

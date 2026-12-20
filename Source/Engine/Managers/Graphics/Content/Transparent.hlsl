@@ -79,7 +79,8 @@ float4 TransparentMain(VertexOutput input, bool front : SV_IsFrontFace) : SV_Tar
     float2 pixel = input.Position.xy;
     int3 texel = int3(pixel, 0);
 
-    float3 ambient = frame.Ambient * IndoorAmbient(frame, position) + SampleProbes(frame, position, normal, toCamera);
+    float3 indoorPoint = IndoorPoint(position, normal);
+    float3 ambient = frame.Ambient * IndoorAmbient(frame, indoorPoint) + SampleProbes(frame, position, normal, toCamera);
     float3 toSun = -normalize(frame.SunDirection);
     float sun = 1 - frame.Ambient;
     if (frame.SunShadow != None)
@@ -106,7 +107,7 @@ float4 TransparentMain(VertexOutput input, bool front : SV_IsFrontFace) : SV_Tar
     float facing = saturate(dot(normal, toCamera));
     float fresnel = GlassReflectance + (1 - GlassReflectance) * pow(1 - facing, 5);
     float3 reflected = reflect(-toCamera, normal);
-    float3 reflection = frame.Ambient * IndoorAmbient(frame, position) + SampleProbes(frame, position, reflected, toCamera);
+    float3 reflection = frame.Ambient * IndoorAmbient(frame, indoorPoint) + SampleProbes(frame, position, reflected, toCamera);
     if (frame.Reflection != None)
     {
         reflection = SampleReflection(frame, reflected, material.Glossiness);
@@ -127,7 +128,7 @@ float4 TransparentMain(VertexOutput input, bool front : SV_IsFrontFace) : SV_Tar
     float frost = material.ModelValues.y;
     float4 behind = SeeThrough(frame, input, normal, bend, frost);
     float3 through = behind.rgb * surface.Albedo.rgb * (1 - fresnel) * (1 - paint);
-    float3 color = MuteOutside(frame, through + own, position);
+    float3 color = MuteOutside(frame, through + own, indoorPoint);
     float coverage = Textures[frame.Behind].Load(texel).a;
     return float4(color, max(coverage, paint));
 }

@@ -38,6 +38,32 @@ public sealed class RendererIndoorTests : IDisposable
     }
 
     [Fact]
+    public void ASurfaceJustOutsideAnIndoorVolumeAndFacingIntoItTakesItsLight()
+    {
+        Renderer renderer = BuildRedFloor();
+        renderer.Mood.Ambient = 0.25f;
+        int outside = RendererTestsBuilder.Red(MiddleOf(_builder.Render()));
+
+        _builder.Scene.Indoors.Add(new Vector3(-2, 0.1f, -2), new Vector3(2, 2, 2), 0.25f, 0);
+        int facing = RendererTestsBuilder.Red(MiddleOf(_builder.Render()));
+
+        facing.Should().BeLessThan(outside * 3 / 4, "the floor stands under the room, as a door leaf in a wall's outer side stands outside it, and faces into it");
+    }
+
+    [Fact]
+    public void ASurfaceJustInsideAnIndoorVolumeAndFacingOutOfItTakesTheOutsideLight()
+    {
+        Renderer renderer = BuildRedFloor();
+        renderer.Mood.Ambient = 0.25f;
+        int outside = RendererTestsBuilder.Red(MiddleOf(_builder.Render()));
+
+        _builder.Scene.Indoors.Add(new Vector3(-2, -2, -2), new Vector3(2, 0.1f, 2), 0.25f, 0);
+        int facing = RendererTestsBuilder.Red(MiddleOf(_builder.Render()));
+
+        facing.Should().BeCloseTo(outside, 2, "the floor stands inside the room's top but faces out of it");
+    }
+
+    [Fact]
     public void CutsAwayWhatStandsInFrontOfTheCutaway()
     {
         BuildRedFloor();

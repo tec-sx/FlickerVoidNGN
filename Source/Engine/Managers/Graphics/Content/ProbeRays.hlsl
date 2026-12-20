@@ -138,7 +138,8 @@ float3 ShadeHit(FrameData frame, RayHit hit, float3 origin, float3 direction)
 
     Material material = LoadMaterial(surface.Material);
     float3 lightOrigin = surface.Position + surface.Normal * HitOffset;
-    float3 light = frame.Ambient * IndoorAmbient(frame, surface.Position);
+    float3 indoorPoint = IndoorPoint(surface.Position, surface.Normal);
+    float3 light = frame.Ambient * IndoorAmbient(frame, indoorPoint);
     light += SampleProbes(frame, surface.Position, surface.Normal, -direction);
     light += SunOn(frame, material, lightOrigin, surface.Normal);
     light += LampsOn(frame, material, surface.Position, lightOrigin, surface.Normal);

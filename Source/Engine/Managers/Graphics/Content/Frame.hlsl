@@ -267,6 +267,10 @@ float3 ToCamera(FrameData frame, float3 worldPosition)
 // Indoor volumes reach a little past their boxes, so walls, floors and ceilings standing on them count as inside.
 static const float IndoorMargin = 0.05;
 
+// How far out along its normal a surface is judged inside or outside an indoor volume: a surface takes the light of the space it
+// faces, so a door leaf set in a wall's outer side still reads as inside the room it faces, and the wall's outer face as outside.
+static const float IndoorReach = 0.3;
+
 bool IsInBox(float3 position, float3 boxMin, float3 boxMax)
 {
     return all(position >= boxMin - IndoorMargin) && all(position <= boxMax + IndoorMargin);
@@ -304,6 +308,12 @@ bool IsIndoors(FrameData frame, float3 worldPosition)
     }
 
     return false;
+}
+
+// The point a surface facing along the unit normal is judged at by IndoorAmbient and MuteOutside.
+float3 IndoorPoint(float3 worldPosition, float3 normal)
+{
+    return worldPosition + normal * IndoorReach;
 }
 
 float IndoorAmbient(FrameData frame, float3 worldPosition)
