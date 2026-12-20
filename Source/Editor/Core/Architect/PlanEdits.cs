@@ -247,18 +247,52 @@ public static class PlanEdits
     /// </summary>
     public static float PushWall(PlanStorey storey, int wallId, float distance, float clearance)
     {
-        PlanWall? wall = storey.FindWall(wallId);
-        PlanCorner? from = null;
-        PlanCorner? to = null;
-        if (wall is not null)
+        List<int> walls = new List<int>();
+        walls.Add(wallId);
+        List<float> distances = new List<float>();
+        distances.Add(distance);
+        float share = PushWalls(storey, walls, distances, clearance);
+        return distance * share;
+    }
+
+    /// <summary>
+    /// Pushes the walls together, each along its normal by its distance, so every corner moves once: where two of them meet at an angle
+    /// the corner goes where their pushed lines cross; else it slides as <see cref="PushWall"/> slides it, along the one other wall
+    /// meeting it, or straight. The push stops short as one, as a single wall's does, and the openings on the other walls meeting a
+    /// moved corner keep their distance from it. The share of the distances pushed, 0 to 1.
+    /// </summary>
+    public static float PushWalls(PlanStorey storey, IReadOnlyList<int> wallIds, IReadOnlyList<float> distances, float clearance)
+    {
+        List<PlanWall> walls = new List<PlanWall>();
+        List<Vector2> normals = new List<Vector2>();
+        List<float> pushes = new List<float>();
+        bool moves = false;
+        for (int i = 0; i < wallIds.Count; i++)
         {
-            from = storey.FindCorner(wall.From);
-            to = storey.FindCorner(wall.To);
+            PlanWall? wall = storey.FindWall(wallIds[i]);
+            if (wall is null || storey.FindCorner(wall.From) is null || storey.FindCorner(wall.To) is null)
+            {
+                continue;
+            }
+
+            walls.Add(wall);
+            normals.Add(GetNormal(storey, wall));
+            pushes.Add(distances[i]);
+            moves = moves || MathF.Abs(distances[i]) >= Tiny;
         }
 
-        if (wall is null || from is null || to is null || MathF.Abs(distance) < Tiny)
+        if (!moves)
         {
             return 0;
+        }
+
+        List<PlanCorner> corners = new List<PlanCorner>();
+        List<Vector2> starts = new List<Vector2>();
+        List<Vector2> ways = new List<Vector2>();
+        for (int i = 0; i < walls.Count; i++)
+        {
+            AddPushedCorner(storey, walls, normals, pushes, walls[i].From, corners, starts, ways);
+            AddPushedCorner(storey, walls, normals, pushes, walls[i].To, corners, starts, ways);
         }
 
         List<PlanOpening> held = new List<PlanOpening>();
@@ -268,13 +302,13 @@ public static class PlanEdits
         {
             PlanOpening opening = storey.Openings[i];
             PlanWall? other = storey.FindWall(opening.Wall);
-            if (other is null || other == wall)
+            if (other is null || walls.Contains(other))
             {
                 continue;
             }
 
-            bool atFrom = other.From == wall.From || other.From == wall.To;
-            bool atTo = other.To == wall.From || other.To == wall.To;
+            bool atFrom = HasCorner(corners, other.From);
+            bool atTo = HasCorner(corners, other.To);
             if (atFrom == atTo)
             {
                 continue;
@@ -292,14 +326,9 @@ public static class PlanEdits
             kept.Add(before);
         }
 
-        Vector2 normal = GetNormal(storey, wall);
-        Vector2 fromStart = new Vector2(from.X, from.Z);
-        Vector2 toStart = new Vector2(to.X, to.Z);
-        Vector2 fromWay = GetSlide(storey, wall, from.Id, normal);
-        Vector2 toWay = GetSlide(storey, wall, to.Id, normal);
         float area = GetOutlineArea(storey);
-        float pushed = distance;
-        PlaceEnds(from, to, fromStart, toStart, fromWay, toWay, pushed);
+        float share = 1;
+        PlaceCorners(corners, starts, ways, share);
         if (!IsSound(storey, area))
         {
             float low = 0;
@@ -307,7 +336,7 @@ public static class PlanEdits
             for (int step = 0; step < SoundSteps; step++)
             {
                 float middle = (low + high) / 2;
-                PlaceEnds(from, to, fromStart, toStart, fromWay, toWay, distance * middle);
+                PlaceCorners(corners, starts, ways, middle);
                 if (IsSound(storey, area))
                 {
                     low = middle;
@@ -318,8 +347,8 @@ public static class PlanEdits
                 }
             }
 
-            pushed = distance * low;
-            PlaceEnds(from, to, fromStart, toStart, fromWay, toWay, pushed);
+            share = low;
+            PlaceCorners(corners, starts, ways, share);
         }
 
         for (int i = 0; i < held.Count; i++)
@@ -335,7 +364,85 @@ public static class PlanEdits
         }
 
         KeepOpenings(storey, clearance);
-        return pushed;
+        return share;
+    }
+
+    // Adds the corner, once, with where it starts and how far it moves at the whole push.
+    private static void AddPushedCorner(PlanStorey storey, List<PlanWall> walls, List<Vector2> normals, List<float> pushes, int cornerId,
+        List<PlanCorner> corners, List<Vector2> starts, List<Vector2> ways)
+    {
+        if (HasCorner(corners, cornerId))
+        {
+            return;
+        }
+
+        PlanCorner corner = storey.FindCorner(cornerId)!;
+        int first = -1;
+        int second = -1;
+        for (int i = 0; i < walls.Count; i++)
+        {
+            PlanWall wall = walls[i];
+            if (wall.From != cornerId && wall.To != cornerId)
+            {
+                continue;
+            }
+
+            if (first < 0)
+            {
+                first = i;
+            }
+            else if (second < 0 && MathF.Abs(Cross(normals[first], normals[i])) > SlideShare)
+            {
+                second = i;
+            }
+        }
+
+        Vector2 way;
+        if (second >= 0)
+        {
+            way = GetCrossing(normals[first], pushes[first], normals[second], pushes[second]);
+        }
+        else
+        {
+            Vector2 slide = GetSlide(storey, walls, cornerId, normals[first]);
+            way = slide * pushes[first];
+        }
+
+        corners.Add(corner);
+        starts.Add(new Vector2(corner.X, corner.Z));
+        ways.Add(way);
+    }
+
+    // The move that takes a point onto both lines pushed along their normals by their distances.
+    private static Vector2 GetCrossing(Vector2 firstNormal, float firstDistance, Vector2 secondNormal, float secondDistance)
+    {
+        float determinant = Cross(firstNormal, secondNormal);
+        float x = ((firstDistance * secondNormal.Y) - (firstNormal.Y * secondDistance)) / determinant;
+        float y = ((firstNormal.X * secondDistance) - (firstDistance * secondNormal.X)) / determinant;
+        return new Vector2(x, y);
+    }
+
+    private static bool HasCorner(List<PlanCorner> corners, int cornerId)
+    {
+        for (int i = 0; i < corners.Count; i++)
+        {
+            if (corners[i].Id == cornerId)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static void PlaceCorners(List<PlanCorner> corners, List<Vector2> starts, List<Vector2> ways, float share)
+    {
+        for (int i = 0; i < corners.Count; i++)
+        {
+            Vector2 at = starts[i] + (ways[i] * share);
+            corners[i].X = at.X;
+            corners[i].Z = at.Y;
+        }
     }
 
     /// <summary>
@@ -463,16 +570,16 @@ public static class PlanEdits
         return area;
     }
 
-    // The way a pushed wall's corner moves for each unit the wall goes along its normal: along the one other wall meeting it there,
-    // unless that wall runs nearly along the pushed one; else straight along the normal.
-    private static Vector2 GetSlide(PlanStorey storey, PlanWall pushed, int cornerId, Vector2 normal)
+    // The way a pushed wall's corner moves for each unit the wall goes along its normal: along the one wall not pushed meeting it
+    // there, unless that wall runs nearly along the pushed one; else straight along the normal.
+    private static Vector2 GetSlide(PlanStorey storey, List<PlanWall> pushed, int cornerId, Vector2 normal)
     {
         PlanWall? only = null;
         int meeting = 0;
         for (int i = 0; i < storey.Walls.Count; i++)
         {
             PlanWall wall = storey.Walls[i];
-            if (wall == pushed || (wall.From != cornerId && wall.To != cornerId))
+            if (pushed.Contains(wall) || (wall.From != cornerId && wall.To != cornerId))
             {
                 continue;
             }
@@ -514,16 +621,6 @@ public static class PlanEdits
         }
 
         return way / share;
-    }
-
-    private static void PlaceEnds(PlanCorner from, PlanCorner to, Vector2 fromStart, Vector2 toStart, Vector2 fromWay, Vector2 toWay, float distance)
-    {
-        Vector2 fromAt = fromStart + (fromWay * distance);
-        Vector2 toAt = toStart + (toWay * distance);
-        from.X = fromAt.X;
-        from.Z = fromAt.Y;
-        to.X = toAt.X;
-        to.Z = toAt.Y;
     }
 
     // Whether two segments cross or touch.

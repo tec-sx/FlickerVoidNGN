@@ -30,6 +30,47 @@ public sealed class PlanEditsTests
     }
 
     [Fact]
+    public void TwoHalvesOfOneWallPushedTogetherStayStraight()
+    {
+        PlanStorey storey = PlanEditsTestsBuilder.Rectangle();
+        PlanEdits.AddWall(storey, new Vector2(3, 2), new Vector2(6, 2), false);
+        float along;
+        PlanWall low = PlanEdits.FindWall(storey, new Vector2(6, 1), 0.1f, out along)!;
+        PlanWall high = PlanEdits.FindWall(storey, new Vector2(6, 3), 0.1f, out along)!;
+        List<int> walls = new List<int>();
+        walls.Add(low.Id);
+        walls.Add(high.Id);
+        List<float> distances = new List<float>();
+        distances.Add(1);
+        distances.Add(1);
+
+        float share = PlanEdits.PushWalls(storey, walls, distances, 0);
+
+        share.Should().Be(1);
+        PlanEditsTestsBuilder.PointOf(storey, low.From).Should().Be(new Vector2(7, 0));
+        PlanEditsTestsBuilder.PointOf(storey, low.To).Should().Be(new Vector2(7, 2), "the corner the halves share moves once");
+        PlanEditsTestsBuilder.PointOf(storey, high.To).Should().Be(new Vector2(7, 4));
+    }
+
+    [Fact]
+    public void TwoWallsMeetingAtACornerPushedTogetherMoveItToWhereTheirLinesCross()
+    {
+        PlanStorey storey = PlanEditsTestsBuilder.Rectangle();
+        List<int> walls = new List<int>();
+        walls.Add(PlanEditsTestsBuilder.FirstWall);
+        walls.Add(PlanEditsTestsBuilder.FirstWall + 1);
+        List<float> distances = new List<float>();
+        distances.Add(1);
+        distances.Add(1);
+
+        PlanEdits.PushWalls(storey, walls, distances, 0);
+
+        PlanEditsTestsBuilder.PointOf(storey, 2).Should().Be(new Vector2(7, -1));
+        PlanEditsTestsBuilder.PointOf(storey, 1).Should().Be(new Vector2(0, -1), "the bottom's other end slides along the left wall");
+        PlanEditsTestsBuilder.PointOf(storey, 3).Should().Be(new Vector2(7, 4), "the right wall's other end slides along the top");
+    }
+
+    [Fact]
     public void APushPastTheOppositeWallStopsShortAndKeepsThePlanSound()
     {
         PlanStorey storey = PlanEditsTestsBuilder.Rectangle();

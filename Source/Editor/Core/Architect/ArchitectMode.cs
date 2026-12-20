@@ -82,6 +82,7 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
     private readonly List<Vector2> _path = new List<Vector2>();
     private readonly List<int> _pickedWalls = new List<int>();
     private readonly List<Vector2> _pushNormals = new List<Vector2>();
+    private readonly List<float> _pushDistances = new List<float>();
     private readonly List<Vector2> _lefts = new List<Vector2>();
     private readonly List<Vector2> _rights = new List<Vector2>();
     private Vector2 _roomStart;
@@ -1660,11 +1661,14 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
                 _pushNormals.Add(normal);
             }
 
+            _pushDistances.Clear();
             for (int i = 0; i < _pickedWalls.Count; i++)
             {
                 float distance = _snap.Apply(Vector2.Dot(across, _pushNormals[i]));
-                PlanEdits.PushWall(storey, _pickedWalls[i], distance, Clearance);
+                _pushDistances.Add(distance);
             }
+
+            PlanEdits.PushWalls(storey, _pickedWalls, _pushDistances, Clearance);
         }
         else if (_drag == ArchitectDragType.Corner && onFloor)
         {
