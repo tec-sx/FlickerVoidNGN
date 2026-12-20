@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Numerics;
 
 using Straylight.Editor.Core.Architect;
@@ -242,6 +243,29 @@ public sealed class ArchitectModeTests : System.IDisposable
 
         drawn.Should().NotBeNull();
         drawn!.Name.Should().Be("Room 1");
+    }
+
+    [Fact]
+    public void ARoomDrawnOverAWallLeavesNoTwoWallsOnOneStretch()
+    {
+        ArchitectMode mode = _builder.Enter();
+        mode.Tool = ArchitectToolType.Wall;
+        Vector2 stubStart = _builder.See(new Vector3(3, 0, 1));
+        Vector2 stubEnd = _builder.See(new Vector3(3, 0, 2));
+        mode.PointerPressed(stubStart, Width, Height);
+        mode.PointerReleased();
+        mode.PointerPressed(stubEnd, Width, Height);
+        mode.PointerReleased();
+        mode.Tool = ArchitectToolType.Room;
+        Vector2 from = _builder.See(new Vector3(1, 0, 1));
+        Vector2 to = _builder.See(new Vector3(3, 0, 3));
+
+        mode.PointerPressed(from, Width, Height);
+        mode.PointerMoved(to, Width, Height);
+        mode.PointerReleased();
+
+        List<Vector2> spans = PlanEditsTestsBuilder.SpansAtX(mode.Storey, 3);
+        spans.Should().Equal(new Vector2(1, 2), new Vector2(2, 3));
     }
 
     [Fact]

@@ -24,6 +24,12 @@ public static class PlanEdits
     /// <summary>The shortest a wall may grow by a push or a corner's move, in metres.</summary>
     public const float ShortestWall = 0.1f;
 
+    /// <summary>How near two straight walls must lie to one line, and two corners to one point, to be taken as one, in metres.</summary>
+    public const float Overlap = 0.01f;
+
+    // How many merges one pass takes at most, so a plan that keeps changing can't hold the editor.
+    private const int MostMerges = 256;
+
     private const float Tiny = 1e-4f;
 
     // How far along the pushed wall's normal another wall must run for its corner to slide along it (the cosine of about 80 degrees).
@@ -616,6 +622,262 @@ public static class PlanEdits
         }
 
         return corner.Id;
+    }
+
+    /// <summary>
+    /// Leaves one wall wherever straight walls lie along one line over the same stretch, as a wall drawn along another leaves two:
+    /// each is split at the other's corners, corners on one point become one, and of two walls joining the same corners the one
+    /// with openings, else the outside one, else the older is kept, the other's openings moved onto it. A wall left with no length
+    /// goes, its openings added to <paramref name="freed"/>. Whether anything changed.
+    /// </summary>
+    public static bool MergeOverlaps(PlanStorey storey, List<PlanOpening> freed)
+    {
+        bool changed = false;
+        for (int merge = 0; merge < MostMerges; merge++)
+        {
+            if (!MergeOne(storey, freed))
+            {
+                break;
+            }
+
+            changed = true;
+        }
+
+        if (changed)
+        {
+            RemoveLoneCorners(storey, -1);
+            SyncRooms(storey);
+        }
+
+        return changed;
+    }
+
+    // One merge of two straight walls lying over the same stretch of one line; false when no two do.
+    private static bool MergeOne(PlanStorey storey, List<PlanOpening> freed)
+    {
+        for (int i = 0; i < storey.Walls.Count; i++)
+        {
+            PlanWall first = storey.Walls[i];
+            for (int j = i + 1; j < storey.Walls.Count; j++)
+            {
+                PlanWall second = storey.Walls[j];
+                if (first.IsArc || second.IsArc || !IsAlongOneLine(storey, first, second))
+                {
+                    continue;
+                }
+
+                if (WeldEnds(storey, first, second, freed))
+                {
+                    return true;
+                }
+
+                if (SplitAtEnds(storey, first, second) || SplitAtEnds(storey, second, first))
+                {
+                    return true;
+                }
+
+                if (JoinsSameCorners(first, second))
+                {
+                    DropTwin(storey, first, second);
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    // Whether the two straight walls lie on one line and share more than a touch of it.
+    private static bool IsAlongOneLine(PlanStorey storey, PlanWall first, PlanWall second)
+    {
+        Vector2 a = PointAt(storey, first.From);
+        Vector2 b = PointAt(storey, first.To);
+        Vector2 c = PointAt(storey, second.From);
+        Vector2 d = PointAt(storey, second.To);
+        float length = Vector2.Distance(a, b);
+        if (length < Tiny || DistanceToLine(a, b, c) > Overlap || DistanceToLine(a, b, d) > Overlap)
+        {
+            return false;
+        }
+
+        Vector2 way = (b - a) / length;
+        float atC = Vector2.Dot(c - a, way);
+        float atD = Vector2.Dot(d - a, way);
+        float low = Math.Max(Math.Min(atC, atD), 0);
+        float high = Math.Min(Math.Max(atC, atD), length);
+        return high - low > Overlap;
+    }
+
+    // How far the point lies from the endless line through a and b.
+    private static float DistanceToLine(Vector2 a, Vector2 b, Vector2 point)
+    {
+        Vector2 line = b - a;
+        float length = line.Length();
+        Vector2 toPoint = point - a;
+        float across = Cross(line, toPoint);
+        return MathF.Abs(across) / length;
+    }
+
+    // Makes an end of the second wall that lies on an end of the first, under another corner, that corner.
+    private static bool WeldEnds(PlanStorey storey, PlanWall first, PlanWall second, List<PlanOpening> freed)
+    {
+        int[] ends = new int[] { first.From, first.To };
+        int[] others = new int[] { second.From, second.To };
+        for (int e = 0; e < ends.Length; e++)
+        {
+            Vector2 end = PointAt(storey, ends[e]);
+            for (int o = 0; o < others.Length; o++)
+            {
+                if (others[o] == ends[e])
+                {
+                    continue;
+                }
+
+                Vector2 other = PointAt(storey, others[o]);
+                if (Vector2.Distance(end, other) <= Overlap)
+                {
+                    WeldCorner(storey, others[o], ends[e], freed);
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    // Splits the first wall at each corner of the second that lies inside it, the split's corner being that corner.
+    private static bool SplitAtEnds(PlanStorey storey, PlanWall first, PlanWall second)
+    {
+        Vector2 a = PointAt(storey, first.From);
+        Vector2 b = PointAt(storey, first.To);
+        float length = Vector2.Distance(a, b);
+        int[] others = new int[] { second.From, second.To };
+        for (int o = 0; o < others.Length; o++)
+        {
+            int cornerId = others[o];
+            if (cornerId == first.From || cornerId == first.To)
+            {
+                continue;
+            }
+
+            Vector2 point = PointAt(storey, cornerId);
+            float distance;
+            float along = Project(a, b, point, out distance);
+            if (along <= Overlap || along >= length - Overlap)
+            {
+                continue;
+            }
+
+            int split = SplitWall(storey, first.Id, along);
+            if (split < 0)
+            {
+                continue;
+            }
+
+            List<PlanOpening> none = new List<PlanOpening>();
+            WeldCorner(storey, split, cornerId, none);
+            return true;
+        }
+
+        return false;
+    }
+
+    // Where the corner stands on the floor.
+    private static Vector2 PointAt(PlanStorey storey, int cornerId)
+    {
+        PlanCorner corner = storey.FindCorner(cornerId)!;
+        return PlanGeometry.PointOf(corner);
+    }
+
+    private static bool JoinsSameCorners(PlanWall first, PlanWall second)
+    {
+        bool same = first.From == second.From && first.To == second.To;
+        bool reversed = first.From == second.To && first.To == second.From;
+        return same || reversed;
+    }
+
+    // Keeps one of two walls joining the same corners (the one with openings, else the outside one, else the first), its twin's
+    // openings moved onto it, measured from its own start and opening to the same side as before.
+    private static void DropTwin(PlanStorey storey, PlanWall first, PlanWall second)
+    {
+        int firstOpenings = CountOpenings(storey, first.Id);
+        int secondOpenings = CountOpenings(storey, second.Id);
+        PlanWall kept = first;
+        PlanWall dropped = second;
+        if (secondOpenings > firstOpenings || (secondOpenings == firstOpenings && second.Outside && !first.Outside))
+        {
+            kept = second;
+            dropped = first;
+        }
+
+        bool reversed = kept.From != dropped.From;
+        float length = GetLength(storey, kept);
+        for (int i = 0; i < storey.Openings.Count; i++)
+        {
+            PlanOpening opening = storey.Openings[i];
+            if (opening.Wall != dropped.Id)
+            {
+                continue;
+            }
+
+            opening.Wall = kept.Id;
+            if (reversed)
+            {
+                opening.Along = length - opening.Along;
+                if (opening.Door is not null)
+                {
+                    opening.Door.Outward = !opening.Door.Outward;
+                }
+            }
+        }
+
+        kept.Outside = kept.Outside || dropped.Outside;
+        kept.Thickness = Math.Max(kept.Thickness, dropped.Thickness);
+        storey.Walls.Remove(dropped);
+    }
+
+    private static int CountOpenings(PlanStorey storey, int wallId)
+    {
+        int count = 0;
+        for (int i = 0; i < storey.Openings.Count; i++)
+        {
+            if (storey.Openings[i].Wall == wallId)
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    // Moves every wall end at one corner to another and takes the first out; a wall left joining a corner to itself goes.
+    private static void WeldCorner(PlanStorey storey, int from, int into, List<PlanOpening> freed)
+    {
+        for (int i = storey.Walls.Count - 1; i >= 0; i--)
+        {
+            PlanWall wall = storey.Walls[i];
+            if (wall.From == from)
+            {
+                wall.From = into;
+            }
+
+            if (wall.To == from)
+            {
+                wall.To = into;
+            }
+
+            if (wall.From == wall.To)
+            {
+                storey.Walls.RemoveAt(i);
+                RemoveOpeningsOf(storey, wall.Id, freed);
+            }
+        }
+
+        PlanCorner? corner = storey.FindCorner(from);
+        if (corner is not null)
+        {
+            storey.Corners.Remove(corner);
+        }
     }
 
     // How far the middle of a chord of a circle stands off it.

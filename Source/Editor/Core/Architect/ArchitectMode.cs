@@ -530,6 +530,11 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
         _drag = ArchitectDragType.None;
         if (_dragMoved)
         {
+            if (MergeOverlaps())
+            {
+                Write();
+            }
+
             History.EndGroup();
         }
         else
@@ -1150,7 +1155,11 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
         Write();
         History.EndGroup();
         _wallStart = point;
-        Select(PlanPartType.Wall, walls[walls.Count - 1]);
+        int last = walls[walls.Count - 1];
+        if (Storey.FindWall(last) is not null)
+        {
+            Select(PlanPartType.Wall, last);
+        }
         Reported?.Invoke("Drew a wall; click on to go on, Escape stops.");
     }
 
@@ -1568,10 +1577,38 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
     // The plan written into the building's row, which the game shows at once.
     private void Write()
     {
+        if (_drag == ArchitectDragType.None)
+        {
+            MergeOverlaps();
+        }
+
         string text = WritePlan(_plan);
         JsonNode? node = JsonNode.Parse(text);
         _scene.SetComponent(_building, BuildingKind, node);
         _readRow = _building.Entry[BuildingKind];
+    }
+
+    // Leaves one wall wherever two lie over the same stretch, the fittings of openings that go destroyed; the selection is let go
+    // when its wall went.
+    private bool MergeOverlaps()
+    {
+        List<PlanOpening> freed = new List<PlanOpening>();
+        if (!PlanEdits.MergeOverlaps(Storey, freed))
+        {
+            return false;
+        }
+
+        for (int i = 0; i < freed.Count; i++)
+        {
+            DestroyFitting(freed[i]);
+        }
+
+        if (SelectedType == PlanPartType.Wall && SelectedWall is null)
+        {
+            Select(PlanPartType.None, -1);
+        }
+
+        return true;
     }
 
     // An undo or a change elsewhere: the plan is read again from the row.

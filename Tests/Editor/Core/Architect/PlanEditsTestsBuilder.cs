@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 
 using Straylight.Extensions.Gameplay.Architect.Plans;
@@ -49,6 +50,33 @@ internal static class PlanEditsTestsBuilder
         }
 
         return storey;
+    }
+
+    /// <summary>The stretches of Z, lowest first, that the walls standing on the line X = <paramref name="x"/> cover, one per wall.</summary>
+    public static List<Vector2> SpansAtX(PlanStorey storey, float x)
+    {
+        List<Vector2> spans = new List<Vector2>();
+        for (int i = 0; i < storey.Walls.Count; i++)
+        {
+            PlanWall wall = storey.Walls[i];
+            Vector2 from = PointOf(storey, wall.From);
+            Vector2 to = PointOf(storey, wall.To);
+            if (MathF.Abs(from.X - x) > 0.01f || MathF.Abs(to.X - x) > 0.01f)
+            {
+                continue;
+            }
+
+            Vector2 span = new Vector2(MathF.Min(from.Y, to.Y), MathF.Max(from.Y, to.Y));
+            int at = 0;
+            while (at < spans.Count && spans[at].X < span.X)
+            {
+                at++;
+            }
+
+            spans.Insert(at, span);
+        }
+
+        return spans;
     }
 
     public static Vector2 PointOf(PlanStorey storey, int corner)

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Numerics;
 
 using Straylight.Editor.Core.Architect;
@@ -102,6 +103,50 @@ public sealed class PlanEditsTests
         float area = PlanEdits.GetRoomArea(storey, storey.Rooms[0]);
 
         area.Should().BeApproximately(24, 0.01f, "the rectangle is six metres by four");
+    }
+
+    [Fact]
+    public void ARoomDrawnAlongAShorterWallLeavesOneWallOnEachStretch()
+    {
+        PlanStorey storey = PlanEditsTestsBuilder.Rectangle();
+        List<PlanOpening> freed = new List<PlanOpening>();
+        PlanEdits.AddWall(storey, new Vector2(3, 1), new Vector2(3, 2), false);
+        PlanEdits.AddRoom(storey, new Vector2(1, 1), new Vector2(3, 3), "Store");
+        PlanEditsTestsBuilder.SpansAtX(storey, 3).Should().HaveCount(2, "the room's side runs over the short wall and past it");
+
+        bool merged = PlanEdits.MergeOverlaps(storey, freed);
+
+        merged.Should().BeTrue();
+        List<Vector2> spans = PlanEditsTestsBuilder.SpansAtX(storey, 3);
+        spans.Should().Equal(new Vector2(1, 2), new Vector2(2, 3));
+        freed.Should().BeEmpty();
+        PlanEdits.MergeOverlaps(storey, freed).Should().BeFalse("nothing overlaps any more");
+    }
+
+    [Fact]
+    public void OfTwoWallsOnTheSameCornersTheFirstIsKeptWithBothDoorsInTheirPlaces()
+    {
+        PlanStorey storey = PlanEditsTestsBuilder.Rectangle();
+        PlanEdits.AddWall(storey, new Vector2(3, 0), new Vector2(3, 4), false);
+        PlanWall kept = storey.Walls[storey.Walls.Count - 1];
+        PlanWall twin = new PlanWall(PlanEdits.NextId(storey), kept.To, kept.From, false);
+        storey.Walls.Add(twin);
+        PlanOpening first = new PlanOpening(PlanEdits.NextId(storey), kept.Id, 1);
+        storey.Openings.Add(first);
+        PlanOpening second = new PlanOpening(PlanEdits.NextId(storey), twin.Id, 1);
+        second.Door = new PlanDoor();
+        storey.Openings.Add(second);
+        List<PlanOpening> freed = new List<PlanOpening>();
+
+        PlanEdits.MergeOverlaps(storey, freed);
+
+        storey.FindWall(twin.Id).Should().BeNull();
+        storey.FindWall(kept.Id).Should().NotBeNull();
+        first.Wall.Should().Be(kept.Id);
+        first.Along.Should().BeApproximately(1, 0.001f);
+        second.Wall.Should().Be(kept.Id);
+        second.Along.Should().BeApproximately(3, 0.001f, "the twin ran the other way, so one metre from its start is three from the kept wall's");
+        second.Door!.Outward.Should().BeFalse("it still opens to the same side");
     }
 
     [Fact]

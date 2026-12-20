@@ -41,6 +41,7 @@ The editor (`Source/Editor`, `Straylight.Editor`) opens a game's `.slproject` th
 
 ## Work
 
+- Plan first: before any fix or feature, explain the design or plan and wait for the owner's go, unless the request says to start right away. Build nothing the owner didn't ask for; what the owner tells about their own work is context, and gaps found on the way are reported, not built.
 - Branches: `feature/`, `improvement/` or `bug/` plus what the work does. Open a PR only after the owner has tested locally.
 - Keep the level's doc (`Docs/Engine.md`, `Framework.md`, `Extensions.md`) in step with the code in the same commit.
 - Effort follows the step: medium for mechanical work, high for design and engine logic, max only for the hardest.
