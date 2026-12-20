@@ -81,7 +81,8 @@ public sealed class ShaderLayoutTests
     public void FogIsTheSizeLightingHlslReads()
     {
         Marshal.SizeOf<GpuFogHeader>().Should().Be(GpuFogHeader.Size).And.Be(32);
-        Marshal.SizeOf<GpuFogVolume>().Should().Be(GpuFogVolume.Size).And.Be(96);
+        Marshal.SizeOf<GpuFogVolume>().Should().Be(GpuFogVolume.Size).And.Be(112);
+        Marshal.OffsetOf<GpuFogVolume>("Drift").ToInt32().Should().Be(96);
     }
 
     [Fact]

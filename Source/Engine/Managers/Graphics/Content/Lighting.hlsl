@@ -37,7 +37,7 @@ static const float FogHistoryBlend = 0.1;
 
 // The fog's own data (GpuFogHeader.cs, then GpuFogVolume.cs records): the bytes of its header and of a fog volume.
 static const uint FogHeaderSize = 32;
-static const uint FogVolumeSize = 96;
+static const uint FogVolumeSize = 112;
 
 // How far the noise moves a fog's density at a share of 1, each way.
 static const float FogNoiseReach = 2;
@@ -70,7 +70,14 @@ float FogNoiseFactor(float noise, float share)
     return max(0, 1 + share * (noise * 2 - 1) * FogNoiseReach);
 }
 
-// The density a fog volume adds at a point: its own, thinned over its soft edge and upward by its falloff.
+// The noise of the fog between 0 and 1 at a point, its blobs the scale across, carried the drift by the wind.
+float FogNoiseAt(float3 position, float3 drift, float scale)
+{
+    float3 place = (position - drift) / max(scale, 1e-3);
+    return 0.65 * FogValueNoise(place) + 0.35 * FogValueNoise(place * 2.03 + 17.1);
+}
+
+// The density a fog volume adds at a point: its own, thinned over its soft edge and upward by its falloff from its bottom.
 float FogVolumeDensity(ByteAddressBuffer fog, uint offset, float3 position, out float3 color, out float noiseShare)
 {
     float4 centerDensity = fog.Load<float4>(offset);
@@ -114,19 +121,12 @@ float4 FogMediumAt(FrameData frame, uint fogBuffer, float3 position)
     ByteAddressBuffer fog = Buffers[fogBuffer];
     uint count = fog.Load(0);
     float moodNoise = fog.Load<float>(4);
-    float scale = max(fog.Load<float>(8), 1e-3);
+    float scale = fog.Load<float>(8);
     float3 drift = fog.Load<float3>(16);
     float noise = 0.5;
-    bool needsNoise = moodNoise > 0;
-    for (uint check = 0; check < count && !needsNoise; check++)
+    if (moodNoise > 0)
     {
-        needsNoise = fog.Load<float>(FogHeaderSize + check * FogVolumeSize + 84) > 0;
-    }
-
-    if (needsNoise)
-    {
-        float3 place = (position - drift) / scale;
-        noise = 0.65 * FogValueNoise(place) + 0.35 * FogValueNoise(place * 2.03 + 17.1);
+        noise = FogNoiseAt(position, drift, scale);
     }
 
     float moodDensity = FogDensityAt(frame, position) * FogNoiseFactor(noise, moodNoise);
@@ -136,8 +136,16 @@ float4 FogMediumAt(FrameData frame, uint fogBuffer, float3 position)
     {
         float3 color;
         float noiseShare;
-        float volumeDensity = FogVolumeDensity(fog, FogHeaderSize + index * FogVolumeSize, position, color, noiseShare);
-        volumeDensity *= FogNoiseFactor(noise, noiseShare);
+        uint offset = FogHeaderSize + index * FogVolumeSize;
+        float volumeDensity = FogVolumeDensity(fog, offset, position, color, noiseShare);
+        if (volumeDensity > 0 && noiseShare > 0)
+        {
+            float volumeScale = fog.Load<float>(offset + 92);
+            float3 volumeDrift = fog.Load<float3>(offset + 96);
+            float volumeNoise = FogNoiseAt(position, volumeDrift, volumeScale);
+            volumeDensity *= FogNoiseFactor(volumeNoise, noiseShare);
+        }
+
         density += volumeDensity;
         colorSum += color * volumeDensity;
     }

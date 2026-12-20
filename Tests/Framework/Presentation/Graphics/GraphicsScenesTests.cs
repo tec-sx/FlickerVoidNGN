@@ -79,6 +79,40 @@ public sealed class GraphicsScenesTests : IDisposable
     }
 
     [Fact]
+    public void AFogVolumeKeepsItsNumbersWithinTheirRangesAndHasItsOwnNoise()
+    {
+        string scene = """
+            {
+              "entities": [
+                { "id": "0000000000000005", "name": "Mist", "transform": {}, "volume": { "shape": "box", "size": [2, 2, 2] },
+                  "fog": { "density": -3, "edgeSoftness": 4, "heightFalloff": -1, "noise": -2, "noiseScale": 9, "windSpeed": -1 } }
+              ]
+            }
+            """;
+        _builder.WithScene("Scenes/Yard.slscene", scene);
+        Game game = _builder.Build();
+        _builder.Run(2);
+
+        FogVolume fog = game.Graphics!.Volumes.GetFog(Find(game, 5));
+        fog.Density.Should().Be(0);
+        fog.EdgeSoftness.Should().Be(1);
+        fog.HeightFalloff.Should().Be(0);
+        fog.Noise.Should().Be(0);
+        fog.NoiseScale.Should().Be(9);
+        fog.WindSpeed.Should().Be(0);
+        ComponentKind kind = game.Components.Find("fog")!;
+        double minimum;
+        double maximum;
+        kind.TryGetRange("density", out minimum, out maximum).Should().BeTrue();
+        minimum.Should().Be(0);
+        maximum.Should().Be(2);
+        kind.TryGetRange("windSpeed", out minimum, out maximum).Should().BeTrue();
+        double.IsPositiveInfinity(maximum).Should().BeTrue();
+        kind.TryGetRange("edgeSoftness", out minimum, out maximum).Should().BeTrue();
+        maximum.Should().Be(1);
+    }
+
+    [Fact]
     public void AnAnimatedLookWithAnEmptyMeshNameTakesItsAnimatorsModel()
     {
         string scene = """

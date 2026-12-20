@@ -16,4 +16,7 @@ public interface IJsonRoot
 
     /// <summary>The file types a text field with the key names a content file of, such as an animator's actor; false for any other.</summary>
     bool TryGetFiles(string key, out string[] extensions);
+
+    /// <summary>The lowest and highest a number field with the key takes, such as a fog's density of 0 or more; false for a free number.</summary>
+    bool TryGetRange(string key, out double minimum, out double maximum);
 }

@@ -103,7 +103,7 @@ public sealed class ViewSettingsViewModelTests
     }
 
     [Fact]
-    public void PicksColoursAndLimitsAsTheOldMoodsAttributesDid()
+    public void PicksColoursAndLimitsAsTheOldMoodsAttributesDidAndFogDensitysOwn()
     {
         ViewSettingsViewModel settings = _builder.Build();
 
@@ -111,7 +111,7 @@ public sealed class ViewSettingsViewModelTests
         Find<FieldViewModel>(settings, "Sun Color").Should().BeOfType<VectorFieldViewModel>("only the fog, beam, haze, vignette and tint were colour fields");
         Number(settings, "Exposure").Maximum.Should().Be(8);
         Number(settings, "Fog Anisotropy").Minimum.Should().Be(-1);
-        Number(settings, "Fog Density").Maximum.Should().BeNull();
+        Number(settings, "Fog Density").Maximum.Should().Be(0.2, "the owner asked for a range where fog still shows something");
     }
 
     [Fact]

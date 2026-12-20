@@ -30,6 +30,14 @@ public sealed class FlowNodeRoot : IJsonRoot
         return false;
     }
 
+    /// <summary>Flow nodes name no ranges yet.</summary>
+    public bool TryGetRange(string key, out double minimum, out double maximum)
+    {
+        minimum = double.NegativeInfinity;
+        maximum = double.PositiveInfinity;
+        return false;
+    }
+
     /// <summary>Flow nodes name no file types yet.</summary>
     public bool TryGetFiles(string key, out string[] extensions)
     {

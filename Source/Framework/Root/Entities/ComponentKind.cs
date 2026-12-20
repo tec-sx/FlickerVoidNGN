@@ -26,6 +26,7 @@ public abstract class ComponentKind
 
     private readonly Dictionary<string, string[]> _choices = new Dictionary<string, string[]>(StringComparer.Ordinal);
     private readonly Dictionary<string, string[]> _files = new Dictionary<string, string[]>(StringComparer.Ordinal);
+    private readonly Dictionary<string, double[]> _ranges = new Dictionary<string, double[]>(StringComparer.Ordinal);
     private string _start = string.Empty;
 
     protected ComponentKind(string name, int order)
@@ -71,6 +72,35 @@ public abstract class ComponentKind
         }
 
         extensions = Array.Empty<string>();
+        return false;
+    }
+
+    /// <summary>Names the lowest and highest a number field of the kind's rows takes, by the field's key; tools keep it within them.</summary>
+    public void SetRange(string key, double minimum, double maximum)
+    {
+        double[] range = new double[] { minimum, maximum };
+        _ranges[key] = range;
+    }
+
+    /// <summary>Names the lowest a number field takes, with no highest.</summary>
+    public void SetMinimum(string key, double minimum)
+    {
+        SetRange(key, minimum, double.PositiveInfinity);
+    }
+
+    /// <summary>The range of the number field with the key, as <see cref="SetRange"/> named it; false for a field with none.</summary>
+    public bool TryGetRange(string key, out double minimum, out double maximum)
+    {
+        double[]? range;
+        if (_ranges.TryGetValue(key, out range))
+        {
+            minimum = range[0];
+            maximum = range[1];
+            return true;
+        }
+
+        minimum = double.NegativeInfinity;
+        maximum = double.PositiveInfinity;
         return false;
     }
 

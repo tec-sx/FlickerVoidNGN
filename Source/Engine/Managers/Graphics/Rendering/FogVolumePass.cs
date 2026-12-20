@@ -46,6 +46,7 @@ internal sealed class FogVolumePass : IDisposable
     private uint _number;
     private float _lastTime;
     private Vector3 _drift;
+    private Vector3 _windTravel;
 
     public FogVolumePass(GraphicsDevice device, ShaderLibrary shaders, int framesInFlight)
     {
@@ -162,6 +163,7 @@ internal sealed class FogVolumePass : IDisposable
         }
 
         _drift += wind * (mood.FogWindSpeed * step);
+        _windTravel += wind * step;
         Vector3 origin = context.Camera.Position;
         if (context.HasFocus)
         {
@@ -172,7 +174,7 @@ internal sealed class FogVolumePass : IDisposable
         int count = SelectVolumes(volumes, origin);
         for (int index = 0; index < count; index++)
         {
-            _gpuVolumes[index] = GpuFogVolume.From(volumes, _order[index]);
+            _gpuVolumes[index] = GpuFogVolume.From(volumes, _order[index], _windTravel);
         }
 
         GpuFogHeader header = new GpuFogHeader();

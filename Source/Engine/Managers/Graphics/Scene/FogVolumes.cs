@@ -3,7 +3,7 @@ using System.Numerics;
 
 namespace Straylight.Engine.Managers.Graphics.Scene;
 
-/// <summary>The frame's fog volumes, one row across all the arrays: where each stands (the bottom of its box), its turn and its fog.</summary>
+/// <summary>The frame's fog volumes, one row across all the arrays: where each stands (the centre of its box), its turn and its fog.</summary>
 public sealed class FogVolumes
 {
     public int Count;

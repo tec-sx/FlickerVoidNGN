@@ -40,6 +40,19 @@ public sealed class EnvironmentEditorViewModelTests
     }
 
     [Fact]
+    public void KeepsANumberWithinTheRangeOfItsValue()
+    {
+        EnvironmentEditorViewModel editor = _builder.Build();
+
+        NumberFieldViewModel density = GetNumber(editor, "fogDensity");
+        density.Value = 3;
+
+        density.Should().BeOfType<RangedNumberFieldViewModel>();
+        density.Maximum.Should().Be(0.2, "fog thicker than 0.2 a metre hides everything a few metres away");
+        density.Value.Should().Be(0.2);
+    }
+
+    [Fact]
     public void MarksTheValuesTheEnvironmentDraws()
     {
         EnvironmentEditorViewModel editor = _builder.Build();

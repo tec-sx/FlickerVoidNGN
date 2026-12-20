@@ -96,10 +96,29 @@ public sealed class JsonFieldValue : IEditableValue
         get { return null; }
     }
 
+    /// <summary>The range its root names for a number value, as an <see cref="Straylight.Framework.Rules.EditRangeAttribute"/>; null for anything else.</summary>
     public TAttribute? GetAttribute<TAttribute>()
         where TAttribute : Attribute
     {
-        return null;
+        if (typeof(TAttribute) != typeof(Straylight.Framework.Rules.EditRangeAttribute))
+        {
+            return null;
+        }
+
+        if (Type != typeof(float) && Type != typeof(double) && Type != typeof(int))
+        {
+            return null;
+        }
+
+        double minimum;
+        double maximum;
+        if (!_root.TryGetRange(Key, out minimum, out maximum))
+        {
+            return null;
+        }
+
+        Straylight.Framework.Rules.EditRangeAttribute range = new Straylight.Framework.Rules.EditRangeAttribute(minimum, maximum);
+        return range as TAttribute;
     }
 
     /// <summary>The values this object holds, each a field of its own: those the file has, then those only the defaults have.</summary>

@@ -11,7 +11,8 @@ namespace Straylight.Framework.Presentation.Graphics;
 
 /// <summary>
 /// What a volume means to graphics, one kind each, on an entity with a <c>volume</c> whose shape and size it takes: <c>"fog":
-/// { "density": 0.2, "color": [1, 1, 1], "edgeSoftness": 0.3, "heightFalloff": 0, "noise": 0 }</c> (a ball's fog is round),
+/// { "density": 0.2, "color": [1, 1, 1], "edgeSoftness": 0.3, "heightFalloff": 0, "noise": 0, "noiseScale": 4, "windSpeed": 0.4 }</c>
+/// (centred on the entity, a ball's fog round; numbers kept within the ranges the kind names),
 /// <c>"indoor": { "ambient": 0.2, "outsideMuted": 0.8 }</c> and <c>"probes": { "counts": [3, 2, 3], "baked": "Light/Hall.slprobes" }</c>,
 /// each with a <c>layer</c> at will. Not saved: nothing about a volume changes while playing.
 /// </summary>
@@ -20,6 +21,12 @@ internal sealed class VolumeKind : ComponentKind
     public const int Fog = 0;
     public const int Indoor = 1;
     public const int Probes = 2;
+
+    // The thickest a fog volume is, a metre of it hiding nearly nine tenths of what lies behind.
+    private const float MaximumDensity = 2;
+
+    // The smallest blobs the fog's noise makes, in world units.
+    private const float MinimumNoiseScale = 0.1f;
 
     internal static readonly string[] Keys = new string[] { "fog", "indoor", "probes" };
 
@@ -36,6 +43,20 @@ internal sealed class VolumeKind : ComponentKind
         _shapes = shapes;
         _resources = resources;
         _volume = volume;
+        if (volume == Fog)
+        {
+            SetRange("density", 0, MaximumDensity);
+            SetRange("edgeSoftness", 0, 1);
+            SetMinimum("heightFalloff", 0);
+            SetMinimum("noise", 0);
+            SetMinimum("noiseScale", MinimumNoiseScale);
+            SetMinimum("windSpeed", 0);
+        }
+        else if (volume == Indoor)
+        {
+            SetMinimum("ambient", 0);
+            SetRange("outsideMuted", 0, 1);
+        }
     }
 
     public override void Read(ReadOnlySpan<Entity> entities, ReadOnlySpan<JsonElement> data, SceneContext context)
@@ -103,6 +124,8 @@ internal sealed class VolumeKind : ComponentKind
             writer.WriteNumber("edgeSoftness", fog.EdgeSoftness);
             writer.WriteNumber("heightFalloff", fog.HeightFalloff);
             writer.WriteNumber("noise", fog.Noise);
+            writer.WriteNumber("noiseScale", fog.NoiseScale);
+            writer.WriteNumber("windSpeed", fog.WindSpeed);
         }
         else if (_volume == Indoor)
         {
@@ -156,6 +179,14 @@ internal sealed class VolumeKind : ComponentKind
         fog.EdgeSoftness = GraphicsScenes.ReadNumber(row, "edgeSoftness"u8, fog.EdgeSoftness);
         fog.HeightFalloff = GraphicsScenes.ReadNumber(row, "heightFalloff"u8, fog.HeightFalloff);
         fog.Noise = GraphicsScenes.ReadNumber(row, "noise"u8, fog.Noise);
+        fog.NoiseScale = GraphicsScenes.ReadNumber(row, "noiseScale"u8, fog.NoiseScale);
+        fog.WindSpeed = GraphicsScenes.ReadNumber(row, "windSpeed"u8, fog.WindSpeed);
+        fog.Density = Math.Clamp(fog.Density, 0, MaximumDensity);
+        fog.EdgeSoftness = Math.Clamp(fog.EdgeSoftness, 0, 1);
+        fog.HeightFalloff = MathF.Max(fog.HeightFalloff, 0);
+        fog.Noise = MathF.Max(fog.Noise, 0);
+        fog.NoiseScale = MathF.Max(fog.NoiseScale, MinimumNoiseScale);
+        fog.WindSpeed = MathF.Max(fog.WindSpeed, 0);
         return fog;
     }
 

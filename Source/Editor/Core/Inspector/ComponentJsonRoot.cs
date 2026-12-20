@@ -55,4 +55,18 @@ public sealed class ComponentJsonRoot : IJsonRoot
 
         return kind.TryGetFiles(key, out extensions);
     }
+
+    /// <summary>The range the game's kind names for the field (<see cref="Straylight.Framework.Entities.ComponentKind.SetRange"/>).</summary>
+    public bool TryGetRange(string key, out double minimum, out double maximum)
+    {
+        Straylight.Framework.Entities.ComponentKind? kind = _scene.View.Game.Components.Find(_kind);
+        if (kind is null)
+        {
+            minimum = double.NegativeInfinity;
+            maximum = double.PositiveInfinity;
+            return false;
+        }
+
+        return kind.TryGetRange(key, out minimum, out maximum);
+    }
 }

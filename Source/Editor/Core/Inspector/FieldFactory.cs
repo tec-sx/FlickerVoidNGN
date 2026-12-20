@@ -74,7 +74,8 @@ public static class FieldFactory
         {
             RangeAttribute? range = property.GetAttribute<RangeAttribute>();
             EditRangeAttribute? edit = property.GetAttribute<EditRangeAttribute>();
-            if (range is not null || edit is not null)
+            bool bounded = range is not null || (edit is not null && !double.IsInfinity(edit.Minimum) && !double.IsInfinity(edit.Maximum));
+            if (bounded)
             {
                 return new RangedNumberFieldViewModel(property);
             }

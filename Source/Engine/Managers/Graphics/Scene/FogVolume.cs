@@ -10,7 +10,7 @@ public struct FogVolume
 {
     public FogShape Shape;
 
-    /// <summary>Width, height and length of the box the fog fills, which stands on the volume's place.</summary>
+    /// <summary>Width, height and length of the box the fog fills, centred on the volume's place.</summary>
     public Vector3 Size;
 
     /// <summary>How much of the light crossing a world unit of it the fog absorbs or scatters, at its densest.</summary>
@@ -25,10 +25,16 @@ public struct FogVolume
     /// <summary>How fast the fog thins upward from the bottom of its box: by e every 1 / falloff units; 0 keeps it even.</summary>
     public float HeightFalloff;
 
-    /// <summary>How far the mood's drifting noise breaks the fog up: 0 keeps it smooth, 1 tears it into wisps.</summary>
+    /// <summary>How far the fog's own drifting noise breaks it up: 0 keeps it smooth, 1 tears it into wisps.</summary>
     public float Noise;
 
-    /// <summary>A white box of fog 4 by 3 by 4 units, of density 0.2, thinning over its outer 30 percent.</summary>
+    /// <summary>The size of the noise's blobs, in world units.</summary>
+    public float NoiseScale;
+
+    /// <summary>How fast the noise drifts the way the mood's fog wind blows, in world units a second.</summary>
+    public float WindSpeed;
+
+    /// <summary>A white box of fog 4 by 3 by 4 units, of density 0.2, thinning over its outer 30 percent, its noise 4 units across drifting at 0.4.</summary>
     public static FogVolume Default()
     {
         FogVolume volume = new FogVolume();
@@ -37,6 +43,8 @@ public struct FogVolume
         volume.Density = 0.2f;
         volume.Color = Vector3.One;
         volume.EdgeSoftness = 0.3f;
+        volume.NoiseScale = 4;
+        volume.WindSpeed = 0.4f;
         return volume;
     }
 }

@@ -271,8 +271,8 @@ public sealed class MoodValueProperty : IEditableValue
         }
     }
 
-    // The old LightingMood's [Range], [Color] and [ContentFile] attributes, value by value.
-    private static Attribute? FindAttribute(int value)
+    /// <summary>The old LightingMood's [Range], [Color] and [ContentFile] attributes, value by value, which the Day dock's fields keep too.</summary>
+    internal static Attribute? FindAttribute(int value)
     {
         switch (value)
         {
@@ -313,10 +313,14 @@ public sealed class MoodValueProperty : IEditableValue
                 return new RangeAttribute(0d, 180d);
             case MoodValues.FogAnisotropy:
                 return new RangeAttribute(-1d, 1d);
+            case MoodValues.FogDensity:
+                return new RangeAttribute(0d, 0.2d);
+            case MoodValues.FogHeightFalloff:
+                return new RangeAttribute(0d, 10d);
             case MoodValues.FogRange:
                 return new RangeAttribute(1d, 500d);
             case MoodValues.FogNoiseScale:
-                return new RangeAttribute(0.1d, 50d);
+                return new RangeAttribute(0.1d, 100d);
             case MoodValues.FogWindSpeed:
                 return new RangeAttribute(0d, 20d);
             case MoodValues.BeamIntensity:

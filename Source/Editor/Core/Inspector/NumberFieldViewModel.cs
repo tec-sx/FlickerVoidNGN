@@ -21,8 +21,15 @@ public partial class NumberFieldViewModel : FieldViewModel
         Straylight.Framework.Rules.EditRangeAttribute? edit = property.GetAttribute<Straylight.Framework.Rules.EditRangeAttribute>();
         if (edit is not null)
         {
-            Minimum = edit.Minimum;
-            Maximum = edit.Maximum;
+            if (!double.IsInfinity(edit.Minimum))
+            {
+                Minimum = edit.Minimum;
+            }
+
+            if (!double.IsInfinity(edit.Maximum))
+            {
+                Maximum = edit.Maximum;
+            }
         }
     }
 

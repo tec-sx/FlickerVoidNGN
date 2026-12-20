@@ -46,5 +46,12 @@ internal static class ReadOnlyFieldViewModelTestsBuilder
             extensions = System.Array.Empty<string>();
             return false;
         }
+
+        public bool TryGetRange(string key, out double minimum, out double maximum)
+        {
+            minimum = double.NegativeInfinity;
+            maximum = double.PositiveInfinity;
+            return false;
+        }
     }
 }

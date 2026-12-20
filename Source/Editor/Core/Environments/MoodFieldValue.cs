@@ -62,7 +62,8 @@ public sealed class MoodFieldValue : IEditableValue
             return ColorLook as TAttribute;
         }
 
-        return null;
+        Attribute? found = Straylight.Editor.Core.Viewports.MoodValueProperty.FindAttribute(_info.Value);
+        return found as TAttribute;
     }
 
     public object? Get()
