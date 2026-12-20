@@ -921,6 +921,7 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
                 }
 
                 RefreshParts(mode);
+                FollowMode(mode);
             }
             else if (Parts.Count > 0)
             {

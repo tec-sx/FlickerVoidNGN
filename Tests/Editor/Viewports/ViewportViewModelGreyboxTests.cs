@@ -225,6 +225,33 @@ public sealed class ViewportViewModelGreyboxTests : IDisposable
         viewport.Architect!.EditedOpening!.Door!.WindowWidth.Should().BeGreaterThan(0);
     }
 
+    [Fact]
+    public void TheToolTabsRailBringsForwardThePickedPartOrTheToolInHand()
+    {
+        ViewportViewModel viewport = _builder.Build(Hall);
+        Entity hall = viewport.Scene.Find("Hall")!;
+        viewport.EnterArchitect(hall).Should().BeTrue();
+        ArchitectToolsViewModel tools = viewport.ArchitectTools;
+        ArchitectMode mode = viewport.Architect!;
+
+        mode.PickWall(mode.Storey.Walls[0].Id, false);
+        tools.Refresh();
+        ArchitectTabType picked = tools.Tab;
+        bool storeyHidden = !tools.IsStoreyTab;
+        tools.Choose(ArchitectToolType.Opening);
+        tools.Refresh();
+        ArchitectTabType drafting = tools.Tab;
+        bool openingShown = tools.ShowsOpeningCards;
+        tools.Tab = ArchitectTabType.Storey;
+
+        picked.Should().Be(ArchitectTabType.Selected);
+        storeyHidden.Should().BeTrue("the storey's card shows only on its own tab");
+        drafting.Should().Be(ArchitectTabType.Tool, "the next opening's settings are the tool's");
+        openingShown.Should().BeTrue();
+        tools.ShowsOpeningCards.Should().BeFalse("the storey tab shows the storey alone");
+        tools.Tabs.Should().Equal(ArchitectTabType.Tool, ArchitectTabType.Selected, ArchitectTabType.Storey);
+    }
+
     private static void ClickGround(ViewportViewModel viewport, float x, float z)
     {
         Vector3 point = new Vector3(x, 0, z);
