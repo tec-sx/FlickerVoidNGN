@@ -67,6 +67,7 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
     private Vector2 _pressPixel;
     private float _startHeight;
     private bool _dragMoved;
+    private bool _narrowOnRelease;
     private bool _hasWallStart;
     private Vector2 _wallStart;
     private bool _hasHoverFloor;
@@ -79,6 +80,8 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
     private readonly PlanOpening _openingDraft = MakeDraft();
     private readonly PlanOpening _fittingDraft = MakeDraft();
     private readonly List<Vector2> _path = new List<Vector2>();
+    private readonly List<int> _pickedWalls = new List<int>();
+    private readonly List<Vector2> _pushNormals = new List<Vector2>();
     private readonly List<Vector2> _lefts = new List<Vector2>();
     private readonly List<Vector2> _rights = new List<Vector2>();
     private Vector2 _roomStart;
@@ -196,6 +199,7 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
             {
                 SelectedType = PlanPartType.None;
                 SelectedId = -1;
+                _pickedWalls.Clear();
             }
 
             Changed?.Invoke();
@@ -374,12 +378,67 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
         _handlePicked = false;
         SelectedType = type;
         SelectedId = id;
+        _pickedWalls.Clear();
         if (type == PlanPartType.None)
         {
             SelectedId = -1;
         }
+        else if (type == PlanPartType.Wall)
+        {
+            _pickedWalls.Add(id);
+        }
 
         Changed?.Invoke();
+    }
+
+    /// <summary>The ids of the picked walls in the order picked, the selected one among them; empty when no wall is picked.</summary>
+    public IReadOnlyList<int> PickedWallIds
+    {
+        get { return _pickedWalls; }
+    }
+
+    /// <summary>Whether the wall is one of the picked walls.</summary>
+    public bool IsWallPicked(int wallId)
+    {
+        return SelectedType == PlanPartType.Wall && _pickedWalls.Contains(wallId);
+    }
+
+    /// <summary>
+    /// Picks the wall: alone, or with <paramref name="additive"/> (Shift) beside the walls picked already, or dropped from them when it
+    /// is one; whether it is picked after.
+    /// </summary>
+    public bool PickWall(int wallId, bool additive)
+    {
+        bool picked = IsWallPicked(wallId);
+        if (additive && picked)
+        {
+            _pickedWalls.Remove(wallId);
+            if (_pickedWalls.Count == 0)
+            {
+                Select(PlanPartType.None, -1);
+                return false;
+            }
+
+            if (SelectedId == wallId)
+            {
+                SelectedId = _pickedWalls[_pickedWalls.Count - 1];
+            }
+
+            Changed?.Invoke();
+            return false;
+        }
+
+        if (!additive || SelectedType != PlanPartType.Wall)
+        {
+            Select(PlanPartType.Wall, wallId);
+            return true;
+        }
+
+        _handlePicked = false;
+        _pickedWalls.Add(wallId);
+        SelectedId = wallId;
+        Changed?.Invoke();
+        return true;
     }
 
     /// <summary>Tells that the opening the tool places next was changed in the Tool tab: no step, as it is no part of the plan.</summary>
@@ -399,6 +458,12 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
     }
 
     public void PointerPressed(Vector2 pixel, int width, int height)
+    {
+        PointerPressed(pixel, width, height, false);
+    }
+
+    /// <summary>A click; with <paramref name="additive"/> (Shift) Select and Push wall add the wall clicked to the picked walls or drop it.</summary>
+    public void PointerPressed(Vector2 pixel, int width, int height, bool additive)
     {
         _width = width;
         _height = height;
@@ -447,7 +512,13 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
         if (_tool != ArchitectToolType.MoveCorner && selectedWall is not null && HitsHeightHandle(selectedWall, pixel))
         {
             _startHeight = BuildingPlan.GetHeight(Storey, selectedWall);
-            BeginDrag(ArchitectDragType.Height, "Set " + WallName(selectedWall) + "'s height", pixel, ray, Storey.Level);
+            string name = "Set " + WallName(selectedWall) + "'s height";
+            if (_pickedWalls.Count > 1)
+            {
+                name = "Set " + PickedWallsName() + "' height";
+            }
+
+            BeginDrag(ArchitectDragType.Height, name, pixel, ray, Storey.Level);
             return;
         }
 
@@ -482,13 +553,14 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
             return;
         }
 
-        Select(pick.Type, pick.Id);
         if (pick.Type == PlanPartType.Wall)
         {
-            PlanWall wall = Storey.FindWall(pick.Id)!;
-            BeginDrag(ArchitectDragType.Push, "Push " + WallName(wall), pixel, ray, pick.Point.Y);
+            PressPickedWall(pick, pixel, ray, additive);
+            return;
         }
-        else if (pick.Type == PlanPartType.Opening)
+
+        Select(pick.Type, pick.Id);
+        if (pick.Type == PlanPartType.Opening)
         {
             BeginDrag(ArchitectDragType.Slide, "Slide " + OpeningName(Storey.FindOpening(pick.Id)!), pixel, ray, pick.Point.Y);
         }
@@ -554,8 +626,13 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
         else
         {
             History.CancelGroup();
+            if (_narrowOnRelease)
+            {
+                Select(PlanPartType.Wall, SelectedId);
+            }
         }
 
+        _narrowOnRelease = false;
         Changed?.Invoke();
     }
 
@@ -607,9 +684,9 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
         string name;
         if (SelectedType == PlanPartType.Wall && SelectedWall is not null)
         {
-            name = "Delete " + WallName(SelectedWall);
+            name = "Delete " + PickedWallsName();
             History.BeginGroup(name);
-            PlanEdits.RemoveWall(Storey, SelectedId, freed);
+            PlanEdits.RemoveWalls(Storey, _pickedWalls, freed);
         }
         else if (SelectedType == PlanPartType.Corner && SelectedCorner is not null)
         {
@@ -785,7 +862,7 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
             Vector4 color = WallColor;
             float width = 1;
             bool whole = true;
-            if (SelectedType == PlanPartType.Wall && SelectedId == wall.Id)
+            if (IsWallPicked(wall.Id))
             {
                 color = SelectedColor;
                 width = 2.5f;
@@ -1319,6 +1396,71 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
         Reported?.Invoke("Stood " + PillarName(added) + "; drag to move it.");
     }
 
+    // A press on a wall picks it (Shift adds or drops it) and pushes every picked wall; a press without a drag on one of several
+    // picked walls picks only it when let go.
+    private void PressPickedWall(PlanPick pick, Vector2 pixel, Ray ray, bool additive)
+    {
+        bool several = !additive && IsWallPicked(pick.Id) && _pickedWalls.Count > 1;
+        if (several)
+        {
+            SelectedId = pick.Id;
+            _handlePicked = false;
+            Changed?.Invoke();
+        }
+        else if (!PickWall(pick.Id, additive))
+        {
+            return;
+        }
+
+        BeginDrag(ArchitectDragType.Push, "Push " + PickedWallsName(), pixel, ray, pick.Point.Y);
+        _narrowOnRelease = several;
+    }
+
+    // The picked walls' name for a step: the wall's own name, or how many walls.
+    private string PickedWallsName()
+    {
+        if (_pickedWalls.Count > 1)
+        {
+            return _pickedWalls.Count.ToString(CultureInfo.InvariantCulture) + " walls";
+        }
+
+        PlanWall? wall = SelectedWall;
+        if (wall is null)
+        {
+            return "wall";
+        }
+
+        return WallName(wall);
+    }
+
+    // Drops picked walls the plan no longer has; the selected one becomes the last left, or nothing is picked.
+    private void KeepPickedWalls()
+    {
+        if (SelectedType != PlanPartType.Wall)
+        {
+            return;
+        }
+
+        for (int i = _pickedWalls.Count - 1; i >= 0; i--)
+        {
+            if (Storey.FindWall(_pickedWalls[i]) is null)
+            {
+                _pickedWalls.RemoveAt(i);
+            }
+        }
+
+        if (_pickedWalls.Count == 0)
+        {
+            Select(PlanPartType.None, -1);
+            return;
+        }
+
+        if (!_pickedWalls.Contains(SelectedId))
+        {
+            SelectedId = _pickedWalls[_pickedWalls.Count - 1];
+        }
+    }
+
     // A pillar dragged keeps where it was taken under the mouse, across the storey's floor.
     private void BeginPillarDrag(PlanPillar pillar, Vector2 pixel, Ray ray)
     {
@@ -1452,6 +1594,7 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
     {
         _drag = type;
         _dragMoved = false;
+        _narrowOnRelease = false;
         _pressPixel = pixel;
         _dragStart = WritePlan(_plan);
         _dragLevel = level;
@@ -1486,25 +1629,42 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
             float perPixel = _camera.WorldUnitsPerPixel(handle, _height);
             float raised = (_pressPixel.Y - pixel.Y) * perPixel;
             float height = MathF.Max(_snap.Apply(_startHeight + raised), LowestWall);
-            wall.Height = height;
             if (MathF.Abs(height - storey.Height) < 1e-3f)
             {
-                wall.Height = 0;
+                height = 0;
+            }
+
+            for (int i = 0; i < _pickedWalls.Count; i++)
+            {
+                PlanWall? picked = storey.FindWall(_pickedWalls[i]);
+                if (picked is not null)
+                {
+                    picked.Height = height;
+                }
             }
         }
         else if (_drag == ArchitectDragType.Push && onFloor)
         {
-            PlanWall? wall = storey.FindWall(SelectedId);
-            if (wall is null)
-            {
-                return;
-            }
-
-            Vector2 normal = PlanEdits.GetNormal(storey, wall);
             Vector3 moved = floor - _dragFrom;
             Vector2 across = new Vector2(moved.X, moved.Z);
-            float distance = _snap.Apply(Vector2.Dot(across, normal));
-            PlanEdits.PushWall(storey, wall.Id, distance, Clearance);
+            _pushNormals.Clear();
+            for (int i = 0; i < _pickedWalls.Count; i++)
+            {
+                PlanWall? wall = storey.FindWall(_pickedWalls[i]);
+                Vector2 normal = Vector2.Zero;
+                if (wall is not null)
+                {
+                    normal = PlanEdits.GetNormal(storey, wall);
+                }
+
+                _pushNormals.Add(normal);
+            }
+
+            for (int i = 0; i < _pickedWalls.Count; i++)
+            {
+                float distance = _snap.Apply(Vector2.Dot(across, _pushNormals[i]));
+                PlanEdits.PushWall(storey, _pickedWalls[i], distance, Clearance);
+            }
         }
         else if (_drag == ArchitectDragType.Corner && onFloor)
         {
@@ -1617,11 +1777,7 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
             DestroyFitting(freed[i]);
         }
 
-        if (SelectedType == PlanPartType.Wall && SelectedWall is null)
-        {
-            Select(PlanPartType.None, -1);
-        }
-
+        KeepPickedWalls();
         return true;
     }
 
@@ -1648,10 +1804,12 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
         }
 
         _plan = plan;
+        KeepPickedWalls();
         if (!IsSelectionThere())
         {
             SelectedType = PlanPartType.None;
             SelectedId = -1;
+            _pickedWalls.Clear();
         }
 
         Changed?.Invoke();

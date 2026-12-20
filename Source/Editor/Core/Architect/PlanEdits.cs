@@ -1048,17 +1048,40 @@ public static class PlanEdits
     /// </summary>
     public static void RemoveWall(PlanStorey storey, int wallId, List<PlanOpening> freed)
     {
-        PlanWall? wall = storey.FindWall(wallId);
-        if (wall is null)
+        List<int> walls = new List<int>();
+        walls.Add(wallId);
+        RemoveWalls(storey, walls, freed);
+    }
+
+    /// <summary>Takes the walls out as <see cref="RemoveWall"/> does one, all before any two left at their ends are joined.</summary>
+    public static void RemoveWalls(PlanStorey storey, IReadOnlyList<int> wallIds, List<PlanOpening> freed)
+    {
+        List<PlanWall> removed = new List<PlanWall>();
+        for (int i = 0; i < wallIds.Count; i++)
+        {
+            PlanWall? wall = storey.FindWall(wallIds[i]);
+            if (wall is null)
+            {
+                continue;
+            }
+
+            storey.Walls.Remove(wall);
+            RemoveOpeningsOf(storey, wall.Id, freed);
+            removed.Add(wall);
+        }
+
+        if (removed.Count == 0)
         {
             return;
         }
 
-        storey.Walls.Remove(wall);
-        RemoveOpeningsOf(storey, wallId, freed);
         RemoveLoneCorners(storey, -1);
-        JoinStraightAt(storey, wall.From);
-        JoinStraightAt(storey, wall.To);
+        for (int i = 0; i < removed.Count; i++)
+        {
+            JoinStraightAt(storey, removed[i].From);
+            JoinStraightAt(storey, removed[i].To);
+        }
+
         SyncRooms(storey);
     }
 

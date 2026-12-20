@@ -52,6 +52,115 @@ public sealed class ArchitectModeTests : System.IDisposable
     }
 
     [Fact]
+    public void ShiftClickAddsAWallToThePickedOnesAndDropsItAgain()
+    {
+        ArchitectMode mode = _builder.Enter();
+        Vector2 bottom = _builder.See(new Vector3(3, 1.5f, -0.15f));
+        Vector2 top = _builder.See(new Vector3(3, 1.5f, 4.15f));
+        mode.PointerPressed(bottom, Width, Height);
+        mode.PointerReleased();
+
+        mode.PointerPressed(top, Width, Height, true);
+        mode.PointerReleased();
+        List<int> both = new List<int>(mode.PickedWallIds);
+        mode.PointerPressed(top, Width, Height, true);
+        mode.PointerReleased();
+
+        both.Should().Equal(5, 7);
+        mode.PickedWallIds.Should().Equal(5);
+        mode.SelectedId.Should().Be(5);
+    }
+
+    [Fact]
+    public void AClickWithoutShiftOnOneOfThePickedWallsPicksOnlyIt()
+    {
+        ArchitectMode mode = _builder.Enter();
+        mode.PickWall(5, false);
+        mode.PickWall(7, true);
+        Vector2 top = _builder.See(new Vector3(3, 1.5f, 4.15f));
+
+        mode.PointerPressed(top, Width, Height);
+        mode.PointerReleased();
+
+        mode.PickedWallIds.Should().Equal(7);
+    }
+
+    [Fact]
+    public void DraggingOneOfTwoParallelPickedWallsPushesBothTheSameWay()
+    {
+        ArchitectMode mode = _builder.Enter();
+        mode.PickWall(5, false);
+        mode.PickWall(7, true);
+        Vector2 from = _builder.See(new Vector3(3, 1.5f, 4.15f));
+        Vector2 to = _builder.See(new Vector3(3, 1.5f, 5.15f));
+
+        mode.PointerPressed(from, Width, Height);
+        mode.PointerMoved(to, Width, Height);
+        mode.PointerReleased();
+
+        mode.Storey.FindCorner(1)!.Z.Should().BeApproximately(1, 0.01f, "the bottom wall moved one metre in, along with the mouse");
+        mode.Storey.FindCorner(2)!.Z.Should().BeApproximately(1, 0.01f);
+        mode.Storey.FindCorner(3)!.Z.Should().BeApproximately(5, 0.01f);
+        mode.Storey.FindCorner(4)!.Z.Should().BeApproximately(5, 0.01f);
+        mode.PickedWallIds.Should().Equal(new int[] { 5, 7 }, "a drag keeps both picked");
+    }
+
+    [Fact]
+    public void TwoPickedWallsMeetingAtACornerCarryItWithTheMouse()
+    {
+        ArchitectMode mode = _builder.Enter();
+        mode.PickWall(5, false);
+        mode.PickWall(8, true);
+        Vector2 from = _builder.See(new Vector3(-0.15f, 1.5f, 2));
+        Vector2 to = _builder.See(new Vector3(-1.15f, 1.5f, 3));
+
+        mode.PointerPressed(from, Width, Height);
+        mode.PointerMoved(to, Width, Height);
+        mode.PointerReleased();
+
+        PlanCorner corner = mode.Storey.FindCorner(1)!;
+        corner.X.Should().BeApproximately(-1, 0.01f);
+        corner.Z.Should().BeApproximately(1, 0.01f);
+        mode.History.Undo();
+        mode.Storey.FindCorner(1)!.X.Should().BeApproximately(0, 0.01f, "both walls moved in one step");
+        mode.Storey.FindCorner(1)!.Z.Should().BeApproximately(0, 0.01f);
+    }
+
+    [Fact]
+    public void DeleteTakesOutEveryPickedWall()
+    {
+        ArchitectMode mode = _builder.Enter();
+        mode.PickWall(5, false);
+        mode.PickWall(6, true);
+
+        bool deleted = mode.DeleteSelected();
+
+        deleted.Should().BeTrue();
+        mode.Storey.FindWall(5).Should().BeNull();
+        mode.Storey.FindWall(6).Should().BeNull();
+        mode.Storey.Walls.Should().HaveCount(2);
+        mode.PickedWallIds.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void TheHeightHandleSetsEveryPickedWall()
+    {
+        ArchitectMode mode = _builder.Enter();
+        mode.PickWall(6, false);
+        mode.PickWall(5, true);
+        Vector2 handle = _builder.See(new Vector3(3, 3, 0));
+        Vector2 raised = new Vector2(handle.X, handle.Y + 40);
+
+        mode.PointerPressed(handle, Width, Height);
+        mode.PointerMoved(raised, Width, Height);
+        mode.PointerReleased();
+
+        float height = mode.Storey.FindWall(5)!.Height;
+        height.Should().BeGreaterThan(0, "the walls were lowered from the ceiling");
+        mode.Storey.FindWall(6)!.Height.Should().Be(height);
+    }
+
+    [Fact]
     public void UndoPutsAPushedWallBack()
     {
         ArchitectMode mode = _builder.Enter();

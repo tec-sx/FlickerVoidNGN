@@ -182,6 +182,12 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
             }
 
             PlanWall? wall = mode.SelectedWall;
+            int walls = mode.PickedWallIds.Count;
+            if (wall is not null && walls > 1)
+            {
+                return walls.ToString(CultureInfo.InvariantCulture) + " walls";
+            }
+
             if (wall is not null)
             {
                 return ArchitectMode.WallName(wall);
@@ -231,6 +237,11 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
             }
 
             PlanWall? wall = mode.SelectedWall;
+            if (wall is not null && mode.PickedWallIds.Count > 1)
+            {
+                return "Walls";
+            }
+
             if (wall is not null)
             {
                 return wall.Outside ? "Outside wall" : "Inside wall";
@@ -266,6 +277,16 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
         get { return GetWall() is not null; }
     }
 
+    /// <summary>Whether one wall is picked, whose length shows; several show their count in the title instead.</summary>
+    public bool ShowsWallLength
+    {
+        get
+        {
+            ArchitectMode? mode = _viewport.Architect;
+            return mode is not null && GetWall() is not null && mode.PickedWallIds.Count <= 1;
+        }
+    }
+
     public string WallLength
     {
         get
@@ -282,30 +303,43 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
         }
     }
 
-    /// <summary>The wall's own thickness; the building's for a wall with none.</summary>
+    /// <summary>The picked walls' own thickness, the building's for a wall with none; none (NaN) while picked walls differ.</summary>
     public double WallThickness
     {
         get
         {
             ArchitectMode? mode = _viewport.Architect;
-            PlanWall? wall = GetWall();
-            if (mode is null || wall is null)
+            List<PlanWall> walls = GetPickedWalls();
+            if (mode is null || walls.Count == 0)
             {
                 return 0;
             }
 
-            return mode.Plan.GetThickness(wall);
+            float thickness = mode.Plan.GetThickness(walls[0]);
+            for (int i = 1; i < walls.Count; i++)
+            {
+                if (mode.Plan.GetThickness(walls[i]) != thickness)
+                {
+                    return double.NaN;
+                }
+            }
+
+            return thickness;
         }
         set
         {
-            PlanWall? wall = GetWall();
-            if (wall is null || _refreshing)
+            List<PlanWall> walls = GetPickedWalls();
+            if (walls.Count == 0 || _refreshing || double.IsNaN(value))
             {
                 return;
             }
 
-            wall.Thickness = (float)Math.Max(value, 0.02);
-            Apply("Set " + ArchitectMode.WallName(wall) + "'s thickness");
+            for (int i = 0; i < walls.Count; i++)
+            {
+                walls[i].Thickness = (float)Math.Max(value, 0.02);
+            }
+
+            Apply("Set " + GetPickedWallsName() + " thickness");
         }
     }
 
@@ -319,41 +353,75 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
         }
         set
         {
-            PlanWall? wall = GetWall();
+            List<PlanWall> walls = GetPickedWalls();
             ArchitectMode? mode = _viewport.Architect;
-            if (wall is null || mode is null || _refreshing || value == (wall.Height <= 0))
+            if (walls.Count == 0 || mode is null || _refreshing)
             {
                 return;
             }
 
-            wall.Height = value ? 0 : mode.Storey.Height / 2;
-            Apply("Set " + ArchitectMode.WallName(wall) + "'s height");
+            bool changed = false;
+            for (int i = 0; i < walls.Count; i++)
+            {
+                PlanWall wall = walls[i];
+                if (value == (wall.Height <= 0))
+                {
+                    continue;
+                }
+
+                wall.Height = mode.Storey.Height / 2;
+                if (value)
+                {
+                    wall.Height = 0;
+                }
+
+                changed = true;
+            }
+
+            if (changed)
+            {
+                Apply("Set " + GetPickedWallsName() + " height");
+            }
         }
     }
 
+    /// <summary>The picked walls' height; none (NaN) while picked walls differ.</summary>
     public double WallHeight
     {
         get
         {
             ArchitectMode? mode = _viewport.Architect;
-            PlanWall? wall = GetWall();
-            if (mode is null || wall is null)
+            List<PlanWall> walls = GetPickedWalls();
+            if (mode is null || walls.Count == 0)
             {
                 return 0;
             }
 
-            return BuildingPlan.GetHeight(mode.Storey, wall);
+            float height = BuildingPlan.GetHeight(mode.Storey, walls[0]);
+            for (int i = 1; i < walls.Count; i++)
+            {
+                if (BuildingPlan.GetHeight(mode.Storey, walls[i]) != height)
+                {
+                    return double.NaN;
+                }
+            }
+
+            return height;
         }
         set
         {
-            PlanWall? wall = GetWall();
-            if (wall is null || _refreshing)
+            List<PlanWall> walls = GetPickedWalls();
+            if (walls.Count == 0 || _refreshing || double.IsNaN(value))
             {
                 return;
             }
 
-            wall.Height = (float)Math.Max(value, ArchitectMode.LowestWall);
-            Apply("Set " + ArchitectMode.WallName(wall) + "'s height");
+            for (int i = 0; i < walls.Count; i++)
+            {
+                walls[i].Height = (float)Math.Max(value, ArchitectMode.LowestWall);
+            }
+
+            Apply("Set " + GetPickedWallsName() + " height");
         }
     }
 
@@ -1034,6 +1102,41 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
     private BuildingDrawMode? GetDraw()
     {
         return _viewport.BuildingDraw;
+    }
+
+    // The picked walls still in the plan, in the order picked; none when no wall is picked.
+    private List<PlanWall> GetPickedWalls()
+    {
+        List<PlanWall> walls = new List<PlanWall>();
+        ArchitectMode? mode = _viewport.Architect;
+        if (mode is null || mode.SelectedWall is null)
+        {
+            return walls;
+        }
+
+        IReadOnlyList<int> ids = mode.PickedWallIds;
+        for (int i = 0; i < ids.Count; i++)
+        {
+            PlanWall? wall = mode.Storey.FindWall(ids[i]);
+            if (wall is not null)
+            {
+                walls.Add(wall);
+            }
+        }
+
+        return walls;
+    }
+
+    // The picked walls' owner in a step's name: "Wall 5's" or "3 walls'".
+    private string GetPickedWallsName()
+    {
+        List<PlanWall> walls = GetPickedWalls();
+        if (walls.Count == 1)
+        {
+            return ArchitectMode.WallName(walls[0]) + "'s";
+        }
+
+        return walls.Count.ToString(CultureInfo.InvariantCulture) + " walls'";
     }
 
     private PlanWall? GetWall()

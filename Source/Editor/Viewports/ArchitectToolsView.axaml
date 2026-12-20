@@ -50,7 +50,7 @@
         <StackPanel IsVisible="{Binding IsInside}">
           <controls:PanelCard Header="Wall" Icon="{x:Static shell:LucideIcons.Wall}" IsVisible="{Binding ShowsWall}">
             <StackPanel>
-              <controls:PanelRow Label="Length">
+              <controls:PanelRow Label="Length" IsVisible="{Binding ShowsWallLength}">
                 <TextBlock Text="{Binding WallLength}" VerticalAlignment="Center" />
               </controls:PanelRow>
               <controls:PanelRow Label="Thickness" ToolTip.Tip="In metres">

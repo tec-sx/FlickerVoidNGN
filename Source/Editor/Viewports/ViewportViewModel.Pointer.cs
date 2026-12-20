@@ -1,5 +1,7 @@
 using System.Numerics;
 
+using Straylight.Editor.Core.Architect;
+
 namespace Straylight.Editor.Viewports;
 
 public sealed partial class ViewportViewModel
@@ -15,11 +17,18 @@ public sealed partial class ViewportViewModel
         Mode.PointerPressed(pixel, width, height);
     }
 
-    /// <summary>A left click: in an entered solid Shift adds to the selection and Ctrl selects the loop through what is hit.</summary>
+    /// <summary>A left click: in an entered solid Shift adds to the selection and Ctrl selects the loop through what is hit; in a building Shift adds walls.</summary>
     public void PointerPressed(Vector2 pixel, int width, int height, bool additive, bool loop)
     {
         if (PressJoint(pixel, width, height) || PressMesh(pixel, width, height, additive, loop))
         {
+            return;
+        }
+
+        ArchitectMode? architect = Architect;
+        if (architect is not null)
+        {
+            architect.PointerPressed(pixel, width, height, additive);
             return;
         }
 

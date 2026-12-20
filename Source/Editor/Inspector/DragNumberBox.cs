@@ -12,7 +12,8 @@ namespace Straylight.Editor.Inspector;
 /// <summary>
 /// A number box edited by dragging sideways across it (Shift for fine steps, Ctrl for coarse ones) or, after a click, by typing;
 /// a click or right-click selects the whole value, so Ctrl+C or the context menu copies it. An optional coloured letter on its left
-/// names the axis it edits, and a number with a range is filled up to where its value sits in it.
+/// names the axis it edits, and a number with a range is filled up to where its value sits in it. NaN shows empty, as for values that
+/// differ across what is picked, and a drag from it starts at the range's nearest end to zero.
 /// </summary>
 public sealed class DragNumberBox : TextBox
 {
@@ -167,6 +168,11 @@ public sealed class DragNumberBox : TextBox
 
         _pressedAt = point.Position;
         _pressedValue = Value;
+        if (double.IsNaN(_pressedValue))
+        {
+            _pressedValue = Math.Clamp(0, Minimum, Maximum);
+        }
+
         _dragging = false;
         e.Pointer.Capture(this);
         e.Handled = true;
@@ -273,7 +279,12 @@ public sealed class DragNumberBox : TextBox
             return;
         }
 
-        double share = Math.Clamp((Value - Minimum) / (Maximum - Minimum), 0, 1);
+        double share = 0;
+        if (!double.IsNaN(Value))
+        {
+            share = Math.Clamp((Value - Minimum) / (Maximum - Minimum), 0, 1);
+        }
+
         double edgeEnd = Math.Min(share + (1 / width), 1);
         LinearGradientBrush brush = new()
         {
@@ -355,6 +366,12 @@ public sealed class DragNumberBox : TextBox
 
     private void ShowValue()
     {
+        if (double.IsNaN(Value))
+        {
+            Text = string.Empty;
+            return;
+        }
+
         Text = Value.ToString(Format, CultureInfo.InvariantCulture);
     }
 }

@@ -2,11 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 
+using Straylight.Editor.Core.Architect;
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Menus;
 using Straylight.Editor.Core.Tools;
 using Straylight.Editor.Core.Viewports;
 using Straylight.Editor.Viewports;
+using Straylight.Extensions.Gameplay.Architect.Plans;
 
 using Entity = Straylight.Editor.Game.SceneEntity;
 
@@ -129,6 +131,37 @@ public sealed class ViewportViewModelGreyboxTests : IDisposable
         viewport.LeaveEntered();
         viewport.IsArchitect.Should().BeFalse();
         viewport.Scene.Find("Building 1").Should().NotBeNull();
+    }
+
+    [Fact]
+    public void TheToolTabSetsTheThicknessOfEveryPickedWallAndShowsNoneWhileTheyDiffer()
+    {
+        ViewportViewModel viewport = _builder.Build();
+        viewport.IsGreybox = true;
+        List<MenuChoice> choices = viewport.GetGreyboxChoices(Vector3.Zero);
+        viewport.Camera.LookAt(new Vector3(2, 0, 2), 0.4f, -0.9f, 14);
+        choices[4].Run();
+        ClickGround(viewport, 0, 0);
+        ClickGround(viewport, 4, 0);
+        ClickGround(viewport, 4, 4);
+        viewport.ArchitectTools.ApplyDraw();
+        viewport.ArchitectTools.ApplyDraw();
+        ArchitectMode mode = viewport.Architect!;
+        PlanWall first = mode.Storey.Walls[0];
+        PlanWall second = mode.Storey.Walls[1];
+        mode.PickWall(first.Id, false);
+        mode.PickWall(second.Id, true);
+
+        viewport.ArchitectTools.WallThickness = 0.4;
+        double same = viewport.ArchitectTools.WallThickness;
+        string name = viewport.ArchitectTools.PartTitle;
+        mode.Storey.FindWall(first.Id)!.Thickness = 0.5f;
+
+        mode.Storey.FindWall(first.Id)!.Thickness.Should().Be(0.5f);
+        mode.Storey.FindWall(second.Id)!.Thickness.Should().Be(0.4f);
+        same.Should().BeApproximately(0.4, 1e-6);
+        name.Should().Be("2 walls");
+        double.IsNaN(viewport.ArchitectTools.WallThickness).Should().BeTrue("the picked walls differ, so the field shows none");
     }
 
     private static void ClickGround(ViewportViewModel viewport, float x, float z)
