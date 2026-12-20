@@ -100,14 +100,14 @@ public sealed class GraphicsSettingsTests : IDisposable
         GraphicsSettings settings = _builder.Build();
         Renderer renderer = _builder.BuildRenderer();
 
-        _builder.Configuration.Execute("r.SkinWeights 20");
-        settings.Apply(renderer);
-        int many = renderer.MaxSkinWeights;
-        _builder.Configuration.Execute("r.SkinWeights 0");
+        _builder.Configuration.Execute("r.SkinWeights 2");
+        string many = _builder.Configuration.Execute("r.SkinWeights 20");
+        string none = _builder.Configuration.Execute("r.SkinWeights 0");
         settings.Apply(renderer);
 
-        many.Should().Be(8);
-        renderer.MaxSkinWeights.Should().Be(1);
+        many.Should().Be("'20' is not from 1 to 8 for r.SkinWeights.");
+        none.Should().Be("'0' is not from 1 to 8 for r.SkinWeights.");
+        renderer.MaxSkinWeights.Should().Be(2);
     }
 
     [Fact]

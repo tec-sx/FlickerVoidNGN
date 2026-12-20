@@ -125,6 +125,13 @@ internal sealed class Reverb
         }
     }
 
+    /// <summary>Forgets everything heard so far: the room is silent again.</summary>
+    public void Clear()
+    {
+        Array.Clear(_lines);
+        Array.Clear(_store);
+    }
+
     private int Place(int line, int length, int start)
     {
         int kept = Math.Max(1, length);

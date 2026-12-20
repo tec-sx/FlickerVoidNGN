@@ -23,14 +23,14 @@ public sealed class SoundSettings
 
     public SoundSettings()
     {
-        Master = ConfigVariable.CreateNumber("audio.Master", "The volume of everything, from 0 to 1.", 1);
-        Music = ConfigVariable.CreateNumber("audio.Music", "The volume of the music, from 0 to 1.", 1);
-        Ambience = ConfigVariable.CreateNumber("audio.Ambience", "The volume of the ambience, from 0 to 1.", 1);
-        Effects = ConfigVariable.CreateNumber("audio.Effects", "The volume of the world's sounds, from 0 to 1.", 1);
-        Dialogue = ConfigVariable.CreateNumber("audio.Dialogue", "The volume of voices, from 0 to 1.", 1);
-        Interface = ConfigVariable.CreateNumber("audio.Interface", "The volume of the interface's sounds, from 0 to 1.", 1);
-        LimiterInput = ConfigVariable.CreateNumber("audio.LimiterInput", "The decibels the whole mix is raised or lowered by before the limiter, from -24 to 24.", 0);
-        LimiterCeiling = ConfigVariable.CreateNumber("audio.LimiterCeiling", "The loudest the mix may get, in decibels from -24 to 0.", DefaultCeilingDecibels);
+        Master = ConfigVariable.CreateNumber("audio.Master", "The volume of everything, from 0 to 1.", 1, 0, 1);
+        Music = ConfigVariable.CreateNumber("audio.Music", "The volume of the music, from 0 to 1.", 1, 0, 1);
+        Ambience = ConfigVariable.CreateNumber("audio.Ambience", "The volume of the ambience, from 0 to 1.", 1, 0, 1);
+        Effects = ConfigVariable.CreateNumber("audio.Effects", "The volume of the world's sounds, from 0 to 1.", 1, 0, 1);
+        Dialogue = ConfigVariable.CreateNumber("audio.Dialogue", "The volume of voices, from 0 to 1.", 1, 0, 1);
+        Interface = ConfigVariable.CreateNumber("audio.Interface", "The volume of the interface's sounds, from 0 to 1.", 1, 0, 1);
+        LimiterInput = ConfigVariable.CreateNumber("audio.LimiterInput", "The decibels the whole mix is raised or lowered by before the limiter, from -24 to 24.", 0, -24, 24);
+        LimiterCeiling = ConfigVariable.CreateNumber("audio.LimiterCeiling", "The loudest the mix may get, in decibels from -24 to 0.", DefaultCeilingDecibels, -24, 0);
         _volumes = new ConfigVariable[] { Master, Music, Ambience, Effects, Dialogue, Interface };
         for (int index = 0; index < _volumes.Length; index++)
         {
@@ -64,25 +64,22 @@ public sealed class SoundSettings
         configuration.Add(LimiterCeiling);
     }
 
-    /// <summary>The volume of a bus, held between 0 and 1.</summary>
+    /// <summary>The volume of a bus, which its variable keeps from 0 to 1.</summary>
     public float GetVolume(AudioBusType bus)
     {
-        float volume = _volumes[(int)bus].Number;
-        return Math.Clamp(volume, 0, 1);
+        return _volumes[(int)bus].Number;
     }
 
-    /// <summary>The limiter's input as a gain, held between -24 and +24 dB.</summary>
+    /// <summary>The limiter's input as a gain; its variable keeps it from -24 to +24 dB.</summary>
     public float GetLimiterInput()
     {
-        float decibels = Math.Clamp(LimiterInput.Number, -24, 24);
-        return MathF.Pow(10, decibels / 20);
+        return MathF.Pow(10, LimiterInput.Number / 20);
     }
 
-    /// <summary>The limiter's ceiling as a gain, held between -24 dB and full scale.</summary>
+    /// <summary>The limiter's ceiling as a gain; its variable keeps it from -24 dB to full scale.</summary>
     public float GetCeiling()
     {
-        float decibels = Math.Clamp(LimiterCeiling.Number, -24, 0);
-        return MathF.Pow(10, decibels / 20);
+        return MathF.Pow(10, LimiterCeiling.Number / 20);
     }
 
     private void OnChanged(ConfigVariable variable)

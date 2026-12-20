@@ -57,13 +57,23 @@ public sealed class ConfigurationManager
         }
     }
 
-    /// <summary>Declares a variable; a value the settings already hold for its name is applied now. Throws when the name is taken.</summary>
+    /// <summary>
+    /// Declares a variable; a value the settings already hold for its name is applied now, unless the variable is not saved: no file
+    /// sets one of those, whether it was read before the variable was declared or after. Throws when the name is taken.
+    /// </summary>
     public void Add(ConfigVariable variable)
     {
         CheckFree(variable.Name);
         _variables.Add(variable);
         _variablesByName.Add(variable.Name, variable);
         variable.Owner = this;
+        if (!variable.Saved)
+        {
+            _waitingGame.Remove(variable.Name);
+            _waitingPlayer.Remove(variable.Name);
+            return;
+        }
+
         if (_waitingGame.Remove(variable.Name, out string? game))
         {
             SetFromFile(variable, game, null);

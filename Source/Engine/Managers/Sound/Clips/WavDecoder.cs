@@ -94,7 +94,7 @@ internal static class WavDecoder
         if (format == Float)
         {
             float value = BinaryPrimitives.ReadSingleLittleEndian(sample);
-            return Math.Clamp(value, -1, 1);
+            return DecodedSample.Hold(value);
         }
 
         switch (bits)

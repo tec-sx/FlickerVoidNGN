@@ -129,4 +129,119 @@ public class ConfigVariableTests
 
         set.Should().Throw<InvalidOperationException>();
     }
+
+    [Theory]
+    [InlineData("NaN")]
+    [InlineData("Infinity")]
+    [InlineData("-Infinity")]
+    [InlineData("1e39")]
+    public void NumbersRefuseWhatIsNotFinite(string text)
+    {
+        ConfigVariable scale = ConfigVariable.CreateNumber("r.Scale", "How big.", 0.5f);
+
+        bool set = scale.TrySet(text);
+        string shown = scale.Execute(text);
+
+        set.Should().BeFalse();
+        shown.Should().Be("'" + text + "' is not a number for r.Scale.");
+        scale.Number.Should().Be(0.5f);
+    }
+
+    [Theory]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    public void NumbersAreNeverSetToWhatIsNotFinite(float value)
+    {
+        ConfigVariable scale = ConfigVariable.CreateNumber("r.Scale", "How big.", 0.5f);
+
+        Action set = () => scale.Set(value);
+
+        set.Should().Throw<ArgumentOutOfRangeException>();
+        scale.Number.Should().Be(0.5f);
+    }
+
+    [Theory]
+    [InlineData("1.5")]
+    [InlineData("-0.001")]
+    public void NumbersRefuseTypedTextOutsideTheirRange(string text)
+    {
+        ConfigVariable volume = ConfigVariable.CreateNumber("audio.Volume", "How loud.", 0.5f, 0, 1);
+
+        bool set = volume.TrySet(text);
+        string shown = volume.Execute(text);
+
+        set.Should().BeFalse();
+        shown.Should().Be("'" + text + "' is not from 0 to 1 for audio.Volume.");
+        volume.Number.Should().Be(0.5f);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("9")]
+    public void WholeNumbersRefuseTypedTextOutsideTheirRange(string text)
+    {
+        ConfigVariable weights = ConfigVariable.CreateInteger("r.SkinWeights", "How many joints.", 8, 1, 8);
+
+        bool set = weights.TrySet(text);
+        string shown = weights.Execute(text);
+
+        set.Should().BeFalse();
+        shown.Should().Be("'" + text + "' is not from 1 to 8 for r.SkinWeights.");
+        weights.Integer.Should().Be(8);
+    }
+
+    [Fact]
+    public void TakesTheEndsOfItsRange()
+    {
+        ConfigVariable volume = ConfigVariable.CreateNumber("audio.Volume", "How loud.", 0.5f, 0, 1);
+        ConfigVariable weights = ConfigVariable.CreateInteger("r.SkinWeights", "How many joints.", 8, 1, 8);
+
+        bool most = volume.TrySet("1");
+        bool least = weights.TrySet("1");
+
+        most.Should().BeTrue();
+        least.Should().BeTrue();
+        volume.Number.Should().Be(1);
+        weights.Integer.Should().Be(1);
+        volume.HasRange.Should().BeTrue();
+    }
+
+    [Fact]
+    public void AValueSetByItsOwnerIsHeldInsideTheRange()
+    {
+        ConfigVariable volume = ConfigVariable.CreateNumber("audio.Volume", "How loud.", 0.5f, 0, 1);
+        ConfigVariable weights = ConfigVariable.CreateInteger("r.SkinWeights", "How many joints.", 8, 1, 8);
+
+        volume.Set(1.5f);
+        weights.Set(-3);
+
+        volume.Number.Should().Be(1);
+        volume.Text.Should().Be("1");
+        weights.Integer.Should().Be(1);
+    }
+
+    [Fact]
+    public void AVariableWithoutARangeTakesAnyFiniteNumber()
+    {
+        ConfigVariable scale = ConfigVariable.CreateNumber("r.Scale", "How big.", 0.5f);
+        ConfigVariable count = ConfigVariable.CreateInteger("r.Count", "How many.", 1);
+
+        bool number = scale.TrySet("-1e30");
+        bool whole = count.TrySet("-2147483648");
+
+        number.Should().BeTrue();
+        whole.Should().BeTrue();
+        scale.HasRange.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(2, 0, 1)]
+    [InlineData(0.5f, 1, 0)]
+    [InlineData(float.NaN, 0, 1)]
+    public void ARangeHoldsTheValueItIsDeclaredWith(float value, float minimum, float maximum)
+    {
+        Action create = () => ConfigVariable.CreateNumber("audio.Volume", "How loud.", value, minimum, maximum);
+
+        create.Should().Throw<ArgumentOutOfRangeException>();
+    }
 }

@@ -221,4 +221,55 @@ public class SettingsTests
 
         json.Should().BeNull("the game's value, which the player's file set over, is known for a variable declared late");
     }
+
+    [Fact]
+    public void ReportsAndSkipsNumbersOutsideTheirRangeOrNotFinite()
+    {
+        ConfigVariable volume = ConfigVariable.CreateNumber("audio.Volume", "How loud.", 1f, 0, 1);
+        ConfigVariable scale = ConfigVariable.CreateNumber("r.Scale", "How big.", 0.5f);
+        ConfigurationManager configuration = _builder.WithVariable(volume).WithVariable(scale).Build();
+
+        string[] problems = configuration.Apply("""{ "audio.Volume": 5, "r.Scale": "NaN" }""");
+        string written = configuration.Write(null);
+
+        problems.Should().Equal(
+            "'5' is not from 0 to 1 for audio.Volume.",
+            "'NaN' is not a number for r.Scale.");
+        volume.Number.Should().Be(1);
+        scale.Number.Should().Be(0.5f);
+        written.Should().NotContain("NaN");
+    }
+
+    [Fact]
+    public void ItsSchemaGivesARangedVariablesLeastAndMost()
+    {
+        ConfigVariable volume = ConfigVariable.CreateNumber("audio.Volume", "How loud.", 1f, 0, 1);
+        ConfigVariable input = ConfigVariable.CreateNumber("audio.Input", "How raised.", -0.1f, -24, 24);
+        ConfigVariable weights = ConfigVariable.CreateInteger("r.SkinWeights", "How many joints.", 8, 1, 8);
+        ConfigurationManager configuration = _builder.WithVariable(volume).WithVariable(input).WithVariable(weights).Build();
+
+        JsonObject schema = configuration.CreateSchema();
+
+        JsonObject properties = schema["properties"]!.AsObject();
+        properties["audio.Volume"]!.ToJsonString().Should().Be("""{"description":"How loud.","type":"number","default":1,"minimum":0,"maximum":1}""");
+        properties["audio.Input"]!.ToJsonString().Should().Be("""{"description":"How raised.","type":"number","default":-0.1,"minimum":-24,"maximum":24}""");
+        properties["r.SkinWeights"]!.ToJsonString().Should().Be("""{"description":"How many joints.","type":"integer","default":8,"minimum":1,"maximum":8}""");
+    }
+
+    [Fact]
+    public void NoFileSetsAVariableThatIsNotSavedWhetherDeclaredBeforeOrAfter()
+    {
+        ConfigVariable before = ConfigVariable.CreateInteger("r.DebugView", "What to show.", 0, false);
+        ConfigurationManager configuration = _builder.WithVariable(before).Build();
+
+        string[] problems = configuration.Apply("""{ "r.DebugView": 3, "r.DebugPass": 3 }""");
+        configuration.ApplyPlayer("""{ "r.DebugPass": 4 }""");
+        ConfigVariable after = ConfigVariable.CreateInteger("r.DebugPass", "Which pass.", 0, false);
+        configuration.Add(after);
+
+        problems.Should().BeEmpty();
+        before.Integer.Should().Be(0);
+        after.Integer.Should().Be(0);
+        configuration.GetUnclaimed().Should().BeEmpty();
+    }
 }

@@ -113,7 +113,7 @@ internal static class OggDecoder
                     for (int channel = 0; channel < kept; channel++)
                     {
                         float sample = chunk[(frame * channels) + channel];
-                        samples[((frames + frame) * kept) + channel] = Math.Clamp(sample, -1, 1);
+                        samples[((frames + frame) * kept) + channel] = DecodedSample.Hold(sample);
                     }
                 }
 

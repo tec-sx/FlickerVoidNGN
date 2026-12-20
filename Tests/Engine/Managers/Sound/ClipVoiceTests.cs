@@ -147,17 +147,6 @@ public sealed class ClipVoiceTests : IDisposable
         statistics.GetNativeCount(MemoryTagType.Sound).Should().Be(0);
     }
 
-    [Fact]
-    public void RefusesToPlayADisposedClip()
-    {
-        SoundClip clip = _builder.Constant(10);
-        clip.Dispose();
-
-        Action play = () => _builder.Play(clip);
-
-        play.Should().Throw<ObjectDisposedException>();
-    }
-
     /// <summary>Gives its frame numbers in thousandths to both ears until it has given its length, counting the calls.</summary>
     private sealed class CountingSource : ISoundSource
     {

@@ -69,10 +69,12 @@ internal static class SettingsJson
                 case ConfigValueKind.Integer:
                     property["type"] = "integer";
                     property["default"] = JsonNode.Parse(variable.DefaultText);
+                    WriteRange(property, variable);
                     break;
                 case ConfigValueKind.Number:
                     property["type"] = "number";
                     property["default"] = JsonNode.Parse(variable.DefaultText);
+                    WriteRange(property, variable);
                     break;
                 case ConfigValueKind.Choice:
                     property["type"] = "string";
@@ -118,6 +120,19 @@ internal static class SettingsJson
             default:
                 return null;
         }
+    }
+
+    private static void WriteRange(JsonObject property, ConfigVariable variable)
+    {
+        if (!variable.HasRange)
+        {
+            return;
+        }
+
+        string minimum = variable.FormatBound(variable.Minimum);
+        string maximum = variable.FormatBound(variable.Maximum);
+        property["minimum"] = JsonNode.Parse(minimum);
+        property["maximum"] = JsonNode.Parse(maximum);
     }
 
     private static void WriteValue(Utf8JsonWriter writer, ConfigVariable variable)

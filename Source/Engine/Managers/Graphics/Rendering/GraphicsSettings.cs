@@ -46,7 +46,7 @@ public sealed class GraphicsSettings
         ViewportUpscaling = ConfigVariable.CreateChoice("r.ViewportUpscaling", "An editor viewport's upscaling where the GPU has DLSS: Off, Quality or Dlaa.", UpscaleMode.Off);
         RayReconstruction = ConfigVariable.CreateBoolean("r.RayReconstruction", "Denoises traced shadows and occlusion with DLSS Ray Reconstruction while DLSS upscales.", true);
         DepthFades = ConfigVariable.CreateBoolean("r.DepthFades", "Draws the main camera's depth fade.", true);
-        SkinWeights = ConfigVariable.CreateInteger("r.SkinWeights", "The most joints that move a skinned vertex, 1 to 8, the strongest kept; fewer cost less.", SkinningPass.MostWeights);
+        SkinWeights = ConfigVariable.CreateInteger("r.SkinWeights", "The most joints that move a skinned vertex, 1 to 8, the strongest kept; fewer cost less.", SkinningPass.MostWeights, 1, SkinningPass.MostWeights);
         VSync = ConfigVariable.CreateBoolean("r.VSync", "Waits for the display's refresh before showing each frame of the window, capping the frame rate at it.", vSync);
         DebugView = ConfigVariable.CreateChoice("r.DebugView", "Shows a G-buffer target or the depth in place of the lit frame.", Rendering.DebugView.Lit, false);
         _variables = new ConfigVariable[]
@@ -87,7 +87,7 @@ public sealed class GraphicsSettings
         renderer.Upscaling = (UpscaleMode)Upscaling.Integer;
         renderer.RayReconstruction = RayReconstruction.Boolean;
         renderer.DepthFades = DepthFades.Boolean;
-        renderer.MaxSkinWeights = Math.Clamp(SkinWeights.Integer, 1, SkinningPass.MostWeights);
+        renderer.MaxSkinWeights = SkinWeights.Integer;
         renderer.DebugView = (Rendering.DebugView)DebugView.Integer;
     }
 

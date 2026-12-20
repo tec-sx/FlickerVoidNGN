@@ -34,6 +34,8 @@ public sealed class SoundManager : IDisposable
     private readonly ClipStore _clips;
     private readonly Spatializer _spatializer;
     private readonly Mixer _mixer;
+    private const string OddNumber = "given a number that is not finite or a cutoff below 0";
+
     private readonly VoiceSlots _slots = new VoiceSlots();
     private readonly AudioDevice? _device;
     private readonly bool _hasDevice;
@@ -43,8 +45,12 @@ public sealed class SoundManager : IDisposable
     private int _finishedCount;
     private int _refused;
     private int _dropped;
+    private int _odd;
+    private string _oddCall = "";
     private bool _refusedTold;
     private bool _droppedTold;
+    private bool _oddTold;
+    private bool _clearedTold;
     private bool _disposed;
 
     /// <summary>
@@ -131,17 +137,22 @@ public sealed class SoundManager : IDisposable
         return _clips.Create(samples, channels, sampleRate);
     }
 
-    /// <summary>Plays a clip, which the mixer reads itself; <see cref="VoiceHandle.None"/> when all 64 voices are taken.</summary>
+    /// <summary>
+    /// Plays a clip, which the mixer reads itself; <see cref="VoiceHandle.None"/> when all 64 voices are taken, the clip is disposed, or
+    /// the voice holds a number the mix cannot take: one that is not finite, a cutoff below 0 or a pitch of 0 or less.
+    /// </summary>
     public VoiceHandle Play(SoundClip clip, in VoiceDescription voice)
     {
         if (clip.IsDisposed)
         {
-            throw new ObjectDisposedException(nameof(SoundClip), "A disposed clip cannot be played.");
+            Refuse("Play, given a disposed clip");
+            return VoiceHandle.None;
         }
 
-        if (voice.Pitch <= 0)
+        if (!float.IsFinite(voice.Pitch) || voice.Pitch <= 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(voice), "A clip's pitch is above 0.");
+            Refuse("Play, given a pitch that is not finite or not above 0");
+            return VoiceHandle.None;
         }
 
         VoiceHandle handle = Start(clip, null, in voice);
@@ -154,17 +165,26 @@ public sealed class SoundManager : IDisposable
         return handle;
     }
 
-    /// <summary>Plays a sound source, which the mixer calls once a block; <see cref="VoiceHandle.None"/> when all 64 voices are taken.</summary>
+    /// <summary>
+    /// Plays a sound source, which the mixer calls once a block; <see cref="VoiceHandle.None"/> when all 64 voices are taken or the
+    /// voice holds a number that is not finite or a cutoff below 0.
+    /// </summary>
     public VoiceHandle Play(ISoundSource source, in VoiceDescription voice)
     {
         return Start(null, source, in voice);
     }
 
-    /// <summary>Moves a voice's gains and cutoff to new ones over the next block.</summary>
+    /// <summary>Moves a voice's gains and cutoff to new ones over the next block; numbers the mix cannot take leave it as it is.</summary>
     public void SetVoice(VoiceHandle voice, float left, float right, float cutoff = AudioFormat.NoCutoff)
     {
         if (!_slots.IsCurrent(voice))
         {
+            return;
+        }
+
+        if (!IsGain(left) || !IsGain(right) || !IsCutoff(cutoff))
+        {
+            Refuse("SetVoice, " + OddNumber);
             return;
         }
 
@@ -185,6 +205,12 @@ public sealed class SoundManager : IDisposable
     {
         if (!_slots.IsCurrent(voice))
         {
+            return;
+        }
+
+        if (!IsGain(direction.X) || !IsGain(direction.Y) || !IsGain(direction.Z) || !IsGain(gain))
+        {
+            Refuse("SetDirection, " + OddNumber);
             return;
         }
 
@@ -238,6 +264,12 @@ public sealed class SoundManager : IDisposable
     /// <summary>A bus's gain and low-pass cutoff, under its <c>audio.</c> volume, reached over the next block.</summary>
     public void SetBus(AudioBusType bus, float gain, float cutoff = AudioFormat.NoCutoff)
     {
+        if (!IsGain(gain) || !IsCutoff(cutoff))
+        {
+            Refuse("SetBus, " + OddNumber);
+            return;
+        }
+
         _busGain[(int)bus] = gain;
         _busCutoff[(int)bus] = cutoff;
         SendBus(bus);
@@ -260,6 +292,12 @@ public sealed class SoundManager : IDisposable
     /// <summary>The room the world's buses (ambience, effects and dialogue) ring in: the wet mix, how big it is (0 to 1) and how dull its walls are (0 to 1).</summary>
     public void SetReverb(float wet, float size, float damping)
     {
+        if (!IsGain(wet) || !IsGain(size) || !IsGain(damping))
+        {
+            Refuse("SetReverb, " + OddNumber);
+            return;
+        }
+
         MixerCommand command = new MixerCommand();
         command.Kind = MixerCommandKind.SetReverb;
         command.A = wet;
@@ -307,8 +345,11 @@ public sealed class SoundManager : IDisposable
             _log.Write(LogLevel.Error, "A sound source failed, so its voice ended.", failure);
         }
 
+        int cleared = _mixer.TakeCleared();
+        TellCleared(cleared);
         TellRefused();
         TellDropped();
+        TellOdd();
     }
 
     /// <summary>Without a device, the caller pulls the next frames of interleaved stereo itself, as a device would.</summary>
@@ -379,6 +420,12 @@ public sealed class SoundManager : IDisposable
 
     private VoiceHandle Start(SoundClip? clip, ISoundSource? source, in VoiceDescription voice)
     {
+        if (!IsGain(voice.Left) || !IsGain(voice.Right) || !IsCutoff(voice.Cutoff))
+        {
+            Refuse("Play, " + OddNumber);
+            return VoiceHandle.None;
+        }
+
         VoiceHandle handle = _slots.Take();
         if (handle.IsNone)
         {
@@ -420,6 +467,29 @@ public sealed class SoundManager : IDisposable
         }
 
         return handle;
+    }
+
+    /// <summary>A gain, or any number the mix multiplies by: one that is finite.</summary>
+    private static bool IsGain(float value)
+    {
+        return float.IsFinite(value);
+    }
+
+    /// <summary>A low-pass cutoff in hertz: finite and not below 0, where the filter would grow without end.</summary>
+    private static bool IsCutoff(float value)
+    {
+        return float.IsFinite(value) && value >= 0;
+    }
+
+    /// <summary>Counts a call that was not carried out; the first of a frame is named at the next <see cref="Update"/>.</summary>
+    private void Refuse(string call)
+    {
+        if (_odd == 0)
+        {
+            _oddCall = call;
+        }
+
+        _odd++;
     }
 
     private bool Send(in MixerCommand command)
@@ -480,6 +550,42 @@ public sealed class SoundManager : IDisposable
         }
 
         _refused = 0;
+    }
+
+    /// <summary>Tells once of calls refused for what they were given, until a frame passes without one.</summary>
+    private void TellOdd()
+    {
+        if (_odd == 0)
+        {
+            _oddTold = false;
+            return;
+        }
+
+        if (!_oddTold)
+        {
+            string message = string.Format(CultureInfo.InvariantCulture, "{0} sound calls were refused; the first was {1}.", _odd, _oddCall);
+            _log.Write(LogLevel.Warning, message);
+            _oddTold = true;
+        }
+
+        _odd = 0;
+    }
+
+    /// <summary>Tells once of blocks the mixer silenced, until a frame passes without one.</summary>
+    private void TellCleared(int cleared)
+    {
+        if (cleared == 0)
+        {
+            _clearedTold = false;
+            return;
+        }
+
+        if (!_clearedTold)
+        {
+            string message = string.Format(CultureInfo.InvariantCulture, "The mix held a sample that is not finite in {0} blocks: each was silenced, and the reverb, the filters and the limiter started again from silence.", cleared);
+            _log.Write(LogLevel.Error, message);
+            _clearedTold = true;
+        }
     }
 
     /// <summary>Tells once of commands lost to a full queue, until a frame passes without one.</summary>

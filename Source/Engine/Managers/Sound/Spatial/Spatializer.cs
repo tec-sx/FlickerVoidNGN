@@ -79,6 +79,16 @@ internal sealed unsafe class Spatializer : IDisposable
         }
     }
 
+    /// <summary>Empties a playing voice's effect of what it heard, keeping its direction and gain.</summary>
+    public void Forget(int slot)
+    {
+        nint effect = _effects[slot];
+        if (effect != 0)
+        {
+            SteamAudioNative.iplBinauralEffectReset(effect);
+        }
+    }
+
     /// <summary>Where a voice is heard from, in the listener's axes (x right, y up, z behind, so -z is ahead), and its gain.</summary>
     public void SetDirection(int slot, float x, float y, float z, float gain)
     {

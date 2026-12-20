@@ -104,6 +104,14 @@ internal sealed class Limiter
         return deepest;
     }
 
+    /// <summary>Lets go of any cut and takes the input gain at once, as before the first block.</summary>
+    public void StartAgain()
+    {
+        _cut = 0;
+        _hold = 0;
+        _input = InputGain;
+    }
+
     /// <summary>
     /// A block that stays under the ceiling at the input gain, with no cut held and the input gain not moving, only takes that gain:
     /// the loop over its frames would change nothing else. True when it was so.

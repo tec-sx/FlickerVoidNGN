@@ -67,6 +67,7 @@ internal sealed unsafe class Mixer
     private readonly float[] _busPeaks = new float[BusCount];
     private float _deepestCut;
     private Exception? _failure;
+    private int _cleared;
 
     private int _endedCount;
     private float _wet;
@@ -153,6 +154,12 @@ internal sealed unsafe class Mixer
     {
         float deepest = Interlocked.Exchange(ref _deepestCut, 0);
         return 1 - deepest;
+    }
+
+    /// <summary>The blocks silenced since the last take for holding a sample that is not finite.</summary>
+    public int TakeCleared()
+    {
+        return Interlocked.Exchange(ref _cleared, 0);
     }
 
     /// <summary>The exception a sound source threw since the last take (its voice ended there), or null.</summary>
@@ -333,7 +340,15 @@ internal sealed unsafe class Mixer
         }
 
         float cut = _limiter.Process(output);
-        RaisePeak(ref _deepestCut, cut);
+        if (IsFinite(output))
+        {
+            RaisePeak(ref _deepestCut, cut);
+        }
+        else
+        {
+            StartAgain(output);
+        }
+
         _blockStart += AudioFormat.BlockFrames;
         for (int index = 0; index < _endedCount; index++)
         {
@@ -341,6 +356,60 @@ internal sealed unsafe class Mixer
         }
 
         _endedCount = 0;
+    }
+
+    /// <summary>
+    /// Whether every sample is finite. A finite sample times 0 is 0 and any other is not a number, so the sum of the products is 0
+    /// only for a block that is whole: one multiply and one add a vector, with no branch inside the loop.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static bool IsFinite(ReadOnlySpan<float> samples)
+    {
+        ReadOnlySpan<Vector<float>> vectors = MemoryMarshal.Cast<float, Vector<float>>(samples);
+        Vector<float> sum = Vector<float>.Zero;
+        for (int index = 0; index < vectors.Length; index++)
+        {
+            sum += vectors[index] * Vector<float>.Zero;
+        }
+
+        float rest = 0;
+        int whole = vectors.Length * Vector<float>.Count;
+        for (int index = whole; index < samples.Length; index++)
+        {
+            rest += samples[index] * 0;
+        }
+
+        return Vector.EqualsAll(sum, Vector<float>.Zero) && rest == 0;
+    }
+
+    /// <summary>
+    /// A block holding a sample that is not finite is silence, and everything that remembers what it heard forgets it: the reverb, the
+    /// buses' and the voices' filters, the 3D effects, the wet level and the limiter. Otherwise that sample would stay in them for good.
+    /// </summary>
+    private void StartAgain(Span<float> output)
+    {
+        output.Clear();
+        _reverb.Clear();
+        _limiter.StartAgain();
+        _wet = 0;
+        for (int bus = 0; bus < BusCount; bus++)
+        {
+            _busFilterLeft[bus] = 0;
+            _busFilterRight[bus] = 0;
+        }
+
+        VoiceTable voices = _voices;
+        for (int row = 0; row < voices.Active; row++)
+        {
+            voices.FilterLeft[row] = 0;
+            voices.FilterRight[row] = 0;
+            if (voices.Spatial[row])
+            {
+                _spatializer.Forget(voices.Slot[row]);
+            }
+        }
+
+        Interlocked.Increment(ref _cleared);
     }
 
     /// <summary>Whether a bus with nothing written into it would add nothing: its filter holds silence and its gain is not moving.</summary>
