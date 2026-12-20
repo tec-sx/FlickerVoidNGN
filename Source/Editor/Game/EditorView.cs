@@ -1132,6 +1132,12 @@ public sealed class EditorView : IDisposable
         ApplyGreyed();
     }
 
+    /// <summary>The id of the entity drawn in colour while the rest is grey, or null when all is in colour.</summary>
+    public string? KeptInColour
+    {
+        get { return _keptInColour; }
+    }
+
     /// <summary>The id of the entity whose look X-ray hides, or null.</summary>
     public string? SeeThrough
     {

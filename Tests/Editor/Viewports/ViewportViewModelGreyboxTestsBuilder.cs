@@ -1,6 +1,8 @@
 using System;
 
+using Straylight.Editor.Core.Characters;
 using Straylight.Editor.Core.Scenes;
+using Straylight.Editor.Core.Undo;
 using Straylight.Editor.Core.Tests.Scenes;
 using Straylight.Editor.Viewports;
 
@@ -12,6 +14,8 @@ internal sealed class ViewportViewModelGreyboxTestsBuilder : IDisposable
     public const string Yard = "Scenes/Yard.slscene";
 
     public const string Lamp = "{ \"id\": \"0000000000000001\", \"name\": \"Lamp\", \"transform\": { \"position\": [3, 4, 3] }, \"pointLight\": { \"intensity\": 60, \"range\": 20 } }";
+
+    public const string CharacterPath = "Characters/Bird.slcharacter";
 
     private readonly EditorSceneTestsBuilder _scene = new EditorSceneTestsBuilder();
 
@@ -28,8 +32,22 @@ internal sealed class ViewportViewModelGreyboxTestsBuilder : IDisposable
         return viewport;
     }
 
+    /// <summary>Opens a character's editor over whatever the viewport has open, as the content drawer does.</summary>
+    public CharacterStage OpenCharacter(ViewportViewModel viewport)
+    {
+        UndoHistory history = new UndoHistory();
+        CharacterStage stage = new CharacterStage(viewport.Scene, viewport.Camera, CharacterPath, history, Saved);
+        viewport.EnterCreator(stage, CharacterPath);
+        return stage;
+    }
+
     public void Dispose()
     {
         _scene.Dispose();
+    }
+
+    private static bool Saved()
+    {
+        return true;
     }
 }

@@ -1002,7 +1002,7 @@ public sealed partial class MeshToolsViewModel : ObservableObject
         }
     }
 
-    /// <summary>Asked by Done with holes left: names them and offers to fill them and leave, or to keep editing.</summary>
+    /// <summary>Asked by Leave with holes left: names them and offers to fill them and leave, or to keep editing.</summary>
     public void AskToFillHoles()
     {
         MeshMode? mesh = _creator();
@@ -1023,10 +1023,10 @@ public sealed partial class MeshToolsViewModel : ObservableObject
         List<MenuChoice> choices = new List<MenuChoice>();
         if (holes > 0)
         {
-            choices.Add(new MenuChoice("Fill Holes and Leave", FillHolesAndLeave, "Done"));
+            choices.Add(new MenuChoice("Fill Holes and Leave", FillHolesAndLeave, "Leave"));
         }
 
-        choices.Add(new MenuChoice("Keep Editing", KeepEditing, "Done"));
+        choices.Add(new MenuChoice("Keep Editing", KeepEditing, "Leave"));
         MenuRequested?.Invoke(choices);
     }
 
@@ -1309,7 +1309,7 @@ public sealed partial class MeshToolsViewModel : ObservableObject
         Mirror = !Mirror;
     }
 
-    /// <summary>Leaves the solid for the scene (Done, Escape).</summary>
+    /// <summary>Leaves the solid for the editor under it (Leave, Escape).</summary>
     [RelayCommand]
     public void Leave() => _leave();
 

@@ -566,7 +566,7 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         if (viewModel.IsMeshEntered)
         {
             List<MenuChoice> tools = [.. viewModel.MeshTools.GetMenu()];
-            tools.Add(new MenuChoice("Done", viewModel.LeaveMesh, "Mesh", null, "Esc"));
+            tools.Add(new MenuChoice("Leave", viewModel.LeaveMesh, "Mesh", null, "Esc"));
             AddUndoChoices(tools, viewModel.Scene.History);
             EditorMenus.ShowOptions(this, tools, MenuGrouping.Separators);
             return;

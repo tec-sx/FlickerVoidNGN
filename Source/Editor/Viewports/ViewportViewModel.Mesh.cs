@@ -96,12 +96,10 @@ public sealed partial class ViewportViewModel
 
         // A shape is edited in Greybox, which stays after it is left.
         IsGreybox = true;
-        SceneMode.PointerReleased();
         Selection.Select(entity);
         mesh.Gizmo = Gizmo;
         mesh.Changed += MeshTools.Refresh;
-        Mode = mesh;
-        NotifyMesh();
+        PushMode(mesh, false);
         Status = "Editing " + entity.Name + ". 1, 2 and 3 pick points, edges or faces; Tab leaves.";
         return true;
     }
@@ -145,9 +143,8 @@ public sealed partial class ViewportViewModel
         }
 
         mesh.Changed -= MeshTools.Refresh;
-        Mode = SceneMode;
         mesh.Dispose();
-        NotifyMesh();
+        PopMode();
         Status = "Left " + mesh.Entity.Name + ".";
     }
 
@@ -403,8 +400,6 @@ public sealed partial class ViewportViewModel
         OnPropertyChanged(nameof(IsMeshEntered));
         OnPropertyChanged(nameof(MeshSceneName));
         OnPropertyChanged(nameof(MeshEntityName));
-        OnPropertyChanged(nameof(IsEntered));
-        OnPropertyChanged(nameof(EnteredName));
         MeshTools.Refresh();
         ToolRail.Refresh();
     }

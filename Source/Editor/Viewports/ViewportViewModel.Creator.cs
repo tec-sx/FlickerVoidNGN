@@ -28,33 +28,34 @@ public sealed partial class ViewportViewModel
     /// <summary>Raised as the creator closes, by Leave, Done or Escape, before the scene shows again.</summary>
     public event System.Action? CreatorLeft;
 
-    /// <summary>Makes the creation in the viewport: clicks go to it, the selection is cleared and the view frames it.</summary>
+    /// <summary>
+    /// Makes the creation in the viewport over the editor open, which hides until it closes: clicks go to it, the selection is
+    /// cleared and the view frames it.
+    /// </summary>
     public void EnterCreator(CharacterStage creator, string file)
     {
         LeaveCreator();
-        IsGreybox = false;
-        SceneMode.PointerReleased();
-        Selection.Select(null);
-        Mode = creator;
         CreatorFile = file;
-        NotifyCreator();
+        PushMode(creator, true);
+        IsGreybox = false;
+        Selection.Select(null);
         FrameCreation();
     }
 
-    /// <summary>Leaves the creator, if one is open, for the scene, which the game shows again.</summary>
+    /// <summary>Leaves the creator, if one is open, for the editor under it, which shows again as it was.</summary>
     [RelayCommand]
     public void LeaveCreator()
     {
-        if (Creator is not { } creator)
+        CharacterStage? creator = Creator;
+        if (creator is null)
         {
             return;
         }
 
         CreatorLeft?.Invoke();
-        Mode = SceneMode;
         CreatorFile = null;
         creator.Dispose();
-        NotifyCreator();
+        PopMode();
     }
 
     /// <summary>Frames the character on its stage: its bounds once posed, else a person's height at the origin.</summary>

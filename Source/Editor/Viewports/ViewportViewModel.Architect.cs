@@ -50,27 +50,6 @@ public sealed partial class ViewportViewModel
         get { return Mode is ArchitectMode || Mode is BuildingDrawMode; }
     }
 
-    /// <summary>Whether a solid or a building is entered in place, with the way back at the top.</summary>
-    public bool IsEntered
-    {
-        get { return Mode is Core.Meshes.MeshMode || Mode is ArchitectMode; }
-    }
-
-    /// <summary>The name of the entity entered, or empty in the scene.</summary>
-    public string EnteredName
-    {
-        get
-        {
-            ArchitectMode? architect = Architect;
-            if (architect is not null)
-            {
-                return architect.Building.Name;
-            }
-
-            return MeshEntityName;
-        }
-    }
-
     /// <summary>The building's labels over the view: rooms, lengths, heights and the amount being dragged.</summary>
     public PlanLabels ArchitectLabels { get; } = new PlanLabels();
 
@@ -117,10 +96,8 @@ public sealed partial class ViewportViewModel
         draw.Finished += HandleBuildingDrawn;
         draw.Cancelled += HandleBuildingCancelled;
         draw.Changed += NotifyArchitect;
-        SceneMode.PointerReleased();
         Selection.Select(null);
-        Mode = draw;
-        NotifyArchitect();
+        PushMode(draw, false);
         Status = "Building: click each corner, click the first to close; Escape takes a corner back.";
         return true;
     }
@@ -148,12 +125,10 @@ public sealed partial class ViewportViewModel
 
         // A building is edited in Greybox, which stays after it is left.
         IsGreybox = true;
-        SceneMode.PointerReleased();
         Selection.Select(building);
         architect.Changed += NotifyArchitect;
         architect.Reported += Report;
-        Mode = architect;
-        NotifyArchitect();
+        PushMode(architect, false);
         Status = "Editing " + building.Name + ". Drag a wall to push it, a corner to move it; Escape leaves.";
         return true;
     }
@@ -165,7 +140,7 @@ public sealed partial class ViewportViewModel
         LeaveArchitectCore();
     }
 
-    /// <summary>Leaves the solid or building entered, from the bar at the top.</summary>
+    /// <summary>Leaves the solid or building entered.</summary>
     [RelayCommand]
     public void LeaveEntered()
     {
@@ -202,10 +177,9 @@ public sealed partial class ViewportViewModel
         architect.CancelDrag();
         architect.Changed -= NotifyArchitect;
         architect.Reported -= Report;
-        Mode = SceneMode;
         architect.Dispose();
         ArchitectLabels.Clear();
-        NotifyArchitect();
+        PopMode();
         Status = "Left " + architect.Building.Name + ".";
     }
 
@@ -236,9 +210,8 @@ public sealed partial class ViewportViewModel
         draw.Finished -= HandleBuildingDrawn;
         draw.Cancelled -= HandleBuildingCancelled;
         draw.Changed -= NotifyArchitect;
-        Mode = SceneMode;
         ArchitectLabels.Clear();
-        NotifyArchitect();
+        PopMode();
     }
 
     /// <summary>A double click on a building enters it; inside one it is taken and does nothing more.</summary>
@@ -450,8 +423,6 @@ public sealed partial class ViewportViewModel
         OnPropertyChanged(nameof(IsArchitect));
         OnPropertyChanged(nameof(IsDrawingBuilding));
         OnPropertyChanged(nameof(ShowsArchitectLabels));
-        OnPropertyChanged(nameof(IsEntered));
-        OnPropertyChanged(nameof(EnteredName));
         ArchitectTools.Refresh();
         ToolRail.Refresh();
     }

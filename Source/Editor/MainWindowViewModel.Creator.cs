@@ -32,6 +32,39 @@ public sealed partial class MainWindowViewModel
         }
     }
 
+    /// <summary>The icon of the editor on top, at the start of the bottom bar: the creation's, a building's or a shape's.</summary>
+    public Geometry EditorBarIcon
+    {
+        get
+        {
+            if (Viewport.IsCreating)
+            {
+                return CreatorIcon;
+            }
+
+            if (Viewport.IsArchitect)
+            {
+                return LucideIcons.Building;
+            }
+
+            return LucideIcons.Cube;
+        }
+    }
+
+    /// <summary>The name of the editor on top, ending the bottom bar's path: the creation's file, or the building or shape entered.</summary>
+    public string EditorBarName
+    {
+        get
+        {
+            if (Viewport.IsCreating)
+            {
+                return CreatorHeading;
+            }
+
+            return Viewport.TopName;
+        }
+    }
+
     /// <summary>The creation's file name, as the breadcrumb ends.</summary>
     public string CreatorFileName
     {
@@ -70,6 +103,8 @@ public sealed partial class MainWindowViewModel
     private void NotifyCreator()
     {
         OnPropertyChanged(nameof(CreatorHeading));
+        OnPropertyChanged(nameof(EditorBarIcon));
+        OnPropertyChanged(nameof(EditorBarName));
         OnPropertyChanged(nameof(CreatorFileName));
         OnPropertyChanged(nameof(IsCreatorUnsaved));
         OnPropertyChanged(nameof(CreatorIcon));

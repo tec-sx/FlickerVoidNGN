@@ -145,24 +145,8 @@
       </ItemsControl.ItemTemplate>
     </ItemsControl>
     <viewports:ToolRailView x:Name="Rail" Margin="12,50,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" DataContext="{Binding ToolRail}" />
-    <!-- The solid entered in place, at the top in the middle: where it is, and Done (Escape) back to the scene. -->
-    <Border Classes="viewportBar" Margin="12,52,12,0" Height="34" Padding="10,3,4,3" HorizontalAlignment="Center" VerticalAlignment="Top"
-            IsVisible="{Binding IsEntered}">
-      <StackPanel Orientation="Horizontal" Spacing="8">
-        <TextBlock Text="{Binding MeshSceneName}" Classes="faint" VerticalAlignment="Center" />
-        <TextBlock Text="›" Classes="faint" VerticalAlignment="Center" />
-        <TextBlock Text="{Binding EnteredName}" VerticalAlignment="Center" FontWeight="Medium" />
-        <Border Classes="vsep" Margin="0" />
-        <Button Classes="viewportIcon text" Height="26" Command="{Binding LeaveEnteredCommand}" ToolTip.Tip="Back to the scene (Escape)">
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <TextBlock Text="Done" VerticalAlignment="Center" />
-            <TextBlock Text="Esc" Classes="faint small" VerticalAlignment="Center" />
-          </StackPanel>
-        </Button>
-      </StackPanel>
-    </Border>
-    <!-- A tool with a pending result waits here: Apply (Enter) keeps it, Cancel (Escape) puts the mesh back. -->
-    <Border Classes="viewportBar low" Margin="12" Height="34" HorizontalAlignment="Center" VerticalAlignment="Bottom" Padding="10,3,4,3"
+    <!-- A tool with a pending result waits here, over the editor bar: Apply (Enter) keeps it, Cancel (Escape) puts the mesh back. -->
+    <Border Classes="viewportBar low" Margin="12,12,12,52" Height="34" HorizontalAlignment="Center" VerticalAlignment="Bottom" Padding="10,3,4,3"
             IsVisible="{Binding MeshTools.IsConfirming}">
       <StackPanel Orientation="Horizontal" Spacing="8" DataContext="{Binding MeshTools}" x:DataType="viewports:MeshToolsViewModel">
         <TextBlock Text="{Binding ToolName}" VerticalAlignment="Center" FontWeight="Medium" />

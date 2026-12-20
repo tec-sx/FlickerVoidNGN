@@ -138,7 +138,7 @@ public sealed class ViewportViewModelGreyboxTests : IDisposable
         viewport.ArchitectTools.ApplyDraw();
 
         viewport.IsArchitect.Should().BeTrue();
-        viewport.EnteredName.Should().Be("Building 1");
+        viewport.TopName.Should().Be("Building 1");
         viewport.ArchitectTools.Parts.Should().NotBeEmpty();
         viewport.LeaveEntered();
         viewport.IsArchitect.Should().BeFalse();
@@ -347,5 +347,71 @@ public sealed class ViewportViewModelGreyboxTests : IDisposable
         entered.Should().BeTrue();
         greybox.Should().BeTrue();
         viewport.IsGreybox.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ACharacterOpenedOverABuildingHidesItAndLeavingTheCharacterGoesBackToTheBuildingAsItWas()
+    {
+        ViewportViewModel viewport = _builder.Build(Hall);
+        Entity hall = viewport.Scene.Find("Hall")!;
+        viewport.EnterArchitect(hall).Should().BeTrue();
+        ArchitectMode building = viewport.Architect!;
+        viewport.Camera.LookAt(new Vector3(1, 0, 2), 0.3f, -0.4f, 7);
+        Vector3 pivot = viewport.Camera.Pivot;
+
+        _builder.OpenCharacter(viewport);
+        bool hidden = viewport.Architect is null;
+        bool greybox = viewport.IsGreybox;
+        string path = JoinPath(viewport);
+        string top = viewport.TopName;
+        bool bar = viewport.ShowsEditorBar;
+        viewport.KeyPressed(ViewportKey.Escape, ViewportButtons.None);
+
+        hidden.Should().BeTrue("the character's editor stacks on top and hides the building's");
+        greybox.Should().BeFalse();
+        path.Should().Be("Yard > Hall");
+        top.Should().Be("Bird");
+        bar.Should().BeTrue();
+        viewport.Architect.Should().BeSameAs(building, "Escape pops only the character");
+        viewport.IsGreybox.Should().BeTrue();
+        viewport.Selection.Selected.Should().BeSameAs(hall);
+        Vector3 back = viewport.Camera.Pivot;
+        back.X.Should().BeApproximately(pivot.X, 0.001f);
+        back.Z.Should().BeApproximately(pivot.Z, 0.001f);
+        JoinPath(viewport).Should().Be("Yard");
+        viewport.TopName.Should().Be("Hall");
+    }
+
+    [Fact]
+    public void AClickOnTheScenesNameInTheBarLeavesEveryEditorOverIt()
+    {
+        ViewportViewModel viewport = _builder.Build(Hall);
+        Entity hall = viewport.Scene.Find("Hall")!;
+        viewport.EnterArchitect(hall).Should().BeTrue();
+        _builder.OpenCharacter(viewport);
+
+        viewport.LeaveTo(0);
+
+        viewport.IsCreating.Should().BeFalse();
+        viewport.Architect.Should().BeNull();
+        viewport.StackDepth.Should().Be(0);
+        viewport.ShowsEditorBar.Should().BeFalse();
+    }
+
+    private static string JoinPath(ViewportViewModel viewport)
+    {
+        string joined = string.Empty;
+        IReadOnlyList<EditorPathStep> path = viewport.EditorPath;
+        for (int index = 0; index < path.Count; index++)
+        {
+            if (index > 0)
+            {
+                joined = joined + " > ";
+            }
+
+            joined = joined + path[index].Name;
+        }
+
+        return joined;
     }
 }

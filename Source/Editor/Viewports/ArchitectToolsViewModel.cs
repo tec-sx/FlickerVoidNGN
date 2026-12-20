@@ -902,7 +902,7 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
         AddToolChoice(choices, "Opening", ArchitectToolType.Opening, Core.Architect.ArchitectTools.Opening, Tools);
         AddToolChoice(choices, "Door or window", ArchitectToolType.Fitting, Core.Architect.ArchitectTools.Fitting, Tools);
         choices.Add(new MenuChoice("Delete", DeleteSelected, Building, null, GetGesture(ViewportBindings.Delete)));
-        choices.Add(new MenuChoice("Done", _viewport.LeaveArchitect, Building, null, "Esc"));
+        choices.Add(new MenuChoice("Leave", _viewport.LeaveArchitect, Building, null, "Esc"));
         return choices;
     }
 
