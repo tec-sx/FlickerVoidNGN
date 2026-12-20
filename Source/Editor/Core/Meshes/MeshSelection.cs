@@ -477,7 +477,9 @@ public sealed class MeshSelection
             bool endHidden = _hiddenPoints.Contains(edge.A) || _hiddenPoints.Contains(edge.B);
             int along = _topology.GetAlong(edge);
             int back = _topology.GetBack(edge);
-            bool facesHidden = _hiddenFaces.Contains(along) && _hiddenFaces.Contains(back);
+            bool alongHidden = along < 0 || _hiddenFaces.Contains(along);
+            bool backHidden = back < 0 || _hiddenFaces.Contains(back);
+            bool facesHidden = alongHidden && backHidden;
             if (endHidden || facesHidden)
             {
                 _hiddenEdges.Add(edge);

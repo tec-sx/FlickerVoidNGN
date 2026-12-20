@@ -8,7 +8,8 @@ namespace Straylight.Editor.Core.Meshes;
 
 /// <summary>
 /// The mesh tools' working copy of a solid, as lists they read and build anew: its points and each face's points' numbers. Made over
-/// a Framework <see cref="Solid"/>, so a shape that is open, has a face turned the wrong way or names a point it lacks is refused.
+/// a Framework <see cref="Solid"/>, so a shape that has a face turned the wrong way or names a point it lacks is refused; one with
+/// holes is kept while it is edited (<see cref="IsClosed"/>), as Blender keeps them, and Done asks to fill them.
 /// </summary>
 public sealed class SolidMesh
 {
@@ -44,7 +45,7 @@ public sealed class SolidMesh
             }
         }
 
-        _solid = Solid.Create(pointArray, corners, sizes);
+        _solid = Solid.CreateOpen(pointArray, corners, sizes);
         _points = pointArray;
         _faces = SplitFaces(_solid);
     }
@@ -65,6 +66,12 @@ public sealed class SolidMesh
     public IReadOnlyList<Vector3> Points
     {
         get { return _points; }
+    }
+
+    /// <summary>Whether every edge has a face on each side, with no hole.</summary>
+    public bool IsClosed
+    {
+        get { return _solid.IsClosed; }
     }
 
     public IReadOnlyList<IReadOnlyList<int>> Faces

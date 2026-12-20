@@ -107,7 +107,7 @@ public static class MeshWeld
             }
         }
 
-        if (faces.Count < 4)
+        if (faces.Count < 4 && solid.IsClosed)
         {
             return null;
         }
@@ -132,7 +132,13 @@ public static class MeshWeld
 
         Solid? made;
         string problem;
-        if (!Solid.TryCreate(points, allCorners, sizes, out made, out problem) || made is null)
+        if (!Solid.TryCreateOpen(points, allCorners, sizes, out made, out problem) || made is null)
+        {
+            return null;
+        }
+
+        // Welding never opens a closed shape; one with holes stays open.
+        if (solid.IsClosed && !made.IsClosed)
         {
             return null;
         }

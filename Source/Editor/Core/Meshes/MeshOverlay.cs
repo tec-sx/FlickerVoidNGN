@@ -8,7 +8,7 @@ namespace Straylight.Editor.Core.Meshes;
 
 /// <summary>
 /// Draws a solid while its mesh is edited: the edges and, in point mode, the points of the faces turned toward the camera (the
-/// ones that can be picked), the faces and edges selected, and the element under the mouse.
+/// ones that can be picked), the rims of holes from every side, the faces and edges selected, and the element under the mouse.
 /// </summary>
 public static class MeshOverlay
 {
@@ -20,6 +20,9 @@ public static class MeshOverlay
     public static readonly Vector4 HoverFill = new(1, 0.9f, 0.5f, 0.25f);
 
     public static readonly Vector4 ArrowColor = new(1, 0.75f, 0.2f, 1);
+
+    /// <summary>The rim of a hole, which Done asks to fill.</summary>
+    public static readonly Vector4 HoleColor = new Vector4(0.95f, 0.3f, 0.25f, 1);
 
     private const float ArrowHeadPixels = 7;
     private const float EdgeWidth = OverlayLines.Thin;
@@ -47,7 +50,16 @@ public static class MeshOverlay
         DrawSelectedFaces(overlay, solid, toWorld, selection, facing);
         foreach (SolidEdge edge in topology.Edges)
         {
-            if (IsEdgeFacing(topology, edge, facing) && !selection.HiddenEdges.Contains(edge))
+            if (!topology.IsSeen(edge, facing) || selection.HiddenEdges.Contains(edge))
+            {
+                continue;
+            }
+
+            if (topology.IsBoundary(edge))
+            {
+                DrawEdge(overlay, solid, toWorld, edge, HoleColor, SelectedWidth);
+            }
+            else
             {
                 DrawEdge(overlay, solid, toWorld, edge, EdgeColor, EdgeWidth);
             }
@@ -55,7 +67,7 @@ public static class MeshOverlay
 
         foreach (SolidEdge edge in selection.Edges)
         {
-            if (IsEdgeFacing(topology, edge, facing))
+            if (topology.IsSeen(edge, facing))
             {
                 DrawEdge(overlay, solid, toWorld, edge, SelectedColor, SelectedWidth);
             }
@@ -63,7 +75,7 @@ public static class MeshOverlay
 
         if (selection.Element == MeshElement.Point)
         {
-            DrawPoints(overlay, solid, toWorld, selection, facing);
+            DrawPoints(overlay, solid, toWorld, topology, selection, facing);
         }
 
         if (hover is { } found)
@@ -79,13 +91,6 @@ public static class MeshOverlay
         Vector3 neck = from + (along * 0.78f);
         overlay.AddLine(from, neck, ArrowColor, SelectedWidth);
         overlay.AddCone(neck, to, ArrowHeadPixels, ArrowColor);
-    }
-
-    private static bool IsEdgeFacing(MeshTopology topology, SolidEdge edge, bool[] facing)
-    {
-        int along = topology.GetAlong(edge);
-        int back = topology.GetBack(edge);
-        return facing[along] || facing[back];
     }
 
     private static void DrawSelectedFaces(OverlayBuilder overlay, SolidMesh solid, in Matrix4x4 toWorld, MeshSelection selection, bool[] facing)
@@ -118,9 +123,14 @@ public static class MeshOverlay
         overlay.AddLine(from, to, color, width);
     }
 
-    private static void DrawPoints(OverlayBuilder overlay, SolidMesh solid, in Matrix4x4 toWorld, MeshSelection selection, bool[] facing)
+    private static void DrawPoints(OverlayBuilder overlay, SolidMesh solid, in Matrix4x4 toWorld, MeshTopology topology, MeshSelection selection, bool[] facing)
     {
         bool[] shown = new bool[solid.Points.Count];
+        for (int point = 0; point < shown.Length; point++)
+        {
+            shown[point] = topology.IsRimOrLoose(point);
+        }
+
         for (int face = 0; face < facing.Length; face++)
         {
             if (!facing[face])

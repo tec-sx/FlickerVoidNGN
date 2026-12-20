@@ -51,7 +51,7 @@ public sealed partial class ViewportViewModel
 
     private void CreateMeshTools()
     {
-        MeshTools = new MeshToolsViewModel(GetMesh, Report, Warn, LeaveMeshCore, Tools.Bindings);
+        MeshTools = new MeshToolsViewModel(GetMesh, Report, Warn, FinishMeshCommand, Tools.Bindings);
     }
 
     private MeshMode? GetMesh()
@@ -81,7 +81,11 @@ public sealed partial class ViewportViewModel
             return false;
         }
 
-        LeaveEntered();
+        if (!TryLeaveEntered())
+        {
+            return false;
+        }
+
         string problem;
         MeshMode? mesh = MeshMode.Enter(Scene, Camera, entity, out problem);
         if (mesh is null)
@@ -107,6 +111,28 @@ public sealed partial class ViewportViewModel
     public void LeaveMesh()
     {
         LeaveMeshCore();
+    }
+
+    /// <summary>
+    /// Done, Tab or Escape in the solid: leaves it when it is closed; with holes it asks to fill them first, so bodies, paths and
+    /// shadows always get a closed shape. False while it asks.
+    /// </summary>
+    private bool FinishMesh()
+    {
+        MeshMode? mesh = Mesh;
+        if (mesh is null || mesh.Solid.IsClosed)
+        {
+            LeaveMeshCore();
+            return true;
+        }
+
+        MeshTools.AskToFillHoles();
+        return false;
+    }
+
+    private void FinishMeshCommand()
+    {
+        FinishMesh();
     }
 
     private void LeaveMeshCore()
@@ -232,7 +258,7 @@ public sealed partial class ViewportViewModel
                 return true;
             }
 
-            LeaveMeshCore();
+            FinishMesh();
             return true;
         }
 
@@ -255,15 +281,20 @@ public sealed partial class ViewportViewModel
     }
 
     /// <summary>
-    /// A viewport binding in the entered solid: Tab leaves, the selection and hiding keys work on its parts, G, R and S move its
-    /// selected points, the gizmo, framing and game view keys work as in the scene; the scene's mode switch, Delete and Duplicate wait until it is left.
+    /// A viewport binding in the entered solid: Tab leaves (asking to fill holes first), X and Delete open Blender's Delete menu, the
+    /// selection and hiding keys work on its parts, G, R and S move its selected points, the gizmo, framing and game view keys work as
+    /// in the scene; the scene's mode switch and Duplicate wait until it is left.
     /// </summary>
     private bool RunMeshViewportAction(MeshMode mesh, string id)
     {
         switch (id)
         {
             case ViewportBindings.Edit:
-                LeaveMeshCore();
+                FinishMesh();
+                return true;
+            case ViewportBindings.Delete:
+            case ViewportBindings.DeleteSecond:
+                MeshTools.OpenDeleteMenu();
                 return true;
             case ViewportBindings.SelectAll:
                 mesh.SelectAll();
@@ -330,6 +361,9 @@ public sealed partial class ViewportViewModel
                 break;
             case ViewportBindings.Weld:
                 MeshTools.OpenMergeMenu();
+                break;
+            case ViewportBindings.Fill:
+                MeshTools.Fill();
                 break;
             case ViewportBindings.SeeThrough:
                 MeshTools.SeeThrough = !MeshTools.SeeThrough;

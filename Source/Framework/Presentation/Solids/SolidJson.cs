@@ -71,7 +71,7 @@ public static class SolidJson
         }
 
         ReadOnlySpan<int> span = CollectionsMarshal.AsSpan(corners);
-        return Solid.TryCreate(read, span, sizes, out solid, out problem);
+        return Solid.TryCreateOpen(read, span, sizes, out solid, out problem);
     }
 
     /// <summary>Writes the solid's <c>points</c> and <c>faces</c> into the object being written.</summary>

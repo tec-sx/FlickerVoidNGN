@@ -107,7 +107,11 @@ public sealed partial class ViewportViewModel
             return false;
         }
 
-        LeaveEntered();
+        if (!TryLeaveEntered())
+        {
+            return false;
+        }
+
         BuildingDrawMode draw = new BuildingDrawMode(Scene, Camera, Gizmo.MoveSnap, point.Y);
         draw.DrawType = ArchitectTools.NextDrawType;
         draw.Finished += HandleBuildingDrawn;
@@ -129,7 +133,11 @@ public sealed partial class ViewportViewModel
             return false;
         }
 
-        LeaveEntered();
+        if (!TryLeaveEntered())
+        {
+            return false;
+        }
+
         string problem;
         ArchitectMode? architect = ArchitectMode.Enter(Scene, Camera, building, Gizmo.MoveSnap, out problem);
         if (architect is null)
@@ -161,8 +169,19 @@ public sealed partial class ViewportViewModel
     [RelayCommand]
     public void LeaveEntered()
     {
+        TryLeaveEntered();
+    }
+
+    // Leaves the solid or building entered; false while the solid asks to fill its holes first.
+    private bool TryLeaveEntered()
+    {
+        if (!FinishMesh())
+        {
+            return false;
+        }
+
         LeaveArchitectCore();
-        LeaveMeshCore();
+        return true;
     }
 
     private void LeaveArchitectCore()

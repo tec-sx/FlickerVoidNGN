@@ -71,6 +71,37 @@ public sealed class SolidTopologyTestsBuilder
         return this;
     }
 
+    /// <summary>A unit box with its top face (the fourth of <see cref="Solid.Box"/>'s, up the Y axis) left out.</summary>
+    public SolidTopologyTestsBuilder WithOpenBox()
+    {
+        Solid box = Solid.Box(Vector3.One);
+        List<int> corners = new List<int>();
+        List<int> sizes = new List<int>();
+        for (int face = 0; face < box.FaceCount; face++)
+        {
+            if (face == TopFace)
+            {
+                continue;
+            }
+
+            ReadOnlySpan<int> points = box.GetFace(face);
+            for (int corner = 0; corner < points.Length; corner++)
+            {
+                corners.Add(points[corner]);
+            }
+
+            sizes.Add(points.Length);
+        }
+
+        int[] cornerArray = corners.ToArray();
+        int[] sizeArray = sizes.ToArray();
+        _solid = Solid.CreateOpen(box.Points, cornerArray, sizeArray);
+        return this;
+    }
+
+    /// <summary>The top face of <see cref="Solid.Box"/>.</summary>
+    public const int TopFace = 2;
+
     public SolidTopologyTestsBuilder WithPrism(int sides)
     {
         _solid = Solid.Cylinder(1, 1, sides);

@@ -853,6 +853,157 @@ public sealed partial class MeshToolsViewModel : ObservableObject
         }
     }
 
+    /// <summary>Opens Blender's Delete menu (X or Delete) at the mouse.</summary>
+    public void OpenDeleteMenu()
+    {
+        if (_creator() is null || IsConfirming)
+        {
+            return;
+        }
+
+        IReadOnlyList<MenuChoice> choices = GetDeleteMenu();
+        MenuRequested?.Invoke(choices);
+    }
+
+    /// <summary>Delete's choices, as Blender's menu lists them.</summary>
+    public IReadOnlyList<MenuChoice> GetDeleteMenu()
+    {
+        const string Delete = "Delete";
+        const string Collapsing = "Collapse";
+        List<MenuChoice> choices = new List<MenuChoice>();
+        choices.Add(new MenuChoice("Points", DeletePoints, Delete));
+        choices.Add(new MenuChoice("Edges", DeleteEdges, Delete));
+        choices.Add(new MenuChoice("Faces", DeleteFaces, Delete));
+        choices.Add(new MenuChoice("Only Edges & Faces", DeleteOnlyEdgesAndFaces, Delete));
+        choices.Add(new MenuChoice("Only Faces", DeleteOnlyFaces, Delete));
+        choices.Add(new MenuChoice("Collapse Edges & Faces", Collapse, Collapsing));
+        return choices;
+    }
+
+    public void DeletePoints()
+    {
+        Delete(MeshDeleteKind.Points);
+    }
+
+    public void DeleteEdges()
+    {
+        Delete(MeshDeleteKind.Edges);
+    }
+
+    public void DeleteFaces()
+    {
+        Delete(MeshDeleteKind.Faces);
+    }
+
+    public void DeleteOnlyEdgesAndFaces()
+    {
+        Delete(MeshDeleteKind.OnlyEdgesAndFaces);
+    }
+
+    public void DeleteOnlyFaces()
+    {
+        Delete(MeshDeleteKind.OnlyFaces);
+    }
+
+    /// <summary>Blender's Make Edge/Face (F) on the selection.</summary>
+    public void Fill()
+    {
+        MeshMode? mesh = _creator();
+        if (mesh is null || IsConfirming)
+        {
+            return;
+        }
+
+        string problem;
+        if (mesh.Fill(out problem))
+        {
+            Refresh();
+            return;
+        }
+
+        if (problem.Length > 0)
+        {
+            _warn(problem);
+        }
+    }
+
+    /// <summary>Asked by Done with holes left: names them and offers to fill them and leave, or to keep editing.</summary>
+    public void AskToFillHoles()
+    {
+        MeshMode? mesh = _creator();
+        if (mesh is null)
+        {
+            return;
+        }
+
+        int holes = mesh.GetHoleCount();
+        string count = holes.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        string rest = " holes; fill them before leaving.";
+        if (holes == 1)
+        {
+            rest = " hole; fill it before leaving.";
+        }
+
+        _warn("The shape has " + count + rest);
+        List<MenuChoice> choices = new List<MenuChoice>();
+        if (holes > 0)
+        {
+            choices.Add(new MenuChoice("Fill Holes and Leave", FillHolesAndLeave, "Done"));
+        }
+
+        choices.Add(new MenuChoice("Keep Editing", KeepEditing, "Done"));
+        MenuRequested?.Invoke(choices);
+    }
+
+    /// <summary>Fills every hole (Blender's Fill Holes) and leaves when the shape is closed.</summary>
+    public void FillHolesAndLeave()
+    {
+        MeshMode? mesh = _creator();
+        if (mesh is null)
+        {
+            return;
+        }
+
+        mesh.FillHoles();
+        Refresh();
+        if (!mesh.Solid.IsClosed)
+        {
+            _warn("A hole whose rim touches itself is left; fill it with F, a step at a time.");
+            return;
+        }
+
+        _leave();
+    }
+
+    private void KeepEditing()
+    {
+    }
+
+    // A delete that acts at once, or why it could not.
+    private void Delete(MeshDeleteKind kind)
+    {
+        MeshMode? mesh = _creator();
+        if (mesh is null || IsConfirming)
+        {
+            return;
+        }
+
+        if (mesh.Delete(kind))
+        {
+            Refresh();
+            return;
+        }
+
+        if (mesh.MeshSelection.Points.Count == 0)
+        {
+            _warn("Select something to delete.");
+        }
+        else
+        {
+            _warn("That would leave no face; a shape needs one at least.");
+        }
+    }
+
     // Blender's report of a merge: how many points it took away.
     private void ReportRemoved(MeshMode mesh, int before)
     {
@@ -901,6 +1052,8 @@ public sealed partial class MeshToolsViewModel : ObservableObject
             new MenuChoice("Bevel", DragBevel, Tools, null, GetGesture(ViewportBindings.Bevel)),
             new MenuChoice("Loop Cut", LoopCut, Tools, null, GetGesture(ViewportBindings.LoopCut)),
             new MenuChoice("Merge", OpenMergeMenu, Tools, null, GetGesture(ViewportBindings.Weld)),
+            new MenuChoice("Make Face", Fill, Tools, null, GetGesture(ViewportBindings.Fill)),
+            new MenuChoice("Delete", OpenDeleteMenu, Tools, null, GetGesture(ViewportBindings.Delete)),
             new MenuChoice(Describe("X-ray", SeeThrough), () => SeeThrough = !SeeThrough, Switches, null, GetGesture(ViewportBindings.SeeThrough)),
             new MenuChoice(Describe("Mirror", Mirror), () => Mirror = !Mirror, Switches),
             new MenuChoice(Describe("Round Bevels", Round), () => Round = !Round, Switches),

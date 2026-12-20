@@ -27,6 +27,15 @@ public static class MeshBevel
         }
 
         MeshTopology topology = new(solid);
+        foreach (SolidEdge edge in edges)
+        {
+            // A bevel needs the faces all round each end, which a point on a hole lacks.
+            if (topology.IsRimOrLoose(edge.A) || topology.IsRimOrLoose(edge.B))
+            {
+                return null;
+            }
+        }
+
         Dictionary<int, Corner> corners = [];
         List<Vector3> points = [.. solid.Points];
         foreach (int point in edges.SelectMany(edge => new[] { edge.A, edge.B }).Distinct())

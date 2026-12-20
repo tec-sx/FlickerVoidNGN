@@ -19,6 +19,7 @@ public sealed class SolidTopology
     private readonly int[] _pointFaceStarts;
     private readonly int[] _pointFaces;
     private readonly List<int> _neighbours = new List<int>(8);
+    private bool _fanOpen;
     private readonly List<SolidEdge> _backEdges = new List<SolidEdge>(16);
     private readonly List<SolidEdge> _alongEdges = new List<SolidEdge>(16);
     private readonly List<int> _backFaces = new List<int>(16);
@@ -30,8 +31,8 @@ public sealed class SolidTopology
         ReadOnlySpan<int> corners = solid.Corners;
         int faceCount = solid.FaceCount;
 
-        // Every edge is met twice, once each way, so the edges are half the corners.
-        long[] keys = new long[corners.Length / 2];
+        // A closed solid meets every edge twice, once each way; an open one meets the edges round its holes once.
+        long[] met = new long[corners.Length];
         int count = 0;
         for (int face = 0; face < faceCount; face++)
         {
@@ -40,15 +41,25 @@ public sealed class SolidTopology
             {
                 int from = points[corner];
                 int to = points[NextCorner(corner, points.Length)];
-                if (from < to)
-                {
-                    keys[count] = SolidEdge.KeyOf(from, to);
-                    count++;
-                }
+                SolidEdge side = SolidEdge.Of(from, to);
+                met[count] = side.Key;
+                count++;
             }
         }
 
-        Array.Sort(keys);
+        Array.Sort(met);
+        int unique = 0;
+        for (int i = 0; i < met.Length; i++)
+        {
+            if (i == 0 || met[i] != met[i - 1])
+            {
+                met[unique] = met[i];
+                unique++;
+            }
+        }
+
+        long[] keys = new long[unique];
+        Array.Copy(met, keys, unique);
         _edges = new SolidEdge[keys.Length];
         _rows = new Dictionary<long, int>(keys.Length);
         for (int i = 0; i < keys.Length; i++)
@@ -61,6 +72,8 @@ public sealed class SolidTopology
 
         _along = new int[keys.Length];
         _back = new int[keys.Length];
+        Array.Fill(_along, -1);
+        Array.Fill(_back, -1);
         _pointFaceStarts = new int[solid.PointCount + 1];
         for (int face = 0; face < faceCount; face++)
         {
@@ -125,13 +138,20 @@ public sealed class SolidTopology
         return _rows.ContainsKey(edge.Key);
     }
 
-    /// <summary>The face that runs from the edge's first point to its second.</summary>
+    /// <summary>Whether the edge has a face on one side only, at the rim of a hole.</summary>
+    public bool IsBoundary(SolidEdge edge)
+    {
+        int row = _rows[edge.Key];
+        return _along[row] < 0 || _back[row] < 0;
+    }
+
+    /// <summary>The face that runs from the edge's first point to its second, or -1 at a hole.</summary>
     public int GetAlong(SolidEdge edge)
     {
         return _along[_rows[edge.Key]];
     }
 
-    /// <summary>The face that runs from the edge's second point back to its first.</summary>
+    /// <summary>The face that runs from the edge's second point back to its first, or -1 at a hole.</summary>
     public int GetBack(SolidEdge edge)
     {
         return _back[_rows[edge.Key]];
@@ -150,7 +170,10 @@ public sealed class SolidTopology
         }
     }
 
-    /// <summary>The edges that meet at the point, going round it by the faces between them; none for a point where the faces do not close into one fan.</summary>
+    /// <summary>
+    /// The edges that meet at the point, going round it by the faces between them, from the rim's edge at a point on a hole; none for a
+    /// point with no faces or whose faces do not make one fan.
+    /// </summary>
     public void GetPointEdges(int point, List<SolidEdge> into)
     {
         into.Clear();
@@ -237,7 +260,7 @@ public sealed class SolidTopology
         int limit = _edges.Length;
         while (found.Count < limit)
         {
-            if (!FindNeighbours(at) || _neighbours.Count != 4)
+            if (!FindNeighbours(at) || _fanOpen || _neighbours.Count != 4)
             {
                 return false;
             }
@@ -265,10 +288,10 @@ public sealed class SolidTopology
         _alongEdges.Clear();
         _alongFaces.Clear();
         int back = GetBack(edge);
-        bool closed = Cross(edge, back, _backEdges, _backFaces);
-        if (!closed)
+        bool closed = back >= 0 && Cross(edge, back, _backEdges, _backFaces);
+        int along = GetAlong(edge);
+        if (!closed && along >= 0)
         {
-            int along = GetAlong(edge);
             Cross(edge, along, _alongEdges, _alongFaces);
         }
     }
@@ -299,6 +322,10 @@ public sealed class SolidTopology
             }
 
             current = opposite;
+            if (into < 0)
+            {
+                return false;
+            }
         }
 
         return false;
@@ -322,10 +349,11 @@ public sealed class SolidTopology
         throw new ArgumentException("The edge " + edge + " is not on face " + quad + ".", nameof(edge));
     }
 
-    // The points joined to this one, going round it; false unless the faces at the point close into one fan.
+    // The points joined to this one, going round it, from the rim at a point on a hole (then _fanOpen); false unless its faces make one fan.
     private bool FindNeighbours(int point)
     {
         _neighbours.Clear();
+        _fanOpen = false;
         int start = _pointFaceStarts[point];
         int faceCount = _pointFaceStarts[point + 1] - start;
         if (faceCount == 0)
@@ -333,37 +361,74 @@ public sealed class SolidTopology
             return false;
         }
 
-        int first = GetNext(_pointFaces[start], point);
+        // At a hole the fan starts at the face whose edge into the point has no face going back out along it.
+        int firstFace = _pointFaces[start];
+        for (int i = start; i < start + faceCount; i++)
+        {
+            int face = _pointFaces[i];
+            int before = GetPrevious(face, point);
+            if (GetFaceRunning(before, point) < 0)
+            {
+                firstFace = face;
+                _fanOpen = true;
+                break;
+            }
+        }
+
+        if (_fanOpen)
+        {
+            int rim = GetPrevious(firstFace, point);
+            _neighbours.Add(rim);
+        }
+
+        int faces = 0;
+        int turn = firstFace;
+        int first = GetNext(firstFace, point);
         int to = first;
-        do
+        while (true)
         {
             _neighbours.Add(to);
-
-            // The face that runs from this neighbour into the point has, after the point, the next neighbour round it.
-            int turn = GetFaceRunning(point, to);
-            to = GetNext(turn, point);
-            if (_neighbours.Count > faceCount)
+            faces++;
+            if (faces > faceCount)
             {
                 _neighbours.Clear();
                 return false;
             }
-        }
-        while (to != first);
 
-        if (_neighbours.Count != faceCount)
+            // The face that runs from this neighbour into the point has, after the point, the next neighbour round it.
+            turn = GetFaceRunning(point, to);
+            if (turn < 0)
+            {
+                break;
+            }
+
+            to = GetNext(turn, point);
+            if (!_fanOpen && to == first)
+            {
+                break;
+            }
+        }
+
+        if (faces != faceCount || (turn < 0) != _fanOpen)
         {
             _neighbours.Clear();
+            _fanOpen = false;
             return false;
         }
 
         return true;
     }
 
-    // The face with an edge running from the point given into this one.
+    // The face with an edge running from the point given into this one, or -1 when there is none.
     private int GetFaceRunning(int point, int from)
     {
         SolidEdge edge = SolidEdge.Of(from, point);
-        int row = _rows[edge.Key];
+        int row;
+        if (!_rows.TryGetValue(edge.Key, out row))
+        {
+            return -1;
+        }
+
         if (edge.A == from)
         {
             return _along[row];
@@ -381,6 +446,27 @@ public sealed class SolidTopology
             if (points[corner] == point)
             {
                 return points[NextCorner(corner, points.Length)];
+            }
+        }
+
+        throw new ArgumentException("Point " + point + " is not on face " + face + ".", nameof(point));
+    }
+
+    // The point before this one in the face.
+    private int GetPrevious(int face, int point)
+    {
+        ReadOnlySpan<int> points = _solid.GetFace(face);
+        for (int corner = 0; corner < points.Length; corner++)
+        {
+            if (points[corner] == point)
+            {
+                int previous = corner - 1;
+                if (previous < 0)
+                {
+                    previous = points.Length - 1;
+                }
+
+                return points[previous];
             }
         }
 

@@ -10,11 +10,36 @@ public sealed class MeshTopology
 {
     private readonly SolidTopology _topology;
     private readonly SolidEdge[] _edges;
+    private readonly bool[] _rimOrLoose;
 
     public MeshTopology(SolidMesh solid)
     {
         _topology = new SolidTopology(solid.Solid);
         _edges = _topology.Edges.ToArray();
+        _rimOrLoose = new bool[solid.Points.Count];
+        for (int point = 0; point < _rimOrLoose.Length; point++)
+        {
+            _rimOrLoose[point] = true;
+        }
+
+        for (int face = 0; face < solid.Faces.Count; face++)
+        {
+            IReadOnlyList<int> corners = solid.Faces[face];
+            for (int corner = 0; corner < corners.Count; corner++)
+            {
+                _rimOrLoose[corners[corner]] = false;
+            }
+        }
+
+        for (int index = 0; index < _edges.Length; index++)
+        {
+            SolidEdge edge = _edges[index];
+            if (_topology.IsBoundary(edge))
+            {
+                _rimOrLoose[edge.A] = true;
+                _rimOrLoose[edge.B] = true;
+            }
+        }
     }
 
     public IReadOnlyList<SolidEdge> Edges
@@ -27,13 +52,38 @@ public sealed class MeshTopology
         return _topology.Has(edge);
     }
 
-    /// <summary>The face that runs along the edge from its smaller point to its larger.</summary>
+    /// <summary>Whether the edge has a face on one side only, at the rim of a hole.</summary>
+    public bool IsBoundary(SolidEdge edge)
+    {
+        return _topology.IsBoundary(edge);
+    }
+
+    /// <summary>Whether the point is on the rim of a hole or on no face at all, so it is shown from every side.</summary>
+    public bool IsRimOrLoose(int point)
+    {
+        return _rimOrLoose[point];
+    }
+
+    /// <summary>Whether the edge is shown: one of its faces is in <paramref name="facing"/>, or it is the rim of a hole, which is shown from every side.</summary>
+    public bool IsSeen(SolidEdge edge, bool[] facing)
+    {
+        int along = _topology.GetAlong(edge);
+        int back = _topology.GetBack(edge);
+        if (along < 0 || back < 0)
+        {
+            return true;
+        }
+
+        return facing[along] || facing[back];
+    }
+
+    /// <summary>The face that runs along the edge from its smaller point to its larger, or -1 at a hole.</summary>
     public int GetAlong(SolidEdge edge)
     {
         return _topology.GetAlong(edge);
     }
 
-    /// <summary>The face that runs back along the edge.</summary>
+    /// <summary>The face that runs back along the edge, or -1 at a hole.</summary>
     public int GetBack(SolidEdge edge)
     {
         return _topology.GetBack(edge);

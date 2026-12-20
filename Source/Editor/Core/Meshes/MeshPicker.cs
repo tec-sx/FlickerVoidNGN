@@ -294,9 +294,7 @@ public sealed class MeshPicker
             return false;
         }
 
-        int along = _topology.GetAlong(edge);
-        int back = _topology.GetBack(edge);
-        return _facing[along] || _facing[back];
+        return _topology.IsSeen(edge, _facing);
     }
 
     private bool IsShown(int point)
@@ -304,6 +302,11 @@ public sealed class MeshPicker
         if (_hidden is not null && _hidden.HiddenPoints.Contains(point))
         {
             return false;
+        }
+
+        if (_topology.IsRimOrLoose(point))
+        {
+            return true;
         }
 
         for (int face = 0; face < _facing.Length; face++)

@@ -325,7 +325,15 @@ public sealed class SolidTable : IDisposable
         else
         {
             ReadOnlySpan<int> indices = new ReadOnlySpan<int>(_triangles.BodyIndices, 0, _triangles.BodyIndexCount);
-            shape = _physics.Shapes.AddClosedTriangles(points, indices);
+            if (_shapes[row].IsClosed)
+            {
+                shape = _physics.Shapes.AddClosedTriangles(points, indices);
+            }
+            else
+            {
+                // A shape with a hole, as the editor's mesh tools leave it for a moment, has no inside for paths to keep out of.
+                shape = _physics.Shapes.AddTriangles(points, indices);
+            }
             kind = BodyKindType.Static;
             if (body == SolidBodyType.Kinematic)
             {

@@ -340,6 +340,66 @@ public sealed class ViewportViewModelMeshTests : IDisposable
         CountPoints(viewport).Should().Be(8);
     }
 
+    [Fact]
+    public void XOpensBlenderDeleteMenuAndFacesLeavesAHole()
+    {
+        ViewportViewModel viewport = EnterBlock();
+        viewport.KeyPressed(ViewportKey.Three, ViewportButtons.None);
+        viewport.Mesh!.MeshSelection.SelectFaces(new int[] { TopFace });
+        MenuCatcher menus = new MenuCatcher(viewport.MeshTools);
+
+        viewport.KeyPressed(ViewportKey.X, ViewportButtons.None);
+        List<string> names = menus.GetNames();
+        menus.Last![2].Run();
+
+        names.Should().StartWith(new string[] { "Points", "Edges", "Faces", "Only Edges & Faces", "Only Faces" });
+        viewport.Mesh!.Solid.Faces.Should().HaveCount(5);
+        viewport.Mesh.Solid.IsClosed.Should().BeFalse();
+        viewport.Mesh.MeshSelection.Faces.Should().BeEmpty();
+        viewport.Mesh.MeshSelection.Element.Should().Be(MeshElement.Face);
+    }
+
+    [Fact]
+    public void TabWithAHoleAsksToFillAndStaysUntilFilled()
+    {
+        ViewportViewModel viewport = EnterBlock();
+        viewport.KeyPressed(ViewportKey.Three, ViewportButtons.None);
+        viewport.Mesh!.MeshSelection.SelectFaces(new int[] { TopFace });
+        viewport.MeshTools.DeleteFaces();
+        MenuCatcher menus = new MenuCatcher(viewport.MeshTools);
+
+        viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None);
+        bool stayed = viewport.Mesh is not null;
+        List<string> names = menus.GetNames();
+        menus.Last![0].Run();
+
+        stayed.Should().BeTrue();
+        names.Should().Equal("Fill Holes and Leave", "Keep Editing");
+        viewport.Mesh.Should().BeNull("the filled shape is closed, so Done leaves");
+        JsonNode? faces = viewport.Scene.Find("Block")!.Entry["solid"]!["faces"];
+        faces!.AsArray().Count.Should().Be(6);
+    }
+
+    [Fact]
+    public void FOnTheRimMakesTheFace()
+    {
+        ViewportViewModel viewport = EnterBlock();
+        viewport.KeyPressed(ViewportKey.Three, ViewportButtons.None);
+        viewport.Mesh!.MeshSelection.SelectFaces(new int[] { TopFace });
+        viewport.MeshTools.DeleteOnlyFaces();
+        viewport.KeyPressed(ViewportKey.One, ViewportButtons.None);
+        List<int> top = GetTopPoints(viewport.Mesh!);
+        viewport.Mesh!.MeshSelection.SelectPoints(top);
+
+        viewport.KeyPressed(ViewportKey.F, ViewportButtons.None);
+
+        viewport.Mesh!.Solid.IsClosed.Should().BeTrue();
+        viewport.Mesh.MeshSelection.Points.Should().HaveCount(4, "the new face's corners are selected in point mode");
+    }
+
+    // The top face of a box, as Solid.Box orders its faces.
+    private const int TopFace = 2;
+
     private ViewportViewModel EnterBlock()
     {
         ViewportViewModel viewport = _builder.Build(Block);

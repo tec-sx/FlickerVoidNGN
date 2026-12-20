@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Numerics;
 
 namespace Straylight.Framework.Presentation.Solids.Tests;
 
@@ -65,6 +66,60 @@ public sealed class SolidTopologyTests
         _edges.Should().OnlyContain(edge => edge.A == middle || edge.B == middle);
         topology.GetPointEdges(corner, _edges);
         _edges.Should().HaveCount(3);
+    }
+
+    [Fact]
+    public void TheEdgesRoundAHoleHaveAFaceOnOneSideOnly()
+    {
+        SolidTopology topology = _builder.WithOpenBox().Build();
+
+        int boundaries = 0;
+        ReadOnlySpan<SolidEdge> edges = topology.Edges;
+        for (int i = 0; i < edges.Length; i++)
+        {
+            if (topology.IsBoundary(edges[i]))
+            {
+                boundaries++;
+                int along = topology.GetAlong(edges[i]);
+                int back = topology.GetBack(edges[i]);
+                Math.Min(along, back).Should().Be(-1);
+                Math.Max(along, back).Should().BeGreaterThanOrEqualTo(0);
+            }
+        }
+
+        edges.Length.Should().Be(12);
+        boundaries.Should().Be(4);
+    }
+
+    [Fact]
+    public void APointOnAHoleListsItsEdgesFromRimToRim()
+    {
+        SolidTopology topology = _builder.WithOpenBox().Build();
+        ReadOnlySpan<int> top = Solid.Box(Vector3.One).GetFace(SolidTopologyTestsBuilder.TopFace);
+        int corner = top[0];
+
+        topology.GetPointEdges(corner, _edges);
+
+        _edges.Should().HaveCount(3);
+        topology.IsBoundary(_edges[0]).Should().BeTrue();
+        topology.IsBoundary(_edges[1]).Should().BeFalse();
+        topology.IsBoundary(_edges[2]).Should().BeTrue();
+    }
+
+    [Fact]
+    public void AnEdgeRingEndsAtAHole()
+    {
+        SolidTopology topology = _builder.WithOpenBox().Build();
+        ReadOnlySpan<int> top = Solid.Box(Vector3.One).GetFace(SolidTopologyTestsBuilder.TopFace);
+        SolidEdge rim = SolidEdge.Of(top[0], top[1]);
+
+        topology.GetEdgeLoop(rim, _edges);
+        int loop = _edges.Count;
+        topology.GetEdgeRing(rim, _edges);
+
+        loop.Should().Be(1);
+        _edges.Should().HaveCount(4);
+        _edges.Should().Contain(rim);
     }
 
     [Fact]

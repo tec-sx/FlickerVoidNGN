@@ -6,21 +6,33 @@ using Straylight.Engine.Services.SLMath;
 namespace Straylight.Framework.Presentation.Solids;
 
 /// <summary>
-/// A closed shape of points and flat faces, what greyboxes, props and buildings are made of: each face lists its points' numbers
-/// counter-clockwise seen from outside, as Blender and glTF do, every edge is shared by exactly two faces going opposite ways, and
-/// the faces' corners lie one face after another in one array. It never changes once made; an edit makes another.
+/// A shape of points and flat faces, what greyboxes, props and buildings are made of: each face lists its points' numbers
+/// counter-clockwise seen from outside, as Blender and glTF do, every edge of a closed one is shared by exactly two faces going opposite
+/// ways (an open one, as the editor's mesh tools leave it while a hole waits to be filled, has edges with one face), and the faces'
+/// corners lie one face after another in one array. It never changes once made; an edit makes another.
 /// </summary>
 public sealed class Solid
 {
     private readonly Vector3[] _points;
     private readonly int[] _corners;
     private readonly int[] _starts;
+    private readonly bool _closed;
 
-    private Solid(Vector3[] points, int[] corners, int[] starts)
+    private Solid(Vector3[] points, int[] corners, int[] starts, bool closed)
     {
         _points = points;
         _corners = corners;
         _starts = starts;
+        _closed = closed;
+    }
+
+    /// <summary>Whether every edge has a face on each side, which bodies, paths and shadows need; false for a shape with holes.</summary>
+    public bool IsClosed
+    {
+        get
+        {
+            return _closed;
+        }
     }
 
     public int PointCount
@@ -142,6 +154,33 @@ public sealed class Solid
     /// <summary>As <see cref="Create"/>, false with the problem for what is not a closed solid.</summary>
     public static bool TryCreate(ReadOnlySpan<Vector3> points, ReadOnlySpan<int> corners, ReadOnlySpan<int> sizes, out Solid? solid, out string problem)
     {
+        return TryMake(points, corners, sizes, false, out solid, out problem);
+    }
+
+    /// <summary>
+    /// As <see cref="TryCreate"/>, but a shape with holes (edges with a face on one side only, and at least one face) is made too, with
+    /// <see cref="IsClosed"/> false: what the editor's mesh tools hold while a deleted face waits to be filled.
+    /// </summary>
+    public static bool TryCreateOpen(ReadOnlySpan<Vector3> points, ReadOnlySpan<int> corners, ReadOnlySpan<int> sizes, out Solid? solid, out string problem)
+    {
+        return TryMake(points, corners, sizes, true, out solid, out problem);
+    }
+
+    /// <summary>As <see cref="TryCreateOpen"/>, throwing an <see cref="ArgumentException"/> naming what is wrong.</summary>
+    public static Solid CreateOpen(ReadOnlySpan<Vector3> points, ReadOnlySpan<int> corners, ReadOnlySpan<int> sizes)
+    {
+        Solid? solid;
+        string problem;
+        if (!TryCreateOpen(points, corners, sizes, out solid, out problem))
+        {
+            throw new ArgumentException(problem);
+        }
+
+        return solid!;
+    }
+
+    private static bool TryMake(ReadOnlySpan<Vector3> points, ReadOnlySpan<int> corners, ReadOnlySpan<int> sizes, bool open, out Solid? solid, out string problem)
+    {
         solid = null;
         int[] starts = new int[sizes.Length + 1];
         int total = 0;
@@ -164,7 +203,13 @@ public sealed class Solid
             return false;
         }
 
-        if (sizes.Length < 4)
+        if (open && sizes.Length < 1)
+        {
+            problem = "The solid has no faces.";
+            return false;
+        }
+
+        if (!open && sizes.Length < 4)
         {
             problem = "The solid has " + sizes.Length + " faces; a closed solid needs at least four.";
             return false;
@@ -180,14 +225,21 @@ public sealed class Solid
             }
         }
 
-        string? found = FindProblem(points.Length, corners, starts);
+        string? openEdge;
+        string? found = FindProblem(points.Length, corners, starts, out openEdge);
+        if (found is null && openEdge is not null && !open)
+        {
+            found = openEdge;
+        }
+
         if (found is not null)
         {
             problem = found;
             return false;
         }
 
-        solid = new Solid(points.ToArray(), corners.ToArray(), starts);
+        bool closed = openEdge is null;
+        solid = new Solid(points.ToArray(), corners.ToArray(), starts, closed);
         problem = string.Empty;
         return true;
     }
@@ -331,12 +383,13 @@ public sealed class Solid
         }
 
         int[] starts = (int[])_starts.Clone();
-        return new Solid(points, corners, starts);
+        return new Solid(points, corners, starts, _closed);
     }
 
-    // Each edge going one way belongs to one face, and each needs a face going back along it.
-    private static string? FindProblem(int pointCount, ReadOnlySpan<int> corners, int[] starts)
+    // Each edge going one way belongs to one face; one with no face going back along it is named in openEdge.
+    private static string? FindProblem(int pointCount, ReadOnlySpan<int> corners, int[] starts, out string? openEdge)
     {
+        openEdge = null;
         HashSet<long> edges = new HashSet<long>(corners.Length);
         int faceCount = starts.Length - 1;
         for (int face = 0; face < faceCount; face++)
@@ -377,7 +430,8 @@ public sealed class Solid
             long back = SolidEdge.KeyOf(to, from);
             if (!edges.Contains(back))
             {
-                return "The solid is open: only one face meets the edge from point " + from + " to point " + to + ".";
+                openEdge = "The solid is open: only one face meets the edge from point " + from + " to point " + to + ".";
+                return null;
             }
         }
 

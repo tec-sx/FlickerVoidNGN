@@ -49,6 +49,43 @@ public sealed class SolidTests
     }
 
     [Fact]
+    public void AnOpenSolidIsMadeWhenAskedForAndSaysItIsOpen()
+    {
+        int[] withoutTop = CubeCorners.AsSpan(0, 20).ToArray();
+        int[] sizes = new int[] { 4, 4, 4, 4, 4 };
+
+        Solid open = Solid.CreateOpen(CubePoints, withoutTop, sizes);
+        Solid closed = Solid.CreateOpen(CubePoints, CubeCorners, CubeSizes);
+        Solid moved = open.Transform(Matrix4x4.CreateTranslation(1, 0, 0));
+
+        open.IsClosed.Should().BeFalse();
+        open.FaceCount.Should().Be(5);
+        closed.IsClosed.Should().BeTrue();
+        moved.IsClosed.Should().BeFalse();
+    }
+
+    [Fact]
+    public void AnOpenSolidStillRefusesAFaceTurnedTheWrongWayAndNoFaces()
+    {
+        int[] corners = CubeCorners.AsSpan(0, 20).ToArray();
+        corners[4] = 7;
+        corners[5] = 6;
+        corners[6] = 5;
+        corners[7] = 4;
+        int[] sizes = new int[] { 4, 4, 4, 4, 4 };
+        int[] none = new int[0];
+        Solid? solid;
+        string problem;
+
+        bool turned = Solid.TryCreateOpen(CubePoints, corners, sizes, out solid, out problem);
+        bool empty = Solid.TryCreateOpen(CubePoints, none, none, out solid, out problem);
+
+        turned.Should().BeFalse();
+        empty.Should().BeFalse();
+        problem.Should().Be("The solid has no faces.");
+    }
+
+    [Fact]
     public void RefusesAFaceTurnedTheWrongWay()
     {
         int[] corners = (int[])CubeCorners.Clone();

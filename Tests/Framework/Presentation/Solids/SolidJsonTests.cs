@@ -31,14 +31,15 @@ public sealed class SolidJsonTests
     }
 
     [Fact]
-    public void RefusesAnOpenSolidWithTheReason()
+    public void ReadsAnOpenSolidAsTheMeshToolsLeaveIt()
     {
         using JsonDocument document = JsonDocument.Parse(OpenBox);
 
-        bool read = SolidJson.TryRead(document.RootElement, out Solid? _, out string problem);
+        bool read = SolidJson.TryRead(document.RootElement, out Solid? solid, out string problem);
 
-        read.Should().BeFalse();
-        problem.Should().StartWith("The solid is open");
+        read.Should().BeTrue(problem);
+        solid!.IsClosed.Should().BeFalse();
+        solid.FaceCount.Should().Be(5);
     }
 
     [Theory]

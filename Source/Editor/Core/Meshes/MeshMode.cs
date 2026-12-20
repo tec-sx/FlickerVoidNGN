@@ -730,6 +730,136 @@ public sealed class MeshMode : IViewportMode, IDisposable
         return true;
     }
 
+    /// <summary>
+    /// Blender's Delete (X) of the selection as the kind says, as one undo step, leaving nothing selected; false while a tool is pending or
+    /// when nothing goes or no face would be left. What is left may have holes, which Done asks to fill.
+    /// </summary>
+    public bool Delete(MeshDeleteKind kind)
+    {
+        if (MeshDrag is not null || IsTransforming)
+        {
+            return false;
+        }
+
+        MeshSelection selection = MeshSelection;
+        MeshResult? result = MeshDelete.Delete(_solid, kind, selection.Points, selection.Edges, selection.Faces);
+        MeshElement element = selection.Element;
+        if (!ApplyResult(result))
+        {
+            return false;
+        }
+
+        MeshSelection.SetElement(element);
+        MeshSelection.Clear();
+        Changed?.Invoke();
+        return true;
+    }
+
+    /// <summary>
+    /// Blender's Make Edge/Face (F) on the selection, as one undo step (<see cref="MeshFill.Make"/>): the new face is selected in the
+    /// mode picked, or, after a step round a hole, the edge it goes on from. False, with why, when it makes nothing.
+    /// </summary>
+    public bool Fill(out string problem)
+    {
+        problem = string.Empty;
+        if (MeshDrag is not null || IsTransforming)
+        {
+            return false;
+        }
+
+        MeshResult? result = MeshFill.Make(_solid, MeshSelection, out problem);
+        return ApplyFilled(result);
+    }
+
+    /// <summary>Fills every hole with one face (Blender's Fill Holes), as one undo step; false when there is none it can fill.</summary>
+    public bool FillHoles()
+    {
+        if (MeshDrag is not null || IsTransforming)
+        {
+            return false;
+        }
+
+        MeshResult? result = MeshFill.FillHoles(_solid);
+        return ApplyFilled(result);
+    }
+
+    /// <summary>How many holes the solid has that <see cref="FillHoles"/> can fill.</summary>
+    public int GetHoleCount()
+    {
+        List<int[]> holes = MeshFill.FindHoles(_solid);
+        return holes.Count;
+    }
+
+    // A fill keeps the mode picked: its faces are selected as points, edges or faces, or the edge or point it goes on from.
+    private bool ApplyFilled(MeshResult? result)
+    {
+        MeshElement element = MeshSelection.Element;
+        if (!ApplyResult(result))
+        {
+            return false;
+        }
+
+        MeshResult made = result!;
+        MeshSelection selection = MeshSelection;
+        selection.SetElement(element);
+        selection.Clear();
+        MeshTopology topology = new MeshTopology(made.Solid);
+        if (made.Edges.Count > 0)
+        {
+            if (element == MeshElement.Edge)
+            {
+                selection.SelectEdges(made.Edges);
+            }
+            else
+            {
+                HashSet<int> ends = new HashSet<int>();
+                for (int index = 0; index < made.Edges.Count; index++)
+                {
+                    ends.Add(made.Edges[index].A);
+                    ends.Add(made.Edges[index].B);
+                }
+
+                selection.SelectPoints(ends);
+            }
+        }
+        else if (made.Points.Count > 0)
+        {
+            if (element == MeshElement.Point)
+            {
+                selection.SelectPoints(made.Points);
+            }
+        }
+        else if (element == MeshElement.Point)
+        {
+            HashSet<int> corners = new HashSet<int>();
+            for (int index = 0; index < made.Faces.Count; index++)
+            {
+                IReadOnlyList<int> face = made.Solid.Faces[made.Faces[index]];
+                corners.UnionWith(face);
+            }
+
+            selection.SelectPoints(corners);
+        }
+        else if (element == MeshElement.Edge)
+        {
+            HashSet<SolidEdge> sides = new HashSet<SolidEdge>();
+            for (int index = 0; index < made.Faces.Count; index++)
+            {
+                List<SolidEdge> faceEdges = topology.GetFaceEdges(made.Faces[index]);
+                sides.UnionWith(faceEdges);
+            }
+
+            selection.SelectEdges(sides);
+        }
+        else
+        {
+            selection.SelectFaces(made.Faces);
+        }
+
+        Changed?.Invoke();
+        return true;
+    }
+
     /// <summary>Whether G, R or S is moving the selected points, when the gizmo hides.</summary>
     public bool IsTransforming
     {
