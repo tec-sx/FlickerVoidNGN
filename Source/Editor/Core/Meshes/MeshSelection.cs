@@ -26,6 +26,11 @@ public sealed class MeshSelection
     /// <summary>The points in the order clicked, as Blender's selection history, which Merge At First and At Last read.</summary>
     private readonly List<int> _picked = new List<int>();
 
+    /// <summary>The edge or face clicked last, Blender's active element in edge and face modes, which a shortest path starts from.</summary>
+    private SolidEdge _activeEdge;
+    private bool _hasActiveEdge;
+    private int _activeFace = -1;
+
     public MeshSelection(SolidMesh solid)
     {
         _solid = solid;
@@ -155,9 +160,17 @@ public sealed class MeshSelection
                 break;
             case MeshElement.Edge:
                 Toggle(_edges, found.Edge, additive);
+                _hasActiveEdge = _edges.Contains(found.Edge);
+                _activeEdge = found.Edge;
                 break;
             default:
                 Toggle(_faces, found.Index, additive);
+                _activeFace = -1;
+                if (_faces.Contains(found.Index))
+                {
+                    _activeFace = found.Index;
+                }
+
                 break;
         }
 
@@ -165,35 +178,130 @@ public sealed class MeshSelection
     }
 
     /// <summary>
-    /// Selects the loop through the element hit (Alt+click): the edge loop through an edge, the strip of faces across the edge
-    /// nearest the mouse of a face; a point has none. Added to the selection when <paramref name="additive"/>.
+    /// Selects the loop through the edge hit (Alt+click), as Blender's Loop Select: in point and edge modes the edge loop, or the rim of
+    /// the hole when the edge is on one; in face mode the strip of faces across the edge. Added to the selection when
+    /// <paramref name="additive"/> (Shift+Alt), or taken out of it when the edge was selected already.
     /// </summary>
     public void SelectLoop(MeshHit hit, bool additive)
     {
-        if (hit.Element == MeshElement.Point)
+        SolidEdge edge = hit.Edge;
+        if (!_topology.Has(edge))
         {
             return;
         }
 
-        if (!additive)
+        if (Element == MeshElement.Face)
         {
-            ClearPrimary();
+            List<int> faces = _topology.GetFaceLoop(edge);
+            SetFaces(faces, additive, edge);
+            return;
         }
 
-        if (hit.Element == MeshElement.Edge)
+        List<SolidEdge> loop;
+        if (_topology.IsBoundary(edge))
         {
-            IReadOnlyList<SolidEdge> loop = _topology.GetEdgeLoop(hit.Edge);
-            _edges.UnionWith(loop);
+            loop = GetRim(edge);
         }
         else
         {
-            IReadOnlyList<int> loop = _topology.GetFaceLoop(hit.Edge);
-            _faces.UnionWith(loop);
+            loop = _topology.GetEdgeLoop(edge);
         }
 
-        _edges.ExceptWith(_hiddenEdges);
-        _faces.ExceptWith(_hiddenFaces);
+        SetEdges(loop, additive, edge);
+    }
+
+    /// <summary>
+    /// Selects the ring through the edge hit (Ctrl+Alt+click), as Blender's Edge Ring Select: the edges across the quads beside it in
+    /// point and edge modes; in face mode, as in Blender, the strip of faces, as a loop.
+    /// </summary>
+    public void SelectRing(MeshHit hit, bool additive)
+    {
+        SolidEdge edge = hit.Edge;
+        if (!_topology.Has(edge))
+        {
+            return;
+        }
+
+        if (Element == MeshElement.Face)
+        {
+            List<int> faces = _topology.GetFaceLoop(edge);
+            SetFaces(faces, additive, edge);
+            return;
+        }
+
+        List<SolidEdge> ring = _topology.GetEdgeRing(edge);
+        SetEdges(ring, additive, edge);
+    }
+
+    /// <summary>
+    /// Selects the shortest path from the active element to the one hit (Ctrl+click), as Blender's Pick Shortest Path: the path is
+    /// selected, or taken out when all of it was selected, and the element hit becomes the active one. With no active element, or no
+    /// way to it, the element hit alone is toggled; with nothing selected it is selected.
+    /// </summary>
+    public void SelectPath(MeshHit hit)
+    {
+        if (_points.Count == 0)
+        {
+            Select(hit, true);
+            return;
+        }
+
+        if (hit.Element == MeshElement.Point)
+        {
+            SelectPointPath(hit);
+        }
+        else if (hit.Element == MeshElement.Edge)
+        {
+            SelectEdgePath(hit);
+        }
+        else
+        {
+            SelectFacePath(hit);
+        }
+
         Flush();
+    }
+
+    /// <summary>
+    /// Selects everything joined by edges to the element hit (L), as Blender's Select Linked Pick with no delimit, or with
+    /// <paramref name="deselect"/> (Shift+L) takes it out of the selection.
+    /// </summary>
+    public void SelectLinked(MeshHit hit, bool deselect)
+    {
+        int start;
+        if (hit.Element == MeshElement.Point)
+        {
+            start = hit.Index;
+        }
+        else if (hit.Element == MeshElement.Edge)
+        {
+            start = hit.Edge.A;
+        }
+        else
+        {
+            start = _solid.Faces[hit.Index][0];
+        }
+
+        HashSet<int> linked = MeshPath.GetLinked(_topology, start, _hiddenEdges);
+        SetLinked(linked, !deselect);
+    }
+
+    /// <summary>Selects everything joined by edges to the selection (Ctrl+L), as Blender's Select Linked All.</summary>
+    public void SelectLinkedToSelection()
+    {
+        HashSet<int> linked = new HashSet<int>();
+        foreach (int point in _points)
+        {
+            if (linked.Contains(point))
+            {
+                continue;
+            }
+
+            HashSet<int> found = MeshPath.GetLinked(_topology, point, _hiddenEdges);
+            linked.UnionWith(found);
+        }
+
+        SetLinked(linked, true);
     }
 
     /// <summary>Selects exactly these faces, in face mode.</summary>
@@ -257,8 +365,12 @@ public sealed class MeshSelection
     public void SelectAll()
     {
         int[] picked = _picked.ToArray();
+        bool hasActiveEdge = _hasActiveEdge;
+        int activeFace = _activeFace;
         ClearPrimary();
         _picked.AddRange(picked);
+        _hasActiveEdge = hasActiveEdge;
+        _activeFace = activeFace;
         AddShown(false);
         Flush();
     }
@@ -579,6 +691,247 @@ public sealed class MeshSelection
         return true;
     }
 
+    // Selects the walked edges (their points in point mode), or takes them out when additive and the clicked edge was selected.
+    private void SetEdges(List<SolidEdge> edges, bool additive, SolidEdge clicked)
+    {
+        bool select = !(additive && _edges.Contains(clicked));
+        if (!additive)
+        {
+            ClearPrimary();
+        }
+
+        for (int index = 0; index < edges.Count; index++)
+        {
+            SolidEdge edge = edges[index];
+            if (_hiddenEdges.Contains(edge))
+            {
+                continue;
+            }
+
+            if (Element == MeshElement.Point)
+            {
+                SetMember(_points, edge.A, select);
+                SetMember(_points, edge.B, select);
+            }
+            else
+            {
+                SetMember(_edges, edge, select);
+            }
+        }
+
+        if (Element == MeshElement.Edge)
+        {
+            _hasActiveEdge = select;
+            _activeEdge = clicked;
+        }
+
+        Flush();
+    }
+
+    // Selects the walked faces, or takes them out when additive and the clicked edge was selected.
+    private void SetFaces(List<int> faces, bool additive, SolidEdge clicked)
+    {
+        bool select = !(additive && _edges.Contains(clicked));
+        if (!additive)
+        {
+            ClearPrimary();
+        }
+
+        for (int index = 0; index < faces.Count; index++)
+        {
+            if (!_hiddenFaces.Contains(faces[index]))
+            {
+                SetMember(_faces, faces[index], select);
+            }
+        }
+
+        Flush();
+    }
+
+    // The edges of the hole whose rim runs along the edge, or the edge alone when its rim touches another.
+    private List<SolidEdge> GetRim(SolidEdge edge)
+    {
+        List<SolidEdge> rim = new List<SolidEdge>();
+        List<int[]> holes = MeshFill.FindHoles(_solid);
+        for (int hole = 0; hole < holes.Count; hole++)
+        {
+            int[] points = holes[hole];
+            bool along = false;
+            for (int index = 0; index < points.Length; index++)
+            {
+                int next = points[(index + 1) % points.Length];
+                SolidEdge step = SolidEdge.Of(points[index], next);
+                rim.Add(step);
+                if (step == edge)
+                {
+                    along = true;
+                }
+            }
+
+            if (along)
+            {
+                return rim;
+            }
+
+            rim.Clear();
+        }
+
+        rim.Add(edge);
+        return rim;
+    }
+
+    // Selects or takes out the elements of the current kind on the linked points: points, edges with both ends, faces on them.
+    private void SetLinked(HashSet<int> linked, bool select)
+    {
+        if (Element == MeshElement.Point)
+        {
+            foreach (int point in linked)
+            {
+                if (!_hiddenPoints.Contains(point))
+                {
+                    SetMember(_points, point, select);
+                }
+            }
+        }
+        else if (Element == MeshElement.Edge)
+        {
+            IReadOnlyList<SolidEdge> edges = _topology.Edges;
+            for (int index = 0; index < edges.Count; index++)
+            {
+                SolidEdge edge = edges[index];
+                if (linked.Contains(edge.A) && !_hiddenEdges.Contains(edge))
+                {
+                    SetMember(_edges, edge, select);
+                }
+            }
+        }
+        else
+        {
+            for (int face = 0; face < _solid.Faces.Count; face++)
+            {
+                int corner = _solid.Faces[face][0];
+                if (linked.Contains(corner) && !_hiddenFaces.Contains(face))
+                {
+                    SetMember(_faces, face, select);
+                }
+            }
+        }
+
+        Flush();
+    }
+
+    private void SelectPointPath(MeshHit hit)
+    {
+        int active = LastPicked;
+        int target = hit.Index;
+        List<int>? path = null;
+        if (active >= 0 && active != target)
+        {
+            path = MeshPath.FindPoints(_solid, _topology, active, target, _hiddenPoints);
+        }
+
+        if (path is null)
+        {
+            Toggle(_points, target, true);
+        }
+        else
+        {
+            bool select = !ContainsAll(_points, path);
+            for (int index = 0; index < path.Count; index++)
+            {
+                SetMember(_points, path[index], select);
+            }
+
+            _picked.Remove(active);
+        }
+
+        _picked.Remove(target);
+        if (_points.Contains(target))
+        {
+            _picked.Add(target);
+        }
+    }
+
+    private void SelectEdgePath(MeshHit hit)
+    {
+        SolidEdge target = hit.Edge;
+        List<SolidEdge>? path = null;
+        if (_hasActiveEdge && _edges.Contains(_activeEdge) && _activeEdge != target)
+        {
+            path = MeshPath.FindEdges(_solid, _topology, _activeEdge, target, _hiddenEdges);
+        }
+
+        if (path is null)
+        {
+            Toggle(_edges, target, true);
+        }
+        else
+        {
+            bool select = !ContainsAll(_edges, path);
+            for (int index = 0; index < path.Count; index++)
+            {
+                SetMember(_edges, path[index], select);
+            }
+        }
+
+        _hasActiveEdge = _edges.Contains(target);
+        _activeEdge = target;
+    }
+
+    private void SelectFacePath(MeshHit hit)
+    {
+        int target = hit.Index;
+        List<int>? path = null;
+        if (_activeFace >= 0 && _faces.Contains(_activeFace) && _activeFace != target)
+        {
+            path = MeshPath.FindFaces(_solid, _topology, _activeFace, target, _hiddenFaces);
+        }
+
+        if (path is null)
+        {
+            Toggle(_faces, target, true);
+        }
+        else
+        {
+            bool select = !ContainsAll(_faces, path);
+            for (int index = 0; index < path.Count; index++)
+            {
+                SetMember(_faces, path[index], select);
+            }
+        }
+
+        _activeFace = -1;
+        if (_faces.Contains(target))
+        {
+            _activeFace = target;
+        }
+    }
+
+    private static bool ContainsAll<T>(HashSet<T> set, List<T> items)
+    {
+        for (int index = 0; index < items.Count; index++)
+        {
+            if (!set.Contains(items[index]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static void SetMember<T>(HashSet<T> set, T item, bool select)
+    {
+        if (select)
+        {
+            set.Add(item);
+        }
+        else
+        {
+            set.Remove(item);
+        }
+    }
+
     private static void Toggle<T>(HashSet<T> set, T item, bool additive)
     {
         if (additive && set.Remove(item))
@@ -593,6 +946,8 @@ public sealed class MeshSelection
     private void ClearPrimary()
     {
         _picked.Clear();
+        _hasActiveEdge = false;
+        _activeFace = -1;
         _points.Clear();
         _edges.Clear();
         _faces.Clear();

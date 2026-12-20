@@ -45,6 +45,9 @@ public static class ViewportBindings
     public const string Weld = "Mesh.Weld";
     public const string Fill = "Mesh.Fill";
     public const string Dissolve = "Mesh.Dissolve";
+    public const string SelectLinked = "Mesh.SelectLinked";
+    public const string DeselectLinked = "Mesh.DeselectLinked";
+    public const string SelectLinkedAll = "Mesh.SelectLinkedAll";
     public const string SeeThrough = "Mesh.SeeThrough";
 
     public static void Register(KeyBindings bindings)
@@ -81,6 +84,9 @@ public static class ViewportBindings
         bindings.Add(Mesh, "Weld", "Merge", new KeyChord(ViewportKey.M));
         bindings.Add(Mesh, "Fill", "Make face", new KeyChord(ViewportKey.F));
         bindings.Add(Mesh, "Dissolve", "Dissolve", new KeyChord(ViewportKey.X, ChordModifiers.Ctrl));
+        bindings.Add(Mesh, "SelectLinked", "Select linked", new KeyChord(ViewportKey.L));
+        bindings.Add(Mesh, "DeselectLinked", "Deselect linked", new KeyChord(ViewportKey.L, ChordModifiers.Shift));
+        bindings.Add(Mesh, "SelectLinkedAll", "Select linked to selection", new KeyChord(ViewportKey.L, ChordModifiers.Ctrl));
         bindings.Add(Mesh, "SeeThrough", "X-ray", new KeyChord(ViewportKey.Z, ChordModifiers.Alt));
     }
 

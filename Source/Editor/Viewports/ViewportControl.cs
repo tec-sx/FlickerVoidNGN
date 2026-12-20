@@ -67,6 +67,9 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
     private Point? _lastPointer;
     private Point? _rightPressedAt;
 
+    /// <summary>Where the left button went down with Alt held: a release there is a click (a loop pick), a drag an orbit.</summary>
+    private Point? _altPressedAt;
+
     /// <summary>The buttons whose press kept or cancelled G, R or S: until they are let go they neither look round nor open the menu.</summary>
     private ViewportButtons _swallowed;
 
@@ -185,6 +188,11 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
             _rightPressedAt = point.Position;
         }
 
+        if (leftClick && _alt)
+        {
+            _altPressedAt = point.Position;
+        }
+
         if (leftClick && !_alt)
         {
             ViewportViewModel? viewModel = ViewModel;
@@ -256,6 +264,20 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         if (e.InitialPressMouseButton == MouseButton.Right)
         {
             _rightPressedAt = null;
+        }
+
+        if (e.InitialPressMouseButton == MouseButton.Left && _altPressedAt is { } altPressed)
+        {
+            _altPressedAt = null;
+            Point altMoved = released - altPressed;
+            if (Math.Abs(altMoved.X) <= ClickSlop && Math.Abs(altMoved.Y) <= ClickSlop)
+            {
+                PixelSize size = GetPixelSize();
+                Vector2 pixel = ToPixels(released);
+                bool shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+                bool ring = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+                ViewModel?.AltClicked(pixel, size.Width, size.Height, shift, ring);
+            }
         }
 
         e.Handled = true;

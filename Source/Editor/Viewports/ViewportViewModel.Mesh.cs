@@ -175,7 +175,7 @@ public sealed partial class ViewportViewModel
         MeshMode? mesh = Mesh;
         if (mesh is not null)
         {
-            mesh.PressMesh(pixel, width, height, additive, true);
+            mesh.SelectLoopAt(pixel, width, height, additive, false);
             return true;
         }
 
@@ -190,7 +190,7 @@ public sealed partial class ViewportViewModel
     }
 
     /// <summary>A left click in the entered solid keeps a pending tool where the mouse put it, else drags the gizmo, else selects.</summary>
-    private bool PressMesh(Vector2 pixel, int width, int height, bool additive, bool loop)
+    private bool PressMesh(Vector2 pixel, int width, int height, bool additive, bool path)
     {
         MeshMode? mesh = Mesh;
         if (mesh is null)
@@ -215,7 +215,7 @@ public sealed partial class ViewportViewModel
 
         if (!mesh.BeginGizmoDrag(pixel, width, height))
         {
-            mesh.PressMesh(pixel, width, height, additive, loop);
+            mesh.PressMesh(pixel, width, height, additive, path);
         }
 
         return true;
@@ -367,6 +367,15 @@ public sealed partial class ViewportViewModel
                 break;
             case ViewportBindings.Dissolve:
                 MeshTools.DissolveByMode();
+                break;
+            case ViewportBindings.SelectLinked:
+                Mesh?.SelectLinkedUnderMouse(false);
+                break;
+            case ViewportBindings.DeselectLinked:
+                Mesh?.SelectLinkedUnderMouse(true);
+                break;
+            case ViewportBindings.SelectLinkedAll:
+                Mesh?.SelectLinkedToSelection();
                 break;
             case ViewportBindings.SeeThrough:
                 MeshTools.SeeThrough = !MeshTools.SeeThrough;

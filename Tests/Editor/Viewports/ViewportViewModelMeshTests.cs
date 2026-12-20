@@ -415,6 +415,38 @@ public sealed class ViewportViewModelMeshTests : IDisposable
             "Dissolve Points", "Dissolve Edges", "Dissolve Faces", "Limited Dissolve", "Collapse Edges & Faces", "Edge Loops");
     }
 
+    [Fact]
+    public void LSelectsTheShapeUnderTheMouseAndCtrlClickSelectsAPath()
+    {
+        ViewportViewModel viewport = EnterBlock();
+        viewport.KeyPressed(ViewportKey.Three, ViewportButtons.None);
+        Vector2 middle = new Vector2(Size / 2f, Size / 2f);
+        viewport.PointerMoved(middle, Size, Size);
+
+        viewport.KeyPressed(ViewportKey.L, ViewportButtons.None);
+        int linked = viewport.Mesh!.MeshSelection.Faces.Count;
+        viewport.KeyPressed(ViewportKey.L, ViewportButtons.None, ChordModifiers.Shift);
+        int afterShift = viewport.Mesh.MeshSelection.Faces.Count;
+        viewport.PointerPressed(middle, Size, Size, false, true);
+        int afterPath = viewport.Mesh.MeshSelection.Faces.Count;
+
+        linked.Should().Be(6, "every face of the box is joined to the one under the mouse");
+        afterShift.Should().Be(0);
+        afterPath.Should().Be(1, "with nothing selected Ctrl+click selects the face clicked");
+    }
+
+    [Fact]
+    public void AnAltClickSelectsTheFaceLoopUnderTheMouse()
+    {
+        ViewportViewModel viewport = EnterBlock();
+        viewport.KeyPressed(ViewportKey.Three, ViewportButtons.None);
+        Vector2 middle = new Vector2(Size / 2f, Size / 2f);
+
+        viewport.AltClicked(middle, Size, Size, false, false);
+
+        viewport.Mesh!.MeshSelection.Faces.Should().HaveCount(4, "a box's face loop runs round four sides");
+    }
+
     // The top face of a box, as Solid.Box orders its faces.
     private const int TopFace = 2;
 

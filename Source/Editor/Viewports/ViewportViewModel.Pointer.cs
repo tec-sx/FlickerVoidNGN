@@ -1,6 +1,7 @@
 using System.Numerics;
 
 using Straylight.Editor.Core.Architect;
+using Straylight.Editor.Core.Meshes;
 
 namespace Straylight.Editor.Viewports;
 
@@ -23,8 +24,8 @@ public sealed partial class ViewportViewModel
         Mode.PointerPressed(pixel, width, height);
     }
 
-    /// <summary>A left click: in an entered solid Shift adds to the selection and Ctrl selects the loop through what is hit; in a building Shift adds walls.</summary>
-    public void PointerPressed(Vector2 pixel, int width, int height, bool additive, bool loop)
+    /// <summary>A left click: in an entered solid Shift adds to the selection and Ctrl selects the shortest path to what is hit; in a building Shift adds walls.</summary>
+    public void PointerPressed(Vector2 pixel, int width, int height, bool additive, bool path)
     {
         if (_transform is not null)
         {
@@ -32,7 +33,7 @@ public sealed partial class ViewportViewModel
             return;
         }
 
-        if (PressJoint(pixel, width, height) || PressMesh(pixel, width, height, additive, loop))
+        if (PressJoint(pixel, width, height) || PressMesh(pixel, width, height, additive, path))
         {
             return;
         }
@@ -45,6 +46,21 @@ public sealed partial class ViewportViewModel
         }
 
         Mode.PointerPressed(pixel, width, height);
+    }
+
+    /// <summary>
+    /// A left click with Alt held and the mouse not moved, which a drag would have turned into an orbit: in an entered solid it selects
+    /// the loop through the edge under the mouse, or with Ctrl the ring, Shift adding it, as Blender's Alt+click and Ctrl+Alt+click.
+    /// </summary>
+    public void AltClicked(Vector2 pixel, int width, int height, bool additive, bool ring)
+    {
+        MeshMode? mesh = Mesh;
+        if (mesh is null || _transform is not null || MeshTools.IsDragging)
+        {
+            return;
+        }
+
+        mesh.SelectLoopAt(pixel, width, height, additive, ring);
     }
 
     /// <summary>A double click enters the shape under the mouse in place, else selects what is there; in an entered solid it selects a loop.</summary>

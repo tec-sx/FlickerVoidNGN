@@ -276,12 +276,15 @@ public sealed class MeshMode : IViewportMode, IDisposable
         }
     }
 
-    /// <summary>Selects what is under the mouse: Shift adds to the selection or takes away, a loop (double-click) selects the loop through it.</summary>
-    public void PressMesh(Vector2 pixel, int width, int height, bool additive, bool loop)
+    /// <summary>
+    /// Selects what is under the mouse: Shift adds to the selection or takes away, <paramref name="path"/> (Ctrl) selects the shortest
+    /// path to it from the active element; a press on nothing starts a box.
+    /// </summary>
+    public void PressMesh(Vector2 pixel, int width, int height, bool additive, bool path)
     {
         MeshPicker picker = CreatePicker(width, height);
         MeshHit? hit = picker.Pick(MeshSelection.Element, pixel);
-        if (hit is null && !loop)
+        if (hit is null)
         {
             _boxing = true;
             _boxAdditive = additive;
@@ -291,15 +294,68 @@ public sealed class MeshMode : IViewportMode, IDisposable
             _boxHeight = height;
         }
 
-        if (loop && hit is not null)
+        if (path && hit is not null)
         {
-            MeshSelection.SelectLoop(hit.Value, additive);
+            MeshSelection.SelectPath(hit.Value);
         }
         else
         {
             MeshSelection.Select(hit, additive);
         }
 
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Selects the loop, or with <paramref name="ring"/> the ring, through the edge under the mouse (Alt+click, Ctrl+Alt+click, or a
+    /// double click), as Blender picks it: the nearest edge in point and edge modes, the edge of the face nearest the mouse in face
+    /// mode. Shift adds it. False when nothing is there.
+    /// </summary>
+    public bool SelectLoopAt(Vector2 pixel, int width, int height, bool additive, bool ring)
+    {
+        MeshPicker picker = CreatePicker(width, height);
+        MeshElement element = MeshElement.Edge;
+        if (MeshSelection.Element == MeshElement.Face)
+        {
+            element = MeshElement.Face;
+        }
+
+        MeshHit? hit = picker.Pick(element, pixel);
+        if (hit is null)
+        {
+            return false;
+        }
+
+        if (ring)
+        {
+            MeshSelection.SelectRing(hit.Value, additive);
+        }
+        else
+        {
+            MeshSelection.SelectLoop(hit.Value, additive);
+        }
+
+        Changed?.Invoke();
+        return true;
+    }
+
+    /// <summary>Selects what is joined to the element under the mouse (L), or with <paramref name="deselect"/> takes it out (Shift+L); false when nothing is under it.</summary>
+    public bool SelectLinkedUnderMouse(bool deselect)
+    {
+        if (Hover is not { } hovered)
+        {
+            return false;
+        }
+
+        MeshSelection.SelectLinked(hovered, deselect);
+        Changed?.Invoke();
+        return true;
+    }
+
+    /// <summary>Selects what is joined to the selection (Ctrl+L).</summary>
+    public void SelectLinkedToSelection()
+    {
+        MeshSelection.SelectLinkedToSelection();
         Changed?.Invoke();
     }
 
