@@ -141,13 +141,40 @@ public sealed class ArchitectModeTests : System.IDisposable
         mode.PointerPressed(pixel, Width, Height);
         mode.PointerReleased();
 
-        mode.EditsDraft.Should().BeFalse("the placed door is picked");
+        mode.EditsDraft.Should().BeTrue("the tool in hand keeps the Tool tab on the next door");
         PlanOpening placed = mode.Storey.Openings.Should().ContainSingle().Subject;
         placed.Width.Should().Be(1.4f);
         placed.Door.Should().NotBeNull();
         placed.Door!.Hinge.Should().Be(DoorHingeType.Top);
         placed.Door.Should().NotBeSameAs(draft.Door, "the placed door keeps a look of its own");
         placed.Frame.Should().BeGreaterThan(0);
+    }
+
+    [Fact]
+    public void AfterPlacingADoorTheToolTabStillEditsTheNextOne()
+    {
+        FittingChoice door = _builder.WithDoor();
+        ArchitectMode mode = _builder.Enter();
+        mode.Tool = ArchitectToolType.Fitting;
+        mode.Fitting = door;
+        Vector2 first = _builder.See(new Vector3(6.15f, 1, 1));
+        Vector2 second = _builder.See(new Vector3(6.15f, 1, 3));
+        mode.PointerMoved(first, Width, Height);
+        mode.PointerPressed(first, Width, Height);
+        mode.PointerReleased();
+
+        PlanOpening edited = mode.EditedOpening!;
+        edited.Door!.Hinge = DoorHingeType.Top;
+        mode.EditDraft();
+        mode.PointerMoved(second, Width, Height);
+        mode.PointerPressed(second, Width, Height);
+        mode.PointerReleased();
+
+        mode.SelectedType.Should().Be(PlanPartType.None, "placing picks nothing");
+        edited.Should().BeSameAs(mode.Draft);
+        mode.Storey.Openings.Should().HaveCount(2);
+        mode.Storey.Openings[0].Door!.Hinge.Should().NotBe(DoorHingeType.Top, "the first door was placed before the change");
+        mode.Storey.Openings[1].Door!.Hinge.Should().Be(DoorHingeType.Top);
     }
 
     [Fact]
@@ -161,6 +188,8 @@ public sealed class ArchitectModeTests : System.IDisposable
         mode.PointerMoved(pixel, Width, Height);
         mode.PointerPressed(pixel, Width, Height);
         mode.PointerReleased();
+        mode.Tool = ArchitectToolType.Select;
+        mode.Select(PlanPartType.Opening, mode.Storey.Openings[0].Id);
 
         bool deleted = mode.DeleteSelected();
 
@@ -293,5 +322,26 @@ public sealed class ArchitectModeTests : System.IDisposable
         pillar.Z.Should().BeApproximately(2, 0.01f);
         deleted.Should().BeTrue();
         mode.Storey.Pillars.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void WithThePillarToolInHandTheToolTabEditsTheNextPillar()
+    {
+        ArchitectMode mode = _builder.Enter();
+        mode.Tool = ArchitectToolType.Pillar;
+        Vector2 at = _builder.See(new Vector3(2, 0, 2));
+        mode.PointerPressed(at, Width, Height);
+        mode.PointerReleased();
+
+        bool editsNext = mode.EditsNewPillar;
+        PlanPillar? edited = mode.EditedPillar;
+        mode.PillarSize = 0.6f;
+        mode.Tool = ArchitectToolType.Select;
+
+        editsNext.Should().BeTrue();
+        edited.Should().BeNull("the pillar just stood is not what the Tool tab edits");
+        mode.Storey.Pillars[0].Size.Should().Be(PlanPillar.DefaultSize);
+        mode.EditsNewPillar.Should().BeFalse();
+        mode.EditedPillar.Should().BeSameAs(mode.Storey.Pillars[0], "with Select the picked pillar shows again");
     }
 }

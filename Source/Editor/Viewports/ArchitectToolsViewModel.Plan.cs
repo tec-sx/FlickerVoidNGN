@@ -240,13 +240,13 @@ public sealed partial class ArchitectToolsViewModel
         }
     }
 
-    /// <summary>Whether the Pillar tool is in hand with no pillar picked: its next pillar's rows show.</summary>
+    /// <summary>Whether the Pillar tool is in hand: its next pillar's rows show.</summary>
     public bool ShowsNewPillar
     {
         get
         {
             ArchitectMode? mode = _viewport.Architect;
-            return mode is not null && mode.Tool == ArchitectToolType.Pillar && mode.SelectedPillar is null;
+            return mode is not null && mode.EditsNewPillar;
         }
     }
 
@@ -344,7 +344,7 @@ public sealed partial class ArchitectToolsViewModel
             return null;
         }
 
-        return mode.SelectedPillar;
+        return mode.EditedPillar;
     }
 
     private void SetBulge(PlanWall wall, float bulge, string name)

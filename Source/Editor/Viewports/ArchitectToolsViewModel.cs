@@ -170,6 +170,17 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
                 return "Building";
             }
 
+            if (mode.EditsDraft)
+            {
+                FittingChoice? fitting = mode.Fitting;
+                if (mode.Tool == ArchitectToolType.Fitting && fitting is not null)
+                {
+                    return "New " + fitting.Name;
+                }
+
+                return "New opening";
+            }
+
             PlanWall? wall = mode.SelectedWall;
             if (wall is not null)
             {
@@ -182,23 +193,12 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
                 return mode.OpeningName(opening);
             }
 
-            if (mode.EditsDraft)
-            {
-                FittingChoice? fitting = mode.Fitting;
-                if (mode.Tool == ArchitectToolType.Fitting && fitting is not null)
-                {
-                    return "New " + fitting.Name;
-                }
-
-                return "New opening";
-            }
-
             if (mode.SelectedCorner is not null)
             {
                 return "Corner " + mode.SelectedId.ToString(CultureInfo.InvariantCulture);
             }
 
-            PlanPillar? pillar = mode.SelectedPillar;
+            PlanPillar? pillar = mode.EditedPillar;
             if (pillar is not null)
             {
                 return ArchitectMode.PillarName(pillar);
@@ -224,13 +224,18 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
                 return "New";
             }
 
+            PlanOpening? opening = mode.EditedOpening;
+            if (mode.EditsDraft && opening is not null)
+            {
+                return GetKindName(opening);
+            }
+
             PlanWall? wall = mode.SelectedWall;
             if (wall is not null)
             {
                 return wall.Outside ? "Outside wall" : "Inside wall";
             }
 
-            PlanOpening? opening = mode.EditedOpening;
             if (opening is not null)
             {
                 return GetKindName(opening);
@@ -241,7 +246,7 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
                 return "Corner";
             }
 
-            PlanPillar? pillar = mode.SelectedPillar;
+            PlanPillar? pillar = mode.EditedPillar;
             if (pillar is not null)
             {
                 return PillarDetail(pillar);

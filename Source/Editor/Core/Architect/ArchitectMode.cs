@@ -240,30 +240,44 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
         }
     }
 
-    /// <summary>The opening the Tool tab shows: the one picked, else the one the tool in hand places next, else none.</summary>
+    /// <summary>The opening the Tool tab shows: the one the Opening or Door or window tool places next while it is in hand, else the one picked.</summary>
     public PlanOpening? EditedOpening
     {
         get
         {
-            PlanOpening? picked = SelectedOpening;
-            if (picked is not null)
-            {
-                return picked;
-            }
-
-            if (_tool == ArchitectToolType.Opening || _tool == ArchitectToolType.Fitting)
+            if (EditsDraft)
             {
                 return Draft;
             }
 
-            return null;
+            return SelectedOpening;
         }
     }
 
-    /// <summary>Whether the Tool tab edits the opening the tool places next, which is no part of the plan yet.</summary>
+    /// <summary>Whether the Tool tab edits the opening the tool places next, which is no part of the plan yet: always while the tool is in hand.</summary>
     public bool EditsDraft
     {
-        get { return SelectedOpening is null && EditedOpening is not null; }
+        get { return _tool == ArchitectToolType.Opening || _tool == ArchitectToolType.Fitting; }
+    }
+
+    /// <summary>The pillar the Tool tab shows: the picked one, unless the Pillar tool is in hand, whose next pillar it edits then.</summary>
+    public PlanPillar? EditedPillar
+    {
+        get
+        {
+            if (EditsNewPillar)
+            {
+                return null;
+            }
+
+            return SelectedPillar;
+        }
+    }
+
+    /// <summary>Whether the Tool tab edits the Pillar tool's next pillar: always while the tool is in hand.</summary>
+    public bool EditsNewPillar
+    {
+        get { return _tool == ArchitectToolType.Pillar; }
     }
 
     /// <summary>Whether a drag is under way.</summary>
@@ -1333,11 +1347,11 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
         }
 
         History.BeginGroup("Add opening");
-        int id = PlanEdits.AddOpening(Storey, wallId, along, _openingDraft, Clearance);
+        PlanEdits.AddOpening(Storey, wallId, along, _openingDraft, Clearance);
         Write();
         History.EndGroup();
-        Select(PlanPartType.Opening, id);
-        Reported?.Invoke("Added an opening; drag it along its wall.");
+        Changed?.Invoke();
+        Reported?.Invoke("Added an opening.");
     }
 
     // The fitting's template placed under the building and the opening it cuts, which names it, as one step.
@@ -1362,8 +1376,8 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
         opening.Fitting = EntityId.Parse(placed.Id);
         Write();
         History.EndGroup();
-        Select(PlanPartType.Opening, id);
-        Reported?.Invoke("Placed " + name + "; drag it along its wall.");
+        Changed?.Invoke();
+        Reported?.Invoke("Placed " + name + ".");
     }
 
     private string NextFittingName(string kind)

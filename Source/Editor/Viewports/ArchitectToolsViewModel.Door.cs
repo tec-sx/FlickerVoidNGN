@@ -71,7 +71,7 @@ public sealed partial class ArchitectToolsViewModel
         get
         {
             ArchitectMode? mode = _viewport.Architect;
-            return mode is not null && mode.SelectedOpening is not null;
+            return mode is not null && !mode.EditsDraft && mode.SelectedOpening is not null;
         }
     }
 
@@ -387,7 +387,7 @@ public sealed partial class ArchitectToolsViewModel
         {
             ArchitectMode? mode = _viewport.Architect;
             PlanOpening? opening = GetOpening();
-            if (mode is null || opening is null || mode.SelectedOpening is null)
+            if (mode is null || opening is null || mode.EditsDraft)
             {
                 return string.Empty;
             }
