@@ -10,6 +10,9 @@ namespace Straylight.Kits.Interaction;
 /// </summary>
 public readonly struct RuleThing
 {
+    /// <summary>The key of the field naming the entity; an empty one names none.</summary>
+    public const string EntityKey = "entity";
+
     public readonly EntityId Id;
     public readonly RuleSubjectType On;
 
@@ -33,7 +36,7 @@ public readonly struct RuleThing
     {
         EntityId id = default;
         string? text = KindReading.ReadText(data, "entity"u8);
-        if (text is not null && !EntityId.TryParse(text, out id))
+        if (text is not null && text.Length > 0 && !EntityId.TryParse(text, out id))
         {
             throw new JsonException("The entity '" + text + "' is not an id of sixteen hex digits.");
         }

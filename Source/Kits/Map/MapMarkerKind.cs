@@ -24,6 +24,7 @@ public sealed class MapMarkerKind : ComponentKind
     public MapMarkerKind(DefinitionLibrary definitions, TagRegistry tags)
         : base(Key, 80)
     {
+        SetDefaults("{ \"definition\": \"\", \"label\": { \"key\": \"\", \"text\": \"\" }, \"discoveredFact\": \"\", \"enabled\": true }");
         _definitions = definitions;
         _tags = tags;
     }

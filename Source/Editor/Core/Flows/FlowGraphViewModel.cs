@@ -8,6 +8,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 using Straylight.Editor.Core.Inspector;
+using Straylight.Editor.Core.Scenes;
 using Straylight.Editor.Core.Menus;
 using Straylight.Framework.Flow;
 
@@ -41,10 +42,13 @@ public sealed partial class FlowGraphViewModel : ObservableObject, ICanvasGraph
     private readonly FlowNodeTypes _types;
     private readonly Action _edited;
     private readonly FindContentFiles? _files;
+    private readonly EditorScene? _scene;
 
     /// <param name="file">The whole file as JSON, edited in place; its <c>nodes</c> and <c>links</c> are made when missing.</param>
-    public FlowGraphViewModel(string title, JsonObject file, FlowNodeTypes types, Action edited, FindContentFiles? files = null)
+    /// <param name="scene">The scene open beside the flow, whose entities a node's field naming one picks from.</param>
+    public FlowGraphViewModel(string title, JsonObject file, FlowNodeTypes types, Action edited, FindContentFiles? files = null, EditorScene? scene = null)
     {
+        _scene = scene;
         Title = title;
         _file = file;
         _nodes = GetArray(file, "nodes");
@@ -434,7 +438,7 @@ public sealed partial class FlowGraphViewModel : ObservableObject, ICanvasGraph
         foreach (string key in keys)
         {
             NodeEdit edit = new NodeEdit(this, node);
-            FlowNodeRoot root = new FlowNodeRoot(node.Node, edit.Run);
+            FlowNodeRoot root = new FlowNodeRoot(node.Node, edit.Run, _scene);
             string[] path = new string[] { key };
             JsonFieldValue value = new JsonFieldValue(root, key, path, null);
             fields.Add(FieldFactory.Create(value, _files));

@@ -83,6 +83,11 @@
     <DataTemplate DataType="inspector:TagsFieldViewModel">
       <tags:TagChipsView />
     </DataTemplate>
+    <DataTemplate DataType="inspector:EntityFieldViewModel">
+      <Panel IsEnabled="{Binding !IsReadOnly}">
+        <shellInspector:EntityPickerView />
+      </Panel>
+    </DataTemplate>
     <DataTemplate DataType="inspector:AssetFieldViewModel">
       <Panel IsEnabled="{Binding !IsReadOnly}">
         <shellInspector:AssetPickerView DataContext="{Binding Picker}" />

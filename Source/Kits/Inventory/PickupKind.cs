@@ -23,6 +23,7 @@ public sealed class PickupKind : ComponentKind
     public PickupKind(DefinitionLibrary definitions, TagRegistry tags)
         : base(Key, 76)
     {
+        SetDefaults("{ \"item\": \"\", \"count\": 1 }");
         _definitions = definitions;
         _tags = tags;
     }

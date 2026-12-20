@@ -26,6 +26,7 @@ internal sealed class TriggerKind : ComponentKind
     public TriggerKind(PhysicsManager physics, PhysicsScenes scenes, VolumeShapes volumes, TagRegistry tags)
         : base(Key, 11)
     {
+        SetDefaults("{ \"kind\": \"\", \"activatedBy\": \"\" }");
         _physics = physics;
         _scenes = scenes;
         _volumes = volumes;

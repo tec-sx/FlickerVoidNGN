@@ -21,6 +21,7 @@ internal sealed class SocketKind : ComponentKind
     public SocketKind(SocketTable sockets, EntityNames names)
         : base(Key, 31)
     {
+        SetEntity("carrier");
         _sockets = sockets;
         _names = names;
     }

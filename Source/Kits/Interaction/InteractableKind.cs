@@ -23,6 +23,7 @@ public sealed class InteractableKind : ComponentKind
     public InteractableKind(DefinitionLibrary definitions, TagRegistry tags)
         : base(Key, 70)
     {
+        SetDefaults("{ \"definition\": \"\", \"enabled\": true }");
         _definitions = definitions;
         _tags = tags;
     }

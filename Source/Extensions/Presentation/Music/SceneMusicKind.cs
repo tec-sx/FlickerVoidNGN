@@ -25,6 +25,9 @@ internal sealed class SceneMusicKind : ComponentKind
     public SceneMusicKind(MusicPlayer music, MusicLibrary library)
         : base(Key, 52)
     {
+        SetFiles("music", new string[] { ".slmusic" });
+        SetFiles("ambience", new string[] { ".slmusic" });
+        SetDefaults("{ \"music\": \"\", \"ambience\": \"\" }");
         _music = music;
         _library = library;
         _songs = new string[_map.Capacity];

@@ -47,7 +47,7 @@ public sealed partial class MainWindowViewModel
         FlowNodeTypes types = Viewport.Scene.Game.Flow.Nodes;
         ContentFileFinder files = new ContentFileFinder(_content);
         string title = Path.GetFileNameWithoutExtension(path);
-        FlowGraphViewModel graph = new FlowGraphViewModel(title, document.File, types, document.Hold, files.Find);
+        FlowGraphViewModel graph = new FlowGraphViewModel(title, document.File, types, document.Hold, files.Find, Viewport.Scene);
         if (!_openFlows.Contains(path))
         {
             _openFlows.Add(path);

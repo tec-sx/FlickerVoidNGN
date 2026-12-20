@@ -16,6 +16,7 @@ public sealed class RuleTypes
     private readonly TagRegistry _tags;
     private readonly Dictionary<string, Func<JsonElement, Condition>> _conditions = new Dictionary<string, Func<JsonElement, Condition>>(StringComparer.Ordinal);
     private readonly Dictionary<string, Func<JsonElement, Effect>> _effects = new Dictionary<string, Func<JsonElement, Effect>>(StringComparer.Ordinal);
+    private readonly HashSet<string> _entities = new HashSet<string>(StringComparer.Ordinal);
 
     public RuleTypes(TagRegistry tags)
     {
@@ -82,6 +83,20 @@ public sealed class RuleTypes
         {
             throw new InvalidOperationException("The effect '" + name + "' was declared twice.");
         }
+    }
+
+    /// <summary>Names a text field of a condition or effect of the kind that names an entity by its id; tools pick the entity.</summary>
+    public void SetEntity(string type, string key)
+    {
+        string name = type + "." + key;
+        _entities.Add(name);
+    }
+
+    /// <summary>Whether the text field with the key of a rule of the kind names an entity, as <see cref="SetEntity"/> named it.</summary>
+    public bool NamesEntity(string type, string key)
+    {
+        string name = type + "." + key;
+        return _entities.Contains(name);
     }
 
     /// <summary>A condition as files write it, its kind named by <c>"type"</c>; an unknown kind throws, naming it.</summary>

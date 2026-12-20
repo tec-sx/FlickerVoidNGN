@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
 
+using Straylight.Editor.Core.Scenes;
 using Straylight.Framework.Rules;
 
 
@@ -128,6 +129,12 @@ public static class FieldFactory
         if (json.TryGetChoices(out words))
         {
             return new ChoiceFieldViewModel(json, words);
+        }
+
+        EditorScene? scene = json.Scene;
+        if (scene is not null && json.NamesEntity())
+        {
+            return new EntityFieldViewModel(json, scene);
         }
 
         if (type == typeof(JsonArray))

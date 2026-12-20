@@ -21,6 +21,8 @@ internal sealed class StartCameraKind : ComponentKind
     public StartCameraKind(CameraDirector? director)
         : base(Key, 60)
     {
+        SetChoices("type", CameraTransition.TypeNames);
+        SetDefaults("{ \"transition\": { \"type\": \"cut\", \"seconds\": 0.5 } }");
         _director = director;
         _transitions = new CameraTransition[_map.Capacity];
     }

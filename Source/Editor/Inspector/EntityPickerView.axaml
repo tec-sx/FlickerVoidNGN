@@ -1,0 +1,45 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:inspector="using:Straylight.Editor.Core.Inspector"
+             xmlns:controls="using:Straylight.Editor.Controls"
+             xmlns:shell="using:Straylight.Editor"
+             x:Class="Straylight.Editor.Inspector.EntityPickerView"
+             x:DataType="inspector:EntityFieldViewModel">
+  <!-- Like Unreal's actor picker: the named entity opens a searchable list of the scene's entities, and the crosshair beside it
+       takes the next entity clicked in the viewport or the outliner. -->
+  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="2">
+    <ToggleButton x:Name="Current" Classes="asset" IsChecked="{Binding IsOpen}" HorizontalAlignment="Stretch"
+                  HorizontalContentAlignment="Stretch" ToolTip.Tip="{Binding Id}">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="4">
+        <PathIcon Width="12" Height="12" Data="{x:Static shell:LucideIcons.Empty}" Opacity="0.7" />
+        <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                   Classes.missing="{Binding IsMissing}" />
+        <PathIcon Grid.Column="2" Width="10" Height="10" Data="{x:Static shell:LucideIcons.Expand}" Opacity="0.7" />
+      </Grid>
+    </ToggleButton>
+    <ToggleButton Grid.Column="1" Classes="icon" ToolTip.Tip="Pick in the viewport or the outliner" IsChecked="{Binding IsPicking, Mode=OneWay}"
+                  Command="{Binding PickCommand}">
+      <PathIcon Data="{x:Static shell:LucideIcons.Crosshair}" />
+    </ToggleButton>
+    <Popup IsOpen="{Binding IsOpen}" PlacementTarget="{Binding #Current}" Placement="BottomEdgeAlignedLeft"
+           IsLightDismissEnabled="True" Opened="HandlePopupOpened">
+      <Border Classes="pickerPopup" Width="{Binding #Current.Bounds.Width}" MinWidth="240">
+        <DockPanel>
+          <controls:SearchBox x:Name="Search" DockPanel.Dock="Top" Margin="4" Text="{Binding Search}" KeyDown="HandleSearchKeyDown" />
+          <Button DockPanel.Dock="Top" Classes="pickerNone" Content="None" Command="{Binding ChooseNoneCommand}" />
+          <ListBox x:Name="Rows" ItemsSource="{Binding Matches}" Classes="menuRows" SelectionChanged="HandleRowChosen"
+                   MaxHeight="{StaticResource EditorMenuMaxHeight}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="inspector:EntityChoice">
+                <StackPanel Orientation="Horizontal" Spacing="6" ToolTip.Tip="{Binding Id}">
+                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding Place}" Opacity="0.55" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+      </Border>
+    </Popup>
+  </Grid>
+</UserControl>

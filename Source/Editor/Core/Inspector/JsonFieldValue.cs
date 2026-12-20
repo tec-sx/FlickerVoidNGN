@@ -77,7 +77,50 @@ public sealed class JsonFieldValue : IEditableValue
         return _root.TryGetFiles(Key, out extensions);
     }
 
+    /// <summary>Whether this text value names an entity by its id, where its root or the rule it sits in says so.</summary>
+    public bool NamesEntity()
+    {
+        if (Type != typeof(string) || _path.Length == 0)
+        {
+            return false;
+        }
+
+        string? rule = FindRule();
+        return _root.NamesEntity(rule, Key);
+    }
+
+    /// <summary>The scene whose entities a value naming one picks from, or null.</summary>
+    public EditorScene? Scene
+    {
+        get { return _root.Scene; }
+    }
+
     public string Label { get; }
+
+    /// <summary>The kind of the nearest condition or effect this value sits in, below the root: an object with a <c>type</c>.</summary>
+    private string? FindRule()
+    {
+        string? rule = null;
+        JsonNode? node = _root.Read();
+        for (int index = 0; index < _path.Length - 1 && node is not null; index++)
+        {
+            node = GetChild(node, _path[index]);
+            JsonObject? obj = node as JsonObject;
+            if (obj is null)
+            {
+                continue;
+            }
+
+            JsonValue? type = obj["type"] as JsonValue;
+            string? text;
+            if (type is not null && type.TryGetValue(out text) && !string.IsNullOrEmpty(text))
+            {
+                rule = text;
+            }
+        }
+
+        return rule;
+    }
 
     public Type Type { get; }
 

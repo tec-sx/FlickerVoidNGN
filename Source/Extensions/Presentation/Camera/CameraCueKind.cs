@@ -26,6 +26,11 @@ internal sealed class CameraCueKind : ComponentKind
     public CameraCueKind(CameraDirector? director, RuleTypes rules)
         : base(Key, 61)
     {
+        SetChoices("switch", new string[] { "switch", "push", "pop" });
+        SetChoices("type", CameraTransition.TypeNames);
+        SetEntity("camera");
+        SetEntity("exitCamera");
+        SetDefaults("{ \"camera\": \"\", \"switch\": \"switch\", \"transition\": { \"type\": \"cut\", \"seconds\": 0.5 }, \"on\": \"enter\", \"exitCamera\": \"\", \"exitTransition\": { \"type\": \"cut\", \"seconds\": 0.5 }, \"once\": false }");
         SetChoices("on", new string[] { "enter", "exit", "both" });
         _director = director;
         _rules = rules;

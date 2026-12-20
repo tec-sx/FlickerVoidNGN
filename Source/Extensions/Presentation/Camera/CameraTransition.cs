@@ -11,6 +11,9 @@ namespace Straylight.Extensions.Presentation.Camera;
 /// </summary>
 public struct CameraTransition
 {
+    /// <summary>The words a transition's <c>type</c> takes, a cut first; tools offer them.</summary>
+    public static readonly string[] TypeNames = new string[] { "cut", "blend", "fade", "dissolve" };
+
     public CameraTransitionType Type;
 
     /// <summary>Seconds a blend or a dissolve takes, or a fade takes to go dark.</summary>

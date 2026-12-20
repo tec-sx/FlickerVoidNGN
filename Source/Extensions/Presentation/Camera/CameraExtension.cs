@@ -90,6 +90,8 @@ public sealed class CameraExtension : GameModule
         game.Flow.Nodes.Register(SwitchCameraEffect.Name, reader.ReadSwitchNode);
         game.Flow.Nodes.Register(FadeScreenEffect.Name, reader.ReadFadeNode);
         game.Flow.Nodes.SetStart(SwitchCameraEffect.Name, "{ \"switch\": \"switch\", \"camera\": \"\", \"transition\": { \"type\": \"cut\" } }");
+        game.Rules.SetEntity(SwitchCameraEffect.Name, "camera");
+        game.Flow.Nodes.SetEntity(SwitchCameraEffect.Name, "camera");
         game.Flow.Nodes.SetStart(FadeScreenEffect.Name, "{ \"amount\": 1, \"seconds\": 1, \"color\": [0, 0, 0] }");
     }
 

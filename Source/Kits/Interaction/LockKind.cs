@@ -17,6 +17,7 @@ public sealed class LockKind : ComponentKind
     public LockKind()
         : base(Key, 72)
     {
+        SetDefaults("{ \"locked\": true, \"needs\": { \"key\": \"\", \"text\": \"\" } }");
     }
 
     public override bool IsSaved

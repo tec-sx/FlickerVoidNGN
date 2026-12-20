@@ -22,6 +22,7 @@ internal sealed class MoverKind : ComponentKind
     public MoverKind(MoverTable movers)
         : base(Key, 20)
     {
+        SetDefaults("{ \"speed\": 1.4, \"runSpeed\": 2.8, \"turnSpeed\": 360, \"groundOffset\": 0, \"rootMotion\": false }");
         _movers = movers;
     }
 

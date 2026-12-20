@@ -881,6 +881,50 @@ public sealed class EditorScene : IDisposable
         return _view.WriteRow(entity.Id, kind);
     }
 
+    /// <summary>
+    /// The component as the inspector shows it: every field the game's kind takes, at its default
+    /// (<see cref="Straylight.Framework.Entities.ComponentKind.SetDefaults"/>), with the row as the kind writes it over them.
+    /// </summary>
+    public JsonObject? GetShownComponent(Entity entity, string kind)
+    {
+        JsonObject? written = GetWrittenComponent(entity, kind);
+        Straylight.Framework.Entities.ComponentKind? found = _view.Game.Components.Find(kind);
+        string defaults;
+        if (found is null || !found.TryGetDefaults(out defaults))
+        {
+            return written;
+        }
+
+        JsonObject? shown = JsonNode.Parse(defaults) as JsonObject;
+        if (shown is null)
+        {
+            return written;
+        }
+
+        if (written is not null)
+        {
+            List<string> keys = new List<string>();
+            foreach (KeyValuePair<string, JsonNode?> property in written)
+            {
+                keys.Add(property.Key);
+            }
+
+            foreach (string key in keys)
+            {
+                JsonNode? value = written[key];
+                JsonNode? copy = null;
+                if (value is not null)
+                {
+                    copy = value.DeepClone();
+                }
+
+                shown[key] = copy;
+            }
+        }
+
+        return shown;
+    }
+
     /// <summary>A number of a component: the file's, else the game's default, else <paramref name="fallback"/>.</summary>
     public float ReadNumber(Entity entity, string kind, string key, float fallback)
     {

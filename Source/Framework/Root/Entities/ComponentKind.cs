@@ -27,7 +27,9 @@ public abstract class ComponentKind
     private readonly Dictionary<string, string[]> _choices = new Dictionary<string, string[]>(StringComparer.Ordinal);
     private readonly Dictionary<string, string[]> _files = new Dictionary<string, string[]>(StringComparer.Ordinal);
     private readonly Dictionary<string, double[]> _ranges = new Dictionary<string, double[]>(StringComparer.Ordinal);
+    private readonly HashSet<string> _entities = new HashSet<string>(StringComparer.Ordinal);
     private string _start = string.Empty;
+    private string _defaults = string.Empty;
 
     protected ComponentKind(string name, int order)
     {
@@ -102,6 +104,34 @@ public abstract class ComponentKind
         minimum = double.NegativeInfinity;
         maximum = double.PositiveInfinity;
         return false;
+    }
+
+    /// <summary>Names a text field of the kind's rows that names an entity by its id, by the field's key; tools pick the entity.</summary>
+    public void SetEntity(string key)
+    {
+        _entities.Add(key);
+    }
+
+    /// <summary>Whether the text field with the key names an entity, as <see cref="SetEntity"/> named it.</summary>
+    public bool NamesEntity(string key)
+    {
+        return _entities.Contains(key);
+    }
+
+    /// <summary>
+    /// Every field a row takes, as JSON at the values the kind reads when the field is left out, so tools show them all and write
+    /// only those changed.
+    /// </summary>
+    public void SetDefaults(string json)
+    {
+        _defaults = json;
+    }
+
+    /// <summary>The JSON of every field at its default, as <see cref="SetDefaults"/> named it; false for a kind that named none.</summary>
+    public bool TryGetDefaults(out string json)
+    {
+        json = _defaults;
+        return _defaults.Length > 0;
     }
 
     /// <summary>The JSON a new row starts from in tools, for a kind that refuses an empty object; the fields to fill.</summary>

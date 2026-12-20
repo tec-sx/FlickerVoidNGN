@@ -22,6 +22,8 @@ public sealed class DialogueKind : ComponentKind
     public DialogueKind(DefinitionLibrary definitions, TagRegistry tags)
         : base(Key, 77)
     {
+        SetFiles("conversation", new string[] { ".slflow" });
+        SetDefaults("{ \"speaker\": \"\", \"conversation\": \"\" }");
         _definitions = definitions;
         _tags = tags;
     }

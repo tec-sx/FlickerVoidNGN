@@ -29,7 +29,7 @@ public sealed partial class ComponentViewModel : ObservableObject
         }
         else
         {
-            JsonObject? written = scene.GetWrittenComponent(entity, component);
+            JsonObject? written = scene.GetShownComponent(entity, component);
             JsonFieldValue whole = new(scene, entity, component, [], written);
             if (whole.Type == typeof(JsonObject))
             {

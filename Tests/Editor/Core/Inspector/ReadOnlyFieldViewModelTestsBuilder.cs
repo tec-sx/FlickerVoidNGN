@@ -47,6 +47,16 @@ internal static class ReadOnlyFieldViewModelTestsBuilder
             return false;
         }
 
+        public bool NamesEntity(string? rule, string key)
+        {
+            return false;
+        }
+
+        public Straylight.Editor.Core.Scenes.EditorScene? Scene
+        {
+            get { return null; }
+        }
+
         public bool TryGetRange(string key, out double minimum, out double maximum)
         {
             minimum = double.NegativeInfinity;

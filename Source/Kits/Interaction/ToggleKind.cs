@@ -22,6 +22,7 @@ public sealed class ToggleKind : ComponentKind
     public ToggleKind(RuleTypes rules)
         : base(Key, 73)
     {
+        SetDefaults("{ \"on\": false, \"onEffects\": [], \"offEffects\": [] }");
         _rules = rules;
     }
 

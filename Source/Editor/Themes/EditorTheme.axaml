@@ -1604,6 +1604,9 @@
     <Setter Property="CornerRadius" Value="{StaticResource EditorWellCornerRadius}" />
     <Setter Property="BoxShadow" Value="{StaticResource EditorPopupShadow}" />
   </Style>
+  <Style Selector="TextBlock.missing">
+    <Setter Property="Foreground" Value="{StaticResource EditorWarningBrush}" />
+  </Style>
   <Style Selector="Button.pickerNone">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />

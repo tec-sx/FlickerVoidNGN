@@ -71,6 +71,11 @@ public sealed class InteractionKit : GameModule
         game.Rules.RegisterEffect(SetLockedEffect.LockName, reader.ReadLock);
         game.Rules.RegisterEffect(SetLockedEffect.UnlockName, reader.ReadUnlock);
         game.Rules.RegisterEffect(ToggleEffect.Name, reader.ReadToggle);
+        game.Rules.SetEntity(LockedCondition.Name, RuleThing.EntityKey);
+        game.Rules.SetEntity(ToggledCondition.Name, RuleThing.EntityKey);
+        game.Rules.SetEntity(SetLockedEffect.LockName, RuleThing.EntityKey);
+        game.Rules.SetEntity(SetLockedEffect.UnlockName, RuleThing.EntityKey);
+        game.Rules.SetEntity(ToggleEffect.Name, RuleThing.EntityKey);
         _system = new InteractionSystem(_interactions);
         game.Frame.Add(FramePhaseType.Logic, _system);
     }

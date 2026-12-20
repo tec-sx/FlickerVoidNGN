@@ -17,6 +17,7 @@ public sealed class FlowNodeTypes
     private readonly Dictionary<string, string[]> _outputs = new Dictionary<string, string[]>(StringComparer.Ordinal);
     private readonly List<string> _names = new List<string>();
     private readonly Dictionary<string, string> _starts = new Dictionary<string, string>(StringComparer.Ordinal);
+    private readonly HashSet<string> _entities = new HashSet<string>(StringComparer.Ordinal);
 
     /// <summary>How many kinds are declared; with <see cref="GetName"/>, for an editor's list of nodes.</summary>
     public int Count
@@ -51,6 +52,20 @@ public sealed class FlowNodeTypes
     public void SetStart(string type, string json)
     {
         _starts[type] = json;
+    }
+
+    /// <summary>Names a text field of the kind's nodes that names an entity by its id; tools pick the entity.</summary>
+    public void SetEntity(string type, string key)
+    {
+        string name = type + "." + key;
+        _entities.Add(name);
+    }
+
+    /// <summary>Whether the text field with the key of a node of the kind names an entity, as <see cref="SetEntity"/> named it.</summary>
+    public bool NamesEntity(string type, string key)
+    {
+        string name = type + "." + key;
+        return _entities.Contains(name);
     }
 
     /// <summary>The JSON a new node of the kind starts from, as <see cref="SetStart"/> named it; false for a kind that named none.</summary>

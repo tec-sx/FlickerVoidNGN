@@ -410,6 +410,8 @@ public sealed class DirectionManager : IDisposable
         rules.RegisterEffect(ShakeCameraEffect.Name, reader.ReadShake);
         rules.RegisterEffect(PunchCameraEffect.Name, reader.ReadPunch);
         rules.RegisterEffect(PlaySequenceEffect.Name, reader.ReadPlay);
+        rules.SetEntity(ShakeCameraEffect.Name, "camera");
+        rules.SetEntity(PunchCameraEffect.Name, "camera");
     }
 
     private sealed class EffectReader

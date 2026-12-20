@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text.Json.Nodes;
 
 using Straylight.Editor.Core.Inspector;
+using Straylight.Editor.Core.Scenes;
 
 namespace Straylight.Editor.Core.Flows;
 
@@ -11,11 +12,43 @@ public sealed class FlowNodeRoot : IJsonRoot
 {
     private readonly JsonObject _node;
     private readonly Action _edited;
+    private readonly EditorScene? _scene;
 
-    public FlowNodeRoot(JsonObject node, Action edited)
+    /// <param name="scene">The scene open beside the flow, whose entities a field naming one picks from; null for none.</param>
+    public FlowNodeRoot(JsonObject node, Action edited, EditorScene? scene)
     {
         _node = node;
         _edited = edited;
+        _scene = scene;
+    }
+
+    public EditorScene? Scene
+    {
+        get { return _scene; }
+    }
+
+    /// <summary>Whether the game's kind of node names the field an entity, or the kind of rule it sits in does.</summary>
+    public bool NamesEntity(string? rule, string key)
+    {
+        if (_scene is null)
+        {
+            return false;
+        }
+
+        Straylight.Framework.Game game = _scene.View.Game;
+        if (rule is not null)
+        {
+            return game.Rules.NamesEntity(rule, key);
+        }
+
+        JsonValue? type = _node["type"] as JsonValue;
+        string? text;
+        if (type is null || !type.TryGetValue(out text) || text is null)
+        {
+            return false;
+        }
+
+        return game.Flow.Nodes.NamesEntity(text, key);
     }
 
     public JsonNode? Read()
