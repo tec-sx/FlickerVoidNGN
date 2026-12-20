@@ -255,6 +255,7 @@ public static class PlanJson
 
         into.Frame = Math.Max(ReadNumber(row, "frame"u8, 0), 0);
         into.Glass = ReadBoolean(row, "glass"u8, false);
+        into.Window = ReadBoolean(row, "window"u8, into.Glass);
         JsonElement door;
         into.HasLook = row.TryGetProperty("frame"u8, out door) || row.TryGetProperty("glass"u8, out door);
         into.Door = null;
@@ -291,6 +292,7 @@ public static class PlanJson
         }
 
         writer.WriteNumber("frame", opening.Frame);
+        writer.WriteBoolean("window", opening.Window);
         writer.WriteBoolean("glass", opening.Glass);
         if (opening.Door is not null)
         {

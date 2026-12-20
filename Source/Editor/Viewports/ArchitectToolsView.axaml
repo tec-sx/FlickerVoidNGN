@@ -248,7 +248,7 @@
           <controls:PanelCard Header="Frame and window" Icon="{x:Static shell:LucideIcons.Window}" IsVisible="{Binding ShowsOpening}">
             <StackPanel>
               <controls:PanelRow Label="Frame width" ToolTip.Tip="In metres; 0 has none">
-                <inspector:DragNumberBox Value="{Binding FrameWidth}" Minimum="0" Maximum="1" />
+                <inspector:DragNumberBox Value="{Binding FrameWidth}" Minimum="0" Maximum="0.3" Step="0.01" />
               </controls:PanelRow>
               <controls:PanelRow Label="Glass" IsVisible="{Binding ShowsWindowGlass}">
                 <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding WindowGlass}" />

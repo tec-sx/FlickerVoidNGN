@@ -203,6 +203,28 @@ public sealed class ViewportViewModelGreyboxTests : IDisposable
         (box.Max.X - box.Min.X).Should().BeGreaterThan(6, "the box holds every wall");
     }
 
+    [Fact]
+    public void AWindowWithItsGlassOffStaysAWindowAndADoorsLeafWindowIsSet()
+    {
+        ViewportViewModel viewport = _builder.Build(Hall);
+        Entity hall = viewport.Scene.Find("Hall")!;
+        viewport.EnterArchitect(hall).Should().BeTrue();
+        ArchitectToolsViewModel tools = viewport.ArchitectTools;
+        tools.Choose(ArchitectToolType.Opening);
+
+        tools.KindIndex = ArchitectToolsViewModel.WindowKind;
+        tools.WindowGlass = false;
+        int kind = tools.KindIndex;
+        bool showsGlass = tools.ShowsWindowGlass;
+        tools.KindIndex = ArchitectToolsViewModel.DoorKind;
+        tools.HasLeafWindow = true;
+
+        kind.Should().Be(ArchitectToolsViewModel.WindowKind, "turning the glass off leaves a window, not a doorway");
+        showsGlass.Should().BeTrue("so the glass can be turned on again");
+        tools.HasLeafWindow.Should().BeTrue();
+        viewport.Architect!.EditedOpening!.Door!.WindowWidth.Should().BeGreaterThan(0);
+    }
+
     private static void ClickGround(ViewportViewModel viewport, float x, float z)
     {
         Vector3 point = new Vector3(x, 0, z);

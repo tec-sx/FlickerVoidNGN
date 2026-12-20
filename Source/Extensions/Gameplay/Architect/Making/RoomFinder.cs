@@ -17,6 +17,8 @@ public sealed class RoomFinder
     private readonly HashSet<long> _walked = new HashSet<long>();
     private readonly List<Vector2> _face = new List<Vector2>();
     private readonly List<int> _faceCorners = new List<int>();
+    private readonly List<PlanWall> _faceWalls = new List<PlanWall>();
+    private readonly List<long> _faceKeys = new List<long>();
     private readonly Dictionary<long, PlanWall> _edgeWalls = new Dictionary<long, PlanWall>();
     private readonly List<Vector2> _path = new List<Vector2>();
     private PlanStorey? _storey;
@@ -110,6 +112,106 @@ public sealed class RoomFinder
                 {
                     faces.Add(face);
                 }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Adds every area the walls close, as <see cref="FindFaces"/> finds them, with each edge's wall and whether the outside is beyond it;
+    /// a wall with a loose end standing into an area is left out of its outline.
+    /// </summary>
+    public void FindAreas(PlanStorey storey, List<RoomArea> areas)
+    {
+        BuildGraph(storey);
+        _walked.Clear();
+        List<Vector2[]> points = new List<Vector2[]>();
+        List<PlanWall[]> walls = new List<PlanWall[]>();
+        List<long[]> keys = new List<long[]>();
+        List<float> sizes = new List<float>();
+        Dictionary<long, int> faceOf = new Dictionary<long, int>();
+        for (int from = 0; from < _out.Count; from++)
+        {
+            List<int> leaving = _out[from];
+            for (int e = 0; e < leaving.Count; e++)
+            {
+                int to = leaving[e];
+                if (_walked.Contains(Key(from, to)))
+                {
+                    continue;
+                }
+
+                WalkFace(from, to);
+                int face = points.Count;
+                Vector2[] facePoints = _face.ToArray();
+                long[] faceKeys = _faceKeys.ToArray();
+                points.Add(facePoints);
+                walls.Add(_faceWalls.ToArray());
+                keys.Add(faceKeys);
+                sizes.Add(PlanGeometry.SignedArea(facePoints));
+                for (int i = 0; i < faceKeys.Length; i++)
+                {
+                    faceOf[faceKeys[i]] = face;
+                }
+            }
+        }
+
+        for (int face = 0; face < points.Count; face++)
+        {
+            if (sizes[face] <= 0 || points[face].Length < 3)
+            {
+                continue;
+            }
+
+            long[] faceKeys = keys[face];
+            List<Vector2> outline = new List<Vector2>(points[face]);
+            List<PlanWall> along = new List<PlanWall>(walls[face]);
+            List<bool> outer = new List<bool>(faceKeys.Length);
+            for (int i = 0; i < faceKeys.Length; i++)
+            {
+                long key = faceKeys[i];
+                long twin = (key << 32) | (long)((ulong)key >> 32);
+                int other;
+                bool open = !faceOf.TryGetValue(twin, out other) || sizes[other] <= 0;
+                outer.Add(open);
+            }
+
+            RemoveSpikes(outline, along, outer);
+            if (outline.Count >= 3)
+            {
+                areas.Add(new RoomArea(outline.ToArray(), along.ToArray(), outer.ToArray()));
+            }
+        }
+    }
+
+    // A wall walked in and out again, A to B and back to A, leaves the outline: the edge from the point before takes the one after's.
+    private static void RemoveSpikes(List<Vector2> outline, List<PlanWall> walls, List<bool> outer)
+    {
+        bool removed = true;
+        while (removed && outline.Count >= 3)
+        {
+            removed = false;
+            int count = outline.Count;
+            for (int i = 0; i < count; i++)
+            {
+                int before = (i + count - 1) % count;
+                int after = (i + 1) % count;
+                if (Vector2.DistanceSquared(outline[before], outline[after]) > 1e-8f)
+                {
+                    continue;
+                }
+
+                walls[before] = walls[after];
+                outer[before] = outer[after];
+                int first = Math.Max(i, after);
+                int second = Math.Min(i, after);
+                outline.RemoveAt(first);
+                walls.RemoveAt(first);
+                outer.RemoveAt(first);
+                outline.RemoveAt(second);
+                walls.RemoveAt(second);
+                outer.RemoveAt(second);
+                removed = true;
+                break;
             }
         }
     }
@@ -220,6 +322,8 @@ public sealed class RoomFinder
     {
         _face.Clear();
         _faceCorners.Clear();
+        _faceWalls.Clear();
+        _faceKeys.Clear();
         int from = startFrom;
         int to = startTo;
         int guard = 0;
@@ -229,7 +333,16 @@ public sealed class RoomFinder
             _walked.Add(Key(from, to));
             _face.Add(_points[from]);
             _faceCorners.Add(from);
+            int arcStart = _face.Count;
             AddArcPoints(from, to);
+            PlanWall wall = _edgeWalls[Key(from, to)];
+            long key = Key(from, to);
+            for (int i = arcStart - 1; i < _face.Count; i++)
+            {
+                _faceWalls.Add(wall);
+                _faceKeys.Add(key);
+            }
+
             List<int> leaving = _out[to];
             int back = leaving.IndexOf(from);
             int nextIndex = back - 1;

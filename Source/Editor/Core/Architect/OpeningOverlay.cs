@@ -32,6 +32,7 @@ public sealed class OpeningOverlay
     public static readonly Vector4 HandleLine = new Vector4(0.02f, 0.015f, 0.01f, 1);
 
     private readonly List<Vector2> _outline = new List<Vector2>();
+    private readonly List<Vector2> _frameOutline = new List<Vector2>();
     private readonly DoorLeaf[] _leaves = new DoorLeaf[2];
     private Vector3[] _loop = new Vector3[64];
     private Vector3[] _farLoop = new Vector3[64];
@@ -42,6 +43,7 @@ public sealed class OpeningOverlay
     private PlanDoor? _door;
     private int _count;
     private bool _glass;
+    private float _frame;
 
     /// <summary>The opening's shape as cut, once begun.</summary>
     public OpeningShape Shape
@@ -82,7 +84,8 @@ public sealed class OpeningOverlay
 
         _thickness = plan.GetThickness(wall);
         _door = look.Door;
-        _glass = look.Glass && look.Door is null;
+        _glass = look.Window && look.Glass && look.Door is null;
+        _frame = look.Frame;
         _count = 0;
         if (_door is not null)
         {
@@ -138,10 +141,45 @@ public sealed class OpeningOverlay
         Vector4 farColor = new Vector4(color.X, color.Y, color.Z, color.W * 0.5f);
         overlay.AddLoop(far, farColor, 1);
         overlay.AddLoop(near, color, width);
+        DrawFrame(overlay, color, seen);
         if (_door is not null)
         {
             DrawDoor(overlay, _door, seen, picked, handlePicked);
         }
+    }
+
+    // The frame's outer edge on the face seen, as the building makes it: the outline grown by the frame's width, its foot on the floor.
+    private void DrawFrame(OverlayBuilder overlay, Vector4 color, float seen)
+    {
+        if (_frame <= 0.001f)
+        {
+            return;
+        }
+
+        OpeningOutline.Grow(_outline, _frame, _frameOutline);
+        bool onFloor = _shape.Bottom <= 0.001f;
+        float face = (_thickness / 2) + DoorMaker.FrameStandOut;
+        int count = _frameOutline.Count;
+        if (_farLoop.Length < count)
+        {
+            _farLoop = new Vector3[count * 2];
+        }
+
+        for (int i = 0; i < count; i++)
+        {
+            Vector2 point = _frameOutline[i];
+            float up = point.Y;
+            if (onFloor && up < 0)
+            {
+                up = 0;
+            }
+
+            _farLoop[i] = ToWorld(DoorMaker.At(point.X, up, seen * face));
+        }
+
+        Vector4 frameColor = new Vector4(color.X, color.Y, color.Z, color.W * 0.8f);
+        ReadOnlySpan<Vector3> edge = new ReadOnlySpan<Vector3>(_farLoop, 0, count);
+        overlay.AddLoop(edge, frameColor, 1);
     }
 
     /// <summary>The leaf whose handle is within the reach of the pixel, or -1.</summary>

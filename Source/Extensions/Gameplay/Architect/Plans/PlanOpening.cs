@@ -24,7 +24,10 @@ public sealed class PlanOpening
     /// <summary>How wide the frame round it is; 0 has none.</summary>
     public float Frame;
 
-    /// <summary>Whether a pane of glass fills it, as a window's does; a door's leaves have their own.</summary>
+    /// <summary>Whether it is a window rather than a doorway, with or without its glass; a door's opening is neither.</summary>
+    public bool Window;
+
+    /// <summary>Whether a pane of glass fills a window; a door's leaves have their own.</summary>
     public bool Glass;
 
     /// <summary>The door in it; null for a doorway or a window.</summary>
@@ -55,6 +58,7 @@ public sealed class PlanOpening
         }
 
         Frame = other.Frame;
+        Window = other.Window;
         Glass = other.Glass;
         Door = null;
         if (other.Door is not null)

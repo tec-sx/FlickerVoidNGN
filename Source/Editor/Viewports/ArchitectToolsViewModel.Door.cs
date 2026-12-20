@@ -19,6 +19,9 @@ public sealed partial class ArchitectToolsViewModel
 
     private const float NewLeafWindow = 0.4f;
 
+    /// <summary>The widest frame the Tool tab sets, in metres.</summary>
+    public const float MaxFrame = 0.3f;
+
     /// <summary>Door, doorway or window, as the kind list shows them.</summary>
     public int KindIndex
     {
@@ -54,6 +57,7 @@ public sealed partial class ArchitectToolsViewModel
             }
 
             opening.Door = null;
+            opening.Window = value == WindowKind;
             opening.Glass = value == WindowKind;
             if (value == DoorKind)
             {
@@ -373,7 +377,7 @@ public sealed partial class ArchitectToolsViewModel
             PlanOpening? opening = GetOpening();
             if (opening is not null && !_refreshing)
             {
-                opening.Frame = (float)Math.Clamp(value, 0, 1);
+                opening.Frame = (float)Math.Clamp(value, 0, MaxFrame);
                 opening.HasLook = true;
                 ApplyOpening("Set the frame");
             }
@@ -477,7 +481,7 @@ public sealed partial class ArchitectToolsViewModel
             return DoorKind;
         }
 
-        if (opening.Glass)
+        if (opening.Window)
         {
             return WindowKind;
         }

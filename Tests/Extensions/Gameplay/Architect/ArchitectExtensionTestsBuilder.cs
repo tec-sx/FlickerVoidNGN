@@ -35,6 +35,27 @@ public sealed class ArchitectExtensionTestsBuilder : IDisposable
             "\"openings\": [ " + openings + " ], \"rooms\": [ { \"name\": \"Room\", \"x\": 3, \"z\": 2 } ] } ] }";
     }
 
+    /// <summary>
+    /// The room of six metres by four split by an inner wall 13 at x 3 into two areas, with or without its left outside wall 8; the
+    /// front is walls 5 and 11 and the back walls 7 and 12, meeting the inner wall at corners 9 and 10.
+    /// </summary>
+    public static string TwoRooms(bool closed)
+    {
+        string left = string.Empty;
+        if (closed)
+        {
+            left = "{ \"id\": 8, \"from\": 4, \"to\": 1, \"outside\": true }, ";
+        }
+
+        return "{ \"wall\": 0.3, \"floor\": 0.2, \"storeys\": [ { \"level\": 0, \"height\": 3, " +
+            "\"corners\": [ { \"id\": 1, \"x\": 0, \"z\": 0 }, { \"id\": 2, \"x\": 6, \"z\": 0 }, { \"id\": 3, \"x\": 6, \"z\": 4 }, { \"id\": 4, \"x\": 0, \"z\": 4 }, " +
+            "{ \"id\": 9, \"x\": 3, \"z\": 0 }, { \"id\": 10, \"x\": 3, \"z\": 4 } ], " +
+            "\"walls\": [ { \"id\": 5, \"from\": 1, \"to\": 9, \"outside\": true }, { \"id\": 11, \"from\": 9, \"to\": 2, \"outside\": true }, " +
+            "{ \"id\": 6, \"from\": 2, \"to\": 3, \"outside\": true }, { \"id\": 7, \"from\": 3, \"to\": 10, \"outside\": true }, " +
+            "{ \"id\": 12, \"from\": 10, \"to\": 4, \"outside\": true }, " + left + "{ \"id\": 13, \"from\": 9, \"to\": 10 } ], " +
+            "\"openings\": [], \"rooms\": [ { \"name\": \"Room\", \"x\": 4.5, \"z\": 2 } ] } ] }";
+    }
+
     private string? _scene;
     private Game? _game;
 

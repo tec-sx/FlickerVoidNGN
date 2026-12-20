@@ -223,6 +223,30 @@ public sealed class ArchitectExtensionTests
     }
 
     [Fact]
+    public void AWindowWithoutGlassStaysAWindowAndAnOldPlansGlassReadsAsOne()
+    {
+        using ArchitectExtensionTestsBuilder builder = new ArchitectExtensionTestsBuilder();
+        string bare = "{ \"id\": 11, \"wall\": 5, \"along\": 2, \"width\": 1, \"height\": 1.2, \"anchor\": \"free\", \"lift\": 0.9, \"frame\": 0, \"window\": true, \"glass\": false }";
+        string old = "{ \"id\": 12, \"wall\": 5, \"along\": 4.5, \"width\": 1, \"height\": 1.2, \"anchor\": \"free\", \"lift\": 0.9, \"frame\": 0, \"glass\": true }";
+        string plan = ArchitectExtensionTestsBuilder.Room(bare + ", " + old);
+        builder.WithBuilding(plan, string.Empty).Build();
+
+        string written = builder.Write(builder.Building, BuildingKind.Key);
+        BuildingPlan read;
+        string problem;
+        using JsonDocument document = JsonDocument.Parse(written);
+        PlanJson.TryRead(document.RootElement, out read, out problem).Should().BeTrue(problem);
+
+        PlanOpening open = read.Storeys[0].Openings[0];
+        PlanOpening glazed = read.Storeys[0].Openings[1];
+        open.Window.Should().BeTrue();
+        open.Glass.Should().BeFalse();
+        glazed.Window.Should().BeTrue("a plan written before the key reads a glazed opening as a window");
+        builder.FindPart("glass.11").IsNone.Should().BeTrue("a window without glass is an open hole");
+        builder.FindPart("glass.12").IsNone.Should().BeFalse();
+    }
+
+    [Fact]
     public void ThePlanIsWrittenAsItWasRead()
     {
         using ArchitectExtensionTestsBuilder builder = new ArchitectExtensionTestsBuilder();
@@ -361,6 +385,56 @@ public sealed class ArchitectExtensionTests
     private const string StraightFront = "{ \"id\": 5, \"from\": 1, \"to\": 2, \"outside\": true }";
 
     private const string ArcedFront = "{ \"id\": 5, \"from\": 1, \"to\": 2, \"outside\": true, \"bulge\": -1, \"segments\": 12 }";
+
+    [Fact]
+    public void EachAreaTheWallsCloseHasItsOwnFloorAndOpeningOneTakesOnlyItsFloor()
+    {
+        using ArchitectExtensionTestsBuilder builder = new ArchitectExtensionTestsBuilder();
+        string plan = ArchitectExtensionTestsBuilder.TwoRooms(true);
+        builder.WithBuilding(plan, string.Empty).Build();
+        builder.Run();
+
+        Entity left = builder.FindPart("floor");
+        Entity right = builder.FindPart("floor.1");
+        left.IsNone.Should().BeFalse(builder.LogText());
+        right.IsNone.Should().BeFalse("the inner wall splits the storey into two areas");
+        Bounds first = builder.Game.Solids.Get(left).GetBounds();
+        Bounds second = builder.Game.Solids.Get(right).GetBounds();
+        float across = (first.Max.X - first.Min.X) + (second.Max.X - second.Min.X);
+        across.Should().BeApproximately(6.3f, 0.01f, "the slabs meet on the inner wall's centre line and reach the outer walls' outer faces");
+
+        string open = ArchitectExtensionTestsBuilder.TwoRooms(false);
+        builder.ReadAgain(builder.Building, BuildingKind.Key, open);
+        builder.Run();
+        Entity kept = builder.FindPart("floor");
+        Bounds shown = builder.Game.Solids.Get(kept).GetBounds();
+        builder.FindPart("floor.1").IsNone.Should().BeTrue("the area opened by the missing wall has no floor");
+        shown.Min.X.Should().BeApproximately(2.85f, 0.01f, "the closed area on the right keeps its floor, now under the whole inner wall, which has the open side beyond");
+        shown.Max.X.Should().BeApproximately(6.15f, 0.01f);
+
+        builder.ReadAgain(builder.Building, BuildingKind.Key, plan);
+        builder.Run();
+        builder.FindPart("floor.1").IsNone.Should().BeFalse("closing the area again makes its floor again");
+    }
+
+    [Fact]
+    public void AWallWithALooseEndInsideAnAreaLeavesItsFloorWhole()
+    {
+        using ArchitectExtensionTestsBuilder builder = new ArchitectExtensionTestsBuilder();
+        string room = ArchitectExtensionTestsBuilder.Room(string.Empty);
+        string plan = room.Replace("{ \"id\": 4, \"x\": 0, \"z\": 4 }", "{ \"id\": 4, \"x\": 0, \"z\": 4 }, { \"id\": 20, \"x\": 3, \"z\": 2 }")
+            .Replace("{ \"id\": 8, \"from\": 4, \"to\": 1, \"outside\": true }", "{ \"id\": 8, \"from\": 4, \"to\": 1, \"outside\": true }, { \"id\": 21, \"from\": 1, \"to\": 20 }");
+        builder.WithBuilding(plan, string.Empty).Build();
+        builder.Run();
+
+        Entity floor = builder.FindPart("floor");
+        floor.IsNone.Should().BeFalse(builder.LogText());
+        Bounds bounds = builder.Game.Solids.Get(floor).GetBounds();
+        bounds.Min.X.Should().BeApproximately(-0.15f, 0.01f);
+        bounds.Max.X.Should().BeApproximately(6.15f, 0.01f);
+        builder.FindPart("floor.1").IsNone.Should().BeTrue();
+        builder.CountWarnings().Should().Be(0, builder.LogText());
+    }
 
     [Fact]
     public void AnArcedWallBendsOutToItsBulgeAndTheFloorFollowsIt()

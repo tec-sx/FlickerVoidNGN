@@ -20,6 +20,23 @@ public sealed class OpeningOverlayTests
     }
 
     [Fact]
+    public void DrawsTheFramesOuterEdgeSoItShowsBeforeTheOpeningIsPlaced()
+    {
+        _builder.Door.Frame = 0;
+        _builder.Begin();
+        _builder.Builder.Begin(_builder.Camera, 480);
+        _builder.Overlay.Draw(_builder.Builder, _builder.Camera.Position, Vector4.One, 2, false, false, false);
+        int without = _builder.Builder.Vertices.Length;
+        _builder.Door.Frame = 0.1f;
+        _builder.Begin();
+        _builder.Builder.Begin(_builder.Camera, 480);
+
+        _builder.Overlay.Draw(_builder.Builder, _builder.Camera.Position, Vector4.One, 2, false, false, false);
+
+        _builder.Builder.Vertices.Length.Should().BeGreaterThan(without, "the frame's outer edge is drawn round the opening");
+    }
+
+    [Fact]
     public void DragsTheHandleInFromTheFreeEdgeAndUpFromTheFoot()
     {
         _builder.Begin();

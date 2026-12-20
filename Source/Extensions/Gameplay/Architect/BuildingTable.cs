@@ -46,6 +46,7 @@ public sealed class BuildingTable
     private readonly List<Building> _released = new List<Building>();
     private readonly WallMaker _walls = new WallMaker();
     private readonly FloorMaker _floors = new FloorMaker();
+    private readonly List<Solid> _slabs = new List<Solid>();
     private readonly DoorMaker _doors = new DoorMaker();
     private readonly DoorLeaf[] _leaves = new DoorLeaf[2];
     private readonly RoomFinder _rooms = new RoomFinder();
@@ -367,22 +368,23 @@ public sealed class BuildingTable
         {
             PlanStorey storey = plan.Storeys[s];
             ulong storeyNumber = (ulong)s;
-            Solid? floor = _floors.Make(plan, storey, false);
-            if (floor is null)
+            _floors.Make(plan, storey, false, _slabs);
+            if (_slabs.Count == 0)
             {
-                problems.Add("its outside walls close no loop, so storey " + s + " has no floor.");
+                problems.Add("its walls close no area, so storey " + s + " has no floor.");
             }
-            else
+
+            for (int f = 0; f < _slabs.Count; f++)
             {
-                PlaceSolid(building, record, PartId(FloorPart, storeyNumber, 0), PartName("floor", s, string.Empty), floor);
+                PlaceSolid(building, record, PartId(FloorPart, storeyNumber, (ulong)f), PartName("floor", s, SlabNumber(f)), _slabs[f]);
             }
 
             if (storey.Ceiling)
             {
-                Solid? ceiling = _floors.Make(plan, storey, true);
-                if (ceiling is not null)
+                _floors.Make(plan, storey, true, _slabs);
+                for (int c = 0; c < _slabs.Count; c++)
                 {
-                    PlaceSolid(building, record, PartId(CeilingPart, storeyNumber, 0), PartName("ceiling", s, string.Empty), ceiling);
+                    PlaceSolid(building, record, PartId(CeilingPart, storeyNumber, (ulong)c), PartName("ceiling", s, SlabNumber(c)), _slabs[c]);
                 }
             }
 
@@ -540,7 +542,7 @@ public sealed class BuildingTable
             PlacePart(building, record, parent, id, PartName("frame", storeyIndex, what), frame, in framePlace, material, SolidBodyType.None, 0);
         }
 
-        if (look.Glass && look.Door is null)
+        if (look.Window && look.Glass && look.Door is null)
         {
             Solid? pane = _doors.MakePane(in shape);
             if (pane is not null)
@@ -799,6 +801,17 @@ public sealed class BuildingTable
         ulong local = (kind << 48) | (storey << 32) | (number & 0xFFFFFFFF);
         EntityId part = new EntityId(local);
         return _buildingId.Combine(part);
+    }
+
+    // The first area's slab is the plain floor or ceiling, the others numbered on from 1.
+    private static string SlabNumber(int area)
+    {
+        if (area == 0)
+        {
+            return string.Empty;
+        }
+
+        return area.ToString(CultureInfo.InvariantCulture);
     }
 
     private static string PartName(string kind, int storey, string what)
