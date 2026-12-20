@@ -320,6 +320,7 @@ public sealed partial class ViewportViewModel : ObservableObject
             return;
         }
 
+        CancelTransform();
         Gizmo.EndDrag();
         CameraGizmo.EndDrag();
         ArmHandle.EndDrag();
@@ -420,6 +421,12 @@ public sealed partial class ViewportViewModel : ObservableObject
             return false;
         }
 
+        ModalTransform? transform = _transform;
+        if (transform is not null)
+        {
+            return PressTransformKey(transform, key, modifiers);
+        }
+
         if (PressArchitectKey(key, modifiers) || PressMeshKey(key, modifiers))
         {
             return true;
@@ -457,6 +464,15 @@ public sealed partial class ViewportViewModel : ObservableObject
     {
         switch (id)
         {
+            case ViewportBindings.Grab:
+                BeginTransform(GizmoMode.Move);
+                break;
+            case ViewportBindings.Turn:
+                BeginTransform(GizmoMode.Rotate);
+                break;
+            case ViewportBindings.Resize:
+                BeginTransform(GizmoMode.Scale);
+                break;
             case ViewportBindings.Select:
                 GizmoMode = GizmoMode.Select;
                 break;
@@ -496,6 +512,7 @@ public sealed partial class ViewportViewModel : ObservableObject
                 break;
             case ViewportBindings.Duplicate:
                 DuplicateSelected();
+                BeginTransform(GizmoMode.Move);
                 break;
             case ViewportBindings.Frame:
                 FrameSelected();

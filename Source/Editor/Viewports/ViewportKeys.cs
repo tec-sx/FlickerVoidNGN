@@ -112,6 +112,13 @@ public static class ViewportKeys
                 return ViewportKey.Space;
             case Key.Home:
                 return ViewportKey.Home;
+            case Key.OemPeriod:
+                return ViewportKey.Period;
+            case Key.OemMinus:
+            case Key.Subtract:
+                return ViewportKey.Minus;
+            case Key.Back:
+                return ViewportKey.Backspace;
             default:
                 return null;
         }
@@ -137,6 +144,40 @@ public static class ViewportKeys
         }
 
         return held;
+    }
+
+    /// <summary>
+    /// The held keys once a key went down or up, the key itself counted: Avalonia may give a Ctrl, Shift or Alt key's own event the
+    /// modifiers from before it.
+    /// </summary>
+    public static ChordModifiers GetHeld(KeyModifiers modifiers, Key key, bool down)
+    {
+        ChordModifiers held = GetModifiers(modifiers);
+        ChordModifiers own = GetOwnModifier(key);
+        if (down)
+        {
+            return held | own;
+        }
+
+        return held & ~own;
+    }
+
+    private static ChordModifiers GetOwnModifier(Key key)
+    {
+        switch (key)
+        {
+            case Key.LeftCtrl:
+            case Key.RightCtrl:
+                return ChordModifiers.Ctrl;
+            case Key.LeftShift:
+            case Key.RightShift:
+                return ChordModifiers.Shift;
+            case Key.LeftAlt:
+            case Key.RightAlt:
+                return ChordModifiers.Alt;
+            default:
+                return ChordModifiers.None;
+        }
     }
 
     private static ViewportKey? FromNumPad(PhysicalKey physical)

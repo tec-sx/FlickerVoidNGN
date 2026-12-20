@@ -66,6 +66,9 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
     private bool _alt;
     private Point? _lastPointer;
     private Point? _rightPressedAt;
+
+    /// <summary>The buttons whose press kept or cancelled G, R or S: until they are let go they neither look round nor open the menu.</summary>
+    private ViewportButtons _swallowed;
     private Vector2 _mouseDelta;
     private float _wheel;
 
@@ -167,6 +170,11 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
             return;
         }
 
+        if (EndTransform(e))
+        {
+            return;
+        }
+
         TrackPointer(e);
         PointerPoint point = e.GetCurrentPoint(this);
         bool leftClick = point.Properties.PointerUpdateKind == PointerUpdateKind.LeftButtonPressed;
@@ -204,6 +212,20 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
             }
 
             e.Pointer.Capture(null);
+            e.Handled = true;
+            return;
+        }
+
+        ViewportButtons button = ToViewportButton(e.InitialPressMouseButton);
+        if ((_swallowed & button) != 0)
+        {
+            _swallowed &= ~button;
+            TrackPointer(e);
+            if (_buttons == ViewportButtons.None)
+            {
+                e.Pointer.Capture(null);
+            }
+
             e.Handled = true;
             return;
         }
@@ -255,7 +277,13 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         PointerPoint point = e.GetCurrentPoint(this);
         PixelSize size = GetPixelSize();
         Vector2 pixel = ToPixels(point.Position);
-        ViewModel?.PointerMoved(pixel, size.Width, size.Height);
+        ViewportViewModel? viewModel = ViewModel;
+        if (viewModel is not null)
+        {
+            ChordModifiers held = ViewportKeys.GetModifiers(e.KeyModifiers);
+            viewModel.HoldModifiers(held);
+            viewModel.PointerMoved(pixel, size.Width, size.Height);
+        }
     }
 
     protected override void OnPointerExited(PointerEventArgs e)
@@ -304,6 +332,12 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         bool taken = false;
         ViewportKey? pressed = ViewportKeys.From(e.Key, e.PhysicalKey);
         ViewportViewModel? viewModel = ViewModel;
+        if (viewModel is not null)
+        {
+            ChordModifiers held = ViewportKeys.GetHeld(e.KeyModifiers, e.Key, true);
+            viewModel.HoldModifiers(held);
+        }
+
         if (pressed is not null)
         {
             ViewportKey key = pressed.Value;
@@ -335,6 +369,9 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
             _keys.Remove(released.Value);
         }
 
+        ChordModifiers held = ViewportKeys.GetHeld(e.KeyModifiers, e.Key, false);
+        ViewModel?.HoldModifiers(held);
+
         _alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
         e.Handled = true;
     }
@@ -344,6 +381,55 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         base.OnLostFocus(e);
         _keys.Clear();
         _alt = false;
+        ViewModel?.CancelTransform();
+        ViewModel?.HoldModifiers(ChordModifiers.None);
+    }
+
+    /// <summary>
+    /// A left press keeps what G, R or S did and a right press cancels it, as in Blender; the button is then held back from looking
+    /// round and from the menu until it is let go. False when no transform runs or another button was pressed.
+    /// </summary>
+    private bool EndTransform(PointerPressedEventArgs e)
+    {
+        if (ViewModel is not { IsTransforming: true } viewModel)
+        {
+            return false;
+        }
+
+        PointerPoint point = e.GetCurrentPoint(this);
+        PointerUpdateKind kind = point.Properties.PointerUpdateKind;
+        if (kind == PointerUpdateKind.LeftButtonPressed)
+        {
+            viewModel.ConfirmTransform();
+            _swallowed |= ViewportButtons.Left;
+        }
+        else if (kind == PointerUpdateKind.RightButtonPressed)
+        {
+            viewModel.CancelTransform();
+            _swallowed |= ViewportButtons.Right;
+        }
+        else
+        {
+            return false;
+        }
+
+        e.Handled = true;
+        return true;
+    }
+
+    private static ViewportButtons ToViewportButton(MouseButton button)
+    {
+        switch (button)
+        {
+            case MouseButton.Left:
+                return ViewportButtons.Left;
+            case MouseButton.Middle:
+                return ViewportButtons.Middle;
+            case MouseButton.Right:
+                return ViewportButtons.Right;
+            default:
+                return ViewportButtons.None;
+        }
     }
 
     /// <summary>
@@ -557,7 +643,7 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
             buttons |= ViewportButtons.Right;
         }
 
-        _buttons = buttons;
+        _buttons = buttons & ~_swallowed;
         _alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
         if (_lastPointer is { } last)
         {

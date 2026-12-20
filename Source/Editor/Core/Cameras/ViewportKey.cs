@@ -56,4 +56,7 @@ public enum ViewportKey
     NumPadEight,
     NumPadNine,
     NumPadPeriod,
+    Period,
+    Minus,
+    Backspace,
 }

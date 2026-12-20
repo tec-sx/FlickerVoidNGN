@@ -67,6 +67,8 @@ public sealed class MeshMode : IViewportMode, IDisposable
     private Transform _gizmoStart;
     private Transform _gizmoPart;
     private SolidMesh? _gizmoSolid;
+    private Transform _transformPart;
+    private SolidMesh? _transformSolid;
 
     private MeshMode(EditorScene scene, EditorCamera camera, Entity entity, SolidMesh solid)
     {
@@ -687,6 +689,80 @@ public sealed class MeshMode : IViewportMode, IDisposable
         return true;
     }
 
+    /// <summary>Whether G, R or S is moving the selected points, when the gizmo hides.</summary>
+    public bool IsTransforming
+    {
+        get { return _transformSolid is not null; }
+    }
+
+    /// <summary>
+    /// Starts G, R or S on the selected points as one undo step: the pivot is their middle in the world and the local orientation the
+    /// entity's turn. False with nothing selected, or while the gizmo or a tool drags.
+    /// </summary>
+    public bool BeginTransform(string verb, out Vector3 pivot, out Quaternion local)
+    {
+        pivot = Vector3.Zero;
+        local = Quaternion.Identity;
+        Transform target;
+        bool dragging = Gizmo is not null && Gizmo.IsDragging;
+        if (IsTransforming || dragging || MeshDrag is not null || !TryGetGizmoTarget(out target))
+        {
+            return false;
+        }
+
+        pivot = target.Position;
+        local = target.Rotation;
+        _transformPart = _scene.GetWorldTransform(_entity);
+        _transformSolid = _solid;
+        History.BeginGroup(verb + " " + _entity.Name);
+        return true;
+    }
+
+    /// <summary>Moves the selected points from where G, R or S found them by a change in the world, the mirror following.</summary>
+    public void TransformSelection(in Matrix4x4 change)
+    {
+        SolidMesh? start = _transformSolid;
+        if (start is null)
+        {
+            return;
+        }
+
+        Matrix4x4 toWorld = ToMatrix(_transformPart);
+        Matrix4x4 toLocal;
+        if (!Matrix4x4.Invert(toWorld, out toLocal))
+        {
+            return;
+        }
+
+        Matrix4x4 local = toWorld * change * toLocal;
+        SolidMesh edited = MeshEdit.Transform(start, MeshSelection.Points, local);
+        ApplyEdit(start, edited);
+    }
+
+    /// <summary>Keeps what G, R or S did as one undo step, or puts the points back where they were.</summary>
+    public void EndTransform(bool keep)
+    {
+        SolidMesh? start = _transformSolid;
+        if (start is null)
+        {
+            return;
+        }
+
+        _transformSolid = null;
+        if (keep)
+        {
+            History.EndGroup();
+        }
+        else
+        {
+            Write(start);
+            History.CancelGroup();
+            MeshSelection.TryFollow(start);
+        }
+
+        Changed?.Invoke();
+    }
+
     /// <summary>Draws the solid's points, edges and faces, the selection and what is under the mouse, then the gizmo.</summary>
     public void Draw(OverlayBuilder overlay, int viewportHeight)
     {
@@ -702,7 +778,7 @@ public sealed class MeshMode : IViewportMode, IDisposable
         }
 
         Transform target;
-        if (Gizmo is not null && MeshDrag is null && TryGetGizmoTarget(out target))
+        if (Gizmo is not null && MeshDrag is null && !IsTransforming && TryGetGizmoTarget(out target))
         {
             Gizmo.Draw(overlay, _camera, target, viewportHeight);
         }
@@ -792,6 +868,7 @@ public sealed class MeshMode : IViewportMode, IDisposable
 
     public void Dispose()
     {
+        EndTransform(false);
         EndMeshDrag(false);
         _scene.Edited -= RefreshMesh;
         _scene.View.GreyAllBut(null);

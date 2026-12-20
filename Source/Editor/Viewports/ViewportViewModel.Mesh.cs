@@ -111,6 +111,7 @@ public sealed partial class ViewportViewModel
 
     private void LeaveMeshCore()
     {
+        CancelTransform();
         MeshMode? mesh = Mesh;
         if (mesh is null)
         {
@@ -254,8 +255,8 @@ public sealed partial class ViewportViewModel
     }
 
     /// <summary>
-    /// A viewport binding in the entered solid: Tab leaves, the selection and hiding keys work on its parts, the gizmo, framing and game
-    /// view keys work as in the scene; the scene's mode switch, Delete and Duplicate wait until it is left.
+    /// A viewport binding in the entered solid: Tab leaves, the selection and hiding keys work on its parts, G, R and S move its
+    /// selected points, the gizmo, framing and game view keys work as in the scene; the scene's mode switch, Delete and Duplicate wait until it is left.
     /// </summary>
     private bool RunMeshViewportAction(MeshMode mesh, string id)
     {
@@ -282,6 +283,9 @@ public sealed partial class ViewportViewModel
             case ViewportBindings.Reveal:
                 mesh.Reveal();
                 return true;
+            case ViewportBindings.Grab:
+            case ViewportBindings.Turn:
+            case ViewportBindings.Resize:
             case ViewportBindings.Select:
             case ViewportBindings.Move:
             case ViewportBindings.Rotate:

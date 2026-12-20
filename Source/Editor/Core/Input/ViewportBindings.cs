@@ -3,8 +3,8 @@ using Straylight.Editor.Core.Cameras;
 namespace Straylight.Editor.Core.Input;
 
 /// <summary>
-/// The viewport's own bindings and those of an entered mesh, with Blender's keys: A selects all, H hides, X deletes, Tab enters and
-/// leaves a mesh, E extrudes. The selection and hiding keys work on the scene's entities, or on an entered mesh's points, edges or
+/// The viewport's own bindings and those of an entered mesh, with Blender's keys: G, R and S move, rotate and scale with the mouse,
+/// A selects all, H hides, X deletes, Tab enters and leaves a mesh, E extrudes. The selection and hiding keys work on the scene's entities, or on an entered mesh's points, edges or
 /// faces. Escape (leave, cancel) and Enter (apply) stay fixed, and so do the camera's keys while the right button is held.
 /// </summary>
 public static class ViewportBindings
@@ -16,6 +16,9 @@ public static class ViewportBindings
     public const string Move = "Viewport.Move";
     public const string Rotate = "Viewport.Rotate";
     public const string Scale = "Viewport.Scale";
+    public const string Grab = "Viewport.Grab";
+    public const string Turn = "Viewport.Turn";
+    public const string Resize = "Viewport.Resize";
     public const string Edit = "Viewport.Edit";
     public const string SwitchMode = "Viewport.SwitchMode";
     public const string SelectAll = "Viewport.SelectAll";
@@ -44,10 +47,13 @@ public static class ViewportBindings
 
     public static void Register(KeyBindings bindings)
     {
-        bindings.Add(Viewport, "Select", "Select", KeyChord.None);
-        bindings.Add(Viewport, "Move", "Move", KeyChord.None);
-        bindings.Add(Viewport, "Rotate", "Rotate", KeyChord.None);
-        bindings.Add(Viewport, "Scale", "Scale", KeyChord.None);
+        bindings.Add(Viewport, "Grab", "Move", new KeyChord(ViewportKey.G));
+        bindings.Add(Viewport, "Turn", "Rotate", new KeyChord(ViewportKey.R));
+        bindings.Add(Viewport, "Resize", "Scale", new KeyChord(ViewportKey.S));
+        bindings.Add(Viewport, "Select", "Select tool", KeyChord.None);
+        bindings.Add(Viewport, "Move", "Move tool", KeyChord.None);
+        bindings.Add(Viewport, "Rotate", "Rotate tool", KeyChord.None);
+        bindings.Add(Viewport, "Scale", "Scale tool", KeyChord.None);
         bindings.Add(Viewport, "Edit", "Edit mesh or building", new KeyChord(ViewportKey.Tab));
         bindings.Add(Viewport, "SwitchMode", "Composition or Greybox", new KeyChord(ViewportKey.Tab, ChordModifiers.Ctrl));
         bindings.Add(Viewport, "SelectAll", "Select all", new KeyChord(ViewportKey.A));

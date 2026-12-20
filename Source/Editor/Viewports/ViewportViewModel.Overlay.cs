@@ -34,6 +34,7 @@ public sealed partial class ViewportViewModel
 
         if (DrawMesh(overlay, viewportHeight) || DrawArchitect(overlay, viewportHeight))
         {
+            DrawTransform(overlay, viewportHeight);
             return;
         }
 
@@ -62,7 +63,8 @@ public sealed partial class ViewportViewModel
             }
         }
 
-        if (Selection.Selected is not { } selected || !world.IsAlive(selected))
+        DrawTransform(overlay, viewportHeight);
+        if (IsTransforming || Selection.Selected is not { } selected || !world.IsAlive(selected))
         {
             return;
         }

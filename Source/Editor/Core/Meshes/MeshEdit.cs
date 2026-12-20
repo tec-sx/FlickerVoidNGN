@@ -58,7 +58,8 @@ public static class MeshEdit
         return Transform(solid, points, about);
     }
 
-    private static SolidMesh Transform(SolidMesh solid, IReadOnlySet<int> points, in Matrix4x4 matrix)
+    /// <summary>Moves the points by a matrix in the solid's own space.</summary>
+    public static SolidMesh Transform(SolidMesh solid, IReadOnlySet<int> points, in Matrix4x4 matrix)
     {
         Vector3[] moved = [.. solid.Points];
         foreach (int point in points)
