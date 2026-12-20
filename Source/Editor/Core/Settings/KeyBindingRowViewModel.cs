@@ -100,7 +100,7 @@ public sealed partial class KeyBindingRowViewModel : ObservableObject, ISettings
     }
 
     /// <summary>The key pressed while listening: Escape keeps the binding, any other key becomes it. True when taken.</summary>
-    public bool Take(ViewportKey key, bool ctrl)
+    public bool Take(ViewportKey key, ChordModifiers modifiers)
     {
         if (!IsListening)
         {
@@ -110,7 +110,7 @@ public sealed partial class KeyBindingRowViewModel : ObservableObject, ISettings
         IsListening = false;
         if (key != ViewportKey.Escape)
         {
-            KeyChord chord = new KeyChord(key, ctrl);
+            KeyChord chord = new KeyChord(key, modifiers);
             _bindings.Set(_binding, chord);
         }
 

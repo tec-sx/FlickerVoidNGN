@@ -150,11 +150,11 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>A key pressed on the page: a binding listening for one takes it. True when taken.</summary>
-    public bool TakeKey(ViewportKey key, bool ctrl)
+    public bool TakeKey(ViewportKey key, ChordModifiers modifiers)
     {
         for (int index = 0; index < _keyRows.Count; index++)
         {
-            if (_keyRows[index].Take(key, ctrl))
+            if (_keyRows[index].Take(key, modifiers))
             {
                 return true;
             }

@@ -23,6 +23,8 @@ using Straylight.Editor.Core.Undo;
 using Straylight.Editor.Core.Viewports;
 using Straylight.Editor.Game;
 using Straylight.Engine.Managers.Graphics.Textures;
+using ChordModifiers = Straylight.Editor.Core.Input.ChordModifiers;
+using ViewportBindings = Straylight.Editor.Core.Input.ViewportBindings;
 using InputEvent = Straylight.Engine.Managers.Input.InputEvent;
 
 using AvaloniaPixelFormat = Avalonia.Platform.PixelFormat;
@@ -299,14 +301,23 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         }
 
         _alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
-        if (ViewportKeys.From(e.Key) is { } key)
+        bool taken = false;
+        ViewportKey? pressed = ViewportKeys.From(e.Key, e.PhysicalKey);
+        ViewportViewModel? viewModel = ViewModel;
+        if (pressed is not null)
         {
+            ViewportKey key = pressed.Value;
             _keys.Add(key);
-            ViewModel?.KeyPressed(key, _buttons, e.KeyModifiers.HasFlag(KeyModifiers.Control));
+            if (viewModel is not null)
+            {
+                ChordModifiers modifiers = ViewportKeys.GetModifiers(e.KeyModifiers);
+                taken = viewModel.KeyPressed(key, _buttons, modifiers);
+            }
         }
 
-        // Alt alone would otherwise move focus to the window's access keys; Ctrl shortcuts (undo, save) go on to the window.
-        e.Handled = !e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        // Alt alone would otherwise move focus to the window's access keys; Ctrl shortcuts the viewport didn't take (undo, save)
+        // go on to the window.
+        e.Handled = taken || !e.KeyModifiers.HasFlag(KeyModifiers.Control);
     }
 
     protected override void OnKeyUp(KeyEventArgs e)
@@ -318,9 +329,10 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
             return;
         }
 
-        if (ViewportKeys.From(e.Key) is { } key)
+        ViewportKey? released = ViewportKeys.From(e.Key, e.PhysicalKey);
+        if (released is not null)
         {
-            _keys.Remove(key);
+            _keys.Remove(released.Value);
         }
 
         _alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
@@ -460,9 +472,12 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         }
 
         MenuChoice add = EditorMenus.AddEntry(this);
-        MenuChoice duplicate = new("Duplicate", viewModel.DuplicateSelected, "Entity", "Duplicate", "Ctrl+D");
-        MenuChoice delete = new("Delete", viewModel.DeleteSelected, "Entity", "Delete", "Delete");
-        MenuChoice frame = new("Frame Selected", viewModel.FrameSelected, "View", "Search", "F");
+        string? duplicateKey = viewModel.GetGesture(ViewportBindings.Duplicate);
+        string? deleteKey = viewModel.GetGesture(ViewportBindings.Delete);
+        string? frameKey = viewModel.GetGesture(ViewportBindings.Frame);
+        MenuChoice duplicate = new MenuChoice("Duplicate", viewModel.DuplicateSelected, "Entity", "Duplicate", duplicateKey);
+        MenuChoice delete = new MenuChoice("Delete", viewModel.DeleteSelected, "Entity", "Delete", deleteKey);
+        MenuChoice frame = new MenuChoice("Frame Selected", viewModel.FrameSelected, "View", "Search", frameKey);
         List<MenuChoice> choices = [add, frame];
         if (viewModel.Selection.Selected is not null)
         {

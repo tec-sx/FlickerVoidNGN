@@ -64,43 +64,46 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
-    public void AListeningBindingTakesTheNextKeyAndEscapeKeepsTheOld()
+    public void AListeningBindingTakesTheNextKeyWithItsModifiersAndEscapeKeepsTheOld()
     {
         SettingsViewModel settings = _builder.Build(SettingsScope.Editor);
-        KeyBindingRowViewModel select = (KeyBindingRowViewModel)settings.Sections[0].Rows[0];
-        KeyBindingRowViewModel move = (KeyBindingRowViewModel)settings.Sections[0].Rows[1];
+        KeyBindingRowViewModel selectAll = SettingsViewModelTestsBuilder.FindRow(settings, ViewportBindings.SelectAll);
+        KeyBindingRowViewModel hide = SettingsViewModelTestsBuilder.FindRow(settings, ViewportBindings.Hide);
 
-        select.Listen();
-        move.Listen();
-        bool selectStopped = !select.IsListening;
-        settings.TakeKey(ViewportKey.Escape, false).Should().BeTrue();
-        string kept = move.KeyText;
-        move.Listen();
-        settings.TakeKey(ViewportKey.Q, false);
+        selectAll.Listen();
+        hide.Listen();
+        bool selectAllStopped = !selectAll.IsListening;
+        settings.TakeKey(ViewportKey.Escape, ChordModifiers.None).Should().BeTrue();
+        string kept = hide.KeyText;
+        hide.Listen();
+        settings.TakeKey(ViewportKey.A, ChordModifiers.None);
+        string clash = hide.Clash;
+        hide.Listen();
+        settings.TakeKey(ViewportKey.A, ChordModifiers.Ctrl | ChordModifiers.Shift);
 
-        selectStopped.Should().BeTrue("one binding listens at a time");
-        kept.Should().Be("W");
-        move.KeyText.Should().Be("Q");
-        move.Clash.Should().Be("Also Select");
-        select.HasClash.Should().BeTrue();
-        settings.TakeKey(ViewportKey.Q, false).Should().BeFalse("nothing listens any more");
+        selectAllStopped.Should().BeTrue("one binding listens at a time");
+        kept.Should().Be("H");
+        clash.Should().Be("Also Select all");
+        hide.KeyText.Should().Be("Ctrl+Shift+A");
+        hide.HasClash.Should().BeFalse();
+        settings.TakeKey(ViewportKey.Q, ChordModifiers.None).Should().BeFalse("nothing listens any more");
         KeyBindings bindings = _builder.Scene.Tools.Bindings;
-        bindings.Get(ViewportBindings.Move)!.Chord.Key.Should().Be(ViewportKey.Q);
+        bindings.Get(ViewportBindings.Hide)!.Chord.Modifiers.Should().Be(ChordModifiers.Ctrl | ChordModifiers.Shift);
     }
 
     [Fact]
     public void ResetPutsTheCategoryBack()
     {
         SettingsViewModel settings = _builder.Build(SettingsScope.Editor);
-        KeyBindingRowViewModel select = (KeyBindingRowViewModel)settings.Sections[0].Rows[0];
-        select.Clear();
-        string cleared = select.KeyText;
+        KeyBindingRowViewModel selectAll = SettingsViewModelTestsBuilder.FindRow(settings, ViewportBindings.SelectAll);
+        selectAll.Clear();
+        string cleared = selectAll.KeyText;
 
         settings.ResetToDefaults();
 
         cleared.Should().Be("None");
-        select.KeyText.Should().Be("Q");
-        select.IsChanged.Should().BeFalse();
+        selectAll.KeyText.Should().Be("A");
+        selectAll.IsChanged.Should().BeFalse();
     }
 
     private static List<string> Names(IReadOnlyList<SettingsSection> sections)

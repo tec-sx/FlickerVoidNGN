@@ -29,4 +29,16 @@ public sealed class KeyGesturesTests
         add.Key.Should().Be(Key.A);
         add.KeyModifiers.Should().Be(KeyModifiers.Shift);
     }
+
+    [Fact]
+    public void ReadsTheNumberPadsKeysAndSeveralModifiers()
+    {
+        KeyGesture zero = KeyGesturesTestsBuilder.Read("Numpad 0");
+        KeyGesture period = KeyGesturesTestsBuilder.Read("Numpad .");
+        KeyGesture reveal = KeyGesturesTestsBuilder.Read("Shift+Alt+H");
+
+        zero.Key.Should().Be(Key.NumPad0);
+        period.Key.Should().Be(Key.Decimal);
+        reveal.KeyModifiers.Should().Be(KeyModifiers.Shift | KeyModifiers.Alt);
+    }
 }

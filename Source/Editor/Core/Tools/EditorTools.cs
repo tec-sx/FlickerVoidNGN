@@ -105,12 +105,12 @@ public sealed class EditorTools
     }
 
     /// <summary>The entry the key adds, or null.</summary>
-    public AddEntry? FindByKey(ViewportKey key, bool ctrl)
+    public AddEntry? FindByKey(ViewportKey key, ChordModifiers modifiers)
     {
         for (int index = 0; index < _entries.Count; index++)
         {
             AddEntry entry = _entries[index];
-            if (entry.Binding is not null && entry.Binding.Chord.Matches(key, ctrl))
+            if (entry.Binding is not null && entry.Binding.Chord.Matches(key, modifiers))
             {
                 return entry;
             }

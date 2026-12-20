@@ -333,6 +333,35 @@ public sealed partial class MeshToolsViewModel : ObservableObject
 
     public bool ShowsWeld => ActiveTool == MeshDragTool.Weld;
 
+    /// <summary>The loop cut's key as bound, shown on its card.</summary>
+    public string? LoopCutKey
+    {
+        get { return GetGesture(ViewportBindings.LoopCut); }
+    }
+
+    /// <summary>The keys that start the tools and X-ray as bound, for the loop cut card's hint.</summary>
+    public string KeysHint
+    {
+        get
+        {
+            string tools = JoinKeys(ViewportBindings.Extrude, ViewportBindings.Inset, ViewportBindings.Bevel, ViewportBindings.LoopCut, ViewportBindings.Weld);
+            string hint = "Double-click an edge for its loop, Shift adds; drag on empty space for a box";
+            string? seeThrough = GetGesture(ViewportBindings.SeeThrough);
+            if (seeThrough is not null)
+            {
+                hint = hint + ", " + seeThrough + " for X-ray";
+            }
+
+            hint = hint + ". ";
+            if (tools.Length > 0)
+            {
+                hint = hint + tools + " start a tool at once, ";
+            }
+
+            return hint + "the rail's tools wait for a click; Enter applies and Escape cancels.";
+        }
+    }
+
     /// <summary>What the thickness is called for the held tool: an inset's thickness, a bevel's width.</summary>
     public string ThicknessName => ActiveTool == MeshDragTool.Inset ? "Thickness" : "Width";
 
@@ -351,6 +380,8 @@ public sealed partial class MeshToolsViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowsBevel));
         OnPropertyChanged(nameof(ShowsLoopCut));
         OnPropertyChanged(nameof(ShowsWeld));
+        OnPropertyChanged(nameof(LoopCutKey));
+        OnPropertyChanged(nameof(KeysHint));
         OnPropertyChanged(nameof(Armed));
         OnPropertyChanged(nameof(CanChoose));
         OnPropertyChanged(nameof(ShowsToolCursor));
@@ -750,6 +781,50 @@ public sealed partial class MeshToolsViewModel : ObservableObject
             new MenuChoice(Describe("Mirror", Mirror), () => Mirror = !Mirror, Switches),
             new MenuChoice(Describe("Round Bevels", Round), () => Round = !Round, Switches),
         ];
+    }
+
+    // The bound keys of the bindings, as "E, I, Ctrl+B and M"; empty when none has one.
+    private string JoinKeys(string first, string second, string third, string fourth, string fifth)
+    {
+        List<string> keys = new List<string>();
+        AddKey(keys, first);
+        AddKey(keys, second);
+        AddKey(keys, third);
+        AddKey(keys, fourth);
+        AddKey(keys, fifth);
+        if (keys.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        if (keys.Count == 1)
+        {
+            return keys[0];
+        }
+
+        System.Text.StringBuilder text = new System.Text.StringBuilder();
+        for (int index = 0; index < keys.Count - 1; index++)
+        {
+            if (index > 0)
+            {
+                text.Append(", ");
+            }
+
+            text.Append(keys[index]);
+        }
+
+        text.Append(" and ");
+        text.Append(keys[keys.Count - 1]);
+        return text.ToString();
+    }
+
+    private void AddKey(List<string> keys, string id)
+    {
+        string? key = GetGesture(id);
+        if (key is not null)
+        {
+            keys.Add(key);
+        }
     }
 
     /// <summary>The key of a binding as the menu shows it, or null for none.</summary>

@@ -83,7 +83,7 @@ public sealed class ViewportViewModelMeshTests : IDisposable
         viewport.KeyPressed(ViewportKey.Three, ViewportButtons.None);
         int[] top = new int[] { 0 };
         mesh.MeshSelection.SelectFaces(top);
-        viewport.KeyPressed(ViewportKey.X, ViewportButtons.None);
+        viewport.KeyPressed(ViewportKey.E, ViewportButtons.None);
         bool dragging = viewport.MeshTools.IsConfirming;
         viewport.MeshTools.Amount = 0.5;
         string summary = viewport.MeshTools.DragSummary;
@@ -108,16 +108,17 @@ public sealed class ViewportViewModelMeshTests : IDisposable
         viewport.EnterMesh(block);
         int count = viewport.Scene.Entities.Count;
 
-        viewport.KeyPressed(ViewportKey.B, ViewportButtons.None);
+        viewport.KeyPressed(ViewportKey.B, ViewportButtons.None, ChordModifiers.Ctrl);
         bool bevelling = viewport.MeshTools.IsConfirming;
+        viewport.KeyPressed(ViewportKey.B, ViewportButtons.None);
         viewport.KeyPressed(ViewportKey.Escape, ViewportButtons.None);
         bool stillIn = viewport.IsMeshEntered;
-        viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None);
+        viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None, ChordModifiers.Ctrl);
 
         bevelling.Should().BeFalse("nothing is selected to bevel");
-        viewport.Scene.Entities.Count.Should().Be(count, "B bevels in a mesh instead of adding a box");
+        viewport.Scene.Entities.Count.Should().Be(count, "Greybox's B adds no box in a mesh");
         stillIn.Should().BeFalse("Escape with no tool pending leaves the mesh");
-        viewport.IsGreybox.Should().BeFalse("Tab works again once out");
+        viewport.IsGreybox.Should().BeFalse("Ctrl+Tab works again once out");
     }
 
     [Fact]
@@ -131,7 +132,7 @@ public sealed class ViewportViewModelMeshTests : IDisposable
         viewport.EnterMesh(block);
         viewport.Mesh!.MeshSelection.SelectFaces(new int[] { 0 });
 
-        viewport.KeyPressed(ViewportKey.X, ViewportButtons.None);
+        viewport.KeyPressed(ViewportKey.E, ViewportButtons.None);
         bool byOldKey = viewport.MeshTools.IsConfirming;
         viewport.KeyPressed(ViewportKey.V, ViewportButtons.None);
 
@@ -195,7 +196,7 @@ public sealed class ViewportViewModelMeshTests : IDisposable
         ViewportViewModel viewport = EnterBlock();
         viewport.Mesh!.MeshSelection.SelectFaces(new int[] { 0 });
 
-        viewport.KeyPressed(ViewportKey.X, ViewportButtons.None);
+        viewport.KeyPressed(ViewportKey.E, ViewportButtons.None);
         IReadOnlyList<ToolGroup> rail = viewport.ToolRail.Groups;
         viewport.KeyPressed(ViewportKey.I, ViewportButtons.None);
         MeshDragTool? held = viewport.MeshTools.ActiveTool;
@@ -276,7 +277,7 @@ public sealed class ViewportViewModelMeshTests : IDisposable
 
         DragBox(viewport);
         int seen = mesh.MeshSelection.Faces.Count;
-        viewport.KeyPressed(ViewportKey.Z, ViewportButtons.None);
+        viewport.KeyPressed(ViewportKey.Z, ViewportButtons.None, ChordModifiers.Alt);
         bool seeThrough = viewport.MeshTools.SeeThrough;
         DragBox(viewport);
 
@@ -294,7 +295,7 @@ public sealed class ViewportViewModelMeshTests : IDisposable
         List<int> top = GetTopPoints(mesh);
         mesh.MeshSelection.SelectPoints(top);
 
-        viewport.KeyPressed(ViewportKey.J, ViewportButtons.None);
+        viewport.KeyPressed(ViewportKey.M, ViewportButtons.None);
         bool welding = viewport.MeshTools.ShowsWeld;
         viewport.MeshTools.Distance = 2;
         viewport.KeyPressed(ViewportKey.Enter, ViewportButtons.None);

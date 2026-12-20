@@ -241,10 +241,11 @@ public sealed partial class ViewportViewModel
     }
 
     /// <summary>
-    /// The keys while drawing or inside a building: Enter keeps and Escape takes back, Delete takes the picked part out, the Architect's
-    /// keys choose its tools, and the scene's mode switch and Greybox's keys wait. True when taken.
+    /// The keys while drawing or inside a building: Enter keeps and Escape takes back, X or Delete takes the picked part out, A and Ctrl+I
+    /// pick every wall or the others, Alt+A none, Tab leaves, the Architect's keys choose its tools, the framing, game view and gizmo keys
+    /// work as in the scene, and the scene's other keys and Greybox's wait. True when taken.
     /// </summary>
-    private bool PressArchitectKey(ViewportKey key, bool ctrl)
+    private bool PressArchitectKey(ViewportKey key, ChordModifiers modifiers)
     {
         BuildingDrawMode? draw = BuildingDraw;
         KeyBindings bindings = Tools.Bindings;
@@ -262,7 +263,13 @@ public sealed partial class ViewportViewModel
                 return true;
             }
 
-            return bindings.Is(ViewportBindings.SwitchMode, key, ctrl) || bindings.Is(ViewportBindings.Delete, key, ctrl) || Tools.FindByKey(key, ctrl) is not null;
+            if (Tools.FindByKey(key, modifiers) is not null)
+            {
+                return true;
+            }
+
+            KeyBinding? drawn = bindings.Find(ViewportBindings.Viewport, key, modifiers);
+            return drawn is not null && !IsViewKey(drawn.Id);
         }
 
         ArchitectMode? architect = Architect;
@@ -288,13 +295,7 @@ public sealed partial class ViewportViewModel
             return true;
         }
 
-        if (bindings.Is(ViewportBindings.Delete, key, ctrl))
-        {
-            architect.DeleteSelected();
-            return true;
-        }
-
-        KeyBinding? binding = bindings.Find(Core.Architect.ArchitectTools.Section, key, ctrl);
+        KeyBinding? binding = bindings.Find(Core.Architect.ArchitectTools.Section, key, modifiers);
         ArchitectToolType tool;
         if (binding is not null && Core.Architect.ArchitectTools.TryGetTool(binding.Id, out tool))
         {
@@ -302,7 +303,57 @@ public sealed partial class ViewportViewModel
             return true;
         }
 
-        return bindings.Is(ViewportBindings.SwitchMode, key, ctrl) || Tools.FindByKey(key, ctrl) is not null;
+        KeyBinding? viewport = bindings.Find(ViewportBindings.Viewport, key, modifiers);
+        if (viewport is not null)
+        {
+            return RunArchitectViewportAction(architect, viewport.Id);
+        }
+
+        return Tools.FindByKey(key, modifiers) is not null;
+    }
+
+    // A viewport binding inside a building; false lets the scene's own handling run it.
+    private bool RunArchitectViewportAction(ArchitectMode architect, string id)
+    {
+        switch (id)
+        {
+            case ViewportBindings.Edit:
+                LeaveArchitectCore();
+                return true;
+            case ViewportBindings.Delete:
+            case ViewportBindings.DeleteSecond:
+                architect.DeleteSelected();
+                return true;
+            case ViewportBindings.SelectAll:
+                architect.PickAllWalls(false);
+                return true;
+            case ViewportBindings.InvertSelection:
+                architect.PickAllWalls(true);
+                return true;
+            case ViewportBindings.SelectNone:
+                architect.Select(PlanPartType.None, -1);
+                return true;
+            default:
+                return !IsViewKey(id);
+        }
+    }
+
+    // The keys that only change the view or the gizmo, which work wherever the viewport is.
+    private static bool IsViewKey(string id)
+    {
+        switch (id)
+        {
+            case ViewportBindings.Select:
+            case ViewportBindings.Move:
+            case ViewportBindings.Rotate:
+            case ViewportBindings.Scale:
+            case ViewportBindings.Frame:
+            case ViewportBindings.FrameAll:
+            case ViewportBindings.GameView:
+                return true;
+            default:
+                return false;
+        }
     }
 
     /// <summary>Draws the building entered or the one being drawn, instead of the scene's icons.</summary>

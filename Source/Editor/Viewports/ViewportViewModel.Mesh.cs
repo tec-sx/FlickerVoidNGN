@@ -98,7 +98,7 @@ public sealed partial class ViewportViewModel
         mesh.Changed += MeshTools.Refresh;
         Mode = mesh;
         NotifyMesh();
-        Status = "Editing " + entity.Name + ". 1, 2 and 3 pick points, edges or faces; Escape leaves.";
+        Status = "Editing " + entity.Name + ". 1, 2 and 3 pick points, edges or faces; Tab leaves.";
         return true;
     }
 
@@ -195,13 +195,15 @@ public sealed partial class ViewportViewModel
     }
 
     /// <summary>
-    /// The keys of the entered solid, as bound (by default 1, 2 and 3 pick points, edges or faces, X extrudes, I insets and B bevels by
-    /// an amount the mouse then sets, a click or Enter keeping it and Escape cancelling it, L cuts a loop, M mirrors); Escape leaves.
+    /// The keys of the entered solid, as bound (by default Blender's: 1, 2 and 3 pick points, edges or faces, E extrudes, I insets and
+    /// Ctrl+B bevels by an amount the mouse then sets, a click or Enter keeping it and Escape cancelling it, Ctrl+R cuts a loop, M
+    /// merges, Alt+Z sees through); the viewport's selection and hiding keys work on its points, edges or faces; Tab or Escape leaves.
     /// True when taken.
     /// </summary>
-    private bool PressMeshKey(ViewportKey key, bool ctrl)
+    private bool PressMeshKey(ViewportKey key, ChordModifiers modifiers)
     {
-        if (Mesh is null)
+        MeshMode? mesh = Mesh;
+        if (mesh is null)
         {
             return false;
         }
@@ -234,20 +236,64 @@ public sealed partial class ViewportViewModel
         }
 
         KeyBindings bindings = Tools.Bindings;
-        KeyBinding? binding = bindings.Find(ViewportBindings.Mesh, key, ctrl);
+        KeyBinding? binding = bindings.Find(ViewportBindings.Mesh, key, modifiers);
         if (binding is not null)
         {
             RunMeshAction(binding.Id);
             return true;
         }
 
-        // The scene's mode switch and Delete wait until the mesh is left; Greybox's keys don't add shapes in it.
-        if (bindings.Is(ViewportBindings.SwitchMode, key, ctrl) || bindings.Is(ViewportBindings.Delete, key, ctrl))
+        KeyBinding? viewport = bindings.Find(ViewportBindings.Viewport, key, modifiers);
+        if (viewport is not null)
         {
-            return true;
+            return RunMeshViewportAction(mesh, viewport.Id);
         }
 
-        return Tools.FindByKey(key, ctrl) is not null;
+        // Greybox's keys don't add shapes in it.
+        return Tools.FindByKey(key, modifiers) is not null;
+    }
+
+    /// <summary>
+    /// A viewport binding in the entered solid: Tab leaves, the selection and hiding keys work on its parts, the gizmo, framing and game
+    /// view keys work as in the scene; the scene's mode switch, Delete and Duplicate wait until it is left.
+    /// </summary>
+    private bool RunMeshViewportAction(MeshMode mesh, string id)
+    {
+        switch (id)
+        {
+            case ViewportBindings.Edit:
+                LeaveMeshCore();
+                return true;
+            case ViewportBindings.SelectAll:
+                mesh.SelectAll();
+                return true;
+            case ViewportBindings.SelectNone:
+                mesh.SelectNone();
+                return true;
+            case ViewportBindings.InvertSelection:
+                mesh.InvertSelection();
+                return true;
+            case ViewportBindings.Hide:
+                mesh.Hide(false);
+                return true;
+            case ViewportBindings.HideUnselected:
+                mesh.Hide(true);
+                return true;
+            case ViewportBindings.Reveal:
+                mesh.Reveal();
+                return true;
+            case ViewportBindings.Select:
+            case ViewportBindings.Move:
+            case ViewportBindings.Rotate:
+            case ViewportBindings.Scale:
+            case ViewportBindings.Frame:
+            case ViewportBindings.FrameAll:
+            case ViewportBindings.GameView:
+                RunViewportAction(id);
+                return true;
+            default:
+                return true;
+        }
     }
 
     private void RunMeshAction(string id)

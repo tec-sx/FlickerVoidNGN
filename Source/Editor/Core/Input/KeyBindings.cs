@@ -68,12 +68,12 @@ public sealed class KeyBindings
     }
 
     /// <summary>The action of the section the key starts, or null.</summary>
-    public KeyBinding? Find(string section, ViewportKey key, bool ctrl)
+    public KeyBinding? Find(string section, ViewportKey key, ChordModifiers modifiers)
     {
         for (int index = 0; index < _bindings.Count; index++)
         {
             KeyBinding binding = _bindings[index];
-            if (binding.Section == section && binding.Chord.Matches(key, ctrl))
+            if (binding.Section == section && binding.Chord.Matches(key, modifiers))
             {
                 return binding;
             }
@@ -83,7 +83,7 @@ public sealed class KeyBindings
     }
 
     /// <summary>Whether the action with the id is the one of its section the key starts.</summary>
-    public bool Is(string id, ViewportKey key, bool ctrl)
+    public bool Is(string id, ViewportKey key, ChordModifiers modifiers)
     {
         KeyBinding? binding = Get(id);
         if (binding is null)
@@ -91,7 +91,7 @@ public sealed class KeyBindings
             return false;
         }
 
-        return binding.Chord.Matches(key, ctrl);
+        return binding.Chord.Matches(key, modifiers);
     }
 
     /// <summary>Another binding of the same section on the same key, which would take it first; null when none.</summary>

@@ -1033,6 +1033,24 @@ public sealed partial class ArchitectToolsViewModel : ObservableObject
         choices.Add(new MenuChoice(name, run, group, null, GetGesture(binding)));
     }
 
+    /// <summary>The Arc tool's key as bound, shown on its card.</summary>
+    public string? ArcKey
+    {
+        get { return GetGesture(Core.Architect.ArchitectTools.Arc); }
+    }
+
+    /// <summary>The Pillar tool's key as bound, shown on its card.</summary>
+    public string? PillarKey
+    {
+        get { return GetGesture(Core.Architect.ArchitectTools.Pillar); }
+    }
+
+    /// <summary>The Door or window tool's key as bound, shown on its card.</summary>
+    public string? FittingKey
+    {
+        get { return GetGesture(Core.Architect.ArchitectTools.Fitting); }
+    }
+
     private string? GetGesture(string id)
     {
         KeyBinding? binding = _viewport.Tools.Bindings.Get(id);

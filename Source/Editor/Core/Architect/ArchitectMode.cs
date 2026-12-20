@@ -442,6 +442,37 @@ public sealed class ArchitectMode : IViewportMode, IDisposable
         return true;
     }
 
+    /// <summary>
+    /// Picks every wall of the storey (A), or with <paramref name="invert"/> the walls that were not picked in place of those that were
+    /// (Ctrl+I); nothing is picked when no wall is left.
+    /// </summary>
+    public void PickAllWalls(bool invert)
+    {
+        List<int> walls = new List<int>();
+        List<PlanWall> all = Storey.Walls;
+        for (int index = 0; index < all.Count; index++)
+        {
+            int id = all[index].Id;
+            if (!invert || !IsWallPicked(id))
+            {
+                walls.Add(id);
+            }
+        }
+
+        if (walls.Count == 0)
+        {
+            Select(PlanPartType.None, -1);
+            return;
+        }
+
+        _handlePicked = false;
+        _pickedWalls.Clear();
+        _pickedWalls.AddRange(walls);
+        SelectedType = PlanPartType.Wall;
+        SelectedId = walls[walls.Count - 1];
+        Changed?.Invoke();
+    }
+
     /// <summary>Tells that the opening the tool places next was changed in the Tool tab: no step, as it is no part of the plan.</summary>
     public void EditDraft()
     {

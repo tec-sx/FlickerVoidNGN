@@ -23,6 +23,7 @@ public sealed class MeshPicker
     private readonly int _height;
     private readonly MeshTopology _topology;
     private readonly bool[] _facing;
+    private readonly MeshSelection? _hidden;
 
     /// <summary>Picks in the solid as placed by <paramref name="toWorld"/>, seen by the camera in a viewport of the given size in pixels.</summary>
     public MeshPicker(SolidMesh solid, Matrix4x4 toWorld, EditorCamera camera, int width, int height)
@@ -32,6 +33,12 @@ public sealed class MeshPicker
 
     /// <summary>As above; with <paramref name="seeThrough"/> (X-ray) the points and edges behind the solid are picked and boxed too.</summary>
     public MeshPicker(SolidMesh solid, Matrix4x4 toWorld, EditorCamera camera, int width, int height, bool seeThrough)
+        : this(solid, toWorld, camera, width, height, seeThrough, null)
+    {
+    }
+
+    /// <summary>As above, leaving out what the selection hides: it is not picked or boxed, and a hidden face hides nothing behind it.</summary>
+    public MeshPicker(SolidMesh solid, Matrix4x4 toWorld, EditorCamera camera, int width, int height, bool seeThrough, MeshSelection? hidden)
     {
         _solid = solid;
         _toWorld = toWorld;
@@ -40,9 +47,11 @@ public sealed class MeshPicker
         _height = height;
         _topology = new MeshTopology(solid);
         _facing = new bool[solid.Faces.Count];
+        _hidden = hidden;
         for (int face = 0; face < _facing.Length; face++)
         {
-            _facing[face] = seeThrough || IsFacingCamera(solid, toWorld, camera, face);
+            bool shown = hidden is null || !hidden.HiddenFaces.Contains(face);
+            _facing[face] = shown && (seeThrough || IsFacingCamera(solid, toWorld, camera, face));
         }
     }
 
@@ -172,6 +181,11 @@ public sealed class MeshPicker
         float nearestDistance = float.MaxValue;
         for (int face = 0; face < _solid.Faces.Count; face++)
         {
+            if (_hidden is not null && _hidden.HiddenFaces.Contains(face))
+            {
+                continue;
+            }
+
             IReadOnlyList<int> corners = _solid.Faces[face];
             Vector3 first = _solid.Points[corners[0]];
             for (int corner = 1; corner + 1 < corners.Count; corner++)
@@ -275,6 +289,11 @@ public sealed class MeshPicker
 
     private bool IsShown(SolidEdge edge)
     {
+        if (_hidden is not null && _hidden.HiddenEdges.Contains(edge))
+        {
+            return false;
+        }
+
         int along = _topology.GetAlong(edge);
         int back = _topology.GetBack(edge);
         return _facing[along] || _facing[back];
@@ -282,6 +301,11 @@ public sealed class MeshPicker
 
     private bool IsShown(int point)
     {
+        if (_hidden is not null && _hidden.HiddenPoints.Contains(point))
+        {
+            return false;
+        }
+
         for (int face = 0; face < _facing.Length; face++)
         {
             if (_facing[face] && _solid.Faces[face].Contains(point))

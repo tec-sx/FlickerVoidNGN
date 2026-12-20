@@ -64,7 +64,7 @@
               </controls:PanelRow>
             </StackPanel>
           </controls:PanelCard>
-          <controls:PanelCard Header="Arc" Icon="{x:Static shell:LucideIcons.Arc}" Note="A" IsVisible="{Binding ShowsArc}">
+          <controls:PanelCard Header="Arc" Icon="{x:Static shell:LucideIcons.Arc}" Note="{Binding ArcKey}" IsVisible="{Binding ShowsArc}">
             <StackPanel>
               <controls:PanelRow Label="Bulge" ToolTip.Tip="How far the arc's middle stands off its chord, in metres">
                 <inspector:DragNumberBox Value="{Binding ArcBulge}" Minimum="0" />
@@ -111,7 +111,7 @@
               </controls:PanelRow>
             </StackPanel>
           </controls:PanelCard>
-          <controls:PanelCard Header="New pillars" Icon="{x:Static shell:LucideIcons.Pillar}" Note="I" IsVisible="{Binding ShowsNewPillar}">
+          <controls:PanelCard Header="New pillars" Icon="{x:Static shell:LucideIcons.Pillar}" Note="{Binding PillarKey}" IsVisible="{Binding ShowsNewPillar}">
             <StackPanel>
               <controls:PanelRow Label="Size" ToolTip.Tip="In metres">
                 <inspector:DragNumberBox Value="{Binding NewPillarSize}" Minimum="0.05" Maximum="4" />
@@ -124,7 +124,7 @@
               </controls:PanelRow>
             </StackPanel>
           </controls:PanelCard>
-          <controls:PanelCard Header="Doors and windows" Icon="{x:Static shell:LucideIcons.Door}" Note="D" IsVisible="{Binding ShowsFittings}">
+          <controls:PanelCard Header="Doors and windows" Icon="{x:Static shell:LucideIcons.Door}" Note="{Binding FittingKey}" IsVisible="{Binding ShowsFittings}">
             <StackPanel>
               <ListBox ItemsSource="{Binding FittingNames}" SelectedIndex="{Binding FittingIndex}" MaxHeight="220" />
               <TextBlock Classes="hint small" Text="No fittings in the content." IsVisible="{Binding HasNoFittings}" />

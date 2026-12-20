@@ -65,7 +65,7 @@
                     ToolTip.Tip="Do it to the selection" />
           </StackPanel>
         </controls:PanelCard>
-        <controls:PanelCard Header="Loop cut" Icon="{x:Static shell:LucideIcons.LoopCut}" Note="L">
+        <controls:PanelCard Header="Loop cut" Icon="{x:Static shell:LucideIcons.LoopCut}" Note="{Binding LoopCutKey}">
           <StackPanel>
             <controls:PanelRow Label="Cuts" ToolTip.Tip="Loop cuts">
               <inspector:DragNumberBox Value="{Binding Cuts}" Minimum="1" Maximum="8" Step="1" />
@@ -77,7 +77,7 @@
               <inspector:DragNumberBox Value="{Binding WeldDistance}" Minimum="0" />
             </controls:PanelRow>
             <TextBlock Classes="hint small" TextWrapping="Wrap" Margin="0,4,0,0"
-                       Text="Double-click an edge for its loop, Shift adds; drag on empty space for a box, Z for X-ray. X, I, B, L and J start a tool at once, the rail's tools wait for a click; Enter applies and Escape cancels." />
+                       Text="{Binding KeysHint}" />
           </StackPanel>
         </controls:PanelCard>
       </StackPanel>

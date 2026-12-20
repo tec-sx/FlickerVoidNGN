@@ -9,8 +9,8 @@ namespace Straylight.Editor.Core.Architect;
 
 /// <summary>
 /// The Architect's tools in the editor's one list: Greybox's Building entry (drawn, then raised), buildings as shapes edited live,
-/// and the keys of the tools inside a building, in their own section (Select Q, Push wall P, Move corner C, Split wall K, Arc A, Wall L,
-/// Room R, Pillar I, Opening O, Door or window D).
+/// and the keys of the tools inside a building, in their own section (Select Q, Push wall P, Move corner C, Split wall K, Arc V, Wall L,
+/// Room T, Pillar I, Opening O, Door or window D).
 /// </summary>
 public static class ArchitectTools
 {
@@ -36,9 +36,9 @@ public static class ArchitectTools
         bindings.Add(Section, "PushWall", "Push wall", new KeyChord(ViewportKey.P));
         bindings.Add(Section, "MoveCorner", "Move corner", new KeyChord(ViewportKey.C));
         bindings.Add(Section, "SplitWall", "Split wall", new KeyChord(ViewportKey.K));
-        bindings.Add(Section, "Arc", "Arc", new KeyChord(ViewportKey.A));
+        bindings.Add(Section, "Arc", "Arc", new KeyChord(ViewportKey.V));
         bindings.Add(Section, "Wall", "Wall", new KeyChord(ViewportKey.L));
-        bindings.Add(Section, "Room", "Room", new KeyChord(ViewportKey.R));
+        bindings.Add(Section, "Room", "Room", new KeyChord(ViewportKey.T));
         bindings.Add(Section, "Pillar", "Pillar", new KeyChord(ViewportKey.I));
         bindings.Add(Section, "Opening", "Opening", new KeyChord(ViewportKey.O));
         bindings.Add(Section, "Fitting", "Door or window", new KeyChord(ViewportKey.D));

@@ -33,20 +33,21 @@ public static class MeshOverlay
         Draw(overlay, camera, solid, toWorld, selection, hover, false);
     }
 
-    /// <summary>As above; with <paramref name="seeThrough"/> (X-ray) every edge, point and selected face is drawn, those behind too.</summary>
+    /// <summary>As above; with <paramref name="seeThrough"/> (X-ray) every edge, point and selected face is drawn, those behind too; what the selection hides is not.</summary>
     public static void Draw(OverlayBuilder overlay, EditorCamera camera, SolidMesh solid, in Matrix4x4 toWorld, MeshSelection selection, MeshHit? hover, bool seeThrough)
     {
         MeshTopology topology = new(solid);
         bool[] facing = new bool[solid.Faces.Count];
         for (int face = 0; face < facing.Length; face++)
         {
-            facing[face] = seeThrough || MeshPicker.IsFacingCamera(solid, toWorld, camera, face);
+            bool shown = !selection.HiddenFaces.Contains(face);
+            facing[face] = shown && (seeThrough || MeshPicker.IsFacingCamera(solid, toWorld, camera, face));
         }
 
         DrawSelectedFaces(overlay, solid, toWorld, selection, facing);
         foreach (SolidEdge edge in topology.Edges)
         {
-            if (IsEdgeFacing(topology, edge, facing))
+            if (IsEdgeFacing(topology, edge, facing) && !selection.HiddenEdges.Contains(edge))
             {
                 DrawEdge(overlay, solid, toWorld, edge, EdgeColor, EdgeWidth);
             }
@@ -135,7 +136,7 @@ public static class MeshOverlay
 
         for (int point = 0; point < shown.Length; point++)
         {
-            if (!shown[point])
+            if (!shown[point] || selection.HiddenPoints.Contains(point))
             {
                 continue;
             }

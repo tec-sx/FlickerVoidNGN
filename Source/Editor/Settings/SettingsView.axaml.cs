@@ -3,6 +3,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 
 using Straylight.Editor.Core.Cameras;
+using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Settings;
 using Straylight.Editor.Viewports;
 
@@ -24,14 +25,14 @@ public sealed partial class SettingsView : UserControl
             return;
         }
 
-        ViewportKey? key = ViewportKeys.From(e.Key);
+        ViewportKey? key = ViewportKeys.From(e.Key, e.PhysicalKey);
         if (key is null)
         {
             return;
         }
 
-        bool ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
-        if (settings.TakeKey(key.Value, ctrl))
+        ChordModifiers modifiers = ViewportKeys.GetModifiers(e.KeyModifiers);
+        if (settings.TakeKey(key.Value, modifiers))
         {
             e.Handled = true;
         }

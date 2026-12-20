@@ -4,6 +4,7 @@ using System.Numerics;
 
 using Straylight.Editor.Core.Architect;
 using Straylight.Editor.Core.Cameras;
+using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Menus;
 using Straylight.Editor.Core.Tools;
 using Straylight.Editor.Core.Scenes;
@@ -42,17 +43,17 @@ public sealed class ViewportViewModelGreyboxTests : IDisposable
     }
 
     [Fact]
-    public void TabSwitchesToGreyboxWithItsLookSnapAndShapesAndBack()
+    public void CtrlTabSwitchesToGreyboxWithItsLookSnapAndShapesAndBack()
     {
         ViewportViewModel viewport = _builder.Build();
 
-        viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None);
+        viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None, ChordModifiers.Ctrl);
         bool greybox = viewport.IsGreybox;
         bool snapped = viewport.Gizmo.MoveSnap.IsOn;
         bool flat = viewport.Scene.View.IsFlat;
         bool workshop = viewport.GetDrawnMood() is not null;
         IReadOnlyList<ToolGroup> rail = viewport.ToolRail.Groups;
-        viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None);
+        viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None, ChordModifiers.Ctrl);
 
         greybox.Should().BeTrue();
         snapped.Should().BeTrue();
@@ -236,7 +237,7 @@ public sealed class ViewportViewModelGreyboxTests : IDisposable
         ViewportViewModel viewport = _builder.Build();
         viewport.Play();
 
-        viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None);
+        viewport.KeyPressed(ViewportKey.Tab, ViewportButtons.None, ChordModifiers.Ctrl);
 
         viewport.IsGreybox.Should().BeFalse();
         viewport.StopPlaying();

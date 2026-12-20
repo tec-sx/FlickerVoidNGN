@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 using Straylight.Editor.Core.Scenes;
 using Straylight.Editor.Core.Settings;
@@ -32,6 +33,25 @@ internal sealed class SettingsViewModelTestsBuilder : IDisposable
     public void Dispose()
     {
         _scene.Dispose();
+    }
+
+    /// <summary>The row of the shown sections that sets the binding with the id.</summary>
+    public static KeyBindingRowViewModel FindRow(SettingsViewModel settings, string id)
+    {
+        for (int section = 0; section < settings.Sections.Count; section++)
+        {
+            IReadOnlyList<ISettingsRow> rows = settings.Sections[section].Rows;
+            for (int index = 0; index < rows.Count; index++)
+            {
+                KeyBindingRowViewModel? row = rows[index] as KeyBindingRowViewModel;
+                if (row is not null && row.Binding.Id == id)
+                {
+                    return row;
+                }
+            }
+        }
+
+        throw new InvalidOperationException("No row sets " + id + ".");
     }
 
     /// <summary>What an extension adds: a category of its own on the Editor tab and a section in the project's Graphics.</summary>

@@ -36,6 +36,7 @@ public sealed class MeshMode : IViewportMode, IDisposable
     private int[] _dragFaces = Array.Empty<int>();
     private SolidEdge[] _dragEdges = Array.Empty<SolidEdge>();
     private int[] _dragPoints = Array.Empty<int>();
+    private MeshSelection? _dragHidden;
     private SolidEdge _dragRing;
     private Vector3 _arrowBase;
     private Vector3 _arrowNormal;
@@ -213,6 +214,52 @@ public sealed class MeshMode : IViewportMode, IDisposable
         return _scene.Save();
     }
 
+    /// <summary>Selects every shown point, edge or face of the kind clicks pick (A).</summary>
+    public void SelectAll()
+    {
+        MeshSelection.SelectAll();
+        Changed?.Invoke();
+    }
+
+    /// <summary>Lets go of the whole selection (Alt+A).</summary>
+    public void SelectNone()
+    {
+        MeshSelection.Clear();
+        Changed?.Invoke();
+    }
+
+    /// <summary>Selects what was not selected and lets go of what was, of the kind clicks pick (Ctrl+I).</summary>
+    public void InvertSelection()
+    {
+        MeshSelection.InvertSelection();
+        Changed?.Invoke();
+    }
+
+    /// <summary>Hides the selection, or with <paramref name="unselected"/> the rest (H, Shift+H); false when nothing was hidden.</summary>
+    public bool Hide(bool unselected)
+    {
+        bool hid = MeshSelection.Hide(unselected);
+        if (hid)
+        {
+            Hover = null;
+            Changed?.Invoke();
+        }
+
+        return hid;
+    }
+
+    /// <summary>Shows what is hidden and selects it (Alt+H); false when nothing was hidden.</summary>
+    public bool Reveal()
+    {
+        bool revealed = MeshSelection.Reveal();
+        if (revealed)
+        {
+            Changed?.Invoke();
+        }
+
+        return revealed;
+    }
+
     public void SetElement(MeshElement element)
     {
         MeshSelection.SetElement(element);
@@ -354,6 +401,7 @@ public sealed class MeshMode : IViewportMode, IDisposable
         _dragFaces = ToArray(MeshSelection.Faces);
         _dragEdges = ToArray(MeshSelection.Edges);
         _dragPoints = ToArray(MeshSelection.Points);
+        _dragHidden = MeshSelection;
         _dragRing = edge;
         _dragOptions = options;
         _dragAmount = slide;
@@ -398,6 +446,7 @@ public sealed class MeshMode : IViewportMode, IDisposable
         _dragFaces = ToArray(MeshSelection.Faces);
         _dragEdges = ToArray(MeshSelection.Edges);
         _dragPoints = ToArray(MeshSelection.Points);
+        _dragHidden = MeshSelection;
         _dragOptions = options;
         _dragAmount = 0;
         _dragShown = false;
@@ -459,6 +508,7 @@ public sealed class MeshMode : IViewportMode, IDisposable
         }
 
         MeshSelection next = new MeshSelection(result.Solid);
+        KeepDragHidden(next);
         SelectResult(next, result);
         _dragShown = true;
         MeshSelection = next;
@@ -805,6 +855,7 @@ public sealed class MeshMode : IViewportMode, IDisposable
         }
 
         MeshSelection next = new MeshSelection(result.Solid);
+        next.KeepHidden(MeshSelection);
         SelectResult(next, result);
         MeshSelection = next;
         Write(result.Solid);
@@ -856,7 +907,17 @@ public sealed class MeshMode : IViewportMode, IDisposable
             selection.SelectFaces(_dragFaces);
         }
 
+        KeepDragHidden(selection);
         return selection;
+    }
+
+    // What was hidden when the tool was taken stays hidden in each copy it shows.
+    private void KeepDragHidden(MeshSelection selection)
+    {
+        if (_dragHidden is not null)
+        {
+            selection.KeepHidden(_dragHidden);
+        }
     }
 
     private MeshResult? RunDragTool(MeshDragTool tool, SolidMesh solid, MeshSelection selection, float amount)
@@ -896,7 +957,7 @@ public sealed class MeshMode : IViewportMode, IDisposable
     private MeshPicker CreatePicker(int width, int height)
     {
         Matrix4x4 toWorld = GetToWorld();
-        return new MeshPicker(_solid, toWorld, _camera, width, height, _seeThrough);
+        return new MeshPicker(_solid, toWorld, _camera, width, height, _seeThrough, MeshSelection);
     }
 
     // The box let go: what it holds is selected, unless it never grew past a click.
@@ -1083,6 +1144,7 @@ public sealed class MeshMode : IViewportMode, IDisposable
 
         MeshSelection selection = new MeshSelection(solid);
         selection.SetElement(MeshSelection.Element);
+        selection.KeepHidden(MeshSelection);
         MeshSelection = selection;
         Changed?.Invoke();
     }

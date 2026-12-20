@@ -127,6 +127,23 @@ public sealed class ArchitectModeTests : System.IDisposable
     }
 
     [Fact]
+    public void PickAllWallsPicksEveryWallAndInvertPicksTheOthers()
+    {
+        ArchitectMode mode = _builder.Enter();
+        int walls = mode.Storey.Walls.Count;
+
+        mode.PickAllWalls(false);
+        int all = mode.PickedWallIds.Count;
+        mode.PickWall(5, false);
+        mode.PickAllWalls(true);
+
+        all.Should().Be(walls);
+        mode.PickedWallIds.Should().HaveCount(walls - 1);
+        mode.IsWallPicked(5).Should().BeFalse();
+        mode.SelectedType.Should().Be(PlanPartType.Wall);
+    }
+
+    [Fact]
     public void DeleteTakesOutEveryPickedWall()
     {
         ArchitectMode mode = _builder.Enter();

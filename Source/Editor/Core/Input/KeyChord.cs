@@ -2,27 +2,30 @@ using Straylight.Editor.Core.Cameras;
 
 namespace Straylight.Editor.Core.Input;
 
-/// <summary>A key, with Ctrl or without, that a binding answers to; one with no key answers to nothing.</summary>
+/// <summary>A key, with Ctrl, Shift or Alt held or none, that a binding answers to; one with no key answers to nothing.</summary>
 public readonly struct KeyChord
 {
     private const string CtrlText = "Ctrl+";
+    private const string ShiftText = "Shift+";
+    private const string AltText = "Alt+";
+    private const string NumPadText = "Numpad ";
 
     private readonly ViewportKey _key;
     private readonly bool _hasKey;
-    private readonly bool _ctrl;
+    private readonly ChordModifiers _modifiers;
 
-    public KeyChord(ViewportKey key, bool ctrl)
+    public KeyChord(ViewportKey key, ChordModifiers modifiers)
     {
         _key = key;
         _hasKey = true;
-        _ctrl = ctrl;
+        _modifiers = modifiers;
     }
 
     public KeyChord(ViewportKey key)
     {
         _key = key;
         _hasKey = true;
-        _ctrl = false;
+        _modifiers = ChordModifiers.None;
     }
 
     /// <summary>No key: the binding is not on the keyboard.</summary>
@@ -41,14 +44,15 @@ public readonly struct KeyChord
         get { return _key; }
     }
 
-    public bool Ctrl
+    public ChordModifiers Modifiers
     {
-        get { return _ctrl; }
+        get { return _modifiers; }
     }
 
-    public bool Matches(ViewportKey key, bool ctrl)
+    /// <summary>Whether the key pressed with exactly these held is this chord.</summary>
+    public bool Matches(ViewportKey key, ChordModifiers modifiers)
     {
-        return _hasKey && _key == key && _ctrl == ctrl;
+        return _hasKey && _key == key && _modifiers == modifiers;
     }
 
     public bool SameAs(KeyChord other)
@@ -58,10 +62,10 @@ public readonly struct KeyChord
             return _hasKey == other._hasKey;
         }
 
-        return _key == other._key && _ctrl == other._ctrl;
+        return _key == other._key && _modifiers == other._modifiers;
     }
 
-    /// <summary>The chord as the menus show it and the layout file keeps it: "B", "Ctrl+R", "1"; empty for none.</summary>
+    /// <summary>The chord as the menus show it and the layout file keeps it: "B", "Ctrl+R", "Shift+Alt+H", "Numpad 0"; empty for none.</summary>
     public override string ToString()
     {
         if (!_hasKey)
@@ -69,16 +73,28 @@ public readonly struct KeyChord
             return string.Empty;
         }
 
-        string name = GetKeyName(_key);
-        if (_ctrl)
+        System.Text.StringBuilder text = new System.Text.StringBuilder();
+        if ((_modifiers & ChordModifiers.Ctrl) != 0)
         {
-            return CtrlText + name;
+            text.Append(CtrlText);
         }
 
-        return name;
+        if ((_modifiers & ChordModifiers.Shift) != 0)
+        {
+            text.Append(ShiftText);
+        }
+
+        if ((_modifiers & ChordModifiers.Alt) != 0)
+        {
+            text.Append(AltText);
+        }
+
+        string name = GetKeyName(_key);
+        text.Append(name);
+        return text.ToString();
     }
 
-    /// <summary>Reads a chord written by <see cref="ToString"/>; empty text is no key.</summary>
+    /// <summary>Reads a chord written by <see cref="ToString"/>, its held keys in any order; empty text is no key.</summary>
     public static bool TryParse(string text, out KeyChord chord)
     {
         chord = None;
@@ -87,11 +103,30 @@ public readonly struct KeyChord
             return true;
         }
 
-        bool ctrl = text.StartsWith(CtrlText, System.StringComparison.Ordinal);
+        ChordModifiers modifiers = ChordModifiers.None;
         string name = text;
-        if (ctrl)
+        bool found = true;
+        while (found)
         {
-            name = text.Substring(CtrlText.Length);
+            found = false;
+            if (name.StartsWith(CtrlText, System.StringComparison.Ordinal))
+            {
+                modifiers = modifiers | ChordModifiers.Ctrl;
+                name = name.Substring(CtrlText.Length);
+                found = true;
+            }
+            else if (name.StartsWith(ShiftText, System.StringComparison.Ordinal))
+            {
+                modifiers = modifiers | ChordModifiers.Shift;
+                name = name.Substring(ShiftText.Length);
+                found = true;
+            }
+            else if (name.StartsWith(AltText, System.StringComparison.Ordinal))
+            {
+                modifiers = modifiers | ChordModifiers.Alt;
+                name = name.Substring(AltText.Length);
+                found = true;
+            }
         }
 
         ViewportKey[] keys = System.Enum.GetValues<ViewportKey>();
@@ -99,7 +134,7 @@ public readonly struct KeyChord
         {
             if (GetKeyName(keys[index]) == name)
             {
-                chord = new KeyChord(keys[index], ctrl);
+                chord = new KeyChord(keys[index], modifiers);
                 return true;
             }
         }
@@ -107,7 +142,7 @@ public readonly struct KeyChord
         return false;
     }
 
-    /// <summary>A key's name as people read it: digits as digits, the rest by name.</summary>
+    /// <summary>A key's name as people read it: digits as digits, the number pad's as "Numpad 0" and "Numpad .", the rest by name.</summary>
     public static string GetKeyName(ViewportKey key)
     {
         switch (key)
@@ -132,6 +167,28 @@ public readonly struct KeyChord
                 return "8";
             case ViewportKey.Nine:
                 return "9";
+            case ViewportKey.NumPadZero:
+                return NumPadText + "0";
+            case ViewportKey.NumPadOne:
+                return NumPadText + "1";
+            case ViewportKey.NumPadTwo:
+                return NumPadText + "2";
+            case ViewportKey.NumPadThree:
+                return NumPadText + "3";
+            case ViewportKey.NumPadFour:
+                return NumPadText + "4";
+            case ViewportKey.NumPadFive:
+                return NumPadText + "5";
+            case ViewportKey.NumPadSix:
+                return NumPadText + "6";
+            case ViewportKey.NumPadSeven:
+                return NumPadText + "7";
+            case ViewportKey.NumPadEight:
+                return NumPadText + "8";
+            case ViewportKey.NumPadNine:
+                return NumPadText + "9";
+            case ViewportKey.NumPadPeriod:
+                return NumPadText + ".";
             case ViewportKey.Escape:
                 return "Esc";
             default:

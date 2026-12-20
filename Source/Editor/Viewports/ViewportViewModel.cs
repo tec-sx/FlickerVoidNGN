@@ -407,47 +407,50 @@ public sealed partial class ViewportViewModel : ObservableObject
     public event Action? Drawn;
 
     /// <summary>
-    /// The keys as bound (<see cref="ViewportBindings"/>, by default the old editor's): Q, W, E and R switch the gizmo, unless the right
-    /// button is held, when they fly the camera; G toggles the game view; Tab switches between Composition and Greybox, where a tool's
-    /// key adds its shape; Escape leaves the creator; an entered solid takes its mesh keys first.
+    /// The keys as bound (<see cref="ViewportBindings"/>, by default Blender's), unless the right button is held, when they fly the
+    /// camera: A, Alt+A and Ctrl+I select, H, Shift+H and Alt+H hide and show, X or Delete deletes, Shift+D duplicates, Numpad . and
+    /// Home frame, Numpad 0 toggles the game view, Tab enters the selected shape or building, Ctrl+Tab switches between Composition
+    /// and Greybox, where a tool's key adds its shape; Escape leaves the creator; an entered solid or building takes its keys first.
+    /// True when the key was used.
     /// </summary>
-    public void KeyPressed(ViewportKey key, ViewportButtons held, bool ctrl = false)
+    public bool KeyPressed(ViewportKey key, ViewportButtons held, ChordModifiers modifiers = ChordModifiers.None)
     {
         if ((held & ViewportButtons.Right) != 0)
         {
-            return;
+            return false;
         }
 
-        if (PressArchitectKey(key, ctrl) || PressMeshKey(key, ctrl))
+        if (PressArchitectKey(key, modifiers) || PressMeshKey(key, modifiers))
         {
-            return;
+            return true;
         }
 
         if (key == ViewportKey.Escape)
         {
             LeaveCreator();
-            return;
+            return true;
         }
 
         KeyBindings bindings = Tools.Bindings;
-        if (bindings.Is(ViewportBindings.SwitchMode, key, ctrl))
+        if (bindings.Is(ViewportBindings.SwitchMode, key, modifiers))
         {
             IsGreybox = !IsGreybox;
-            return;
+            return true;
         }
 
-        if (GreyboxKeyPressed(key, ctrl))
+        if (GreyboxKeyPressed(key, modifiers))
         {
-            return;
+            return true;
         }
 
-        KeyBinding? binding = bindings.Find(ViewportBindings.Viewport, key, ctrl);
+        KeyBinding? binding = bindings.Find(ViewportBindings.Viewport, key, modifiers);
         if (binding is null)
         {
-            return;
+            return false;
         }
 
         RunViewportAction(binding.Id);
+        return true;
     }
 
     private void RunViewportAction(string id)
@@ -466,22 +469,50 @@ public sealed partial class ViewportViewModel : ObservableObject
             case ViewportBindings.Scale:
                 GizmoMode = GizmoMode.Scale;
                 break;
-            case ViewportBindings.GameView:
-                IsGameView = !IsGameView;
+            case ViewportBindings.Edit:
+                EditSelected();
+                break;
+            case ViewportBindings.SelectAll:
+                SelectAllEntities(false);
+                break;
+            case ViewportBindings.SelectNone:
+                Selection.Select(null);
+                break;
+            case ViewportBindings.InvertSelection:
+                SelectAllEntities(true);
+                break;
+            case ViewportBindings.Hide:
+                HideEntities(false);
+                break;
+            case ViewportBindings.HideUnselected:
+                HideEntities(true);
+                break;
+            case ViewportBindings.Reveal:
+                RevealEntities();
                 break;
             case ViewportBindings.Delete:
+            case ViewportBindings.DeleteSecond:
                 DeleteSelected();
+                break;
+            case ViewportBindings.Duplicate:
+                DuplicateSelected();
                 break;
             case ViewportBindings.Frame:
                 FrameSelected();
+                break;
+            case ViewportBindings.FrameAll:
+                FrameAll();
+                break;
+            case ViewportBindings.GameView:
+                IsGameView = !IsGameView;
                 break;
         }
     }
 
     /// <summary>
-    /// Moves the camera, still looking the same way, so the selection fills the view (F), or what a graph beside it leaves of it:
-    /// meshes by their boxes, anything else as a small sphere round its place. With nothing selected it frames every entity of the
-    /// scene, and in the creator the creation.
+    /// Moves the camera, still looking the same way, so the selection fills the view (Numpad .), or what a graph beside it leaves of
+    /// it: meshes by their boxes, anything else as a small sphere round its place. With nothing selected it frames every shown entity of
+    /// the scene, and in the creator the creation.
     /// </summary>
     [RelayCommand]
     public void FrameSelected()
@@ -492,10 +523,41 @@ public sealed partial class ViewportViewModel : ObservableObject
             return;
         }
 
+        if (Selection.Entities.Count == 0)
+        {
+            FrameAll();
+            return;
+        }
+
+        FrameEntities(Selection.Entities);
+    }
+
+    /// <summary>Frames every shown entity of the scene (Home), or in the creator the creation.</summary>
+    public void FrameAll()
+    {
+        if (IsCreating)
+        {
+            FrameCreation();
+            return;
+        }
+
+        List<Entity> shown = new List<Entity>();
+        foreach (Entity entity in Scene.Entities)
+        {
+            if (!Scene.IsHidden(entity))
+            {
+                shown.Add(entity);
+            }
+        }
+
+        FrameEntities(shown);
+    }
+
+    private void FrameEntities(IEnumerable<Entity> framed)
+    {
         EditorScene world = Scene;
-        IEnumerable<Entity> framed = Selection.Entities.Count > 0 ? Selection.Entities : Scene.Entities;
-        Vector3 min = new(float.MaxValue);
-        Vector3 max = new(float.MinValue);
+        Vector3 min = new Vector3(float.MaxValue);
+        Vector3 max = new Vector3(float.MinValue);
         bool any = false;
         foreach (Entity entity in framed)
         {
@@ -506,22 +568,21 @@ public sealed partial class ViewportViewModel : ObservableObject
 
             any = true;
             Transform transform = world.GetWorldTransform(entity);
-            if (world.View.TryGetMeshBox(entity.Id, out Bounds box))
+            Bounds box;
+            if (world.View.TryGetMeshBox(entity.Id, out box))
             {
                 Matrix4x4 matrix = ToMatrix(transform);
                 for (int corner = 0; corner < 8; corner++)
                 {
-                    float x = (corner & 1) == 0 ? box.Min.X : box.Max.X;
-                    float y = (corner & 2) == 0 ? box.Min.Y : box.Max.Y;
-                    float z = (corner & 4) == 0 ? box.Min.Z : box.Max.Z;
-                    Vector3 point = Vector3.Transform(new Vector3(x, y, z), matrix);
+                    Vector3 local = GetCorner(box, corner);
+                    Vector3 point = Vector3.Transform(local, matrix);
                     min = Vector3.Min(min, point);
                     max = Vector3.Max(max, point);
                 }
             }
             else
             {
-                Vector3 room = new(FramedPointRadius);
+                Vector3 room = new Vector3(FramedPointRadius);
                 min = Vector3.Min(min, transform.Position - room);
                 max = Vector3.Max(max, transform.Position + room);
             }
@@ -541,6 +602,29 @@ public sealed partial class ViewportViewModel : ObservableObject
         }
 
         Camera.Frame(center, radius, aspect);
+    }
+
+    private static Vector3 GetCorner(Bounds box, int corner)
+    {
+        float x = box.Max.X;
+        if ((corner & 1) == 0)
+        {
+            x = box.Min.X;
+        }
+
+        float y = box.Max.Y;
+        if ((corner & 2) == 0)
+        {
+            y = box.Min.Y;
+        }
+
+        float z = box.Max.Z;
+        if ((corner & 4) == 0)
+        {
+            z = box.Min.Z;
+        }
+
+        return new Vector3(x, y, z);
     }
 
     /// <summary>

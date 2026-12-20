@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.Input;
 
 using Straylight.Editor.Core.Cameras;
+using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Menus;
 using Straylight.Editor.Core.Tools;
 using Straylight.Editor.Core.Viewports;
@@ -26,7 +27,7 @@ public sealed partial class ViewportViewModel
     /// <summary>
     /// Whether the scene is in Greybox, where shapes are made: the picture is flat on a dark ground with the grid and snap on, a click
     /// picks only shapes, the rail and the right-click menu add them. Composition, the other mode, is the scene as the game draws it.
-    /// Tab switches; the scene, its undo and its save are the same in both.
+    /// Ctrl+Tab switches; the scene, its undo and its save are the same in both.
     /// </summary>
     public bool IsGreybox
     {
@@ -57,7 +58,16 @@ public sealed partial class ViewportViewModel
 
             OnPropertyChanged(nameof(IsGreybox));
             OnPropertyChanged(nameof(IsComposition));
-            Status = value ? "Greybox: right-click the grid to add a shape. Tab goes back to Composition." : "Composition.";
+            Status = "Composition.";
+            if (value)
+            {
+                string? key = GetGesture(ViewportBindings.SwitchMode);
+                Status = "Greybox: right-click the grid to add a shape.";
+                if (key is not null)
+                {
+                    Status = Status + " " + key + " goes back to Composition.";
+                }
+            }
         }
     }
 
@@ -262,15 +272,15 @@ public sealed partial class ViewportViewModel
         return choices;
     }
 
-    /// <summary>A key in Greybox: Tab leaves it, a tool's key adds its shape at the pivot. True when the key was used.</summary>
-    private bool GreyboxKeyPressed(ViewportKey key, bool ctrl)
+    /// <summary>A key in Greybox: a tool's key adds its shape at the pivot. True when the key was used.</summary>
+    private bool GreyboxKeyPressed(ViewportKey key, ChordModifiers modifiers)
     {
         if (!_greybox)
         {
             return false;
         }
 
-        AddEntry? entry = Tools.FindByKey(key, ctrl);
+        AddEntry? entry = Tools.FindByKey(key, modifiers);
         if (entry is null || !IsOffered(entry))
         {
             return false;
