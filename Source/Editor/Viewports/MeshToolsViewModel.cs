@@ -95,6 +95,12 @@ public sealed partial class MeshToolsViewModel : ObservableObject
                 return "slide " + number;
             }
 
+            if (mesh.MeshDrag == MeshDragTool.Weld)
+            {
+                float millimetres = amount * 1000;
+                return millimetres.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + " mm";
+            }
+
             return number + " m";
         }
     }
@@ -172,9 +178,20 @@ public sealed partial class MeshToolsViewModel : ObservableObject
     [ObservableProperty]
     public partial double Amount { get; set; } = 0.25;
 
-    /// <summary>A weld's distance: points of the selection closer than it are joined.</summary>
+    /// <summary>Merge by Distance's distance: points of the selection this close or closer are joined.</summary>
     [ObservableProperty]
-    public partial double Distance { get; set; } = 0.1;
+    public partial double Distance { get; set; } = MeshMerge.DefaultDistance;
+
+    /// <summary>Whether Merge by Distance also joins the selected points onto unselected ones near them.</summary>
+    [ObservableProperty]
+    public partial bool MergeUnselected { get; set; }
+
+    /// <summary>Whether Merge by Distance moves what it joins to their middle, else keeps the point nearest it where it is.</summary>
+    [ObservableProperty]
+    public partial bool MergeCentroid { get; set; } = true;
+
+    /// <summary>Raised with a menu to open at the mouse, such as Merge's (M).</summary>
+    public event Action<IReadOnlyList<MenuChoice>>? MenuRequested;
 
     /// <summary>The distance within which a loop cut's new points weld to the nearest old one; 0 welds none.</summary>
     [ObservableProperty]
@@ -487,20 +504,13 @@ public sealed partial class MeshToolsViewModel : ObservableObject
 
     /// <summary>
     /// Chooses a tool on the rail: it waits for a click on what it works on (a face, an edge for a bevel), showing what the click
-    /// would do, and then starts there as its key would. A weld starts at once on the points selected, as it needs two. Nothing while
-    /// another tool waits for Apply.
+    /// would do, and then starts there as its key would. Nothing while another tool waits for Apply.
     /// </summary>
     public void Arm(MeshDragTool tool)
     {
         MeshMode? mesh = _creator();
         if (mesh is null || IsConfirming)
         {
-            return;
-        }
-
-        if (tool == MeshDragTool.Weld)
-        {
-            BeginDrag(tool);
             return;
         }
 
@@ -615,6 +625,11 @@ public sealed partial class MeshToolsViewModel : ObservableObject
             return "Loop cut";
         }
 
+        if (tool == MeshDragTool.Weld)
+        {
+            return "Merge by distance";
+        }
+
         return tool.ToString();
     }
 
@@ -627,7 +642,7 @@ public sealed partial class MeshToolsViewModel : ObservableObject
             return;
         }
 
-        MeshDragOptions options = new MeshDragOptions((int)Rows, Round, (int)Cuts, (float)WeldDistance);
+        MeshDragOptions options = GetOptions();
         if (!mesh.BeginLoopCut(edge, options, (float)Slide))
         {
             _warn("Point at a face with a ring of quads.");
@@ -650,11 +665,11 @@ public sealed partial class MeshToolsViewModel : ObservableObject
             return;
         }
 
-        MeshDragOptions options = new MeshDragOptions((int)Rows, Round, (int)Cuts, (float)WeldDistance);
+        MeshDragOptions options = GetOptions();
         float start = 0;
         if (tool == MeshDragTool.Weld)
         {
-            start = creator.GetSelectionReach();
+            start = (float)Distance;
         }
 
         if (!creator.BeginMeshDrag(tool, options))
@@ -662,7 +677,7 @@ public sealed partial class MeshToolsViewModel : ObservableObject
             string what = tool == MeshDragTool.Bevel ? "edges" : "faces";
             if (tool == MeshDragTool.Weld)
             {
-                what = "two points or more";
+                what = "points";
             }
 
             _warn($"Select {what} first.");
@@ -676,11 +691,15 @@ public sealed partial class MeshToolsViewModel : ObservableObject
         _heldDrag = false;
         if (tool == MeshDragTool.Weld)
         {
+            // As Blender's Merge by Distance it is done at once, and its distance and switches are tuned after; the mouse leaves it.
+            _dragSettled = true;
+            int before = creator.Solid.Points.Count;
             creator.DragMesh(start);
-            _dragWrites = true;
-            Distance = Math.Round(start, 3);
-            _dragWrites = false;
+            ReportRemoved(creator, before);
+            Refresh();
+            return;
         }
+
         _report($"{tool}: move the mouse up or down and click to set it, then tune it in the Tool tab; Enter applies, Escape cancels.");
         Refresh();
     }
@@ -737,9 +756,116 @@ public sealed partial class MeshToolsViewModel : ObservableObject
     [RelayCommand]
     public void DragBevel() => BeginDrag(MeshDragTool.Bevel);
 
-    /// <summary>Welds the selected points (J): they meet at their middle, a smaller distance joining only those that near.</summary>
+    /// <summary>Blender's Merge by Distance: joins the selected points that lie within the distance, which the Tool tab tunes before Apply.</summary>
     [RelayCommand]
-    public void DragWeld() => BeginDrag(MeshDragTool.Weld);
+    public void MergeByDistance()
+    {
+        BeginDrag(MeshDragTool.Weld);
+    }
+
+    /// <summary>Opens Blender's Merge menu at the mouse (M): At Center, Collapse, At First and At Last when points were clicked, By Distance.</summary>
+    [RelayCommand]
+    public void OpenMergeMenu()
+    {
+        if (_creator() is null || IsConfirming)
+        {
+            return;
+        }
+
+        IReadOnlyList<MenuChoice> choices = GetMergeMenu();
+        MenuRequested?.Invoke(choices);
+    }
+
+    /// <summary>Merge's choices, as Blender's: At First and At Last only in the points mode with points clicked in order.</summary>
+    public IReadOnlyList<MenuChoice> GetMergeMenu()
+    {
+        const string Merge = "Merge";
+        const string Distance = "Distance";
+        List<MenuChoice> choices = new List<MenuChoice>();
+        choices.Add(new MenuChoice("At Center", MergeAtCenter, Merge));
+        choices.Add(new MenuChoice("Collapse", Collapse, Merge));
+        MeshMode? mesh = _creator();
+        if (mesh is not null && mesh.MeshSelection.Element == MeshElement.Point)
+        {
+            if (mesh.MeshSelection.FirstPicked >= 0)
+            {
+                choices.Add(new MenuChoice("At First", MergeAtFirst, Merge));
+            }
+
+            if (mesh.MeshSelection.LastPicked >= 0)
+            {
+                choices.Add(new MenuChoice("At Last", MergeAtLast, Merge));
+            }
+        }
+
+        choices.Add(new MenuChoice("By Distance", MergeByDistance, Distance));
+        return choices;
+    }
+
+    public void MergeAtCenter()
+    {
+        Merge(MeshMergeKind.AtCenter);
+    }
+
+    public void Collapse()
+    {
+        Merge(MeshMergeKind.Collapse);
+    }
+
+    public void MergeAtFirst()
+    {
+        Merge(MeshMergeKind.AtFirst);
+    }
+
+    public void MergeAtLast()
+    {
+        Merge(MeshMergeKind.AtLast);
+    }
+
+    // A merge that acts at once, reported by the points it took away, or why it could not.
+    private void Merge(MeshMergeKind kind)
+    {
+        MeshMode? mesh = _creator();
+        if (mesh is null || IsConfirming)
+        {
+            return;
+        }
+
+        int before = mesh.Solid.Points.Count;
+        if (mesh.Merge(kind))
+        {
+            ReportRemoved(mesh, before);
+            Refresh();
+            return;
+        }
+
+        if (kind == MeshMergeKind.Collapse && mesh.MeshSelection.Edges.Count == 0)
+        {
+            _warn("Select edges to collapse.");
+        }
+        else if (kind != MeshMergeKind.Collapse && mesh.MeshSelection.Points.Count < 2)
+        {
+            _warn("Select two points or more to merge.");
+        }
+        else
+        {
+            _warn("That merge would leave no closed shape.");
+        }
+    }
+
+    // Blender's report of a merge: how many points it took away.
+    private void ReportRemoved(MeshMode mesh, int before)
+    {
+        int removed = before - mesh.Solid.Points.Count;
+        string noun = " points.";
+        if (removed == 1)
+        {
+            noun = " point.";
+        }
+
+        string count = removed.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        _report("Removed " + count + noun);
+    }
 
     [RelayCommand]
     public void ArmExtrude() => Arm(MeshDragTool.Extrude);
@@ -753,8 +879,6 @@ public sealed partial class MeshToolsViewModel : ObservableObject
     [RelayCommand]
     public void ArmLoopCut() => Arm(MeshDragTool.LoopCut);
 
-    [RelayCommand]
-    public void ArmWeld() => Arm(MeshDragTool.Weld);
 
     /// <summary>The right-click menu of the mesh: the tools, then the switches with what each is set to.</summary>
     public IReadOnlyList<MenuChoice> GetMenu()
@@ -776,7 +900,7 @@ public sealed partial class MeshToolsViewModel : ObservableObject
             new MenuChoice("Inset", DragInset, Tools, null, GetGesture(ViewportBindings.Inset)),
             new MenuChoice("Bevel", DragBevel, Tools, null, GetGesture(ViewportBindings.Bevel)),
             new MenuChoice("Loop Cut", LoopCut, Tools, null, GetGesture(ViewportBindings.LoopCut)),
-            new MenuChoice("Weld", DragWeld, Tools, null, GetGesture(ViewportBindings.Weld)),
+            new MenuChoice("Merge", OpenMergeMenu, Tools, null, GetGesture(ViewportBindings.Weld)),
             new MenuChoice(Describe("X-ray", SeeThrough), () => SeeThrough = !SeeThrough, Switches, null, GetGesture(ViewportBindings.SeeThrough)),
             new MenuChoice(Describe("Mirror", Mirror), () => Mirror = !Mirror, Switches),
             new MenuChoice(Describe("Round Bevels", Round), () => Round = !Round, Switches),
@@ -849,7 +973,34 @@ public sealed partial class MeshToolsViewModel : ObservableObject
 
     partial void OnRowsChanged(double value) => RefreshDragOptions();
 
-    partial void OnDistanceChanged(double value) => TypeDragAmount(value, MeshDragTool.Weld);
+    partial void OnDistanceChanged(double value)
+    {
+        TypeDragAmount(value, MeshDragTool.Weld);
+        ReportMergeByDistance();
+    }
+
+    partial void OnMergeUnselectedChanged(bool value)
+    {
+        RefreshDragOptions();
+        ReportMergeByDistance();
+    }
+
+    partial void OnMergeCentroidChanged(bool value)
+    {
+        RefreshDragOptions();
+    }
+
+    // A pending Merge by Distance tells how many points it takes away after each change, as Blender's does.
+    private void ReportMergeByDistance()
+    {
+        MeshMode? mesh = _creator();
+        if (mesh is null || mesh.MeshDrag != MeshDragTool.Weld)
+        {
+            return;
+        }
+
+        ReportRemoved(mesh, mesh.DragStartPoints);
+    }
 
     partial void OnSlideChanged(double value) => TypeDragAmount(value, MeshDragTool.LoopCut);
 
@@ -871,9 +1022,14 @@ public sealed partial class MeshToolsViewModel : ObservableObject
     // Rows and roundness reach a pending bevel at once.
     private void RefreshDragOptions()
     {
-        MeshDragOptions options = new MeshDragOptions((int)Rows, Round, (int)Cuts, (float)WeldDistance);
+        MeshDragOptions options = GetOptions();
         _creator()?.SetMeshDragOptions(options);
         RefreshAmount();
+    }
+
+    private MeshDragOptions GetOptions()
+    {
+        return new MeshDragOptions((int)Rows, Round, (int)Cuts, (float)WeldDistance, MergeUnselected, MergeCentroid);
     }
 
     private static string Describe(string name, bool on) => on ? $"{name}: On" : $"{name}: Off";

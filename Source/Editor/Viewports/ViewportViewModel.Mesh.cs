@@ -329,7 +329,7 @@ public sealed partial class ViewportViewModel
                 MeshTools.Mirror = !MeshTools.Mirror;
                 break;
             case ViewportBindings.Weld:
-                MeshTools.DragWeld();
+                MeshTools.OpenMergeMenu();
                 break;
             case ViewportBindings.SeeThrough:
                 MeshTools.SeeThrough = !MeshTools.SeeThrough;

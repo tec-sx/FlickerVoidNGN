@@ -49,7 +49,7 @@ public sealed class ViewportViewModelMeshTests : IDisposable
         options.Should().BeTrue();
         rail.Count.Should().Be(3);
         rail[1].Items[0].Name.Should().Be("Extrude");
-        rail[1].Items[4].Name.Should().Be("Weld");
+        rail[1].Items[4].Name.Should().Be("Merge");
         rail[2].Items[0].Name.Should().Be("Mirror");
         rail[2].Items[1].Name.Should().Be("X-ray");
         viewport.IsMeshEntered.Should().BeFalse();
@@ -287,21 +287,57 @@ public sealed class ViewportViewModelMeshTests : IDisposable
     }
 
     [Fact]
-    public void WeldingTheTopCornersJoinsThemAtTheirMiddle()
+    public void MOpensTheMergeMenuAndAtCenterJoinsTheTopCorners()
     {
         ViewportViewModel viewport = EnterBlock();
         MeshMode mesh = viewport.Mesh!;
         viewport.KeyPressed(ViewportKey.One, ViewportButtons.None);
         List<int> top = GetTopPoints(mesh);
         mesh.MeshSelection.SelectPoints(top);
+        MenuCatcher menus = new MenuCatcher(viewport.MeshTools);
 
         viewport.KeyPressed(ViewportKey.M, ViewportButtons.None);
-        bool welding = viewport.MeshTools.ShowsWeld;
-        viewport.MeshTools.Distance = 2;
-        viewport.KeyPressed(ViewportKey.Enter, ViewportButtons.None);
+        List<string> names = menus.GetNames();
+        menus.Last![0].Run();
 
-        welding.Should().BeTrue();
+        names.Should().Equal("At Center", "Collapse", "By Distance");
         CountPoints(viewport).Should().Be(5);
+        viewport.Mesh!.MeshSelection.Points.Should().HaveCount(1, "the joined point is selected");
+    }
+
+    [Fact]
+    public void ClickedPointsOfferAtFirstAndAtLast()
+    {
+        ViewportViewModel viewport = EnterBlock();
+        MeshMode mesh = viewport.Mesh!;
+        viewport.KeyPressed(ViewportKey.One, ViewportButtons.None);
+        mesh.MeshSelection.Select(MeshHit.OfPoint(2), false);
+        mesh.MeshSelection.Select(MeshHit.OfPoint(3), true);
+        MenuCatcher menus = new MenuCatcher(viewport.MeshTools);
+
+        viewport.KeyPressed(ViewportKey.M, ViewportButtons.None);
+
+        menus.GetNames().Should().Equal("At Center", "Collapse", "At First", "At Last", "By Distance");
+    }
+
+    [Fact]
+    public void MergeByDistanceWaitsWithItsDistanceAndTheMouseLeavesItAlone()
+    {
+        ViewportViewModel viewport = EnterBlock();
+        viewport.KeyPressed(ViewportKey.One, ViewportButtons.None);
+        viewport.KeyPressed(ViewportKey.A, ViewportButtons.None);
+
+        viewport.MeshTools.MergeByDistance();
+        bool pending = viewport.MeshTools.ShowsWeld;
+        viewport.PointerMoved(new Vector2(10, 10), Size, Size);
+        viewport.PointerMoved(new Vector2(10, 60), Size, Size);
+        double distance = viewport.MeshTools.Distance;
+        viewport.KeyPressed(ViewportKey.Escape, ViewportButtons.None);
+
+        pending.Should().BeTrue();
+        distance.Should().BeApproximately(MeshMerge.DefaultDistance, 1e-9, "the mouse no longer sets the distance");
+        viewport.MeshTools.ShowsWeld.Should().BeFalse();
+        CountPoints(viewport).Should().Be(8);
     }
 
     private ViewportViewModel EnterBlock()

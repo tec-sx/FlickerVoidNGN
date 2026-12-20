@@ -345,4 +345,40 @@ public sealed class MeshSelectionTests
 
         MeshSelectionTestsBuilder.GetMiddle(extruded.Solid, kept).Should().Be(MeshSelectionTestsBuilder.GetMiddle(box, 0));
     }
+
+    [Fact]
+    public void ClickedPointsAreRememberedInTheOrderTheyWerePicked()
+    {
+        MeshSelection selection = Select(MeshTestsBuilder.Box());
+        selection.Select(MeshHit.OfPoint(3), additive: false);
+        selection.Select(MeshHit.OfPoint(5), additive: true);
+        selection.Select(MeshHit.OfPoint(6), additive: true);
+        int first = selection.FirstPicked;
+        int last = selection.LastPicked;
+
+        selection.Select(MeshHit.OfPoint(6), additive: true);
+        int lastAfterToggle = selection.LastPicked;
+        selection.Select(MeshHit.OfPoint(1), additive: false);
+
+        first.Should().Be(3);
+        last.Should().Be(6);
+        lastAfterToggle.Should().Be(5, "a point clicked off leaves the order");
+        selection.FirstPicked.Should().Be(1, "a plain click starts the order again");
+        selection.LastPicked.Should().Be(1);
+    }
+
+    [Fact]
+    public void PointsSelectedOtherwiseThanByAClickHaveNoOrder()
+    {
+        MeshSelection selection = Select(MeshTestsBuilder.Box());
+        selection.Select(MeshHit.OfPoint(3), additive: false);
+
+        selection.SelectAll();
+        int kept = selection.FirstPicked;
+        selection.Clear();
+
+        kept.Should().Be(3, "selecting all keeps the clicked order, as Blender's");
+        selection.FirstPicked.Should().Be(-1);
+        selection.LastPicked.Should().Be(-1);
+    }
 }

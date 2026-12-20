@@ -415,25 +415,6 @@ public sealed class MeshMode : IViewportMode, IDisposable
         return true;
     }
 
-    /// <summary>How far apart the selected points lie at most: the weld distance that joins them all.</summary>
-    public float GetSelectionReach()
-    {
-        float reach = 0;
-        foreach (int first in MeshSelection.Points)
-        {
-            foreach (int second in MeshSelection.Points)
-            {
-                float apart = Vector3.Distance(_solid.Points[first], _solid.Points[second]);
-                if (apart > reach)
-                {
-                    reach = apart;
-                }
-            }
-        }
-
-        return reach;
-    }
-
     /// <summary>Starts a tool that follows the mouse; false when the selection has nothing it works on.</summary>
     public bool BeginMeshDrag(MeshDragTool tool, MeshDragOptions options)
     {
@@ -458,7 +439,21 @@ public sealed class MeshMode : IViewportMode, IDisposable
         return true;
     }
 
-    /// <summary>Whether the selection has what the tool works on: faces, edges for a bevel, two points for a weld.</summary>
+    /// <summary>How many points the solid had when the pending tool was taken, or has now when none is.</summary>
+    public int DragStartPoints
+    {
+        get
+        {
+            if (_dragSolid is null)
+            {
+                return _solid.Points.Count;
+            }
+
+            return _dragSolid.Points.Count;
+        }
+    }
+
+    /// <summary>Whether the selection has what the tool works on: faces, edges for a bevel, a point for Merge by Distance.</summary>
     public bool HasWhatItWorksOn(MeshDragTool tool)
     {
         if (tool == MeshDragTool.Bevel)
@@ -468,7 +463,7 @@ public sealed class MeshMode : IViewportMode, IDisposable
 
         if (tool == MeshDragTool.Weld)
         {
-            return MeshSelection.Points.Count > 1;
+            return MeshSelection.Points.Count > 0;
         }
 
         if (tool == MeshDragTool.LoopCut)
@@ -686,6 +681,52 @@ public sealed class MeshMode : IViewportMode, IDisposable
         _gizmoPart = _scene.GetWorldTransform(_entity);
         _gizmoSolid = _solid;
         History.BeginGroup(Gizmo.Mode.ToString() + " " + _entity.Name);
+        return true;
+    }
+
+    /// <summary>
+    /// Blender's Merge At Center, Collapse, At First or At Last on the selection, the joined points selected after in the points
+    /// mode; false when the
+    /// selection has too little to join, the merge leaves no closed solid, or a tool or a transform is pending.
+    /// </summary>
+    public bool Merge(MeshMergeKind kind)
+    {
+        if (MeshDrag is not null || IsTransforming)
+        {
+            return false;
+        }
+
+        MeshResult? result;
+        switch (kind)
+        {
+            case MeshMergeKind.Collapse:
+                result = MeshMerge.Collapse(_solid, MeshSelection.Edges);
+                break;
+            case MeshMergeKind.AtFirst:
+                result = MeshMerge.AtPoint(_solid, MeshSelection.Points, MeshSelection.FirstPicked);
+                break;
+            case MeshMergeKind.AtLast:
+                result = MeshMerge.AtPoint(_solid, MeshSelection.Points, MeshSelection.LastPicked);
+                break;
+            default:
+                result = MeshMerge.AtCenter(_solid, MeshSelection.Points);
+                break;
+        }
+
+        MeshElement element = MeshSelection.Element;
+        if (!ApplyResult(result))
+        {
+            return false;
+        }
+
+        // As in Blender, edges and faces come out of a merge with nothing selected; points keep the joined one.
+        if (element != MeshElement.Point)
+        {
+            MeshSelection.SetElement(element);
+            MeshSelection.Clear();
+            Changed?.Invoke();
+        }
+
         return true;
     }
 
@@ -1024,7 +1065,7 @@ public sealed class MeshMode : IViewportMode, IDisposable
 
         if (tool == MeshDragTool.Weld)
         {
-            return MeshWeld.Points(solid, selection.Points, amount);
+            return MeshMerge.ByDistance(solid, selection.Points, selection.HiddenPoints, amount, _dragOptions.MergeUnselected, _dragOptions.MergeCentroid);
         }
 
         IReadOnlySet<SolidEdge> edges = GetEdges(solid, selection);

@@ -23,6 +23,9 @@ public sealed class MeshSelection
     private readonly HashSet<SolidEdge> _hiddenEdges = new HashSet<SolidEdge>();
     private readonly HashSet<int> _hiddenFaces = new HashSet<int>();
 
+    /// <summary>The points in the order clicked, as Blender's selection history, which Merge At First and At Last read.</summary>
+    private readonly List<int> _picked = new List<int>();
+
     public MeshSelection(SolidMesh solid)
     {
         _solid = solid;
@@ -37,6 +40,40 @@ public sealed class MeshSelection
     public IReadOnlySet<SolidEdge> Edges => _edges;
 
     public IReadOnlySet<int> Faces => _faces;
+
+    /// <summary>The first point clicked that is still selected; -1 for none.</summary>
+    public int FirstPicked
+    {
+        get
+        {
+            for (int index = 0; index < _picked.Count; index++)
+            {
+                if (_points.Contains(_picked[index]))
+                {
+                    return _picked[index];
+                }
+            }
+
+            return -1;
+        }
+    }
+
+    /// <summary>The last point clicked that is still selected, Blender's active point; -1 for none.</summary>
+    public int LastPicked
+    {
+        get
+        {
+            for (int index = _picked.Count - 1; index >= 0; index--)
+            {
+                if (_points.Contains(_picked[index]))
+                {
+                    return _picked[index];
+                }
+            }
+
+            return -1;
+        }
+    }
 
     public IReadOnlySet<int> HiddenPoints
     {
@@ -109,6 +146,12 @@ public sealed class MeshSelection
         {
             case MeshElement.Point:
                 Toggle(_points, found.Index, additive);
+                _picked.Remove(found.Index);
+                if (_points.Contains(found.Index))
+                {
+                    _picked.Add(found.Index);
+                }
+
                 break;
             case MeshElement.Edge:
                 Toggle(_edges, found.Edge, additive);
@@ -213,7 +256,9 @@ public sealed class MeshSelection
     /// <summary>Selects every shown element of the current kind (A).</summary>
     public void SelectAll()
     {
+        int[] picked = _picked.ToArray();
         ClearPrimary();
+        _picked.AddRange(picked);
         AddShown(false);
         Flush();
     }
@@ -545,6 +590,7 @@ public sealed class MeshSelection
     /// <summary>Empties what the current kind holds; the other kinds follow in <see cref="Flush"/>.</summary>
     private void ClearPrimary()
     {
+        _picked.Clear();
         _points.Clear();
         _edges.Clear();
         _faces.Clear();

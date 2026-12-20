@@ -7,102 +7,13 @@ using Straylight.Framework.Presentation.Solids;
 namespace Straylight.Editor.Core.Meshes;
 
 /// <summary>
-/// Welds points of a solid into one: the selected points closer than a distance to each other meet at their middle, and the new
-/// points of a cut go onto the nearest old point within a distance. A face left with fewer than three corners goes, two faces left
-/// on the same points the opposite ways go together, and a weld that would leave the solid open is refused.
+/// Welds points of a solid onto others, as Blender's weld_verts: each point goes to its target, a face whose corners that are not
+/// side by side meet is first split between them, an edge whose ends meet folds away, a face left with fewer than three corners goes,
+/// two faces left on the same points the opposite ways go together (one the same way stays), and a weld that leaves no closed solid
+/// is refused. The merge tools (<see cref="MeshMerge"/>) and a loop cut's welding of its new points onto old ones use it.
 /// </summary>
 public static class MeshWeld
 {
-    /// <summary>
-    /// The solid with the selected points welded in groups, each point joining the group of any selected point closer than the
-    /// distance, each group at its middle; the welded points selected. Null when nothing is welded or the result is no closed solid.
-    /// </summary>
-    public static MeshResult? Points(SolidMesh solid, IReadOnlySet<int> points, float distance)
-    {
-        int count = solid.Points.Count;
-        int[] target = new int[count];
-        for (int point = 0; point < count; point++)
-        {
-            target[point] = point;
-        }
-
-        int[] selected = new int[points.Count];
-        int at = 0;
-        foreach (int point in points)
-        {
-            selected[at] = point;
-            at++;
-        }
-
-        Array.Sort(selected);
-        bool welded = false;
-        Vector3[] placed = new Vector3[count];
-        for (int point = 0; point < count; point++)
-        {
-            placed[point] = solid.Points[point];
-        }
-
-        bool[] grouped = new bool[count];
-        List<int> group = new List<int>();
-        for (int index = 0; index < selected.Length; index++)
-        {
-            int first = selected[index];
-            if (grouped[first])
-            {
-                continue;
-            }
-
-            group.Clear();
-            group.Add(first);
-            grouped[first] = true;
-            for (int member = 0; member < group.Count; member++)
-            {
-                Vector3 position = solid.Points[group[member]];
-                for (int other = 0; other < selected.Length; other++)
-                {
-                    int candidate = selected[other];
-                    if (grouped[candidate])
-                    {
-                        continue;
-                    }
-
-                    float apart = Vector3.Distance(position, solid.Points[candidate]);
-                    if (apart <= distance)
-                    {
-                        grouped[candidate] = true;
-                        group.Add(candidate);
-                    }
-                }
-            }
-
-            if (group.Count < 2)
-            {
-                continue;
-            }
-
-            welded = true;
-            Vector3 middle = Vector3.Zero;
-            for (int member = 0; member < group.Count; member++)
-            {
-                middle += solid.Points[group[member]];
-            }
-
-            middle /= group.Count;
-            placed[first] = middle;
-            for (int member = 0; member < group.Count; member++)
-            {
-                target[group[member]] = first;
-            }
-        }
-
-        if (!welded)
-        {
-            return null;
-        }
-
-        return Merge(solid, target, placed, selected, true);
-    }
-
     /// <summary>
     /// The solid with each point at or past <paramref name="firstNew"/> moved onto the nearest older point within the distance, the
     /// faces kept selected as <paramref name="faces"/> numbers them; the solid as it was, with those faces, when none is that near.
@@ -147,12 +58,15 @@ public static class MeshWeld
             return cut;
         }
 
-        return Merge(solid, target, placed, Array.Empty<int>(), false);
+        return Weld(solid, target, placed, Array.Empty<int>());
     }
 
-    // Each point goes to its target's place; faces lose repeated corners, faces of fewer than three corners go, and so do pairs of
-    // faces on the same points the opposite ways round. The points no face names are dropped and the rest numbered again.
-    private static MeshResult? Merge(SolidMesh solid, int[] target, Vector3[] placed, int[] selected, bool selectPoints)
+    /// <summary>
+    /// The solid with each point moved to its target's place (a point that is its own target stays, at its place in
+    /// <paramref name="placed"/>); the targets of <paramref name="select"/> come selected. The points no face names are dropped and the
+    /// rest numbered again. Null when the result is no closed solid.
+    /// </summary>
+    public static MeshResult? Weld(SolidMesh solid, int[] target, Vector3[] placed, IReadOnlyCollection<int> select)
     {
         List<int[]> faces = new List<int[]>();
         List<int> corners = new List<int>();
@@ -163,24 +77,13 @@ public static class MeshWeld
             for (int corner = 0; corner < old.Count; corner++)
             {
                 int point = target[old[corner]];
-                if (corners.Count == 0 || corners[corners.Count - 1] != point)
-                {
-                    corners.Add(point);
-                }
+                corners.Add(point);
             }
 
-            while (corners.Count > 1 && corners[0] == corners[corners.Count - 1])
-            {
-                corners.RemoveAt(corners.Count - 1);
-            }
-
-            if (corners.Count >= 3)
-            {
-                faces.Add(corners.ToArray());
-            }
+            AddSplit(corners, faces);
         }
 
-        RemoveOpposedPairs(faces);
+        RemoveDoubledFaces(faces);
         int[] number = new int[placed.Length];
         for (int point = 0; point < number.Length; point++)
         {
@@ -236,25 +139,74 @@ public static class MeshWeld
 
         SolidMesh result = new SolidMesh(made);
         List<int> selectedFaces = new List<int>();
-        if (!selectPoints)
+        HashSet<int> selectedPoints = new HashSet<int>();
+        foreach (int point in select)
         {
-            return new MeshResult(result, selectedFaces);
-        }
-
-        HashSet<int> points0 = new HashSet<int>();
-        for (int index = 0; index < selected.Length; index++)
-        {
-            int moved = number[target[selected[index]]];
+            int moved = number[target[point]];
             if (moved >= 0)
             {
-                points0.Add(moved);
+                selectedPoints.Add(moved);
             }
         }
 
-        return new MeshResult(result, selectedFaces) { Points = points0 };
+        return new MeshResult(result, selectedFaces) { Points = selectedPoints };
     }
 
-    private static void RemoveOpposedPairs(List<int[]> faces)
+    /// <summary>
+    /// Adds a face of welded corners: split first between any two corners that are not side by side and now meet, as Blender's
+    /// remdoubles_splitface, then each half with its repeated neighbours folded away; one of fewer than three corners is left out.
+    /// </summary>
+    private static void AddSplit(List<int> corners, List<int[]> faces)
+    {
+        int count = corners.Count;
+        for (int first = 0; first < count; first++)
+        {
+            for (int second = first + 2; second < count; second++)
+            {
+                if (first == 0 && second == count - 1)
+                {
+                    continue;
+                }
+
+                if (corners[first] != corners[second])
+                {
+                    continue;
+                }
+
+                List<int> one = corners.GetRange(first, second - first + 1);
+                List<int> other = corners.GetRange(second, count - second);
+                List<int> start = corners.GetRange(0, first + 1);
+                other.AddRange(start);
+                AddSplit(one, faces);
+                AddSplit(other, faces);
+                return;
+            }
+        }
+
+        List<int> folded = new List<int>();
+        for (int corner = 0; corner < count; corner++)
+        {
+            int point = corners[corner];
+            if (folded.Count == 0 || folded[folded.Count - 1] != point)
+            {
+                folded.Add(point);
+            }
+        }
+
+        while (folded.Count > 1 && folded[0] == folded[folded.Count - 1])
+        {
+            folded.RemoveAt(folded.Count - 1);
+        }
+
+        if (folded.Count >= 3)
+        {
+            faces.Add(folded.ToArray());
+        }
+    }
+
+    // Two faces on the same points the opposite ways go together, so the solid stays closed; of two the same way one stays, as
+    // Blender keeps a face that already exists.
+    private static void RemoveDoubledFaces(List<int[]> faces)
     {
         for (int first = 0; first < faces.Count; first++)
         {
@@ -267,8 +219,41 @@ public static class MeshWeld
                     first--;
                     break;
                 }
+
+                if (IsSame(faces[first], faces[second]))
+                {
+                    faces.RemoveAt(second);
+                    second--;
+                }
             }
         }
+    }
+
+    // The same points the same way round.
+    private static bool IsSame(int[] first, int[] second)
+    {
+        if (first.Length != second.Length)
+        {
+            return false;
+        }
+
+        int start = Array.IndexOf(second, first[0]);
+        if (start < 0)
+        {
+            return false;
+        }
+
+        int length = first.Length;
+        for (int corner = 0; corner < length; corner++)
+        {
+            int along = (start + corner) % length;
+            if (first[corner] != second[along])
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     // The same points, one face the other read backwards.

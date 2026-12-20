@@ -93,7 +93,7 @@ public sealed partial class ToolRailViewModel : ObservableObject
         shaping.Add(CreateMeshItem(tools, "Inset", ViewportBindings.Inset, nameof(LucideIcons.Inset), tools.ArmInset, MeshDragTool.Inset));
         shaping.Add(CreateMeshItem(tools, "Bevel", ViewportBindings.Bevel, nameof(LucideIcons.Bevel), tools.ArmBevel, MeshDragTool.Bevel));
         shaping.Add(CreateMeshItem(tools, "Loop cut", ViewportBindings.LoopCut, nameof(LucideIcons.LoopCut), tools.ArmLoopCut, MeshDragTool.LoopCut));
-        shaping.Add(CreateMeshItem(tools, "Weld", ViewportBindings.Weld, nameof(LucideIcons.Weld), tools.ArmWeld, MeshDragTool.Weld));
+        shaping.Add(CreateMeshItem(tools, "Merge", ViewportBindings.Weld, nameof(LucideIcons.Weld), tools.OpenMergeMenu, MeshDragTool.Weld));
         groups.Add(new ToolGroup(shaping, true));
         List<ToolItem> switches = new List<ToolItem>();
         ToolItem mirror = new ToolItem("Mirror", GetGesture(ViewportBindings.Mirror), nameof(LucideIcons.Mirror), tools.ToggleMirror, tools.Mirror);

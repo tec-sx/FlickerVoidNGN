@@ -69,6 +69,8 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
 
     /// <summary>The buttons whose press kept or cancelled G, R or S: until they are let go they neither look round nor open the menu.</summary>
     private ViewportButtons _swallowed;
+
+    private MeshToolsViewModel? _menus;
     private Vector2 _mouseDelta;
     private float _wheel;
 
@@ -575,6 +577,27 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
         EditorMenus.ShowOptions(this, choices, MenuGrouping.Separators);
     }
 
+    /// <summary>Opens the menus the mesh tools ask for at the mouse, such as Merge's (M), from the view model now shown.</summary>
+    private void WatchMenus()
+    {
+        if (_menus is not null)
+        {
+            _menus.MenuRequested -= ShowMenu;
+        }
+
+        _menus = ViewModel?.MeshTools;
+        if (_menus is not null)
+        {
+            _menus.MenuRequested += ShowMenu;
+        }
+    }
+
+    private void ShowMenu(IReadOnlyList<MenuChoice> choices)
+    {
+        _keys.Clear();
+        EditorMenus.ShowOptions(this, choices, MenuGrouping.Separators);
+    }
+
     private static void AddUndoChoices(List<MenuChoice> choices, UndoHistory history)
     {
         if (history.UndoName is { } undoName)
@@ -733,6 +756,7 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
+        WatchMenus();
         if (this.IsAttachedToVisualTree() && !_running)
         {
             Initialize();

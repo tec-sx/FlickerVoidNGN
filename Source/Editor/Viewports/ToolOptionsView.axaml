@@ -38,8 +38,16 @@
             <inspector:DragNumberBox Value="{Binding WeldDistance}" Minimum="0" />
           </controls:PanelRow>
           <controls:PanelRow Label="Distance" IsVisible="{Binding ShowsWeld}"
-                             ToolTip.Tip="Selected points this close join at their middle, in metres">
-            <inspector:DragNumberBox Value="{Binding Distance}" Minimum="0" />
+                             ToolTip.Tip="Selected points this close or closer join, in metres">
+            <inspector:DragNumberBox Value="{Binding Distance}" Minimum="0" Step="0.0001" Format="0.#####" />
+          </controls:PanelRow>
+          <controls:PanelRow Label="Unselected" IsVisible="{Binding ShowsWeld}"
+                             ToolTip.Tip="Selected points also join unselected ones near them, which stay where they are">
+            <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding MergeUnselected}" />
+          </controls:PanelRow>
+          <controls:PanelRow Label="Centroid" IsVisible="{Binding ShowsWeld}"
+                             ToolTip.Tip="Joined points meet at their middle, else at the point nearest it">
+            <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding MergeCentroid}" />
           </controls:PanelRow>
         </StackPanel>
       </controls:PanelCard>
