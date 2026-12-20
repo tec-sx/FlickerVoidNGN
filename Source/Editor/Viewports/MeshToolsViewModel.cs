@@ -869,6 +869,8 @@ public sealed partial class MeshToolsViewModel : ObservableObject
     public IReadOnlyList<MenuChoice> GetDeleteMenu()
     {
         const string Delete = "Delete";
+        const string Dissolving = "Dissolve";
+        const string Limited = "Limited";
         const string Collapsing = "Collapse";
         List<MenuChoice> choices = new List<MenuChoice>();
         choices.Add(new MenuChoice("Points", DeletePoints, Delete));
@@ -876,7 +878,12 @@ public sealed partial class MeshToolsViewModel : ObservableObject
         choices.Add(new MenuChoice("Faces", DeleteFaces, Delete));
         choices.Add(new MenuChoice("Only Edges & Faces", DeleteOnlyEdgesAndFaces, Delete));
         choices.Add(new MenuChoice("Only Faces", DeleteOnlyFaces, Delete));
+        choices.Add(new MenuChoice("Dissolve Points", DissolvePoints, Dissolving));
+        choices.Add(new MenuChoice("Dissolve Edges", DissolveEdges, Dissolving));
+        choices.Add(new MenuChoice("Dissolve Faces", DissolveFaces, Dissolving));
+        choices.Add(new MenuChoice("Limited Dissolve", DissolveLimited, Limited));
         choices.Add(new MenuChoice("Collapse Edges & Faces", Collapse, Collapsing));
+        choices.Add(new MenuChoice("Edge Loops", DissolveEdgeLoops, Collapsing));
         return choices;
     }
 
@@ -903,6 +910,74 @@ public sealed partial class MeshToolsViewModel : ObservableObject
     public void DeleteOnlyFaces()
     {
         Delete(MeshDeleteKind.OnlyFaces);
+    }
+
+    public void DissolvePoints()
+    {
+        Dissolve(MeshDissolveKind.Points);
+    }
+
+    public void DissolveEdges()
+    {
+        Dissolve(MeshDissolveKind.Edges);
+    }
+
+    public void DissolveFaces()
+    {
+        Dissolve(MeshDissolveKind.Faces);
+    }
+
+    public void DissolveLimited()
+    {
+        Dissolve(MeshDissolveKind.Limited);
+    }
+
+    public void DissolveEdgeLoops()
+    {
+        Dissolve(MeshDissolveKind.EdgeLoops);
+    }
+
+    /// <summary>Blender's Dissolve Selection (Ctrl+X): the points, edges or faces as the mode picked.</summary>
+    public void DissolveByMode()
+    {
+        MeshElement element = Element;
+        if (element == MeshElement.Point)
+        {
+            Dissolve(MeshDissolveKind.Points);
+        }
+        else if (element == MeshElement.Edge)
+        {
+            Dissolve(MeshDissolveKind.Edges);
+        }
+        else
+        {
+            Dissolve(MeshDissolveKind.Faces);
+        }
+    }
+
+    // A dissolve that acts at once, or why it could not.
+    private void Dissolve(MeshDissolveKind kind)
+    {
+        MeshMode? mesh = _creator();
+        if (mesh is null || IsConfirming)
+        {
+            return;
+        }
+
+        if (mesh.Dissolve(kind))
+        {
+            Refresh();
+            return;
+        }
+
+        if (mesh.MeshSelection.Points.Count == 0)
+        {
+            _warn("Select something to dissolve.");
+        }
+        else
+        {
+            _warn("Nothing there dissolves.");
+        }
     }
 
     /// <summary>Blender's Make Edge/Face (F) on the selection.</summary>

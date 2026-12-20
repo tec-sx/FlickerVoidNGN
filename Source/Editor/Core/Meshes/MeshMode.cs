@@ -768,7 +768,42 @@ public sealed class MeshMode : IViewportMode, IDisposable
         }
 
         MeshResult? result = MeshFill.Make(_solid, MeshSelection, out problem);
-        return ApplyFilled(result);
+        return ApplyKeepingMode(result);
+    }
+
+    /// <summary>
+    /// One of Blender's dissolves on the selection (<see cref="MeshDissolve"/>), as one undo step: Faces and Edge Loops leave the joined
+    /// faces selected in the mode picked, the others nothing. False while a tool is pending or when nothing dissolves.
+    /// </summary>
+    public bool Dissolve(MeshDissolveKind kind)
+    {
+        if (MeshDrag is not null || IsTransforming)
+        {
+            return false;
+        }
+
+        MeshSelection selection = MeshSelection;
+        MeshResult? result;
+        switch (kind)
+        {
+            case MeshDissolveKind.Points:
+                result = MeshDissolve.Points(_solid, selection.Points);
+                break;
+            case MeshDissolveKind.Edges:
+                result = MeshDissolve.Edges(_solid, selection.Edges);
+                break;
+            case MeshDissolveKind.Faces:
+                result = MeshDissolve.Faces(_solid, selection.Faces);
+                break;
+            case MeshDissolveKind.Limited:
+                result = MeshDissolve.Limited(_solid, selection.Points, selection.Edges, MeshDissolve.LimitedAngle);
+                break;
+            default:
+                result = MeshDissolve.EdgeLoops(_solid, selection.Edges);
+                break;
+        }
+
+        return ApplyKeepingMode(result);
     }
 
     /// <summary>Fills every hole with one face (Blender's Fill Holes), as one undo step; false when there is none it can fill.</summary>
@@ -780,7 +815,7 @@ public sealed class MeshMode : IViewportMode, IDisposable
         }
 
         MeshResult? result = MeshFill.FillHoles(_solid);
-        return ApplyFilled(result);
+        return ApplyKeepingMode(result);
     }
 
     /// <summary>How many holes the solid has that <see cref="FillHoles"/> can fill.</summary>
@@ -790,8 +825,8 @@ public sealed class MeshMode : IViewportMode, IDisposable
         return holes.Count;
     }
 
-    // A fill keeps the mode picked: its faces are selected as points, edges or faces, or the edge or point it goes on from.
-    private bool ApplyFilled(MeshResult? result)
+    // A fill or dissolve keeps the mode picked: its faces are selected as points, edges or faces, or the edge or point it goes on from.
+    private bool ApplyKeepingMode(MeshResult? result)
     {
         MeshElement element = MeshSelection.Element;
         if (!ApplyResult(result))

@@ -397,6 +397,24 @@ public sealed class ViewportViewModelMeshTests : IDisposable
         viewport.Mesh.MeshSelection.Points.Should().HaveCount(4, "the new face's corners are selected in point mode");
     }
 
+    [Fact]
+    public void CtrlXDissolvesTheSelectedFacesAndTheMenuListsBlenderDissolves()
+    {
+        ViewportViewModel viewport = EnterBlock();
+        viewport.KeyPressed(ViewportKey.Three, ViewportButtons.None);
+        viewport.Mesh!.MeshSelection.SelectFaces(new int[] { 0, TopFace });
+        MenuCatcher menus = new MenuCatcher(viewport.MeshTools);
+
+        viewport.KeyPressed(ViewportKey.X, ViewportButtons.None, ChordModifiers.Ctrl);
+        viewport.KeyPressed(ViewportKey.Delete, ViewportButtons.None);
+
+        viewport.Mesh!.Solid.Faces.Should().HaveCount(5);
+        viewport.Mesh.MeshSelection.Faces.Should().HaveCount(1, "the joined face is selected");
+        menus.GetNames().Should().Equal(
+            "Points", "Edges", "Faces", "Only Edges & Faces", "Only Faces",
+            "Dissolve Points", "Dissolve Edges", "Dissolve Faces", "Limited Dissolve", "Collapse Edges & Faces", "Edge Loops");
+    }
+
     // The top face of a box, as Solid.Box orders its faces.
     private const int TopFace = 2;
 

@@ -365,6 +365,9 @@ public sealed partial class ViewportViewModel
             case ViewportBindings.Fill:
                 MeshTools.Fill();
                 break;
+            case ViewportBindings.Dissolve:
+                MeshTools.DissolveByMode();
+                break;
             case ViewportBindings.SeeThrough:
                 MeshTools.SeeThrough = !MeshTools.SeeThrough;
                 break;
