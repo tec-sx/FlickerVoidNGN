@@ -11,7 +11,8 @@ namespace Straylight.Engine.Managers.Graphics.Rendering;
 /// Turns the scene's point and spot lights into the lights the shaders read, with the ball each reaches, in scene order: points,
 /// then spots; and hands out their shadows: the sun's first, then shadow atlas tiles to the shadow-casting lamps in scene order
 /// while tiles last, six for a point light, one for a spot. While the frame traces rays, the first shadow-casting lamps take the
-/// traced shadows' channels after the sun's, and the sun and those lamps draw no shadow map unless the air needs one.
+/// traced shadows' channels after the sun's, and the sun and those lamps draw no shadow map unless the air needs one. A lamp with
+/// a number that is none, or a range not above 0, is left out, and one too small for a shadow's view is lit without a shadow.
 /// </summary>
 internal sealed class LightGatherPass
 {
@@ -29,6 +30,12 @@ internal sealed class LightGatherPass
     // 4 hundredths of a unit, under a texel of the sun's map at street sizes.
     // The cosine of a quarter of a degree.
     private const float SunTurnCosine = 0.99999048f;
+
+    // The light tables take any number the level above writes (a slider dragged to 0, a range animated down for a flicker), and a
+    // frame must be drawn whatever they hold. A lamp is left out when one of its numbers is not a number or its range is not above 0:
+    // the sum of them all is finite only when each is, which is one test a lamp. A lamp gets a shadow only when its range is above
+    // twice its shadow views' near plane, as no view fits into less, and a spot only when its cone is above 0.
+    private const float MinShadowRange = 2 * ShadowProjections.LocalNearPlane;
 
     private readonly ShadowAtlas _atlas = new ShadowAtlas();
     private bool _followsSun;
@@ -83,10 +90,18 @@ internal sealed class LightGatherPass
         {
             Vector3 position = new Vector3(points.X[row], points.Y[row], points.Z[row]);
             float range = points.Range[row];
+            Vector3 color = points.Color[row] * points.Intensity[row];
+            float numbers = position.X + position.Y + position.Z + range + color.X + color.Y + color.Z + points.SourceRadius[row];
+            if (!float.IsFinite(numbers) || !(range > 0))
+            {
+                continue;
+            }
+
+            bool shadowed = points.CastsShadows[row] && range > MinShadowRange;
             uint shadow = GpuLight.None;
-            uint raySlot = TakeRaySlot(context, points.CastsShadows[row]);
+            uint raySlot = TakeRaySlot(context, shadowed);
             bool mapped = MapsShadows(context, raySlot == GpuLight.None);
-            if (points.CastsShadows[row] && mapped && _atlas.FreeTiles >= ShadowProjections.PointFaces)
+            if (shadowed && mapped && _atlas.FreeTiles >= ShadowProjections.PointFaces)
             {
                 shadow = (uint)context.ShadowCount;
                 for (int face = 0; face < ShadowProjections.PointFaces; face++)
@@ -101,7 +116,7 @@ internal sealed class LightGatherPass
             GpuLight light = new GpuLight();
             light.Position = position;
             light.Range = range;
-            light.Color = points.Color[row] * points.Intensity[row];
+            light.Color = color;
             light.CosOuter = PointCosOuter;
             light.Direction = -Vector3.UnitZ;
             light.CosInner = PointCosInner;
@@ -123,11 +138,21 @@ internal sealed class LightGatherPass
             Vector3 position = new Vector3(spots.X[row], spots.Y[row], spots.Z[row]);
             Quaternion rotation = spots.Rotation[row];
             float range = spots.Range[row];
+            Vector3 color = spots.Color[row] * spots.Intensity[row];
+            float cones = spots.InnerConeAngle[row] + spots.OuterConeAngle[row];
+            float turn = rotation.X + rotation.Y + rotation.Z + rotation.W;
+            float numbers = position.X + position.Y + position.Z + range + color.X + color.Y + color.Z + spots.SourceRadius[row] + cones + turn;
+            if (!float.IsFinite(numbers) || !(range > 0))
+            {
+                continue;
+            }
+
+            bool shadowed = spots.CastsShadows[row] && range > MinShadowRange && spots.OuterConeAngle[row] > 0;
             uint shadow = GpuLight.None;
-            uint raySlot = TakeRaySlot(context, spots.CastsShadows[row]);
+            uint raySlot = TakeRaySlot(context, shadowed);
             bool mapped = MapsShadows(context, raySlot == GpuLight.None);
             ShadowTile tile;
-            if (spots.CastsShadows[row] && mapped && _atlas.TryAllocate(out tile))
+            if (shadowed && mapped && _atlas.TryAllocate(out tile))
             {
                 Matrix4x4 spotView = ShadowProjections.Spot(position, rotation, spots.OuterConeAngle[row], range);
                 shadow = AddShadow(context, spotView, tile, false);
@@ -138,7 +163,7 @@ internal sealed class LightGatherPass
             GpuLight light = new GpuLight();
             light.Position = position;
             light.Range = range;
-            light.Color = spots.Color[row] * spots.Intensity[row];
+            light.Color = color;
             light.CosOuter = MathF.Cos(outer);
             light.Direction = Vector3.Transform(-Vector3.UnitZ, rotation);
             light.CosInner = MathF.Cos(inner);

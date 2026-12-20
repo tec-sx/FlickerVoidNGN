@@ -127,6 +127,29 @@ public sealed class RendererProbeTests : IDisposable
         _builder.CountLogged(LogLevel.Warning, "bake it again").Should().Be(1);
     }
 
+    [Theory]
+    [InlineData(float.NaN, 1f, 4)]
+    [InlineData(2f, 0f, 4)]
+    [InlineData(2f, -1f, 4)]
+    [InlineData(float.PositiveInfinity, 1f, 4)]
+    [InlineData(2f, 1f, 0)]
+    [InlineData(2f, 1f, -3)]
+    public void LightsWithoutAVolumeWhoseNumbersAreNone(float width, float height, int countX)
+    {
+        Renderer renderer = _builder.Build();
+        _builder.TraceRays();
+        PlaceRoom(renderer);
+        ProbeVolumes volumes = _builder.Scene.ProbeVolumes;
+        volumes.Size[0] = new Vector3(width, height, 2);
+        volumes.CountX[0] = countX;
+        volumes.Baked[0] = new IrradianceProbes(4, 2, 4);
+
+        Action draw = () => _builder.RenderFrames(2);
+
+        draw.Should().NotThrow();
+        renderer.Context.HasProbes.Should().BeFalse("a volume without a size or a count of probes holds no probes to light with");
+    }
+
     /// <summary>
     /// The white floor, a red wall standing at its east edge facing west, lit by a sun shining east that no floor faces, and a
     /// volume of 4 by 2 by 4 probes over the floor; no ambient light, so all else is dark.

@@ -11,7 +11,8 @@ public static class ShadowProjections
 {
     public const int PointFaces = 6;
 
-    private const float LocalNearPlane = 0.05f;
+    /// <summary>The near plane of a lamp's shadow views; a lamp whose range is not above twice this gets no shadow.</summary>
+    public const float LocalNearPlane = 0.05f;
 
     // How much the world's box grows on every side before it cuts the view, and the smallest half size of the sun's map.
     private const float WorldMargin = 0.05f;

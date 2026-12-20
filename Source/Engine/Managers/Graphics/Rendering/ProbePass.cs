@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 
 using Microsoft.Extensions.Logging;
 
@@ -188,7 +189,7 @@ internal sealed class ProbePass : IDisposable
         }
 
         ProbeVolumes volumes = context.Scene.ProbeVolumes;
-        if (!context.RayTracing || !context.LiveProbes || volumes.Count == 0)
+        if (!context.RayTracing || !context.LiveProbes || volumes.Count == 0 || !IsWhole(volumes, 0))
         {
             Release();
             return FindBaked(volumes, out grid);
@@ -207,7 +208,7 @@ internal sealed class ProbePass : IDisposable
         for (int row = 0; row < volumes.Count; row++)
         {
             IrradianceProbes? probes = volumes.Baked[row];
-            if (probes == null)
+            if (probes == null || !IsWhole(volumes, row))
             {
                 continue;
             }
@@ -229,6 +230,18 @@ internal sealed class ProbePass : IDisposable
         }
 
         return false;
+    }
+
+    // The volumes' arrays take any number the level above writes; a volume lights only with a box of a size above 0 whose numbers
+    // are all numbers, holding at least one probe each way.
+    private static bool IsWhole(ProbeVolumes volumes, int row)
+    {
+        Vector3 center = volumes.Center[row];
+        Vector3 size = volumes.Size[row];
+        float numbers = center.X + center.Y + center.Z + size.X + size.Y + size.Z;
+        bool sized = size.X > 0 && size.Y > 0 && size.Z > 0;
+        bool counted = volumes.CountX[row] >= 1 && volumes.CountY[row] >= 1 && volumes.CountZ[row] >= 1;
+        return float.IsFinite(numbers) && sized && counted;
     }
 
     // A volume whose counts were changed after its bake lights with the ambient light alone, as one never baked; the first such
