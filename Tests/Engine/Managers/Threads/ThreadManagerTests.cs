@@ -140,7 +140,8 @@ public sealed class ThreadManagerTests : IDisposable
         ThreadManager threads = _builder.WithWorkers(2).Build();
         MainThreadJob job = new MainThreadJob();
         job.Threads = threads;
-        job.OnMain = new int[1];
+        job.MainThreadId = Environment.CurrentManagedThreadId;
+        job.Counts = new int[2];
         bool onOther = true;
 
         Thread other = new Thread(() => onOther = threads.IsMainThread);
@@ -150,7 +151,8 @@ public sealed class ThreadManagerTests : IDisposable
 
         threads.IsMainThread.Should().BeTrue();
         onOther.Should().BeFalse();
-        job.OnMain[0].Should().BeInRange(1, 63);
+        job.Counts[0].Should().Be(64);
+        job.Counts[1].Should().Be(0, "each range knows whether it runs on the main thread, whichever thread took it");
     }
 
     [Fact]

@@ -26,6 +26,9 @@ public sealed class ResourceManager : IDisposable
     private readonly MainThread _thread = MainThread.Here();
     private readonly Dictionary<string, object> _loaded;
     private readonly Dictionary<string, PendingLoad> _loading;
+
+    // Goes up under the lock with every delivery of changes, so a load that read across one keeps nothing that may be old.
+    private int _deliveries;
     private readonly Dictionary<string, Registration> _kinds;
     private readonly Dictionary<string, Registration>.AlternateLookup<ReadOnlySpan<char>> _kindsBySpan;
     private readonly List<string> _queued;
@@ -125,6 +128,7 @@ public sealed class ResourceManager : IDisposable
             throw new ResourceException(normal, problem, null);
         }
 
+        int deliveries = Volatile.Read(ref _deliveries);
         IFileSource? source = FindSource(normal);
         if (source is null)
         {
@@ -142,7 +146,7 @@ public sealed class ResourceManager : IDisposable
             file.Dispose();
         }
 
-        return Keep(normal, resource);
+        return Keep(normal, resource, deliveries);
     }
 
     /// <summary>As <see cref="Load{T}(string)"/>, but a missing, broken or wrong file gives its problem instead of throwing.</summary>
@@ -520,6 +524,7 @@ public sealed class ResourceManager : IDisposable
 
         lock (_lock)
         {
+            _deliveries++;
             for (int index = 0; index < _delivering.Count; index++)
             {
                 _loaded.Remove(_delivering[index]);
@@ -635,6 +640,7 @@ public sealed class ResourceManager : IDisposable
 
         try
         {
+            int deliveries = Volatile.Read(ref _deliveries);
             IFileSource? source = FindSource(normal);
             if (source is null)
             {
@@ -658,7 +664,7 @@ public sealed class ResourceManager : IDisposable
             }
 
             problem = null;
-            return Keep(normal, resource);
+            return Keep(normal, resource, deliveries);
         }
         finally
         {
@@ -707,11 +713,17 @@ public sealed class ResourceManager : IDisposable
     }
 
     /// <summary>Keeps a freshly read object, unless another thread kept one first, which wins.</summary>
-    private T Keep<T>(string normal, T resource)
+    /// <summary>Keeps what a load read, unless changes were delivered while it read: its caller has it, and the next load reads anew.</summary>
+    private T Keep<T>(string normal, T resource, int deliveries)
         where T : class
     {
         lock (_lock)
         {
+            if (_deliveries != deliveries)
+            {
+                return resource;
+            }
+
             object? found;
             if (_loaded.TryGetValue(normal, out found))
             {

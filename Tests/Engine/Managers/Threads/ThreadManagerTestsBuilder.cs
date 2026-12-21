@@ -146,13 +146,18 @@ internal struct SummingJob : IRangeJob
 internal struct MainThreadJob : IRangeJob
 {
     public ThreadManager Threads;
-    public int[] OnMain;
+    public int MainThreadId;
+
+    /// <summary>The ranges run, and those on which the manager was wrong about whether it runs on the main thread.</summary>
+    public int[] Counts;
 
     public void Execute(int start, int end)
     {
-        if (Threads.IsMainThread)
+        bool onMain = Environment.CurrentManagedThreadId == MainThreadId;
+        Interlocked.Increment(ref Counts[0]);
+        if (Threads.IsMainThread != onMain)
         {
-            Interlocked.Increment(ref OnMain[0]);
+            Interlocked.Increment(ref Counts[1]);
         }
     }
 }

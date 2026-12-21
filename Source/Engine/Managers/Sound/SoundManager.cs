@@ -55,6 +55,13 @@ public sealed class SoundManager : IDisposable
     private MixerCommand[] _waiting = new MixerCommand[256];
     private int _waitingCount;
     private int _waited;
+
+    // The latest volumes and direction of each voice that found the queue full, a bit for each slot that has one: sent at the next
+    // Update, so a sender that sends only changes is not left with a voice where it was.
+    private readonly MixerCommand[] _lateVoice = new MixerCommand[MaxVoices];
+    private readonly MixerCommand[] _lateDirection = new MixerCommand[MaxVoices];
+    private ulong _lateVoices;
+    private ulong _lateDirections;
     private int _odd;
     private string _oddCall = "";
     private bool _refusedTold;
@@ -364,11 +371,14 @@ public sealed class SoundManager : IDisposable
     public void Update()
     {
         SendWaiting();
+        SendLate(_lateVoice, ref _lateVoices);
+        SendLate(_lateDirection, ref _lateDirections);
         _finishedCount = 0;
         int slot;
         while (_mixer.Ended.TryTake(out slot))
         {
             VoiceHandle handle = _slots.HandleOf(slot);
+            ForgetLate(slot);
             SoundClip? clip = _slots.Release(slot);
             if (clip != null)
             {
@@ -510,6 +520,8 @@ public sealed class SoundManager : IDisposable
             return handle;
         }
 
+        ForgetLate(handle.Slot);
+
         MixerCommand command = new MixerCommand();
         command.Kind = MixerCommandKind.Play;
         command.Bus = voice.Bus;
@@ -579,7 +591,18 @@ public sealed class SoundManager : IDisposable
     {
         _thread.Assert();
         MixerCommandKind kind = command.Kind;
-        bool comesAgain = kind == MixerCommandKind.SetVoice || kind == MixerCommandKind.SetDirection;
+        if (kind == MixerCommandKind.SetVoice)
+        {
+            SendOrKeepLate(in command, _lateVoice, ref _lateVoices);
+            return true;
+        }
+
+        if (kind == MixerCommandKind.SetDirection)
+        {
+            SendOrKeepLate(in command, _lateDirection, ref _lateDirections);
+            return true;
+        }
+
         bool waits = _waitingCount > 0;
         if (kind == MixerCommandKind.Play && waits)
         {
@@ -588,15 +611,14 @@ public sealed class SoundManager : IDisposable
             return false;
         }
 
-        if (comesAgain || !waits)
+        if (!waits)
         {
-            bool sent = _mixer.Commands.TryAdd(in command);
-            if (sent)
+            if (_mixer.Commands.TryAdd(in command))
             {
                 return true;
             }
 
-            if (comesAgain || kind == MixerCommandKind.Play)
+            if (kind == MixerCommandKind.Play)
             {
                 _dropped++;
                 return false;
@@ -605,6 +627,45 @@ public sealed class SoundManager : IDisposable
 
         Wait(in command);
         return true;
+    }
+
+    /// <summary>Sends a voice's setting, or keeps it in place of the one kept for the voice; one sent drops the older one kept.</summary>
+    private void SendOrKeepLate(in MixerCommand command, MixerCommand[] late, ref ulong bits)
+    {
+        ulong bit = 1UL << command.Slot;
+        if (_mixer.Commands.TryAdd(in command))
+        {
+            bits &= ~bit;
+            return;
+        }
+
+        _waited++;
+        late[command.Slot] = command;
+        bits |= bit;
+    }
+
+    private void SendLate(MixerCommand[] late, ref ulong bits)
+    {
+        ulong left = bits;
+        while (left != 0)
+        {
+            int slot = BitOperations.TrailingZeroCount(left);
+            left &= left - 1;
+            if (!_mixer.Commands.TryAdd(in late[slot]))
+            {
+                return;
+            }
+
+            bits &= ~(1UL << slot);
+        }
+    }
+
+    /// <summary>A slot given to a new voice, or one that ended, keeps no setting of the voice before.</summary>
+    private void ForgetLate(int slot)
+    {
+        ulong bit = 1UL << slot;
+        _lateVoices &= ~bit;
+        _lateDirections &= ~bit;
     }
 
     /// <summary>
@@ -800,7 +861,7 @@ public sealed class SoundManager : IDisposable
         {
             string message = string.Format(
                 CultureInfo.InvariantCulture,
-                "The sound thread took none of {0} sound commands, so the queue was full: {1} that come again (a voice's volumes or direction, a voice to start) were let go, and {2} that change the mix for good wait and are sent again each frame.",
+                "The sound thread took none of {0} sound commands, so the queue was full: {1} voices to start were let go, and {2} commands wait and are sent again each frame (of a voice's volumes and direction, only the latest).",
                 Mixer.CommandCapacity,
                 _dropped,
                 _waited);

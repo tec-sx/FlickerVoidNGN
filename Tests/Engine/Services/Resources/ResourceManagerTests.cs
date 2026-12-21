@@ -427,6 +427,32 @@ public sealed class ResourceManagerTests : IDisposable
     }
 
     [Fact]
+    public void ALoadThatReadTheFileBeforeItChangedIsNotKept()
+    {
+        MemoryFileSource files = new MemoryFileSource("Game");
+        files.Add("Hello.shout", "A");
+        ResourceManager resources = _builder.WithSource(files).Build();
+        ShoutLoader loader = _builder.Shouts;
+        loader.Gate = new ManualResetEventSlim(false);
+        Shout? early = null;
+        Thread worker = new Thread(() => early = resources.Load<Shout>("Hello.shout"));
+
+        worker.Start();
+        loader.Entered.Wait(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken).Should().BeTrue();
+        files.Change("Hello.shout", "B");
+        resources.NotifyChanged("Hello.shout");
+        resources.DeliverChanges();
+        loader.Gate.Set();
+        worker.Join();
+        loader.Gate = null;
+        Shout later = resources.Load<Shout>("Hello.shout");
+
+        early!.Text.Should().Be("A", "its caller still gets what it read");
+        later.Text.Should().Be("B");
+        resources.Load<Shout>("Hello.shout").Should().BeSameAs(later);
+    }
+
+    [Fact]
     public void AThreadWaitingForAFailedLoadReadsTheFileItself()
     {
         MemoryFileSource files = new MemoryFileSource("Game");

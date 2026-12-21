@@ -6,8 +6,8 @@ namespace Straylight.Engine.Managers.Sound.Tests;
 
 /// <summary>
 /// The queue to the sound thread holds a fixed number of commands. While it is full, a command that changes the mix for good waits
-/// on the main thread and is sent again at the next <see cref="SoundManager.Update"/>; only a voice's volumes and direction, which
-/// come again, are let go.
+/// on the main thread and is sent again at the next <see cref="SoundManager.Update"/>; of a voice's volumes and direction only the
+/// latest waits, and only a voice to start is let go.
 /// </summary>
 public sealed class WaitingCommandTests : IDisposable
 {
@@ -40,6 +40,30 @@ public sealed class WaitingCommandTests : IDisposable
 
         heard.Should().OnlyContain(sample => sample == 0, "the stop waited for room and was sent again");
         _sound.IsPlaying(_voice).Should().BeFalse();
+    }
+
+    [Fact]
+    public void AVolumeSetOnceWhileTheQueueIsFullStillReachesTheVoice()
+    {
+        FillTheQueue();
+
+        _sound.SetVoice(_voice, 0, 0);
+        float[] heard = RenderOverFrames(4);
+
+        heard.Should().OnlyContain(sample => sample == 0, "a sender that sends only changes never sends it again");
+    }
+
+    [Fact]
+    public void AVolumeSentAfterOneThatWaitedStands()
+    {
+        FillTheQueue();
+        _sound.SetVoice(_voice, 0, 0);
+        _builder.Render(1024);
+
+        _sound.SetVoice(_voice, 1, 1);
+        float[] heard = RenderOverFrames(4);
+
+        heard.Should().OnlyContain(sample => sample == 0.25f, "the volume that waited is older than the one sent");
     }
 
     [Fact]
@@ -116,11 +140,11 @@ public sealed class WaitingCommandTests : IDisposable
 
         List<string> warnings = _builder.GetMessages(LogLevel.Warning);
         warnings.Should().ContainSingle();
-        warnings[0].Should().Contain("76 ").And.Contain("1 ");
+        warnings[0].Should().Contain("0 voices").And.Contain("77 ");
         warnings[0].Should().Contain("wait");
     }
 
-    // More settings of a voice than the queue holds, with no block mixed in between: the first 1,024 fill it, the rest are let go.
+    // More settings of a voice than the queue holds, with no block mixed in between: the first 1,024 fill it, the latest of the rest waits.
     private void FillTheQueue()
     {
         for (int index = 0; index < Mixer.CommandCapacity + 76; index++)
