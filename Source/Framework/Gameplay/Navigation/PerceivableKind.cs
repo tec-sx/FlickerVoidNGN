@@ -1,6 +1,7 @@
 using System;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Scenes;
 
@@ -35,6 +36,8 @@ internal sealed class PerceivableKind : ComponentKind
                 continue;
             }
 
+            FieldReader fields = FieldReader.ForRow(row, this, context, i);
+
             Tag kind = Tag.None;
             JsonElement name;
             if (row.TryGetProperty("kind"u8, out name))
@@ -47,7 +50,7 @@ internal sealed class PerceivableKind : ComponentKind
                 }
             }
 
-            float height = NavigationScenes.ReadNumber(row, "height"u8, 1);
+            float height = fields.Number("height"u8, 1);
             _perception.AddPerceivable(entities[i], height, kind);
         }
     }

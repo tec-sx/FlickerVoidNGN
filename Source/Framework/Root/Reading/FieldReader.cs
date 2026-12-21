@@ -1,0 +1,525 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Numerics;
+using System.Text;
+using System.Text.Json;
+using Straylight.Framework.Entities;
+using Straylight.Framework.Rules;
+using Straylight.Framework.Scenes;
+
+namespace Straylight.Framework.Reading;
+
+/// <summary>
+/// Reads the fields of one scene row or one part of a file, each with its default when left out, and tells a field of the wrong
+/// kind, a number that is not finite and one outside its range, naming where it was: the scene, the entity and the kind, or the file.
+/// </summary>
+public readonly ref struct FieldReader
+{
+    /// <summary>The object read; a value that is not an object reads as every field left out.</summary>
+    public readonly JsonElement Data;
+
+    private readonly ComponentKind? _kind;
+    private readonly SceneContext? _context;
+    private readonly int _row;
+    private readonly List<string>? _problems;
+    private readonly string _where;
+
+    private FieldReader(JsonElement data, ComponentKind? kind, SceneContext? context, int row, List<string>? problems, string where)
+    {
+        Data = data;
+        _kind = kind;
+        _context = context;
+        _row = row;
+        _problems = problems;
+        _where = where;
+    }
+
+    /// <summary>A scene row of the kind, whose ranges (<see cref="ComponentKind.SetRange"/>) hold its numbers, told through the scene.</summary>
+    public static FieldReader ForRow(JsonElement data, ComponentKind kind, SceneContext context, int row)
+    {
+        return new FieldReader(data, kind, context, row, null, kind.Name);
+    }
+
+    /// <summary>A part of a file, its problems added to the list after <paramref name="where"/>, such as the file's path.</summary>
+    public static FieldReader ForFile(JsonElement data, string where, List<string> problems)
+    {
+        return new FieldReader(data, null, null, -1, problems, where);
+    }
+
+    /// <summary>Reads as the others do but tells nothing, for what has nowhere to tell yet, such as a rule's effect.</summary>
+    public static FieldReader Silent(JsonElement data)
+    {
+        return new FieldReader(data, null, null, -1, null, string.Empty);
+    }
+
+    /// <summary>The object of a field, read the same way and told as part of this one (<c>light's shape</c>); a field that is not an object is told and reads as left out.</summary>
+    public FieldReader Inside(ReadOnlySpan<byte> name)
+    {
+        JsonElement value;
+        if (TryGet(name, out value) && value.ValueKind != JsonValueKind.Object)
+        {
+            TellValue(name, value, "not an object", "it is left out");
+            value = default;
+        }
+
+        string where = _where + "'s " + Encoding.UTF8.GetString(name);
+        return new FieldReader(value, null, _context, _row, _problems, where);
+    }
+
+    /// <summary>The same reader over another object, such as an item of a list, told under <paramref name="where"/>.</summary>
+    public FieldReader Over(JsonElement data, string where)
+    {
+        return new FieldReader(data, null, _context, _row, _problems, where);
+    }
+
+    public bool IsObject
+    {
+        get
+        {
+            return Data.ValueKind == JsonValueKind.Object;
+        }
+    }
+
+    /// <summary>The field's value, false when it is left out.</summary>
+    public bool TryGet(ReadOnlySpan<byte> name, out JsonElement value)
+    {
+        value = default;
+        return Data.ValueKind == JsonValueKind.Object && Data.TryGetProperty(name, out value) && value.ValueKind != JsonValueKind.Null;
+    }
+
+    /// <summary>A list field's value; false when left out, and told when it is not a list.</summary>
+    public bool TryGetList(ReadOnlySpan<byte> name, out JsonElement list)
+    {
+        if (!TryGet(name, out list))
+        {
+            return false;
+        }
+
+        if (list.ValueKind != JsonValueKind.Array)
+        {
+            TellValue(name, list, "not a list", "it is left out");
+            list = default;
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>The texts of a list field added to <paramref name="into"/>; an item that is not a text is told and left out.</summary>
+    public void Texts(ReadOnlySpan<byte> name, List<string> into)
+    {
+        JsonElement list;
+        if (!TryGetList(name, out list))
+        {
+            return;
+        }
+
+        foreach (JsonElement item in list.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.String)
+            {
+                Tell(name, "has an item that is not a text, so the item is left out.");
+                continue;
+            }
+
+            into.Add(item.GetString()!);
+        }
+    }
+
+    /// <summary>The tags a list field names added to <paramref name="into"/>, each declared when new; empty names are left out.</summary>
+    public void Tags(ReadOnlySpan<byte> name, TagRegistry tags, List<Tag> into)
+    {
+        List<string> names = new List<string>();
+        Texts(name, names);
+        for (int i = 0; i < names.Count; i++)
+        {
+            if (names[i].Length > 0)
+            {
+                into.Add(tags.Declare(names[i]));
+            }
+        }
+    }
+
+    /// <summary>A number, held inside the range the row's kind names for the field.</summary>
+    public float Number(ReadOnlySpan<byte> name, float fallback)
+    {
+        double least = double.NegativeInfinity;
+        double most = double.PositiveInfinity;
+        if (_kind is not null)
+        {
+            _kind.TryGetRange(name, out least, out most);
+        }
+
+        return (float)ReadDouble(name, fallback, least, most, false);
+    }
+
+    /// <summary>A number held between <paramref name="least"/> and <paramref name="most"/>.</summary>
+    public float Number(ReadOnlySpan<byte> name, float fallback, float least, float most)
+    {
+        return (float)ReadDouble(name, fallback, least, most, false);
+    }
+
+    public double Double(ReadOnlySpan<byte> name, double fallback)
+    {
+        return ReadDouble(name, fallback, double.NegativeInfinity, double.PositiveInfinity, true);
+    }
+
+    /// <summary>A whole number; one with a fraction is a wrong value.</summary>
+    public int Int(ReadOnlySpan<byte> name, int fallback)
+    {
+        return Int(name, fallback, int.MinValue, int.MaxValue);
+    }
+
+    public int Int(ReadOnlySpan<byte> name, int fallback, int least, int most)
+    {
+        JsonElement value;
+        if (!TryGet(name, out value))
+        {
+            return fallback;
+        }
+
+        int read;
+        if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out read))
+        {
+            TellValue(name, value, "not a whole number", fallback.ToString(CultureInfo.InvariantCulture) + " is used");
+            return fallback;
+        }
+
+        if (read < least || read > most)
+        {
+            int held = Math.Clamp(read, least, most);
+            TellRange(name, read, least, most, held);
+            return held;
+        }
+
+        return read;
+    }
+
+    public bool Switch(ReadOnlySpan<byte> name, bool fallback)
+    {
+        JsonElement value;
+        if (!TryGet(name, out value))
+        {
+            return fallback;
+        }
+
+        if (value.ValueKind == JsonValueKind.True)
+        {
+            return true;
+        }
+
+        if (value.ValueKind == JsonValueKind.False)
+        {
+            return false;
+        }
+
+        string used = "false";
+        if (fallback)
+        {
+            used = "true";
+        }
+
+        TellValue(name, value, "not true or false", used + " is used");
+        return fallback;
+    }
+
+    public string Text(ReadOnlySpan<byte> name, string fallback)
+    {
+        string? read = Text(name);
+        if (read is null)
+        {
+            return fallback;
+        }
+
+        return read;
+    }
+
+    /// <summary>A text; null when left out or of another kind.</summary>
+    public string? Text(ReadOnlySpan<byte> name)
+    {
+        JsonElement value;
+        if (!TryGet(name, out value))
+        {
+            return null;
+        }
+
+        if (value.ValueKind != JsonValueKind.String)
+        {
+            TellValue(name, value, "not a text", "it is left out");
+            return null;
+        }
+
+        return value.GetString();
+    }
+
+    /// <summary>A tag by its name, declared when new; none when left out.</summary>
+    public Tag Tag(ReadOnlySpan<byte> name, TagRegistry tags)
+    {
+        string? text = Text(name);
+        if (text is null || text.Length == 0)
+        {
+            return Rules.Tag.None;
+        }
+
+        return tags.Declare(text);
+    }
+
+    /// <summary>An entity's id written as its sixteen hex digits; none when left out, and told when it is not an id.</summary>
+    public EntityId Id(ReadOnlySpan<byte> name)
+    {
+        string? text = Text(name);
+        if (text is null || text.Length == 0)
+        {
+            return EntityId.None;
+        }
+
+        EntityId id;
+        if (!EntityId.TryParse(text, out id))
+        {
+            Tell(name, "'" + text + "' is not an entity's id, so it names none.");
+            return EntityId.None;
+        }
+
+        return id;
+    }
+
+    /// <summary>The entity a field names by its id, found in the scene; none when left out, and told when nothing loaded has it.</summary>
+    public Entity Reference(ReadOnlySpan<byte> name, out bool missing)
+    {
+        missing = false;
+        EntityId id = Id(name);
+        if (id.IsNone || _context is null)
+        {
+            return Entities.Entity.None;
+        }
+
+        Entity found = _context.Resolve(_row, id);
+        if (found.IsNone)
+        {
+            missing = true;
+            Tell(name, "names " + id.ToString() + ", which is not loaded.");
+        }
+
+        return found;
+    }
+
+    /// <summary>The definition a field names by its tag; null, and told, when left out or not among the data read.</summary>
+    public T? Definition<T>(ReadOnlySpan<byte> name, DefinitionLibrary definitions, TagRegistry tags) where T : Definition
+    {
+        string? text = Text(name);
+        if (text is null || text.Length == 0)
+        {
+            Tell(name, "is left out.");
+            return null;
+        }
+
+        Tag id;
+        T? definition = null;
+        if (!tags.TryGet(text, out id) || !definitions.TryGet<T>(id, out definition))
+        {
+            Tell(name, "'" + text + "' is not among the data read.");
+            return null;
+        }
+
+        return definition;
+    }
+
+    /// <summary>Three numbers in a list.</summary>
+    public Vector3 Vector(ReadOnlySpan<byte> name, Vector3 fallback)
+    {
+        Span<float> numbers = stackalloc float[3];
+        if (!Numbers(name, numbers))
+        {
+            return fallback;
+        }
+
+        return new Vector3(numbers[0], numbers[1], numbers[2]);
+    }
+
+    /// <summary>A rotation as four numbers, x, y, z and w, made a unit long; one of no length is told and gives the fallback.</summary>
+    public Quaternion Rotation(ReadOnlySpan<byte> name, Quaternion fallback)
+    {
+        Span<float> numbers = stackalloc float[4];
+        if (!Numbers(name, numbers))
+        {
+            return fallback;
+        }
+
+        Quaternion rotation = new Quaternion(numbers[0], numbers[1], numbers[2], numbers[3]);
+        if (rotation.LengthSquared() < 1e-12f)
+        {
+            Tell(name, "has no length, so its default is used.");
+            return fallback;
+        }
+
+        return Quaternion.Normalize(rotation);
+    }
+
+    /// <summary>A list of as many finite numbers as <paramref name="numbers"/> holds; false, and told, for anything else.</summary>
+    public bool Numbers(ReadOnlySpan<byte> name, Span<float> numbers)
+    {
+        JsonElement value;
+        if (!TryGet(name, out value))
+        {
+            return false;
+        }
+
+        if (!TryReadNumbers(value, numbers))
+        {
+            string expected = "not a list of " + numbers.Length.ToString(CultureInfo.InvariantCulture) + " finite numbers";
+            TellValue(name, value, expected, "its default is used");
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>The numbers of a list value into the span, each finite; false for any other value.</summary>
+    public static bool TryReadNumbers(JsonElement value, Span<float> numbers)
+    {
+        if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() != numbers.Length)
+        {
+            return false;
+        }
+
+        int index = 0;
+        foreach (JsonElement item in value.EnumerateArray())
+        {
+            double read;
+            if (item.ValueKind != JsonValueKind.Number || !item.TryGetDouble(out read))
+            {
+                return false;
+            }
+
+            float number = (float)read;
+            if (!float.IsFinite(number))
+            {
+                return false;
+            }
+
+            numbers[index] = number;
+            index++;
+        }
+
+        return true;
+    }
+
+    /// <summary>Tells a problem with the field that reading alone cannot see, such as a name no file has.</summary>
+    public void Tell(ReadOnlySpan<byte> name, string text)
+    {
+        string field = Encoding.UTF8.GetString(name);
+        string message = "its " + _where + "'s " + field + " " + text;
+        if (_context is not null)
+        {
+            _context.Problem(_row, message);
+        }
+        else if (_problems is not null)
+        {
+            _problems.Add(_where + ": " + field + " " + text);
+        }
+    }
+
+    private double ReadDouble(ReadOnlySpan<byte> name, double fallback, double least, double most, bool wide)
+    {
+        JsonElement value;
+        if (!TryGet(name, out value))
+        {
+            return fallback;
+        }
+
+        double read;
+        if (value.ValueKind != JsonValueKind.Number || !value.TryGetDouble(out read))
+        {
+            TellValue(name, value, "not a number", Used(fallback));
+            return fallback;
+        }
+
+        bool finite = double.IsFinite(read);
+        if (!wide)
+        {
+            finite = float.IsFinite((float)read);
+        }
+
+        if (!finite)
+        {
+            Tell(name, Format(read) + " is beyond what it holds, so " + Used(fallback) + ".");
+            return fallback;
+        }
+
+        if (read < least || read > most)
+        {
+            double held = Math.Clamp(read, least, most);
+            TellRange(name, read, least, most, held);
+            return held;
+        }
+
+        return read;
+    }
+
+    private void TellValue(ReadOnlySpan<byte> name, JsonElement value, string expected, string used)
+    {
+        if (_context is null && _problems is null)
+        {
+            return;
+        }
+
+        Tell(name, "is " + Describe(value) + ", " + expected + ", so " + used + ".");
+    }
+
+    private void TellRange(ReadOnlySpan<byte> name, double read, double least, double most, double held)
+    {
+        if (_context is null && _problems is null)
+        {
+            return;
+        }
+
+        string range = "at least " + Format(least);
+        if (least <= -float.MaxValue)
+        {
+            range = "at most " + Format(most);
+        }
+        else if (most < float.MaxValue)
+        {
+            range = "from " + Format(least) + " to " + Format(most);
+        }
+
+        Tell(name, Format(read) + " is outside what it takes (" + range + "), so " + Format(held) + " is used.");
+    }
+
+    // What stands in for a value that can't be read: its default, or nothing when the default is NaN, which callers use for "none".
+    private static string Used(double fallback)
+    {
+        if (double.IsNaN(fallback))
+        {
+            return "it is left out";
+        }
+
+        return Format(fallback) + " is used";
+    }
+
+    private static string Describe(JsonElement value)
+    {
+        switch (value.ValueKind)
+        {
+            case JsonValueKind.String:
+                return "a text";
+            case JsonValueKind.Number:
+                return "a number";
+            case JsonValueKind.True:
+            case JsonValueKind.False:
+                return "true or false";
+            case JsonValueKind.Array:
+                return "a list";
+            case JsonValueKind.Object:
+                return "an object";
+            default:
+                return "nothing";
+        }
+    }
+
+    private static string Format(double number)
+    {
+        return number.ToString("G7", CultureInfo.InvariantCulture);
+    }
+}

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Scenes;
 
 namespace Straylight.Framework.Gameplay.Animation.Timelines;
@@ -36,28 +37,29 @@ internal sealed class ReachKind : ComponentKind
                 continue;
             }
 
+            FieldReader fields = FieldReader.ForRow(row, this, context, i);
             ReachPoint point = new ReachPoint();
-            point.Point = AnimationScenes.ReadVector(row, "point"u8, Vector3.Zero);
-            point.Span = AnimationScenes.ReadNumber(row, "span"u8, 0);
-            point.Face = AnimationScenes.ReadVector(row, "face"u8, Vector3.Zero);
-            point.TwoSided = AnimationScenes.ReadSwitch(row, "twoSided"u8, false);
+            point.Point = fields.Vector("point"u8, Vector3.Zero);
+            point.Span = fields.Number("span"u8, 0);
+            point.Face = fields.Vector("face"u8, Vector3.Zero);
+            point.TwoSided = fields.Switch("twoSided"u8, false);
             JsonElement stand;
-            if (row.TryGetProperty("stand"u8, out stand))
+            if (fields.TryGet("stand"u8, out stand))
             {
                 point.HasStand = true;
-                point.Stand = AnimationScenes.ReadVector(row, "stand"u8, Vector3.Zero);
+                point.Stand = fields.Vector("stand"u8, Vector3.Zero);
             }
 
-            JsonElement sweep;
-            if (row.TryGetProperty("sweep"u8, out sweep) && sweep.ValueKind == JsonValueKind.Object)
+            FieldReader sweep = fields.Inside("sweep"u8);
+            if (sweep.IsObject)
             {
                 point.HasSweep = true;
-                point.Pivot = AnimationScenes.ReadVector(sweep, "pivot"u8, Vector3.Zero);
-                point.Radius = AnimationScenes.ReadNumber(sweep, "radius"u8, 0);
-                point.SweepsFront = AnimationScenes.ReadSwitch(sweep, "front"u8, true);
+                point.Pivot = sweep.Vector("pivot"u8, Vector3.Zero);
+                point.Radius = sweep.Number("radius"u8, 0);
+                point.SweepsFront = sweep.Switch("front"u8, true);
             }
 
-            ReachPlace[] places = ReadPlaces(row);
+            ReachPlace[] places = ReadPlaces(fields);
             _reaches.Add(entities[i], in point, places);
         }
     }
@@ -114,10 +116,10 @@ internal sealed class ReachKind : ComponentKind
     {
     }
 
-    private static ReachPlace[] ReadPlaces(JsonElement row)
+    private static ReachPlace[] ReadPlaces(FieldReader fields)
     {
         JsonElement data;
-        if (!row.TryGetProperty("places"u8, out data) || data.ValueKind != JsonValueKind.Object)
+        if (!fields.TryGet("places"u8, out data) || data.ValueKind != JsonValueKind.Object)
         {
             return Array.Empty<ReachPlace>();
         }
@@ -132,8 +134,9 @@ internal sealed class ReachKind : ComponentKind
 
             ReachPlace place = new ReachPlace();
             place.Name = property.Name;
-            place.Position = AnimationScenes.ReadVector(property.Value, "position"u8, Vector3.Zero);
-            place.Rotation = AnimationScenes.ReadRotation(property.Value, "rotation"u8);
+            FieldReader placeFields = fields.Over(property.Value, "reach's place " + property.Name);
+            place.Position = placeFields.Vector("position"u8, Vector3.Zero);
+            place.Rotation = placeFields.Rotation("rotation"u8, Quaternion.Identity);
             places.Add(place);
         }
 

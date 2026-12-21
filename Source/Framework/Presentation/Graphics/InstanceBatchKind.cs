@@ -7,6 +7,7 @@ using Straylight.Engine.Managers.Graphics.Materials;
 using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Managers.Graphics.Scene;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Scenes;
 
 namespace Straylight.Framework.Presentation.Graphics;
@@ -41,15 +42,17 @@ internal sealed class InstanceBatchKind : ComponentKind
                 continue;
             }
 
+            FieldReader fields = FieldReader.ForRow(row, this, context, i);
+
             Mesh? mesh;
-            if (!_scenes.TryReadMesh(row, context, i, out mesh))
+            if (!_scenes.TryReadMesh(fields, context, i, out mesh))
             {
                 continue;
             }
 
             Material[] materials = _scenes.ReadMaterials(row, context, i);
-            float minScale = GraphicsScenes.ReadNumber(row, "minScale"u8, 1);
-            float maxScale = GraphicsScenes.ReadNumber(row, "maxScale"u8, 1);
+            float minScale = fields.Number("minScale"u8, 1);
+            float maxScale = fields.Number("maxScale"u8, 1);
             ReadCopies(row, context, i);
             Span<Instance> copies = CollectionsMarshal.AsSpan(_read);
             _graphics.Batches.AddTo(entities[i], mesh!, materials, copies, minScale, maxScale);
@@ -121,7 +124,7 @@ internal sealed class InstanceBatchKind : ComponentKind
 
             int count = copy.GetArrayLength();
             numbers.Clear();
-            if (!GraphicsScenes.ReadNumbers(copy, numbers.Slice(0, count)))
+            if (!FieldReader.TryReadNumbers(copy, numbers.Slice(0, count)))
             {
                 context.Problem(index, "a copy of its batch holds something other than numbers.");
                 continue;

@@ -5,6 +5,7 @@ using System.Text.Json;
 using Straylight.Engine.Managers.Graphics.Materials;
 using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Services.Resources;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Scenes;
 
 namespace Straylight.Framework.Presentation.Graphics;
@@ -26,10 +27,10 @@ internal sealed class GraphicsScenes
     }
 
     /// <summary>The mesh the row names under <c>mesh</c>; false, with the problem told, when it names none or none is found.</summary>
-    public bool TryReadMesh(JsonElement row, SceneContext context, int index, out Mesh? mesh)
+    public bool TryReadMesh(FieldReader fields, SceneContext context, int index, out Mesh? mesh)
     {
         mesh = null;
-        string source = ReadText(row, "mesh"u8, "");
+        string source = fields.Text("mesh"u8, "");
         if (source.Length == 0)
         {
             context.Problem(index, "it names no mesh.");
@@ -117,9 +118,9 @@ internal sealed class GraphicsScenes
     }
 
     /// <summary>The layer under <c>layer</c>, the world's when left out; false, with the problem told, for one out of range.</summary>
-    public static bool TryReadLayer(JsonElement row, SceneContext context, int index, out int layer)
+    public static bool TryReadLayer(FieldReader fields, SceneContext context, int index, out int layer)
     {
-        layer = (int)ReadNumber(row, "layer"u8, RenderLayers.World);
+        layer = fields.Int("layer"u8, RenderLayers.World);
         if ((uint)layer >= RenderLayers.Count)
         {
             context.Problem(index, "its layer is not a number from 0 to " + (RenderLayers.Count - 1) + ".");
@@ -137,51 +138,6 @@ internal sealed class GraphicsScenes
         }
     }
 
-    public static float ReadNumber(JsonElement row, ReadOnlySpan<byte> name, float fallback)
-    {
-        JsonElement value;
-        if (row.TryGetProperty(name, out value) && value.ValueKind == JsonValueKind.Number)
-        {
-            return value.GetSingle();
-        }
-
-        return fallback;
-    }
-
-    public static bool ReadSwitch(JsonElement row, ReadOnlySpan<byte> name, bool fallback)
-    {
-        JsonElement value;
-        if (row.TryGetProperty(name, out value) && (value.ValueKind == JsonValueKind.True || value.ValueKind == JsonValueKind.False))
-        {
-            return value.GetBoolean();
-        }
-
-        return fallback;
-    }
-
-    public static string ReadText(JsonElement row, ReadOnlySpan<byte> name, string fallback)
-    {
-        JsonElement value;
-        if (row.TryGetProperty(name, out value) && value.ValueKind == JsonValueKind.String)
-        {
-            return value.GetString()!;
-        }
-
-        return fallback;
-    }
-
-    public static Vector3 ReadVector(JsonElement row, ReadOnlySpan<byte> name, Vector3 fallback)
-    {
-        JsonElement value;
-        Span<float> numbers = stackalloc float[3];
-        if (row.TryGetProperty(name, out value) && ReadNumbers(value, numbers))
-        {
-            return new Vector3(numbers[0], numbers[1], numbers[2]);
-        }
-
-        return fallback;
-    }
-
     public static void WriteVector(Utf8JsonWriter writer, string name, Vector3 value)
     {
         writer.WriteStartArray(name);
@@ -189,29 +145,6 @@ internal sealed class GraphicsScenes
         writer.WriteNumberValue(value.Y);
         writer.WriteNumberValue(value.Z);
         writer.WriteEndArray();
-    }
-
-    /// <summary>Numbers of an array of exactly as many as asked for; false for anything else.</summary>
-    public static bool ReadNumbers(JsonElement array, Span<float> numbers)
-    {
-        if (array.ValueKind != JsonValueKind.Array || array.GetArrayLength() != numbers.Length)
-        {
-            return false;
-        }
-
-        int i = 0;
-        foreach (JsonElement number in array.EnumerateArray())
-        {
-            if (number.ValueKind != JsonValueKind.Number)
-            {
-                return false;
-            }
-
-            numbers[i] = number.GetSingle();
-            i++;
-        }
-
-        return true;
     }
 
     public static bool IsObject(JsonElement row, SceneContext context, int index, string kind)

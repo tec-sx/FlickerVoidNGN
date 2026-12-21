@@ -1,6 +1,7 @@
 using System;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Scenes;
 
@@ -42,13 +43,15 @@ public sealed class InteractorKind : ComponentKind
                 continue;
             }
 
-            InteractorDefinition? definition = KindReading.ReadDefinition<InteractorDefinition>(item, _definitions, context, i, Key);
+            FieldReader fields = FieldReader.ForRow(item, this, context, i);
+
+            InteractorDefinition? definition = fields.Definition<InteractorDefinition>("definition"u8, _definitions, context.Tags);
             if (definition is null)
             {
                 continue;
             }
 
-            string? focus = KindReading.ReadText(item, "focus"u8);
+            string? focus = fields.Text("focus"u8);
             FocusModeType mode = FocusModeType.Nearest;
             if (focus == "pointer")
             {
@@ -63,7 +66,7 @@ public sealed class InteractorKind : ComponentKind
                 context.Problem(i, "its interactor's focus \"" + focus + "\" is none of pointer, nearest and script.");
             }
 
-            Add(entities[i], definition, mode, KindReading.ReadSwitch(item, "player"u8, false));
+            Add(entities[i], definition, mode, fields.Switch("player"u8, false));
         }
     }
 

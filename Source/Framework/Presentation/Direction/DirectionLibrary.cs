@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
+using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Managers.Graphics.Rendering;
@@ -12,6 +13,7 @@ using Straylight.Framework.Curves;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Presentation.Direction.Moods;
 using Straylight.Framework.Presentation.Direction.Sequences;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Presentation.Direction;
@@ -25,6 +27,8 @@ namespace Straylight.Framework.Presentation.Direction;
 public sealed class DirectionLibrary : IDisposable
 {
     public const string FlareExtension = ".slflare";
+
+    private const int MaxNameBytes = 64;
 
     private readonly ResourceManager _resources;
     private readonly TagRegistry _tags;
@@ -155,6 +159,14 @@ public sealed class DirectionLibrary : IDisposable
         }
     }
 
+    private void WarnProblems()
+    {
+        for (int i = 0; i < _problems.Count; i++)
+        {
+            Warn(_problems[i]);
+        }
+    }
+
     private MoodFile? ReadMood(string path, bool lens)
     {
         JsonDocument? document = Open(path);
@@ -166,6 +178,15 @@ public sealed class DirectionLibrary : IDisposable
         using (document)
         {
             MoodFile mood = new MoodFile(path);
+            _problems.Clear();
+            FieldReader fields = FieldReader.ForFile(document.RootElement, path, _problems);
+            if (!fields.IsObject)
+            {
+                Warn(path + " is not an object of mood values, so it sets none.");
+                return mood;
+            }
+
+            Span<byte> field = stackalloc byte[MaxNameBytes];
             foreach (JsonProperty property in document.RootElement.EnumerateObject())
             {
                 if (property.Name.Length > 0 && property.Name[0] == '$')
@@ -186,7 +207,19 @@ public sealed class DirectionLibrary : IDisposable
                     continue;
                 }
 
-                if (ReadValue(mood.Values, value, property.Value))
+                if (MoodValues.GetKind(value) == MoodValueKindType.Number && property.Value.ValueKind == JsonValueKind.Number)
+                {
+                    int length = Encoding.UTF8.GetBytes(property.Name, field);
+                    float lowest = MoodValues.GetLowest(value);
+                    float highest = MoodValues.GetHighest(value);
+                    float number = fields.Number(field.Slice(0, length), float.NaN, lowest, highest);
+                    if (!float.IsNaN(number))
+                    {
+                        mood.Values.SetNumber(value, number);
+                        mood.Name(value);
+                    }
+                }
+                else if (ReadValue(mood.Values, value, property.Value))
                 {
                     mood.Name(value);
                 }
@@ -196,6 +229,7 @@ public sealed class DirectionLibrary : IDisposable
                 }
             }
 
+            WarnProblems();
             return mood;
         }
     }
@@ -206,20 +240,16 @@ public sealed class DirectionLibrary : IDisposable
         switch (kind)
         {
             case MoodValueKindType.Number:
-                if (data.ValueKind != JsonValueKind.Number)
+                return false;
+            case MoodValueKindType.Color:
+            case MoodValueKindType.Direction:
+                Span<float> numbers = stackalloc float[3];
+                if (!FieldReader.TryReadNumbers(data, numbers))
                 {
                     return false;
                 }
 
-                into.SetNumber(value, data.GetSingle());
-                return true;
-            case MoodValueKindType.Color:
-            case MoodValueKindType.Direction:
-                Vector3 vector;
-                if (!DirectionReading.TryReadVector(data, out vector))
-                {
-                    return false;
-                }
+                Vector3 vector = new Vector3(numbers[0], numbers[1], numbers[2]);
 
                 if (kind == MoodValueKindType.Direction)
                 {
@@ -330,10 +360,11 @@ public sealed class DirectionLibrary : IDisposable
 
         using (document)
         {
-            JsonElement root = document.RootElement;
+            _problems.Clear();
+            FieldReader fields = FieldReader.ForFile(document.RootElement, path, _problems);
             LensFlare flare = new LensFlare();
             JsonElement ghosts;
-            if (DirectionReading.IsArray(root, "ghosts"u8, out ghosts))
+            if (fields.TryGet("ghosts"u8, out ghosts) && ghosts.ValueKind == JsonValueKind.Array)
             {
                 int count = 0;
                 foreach (JsonElement ghost in ghosts.EnumerateArray())
@@ -344,8 +375,9 @@ public sealed class DirectionLibrary : IDisposable
                         break;
                     }
 
-                    float scale = DirectionReading.ReadNumber(ghost, "scale"u8, 1);
-                    Vector3 color = DirectionReading.ReadVector(ghost, "color"u8, Vector3.One);
+                    FieldReader ghostFields = fields.Over(ghost, path + "'s ghost " + count);
+                    float scale = ghostFields.Number("scale"u8, 1);
+                    Vector3 color = ghostFields.Vector("color"u8, Vector3.One);
                     flare.SetGhost(count, scale, color);
                     count++;
                 }
@@ -353,19 +385,20 @@ public sealed class DirectionLibrary : IDisposable
                 flare.GhostCount = count;
             }
 
-            flare.ChromaShift = DirectionReading.ReadNumber(root, "chromaShift"u8, flare.ChromaShift);
-            flare.EdgeFade = DirectionReading.ReadNumber(root, "edgeFade"u8, flare.EdgeFade);
-            flare.HaloRadius = DirectionReading.ReadNumber(root, "haloRadius"u8, flare.HaloRadius);
-            flare.HaloWidth = DirectionReading.ReadNumber(root, "haloWidth"u8, flare.HaloWidth);
-            flare.HaloIntensity = DirectionReading.ReadNumber(root, "haloIntensity"u8, flare.HaloIntensity);
-            flare.HaloChroma = DirectionReading.ReadNumber(root, "haloChroma"u8, flare.HaloChroma);
-            flare.CenterColor = DirectionReading.ReadVector(root, "centerColor"u8, flare.CenterColor);
-            flare.EdgeColor = DirectionReading.ReadVector(root, "edgeColor"u8, flare.EdgeColor);
-            flare.GlareIntensity = DirectionReading.ReadNumber(root, "glareIntensity"u8, flare.GlareIntensity);
-            flare.GlareThreshold = DirectionReading.ReadNumber(root, "glareThreshold"u8, flare.GlareThreshold);
-            flare.GlareLength = DirectionReading.ReadNumber(root, "glareLength"u8, flare.GlareLength);
-            flare.GlareWidth = DirectionReading.ReadNumber(root, "glareWidth"u8, flare.GlareWidth);
-            flare.GlareAngle = DirectionReading.ReadNumber(root, "glareAngle"u8, flare.GlareAngle);
+            flare.ChromaShift = fields.Number("chromaShift"u8, flare.ChromaShift);
+            flare.EdgeFade = fields.Number("edgeFade"u8, flare.EdgeFade);
+            flare.HaloRadius = fields.Number("haloRadius"u8, flare.HaloRadius);
+            flare.HaloWidth = fields.Number("haloWidth"u8, flare.HaloWidth);
+            flare.HaloIntensity = fields.Number("haloIntensity"u8, flare.HaloIntensity);
+            flare.HaloChroma = fields.Number("haloChroma"u8, flare.HaloChroma);
+            flare.CenterColor = fields.Vector("centerColor"u8, flare.CenterColor);
+            flare.EdgeColor = fields.Vector("edgeColor"u8, flare.EdgeColor);
+            flare.GlareIntensity = fields.Number("glareIntensity"u8, flare.GlareIntensity);
+            flare.GlareThreshold = fields.Number("glareThreshold"u8, flare.GlareThreshold);
+            flare.GlareLength = fields.Number("glareLength"u8, flare.GlareLength);
+            flare.GlareWidth = fields.Number("glareWidth"u8, flare.GlareWidth);
+            flare.GlareAngle = fields.Number("glareAngle"u8, flare.GlareAngle);
+            WarnProblems();
             return flare;
         }
     }
@@ -380,11 +413,11 @@ public sealed class DirectionLibrary : IDisposable
 
         using (document)
         {
-            JsonElement root = document.RootElement;
             _problems.Clear();
+            FieldReader fields = FieldReader.ForFile(document.RootElement, path, _problems);
             List<SequenceTrack> tracks = new List<SequenceTrack>();
             JsonElement list;
-            if (DirectionReading.IsArray(root, "tracks"u8, out list))
+            if (fields.TryGet("tracks"u8, out list) && list.ValueKind == JsonValueKind.Array)
             {
                 int index = 0;
                 foreach (JsonElement item in list.EnumerateArray())
@@ -399,7 +432,7 @@ public sealed class DirectionLibrary : IDisposable
                 }
             }
 
-            float duration = DirectionReading.ReadNumber(root, "duration"u8, -1);
+            float duration = fields.Number("duration"u8, -1);
             if (duration < 0)
             {
                 duration = 0;
@@ -409,11 +442,8 @@ public sealed class DirectionLibrary : IDisposable
                 }
             }
 
-            bool skippable = DirectionReading.ReadSwitch(root, "skippable"u8, false);
-            for (int i = 0; i < _problems.Count; i++)
-            {
-                Warn(_problems[i]);
-            }
+            bool skippable = fields.Switch("skippable"u8, false);
+            WarnProblems();
 
             return new Sequence(path, duration, skippable, tracks.ToArray());
         }
@@ -422,38 +452,40 @@ public sealed class DirectionLibrary : IDisposable
     private SequenceTrack? ReadTrack(string path, JsonElement item, int index)
     {
         string where = path + ": track " + index;
-        Tag target = DirectionReading.ReadTag(item, "target"u8, _tags);
+        FieldReader fields = FieldReader.ForFile(item, where, _problems);
+        Tag target = fields.Tag("target"u8, _tags);
         if (target.IsNone)
         {
             _problems.Add(where + " names no target, so it is left out.");
             return null;
         }
 
-        EntityId subject = DirectionReading.ReadId(item, "subject"u8);
+        EntityId subject = fields.Id("subject"u8);
         Curve[] one = new Curve[1];
         Curve time = Curve.Empty;
         JsonElement curve;
-        if (DirectionReading.IsObject(item, "time"u8, out curve))
+        if (fields.TryGet("time"u8, out curve) && curve.ValueKind == JsonValueKind.Object)
         {
-            DirectionReading.ReadCurves(curve, 0, one, where + "'s time", _problems);
+            DirectionReading.ReadCurves(curve, 0, one, float.NegativeInfinity, float.PositiveInfinity, where + "'s time", _problems);
             time = one[0];
         }
 
         Curve value = Curve.Empty;
-        if (DirectionReading.IsObject(item, "value"u8, out curve))
+        if (fields.TryGet("value"u8, out curve) && curve.ValueKind == JsonValueKind.Object)
         {
-            DirectionReading.ReadCurves(curve, 0, one, where + "'s value", _problems);
+            DirectionReading.ReadCurves(curve, 0, one, float.NegativeInfinity, float.PositiveInfinity, where + "'s value", _problems);
             value = one[0];
         }
 
         List<SequenceMark> marks = new List<SequenceMark>();
         JsonElement list;
-        if (DirectionReading.IsArray(item, "marks"u8, out list))
+        if (fields.TryGet("marks"u8, out list) && list.ValueKind == JsonValueKind.Array)
         {
             foreach (JsonElement mark in list.EnumerateArray())
             {
-                float at = DirectionReading.ReadNumber(mark, "time"u8, float.NaN);
-                Tag tag = DirectionReading.ReadTag(mark, "mark"u8, _tags);
+                FieldReader markFields = fields.Over(mark, where + "'s mark");
+                float at = markFields.Number("time"u8, float.NaN);
+                Tag tag = markFields.Tag("mark"u8, _tags);
                 if (float.IsNaN(at) || tag.IsNone)
                 {
                     _problems.Add(where + ": a mark has no time or no tag, so it is left out.");

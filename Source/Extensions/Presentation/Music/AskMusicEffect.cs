@@ -1,6 +1,6 @@
 using System.IO;
 using System.Text.Json;
-using Straylight.Framework.Presentation.Audio;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Extensions.Presentation.Music;
@@ -46,8 +46,9 @@ public sealed class AskMusicEffect : Effect
     internal static AskMusicEffect Read(MusicPlayer? player, TagRegistry tags, JsonElement data, bool releases)
     {
         AskMusicEffect effect = new AskMusicEffect(player);
+        FieldReader fields = FieldReader.Silent(data);
         effect.Releases = releases;
-        effect.Tag = AudioReading.ReadTag(data, "tag"u8, tags);
+        effect.Tag = fields.Tag("tag"u8, tags);
         if (effect.Tag.IsNone)
         {
             throw new InvalidDataException("An askMusic or releaseMusic effect names its tag.");

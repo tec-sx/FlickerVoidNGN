@@ -4,6 +4,7 @@ using System.Text.Json;
 using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation.Animators;
+using Straylight.Framework.Reading;
 
 namespace Straylight.Framework.Gameplay.Animation.Tasks;
 
@@ -59,14 +60,15 @@ public sealed class SetParameterTask : BehaviourTask
     internal static SetParameterTask Read(AnimationManager animation, JsonElement data)
     {
         SetParameterTask task = new SetParameterTask(animation);
-        task.Parameter = AnimationScenes.ReadText(data, "parameter"u8, "");
+        FieldReader fields = FieldReader.Silent(data);
+        task.Parameter = fields.Text("parameter"u8, "");
         if (task.Parameter.Length == 0)
         {
             throw new InvalidDataException("A setParameter task names its parameter.");
         }
 
-        task.Value = AnimationScenes.ReadNumber(data, "value"u8, 0);
-        task.Clear = AnimationScenes.ReadSwitch(data, "clear"u8, false);
+        task.Value = fields.Number("value"u8, 0);
+        task.Clear = fields.Switch("clear"u8, false);
         return task;
     }
 }

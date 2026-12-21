@@ -2,6 +2,7 @@ using System;
 using System.Numerics;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
 
@@ -45,13 +46,15 @@ internal sealed class MoverKind : ComponentKind
                 continue;
             }
 
-            float speed = NavigationScenes.ReadNumber(row, "speed"u8, 1.4f);
+            FieldReader fields = FieldReader.ForRow(row, this, context, i);
+
+            float speed = fields.Number("speed"u8, 1.4f);
             MoverDescription description = MoverDescription.Of(speed);
-            description.RunSpeed = NavigationScenes.ReadNumber(row, "runSpeed"u8, description.RunSpeed);
+            description.RunSpeed = fields.Number("runSpeed"u8, description.RunSpeed);
             float turnDegrees = NavigationScenes.ToDegrees(description.TurnSpeed);
-            description.TurnSpeed = NavigationScenes.ToRadians(NavigationScenes.ReadNumber(row, "turnSpeed"u8, turnDegrees));
-            description.GroundOffset = NavigationScenes.ReadNumber(row, "groundOffset"u8, 0);
-            description.UsesRootMotion = NavigationScenes.ReadSwitch(row, "rootMotion"u8, false);
+            description.TurnSpeed = NavigationScenes.ToRadians(fields.Number("turnSpeed"u8, turnDegrees));
+            description.GroundOffset = fields.Number("groundOffset"u8, 0);
+            description.UsesRootMotion = fields.Switch("rootMotion"u8, false);
             try
             {
                 _movers.Add(entities[i], description);

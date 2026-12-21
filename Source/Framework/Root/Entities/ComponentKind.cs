@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 using System.Text.Json;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
@@ -32,6 +33,7 @@ public abstract class ComponentKind
 
     private readonly Dictionary<string, string[]> _choices = new Dictionary<string, string[]>(StringComparer.Ordinal);
     private readonly Dictionary<string, string[]> _files = new Dictionary<string, string[]>(StringComparer.Ordinal);
+    private const int MaxKeyLength = 64;
     private readonly Dictionary<string, double[]> _ranges = new Dictionary<string, double[]>(StringComparer.Ordinal);
     private readonly HashSet<string> _entities = new HashSet<string>(StringComparer.Ordinal);
     private string _start = string.Empty;
@@ -110,6 +112,30 @@ public abstract class ComponentKind
         minimum = double.NegativeInfinity;
         maximum = double.PositiveInfinity;
         return false;
+    }
+
+    /// <summary>The range of the number field with the key, written in UTF-8 as the rows' fields are read; nothing is allocated.</summary>
+    public bool TryGetRange(ReadOnlySpan<byte> key, out double minimum, out double maximum)
+    {
+        minimum = double.NegativeInfinity;
+        maximum = double.PositiveInfinity;
+        if (_ranges.Count == 0 || key.Length > MaxKeyLength)
+        {
+            return false;
+        }
+
+        Span<char> name = stackalloc char[MaxKeyLength];
+        int length = Encoding.UTF8.GetChars(key, name);
+        Dictionary<string, double[]>.AlternateLookup<ReadOnlySpan<char>> lookup = _ranges.GetAlternateLookup<ReadOnlySpan<char>>();
+        double[]? range;
+        if (!lookup.TryGetValue(name.Slice(0, length), out range))
+        {
+            return false;
+        }
+
+        minimum = range[0];
+        maximum = range[1];
+        return true;
     }
 
     /// <summary>Names a text field of the kind's rows that names an entity by its id, by the field's key; tools pick the entity.</summary>

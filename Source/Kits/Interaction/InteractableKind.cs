@@ -1,6 +1,7 @@
 using System;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
@@ -47,7 +48,9 @@ public sealed class InteractableKind : ComponentKind
                 continue;
             }
 
-            InteractableDefinition? definition = KindReading.ReadDefinition<InteractableDefinition>(item, _definitions, context, i, Key);
+            FieldReader fields = FieldReader.ForRow(item, this, context, i);
+
+            InteractableDefinition? definition = fields.Definition<InteractableDefinition>("definition"u8, _definitions, context.Tags);
             if (definition is null)
             {
                 continue;
@@ -58,7 +61,7 @@ public sealed class InteractableKind : ComponentKind
                 context.Problem(i, "its interactable has more than four offers; the rest are left out.");
             }
 
-            Add(entities[i], definition, KindReading.ReadSwitch(item, "enabled"u8, true));
+            Add(entities[i], definition, fields.Switch("enabled"u8, true));
         }
     }
 

@@ -2,6 +2,7 @@ using System.Text.Json;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Events;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Kits.Map;
@@ -106,7 +107,8 @@ public sealed class MapKit : GameModule
 
         private static EntityId ReadMarker(JsonElement data)
         {
-            string? text = KindReading.ReadText(data, "marker"u8);
+            FieldReader fields = FieldReader.Silent(data);
+            string? text = fields.Text("marker"u8);
             EntityId id = default;
             if (text is not null && !EntityId.TryParse(text, out id))
             {

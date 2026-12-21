@@ -2,6 +2,7 @@ using System;
 using System.Numerics;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
 
@@ -62,6 +63,8 @@ internal sealed class JointKind : ComponentKind
                 continue;
             }
 
+            FieldReader fields = FieldReader.ForRow(row, this, context, i);
+
             Entity entity = entities[i];
             if (!_physics.HasBody(entity) || _physics.GetKind(entity) != BodyKindType.Dynamic)
             {
@@ -106,15 +109,15 @@ internal sealed class JointKind : ComponentKind
                 unit = Degrees;
             }
 
-            Vector3 axis = PhysicsScenes.ReadVector(row, "axis"u8, Vector3.UnitY);
-            float min = PhysicsScenes.ReadNumber(row, "min"u8, 0) * unit;
-            float max = PhysicsScenes.ReadNumber(row, "max"u8, 0) * unit;
-            float limit = PhysicsScenes.ReadNumber(row, "maxForce"u8, 0);
+            Vector3 axis = fields.Vector("axis"u8, Vector3.UnitY);
+            float min = fields.Number("min"u8, 0) * unit;
+            float max = fields.Number("max"u8, 0) * unit;
+            float limit = fields.Number("maxForce"u8, 0);
             JointHandle joint;
             if (hinge)
             {
                 HingeDescription description = new HingeDescription();
-                description.Point = PhysicsScenes.ReadVector(row, "point"u8, Vector3.Zero);
+                description.Point = fields.Vector("point"u8, Vector3.Zero);
                 description.Axis = axis;
                 description.Min = min;
                 description.Max = max;
@@ -132,8 +135,8 @@ internal sealed class JointKind : ComponentKind
             }
 
             _joints.Add(entity) = joint;
-            float target = PhysicsScenes.ReadNumber(row, "target"u8, 0) * unit;
-            float speed = PhysicsScenes.ReadNumber(row, "speed"u8, 0) * unit;
+            float target = fields.Number("target"u8, 0) * unit;
+            float speed = fields.Number("speed"u8, 0) * unit;
             if (target != 0)
             {
                 _physics.Joints.SetTarget(joint, target, speed);

@@ -91,7 +91,7 @@ public sealed class EnvironmentFile
 
                 int width = MoodValues.GetWidth(value);
                 Curve[] read = new Curve[width];
-                MoodCurves.Read(property.Value, Hours, read, where, problems);
+                MoodCurves.Read(property.Value, value, Hours, read, where, problems);
                 int offset = MoodValues.GetOffset(value);
                 values.Add(value);
                 for (int i = 0; i < width; i++)

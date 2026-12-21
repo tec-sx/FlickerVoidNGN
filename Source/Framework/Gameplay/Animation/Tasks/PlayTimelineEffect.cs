@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Gameplay.Animation.Tasks;
@@ -47,13 +48,14 @@ public sealed class PlayTimelineEffect : Effect
     internal static PlayTimelineEffect Read(AnimationManager animation, JsonElement data)
     {
         PlayTimelineEffect effect = new PlayTimelineEffect(animation);
-        effect.Timeline = AnimationScenes.ReadText(data, "timeline"u8, "");
+        FieldReader fields = FieldReader.Silent(data);
+        effect.Timeline = fields.Text("timeline"u8, "");
         if (effect.Timeline.Length == 0)
         {
             throw new InvalidDataException("A playTimeline effect names its timeline.");
         }
 
-        string on = AnimationScenes.ReadText(data, "on"u8, "instigator");
+        string on = fields.Text("on"u8, "instigator");
         if (string.Equals(on, "target", StringComparison.OrdinalIgnoreCase))
         {
             effect.By = RuleSubjectType.Target;

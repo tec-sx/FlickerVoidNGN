@@ -1,6 +1,7 @@
 using System;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
@@ -69,11 +70,13 @@ internal sealed class CameraCueKind : ComponentKind
                 continue;
             }
 
+            FieldReader fields = FieldReader.ForRow(item, this, context, i);
+
             Row row = new Row();
-            row.Camera = CameraReading.ReadId(item, "camera"u8);
-            row.ExitCamera = CameraReading.ReadId(item, "exitCamera"u8);
+            row.Camera = fields.Id("camera"u8);
+            row.ExitCamera = fields.Id("exitCamera"u8);
             string? problem;
-            row.Switch = CameraReading.ReadSwitchType(item, out problem);
+            row.Switch = CameraReading.ReadSwitchType(fields, out problem);
             Tell(context, i, problem);
             if (row.Camera.IsNone && row.Switch != CameraSwitchType.Pop)
             {
@@ -88,7 +91,7 @@ internal sealed class CameraCueKind : ComponentKind
             item.TryGetProperty("exitTransition"u8, out exitTransition);
             row.ExitTransition = CameraTransition.Read(exitTransition, out problem);
             Tell(context, i, problem);
-            string on = CameraReading.ReadText(item, "on"u8, "enter");
+            string on = fields.Text("on"u8, "enter");
             switch (on)
             {
                 case "enter":
@@ -105,7 +108,7 @@ internal sealed class CameraCueKind : ComponentKind
                     break;
             }
 
-            row.Once = CameraReading.ReadSwitch(item, "once"u8, false);
+            row.Once = fields.Switch("once"u8, false);
             row.When = ConditionSet.Empty;
             JsonElement when;
             if (item.TryGetProperty("when"u8, out when))

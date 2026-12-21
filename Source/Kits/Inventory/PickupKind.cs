@@ -1,6 +1,7 @@
 using System;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
@@ -40,20 +41,17 @@ public sealed class PickupKind : ComponentKind
     {
         for (int i = 0; i < entities.Length; i++)
         {
-            JsonElement item = data[i];
-            string? name = KindReading.ReadText(item, "item"u8);
-            Tag id;
-            ItemDefinition? definition = null;
-            if (name is null || !_tags.TryGet(name, out id) || !_definitions.TryGet<ItemDefinition>(id, out definition))
+            FieldReader fields = FieldReader.ForRow(data[i], this, context, i);
+            ItemDefinition? definition = fields.Definition<ItemDefinition>("item"u8, _definitions, _tags);
+            if (definition is null)
             {
-                context.Problem(i, "its pickup names the item '" + name + "', which is not among the data read.");
                 continue;
             }
 
             Table.Remove(entities[i]);
             ref Pickup row = ref Table.Add(entities[i]);
-            row.Item = definition!;
-            row.Count = (int)KindReading.ReadNumber(item, "count"u8, 1);
+            row.Item = definition;
+            row.Count = fields.Int("count"u8, 1);
         }
     }
 

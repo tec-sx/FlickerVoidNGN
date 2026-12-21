@@ -6,6 +6,7 @@ using System.Text.Json;
 using Straylight.Framework.Gameplay.Animation.Graphs;
 using Straylight.Framework.Gameplay.Animation.Logic;
 using Straylight.Framework.Gameplay.Animation.Timelines;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Gameplay.Animation;
@@ -449,7 +450,7 @@ public sealed class AnimationReader
         Span<float> numbers = stackalloc float[2];
         foreach (JsonElement item in value.EnumerateArray())
         {
-            if (AnimationJson.ReadNumbers(item, numbers))
+            if (FieldReader.TryReadNumbers(item, numbers))
             {
                 points.Add(new Vector2(numbers[0], numbers[1]));
             }
@@ -842,7 +843,7 @@ public sealed class AnimationReader
             return false;
         }
 
-        if (!AnimationJson.ReadNumbers(value, numbers))
+        if (!FieldReader.TryReadNumbers(value, numbers))
         {
             Problem(name + " is not " + numbers.Length + " numbers.");
             return false;

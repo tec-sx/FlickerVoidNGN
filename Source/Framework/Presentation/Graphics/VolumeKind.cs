@@ -5,6 +5,7 @@ using System.Text.Json;
 using Straylight.Engine.Managers.Graphics.Scene;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Scenes;
 
 namespace Straylight.Framework.Presentation.Graphics;
@@ -70,8 +71,10 @@ internal sealed class VolumeKind : ComponentKind
                 continue;
             }
 
+            FieldReader fields = FieldReader.ForRow(row, this, context, i);
+
             int layer;
-            if (!GraphicsScenes.TryReadLayer(row, context, i, out layer))
+            if (!GraphicsScenes.TryReadLayer(fields, context, i, out layer))
             {
                 continue;
             }
@@ -86,7 +89,7 @@ internal sealed class VolumeKind : ComponentKind
 
             if (_volume == Fog)
             {
-                FogVolume fog = ReadFog(row);
+                FogVolume fog = ReadFog(fields);
                 fog.Size = shape.Size;
                 if (shape.Type == VolumeShapeType.Ball)
                 {
@@ -98,13 +101,13 @@ internal sealed class VolumeKind : ComponentKind
             else if (_volume == Indoor)
             {
                 IndoorDescription indoor = new IndoorDescription(shape.Size, 0.2f, 0.8f);
-                indoor.Ambient = GraphicsScenes.ReadNumber(row, "ambient"u8, indoor.Ambient);
-                indoor.OutsideMuted = GraphicsScenes.ReadNumber(row, "outsideMuted"u8, indoor.OutsideMuted);
+                indoor.Ambient = fields.Number("ambient"u8, indoor.Ambient);
+                indoor.OutsideMuted = fields.Number("outsideMuted"u8, indoor.OutsideMuted);
                 volumes.AddIndoor(entity, in indoor);
             }
             else
             {
-                ProbeDescription probes = ReadProbes(row, shape.Size, context, i);
+                ProbeDescription probes = ReadProbes(fields, shape.Size, context, i);
                 volumes.AddProbes(entity, in probes);
             }
 
@@ -171,39 +174,32 @@ internal sealed class VolumeKind : ComponentKind
     {
     }
 
-    private static FogVolume ReadFog(JsonElement row)
+    private static FogVolume ReadFog(FieldReader fields)
     {
         FogVolume fog = FogVolume.Default();
-        fog.Density = GraphicsScenes.ReadNumber(row, "density"u8, fog.Density);
-        fog.Color = GraphicsScenes.ReadVector(row, "color"u8, fog.Color);
-        fog.EdgeSoftness = GraphicsScenes.ReadNumber(row, "edgeSoftness"u8, fog.EdgeSoftness);
-        fog.HeightFalloff = GraphicsScenes.ReadNumber(row, "heightFalloff"u8, fog.HeightFalloff);
-        fog.Noise = GraphicsScenes.ReadNumber(row, "noise"u8, fog.Noise);
-        fog.NoiseScale = GraphicsScenes.ReadNumber(row, "noiseScale"u8, fog.NoiseScale);
-        fog.WindSpeed = GraphicsScenes.ReadNumber(row, "windSpeed"u8, fog.WindSpeed);
-        fog.Density = Math.Clamp(fog.Density, 0, MaximumDensity);
-        fog.EdgeSoftness = Math.Clamp(fog.EdgeSoftness, 0, 1);
-        fog.HeightFalloff = MathF.Max(fog.HeightFalloff, 0);
-        fog.Noise = MathF.Max(fog.Noise, 0);
-        fog.NoiseScale = MathF.Max(fog.NoiseScale, MinimumNoiseScale);
-        fog.WindSpeed = MathF.Max(fog.WindSpeed, 0);
+        fog.Density = fields.Number("density"u8, fog.Density);
+        fog.Color = fields.Vector("color"u8, fog.Color);
+        fog.EdgeSoftness = fields.Number("edgeSoftness"u8, fog.EdgeSoftness);
+        fog.HeightFalloff = fields.Number("heightFalloff"u8, fog.HeightFalloff);
+        fog.Noise = fields.Number("noise"u8, fog.Noise);
+        fog.NoiseScale = fields.Number("noiseScale"u8, fog.NoiseScale);
+        fog.WindSpeed = fields.Number("windSpeed"u8, fog.WindSpeed);
         return fog;
     }
 
     // Baked probes that can't be read, or were baked with other counts, are told and left out.
-    private ProbeDescription ReadProbes(JsonElement row, Vector3 size, SceneContext context, int index)
+    private ProbeDescription ReadProbes(FieldReader fields, Vector3 size, SceneContext context, int index)
     {
         ProbeDescription probes = new ProbeDescription(size, 1, 1, 1);
         Span<float> counts = stackalloc float[3];
-        JsonElement value;
-        if (row.TryGetProperty("counts"u8, out value) && GraphicsScenes.ReadNumbers(value, counts))
+        if (fields.Numbers("counts"u8, counts))
         {
             probes.CountX = (int)counts[0];
             probes.CountY = (int)counts[1];
             probes.CountZ = (int)counts[2];
         }
 
-        string baked = GraphicsScenes.ReadText(row, "baked"u8, "");
+        string baked = fields.Text("baked"u8, "");
         if (baked.Length == 0)
         {
             return probes;

@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Text.Json;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Physics;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
 
@@ -48,19 +49,21 @@ internal sealed class BoomKind : ComponentKind
                 continue;
             }
 
+            FieldReader fields = FieldReader.ForRow(row, this, context, i);
+
             BoomDescription description = BoomDescription.Of();
-            description.Length = DirectionReading.ReadNumber(row, "length"u8, description.Length, 0, float.MaxValue);
-            description.CameraRotation = DirectionReading.ReadRotation(row, "cameraRotation"u8, description.CameraRotation);
-            description.Yaw = DirectionReading.ReadNumber(row, "yaw"u8, description.Yaw);
-            description.MinPitch = DirectionReading.ReadNumber(row, "minPitch"u8, description.MinPitch, -90, 90);
-            description.MaxPitch = DirectionReading.ReadNumber(row, "maxPitch"u8, description.MaxPitch, description.MinPitch, 90);
-            description.Pitch = DirectionReading.ReadNumber(row, "pitch"u8, description.Pitch, description.MinPitch, description.MaxPitch);
-            description.Radius = DirectionReading.ReadNumber(row, "radius"u8, description.Radius, 0, float.MaxValue);
-            description.Settle = DirectionReading.ReadNumber(row, "settle"u8, 0, 0, float.MaxValue);
-            description.TurnSettle = DirectionReading.ReadNumber(row, "turnSettle"u8, 0, 0, float.MaxValue);
-            description.ReturnSettle = DirectionReading.ReadNumber(row, "returnSettle"u8, description.ReturnSettle, 0, float.MaxValue);
+            description.Length = fields.Number("length"u8, description.Length, 0, float.MaxValue);
+            description.CameraRotation = fields.Rotation("cameraRotation"u8, description.CameraRotation);
+            description.Yaw = fields.Number("yaw"u8, description.Yaw);
+            description.MinPitch = fields.Number("minPitch"u8, description.MinPitch, -90, 90);
+            description.MaxPitch = fields.Number("maxPitch"u8, description.MaxPitch, description.MinPitch, 90);
+            description.Pitch = fields.Number("pitch"u8, description.Pitch, description.MinPitch, description.MaxPitch);
+            description.Radius = fields.Number("radius"u8, description.Radius, 0, float.MaxValue);
+            description.Settle = fields.Number("settle"u8, 0, 0, float.MaxValue);
+            description.TurnSettle = fields.Number("turnSettle"u8, 0, 0, float.MaxValue);
+            description.ReturnSettle = fields.Number("returnSettle"u8, description.ReturnSettle, 0, float.MaxValue);
             JsonElement layers;
-            if (DirectionReading.IsArray(row, "layers"u8, out layers))
+            if (fields.TryGet("layers"u8, out layers) && layers.ValueKind == JsonValueKind.Array)
             {
                 description.Layers = ReadLayers(layers, context, i);
             }

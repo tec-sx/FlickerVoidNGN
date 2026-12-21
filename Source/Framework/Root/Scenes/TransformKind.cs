@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Saves;
 
 namespace Straylight.Framework.Scenes;
@@ -205,7 +206,7 @@ public sealed class TransformKind : ComponentKind
         JsonElement part;
         if (data.TryGetProperty("position"u8, out part))
         {
-            if (ReadNumbers(part, numbers.Slice(0, 3)))
+            if (FieldReader.TryReadNumbers(part, numbers.Slice(0, 3)))
             {
                 place.Position = new Vector3(numbers[0], numbers[1], numbers[2]);
             }
@@ -217,7 +218,7 @@ public sealed class TransformKind : ComponentKind
 
         if (data.TryGetProperty("rotation"u8, out part))
         {
-            if (ReadNumbers(part, numbers))
+            if (FieldReader.TryReadNumbers(part, numbers))
             {
                 place.Rotation = new Quaternion(numbers[0], numbers[1], numbers[2], numbers[3]);
             }
@@ -234,7 +235,7 @@ public sealed class TransformKind : ComponentKind
                 float uniform = part.GetSingle();
                 place.Scale = new Vector3(uniform, uniform, uniform);
             }
-            else if (ReadNumbers(part, numbers.Slice(0, 3)))
+            else if (FieldReader.TryReadNumbers(part, numbers.Slice(0, 3)))
             {
                 place.Scale = new Vector3(numbers[0], numbers[1], numbers[2]);
             }
@@ -245,27 +246,5 @@ public sealed class TransformKind : ComponentKind
         }
 
         return place;
-    }
-
-    private static bool ReadNumbers(JsonElement array, Span<float> numbers)
-    {
-        if (array.ValueKind != JsonValueKind.Array || array.GetArrayLength() != numbers.Length)
-        {
-            return false;
-        }
-
-        int i = 0;
-        foreach (JsonElement number in array.EnumerateArray())
-        {
-            if (number.ValueKind != JsonValueKind.Number)
-            {
-                return false;
-            }
-
-            numbers[i] = number.GetSingle();
-            i++;
-        }
-
-        return true;
     }
 }

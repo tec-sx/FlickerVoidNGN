@@ -1,6 +1,7 @@
 using System;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
 
@@ -41,7 +42,9 @@ internal sealed class SoundEmitterKind : ComponentKind
                 continue;
             }
 
-            string sound = AudioReading.ReadText(row, "sound"u8, "");
+            FieldReader fields = FieldReader.ForRow(row, this, context, i);
+
+            string sound = fields.Text("sound"u8, "");
             if (sound.Length == 0)
             {
                 context.Problem(i, "its soundEmitter names no sound.");
@@ -49,8 +52,8 @@ internal sealed class SoundEmitterKind : ComponentKind
             }
 
             Entity entity = entities[i];
-            _emitters.Add(entity, sound, AudioReading.ReadSwitch(row, "playing"u8, true));
-            float volume = AudioReading.ReadNumber(row, "volume"u8, 1);
+            _emitters.Add(entity, sound, fields.Switch("playing"u8, true));
+            float volume = fields.Number("volume"u8, 1);
             if (volume != 1)
             {
                 _emitters.SetVolume(entity, volume);

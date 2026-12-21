@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
 using System.Text.Json;
+using Straylight.Framework.Reading;
 
 namespace Straylight.Framework.Gameplay.Animation;
 
@@ -149,7 +150,7 @@ internal static class AnimationJson
     public static Vector3 ToVector3(JsonElement value, Vector3 fallback)
     {
         Span<float> numbers = stackalloc float[3];
-        if (!ReadNumbers(value, numbers))
+        if (!FieldReader.TryReadNumbers(value, numbers))
         {
             return fallback;
         }
@@ -161,7 +162,7 @@ internal static class AnimationJson
     {
         JsonElement value;
         Span<float> numbers = stackalloc float[2];
-        if (!TryGetArray(data, name, out value) || !ReadNumbers(value, numbers))
+        if (!TryGetArray(data, name, out value) || !FieldReader.TryReadNumbers(value, numbers))
         {
             return fallback;
         }
@@ -173,7 +174,7 @@ internal static class AnimationJson
     {
         JsonElement value;
         Span<float> numbers = stackalloc float[4];
-        if (!TryGetArray(data, name, out value) || !ReadNumbers(value, numbers))
+        if (!TryGetArray(data, name, out value) || !FieldReader.TryReadNumbers(value, numbers))
         {
             return fallback;
         }
@@ -186,7 +187,7 @@ internal static class AnimationJson
     {
         JsonElement value;
         Span<float> numbers = stackalloc float[4];
-        if (!TryGetArray(data, name, out value) || !ReadNumbers(value, numbers))
+        if (!TryGetArray(data, name, out value) || !FieldReader.TryReadNumbers(value, numbers))
         {
             return fallback;
         }
@@ -195,28 +196,6 @@ internal static class AnimationJson
     }
 
     /// <summary>Fills the span from an array of exactly as many numbers.</summary>
-    public static bool ReadNumbers(JsonElement value, Span<float> numbers)
-    {
-        if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() != numbers.Length)
-        {
-            return false;
-        }
-
-        int index = 0;
-        foreach (JsonElement item in value.EnumerateArray())
-        {
-            if (item.ValueKind != JsonValueKind.Number)
-            {
-                return false;
-            }
-
-            numbers[index] = item.GetSingle();
-            index++;
-        }
-
-        return true;
-    }
-
     public static float[] ReadFloatArray(JsonElement data, string name)
     {
         JsonElement value;

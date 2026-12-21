@@ -136,6 +136,25 @@ public sealed class EnvironmentExtensionTests : IDisposable
     }
 
     [Fact]
+    public void AKeyOutsideWhatItsValueTakesIsToldAndHeldAtItsEdge()
+    {
+        string file = """
+            { "values": {
+                "shadowDarkness": { "keys": [ { "time": 0, "value": 3 } ] },
+                "sunIntensity": { "keys": [ { "time": 0, "value": -2 } ] }
+            } }
+            """;
+        _builder.WithFile("Environments/Yard.slenv", file).WithScene(Scene(0, 12)).Build();
+        _builder.Run();
+
+        string log = _builder.LogText();
+        log.Should().Contain("Environments/Yard.slenv: shadowDarkness's key: value 3 is outside what it takes (from 0 to 1), so 1 is used.");
+        log.Should().Contain("Environments/Yard.slenv: sunIntensity's key: value -2 is outside what it takes (at least 0), so 0 is used.");
+        _builder.Direction.Mood.Current.ShadowDarkness.Should().BeApproximately(1, 1e-4f);
+        _builder.Direction.Mood.Current.SunIntensity.Should().BeApproximately(0, 1e-4f);
+    }
+
+    [Fact]
     public void ASceneWithoutADayLeavesTheMoodAsItIs()
     {
         _builder.WithScene("""{ "entities": [ { "id": "0000000000000001", "name": "Yard" } ] }""").Build();

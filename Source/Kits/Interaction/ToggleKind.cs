@@ -1,6 +1,7 @@
 using System;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
@@ -82,9 +83,11 @@ public sealed class ToggleKind : ComponentKind
                 continue;
             }
 
+            FieldReader fields = FieldReader.ForRow(item, this, context, i);
+
             Table.Remove(entities[i]);
             ref Toggle row = ref Table.Add(entities[i]);
-            row.On = KindReading.ReadSwitch(item, "on"u8, false);
+            row.On = fields.Switch("on"u8, false);
             row.OnEffects = ReadEffects(item, "onEffects"u8, out row.OnText);
             row.OffEffects = ReadEffects(item, "offEffects"u8, out row.OffText);
         }

@@ -2,6 +2,7 @@ using System;
 using System.Text.Json;
 using Straylight.Framework.Curves;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
 
@@ -52,8 +53,10 @@ internal sealed class CameraRailKind : ComponentKind
                 continue;
             }
 
+            FieldReader fields = FieldReader.ForRow(row, this, context, i);
+
             bool missing;
-            Entity rail = DirectionReading.ReadEntity(row, "rail"u8, context, i, Key, out missing);
+            Entity rail = fields.Reference("rail"u8, out missing);
             if (missing)
             {
                 continue;
@@ -65,14 +68,14 @@ internal sealed class CameraRailKind : ComponentKind
                 continue;
             }
 
-            Entity target = DirectionReading.ReadEntity(row, "target"u8, context, i, Key, out missing);
+            Entity target = fields.Reference("target"u8, out missing);
             if (missing)
             {
                 continue;
             }
 
             CameraRailDescription description = CameraRailDescription.Of(rail, target);
-            string drive = DirectionReading.ReadText(row, "drive"u8, "");
+            string drive = fields.Text("drive"u8, "");
             if (string.Equals(drive, "target", StringComparison.OrdinalIgnoreCase))
             {
                 description.Drive = CameraRailDriveType.Target;
@@ -86,7 +89,7 @@ internal sealed class CameraRailKind : ComponentKind
                 context.Problem(i, "its cameraRail is driven by " + drive + ", not target or distance, so it keeps its default.");
             }
 
-            string look = DirectionReading.ReadText(row, "look"u8, "");
+            string look = fields.Text("look"u8, "");
             if (string.Equals(look, "target", StringComparison.OrdinalIgnoreCase))
             {
                 description.Look = CameraRailLookType.Target;
@@ -104,11 +107,11 @@ internal sealed class CameraRailKind : ComponentKind
                 context.Problem(i, "its cameraRail looks " + look + ", not target, along or none, so it keeps its default.");
             }
 
-            description.Distance = DirectionReading.ReadNumber(row, "distance"u8, 0);
-            description.Ahead = DirectionReading.ReadNumber(row, "ahead"u8, 0);
-            description.LookOffset = DirectionReading.ReadVector(row, "lookOffset"u8, description.LookOffset);
-            description.Settle = DirectionReading.ReadNumber(row, "settle"u8, 0, 0, float.MaxValue);
-            description.TurnSettle = DirectionReading.ReadNumber(row, "turnSettle"u8, 0, 0, float.MaxValue);
+            description.Distance = fields.Number("distance"u8, 0);
+            description.Ahead = fields.Number("ahead"u8, 0);
+            description.LookOffset = fields.Vector("lookOffset"u8, description.LookOffset);
+            description.Settle = fields.Number("settle"u8, 0, 0, float.MaxValue);
+            description.TurnSettle = fields.Number("turnSettle"u8, 0, 0, float.MaxValue);
             _riders.Add(entities[i], in description);
         }
     }

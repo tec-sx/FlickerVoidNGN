@@ -6,6 +6,7 @@ using Straylight.Engine.Managers.Graphics.Scene;
 using Straylight.Engine.Managers.Graphics.Textures;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
 
@@ -54,8 +55,10 @@ internal sealed class LightKind : ComponentKind
                 continue;
             }
 
+            FieldReader fields = FieldReader.ForRow(row, this, context, i);
+
             int layer;
-            if (!GraphicsScenes.TryReadLayer(row, context, i, out layer))
+            if (!GraphicsScenes.TryReadLayer(fields, context, i, out layer))
             {
                 continue;
             }
@@ -63,16 +66,16 @@ internal sealed class LightKind : ComponentKind
             Entity entity = entities[i];
             if (_spot)
             {
-                SpotLight light = ReadSpot(row, context, i);
+                SpotLight light = ReadSpot(fields, context, i);
                 lights.AddSpot(entity, in light);
             }
             else
             {
-                PointLight light = ReadPoint(row);
+                PointLight light = ReadPoint(fields);
                 lights.AddPoint(entity, in light);
             }
 
-            if (!GraphicsScenes.ReadSwitch(row, "on"u8, true))
+            if (!fields.Switch("on"u8, true))
             {
                 lights.SetOn(entity, false);
             }
@@ -217,28 +220,28 @@ internal sealed class LightKind : ComponentKind
         return 41;
     }
 
-    private static PointLight ReadPoint(JsonElement row)
+    private static PointLight ReadPoint(FieldReader fields)
     {
         PointLight light = PointLight.Default();
-        light.Color = GraphicsScenes.ReadVector(row, "color"u8, light.Color);
-        light.Intensity = GraphicsScenes.ReadNumber(row, "intensity"u8, light.Intensity);
-        light.Range = GraphicsScenes.ReadNumber(row, "range"u8, light.Range);
-        light.SourceRadius = GraphicsScenes.ReadNumber(row, "sourceRadius"u8, light.SourceRadius);
-        light.CastsShadows = GraphicsScenes.ReadSwitch(row, "castsShadows"u8, light.CastsShadows);
+        light.Color = fields.Vector("color"u8, light.Color);
+        light.Intensity = fields.Number("intensity"u8, light.Intensity);
+        light.Range = fields.Number("range"u8, light.Range);
+        light.SourceRadius = fields.Number("sourceRadius"u8, light.SourceRadius);
+        light.CastsShadows = fields.Switch("castsShadows"u8, light.CastsShadows);
         return light;
     }
 
-    private SpotLight ReadSpot(JsonElement row, SceneContext context, int index)
+    private SpotLight ReadSpot(FieldReader fields, SceneContext context, int index)
     {
         SpotLight light = SpotLight.Default();
-        light.Color = GraphicsScenes.ReadVector(row, "color"u8, light.Color);
-        light.Intensity = GraphicsScenes.ReadNumber(row, "intensity"u8, light.Intensity);
-        light.Range = GraphicsScenes.ReadNumber(row, "range"u8, light.Range);
-        light.InnerConeAngle = GraphicsScenes.ReadNumber(row, "innerAngle"u8, light.InnerConeAngle);
-        light.OuterConeAngle = GraphicsScenes.ReadNumber(row, "outerAngle"u8, light.OuterConeAngle);
-        light.SourceRadius = GraphicsScenes.ReadNumber(row, "sourceRadius"u8, light.SourceRadius);
-        light.CastsShadows = GraphicsScenes.ReadSwitch(row, "castsShadows"u8, light.CastsShadows);
-        string cookie = GraphicsScenes.ReadText(row, "cookie"u8, "");
+        light.Color = fields.Vector("color"u8, light.Color);
+        light.Intensity = fields.Number("intensity"u8, light.Intensity);
+        light.Range = fields.Number("range"u8, light.Range);
+        light.InnerConeAngle = fields.Number("innerAngle"u8, light.InnerConeAngle);
+        light.OuterConeAngle = fields.Number("outerAngle"u8, light.OuterConeAngle);
+        light.SourceRadius = fields.Number("sourceRadius"u8, light.SourceRadius);
+        light.CastsShadows = fields.Switch("castsShadows"u8, light.CastsShadows);
+        string cookie = fields.Text("cookie"u8, "");
         if (cookie.Length > 0)
         {
             Texture? texture;

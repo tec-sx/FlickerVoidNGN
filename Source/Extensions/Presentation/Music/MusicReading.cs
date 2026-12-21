@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text.Json;
 using Straylight.Engine.Managers.Sound;
 using Straylight.Framework.Presentation.Audio;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Extensions.Presentation.Music;
@@ -22,44 +23,51 @@ public static class MusicReading
 
     public static MusicArrangement Read(JsonElement root, string path, TagRegistry tags, RuleTypes rules, List<string> problems)
     {
+        FieldReader fields = FieldReader.ForFile(root, path, problems);
         MusicArrangement arrangement = new MusicArrangement();
         arrangement.Path = path;
-        arrangement.BeatsPerMinute = Math.Clamp(AudioReading.ReadNumber(root, "tempo"u8, 120), 0, MaxTempo);
-        arrangement.BeatsPerBar = Math.Clamp(AudioReading.ReadInt(root, "beatsPerBar"u8, 4), 1, 16);
-        arrangement.PhraseBars = Math.Clamp(AudioReading.ReadInt(root, "phraseBars"u8, 4), 1, 64);
-        arrangement.TempoFromBelow = AudioReading.ReadSwitch(root, "tempoFromBelow"u8, false);
-        arrangement.Gain = AudioReading.ReadNumber(root, "gain"u8, 1);
+        arrangement.BeatsPerMinute = fields.Number("tempo"u8, 120, 0, MaxTempo);
+        arrangement.BeatsPerBar = fields.Int("beatsPerBar"u8, 4, 1, 16);
+        arrangement.PhraseBars = fields.Int("phraseBars"u8, 4, 1, 64);
+        arrangement.TempoFromBelow = fields.Switch("tempoFromBelow"u8, false);
+        arrangement.Gain = fields.Number("gain"u8, 1);
         AudioBusType bus;
-        if (!AudioReading.TryReadBus(root, "bus"u8, AudioBusType.Music, out bus))
+        if (!AudioReading.TryReadBus(fields, "bus"u8, AudioBusType.Music, out bus))
         {
             problems.Add(path + ": its bus is none of music, ambience, effects, dialogue and interface.");
         }
 
         arrangement.Bus = bus;
         JsonElement list;
-        if (AudioReading.IsArray(root, "layers"u8, out list))
+        if (fields.TryGetList("layers"u8, out list))
         {
             foreach (JsonElement item in list.EnumerateArray())
             {
-                arrangement.Layers.Add(ReadLayer(item, path, tags, rules, problems));
+                FieldReader layerFields = fields.Over(item, path + "'s layer");
+                MusicLayer layer = ReadLayer(layerFields, path, tags, rules, problems);
+                arrangement.Layers.Add(layer);
             }
         }
 
-        if (AudioReading.IsArray(root, "cues"u8, out list))
+        if (fields.TryGetList("cues"u8, out list))
         {
             foreach (JsonElement item in list.EnumerateArray())
             {
-                Tag name = AudioReading.ReadTag(item, "name"u8, tags);
+                FieldReader cueFields = fields.Over(item, path + "'s cue");
+                Tag name = cueFields.Tag("name"u8, tags);
                 if (name.IsNone)
                 {
                     problems.Add(path + ": a cue has no name, so it is left out.");
                     continue;
                 }
 
-                MusicCue cue = new MusicCue(name, AudioReading.ReadDouble(item, "bar"u8, 1), AudioReading.ReadDouble(item, "bars"u8, 4));
-                cue.Leave = ReadLeave(item, path, problems);
+                double bar = cueFields.Double("bar"u8, 1);
+                double bars = cueFields.Double("bars"u8, 4);
+                MusicCue cue = new MusicCue(name, bar, bars);
+                cue.Leave = ReadLeave(cueFields, path, problems);
                 cue.Enter = MusicCueEnterType.Start;
-                if (string.Equals(AudioReading.ReadText(item, "enter"u8, "start"), "samePosition", StringComparison.OrdinalIgnoreCase))
+                string enter = cueFields.Text("enter"u8, "start");
+                if (string.Equals(enter, "samePosition", StringComparison.OrdinalIgnoreCase))
                 {
                     cue.Enter = MusicCueEnterType.SamePosition;
                 }
@@ -68,27 +76,31 @@ public static class MusicReading
             }
         }
 
-        if (AudioReading.IsArray(root, "markers"u8, out list))
+        if (fields.TryGetList("markers"u8, out list))
         {
             foreach (JsonElement item in list.EnumerateArray())
             {
-                Tag name = AudioReading.ReadTag(item, "name"u8, tags);
+                FieldReader markerFields = fields.Over(item, path + "'s marker");
+                Tag name = markerFields.Tag("name"u8, tags);
                 if (name.IsNone)
                 {
                     problems.Add(path + ": a marker has no name, so it is left out.");
                     continue;
                 }
 
-                string layer = AudioReading.ReadText(item, "layer"u8, "");
-                arrangement.Markers.Add(new MusicMarker(name, AudioReading.ReadDouble(item, "bar"u8, 1), layer));
+                string layer = markerFields.Text("layer"u8, "");
+                double bar = markerFields.Double("bar"u8, 1);
+                MusicMarker marker = new MusicMarker(name, bar, layer);
+                arrangement.Markers.Add(marker);
             }
         }
 
-        if (AudioReading.IsArray(root, "shots"u8, out list))
+        if (fields.TryGetList("shots"u8, out list))
         {
             foreach (JsonElement item in list.EnumerateArray())
             {
-                MusicShot? shot = ReadShot(item, path, tags, problems);
+                FieldReader shotFields = fields.Over(item, path + "'s shot");
+                MusicShot? shot = ReadShot(shotFields, path, tags, problems);
                 if (shot is not null)
                 {
                     arrangement.Shots.Add(shot);
@@ -99,42 +111,51 @@ public static class MusicReading
         return arrangement;
     }
 
-    private static MusicLayer ReadLayer(JsonElement data, string path, TagRegistry tags, RuleTypes rules, List<string> problems)
+    private static MusicLayer ReadLayer(FieldReader fields, string path, TagRegistry tags, RuleTypes rules, List<string> problems)
     {
-        MusicLayer layer = new MusicLayer(AudioReading.ReadText(data, "name"u8, ""));
+        string name = fields.Text("name"u8, "");
+        MusicLayer layer = new MusicLayer(name);
         JsonElement list;
-        if (AudioReading.IsArray(data, "clips"u8, out list))
+        if (fields.TryGetList("clips"u8, out list))
         {
             foreach (JsonElement item in list.EnumerateArray())
             {
-                string sound = AudioReading.ReadText(item, "sound"u8, "");
-                layer.Clips.Add(new MusicClip(sound, AudioReading.ReadDouble(item, "bar"u8, 1), AudioReading.ReadDouble(item, "bars"u8, 4)));
+                FieldReader clipFields = fields.Over(item, path + "'s clip");
+                string sound = clipFields.Text("sound"u8, "");
+                double bar = clipFields.Double("bar"u8, 1);
+                double bars = clipFields.Double("bars"u8, 4);
+                MusicClip clip = new MusicClip(sound, bar, bars);
+                layer.Clips.Add(clip);
             }
         }
 
-        if (AudioReading.IsArray(data, "fills"u8, out list))
+        if (fields.TryGetList("fills"u8, out list))
         {
             foreach (JsonElement item in list.EnumerateArray())
             {
+                FieldReader fillFields = fields.Over(item, path + "'s fill");
                 MusicFillKindType kind = MusicFillKindType.In;
-                if (string.Equals(AudioReading.ReadText(item, "kind"u8, "in"), "out", StringComparison.OrdinalIgnoreCase))
+                string kindName = fillFields.Text("kind"u8, "in");
+                if (string.Equals(kindName, "out", StringComparison.OrdinalIgnoreCase))
                 {
                     kind = MusicFillKindType.Out;
                 }
 
-                Tag cue = AudioReading.ReadTag(item, "cue"u8, tags);
-                layer.Fills.Add(new MusicFill(cue, kind, AudioReading.ReadText(item, "sound"u8, "")));
+                Tag cue = fillFields.Tag("cue"u8, tags);
+                string sound = fillFields.Text("sound"u8, "");
+                MusicFill fill = new MusicFill(cue, kind, sound);
+                layer.Fills.Add(fill);
             }
         }
 
-        layer.Tempo = Math.Clamp(AudioReading.ReadNumber(data, "tempo"u8, 0), 0, MaxTempo);
-        layer.Gain = AudioReading.ReadNumber(data, "gain"u8, 1);
-        layer.FadeIn = Math.Clamp(AudioReading.ReadNumber(data, "fadeIn"u8, 0), 0, 600);
-        layer.FadeOut = Math.Clamp(AudioReading.ReadNumber(data, "fadeOut"u8, 0), 0, 600);
-        layer.Bus = ReadOwnBus(data, path, problems);
-        AudioReading.ReadTags(data, "triggers"u8, tags, layer.Triggers);
+        layer.Tempo = fields.Number("tempo"u8, 0, 0, MaxTempo);
+        layer.Gain = fields.Number("gain"u8, 1);
+        layer.FadeIn = fields.Number("fadeIn"u8, 0, 0, 600);
+        layer.FadeOut = fields.Number("fadeOut"u8, 0, 0, 600);
+        layer.Bus = ReadOwnBus(fields, path, problems);
+        fields.Tags("triggers"u8, tags, layer.Triggers);
         JsonElement when;
-        if (data.TryGetProperty("when"u8, out when) && when.ValueKind != JsonValueKind.Null)
+        if (fields.TryGet("when"u8, out when))
         {
             try
             {
@@ -146,36 +167,37 @@ public static class MusicReading
             }
         }
 
-        JsonElement scatter;
-        if (data.TryGetProperty("scatter"u8, out scatter) && scatter.ValueKind == JsonValueKind.Object)
+        FieldReader scatter = fields.Inside("scatter"u8);
+        if (scatter.IsObject)
         {
             layer.Scatters = true;
-            AudioReading.ReadTexts(scatter, "sounds"u8, layer.ScatterSounds);
+            scatter.Texts("sounds"u8, layer.ScatterSounds);
             layer.ScatterOrder = ReadOrder(scatter, path, problems);
-            layer.ScatterSeed = AudioReading.ReadInt(scatter, "seed"u8, 0);
-            layer.EveryMin = Math.Clamp(AudioReading.ReadNumber(scatter, "everyMin"u8, 10), 0, 3600);
-            layer.EveryMax = Math.Clamp(AudioReading.ReadNumber(scatter, "everyMax"u8, 30), 0, 3600);
-            layer.NearDistance = AudioReading.ReadNumber(scatter, "near"u8, 5);
-            layer.FarDistance = AudioReading.ReadNumber(scatter, "far"u8, 15);
+            layer.ScatterSeed = scatter.Int("seed"u8, 0);
+            layer.EveryMin = scatter.Number("everyMin"u8, 10, 0, 3600);
+            layer.EveryMax = scatter.Number("everyMax"u8, 30, 0, 3600);
+            layer.NearDistance = scatter.Number("near"u8, 5);
+            layer.FarDistance = scatter.Number("far"u8, 15);
         }
 
         return layer;
     }
 
-    private static MusicShot? ReadShot(JsonElement data, string path, TagRegistry tags, List<string> problems)
+    private static MusicShot? ReadShot(FieldReader fields, string path, TagRegistry tags, List<string> problems)
     {
-        Tag name = AudioReading.ReadTag(data, "name"u8, tags);
+        Tag name = fields.Tag("name"u8, tags);
         if (name.IsNone)
         {
             problems.Add(path + ": a shot has no name, so it is left out.");
             return null;
         }
 
-        MusicShot shot = new MusicShot(name, AudioReading.ReadText(data, "sound"u8, ""));
-        shot.Gain = AudioReading.ReadNumber(data, "gain"u8, 1);
-        shot.Bus = ReadOwnBus(data, path, problems);
+        string sound = fields.Text("sound"u8, "");
+        MusicShot shot = new MusicShot(name, sound);
+        shot.Gain = fields.Number("gain"u8, 1);
+        shot.Bus = ReadOwnBus(fields, path, problems);
         JsonElement blocks;
-        if (AudioReading.IsArray(data, "blocks"u8, out blocks))
+        if (fields.TryGetList("blocks"u8, out blocks))
         {
             foreach (JsonElement block in blocks.EnumerateArray())
             {
@@ -189,15 +211,16 @@ public static class MusicReading
         return shot;
     }
 
-    private static AudioBusType? ReadOwnBus(JsonElement data, string path, List<string> problems)
+    private static AudioBusType? ReadOwnBus(FieldReader fields, string path, List<string> problems)
     {
-        if (AudioReading.ReadText(data, "bus"u8, "").Length == 0)
+        string name = fields.Text("bus"u8, "");
+        if (name.Length == 0)
         {
             return null;
         }
 
         AudioBusType bus;
-        if (!AudioReading.TryReadBus(data, "bus"u8, AudioBusType.Music, out bus))
+        if (!AudioReading.TryReadBus(fields, "bus"u8, AudioBusType.Music, out bus))
         {
             problems.Add(path + ": a bus is none of music, ambience, effects, dialogue and interface, so the arrangement's is taken.");
             return null;
@@ -206,9 +229,9 @@ public static class MusicReading
         return bus;
     }
 
-    private static MusicCueLeaveType ReadLeave(JsonElement data, string path, List<string> problems)
+    private static MusicCueLeaveType ReadLeave(FieldReader fields, string path, List<string> problems)
     {
-        string leave = AudioReading.ReadText(data, "leave"u8, "bar");
+        string leave = fields.Text("leave"u8, "bar");
         if (string.Equals(leave, "phrase", StringComparison.OrdinalIgnoreCase))
         {
             return MusicCueLeaveType.Phrase;
@@ -227,9 +250,9 @@ public static class MusicReading
         return MusicCueLeaveType.Bar;
     }
 
-    private static MusicScatterOrderType ReadOrder(JsonElement data, string path, List<string> problems)
+    private static MusicScatterOrderType ReadOrder(FieldReader fields, string path, List<string> problems)
     {
-        string order = AudioReading.ReadText(data, "order"u8, "random");
+        string order = fields.Text("order"u8, "random");
         if (string.Equals(order, "forward", StringComparison.OrdinalIgnoreCase))
         {
             return MusicScatterOrderType.Forward;

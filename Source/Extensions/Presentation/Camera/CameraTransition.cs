@@ -2,6 +2,7 @@ using System;
 using System.Numerics;
 using System.Text.Json;
 using Straylight.Framework.Curves;
+using Straylight.Framework.Reading;
 
 namespace Straylight.Extensions.Presentation.Camera;
 
@@ -64,6 +65,7 @@ public struct CameraTransition
     {
         problem = null;
         CameraTransition transition = new CameraTransition();
+        FieldReader fields = FieldReader.Silent(data);
         if (data.ValueKind != JsonValueKind.Object)
         {
             if (data.ValueKind != JsonValueKind.Undefined && data.ValueKind != JsonValueKind.Null)
@@ -74,7 +76,7 @@ public struct CameraTransition
             return transition;
         }
 
-        string type = CameraReading.ReadText(data, "type"u8, "cut");
+        string type = fields.Text("type"u8, "cut");
         switch (type)
         {
             case "cut":
@@ -94,10 +96,10 @@ public struct CameraTransition
                 return transition;
         }
 
-        transition.Seconds = CameraReading.ReadNumber(data, "seconds"u8, 0.5f, 0, float.MaxValue);
-        transition.InSeconds = CameraReading.ReadNumber(data, "inSeconds"u8, transition.Seconds, 0, float.MaxValue);
-        transition.Color = CameraReading.ReadVector(data, "color"u8, Vector3.Zero);
-        string ease = CameraReading.ReadText(data, "ease"u8, "");
+        transition.Seconds = fields.Number("seconds"u8, 0.5f, 0, float.MaxValue);
+        transition.InSeconds = fields.Number("inSeconds"u8, transition.Seconds, 0, float.MaxValue);
+        transition.Color = fields.Vector("color"u8, Vector3.Zero);
+        string ease = fields.Text("ease"u8, "");
         if (ease.Length > 0)
         {
             EaseType read;

@@ -2,6 +2,7 @@ using System;
 using System.Text.Json;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Presentation.Direction.Moods;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Scenes;
 
@@ -45,15 +46,17 @@ internal sealed class SceneEnvironmentKind : ComponentKind
                 continue;
             }
 
+            FieldReader fields = FieldReader.ForRow(item, this, context, i);
+
             Row row = new Row();
-            row.Path = EnvironmentReading.ReadText(item, "environment"u8, "");
-            row.Speed = EnvironmentReading.ReadNumber(item, "speed"u8, 0, 0, float.MaxValue);
-            row.StartHour = EnvironmentReading.ReadNumber(item, "startHour"u8, 12, 0, 23.999f);
-            float startDay = EnvironmentReading.ReadNumber(item, "startDay"u8, 1, 1, 100000);
+            row.Path = fields.Text("environment"u8, "");
+            row.Speed = fields.Number("speed"u8, 0, 0, float.MaxValue);
+            row.StartHour = fields.Number("startHour"u8, 12, 0, 23.999f);
+            float startDay = fields.Number("startDay"u8, 1, 1, 100000);
             row.StartDay = (int)startDay;
-            float latitude = EnvironmentReading.ReadNumber(item, "latitude"u8, 45, -90, 90);
-            float north = EnvironmentReading.ReadNumber(item, "north"u8, 0, -360, 360);
-            float declination = EnvironmentReading.ReadNumber(item, "declination"u8, 0, -23.44f, 23.44f);
+            float latitude = fields.Number("latitude"u8, 45, -90, 90);
+            float north = fields.Number("north"u8, 0, -360, 360);
+            float declination = fields.Number("declination"u8, 0, -23.44f, 23.44f);
             row.Sun = new SunPath(latitude, north, declination);
             Entity entity = entities[i];
             Remove(entity);

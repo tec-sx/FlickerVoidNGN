@@ -4,6 +4,7 @@ using System.Numerics;
 using System.Text.Json;
 using Straylight.Framework.Behaviour;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Gameplay.Navigation;
@@ -101,8 +102,9 @@ public sealed class MoveToTask : BehaviourTask
     {
         MoveToTask task = new MoveToTask(navigation);
         task.Key = NavigationTasks.ReadKey(tags, data, "moveTo");
-        task.Near = NavigationScenes.ReadNumber(data, "near"u8, 0);
-        task.Run = NavigationScenes.ReadSwitch(data, "run"u8, false);
+        FieldReader fields = FieldReader.Silent(data);
+        task.Near = fields.Number("near"u8, 0);
+        task.Run = fields.Switch("run"u8, false);
         if (task.Near < 0)
         {
             throw new InvalidDataException("A moveTo task's near is not below 0.");

@@ -1,6 +1,6 @@
 using System.IO;
 using System.Text.Json;
-using Straylight.Framework.Presentation.Audio;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Extensions.Presentation.Music;
@@ -41,7 +41,8 @@ public sealed class PlayMusicEffect : Effect
     internal static PlayMusicEffect Read(MusicPlayer? player, MusicLibrary? library, JsonElement data)
     {
         PlayMusicEffect effect = new PlayMusicEffect(player, library);
-        effect.Music = AudioReading.ReadText(data, "music"u8, "");
+        FieldReader fields = FieldReader.Silent(data);
+        effect.Music = fields.Text("music"u8, "");
         if (effect.Music.Length == 0)
         {
             throw new InvalidDataException("A playMusic effect names its music.");

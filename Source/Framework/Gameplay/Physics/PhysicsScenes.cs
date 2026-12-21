@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Scenes;
 
 namespace Straylight.Framework.Gameplay.Physics;
@@ -34,7 +35,7 @@ internal sealed class PhysicsScenes
         Span<float> numbers = stackalloc float[3];
         JsonElement part;
         Vector4 key;
-        if (shapeData.TryGetProperty("box"u8, out part) && ReadNumbers(part, numbers))
+        if (shapeData.TryGetProperty("box"u8, out part) && FieldReader.TryReadNumbers(part, numbers))
         {
             key = new Vector4(numbers[0], numbers[1], numbers[2], (float)ShapeKindType.Box);
         }
@@ -42,7 +43,7 @@ internal sealed class PhysicsScenes
         {
             key = new Vector4(part.GetSingle(), 0, 0, (float)ShapeKindType.Sphere);
         }
-        else if (shapeData.TryGetProperty("capsule"u8, out part) && ReadNumbers(part, numbers.Slice(0, 2)))
+        else if (shapeData.TryGetProperty("capsule"u8, out part) && FieldReader.TryReadNumbers(part, numbers.Slice(0, 2)))
         {
             key = new Vector4(numbers[0], numbers[1], 0, (float)ShapeKindType.Capsule);
         }
@@ -118,51 +119,6 @@ internal sealed class PhysicsScenes
         }
 
         writer.WriteEndObject();
-    }
-
-    public static bool ReadNumbers(JsonElement array, Span<float> numbers)
-    {
-        if (array.ValueKind != JsonValueKind.Array || array.GetArrayLength() != numbers.Length)
-        {
-            return false;
-        }
-
-        int i = 0;
-        foreach (JsonElement number in array.EnumerateArray())
-        {
-            if (number.ValueKind != JsonValueKind.Number)
-            {
-                return false;
-            }
-
-            numbers[i] = number.GetSingle();
-            i++;
-        }
-
-        return true;
-    }
-
-    public static float ReadNumber(JsonElement data, ReadOnlySpan<byte> name, float fallback)
-    {
-        JsonElement value;
-        if (data.TryGetProperty(name, out value) && value.ValueKind == JsonValueKind.Number)
-        {
-            return value.GetSingle();
-        }
-
-        return fallback;
-    }
-
-    public static Vector3 ReadVector(JsonElement data, ReadOnlySpan<byte> name, Vector3 fallback)
-    {
-        JsonElement value;
-        Span<float> numbers = stackalloc float[3];
-        if (data.TryGetProperty(name, out value) && ReadNumbers(value, numbers))
-        {
-            return new Vector3(numbers[0], numbers[1], numbers[2]);
-        }
-
-        return fallback;
     }
 
     public static void WriteVector(Utf8JsonWriter writer, string name, Vector3 value)

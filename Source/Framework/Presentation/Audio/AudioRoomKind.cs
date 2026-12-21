@@ -1,6 +1,7 @@
 using System;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Scenes;
 
@@ -37,10 +38,12 @@ internal sealed class AudioRoomKind : ComponentKind
                 continue;
             }
 
-            float wet = Math.Clamp(AudioReading.ReadNumber(row, "wet"u8, 0.3f), 0, 1);
-            float size = Math.Clamp(AudioReading.ReadNumber(row, "size"u8, 0.5f), 0, 1);
-            float damping = Math.Clamp(AudioReading.ReadNumber(row, "damping"u8, 0.5f), 0, 1);
-            Tag mix = AudioReading.ReadTag(row, "mix"u8, _tags);
+            FieldReader fields = FieldReader.ForRow(row, this, context, i);
+
+            float wet = fields.Number("wet"u8, 0.3f, 0, 1);
+            float size = fields.Number("size"u8, 0.5f, 0, 1);
+            float damping = fields.Number("damping"u8, 0.5f, 0, 1);
+            Tag mix = fields.Tag("mix"u8, _tags);
             if (mix.IsNone)
             {
                 mix = _indoors;

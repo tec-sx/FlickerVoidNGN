@@ -2,6 +2,7 @@ using System;
 using System.Numerics;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Scenes;
 
 namespace Straylight.Framework.Gameplay.Animation.Animators;
@@ -37,7 +38,9 @@ internal sealed class SocketKind : ComponentKind
                 continue;
             }
 
-            string joint = AnimationScenes.ReadText(row, "joint"u8, "");
+            FieldReader fields = FieldReader.ForRow(row, this, context, i);
+
+            string joint = fields.Text("joint"u8, "");
             if (joint.Length == 0)
             {
                 context.Problem(i, "its socket names no joint.");
@@ -45,7 +48,7 @@ internal sealed class SocketKind : ComponentKind
             }
 
             Entity carrier = Entity.None;
-            EntityId id = AnimationScenes.ReadId(row, "carrier"u8);
+            EntityId id = fields.Id("carrier"u8);
             if (!id.IsNone)
             {
                 carrier = context.Resolve(i, id);
@@ -56,8 +59,8 @@ internal sealed class SocketKind : ComponentKind
                 }
             }
 
-            Vector3 offset = AnimationScenes.ReadVector(row, "offset"u8, Vector3.Zero);
-            Quaternion turn = AnimationScenes.ReadRotation(row, "rotation"u8);
+            Vector3 offset = fields.Vector("offset"u8, Vector3.Zero);
+            Quaternion turn = fields.Rotation("rotation"u8, Quaternion.Identity);
             _sockets.Add(entities[i], carrier, joint, offset, turn);
         }
     }

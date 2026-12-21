@@ -1,6 +1,6 @@
 using System.IO;
 using System.Text.Json;
-using Straylight.Framework.Presentation.Audio;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Extensions.Presentation.Music;
@@ -33,7 +33,8 @@ public sealed class PlayMusicShotEffect : Effect
     internal static PlayMusicShotEffect Read(MusicPlayer? player, TagRegistry tags, JsonElement data)
     {
         PlayMusicShotEffect effect = new PlayMusicShotEffect(player);
-        effect.Shot = AudioReading.ReadTag(data, "shot"u8, tags);
+        FieldReader fields = FieldReader.Silent(data);
+        effect.Shot = fields.Tag("shot"u8, tags);
         if (effect.Shot.IsNone)
         {
             throw new InvalidDataException("A playMusicShot effect names its shot.");

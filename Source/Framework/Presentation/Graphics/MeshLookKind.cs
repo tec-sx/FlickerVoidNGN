@@ -5,6 +5,7 @@ using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Managers.Graphics.Scene;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation.Animators;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
 
@@ -53,8 +54,10 @@ internal sealed class MeshLookKind : ComponentKind
                 continue;
             }
 
+            FieldReader fields = FieldReader.ForRow(row, this, context, i);
+
             int layer;
-            if (!GraphicsScenes.TryReadLayer(row, context, i, out layer))
+            if (!GraphicsScenes.TryReadLayer(fields, context, i, out layer))
             {
                 continue;
             }
@@ -70,7 +73,7 @@ internal sealed class MeshLookKind : ComponentKind
             else
             {
                 Mesh? mesh;
-                if (!_scenes.TryReadMesh(row, context, i, out mesh))
+                if (!_scenes.TryReadMesh(fields, context, i, out mesh))
                 {
                     continue;
                 }
@@ -78,7 +81,7 @@ internal sealed class MeshLookKind : ComponentKind
                 looks.Add(entity, mesh!, materials, flags);
             }
 
-            if (!GraphicsScenes.ReadSwitch(row, "visible"u8, true))
+            if (!fields.Switch("visible"u8, true))
             {
                 looks.SetVisible(entity, false);
             }

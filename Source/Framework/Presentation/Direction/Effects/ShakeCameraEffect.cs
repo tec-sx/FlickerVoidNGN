@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Presentation.Direction.Effects;
@@ -42,9 +43,10 @@ public sealed class ShakeCameraEffect : Effect
     internal static ShakeCameraEffect Read(DirectionManager? direction, JsonElement data)
     {
         ShakeCameraEffect effect = new ShakeCameraEffect(direction);
-        effect.Strength = DirectionReading.ReadNumber(data, "strength"u8, effect.Strength, 0, 1);
-        effect.Seconds = DirectionReading.ReadNumber(data, "seconds"u8, effect.Seconds, 0.001f, float.MaxValue);
-        effect.Camera = DirectionReading.ReadId(data, "camera"u8);
+        FieldReader fields = FieldReader.Silent(data);
+        effect.Strength = fields.Number("strength"u8, effect.Strength, 0, 1);
+        effect.Seconds = fields.Number("seconds"u8, effect.Seconds, 0.001f, float.MaxValue);
+        effect.Camera = fields.Id("camera"u8);
         return effect;
     }
 }

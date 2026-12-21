@@ -4,4 +4,8 @@
     <!-- Scene files and state trees are read through a game, the one place scenes, kinds, trees and saves meet. -->
     <ProjectReference Include="../../../../Source/Framework/Game/Straylight.Framework.Game.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The sweep helper of every level's tests (GI63). -->
+    <Compile Include="../../Root/Sweeps/Sweep.cs;../../Root/Sweeps/SweepCase.cs;../../Root/Sweeps/SweepResult.cs" LinkBase="Sweeps" />
+  </ItemGroup>
 </Project>

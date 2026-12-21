@@ -1,6 +1,7 @@
 using System;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
@@ -48,7 +49,9 @@ public sealed class MapMarkerKind : ComponentKind
                 continue;
             }
 
-            MarkerDefinition? definition = KindReading.ReadDefinition<MarkerDefinition>(item, _definitions, context, i, Key);
+            FieldReader fields = FieldReader.ForRow(item, this, context, i);
+
+            MarkerDefinition? definition = fields.Definition<MarkerDefinition>("definition"u8, _definitions, context.Tags);
             if (definition is null)
             {
                 continue;
@@ -57,7 +60,7 @@ public sealed class MapMarkerKind : ComponentKind
             Table.Remove(entities[i]);
             ref MapMarker row = ref Table.Add(entities[i]);
             row.Definition = definition;
-            row.Enabled = KindReading.ReadSwitch(item, "enabled"u8, true);
+            row.Enabled = fields.Switch("enabled"u8, true);
             row.Discovered = !definition.Discover;
             row.Visible = false;
             row.Label = LocalizedText.Empty;
@@ -68,7 +71,7 @@ public sealed class MapMarkerKind : ComponentKind
             }
 
             row.DiscoveredFact = default;
-            string? fact = KindReading.ReadText(item, "discoveredFact"u8);
+            string? fact = fields.Text("discoveredFact"u8);
             if (fact is not null)
             {
                 row.DiscoveredFact = _tags.Declare(fact);
@@ -86,7 +89,8 @@ public sealed class MapMarkerKind : ComponentKind
             writer.WriteString("definition", _tags.GetName(row.Definition.Id));
             if (!row.Label.IsEmpty)
             {
-                KindReading.WriteText(writer, "label", row.Label);
+                writer.WritePropertyName("label");
+                row.Label.Write(writer);
             }
 
             if (!row.DiscoveredFact.IsNone)

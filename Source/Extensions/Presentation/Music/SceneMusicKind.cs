@@ -1,7 +1,7 @@
 using System;
 using System.Text.Json;
 using Straylight.Framework.Entities;
-using Straylight.Framework.Presentation.Audio;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Scenes;
 
 namespace Straylight.Extensions.Presentation.Music;
@@ -46,6 +46,8 @@ internal sealed class SceneMusicKind : ComponentKind
                 continue;
             }
 
+            FieldReader fields = FieldReader.ForRow(row, this, context, i);
+
             Entity entity = entities[i];
             Remove(entity);
             int at = _map.Add(entity);
@@ -56,8 +58,8 @@ internal sealed class SceneMusicKind : ComponentKind
                 Array.Resize(ref _active, _active.Length * 2);
             }
 
-            _songs[at] = AudioReading.ReadText(row, "music"u8, "");
-            _ambiences[at] = AudioReading.ReadText(row, "ambience"u8, "");
+            _songs[at] = fields.Text("music"u8, "");
+            _ambiences[at] = fields.Text("ambience"u8, "");
             _active[at] = false;
         }
     }

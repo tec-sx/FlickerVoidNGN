@@ -1,6 +1,7 @@
 using System;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
 using Straylight.Framework.Texts;
@@ -63,9 +64,11 @@ public sealed class LockKind : ComponentKind
                 continue;
             }
 
+            FieldReader fields = FieldReader.ForRow(item, this, context, i);
+
             Table.Remove(entities[i]);
             ref Lock row = ref Table.Add(entities[i]);
-            row.Locked = KindReading.ReadSwitch(item, "locked"u8, true);
+            row.Locked = fields.Switch("locked"u8, true);
             JsonElement needs;
             row.Needs = LocalizedText.Empty;
             if (item.TryGetProperty("needs"u8, out needs))
@@ -85,7 +88,8 @@ public sealed class LockKind : ComponentKind
             writer.WriteBoolean("locked", row.Locked);
             if (!row.Needs.IsEmpty)
             {
-                KindReading.WriteText(writer, "needs", row.Needs);
+                writer.WritePropertyName("needs");
+                row.Needs.Write(writer);
             }
         }
 

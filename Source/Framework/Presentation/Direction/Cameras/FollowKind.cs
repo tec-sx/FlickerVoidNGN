@@ -1,6 +1,7 @@
 using System;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Scenes;
 
 namespace Straylight.Framework.Presentation.Direction.Cameras;
@@ -38,21 +39,23 @@ internal sealed class FollowKind : ComponentKind
                 continue;
             }
 
+            FieldReader fields = FieldReader.ForRow(row, this, context, i);
+
             bool missing;
-            Entity target = DirectionReading.ReadEntity(row, "target"u8, context, i, Key, out missing);
+            Entity target = fields.Reference("target"u8, out missing);
             if (missing)
             {
                 continue;
             }
 
             FollowDescription description = FollowDescription.Of(target);
-            description.Offset = DirectionReading.ReadVector(row, "offset"u8, description.Offset);
-            description.InTargetSpace = DirectionReading.ReadSwitch(row, "inTargetSpace"u8, false);
-            description.Settle = DirectionReading.ReadNumber(row, "settle"u8, 0, 0, float.MaxValue);
-            description.MaxLag = DirectionReading.ReadNumber(row, "maxLag"u8, 0, 0, float.MaxValue);
-            description.LookOffset = DirectionReading.ReadVector(row, "lookOffset"u8, description.LookOffset);
-            description.TurnSettle = DirectionReading.ReadNumber(row, "turnSettle"u8, 0, 0, float.MaxValue);
-            string look = DirectionReading.ReadText(row, "look"u8, "none");
+            description.Offset = fields.Vector("offset"u8, description.Offset);
+            description.InTargetSpace = fields.Switch("inTargetSpace"u8, false);
+            description.Settle = fields.Number("settle"u8, 0, 0, float.MaxValue);
+            description.MaxLag = fields.Number("maxLag"u8, 0, 0, float.MaxValue);
+            description.LookOffset = fields.Vector("lookOffset"u8, description.LookOffset);
+            description.TurnSettle = fields.Number("turnSettle"u8, 0, 0, float.MaxValue);
+            string look = fields.Text("look"u8, "none");
             if (string.Equals(look, "target", StringComparison.OrdinalIgnoreCase))
             {
                 description.Look = FollowLookType.AtTarget;

@@ -47,6 +47,20 @@ public readonly struct LocalizedText
         return new LocalizedText(key, text, note);
     }
 
+    /// <summary>Writes the text as files write it, as the value of the property or list item the writer is at.</summary>
+    public void Write(Utf8JsonWriter writer)
+    {
+        writer.WriteStartObject();
+        writer.WriteString("key", Key);
+        writer.WriteString("text", Text);
+        if (Note is not null)
+        {
+            writer.WriteString("note", Note);
+        }
+
+        writer.WriteEndObject();
+    }
+
     private static string ReadString(JsonElement data, string name)
     {
         if (data.TryGetProperty(name, out JsonElement value))

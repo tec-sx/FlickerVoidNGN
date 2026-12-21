@@ -1,6 +1,7 @@
 using System;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
 
@@ -15,12 +16,18 @@ internal sealed class PerceiverKind : ComponentKind
 {
     public const string Key = "perceiver";
 
+    /// <summary>The farthest a perceiver sees or hears, in metres: a look visits every grid cell within its range.</summary>
+    public const float MostRange = 200;
+
     private readonly PerceptionTable _perception;
 
     public PerceiverKind(PerceptionTable perception)
         : base(Key, 20)
     {
         _perception = perception;
+        SetRange("sightRange", 0, MostRange);
+        SetRange("sightAngle", 0, 360);
+        SetRange("hearingRange", 0, MostRange);
     }
 
     public override bool IsSaved
@@ -42,14 +49,16 @@ internal sealed class PerceiverKind : ComponentKind
                 continue;
             }
 
+            FieldReader fields = FieldReader.ForRow(row, this, context, i);
+
             PerceiverDescription description = PerceiverDescription.Default();
-            description.SightRange = NavigationScenes.ReadNumber(row, "sightRange"u8, description.SightRange);
+            description.SightRange = fields.Number("sightRange"u8, description.SightRange);
             float angle = NavigationScenes.ToDegrees(description.SightAngle);
-            description.SightAngle = NavigationScenes.ToRadians(NavigationScenes.ReadNumber(row, "sightAngle"u8, angle));
-            description.HearingRange = NavigationScenes.ReadNumber(row, "hearingRange"u8, description.HearingRange);
-            description.EyeHeight = NavigationScenes.ReadNumber(row, "eyeHeight"u8, description.EyeHeight);
-            description.NeedsLineOfSight = NavigationScenes.ReadSwitch(row, "lineOfSight"u8, description.NeedsLineOfSight);
-            description.Interval = NavigationScenes.ReadNumber(row, "interval"u8, description.Interval);
+            description.SightAngle = NavigationScenes.ToRadians(fields.Number("sightAngle"u8, angle));
+            description.HearingRange = fields.Number("hearingRange"u8, description.HearingRange);
+            description.EyeHeight = fields.Number("eyeHeight"u8, description.EyeHeight);
+            description.NeedsLineOfSight = fields.Switch("lineOfSight"u8, description.NeedsLineOfSight);
+            description.Interval = fields.Number("interval"u8, description.Interval);
             try
             {
                 _perception.AddPerceiver(entities[i], description);

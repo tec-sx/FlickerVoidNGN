@@ -5,9 +5,10 @@ using System.Text.Json;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Gameplay.Animation.Actors;
 using Straylight.Framework.Gameplay.Animation.Graphs;
-using Straylight.Framework.Gameplay.Animation.Skeletons;
 using Straylight.Framework.Gameplay.Animation.Logic;
+using Straylight.Framework.Gameplay.Animation.Skeletons;
 using Straylight.Framework.Gameplay.Animation.Timelines;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
 
@@ -57,7 +58,8 @@ internal sealed class AnimatorKind : ComponentKind
                 continue;
             }
 
-            AnimatorDescription description = ReadDescription(row);
+            FieldReader fields = FieldReader.ForRow(row, this, context, i);
+            AnimatorDescription description = ReadDescription(fields);
             if (description.Actor.Length == 0 && description.Model.Length == 0)
             {
                 context.Problem(i, "its animator names no actor and no model.");
@@ -202,18 +204,18 @@ internal sealed class AnimatorKind : ComponentKind
         }
     }
 
-    private static AnimatorDescription ReadDescription(JsonElement row)
+    private static AnimatorDescription ReadDescription(FieldReader fields)
     {
         AnimatorDescription description = new AnimatorDescription();
-        description.Actor = AnimationScenes.ReadText(row, "actor"u8, "");
-        description.Setup = AnimationScenes.ReadText(row, "setup"u8, "");
-        description.Skeleton = AnimationScenes.ReadText(row, "skeleton"u8, "");
-        description.Model = AnimationScenes.ReadText(row, "model"u8, "");
-        description.Fade = AnimationScenes.ReadNumber(row, "fade"u8, description.Fade);
-        description.Speed = AnimationScenes.ReadNumber(row, "speed"u8, description.Speed);
-        description.MeasureMotion = AnimationScenes.ReadSwitch(row, "measureMotion"u8, description.MeasureMotion);
+        description.Actor = fields.Text("actor"u8, "");
+        description.Setup = fields.Text("setup"u8, "");
+        description.Skeleton = fields.Text("skeleton"u8, "");
+        description.Model = fields.Text("model"u8, "");
+        description.Fade = fields.Number("fade"u8, description.Fade);
+        description.Speed = fields.Number("speed"u8, description.Speed);
+        description.MeasureMotion = fields.Switch("measureMotion"u8, description.MeasureMotion);
         JsonElement plays;
-        if (row.TryGetProperty("plays"u8, out plays) && plays.ValueKind == JsonValueKind.Object)
+        if (fields.TryGet("plays"u8, out plays) && plays.ValueKind == JsonValueKind.Object)
         {
             foreach (JsonProperty play in plays.EnumerateObject())
             {
@@ -224,17 +226,7 @@ internal sealed class AnimatorKind : ComponentKind
             }
         }
 
-        JsonElement motions;
-        if (row.TryGetProperty("motions"u8, out motions) && motions.ValueKind == JsonValueKind.Array)
-        {
-            foreach (JsonElement motion in motions.EnumerateArray())
-            {
-                if (motion.ValueKind == JsonValueKind.String)
-                {
-                    description.Motions.Add(motion.GetString()!);
-                }
-            }
-        }
+        fields.Texts("motions"u8, description.Motions);
 
         return description;
     }

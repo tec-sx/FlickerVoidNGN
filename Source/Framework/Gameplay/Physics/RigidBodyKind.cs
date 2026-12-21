@@ -2,6 +2,7 @@ using System;
 using System.Numerics;
 using System.Text.Json;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Reading;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Scenes;
 
@@ -51,6 +52,8 @@ internal sealed class RigidBodyKind : ComponentKind
                 continue;
             }
 
+            FieldReader fields = FieldReader.ForRow(row, this, context, i);
+
             BodyKindType kind = BodyKindType.Static;
             if (!TryReadName(row, "kind"u8, KindNames, out int kindIndex))
             {
@@ -69,9 +72,9 @@ internal sealed class RigidBodyKind : ComponentKind
             }
 
             BodyDescription description = BodyDescription.Of(kind, shape);
-            description.Mass = PhysicsScenes.ReadNumber(row, "mass"u8, 0);
-            description.Friction = PhysicsScenes.ReadNumber(row, "friction"u8, description.Friction);
-            description.Restitution = PhysicsScenes.ReadNumber(row, "restitution"u8, 0);
+            description.Mass = fields.Number("mass"u8, 0);
+            description.Friction = fields.Number("friction"u8, description.Friction);
+            description.Restitution = fields.Number("restitution"u8, 0);
             if (!TryReadName(row, "layer"u8, LayerNames, out int layer))
             {
                 context.Problem(i, "its body's layer is not static, moving, character or debris.");
