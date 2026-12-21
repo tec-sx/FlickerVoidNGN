@@ -209,6 +209,27 @@ public sealed class EngineCoreTests : IDisposable
     }
 
     [Fact]
+    public void BeginsNoFrameOnceTheGraphicsDeviceIsLost()
+    {
+        EngineCore engine = _builder.WithOffScreenGraphics().ExpectErrors().Build();
+        bool before = engine.BeginFrame();
+        engine.EndFrame();
+        engine.Graphics!.Device.WaitIdle();
+        System.Reflection.MethodInfo markLost = typeof(Straylight.Engine.Managers.Graphics.Devices.GraphicsDevice)
+            .GetMethod("MarkLost", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+
+        markLost.Invoke(engine.Graphics.Device, new object[] { "VK_ERROR_DEVICE_LOST", "a test" });
+        bool after = engine.BeginFrame();
+        bool again = engine.BeginFrame();
+
+        before.Should().BeTrue();
+        after.Should().BeFalse();
+        again.Should().BeFalse();
+        List<string> errors = _builder.GetMessages(LogLevel.Critical);
+        errors.Should().ContainSingle().Which.Should().Be("The graphics device is lost, so the engine begins no more frames.");
+    }
+
+    [Fact]
     public void BeginsNoFrameOnceExitWasAsked()
     {
         EngineCore engine = _builder.Build();

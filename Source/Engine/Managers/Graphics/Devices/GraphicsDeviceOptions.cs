@@ -10,6 +10,12 @@ public sealed class GraphicsDeviceOptions
     public GraphicsFeatures Features = GraphicsFeatures.RayQueries | GraphicsFeatures.Dlss | GraphicsFeatures.RayReconstruction;
 
     /// <summary>
+    /// The seconds the engine waits for the GPU to finish something before it takes the device for lost, so a driver that hangs ends
+    /// the game with a line in the log instead of holding it for ever.
+    /// </summary>
+    public int WaitSeconds = 10;
+
+    /// <summary>
     /// For tests on GPUs without DLSS: the device says it has <see cref="GraphicsFeatures.Dlss"/> and its upscalers stand in for it,
     /// drawing frames at two thirds of the output's size for Quality and filling the output from the nearest drawn pixel.
     /// </summary>

@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -40,6 +42,9 @@ public sealed unsafe class GraphicsDevice : IDisposable
 {
     private const string ValidationLayer = "VK_LAYER_KHRONOS_validation";
     private const string RayQueryExtension = "VK_KHR_ray_query";
+
+    /// <summary>The most addresses and vendor entries read from a driver's fault report.</summary>
+    private const uint MostFaultEntries = 16;
     private const string WaylandSurfaceExtension = "VK_KHR_wayland_surface";
     private const int MessageCharacters = 2048;
 
@@ -96,11 +101,16 @@ public sealed unsafe class GraphicsDevice : IDisposable
     private bool _canPresent;
     private bool _canShare;
     private bool _disposed;
+    private bool _reportsFaults;
+    private readonly ExtDeviceFault? _faults;
+    private volatile bool _lost;
+    private string _lostReason = "";
 
     /// <summary>Opens the best GPU there is: a discrete one, else an integrated one; throws <see cref="GraphicsUnavailableException"/> when none can run the engine.</summary>
     public GraphicsDevice(GraphicsDeviceOptions options, LogCategory log)
     {
         _log = log;
+        WaitTimeout = TimeSpan.FromSeconds(Math.Max(1, options.WaitSeconds));
         _allocations = new Dictionary<ulong, ulong>();
         _releases = new VulkanReleases(256);
         _self = GCHandle.Alloc(this, GCHandleType.Weak);
@@ -186,6 +196,10 @@ public sealed unsafe class GraphicsDevice : IDisposable
 
         Vk.GetDeviceQueue(Handle, QueueFamily, 0, out Queue);
         _timeline = CreateTimeline();
+        if (_reportsFaults)
+        {
+            Vk.TryGetDeviceExtension(Instance, Handle, out _faults);
+        }
 
         PhysicalDeviceVulkan12Properties limits = GetVulkan12Properties(rayQueries, out PhysicalDeviceAccelerationStructurePropertiesKHR rayLimits);
         uint accelerationStructureSlots = 0;
@@ -379,6 +393,57 @@ public sealed unsafe class GraphicsDevice : IDisposable
         return new Swapchain(this, description);
     }
 
+    /// <summary>
+    /// Whether the device is gone: Vulkan said so (a driver update or a GPU reset while playing), or the GPU did not finish within
+    /// <see cref="WaitTimeout"/>. Nothing more can be drawn with it; it was logged once, with <see cref="LostReason"/>.
+    /// </summary>
+    public bool IsLost
+    {
+        get
+        {
+            return _lost;
+        }
+    }
+
+    /// <summary>What was lost and while doing what, with the driver's fault report where it gives one; empty while the device lives.</summary>
+    public string LostReason
+    {
+        get
+        {
+            return _lostReason;
+        }
+    }
+
+    /// <summary>How long a wait for the GPU may take before the device is taken for lost.</summary>
+    internal TimeSpan WaitTimeout { get; set; }
+
+    /// <summary>
+    /// Checks the result of a call through which a lost device shows (a submit, a wait, taking or showing a back buffer): a lost
+    /// device is recorded and logged before the exception leaves.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal void Check(Result result, string doing)
+    {
+        if (result != Result.Success)
+        {
+            Fail(result, doing);
+        }
+    }
+
+    /// <summary>Records that the device is gone and logs it, once, with the driver's fault report.</summary>
+    internal void MarkLost(string cause, string doing)
+    {
+        if (_lost)
+        {
+            return;
+        }
+
+        _lost = true;
+        string fault = DescribeFault();
+        _lostReason = "The graphics device was lost (" + cause + ") while " + doing + ". " + fault;
+        _log.Write(LogLevel.Error, _lostReason);
+    }
+
     /// <summary>Submits the command list after the last acquired swapchain image is free, so it may render to it.</summary>
     public void Submit(CommandList commandList)
     {
@@ -396,7 +461,7 @@ public sealed unsafe class GraphicsDevice : IDisposable
         submit.PCommandBufferInfos = &commandInfo;
         submit.SignalSemaphoreInfoCount = 1;
         submit.PSignalSemaphoreInfos = &signal;
-        VulkanResult.Check(Vk.QueueSubmit2(Queue, 1, &submit, default));
+        Check(Vk.QueueSubmit2(Queue, 1, &submit, default), "submitting a frame");
         commandList.SubmissionValue = _submitted;
         RunCompletedReleases();
     }
@@ -458,7 +523,12 @@ public sealed unsafe class GraphicsDevice : IDisposable
         }
 
         _uploadCommands.Dispose();
-        VulkanResult.Check(Vk.DeviceWaitIdle(Handle));
+        Result idle = Vk.DeviceWaitIdle(Handle);
+        if (!_lost)
+        {
+            Check(idle, "closing the device");
+        }
+
         RunReleases(ulong.MaxValue);
         if (_dlss != null)
         {
@@ -522,7 +592,7 @@ public sealed unsafe class GraphicsDevice : IDisposable
         submit.PWaitSemaphoreInfos = &wait;
         submit.SignalSemaphoreInfoCount = 1;
         submit.PSignalSemaphoreInfos = &signal;
-        VulkanResult.Check(Vk.QueueSubmit2(Queue, 1, &submit, default));
+        Check(Vk.QueueSubmit2(Queue, 1, &submit, default), "waiting for a back buffer");
         _acquireValue = _submitted;
         return _submitted;
     }
@@ -544,13 +614,21 @@ public sealed unsafe class GraphicsDevice : IDisposable
     /// <summary>Blocks until the queue has finished everything, presentation included, then lets go of what was waiting for it.</summary>
     internal void WaitQueueIdle()
     {
-        VulkanResult.Check(Vk.QueueWaitIdle(Queue));
+        if (!_lost)
+        {
+            Check(Vk.QueueWaitIdle(Queue), "waiting for the queue");
+        }
+
         RunCompletedReleases();
     }
 
+    /// <summary>
+    /// Blocks until the GPU has finished the submission of that value, for <see cref="WaitTimeout"/> at most: a GPU that takes longer
+    /// has hung, and the device is taken for lost. A lost device is not waited for.
+    /// </summary>
     internal void WaitFor(ulong value)
     {
-        if (value == 0)
+        if (value == 0 || _lost)
         {
             return;
         }
@@ -561,7 +639,89 @@ public sealed unsafe class GraphicsDevice : IDisposable
         info.SemaphoreCount = 1;
         info.PSemaphores = &timeline;
         info.PValues = &value;
-        VulkanResult.Check(Vk.WaitSemaphores(Handle, &info, ulong.MaxValue));
+        TimeSpan timeout = WaitTimeout;
+        ulong nanoseconds = (ulong)(timeout.Ticks * 100);
+        Result result = Vk.WaitSemaphores(Handle, &info, nanoseconds);
+        if (result == Result.Timeout)
+        {
+            string seconds = timeout.TotalSeconds.ToString("0.###", CultureInfo.InvariantCulture);
+            MarkLost("the GPU did not finish in " + seconds + " s", "waiting for it");
+            throw new GraphicsException((int)result, VulkanResult.Name(result), true, false, _lostReason);
+        }
+
+        Check(result, "waiting for the GPU");
+    }
+
+    [DoesNotReturn]
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void Fail(Result result, string doing)
+    {
+        if (result == Result.ErrorDeviceLost)
+        {
+            string name = VulkanResult.Name(result);
+            MarkLost(name, doing);
+            throw VulkanResult.ToException(result, _lostReason);
+        }
+
+        throw VulkanResult.ToException(result, null);
+    }
+
+    /// <summary>What the driver says went wrong, where it has VK_EXT_device_fault; read once, as the device is lost.</summary>
+    private string DescribeFault()
+    {
+        ExtDeviceFault? faults = _faults;
+        if (faults == null)
+        {
+            return "The driver gives no fault report (it has no VK_EXT_device_fault).";
+        }
+
+        DeviceFaultCountsEXT counts = new DeviceFaultCountsEXT();
+        counts.SType = StructureType.DeviceFaultCountsExt;
+        Result counted = faults.GetDeviceFaultInfo(Handle, &counts, null);
+        if (counted != Result.Success && counted != Result.Incomplete)
+        {
+            return "The driver's fault report could not be read (" + VulkanResult.Name(counted) + ").";
+        }
+
+        // The vendor's binary dump is for its own tools; the texts and the addresses are what a log can show.
+        counts.VendorBinarySize = 0;
+        counts.AddressInfoCount = Math.Min(counts.AddressInfoCount, MostFaultEntries);
+        counts.VendorInfoCount = Math.Min(counts.VendorInfoCount, MostFaultEntries);
+        DeviceFaultAddressInfoEXT[] addresses = new DeviceFaultAddressInfoEXT[counts.AddressInfoCount];
+        DeviceFaultVendorInfoEXT[] vendors = new DeviceFaultVendorInfoEXT[counts.VendorInfoCount];
+        DeviceFaultInfoEXT info = new DeviceFaultInfoEXT();
+        info.SType = StructureType.DeviceFaultInfoExt;
+        Result read;
+        fixed (DeviceFaultAddressInfoEXT* addressPointer = addresses)
+        fixed (DeviceFaultVendorInfoEXT* vendorPointer = vendors)
+        {
+            info.PAddressInfos = addressPointer;
+            info.PVendorInfos = vendorPointer;
+            read = faults.GetDeviceFaultInfo(Handle, &counts, &info);
+        }
+
+        if (read != Result.Success && read != Result.Incomplete)
+        {
+            return "The driver's fault report could not be read (" + VulkanResult.Name(read) + ").";
+        }
+
+        int addressCount = (int)Math.Min(counts.AddressInfoCount, (uint)addresses.Length);
+        int vendorCount = (int)Math.Min(counts.VendorInfoCount, (uint)vendors.Length);
+        string[] vendorTexts = new string[vendorCount];
+        ulong[] vendorCodes = new ulong[vendorCount];
+        ulong[] vendorData = new ulong[vendorCount];
+        for (int index = 0; index < vendorCount; index++)
+        {
+            DeviceFaultVendorInfoEXT vendor = vendors[index];
+            string? vendorText = SilkMarshal.PtrToString((nint)vendor.Description);
+            vendorTexts[index] = vendorText ?? "";
+            vendorCodes[index] = vendor.VendorFaultCode;
+            vendorData[index] = vendor.VendorFaultData;
+        }
+
+        string? description = SilkMarshal.PtrToString((nint)info.Description);
+        ReadOnlySpan<DeviceFaultAddressInfoEXT> reported = new ReadOnlySpan<DeviceFaultAddressInfoEXT>(addresses, 0, addressCount);
+        return DeviceFaultText.Describe(description ?? "", reported, vendorTexts, vendorCodes, vendorData);
     }
 
     /// <summary>
@@ -1045,6 +1205,25 @@ public sealed unsafe class GraphicsDevice : IDisposable
             AddMissing(extensions, KhrDeferredHostOperations.ExtensionName);
         }
 
+        // The driver's own account of a lost device, where it has one (GPUs of the last years on Windows; lavapipe has none).
+        PhysicalDeviceFaultFeaturesEXT faults = new PhysicalDeviceFaultFeaturesEXT();
+        faults.SType = StructureType.PhysicalDeviceFaultFeaturesExt;
+        faults.DeviceFault = true;
+        _reportsFaults = HasFaultReports(PhysicalDevice);
+        if (_reportsFaults)
+        {
+            if (rayQueries)
+            {
+                rayQuery.PNext = &faults;
+            }
+            else
+            {
+                features13.PNext = &faults;
+            }
+
+            AddMissing(extensions, ExtDeviceFault.ExtensionName);
+        }
+
         // NGX asks for buffer device addresses; Vulkan 1.2 has them.
         if (wanted.Length > 0)
         {
@@ -1093,6 +1272,22 @@ public sealed unsafe class GraphicsDevice : IDisposable
         {
             SilkMarshal.Free(extensionNames);
         }
+    }
+
+    private bool HasFaultReports(PhysicalDevice device)
+    {
+        if (!Vk.IsDeviceExtensionPresent(device, ExtDeviceFault.ExtensionName))
+        {
+            return false;
+        }
+
+        PhysicalDeviceFaultFeaturesEXT faults = new PhysicalDeviceFaultFeaturesEXT();
+        faults.SType = StructureType.PhysicalDeviceFaultFeaturesExt;
+        PhysicalDeviceFeatures2 features = new PhysicalDeviceFeatures2();
+        features.SType = StructureType.PhysicalDeviceFeatures2;
+        features.PNext = &faults;
+        Vk.GetPhysicalDeviceFeatures2(device, &features);
+        return faults.DeviceFault;
     }
 
     private VkSemaphore CreateTimeline()
@@ -1188,6 +1383,13 @@ public sealed unsafe class GraphicsDevice : IDisposable
     {
         if (_releases.Count == 0)
         {
+            return;
+        }
+
+        // A lost device finishes nothing more, and Vulkan lets its objects be destroyed as they are.
+        if (_lost)
+        {
+            RunReleases(ulong.MaxValue);
             return;
         }
 

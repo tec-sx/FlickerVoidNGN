@@ -23,6 +23,7 @@ internal sealed unsafe class EngineCoreTestsBuilder : IDisposable
     private readonly FlushCounter _flushes = new FlushCounter();
     private readonly EngineOptions _options = new EngineOptions();
     private EngineCore? _engine;
+    private bool _expectsErrors;
 
     public EngineCoreTestsBuilder()
     {
@@ -74,6 +75,22 @@ internal sealed unsafe class EngineCoreTestsBuilder : IDisposable
     {
         _options.Resources.Sources = new IFileSource[] { source };
         _options.SettingsFile = "Settings.slsettings";
+        return this;
+    }
+
+    /// <summary>Graphics without a window: frames are recorded off screen, on a device with validation on.</summary>
+    public EngineCoreTestsBuilder WithOffScreenGraphics()
+    {
+        GraphicsOptions graphics = new GraphicsOptions();
+        graphics.Device.Validation = true;
+        _options.Graphics = graphics;
+        return this;
+    }
+
+    /// <summary>The test is about errors the engine logs, so they do not fail it.</summary>
+    public EngineCoreTestsBuilder ExpectErrors()
+    {
+        _expectsErrors = true;
         return this;
     }
 
@@ -152,7 +169,10 @@ internal sealed unsafe class EngineCoreTestsBuilder : IDisposable
         {
             List<string> errors = GetMessages(LogLevel.Error);
             _engine.Dispose();
-            errors.Should().BeEmpty("the engine logged no errors");
+            if (!_expectsErrors)
+            {
+                errors.Should().BeEmpty("the engine logged no errors");
+            }
         }
     }
 

@@ -140,8 +140,20 @@ public sealed class GraphicsManager : IDisposable
     public event Action<WindowSize>? Resized;
 
     /// <summary>
+    /// Whether the graphics device is gone (see <see cref="GraphicsDevice.IsLost"/>). No frame begins after that, and the loop above
+    /// ends: <c>EngineCore.BeginFrame</c> returns false.
+    /// </summary>
+    public bool IsDeviceLost
+    {
+        get
+        {
+            return Device.IsLost;
+        }
+    }
+
+    /// <summary>
     /// Starts a frame: the command list to record it in, begun, and the back buffer to draw into (null off screen). Returns null, with
-    /// no frame to record, while the window is minimized.
+    /// no frame to record, while the window is minimized and once the device is lost.
     /// </summary>
     public CommandList? BeginFrame(out GpuTexture? target)
     {
@@ -151,30 +163,42 @@ public sealed class GraphicsManager : IDisposable
             throw new InvalidOperationException("End the frame before beginning the next.");
         }
 
-        if (Window != null && Window.IsMinimized)
+        if (Device.IsLost || (Window != null && Window.IsMinimized))
         {
             return null;
         }
 
-        CommandList commands = _commands.Next();
-        commands.Begin();
-        if (Swapchain != null)
+        try
         {
-            if (_resized)
+            CommandList commands = _commands.Next();
+            commands.Begin();
+            if (Swapchain != null)
             {
-                _resized = false;
-                Swapchain.Resize(Window!.Size.Width, Window.Size.Height);
+                if (_resized)
+                {
+                    _resized = false;
+                    Swapchain.Resize(Window!.Size.Width, Window.Size.Height);
+                }
+
+                target = Swapchain.AcquireNextTexture();
             }
 
-            target = Swapchain.AcquireNextTexture();
+            _frame = commands;
+            _target = target;
+            return commands;
         }
-
-        _frame = commands;
-        _target = target;
-        return commands;
+        catch (GraphicsException) when (Device.IsLost)
+        {
+            // The device recorded and logged its loss; the frame that met it is not begun.
+            target = null;
+            return null;
+        }
     }
 
-    /// <summary>Ends the frame's command list, moves the back buffer to be shown, submits the list and shows the frame.</summary>
+    /// <summary>
+    /// Ends the frame's command list, moves the back buffer to be shown, submits the list and shows the frame. A device lost on the
+    /// way ends the frame without showing it and without an exception.
+    /// </summary>
     public void EndFrame()
     {
         CommandList? commands = _frame;
@@ -188,11 +212,18 @@ public sealed class GraphicsManager : IDisposable
             commands.Barrier(_target, ResourceState.Present);
         }
 
-        commands.End();
-        Device.Submit(commands);
-        if (_target != null)
+        try
         {
-            Swapchain!.Present();
+            commands.End();
+            Device.Submit(commands);
+            if (_target != null)
+            {
+                Swapchain!.Present();
+            }
+        }
+        catch (GraphicsException) when (Device.IsLost)
+        {
+            // The device recorded and logged its loss; the frame that met it is not shown.
         }
 
         _frame = null;

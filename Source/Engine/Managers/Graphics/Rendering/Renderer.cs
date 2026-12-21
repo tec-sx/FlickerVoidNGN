@@ -4,6 +4,8 @@ using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 
+using Microsoft.Extensions.Logging;
+
 using Straylight.Engine.Managers.Graphics.Buffers;
 using Straylight.Engine.Managers.Graphics.Cameras;
 using Straylight.Engine.Managers.Graphics.Commands;
@@ -95,6 +97,9 @@ public sealed class Renderer : IDisposable
     private int _nextTimed;
     private bool _profiling;
     private long _lap;
+
+    /// <summary>The step the frame last finished, for the log when the device is lost.</summary>
+    private int _lastStep;
     private readonly ColorTarget[] _clear = new ColorTarget[1];
     private uint _cuts;
     private bool _drawn;
@@ -280,6 +285,11 @@ public sealed class Renderer : IDisposable
     /// <summary>Draws the scene from its first camera into the color target, or clears it without one; leaves it in the RenderTarget state.</summary>
     public void Render(CommandList commands, RenderScene scene, GpuTexture colorTarget)
     {
+        if (Device.IsLost)
+        {
+            return;
+        }
+
         if (scene.CameraCount == 0)
         {
             commands.Barrier(colorTarget, ResourceState.RenderTarget);
@@ -289,13 +299,29 @@ public sealed class Renderer : IDisposable
             return;
         }
 
-        RenderView(commands, scene, colorTarget, scene.Cameras[0]);
+        Render(commands, scene, colorTarget, scene.Cameras[0]);
     }
 
-    /// <summary>Draws the scene through the given camera; leaves the target in the RenderTarget state.</summary>
+    /// <summary>
+    /// Draws the scene through the given camera; leaves the target in the RenderTarget state. With the device lost it draws nothing,
+    /// and a device lost while it draws ends the picture there, logged with the step it was at, without an exception.
+    /// </summary>
     public void Render(CommandList commands, RenderScene scene, GpuTexture colorTarget, in CameraSetup camera)
     {
-        RenderView(commands, scene, colorTarget, camera);
+        if (Device.IsLost)
+        {
+            return;
+        }
+
+        try
+        {
+            RenderView(commands, scene, colorTarget, camera);
+        }
+        catch (GraphicsException) when (Device.IsLost)
+        {
+            string step = RenderSteps.Names[_lastStep];
+            _log.Write(LogLevel.Error, "The renderer was past its step '" + step + "' when the device was lost; the picture is not finished.");
+        }
     }
 
     /// <summary>Keeps the next picture drawn, before its transition, for the frames after it to dissolve from.</summary>
@@ -603,6 +629,7 @@ public sealed class Renderer : IDisposable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void Lap(int row)
     {
+        _lastStep = row;
         if (!_profiling)
         {
             return;

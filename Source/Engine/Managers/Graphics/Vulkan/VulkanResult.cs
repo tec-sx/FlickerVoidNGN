@@ -5,6 +5,8 @@ using System.Runtime.CompilerServices;
 
 using Silk.NET.Vulkan;
 
+using Straylight.Engine.Managers.Graphics.Devices;
+
 namespace Straylight.Engine.Managers.Graphics.Vulkan;
 
 /// <summary>Turns failed Vulkan results into exceptions; the check is one comparison in the caller, the throw is apart.</summary>
@@ -67,10 +69,25 @@ internal static class VulkanResult
         }
     }
 
+    /// <summary>The exception for a failed result, with the message given or the usual one.</summary>
+    public static GraphicsException ToException(Result result, string? message)
+    {
+        string name = Name(result);
+        bool lost = result == Result.ErrorDeviceLost;
+        bool memory = result == Result.ErrorOutOfHostMemory || result == Result.ErrorOutOfDeviceMemory;
+        string text = "Vulkan call failed: " + name + ".";
+        if (message != null)
+        {
+            text = message;
+        }
+
+        return new GraphicsException((int)result, name, lost, memory, text);
+    }
+
     [DoesNotReturn]
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void Fail(Result result)
     {
-        throw new InvalidOperationException("Vulkan call failed: " + Name(result) + ".");
+        throw ToException(result, null);
     }
 }

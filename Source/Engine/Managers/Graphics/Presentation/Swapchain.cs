@@ -133,7 +133,7 @@ public sealed unsafe class Swapchain : IDisposable
 
         if (result != Result.SuboptimalKhr)
         {
-            VulkanResult.Check(result);
+            _device.Check(result, "taking the next back buffer");
         }
 
         _acquireReleaseValues[slot] = _device.WaitOnGpu(acquired);
@@ -180,7 +180,7 @@ public sealed unsafe class Swapchain : IDisposable
             return;
         }
 
-        VulkanResult.Check(result);
+        _device.Check(result, "showing a frame");
     }
 
     /// <summary>Makes the back buffers again at the size, as after the window changed size.</summary>

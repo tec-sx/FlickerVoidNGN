@@ -20,6 +20,7 @@ internal sealed class GraphicsManagerTestsBuilder : IDisposable
     private readonly Log _log;
     private WindowOptions? _window;
     private bool _standInUpscaler;
+    private readonly List<string> _expected = new List<string>();
     private GraphicsManager? _graphics;
 
     public GraphicsManagerTestsBuilder()
@@ -79,6 +80,12 @@ internal sealed class GraphicsManagerTestsBuilder : IDisposable
         return count;
     }
 
+    /// <summary>An error line holding the text is what the test is about, and does not fail it.</summary>
+    public void ExpectError(string text)
+    {
+        _expected.Add(text);
+    }
+
     public GraphicsManager Build()
     {
         GraphicsOptions options = new GraphicsOptions();
@@ -123,13 +130,27 @@ internal sealed class GraphicsManagerTestsBuilder : IDisposable
         List<string> errors = new List<string>();
         for (int index = 0; index < _output.Count; index++)
         {
-            if (_output.GetLevel(index) >= LogLevel.Error)
+            string line = new string(_output.GetText(index));
+            if (_output.GetLevel(index) >= LogLevel.Error && !IsExpected(line))
             {
-                errors.Add(new string(_output.GetText(index)));
+                errors.Add(line);
             }
         }
 
         _log.Dispose();
         errors.Should().BeEmpty("nothing logged an error");
+    }
+
+    private bool IsExpected(string line)
+    {
+        foreach (string text in _expected)
+        {
+            if (line.Contains(text, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

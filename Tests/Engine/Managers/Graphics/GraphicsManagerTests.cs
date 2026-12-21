@@ -1,7 +1,11 @@
 using System.Numerics;
 
+using Microsoft.Extensions.Logging;
+
 using Straylight.Engine.Managers.Graphics.Commands;
+using Straylight.Engine.Managers.Graphics.Devices;
 using Straylight.Engine.Managers.Graphics.Meshes;
+using Straylight.Engine.Managers.Graphics.Rendering;
 using Straylight.Engine.Managers.Graphics.Scene;
 using Straylight.Engine.Managers.Graphics.Textures;
 using Straylight.Engine.Services.Resources;
@@ -163,5 +167,61 @@ public sealed class GraphicsManagerTests : IDisposable
         Action beginAgain = () => graphics.BeginFrame(out GpuTexture? _);
         beginAgain.Should().Throw<InvalidOperationException>();
         graphics.EndFrame();
+    }
+
+    [Fact]
+    public void ALostDeviceIsToldOnceAndBeginsNoMoreFrames()
+    {
+        GraphicsManager graphics = _builder.Build();
+        _builder.ExpectError("The graphics device was lost");
+        Renderer renderer = graphics.CreateRenderer(PixelFormat.Rgba8UNorm);
+        graphics.BeginFrame(out GpuTexture? _);
+        graphics.EndFrame();
+        graphics.Device.WaitIdle();
+        bool before = graphics.IsDeviceLost;
+
+        graphics.Device.MarkLost("VK_ERROR_DEVICE_LOST", "submitting a frame");
+        graphics.Device.MarkLost("VK_ERROR_DEVICE_LOST", "showing a frame");
+        CommandList? commands = graphics.BeginFrame(out GpuTexture? target);
+        Action draw = () => renderer.Render(null!, new RenderScene(), null!);
+        Action wait = graphics.Device.WaitIdle;
+
+        before.Should().BeFalse();
+        graphics.IsDeviceLost.Should().BeTrue();
+        commands.Should().BeNull("no frame begins on a lost device");
+        target.Should().BeNull();
+        draw.Should().NotThrow("a renderer draws nothing on a lost device");
+        wait.Should().NotThrow("nobody waits for a lost device");
+        graphics.Device.LostReason.Should().StartWith("The graphics device was lost (VK_ERROR_DEVICE_LOST) while submitting a frame. ");
+        _builder.CountLogged(LogLevel.Error, "The graphics device was lost").Should().Be(1);
+        renderer.Dispose();
+    }
+
+    [Fact]
+    public void AGpuThatDoesNotFinishInTimeIsTakenForLost()
+    {
+        GraphicsManager graphics = _builder.Build();
+        _builder.ExpectError("The graphics device was lost");
+        GraphicsDevice device = graphics.Device;
+        device.WaitIdle();
+        device.WaitTimeout = TimeSpan.FromMilliseconds(50);
+        ulong never = device.SubmittedValue + 1;
+
+        Action wait = () => device.WaitFor(never);
+
+        GraphicsException thrown = wait.Should().Throw<GraphicsException>().Which;
+        thrown.IsDeviceLost.Should().BeTrue();
+        thrown.ResultName.Should().Be("VK_TIMEOUT");
+        device.IsLost.Should().BeTrue();
+        device.LostReason.Should().StartWith("The graphics device was lost (the GPU did not finish in 0.05 s) while waiting for it. ");
+        graphics.BeginFrame(out GpuTexture? _).Should().BeNull();
+    }
+
+    [Fact]
+    public void WaitsTenSecondsForTheGpuUnlessToldOtherwise()
+    {
+        GraphicsManager graphics = _builder.Build();
+
+        graphics.Device.WaitTimeout.Should().Be(TimeSpan.FromSeconds(10));
     }
 }

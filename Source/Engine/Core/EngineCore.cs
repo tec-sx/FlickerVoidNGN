@@ -106,12 +106,20 @@ public sealed class EngineCore : IDisposable
 
     /// <summary>
     /// Starts a frame: the clock, the window's events, input, and the files that changed. Returns false, with no frame to run, once
-    /// exit was asked or the window is closing.
+    /// exit was asked, the window is closing or the graphics device is lost.
     /// </summary>
     public bool BeginFrame()
     {
         if (_exitRequested)
         {
+            return false;
+        }
+
+        if (Graphics != null && Graphics.IsDeviceLost)
+        {
+            // The device logged what it lost and why; this line says what the engine does about it.
+            _log.Write(LogLevel.Critical, "The graphics device is lost, so the engine begins no more frames.");
+            _exitRequested = true;
             return false;
         }
 
