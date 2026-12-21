@@ -115,6 +115,17 @@ public sealed class MemoryFileSource : IFileSource
         return new WrittenFile(this, path);
     }
 
+    public void CloseWrite(Stream file, bool whole)
+    {
+        WrittenFile? written = file as WrittenFile;
+        if (written is null || !written.IsFrom(this))
+        {
+            throw new ArgumentException("The stream is not one this source's OpenWrite gave.", nameof(file));
+        }
+
+        written.Close(whole);
+    }
+
     public void CreateFolder(string path)
     {
         RefuseUnlessWritable();
@@ -228,12 +239,11 @@ public sealed class MemoryFileSource : IFileSource
         }
     }
 
-    /// <summary>A file being written, there for readers once closed.</summary>
+    /// <summary>A file being written, there for readers once closed whole.</summary>
     private sealed class WrittenFile : MemoryStream
     {
         private readonly MemoryFileSource _source;
         private readonly string _path;
-        private bool _committed;
 
         public WrittenFile(MemoryFileSource source, string path)
         {
@@ -241,16 +251,20 @@ public sealed class MemoryFileSource : IFileSource
             _path = path;
         }
 
-        protected override void Dispose(bool disposing)
+        public bool IsFrom(MemoryFileSource source)
         {
-            if (disposing && !_committed)
+            return ReferenceEquals(_source, source);
+        }
+
+        public void Close(bool whole)
+        {
+            if (whole)
             {
-                _committed = true;
                 byte[] bytes = ToArray();
                 _source.Commit(_path, bytes);
             }
 
-            base.Dispose(disposing);
+            Dispose();
         }
     }
 }

@@ -261,6 +261,42 @@ public sealed class ResourceManagerTests : IDisposable
         resources.ReadText("Quiet.shout").Should().Be("quiet");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void KeepsTheOldFileWhenASaveFailsHalfWay(bool onDisk)
+    {
+        string root = Path.Combine(Path.GetTempPath(), "straylight-saves-" + Guid.NewGuid().ToString("N"));
+        IFileSource game = new MemoryFileSource("Game");
+        if (onDisk)
+        {
+            game = new FolderSource(root, false);
+        }
+
+        ResourceManager resources = _builder.WithSource(game).Build();
+        Shout shout = new Shout();
+        shout.Text = "THE FIRST SAVE";
+        resources.Save("Quiet.shout", shout);
+        List<string> changed = new List<string>();
+        resources.Changed += path => changed.Add(path);
+        resources.DeliverChanges();
+        changed.Clear();
+
+        shout.Text = "A SECOND SAVE THAT FAILS";
+        _builder.Shouts.SaveFault = new IOException("The disk is full.");
+        Action save = () => resources.Save("Quiet.shout", shout);
+
+        save.Should().Throw<IOException>();
+        resources.ReadText("Quiet.shout").Should().Be("the first save", "a save that fails leaves the file as it was");
+        resources.DeliverChanges();
+        changed.Should().BeEmpty("nothing changed");
+        if (onDisk)
+        {
+            Directory.GetFiles(root).Should().HaveCount(1);
+            Directory.Delete(root, true);
+        }
+    }
+
     [Fact]
     public void ListsTheFilesOfEverySourceOnce()
     {

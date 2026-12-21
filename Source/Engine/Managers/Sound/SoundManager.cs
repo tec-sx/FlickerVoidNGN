@@ -46,6 +46,12 @@ public sealed class SoundManager : IDisposable
     private int _finishedCount;
     private int _refused;
     private int _dropped;
+
+    // Commands that change the mix for good and found the queue full, in the order they were sent; room for every voice's stops
+    // and every bus's settings, so it does not grow.
+    private MixerCommand[] _waiting = new MixerCommand[256];
+    private int _waitingCount;
+    private int _waited;
     private int _odd;
     private string _oddCall = "";
     private bool _refusedTold;
@@ -339,6 +345,7 @@ public sealed class SoundManager : IDisposable
     /// <summary>Once a frame on the main thread: takes the voices that ended into <see cref="Finished"/> and frees their slots.</summary>
     public void Update()
     {
+        SendWaiting();
         _finishedCount = 0;
         int slot;
         while (_mixer.Ended.TryTake(out slot))
@@ -515,15 +522,100 @@ public sealed class SoundManager : IDisposable
         _odd++;
     }
 
+    /// <summary>
+    /// Puts a command in the queue to the sound thread. While the queue is full (the sound thread took none for a moment: a
+    /// device that opened again, a breakpoint), a voice's volumes and direction are let go, as they come again, and so is a voice
+    /// to start, which the caller is told of; a command that changes the mix for good (a stop, a bus, the room, the limiter) waits
+    /// in <see cref="_waiting"/>, and so does every such command after it, so they arrive in their order.
+    /// </summary>
     private bool Send(in MixerCommand command)
     {
-        bool sent = _mixer.Commands.TryAdd(in command);
-        if (!sent)
+        MixerCommandKind kind = command.Kind;
+        bool comesAgain = kind == MixerCommandKind.SetVoice || kind == MixerCommandKind.SetDirection;
+        bool waits = _waitingCount > 0;
+        if (kind == MixerCommandKind.Play && waits)
         {
+            // Sent ahead of a stop that waits, it could start in a slot the stop was meant for.
             _dropped++;
+            return false;
         }
 
-        return sent;
+        if (comesAgain || !waits)
+        {
+            bool sent = _mixer.Commands.TryAdd(in command);
+            if (sent)
+            {
+                return true;
+            }
+
+            if (comesAgain || kind == MixerCommandKind.Play)
+            {
+                _dropped++;
+                return false;
+            }
+        }
+
+        Wait(in command);
+        return true;
+    }
+
+    /// <summary>
+    /// Keeps a command for the next <see cref="Update"/>. A setting takes the place of the one of its kind that waits already
+    /// (the same bus's, the same voice's), so the list never holds more than every voice's stops and every bus's settings.
+    /// </summary>
+    private void Wait(in MixerCommand command)
+    {
+        _waited++;
+        MixerCommandKind kind = command.Kind;
+        for (int index = 0; index < _waitingCount; index++)
+        {
+            ref MixerCommand other = ref _waiting[index];
+            if (other.Kind != kind)
+            {
+                continue;
+            }
+
+            bool voices = kind == MixerCommandKind.Stop || kind == MixerCommandKind.StopAt;
+            bool buses = kind == MixerCommandKind.SetBus || kind == MixerCommandKind.PauseBus;
+            if ((voices && other.Slot != command.Slot) || (buses && other.Bus != command.Bus))
+            {
+                continue;
+            }
+
+            // The same setting again: the later one stands, at the end of the line, as it was sent last.
+            int after = _waitingCount - index - 1;
+            Array.Copy(_waiting, index + 1, _waiting, index, after);
+            _waitingCount--;
+            break;
+        }
+
+        if (_waitingCount == _waiting.Length)
+        {
+            Array.Resize(ref _waiting, _waiting.Length * 2);
+        }
+
+        _waiting[_waitingCount] = command;
+        _waitingCount++;
+    }
+
+    /// <summary>Sends the commands that waited, in their order, as far as the queue has room.</summary>
+    private void SendWaiting()
+    {
+        int sent = 0;
+        while (sent < _waitingCount && _mixer.Commands.TryAdd(in _waiting[sent]))
+        {
+            sent++;
+        }
+
+        if (sent == 0)
+        {
+            return;
+        }
+
+        int left = _waitingCount - sent;
+        Array.Copy(_waiting, sent, _waiting, 0, left);
+        Array.Clear(_waiting, left, sent);
+        _waitingCount = left;
     }
 
     private void SendBus(AudioBusType bus)
@@ -650,7 +742,7 @@ public sealed class SoundManager : IDisposable
     /// <summary>Tells once of commands lost to a full queue, until a frame passes without one.</summary>
     private void TellDropped()
     {
-        if (_dropped == 0)
+        if (_dropped == 0 && _waited == 0)
         {
             _droppedTold = false;
             return;
@@ -658,11 +750,17 @@ public sealed class SoundManager : IDisposable
 
         if (!_droppedTold)
         {
-            string message = string.Format(CultureInfo.InvariantCulture, "{0} sound commands were lost: the sound thread took none for {1} of them.", _dropped, Mixer.CommandCapacity);
+            string message = string.Format(
+                CultureInfo.InvariantCulture,
+                "The sound thread took none of {0} sound commands, so the queue was full: {1} that come again (a voice's volumes or direction, a voice to start) were let go, and {2} that change the mix for good wait and are sent again each frame.",
+                Mixer.CommandCapacity,
+                _dropped,
+                _waited);
             _log.Write(LogLevel.Warning, message);
             _droppedTold = true;
         }
 
         _dropped = 0;
+        _waited = 0;
     }
 }

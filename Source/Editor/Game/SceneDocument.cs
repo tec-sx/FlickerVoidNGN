@@ -7,6 +7,8 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
+using Straylight.Engine.Services.Resources;
+
 namespace Straylight.Editor.Game;
 
 /// <summary>
@@ -243,7 +245,7 @@ public sealed class SceneDocument
     {
         string fullPath = System.IO.Path.Combine(contentFolder, Path);
         string text = ToText();
-        File.WriteAllText(fullPath, text, new UTF8Encoding(false));
+        SafeFile.WriteText(fullPath, text);
         _savedVersion = _version;
     }
 }

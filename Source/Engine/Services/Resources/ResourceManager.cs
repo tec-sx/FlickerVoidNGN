@@ -346,19 +346,24 @@ public sealed class ResourceManager : IDisposable
         return paths.ToArray();
     }
 
-    /// <summary>Writes a whole file into the last writable source; the change is told at the next frame.</summary>
+    /// <summary>
+    /// Writes a whole file into the last writable source; the change is told at the next frame. The file is replaced in one step
+    /// once it is written whole; when the write throws, it is as it was.
+    /// </summary>
     public void Write(string path, ReadOnlySpan<byte> bytes)
     {
         string normal = ResourcePath.Normalize(path);
         IFileSource source = FindWritable(normal);
         Stream file = source.OpenWrite(normal);
+        bool whole = false;
         try
         {
             file.Write(bytes);
+            whole = true;
         }
         finally
         {
-            file.Dispose();
+            source.CloseWrite(file, whole);
         }
 
         NotifyChanged(normal);
@@ -371,7 +376,10 @@ public sealed class ResourceManager : IDisposable
         Write(path, bytes);
     }
 
-    /// <summary>Writes an object through its kind's loader, into the last writable source; the change is told at the next frame.</summary>
+    /// <summary>
+    /// Writes an object through its kind's loader, into the last writable source; the change is told at the next frame. When the
+    /// loader throws half way, the file is as it was.
+    /// </summary>
     public void Save<T>(string path, T resource)
         where T : class
     {
@@ -390,16 +398,34 @@ public sealed class ResourceManager : IDisposable
 
         IFileSource source = FindWritable(normal);
         Stream file = source.OpenWrite(normal);
+        bool whole = false;
         try
         {
             type.Loader.Save(resource, file);
+            whole = true;
         }
         finally
         {
-            file.Dispose();
+            source.CloseWrite(file, whole);
         }
 
         NotifyChanged(normal);
+    }
+
+    // A watched folder whose watcher lost changes has told of every file written since about its last collection instead.
+    private void TellLostChanges(IFileSource source)
+    {
+        FolderSource? folder = source as FolderSource;
+        if (folder is null)
+        {
+            return;
+        }
+
+        int lost = folder.TakeLostChanges();
+        if (lost > 0)
+        {
+            _log.Write(LogLevel.Warning, "The watcher of " + folder.Root + " lost changes in a burst of writes, so every file written there since about the last frame is taken as changed.");
+        }
     }
 
     public void CreateFolder(string path)
@@ -481,6 +507,7 @@ public sealed class ResourceManager : IDisposable
         for (int index = 0; index < sources.Length; index++)
         {
             sources[index].CollectChanges(_delivering);
+            TellLostChanges(sources[index]);
         }
 
         if (_delivering.Count == 0)

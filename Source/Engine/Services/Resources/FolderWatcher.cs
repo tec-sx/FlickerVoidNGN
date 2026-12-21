@@ -20,11 +20,26 @@ internal sealed class FolderWatcher : IDisposable
     /// <summary>How long a file another program still holds open waits before it is opened again, rather than on every frame.</summary>
     public static readonly TimeSpan HeldTime = TimeSpan.FromMilliseconds(500);
 
+    /// <summary>
+    /// The watcher's buffer, the most the system takes: a burst of writes (a content build) overflows the 8 KB it has by default,
+    /// and what overflows is lost.
+    /// </summary>
+    public const int BufferBytes = 65536;
+
+    /// <summary>How far before the last collection a file may have been written and still be told of again after changes were lost.</summary>
+    public static readonly TimeSpan LostMargin = TimeSpan.FromSeconds(5);
+
     private static readonly long SettleTicks = (long)(SettleTime.TotalSeconds * Stopwatch.Frequency);
     private static readonly long HeldTicks = (long)(HeldTime.TotalSeconds * Stopwatch.Frequency);
 
     private readonly FileSystemWatcher _watcher;
     private readonly Lock _lock;
+    private readonly string _folder;
+
+    // Set by the watcher's thread when it lost changes; the next collection looks at the folder itself.
+    private volatile bool _lost;
+    private int _lostCount;
+    private long _collectedAt;
 
     // Each changed file's full path and the timestamp from which it may be opened.
     private readonly Dictionary<string, long> _pending;
@@ -35,12 +50,16 @@ internal sealed class FolderWatcher : IDisposable
         _lock = new Lock();
         _pending = new Dictionary<string, long>(StringComparer.Ordinal);
         _due = new List<string>();
+        _folder = folder;
+        _collectedAt = Stopwatch.GetTimestamp();
         _watcher = new FileSystemWatcher(folder);
+        _watcher.InternalBufferSize = BufferBytes;
         _watcher.IncludeSubdirectories = true;
         _watcher.NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.CreationTime;
         _watcher.Changed += OnChanged;
         _watcher.Created += OnChanged;
         _watcher.Renamed += OnRenamed;
+        _watcher.Error += OnError;
         _watcher.EnableRaisingEvents = true;
     }
 
@@ -48,6 +67,14 @@ internal sealed class FolderWatcher : IDisposable
     public void Collect(List<string> ready)
     {
         long now = Stopwatch.GetTimestamp();
+        long before = _collectedAt;
+        _collectedAt = now;
+        if (_lost)
+        {
+            _lost = false;
+            FindWrittenSince(now - before);
+        }
+
         lock (_lock)
         {
             if (_pending.Count == 0)
@@ -84,9 +111,65 @@ internal sealed class FolderWatcher : IDisposable
         }
     }
 
+    /// <summary>How many times changes were lost since the last call.</summary>
+    public int TakeLost()
+    {
+        if (Volatile.Read(ref _lostCount) == 0)
+        {
+            return 0;
+        }
+
+        return Interlocked.Exchange(ref _lostCount, 0);
+    }
+
+    /// <summary>Notes that changes were lost: the watcher's buffer overflowed, or the system stopped telling it.</summary>
+    public void Lose()
+    {
+        Interlocked.Increment(ref _lostCount);
+        _lost = true;
+    }
+
     public void Dispose()
     {
         _watcher.Dispose();
+    }
+
+    // The watcher cannot say which changes it lost, so every file written since the collection before this one, and a margin
+    // before it, is taken as changed: the folder is read once, which a frame after a lost burst can bear.
+    private void FindWrittenSince(long ticksSinceCollected)
+    {
+        double seconds = (double)ticksSinceCollected / Stopwatch.Frequency;
+        DateTime since = DateTime.UtcNow - TimeSpan.FromSeconds(seconds) - LostMargin;
+        long due = Stopwatch.GetTimestamp();
+        try
+        {
+            DirectoryInfo folder = new DirectoryInfo(_folder);
+            IEnumerable<FileInfo> files = folder.EnumerateFiles("*", SearchOption.AllDirectories);
+            foreach (FileInfo file in files)
+            {
+                if (file.LastWriteTimeUtc < since)
+                {
+                    continue;
+                }
+
+                lock (_lock)
+                {
+                    _pending.TryAdd(file.FullName, due);
+                }
+            }
+        }
+        catch (IOException)
+        {
+            // A folder removed while it is read: what it held is gone, and the rest was found.
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+    }
+
+    private void OnError(object sender, ErrorEventArgs error)
+    {
+        Lose();
     }
 
     private static bool CanRead(string path)

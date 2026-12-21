@@ -21,8 +21,17 @@ public interface IFileSource
     /// <summary>Adds the paths of the files under the folder, in its subfolders too, that match the pattern, such as "*.slmood".</summary>
     void List(string folder, string pattern, List<string> paths);
 
-    /// <summary>A new file, or one emptied, in folders made as needed.</summary>
+    /// <summary>
+    /// Opens a file to write, in folders made as needed. What is written takes the file's place only when the stream is handed to
+    /// <see cref="CloseWrite"/> as whole; until then, and when it is closed any other way, the file is as it was.
+    /// </summary>
     Stream OpenWrite(string path);
+
+    /// <summary>
+    /// Closes a stream <see cref="OpenWrite"/> gave. Whole, what was written becomes the file in one step; not whole (the writer
+    /// threw half way), it is thrown away and the file stays as it was.
+    /// </summary>
+    void CloseWrite(Stream file, bool whole);
 
     void CreateFolder(string path);
 

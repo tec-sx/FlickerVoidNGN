@@ -13,6 +13,7 @@ using Straylight.Editor.Core.Undo;
 using Straylight.Editor.Game;
 using Straylight.Editor.Persistence.Projects;
 using Straylight.Engine.Services.Logging;
+using Straylight.Engine.Services.Resources;
 using Straylight.Framework;
 using Straylight.Framework.Entities;
 
@@ -665,7 +666,7 @@ public sealed class EditorScene : IDisposable
             Directory.CreateDirectory(folder);
         }
 
-        File.WriteAllText(fullPath, text + "\n", new UTF8Encoding(false));
+        SafeFile.WriteText(fullPath, text + "\n");
         SetTemplate(entity, path);
         return true;
     }

@@ -315,6 +315,11 @@ public sealed class EngineCoreTests : IDisposable
             throw new NotSupportedException();
         }
 
+        public void CloseWrite(Stream file, bool whole)
+        {
+            throw new NotSupportedException();
+        }
+
         public void CreateFolder(string path)
         {
         }

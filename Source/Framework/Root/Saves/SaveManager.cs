@@ -251,13 +251,15 @@ public sealed class SaveManager
         try
         {
             Stream file = _folder.OpenWrite(path);
+            bool whole = false;
             try
             {
                 file.Write(_writer.Written);
+                whole = true;
             }
             finally
             {
-                file.Dispose();
+                _folder.CloseWrite(file, whole);
             }
         }
         catch (IOException exception)

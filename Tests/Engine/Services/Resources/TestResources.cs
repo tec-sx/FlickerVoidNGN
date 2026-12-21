@@ -41,6 +41,9 @@ internal sealed class ShoutLoader : IResourceLoader<Shout>
     /// <summary>What the next loads throw instead of reading, as a loader fed a damaged file does.</summary>
     public Exception? Fault { get; set; }
 
+    /// <summary>Thrown by the next saves, after half the file is written.</summary>
+    public Exception? SaveFault { get; set; }
+
     /// <summary>Set, a load waits inside the loader until it is signalled, so a test can have a second thread ask meanwhile.</summary>
     public ManualResetEventSlim? Gate { get; set; }
 
@@ -78,6 +81,13 @@ internal sealed class ShoutLoader : IResourceLoader<Shout>
     public void Save(Shout resource, Stream file)
     {
         byte[] bytes = Encoding.UTF8.GetBytes(resource.Text.ToLowerInvariant());
+        Exception? fault = SaveFault;
+        if (fault is not null)
+        {
+            file.Write(bytes, 0, bytes.Length / 2);
+            throw fault;
+        }
+
         file.Write(bytes);
     }
 }
