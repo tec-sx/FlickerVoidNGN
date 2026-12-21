@@ -40,4 +40,23 @@ internal struct GpuSkinnedCopy
         Previous2 = new Vector3(previous.M31, previous.M32, previous.M33);
         Previous3 = new Vector3(previous.M41, previous.M42, previous.M43);
     }
+
+    /// <summary>Where the copy stands now, as the matrix it was placed with.</summary>
+    public readonly Matrix4x4 GetWorld()
+    {
+        Matrix4x4 world = Matrix4x4.Identity;
+        world.M11 = World0.X;
+        world.M12 = World0.Y;
+        world.M13 = World0.Z;
+        world.M21 = World1.X;
+        world.M22 = World1.Y;
+        world.M23 = World1.Z;
+        world.M31 = World2.X;
+        world.M32 = World2.Y;
+        world.M33 = World2.Z;
+        world.M41 = World3.X;
+        world.M42 = World3.Y;
+        world.M43 = World3.Z;
+        return world;
+    }
 }

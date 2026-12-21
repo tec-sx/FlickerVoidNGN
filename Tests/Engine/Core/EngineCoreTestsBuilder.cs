@@ -82,6 +82,7 @@ internal sealed unsafe class EngineCoreTestsBuilder : IDisposable
     public EngineCoreTestsBuilder WithOffScreenGraphics()
     {
         GraphicsOptions graphics = new GraphicsOptions();
+        graphics.Device.PipelineCacheFolder = null;
         graphics.Device.Validation = true;
         _options.Graphics = graphics;
         return this;
@@ -98,6 +99,7 @@ internal sealed unsafe class EngineCoreTestsBuilder : IDisposable
     public EngineCoreTestsBuilder WithWindow(int width, int height)
     {
         GraphicsOptions graphics = new GraphicsOptions();
+        graphics.Device.PipelineCacheFolder = null;
         graphics.Window = new WindowOptions();
         graphics.Window.Title = "Engine test";
         graphics.Window.Size = new WindowSize(width, height);

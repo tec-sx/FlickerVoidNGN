@@ -25,7 +25,7 @@ internal sealed class ShadowPass : IDisposable
     /// <summary>How far from a whole texel a view may slide and still scroll its tile.</summary>
     private const float ScrollSnap = 1f / 64;
 
-    private const int TilesPerRow = ShadowAtlas.Size / ShadowAtlas.TileSize;
+    private const int TilesPerRow = ShadowAtlas.Size / ShadowAtlas.SmallestTileSize;
     private const int TileSlots = TilesPerRow * TilesPerRow;
 
     private readonly GpuPipeline _solid;
@@ -35,7 +35,7 @@ internal sealed class ShadowPass : IDisposable
     private readonly GpuTexture _scratch;
     private readonly ColorTarget[] _noColors = Array.Empty<ColorTarget>();
 
-    // What each tile holds, by its slot: whether it was drawn, the hash of the still casters it drew and the view it drew them from,
+    // What each tile holds, by the slot of its top left cell (a tile handed out anew says so, as its cells may have held others): whether it was drawn, the hash of the still casters it drew and the view it drew them from,
     // and whether posed casters were drawn over it this frame and the one before.
     private readonly bool[] _keptTile = new bool[TileSlots];
     private readonly int[] _keptCasters = new int[TileSlots];
@@ -110,7 +110,7 @@ internal sealed class ShadowPass : IDisposable
 
     private static int SlotOf(in ShadowTile tile)
     {
-        return ((tile.Y / ShadowAtlas.TileSize) * TilesPerRow) + (tile.X / ShadowAtlas.TileSize);
+        return ((tile.Y / ShadowAtlas.SmallestTileSize) * TilesPerRow) + (tile.X / ShadowAtlas.SmallestTileSize);
     }
 
     /// <summary>
@@ -134,7 +134,7 @@ internal sealed class ShadowPass : IDisposable
             bool scrolled = false;
             int scrollX = 0;
             int scrollY = 0;
-            if (_keptTile[slot])
+            if (_keptTile[slot] && !view.Fresh)
             {
                 if (_keptView[slot] == view.ViewProjection)
                 {

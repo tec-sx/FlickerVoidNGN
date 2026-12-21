@@ -27,6 +27,10 @@ public sealed class GraphicsSettings
     public readonly ConfigVariable RayReconstruction;
     public readonly ConfigVariable DepthFades;
     public readonly ConfigVariable SkinWeights;
+    public readonly ConfigVariable Anisotropy;
+
+    /// <summary>Megabytes.</summary>
+    public readonly ConfigVariable RayStructureBudget;
     public readonly ConfigVariable VSync;
 
     /// <summary>A choice of <see cref="Rendering.DebugView"/>, never saved.</summary>
@@ -47,12 +51,14 @@ public sealed class GraphicsSettings
         RayReconstruction = ConfigVariable.CreateBoolean("r.RayReconstruction", "Denoises traced shadows and occlusion with DLSS Ray Reconstruction while DLSS upscales.", true);
         DepthFades = ConfigVariable.CreateBoolean("r.DepthFades", "Draws the main camera's depth fade.", true);
         SkinWeights = ConfigVariable.CreateInteger("r.SkinWeights", "The most joints that move a skinned vertex, 1 to 8, the strongest kept; fewer cost less.", SkinningPass.MostWeights, 1, SkinningPass.MostWeights);
+        Anisotropy = ConfigVariable.CreateInteger("r.Anisotropy", "The most texels a material's textures are blended from along the view's slant, 1 to 16; 1 filters plainly.", 8, 1, Renderer.MostAnisotropy);
+        RayStructureBudget = ConfigVariable.CreateInteger("r.RayStructureBudget", "The megabytes of ray tracing structures kept for meshes no frame traces now; past it the longest unused are released.", 256, 0, 4096);
         VSync = ConfigVariable.CreateBoolean("r.VSync", "Waits for the display's refresh before showing each frame of the window, capping the frame rate at it.", vSync);
         DebugView = ConfigVariable.CreateChoice("r.DebugView", "Shows a G-buffer target or the depth in place of the lit frame.", Rendering.DebugView.Lit, false);
         _variables = new ConfigVariable[]
         {
             LocalLights, GpuLightClusters, Probes, RayTracing, LiveProbes, Upscaling, ViewportUpscaling, RayReconstruction, DepthFades,
-            SkinWeights, VSync, DebugView,
+            SkinWeights, Anisotropy, RayStructureBudget, VSync, DebugView,
         };
         for (int index = 0; index < _variables.Length; index++)
         {
@@ -88,6 +94,8 @@ public sealed class GraphicsSettings
         renderer.RayReconstruction = RayReconstruction.Boolean;
         renderer.DepthFades = DepthFades.Boolean;
         renderer.MaxSkinWeights = SkinWeights.Integer;
+        renderer.Anisotropy = Anisotropy.Integer;
+        renderer.RayStructureBudget = RayStructureBudget.Integer;
         renderer.DebugView = (Rendering.DebugView)DebugView.Integer;
     }
 

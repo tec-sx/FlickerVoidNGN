@@ -66,6 +66,7 @@ internal sealed class UpscalerTestsBuilder : IDisposable
         options.Validation = true;
         options.Features = _features;
         options.StandInUpscaler = _standIn;
+        options.PipelineCacheFolder = null;
         try
         {
             _device = new GraphicsDevice(options, _log.Category("Graphics"));

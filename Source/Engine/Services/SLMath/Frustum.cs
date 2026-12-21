@@ -134,6 +134,12 @@ public readonly struct Frustum
         return written;
     }
 
+    /// <summary>Whether a sphere may be in view: it is not wholly behind any plane.</summary>
+    public bool Intersects(Vector3 center, float radius)
+    {
+        return IsSphereInside(center.X, center.Y, center.Z, radius);
+    }
+
     private bool IsSphereInside(float x, float y, float z, float radius)
     {
         return Distance(in _left, x, y, z) >= -radius && Distance(in _right, x, y, z) >= -radius && Distance(in _bottom, x, y, z) >= -radius

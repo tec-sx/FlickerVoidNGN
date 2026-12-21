@@ -316,6 +316,30 @@ public sealed class RendererSkinningTests : IDisposable
     }
 
     [Fact]
+    public void TracesTheShadowOfAnInstancedSkinWhereItStands()
+    {
+        Renderer renderer = _builder.Build();
+        _builder.TraceRays();
+        renderer.Mood.SunDirection = Vector3.Normalize(new Vector3(1, -1, 0));
+        MeshHandle floor = _builder.AddFloorMesh("Floor", false);
+        _builder.Place(floor, 1, Vector3.Zero);
+        int blocker = PlaceSkinnedFloor(2, new Vector3(0, 0.5f, 0), 1, 0.25f);
+        _builder.Scene.Meshes.Flags[blocker] = MeshFlags.InstancedSkin;
+        _builder.Scene.Meshes.Pose[blocker] = Pose(Vector3.Zero, true);
+
+        uint[] under = _builder.RenderFrames(4);
+        int views = renderer.Context.ShadowViewCount;
+        int skins = renderer.Statistics.InstancedSkins;
+        Matrix4x4 away = Matrix4x4.CreateScale(0.25f) * Matrix4x4.CreateTranslation(-30, 0.5f, 0);
+        _builder.Scene.Meshes.World[blocker] = away;
+        uint[] clear = _builder.RenderFrames(4);
+
+        views.Should().Be(0, "rays trace the sun's shadow, so no map draws the copy's");
+        skins.Should().Be(1);
+        RedAt(under, RightOfMiddle).Should().BeLessThan(RedAt(clear, RightOfMiddle) - 20, "the copy half a unit up hides this from the slanted sun's rays");
+    }
+
+    [Fact]
     public void MovesAnInstancedSkinsMotionWithItsPose()
     {
         Renderer renderer = _builder.Build();

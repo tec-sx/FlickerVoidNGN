@@ -68,7 +68,8 @@ public sealed unsafe class GpuPipeline : IDisposable
                     Stage = CreateStage(ShaderStageFlags.ComputeBit, module, name),
                     Layout = device.Bindless.PipelineLayout,
                 };
-                VulkanResult.Check(device.Vk.CreateComputePipelines(device.Handle, default, 1, &info, null, out Pipeline pipeline));
+                VulkanResult.Check(device.Vk.CreateComputePipelines(device.Handle, device.Pipelines.Handle, 1, &info, null, out Pipeline pipeline));
+                device.Pipelines.CountMade(description.ComputeShader.Code, default);
                 Handle = pipeline;
             }
         }
@@ -224,7 +225,8 @@ public sealed unsafe class GpuPipeline : IDisposable
             PDynamicState = &dynamic,
             Layout = _device.Bindless.PipelineLayout,
         };
-        VulkanResult.Check(_device.Vk.CreateGraphicsPipelines(_device.Handle, default, 1, &info, null, out Pipeline pipeline));
+        VulkanResult.Check(_device.Vk.CreateGraphicsPipelines(_device.Handle, _device.Pipelines.Handle, 1, &info, null, out Pipeline pipeline));
+        _device.Pipelines.CountMade(description.VertexShader.Code, description.PixelShader.Code);
         return pipeline;
     }
 }

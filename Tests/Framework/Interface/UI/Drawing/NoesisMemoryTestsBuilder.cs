@@ -101,7 +101,9 @@ internal sealed unsafe class NoesisMemoryTestsBuilder : IDisposable
         {
             try
             {
-                _device = new GraphicsDevice(new GraphicsDeviceOptions(), _log.Category("Graphics"));
+                GraphicsDeviceOptions deviceOptions = new GraphicsDeviceOptions();
+                deviceOptions.PipelineCacheFolder = null;
+                _device = new GraphicsDevice(deviceOptions, _log.Category("Graphics"));
             }
             catch (GraphicsUnavailableException exception)
             {

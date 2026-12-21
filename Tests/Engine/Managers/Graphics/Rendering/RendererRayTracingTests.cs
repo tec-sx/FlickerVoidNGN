@@ -109,7 +109,56 @@ public sealed class RendererRayTracingTests : IDisposable
     }
 
     [Fact]
-    public void TracesTheFirstThreeLampsShadowsAndMapsTheRest()
+    public void TracesTheShadowsOfTheLampsNearestTheFocusAndKeepsEachItsChannel()
+    {
+        Renderer renderer = _builder.Build();
+        _builder.TraceRays();
+        renderer.Focus = Vector3.Zero;
+        PointLight lamp = PointLight.Default();
+        lamp.CastsShadows = true;
+        _builder.Scene.PointLights.Add(new Vector3(1.5f, 1, 0), lamp);
+        _builder.Scene.PointLights.Add(new Vector3(0.3f, 1, 0), lamp);
+        _builder.Scene.PointLights.Add(new Vector3(0.6f, 1, 0), lamp);
+        _builder.Scene.PointLights.Add(new Vector3(0.9f, 1, 0), lamp);
+        _builder.Render();
+        uint farthest = renderer.Context.Lights[0].RayShadow;
+        uint second = renderer.Context.Lights[2].RayShadow;
+        uint third = renderer.Context.Lights[3].RayShadow;
+
+        _builder.Scene.PointLights.X[0] = 0.1f;
+        _builder.Render();
+
+        farthest.Should().Be(GpuLight.None, "three lamps are nearer the focus, whatever the table's order");
+        renderer.Context.Lights[1].RayShadow.Should().Be(1u, "the nearest lamp took the first channel");
+        second.Should().Be(2u);
+        third.Should().Be(3u);
+        renderer.Context.Lights[0].RayShadow.Should().Be(3u, "the lamp that came nearest takes the channel the farthest holder lost");
+        renderer.Context.Lights[2].RayShadow.Should().Be(2u, "and a lamp that keeps a channel keeps the same one, as its history is its shadow's");
+        renderer.Context.Lights[3].RayShadow.Should().Be(GpuLight.None);
+        renderer.Context.GetRayShadowLamp(2).Should().Be(0u, "the third channel traces the first light of the frame now");
+    }
+
+    [Fact]
+    public void KeepsALampOutsideTheViewThatLightsTheProbesTheFrameTraces()
+    {
+        Renderer renderer = _builder.Build();
+        _builder.TraceRays();
+        PointLight lamp = PointLight.Default();
+        lamp.Range = 3;
+        _builder.Scene.PointLights.Add(new Vector3(12, 0, 0), lamp);
+        _builder.Scene.PointLights.Add(new Vector3(40, 0, 0), lamp);
+        _builder.Render();
+        int withoutProbes = renderer.Context.LightCount;
+
+        _builder.Scene.ProbeVolumes.Add(1, Vector3.Zero, new Vector3(20, 4, 20), 2, 2, 2);
+        _builder.Render();
+
+        withoutProbes.Should().Be(0, "neither lamp's ball reaches the view");
+        renderer.Context.LightCount.Should().Be(1, "the lamp at 12 lights the box of traced probes, which ends at 10; the one at 40 does not");
+    }
+
+    [Fact]
+    public void TracesThreeLampsShadowsAndMapsTheRest()
     {
         Renderer renderer = _builder.Build();
         _builder.TraceRays();
@@ -158,6 +207,52 @@ public sealed class RendererRayTracingTests : IDisposable
         uint[] pixels = _builder.RenderFrames(4);
 
         RedAt(pixels, BehindBlocker).Should().BeLessThan(RedAt(pixels, BesideBlocker) - 20, "the batch's copy half a unit up hides this from the slanted sun");
+    }
+
+    [Fact]
+    public void KeepsAMeshsRayStructureWhileNoDrawUsesIt()
+    {
+        Renderer renderer = _builder.Build();
+        _builder.TraceRays();
+        PlaceFloor();
+        MeshHandle other = _builder.AddFloorMesh("Blocker", false);
+        int blocker = _builder.Place(other, 2, new Vector3(0, 0.5f, 0), 0.25f);
+
+        _builder.Render();
+        int built = renderer.Statistics.RayStructuresBuilt;
+        _builder.Scene.Meshes.Flags[blocker] = MeshFlags.OutlineOnly;
+        _builder.Render();
+        int unused = renderer.Statistics.RayStructuresUnused;
+        long bytes = renderer.Statistics.RayStructureBytesUnused;
+        _builder.Scene.Meshes.Flags[blocker] = MeshFlags.None;
+        _builder.Render();
+
+        built.Should().Be(2, "the floor's and the blocker's");
+        unused.Should().Be(1, "rays pass the blocker now, and its structure waits");
+        bytes.Should().BeGreaterThan(0);
+        renderer.Statistics.RayStructuresBuilt.Should().Be(0, "the blocker came back to the structure it left");
+        renderer.Statistics.RayStructuresUnused.Should().Be(0);
+    }
+
+    [Fact]
+    public void BuildsAMeshsRayStructureAgainWhenTheBudgetIsNone()
+    {
+        Renderer renderer = _builder.Build();
+        _builder.TraceRays();
+        renderer.RayStructureBudget = 0;
+        PlaceFloor();
+        MeshHandle other = _builder.AddFloorMesh("Blocker", false);
+        int blocker = _builder.Place(other, 2, new Vector3(0, 0.5f, 0), 0.25f);
+
+        _builder.Render();
+        _builder.Scene.Meshes.Flags[blocker] = MeshFlags.OutlineOnly;
+        _builder.Render();
+        int unused = renderer.Statistics.RayStructuresUnused;
+        _builder.Scene.Meshes.Flags[blocker] = MeshFlags.None;
+        _builder.Render();
+
+        unused.Should().Be(0);
+        renderer.Statistics.RayStructuresBuilt.Should().Be(1);
     }
 
     [Fact]

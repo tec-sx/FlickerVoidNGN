@@ -54,6 +54,7 @@ public sealed class DebugExtensionTestsBuilder : IDisposable
             string content = Path.Combine(AppContext.BaseDirectory, "Content");
             options.Engine.Resources.Sources = new IFileSource[] { files, new FolderSource(content) };
             GraphicsOptions graphics = new GraphicsOptions();
+            graphics.Device.PipelineCacheFolder = null;
             graphics.Device.Validation = true;
             graphics.VSync = false;
             options.Engine.Graphics = graphics;

@@ -65,6 +65,27 @@ public sealed class RendererUpscalingTests : IDisposable
     }
 
     [Fact]
+    public void SamplesSharperMipsForTheUpscalerAndStillAlongTheSlant()
+    {
+        Renderer renderer = _builder.WithStandInUpscaler().Build();
+        renderer.Upscaling = UpscaleMode.Quality;
+        MeshHandle floor = _builder.AddFloorMesh("Floor", false);
+        _builder.Place(floor, 1, Vector3.Zero);
+        float most = _builder.Graphics.Device.MaxAnisotropy;
+
+        _builder.Render();
+        float upscaledBias = renderer.Context.MaterialSampler.Description.MipBias;
+        float upscaledSlant = renderer.Context.MaterialSampler.Anisotropy;
+        renderer.Upscaling = UpscaleMode.Off;
+        _builder.Render();
+
+        upscaledBias.Should().BeLessThan(-1, "a frame drawn smaller samples the mips of the output's size and one sharper");
+        upscaledSlant.Should().Be(Math.Min(8, most));
+        renderer.Context.MaterialSampler.Description.MipBias.Should().Be(0);
+        renderer.Context.MaterialSampler.Anisotropy.Should().Be(Math.Min(8, most));
+    }
+
+    [Fact]
     public void DrawsAsBeforeWhereTheDeviceHasNoDlss()
     {
         Renderer renderer = _builder.Build();

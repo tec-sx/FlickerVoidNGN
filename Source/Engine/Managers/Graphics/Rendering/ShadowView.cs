@@ -10,11 +10,15 @@ public struct ShadowView
     public int FirstCaster;
     public int CasterCount;
 
+    /// <summary>Whether the tile was handed to this view this frame, so nothing drawn into it before is this view's.</summary>
+    public bool Fresh;
+
     public ShadowView(in Matrix4x4 viewProjection, in ShadowTile tile)
     {
         ViewProjection = viewProjection;
         Tile = tile;
         FirstCaster = 0;
         CasterCount = 0;
+        Fresh = false;
     }
 }

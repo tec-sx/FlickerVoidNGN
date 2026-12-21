@@ -1,3 +1,5 @@
+using Straylight.Engine.Managers.Graphics.Pipelines;
+
 namespace Straylight.Engine.Managers.Graphics.Devices;
 
 /// <summary>How a graphics device is created.</summary>
@@ -16,8 +18,24 @@ public sealed class GraphicsDeviceOptions
     public int WaitSeconds = 10;
 
     /// <summary>
+    /// The folder the driver's compiled pipelines are kept in between runs, in a file named by the GPU and its driver, so a second
+    /// run compiles none of them again: <c>Straylight/Cache/Pipelines</c> in the user's local application data unless a program
+    /// names another. Null keeps no file.
+    /// </summary>
+    public string? PipelineCacheFolder = PipelineCacheFile.GetUserFolder();
+
+    /// <summary>
     /// For tests on GPUs without DLSS: the device says it has <see cref="GraphicsFeatures.Dlss"/> and its upscalers stand in for it,
     /// drawing frames at two thirds of the output's size for Quality and filling the output from the nearest drawn pixel.
     /// </summary>
     internal bool StandInUpscaler;
+
+    /// <summary>
+    /// For tests on drivers whose pipeline cache holds nothing to write, as lavapipe's: the cache's bytes are the driver's header and
+    /// a number for each different pipeline made.
+    /// </summary>
+    internal bool StandInPipelineCache;
+
+    /// <summary>For tests: the device is made as on a GPU that cannot filter textures along a slant.</summary>
+    internal bool WithoutAnisotropy;
 }

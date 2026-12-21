@@ -16,10 +16,10 @@ namespace Straylight.Engine.Managers.Graphics.Rendering;
 /// <summary>
 /// Builds the scene as rays see it while the frame traces rays: the parts' bottom-level structures (<see cref="MeshStructures"/>),
 /// then the top-level one placing every draw that casts a shadow, in the view or not, each with its draw's number as its id and
-/// cutout draws not opaque, so shaders test their paint. Rays pass through glass, see a batch's own model rather than its shadow
-/// mesh, and don't see instanced skins. A batch's part places each of its copies, the batches nearest the focus first, until
-/// <see cref="MaxTracedCopies"/> are placed. It runs after skinning, so posed parts are traced in this frame's pose; without ray
-/// tracing it holds nothing.
+/// cutout draws not opaque, so shaders test their paint. Rays pass through glass and see a batch's own model rather than its shadow
+/// mesh. An instanced skin places each of its copies where it stands as the mesh's part unposed, one structure for them all. A
+/// batch's part places each of its copies, the batches nearest the focus first, until <see cref="MaxTracedCopies"/> are placed. It
+/// runs after skinning, so posed parts are traced in this frame's pose; without ray tracing it holds nothing.
 /// </summary>
 internal sealed class RayTracingPass : IDisposable
 {
@@ -48,6 +48,13 @@ internal sealed class RayTracingPass : IDisposable
         _instances = new GpuBuffer?[framesInFlight];
     }
 
+    /// <summary>The most bytes the parts' structures no draw uses any more may take together before the longest unused are released.</summary>
+    public long StructureBudget
+    {
+        get { return _structures.Budget; }
+        set { _structures.Budget = value; }
+    }
+
     /// <summary>After every draw is listed: plans the batches' copies and makes sure the top-level structure holds them all.</summary>
     public void Prepare(RenderContext context)
     {
@@ -58,7 +65,8 @@ internal sealed class RayTracingPass : IDisposable
         }
 
         int copies = PlanCopies(context);
-        context.AccelerationStructure = EnsureScene(context.Draws.Count + copies);
+        int skins = CountSkins(context);
+        context.AccelerationStructure = EnsureScene(context.Draws.Count + skins + copies);
     }
 
     public void Execute(RenderContext context)
@@ -101,8 +109,13 @@ internal sealed class RayTracingPass : IDisposable
             count++;
         }
 
+        count = PlaceSkins(context, count);
         count = PlaceBatches(context, count);
         _structures.ReleaseUnused();
+        RenderStatistics statistics = context.Statistics;
+        statistics.RayStructuresBuilt = _structures.Built;
+        statistics.RayStructuresUnused = _structures.UnusedCount;
+        statistics.RayStructureBytesUnused = _structures.UnusedBytes;
         CommandList commands = context.Commands;
         commands.BuildBottomLevels(_structures.Builds);
         GpuBuffer instances = EnsureInstances(context.FrameSlot);
@@ -177,6 +190,61 @@ internal sealed class RayTracingPass : IDisposable
         }
 
         return total;
+    }
+
+    /// <summary>How many copies the instanced skins that cast a shadow place.</summary>
+    private static int CountSkins(RenderContext context)
+    {
+        DrawList draws = context.Draws;
+        ReadOnlySpan<SkinnedCopyDraw> skinned = context.SkinnedCopies;
+        int first = context.SkinDrawStart;
+        int total = 0;
+        for (int at = 0; at < skinned.Length; at++)
+        {
+            if (draws.Casts[first + at])
+            {
+                total += skinned[at].Count;
+            }
+        }
+
+        return total;
+    }
+
+    /// <summary>
+    /// Places every copy of each instanced skin that casts a shadow where it stands, as its mesh's part unposed, after the instances
+    /// already placed; gives how many are placed in all.
+    /// </summary>
+    private int PlaceSkins(RenderContext context, int count)
+    {
+        DrawList draws = context.Draws;
+        ReadOnlySpan<SkinnedCopyDraw> skinned = context.SkinnedCopies;
+        ReadOnlySpan<GpuSkinnedCopy> copies = _skinning.Copies;
+        int first = context.SkinDrawStart;
+        for (int at = 0; at < skinned.Length; at++)
+        {
+            int draw = first + at;
+            if (!draws.Casts[draw])
+            {
+                continue;
+            }
+
+            MeshHandle mesh = draws.Mesh[draw];
+            int partNumber = draws.Part[draw];
+            ReadOnlySpan<MeshPart> parts = _meshes.GetParts(mesh);
+            ref readonly MeshBuffers buffers = ref _meshes.GetBuffers(mesh);
+            GpuAccelerationStructure structure = _structures.GetShared(mesh, partNumber, parts[partNumber], buffers);
+            bool opaque = (draws.MaterialFlags[draw] & MaterialFlags.Cutout) == 0;
+            SkinnedCopyDraw drawn = skinned[at];
+            int end = drawn.First + drawn.Count;
+            for (int copy = drawn.First; copy < end; copy++)
+            {
+                Matrix4x4 world = copies[copy].GetWorld();
+                _placed[count] = new AccelerationStructureInstance(world, (uint)draw, structure, 0xFF, opaque);
+                count++;
+            }
+        }
+
+        return count;
     }
 
     /// <summary>Places the planned copies of each batch draw after the instances already placed; gives how many are placed in all.</summary>

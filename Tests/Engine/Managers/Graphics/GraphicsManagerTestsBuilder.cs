@@ -92,6 +92,7 @@ internal sealed class GraphicsManagerTestsBuilder : IDisposable
         options.Window = _window;
         options.Device.Validation = true;
         options.Device.StandInUpscaler = _standInUpscaler;
+        options.Device.PipelineCacheFolder = null;
         options.VSync = false;
         try
         {

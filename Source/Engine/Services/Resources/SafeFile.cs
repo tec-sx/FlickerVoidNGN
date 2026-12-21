@@ -31,6 +31,15 @@ public static class SafeFile
     public static void Write(string fullPath, ReadOnlySpan<byte> bytes)
     {
         string temp = GetTempPath(fullPath);
+        Write(fullPath, temp, bytes);
+    }
+
+    /// <summary>
+    /// Writes the whole file through a file beside it of the caller's naming, for a file several programs may write at once, each
+    /// through a name of its own; when it throws, the file is as it was.
+    /// </summary>
+    public static void Write(string fullPath, string temp, ReadOnlySpan<byte> bytes)
+    {
         FileStream file = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None);
         bool whole = false;
         try

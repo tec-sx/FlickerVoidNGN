@@ -161,6 +161,7 @@ internal sealed class CharacterKindTestsBuilder : IDisposable
         if (_graphics)
         {
             GraphicsOptions graphics = new GraphicsOptions();
+            graphics.Device.PipelineCacheFolder = null;
             graphics.Device.Validation = true;
             graphics.VSync = false;
             options.Engine.Graphics = graphics;

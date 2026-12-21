@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.IO;
@@ -60,6 +61,9 @@ public sealed unsafe class GraphicsDevice : IDisposable
     /// </summary>
     public readonly PixelFormat StencilFormat;
 
+    /// <summary>The most texels a sampler blends along a slant on this GPU (anisotropic filtering); 1 where it has none.</summary>
+    public readonly float MaxAnisotropy = 1;
+
     internal readonly Vk Vk;
     internal readonly Instance Instance;
     internal readonly PhysicalDevice PhysicalDevice;
@@ -98,6 +102,9 @@ public sealed unsafe class GraphicsDevice : IDisposable
 
     /// <summary>For tests: what the stand-in for DLSS answers with (see <see cref="UpscalerAnswers"/>).</summary>
     internal UpscalerAnswers StandInAnswers;
+
+    /// <summary>The one pipeline cache every pipeline is made with.</summary>
+    internal readonly GpuPipelineCache Pipelines;
     private long _allocatedBytes;
     private ulong _submitted;
     private ulong _acquireValue;
@@ -150,6 +157,12 @@ public sealed unsafe class GraphicsDevice : IDisposable
         AdapterName = SilkMarshal.PtrToString((nint)properties.DeviceName) ?? "Vulkan device";
         Vk.GetPhysicalDeviceMemoryProperties(PhysicalDevice, out _memoryProperties);
         StencilFormat = ChooseStencilFormat(PhysicalDevice);
+        Vk.GetPhysicalDeviceFeatures(PhysicalDevice, out PhysicalDeviceFeatures has);
+        if (has.SamplerAnisotropy && !options.WithoutAnisotropy)
+        {
+            MaxAnisotropy = Math.Max(properties.Limits.MaxSamplerAnisotropy, 1);
+        }
+
         uint timestampBits = GetTimestampBits(PhysicalDevice, QueueFamily);
         if (timestampBits > 0 && properties.Limits.TimestampPeriod > 0)
         {
@@ -199,6 +212,7 @@ public sealed unsafe class GraphicsDevice : IDisposable
 
         Vk.GetDeviceQueue(Handle, QueueFamily, 0, out Queue);
         _timeline = CreateTimeline();
+        Pipelines = new GpuPipelineCache(Vk, Handle, properties, options.PipelineCacheFolder, options.StandInPipelineCache, _log);
         if (_reportsFaults)
         {
             Vk.TryGetDeviceExtension(Instance, Handle, out _faults);
@@ -467,6 +481,23 @@ public sealed unsafe class GraphicsDevice : IDisposable
         Check(Vk.QueueSubmit2(Queue, 1, &submit, default), "submitting a frame");
         commandList.SubmissionValue = _submitted;
         RunCompletedReleases();
+        if (Pipelines.HasNew)
+        {
+            long now = Stopwatch.GetTimestamp();
+            Pipelines.SaveWhenSettled(now);
+        }
+    }
+
+    /// <summary>
+    /// Writes the pipelines the driver compiled since the last write to the cache's file now, as after a loading screen; the device
+    /// does it by itself two seconds after the last new pipeline and as it closes.
+    /// </summary>
+    public void SavePipelineCache()
+    {
+        if (!_lost)
+        {
+            Pipelines.Save();
+        }
     }
 
     /// <summary>Blocks until the GPU has finished everything submitted, then lets go of what was waiting for it.</summary>
@@ -538,6 +569,7 @@ public sealed unsafe class GraphicsDevice : IDisposable
             _dlss.Dispose();
         }
 
+        Pipelines.Dispose();
         Bindless.Dispose();
         if (_accelerationStructures != null)
         {
@@ -1189,6 +1221,9 @@ public sealed unsafe class GraphicsDevice : IDisposable
 
         // Lines as polygons, which UI libraries make wireframe pipelines with; desktop GPUs and lavapipe all have it.
         features.Features.FillModeNonSolid = true;
+
+        // Found, not asked for: samplers filter along a slant only where the GPU can.
+        features.Features.SamplerAnisotropy = MaxAnisotropy > 1;
 
         List<string> extensions = new List<string>();
         PhysicalDeviceRayQueryFeaturesKHR rayQuery = new PhysicalDeviceRayQueryFeaturesKHR();

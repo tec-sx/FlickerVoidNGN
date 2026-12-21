@@ -45,6 +45,12 @@ internal sealed class SkinnedCopies : IDisposable
         _buffers = new FrameBufferRing(device, framesInFlight, "Skinned copies");
     }
 
+    /// <summary>The frame's copies as they were laid out, which each draw names by its first and its count.</summary>
+    public ReadOnlySpan<GpuSkinnedCopy> LaidOut
+    {
+        get { return new ReadOnlySpan<GpuSkinnedCopy>(_laidOut, 0, _stagedCount); }
+    }
+
     /// <summary>Starts a frame with no copies, in the next buffer of the ring.</summary>
     public void Begin()
     {

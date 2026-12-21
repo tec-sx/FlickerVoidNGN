@@ -11,10 +11,15 @@ namespace Straylight.Engine.Managers.Graphics.Rendering;
 /// <summary>
 /// The bottom-level acceleration structures of the parts the frame traces: one for each part of each mesh, shared by every row and
 /// batch drawing it and built once (again when the mesh's vertices are replaced), and one for each posed part of each posed row,
-/// refitted whenever its pose was skinned into other positions. The structures no draw used in a frame are released.
+/// refitted whenever its pose was skinned into other positions. A structure no draw uses any more is kept, so a mesh that comes
+/// back is traced without a build, until those kept so take more memory than <see cref="Budget"/>: then the longest unused are
+/// released first.
 /// </summary>
 internal sealed class MeshStructures : IDisposable
 {
+    /// <summary>The bytes of unused structures kept until a renderer says otherwise: 256 megabytes.</summary>
+    public const long DefaultBudget = 256L << 20;
+
     private const int PositionStride = 12;
 
     private readonly GraphicsDevice _device;
@@ -22,8 +27,19 @@ internal sealed class MeshStructures : IDisposable
     private readonly Dictionary<long, Entry> _posed = new Dictionary<long, Entry>();
     private BottomLevelBuild[] _builds = new BottomLevelBuild[16];
     private int _buildCount;
-    private long[] _gone = new long[16];
+    private Entry[] _unused = new Entry[16];
+    private int[] _unusedSince = new int[16];
     private int _frame;
+
+    /// <summary>The most bytes the structures no draw used this frame may take together.</summary>
+    public long Budget = DefaultBudget;
+
+    /// <summary>The structures built anew since <see cref="Begin"/>, refits not counted.</summary>
+    public int Built;
+
+    /// <summary>The structures no draw used this frame that are kept, and their bytes, as of <see cref="ReleaseUnused"/>.</summary>
+    public int UnusedCount;
+    public long UnusedBytes;
 
     public MeshStructures(GraphicsDevice device)
     {
@@ -41,6 +57,7 @@ internal sealed class MeshStructures : IDisposable
     {
         _frame++;
         _buildCount = 0;
+        Built = 0;
     }
 
     /// <summary>The structure the mesh's part is traced in, queuing its build the first time.</summary>
@@ -57,11 +74,34 @@ internal sealed class MeshStructures : IDisposable
         return Get(_posed, key, part, positions, buffers, true);
     }
 
-    /// <summary>Releases the structures no draw used since <see cref="Begin"/>; the device frees them once the GPU is done with them.</summary>
+    /// <summary>
+    /// Counts the structures no draw used since <see cref="Begin"/> and, while they take more than <see cref="Budget"/>, releases the
+    /// longest unused first; the device frees them once the GPU is done with them.
+    /// </summary>
     public void ReleaseUnused()
     {
-        ReleaseUnused(_shared);
-        ReleaseUnused(_posed);
+        int count = 0;
+        long bytes = 0;
+        count = GatherUnused(_shared, count, ref bytes);
+        count = GatherUnused(_posed, count, ref bytes);
+        if (bytes > Budget)
+        {
+            Array.Sort(_unusedSince, _unused, 0, count);
+        }
+
+        int released = 0;
+        while (bytes > Budget && released < count)
+        {
+            Entry entry = _unused[released];
+            entry.Owner.Remove(entry.Key);
+            entry.Structure.Dispose();
+            bytes -= entry.Structure.Size;
+            released++;
+        }
+
+        Array.Clear(_unused, 0, count);
+        UnusedCount = count - released;
+        UnusedBytes = bytes;
     }
 
     public void Dispose()
@@ -109,11 +149,14 @@ internal sealed class MeshStructures : IDisposable
         BottomLevelDescription description = new BottomLevelDescription(buffers.VertexCount, part.IndexCount, posed);
         description.Name = "Mesh part";
         Entry made = new Entry();
+        made.Owner = entries;
+        made.Key = key;
         made.Structure = _device.CreateBottomLevel(description);
         made.Positions = positions;
         made.Indices = buffers.Indices;
         made.LastUsed = _frame;
         entries[key] = made;
+        Built++;
         Queue(made.Structure, geometry, false);
         return made.Structure;
     }
@@ -129,36 +172,37 @@ internal sealed class MeshStructures : IDisposable
         _buildCount++;
     }
 
-    private void ReleaseUnused(Dictionary<long, Entry> entries)
+    /// <summary>Lists the entries no draw used this frame after those already listed, adding their bytes; gives how many are listed.</summary>
+    private int GatherUnused(Dictionary<long, Entry> entries, int count, ref long bytes)
     {
-        int gone = 0;
         foreach (KeyValuePair<long, Entry> entry in entries)
         {
-            if (entry.Value.LastUsed == _frame)
+            Entry held = entry.Value;
+            if (held.LastUsed == _frame)
             {
                 continue;
             }
 
-            if (gone == _gone.Length)
+            if (count == _unused.Length)
             {
-                Array.Resize(ref _gone, gone * 2);
+                Array.Resize(ref _unused, count * 2);
+                Array.Resize(ref _unusedSince, count * 2);
             }
 
-            _gone[gone] = entry.Key;
-            gone++;
+            _unused[count] = held;
+            _unusedSince[count] = held.LastUsed;
+            bytes += held.Structure.Size;
+            count++;
         }
 
-        for (int index = 0; index < gone; index++)
-        {
-            long key = _gone[index];
-            entries[key].Structure.Dispose();
-            entries.Remove(key);
-        }
+        return count;
     }
 
-    /// <summary>A part's structure, the positions and indices it was built from, and the frame that last used it.</summary>
+    /// <summary>A part's structure, where it is kept, the positions and indices it was built from, and the frame that last used it.</summary>
     private sealed class Entry
     {
+        public Dictionary<long, Entry> Owner = null!;
+        public long Key;
         public GpuAccelerationStructure Structure = null!;
         public GpuBuffer? Positions;
         public GpuBuffer? Indices;

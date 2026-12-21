@@ -336,6 +336,211 @@ public sealed class RendererTests : IDisposable
     }
 
     [Fact]
+    public void ShadowsTheLampInViewWhenLampsFarAwayComeFirstInTheTable()
+    {
+        Renderer renderer = _builder.Build();
+        TurnOffTheSky(renderer);
+        PlaceFloorAndBlocker();
+        PointLight lamp = PointLight.Default();
+        lamp.Intensity = 4;
+        lamp.Range = 3;
+        lamp.CastsShadows = true;
+        for (int index = 0; index < 10; index++)
+        {
+            _builder.Scene.PointLights.Add(new Vector3(500 + (10 * index), 1, 0), lamp);
+        }
+
+        int row = _builder.Scene.PointLights.Add(new Vector3(-0.5f, 1, 0), lamp);
+
+        uint[] shadowed = _builder.Render();
+        int lights = renderer.Context.LightCount;
+        int views = renderer.Context.ShadowViewCount;
+        _builder.Scene.PointLights.CastsShadows[row] = false;
+        uint[] unshadowed = _builder.Render();
+
+        lights.Should().Be(1, "the ten lamps 500 units away light nothing in the picture and are left out");
+        views.Should().Be(ShadowProjections.PointFaces, "only the lamp in view draws a shadow");
+        RedAt(shadowed, PointShadowed).Should().BeLessThan(RedAt(unshadowed, PointShadowed) - 20, "the lamp in view has its shadow");
+    }
+
+    [Fact]
+    public void KeepsALampOutsideTheViewWhoseBallReachesIntoIt()
+    {
+        Renderer renderer = _builder.Build();
+        PointLight lamp = PointLight.Default();
+        lamp.Range = 3;
+        _builder.Scene.PointLights.Add(new Vector3(4, 0, 0), lamp);
+        _builder.Scene.PointLights.Add(new Vector3(5.5f, 0, 0), lamp);
+        SpotLight spot = SpotLight.Default();
+        spot.Range = 3;
+        _builder.Scene.SpotLights.Add(new Vector3(0, 0, 4), Quaternion.Identity, spot);
+        _builder.Scene.SpotLights.Add(new Vector3(0, 0, -5.5f), Quaternion.Identity, spot);
+
+        _builder.Render();
+
+        renderer.Context.LightCount.Should().Be(2, "the view is 4 units wide: a ball of 3 units at 4 reaches into it, one at 5.5 does not");
+        renderer.Context.Lights[0].Position.Should().Be(new Vector3(4, 0, 0));
+        renderer.Context.Lights[1].Position.Should().Be(new Vector3(0, 0, 4));
+    }
+
+    [Fact]
+    public void GivesShadowTilesToTheLampsNearestTheFocusWhenTheRoomRunsOut()
+    {
+        Renderer renderer = _builder.Build();
+        renderer.Focus = Vector3.Zero;
+        PointLight lamp = PointLight.Default();
+        lamp.Range = 20;
+        lamp.CastsShadows = true;
+        for (int index = 9; index >= 0; index--)
+        {
+            _builder.Scene.PointLights.Add(new Vector3(0.1f * index, 1, 0), lamp);
+        }
+
+        _builder.Render();
+
+        ReadOnlySpan<GpuLight> lights = renderer.Context.Lights;
+        lights.Length.Should().Be(10);
+        for (int light = 0; light < lights.Length; light++)
+        {
+            bool near = lights[light].Position.X < 0.75f;
+            (lights[light].Shadow != GpuLight.None).Should().Be(near, "eight lamps of the largest tiles fill the atlas, and the eight nearest the focus get them, whatever their order in the table");
+        }
+
+        renderer.Context.ShadowViewCount.Should().Be(8 * ShadowProjections.PointFaces);
+    }
+
+    [Fact]
+    public void KeepsALampsShadowUntilAnotherIsClearlyNearer()
+    {
+        Renderer renderer = _builder.Build();
+        renderer.Focus = Vector3.Zero;
+        PointLight lamp = PointLight.Default();
+        lamp.Range = 20;
+        lamp.CastsShadows = true;
+        for (int index = 0; index < 8; index++)
+        {
+            _builder.Scene.PointLights.Add(new Vector3(0.1f * (index + 1), 0, 0), lamp);
+        }
+
+        int comer = _builder.Scene.PointLights.Add(new Vector3(2, 0, 0), lamp);
+        _builder.Render();
+        bool farOff = renderer.Context.Lights[comer].Shadow != GpuLight.None;
+
+        _builder.Scene.PointLights.X[comer] = 0.7f;
+        _builder.RenderFrames(2);
+        bool alittleNearer = renderer.Context.Lights[comer].Shadow != GpuLight.None;
+        bool holder = renderer.Context.Lights[7].Shadow != GpuLight.None;
+        _builder.Scene.PointLights.X[comer] = 0.5f;
+        _builder.Render();
+
+        farOff.Should().BeFalse();
+        alittleNearer.Should().BeFalse("at 0.7 it is nearer than the holder at 0.8, but not by a fifth");
+        holder.Should().BeTrue();
+        (renderer.Context.Lights[comer].Shadow != GpuLight.None).Should().BeTrue("at 0.5 it is clearly nearer");
+        (renderer.Context.Lights[7].Shadow != GpuLight.None).Should().BeFalse("and the farthest holder gave its tiles up");
+    }
+
+    [Fact]
+    public void SizesALampsTilesByItsBallOnScreen()
+    {
+        Renderer renderer = _builder.Build();
+        PointLight lamp = PointLight.Default();
+        lamp.CastsShadows = true;
+        lamp.Range = 20;
+        _builder.Scene.PointLights.Add(new Vector3(0, 1, 0), lamp);
+        lamp.Range = 6;
+        _builder.Scene.PointLights.Add(new Vector3(0.5f, 1, 0), lamp);
+        lamp.Range = 3;
+        _builder.Scene.PointLights.Add(new Vector3(1, 1, 0), lamp);
+
+        _builder.Render();
+
+        ReadOnlySpan<GpuLight> lights = renderer.Context.Lights;
+        ReadOnlySpan<ShadowView> views = renderer.Context.ShadowViews;
+        views[(int)lights[0].Shadow].Tile.Size.Should().Be(512, "a ball of 20 units is 640 pixels across in a picture 64 pixels high showing 4 units");
+        views[(int)lights[1].Shadow].Tile.Size.Should().Be(256, "a ball of 6 units is 192 pixels across");
+        views[(int)lights[2].Shadow].Tile.Size.Should().Be(128, "a ball of 3 units is 96 pixels across");
+    }
+
+    [Fact]
+    public void KeepsWhatALampsTilesHoldWhileOtherLampsComeAndGo()
+    {
+        Renderer renderer = _builder.Build();
+        renderer.Focus = Vector3.Zero;
+        PlaceFloorAndBlocker();
+        PointLight lamp = PointLight.Default();
+        lamp.Range = 3;
+        lamp.CastsShadows = true;
+        _builder.Scene.PointLights.Add(new Vector3(1, 1, 0), lamp);
+        _builder.Render();
+        ShadowTile first = renderer.Context.ShadowViews[(int)renderer.Context.Lights[0].Shadow].Tile;
+
+        _builder.Scene.PointLights.Add(new Vector3(0.2f, 1, 0), lamp);
+        _builder.Render();
+        int drawn = renderer.Statistics.ShadowTilesDrawn;
+        int kept = renderer.Statistics.ShadowTilesKept;
+        ShadowTile afterAnotherCame = renderer.Context.ShadowViews[(int)renderer.Context.Lights[0].Shadow].Tile;
+        _builder.Scene.PointLights.Count = 1;
+        _builder.Render();
+        ShadowTile afterItLeft = renderer.Context.ShadowViews[(int)renderer.Context.Lights[0].Shadow].Tile;
+
+        afterAnotherCame.SameAs(first).Should().BeTrue("the lamp keeps its tiles though a nearer lamp is served before it");
+        drawn.Should().Be(ShadowProjections.PointFaces, "only the new lamp's six tiles are drawn");
+        kept.Should().Be(ShadowProjections.PointFaces + 1, "the first lamp's still hold what was drawn, as the sun's does");
+        afterItLeft.SameAs(first).Should().BeTrue();
+        renderer.Statistics.ShadowTilesKept.Should().Be(ShadowProjections.PointFaces + 1);
+    }
+
+    [Fact]
+    public void FiltersMaterialsAlongTheSlantEightTimesUnlessToldOtherwise()
+    {
+        Renderer renderer = _builder.Build();
+        MeshHandle floor = _builder.AddFloorMesh("Floor", false);
+        _builder.Place(floor, 1, Vector3.Zero);
+        float most = _builder.Graphics.Device.MaxAnisotropy;
+
+        _builder.Render();
+        float byDefault = renderer.Context.MaterialSampler.Anisotropy;
+        renderer.Anisotropy = 1;
+        _builder.Render();
+        float plain = renderer.Context.MaterialSampler.Anisotropy;
+        renderer.Anisotropy = 64;
+        _builder.Render();
+        float asked = renderer.Context.MaterialSampler.Anisotropy;
+
+        byDefault.Should().Be(Math.Min(8, most));
+        plain.Should().Be(1);
+        asked.Should().Be(Math.Min(16, most), "sixteen is the most the renderer asks for");
+        renderer.Context.Sampler.Anisotropy.Should().Be(1, "the passes' own sampler stays plain");
+    }
+
+    [Fact]
+    public void HandsOutLampShadowsWithoutAllocating()
+    {
+        Renderer renderer = _builder.Build();
+        renderer.Focus = Vector3.Zero;
+        PlaceFloorAndBlocker();
+        PointLight lamp = PointLight.Default();
+        lamp.Range = 6;
+        lamp.CastsShadows = true;
+        SpotLight spot = SpotLight.Default();
+        spot.CastsShadows = true;
+        for (int index = 0; index < 40; index++)
+        {
+            _builder.Scene.PointLights.Add(new Vector3(0.05f * index, 1, 0), lamp);
+            _builder.Scene.SpotLights.Add(new Vector3(0, 1, 0.05f * index), Quaternion.Identity, spot);
+        }
+
+        _builder.RenderFrames(3);
+        _builder.Scene.PointLights.X[39] = -0.01f;
+
+        long allocated = _builder.MeasureRender();
+
+        allocated.Should().Be(0, "a lamp that takes another's shadow is a frame like any other");
+        renderer.Context.ShadowViewCount.Should().BeGreaterThan(48, "smaller tiles let more lamps have shadows than 48 tiles of the largest size did");
+    }
+
+    [Fact]
     public void ShadowsWhatAMeshHidesFromASpotLight()
     {
         Renderer renderer = _builder.Build();

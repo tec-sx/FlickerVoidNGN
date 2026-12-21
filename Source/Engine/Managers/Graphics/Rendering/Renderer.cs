@@ -87,7 +87,10 @@ public sealed class Renderer : IDisposable
     private UpscalerDescription _refusedUpscaling;
     private bool _upscalingRefused;
     private bool _upscalingTold;
-    private GpuSampler? _sharpSampler;
+    private GpuSampler? _materialSampler;
+    private float _materialBias;
+    private int _materialAnisotropy;
+    private float _sharpBias;
     private readonly List<IRenderPass> _added = new List<IRenderPass>();
     private readonly List<int> _addedRows = new List<int>();
 
@@ -190,10 +193,25 @@ public sealed class Renderer : IDisposable
     public int MaxSkinWeights { get; set; } = SkinningPass.MostWeights;
 
     /// <summary>
-    /// Whether frames trace rays where the device has ray queries: the shadows of the sun and of the first three shadow-casting lamps,
+    /// Whether frames trace rays where the device has ray queries: the shadows of the sun and of the three shadow-casting lamps nearest the focus,
     /// and the ambient light's occlusion, in place of shadow maps and screen shadows; on by default.
     /// </summary>
     public bool RayTracing { get; set; } = true;
+
+    /// <summary>The most <see cref="Anisotropy"/> a renderer asks of the GPU.</summary>
+    public const int MostAnisotropy = 16;
+
+    /// <summary>
+    /// The most texels a material's textures are blended from along the view's slant (anisotropic filtering), 1 to 16 and 8 by
+    /// default, so a floor seen at a slant stays sharp along the view; 1 filters plainly, as does a GPU without the feature.
+    /// </summary>
+    public int Anisotropy { get; set; } = 8;
+
+    /// <summary>
+    /// The megabytes of ray structures kept for mesh parts no frame traces now, 256 by default: a part that comes back within it is
+    /// traced without a build, and past it the longest unused are released first.
+    /// </summary>
+    public int RayStructureBudget { get; set; } = (int)(MeshStructures.DefaultBudget >> 20);
 
     /// <summary>
     /// How DLSS fills the output: off draws at the output's size, Quality draws at about two thirds of it and upscales, DLAA draws
@@ -409,9 +427,9 @@ public sealed class Renderer : IDisposable
             _upscaler.Dispose();
         }
 
-        if (_sharpSampler != null)
+        if (_materialSampler != null)
         {
-            _sharpSampler.Dispose();
+            _materialSampler.Dispose();
         }
 
         _depthFade.Dispose();
@@ -462,7 +480,7 @@ public sealed class Renderer : IDisposable
         int renderWidth = width;
         int renderHeight = height;
         Vector2 jitter = Vector2.Zero;
-        GpuSampler materialSampler = _sampler;
+        float materialBias = 0;
         bool denoises = false;
         Upscaler? upscaler = _upscaler;
         if (upscaler != null)
@@ -472,8 +490,10 @@ public sealed class Renderer : IDisposable
             denoises = upscaler.Description.Denoises;
             int phases = JitterSequence.Phases(renderWidth, width, denoises);
             jitter = _jitter.Next(phases);
-            materialSampler = _sharpSampler!;
+            materialBias = _sharpBias;
         }
+
+        GpuSampler materialSampler = EnsureMaterialSampler(materialBias);
 
         bool upscaled = upscaler != null;
         bool newTargets = _targets.Ensure(renderWidth, renderHeight, width, height, upscaled);
@@ -596,6 +616,7 @@ public sealed class Renderer : IDisposable
         _skinning.AddDraws(context);
         _instancing.AddDraws(context);
         Lap(RenderSteps.Draws);
+        _rayTracing.StructureBudget = (long)Math.Max(RayStructureBudget, 0) << 20;
         _rayTracing.Prepare(context);
         Lap(RenderSteps.RayTracing);
         _shadowRays.Prepare(context);
@@ -883,21 +904,42 @@ public sealed class Renderer : IDisposable
         }
 
         float renderShare = (float)made.RenderWidth / width;
-        SamplerDescription sharp = new SamplerDescription(SamplerFilter.Linear, SamplerAddressMode.Wrap);
-        sharp.MipBias = MathF.Log2(renderShare) - 1;
-        _sharpSampler = Device.CreateSampler(sharp);
+        _sharpBias = MathF.Log2(renderShare) - 1;
         return true;
+    }
+
+    /// <summary>
+    /// The sampler materials are read with: linear, repeating, blending up to <see cref="Anisotropy"/> texels along a slant, and with
+    /// the mip bias an upscaled frame wants. Made anew only when one of the two changes.
+    /// </summary>
+    private GpuSampler EnsureMaterialSampler(float mipBias)
+    {
+        int anisotropy = Math.Clamp(Anisotropy, 1, MostAnisotropy);
+        GpuSampler? sampler = _materialSampler;
+        if (sampler != null && _materialBias == mipBias && _materialAnisotropy == anisotropy)
+        {
+            return sampler;
+        }
+
+        if (sampler != null)
+        {
+            sampler.Dispose();
+        }
+
+        SamplerDescription description = new SamplerDescription(SamplerFilter.Linear, SamplerAddressMode.Wrap);
+        description.MipBias = mipBias;
+        description.Anisotropy = anisotropy;
+        sampler = Device.CreateSampler(description);
+        _materialSampler = sampler;
+        _materialBias = mipBias;
+        _materialAnisotropy = anisotropy;
+        return sampler;
     }
 
     private void DropUpscaler()
     {
         _upscaler!.Dispose();
         _upscaler = null;
-        if (_sharpSampler != null)
-        {
-            _sharpSampler.Dispose();
-            _sharpSampler = null;
-        }
     }
 
     /// <summary>

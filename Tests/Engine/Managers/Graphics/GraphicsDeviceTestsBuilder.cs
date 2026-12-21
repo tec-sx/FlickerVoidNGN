@@ -23,6 +23,8 @@ internal sealed class GraphicsDeviceTestsBuilder : IDisposable
     private readonly Log _log;
     private readonly DxcShaderCompiler _compiler = new DxcShaderCompiler();
     private GraphicsFeatures _features = GraphicsFeatures.RayQueries;
+    private bool _withoutAnisotropy;
+    private string? _pipelineCacheFolder;
 
     public GraphicsDeviceTestsBuilder()
     {
@@ -39,11 +41,48 @@ internal sealed class GraphicsDeviceTestsBuilder : IDisposable
         return this;
     }
 
+    /// <summary>Makes the device as on a GPU that cannot filter along a slant.</summary>
+    public GraphicsDeviceTestsBuilder WithoutAnisotropy()
+    {
+        _withoutAnisotropy = true;
+        return this;
+    }
+
+    /// <summary>
+    /// Keeps the compiled pipelines in a file in the folder; without it the device keeps none. The cache's bytes stand in for a
+    /// driver's, as lavapipe's cache holds nothing to write.
+    /// </summary>
+    public GraphicsDeviceTestsBuilder WithPipelineCache(string? folder)
+    {
+        _pipelineCacheFolder = folder;
+        return this;
+    }
+
+    /// <summary>How many lines of that level or above hold the text.</summary>
+    public int CountLogged(LogLevel level, string text)
+    {
+        _log.Flush();
+        int count = 0;
+        for (int index = 0; index < _output.Count; index++)
+        {
+            string line = new string(_output.GetText(index));
+            if (_output.GetLevel(index) >= level && line.Contains(text, StringComparison.Ordinal))
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
     public GraphicsDevice Build()
     {
         GraphicsDeviceOptions options = new GraphicsDeviceOptions();
         options.Validation = true;
         options.Features = _features;
+        options.WithoutAnisotropy = _withoutAnisotropy;
+        options.PipelineCacheFolder = _pipelineCacheFolder;
+        options.StandInPipelineCache = true;
         try
         {
             return new GraphicsDevice(options, Log);

@@ -30,7 +30,7 @@ public sealed class GraphicsSettingsTests : IDisposable
 
         names.Should().Equal(
             "r.LocalLights", "r.GpuLightClusters", "r.Probes", "r.RayTracing", "r.LiveProbes", "r.Upscaling", "r.ViewportUpscaling",
-            "r.RayReconstruction", "r.DepthFades", "r.SkinWeights", "r.VSync", "r.DebugView");
+            "r.RayReconstruction", "r.DepthFades", "r.SkinWeights", "r.Anisotropy", "r.RayStructureBudget", "r.VSync", "r.DebugView");
         _builder.Configuration.FindVariable("r.RayTracing").Should().BeSameAs(settings.RayTracing);
         settings.DebugView.Saved.Should().BeFalse("a debug view is for the session it was turned on in");
         settings.VSync.Saved.Should().BeTrue();
@@ -46,6 +46,8 @@ public sealed class GraphicsSettingsTests : IDisposable
         settings.Upscaling.Text.Should().Be("Quality");
         settings.ViewportUpscaling.Text.Should().Be("Off");
         settings.SkinWeights.Integer.Should().Be(8);
+        settings.Anisotropy.Integer.Should().Be(8);
+        settings.RayStructureBudget.Integer.Should().Be(256);
         settings.VSync.Boolean.Should().BeFalse("the program gave false");
         settings.DebugView.Text.Should().Be("Lit");
     }
@@ -78,6 +80,8 @@ public sealed class GraphicsSettingsTests : IDisposable
         configuration.Execute("r.RayReconstruction false");
         configuration.Execute("r.DepthFades false");
         configuration.Execute("r.SkinWeights 2");
+        configuration.Execute("r.Anisotropy 4");
+        configuration.Execute("r.RayStructureBudget 64");
         configuration.Execute("r.DebugView Normal");
 
         settings.Apply(renderer);
@@ -91,6 +95,8 @@ public sealed class GraphicsSettingsTests : IDisposable
         renderer.RayReconstruction.Should().BeFalse();
         renderer.DepthFades.Should().BeFalse();
         renderer.MaxSkinWeights.Should().Be(2);
+        renderer.Anisotropy.Should().Be(4);
+        renderer.RayStructureBudget.Should().Be(64);
         renderer.DebugView.Should().Be(DebugView.Normal);
     }
 
@@ -108,6 +114,27 @@ public sealed class GraphicsSettingsTests : IDisposable
         many.Should().Be("'20' is not from 1 to 8 for r.SkinWeights.");
         none.Should().Be("'0' is not from 1 to 8 for r.SkinWeights.");
         renderer.MaxSkinWeights.Should().Be(2);
+    }
+
+    [Fact]
+    public void KeepsAnisotropyBetweenOneAndSixteenAndTheRayStructureBudgetFromNoneUp()
+    {
+        GraphicsSettings settings = _builder.Build();
+        Renderer renderer = _builder.BuildRenderer();
+
+        _builder.Configuration.Execute("r.Anisotropy 2");
+        string many = _builder.Configuration.Execute("r.Anisotropy 32");
+        string none = _builder.Configuration.Execute("r.Anisotropy 0");
+        string less = _builder.Configuration.Execute("r.RayStructureBudget -1");
+        string zero = _builder.Configuration.Execute("r.RayStructureBudget 0");
+        settings.Apply(renderer);
+
+        many.Should().Be("'32' is not from 1 to 16 for r.Anisotropy.");
+        none.Should().Be("'0' is not from 1 to 16 for r.Anisotropy.");
+        less.Should().Be("'-1' is not from 0 to 4096 for r.RayStructureBudget.");
+        zero.Should().NotContain("is not from");
+        renderer.Anisotropy.Should().Be(2);
+        renderer.RayStructureBudget.Should().Be(0);
     }
 
     [Fact]

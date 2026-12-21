@@ -34,6 +34,9 @@ public sealed unsafe class GpuAccelerationStructure : IDisposable
 
     public readonly bool Refittable;
 
+    /// <summary>The bytes of GPU memory it is kept in.</summary>
+    public readonly long Size;
+
     internal readonly AccelerationStructureKHR Handle;
     internal readonly AccelerationStructureTypeKHR Type;
 
@@ -60,6 +63,7 @@ public sealed unsafe class GpuAccelerationStructure : IDisposable
         Refittable = refittable;
         BuildScratchSize = sizes.BuildScratchSize;
         UpdateScratchSize = sizes.UpdateScratchSize;
+        Size = (long)sizes.AccelerationStructureSize;
         BufferDescription storageDescription = new BufferDescription((long)sizes.AccelerationStructureSize, BufferUsage.None);
         storageDescription.Name = name;
         _storage = new GpuBuffer(device, storageDescription, BufferUsageFlags.AccelerationStructureStorageBitKhr | BufferUsageFlags.ShaderDeviceAddressBit);

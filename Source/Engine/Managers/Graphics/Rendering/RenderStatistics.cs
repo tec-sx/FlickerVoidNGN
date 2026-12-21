@@ -27,6 +27,14 @@ public sealed class RenderStatistics
     public int ShadowTilesScrolled;
     public int ShadowTilesKept;
 
+    /// <summary>
+    /// While rays are traced: the mesh parts' ray structures built anew this frame, and those no draw used that are kept for the
+    /// mesh's return, with their bytes.
+    /// </summary>
+    public int RayStructuresBuilt;
+    public int RayStructuresUnused;
+    public long RayStructureBytesUnused;
+
     /// <summary>Instance batches the camera sees, and those it doesn't.</summary>
     public int BatchesDrawn;
     public int BatchesCulled;
@@ -62,5 +70,8 @@ public sealed class RenderStatistics
         BatchesDrawn = 0;
         BatchesCulled = 0;
         CopiesSubmitted = 0;
+        RayStructuresBuilt = 0;
+        RayStructuresUnused = 0;
+        RayStructureBytesUnused = 0;
     }
 }

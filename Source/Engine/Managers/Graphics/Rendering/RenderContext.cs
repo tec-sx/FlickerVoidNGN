@@ -392,6 +392,22 @@ public sealed class RenderContext
         return _rayShadowLamps[slot];
     }
 
+    /// <summary>The light at that place among the frame's lights, to give it the shadow it was handed after it was added.</summary>
+    internal ref GpuLight GetLight(int index)
+    {
+        return ref _lights[index];
+    }
+
+    /// <summary>Gives the light at that place among the frame's lights the lamp channel of that number, from 1.</summary>
+    internal void SetRayShadowLamp(int channel, uint light)
+    {
+        _rayShadowLamps[channel - 1] = light;
+        if (_rayShadowLampCount < channel)
+        {
+            _rayShadowLampCount = channel;
+        }
+    }
+
     /// <summary>Gives the light at that place among the frame's lights the next lamp channel, and returns the channel.</summary>
     internal uint AddRayShadowLamp(uint light)
     {
@@ -428,6 +444,7 @@ public sealed class RenderContext
         _batchCount = 0;
         _skinnedCopyCount = 0;
         _rayShadowLampCount = 0;
+        Array.Fill(_rayShadowLamps, GpuLight.None);
         HasSunReach = false;
         HasProbes = false;
         TracesProbes = false;

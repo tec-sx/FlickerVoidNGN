@@ -237,7 +237,7 @@ internal sealed class ProbePass : IDisposable
 
     // The volumes' arrays take any number the level above writes; a volume lights only with a box of a size above 0 whose numbers
     // are all numbers, holding at least one probe each way.
-    private static bool IsWhole(ProbeVolumes volumes, int row)
+    internal static bool IsWhole(ProbeVolumes volumes, int row)
     {
         Vector3 center = volumes.Center[row];
         Vector3 size = volumes.Size[row];

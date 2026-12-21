@@ -670,6 +670,44 @@ public sealed class GraphicsDeviceTests : IDisposable
         TextureDescription.CountMipLevels(width, height).Should().Be(levels);
     }
 
+    [Fact]
+    public void FiltersASamplerAlongTheSlantUpToWhatTheGpuCan()
+    {
+        using GraphicsDevice device = CreateDevice();
+        SamplerDescription slanted = new SamplerDescription(SamplerFilter.Linear, SamplerAddressMode.Wrap);
+        slanted.Anisotropy = 8;
+        SamplerDescription most = new SamplerDescription(SamplerFilter.Linear, SamplerAddressMode.Wrap);
+        most.Anisotropy = 1024;
+        SamplerDescription odd = new SamplerDescription(SamplerFilter.Linear, SamplerAddressMode.Wrap);
+        odd.Anisotropy = float.NaN;
+        SamplerDescription plain = new SamplerDescription(SamplerFilter.Linear, SamplerAddressMode.Wrap);
+
+        using GpuSampler eight = device.CreateSampler(slanted);
+        using GpuSampler limit = device.CreateSampler(most);
+        using GpuSampler none = device.CreateSampler(odd);
+        using GpuSampler unasked = device.CreateSampler(plain);
+
+        device.MaxAnisotropy.Should().BeGreaterThanOrEqualTo(1);
+        eight.Anisotropy.Should().Be(Math.Min(8, device.MaxAnisotropy));
+        limit.Anisotropy.Should().Be(device.MaxAnisotropy);
+        none.Anisotropy.Should().Be(1, "a number that is none filters plainly");
+        unasked.Anisotropy.Should().Be(1);
+    }
+
+    [Fact]
+    public void FiltersPlainlyOnAGpuWithoutTheFeature()
+    {
+        _builder = new GraphicsDeviceTestsBuilder();
+        using GraphicsDevice device = _builder.WithoutAnisotropy().Build();
+        SamplerDescription slanted = new SamplerDescription(SamplerFilter.Linear, SamplerAddressMode.Wrap);
+        slanted.Anisotropy = 8;
+
+        using GpuSampler sampler = device.CreateSampler(slanted);
+
+        device.MaxAnisotropy.Should().Be(1);
+        sampler.Anisotropy.Should().Be(1, "the validation layer fails the test if the sampler asked for what the device was not made with");
+    }
+
     private GraphicsDevice CreateDevice()
     {
         _builder = new GraphicsDeviceTestsBuilder();

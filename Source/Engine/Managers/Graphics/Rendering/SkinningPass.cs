@@ -257,6 +257,12 @@ internal sealed class SkinningPass : IDisposable
         _copies.AddDraws(context);
     }
 
+    /// <summary>The frame's instanced skins as they were laid out, which each of their draws names by its first and its count.</summary>
+    public ReadOnlySpan<GpuSkinnedCopy> Copies
+    {
+        get { return _copies.LaidOut; }
+    }
+
     /// <summary>The positions the mesh of that id is drawn from this frame in its pose; false for a mesh not posed.</summary>
     public bool TryGetPositions(int id, out GpuBuffer? positions)
     {

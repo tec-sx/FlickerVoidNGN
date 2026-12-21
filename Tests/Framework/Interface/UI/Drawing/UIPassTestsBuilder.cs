@@ -56,6 +56,7 @@ public sealed class UIPassTestsBuilder : IDisposable
         options.Engine.Log.Outputs = new ILogOutput[] { Output };
         options.Engine.Resources.Sources = new IFileSource[] { Files, new FolderSource(content) };
         GraphicsOptions graphics = new GraphicsOptions();
+        graphics.Device.PipelineCacheFolder = null;
         graphics.Device.Validation = true;
         graphics.VSync = false;
         options.Engine.Graphics = graphics;

@@ -17,6 +17,9 @@ public sealed unsafe class GpuSampler : IDisposable
     /// <summary>Where shaders find it, in the sampler table.</summary>
     public readonly uint BindlessIndex;
 
+    /// <summary>The most texels it blends along a slant: what was asked for, held to what the GPU can; 1 filters plainly.</summary>
+    public readonly float Anisotropy;
+
     internal readonly Sampler Handle;
 
     private readonly GraphicsDevice _device;
@@ -38,6 +41,15 @@ public sealed unsafe class GpuSampler : IDisposable
         info.AddressModeV = address;
         info.AddressModeW = address;
         info.MipLodBias = description.MipBias;
+        Anisotropy = 1;
+        float most = Math.Min(description.Anisotropy, device.MaxAnisotropy);
+        if (most > 1)
+        {
+            Anisotropy = most;
+            info.AnisotropyEnable = true;
+            info.MaxAnisotropy = most;
+        }
+
         info.MaxLod = Vk.LodClampNone;
         VulkanResult.Check(device.Vk.CreateSampler(device.Handle, &info, null, out Sampler sampler));
         Handle = sampler;
