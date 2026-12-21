@@ -14,4 +14,7 @@ public sealed class SoundOptions
 
     /// <summary>Whether 3D voices are head-related through Steam Audio where its library is present; false pans them left and right.</summary>
     public bool HeadRelated = true;
+
+    /// <summary>Whether the limiter reads the mix 1.5 ms ahead, so its gain is down as a peak arrives, for that much delay; false cuts within the peak's sample.</summary>
+    public bool LimiterReadsAhead = true;
 }

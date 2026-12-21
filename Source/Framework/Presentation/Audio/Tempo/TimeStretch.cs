@@ -36,7 +36,7 @@ public static class TimeStretch
         if (Math.Abs(ratio - 1) < 1e-6 || inFrames < Window * 2)
         {
             float[] resampled = Resample(samples, channels, inFrames, outFrames);
-            return sound.CreateClip(resampled, channels, clip.SampleRate);
+            return sound.CreateClip(resampled, channels, AudioFormat.SampleRate);
         }
 
         float[] mono = MixDown(samples, channels, inFrames);
@@ -80,7 +80,7 @@ public static class TimeStretch
         }
 
         ReadOnlySpan<float> trimmed = new ReadOnlySpan<float>(output, 0, outFrames * channels);
-        return sound.CreateClip(trimmed, channels, clip.SampleRate);
+        return sound.CreateClip(trimmed, channels, AudioFormat.SampleRate);
     }
 
     private static int FindBest(ReadOnlySpan<float> mono, int nominal, int target)

@@ -19,15 +19,49 @@ public sealed class SoundClipLoaderTests : IDisposable
     [Fact]
     public void ReadsSixteenBitStereo()
     {
-        _builder.Files.Add("Sounds/Pair.wav", WavFile.Pcm16(2, 44100, 0.5f, -0.5f, 0.25f, -0.25f));
+        _builder.Files.Add("Sounds/Pair.wav", WavFile.Pcm16(2, 48000, 0.5f, -0.5f, 0.25f, -0.25f));
 
         SoundClip clip = _builder.Resources.Load<SoundClip>("Sounds/Pair.wav");
 
         clip.Channels.Should().Be(2);
-        clip.SampleRate.Should().Be(44100);
         clip.Frames.Should().Be(2);
         clip.Samples[0].Should().BeApproximately(0.5f, 0.001f);
         clip.Samples[3].Should().BeApproximately(-0.25f, 0.001f);
+    }
+
+    [Fact]
+    public void BringsAFileOfAnotherRateToTheMixersAsItIsRead()
+    {
+        float[] samples = new float[441 * 2];
+        for (int frame = 0; frame < 441; frame++)
+        {
+            samples[frame * 2] = 0.5f;
+            samples[(frame * 2) + 1] = -0.25f;
+        }
+
+        _builder.Files.Add("Sounds/Old.wav", WavFile.Pcm16(2, 44100, samples));
+
+        SoundClip clip = _builder.Resources.Load<SoundClip>("Sounds/Old.wav");
+
+        clip.Frames.Should().Be(480);
+        clip.Seconds.Should().BeApproximately(0.01, 0.000001);
+        clip.Samples[0].Should().BeApproximately(0.5f, 0.001f);
+        clip.Samples[959].Should().BeApproximately(-0.25f, 0.001f);
+    }
+
+    [Fact]
+    public void BringsSamplesOfAnotherRateToTheMixersAsAClipIsMadeOfThem()
+    {
+        float[] samples = new float[240];
+        Array.Fill(samples, 0.5f);
+
+        SoundClip clip = _builder.Sound.CreateClip(samples, 1, 24000);
+        _builder.Play(clip);
+        float[] heard = _builder.Render(512);
+
+        clip.Frames.Should().Be(480);
+        heard[479 * 2].Should().BeApproximately(0.5f, 0.001f);
+        heard[480 * 2].Should().Be(0, "it lasts as long as it did");
     }
 
     [Fact]
@@ -51,7 +85,7 @@ public sealed class SoundClipLoaderTests : IDisposable
     {
         using MemoryStream eight = new MemoryStream();
         using BinaryWriter eightWriter = new BinaryWriter(eight);
-        WavFile.WriteHeader(eightWriter, 1, 1, 8000, 8, 2);
+        WavFile.WriteHeader(eightWriter, 1, 1, 48000, 8, 2);
         eightWriter.Write((byte)128);
         eightWriter.Write((byte)192);
         eightWriter.Flush();
@@ -105,7 +139,6 @@ public sealed class SoundClipLoaderTests : IDisposable
         SoundClip clip = _builder.Resources.Load<SoundClip>("Tone.ogg");
 
         clip.Channels.Should().Be(2);
-        clip.SampleRate.Should().Be(44100);
         clip.Seconds.Should().BeApproximately(0.25, 0.01);
         float loudest = 0;
         Span<float> samples = clip.Samples.AsSpan();

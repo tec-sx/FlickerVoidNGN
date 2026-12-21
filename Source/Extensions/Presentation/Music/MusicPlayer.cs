@@ -752,12 +752,6 @@ public sealed class MusicPlayer
         return -1;
     }
 
-    private static long ClipFrames(SoundClip clip)
-    {
-        double frames = clip.Frames * (double)AudioFormat.SampleRate / clip.SampleRate;
-        return (long)Math.Round(frames);
-    }
-
     private static int CountLayersOn(Playing playing)
     {
         int count = 0;
@@ -869,7 +863,7 @@ public sealed class MusicPlayer
             return 0;
         }
 
-        return ClipFrames(clip);
+        return clip.Frames;
     }
 
     /// <summary>A sound's clip, stretched from a layer's own tempo to the arrangement's (each stretch made once and kept).</summary>
@@ -1124,7 +1118,7 @@ public sealed class MusicPlayer
             else
             {
                 voice = _sound.Play(clip, in description);
-                end = start.Frame + ClipFrames(clip);
+                end = start.Frame + clip.Frames;
             }
 
             if (voice.IsNone)

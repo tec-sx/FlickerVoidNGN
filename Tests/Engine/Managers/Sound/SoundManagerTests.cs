@@ -158,17 +158,94 @@ public sealed class SoundManagerTests : IDisposable
     [Fact]
     public void HoldsAPausedBussVoicesWhereTheyAre()
     {
-        SoundClip ramp = _builder.Ramp(900);
+        SoundClip ramp = _builder.Ramp(2000);
         _builder.Play(ramp);
         _builder.Render(256);
         _builder.Sound.PauseBus(AudioBusType.Effects, true);
 
-        float[] paused = _builder.Render(256);
+        _builder.Render(256);
+        float[] paused = _builder.Render(1024);
         _builder.Sound.PauseBus(AudioBusType.Effects, false);
+        _builder.Render(256);
         float[] resumed = _builder.Render(4);
 
         paused.Should().OnlyContain(sample => sample == 0);
-        resumed[0].Should().BeApproximately(0.256f, 0.0001f);
+        resumed[0].Should().BeApproximately(0.768f, 0.0001f, "the block that faded out and the block that faded in are all that played meanwhile");
+    }
+
+    [Fact]
+    public void FadesABusOverABlockAsItIsPausedAndAsItGoesOn()
+    {
+        SoundClip held = _builder.Constant(5000, 0.5f);
+        _builder.Play(held);
+        _builder.Render(256);
+        _builder.Sound.PauseBus(AudioBusType.Effects, true);
+
+        float[] falling = SoundManagerTestsBuilder.LeftOf(_builder.Render(256));
+        _builder.Render(512);
+        _builder.Sound.PauseBus(AudioBusType.Effects, false);
+        float[] rising = SoundManagerTestsBuilder.LeftOf(_builder.Render(256));
+        float[] after = SoundManagerTestsBuilder.LeftOf(_builder.Render(4));
+
+        float step = 0.5f / 256;
+        LargestStep(falling, 0.5f).Should().BeLessThan(step * 1.5f, "a bus cut in one sample clicks");
+        falling[falling.Length - 1].Should().BeApproximately(0, step * 1.5f);
+        LargestStep(rising, 0).Should().BeLessThan(step * 1.5f);
+        rising[rising.Length - 1].Should().BeApproximately(0.5f, step * 1.5f);
+        after[0].Should().Be(0.5f);
+    }
+
+    [Fact]
+    public void AStopSetAheadWaitsOutAPause()
+    {
+        SoundClip clip = _builder.Constant(20000);
+        VoiceHandle voice = _builder.Play(clip);
+        _builder.Sound.StopAt(voice, 2048, 0);
+        _builder.Render(512);
+        _builder.Sound.PauseBus(AudioBusType.Effects, true);
+        _builder.Render(256);
+
+        _builder.Render(4096);
+        _builder.Sound.PauseBus(AudioBusType.Effects, false);
+        _builder.Render(256);
+        float[] heard = _builder.Render(1280);
+
+        heard[1023 * 2].Should().Be(1, "of its 2,048 frames the voice had played 768 before the pause and 256 as it went on");
+        heard[1024 * 2].Should().Be(0);
+    }
+
+    [Fact]
+    public void AStartSetAheadWaitsOutAPause()
+    {
+        SoundClip clip = _builder.Constant(20000);
+        _builder.Play(clip, startFrame: 1024);
+        _builder.Render(256);
+        _builder.Sound.PauseBus(AudioBusType.Effects, true);
+        _builder.Render(256);
+
+        _builder.Render(4096);
+        _builder.Sound.PauseBus(AudioBusType.Effects, false);
+        float[] heard = _builder.Render(1024);
+
+        heard[(512 * 2) - 2].Should().Be(0, "512 frames were left until its start when the bus was held");
+        heard[512 * 2].Should().Be(1);
+    }
+
+    [Fact]
+    public void AVoiceThatHadStartedIsNotMadeToWaitAgainByAPause()
+    {
+        SoundClip ramp = _builder.Ramp(20000);
+        _builder.Play(ramp, startFrame: 100);
+        _builder.Render(512);
+        _builder.Sound.PauseBus(AudioBusType.Effects, true);
+        _builder.Render(256);
+
+        _builder.Render(4096);
+        _builder.Sound.PauseBus(AudioBusType.Effects, false);
+        _builder.Render(256);
+        float[] heard = _builder.Render(4);
+
+        heard[0].Should().BeApproximately(0.924f, 0.0001f, "it goes on from where it was: 412 frames before the pause, 512 through the two fades");
     }
 
     [Fact]
@@ -297,6 +374,20 @@ public sealed class SoundManagerTests : IDisposable
 
         heard.Should().OnlyContain(sample => sample == 0.75f);
         meters.Limit.Should().Be(1);
+    }
+
+    [Fact]
+    public void GivesTheMixAMillisecondAndAHalfLateWhereTheLimiterReadsAhead()
+    {
+        using SoundManagerTestsBuilder ahead = new SoundManagerTestsBuilder();
+        ahead.WithALimiterThatReadsAhead().Build();
+        SoundClip clip = ahead.Constant(480, 0.25f);
+        ahead.Play(clip);
+
+        float[] heard = ahead.Render(512);
+
+        heard[71 * 2].Should().Be(0);
+        heard[72 * 2].Should().Be(0.25f);
     }
 
     [Fact]
@@ -512,6 +603,26 @@ public sealed class SoundManagerTests : IDisposable
     }
 
     [Fact]
+    public void ForgetsABigRoomsTailOnceTheRoomIsLeft()
+    {
+        SoundClip burst = _builder.Noise(4800, 0.5f);
+        _builder.Sound.SetReverb(1, 1, 0);
+        _builder.Render(AudioFormat.SampleRate);
+        _builder.Play(burst, AudioBusType.Effects);
+        float ringing = Energy(_builder.Render(AudioFormat.SampleRate / 2));
+
+        _builder.Sound.SetReverb(0, 1, 0);
+        _builder.Render(4 * AudioFormat.SampleRate);
+        float outdoors = Energy(_builder.Render(AudioFormat.SampleRate / 2));
+        _builder.Sound.SetReverb(1, 1, 0);
+        float back = Energy(_builder.Render(2 * AudioFormat.SampleRate));
+
+        ringing.Should().BeGreaterThan(100, "the hall rings with the burst");
+        outdoors.Should().Be(0, "no room, no tail");
+        back.Should().BeLessThan(0.0001f, "a room entered later holds nothing of a sound made seconds before");
+    }
+
+    [Fact]
     public void AFrameOfPlayingAllocatesNothing()
     {
         SoundClip clip = _builder.Constant(100);
@@ -532,6 +643,21 @@ public sealed class SoundManagerTests : IDisposable
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
         allocated.Should().Be(0);
+    }
+
+    /// <summary>The largest change from one sample to the next, the first measured from the sample before the block.</summary>
+    private static float LargestStep(float[] samples, float before)
+    {
+        float largest = 0;
+        float last = before;
+        for (int index = 0; index < samples.Length; index++)
+        {
+            float step = MathF.Abs(samples[index] - last);
+            largest = MathF.Max(largest, step);
+            last = samples[index];
+        }
+
+        return largest;
     }
 
     private static float Energy(float[] samples)

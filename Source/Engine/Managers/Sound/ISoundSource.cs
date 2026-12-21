@@ -10,4 +10,11 @@ public interface ISoundSource
 {
     /// <summary>Fills <paramref name="stereo"/> with interleaved frames at the mixer's rate and returns how many it wrote; fewer than asked means it ended.</summary>
     int Read(Span<float> stereo);
+
+    /// <summary>
+    /// Moves on by up to that many frames without giving them, for a voice that starts late, and returns how many it passed; 0 means
+    /// it has ended. A source that can only pass frames by working through them passes what a block's time allows and is asked again
+    /// in the next block for the rest, so it never holds the sound thread.
+    /// </summary>
+    long Skip(long frames);
 }

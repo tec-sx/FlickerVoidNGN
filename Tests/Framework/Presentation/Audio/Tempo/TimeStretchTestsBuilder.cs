@@ -32,7 +32,7 @@ internal sealed class TimeStretchTestsBuilder : IDisposable
             }
         }
 
-        return crossings * (double)clip.SampleRate / frames;
+        return crossings * (double)AudioFormat.SampleRate / frames;
     }
 
     public static float Peak(SoundClip clip, int from, int frames)

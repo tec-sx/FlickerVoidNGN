@@ -11,7 +11,7 @@ using Straylight.Engine.Managers.Sound.Mixing;
 namespace Straylight.Engine.Managers.Sound.Devices;
 
 /// <summary>
-/// The default output device through SDL. SDL's sound thread calls a static function of ours through a function pointer, handing it
+/// An output device through SDL, the system's own or one named. SDL's sound thread calls a static function of ours through a function pointer, handing it
 /// this device; the function has the mixer fill SDL's buffer and times it.
 /// </summary>
 internal sealed unsafe class AudioDevice : IDisposable
@@ -45,10 +45,10 @@ internal sealed unsafe class AudioDevice : IDisposable
     }
 
     /// <summary>
-    /// Opens the default output device and starts it pulling the mixer; null, with the reason, where there is none to open, as on a
-    /// build server. <paramref name="driver"/> names SDL's driver in place of the system's.
+    /// Opens the output device of that name, or the system's own for an empty one, and starts it pulling the mixer; null, with the
+    /// reason, where it does not open, as on a build server. <paramref name="driver"/> names SDL's driver in place of the system's.
     /// </summary>
-    public static AudioDevice? TryOpen(Mixer mixer, int bufferFrames, string? driver, out string problem)
+    public static AudioDevice? TryOpen(Mixer mixer, int bufferFrames, string? driver, string name, out string problem)
     {
         problem = string.Empty;
         Sdl sdl;
@@ -83,7 +83,16 @@ internal sealed unsafe class AudioDevice : IDisposable
         AudioDevice device = new AudioDevice(sdl, mixer, bufferFrames, driverName);
         device._self = GCHandle.Alloc(device);
         wanted.Userdata = (void*)GCHandle.ToIntPtr(device._self);
-        uint opened = sdl.OpenAudioDevice((byte*)null, 0, &wanted, &got, 0);
+        uint opened;
+        if (name.Length == 0)
+        {
+            opened = sdl.OpenAudioDevice((byte*)null, 0, &wanted, &got, 0);
+        }
+        else
+        {
+            opened = sdl.OpenAudioDevice(name, 0, &wanted, &got, 0);
+        }
+
         if (opened == 0)
         {
             problem = sdl.GetErrorS();
@@ -95,6 +104,19 @@ internal sealed unsafe class AudioDevice : IDisposable
         device._device = opened;
         sdl.PauseAudioDevice(opened, 0);
         return device;
+    }
+
+    /// <summary>The names of the output devices SDL's driver knows now.</summary>
+    public string[] GetNames()
+    {
+        int count = Math.Max(_sdl.GetNumAudioDevices(0), 0);
+        string[] names = new string[count];
+        for (int index = 0; index < count; index++)
+        {
+            names[index] = _sdl.GetAudioDeviceNameS(index, 0);
+        }
+
+        return names;
     }
 
     /// <summary>How the sound thread has kept up since this was last asked: late callbacks, the longest wait and the mixer's load.</summary>

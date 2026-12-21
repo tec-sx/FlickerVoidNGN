@@ -22,6 +22,11 @@ internal sealed class SoundManagerTestsBuilder : IDisposable
     private ConfigurationManager? _configuration;
     private SoundManager? _sound;
 
+    public SoundManagerTestsBuilder()
+    {
+        _options.LimiterReadsAhead = false;
+    }
+
     public MemoryFileSource Files => _files;
 
     public SoundManager Sound => _sound!;
@@ -44,6 +49,12 @@ internal sealed class SoundManagerTestsBuilder : IDisposable
     public SoundManagerTestsBuilder WithPanning()
     {
         _options.HeadRelated = false;
+        return this;
+    }
+
+    public SoundManagerTestsBuilder WithALimiterThatReadsAhead()
+    {
+        _options.LimiterReadsAhead = true;
         return this;
     }
 

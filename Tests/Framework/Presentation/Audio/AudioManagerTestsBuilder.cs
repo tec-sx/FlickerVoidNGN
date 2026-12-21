@@ -154,6 +154,7 @@ public sealed class AudioManagerTestsBuilder : IDisposable
         {
             SoundOptions sound = new SoundOptions();
             sound.HeadRelated = false;
+            sound.LimiterReadsAhead = false;
             options.Engine.Sound = sound;
         }
 

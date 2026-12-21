@@ -330,6 +330,6 @@ public sealed partial class MainWindowViewModel
         }
 
         ReadOnlySpan<float> samples = clip.Samples.AsSpan();
-        return ClipCatalog.Measure(samples, clip.Channels, clip.SampleRate);
+        return ClipCatalog.Measure(samples, clip.Channels, AudioFormat.SampleRate);
     }
 }

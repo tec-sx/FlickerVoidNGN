@@ -920,15 +920,14 @@ public sealed class ActionManager : IDisposable
 
                 case BindingKindType.GamepadStick:
                 {
-                    GamepadAxis across = GamepadAxis.LeftX;
-                    GamepadAxis up = GamepadAxis.LeftY;
+                    GamepadStick read = GamepadStick.Left;
                     if (binding.Code == (byte)GamepadStickType.Right)
                     {
-                        across = GamepadAxis.RightX;
-                        up = GamepadAxis.RightY;
+                        read = GamepadStick.Right;
                     }
 
-                    Vector2 stick = new Vector2(input.GetAxis(across, 0), -input.GetAxis(up, 0));
+                    Vector2 pushed = input.GetStick(read, 0);
+                    Vector2 stick = new Vector2(pushed.X, -pushed.Y);
                     _values[row] += stick * binding.Value;
                     if (stick.LengthSquared() > PressTravel * PressTravel)
                     {

@@ -56,24 +56,12 @@ public sealed class ClipVoiceTests : IDisposable
     }
 
     [Fact]
-    public void StretchesAClipOfHalfTheRateToTwiceTheFrames()
-    {
-        SoundClip clip = _builder.Sound.CreateClip(new float[] { 0, 1, 0, 1 }, 1, AudioFormat.SampleRate / 2);
-        _builder.Play(clip);
-
-        float[] heard = _builder.Render(16);
-
-        heard[2].Should().BeApproximately(0.5f, 0.0001f);
-        heard[7 * 2].Should().Be(1);
-        heard[8 * 2].Should().Be(0, "four frames at half the rate are eight at the mixer's");
-    }
-
-    [Fact]
     public void LoopsAPitchedClipAcrossItsSeam()
     {
-        SoundClip clip = _builder.Sound.CreateClip(new float[] { 0, 1, 0.5f, 1 }, 1, AudioFormat.SampleRate / 2);
+        SoundClip clip = _builder.Sound.CreateClip(new float[] { 0, 1, 0.5f, 1 }, 1, AudioFormat.SampleRate);
         VoiceDescription voice = new VoiceDescription(AudioBusType.Effects);
         voice.Loops = true;
+        voice.Pitch = 0.5f;
         _builder.Sound.Play(clip, in voice);
 
         float[] heard = SoundManagerTestsBuilder.LeftOf(_builder.Render(10));
@@ -109,6 +97,59 @@ public sealed class ClipVoiceTests : IDisposable
         heard[599 * 2].Should().Be(0.599f);
         heard[600 * 2].Should().Be(0);
         finished.Should().Equal(handle);
+    }
+
+    [Fact]
+    public void PassesALateSourceOnToWhereItWouldBeWithoutReadingIt()
+    {
+        PassingSource source = new PassingSource(long.MaxValue, long.MaxValue);
+        _builder.Render(10 * AudioFormat.SampleRate);
+        VoiceDescription voice = new VoiceDescription(AudioBusType.Effects);
+        voice.StartFrame = 256;
+        voice.CatchUp = true;
+        _builder.Sound.Play(source, in voice);
+
+        float[] heard = _builder.Render(256);
+
+        heard[0].Should().BeApproximately(0.244f, 0.0001f, "it was put 479,744 frames ago, and gives its frame numbers in thousandths, starting over every 500");
+        source.Skips.Should().Be(1);
+        source.Reads.Should().Be(1, "what it missed was passed by a sum, and only the block heard was read");
+    }
+
+    [Fact]
+    public void GoesOnPassingASourceInTheNextBlockWhenItPassesOnlySoMuchInOne()
+    {
+        PassingSource source = new PassingSource(long.MaxValue, 1000);
+        _builder.Render(3072);
+        VoiceDescription voice = new VoiceDescription(AudioBusType.Effects);
+        voice.StartFrame = 72;
+        voice.CatchUp = true;
+        _builder.Sound.Play(source, in voice);
+
+        float[] passing = _builder.Render(768);
+        float[] heard = _builder.Render(256);
+
+        passing.Should().OnlyContain(sample => sample == 0, "three blocks went by while it passed 1,000 frames in each");
+        source.Skips.Should().Be(4);
+        heard[0].Should().BeApproximately(0.268f, 0.0001f, "3,000 frames late, and 768 more went by meanwhile");
+    }
+
+    [Fact]
+    public void EndsALateSourceThatEndedInWhatItMissed()
+    {
+        PassingSource source = new PassingSource(2000, long.MaxValue);
+        _builder.Render(4096);
+        VoiceDescription voice = new VoiceDescription(AudioBusType.Effects);
+        voice.StartFrame = 96;
+        voice.CatchUp = true;
+        VoiceHandle handle = _builder.Sound.Play(source, in voice);
+
+        float[] heard = _builder.Render(512);
+        List<VoiceHandle> finished = _builder.TakeFinished();
+
+        heard.Should().OnlyContain(sample => sample == 0);
+        finished.Should().Equal(handle);
+        source.Reads.Should().Be(0);
     }
 
     [Fact]
@@ -174,11 +215,69 @@ public sealed class ClipVoiceTests : IDisposable
             _given += frames;
             return frames;
         }
+
+        public long Skip(long frames)
+        {
+            long passed = Math.Min(frames, _length - _given);
+            _given += (int)passed;
+            return passed;
+        }
+    }
+
+    /// <summary>
+    /// Gives its frame numbers in thousandths, starting over every 500, until it has given its length, and passes at most so many
+    /// frames in one call, counting the calls of each kind.
+    /// </summary>
+    private sealed class PassingSource : ISoundSource
+    {
+        private readonly long _length;
+        private readonly long _mostPassed;
+        private long _given;
+
+        public PassingSource(long length, long mostPassed)
+        {
+            _length = length;
+            _mostPassed = mostPassed;
+        }
+
+        public int Reads { get; private set; }
+
+        public int Skips { get; private set; }
+
+        public int Read(Span<float> stereo)
+        {
+            Reads++;
+            int frames = (int)Math.Min(stereo.Length / 2, _length - _given);
+            for (int frame = 0; frame < frames; frame++)
+            {
+                float value = ((_given + frame) % 500) / 1000f;
+                stereo[frame * 2] = value;
+                stereo[(frame * 2) + 1] = value;
+            }
+
+            _given += frames;
+            return frames;
+        }
+
+        public long Skip(long frames)
+        {
+            Skips++;
+            long left = _length - _given;
+            long most = Math.Min(left, _mostPassed);
+            long passed = Math.Min(frames, most);
+            _given += passed;
+            return passed;
+        }
     }
 
     private sealed class ThrowingSource : ISoundSource
     {
         public int Read(Span<float> stereo)
+        {
+            throw new InvalidOperationException("A test source that fails.");
+        }
+
+        public long Skip(long frames)
         {
             throw new InvalidOperationException("A test source that fails.");
         }

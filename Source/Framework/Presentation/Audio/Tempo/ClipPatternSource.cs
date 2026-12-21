@@ -14,7 +14,6 @@ public sealed class ClipPatternSource : ISoundSource
 {
     private SoundClip? _clip;
     private ClipPattern _pattern;
-    private double _rate;
     private int _declick;
     private bool _fadesOut;
     private bool _fadesIn;
@@ -39,7 +38,6 @@ public sealed class ClipPatternSource : ISoundSource
 
         _clip = clip;
         _pattern = pattern;
-        _rate = clip.SampleRate / (double)AudioFormat.SampleRate;
         _declick = Math.Max(1, declickFrames);
         _position = pattern.Start;
         bool continuous = pattern.Length > 0 && pattern.From <= 0.5 && pattern.To >= pattern.Length - 0.5 && IsWhole(pattern.Length / pattern.Period);
@@ -63,11 +61,10 @@ public sealed class ClipPatternSource : ISoundSource
             {
                 float gain = Envelope(position);
                 double local = (_pattern.Offset + position - _pattern.From) % _pattern.Period;
-                double at = local * _rate;
-                int index = (int)at;
+                int index = (int)local;
                 if (index < clip.Frames && gain > 0)
                 {
-                    float blend = (float)(at - index);
+                    float blend = (float)(local - index);
                     int next = Math.Min(index + 1, last);
                     left = Sample(samples, channels, index, 0, next, blend) * gain;
                     right = left;
@@ -87,6 +84,19 @@ public sealed class ClipPatternSource : ISoundSource
             }
         }
 
+        return frames;
+    }
+
+    /// <summary>Moves on as if the frames had played, by a sum: a pattern is the same every pass of its region.</summary>
+    public long Skip(long frames)
+    {
+        double position = _position + frames;
+        if (_pattern.Length > 0)
+        {
+            position %= _pattern.Length;
+        }
+
+        _position = position;
         return frames;
     }
 

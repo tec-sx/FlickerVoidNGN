@@ -45,10 +45,22 @@ internal sealed class ClipStore
         _memory.Free(ref samples);
     }
 
-    /// <summary>Makes a clip of samples it now owns.</summary>
+    /// <summary>Makes a clip of samples it now owns, brought to the mixer's rate when they are at another.</summary>
     public SoundClip Adopt(NativeBuffer<float> samples, int channels, int sampleRate)
     {
-        SoundClip clip = new SoundClip(this, samples, channels, sampleRate);
+        int frames = samples.Length / channels;
+        if (sampleRate != AudioFormat.SampleRate && frames > 0)
+        {
+            int count = Resampler.GetFrames(frames, sampleRate, AudioFormat.SampleRate);
+            NativeBuffer<float> resampled = Allocate(count * channels);
+            Span<float> source = samples.AsSpan();
+            Span<float> into = resampled.AsSpan();
+            Resampler.Resample(source, channels, sampleRate, into, AudioFormat.SampleRate);
+            Discard(ref samples);
+            samples = resampled;
+        }
+
+        SoundClip clip = new SoundClip(this, samples, channels);
         lock (_lock)
         {
             _clips.Add(clip);

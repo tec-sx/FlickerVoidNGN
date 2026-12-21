@@ -44,7 +44,59 @@ public sealed class AudioDeviceTests : IDisposable
         _builder.WithDummyDevice(4096).Build();
 
         _builder.GetMessages(Microsoft.Extensions.Logging.LogLevel.Information).Should()
-            .Contain("Sound plays through SDL's dummy driver, 4096 frames at a time.");
+            .Contain("Sound plays through the system's device on SDL's dummy driver, 4096 frames at a time.");
+    }
+
+    [Fact]
+    public void ListsTheOutputDevicesByName()
+    {
+        SoundManager sound = _builder.WithDummyDevice(512).Build();
+
+        string[] devices = sound.GetDevices();
+
+        devices.Should().NotBeEmpty();
+        devices.Should().OnlyContain(name => name.Length > 0);
+    }
+
+    [Fact]
+    public void ListsNoDevicesWithoutOne()
+    {
+        SoundManager sound = _builder.Build();
+
+        sound.GetDevices().Should().BeEmpty();
+    }
+
+    [Fact]
+    public void GoesOnPlayingThroughTheDeviceNamedLater()
+    {
+        SoundManager sound = _builder.WithDummyDevice(512).Build();
+        SoundClip clip = _builder.Constant(4800);
+        VoiceHandle voice = _builder.Play(clip);
+        string name = sound.GetDevices()[0];
+
+        sound.Settings.Device.Set(name);
+        List<VoiceHandle> finished = WaitForTheEnd(sound);
+
+        finished.Should().Equal(voice);
+        _builder.GetMessages(Microsoft.Extensions.Logging.LogLevel.Information).Should()
+            .Contain("Sound plays through \"" + name + "\" on SDL's dummy driver, 512 frames at a time.");
+        _builder.GetMessages(Microsoft.Extensions.Logging.LogLevel.Warning).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void PlaysThroughTheSystemsDeviceWhenTheOneNamedIsNotThere()
+    {
+        SoundManager sound = _builder.WithDummyDevice(512).Build();
+        SoundClip clip = _builder.Constant(4800);
+        VoiceHandle voice = _builder.Play(clip);
+
+        sound.Settings.Device.Set("A headset left at home");
+        List<VoiceHandle> finished = WaitForTheEnd(sound);
+
+        finished.Should().Equal(voice);
+        sound.IsPulled.Should().BeTrue();
+        List<string> warnings = _builder.GetMessages(Microsoft.Extensions.Logging.LogLevel.Warning);
+        warnings.Should().ContainSingle().Which.Should().StartWith("The sound device \"A headset left at home\" could not be opened, so the system's own plays: ");
     }
 
     [Fact]
@@ -86,6 +138,20 @@ public sealed class AudioDeviceTests : IDisposable
     }
 
     /// <summary>Updates the manager until its log holds a line at the level, for five seconds at most.</summary>
+    private static List<VoiceHandle> WaitForTheEnd(SoundManager sound)
+    {
+        List<VoiceHandle> finished = new List<VoiceHandle>();
+        Stopwatch waited = Stopwatch.StartNew();
+        while (finished.Count == 0 && waited.Elapsed < TimeSpan.FromSeconds(5))
+        {
+            Thread.Sleep(10);
+            sound.Update();
+            finished.AddRange(sound.Finished.ToArray());
+        }
+
+        return finished;
+    }
+
     private List<string> WaitForMessages(SoundManager sound, Microsoft.Extensions.Logging.LogLevel level)
     {
         Stopwatch waited = Stopwatch.StartNew();
@@ -106,6 +172,11 @@ public sealed class AudioDeviceTests : IDisposable
         public int Read(Span<float> stereo)
         {
             return stereo.Length;
+        }
+
+        public long Skip(long frames)
+        {
+            return frames;
         }
     }
 
@@ -131,6 +202,11 @@ public sealed class AudioDeviceTests : IDisposable
 
             stereo.Clear();
             return stereo.Length / 2;
+        }
+
+        public long Skip(long frames)
+        {
+            return frames;
         }
     }
 }

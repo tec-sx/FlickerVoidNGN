@@ -14,7 +14,9 @@ internal sealed class TestSound : IDisposable
         EngineOptions options = new EngineOptions();
         options.ManualTime = true;
         options.Workers = 0;
-        options.Sound = new SoundOptions();
+        SoundOptions sound = new SoundOptions();
+        sound.LimiterReadsAhead = false;
+        options.Sound = sound;
         _engine = EngineCore.Create(options);
     }
 

@@ -8,13 +8,13 @@ namespace Straylight.Engine.Managers.Sound;
 /// <summary>
 /// Decoded sound in memory the collector never sees, one or two channels interleaved, which the mixer reads itself. A <c>.wav</c> or
 /// <c>.ogg</c> file's clip comes from the Resource Manager (<c>Resources.Load&lt;SoundClip&gt;</c>), one made of samples from
-/// <see cref="SoundManager.CreateClip"/>. Disposing it while voices play it frees it once the last of them has ended, and has the
+/// <see cref="SoundManager.CreateClip"/>. Every clip is kept at the mixer's rate: one made at another is brought to it once, as it is
+/// made. Disposing it while voices play it frees it once the last of them has ended, and has the
 /// Resource Manager forget its file at once; the Sound Manager frees every clip left when it is disposed.
 /// </summary>
 public sealed class SoundClip : IDisposable
 {
     public readonly int Channels;
-    public readonly int SampleRate;
     public readonly int Frames;
 
     private readonly ClipStore _store;
@@ -23,12 +23,11 @@ public sealed class SoundClip : IDisposable
     private int _voices;
     private bool _disposed;
 
-    internal SoundClip(ClipStore store, NativeBuffer<float> samples, int channels, int sampleRate)
+    internal SoundClip(ClipStore store, NativeBuffer<float> samples, int channels)
     {
         _store = store;
         _samples = samples;
         Channels = channels;
-        SampleRate = sampleRate;
         Frames = samples.Length / channels;
     }
 
@@ -39,7 +38,7 @@ public sealed class SoundClip : IDisposable
     {
         get
         {
-            return Frames / (double)SampleRate;
+            return Frames / (double)AudioFormat.SampleRate;
         }
     }
 

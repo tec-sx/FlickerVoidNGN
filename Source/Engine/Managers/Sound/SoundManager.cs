@@ -38,8 +38,10 @@ public sealed class SoundManager : IDisposable
     private const string OddNumber = "given a number that is not finite or a cutoff below 0";
 
     private readonly VoiceSlots _slots = new VoiceSlots();
-    private readonly AudioDevice? _device;
-    private readonly bool _hasDevice;
+    private readonly int _bufferFrames;
+    private readonly string? _driver;
+    private AudioDevice? _device;
+    private bool _hasDevice;
     private readonly VoiceHandle[] _finished = new VoiceHandle[MaxVoices];
     private readonly float[] _busGain = new float[BusCount];
     private readonly float[] _busCutoff = new float[BusCount];
@@ -84,13 +86,27 @@ public sealed class SoundManager : IDisposable
         Settings = new SoundSettings();
         Settings.Register(configuration);
         _spatializer = new Spatializer(options.HeadRelated, log);
-        _mixer = new Mixer(_spatializer);
+        _mixer = new Mixer(_spatializer, options.LimiterReadsAhead);
         ApplySettings();
         Settings.Changed += ApplySettings;
+        _bufferFrames = options.BufferFrames;
+        _driver = options.Driver;
         if (options.OpenDevice)
         {
-            _device = OpenDevice(options, out _hasDevice);
+            _device = OpenDevice();
+            Settings.Device.Changed += OnDeviceChanged;
         }
+    }
+
+    /// <summary>The names of the output devices there are now, any of which <c>audio.Device</c> may name; none without a device.</summary>
+    public string[] GetDevices()
+    {
+        if (_device == null)
+        {
+            return Array.Empty<string>();
+        }
+
+        return _device.GetNames();
     }
 
     /// <summary>Whether the sound is heard: false where no device opened (SDL's dummy driver then keeps the pace) and when none was asked for.</summary>
@@ -141,7 +157,7 @@ public sealed class SoundManager : IDisposable
         }
     }
 
-    /// <summary>A clip holding a copy of the samples: one channel, or two interleaved.</summary>
+    /// <summary>A clip holding a copy of the samples, one channel or two interleaved, brought to the mixer's rate when theirs is another.</summary>
     public SoundClip CreateClip(ReadOnlySpan<float> samples, int channels, int sampleRate)
     {
         return _clips.Create(samples, channels, sampleRate);
@@ -408,6 +424,7 @@ public sealed class SoundManager : IDisposable
 
         _disposed = true;
         Settings.Changed -= ApplySettings;
+        Settings.Device.Changed -= OnDeviceChanged;
         if (_device != null)
         {
             _device.Dispose();
@@ -417,31 +434,59 @@ public sealed class SoundManager : IDisposable
         _clips.FreeAll();
     }
 
-    private AudioDevice? OpenDevice(SoundOptions options, out bool heard)
+    /// <summary>Closes the device and opens the one now named; the mixer keeps what it plays, which goes on after the gap.</summary>
+    private void OnDeviceChanged(ConfigVariable variable)
     {
-        heard = false;
+        if (_disposed || _device == null)
+        {
+            return;
+        }
+
+        _device.Dispose();
+        _lateSeen = 0;
+        _device = OpenDevice();
+    }
+
+    /// <summary>Opens the device <c>audio.Device</c> names, else the system's own, else SDL's dummy driver, which keeps the pace.</summary>
+    private AudioDevice? OpenDevice()
+    {
+        _hasDevice = false;
+        string name = Settings.Device.Text;
         string problem;
-        AudioDevice? device = AudioDevice.TryOpen(_mixer, options.BufferFrames, options.Driver, out problem);
+        AudioDevice? device = AudioDevice.TryOpen(_mixer, _bufferFrames, _driver, name, out problem);
+        if (device == null && name.Length > 0)
+        {
+            string missing = "The sound device \"" + name + "\" could not be opened, so the system's own plays: " + problem;
+            _log.Write(LogLevel.Warning, missing);
+            name = "";
+            device = AudioDevice.TryOpen(_mixer, _bufferFrames, _driver, name, out problem);
+        }
+
         if (device != null)
         {
-            heard = device.Driver != "dummy";
-            string message = string.Format(CultureInfo.InvariantCulture, "Sound plays through SDL's {0} driver, {1} frames at a time.", device.Driver, device.BufferFrames);
+            _hasDevice = device.Driver != "dummy";
+            string through = "the system's device";
+            if (name.Length > 0)
+            {
+                through = "\"" + name + "\"";
+            }
+
+            string message = string.Format(CultureInfo.InvariantCulture, "Sound plays through {0} on SDL's {1} driver, {2} frames at a time.", through, device.Driver, device.BufferFrames);
             _log.Write(LogLevel.Information, message);
             return device;
         }
 
         string silent = "No sound device could be opened, so the game is silent: " + problem;
         _log.Write(LogLevel.Warning, silent);
-        if (options.Driver == "dummy")
+        if (_driver == "dummy")
         {
             return null;
         }
 
-        string dummyProblem;
-        device = AudioDevice.TryOpen(_mixer, options.BufferFrames, "dummy", out dummyProblem);
+        device = AudioDevice.TryOpen(_mixer, _bufferFrames, "dummy", "", out problem);
         if (device == null)
         {
-            string lost = "SDL's dummy driver did not open either, so voices never end: " + dummyProblem;
+            string lost = "SDL's dummy driver did not open either, so voices never end: " + problem;
             _log.Write(LogLevel.Error, lost);
         }
 

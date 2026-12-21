@@ -295,6 +295,11 @@ public sealed class OddNumberTests : IDisposable
 
             return stereo.Length / 2;
         }
+
+        public long Skip(long frames)
+        {
+            return frames;
+        }
     }
 
     [Theory]

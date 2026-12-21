@@ -36,7 +36,7 @@ internal sealed unsafe class Mixer
     private readonly VoiceTable _voices = new VoiceTable();
     private readonly Spatializer _spatializer;
     private readonly Reverb _reverb = new Reverb();
-    private readonly Limiter _limiter = new Limiter();
+    private readonly Limiter _limiter;
 
     /// <summary>The buses' blocks, one after another in the order of <see cref="AudioBusType"/>.</summary>
     private readonly float[] _busBuffers = new float[BusCount * BlockSamples];
@@ -47,6 +47,10 @@ internal sealed unsafe class Mixer
     private readonly float[] _busFilterLeft = new float[BusCount];
     private readonly float[] _busFilterRight = new float[BusCount];
     private readonly bool[] _busPaused = new bool[BusCount];
+
+    // A paused bus fades out over one block and only then holds its voices, from the frame kept here.
+    private readonly bool[] _busHeld = new bool[BusCount];
+    private readonly long[] _busHeldSince = new long[BusCount];
 
     /// <summary>Whether a bus's block was written this block, so only those are cleared and mixed.</summary>
     private readonly bool[] _busWritten = new bool[BusCount];
@@ -72,6 +76,7 @@ internal sealed unsafe class Mixer
 
     private int _endedCount;
     private float _wet;
+    private bool _reverbHolds;
     private float _targetWet;
 
     /// <summary>The mixer frame the block being mixed starts on.</summary>
@@ -81,9 +86,10 @@ internal sealed unsafe class Mixer
     private int _leftover;
     private long _position;
 
-    public Mixer(Spatializer spatializer)
+    public Mixer(Spatializer spatializer, bool limiterReadsAhead)
     {
         _spatializer = spatializer;
+        _limiter = new Limiter(limiterReadsAhead);
         for (int bus = 0; bus < BusCount; bus++)
         {
             _busGain[bus] = 1;
@@ -298,6 +304,14 @@ internal sealed unsafe class Mixer
         {
             send = _send;
             send.Clear();
+            _reverbHolds = true;
+        }
+        else if (_reverbHolds)
+        {
+            // The room was left: what its lines still hold would come back as a ghost in the next room.
+            _reverb.Clear();
+            _reverbHolds = false;
+            _wet = 0;
         }
 
         Span<float> master = _busBuffers.AsSpan(0, BlockSamples);
@@ -350,6 +364,7 @@ internal sealed unsafe class Mixer
             StartAgain(output);
         }
 
+        HoldPausedBuses();
         _blockStart += AudioFormat.BlockFrames;
         for (int index = 0; index < _endedCount; index++)
         {
@@ -392,7 +407,7 @@ internal sealed unsafe class Mixer
     /// <summary>Whether a bus with nothing written into it would add nothing: its filter holds silence and its gain is not moving.</summary>
     private bool IsBusQuiet(int bus)
     {
-        return _busFilterLeft[bus] == 0 && _busFilterRight[bus] == 0 && _busGain[bus] == _busTargetGain[bus];
+        return _busFilterLeft[bus] == 0 && _busFilterRight[bus] == 0 && _busGain[bus] == BusTarget(bus);
     }
 
     /// <summary>Filters a bus's block and adds it at its gain, ramped across the block, to <paramref name="into"/> and the send.</summary>
@@ -403,7 +418,7 @@ internal sealed unsafe class Mixer
         _busCutoff[bus] = cutoff;
         LowPass.Process(buffer, cutoff, ref _busFilterLeft[bus], ref _busFilterRight[bus]);
         float gain = _busGain[bus];
-        float target = _busTargetGain[bus];
+        float target = BusTarget(bus);
         float peak = 0;
         if (gain == target)
         {
@@ -444,7 +459,7 @@ internal sealed unsafe class Mixer
     {
         VoiceTable voices = _voices;
         AudioBusType bus = voices.Bus[row];
-        if (_busPaused[(int)bus])
+        if (_busHeld[(int)bus])
         {
             return false;
         }
@@ -459,6 +474,15 @@ internal sealed unsafe class Mixer
         if (wait > 0)
         {
             offset = (int)wait;
+        }
+
+        if (voices.SkipLeft[row] > 0)
+        {
+            int passing = PassOn(row);
+            if (passing != 0)
+            {
+                return passing == 2;
+            }
         }
 
         int wanted = AudioFormat.BlockFrames - offset;
@@ -1112,7 +1136,7 @@ internal sealed unsafe class Mixer
                     _busTargetCutoff[(int)command.Bus] = command.B;
                     break;
                 case MixerCommandKind.PauseBus:
-                    _busPaused[(int)command.Bus] = (command.Flags & MixerCommand.PausedFlag) != 0;
+                    PauseBus((int)command.Bus, (command.Flags & MixerCommand.PausedFlag) != 0);
                     break;
                 case MixerCommandKind.SetReverb:
                     _targetWet = command.A;
@@ -1150,13 +1174,14 @@ internal sealed unsafe class Mixer
         voices.StopFade[row] = 0;
         voices.Loops[row] = (command.Flags & MixerCommand.LoopsFlag) != 0;
         voices.Position[row] = 0;
+        voices.SkipLeft[row] = 0;
         SoundClip? clip = command.Clip;
         if (clip != null)
         {
             voices.Samples[row] = clip.Samples.Pointer;
             voices.Channels[row] = clip.Channels;
             voices.Frames[row] = clip.Frames;
-            voices.Step[row] = command.D * clip.SampleRate / (double)AudioFormat.SampleRate;
+            voices.Step[row] = command.D;
             voices.Source[row] = null;
         }
         else
@@ -1184,6 +1209,66 @@ internal sealed unsafe class Mixer
                 EndRow(row);
             }
         }
+    }
+
+    /// <summary>
+    /// A bus that is paused fades out over the next block and is held from the one after (<see cref="HoldPausedBuses"/>). One that
+    /// goes on fades in over a block, and the starts and stops its voices had still ahead of them move on by the frames it was held,
+    /// so a stop two seconds ahead is still two seconds of playing ahead.
+    /// </summary>
+    private void PauseBus(int bus, bool paused)
+    {
+        _busPaused[bus] = paused;
+        if (paused || !_busHeld[bus])
+        {
+            return;
+        }
+
+        _busHeld[bus] = false;
+        long since = _busHeldSince[bus];
+        long held = _blockStart - since;
+        VoiceTable voices = _voices;
+        for (int row = 0; row < voices.Active; row++)
+        {
+            if ((int)voices.Bus[row] != bus)
+            {
+                continue;
+            }
+
+            if (voices.Start[row] >= since)
+            {
+                voices.Start[row] += held;
+            }
+
+            if (voices.StopAt[row] >= since)
+            {
+                voices.StopAt[row] += held;
+            }
+        }
+    }
+
+    /// <summary>After a block: the buses paused during it have faded out, and hold their voices from the next frame on.</summary>
+    private void HoldPausedBuses()
+    {
+        for (int bus = 0; bus < BusCount; bus++)
+        {
+            if (_busPaused[bus] && !_busHeld[bus])
+            {
+                _busHeld[bus] = true;
+                _busHeldSince[bus] = _blockStart + AudioFormat.BlockFrames;
+            }
+        }
+    }
+
+    /// <summary>Where a bus's gain is going: its own, or 0 while it is paused.</summary>
+    private float BusTarget(int bus)
+    {
+        if (_busPaused[bus])
+        {
+            return 0;
+        }
+
+        return _busTargetGain[bus];
     }
 
     /// <summary>Moves a voice whose start frame has passed on to where it would be by now; false when it would have ended.</summary>
@@ -1215,20 +1300,43 @@ internal sealed unsafe class Mixer
             return true;
         }
 
-        while (missed > 0)
-        {
-            int frames = (int)Math.Min(missed, AudioFormat.BlockFrames);
-            Span<float> skipped = _sourceBlock.AsSpan(0, frames * AudioFormat.Channels);
-            int read = ReadSource(source, skipped);
-            if (read < frames)
-            {
-                return false;
-            }
+        // A source is passed on as its voice is mixed, block by block if it must work through what it missed.
+        voices.SkipLeft[row] = missed;
+        return true;
+    }
 
-            missed -= frames;
+    /// <summary>
+    /// Passes a late source voice on by what it missed; 0 when it is where it would be and sounds now, 1 while it has more to pass
+    /// and stays silent for this block, and 2 when it ended in what it missed.
+    /// </summary>
+    private int PassOn(int row)
+    {
+        VoiceTable voices = _voices;
+        long left = voices.SkipLeft[row];
+        long passed = 0;
+        try
+        {
+            passed = voices.Source[row]!.Skip(left);
+        }
+        catch (Exception exception)
+        {
+            Interlocked.Exchange(ref _failure, exception);
         }
 
-        return true;
+        if (passed <= 0)
+        {
+            return 2;
+        }
+
+        left -= Math.Min(passed, left);
+        if (left > 0)
+        {
+            voices.SkipLeft[row] = left + AudioFormat.BlockFrames;
+            return 1;
+        }
+
+        voices.SkipLeft[row] = 0;
+        return 0;
     }
 
     private void SetVoice(in MixerCommand command)

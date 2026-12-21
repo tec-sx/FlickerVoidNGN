@@ -103,6 +103,37 @@ public class InputManagerTests
     }
 
     [Fact]
+    public void TheFirstMouseEventSetsThePointersPlaceAndMovesNothing()
+    {
+        InputManager input = _builder.Build();
+
+        input.Events.Add(InputEvent.MouseMoved(640, 360));
+        input.BeginFrame();
+        Vector2 first = input.MouseDelta;
+        input.EndFrame();
+        input.Events.Add(InputEvent.MouseMoved(650, 355));
+        input.BeginFrame();
+
+        first.Should().Be(Vector2.Zero, "nobody moved the pointer from the corner to where it was found");
+        input.MousePosition.Should().Be(new Vector2(650, 355));
+        input.MouseDelta.Should().Be(new Vector2(10, -5));
+    }
+
+    [Fact]
+    public void TheFirstMouseEventAfterFocusWasLostMovesNothing()
+    {
+        InputManager input = _builder.WithMouseAt(10, 10).Build();
+
+        input.Events.Add(InputEvent.FocusLost());
+        input.Events.Add(InputEvent.MouseMoved(500, 400));
+        input.Events.Add(InputEvent.MouseMoved(503, 400));
+        input.BeginFrame();
+
+        input.MousePosition.Should().Be(new Vector2(503, 400));
+        input.MouseDelta.Should().Be(new Vector2(3, 0), "the pointer came back elsewhere, and only what it moved since counts");
+    }
+
+    [Fact]
     public void EndFrameClearsMovementButKeepsThePosition()
     {
         InputManager input = _builder.Build();
@@ -167,6 +198,102 @@ public class InputManagerTests
         input.IsDown(GamepadButton.South, 0).Should().BeFalse();
         input.GetAxis(GamepadAxis.LeftX, 1).Should().BeApproximately(0.5f, 0.0001f);
         input.GetAxis(GamepadAxis.LeftY, 1).Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData(5f)]
+    [InlineData(8f)]
+    [InlineData(15f)]
+    [InlineData(30f)]
+    [InlineData(45f)]
+    [InlineData(200f)]
+    public void AStickPushedFullyKeepsItsDirectionAndReadsOne(float degrees)
+    {
+        InputManager input = _builder.Build();
+        float radians = degrees * MathF.PI / 180;
+        float x = MathF.Cos(radians);
+        float y = MathF.Sin(radians);
+
+        input.Events.ConnectGamepad(0, "Pad");
+        input.Events.Add(InputEvent.GamepadAxisMoved(0, GamepadAxis.LeftX, x));
+        input.Events.Add(InputEvent.GamepadAxisMoved(0, GamepadAxis.LeftY, y));
+        input.BeginFrame();
+        Vector2 stick = input.GetStick(GamepadStick.Left, 0);
+
+        stick.Length().Should().BeApproximately(1, 0.0001f, "a full push is full speed whichever way");
+        stick.X.Should().BeApproximately(x, 0.0001f);
+        stick.Y.Should().BeApproximately(y, 0.0001f);
+    }
+
+    [Fact]
+    public void AStickReadsNothingInsideItsRoundDeadZoneAndSpreadsTheRestOverTheWholeRange()
+    {
+        InputManager input = _builder.Build();
+        input.GamepadDeadZone = 0.2f;
+
+        input.Events.ConnectGamepad(0, "Pad");
+        input.Events.Add(InputEvent.GamepadAxisMoved(0, GamepadAxis.RightX, 0.12f));
+        input.Events.Add(InputEvent.GamepadAxisMoved(0, GamepadAxis.RightY, 0.12f));
+        input.BeginFrame();
+        Vector2 resting = input.GetStick(GamepadStick.Right, 0);
+        input.EndFrame();
+        input.Events.Add(InputEvent.GamepadAxisMoved(0, GamepadAxis.RightX, 0.36f));
+        input.Events.Add(InputEvent.GamepadAxisMoved(0, GamepadAxis.RightY, 0.48f));
+        input.BeginFrame();
+        Vector2 half = input.GetStick(GamepadStick.Right, 0);
+        input.EndFrame();
+        input.Events.Add(InputEvent.GamepadAxisMoved(0, GamepadAxis.RightX, 1));
+        input.Events.Add(InputEvent.GamepadAxisMoved(0, GamepadAxis.RightY, 1));
+        input.BeginFrame();
+        Vector2 corner = input.GetStick(GamepadStick.Right, 0);
+
+        resting.Should().Be(Vector2.Zero, "0.17 from the middle is inside a dead zone of 0.2");
+        half.Length().Should().BeApproximately(0.5f, 0.0001f, "0.6 from the middle is half way from 0.2 to 1");
+        half.X.Should().BeApproximately(0.3f, 0.0001f);
+        half.Y.Should().BeApproximately(0.4f, 0.0001f);
+        corner.Length().Should().BeApproximately(1, 0.0001f, "a square gate's corner is held at 1");
+        input.GetStick(GamepadStick.Left, 0).Should().Be(Vector2.Zero);
+        input.GetStick(GamepadStick.Right, 9).Should().Be(Vector2.Zero);
+    }
+
+    [Fact]
+    public void ATriggerHasASmallerDeadZoneOfItsOwn()
+    {
+        InputManager input = _builder.Build();
+
+        input.Events.ConnectGamepad(0, "Pad");
+        input.Events.Add(InputEvent.GamepadAxisMoved(0, GamepadAxis.LeftTrigger, 0.1f));
+        input.Events.Add(InputEvent.GamepadAxisMoved(0, GamepadAxis.RightTrigger, 0.04f));
+        input.Events.Add(InputEvent.GamepadAxisMoved(0, GamepadAxis.LeftX, 0.1f));
+        input.BeginFrame();
+
+        input.TriggerDeadZone.Should().Be(0.05f);
+        input.GetAxis(GamepadAxis.LeftTrigger, 0).Should().BeApproximately(0.05f / 0.95f, 0.0001f, "a light pull past 0.05 already counts");
+        input.GetAxis(GamepadAxis.RightTrigger, 0).Should().Be(0);
+        input.GetAxis(GamepadAxis.LeftX, 0).Should().Be(0, "a stick's single axis keeps the stick's 0.15");
+    }
+
+    [Theory]
+    [InlineData(-1f, 0f)]
+    [InlineData(0.3f, 0.3f)]
+    [InlineData(5f, 0.9f)]
+    [InlineData(float.NaN, 0.15f)]
+    [InlineData(float.PositiveInfinity, 0.15f)]
+    public void HoldsTheDeadZonesInsideWhatAStickCanGive(float asked, float held)
+    {
+        InputManager input = _builder.Build();
+
+        input.GamepadDeadZone = asked;
+        input.TriggerDeadZone = asked;
+
+        input.GamepadDeadZone.Should().Be(held);
+        float trigger = held;
+        if (!float.IsFinite(asked))
+        {
+            trigger = 0.05f;
+        }
+
+        input.TriggerDeadZone.Should().Be(trigger, "a number that is none leaves the dead zone as it was");
     }
 
     [Fact]

@@ -40,6 +40,9 @@ internal sealed unsafe class VoiceTable
 
     /// <summary>A source voice's source, called once a block; null for a clip voice.</summary>
     public readonly ISoundSource?[] Source = new ISoundSource?[Capacity];
+
+    /// <summary>The frames a source voice that started late has still to be passed on by before it sounds.</summary>
+    public readonly long[] SkipLeft = new long[Capacity];
     public readonly bool[] Spatial = new bool[Capacity];
     public readonly long[] Start = new long[Capacity];
     public readonly long[] FadeLeft = new long[Capacity];
@@ -95,6 +98,7 @@ internal sealed unsafe class VoiceTable
             Step[row] = Step[last];
             Loops[row] = Loops[last];
             Source[row] = Source[last];
+            SkipLeft[row] = SkipLeft[last];
             Spatial[row] = Spatial[last];
             Start[row] = Start[last];
             FadeLeft[row] = FadeLeft[last];

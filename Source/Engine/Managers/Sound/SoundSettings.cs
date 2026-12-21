@@ -4,7 +4,7 @@ using Straylight.Engine.Services.Configuration;
 
 namespace Straylight.Engine.Managers.Sound;
 
-/// <summary>The volumes and the limiter as configuration variables (<c>audio.</c>), which settings files keep and the mixer follows.</summary>
+/// <summary>The volumes, the limiter and the output device as configuration variables (<c>audio.</c>), which settings files keep and the Sound Manager follows.</summary>
 public sealed class SoundSettings
 {
     /// <summary>The limiter's ceiling unless the settings say otherwise: a tenth of a decibel under full scale, so the mix never reaches it.</summary>
@@ -19,6 +19,9 @@ public sealed class SoundSettings
     public readonly ConfigVariable LimiterInput;
     public readonly ConfigVariable LimiterCeiling;
 
+    /// <summary>The output device by its name in <see cref="SoundManager.GetDevices"/>; empty is the system's own.</summary>
+    public readonly ConfigVariable Device;
+
     private readonly ConfigVariable[] _volumes;
 
     public SoundSettings()
@@ -31,6 +34,7 @@ public sealed class SoundSettings
         Interface = ConfigVariable.CreateNumber("audio.Interface", "The volume of the interface's sounds, from 0 to 1.", 1, 0, 1);
         LimiterInput = ConfigVariable.CreateNumber("audio.LimiterInput", "The decibels the whole mix is raised or lowered by before the limiter, from -24 to 24.", 0, -24, 24);
         LimiterCeiling = ConfigVariable.CreateNumber("audio.LimiterCeiling", "The loudest the mix may get, in decibels from -24 to 0.", DefaultCeilingDecibels, -24, 0);
+        Device = ConfigVariable.CreateText("audio.Device", "The output device by name; empty is the system's own.", "");
         _volumes = new ConfigVariable[] { Master, Music, Ambience, Effects, Dialogue, Interface };
         for (int index = 0; index < _volumes.Length; index++)
         {
@@ -62,6 +66,7 @@ public sealed class SoundSettings
 
         configuration.Add(LimiterInput);
         configuration.Add(LimiterCeiling);
+        configuration.Add(Device);
     }
 
     /// <summary>The volume of a bus, which its variable keeps from 0 to 1.</summary>

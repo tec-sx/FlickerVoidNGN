@@ -21,8 +21,8 @@ public sealed class InputManager
     /// <summary>Where the window, or a test, puts what happened.</summary>
     public readonly InputEvents Events;
 
-    /// <summary>How far a stick moves before it counts, from 0 to 1; what is past it is spread over the whole range.</summary>
-    public float GamepadDeadZone;
+    /// <summary>The largest dead zone, so there is always a range left to spread the rest over.</summary>
+    public const float MaxDeadZone = 0.9f;
 
     private readonly LogCategory _log;
     private readonly GamepadInfo[] _connected;
@@ -39,14 +39,49 @@ public sealed class InputManager
     private Vector2 _mousePosition;
     private Vector2 _mouseDelta;
     private float _scrollDelta;
+    private float _stickDeadZone = 0.15f;
+    private float _triggerDeadZone = 0.05f;
+
+    // False until the first mouse event, and again after the window lost focus: the pointer is then found somewhere, not moved there.
+    private bool _mouseKnown;
 
     public InputManager(LogCategory log)
     {
         _log = log;
         Events = new InputEvents();
-        GamepadDeadZone = 0.15f;
         _connected = new GamepadInfo[InputEvents.MaxGamepads];
         _typed = new char[MaxTyped];
+    }
+
+    /// <summary>
+    /// How far a stick moves from its middle before it counts, 0.15 unless set; what is past it is spread over the whole range. Held
+    /// between 0 and <see cref="MaxDeadZone"/>, and a number that is none leaves it as it was.
+    /// </summary>
+    public float GamepadDeadZone
+    {
+        get
+        {
+            return _stickDeadZone;
+        }
+
+        set
+        {
+            _stickDeadZone = HoldDeadZone(value, _stickDeadZone);
+        }
+    }
+
+    /// <summary>How far a trigger is pulled before it counts, 0.05 unless set, held as <see cref="GamepadDeadZone"/> is.</summary>
+    public float TriggerDeadZone
+    {
+        get
+        {
+            return _triggerDeadZone;
+        }
+
+        set
+        {
+            _triggerDeadZone = HoldDeadZone(value, _triggerDeadZone);
+        }
     }
 
     /// <summary>The pointer's place in pixels from the window's top left.</summary>
@@ -166,7 +201,48 @@ public sealed class InputManager
         return (_gamepads[gamepad].Released & (1 << (int)button)) != 0;
     }
 
-    /// <summary>A stick from -1 to 1 or a trigger from 0 to 1; 0 inside the dead zone, and the rest spread over the whole range.</summary>
+    private static float HoldDeadZone(float value, float was)
+    {
+        if (!float.IsFinite(value))
+        {
+            return was;
+        }
+
+        return Math.Clamp(value, 0, MaxDeadZone);
+    }
+
+    /// <summary>
+    /// Both axes of a stick, each from -1 to 1 with down and right positive, through one round dead zone: nothing while the stick is
+    /// nearer its middle than <see cref="GamepadDeadZone"/>, and past it the distance spread over the whole range and held at 1, the
+    /// direction as the stick gives it. So a full push reads 1 whichever way, and no direction bends toward an axis.
+    /// </summary>
+    public Vector2 GetStick(GamepadStick stick, int gamepad = 0)
+    {
+        if ((uint)gamepad >= InputEvents.MaxGamepads)
+        {
+            return Vector2.Zero;
+        }
+
+        int first = (int)stick * 2;
+        ref GamepadState state = ref _gamepads[gamepad];
+        Vector2 raw = new Vector2(state.Axes[first], state.Axes[first + 1]);
+        float length = raw.Length();
+        float deadZone = _stickDeadZone;
+        if (length <= deadZone)
+        {
+            return Vector2.Zero;
+        }
+
+        float spread = (length - deadZone) / (1 - deadZone);
+        float held = MathF.Min(spread, 1);
+        return raw * (held / length);
+    }
+
+    /// <summary>
+    /// One axis alone: a trigger from 0 to 1 past <see cref="TriggerDeadZone"/>, or one axis of a stick from -1 to 1 past
+    /// <see cref="GamepadDeadZone"/>; 0 inside the dead zone, and the rest spread over the whole range. Both axes of a stick are read
+    /// with <see cref="GetStick"/>, as a dead zone cut on each axis bends directions toward the axes.
+    /// </summary>
     public float GetAxis(GamepadAxis axis, int gamepad = 0)
     {
         if ((uint)gamepad >= InputEvents.MaxGamepads)
@@ -176,13 +252,19 @@ public sealed class InputManager
 
         float value = _gamepads[gamepad].Axes[(int)axis];
         float magnitude = MathF.Abs(value);
-        float deadZone = GamepadDeadZone;
+        float deadZone = _stickDeadZone;
+        if (axis >= GamepadAxis.LeftTrigger)
+        {
+            deadZone = _triggerDeadZone;
+        }
+
         if (magnitude <= deadZone)
         {
             return 0;
         }
 
-        float scaled = (magnitude - deadZone) / (1 - deadZone);
+        float spread = (magnitude - deadZone) / (1 - deadZone);
+        float scaled = MathF.Min(spread, 1);
         if (value < 0)
         {
             return -scaled;
@@ -280,6 +362,7 @@ public sealed class InputManager
                 break;
             case InputEventType.FocusLost:
                 ReleaseAll();
+                _mouseKnown = false;
                 break;
             case InputEventType.GamepadConnected:
                 Connect(item.Device);
@@ -355,7 +438,12 @@ public sealed class InputManager
     private void MoveMouse(float x, float y)
     {
         Vector2 position = new Vector2(x, y);
-        _mouseDelta += position - _mousePosition;
+        if (_mouseKnown)
+        {
+            _mouseDelta += position - _mousePosition;
+        }
+
+        _mouseKnown = true;
         _mousePosition = position;
     }
 

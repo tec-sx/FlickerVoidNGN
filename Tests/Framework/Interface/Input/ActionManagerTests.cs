@@ -34,6 +34,7 @@ public sealed class ActionManagerTests : IDisposable
     {
         _builder.Build();
 
+        _builder.Point(0, 0);
         _builder.Point(20, 40);
         _builder.Scroll(2);
         _builder.Frame();
@@ -140,7 +141,7 @@ public sealed class ActionManagerTests : IDisposable
         _builder.Move(GamepadAxis.RightX, 0.5f);
         _builder.Frame();
         _builder.Input.IsDown(skip).Should().BeFalse();
-        _builder.Input.GetValue(skip).Should().BeApproximately((0.3f - 0.15f) / 0.85f, 0.001f, "a trigger's value is read though it is not down");
+        _builder.Input.GetValue(skip).Should().BeApproximately((0.3f - 0.05f) / 0.95f, 0.001f, "a trigger's value is read though it is not down");
         _builder.Input.IsDown(move).Should().BeFalse();
         _builder.Input.GetVector(_builder.Tag("Input.Look")).X.Should().BeApproximately(2 * (0.5f - 0.15f) / 0.85f, 0.001f);
     }
@@ -360,6 +361,7 @@ public sealed class ActionManagerTests : IDisposable
         _builder.Frame();
         _builder.Input.Device.Should().Be(InputDeviceType.Gamepad);
 
+        _builder.Point(0, 0);
         _builder.Point(5, 5);
         _builder.Frame();
         _builder.Input.Device.Should().Be(InputDeviceType.Keyboard, "moving the mouse is using it");

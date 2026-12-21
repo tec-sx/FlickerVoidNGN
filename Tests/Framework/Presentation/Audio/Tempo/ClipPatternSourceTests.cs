@@ -83,4 +83,22 @@ public sealed class ClipPatternSourceTests : IDisposable
 
         heard[0].Should().BeApproximately(0.25f, 0.0001f);
     }
+
+    [Fact]
+    public void PassesFramesOnByASumAsIfItHadPlayedThem()
+    {
+        ClipPattern pattern = new ClipPattern(400, 100, 300, 1000, 0, 0);
+        ClipPatternSource passed = _builder.Ramp(1000, pattern);
+        ClipPatternSource played = _builder.Ramp(1000, pattern);
+        int read;
+
+        long skipped = passed.Skip(100_150);
+        ClipPatternSourceTestsBuilder.Read(played, 100_150, out read);
+        float[] after = ClipPatternSourceTestsBuilder.Read(passed, 300, out read);
+        float[] expected = ClipPatternSourceTestsBuilder.Read(played, 300, out read);
+
+        skipped.Should().Be(100_150, "a pattern goes round for ever, so it passes whatever it is asked");
+        after.Should().Equal(expected);
+        after[0].Should().BeApproximately(0.05f, 0.0001f, "150 frames into the region is 50 into its stretch of the file");
+    }
 }
