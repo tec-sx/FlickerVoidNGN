@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 using Straylight.Engine.Managers.Threads;
 using Straylight.Engine.Services.Logging;
 
@@ -142,22 +144,50 @@ internal struct SummingJob : IRangeJob
     }
 }
 
-/// <summary>Notes whether it ran on the manager's main thread.</summary>
+/// <summary>
+/// Notes on each range whether the manager knew it ran on the main thread. The first range on the main thread waits for a worker's
+/// first range and a worker's for the main thread's, so both take part however the system hands out its cores.
+/// </summary>
 internal struct MainThreadJob : IRangeJob
 {
+    private const int MainSide = 0;
+    private const int WorkerSide = 1;
+    private const int WaitSeconds = 10;
+
     public ThreadManager Threads;
     public int MainThreadId;
 
-    /// <summary>The ranges run, and those on which the manager was wrong about whether it runs on the main thread.</summary>
+    /// <summary>The ranges run, those on which the manager was wrong about the main thread, and those the main thread ran.</summary>
     public int[] Counts;
+    public int[] Started;
 
     public void Execute(int start, int end)
     {
         bool onMain = Environment.CurrentManagedThreadId == MainThreadId;
+        int mine = WorkerSide;
+        int other = MainSide;
+        if (onMain)
+        {
+            mine = MainSide;
+            other = WorkerSide;
+        }
+
+        Volatile.Write(ref Started[mine], 1);
+        long giveUp = Stopwatch.GetTimestamp() + Stopwatch.Frequency * WaitSeconds;
+        while (Volatile.Read(ref Started[other]) == 0 && Stopwatch.GetTimestamp() < giveUp)
+        {
+            Thread.Yield();
+        }
+
         Interlocked.Increment(ref Counts[0]);
         if (Threads.IsMainThread != onMain)
         {
             Interlocked.Increment(ref Counts[1]);
+        }
+
+        if (onMain)
+        {
+            Interlocked.Increment(ref Counts[2]);
         }
     }
 }
