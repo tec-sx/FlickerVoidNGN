@@ -84,6 +84,49 @@ public sealed class RendererSkinningTests : IDisposable
         renderer.Statistics.Posed.Should().Be(0);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DrawsTheBindPoseWhenThePoseHoldsANumberThatIsNotFinite(bool instanced)
+    {
+        Renderer renderer = _builder.Build();
+        int row = PlaceSkinnedFloor(1, Vector3.Zero, 1, 1);
+        if (instanced)
+        {
+            _builder.Scene.Meshes.Flags[row] = MeshFlags.InstancedSkin;
+        }
+
+        int pose = Pose(new Vector3(1, 0, 0), true);
+        Span<Vector4> joints = _builder.Scene.Skins.GetJoints(pose);
+        joints[1].Y = float.NaN;
+        _builder.Scene.Meshes.Pose[row] = pose;
+        uint[] odd = _builder.Render();
+        int counted = renderer.Context.Odd.Poses;
+        _builder.Scene.Meshes.Pose[row] = Pose(new Vector3(1, 0, 0), true);
+        uint[] posed = _builder.Render();
+
+        RedAt(odd, LeftOfMiddle).Should().BeGreaterThan(60, "a pose that is not whole moves nothing");
+        counted.Should().Be(1);
+        RedAt(posed, LeftOfMiddle).Should().BeLessThan(10, "the whole pose moves the floor a unit right again");
+        RedAt(posed, BeyondRightEdge).Should().BeGreaterThan(60);
+        renderer.Context.Odd.Poses.Should().Be(0);
+    }
+
+    [Fact]
+    public void DrawsTheBindPoseWhenAnInstancedSkinsPoseLacksAJointTheSkinNames()
+    {
+        Renderer renderer = _builder.Build();
+        int row = PlaceSkinnedFloor(1, Vector3.Zero, 2, 1);
+        _builder.Scene.Meshes.Flags[row] = MeshFlags.InstancedSkin;
+
+        _builder.Scene.Meshes.Pose[row] = Pose(new Vector3(1, 0, 0), true);
+        uint[] pixels = _builder.Render();
+
+        RedAt(pixels, LeftOfMiddle).Should().BeGreaterThan(60, "the skin names joint 1, which the pose of one joint lacks");
+        renderer.Statistics.InstancedSkins.Should().Be(0);
+        renderer.Statistics.Posed.Should().Be(0);
+    }
+
     [Fact]
     public void SkinsAPoseAgainOnlyWhenItChanges()
     {

@@ -84,6 +84,14 @@ internal sealed class InstancingPass : IDisposable
             buffers.LastFrame = _frame;
             BoundingSphere sphere = _meshes.GetBounds(mesh);
             Bounds box = buffers.FindBox(batches, row, sphere);
+            Vector2 scales = new Vector2(batches.MinScale[row], batches.MaxScale[row]);
+            if (!buffers.IsWhole || !Finite.Is(scales))
+            {
+                // A copy's place or the batch's scales hold a number that is not finite: the batch is left out, as its box is.
+                context.Odd.Batches++;
+                continue;
+            }
+
             MeshHandle standIn = batches.StandIn[row];
             float distance = DistanceTo(box, focus);
             if (!standIn.IsNone && distance > batches.StandInDistance[row] && _meshes.GetLevelCount(standIn) > 0)

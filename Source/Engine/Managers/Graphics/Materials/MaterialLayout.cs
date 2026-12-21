@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json;
 
+using Straylight.Engine.Services.SLMath;
+
 namespace Straylight.Engine.Managers.Graphics.Materials;
 
 /// <summary>
@@ -209,7 +211,7 @@ public static class MaterialLayout
     private static float ReadFinite(ShaderParameter parameter, JsonElement value)
     {
         float number = 0;
-        if (value.ValueKind != JsonValueKind.Number || !value.TryGetSingle(out number) || !float.IsFinite(number))
+        if (value.ValueKind != JsonValueKind.Number || !value.TryGetSingle(out number) || !Finite.Is(number))
         {
             throw new FormatException("The material parameter '" + parameter.Name + "' needs " + parameter.Components + " number(s) a float holds.");
         }

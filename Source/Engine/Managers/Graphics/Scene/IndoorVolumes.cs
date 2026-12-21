@@ -1,6 +1,8 @@
 using System;
 using System.Numerics;
 
+using Straylight.Engine.Services.SLMath;
+
 namespace Straylight.Engine.Managers.Graphics.Scene;
 
 /// <summary>
@@ -32,6 +34,13 @@ public sealed class IndoorVolumes
         OutsideMuted[row] = outsideMuted;
         Count = row + 1;
         return row;
+    }
+
+    /// <summary>Whether the row's numbers are all finite: the renderer leaves out a row that is not whole.</summary>
+    public bool IsWhole(int row)
+    {
+        Vector2 shares = new Vector2(Ambient[row], OutsideMuted[row]);
+        return Finite.Is(Min[row]) && Finite.Is(Max[row]) && Finite.Is(shares);
     }
 
     public void Clear()

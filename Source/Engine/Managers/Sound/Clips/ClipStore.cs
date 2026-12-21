@@ -4,6 +4,7 @@ using System.Threading;
 
 using Straylight.Engine.Services.Memory;
 using Straylight.Engine.Services.Resources;
+using Straylight.Engine.Services.SLMath;
 
 namespace Straylight.Engine.Managers.Sound.Clips;
 
@@ -56,7 +57,7 @@ internal sealed class ClipStore
         return clip;
     }
 
-    /// <summary>A clip holding a copy of the samples, interleaved by channel.</summary>
+    /// <summary>A clip holding a copy of the samples, interleaved by channel; a sample that is not finite is copied as silence.</summary>
     public SoundClip Create(ReadOnlySpan<float> samples, int channels, int sampleRate)
     {
         if (channels != 1 && channels != 2)
@@ -77,6 +78,11 @@ internal sealed class ClipStore
         NativeBuffer<float> buffer = Allocate(samples.Length);
         Span<float> into = buffer.AsSpan();
         samples.CopyTo(into);
+        if (!Finite.Is(samples))
+        {
+            Silence(into);
+        }
+
         return Adopt(buffer, channels, sampleRate);
     }
 
@@ -84,6 +90,18 @@ internal sealed class ClipStore
     public void Forget(string path, SoundClip clip)
     {
         _resources.Forget(path, clip);
+    }
+
+    // A sample that is not finite would end the mix it reached, so it is silence here, as in a clip read from a file.
+    private static void Silence(Span<float> samples)
+    {
+        for (int index = 0; index < samples.Length; index++)
+        {
+            if (!Finite.Is(samples[index]))
+            {
+                samples[index] = 0;
+            }
+        }
     }
 
     public void Free(SoundClip clip)

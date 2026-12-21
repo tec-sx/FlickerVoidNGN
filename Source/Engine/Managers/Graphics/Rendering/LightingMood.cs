@@ -1,6 +1,7 @@
 using System.Numerics;
 
 using Straylight.Engine.Managers.Graphics.Textures;
+using Straylight.Engine.Services.SLMath;
 
 namespace Straylight.Engine.Managers.Graphics.Rendering;
 
@@ -297,6 +298,187 @@ public sealed class LightingMood
 
     /// <summary>How much of their colour the farthest things lose, from 0 (none) to 1 (all, leaving their luminance).</summary>
     public float DepthFarAmount;
+
+    /// <summary>
+    /// Whether the renderer can light with it: every number finite, and a sun and a moon whose directions have a length. The mood's
+    /// fields take any number the level above writes, and one that is not finite would stay in the fog's light and the probes for good.
+    /// </summary>
+    public bool IsWhole()
+    {
+        bool whole = SunDirection.LengthSquared() > 0;
+        whole &= MoonDirection.LengthSquared() > 0;
+        whole &= Finite.Is(SunDirection);
+        whole &= Finite.Is(Ambient);
+        whole &= Finite.Is(SunShadowDistance);
+        whole &= Finite.Is(SunAngle);
+        whole &= Finite.Is(SunColor);
+        whole &= Finite.Is(SunIntensity);
+        whole &= Finite.Is(MoonDirection);
+        whole &= Finite.Is(MoonColor);
+        whole &= Finite.Is(MoonIntensity);
+        whole &= Finite.Is(SkyZenith);
+        whole &= Finite.Is(SkyHorizon);
+        whole &= Finite.Is(SkyGround);
+        whole &= Finite.Is(HorizonSoftness);
+        whole &= Finite.Is(SunDiscSize);
+        whole &= Finite.Is(SunDiscIntensity);
+        whole &= Finite.Is(SunGlow);
+        whole &= Finite.Is(SunGlowSize);
+        whole &= Finite.Is(MoonDiscSize);
+        whole &= Finite.Is(MoonDiscIntensity);
+        whole &= Finite.Is(MoonCorona);
+        whole &= Finite.Is(StarPole);
+        whole &= Finite.Is(StarIntensity);
+        whole &= Finite.Is(SkyMaskStrength);
+        whole &= Finite.Is(SkyBandColor);
+        whole &= Finite.Is(FogDensity);
+        whole &= Finite.Is(FogColor);
+        whole &= Finite.Is(FogAnisotropy);
+        whole &= Finite.Is(FogHeight);
+        whole &= Finite.Is(FogHeightFalloff);
+        whole &= Finite.Is(FogRange);
+        whole &= Finite.Is(FogNoise);
+        whole &= Finite.Is(FogNoiseScale);
+        whole &= Finite.Is(FogWind);
+        whole &= Finite.Is(FogWindSpeed);
+        whole &= Finite.Is(BeamIntensity);
+        whole &= Finite.Is(BeamHeight);
+        whole &= Finite.Is(BeamColor);
+        whole &= Finite.Is(Rain);
+        whole &= Finite.Is(Dust);
+        whole &= Finite.Is(HazeDensity);
+        whole &= Finite.Is(HazeStart);
+        whole &= Finite.Is(HazeMax);
+        whole &= Finite.Is(HazeHeight);
+        whole &= Finite.Is(HazeHeightFalloff);
+        whole &= Finite.Is(HazeColor);
+        whole &= Finite.Is(HazeFromSky);
+        whole &= Finite.Is(AmbientOcclusion);
+        whole &= Finite.Is(AmbientOcclusionRadius);
+        whole &= Finite.Is(ReflectionIntensity);
+        whole &= Finite.Is(ContactShadowLength);
+        whole &= Finite.Is(ShadowDarkness);
+        whole &= Finite.Is(ShadowColor);
+        whole &= Finite.Is(Bloom);
+        whole &= Finite.Is(BloomRadius);
+        whole &= Finite.Is(DirtAmount);
+        whole &= Finite.Is(VignetteIntensity);
+        whole &= Finite.Is(VignetteRadius);
+        whole &= Finite.Is(VignetteSoftness);
+        whole &= Finite.Is(VignetteRoundness);
+        whole &= Finite.Is(VignetteColor);
+        whole &= Finite.Is(FlareIntensity);
+        whole &= Finite.Is(FlareThreshold);
+        whole &= Finite.Is(FlareThresholdRange);
+        whole &= Finite.Is(Exposure);
+        whole &= Finite.Is(Contrast);
+        whole &= Finite.Is(Power);
+        whole &= Finite.Is(Saturation);
+        whole &= Finite.Is(Tint);
+        whole &= Finite.Is(WhitePoint);
+        whole &= Finite.Is(CanvasTiling);
+        whole &= Finite.Is(CanvasIntensity);
+        whole &= Finite.Is(CanvasTint);
+        whole &= Finite.Is(SkyFieldOfView);
+        whole &= Finite.Is(DepthNearStart);
+        whole &= Finite.Is(DepthNearEnd);
+        whole &= Finite.Is(DepthNearAmount);
+        whole &= Finite.Is(DepthNearBurn);
+        whole &= Finite.Is(DepthFarStart);
+        whole &= Finite.Is(DepthFarEnd);
+        whole &= Finite.Is(DepthFarAmount);
+        return whole;
+    }
+
+    /// <summary>Takes every value of the other mood, as the renderer keeps the last whole mood it was given.</summary>
+    public void CopyFrom(LightingMood other)
+    {
+        SunDirection = other.SunDirection;
+        Ambient = other.Ambient;
+        SunShadowDistance = other.SunShadowDistance;
+        SunAngle = other.SunAngle;
+        SunColor = other.SunColor;
+        SunIntensity = other.SunIntensity;
+        MoonDirection = other.MoonDirection;
+        MoonColor = other.MoonColor;
+        MoonIntensity = other.MoonIntensity;
+        SkyZenith = other.SkyZenith;
+        SkyHorizon = other.SkyHorizon;
+        SkyGround = other.SkyGround;
+        HorizonSoftness = other.HorizonSoftness;
+        SunDiscSize = other.SunDiscSize;
+        SunDiscIntensity = other.SunDiscIntensity;
+        SunGlow = other.SunGlow;
+        SunGlowSize = other.SunGlowSize;
+        MoonDiscSize = other.MoonDiscSize;
+        MoonDiscIntensity = other.MoonDiscIntensity;
+        MoonCorona = other.MoonCorona;
+        StarPole = other.StarPole;
+        StarIntensity = other.StarIntensity;
+        SkyMaskStrength = other.SkyMaskStrength;
+        SkyBandColor = other.SkyBandColor;
+        FogDensity = other.FogDensity;
+        FogColor = other.FogColor;
+        FogAnisotropy = other.FogAnisotropy;
+        FogHeight = other.FogHeight;
+        FogHeightFalloff = other.FogHeightFalloff;
+        FogRange = other.FogRange;
+        FogNoise = other.FogNoise;
+        FogNoiseScale = other.FogNoiseScale;
+        FogWind = other.FogWind;
+        FogWindSpeed = other.FogWindSpeed;
+        BeamIntensity = other.BeamIntensity;
+        BeamHeight = other.BeamHeight;
+        BeamColor = other.BeamColor;
+        Rain = other.Rain;
+        Dust = other.Dust;
+        HazeDensity = other.HazeDensity;
+        HazeStart = other.HazeStart;
+        HazeMax = other.HazeMax;
+        HazeHeight = other.HazeHeight;
+        HazeHeightFalloff = other.HazeHeightFalloff;
+        HazeColor = other.HazeColor;
+        HazeFromSky = other.HazeFromSky;
+        AmbientOcclusion = other.AmbientOcclusion;
+        AmbientOcclusionRadius = other.AmbientOcclusionRadius;
+        Reflection = other.Reflection;
+        ReflectionIntensity = other.ReflectionIntensity;
+        ContactShadowLength = other.ContactShadowLength;
+        ShadowDarkness = other.ShadowDarkness;
+        ShadowColor = other.ShadowColor;
+        Bloom = other.Bloom;
+        BloomRadius = other.BloomRadius;
+        Dirt = other.Dirt;
+        DirtAmount = other.DirtAmount;
+        VignetteIntensity = other.VignetteIntensity;
+        VignetteRadius = other.VignetteRadius;
+        VignetteSoftness = other.VignetteSoftness;
+        VignetteRoundness = other.VignetteRoundness;
+        VignetteColor = other.VignetteColor;
+        Flare = other.Flare;
+        FlareIntensity = other.FlareIntensity;
+        FlareThreshold = other.FlareThreshold;
+        FlareThresholdRange = other.FlareThresholdRange;
+        Exposure = other.Exposure;
+        Contrast = other.Contrast;
+        Power = other.Power;
+        Saturation = other.Saturation;
+        Tint = other.Tint;
+        Tonemapper = other.Tonemapper;
+        WhitePoint = other.WhitePoint;
+        Canvas = other.Canvas;
+        CanvasTiling = other.CanvasTiling;
+        CanvasIntensity = other.CanvasIntensity;
+        CanvasTint = other.CanvasTint;
+        SkyFieldOfView = other.SkyFieldOfView;
+        DepthNearStart = other.DepthNearStart;
+        DepthNearEnd = other.DepthNearEnd;
+        DepthNearAmount = other.DepthNearAmount;
+        DepthNearBurn = other.DepthNearBurn;
+        DepthFarStart = other.DepthFarStart;
+        DepthFarEnd = other.DepthFarEnd;
+        DepthFarAmount = other.DepthFarAmount;
+    }
 
     /// <summary>The depth tone its depth values spell.</summary>
     public DepthFade ToDepthFade()

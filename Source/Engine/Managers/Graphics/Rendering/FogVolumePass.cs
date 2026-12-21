@@ -171,7 +171,7 @@ internal sealed class FogVolumePass : IDisposable
         }
 
         FogVolumes volumes = context.Scene.FogVolumes;
-        int count = SelectVolumes(volumes, origin);
+        int count = SelectVolumes(volumes, origin, context.Odd);
         for (int index = 0; index < count; index++)
         {
             _gpuVolumes[index] = GpuFogVolume.From(volumes, _order[index], _windTravel);
@@ -193,8 +193,11 @@ internal sealed class FogVolumePass : IDisposable
         return buffer;
     }
 
-    /// <summary>Orders the rows nearest the origin first in <see cref="_order"/>; returns how many of them the frame takes.</summary>
-    private int SelectVolumes(FogVolumes volumes, Vector3 origin)
+    /// <summary>
+    /// Orders the whole rows nearest the origin first in <see cref="_order"/>; returns how many of them the frame takes. A row with
+    /// a number that is not finite is left out and counted: in the fog's light it would stay for good, as most of it is kept.
+    /// </summary>
+    private int SelectVolumes(FogVolumes volumes, Vector3 origin, OddNumbers odd)
     {
         int total = volumes.Count;
         if (_order.Length < total)
@@ -203,15 +206,23 @@ internal sealed class FogVolumePass : IDisposable
             _distances = new float[total];
         }
 
+        int whole = 0;
         for (int row = 0; row < total; row++)
         {
+            if (!volumes.IsWhole(row))
+            {
+                odd.FogVolumes++;
+                continue;
+            }
+
             Vector3 offset = volumes.Position[row] - origin;
-            _order[row] = row;
-            _distances[row] = offset.LengthSquared();
+            _order[whole] = row;
+            _distances[whole] = offset.LengthSquared();
+            whole++;
         }
 
-        Array.Sort(_distances, _order, 0, total);
-        return Math.Min(total, MaxVolumes);
+        Array.Sort(_distances, _order, 0, whole);
+        return Math.Min(whole, MaxVolumes);
     }
 
     private void Release()

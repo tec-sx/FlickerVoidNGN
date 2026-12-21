@@ -92,7 +92,13 @@ internal sealed class LightGatherPass
             float range = points.Range[row];
             Vector3 color = points.Color[row] * points.Intensity[row];
             float numbers = position.X + position.Y + position.Z + range + color.X + color.Y + color.Z + points.SourceRadius[row];
-            if (!float.IsFinite(numbers) || !(range > 0))
+            if (!Finite.Is(numbers))
+            {
+                context.Odd.Lights++;
+                continue;
+            }
+
+            if (!(range > 0))
             {
                 continue;
             }
@@ -142,7 +148,13 @@ internal sealed class LightGatherPass
             float cones = spots.InnerConeAngle[row] + spots.OuterConeAngle[row];
             float turn = rotation.X + rotation.Y + rotation.Z + rotation.W;
             float numbers = position.X + position.Y + position.Z + range + color.X + color.Y + color.Z + spots.SourceRadius[row] + cones + turn;
-            if (!float.IsFinite(numbers) || !(range > 0))
+            if (!Finite.Is(numbers))
+            {
+                context.Odd.Lights++;
+                continue;
+            }
+
+            if (!(range > 0))
             {
                 continue;
             }

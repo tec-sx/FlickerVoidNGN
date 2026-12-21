@@ -1,6 +1,8 @@
 using System;
 using System.Numerics;
 
+using Straylight.Engine.Services.SLMath;
+
 namespace Straylight.Engine.Managers.Graphics.Scene;
 
 /// <summary>The frame's fog volumes, one row across all the arrays: where each stands (the centre of its box), its turn and its fog.</summary>
@@ -25,6 +27,18 @@ public sealed class FogVolumes
         Volume[row] = volume;
         Count = row + 1;
         return row;
+    }
+
+    /// <summary>Whether the row's numbers are all finite and its turn has a length: the renderer leaves out a row that is not whole.</summary>
+    public bool IsWhole(int row)
+    {
+        Quaternion rotation = Rotation[row];
+        ref readonly FogVolume volume = ref Volume[row];
+        Vector4 thickness = new Vector4(volume.Density, volume.EdgeSoftness, volume.HeightFalloff, volume.Noise);
+        Vector2 drift = new Vector2(volume.NoiseScale, volume.WindSpeed);
+        bool placed = Finite.Is(Position[row]) && Finite.Is(rotation) && rotation.LengthSquared() > 0;
+        bool filled = Finite.Is(volume.Size) && Finite.Is(volume.Color) && Finite.Is(thickness) && Finite.Is(drift);
+        return placed && filled;
     }
 
     public void Clear()

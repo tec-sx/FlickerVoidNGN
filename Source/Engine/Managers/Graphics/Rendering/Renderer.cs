@@ -107,6 +107,12 @@ public sealed class Renderer : IDisposable
     private double _time;
     private readonly LogCategory _log;
 
+    // The last camera and mood that were whole, which a frame given odd ones is drawn with.
+    private readonly LightingMood _wholeMood = new LightingMood();
+    private CameraSetup _wholeCamera;
+    private bool _hasWholeCamera;
+    private bool _oddTold;
+
     internal Renderer(GraphicsDevice device, ResourceManager resources, ShaderLibrary shaders, MeshTable meshes, MaterialTable materials, TextureTable textures, PixelFormat colorFormat, int framesInFlight, LogCategory log)
     {
         Device = device;
@@ -292,10 +298,7 @@ public sealed class Renderer : IDisposable
 
         if (scene.CameraCount == 0)
         {
-            commands.Barrier(colorTarget, ResourceState.RenderTarget);
-            _clear[0] = new ColorTarget(colorTarget, LoadAction.Clear, Background);
-            commands.BeginRendering(_clear);
-            commands.EndRendering();
+            Clear(commands, colorTarget);
             return;
         }
 
@@ -304,7 +307,9 @@ public sealed class Renderer : IDisposable
 
     /// <summary>
     /// Draws the scene through the given camera; leaves the target in the RenderTarget state. With the device lost it draws nothing,
-    /// and a device lost while it draws ends the picture there, logged with the step it was at, without an exception.
+    /// and a device lost while it draws ends the picture there, logged with the step it was at, without an exception. A camera or
+    /// a mood that is not whole (see <see cref="CameraSetup.IsWhole"/> and <see cref="LightingMood.IsWhole"/>) gives way to the last
+    /// whole one, a row of a table with a number that is not finite is left out, and <see cref="RenderContext.Odd"/> counts them.
     /// </summary>
     public void Render(CommandList commands, RenderScene scene, GpuTexture colorTarget, in CameraSetup camera)
     {
@@ -313,15 +318,71 @@ public sealed class Renderer : IDisposable
             return;
         }
 
+        OddNumbers odd = _context.Odd;
+        odd.Reset();
+        bool whole = camera.IsWhole;
+        if (whole)
+        {
+            _wholeCamera = camera;
+            _hasWholeCamera = true;
+        }
+        else
+        {
+            odd.Cameras = 1;
+        }
+
+        if (!_hasWholeCamera)
+        {
+            Clear(commands, colorTarget);
+            TellOdd(odd);
+            return;
+        }
+
         try
         {
-            RenderView(commands, scene, colorTarget, camera);
+            if (whole)
+            {
+                RenderView(commands, scene, colorTarget, camera);
+            }
+            else
+            {
+                RenderView(commands, scene, colorTarget, _wholeCamera);
+            }
         }
         catch (GraphicsException) when (Device.IsLost)
         {
             string step = RenderSteps.Names[_lastStep];
             _log.Write(LogLevel.Error, "The renderer was past its step '" + step + "' when the device was lost; the picture is not finished.");
         }
+
+        TellOdd(odd);
+    }
+
+    private void Clear(CommandList commands, GpuTexture colorTarget)
+    {
+        commands.Barrier(colorTarget, ResourceState.RenderTarget);
+        _clear[0] = new ColorTarget(colorTarget, LoadAction.Clear, Background);
+        commands.BeginRendering(_clear);
+        commands.EndRendering();
+    }
+
+    // Tells once of a frame's odd numbers, until a frame comes without any.
+    private void TellOdd(OddNumbers odd)
+    {
+        if (odd.Total == 0)
+        {
+            _oddTold = false;
+            return;
+        }
+
+        if (_oddTold || !_log.IsOn(LogLevel.Warning))
+        {
+            return;
+        }
+
+        _oddTold = true;
+        string text = odd.Describe();
+        _log.Write(LogLevel.Warning, text);
     }
 
     /// <summary>Keeps the next picture drawn, before its transition, for the frames after it to dissolve from.</summary>
@@ -440,7 +501,19 @@ public sealed class Renderer : IDisposable
         statistics.Denoised = denoises;
         context.Camera = camera;
         context.View = CameraView.Create(camera, width, height);
-        context.Mood = Mood;
+        OddNumbers odd = context.Odd;
+        LightingMood mood = Mood;
+        if (mood.IsWhole())
+        {
+            _wholeMood.CopyFrom(mood);
+        }
+        else
+        {
+            odd.Moods = 1;
+            mood = _wholeMood;
+        }
+
+        context.Mood = mood;
         context.LocalLights = LocalLights;
         context.GpuLightClusters = GpuLightClusters;
         context.RayTracing = rayTracing;
@@ -452,19 +525,24 @@ public sealed class Renderer : IDisposable
         context.Canvas = TextureHandle.None;
         if (Canvas)
         {
-            context.Canvas = Mood.Canvas;
+            context.Canvas = mood.Canvas;
         }
+
         context.DepthFade = new DepthFade();
         if (DepthFades)
         {
             DepthFade? own = DepthFade;
-            if (own.HasValue)
+            if (!own.HasValue)
+            {
+                context.DepthFade = mood.ToDepthFade();
+            }
+            else if (own.Value.IsWhole)
             {
                 context.DepthFade = own.Value;
             }
             else
             {
-                context.DepthFade = Mood.ToDepthFade();
+                odd.Settings++;
             }
         }
 
@@ -475,6 +553,12 @@ public sealed class Renderer : IDisposable
         {
             context.HasFocus = true;
             context.Focus = focus.Value;
+        }
+
+        if (context.HasFocus && !Finite.Is(context.Focus))
+        {
+            context.HasFocus = false;
+            odd.Settings++;
         }
 
         context.Time = Advance();
@@ -614,7 +698,16 @@ public sealed class Renderer : IDisposable
         _outlines.Execute(context, OutlineWidth);
         EndStep(commands, RenderSteps.Outlines);
         BeginStep(commands, RenderSteps.Transition);
-        _transition.Execute(context, in Transition);
+        // A transition that is not whole is passed over for the frame, which keeps a picture held for a dissolve.
+        if (Transition.IsWhole)
+        {
+            _transition.Execute(context, in Transition);
+        }
+        else
+        {
+            context.Odd.Settings++;
+        }
+
         EndStep(commands, RenderSteps.Transition);
         for (int index = 0; index < _added.Count; index++)
         {
@@ -784,18 +877,29 @@ public sealed class Renderer : IDisposable
             use[visible[index]] = InView;
         }
 
+        // The rows' balls take any number the level above writes. Four passes over the arrays tell whether all are finite, as
+        // they nearly always are; only a frame with one that is not checks row by row, here and as its draws are gathered.
+        bool whole = Finite.Is(x) && Finite.Is(y) && Finite.Is(z) && Finite.Is(radius);
+        context.OddBalls = !whole;
         Vector3 min = new Vector3(float.MaxValue);
         Vector3 max = new Vector3(float.MinValue);
         MeshFlags[] flags = meshes.Flags;
+        OddNumbers odd = context.Odd;
         for (int row = 0; row < count; row++)
         {
+            Vector3 center = new Vector3(x[row], y[row], z[row]);
+            Vector3 reach = new Vector3(radius[row]);
+            if (!whole && (!Finite.Is(center) || !Finite.Is(reach)))
+            {
+                odd.Meshes++;
+                continue;
+            }
+
             if ((flags[row] & MeshFlags.OutlineOnly) != 0)
             {
                 continue;
             }
 
-            Vector3 center = new Vector3(x[row], y[row], z[row]);
-            Vector3 reach = new Vector3(radius[row]);
             min = Vector3.Min(min, center - reach);
             max = Vector3.Max(max, center + reach);
         }
@@ -931,6 +1035,7 @@ public sealed class Renderer : IDisposable
         Matrix4x4[] previousWorlds = context.PreviousWorlds;
         DrawList draws = context.Draws;
         bool resets = context.ResetsHistory;
+        bool oddBalls = context.OddBalls;
         _history.Begin(count);
         int[] poses = meshes.Pose;
         for (int row = 0; row < count; row++)
@@ -954,8 +1059,30 @@ public sealed class Renderer : IDisposable
                 continue;
             }
 
-            int id = meshes.Id[row];
+            // A row whose place or ball holds a number that is not finite is drawn nowhere: not in the view, in no shadow and
+            // in no ray structure, where it would be undefined.
             Matrix4x4 world = meshes.World[row];
+            bool placed = Finite.Is(world);
+            bool round = true;
+            if (oddBalls)
+            {
+                Vector4 ball = new Vector4(meshes.BoundsX[row], meshes.BoundsY[row], meshes.BoundsZ[row], meshes.BoundsRadius[row]);
+                round = Finite.Is(ball);
+            }
+
+            if (!placed || !round)
+            {
+                // A row with an odd ball was counted as the view was culled.
+                use[row] = 0;
+                if (round)
+                {
+                    context.Odd.Meshes++;
+                }
+
+                continue;
+            }
+
+            int id = meshes.Id[row];
             Matrix4x4 before;
             int levelBefore;
             bool known = _history.TryGetBefore(id, out before, out levelBefore);

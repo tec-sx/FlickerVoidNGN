@@ -73,7 +73,7 @@ internal sealed class FrameDataWriter : IDisposable
         int clustersOffset = shadowsOffset + shadowBytes.Length;
         int indicesOffset = clustersOffset + rangeBytes.Length;
         int indoorsOffset = indicesOffset + indexBytes.Length;
-        int indoorCount = CollectIndoors(context.Scene.Indoors);
+        int indoorCount = CollectIndoors(context.Scene.Indoors, context.Odd);
         ReadOnlySpan<GpuIndoor> indoors = new ReadOnlySpan<GpuIndoor>(_indoors, 0, indoorCount);
         ReadOnlySpan<byte> indoorBytes = MemoryMarshal.AsBytes(indoors);
 
@@ -132,7 +132,8 @@ internal sealed class FrameDataWriter : IDisposable
         _frames.Dispose();
     }
 
-    private int CollectIndoors(IndoorVolumes table)
+    // The whole rows of the table; one with a number that is not finite is left out and counted.
+    private int CollectIndoors(IndoorVolumes table, OddNumbers odd)
     {
         int count = table.Count;
         if (_indoors.Length < count)
@@ -141,22 +142,30 @@ internal sealed class FrameDataWriter : IDisposable
             _indoors = new GpuIndoor[capacity];
         }
 
+        int whole = 0;
         for (int row = 0; row < count; row++)
         {
-            _indoors[row].Min = table.Min[row];
-            _indoors[row].Ambient = table.Ambient[row];
-            _indoors[row].Max = table.Max[row];
-            _indoors[row].Padding = 0;
+            if (!table.IsWhole(row))
+            {
+                odd.IndoorVolumes++;
+                continue;
+            }
+
+            _indoors[whole].Min = table.Min[row];
+            _indoors[whole].Ambient = table.Ambient[row];
+            _indoors[whole].Max = table.Max[row];
+            _indoors[whole].Padding = 0;
+            whole++;
         }
 
-        return count;
+        return whole;
     }
 
     private static void WriteCutaway(ref FrameData data, RenderScene scene)
     {
         int row = scene.Cutaway;
         IndoorVolumes indoors = scene.Indoors;
-        if (row < 0 || row >= indoors.Count)
+        if (row < 0 || row >= indoors.Count || !indoors.IsWhole(row))
         {
             data.Cut = 0;
             return;
@@ -405,9 +414,12 @@ internal sealed class FrameDataWriter : IDisposable
             {
                 record.World = meshes.World[row];
                 record.PreviousWorld = previousWorlds[row];
-                flags = (uint)meshes.Flags[row];
+                // A row drawn here is no instanced skin, whatever its row asks for: one whose pose cannot move its mesh is
+                // drawn unposed, and the shaders would read skinned copies it has none of.
+                MeshFlags plain = meshes.Flags[row] & ~MeshFlags.InstancedSkin;
+                flags = (uint)plain;
                 Vector4 outline = meshes.Outline[row];
-                if (outline.W > 0)
+                if (outline.W > 0 && Finite.Is(outline))
                 {
                     record.OutlineColor = new Vector4(outline.X, outline.Y, outline.Z, 1);
                 }

@@ -33,4 +33,38 @@ public class FrameTimesTests
 
         times.Systems.Should().BeApproximately(11, 0.0001);
     }
+
+    [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public void ATimeThatIsNotFiniteIsLeftOutOfTheAverages(double odd)
+    {
+        FrameTimes times = new FrameTimes();
+        times.AddStep(2);
+        times.AddSystems(5);
+        times.AddInterface(1);
+        times.AddDrawing(3);
+        times.AddWaiting(4);
+        times.EndFrame();
+
+        times.AddStep(odd);
+        times.AddSystems(odd);
+        times.AddInterface(odd);
+        times.AddDrawing(odd);
+        times.AddWaiting(odd);
+        times.EndFrame();
+        times.AddStep(2);
+        times.AddSystems(5);
+        times.AddInterface(1);
+        times.AddDrawing(3);
+        times.AddWaiting(4);
+        times.EndFrame();
+
+        double.IsFinite(times.Steps).Should().BeTrue();
+        double.IsFinite(times.Systems).Should().BeTrue();
+        double.IsFinite(times.Interface).Should().BeTrue();
+        double.IsFinite(times.Drawing).Should().BeTrue();
+        double.IsFinite(times.Waiting).Should().BeTrue();
+        times.Systems.Should().BeLessThanOrEqualTo(5);
+    }
 }

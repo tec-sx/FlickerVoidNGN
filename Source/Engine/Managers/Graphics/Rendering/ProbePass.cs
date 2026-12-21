@@ -9,6 +9,7 @@ using Straylight.Engine.Managers.Graphics.Devices;
 using Straylight.Engine.Managers.Graphics.Pipelines;
 using Straylight.Engine.Managers.Graphics.Scene;
 using Straylight.Engine.Services.Logging;
+using Straylight.Engine.Services.SLMath;
 
 namespace Straylight.Engine.Managers.Graphics.Rendering;
 
@@ -176,6 +177,8 @@ internal sealed class ProbePass : IDisposable
             return false;
         }
 
+        CountOdd(context.Scene.ProbeVolumes, context.Odd);
+
         if (from != null)
         {
             Release();
@@ -238,10 +241,21 @@ internal sealed class ProbePass : IDisposable
     {
         Vector3 center = volumes.Center[row];
         Vector3 size = volumes.Size[row];
-        float numbers = center.X + center.Y + center.Z + size.X + size.Y + size.Z;
         bool sized = size.X > 0 && size.Y > 0 && size.Z > 0;
         bool counted = volumes.CountX[row] >= 1 && volumes.CountY[row] >= 1 && volumes.CountZ[row] >= 1;
-        return float.IsFinite(numbers) && sized && counted;
+        return Finite.Is(center) && Finite.Is(size) && sized && counted;
+    }
+
+    // The volumes whose box holds a number that is not finite, which the renderer tells of.
+    private static void CountOdd(ProbeVolumes volumes, OddNumbers odd)
+    {
+        for (int row = 0; row < volumes.Count; row++)
+        {
+            if (!Finite.Is(volumes.Center[row]) || !Finite.Is(volumes.Size[row]))
+            {
+                odd.ProbeVolumes++;
+            }
+        }
     }
 
     // A volume whose counts were changed after its bake lights with the ambient light alone, as one never baked; the first such

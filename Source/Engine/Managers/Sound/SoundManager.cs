@@ -13,6 +13,7 @@ using Straylight.Engine.Services.Configuration;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Memory;
 using Straylight.Engine.Services.Resources;
+using Straylight.Engine.Services.SLMath;
 
 namespace Straylight.Engine.Managers.Sound;
 
@@ -152,7 +153,7 @@ public sealed class SoundManager : IDisposable
             return VoiceHandle.None;
         }
 
-        if (!float.IsFinite(voice.Pitch) || voice.Pitch <= 0)
+        if (!Finite.Is(voice.Pitch) || voice.Pitch <= 0)
         {
             Refuse("Play, given a pitch that is not finite or not above 0");
             return VoiceHandle.None;
@@ -227,7 +228,7 @@ public sealed class SoundManager : IDisposable
         Send(in command);
     }
 
-    /// <summary>Fades a voice out over the seconds and ends it; a voice not started yet ends at once.</summary>
+    /// <summary>Fades a voice out over the seconds and ends it; a voice not started yet ends at once, and so does one given a fade that is no time.</summary>
     public void Stop(VoiceHandle voice, float fadeSeconds = 0.05f)
     {
         if (!_slots.IsCurrent(voice))
@@ -235,10 +236,21 @@ public sealed class SoundManager : IDisposable
             return;
         }
 
+        // A fade that is no time (not finite, or below 0) ends the voice at once: a call that is refused would leave it sounding.
+        long fadeFrames = 0;
+        if (Finite.Is(fadeSeconds) && fadeSeconds >= 0)
+        {
+            fadeFrames = (long)MathF.Round(fadeSeconds * AudioFormat.SampleRate);
+        }
+        else
+        {
+            Refuse("Stop, given a fade that is not finite or below 0 (the voice was stopped at once)");
+        }
+
         MixerCommand command = new MixerCommand();
         command.Kind = MixerCommandKind.Stop;
         command.Slot = voice.Slot;
-        command.Frames = (long)MathF.Round(fadeSeconds * AudioFormat.SampleRate);
+        command.Frames = fadeFrames;
         Send(in command);
     }
 
@@ -483,13 +495,13 @@ public sealed class SoundManager : IDisposable
     /// <summary>A gain, or any number the mix multiplies by: one that is finite.</summary>
     private static bool IsGain(float value)
     {
-        return float.IsFinite(value);
+        return Finite.Is(value);
     }
 
     /// <summary>A low-pass cutoff in hertz: finite and not below 0, where the filter would grow without end.</summary>
     private static bool IsCutoff(float value)
     {
-        return float.IsFinite(value) && value >= 0;
+        return Finite.Is(value) && value >= 0;
     }
 
     /// <summary>Counts a call that was not carried out; the first of a frame is named at the next <see cref="Update"/>.</summary>

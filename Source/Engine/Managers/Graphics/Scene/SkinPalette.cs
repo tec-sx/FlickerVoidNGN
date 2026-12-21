@@ -1,6 +1,8 @@
 using System;
 using System.Numerics;
 
+using Straylight.Engine.Services.SLMath;
+
 namespace Straylight.Engine.Managers.Graphics.Scene;
 
 /// <summary>
@@ -151,6 +153,52 @@ public sealed class SkinPalette
         }
 
         return new ReadOnlySpan<Vector4>(Scales, start, JointCount[pose]);
+    }
+
+    /// <summary>
+    /// Whether every joint, scale and morph weight of the frame's poses is finite: one pass over the palette's own arrays, and
+    /// over each lent pose's. The renderer asks it once a frame and looks pose by pose only in a frame that is not whole.
+    /// </summary>
+    public bool IsWhole()
+    {
+        ReadOnlySpan<float> morphs = new ReadOnlySpan<float>(Morphs, 0, MorphTotal);
+        if (!Finite.Is(morphs))
+        {
+            return false;
+        }
+
+        if (LentCount == 0)
+        {
+            ReadOnlySpan<Vector4> joints = new ReadOnlySpan<Vector4>(Joints, 0, JointTotal * 2);
+            ReadOnlySpan<Vector4> scales = new ReadOnlySpan<Vector4>(Scales, 0, ScaleTotal);
+            return Finite.Is(joints) && Finite.Is(scales);
+        }
+
+        for (int pose = 0; pose < Count; pose++)
+        {
+            ReadOnlySpan<Vector4> joints = ReadJoints(pose);
+            ReadOnlySpan<Vector4> scales = ReadScales(pose);
+            if (!Finite.Is(joints) || !Finite.Is(scales))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>Whether the pose's joints, scales and morph weights are all finite.</summary>
+    public bool IsWhole(int pose)
+    {
+        ReadOnlySpan<Vector4> joints = ReadJoints(pose);
+        ReadOnlySpan<Vector4> scales = ReadScales(pose);
+        ReadOnlySpan<float> morphs = ReadOnlySpan<float>.Empty;
+        if (MorphStart[pose] != None)
+        {
+            morphs = new ReadOnlySpan<float>(Morphs, MorphStart[pose], MorphCount[pose]);
+        }
+
+        return Finite.Is(joints) && Finite.Is(scales) && Finite.Is(morphs);
     }
 
     // The pose's place in the layout and its cleared morph weights; its joints' and scales' rooms are the caller's.

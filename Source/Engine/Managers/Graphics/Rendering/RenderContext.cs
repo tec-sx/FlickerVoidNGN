@@ -102,6 +102,9 @@ public sealed class RenderContext
 
     internal int VisibleCount;
 
+    // Whether a mesh row's ball holds a number that is not finite this frame, so the rows are checked one by one.
+    internal bool OddBalls;
+
     /// <summary>The draws of the visible meshes' parts, in the order of the frame buffer's draw records.</summary>
     public DrawList Draws { get; } = new DrawList();
 
@@ -240,6 +243,9 @@ public sealed class RenderContext
 
     /// <summary>What the last frame drew and culled.</summary>
     public RenderStatistics Statistics { get; } = new RenderStatistics();
+
+    /// <summary>What the last frame was given that the picture cannot take, counted where each is read.</summary>
+    public OddNumbers Odd { get; } = new OddNumbers();
 
     /// <summary>The frame's lights as the shaders read them, in the order of the frame buffer's lights.</summary>
     public ReadOnlySpan<GpuLight> Lights

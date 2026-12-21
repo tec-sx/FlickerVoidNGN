@@ -1,5 +1,7 @@
 using System.Numerics;
 
+using Straylight.Engine.Services.SLMath;
+
 namespace Straylight.Engine.Managers.Graphics.Rendering;
 
 /// <summary>
@@ -16,6 +18,16 @@ public struct ScreenTransition
 
     /// <summary>How much of the picture held still lies over the one drawn, from 0 to 1.</summary>
     public float Dissolve;
+
+    /// <summary>Whether every one of its numbers is finite.</summary>
+    public readonly bool IsWhole
+    {
+        get
+        {
+            Vector2 amounts = new Vector2(Fade, Dissolve);
+            return Finite.Is(FadeColor) && Finite.Is(amounts);
+        }
+    }
 
     public static ScreenTransition FadeTo(Vector3 color, float amount)
     {

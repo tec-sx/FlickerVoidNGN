@@ -49,6 +49,9 @@ internal sealed class BatchBuffers : IDisposable
 
     public Bounds Box { get; private set; }
 
+    /// <summary>Whether every copy's place and the batch's scales were finite when <see cref="Box"/> was last worked out.</summary>
+    public bool IsWhole { get; private set; } = true;
+
     /// <summary>Where a part's five words of arguments start: after the cull's count, five words a part.</summary>
     public static long ArgumentsOffset(int part)
     {
@@ -70,6 +73,7 @@ internal sealed class BatchBuffers : IDisposable
         ReadOnlySpan<Instance> copies = batches.GetCopies(row);
         Vector3 min = new Vector3(float.MaxValue);
         Vector3 max = new Vector3(float.MinValue);
+        Vector3 odd = Vector3.Zero;
         for (int index = 0; index < copies.Length; index++)
         {
             Instance copy = copies[index];
@@ -79,9 +83,13 @@ internal sealed class BatchBuffers : IDisposable
             Vector3 reach = new Vector3(sphere.Radius * size);
             min = Vector3.Min(min, center - reach);
             max = Vector3.Max(max, center + reach);
+
+            // A finite number less itself is 0 and any other is not a number, so the sum stays 0 only while every copy is whole.
+            odd += (center - center) + (reach - reach);
         }
 
         Box = new Bounds(min, max);
+        IsWhole = odd == Vector3.Zero;
         _boundsVersion = version;
         _boundsCount = count;
         _boundsSphere = sphere;

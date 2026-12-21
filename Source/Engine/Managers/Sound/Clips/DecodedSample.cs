@@ -1,6 +1,8 @@
 using System;
 using System.Runtime.CompilerServices;
 
+using Straylight.Engine.Services.SLMath;
+
 namespace Straylight.Engine.Managers.Sound.Clips;
 
 /// <summary>What a decoder keeps of a sample it read from a file.</summary>
@@ -10,7 +12,7 @@ internal static class DecodedSample
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static float Hold(float value)
     {
-        if (!float.IsFinite(value))
+        if (!Finite.Is(value))
         {
             return 0;
         }

@@ -42,6 +42,9 @@ internal sealed class SkinningPass : IDisposable
     private int[] _gone = new int[16];
     private int _frame;
 
+    // Whether a pose of the frame holds a number that is not finite, so the poses are checked one by one.
+    private bool _oddPoses;
+
     public SkinningPass(GraphicsDevice device, ShaderLibrary shaders, MeshTable meshes, MeshHistory history, int framesInFlight)
     {
         _device = device;
@@ -63,6 +66,7 @@ internal sealed class SkinningPass : IDisposable
         _copies.Begin();
         SkinPalette skins = context.Scene.Skins;
         _joints.Upload(skins);
+        _oddPoses = !skins.IsWhole();
         skins.MarkDrawn();
         context.Joints = _joints.Current;
         context.PreviousJoints = _joints.Previous;
@@ -81,7 +85,7 @@ internal sealed class SkinningPass : IDisposable
     /// <summary>
     /// Poses the row's mesh at the level as its pose holds it, queuing its skinned parts there unless they hold that pose already,
     /// and returns where its skinned parts' vertices are; false, for the bind pose, when the row names no pose, its mesh has no
-    /// skin, or its pose has fewer joints or morph weights than the mesh's skins read.
+    /// skin, its pose has fewer joints or morph weights than the mesh's skins read, or the pose holds a number that is not finite.
     /// </summary>
     public bool TryPose(RenderContext context, int row, MeshHandle mesh, int level, bool inView, out PosedVertices vertices)
     {
@@ -98,6 +102,12 @@ internal sealed class SkinningPass : IDisposable
         ReadOnlySpan<PartSkin> partSkins = _meshes.GetSkins(mesh);
         if (!Fits(partSkins, skins, pose))
         {
+            return false;
+        }
+
+        if (_oddPoses && !skins.IsWhole(pose))
+        {
+            context.Odd.Poses++;
             return false;
         }
 
@@ -177,6 +187,12 @@ internal sealed class SkinningPass : IDisposable
             return false;
         }
 
+        if (_oddPoses && !skins.IsWhole(pose))
+        {
+            // The row is then tried as any posed row, which counts the pose.
+            return false;
+        }
+
         int id = meshes.Id[row];
         GpuSkinnedCopy copy = new GpuSkinnedCopy();
         copy.Place(world, previousWorld);
@@ -204,6 +220,12 @@ internal sealed class SkinningPass : IDisposable
         Vector3 radius = new Vector3(meshes.BoundsRadius[row]);
         Bounds reach = new Bounds(center - radius, center + radius);
         Vector4 outline = meshes.Outline[row];
+        if (!Finite.Is(outline))
+        {
+            // An outline that is not finite is not drawn; kept, each copy would also be gathered apart, as it equals no other.
+            outline = Vector4.Zero;
+        }
+
         int maxWeights = MaxWeights(level, context.MaxSkinWeights);
         ReadOnlySpan<MeshPart> parts = _meshes.GetParts(mesh);
         ReadOnlySpan<int> levelParts = _meshes.GetLevelParts(mesh, level);

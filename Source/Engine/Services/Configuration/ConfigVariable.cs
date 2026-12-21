@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 
+using Straylight.Engine.Services.SLMath;
+
 namespace Straylight.Engine.Services.Configuration;
 
 /// <summary>
@@ -240,7 +242,7 @@ public sealed class ConfigVariable
     public void Set(float value)
     {
         CheckKind(ConfigValueKind.Number);
-        if (!float.IsFinite(value))
+        if (!Finite.Is(value))
         {
             throw new ArgumentOutOfRangeException(nameof(value), value, Name + " takes a number that is finite.");
         }
@@ -308,7 +310,7 @@ public sealed class ConfigVariable
 
                 return false;
             case ConfigValueKind.Number:
-                if (float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float number) && float.IsFinite(number) && IsInRange(number))
+                if (float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float number) && Finite.Is(number) && IsInRange(number))
                 {
                     Set(number);
                     return true;
@@ -366,7 +368,7 @@ public sealed class ConfigVariable
 
                 return "'" + text + "' is not a whole number for " + Name + ".";
             case ConfigValueKind.Number:
-                if (float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float number) && float.IsFinite(number))
+                if (float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float number) && Finite.Is(number))
                 {
                     return DescribeOutside(text);
                 }

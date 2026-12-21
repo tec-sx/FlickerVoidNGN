@@ -296,4 +296,50 @@ public sealed class OddNumberTests : IDisposable
             return stereo.Length / 2;
         }
     }
+
+    [Theory]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    [InlineData(float.NegativeInfinity)]
+    [InlineData(-2f)]
+    public void StopsAVoiceAtOnceWhenTheFadeIsNoTime(float fadeSeconds)
+    {
+        SoundManager sound = _builder.Sound;
+        SoundClip clip = _builder.Constant(1000, 0.25f);
+        VoiceDescription description = new VoiceDescription(AudioBusType.Effects);
+        description.Loops = true;
+        VoiceHandle voice = sound.Play(clip, in description);
+        _builder.Render(1024);
+
+        sound.Stop(voice, fadeSeconds);
+        _builder.Render(1024);
+        float[] heard = _builder.Render(1024);
+        sound.Update();
+
+        heard.Should().OnlyContain(sample => sample == 0, "a fade that is no time ends the voice at once");
+        sound.IsPlaying(voice).Should().BeFalse();
+        _builder.GetMessages(LogLevel.Warning).Should().ContainSingle().Which.Should().Contain("Stop");
+    }
+
+    [Fact]
+    public void AClipMadeOfSamplesThatAreNotFiniteHoldsSilenceInTheirPlace()
+    {
+        SoundManager sound = _builder.Sound;
+        float[] samples = new float[2000];
+        Array.Fill(samples, 0.25f);
+        samples[3] = float.NaN;
+        samples[900] = float.PositiveInfinity;
+        samples[1999] = float.NegativeInfinity;
+        SoundClip clip = sound.CreateClip(samples, 1, AudioFormat.SampleRate);
+        VoiceDescription description = new VoiceDescription(AudioBusType.Effects);
+
+        sound.Play(clip, in description);
+        float[] heard = _builder.Render(4096);
+        sound.Update();
+
+        heard.Should().OnlyContain(sample => float.IsFinite(sample));
+        heard.Should().Contain(sample => sample != 0);
+        _builder.GetMessages(LogLevel.Error).Should().BeEmpty("the mixer had no block to silence");
+        samples[3].Should().Be(float.NaN, "the caller's own samples are left as they were");
+    }
 }

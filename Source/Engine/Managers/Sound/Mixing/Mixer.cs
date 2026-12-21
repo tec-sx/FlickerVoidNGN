@@ -6,6 +6,7 @@ using System.Runtime.Intrinsics;
 using System.Threading;
 
 using Straylight.Engine.Managers.Sound.Spatial;
+using Straylight.Engine.Services.SLMath;
 
 namespace Straylight.Engine.Managers.Sound.Mixing;
 
@@ -340,7 +341,7 @@ internal sealed unsafe class Mixer
         }
 
         float cut = _limiter.Process(output);
-        if (IsFinite(output))
+        if (Finite.Is(output))
         {
             RaisePeak(ref _deepestCut, cut);
         }
@@ -356,30 +357,6 @@ internal sealed unsafe class Mixer
         }
 
         _endedCount = 0;
-    }
-
-    /// <summary>
-    /// Whether every sample is finite. A finite sample times 0 is 0 and any other is not a number, so the sum of the products is 0
-    /// only for a block that is whole: one multiply and one add a vector, with no branch inside the loop.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    private static bool IsFinite(ReadOnlySpan<float> samples)
-    {
-        ReadOnlySpan<Vector<float>> vectors = MemoryMarshal.Cast<float, Vector<float>>(samples);
-        Vector<float> sum = Vector<float>.Zero;
-        for (int index = 0; index < vectors.Length; index++)
-        {
-            sum += vectors[index] * Vector<float>.Zero;
-        }
-
-        float rest = 0;
-        int whole = vectors.Length * Vector<float>.Count;
-        for (int index = whole; index < samples.Length; index++)
-        {
-            rest += samples[index] * 0;
-        }
-
-        return Vector.EqualsAll(sum, Vector<float>.Zero) && rest == 0;
     }
 
     /// <summary>

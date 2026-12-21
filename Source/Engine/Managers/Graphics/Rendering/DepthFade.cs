@@ -1,3 +1,7 @@
+using System.Numerics;
+
+using Straylight.Engine.Services.SLMath;
+
 namespace Straylight.Engine.Managers.Graphics.Rendering;
 
 /// <summary>
@@ -24,6 +28,17 @@ public readonly struct DepthFade
         FarStart = farStart;
         FarEnd = farEnd;
         FarAmount = farAmount;
+    }
+
+    /// <summary>Whether every one of its numbers is finite.</summary>
+    public bool IsWhole
+    {
+        get
+        {
+            Vector4 near = new Vector4(NearStart, NearEnd, NearAmount, NearBurn);
+            Vector3 far = new Vector3(FarStart, FarEnd, FarAmount);
+            return Finite.Is(near) && Finite.Is(far);
+        }
     }
 
     /// <summary>Whether it changes the image at all.</summary>
