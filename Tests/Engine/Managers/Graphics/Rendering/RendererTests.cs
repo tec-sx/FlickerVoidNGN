@@ -885,4 +885,21 @@ public sealed class RendererTests : IDisposable
         renderer.Mood.MoonIntensity = 0;
         renderer.Mood.Ambient = 0;
     }
+
+#if DEBUG
+    [Fact]
+    public void DrawsOnceInAFrameInDevelopmentBuilds()
+    {
+        _builder.Build();
+        MeshHandle floor = _builder.AddFloorMesh("Floor", false);
+        _builder.Place(floor, 1, Vector3.Zero);
+        _builder.Render();
+
+        Exception? thrown = _builder.RenderTwiceInAFrame();
+        Action next = () => _builder.Render();
+
+        thrown.Should().BeOfType<InvalidOperationException>().Which.Message.Should().StartWith("A renderer draws once in a frame");
+        next.Should().NotThrow("the frame after is a frame of its own");
+    }
+#endif
 }

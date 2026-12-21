@@ -34,6 +34,10 @@ public sealed unsafe class Window : IDisposable
     private WindowSize[] _displaySizes;
     private string _title;
     private WindowSize _size;
+
+    // Pixels in a window unit each way: 1 on Windows, the display's scale on a scaled Linux display, where SDL gives the mouse in units.
+    private float _pointerScaleX;
+    private float _pointerScaleY;
     private WindowMode _mode;
     private bool _minimized;
     private bool _closing;
@@ -51,7 +55,7 @@ public sealed unsafe class Window : IDisposable
         NativeLibraryPaths.AddRuntimesFolder();
         _sdl = LoadSdl();
 
-        // Sizes are in pixels on high-density displays too, so the swapchain and the mouse agree.
+        // Sizes are in pixels on high-density displays too; the mouse is scaled to them where SDL gives it in window units.
         _sdl.SetHint(Sdl.HintWindowsDpiAwareness, "permonitorv2");
         _sdl.SetHint(Sdl.HintVideoHighdpiDisabled, "0");
         if (_sdl.Init(Sdl.InitVideo | Sdl.InitGamecontroller) != 0)
@@ -75,6 +79,7 @@ public sealed unsafe class Window : IDisposable
 
         _handles = ReadHandles();
         _size = ReadPixelSize();
+        ReadPointerScale(_size);
         _displaySizes = ReadDisplaySizes();
         SetMode(options.Mode, options.Size);
         if (_log.IsOn(LogLevel.Information))
@@ -200,7 +205,7 @@ public sealed unsafe class Window : IDisposable
                 case EventType.Mousemotion:
                     if (_input != null)
                     {
-                        _input.Add(InputEvent.MouseMoved(item.Motion.X, item.Motion.Y));
+                        _input.Add(InputEvent.MouseMoved(item.Motion.X * _pointerScaleX, item.Motion.Y * _pointerScaleY));
                     }
 
                     break;
@@ -332,6 +337,7 @@ public sealed unsafe class Window : IDisposable
     private void UpdateSize()
     {
         WindowSize size = ReadPixelSize();
+        ReadPointerScale(size);
         if (size == _size)
         {
             return;
@@ -342,6 +348,15 @@ public sealed unsafe class Window : IDisposable
         {
             Resized(size);
         }
+    }
+
+    private void ReadPointerScale(WindowSize pixels)
+    {
+        int width;
+        int height;
+        _sdl.GetWindowSize(_window, &width, &height);
+        _pointerScaleX = width > 0 ? (float)pixels.Width / width : 1;
+        _pointerScaleY = height > 0 ? (float)pixels.Height / height : 1;
     }
 
     private WindowSize ReadPixelSize()

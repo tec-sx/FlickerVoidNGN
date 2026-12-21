@@ -77,6 +77,20 @@ public sealed class ShaderImporterTests : IDisposable
     }
 
     [Fact]
+    public void FailsWhenAnIncludeNamesAFileInAnotherCase()
+    {
+        string included = Simple.Replace("Common/Colors.hlsli", "common/colors.hlsli");
+        _files.WithSource("Shaders/Simple.slshader", SimpleManifest)
+            .WithSource("Shaders/Simple.hlsl", included)
+            .WithSource("Shaders/Common/Colors.hlsli", Colors);
+        AssetBuilder builder = _files.Build();
+
+        BuildReport report = _files.BuildAll(builder);
+
+        report.Failed.Should().ContainSingle().Which.Message.Should().Contain("common/colors.hlsli").And.Contain("Common/Colors.hlsli");
+    }
+
+    [Fact]
     public void ACompileErrorFailsWithTheCompilerMessage()
     {
         _files.WithSource("Broken.slshader", """{ "entryPoints": { "PixelMain": "Pixel" } }""")

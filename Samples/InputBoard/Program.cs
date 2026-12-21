@@ -33,6 +33,7 @@ public static class Program
 
         EngineOptions options = new EngineOptions();
         options.Log.Outputs = LogOutputs.ForProgram("InputBoard");
+        options.Log.WriteBehind = true;
         options.Input = true;
         options.Graphics = new GraphicsOptions();
         options.Graphics.Window = new WindowOptions();

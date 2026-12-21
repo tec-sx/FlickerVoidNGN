@@ -93,7 +93,7 @@ public sealed unsafe class GpuAccelerationStructure : IDisposable
     {
         if (description.VertexCount <= 0 || description.IndexCount <= 0 || description.IndexCount % 3 != 0)
         {
-            throw new ArgumentException($"A bottom-level structure holds whole triangles; got {description.VertexCount} vertices and {description.IndexCount} indices.", nameof(description));
+            throw new ArgumentException("A bottom-level structure holds whole triangles; got " + description.VertexCount + " vertices and " + description.IndexCount + " indices.", nameof(description));
         }
 
         AccelerationStructureGeometryKHR geometry = DescribeTriangles(default, description.VertexCount, 0, default);

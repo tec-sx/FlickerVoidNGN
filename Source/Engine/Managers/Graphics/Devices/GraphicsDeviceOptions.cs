@@ -8,6 +8,12 @@ public sealed class GraphicsDeviceOptions
     /// <summary>Turns on Vulkan's validation layer, which logs every misuse as an error. Slow; for development and tests.</summary>
     public bool Validation;
 
+    /// <summary>
+    /// Part of the name of the GPU to open, in any case, such as <c>RTX</c>, for a machine with two; empty opens the best there is,
+    /// as does a name no GPU that can run the engine has, with a warning that lists them.
+    /// </summary>
+    public string Adapter = "";
+
     /// <summary>The features to turn on where the GPU has them; leaving one out runs as on a GPU without it.</summary>
     public GraphicsFeatures Features = GraphicsFeatures.RayQueries | GraphicsFeatures.Dlss | GraphicsFeatures.RayReconstruction;
 
@@ -38,4 +44,7 @@ public sealed class GraphicsDeviceOptions
 
     /// <summary>For tests: the device is made as on a GPU that cannot filter textures along a slant.</summary>
     internal bool WithoutAnisotropy;
+
+    /// <summary>Fails once the device is made, as a driver that fails late does, so tests see the constructor give back what it made.</summary>
+    internal bool StandInFailure;
 }

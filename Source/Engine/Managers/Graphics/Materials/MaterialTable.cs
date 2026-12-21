@@ -52,6 +52,9 @@ public sealed class MaterialTable : IDisposable
     private readonly HashSet<string> _packing = new HashSet<string>(ResourcePath.Comparer);
     private readonly Dictionary<string, int> _rowOfName = new Dictionary<string, int>(ResourcePath.Comparer);
     private readonly Dictionary<string, List<int>> _rowsUsing = new Dictionary<string, List<int>>(ResourcePath.Comparer);
+
+    // The lists of _rowsUsing each row is in, so clearing a row's uses walks its own few lists, not every file's.
+    private readonly List<List<int>>?[] _listsOf = new List<List<int>>?[Capacity];
     private readonly List<string> _masterPaths = new List<string>();
     private readonly List<MasterFile> _masterFiles = new List<MasterFile>();
     private readonly List<int> _masterVersions = new List<int>();
@@ -547,18 +550,36 @@ public sealed class MaterialTable : IDisposable
             _rowsUsing.Add(normal, rows);
         }
 
-        if (!rows.Contains(row))
+        if (rows.Contains(row))
         {
-            rows.Add(row);
+            return;
         }
+
+        rows.Add(row);
+        List<List<int>>? lists = _listsOf[row];
+        if (lists == null)
+        {
+            lists = new List<List<int>>();
+            _listsOf[row] = lists;
+        }
+
+        lists.Add(rows);
     }
 
     private void ClearUses(int row)
     {
-        foreach (KeyValuePair<string, List<int>> pair in _rowsUsing)
+        List<List<int>>? lists = _listsOf[row];
+        if (lists == null)
         {
-            pair.Value.Remove(row);
+            return;
         }
+
+        for (int index = 0; index < lists.Count; index++)
+        {
+            lists[index].Remove(row);
+        }
+
+        lists.Clear();
     }
 
     private MaterialHandle HandleOf(int row)

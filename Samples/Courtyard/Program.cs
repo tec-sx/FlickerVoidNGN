@@ -64,6 +64,9 @@ public static class Program
         bool window = HasSwitch(args, "--window");
         defaults.Engine.ManualTime = !window;
 
+        // In a window the log's own thread writes the lines, so none costs a frame a system call.
+        defaults.Engine.Log.WriteBehind = window;
+
         // With no window the run is the gate's: every job on this thread, so the same frames give the same lines.
         if (!window)
         {

@@ -41,7 +41,13 @@ public readonly struct MeshHandle : IEquatable<MeshHandle>
 
     public override bool Equals(object? obj)
     {
-        return obj is MeshHandle other && Equals(other);
+        if (obj is MeshHandle)
+        {
+            MeshHandle other = (MeshHandle)obj;
+            return Equals(other);
+        }
+
+        return false;
     }
 
     public override int GetHashCode()

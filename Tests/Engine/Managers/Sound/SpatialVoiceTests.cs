@@ -1,5 +1,7 @@
 using System.Numerics;
 
+using Straylight.Engine.Services.Memory;
+
 namespace Straylight.Engine.Managers.Sound.Tests;
 
 public sealed class SpatialVoiceTests : IDisposable
@@ -47,6 +49,22 @@ public sealed class SpatialVoiceTests : IDisposable
 
         half[0].Should().BeApproximately(full[0] / 2, full[0] * 0.01);
         half[1].Should().BeApproximately(full[1] / 2, full[1] * 0.01);
+    }
+
+    [Fact]
+    public void CountsSteamAudiosMemoryUnderSoundUntilItIsReleased()
+    {
+        BuildFor(true);
+        MemoryStatistics statistics = new MemoryStatistics();
+        _builder.Memory.GetStatistics(ref statistics);
+        long held = statistics.GetNativeBytes(MemoryTagType.Sound);
+
+        _builder.Sound.Dispose();
+
+        held.Should().BeGreaterThan(1000000, "Steam Audio holds its HRTF and an effect for every voice slot");
+        _builder.Memory.GetStatistics(ref statistics);
+        statistics.GetNativeBytes(MemoryTagType.Sound).Should().Be(0);
+        statistics.GetNativeCount(MemoryTagType.Sound).Should().Be(0);
     }
 
     [Fact]

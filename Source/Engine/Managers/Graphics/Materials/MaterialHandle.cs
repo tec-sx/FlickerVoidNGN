@@ -41,7 +41,13 @@ public readonly struct MaterialHandle : IEquatable<MaterialHandle>
 
     public override bool Equals(object? obj)
     {
-        return obj is MaterialHandle other && Equals(other);
+        if (obj is MaterialHandle)
+        {
+            MaterialHandle other = (MaterialHandle)obj;
+            return Equals(other);
+        }
+
+        return false;
     }
 
     public override int GetHashCode()

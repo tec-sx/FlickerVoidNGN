@@ -17,7 +17,6 @@ public sealed class InputManager
 {
     private const int MaxKeys = 256;
     private const int KeyWords = MaxKeys / 64;
-    private const int MaxTyped = 64;
 
     /// <summary>Where the window, or a test, puts what happened.</summary>
     public readonly InputEvents Events;
@@ -27,7 +26,7 @@ public sealed class InputManager
 
     private readonly LogCategory _log;
     private readonly GamepadInfo[] _connected;
-    private readonly char[] _typed;
+    private char[] _typed = new char[64];
     private KeyBits _keysDown;
     private KeyBits _keysPressed;
     private KeyBits _keysReleased;
@@ -52,7 +51,6 @@ public sealed class InputManager
         _log = log;
         Events = new InputEvents();
         _connected = new GamepadInfo[InputEvents.MaxGamepads];
-        _typed = new char[MaxTyped];
     }
 
     /// <summary>
@@ -452,11 +450,13 @@ public sealed class InputManager
 
     private void Type(char character)
     {
-        if (_typedCount < MaxTyped)
+        if (_typedCount == _typed.Length)
         {
-            _typed[_typedCount] = character;
-            _typedCount++;
+            Array.Resize(ref _typed, _typed.Length * 2);
         }
+
+        _typed[_typedCount] = character;
+        _typedCount++;
     }
 
     private void PressGamepadButton(int gamepad, int code)

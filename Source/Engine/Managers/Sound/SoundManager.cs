@@ -87,7 +87,7 @@ public sealed class SoundManager : IDisposable
         resources.Register(clipType);
         Settings = new SoundSettings();
         Settings.Register(configuration);
-        _spatializer = new Spatializer(options.HeadRelated, log);
+        _spatializer = new Spatializer(options.HeadRelated, memory, log);
         _mixer = new Mixer(_spatializer, options.LimiterReadsAhead);
         ApplySettings();
         Settings.Changed += ApplySettings;

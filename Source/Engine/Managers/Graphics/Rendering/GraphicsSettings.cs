@@ -33,6 +33,9 @@ public sealed class GraphicsSettings
     public readonly ConfigVariable RayStructureBudget;
     public readonly ConfigVariable VSync;
 
+    /// <summary>The GPU to open by part of its name; read once, as the device is made.</summary>
+    public readonly ConfigVariable Adapter;
+
     /// <summary>A choice of <see cref="Rendering.DebugView"/>, never saved.</summary>
     public readonly ConfigVariable DebugView;
 
@@ -54,6 +57,7 @@ public sealed class GraphicsSettings
         Anisotropy = ConfigVariable.CreateInteger("r.Anisotropy", "The most texels a material's textures are blended from along the view's slant, 1 to 16; 1 filters plainly.", 8, 1, Renderer.MostAnisotropy);
         RayStructureBudget = ConfigVariable.CreateInteger("r.RayStructureBudget", "The megabytes of ray tracing structures kept for meshes no frame traces now; past it the longest unused are released.", 256, 0, 4096);
         VSync = ConfigVariable.CreateBoolean("r.VSync", "Waits for the display's refresh before showing each frame of the window, capping the frame rate at it.", vSync);
+        Adapter = ConfigVariable.CreateText("r.Adapter", "Part of the name of the GPU to open at the next start, such as RTX; empty takes the best there is.", "");
         DebugView = ConfigVariable.CreateChoice("r.DebugView", "Shows a G-buffer target or the depth in place of the lit frame.", Rendering.DebugView.Lit, false);
         _variables = new ConfigVariable[]
         {
@@ -80,6 +84,8 @@ public sealed class GraphicsSettings
         {
             configuration.Add(_variables[index]);
         }
+
+        configuration.Add(Adapter);
     }
 
     /// <summary>Sets the game's renderer as the variables say.</summary>

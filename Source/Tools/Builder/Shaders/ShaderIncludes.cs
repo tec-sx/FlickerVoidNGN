@@ -44,6 +44,7 @@ public static partial class ShaderIncludes
 
     private static string Find(string name, string folder, IReadOnlyList<string> includeDirectories)
     {
+        AssetPaths.CheckCase(folder, name);
         string local = Path.GetFullPath(name, folder);
         if (File.Exists(local))
         {
@@ -52,6 +53,7 @@ public static partial class ShaderIncludes
 
         foreach (string directory in includeDirectories)
         {
+            AssetPaths.CheckCase(directory, name);
             string candidate = Path.GetFullPath(name, directory);
             if (File.Exists(candidate))
             {

@@ -249,6 +249,49 @@ public sealed class MeshTableTests : IDisposable
         meshes.Count.Should().Be(0);
     }
 
+    [Fact]
+    public void LoadsOrRefusesAnyDamageToItsFileWithoutThrowing()
+    {
+        ModelFileWriter whole = new ModelFileWriter();
+        whole.Morph("Blink");
+        whole.Add(Quad, QuadIndices, "Lid");
+        ModelFileWriter.Part face = whole.Add(Triangle, TriangleIndices);
+        face.Skin = MakeSkin(3, 0, 5, 2);
+        face.Method = (int)SkinMethod.Mixed;
+        face.Blends = new byte[] { 255, 0, 255 };
+        face.MorphStarts = new int[] { 0, 1, 1, 1 };
+        face.Deltas.Add(new ModelFileWriter.Delta(1, new Vector3(0, 0.1f, 0)));
+        byte[] written = whole.Write();
+        _builder.Files.Add("Whole.slmodel", written);
+        MeshTable meshes = _builder.Build().Meshes;
+        _builder.Resources.Load<Mesh>("Whole.slmodel").Dispose();
+        Random random = new Random(20261221);
+        for (int round = 0; round < 600; round++)
+        {
+            byte[] file = (byte[])written.Clone();
+            int changes = 1 + random.Next(4);
+            for (int change = 0; change < changes; change++)
+            {
+                file[random.Next(file.Length)] = (byte)random.Next(256);
+            }
+
+            string path = "Damaged" + round + ".slmodel";
+            _builder.Files.Add(path, file);
+            Mesh? mesh;
+            string? problem;
+            if (_builder.Resources.TryLoad<Mesh>(path, out mesh, out problem))
+            {
+                mesh!.Dispose();
+            }
+            else
+            {
+                problem.Should().Contain(path);
+            }
+        }
+
+        meshes.Count.Should().Be(0, "every row a damaged file took is given back");
+    }
+
     [Theory]
     [InlineData(0, 2, 1, 2)]
     [InlineData(0, 1, 1, 3)]

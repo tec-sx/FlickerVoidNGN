@@ -96,6 +96,11 @@ public sealed class GraphicsManager : IDisposable
 
         try
         {
+            if (options.Device.Adapter.Length == 0)
+            {
+                options.Device.Adapter = Settings.Adapter.Text;
+            }
+
             Device = new GraphicsDevice(options.Device, log);
         }
         catch

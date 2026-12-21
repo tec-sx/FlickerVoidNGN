@@ -1,7 +1,8 @@
 namespace Straylight.Engine.Services.Time;
 
 /// <summary>
-/// Where the frames' time goes, each part in milliseconds averaged over about the last second: the fixed steps and how many ran, the
+/// Where the frames' time goes, each part in milliseconds averaged over about the last 20 frames (a third of a second at 60 frames a
+/// second): the fixed steps and how many ran, the
 /// frame's systems, and what the drawing reports of its own (the interface, the scene and the wait for the screen).
 /// </summary>
 public sealed class FrameTimes

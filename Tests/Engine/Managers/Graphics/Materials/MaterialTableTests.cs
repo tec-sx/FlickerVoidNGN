@@ -266,6 +266,25 @@ public sealed class MaterialTableTests : IDisposable
     }
 
     [Fact]
+    public void LeavesItsTexturesToTheResourceManagerAndForgetsTheirChangesOnceDisposed()
+    {
+        _builder.Files.Add("Paper.dds", MakeTexture(2, 2));
+        _builder.Files.Add("Papered.slmat", """{ "parameters": { "texture": "Paper.png" } }""");
+        GraphicsManager graphics = _builder.Build();
+        Material papered = _builder.Resources.Load<Material>("Papered.slmat");
+        Texture paper = _builder.Resources.Load<Texture>("Paper.dds");
+
+        papered.Dispose();
+        _builder.Files.Add("Paper.dds", MakeTexture(8, 4));
+        _builder.Resources.NotifyChanged("Paper.dds");
+        _builder.Resources.DeliverChanges();
+
+        paper.IsDisposed.Should().BeFalse("a texture is shared by every material that names it");
+        _builder.Resources.Load<Texture>("Paper.dds").Should().BeSameAs(paper);
+        graphics.Materials.Count.Should().Be(1, "the disposed material is not packed again for its texture");
+    }
+
+    [Fact]
     public void TellsThePassesWhenAMastersShaderChanges()
     {
         GraphicsManager graphics = _builder.Build();

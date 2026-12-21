@@ -9,7 +9,8 @@ namespace Straylight.Engine.Services.Logging;
 
 /// <summary>
 /// The lowest service: named categories, a verbosity for each, and the outputs written messages go to. It owns its outputs and
-/// disposes them with itself. Any thread may write; outputs are called one message at a time.
+/// disposes them with itself. Any thread may write; outputs are called one message at a time, by the thread that writes or,
+/// with <see cref="LogOptions.WriteBehind"/>, by the log's own thread for messages below a warning.
 /// </summary>
 public sealed class Log : IDisposable
 {
@@ -22,6 +23,9 @@ public sealed class Log : IDisposable
     private LogLevel _level;
     private LogFactory? _factory;
     private UnhandledExceptionEventHandler? _onUnhandled;
+    private readonly LogBehind? _behind;
+    private readonly Thread? _writer;
+    private volatile bool _closing;
 
     /// <summary>Whether a line was written that no flush followed; written under the lock, read at the end of a frame.</summary>
     private volatile bool _unflushed;
@@ -40,6 +44,15 @@ public sealed class Log : IDisposable
         {
             _onUnhandled = OnUnhandled;
             AppDomain.CurrentDomain.UnhandledException += _onUnhandled;
+        }
+
+        if (options.WriteBehind)
+        {
+            _behind = new LogBehind();
+            _writer = new Thread(WriteBehind);
+            _writer.Name = "Log";
+            _writer.IsBackground = true;
+            _writer.Start();
         }
     }
 
@@ -154,10 +167,16 @@ public sealed class Log : IDisposable
         }
     }
 
+    /// <summary>Writes what waits and flushes every output before it returns.</summary>
     public void Flush()
     {
         lock (_lock)
         {
+            if (_behind != null)
+            {
+                _behind.WriteOut(_outputs);
+            }
+
             foreach (ILogOutput output in _outputs)
             {
                 output.Flush();
@@ -202,12 +221,25 @@ public sealed class Log : IDisposable
             _onUnhandled = null;
         }
 
+        if (_writer != null)
+        {
+            _closing = true;
+            _behind!.Wake();
+            _writer.Join();
+        }
+
         lock (_lock)
         {
+            if (_behind != null)
+            {
+                _behind.WriteOut(_outputs);
+            }
+
             foreach (ILogOutput output in _outputs)
             {
                 output.Flush();
-                if (output is IDisposable disposable)
+                IDisposable? disposable = output as IDisposable;
+                if (disposable != null)
                 {
                     disposable.Dispose();
                 }
@@ -223,9 +255,20 @@ public sealed class Log : IDisposable
         long ticks = utc.Ticks + _utcOffset.Ticks;
         DateTime time = new DateTime(ticks, DateTimeKind.Local);
         LogEntry entry = new LogEntry(time, category.Name, level, message, exception);
+        LogBehind? behind = _behind;
+        if (behind != null && level < LogLevel.Warning && behind.TryAdd(in entry))
+        {
+            return;
+        }
+
         lock (_lock)
         {
             ILogOutput[] outputs = _outputs;
+            if (behind != null)
+            {
+                behind.WriteOut(outputs);
+            }
+
             for (int index = 0; index < outputs.Length; index++)
             {
                 outputs[index].Write(in entry);
@@ -245,6 +288,17 @@ public sealed class Log : IDisposable
             {
                 _unflushed = true;
             }
+        }
+    }
+
+    /// <summary>The log's own thread: hands the outputs what waits each time a line comes, and flushes them, so a file is whole soon after.</summary>
+    private void WriteBehind()
+    {
+        LogBehind behind = _behind!;
+        while (!_closing)
+        {
+            behind.Wait();
+            Flush();
         }
     }
 

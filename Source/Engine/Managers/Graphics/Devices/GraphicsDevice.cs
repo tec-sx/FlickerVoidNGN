@@ -150,110 +150,124 @@ public sealed unsafe class GraphicsDevice : IDisposable
         }
 
         Instance = CreateInstance(validation, dlssInstanceExtensions);
-        if (validation && Vk.TryGetInstanceExtension(Instance, out ExtDebugUtils debugUtils))
+        try
         {
-            _debugUtils = debugUtils;
-            _messenger = CreateMessenger(debugUtils);
-        }
-
-        PhysicalDevice = SelectPhysicalDevice(out QueueFamily);
-        Vk.GetPhysicalDeviceProperties(PhysicalDevice, out PhysicalDeviceProperties properties);
-        AdapterName = SilkMarshal.PtrToString((nint)properties.DeviceName) ?? "Vulkan device";
-        Vk.GetPhysicalDeviceMemoryProperties(PhysicalDevice, out _memoryProperties);
-        StencilFormat = ChooseStencilFormat(PhysicalDevice);
-        Vk.GetPhysicalDeviceFeatures(PhysicalDevice, out PhysicalDeviceFeatures has);
-        if (has.SamplerAnisotropy && !options.WithoutAnisotropy)
-        {
-            MaxAnisotropy = Math.Max(properties.Limits.MaxSamplerAnisotropy, 1);
-        }
-
-        uint timestampBits = GetTimestampBits(PhysicalDevice, QueueFamily);
-        if (timestampBits > 0 && properties.Limits.TimestampPeriod > 0)
-        {
-            Features |= GraphicsFeatures.Timestamps;
-            TimestampPeriod = properties.Limits.TimestampPeriod;
-            TimestampMask = ulong.MaxValue >> (64 - (int)Math.Min(timestampBits, 64));
-        }
-
-        if ((options.Features & GraphicsFeatures.RayQueries) != 0 && HasRayQueries(PhysicalDevice))
-        {
-            Features |= GraphicsFeatures.RayQueries;
-        }
-
-        bool rayQueries = (Features & GraphicsFeatures.RayQueries) != 0;
-        string[]? dlssDeviceExtensions = null;
-        if (dlss != null)
-        {
-            dlssDeviceExtensions = dlss.GetDeviceExtensions(Vk, Instance, PhysicalDevice);
-        }
-
-        string[] deviceExtensions = Array.Empty<string>();
-        if (dlssDeviceExtensions != null)
-        {
-            deviceExtensions = dlssDeviceExtensions;
-        }
-
-        Handle = CreateDevice(rayQueries, deviceExtensions);
-        if (dlss != null && dlssDeviceExtensions != null && dlss.Start(Vk, Instance, PhysicalDevice, Handle))
-        {
-            _dlss = dlss;
-            Features |= GraphicsFeatures.Dlss;
-            if (dlss.HasRayReconstruction)
+            if (validation && Vk.TryGetInstanceExtension(Instance, out ExtDebugUtils debugUtils))
             {
-                Features |= GraphicsFeatures.RayReconstruction;
+                _debugUtils = debugUtils;
+                _messenger = CreateMessenger(debugUtils);
+            }
+
+            PhysicalDevice = SelectPhysicalDevice(options.Adapter, out QueueFamily);
+            Vk.GetPhysicalDeviceProperties(PhysicalDevice, out PhysicalDeviceProperties properties);
+            AdapterName = SilkMarshal.PtrToString((nint)properties.DeviceName) ?? "Vulkan device";
+            Vk.GetPhysicalDeviceMemoryProperties(PhysicalDevice, out _memoryProperties);
+            StencilFormat = ChooseStencilFormat(PhysicalDevice);
+            Vk.GetPhysicalDeviceFeatures(PhysicalDevice, out PhysicalDeviceFeatures has);
+            if (has.SamplerAnisotropy && !options.WithoutAnisotropy)
+            {
+                MaxAnisotropy = Math.Max(properties.Limits.MaxSamplerAnisotropy, 1);
+            }
+
+            uint timestampBits = GetTimestampBits(PhysicalDevice, QueueFamily);
+            if (timestampBits > 0 && properties.Limits.TimestampPeriod > 0)
+            {
+                Features |= GraphicsFeatures.Timestamps;
+                TimestampPeriod = properties.Limits.TimestampPeriod;
+                TimestampMask = ulong.MaxValue >> (64 - (int)Math.Min(timestampBits, 64));
+            }
+
+            if ((options.Features & GraphicsFeatures.RayQueries) != 0 && HasRayQueries(PhysicalDevice))
+            {
+                Features |= GraphicsFeatures.RayQueries;
+            }
+
+            bool rayQueries = (Features & GraphicsFeatures.RayQueries) != 0;
+            string[]? dlssDeviceExtensions = null;
+            if (dlss != null)
+            {
+                dlssDeviceExtensions = dlss.GetDeviceExtensions(Vk, Instance, PhysicalDevice);
+            }
+
+            string[] deviceExtensions = Array.Empty<string>();
+            if (dlssDeviceExtensions != null)
+            {
+                deviceExtensions = dlssDeviceExtensions;
+            }
+
+            Handle = CreateDevice(rayQueries, deviceExtensions);
+            if (dlss != null && dlssDeviceExtensions != null && dlss.Start(Vk, Instance, PhysicalDevice, Handle))
+            {
+                _dlss = dlss;
+                Features |= GraphicsFeatures.Dlss;
+                if (dlss.HasRayReconstruction)
+                {
+                    Features |= GraphicsFeatures.RayReconstruction;
+                }
+            }
+            else if (dlss != null)
+            {
+                dlss.Dispose();
+            }
+
+            if (_dlss == null && options.StandInUpscaler)
+            {
+                _standInUpscaler = true;
+                Features |= GraphicsFeatures.Dlss;
+            }
+
+            Vk.GetDeviceQueue(Handle, QueueFamily, 0, out Queue);
+            _timeline = CreateTimeline();
+            Pipelines = new GpuPipelineCache(Vk, Handle, properties, options.PipelineCacheFolder, options.StandInPipelineCache, _log);
+            if (_reportsFaults)
+            {
+                Vk.TryGetDeviceExtension(Instance, Handle, out _faults);
+            }
+
+            PhysicalDeviceVulkan12Properties limits = GetVulkan12Properties(rayQueries, out PhysicalDeviceAccelerationStructurePropertiesKHR rayLimits);
+            uint accelerationStructureSlots = 0;
+            if (rayQueries)
+            {
+                Vk.TryGetDeviceExtension(Instance, Handle, out _accelerationStructures);
+                ScratchAlignment = Math.Max(rayLimits.MinAccelerationStructureScratchOffsetAlignment, 1);
+                accelerationStructureSlots = Math.Min(GraphicsLimits.BindlessAccelerationStructureCapacity, rayLimits.MaxDescriptorSetUpdateAfterBindAccelerationStructures);
+            }
+
+            Bindless = new VulkanBindlessTables(Vk, Handle, limits, accelerationStructureSlots);
+            _uploadCommands = new CommandList(this);
+
+            // Slot 0 of each bindless table, so shaders reading a missing resource get zeros.
+            TextureDescription textureDescription = new TextureDescription(1, 1, PixelFormat.Rgba8UNorm, TextureUsage.ShaderRead);
+            textureDescription.Name = "Bindless placeholder";
+            _placeholderTexture = CreateTexture(textureDescription, new byte[4]);
+            Bindless.WriteTexture(BindlessIndex.None, _placeholderTexture.View);
+            BufferDescription bufferDescription = new BufferDescription(16, BufferUsage.ShaderRead);
+            bufferDescription.Name = "Bindless placeholder";
+            _placeholderBuffer = CreateBuffer(bufferDescription, new byte[16]);
+            Bindless.WriteBuffer(BindlessIndex.None, _placeholderBuffer.Handle);
+            SamplerDescription samplerDescription = new SamplerDescription(SamplerFilter.Linear, SamplerAddressMode.Clamp);
+            _placeholderSampler = CreateSampler(samplerDescription);
+            Bindless.WriteSampler(BindlessIndex.None, _placeholderSampler.Handle);
+            if (rayQueries)
+            {
+                _placeholderScene = CreateEmptyScene();
+            }
+
+            if (options.StandInFailure)
+            {
+                throw new GraphicsUnavailableException("The stand-in for a driver that fails late.");
+            }
+
+            if (_log.IsOn(LogLevel.Information))
+            {
+                LogOpened();
             }
         }
-        else if (dlss != null)
+        catch
         {
-            dlss.Dispose();
-        }
-
-        if (_dlss == null && options.StandInUpscaler)
-        {
-            _standInUpscaler = true;
-            Features |= GraphicsFeatures.Dlss;
-        }
-
-        Vk.GetDeviceQueue(Handle, QueueFamily, 0, out Queue);
-        _timeline = CreateTimeline();
-        Pipelines = new GpuPipelineCache(Vk, Handle, properties, options.PipelineCacheFolder, options.StandInPipelineCache, _log);
-        if (_reportsFaults)
-        {
-            Vk.TryGetDeviceExtension(Instance, Handle, out _faults);
-        }
-
-        PhysicalDeviceVulkan12Properties limits = GetVulkan12Properties(rayQueries, out PhysicalDeviceAccelerationStructurePropertiesKHR rayLimits);
-        uint accelerationStructureSlots = 0;
-        if (rayQueries)
-        {
-            Vk.TryGetDeviceExtension(Instance, Handle, out _accelerationStructures);
-            ScratchAlignment = Math.Max(rayLimits.MinAccelerationStructureScratchOffsetAlignment, 1);
-            accelerationStructureSlots = Math.Min(GraphicsLimits.BindlessAccelerationStructureCapacity, rayLimits.MaxDescriptorSetUpdateAfterBindAccelerationStructures);
-        }
-
-        Bindless = new VulkanBindlessTables(Vk, Handle, limits, accelerationStructureSlots);
-        _uploadCommands = new CommandList(this);
-
-        // Slot 0 of each bindless table, so shaders reading a missing resource get zeros.
-        TextureDescription textureDescription = new TextureDescription(1, 1, PixelFormat.Rgba8UNorm, TextureUsage.ShaderRead);
-        textureDescription.Name = "Bindless placeholder";
-        _placeholderTexture = CreateTexture(textureDescription, new byte[4]);
-        Bindless.WriteTexture(BindlessIndex.None, _placeholderTexture.View);
-        BufferDescription bufferDescription = new BufferDescription(16, BufferUsage.ShaderRead);
-        bufferDescription.Name = "Bindless placeholder";
-        _placeholderBuffer = CreateBuffer(bufferDescription, new byte[16]);
-        Bindless.WriteBuffer(BindlessIndex.None, _placeholderBuffer.Handle);
-        SamplerDescription samplerDescription = new SamplerDescription(SamplerFilter.Linear, SamplerAddressMode.Clamp);
-        _placeholderSampler = CreateSampler(samplerDescription);
-        Bindless.WriteSampler(BindlessIndex.None, _placeholderSampler.Handle);
-        if (rayQueries)
-        {
-            _placeholderScene = CreateEmptyScene();
-        }
-
-        if (_log.IsOn(LogLevel.Information))
-        {
-            LogOpened();
+            // A step that fails gives back what the steps before it made: the instance, the device and all on it.
+            Dispose();
+            throw;
         }
     }
 
@@ -552,15 +566,50 @@ public sealed unsafe class GraphicsDevice : IDisposable
         }
 
         _disposed = true;
-        _placeholderTexture.Dispose();
-        _placeholderBuffer.Dispose();
-        _placeholderSampler.Dispose();
+        if (Handle.Handle != 0)
+        {
+            DisposeDevice();
+        }
+
+        if (_debugUtils != null)
+        {
+            _debugUtils.DestroyDebugUtilsMessenger(Instance, _messenger, null);
+            _debugUtils.Dispose();
+        }
+
+        Vk.DestroyInstance(Instance, null);
+        Vk.Dispose();
+        _self.Free();
+    }
+
+    /// <summary>Gives back the device and all made on it; each part only when it was made, as the constructor may have failed part way.</summary>
+    private void DisposeDevice()
+    {
+        if (_placeholderTexture != null)
+        {
+            _placeholderTexture.Dispose();
+        }
+
+        if (_placeholderBuffer != null)
+        {
+            _placeholderBuffer.Dispose();
+        }
+
+        if (_placeholderSampler != null)
+        {
+            _placeholderSampler.Dispose();
+        }
+
         if (_placeholderScene != null)
         {
             _placeholderScene.Dispose();
         }
 
-        _uploadCommands.Dispose();
+        if (_uploadCommands != null)
+        {
+            _uploadCommands.Dispose();
+        }
+
         Result idle = Vk.DeviceWaitIdle(Handle);
         if (!_lost)
         {
@@ -573,24 +622,27 @@ public sealed unsafe class GraphicsDevice : IDisposable
             _dlss.Dispose();
         }
 
-        Pipelines.Dispose();
-        Bindless.Dispose();
+        if (Pipelines != null)
+        {
+            Pipelines.Dispose();
+        }
+
+        if (Bindless != null)
+        {
+            Bindless.Dispose();
+        }
+
         if (_accelerationStructures != null)
         {
             _accelerationStructures.Dispose();
         }
 
-        Vk.DestroySemaphore(Handle, _timeline, null);
-        Vk.DestroyDevice(Handle, null);
-        if (_debugUtils != null)
+        if (_timeline.Handle != 0)
         {
-            _debugUtils.DestroyDebugUtilsMessenger(Instance, _messenger, null);
-            _debugUtils.Dispose();
+            Vk.DestroySemaphore(Handle, _timeline, null);
         }
 
-        Vk.DestroyInstance(Instance, null);
-        Vk.Dispose();
-        _self.Free();
+        Vk.DestroyDevice(Handle, null);
     }
 
     /// <summary>The acceleration structure commands; throws <see cref="NotSupportedException"/> on a device without ray queries.</summary>
@@ -848,7 +900,8 @@ public sealed unsafe class GraphicsDevice : IDisposable
     private static Bool32 OnDebugMessage(DebugUtilsMessageSeverityFlagsEXT severity, DebugUtilsMessageTypeFlagsEXT types, DebugUtilsMessengerCallbackDataEXT* data, void* userData)
     {
         GCHandle handle = GCHandle.FromIntPtr((nint)userData);
-        if (handle.Target is GraphicsDevice device)
+        GraphicsDevice? device = handle.Target as GraphicsDevice;
+        if (device != null)
         {
             device.LogDebugMessage(severity, data->PMessage);
         }
@@ -1033,7 +1086,8 @@ public sealed unsafe class GraphicsDevice : IDisposable
     }
 
     /// <summary>Picks a Vulkan 1.3 GPU with the features the engine needs and a graphics queue, preferring discrete, then integrated GPUs.</summary>
-    private PhysicalDevice SelectPhysicalDevice(out uint queueFamily)
+    /// <summary>The best GPU that can run the engine: a discrete one before an integrated one, and one whose name holds the name asked for before any other.</summary>
+    private PhysicalDevice SelectPhysicalDevice(string asked, out uint queueFamily)
     {
         uint count = 0;
         VulkanResult.Check(Vk.EnumeratePhysicalDevices(Instance, &count, null));
@@ -1046,6 +1100,7 @@ public sealed unsafe class GraphicsDevice : IDisposable
         PhysicalDevice best = default;
         queueFamily = 0;
         int bestScore = -1;
+        string found = "";
         for (int index = 0; index < devices.Length; index++)
         {
             PhysicalDevice device = devices[index];
@@ -1056,6 +1111,18 @@ public sealed unsafe class GraphicsDevice : IDisposable
 
             Vk.GetPhysicalDeviceProperties(device, out PhysicalDeviceProperties properties);
             int score = GetTypeScore(properties.DeviceType);
+            string name = SilkMarshal.PtrToString((nint)properties.DeviceName) ?? "";
+            if (found.Length > 0)
+            {
+                found += ", ";
+            }
+
+            found += name;
+            if (asked.Length > 0 && name.Contains(asked, StringComparison.OrdinalIgnoreCase))
+            {
+                score += AskedForScore;
+            }
+
             if (score > bestScore)
             {
                 best = device;
@@ -1069,8 +1136,15 @@ public sealed unsafe class GraphicsDevice : IDisposable
             throw new GraphicsUnavailableException("No GPU supports Vulkan 1.3 with dynamic rendering, synchronization2, timeline semaphores and bindless descriptor indexing.");
         }
 
+        if (asked.Length > 0 && bestScore < AskedForScore)
+        {
+            _log.Write(LogLevel.Warning, "No GPU that can run the engine is named like \"" + asked + "\", so the best of these is opened: " + found + ".");
+        }
+
         return best;
     }
+
+    private const int AskedForScore = 10;
 
     private static int GetTypeScore(PhysicalDeviceType type)
     {
@@ -1223,8 +1297,9 @@ public sealed unsafe class GraphicsDevice : IDisposable
         features.Features.ShaderStorageImageWriteWithoutFormat = true;
         features.Features.TextureCompressionBC = true;
 
-        // Lines as polygons, which UI libraries make wireframe pipelines with; desktop GPUs and lavapipe all have it.
-        features.Features.FillModeNonSolid = true;
+        // Lines as polygons, which UI libraries make wireframe pipelines with, where the GPU has them.
+        Vk.GetPhysicalDeviceFeatures(PhysicalDevice, out PhysicalDeviceFeatures has);
+        features.Features.FillModeNonSolid = has.FillModeNonSolid;
 
         // Found, not asked for: samplers filter along a slant only where the GPU can.
         features.Features.SamplerAnisotropy = MaxAnisotropy > 1;

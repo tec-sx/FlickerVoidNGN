@@ -1,16 +1,19 @@
 using System;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 using Microsoft.Extensions.Logging;
 
 using Straylight.Engine.Services.Logging;
+using Straylight.Engine.Services.Memory;
 
 namespace Straylight.Engine.Managers.Sound.Spatial;
 
 /// <summary>
 /// Gives 3D voices their direction: head-related through Valve's Steam Audio where its library is present (heard in front, behind,
 /// above), left and right by an equal-power pan where it is not. Which one is decided once, at the start. Every voice slot has its
-/// binaural effect from the start, so a 3D voice costs no creation when it plays. Used on the sound thread only, after the start.
+/// binaural effect from the start, so a 3D voice costs no creation when it plays. Steam Audio's memory is counted under the Sound
+/// tag. Used on the sound thread only, after the start.
 /// </summary>
 internal sealed unsafe class Spatializer : IDisposable
 {
@@ -21,6 +24,13 @@ internal sealed unsafe class Spatializer : IDisposable
     public const float PanWidth = 0.8f;
 
     public readonly bool HeadRelated;
+
+    /// <summary>The bytes before each block Steam Audio is given: the buffer it lies in and the Memory Manager that counts it.</summary>
+    private const int BlockHeader = 64;
+
+    /// <summary>The Memory Manager counting what Steam Audio allocates on this thread while the spatializer opens it; 0 counts nowhere.</summary>
+    [ThreadStatic]
+    private static nint t_counting;
 
     private readonly nint[] _effects = new nint[SoundManager.MaxVoices];
     private readonly float[] _x = new float[SoundManager.MaxVoices];
@@ -38,8 +48,9 @@ internal sealed unsafe class Spatializer : IDisposable
     private readonly float[] _right = new float[FrameSize];
     private nint _context;
     private nint _hrtf;
+    private GCHandle _memory;
 
-    public Spatializer(bool headRelated, LogCategory log)
+    public Spatializer(bool headRelated, MemoryManager memory, LogCategory log)
     {
         for (int slot = 0; slot < SoundManager.MaxVoices; slot++)
         {
@@ -52,6 +63,7 @@ internal sealed unsafe class Spatializer : IDisposable
             return;
         }
 
+        _memory = GCHandle.Alloc(memory);
         string? problem = TryOpenSteamAudio();
         if (problem != null)
         {
@@ -169,6 +181,10 @@ internal sealed unsafe class Spatializer : IDisposable
     public void Dispose()
     {
         ReleaseSteamAudio();
+        if (_memory.IsAllocated)
+        {
+            _memory.Free();
+        }
     }
 
     /// <summary>Runs Steam Audio's binaural effect for the slot's direction over the block into the left and right scratch rows.</summary>
@@ -205,11 +221,14 @@ internal sealed unsafe class Spatializer : IDisposable
     private string? TryOpenSteamAudio()
     {
         SteamAudioNative.Register();
+        t_counting = GCHandle.ToIntPtr(_memory);
         try
         {
             SteamAudioNative.ContextSettings settings = new SteamAudioNative.ContextSettings();
             settings.Version = SteamAudioNative.Version;
             settings.SimdLevel = SteamAudioNative.SimdAvx2;
+            settings.AllocateCallback = (nint)(delegate* unmanaged[Cdecl]<nuint, nuint, void*>)&Allocate;
+            settings.FreeCallback = (nint)(delegate* unmanaged[Cdecl]<void*, void>)&Free;
             nint context = 0;
             if (SteamAudioNative.iplContextCreate(&settings, &context) != 0)
             {
@@ -256,6 +275,60 @@ internal sealed unsafe class Spatializer : IDisposable
         {
             return "Steam Audio's library is not for this machine, so 3D sound is panned left and right.";
         }
+        finally
+        {
+            t_counting = 0;
+        }
+    }
+
+    /// <summary>Steam Audio's allocation: from the Memory Manager opening it on this thread, else uncounted; null for an alignment past 64.</summary>
+    [UnmanagedCallersOnly(CallConvs = new Type[] { typeof(CallConvCdecl) })]
+    private static void* Allocate(nuint size, nuint alignment)
+    {
+        if (alignment > BlockHeader || size > int.MaxValue - BlockHeader)
+        {
+            return null;
+        }
+
+        nint counting = t_counting;
+        byte* block;
+        if (counting != 0)
+        {
+            GCHandle handle = GCHandle.FromIntPtr(counting);
+            MemoryManager memory = (MemoryManager)handle.Target!;
+            NativeBuffer<byte> buffer = memory.AllocateUncleared<byte>((int)size + BlockHeader, MemoryTagType.Sound);
+            block = buffer.Pointer;
+            *(NativeBuffer<byte>*)block = buffer;
+        }
+        else
+        {
+            block = (byte*)NativeMemory.AlignedAlloc(size + BlockHeader, BlockHeader);
+        }
+
+        *(nint*)(block + sizeof(NativeBuffer<byte>)) = counting;
+        return block + BlockHeader;
+    }
+
+    [UnmanagedCallersOnly(CallConvs = new Type[] { typeof(CallConvCdecl) })]
+    private static void Free(void* pointer)
+    {
+        if (pointer == null)
+        {
+            return;
+        }
+
+        byte* block = (byte*)pointer - BlockHeader;
+        nint counting = *(nint*)(block + sizeof(NativeBuffer<byte>));
+        if (counting == 0)
+        {
+            NativeMemory.AlignedFree(block);
+            return;
+        }
+
+        NativeBuffer<byte> buffer = *(NativeBuffer<byte>*)block;
+        GCHandle owner = GCHandle.FromIntPtr(counting);
+        MemoryManager memory = (MemoryManager)owner.Target!;
+        memory.Free(ref buffer);
     }
 
     private void ReleaseSteamAudio()

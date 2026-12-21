@@ -149,4 +149,14 @@ public sealed class GraphicsSettingsTests : IDisposable
 
         renderer.Upscaling.Should().Be(UpscaleMode.Dlaa);
     }
+
+    [Fact]
+    public void DeclaresTheAdapterToOpenAtTheNextStart()
+    {
+        GraphicsSettings settings = new GraphicsSettings(false);
+
+        settings.Adapter.Name.Should().Be("r.Adapter");
+        settings.Adapter.Text.Should().BeEmpty("the best GPU is opened unless one is named");
+        settings.Adapter.Saved.Should().BeTrue();
+    }
 }

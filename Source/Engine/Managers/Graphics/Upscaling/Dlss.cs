@@ -437,7 +437,13 @@ internal sealed unsafe class Dlss : IDisposable
 
         public override bool Equals(object? obj)
         {
-            return obj is GpuKey other && Equals(other);
+            if (obj is GpuKey)
+            {
+                GpuKey other = (GpuKey)obj;
+                return Equals(other);
+            }
+
+            return false;
         }
 
         public override int GetHashCode()

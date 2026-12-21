@@ -41,7 +41,13 @@ public readonly struct TextureHandle : IEquatable<TextureHandle>
 
     public override bool Equals(object? obj)
     {
-        return obj is TextureHandle other && Equals(other);
+        if (obj is TextureHandle)
+        {
+            TextureHandle other = (TextureHandle)obj;
+            return Equals(other);
+        }
+
+        return false;
     }
 
     public override int GetHashCode()

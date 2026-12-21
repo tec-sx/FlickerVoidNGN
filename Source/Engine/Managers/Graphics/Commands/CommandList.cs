@@ -422,7 +422,7 @@ public sealed unsafe class CommandList : IDisposable
         int size = Unsafe.SizeOf<T>();
         if (size > GraphicsLimits.PushConstantSize || size % sizeof(uint) != 0)
         {
-            throw new ArgumentException($"Push constants are a multiple of 4 bytes, at most {GraphicsLimits.PushConstantSize}; {typeof(T).Name} has {size}.", nameof(data));
+            throw new ArgumentException("Push constants are a multiple of 4 bytes, at most " + GraphicsLimits.PushConstantSize + "; " + typeof(T).Name + " has " + size + ".", nameof(data));
         }
 
         fixed (T* pointer = &data)
@@ -535,7 +535,7 @@ public sealed unsafe class CommandList : IDisposable
         ArgumentOutOfRangeException.ThrowIfGreaterThan(instanceCount, structure.InstanceCapacity);
         if (instances.DeviceAddress == 0)
         {
-            throw new ArgumentException($"The instances' buffer needs {nameof(BufferUsage.AccelerationStructureInput)}.", nameof(instances));
+            throw new ArgumentException("The instances' buffer needs " + nameof(BufferUsage.AccelerationStructureInput) + ".", nameof(instances));
         }
 
         ulong scratch = EnsureScratch(structure.BuildScratchSize);
@@ -683,18 +683,18 @@ public sealed unsafe class CommandList : IDisposable
 
         if (geometry.VertexCount > build.Structure.VertexCount || geometry.IndexCount > build.Structure.IndexCount || geometry.IndexCount % 3 != 0)
         {
-            throw new ArgumentException($"The structure holds up to {build.Structure.VertexCount} vertices and {build.Structure.IndexCount} indices of whole triangles; got {geometry.VertexCount} and {geometry.IndexCount}.", nameof(build));
+            throw new ArgumentException("The structure holds up to " + build.Structure.VertexCount + " vertices and " + build.Structure.IndexCount + " indices of whole triangles; got " + geometry.VertexCount + " and " + geometry.IndexCount + ".", nameof(build));
         }
 
         long lastIndex = ((long)geometry.FirstIndex + geometry.IndexCount) * sizeof(uint);
         if (geometry.FirstIndex < 0 || lastIndex > geometry.Indices.Description.Size)
         {
-            throw new ArgumentException($"The indices from {geometry.FirstIndex} on run past the end of their buffer.", nameof(build));
+            throw new ArgumentException("The indices from " + geometry.FirstIndex + " on run past the end of their buffer.", nameof(build));
         }
 
         if (geometry.Vertices.DeviceAddress == 0 || geometry.Indices.DeviceAddress == 0)
         {
-            throw new ArgumentException($"The vertices' and indices' buffers need {nameof(BufferUsage.AccelerationStructureInput)}.", nameof(build));
+            throw new ArgumentException("The vertices' and indices' buffers need " + nameof(BufferUsage.AccelerationStructureInput) + ".", nameof(build));
         }
 
         if (build.Refit && (!build.Structure.Refittable || !build.Structure.Built))

@@ -45,8 +45,9 @@ public readonly struct WindowSize : IEquatable<WindowSize>
 
     public override bool Equals(object? obj)
     {
-        if (obj is WindowSize other)
+        if (obj is WindowSize)
         {
+            WindowSize other = (WindowSize)obj;
             return Equals(other);
         }
 

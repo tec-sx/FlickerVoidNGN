@@ -196,7 +196,7 @@ public sealed unsafe class GpuBuffer : IDisposable
 
         if (offset < 0 || offset + length > Description.Size)
         {
-            throw new ArgumentOutOfRangeException(nameof(offset), $"{length} bytes at {offset} don't fit in {Description.Size}.");
+            throw new ArgumentOutOfRangeException(nameof(offset), length + " bytes at " + offset + " don't fit in " + Description.Size + ".");
         }
     }
 }

@@ -292,6 +292,19 @@ internal sealed class RendererTestsBuilder : IDisposable
         return GraphicsDeviceTestsBuilder.ReadPixels(Graphics.Device, _target!);
     }
 
+    /// <summary>Draws the scene twice into one frame's command list, as two views of one renderer would, and gives what the second threw.</summary>
+    public Exception? RenderTwiceInAFrame()
+    {
+        CommandList commands = _commands!;
+        commands.Begin();
+        _renderer!.Render(commands, Scene, _target!);
+        Exception? thrown = Record.Exception(() => _renderer!.Render(commands, Scene, _target!));
+        commands.End();
+        Graphics.Device.Submit(commands);
+        Graphics.Device.WaitIdle();
+        return thrown;
+    }
+
     /// <summary>Draws the scene and returns the bytes the renderer allocated while recording it.</summary>
     public long MeasureRender()
     {

@@ -30,7 +30,13 @@ public struct UpscalerDescription : IEquatable<UpscalerDescription>
 
     public override readonly bool Equals(object? obj)
     {
-        return obj is UpscalerDescription other && Equals(other);
+        if (obj is UpscalerDescription)
+        {
+            UpscalerDescription other = (UpscalerDescription)obj;
+            return Equals(other);
+        }
+
+        return false;
     }
 
     public override readonly int GetHashCode()

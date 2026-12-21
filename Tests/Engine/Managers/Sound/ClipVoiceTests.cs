@@ -170,6 +170,9 @@ public sealed class ClipVoiceTests : IDisposable
     [Fact]
     public void KeepsADisposedClipUntilItsLastVoiceEnds()
     {
+        MemoryStatistics statistics = new MemoryStatistics();
+        _builder.Memory.GetStatistics(ref statistics);
+        int before = statistics.GetNativeCount(MemoryTagType.Sound);
         SoundClip clip = _builder.Constant(1000, 0.5f);
         _builder.Play(clip);
         _builder.Render(256);
@@ -183,9 +186,8 @@ public sealed class ClipVoiceTests : IDisposable
         keptWhilePlaying.Should().BeTrue();
         heard[0].Should().Be(0.5f);
         clip.Samples.IsEmpty.Should().BeTrue("the clip was freed at the Update that told of its last voice's end");
-        MemoryStatistics statistics = new MemoryStatistics();
         _builder.Memory.GetStatistics(ref statistics);
-        statistics.GetNativeCount(MemoryTagType.Sound).Should().Be(0);
+        statistics.GetNativeCount(MemoryTagType.Sound).Should().Be(before, "Steam Audio's own blocks are counted under Sound too");
     }
 
     /// <summary>Gives its frame numbers in thousandths to both ears until it has given its length, counting the calls.</summary>

@@ -713,4 +713,40 @@ public sealed class GraphicsDeviceTests : IDisposable
         _builder = new GraphicsDeviceTestsBuilder();
         return _builder.Build();
     }
+
+    [Fact]
+    public void OpensTheGpuNamedLikeTheAdapterAskedFor()
+    {
+        using GraphicsDevice any = CreateDevice();
+        string part = any.AdapterName.Substring(0, 4).ToUpperInvariant();
+        using GraphicsDeviceTestsBuilder asking = new GraphicsDeviceTestsBuilder();
+
+        using GraphicsDevice device = asking.WithAdapter(part).Build();
+
+        device.AdapterName.Should().Be(any.AdapterName);
+        asking.CountLogged(Microsoft.Extensions.Logging.LogLevel.Warning, "No GPU").Should().Be(0);
+    }
+
+    [Fact]
+    public void OpensTheBestGpuAndSaysSoWhenNoneIsNamedLikeTheOneAskedFor()
+    {
+        using GraphicsDeviceTestsBuilder asking = new GraphicsDeviceTestsBuilder();
+
+        using GraphicsDevice device = asking.WithAdapter("A card left in another machine").Build();
+
+        asking.CountLogged(Microsoft.Extensions.Logging.LogLevel.Warning, "No GPU that can run the engine is named like \"A card left in another machine\", so the best of these is opened: ").Should().Be(1);
+        asking.CountLogged(Microsoft.Extensions.Logging.LogLevel.Warning, device.AdapterName).Should().Be(1, "the warning lists what there is");
+    }
+
+    [Fact]
+    public void GivesBackWhatItMadeWhenItsConstructorFailsLate()
+    {
+        using GraphicsDevice first = CreateDevice();
+        using GraphicsDeviceTestsBuilder failing = new GraphicsDeviceTestsBuilder();
+
+        Action open = () => failing.FailingLate().BuildOrThrow();
+
+        open.Should().Throw<GraphicsUnavailableException>().WithMessage("The stand-in for a driver that fails late.");
+        failing.CountLogged(Microsoft.Extensions.Logging.LogLevel.Error, "").Should().Be(0, "the validation layer saw everything destroyed in order");
+    }
 }

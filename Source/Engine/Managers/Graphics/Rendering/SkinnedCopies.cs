@@ -240,7 +240,13 @@ internal sealed class SkinnedCopies : IDisposable
 
         public override bool Equals(object? obj)
         {
-            return obj is GatheringKey other && Equals(other);
+            if (obj is GatheringKey)
+            {
+                GatheringKey other = (GatheringKey)obj;
+                return Equals(other);
+            }
+
+            return false;
         }
 
         public override int GetHashCode()

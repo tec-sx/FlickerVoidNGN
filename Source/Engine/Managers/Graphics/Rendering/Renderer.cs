@@ -117,6 +117,10 @@ public sealed class Renderer : IDisposable
     private readonly LightingMood _wholeMood = new LightingMood();
     private CameraSetup _wholeCamera;
     private bool _hasWholeCamera;
+#if DEBUG
+    private bool _drew;
+    private ulong _drewAfter;
+#endif
     private bool _oddTold;
 
     internal Renderer(GraphicsDevice device, ResourceManager resources, ShaderLibrary shaders, MeshTable meshes, MaterialTable materials, TextureTable textures, PixelFormat colorFormat, int framesInFlight, LogCategory log)
@@ -584,6 +588,18 @@ public sealed class Renderer : IDisposable
             odd.Settings++;
         }
 
+#if DEBUG
+        // Each draw moves the frame's buffers on to the next of the frames in flight, so a second draw before the frame is sent
+        // would write what the GPU may still read from the frame before.
+        ulong sent = Device.SubmittedValue;
+        if (_drew && sent == _drewAfter)
+        {
+            throw new InvalidOperationException("A renderer draws once in a frame; a second view in the same frame needs a renderer of its own.");
+        }
+
+        _drew = true;
+        _drewAfter = sent;
+#endif
         context.Time = Advance();
         context.FrameSlot = _frameData.Advance();
         Lap(RenderSteps.Setup);

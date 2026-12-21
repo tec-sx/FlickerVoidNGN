@@ -365,4 +365,19 @@ public class InputManagerTests
         thrown.Should().BeOfType<InvalidOperationException>().Which.Message.Should().Be("This is called on the main thread only.");
     }
 #endif
+
+    [Fact]
+    public void KeepsAllOfALongTextTypedInOneFrame()
+    {
+        InputManager input = _builder.Build();
+        for (int index = 0; index < 100; index++)
+        {
+            input.Events.Add(InputEvent.TextTyped((char)('a' + (index % 26))));
+        }
+
+        input.BeginFrame();
+
+        input.TypedText.Length.Should().Be(100, "an input method may commit a long line at once");
+        input.TypedText[99].Should().Be('v');
+    }
 }

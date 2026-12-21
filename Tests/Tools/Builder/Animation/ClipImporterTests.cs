@@ -46,6 +46,18 @@ public sealed class ClipImporterTests : IDisposable
     }
 
     [Fact]
+    public void FailsWhenItNamesItsModelInAnotherCase()
+    {
+        _builder.WithModel("Walker.glb", static model => model.WithTriangle().WithMovingJoint(1 / 24f, Slide));
+        _builder.WithClip("Slide.slclip", """{ "source": "walker.GLB#Move" }""");
+        AssetBuilder builder = _builder.Build();
+
+        BuildReport report = _builder.BuildAll(builder);
+
+        report.Failed.Should().ContainSingle().Which.Message.Should().Contain("walker.GLB").And.Contain("Walker.glb");
+    }
+
+    [Fact]
     public void LeavesTheClipFileBesideTheBakedClipForTheEditorToRead()
     {
         const string json = """{ "source": "Walker.glb#Move", "loop": true }""";

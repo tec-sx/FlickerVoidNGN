@@ -61,8 +61,9 @@ public readonly struct VoiceHandle : IEquatable<VoiceHandle>
 
     public override bool Equals(object? obj)
     {
-        if (obj is VoiceHandle other)
+        if (obj is VoiceHandle)
         {
+            VoiceHandle other = (VoiceHandle)obj;
             return Id == other.Id;
         }
 

@@ -80,7 +80,13 @@ public readonly struct Handle : IEquatable<Handle>
 
     public override bool Equals(object? obj)
     {
-        return obj is Handle other && Value == other.Value;
+        if (obj is Handle)
+        {
+            Handle other = (Handle)obj;
+            return Value == other.Value;
+        }
+
+        return false;
     }
 
     public override int GetHashCode()

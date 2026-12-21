@@ -24,7 +24,8 @@ internal static class NativeLibraryPaths
             return;
         }
 
-        if (PathResolver.Default is DefaultPathResolver resolver)
+        DefaultPathResolver? resolver = PathResolver.Default as DefaultPathResolver;
+        if (resolver != null)
         {
             resolver.Resolvers.Add(FindInRuntimesFolder);
         }

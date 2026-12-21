@@ -24,6 +24,8 @@ internal sealed class GraphicsDeviceTestsBuilder : IDisposable
     private readonly DxcShaderCompiler _compiler = new DxcShaderCompiler();
     private GraphicsFeatures _features = GraphicsFeatures.RayQueries;
     private bool _withoutAnisotropy;
+    private bool _failsLate;
+    private string _adapter = "";
     private string? _pipelineCacheFolder;
 
     public GraphicsDeviceTestsBuilder()
@@ -42,6 +44,19 @@ internal sealed class GraphicsDeviceTestsBuilder : IDisposable
     }
 
     /// <summary>Makes the device as on a GPU that cannot filter along a slant.</summary>
+    public GraphicsDeviceTestsBuilder WithAdapter(string name)
+    {
+        _adapter = name;
+        return this;
+    }
+
+    /// <summary>A device whose constructor fails once all is made, as a driver that fails late does.</summary>
+    public GraphicsDeviceTestsBuilder FailingLate()
+    {
+        _failsLate = true;
+        return this;
+    }
+
     public GraphicsDeviceTestsBuilder WithoutAnisotropy()
     {
         _withoutAnisotropy = true;
@@ -77,21 +92,29 @@ internal sealed class GraphicsDeviceTestsBuilder : IDisposable
 
     public GraphicsDevice Build()
     {
-        GraphicsDeviceOptions options = new GraphicsDeviceOptions();
-        options.Validation = true;
-        options.Features = _features;
-        options.WithoutAnisotropy = _withoutAnisotropy;
-        options.PipelineCacheFolder = _pipelineCacheFolder;
-        options.StandInPipelineCache = true;
         try
         {
-            return new GraphicsDevice(options, Log);
+            return BuildOrThrow();
         }
         catch (GraphicsUnavailableException exception)
         {
             Assert.Skip(exception.Message);
             throw;
         }
+    }
+
+    /// <summary>As <see cref="Build"/>, but a device that can't be made throws instead of skipping the test.</summary>
+    public GraphicsDevice BuildOrThrow()
+    {
+        GraphicsDeviceOptions options = new GraphicsDeviceOptions();
+        options.Validation = true;
+        options.Features = _features;
+        options.WithoutAnisotropy = _withoutAnisotropy;
+        options.StandInFailure = _failsLate;
+        options.Adapter = _adapter;
+        options.PipelineCacheFolder = _pipelineCacheFolder;
+        options.StandInPipelineCache = true;
+        return new GraphicsDevice(options, Log);
     }
 
     public ShaderBytecode Compile(string source, ShaderStage stage)
