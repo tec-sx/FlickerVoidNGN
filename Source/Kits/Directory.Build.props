@@ -1,18 +1,8 @@
 <Project>
   <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
-  <!-- The kits (Docs/Kits.md) keep the Engine's rules: the compiler refuses what the Engine refuses. -->
+  <!-- The kits (Docs/Kits.md), with their own banned list. -->
   <PropertyGroup>
-    <ImplicitUsings>disable</ImplicitUsings>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <IsAotCompatible>true</IsAotCompatible>
-    <AnalysisLevel>latest</AnalysisLevel>
+    <LevelBannedSymbols>$(MSBuildThisFileDirectory)BannedSymbols.txt</LevelBannedSymbols>
   </PropertyGroup>
-  <ItemGroup>
-    <Compile Include="$(MSBuildThisFileDirectory)KitsModule.cs" Link="KitsModule.cs" />
-    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="all" />
-    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" />
-  </ItemGroup>
-  <ItemGroup>
-    <InternalsVisibleTo Include="$(MSBuildProjectName).Tests" />
-  </ItemGroup>
+  <Import Project="$(MSBuildThisFileDirectory)../Levels.props" />
 </Project>

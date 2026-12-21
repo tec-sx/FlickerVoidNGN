@@ -1,6 +1,6 @@
-# The Engine layer (Docs/Engine.md): what the compiler refuses here on top of the repository's rules.
+# The four levels (Docs/Engine.md, Framework.md, Extensions.md, Kits.md): what the compiler refuses there on top of the repository's rules.
 
-[*.cs]
+[{Engine,Framework,Extensions,Kits}/**.cs]
 
 # Methods, constructors, operators and local functions are written with full bodies.
 csharp_style_expression_bodied_methods = false:error

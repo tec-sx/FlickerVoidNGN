@@ -58,7 +58,7 @@ Every part of the plan is built.
 
 ## Build settings
 
-`Source/Framework/Directory.Build.props` and `Source/Framework/.editorconfig` give every Framework project the Engine's settings: no implicit usings, unsafe code allowed, AOT compatible, locals not cleared (`SkipLocalsInit`, through the linked `FrameworkModule.cs`), the same analyzers as errors, and the Engine's `BannedSymbols.txt`.
+Every Framework project has the Engine's settings, from the same `Source/Levels.props` and `Source/.editorconfig` (Docs/Engine.md), with the Engine's `BannedSymbols.txt`.
 
 ## Entities
 

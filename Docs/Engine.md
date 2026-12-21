@@ -45,7 +45,7 @@ The namespace of the math library is `SLMath` because a namespace named `Math` h
 
 ## Build settings
 
-`Source/Engine/Directory.Build.props` and `Source/Engine/.editorconfig` apply to every Engine project on top of the repository's own: no implicit usings (every namespace a file uses is at its top, `System.Linq` never by default), unsafe code allowed, AOT compatible, locals not cleared (`SkipLocalsInit`, through the linked `EngineModule.cs`), and the speed analyzers (static members, sealed classes, concrete local types, span-based string calls) as errors. `BannedSymbols.txt` bans `System.Linq`, `ConcurrentBag`, `GC.Collect`, holding the collector outside the Memory Manager, `Enum.ToString` and `GetType`.
+`Source/Levels.props` (imported by each level's `Directory.Build.props`) and `Source/.editorconfig` (a section for the four levels' folders) apply to every Engine, Framework, extension and kit project on top of the repository's own: no implicit usings (every namespace a file uses is at its top, `System.Linq` never by default), unsafe code allowed, AOT compatible, locals not cleared (`SkipLocalsInit`, through the linked `Source/LevelModule.cs`), and the speed analyzers (static members, sealed classes, concrete local types, span-based string calls) as errors. `BannedSymbols.txt` bans `System.Linq`, `ConcurrentBag`, `GC.Collect`, holding the collector outside the Memory Manager, `Enum.ToString` and `GetType`.
 
 ## EngineCore
 

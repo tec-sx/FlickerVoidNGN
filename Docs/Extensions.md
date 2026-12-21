@@ -40,7 +40,7 @@ Every extension of the first list is built.
 
 ## Build settings
 
-`Source/Extensions/Directory.Build.props` and `Source/Extensions/.editorconfig` give every extension the Framework's settings: no implicit usings, unsafe code allowed, AOT compatible, locals not cleared (`SkipLocalsInit`, through the linked `ExtensionsModule.cs`), the same analyzers as errors, and the Engine's `BannedSymbols.txt`.
+Every extension has the Engine's settings, from the same `Source/Levels.props` and `Source/.editorconfig` (Docs/Engine.md), with the Engine's `BannedSymbols.txt`.
 
 ## Debug
 

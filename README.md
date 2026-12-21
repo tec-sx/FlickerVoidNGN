@@ -2,7 +2,7 @@
 
 FlickerVoid Engine: a C# game engine for narrative games with an orthographic 2.5D look, built on .NET 10 and Vulkan, with an Avalonia editor for Windows and Linux.
 
-It grows alongside the Unreal project [FlickerVoid](https://github.com/tec-sx/FlickerVoid), whose gameplay it ports. See [Docs/Plan.md](Docs/Plan.md) for the decisions and the roadmap.
+It grows alongside the Unreal project [FlickerVoid](https://github.com/tec-sx/FlickerVoid), whose gameplay it ports. The engine is built in four levels, each with its document: [Engine](Docs/Engine.md), [Framework](Docs/Framework.md), [Extensions](Docs/Extensions.md) and [Kits](Docs/Kits.md); the editor's is [Editor](Docs/Editor.md).
 
 ## Build
 
