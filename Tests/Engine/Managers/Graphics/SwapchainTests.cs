@@ -1,5 +1,7 @@
 using System.Numerics;
 
+using Silk.NET.Vulkan;
+
 using Straylight.Engine.Managers.Graphics.Commands;
 using Straylight.Engine.Managers.Graphics.Devices;
 using Straylight.Engine.Managers.Graphics.Presentation;
@@ -41,7 +43,7 @@ public sealed class SwapchainTests : IDisposable
         using GraphicsDevice device = CreateDevice();
         using Swapchain swapchain = _builder!.CreateSwapchain(device);
 
-        GpuTexture backBuffer = swapchain.AcquireNextTexture();
+        GpuTexture backBuffer = swapchain.AcquireNextTexture()!;
 
         swapchain.Width.Should().Be(SwapchainTestsBuilder.WindowWidth);
         swapchain.Height.Should().Be(SwapchainTestsBuilder.WindowHeight);
@@ -89,12 +91,87 @@ public sealed class SwapchainTests : IDisposable
     }
 
     [Fact]
+    public void GivesNoBackBufferWhileItStaysOutOfDateAndOneOnceItIsNot()
+    {
+        using GraphicsDevice device = CreateDevice();
+        using Swapchain swapchain = _builder!.CreateSwapchain(device);
+        _builder.RenderFrame(device, swapchain, Vector4.One);
+
+        swapchain.AnswerAcquire(Result.ErrorOutOfDateKhr, 2);
+        GpuTexture? dragged = swapchain.AcquireNextTexture();
+        swapchain.AnswerAcquire(Result.ErrorOutOfDateKhr, 3);
+        GpuTexture? stillDragged = swapchain.AcquireNextTexture();
+        uint[] pixels = _builder.RenderFrame(device, swapchain, Vector4.UnitX);
+
+        dragged.Should().BeNull("out of date again right after it was made anew: the window is still changing");
+        stillDragged.Should().BeNull();
+        swapchain.IsSurfaceLost.Should().BeFalse();
+        swapchain.SurfacesMade.Should().Be(1);
+        pixels.Should().AllBeEquivalentTo(SwapchainTestsBuilder.Bgra(Vector4.UnitX), "the frame after has a back buffer and is shown");
+    }
+
+    [Fact]
+    public void MakesItsSurfaceAnewWhenTakingABackBufferFindsItLost()
+    {
+        using GraphicsDevice device = CreateDevice();
+        using Swapchain swapchain = _builder!.CreateSwapchain(device);
+        _builder.RenderFrame(device, swapchain, Vector4.One);
+
+        swapchain.AnswerAcquire(Result.ErrorSurfaceLostKhr, 1);
+        GpuTexture? lost = swapchain.AcquireNextTexture();
+        bool wasLost = swapchain.IsSurfaceLost;
+        uint[] pixels = _builder.RenderFrame(device, swapchain, Vector4.UnitX);
+
+        lost.Should().BeNull("the frame that finds the surface lost has no back buffer");
+        wasLost.Should().BeTrue();
+        swapchain.IsSurfaceLost.Should().BeFalse();
+        swapchain.SurfacesMade.Should().Be(2);
+        swapchain.Width.Should().Be(SwapchainTestsBuilder.WindowWidth);
+        pixels.Should().AllBeEquivalentTo(SwapchainTestsBuilder.Bgra(Vector4.UnitX));
+    }
+
+    [Fact]
+    public void MakesItsSurfaceAnewWhenShowingAFrameFindsItLost()
+    {
+        using GraphicsDevice device = CreateDevice();
+        using Swapchain swapchain = _builder!.CreateSwapchain(device);
+
+        swapchain.AnswerPresent(Result.ErrorSurfaceLostKhr);
+        _builder.RenderFrame(device, swapchain, Vector4.One);
+        bool wasLost = swapchain.IsSurfaceLost;
+        uint[] pixels = _builder.RenderFrame(device, swapchain, Vector4.UnitX);
+        uint[] after = _builder.RenderFrame(device, swapchain, Vector4.One);
+
+        wasLost.Should().BeTrue();
+        swapchain.SurfacesMade.Should().Be(2);
+        pixels.Should().AllBeEquivalentTo(SwapchainTestsBuilder.Bgra(Vector4.UnitX));
+        after.Should().AllBeEquivalentTo(SwapchainTestsBuilder.Bgra(Vector4.One));
+    }
+
+    [Fact]
+    public void KeepsTheSizeAskedForWhileItsSurfaceIsLost()
+    {
+        using GraphicsDevice device = CreateDevice();
+        using Swapchain swapchain = _builder!.CreateSwapchain(device);
+        swapchain.AnswerAcquire(Result.ErrorSurfaceLostKhr, 1);
+        swapchain.AcquireNextTexture();
+
+        _builder.ResizeWindow(48, 16);
+        swapchain.Resize(48, 16);
+        uint[] pixels = _builder.RenderFrame(device, swapchain, Vector4.One);
+
+        swapchain.Width.Should().Be(48);
+        swapchain.Height.Should().Be(16);
+        pixels.Should().HaveCount(48 * 16);
+    }
+
+    [Fact]
     public void RefusesToPresentABackBufferThatIsNotInThePresentState()
     {
         using GraphicsDevice device = CreateDevice();
         using Swapchain swapchain = _builder!.CreateSwapchain(device);
         using CommandList commands = device.CreateCommandList();
-        GpuTexture backBuffer = swapchain.AcquireNextTexture();
+        GpuTexture backBuffer = swapchain.AcquireNextTexture()!;
         commands.Begin();
         commands.Barrier(backBuffer, ResourceState.RenderTarget);
         commands.End();

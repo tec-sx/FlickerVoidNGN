@@ -3,6 +3,8 @@ using System.Numerics;
 
 using AwesomeAssertions;
 
+using Microsoft.Extensions.Logging;
+
 using Straylight.Engine.Managers.Graphics.Devices;
 using Straylight.Engine.Managers.Graphics.Meshes;
 using Straylight.Engine.Managers.Graphics.Rendering;
@@ -19,6 +21,9 @@ public sealed class RendererUpscalingTests : IDisposable
 
     /// <summary>Two thirds of the output, which the stand-in draws Quality frames at.</summary>
     private const int RenderSize = 43;
+
+    /// <summary>An NGX result that says a call failed.</summary>
+    private const uint Refused = 0xBAD00001;
 
     private readonly RendererTestsBuilder _builder = new RendererTestsBuilder();
 
@@ -176,6 +181,143 @@ public sealed class RendererUpscalingTests : IDisposable
         MeshHandle floor = _builder.AddFloorMesh("Floor", false);
         _builder.Place(floor, 1, Vector3.Zero);
         _builder.RenderFrames(3);
+
+        long allocated = _builder.MeasureRender();
+
+        allocated.Should().Be(0);
+    }
+
+    [Fact]
+    public void DrawsAtTheOutputsSizeAndSaysSoOnceWhenDlssFindsNoSizeToDrawAt()
+    {
+        using RendererTestsBuilder plain = new RendererTestsBuilder();
+        plain.Build();
+        MeshHandle plainFloor = plain.AddFloorMesh("Floor", false);
+        plain.Place(plainFloor, 1, Vector3.Zero);
+        Renderer renderer = _builder.WithStandInUpscaler().Build();
+        _builder.ExpectError("DLSS could not");
+        _builder.Graphics.Device.StandInAnswers.RenderSize = Refused;
+        renderer.Upscaling = UpscaleMode.Quality;
+        MeshHandle floor = _builder.AddFloorMesh("Floor", false);
+        _builder.Place(floor, 1, Vector3.Zero);
+
+        uint[] expected = plain.Render();
+        uint[] pixels = _builder.RenderFrames(3);
+
+        pixels.Should().Equal(expected, "the view is drawn as with upscaling off");
+        renderer.ActiveUpscaler.Should().BeNull();
+        renderer.Statistics.Upscaled.Should().BeFalse();
+        renderer.Statistics.RenderWidth.Should().Be(Size);
+        _builder.CountLogged(LogLevel.Error, "DLSS could not find the size to draw at (NGX result 0xBAD00001)").Should().Be(1);
+    }
+
+    [Fact]
+    public void GoesOnWithoutDlssWhenItCannotMakeItsFeature()
+    {
+        using RendererTestsBuilder plain = new RendererTestsBuilder();
+        plain.Build();
+        MeshHandle plainFloor = plain.AddFloorMesh("Floor", false);
+        plain.Place(plainFloor, 1, Vector3.Zero);
+        Renderer renderer = _builder.WithStandInUpscaler().Build();
+        _builder.ExpectError("DLSS could not");
+        _builder.Graphics.Device.StandInAnswers.Feature = Refused;
+        renderer.Upscaling = UpscaleMode.Quality;
+        MeshHandle floor = _builder.AddFloorMesh("Floor", false);
+        _builder.Place(floor, 1, Vector3.Zero);
+        uint[] expected = plain.Render();
+
+        uint[] failing = _builder.Render();
+        Upscaler failed = renderer.ActiveUpscaler!;
+        uint[] after = _builder.RenderFrames(3);
+
+        failed.Failed.Should().BeTrue();
+        ShouldMatch(RendererTestsBuilder.Pixel(failing, Middle, Middle), RendererTestsBuilder.Pixel(expected, Middle, Middle), "the frame DLSS failed in still has its picture");
+        after.Should().Equal(expected, "the frames after are drawn as with upscaling off");
+        renderer.ActiveUpscaler.Should().BeNull();
+        renderer.Statistics.Upscaled.Should().BeFalse();
+        _builder.CountLogged(LogLevel.Error, "DLSS could not make its feature").Should().Be(1);
+    }
+
+    [Fact]
+    public void GoesOnWithoutDlssWhenAFrameCannotBeUpscaled()
+    {
+        Renderer renderer = _builder.WithStandInUpscaler().Build();
+        _builder.ExpectError("DLSS could not");
+        renderer.Upscaling = UpscaleMode.Quality;
+        MeshHandle floor = _builder.AddFloorMesh("Floor", false);
+        _builder.Place(floor, 1, Vector3.Zero);
+        uint[] upscaled = _builder.RenderFrames(2);
+
+        _builder.Graphics.Device.StandInAnswers.Evaluate = Refused;
+        uint[] failing = _builder.Render();
+        bool stillUpscaled = renderer.Statistics.Upscaled;
+        _builder.RenderFrames(3);
+
+        ShouldMatch(RendererTestsBuilder.Pixel(failing, Middle, Middle), RendererTestsBuilder.Pixel(upscaled, Middle, Middle), "the frame DLSS failed in still has its picture");
+        stillUpscaled.Should().BeTrue("the failing frame was drawn at the upscaler's size already");
+        renderer.ActiveUpscaler.Should().BeNull();
+        renderer.Statistics.Upscaled.Should().BeFalse();
+        renderer.Statistics.RenderWidth.Should().Be(Size);
+        _builder.CountLogged(LogLevel.Error, "DLSS could not upscale a frame").Should().Be(1);
+    }
+
+    [Fact]
+    public void AsksDlssAgainOnlyWhenWhatIsAskedOfItChanges()
+    {
+        Renderer renderer = _builder.WithStandInUpscaler().Build();
+        _builder.ExpectError("DLSS could not");
+        _builder.Graphics.Device.StandInAnswers.RenderSize = Refused;
+        renderer.Upscaling = UpscaleMode.Quality;
+        _builder.Render();
+
+        _builder.Graphics.Device.StandInAnswers.RenderSize = 0;
+        _builder.Render();
+        bool same = renderer.Statistics.Upscaled;
+        renderer.Upscaling = UpscaleMode.Dlaa;
+        _builder.Render();
+        bool changed = renderer.Statistics.Upscaled;
+        renderer.Upscaling = UpscaleMode.Quality;
+        _builder.Render();
+
+        same.Should().BeFalse("DLSS refused this mode at this size, and is not asked the same again");
+        changed.Should().BeTrue("another mode is another question");
+        renderer.Statistics.Upscaled.Should().BeTrue("and going back asks the first one anew");
+        renderer.Statistics.RenderWidth.Should().Be(RenderSize);
+    }
+
+    [Fact]
+    public void SaysAgainThatDlssFailedOnceItWorkedInBetween()
+    {
+        Renderer renderer = _builder.WithStandInUpscaler().Build();
+        _builder.ExpectError("DLSS could not");
+        GraphicsDevice device = _builder.Graphics.Device;
+        device.StandInAnswers.RenderSize = Refused;
+        renderer.Upscaling = UpscaleMode.Quality;
+        _builder.Render();
+        renderer.Upscaling = UpscaleMode.Dlaa;
+        _builder.Render();
+        int whileFailing = _builder.CountLogged(LogLevel.Error, "DLSS could not");
+
+        device.StandInAnswers.RenderSize = 0;
+        renderer.Upscaling = UpscaleMode.Quality;
+        _builder.RenderFrames(2);
+        device.StandInAnswers.Evaluate = Refused;
+        _builder.RenderFrames(2);
+
+        whileFailing.Should().Be(1, "one line for a run of failures, as while a window is dragged through sizes DLSS refuses");
+        _builder.CountLogged(LogLevel.Error, "DLSS could not").Should().Be(2);
+    }
+
+    [Fact]
+    public void DrawsWithoutDlssAfterAFailureWithoutAllocating()
+    {
+        Renderer renderer = _builder.WithStandInUpscaler().Build();
+        _builder.ExpectError("DLSS could not");
+        _builder.Graphics.Device.StandInAnswers.Feature = Refused;
+        renderer.Upscaling = UpscaleMode.Quality;
+        MeshHandle floor = _builder.AddFloorMesh("Floor", false);
+        _builder.Place(floor, 1, Vector3.Zero);
+        _builder.RenderFrames(4);
 
         long allocated = _builder.MeasureRender();
 

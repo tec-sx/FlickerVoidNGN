@@ -95,6 +95,9 @@ public sealed unsafe class GraphicsDevice : IDisposable
     private readonly GpuAccelerationStructure? _placeholderScene;
     private readonly Dlss? _dlss;
     private readonly bool _standInUpscaler;
+
+    /// <summary>For tests: what the stand-in for DLSS answers with (see <see cref="UpscalerAnswers"/>).</summary>
+    internal UpscalerAnswers StandInAnswers;
     private long _allocatedBytes;
     private ulong _submitted;
     private ulong _acquireValue;
@@ -329,7 +332,7 @@ public sealed unsafe class GraphicsDevice : IDisposable
             throw new InvalidOperationException("The Vulkan driver can't export memory and semaphores.");
         }
 
-        return new SharedTexture(this, description);
+        return new SharedTexture(this, description, _log);
     }
 
     public GpuSampler CreateSampler(in SamplerDescription description)

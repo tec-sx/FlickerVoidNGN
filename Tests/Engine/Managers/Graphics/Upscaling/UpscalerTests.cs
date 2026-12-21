@@ -85,6 +85,37 @@ public sealed class UpscalerTests : IDisposable
     }
 
     [Fact]
+    public void SaysWhatFailedAndStillFillsTheOutputWhenAFrameCannotBeUpscaled()
+    {
+        GraphicsDevice device = _builder.WithStandIn().Build();
+        Upscaler upscaler = _builder.CreateUpscaler(UpscaleMode.Quality, 96, 48)!;
+        _builder.UpscaleFlat(upscaler, Flat);
+        bool failedBefore = upscaler.Failed;
+
+        device.StandInAnswers.Evaluate = 0xBAD00003;
+        Vector4[] output = _builder.UpscaleFlat(upscaler, Flat);
+
+        failedBefore.Should().BeFalse();
+        upscaler.Failed.Should().BeTrue();
+        upscaler.Failure.Should().Be("DLSS could not upscale a frame (NGX result 0xBAD00003).");
+        CountFlat(output).Should().Be(output.Length, "the frame keeps a picture, filled from the nearest drawn pixel");
+    }
+
+    [Fact]
+    public void DrawsAtTheOutputsSizeWhenDlssFindsNoSizeToDrawAt()
+    {
+        GraphicsDevice device = _builder.WithStandIn().Build();
+        device.StandInAnswers.RenderSize = 0xBAD00005;
+
+        Upscaler upscaler = _builder.CreateUpscaler(UpscaleMode.Quality, 96, 48)!;
+
+        upscaler.Failed.Should().BeTrue();
+        upscaler.Failure.Should().Contain("find the size to draw at").And.Contain("0xBAD00005");
+        upscaler.RenderWidth.Should().Be(96);
+        upscaler.RenderHeight.Should().Be(48);
+    }
+
+    [Fact]
     public void RefusesToDenoiseOnADeviceWithoutRayReconstruction()
     {
         GraphicsDevice device = _builder.WithStandIn().Build();

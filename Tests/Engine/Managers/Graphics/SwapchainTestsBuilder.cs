@@ -61,7 +61,7 @@ internal sealed class SwapchainTestsBuilder : IDisposable
     /// <summary>Acquires a back buffer, clears it to the color, copies it to the CPU, presents it and returns its pixels.</summary>
     public uint[] RenderFrame(GraphicsDevice device, Swapchain swapchain, Vector4 color)
     {
-        GpuTexture backBuffer = swapchain.AcquireNextTexture();
+        GpuTexture backBuffer = swapchain.AcquireNextTexture()!;
         TextureDescription description = backBuffer.Description;
         int pitch = description.Format.GetCopyRowPitch(description.Width);
         BufferDescription readbackDescription = new BufferDescription((long)pitch * description.Height, BufferUsage.CopyDestination, MemoryLocation.Readback);

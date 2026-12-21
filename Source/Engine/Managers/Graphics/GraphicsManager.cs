@@ -62,6 +62,7 @@ public sealed class GraphicsManager : IDisposable
     private CommandList? _frame;
     private GpuTexture? _target;
     private bool _resized;
+    private bool _toldSurfaceLost;
     private bool _disposed;
 
     /// <summary>
@@ -153,7 +154,8 @@ public sealed class GraphicsManager : IDisposable
 
     /// <summary>
     /// Starts a frame: the command list to record it in, begun, and the back buffer to draw into (null off screen). Returns null, with
-    /// no frame to record, while the window is minimized and once the device is lost.
+    /// no frame to record, while the window is minimized, while its swapchain has no back buffer to give (out of date again right
+    /// after it was made anew, as while the window is dragged, or its surface lost) and once the device is lost.
     /// </summary>
     public CommandList? BeginFrame(out GpuTexture? target)
     {
@@ -170,8 +172,6 @@ public sealed class GraphicsManager : IDisposable
 
         try
         {
-            CommandList commands = _commands.Next();
-            commands.Begin();
             if (Swapchain != null)
             {
                 if (_resized)
@@ -181,8 +181,17 @@ public sealed class GraphicsManager : IDisposable
                 }
 
                 target = Swapchain.AcquireNextTexture();
+                if (target == null)
+                {
+                    TellSurfaceLost();
+                    return null;
+                }
+
+                _toldSurfaceLost = false;
             }
 
+            CommandList commands = _commands.Next();
+            commands.Begin();
             _frame = commands;
             _target = target;
             return commands;
@@ -253,6 +262,18 @@ public sealed class GraphicsManager : IDisposable
         {
             Window.Dispose();
         }
+    }
+
+    /// <summary>Says once that the window's surface was lost, until a frame has a back buffer again.</summary>
+    private void TellSurfaceLost()
+    {
+        if (_toldSurfaceLost || !Swapchain!.IsSurfaceLost)
+        {
+            return;
+        }
+
+        _toldSurfaceLost = true;
+        _log.Write(LogLevel.Warning, "The window's surface was lost, so no frame is shown until it is made anew, which is tried each frame.");
     }
 
     private void ApplyWindowSettings()

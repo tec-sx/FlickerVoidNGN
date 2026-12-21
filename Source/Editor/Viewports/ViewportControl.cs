@@ -957,9 +957,15 @@ public sealed partial class ViewportControl : Control, ICustomHitTest
     private void DrawShared(ViewportViewModel viewModel, EditorView view)
     {
         bool made;
-        if (!view.RenderShared(viewModel.Camera, out made))
+        bool handed;
+        if (!view.RenderShared(viewModel.Camera, out made, out handed))
         {
             viewModel.StopPlaying();
+            return;
+        }
+
+        if (!handed)
+        {
             return;
         }
 

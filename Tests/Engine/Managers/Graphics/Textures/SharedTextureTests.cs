@@ -58,6 +58,18 @@ public sealed class SharedTextureTests : IDisposable
     }
 
     [Fact]
+    public void BeginsItsFirstFramesWhileNoReleaseIsOverdue()
+    {
+        using GraphicsDevice device = _builder.BuildDevice();
+        using SharedTexture shared = SharedTextureTestsBuilder.CreateSharedTexture(device);
+
+        bool first = shared.BeginFrame();
+
+        first.Should().BeTrue("nothing was handed over yet, so nothing is waited for");
+        shared.ReleaseLimit.Should().Be(TimeSpan.FromSeconds(1));
+    }
+
+    [Fact]
     public void RefusesToEndAFrameItHasNotBegun()
     {
         using GraphicsDevice device = _builder.BuildDevice();

@@ -714,12 +714,14 @@ public sealed class EditorView : IDisposable
 
     /// <summary>
     /// Runs a frame and copies the picture into <see cref="Shared"/> on the GPU, after the importer released the last one and before
-    /// Ready is signalled; the CPU never waits for the GPU. Gives whether the shared texture was made anew (it must be imported again);
+    /// Ready is signalled; the CPU never waits for the GPU. Gives whether the shared texture was made anew (it must be imported again)
+    /// and whether the frame was handed over (not while the importer still holds an earlier one past the texture's limit);
     /// false from the method, with nothing copied, once the game asked to end.
     /// </summary>
-    public bool RenderShared(EditorCamera camera, out bool made)
+    public bool RenderShared(EditorCamera camera, out bool made, out bool handed)
     {
         made = false;
+        handed = false;
         GpuTexture target;
         if (!RunViewFrame(camera, out target))
         {
@@ -736,7 +738,11 @@ public sealed class EditorView : IDisposable
         }
 
         GpuTexture shown = _shared.Texture;
-        _shared.BeginFrame();
+        if (!_shared.BeginFrame())
+        {
+            return true;
+        }
+
         if (_sharedCommands is null)
         {
             _sharedCommands = new CommandListRing(device, SharedFramesInFlight);
@@ -763,6 +769,7 @@ public sealed class EditorView : IDisposable
         commands.End();
         device.Submit(commands);
         _shared.EndFrame();
+        handed = true;
         return true;
     }
 

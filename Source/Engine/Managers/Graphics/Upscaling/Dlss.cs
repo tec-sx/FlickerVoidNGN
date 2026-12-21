@@ -192,34 +192,48 @@ internal sealed unsafe class Dlss : IDisposable
         return true;
     }
 
-    /// <summary>The size a mode draws the scene at for an output's, with Ray Reconstruction or plain DLSS.</summary>
-    public void GetRenderSize(UpscaleMode mode, bool denoise, int outputWidth, int outputHeight, out int renderWidth, out int renderHeight)
+    /// <summary>
+    /// The size a mode draws the scene at for an output's, with Ray Reconstruction or plain DLSS. Returns the NGX result, as the
+    /// calls below do: a frame asks, so a failure (<see cref="DlssNative.Failed"/>) is the caller's to take, not an exception.
+    /// </summary>
+    public uint GetRenderSize(UpscaleMode mode, bool denoise, int outputWidth, int outputHeight, out int renderWidth, out int renderHeight)
     {
         DlssMode dlssMode = ToDlss(mode);
         uint width = 0;
         uint height = 0;
         uint result = DlssNative.FvDlssRenderSize(_context, dlssMode, denoise, (uint)outputWidth, (uint)outputHeight, &width, &height);
-        Check(result, "find the size to draw at");
         renderWidth = (int)width;
         renderHeight = (int)height;
+        return result;
     }
 
     /// <summary>Records making a DLSS feature, or a Ray Reconstruction one, which must run before the feature evaluates.</summary>
-    public nint CreateFeature(CommandBuffer commands, UpscaleMode mode, bool denoise, int renderWidth, int renderHeight, int outputWidth, int outputHeight)
+    public uint CreateFeature(CommandBuffer commands, UpscaleMode mode, bool denoise, int renderWidth, int renderHeight, int outputWidth, int outputHeight, out nint feature)
     {
         DlssMode dlssMode = ToDlss(mode);
-        nint feature = 0;
-        uint result = DlssNative.FvDlssCreate(_context, commands.Handle, dlssMode, denoise, (uint)renderWidth, (uint)renderHeight, (uint)outputWidth, (uint)outputHeight, &feature);
-        Check(result, "make its feature");
-        return feature;
+        nint made = 0;
+        uint result = DlssNative.FvDlssCreate(_context, commands.Handle, dlssMode, denoise, (uint)renderWidth, (uint)renderHeight, (uint)outputWidth, (uint)outputHeight, &made);
+        feature = made;
+        return result;
     }
 
     /// <summary>Records upscaling a frame, which leaves NGX's own pipeline and descriptor sets bound.</summary>
-    public void Evaluate(CommandBuffer commands, nint feature, in DlssFrame frame)
+    public uint Evaluate(CommandBuffer commands, nint feature, in DlssFrame frame)
     {
         DlssFrame copy = frame;
-        uint result = DlssNative.FvDlssEvaluate(_context, commands.Handle, feature, &copy);
-        Check(result, "upscale");
+        return DlssNative.FvDlssEvaluate(_context, commands.Handle, feature, &copy);
+    }
+
+    /// <summary>What to say of a failed NGX result: what DLSS could not do, the result, and where NGX's log is when there is one.</summary>
+    public static string Describe(uint result, string action, string? dataPath)
+    {
+        string text = "DLSS could not " + action + " (NGX result 0x" + result.ToString("X8") + ")";
+        if (dataPath != null)
+        {
+            text = text + "; NGX's log is in " + dataPath;
+        }
+
+        return text + ".";
     }
 
     /// <summary>Releases a feature once the GPU has finished with it.</summary>
@@ -385,14 +399,6 @@ internal sealed unsafe class Dlss : IDisposable
                 return DlssMode.Dlaa;
             default:
                 throw new ArgumentOutOfRangeException(nameof(mode), "DLSS upscales in Quality or DLAA.");
-        }
-    }
-
-    private void Check(uint result, string action)
-    {
-        if (DlssNative.Failed(result))
-        {
-            throw new InvalidOperationException("DLSS could not " + action + " (NGX result 0x" + result.ToString("X8") + "); NGX's log is in " + DataPath + ".");
         }
     }
 

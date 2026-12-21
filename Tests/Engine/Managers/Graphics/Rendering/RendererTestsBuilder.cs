@@ -68,6 +68,12 @@ internal sealed class RendererTestsBuilder : IDisposable
         return _graphics.CountLogged(level, text);
     }
 
+    /// <summary>An error line holding the text is what the test is about, and does not fail it.</summary>
+    public void ExpectError(string text)
+    {
+        _graphics.ExpectError(text);
+    }
+
     public Renderer Build()
     {
         _manager = _graphics.Build();

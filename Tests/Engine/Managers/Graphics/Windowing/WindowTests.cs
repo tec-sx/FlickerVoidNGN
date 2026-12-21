@@ -134,6 +134,44 @@ public sealed class WindowTests : IDisposable
     }
 
     [Fact]
+    public void WaitsForAnEventWhileMinimizedSoTheLoopDoesNotSpin()
+    {
+        Window window = _builder.Build();
+        window.PumpEvents();
+        long plain = Measure(window, 5);
+
+        _builder.PushWindowEvent(WindowEventID.Minimized);
+        window.PumpEvents();
+        long minimized = Measure(window, 5);
+        _builder.PushKey(Scancode.ScancodeA, true);
+        long withAnEvent = Measure(window, 1);
+        _builder.PushWindowEvent(WindowEventID.Restored);
+        window.PumpEvents();
+        long restored = Measure(window, 5);
+
+        window.IsMinimized.Should().BeFalse();
+        plain.Should().BeLessThan(5 * Window.MinimizedWaitMilliseconds / 2, "a window that is shown never waits");
+        minimized.Should().BeGreaterThanOrEqualTo(5 * Window.MinimizedWaitMilliseconds / 2, "each call waits for an event, some 10 ms");
+        minimized.Should().BeLessThan(5 * Window.MinimizedWaitMilliseconds * 10, "and no longer, so the game goes on");
+        withAnEvent.Should().BeLessThan(5 * Window.MinimizedWaitMilliseconds / 2, "an event ends the wait at once");
+        restored.Should().BeLessThan(5 * Window.MinimizedWaitMilliseconds / 2);
+        _builder.Events.Count.Should().Be(1, "the key pressed while minimized was written");
+    }
+
+    [Fact]
+    public void DoesNotWaitWhileMinimizedOnceItIsClosing()
+    {
+        Window window = _builder.Build();
+        _builder.PushWindowEvent(WindowEventID.Minimized);
+        window.PumpEvents();
+
+        window.Close();
+        long closing = Measure(window, 5);
+
+        closing.Should().BeLessThan(5 * Window.MinimizedWaitMilliseconds / 2, "the loop is about to end and should not be held");
+    }
+
+    [Fact]
     public void WritesNothingWithoutAnEventBuffer()
     {
         Window window = WindowTestsBuilder.OpenHidden(32, 32, null, new Straylight.Engine.Services.Logging.Log(new Straylight.Engine.Services.Logging.LogOptions()).Category("Graphics"));
@@ -148,5 +186,17 @@ public sealed class WindowTests : IDisposable
         {
             window.Dispose();
         }
+    }
+
+    /// <summary>The milliseconds that many calls to PumpEvents take.</summary>
+    private static long Measure(Window window, int calls)
+    {
+        System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
+        for (int call = 0; call < calls; call++)
+        {
+            window.PumpEvents();
+        }
+
+        return watch.ElapsedMilliseconds;
     }
 }

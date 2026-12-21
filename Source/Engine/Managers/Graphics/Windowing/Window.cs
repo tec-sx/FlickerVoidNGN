@@ -105,6 +105,12 @@ public sealed unsafe class Window : IDisposable
 
     public WindowMode Mode => _mode;
 
+    /// <summary>
+    /// The longest <see cref="PumpEvents"/> waits for an event while the window is minimized: under a frame at 60 a second, as
+    /// music is put in line only some 20 ms ahead of what is heard.
+    /// </summary>
+    public const int MinimizedWaitMilliseconds = 10;
+
     /// <summary>Whether the window is shrunk to the task bar, where nothing it draws is seen.</summary>
     public bool IsMinimized => _minimized;
 
@@ -142,11 +148,25 @@ public sealed unsafe class Window : IDisposable
         UpdateSize();
     }
 
-    /// <summary>Takes what SDL saw since the last call: the window's own events here, the devices' into Input's event buffer.</summary>
+    /// <summary>
+    /// Takes what SDL saw since the last call: the window's own events here, the devices' into Input's event buffer. While the
+    /// window is minimized nothing is drawn, so nothing paces the loop that calls this: it then waits here for the next event, for
+    /// <see cref="MinimizedWaitMilliseconds"/> at most, so the game and its sound go on at a steady step without a core spinning.
+    /// </summary>
     public void PumpEvents()
     {
         Event item;
-        while (_sdl.PollEvent(&item) != 0)
+        int taken;
+        if (_minimized && !_closing)
+        {
+            taken = _sdl.WaitEventTimeout(&item, MinimizedWaitMilliseconds);
+        }
+        else
+        {
+            taken = _sdl.PollEvent(&item);
+        }
+
+        while (taken != 0)
         {
             switch ((EventType)item.Type)
             {
@@ -221,6 +241,8 @@ public sealed unsafe class Window : IDisposable
                     AddGamepadAxis(item.Caxis.Which, item.Caxis.Axis, item.Caxis.Value);
                     break;
             }
+
+            taken = _sdl.PollEvent(&item);
         }
     }
 

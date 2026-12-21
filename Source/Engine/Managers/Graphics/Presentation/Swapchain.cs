@@ -17,6 +17,8 @@ namespace Straylight.Engine.Managers.Graphics.Presentation;
 /// <summary>
 /// A Vulkan swapchain, presenting FIFO with vsync, otherwise mailbox or immediate as the surface offers. Each acquired image's semaphore is waited on by an empty submission that
 /// later submissions wait for on the device's timeline; each image has its own semaphore that tells presentation the GPU is done.
+/// A swapchain that is out of date is made anew; while it stays so, or its surface is lost and has to be made anew first, a frame
+/// gets no back buffer and nothing throws.
 /// </summary>
 public sealed unsafe class Swapchain : IDisposable
 {
@@ -34,8 +36,9 @@ public sealed unsafe class Swapchain : IDisposable
     private readonly GraphicsDevice _device;
     private readonly KhrSurface _surfaceApi;
     private readonly KhrSwapchain _swapchainApi;
-    private readonly SurfaceKHR _surface;
+    private readonly WindowHandles _window;
     private readonly string? _name;
+    private SurfaceKHR _surface;
     private SwapchainKHR _handle;
     private GpuTexture[] _textures;
     private VkSemaphore[] _acquireSemaphores;
@@ -47,8 +50,13 @@ public sealed unsafe class Swapchain : IDisposable
     private uint _imageIndex;
     private bool _acquired;
     private bool _outOfDate;
+    private bool _surfaceLost;
     private bool _vsync;
     private bool _disposed;
+    private Result _acquireAnswer;
+    private int _acquireAnswers;
+    private Result _presentAnswer;
+    private int _presentAnswers;
 
     internal Swapchain(GraphicsDevice device, in SwapchainDescription description)
     {
@@ -62,6 +70,7 @@ public sealed unsafe class Swapchain : IDisposable
         }
 
         _device = device;
+        _window = description.Window;
         _name = description.Name;
         Vk vk = device.Vk;
         if (!vk.TryGetInstanceExtension(device.Instance, out _surfaceApi) || !vk.TryGetDeviceExtension(device.Instance, device.Handle, out _swapchainApi))
@@ -70,6 +79,7 @@ public sealed unsafe class Swapchain : IDisposable
         }
 
         _surface = CreateSurface(description.Window);
+        SurfacesMade = 1;
         Bool32 supported = false;
         VulkanResult.Check(_surfaceApi.GetPhysicalDeviceSurfaceSupport(device.PhysicalDevice, device.QueueFamily, _surface, &supported));
         if (!supported)
@@ -110,25 +120,54 @@ public sealed unsafe class Swapchain : IDisposable
         }
     }
 
-    /// <summary>The back buffer to draw the next frame into, in <see cref="ResourceState.Undefined"/>.</summary>
-    public GpuTexture AcquireNextTexture()
+    /// <summary>Whether the window's surface was lost and is not made anew yet; the next <see cref="AcquireNextTexture"/> tries.</summary>
+    public bool IsSurfaceLost => _surfaceLost;
+
+    /// <summary>How many surfaces it made for its window: one, and one more for each that was lost.</summary>
+    internal int SurfacesMade;
+
+    /// <summary>
+    /// The back buffer to draw the next frame into, in <see cref="ResourceState.Undefined"/>; null when this frame has none, because
+    /// the swapchain was out of date again right after it was made anew (a window still being dragged) or its surface was lost.
+    /// The next call makes anew what it must and asks again.
+    /// </summary>
+    public GpuTexture? AcquireNextTexture()
     {
-        if (_outOfDate)
+        if (_surfaceLost && !TryRemakeSurface())
         {
-            Recreate(_width, _height);
+            return null;
+        }
+
+        if (_outOfDate && !TryRecreate(_width, _height))
+        {
+            return null;
         }
 
         int slot = _frame % _acquireSemaphores.Length;
         _device.WaitFor(_acquireReleaseValues[slot]);
-        VkSemaphore acquired = _acquireSemaphores[slot];
         uint index = 0;
-        Result result = _swapchainApi.AcquireNextImage(_device.Handle, _handle, ulong.MaxValue, acquired, default, &index);
+        Result result = Acquire(slot, &index);
         if (result == Result.ErrorOutOfDateKhr)
         {
-            Recreate(_width, _height);
+            if (!TryRecreate(_width, _height))
+            {
+                return null;
+            }
+
             slot = 0;
-            acquired = _acquireSemaphores[slot];
-            result = _swapchainApi.AcquireNextImage(_device.Handle, _handle, ulong.MaxValue, acquired, default, &index);
+            result = Acquire(slot, &index);
+        }
+
+        if (result == Result.ErrorOutOfDateKhr)
+        {
+            _outOfDate = true;
+            return null;
+        }
+
+        if (result == Result.ErrorSurfaceLostKhr)
+        {
+            _surfaceLost = true;
+            return null;
         }
 
         if (result != Result.SuboptimalKhr)
@@ -136,6 +175,7 @@ public sealed unsafe class Swapchain : IDisposable
             _device.Check(result, "taking the next back buffer");
         }
 
+        VkSemaphore acquired = _acquireSemaphores[slot];
         _acquireReleaseValues[slot] = _device.WaitOnGpu(acquired);
         _frame = slot + 1;
         _imageIndex = index;
@@ -172,7 +212,17 @@ public sealed unsafe class Swapchain : IDisposable
             PSwapchains = &handle,
             PImageIndices = &index,
         };
-        Result result = _swapchainApi.QueuePresent(_device.Queue, &info);
+        Result result;
+        if (_presentAnswers > 0)
+        {
+            _presentAnswers--;
+            result = _presentAnswer;
+        }
+        else
+        {
+            result = _swapchainApi.QueuePresent(_device.Queue, &info);
+        }
+
         _acquired = false;
         if (result == Result.ErrorOutOfDateKhr || result == Result.SuboptimalKhr)
         {
@@ -180,13 +230,43 @@ public sealed unsafe class Swapchain : IDisposable
             return;
         }
 
+        if (result == Result.ErrorSurfaceLostKhr)
+        {
+            _surfaceLost = true;
+            return;
+        }
+
         _device.Check(result, "showing a frame");
     }
 
-    /// <summary>Makes the back buffers again at the size, as after the window changed size.</summary>
+    /// <summary>
+    /// Makes the back buffers again at the size, as after the window changed size. With its surface lost it only keeps the size,
+    /// for the next <see cref="AcquireNextTexture"/>.
+    /// </summary>
     public void Resize(int width, int height)
     {
-        Recreate(width, height);
+        if (_surfaceLost)
+        {
+            _width = width;
+            _height = height;
+            return;
+        }
+
+        TryRecreate(width, height);
+    }
+
+    /// <summary>For tests: the next calls that take a back buffer get this answer in the driver's place, which is not asked.</summary>
+    internal void AnswerAcquire(Result answer, int times)
+    {
+        _acquireAnswer = answer;
+        _acquireAnswers = times;
+    }
+
+    /// <summary>For tests: the next call that shows a frame gets this answer in the driver's place, which is not asked.</summary>
+    internal void AnswerPresent(Result answer)
+    {
+        _presentAnswer = answer;
+        _presentAnswers = 1;
     }
 
     public void Dispose()
@@ -198,8 +278,7 @@ public sealed unsafe class Swapchain : IDisposable
 
         _disposed = true;
         Destroy();
-        _swapchainApi.DestroySwapchain(_device.Handle, _handle, null);
-        _surfaceApi.DestroySurface(_device.Instance, _surface, null);
+        DestroySurface();
         _swapchainApi.Dispose();
         _surfaceApi.Dispose();
     }
@@ -300,7 +379,9 @@ public sealed unsafe class Swapchain : IDisposable
             OldSwapchain = _handle,
         };
         SwapchainKHR old = _handle;
-        VulkanResult.Check(_swapchainApi.CreateSwapchain(_device.Handle, &info, null, out _handle));
+        SwapchainKHR made;
+        VulkanResult.Check(_swapchainApi.CreateSwapchain(_device.Handle, &info, null, &made));
+        _handle = made;
         if (old.Handle != 0)
         {
             _swapchainApi.DestroySwapchain(_device.Handle, old, null);
@@ -409,10 +490,72 @@ public sealed unsafe class Swapchain : IDisposable
         return semaphore;
     }
 
-    private void Recreate(int width, int height)
+    private Result Acquire(int slot, uint* index)
+    {
+        if (_acquireAnswers > 0)
+        {
+            _acquireAnswers--;
+            return _acquireAnswer;
+        }
+
+        VkSemaphore acquired = _acquireSemaphores[slot];
+        return _swapchainApi.AcquireNextImage(_device.Handle, _handle, ulong.MaxValue, acquired, default, index);
+    }
+
+    /// <summary>Makes the back buffers anew at the size; false, with the surface marked lost, when the driver says it is.</summary>
+    private bool TryRecreate(int width, int height)
     {
         Destroy();
-        Create(width, height);
+        try
+        {
+            Create(width, height);
+            return true;
+        }
+        catch (GraphicsException exception) when (exception.Code == (int)Result.ErrorSurfaceLostKhr)
+        {
+            _width = width;
+            _height = height;
+            _outOfDate = true;
+            _surfaceLost = true;
+            return false;
+        }
+    }
+
+    /// <summary>Makes a surface for the window in the lost one's place, and the swapchain on it; false while the driver makes none.</summary>
+    private bool TryRemakeSurface()
+    {
+        Destroy();
+        DestroySurface();
+        try
+        {
+            _surface = CreateSurface(_window);
+            SurfacesMade++;
+            Create(_width, _height);
+        }
+        catch (GraphicsException exception) when (!exception.IsDeviceLost)
+        {
+            _outOfDate = true;
+            return false;
+        }
+
+        _surfaceLost = false;
+        return true;
+    }
+
+    /// <summary>Destroys the swapchain and then its surface, where there is one.</summary>
+    private void DestroySurface()
+    {
+        if (_handle.Handle != 0)
+        {
+            _swapchainApi.DestroySwapchain(_device.Handle, _handle, null);
+            _handle = default;
+        }
+
+        if (_surface.Handle != 0)
+        {
+            _surfaceApi.DestroySurface(_device.Instance, _surface, null);
+            _surface = default;
+        }
     }
 
     /// <summary>Waits for the queue, presentation included, then destroys the back buffer views and semaphores.</summary>
@@ -435,6 +578,10 @@ public sealed unsafe class Swapchain : IDisposable
             _device.Vk.DestroySemaphore(_device.Handle, semaphore, null);
         }
 
+        _textures = Array.Empty<GpuTexture>();
+        _acquireSemaphores = Array.Empty<VkSemaphore>();
+        _acquireReleaseValues = Array.Empty<ulong>();
+        _presentSemaphores = Array.Empty<VkSemaphore>();
         _acquired = false;
     }
 }

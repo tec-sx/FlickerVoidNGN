@@ -84,6 +84,9 @@ public sealed class Renderer : IDisposable
     private readonly PostProcessPass _post;
     private readonly JitterSequence _jitter = new JitterSequence();
     private Upscaler? _upscaler;
+    private UpscalerDescription _refusedUpscaling;
+    private bool _upscalingRefused;
+    private bool _upscalingTold;
     private GpuSampler? _sharpSampler;
     private readonly List<IRenderPass> _added = new List<IRenderPass>();
     private readonly List<int> _addedRows = new List<int>();
@@ -807,7 +810,8 @@ public sealed class Renderer : IDisposable
     /// <summary>
     /// Makes an upscaler, with a sampler sharpening textures by its mip bias, when the mode, the output's size or whether it
     /// denoises the frame's traced rays changed, or drops them while upscaling is off or the device has no DLSS; says whether it
-    /// made one.
+    /// made one. An upscaler DLSS failed for is dropped, with one error in the log, and the view is drawn at the output's size
+    /// until what is asked of DLSS changes (the mode, the output's size, whether it denoises), when it is tried again.
     /// </summary>
     private bool EnsureUpscaler(int width, int height, bool rayTracing)
     {
@@ -818,10 +822,37 @@ public sealed class Renderer : IDisposable
             mode = UpscaleMode.Off;
         }
 
+        if (mode == UpscaleMode.Off)
+        {
+            _upscalingTold = false;
+        }
+
         bool denoises = mode != UpscaleMode.Off && rayTracing && RayReconstruction && (features & GraphicsFeatures.RayReconstruction) != 0;
         UpscalerDescription description = new UpscalerDescription(mode, width, height);
         description.Denoises = denoises;
         Upscaler? existing = _upscaler;
+        if (existing != null && existing.Failed)
+        {
+            RefuseUpscaling(existing);
+        }
+        else if (existing != null && existing.Frames > 0)
+        {
+            _upscalingTold = false;
+        }
+
+        if (_upscalingRefused)
+        {
+            if (_refusedUpscaling.Equals(description))
+            {
+                mode = UpscaleMode.Off;
+                description = new UpscalerDescription(mode, width, height);
+            }
+            else
+            {
+                _upscalingRefused = false;
+            }
+        }
+
         if (existing != null && existing.Description.Equals(description))
         {
             return false;
@@ -834,10 +865,7 @@ public sealed class Renderer : IDisposable
 
         if (existing != null)
         {
-            existing.Dispose();
-            _upscaler = null;
-            _sharpSampler!.Dispose();
-            _sharpSampler = null;
+            DropUpscaler();
         }
 
         if (mode == UpscaleMode.Off)
@@ -847,11 +875,47 @@ public sealed class Renderer : IDisposable
 
         Upscaler made = Device.CreateUpscaler(description)!;
         _upscaler = made;
+        if (made.Failed)
+        {
+            RefuseUpscaling(made);
+            DropUpscaler();
+            return false;
+        }
+
         float renderShare = (float)made.RenderWidth / width;
         SamplerDescription sharp = new SamplerDescription(SamplerFilter.Linear, SamplerAddressMode.Wrap);
         sharp.MipBias = MathF.Log2(renderShare) - 1;
         _sharpSampler = Device.CreateSampler(sharp);
         return true;
+    }
+
+    private void DropUpscaler()
+    {
+        _upscaler!.Dispose();
+        _upscaler = null;
+        if (_sharpSampler != null)
+        {
+            _sharpSampler.Dispose();
+            _sharpSampler = null;
+        }
+    }
+
+    /// <summary>
+    /// Keeps what DLSS failed for, so it is not asked for the same again, and says so once until DLSS has upscaled a frame again or
+    /// upscaling was switched off.
+    /// </summary>
+    private void RefuseUpscaling(Upscaler failed)
+    {
+        _refusedUpscaling = failed.Description;
+        _upscalingRefused = true;
+        if (_upscalingTold)
+        {
+            return;
+        }
+
+        _upscalingTold = true;
+        string text = failed.Failure + " The view is drawn at the output's size without DLSS until the mode or the output's size changes.";
+        _log.Write(LogLevel.Error, text);
     }
 
     /// <summary>

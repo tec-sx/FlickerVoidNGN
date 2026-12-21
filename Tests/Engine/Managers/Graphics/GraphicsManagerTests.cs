@@ -62,6 +62,42 @@ public sealed class GraphicsManagerTests : IDisposable
     }
 
     [Fact]
+    public void BeginsNoFrameWhileTheWindowHasNoBackBufferToGive()
+    {
+        GraphicsManager graphics = _builder.WithHiddenWindow(64, 32).Build();
+
+        graphics.Swapchain!.AnswerAcquire(Silk.NET.Vulkan.Result.ErrorOutOfDateKhr, 2);
+        CommandList? dragged = graphics.BeginFrame(out GpuTexture? none);
+        CommandList? commands = graphics.BeginFrame(out GpuTexture? target);
+
+        dragged.Should().BeNull("the swapchain was out of date again right after it was made anew");
+        none.Should().BeNull();
+        commands.Should().NotBeNull("the frame after has a back buffer");
+        target.Should().NotBeNull();
+        commands!.Barrier(target!, ResourceState.RenderTarget);
+        graphics.EndFrame();
+        _builder.CountLogged(LogLevel.Warning, "surface").Should().Be(0, "nothing was lost");
+    }
+
+    [Fact]
+    public void SaysOnceThatTheWindowsSurfaceWasLostAndDrawsAgainOnANewOne()
+    {
+        GraphicsManager graphics = _builder.WithHiddenWindow(64, 32).Build();
+
+        graphics.Swapchain!.AnswerAcquire(Silk.NET.Vulkan.Result.ErrorSurfaceLostKhr, 1);
+        CommandList? lost = graphics.BeginFrame(out GpuTexture? none);
+        CommandList? commands = graphics.BeginFrame(out GpuTexture? target);
+
+        lost.Should().BeNull();
+        none.Should().BeNull();
+        commands.Should().NotBeNull("the surface was made anew");
+        commands!.Barrier(target!, ResourceState.RenderTarget);
+        graphics.EndFrame();
+        graphics.Swapchain.SurfacesMade.Should().Be(2);
+        _builder.CountLogged(LogLevel.Warning, "The window's surface was lost").Should().Be(1);
+    }
+
+    [Fact]
     public void FollowsTheWindowSizeTheSettingsAskFor()
     {
         GraphicsManager graphics = _builder.WithHiddenWindow(64, 32).Build();
