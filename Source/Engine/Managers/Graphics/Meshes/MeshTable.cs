@@ -165,6 +165,7 @@ public sealed class MeshTable : IDisposable
     /// </summary>
     internal Mesh LoadFile(Stream file, string path)
     {
+        _device.MainThread.Assert();
         if (_disposed)
         {
             throw new ResourceException(path, path + ": the graphics manager is gone.", null);

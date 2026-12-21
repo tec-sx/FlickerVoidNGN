@@ -272,4 +272,38 @@ public class SettingsTests
         after.Integer.Should().Be(0);
         configuration.GetUnclaimed().Should().BeEmpty();
     }
+
+    [Fact]
+    public void TellsEachOwnerOnceWhenSettingsAreAppliedAgain()
+    {
+        ConfigVariable width = ConfigVariable.CreateInteger("window.Width", "The window's width.", 800);
+        ConfigVariable height = ConfigVariable.CreateInteger("window.Height", "The window's height.", 600);
+        ConfigVariable volume = ConfigVariable.CreateNumber("audio.Volume", "The volume.", 1f, 0, 1);
+        ConfigurationManager configuration = _builder.WithVariable(width).WithVariable(height).WithVariable(volume).Build();
+        configuration.Apply("""{ "window.Width": 1280, "window.Height": 720, "audio.Volume": 0.5 }""");
+        List<string> heard = new List<string>();
+        configuration.Changed += variable => heard.Add(variable.Name + " " + variable.Text);
+
+        string[] problems = configuration.Apply("""{ "window.Width": 1920, "window.Height": 720, "audio.Volume": "loud" }""");
+
+        heard.Should().BeEquivalentTo(new string[] { "window.Width 1920", "audio.Volume 1" }, "a variable hears of its new value once, one left as it was hears nothing, and one the file gets wrong goes back to its default");
+        problems.Should().ContainSingle();
+        width.Integer.Should().Be(1920);
+        volume.Number.Should().Be(1);
+    }
+
+    [Fact]
+    public void PutsBackAVariableTheSettingsNoLongerName()
+    {
+        ConfigVariable width = ConfigVariable.CreateInteger("window.Width", "The window's width.", 800);
+        ConfigurationManager configuration = _builder.WithVariable(width).Build();
+        configuration.Apply("""{ "window.Width": 1280 }""");
+        int heard = 0;
+        width.Changed += variable => heard++;
+
+        configuration.Apply("{}");
+
+        width.Integer.Should().Be(800);
+        heard.Should().Be(1);
+    }
 }

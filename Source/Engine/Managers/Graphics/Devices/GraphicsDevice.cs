@@ -25,6 +25,7 @@ using Straylight.Engine.Managers.Graphics.Samplers;
 using Straylight.Engine.Managers.Graphics.Textures;
 using Straylight.Engine.Managers.Graphics.Upscaling;
 using Straylight.Engine.Managers.Graphics.Vulkan;
+using Straylight.Engine.Services.Common;
 using Straylight.Engine.Services.Logging;
 
 using SamplerAddressMode = Straylight.Engine.Managers.Graphics.Samplers.SamplerAddressMode;
@@ -63,6 +64,9 @@ public sealed unsafe class GraphicsDevice : IDisposable
 
     /// <summary>The most texels a sampler blends along a slant on this GPU (anisotropic filtering); 1 where it has none.</summary>
     public readonly float MaxAnisotropy = 1;
+
+    /// <summary>The thread that made the device, on which files that go to the GPU are loaded.</summary>
+    public readonly MainThread MainThread = MainThread.Here();
 
     internal readonly Vk Vk;
     internal readonly Instance Instance;

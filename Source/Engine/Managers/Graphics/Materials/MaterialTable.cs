@@ -137,6 +137,7 @@ public sealed class MaterialTable : IDisposable
     /// </summary>
     internal Material LoadFile(Stream file, string path)
     {
+        _device.MainThread.Assert();
         if (_disposed)
         {
             throw new ResourceException(path, path + ": the graphics manager is gone.", null);

@@ -491,4 +491,20 @@ public sealed class ResourceManagerTests : IDisposable
     {
         _builder.Dispose();
     }
+
+#if DEBUG
+    [Fact]
+    public void DeliversChangesOnTheMainThreadOnlyInDevelopmentBuilds()
+    {
+        MemoryFileSource files = new MemoryFileSource("Files");
+        ResourceManager resources = _builder.WithSource(files).Build();
+        Exception? thrown = null;
+
+        Thread other = new Thread(() => thrown = Record.Exception(() => resources.DeliverChanges()));
+        other.Start();
+        other.Join();
+
+        thrown.Should().BeOfType<InvalidOperationException>();
+    }
+#endif
 }

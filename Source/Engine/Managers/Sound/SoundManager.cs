@@ -9,6 +9,7 @@ using Straylight.Engine.Managers.Sound.Devices;
 using Straylight.Engine.Managers.Sound.Mixing;
 using Straylight.Engine.Managers.Sound.Spatial;
 using Straylight.Engine.Managers.Sound.Voices;
+using Straylight.Engine.Services.Common;
 using Straylight.Engine.Services.Configuration;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Memory;
@@ -64,6 +65,7 @@ public sealed class SoundManager : IDisposable
     private bool _lateTold;
     private long _lateSeen;
     private bool _disposed;
+    private readonly MainThread _thread = MainThread.Here();
 
     /// <summary>
     /// Declares the <c>audio.</c> variables (taking what the settings files gave) and the <c>.wav</c> and <c>.ogg</c> files, and opens
@@ -575,6 +577,7 @@ public sealed class SoundManager : IDisposable
     /// </summary>
     private bool Send(in MixerCommand command)
     {
+        _thread.Assert();
         MixerCommandKind kind = command.Kind;
         bool comesAgain = kind == MixerCommandKind.SetVoice || kind == MixerCommandKind.SetDirection;
         bool waits = _waitingCount > 0;

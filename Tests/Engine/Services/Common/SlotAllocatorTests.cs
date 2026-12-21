@@ -72,4 +72,47 @@ public class SlotAllocatorTests
 
         allocate.Should().Throw<InvalidOperationException>();
     }
+
+#if DEBUG
+    [Fact]
+    public void RefusesASlotFreedTwiceInDevelopmentBuilds()
+    {
+        SlotAllocator slots = new SlotAllocator(1, 8);
+        int first = slots.Allocate();
+        slots.Allocate();
+        slots.Free(first);
+
+        Action again = () => slots.Free(first);
+
+        again.Should().Throw<InvalidOperationException>().WithMessage("Slot 1 is freed twice.");
+        slots.Allocate().Should().Be(first);
+        slots.Allocate().Should().Be(3, "the slot was not given to two owners");
+    }
+
+    [Fact]
+    public void RefusesASlotNeverGivenOutInDevelopmentBuilds()
+    {
+        SlotAllocator slots = new SlotAllocator(1, 8);
+        slots.Allocate();
+
+        Action never = () => slots.Free(5);
+        Action kept = () => slots.Free(0);
+
+        never.Should().Throw<InvalidOperationException>().WithMessage("Slot 5 was never given out.");
+        kept.Should().Throw<InvalidOperationException>().WithMessage("Slot 0 was never given out.");
+    }
+
+    [Fact]
+    public void TakesAFreedSlotBackOnceItWasGivenOutAgain()
+    {
+        SlotAllocator slots = new SlotAllocator(1, 8);
+        int first = slots.Allocate();
+        slots.Free(first);
+        int again = slots.Allocate();
+
+        Action free = () => slots.Free(again);
+
+        free.Should().NotThrow();
+    }
+#endif
 }

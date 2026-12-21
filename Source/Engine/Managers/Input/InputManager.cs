@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 
 using Microsoft.Extensions.Logging;
 
+using Straylight.Engine.Services.Common;
 using Straylight.Engine.Services.Logging;
 
 namespace Straylight.Engine.Managers.Input;
@@ -44,6 +45,7 @@ public sealed class InputManager
 
     // False until the first mouse event, and again after the window lost focus: the pointer is then found somewhere, not moved there.
     private bool _mouseKnown;
+    private readonly MainThread _thread = MainThread.Here();
 
     public InputManager(LogCategory log)
     {
@@ -276,6 +278,7 @@ public sealed class InputManager
     /// <summary>At the start of a frame: applies the events collected since the last, in order, and empties the buffer.</summary>
     public void BeginFrame()
     {
+        _thread.Assert();
         ReadOnlySpan<InputEvent> events = Events.AsSpan();
         for (int index = 0; index < events.Length; index++)
         {

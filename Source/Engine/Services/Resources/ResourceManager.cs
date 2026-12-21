@@ -7,6 +7,7 @@ using System.Threading;
 
 using Microsoft.Extensions.Logging;
 
+using Straylight.Engine.Services.Common;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Memory;
 
@@ -22,6 +23,7 @@ public sealed class ResourceManager : IDisposable
     private readonly LogCategory _log;
     private readonly MemoryManager _memory;
     private readonly Lock _lock;
+    private readonly MainThread _thread = MainThread.Here();
     private readonly Dictionary<string, object> _loaded;
     private readonly Dictionary<string, PendingLoad> _loading;
     private readonly Dictionary<string, Registration> _kinds;
@@ -495,6 +497,7 @@ public sealed class ResourceManager : IDisposable
     /// <summary>At the start of a frame, on the main thread: drops the kept objects of changed files and raises <see cref="Changed"/> for each, once.</summary>
     public void DeliverChanges()
     {
+        _thread.Assert();
         _delivering.Clear();
         _delivered.Clear();
         lock (_lock)

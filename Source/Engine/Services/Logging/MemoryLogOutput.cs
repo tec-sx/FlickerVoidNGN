@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 
 using Microsoft.Extensions.Logging;
 
@@ -6,7 +7,8 @@ namespace Straylight.Engine.Services.Logging;
 
 /// <summary>
 /// Keeps the last messages in one block of characters, for a console window or the editor's output panel. Each line is a row of
-/// arrays, one per field; a reader compares <see cref="Version"/> with the one it saw last.
+/// arrays, one per field; a reader compares <see cref="Version"/> with the one it saw last. It may be read on one thread while
+/// others write: a line is read whole, and one that went since the reader counted reads as empty.
 /// </summary>
 public sealed class MemoryLogOutput : ILogOutput
 {
@@ -16,6 +18,7 @@ public sealed class MemoryLogOutput : ILogOutput
     private readonly LogLevel[] _levels;
     private readonly string[] _categories;
     private readonly DateTime[] _times;
+    private readonly Lock _lock = new Lock();
     private int _first;
     private int _count;
     private int _writeAt;
@@ -36,32 +39,72 @@ public sealed class MemoryLogOutput : ILogOutput
     /// <summary>Goes up with every message.</summary>
     public long Version => _version;
 
-    /// <summary>A line's text, the oldest at 0.</summary>
-    public ReadOnlySpan<char> GetText(int index)
+    /// <summary>A copy of a line's text, the oldest at 0.</summary>
+    public string GetText(int index)
     {
-        int row = GetRow(index);
-        return new ReadOnlySpan<char>(_text, _starts[row], _lengths[row]);
+        lock (_lock)
+        {
+            int row = GetRow(index);
+            if (row < 0)
+            {
+                return "";
+            }
+
+            return new string(_text, _starts[row], _lengths[row]);
+        }
     }
 
     public LogLevel GetLevel(int index)
     {
-        int row = GetRow(index);
-        return _levels[row];
+        lock (_lock)
+        {
+            int row = GetRow(index);
+            if (row < 0)
+            {
+                return LogLevel.None;
+            }
+
+            return _levels[row];
+        }
     }
 
     public string GetCategory(int index)
     {
-        int row = GetRow(index);
-        return _categories[row];
+        lock (_lock)
+        {
+            int row = GetRow(index);
+            if (row < 0)
+            {
+                return "";
+            }
+
+            return _categories[row];
+        }
     }
 
     public DateTime GetTime(int index)
     {
-        int row = GetRow(index);
-        return _times[row];
+        lock (_lock)
+        {
+            int row = GetRow(index);
+            if (row < 0)
+            {
+                return default;
+            }
+
+            return _times[row];
+        }
     }
 
     public void Write(in LogEntry entry)
+    {
+        lock (_lock)
+        {
+            WriteLine(in entry);
+        }
+    }
+
+    private void WriteLine(in LogEntry entry)
     {
         int length = Math.Min(entry.Message.Length, _text.Length);
         int start = _writeAt;
@@ -104,11 +147,12 @@ public sealed class MemoryLogOutput : ILogOutput
     {
     }
 
+    /// <summary>The row of a line, or -1 for one that is not there.</summary>
     private int GetRow(int index)
     {
         if ((uint)index >= (uint)_count)
         {
-            throw new ArgumentOutOfRangeException(nameof(index));
+            return -1;
         }
 
         int row = _first + index;

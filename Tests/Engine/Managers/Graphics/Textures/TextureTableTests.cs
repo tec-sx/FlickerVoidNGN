@@ -214,4 +214,20 @@ public sealed class TextureTableTests : IDisposable
 
         return DdsFile.Write(description, pixels);
     }
+
+#if DEBUG
+    [Fact]
+    public void LoadsAFileForTheGpuOnTheMainThreadOnlyInDevelopmentBuilds()
+    {
+        _builder.Files.Add("Paper.dds", MakeFile(4, 2));
+        _builder.Build();
+        Exception? thrown = null;
+
+        Thread other = new Thread(() => thrown = Record.Exception(() => _builder.Resources.Load<Texture>("Paper.dds")));
+        other.Start();
+        other.Join();
+
+        thrown.Should().BeOfType<ResourceException>().Which.Message.Should().Contain("This is called on the main thread only.");
+    }
+#endif
 }

@@ -6,6 +6,7 @@ using System.Threading;
 
 using Microsoft.Extensions.Logging;
 
+using Straylight.Engine.Services.Common;
 using Straylight.Engine.Services.Logging;
 
 namespace Straylight.Engine.Managers.Threads;
@@ -23,7 +24,7 @@ public sealed unsafe class ThreadManager : IDisposable
     private readonly Thread[] _threads;
     private readonly SemaphoreSlim _start;
     private readonly SemaphoreSlim _finished;
-    private readonly int _mainThread;
+    private readonly MainThread _mainThread;
 
     // The call being shared: 1 while one runs, so a call made inside a job, or from a second thread, runs on its own thread.
     private int _busy;
@@ -42,7 +43,7 @@ public sealed unsafe class ThreadManager : IDisposable
     {
         _log = log;
         WorkerCount = Math.Max(0, workers);
-        _mainThread = Environment.CurrentManagedThreadId;
+        _mainThread = MainThread.Here();
         _start = new SemaphoreSlim(0);
         // A semaphore, as a reset event makes its lock object on the first wait that blocks, in the middle of play.
         _finished = new SemaphoreSlim(0);
@@ -71,7 +72,7 @@ public sealed unsafe class ThreadManager : IDisposable
     {
         get
         {
-            return Environment.CurrentManagedThreadId == _mainThread;
+            return _mainThread.IsCurrent;
         }
     }
 
@@ -79,16 +80,6 @@ public sealed unsafe class ThreadManager : IDisposable
     public static int DefaultWorkerCount(int cores)
     {
         return Math.Max(1, cores - 2);
-    }
-
-    /// <summary>Throws when called off the main thread; development builds only, so a shipped game holds no such check.</summary>
-    [Conditional("DEBUG")]
-    public void AssertMainThread()
-    {
-        if (!IsMainThread)
-        {
-            throw new InvalidOperationException("This is called on the main thread only.");
-        }
     }
 
     /// <summary>

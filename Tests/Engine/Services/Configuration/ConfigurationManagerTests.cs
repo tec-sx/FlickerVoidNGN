@@ -124,4 +124,29 @@ public class ConfigurationManagerTests
         help.Should().NotBeNull();
         configuration.Variables.Length.Should().Be(1);
     }
+
+#if DEBUG
+    [Fact]
+    public void IsSetOnTheMainThreadOnlyInDevelopmentBuilds()
+    {
+        ConfigVariable scale = ConfigVariable.CreateNumber("time.Scale", "Game speed.", 1f);
+        ConfigurationManager configuration = _builder.WithVariable(scale).Build();
+        Exception? fromConsole = null;
+        Exception? fromFile = null;
+        Exception? fromCode = null;
+
+        Thread other = new Thread(() =>
+        {
+            fromConsole = Record.Exception(() => configuration.Execute("time.Scale 2"));
+            fromFile = Record.Exception(() => configuration.Apply("{}"));
+            fromCode = Record.Exception(() => scale.Set(3f));
+        });
+        other.Start();
+        other.Join();
+
+        fromConsole.Should().BeOfType<InvalidOperationException>();
+        fromFile.Should().BeOfType<InvalidOperationException>();
+        fromCode.Should().BeOfType<InvalidOperationException>();
+    }
+#endif
 }

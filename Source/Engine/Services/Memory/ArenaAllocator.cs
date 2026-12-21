@@ -2,10 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
+using Straylight.Engine.Services.Common;
+
 namespace Straylight.Engine.Services.Memory;
 
 /// <summary>
-/// A block of native memory filled front to back and emptied all at once, at the end of each frame; for the main thread only. Every
+/// A block of native memory filled front to back and emptied all at once, at the end of each frame; for the main thread only, which
+/// development builds check. Every
 /// allocation starts on a 16-byte line, for vectors. A frame that needs more than the block still gets its memory, and the block grows
 /// to fit before the next frame.
 /// </summary>
@@ -15,6 +18,7 @@ public sealed unsafe class ArenaAllocator
     private const long GrowStep = 1024 * 1024;
 
     private readonly List<IntPtr> _overflow;
+    private readonly MainThread _thread = MainThread.Here();
     private byte* _block;
     private long _capacity;
     private long _used;
@@ -50,6 +54,7 @@ public sealed unsafe class ArenaAllocator
     public Span<T> Allocate<T>(int count)
         where T : unmanaged
     {
+        _thread.Assert();
         long size = (long)count * sizeof(T);
         long start = (_used + (Alignment - 1)) & ~(long)(Alignment - 1);
         long end = start + size;
@@ -58,6 +63,8 @@ public sealed unsafe class ArenaAllocator
             return AllocateOverflow<T>(count, size);
         }
 
+        // Made before the arena moves on: a count below 0 throws here and leaves the arena as it was.
+        Span<T> memory = new Span<T>(_block + start, count);
         _used = end;
         long total = end + _overflowBytes;
         if (total > _peak)
@@ -65,7 +72,7 @@ public sealed unsafe class ArenaAllocator
             _peak = total;
         }
 
-        return new Span<T>(_block + start, count);
+        return memory;
     }
 
     /// <summary>Memory until the frame ends, cleared to zero.</summary>

@@ -685,4 +685,19 @@ public sealed class SoundManagerTests : IDisposable
         _builder.Sound.TakeMeters(meters);
         _builder.Sound.Update();
     }
+
+#if DEBUG
+    [Fact]
+    public void TakesCommandsOnTheMainThreadOnlyInDevelopmentBuilds()
+    {
+        SoundClip clip = _builder.Constant(480);
+        Exception? thrown = null;
+
+        Thread other = new Thread(() => thrown = Record.Exception(() => _builder.Play(clip)));
+        other.Start();
+        other.Join();
+
+        thrown.Should().BeOfType<InvalidOperationException>("the command queue takes one writer");
+    }
+#endif
 }

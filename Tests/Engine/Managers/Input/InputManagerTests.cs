@@ -350,4 +350,19 @@ public class InputManagerTests
         ((int)MouseButton.Right).Should().Be(3);
         ((int)GamepadButton.DPadRight).Should().Be(14);
     }
+
+#if DEBUG
+    [Fact]
+    public void BeginsAFrameOnTheMainThreadOnlyInDevelopmentBuilds()
+    {
+        InputManager input = _builder.Build();
+        Exception? thrown = null;
+
+        Thread other = new Thread(() => thrown = Record.Exception(() => input.BeginFrame()));
+        other.Start();
+        other.Join();
+
+        thrown.Should().BeOfType<InvalidOperationException>().Which.Message.Should().Be("This is called on the main thread only.");
+    }
+#endif
 }

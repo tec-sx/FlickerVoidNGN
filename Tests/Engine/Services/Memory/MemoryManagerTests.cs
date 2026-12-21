@@ -65,4 +65,22 @@ public class MemoryManagerTests
         _builder.Output.Count.Should().Be(1);
         _builder.Output.GetText(0).ToString().Should().Be("1 native buffers of Textures were never given back (64 bytes).");
     }
+
+#if DEBUG
+    [Fact]
+    public void RefusesACopyOfABufferFreedBeforeInDevelopmentBuilds()
+    {
+        using MemoryManager memory = _builder.Build();
+        NativeBuffer<float> buffer = memory.Allocate<float>(100, MemoryTagType.Meshes);
+        NativeBuffer<float> copy = buffer;
+        memory.Free(ref buffer);
+        MemoryStatistics statistics = new MemoryStatistics();
+
+        Action again = () => memory.Free(ref copy);
+
+        again.Should().Throw<InvalidOperationException>().WithMessage("A native buffer is freed twice, or was not from this Memory Manager.");
+        memory.GetStatistics(ref statistics);
+        statistics.GetNativeBytes(MemoryTagType.Meshes).Should().Be(0, "the count is not taken down twice");
+    }
+#endif
 }

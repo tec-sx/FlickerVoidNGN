@@ -15,6 +15,10 @@ public sealed class SlotAllocator
     private int _freeCount;
     private int _next;
     private int _used;
+#if DEBUG
+    private readonly int _first;
+    private readonly bool[] _waiting;
+#endif
 
     /// <summary>Slots from <paramref name="first"/> up to, not including, <paramref name="capacity"/>; the ones below are kept, such as for a placeholder.</summary>
     public SlotAllocator(int first, int capacity)
@@ -32,6 +36,10 @@ public sealed class SlotAllocator
         _reuseAfter = reuseAfter;
         _next = first;
         _free = new int[Math.Max(capacity - first, 1)];
+#if DEBUG
+        _first = first;
+        _waiting = new bool[Math.Max(capacity, 1)];
+#endif
     }
 
     public int Capacity
@@ -65,6 +73,9 @@ public sealed class SlotAllocator
 
             _freeCount--;
             _used++;
+#if DEBUG
+            _waiting[freed] = false;
+#endif
             return freed;
         }
 
@@ -79,8 +90,22 @@ public sealed class SlotAllocator
         return slot;
     }
 
+    /// <summary>Takes a slot back; development builds throw for one freed twice or never given out, which would go to two owners.</summary>
     public void Free(int slot)
     {
+#if DEBUG
+        if (slot < _first || slot >= _next)
+        {
+            throw new InvalidOperationException("Slot " + slot + " was never given out.");
+        }
+
+        if (_waiting[slot])
+        {
+            throw new InvalidOperationException("Slot " + slot + " is freed twice.");
+        }
+
+        _waiting[slot] = true;
+#endif
         int tail = _freeHead + _freeCount;
         if (tail >= _free.Length)
         {

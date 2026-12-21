@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
+using Straylight.Engine.Services.Common;
 using Straylight.Engine.Services.Logging;
 
 namespace Straylight.Engine.Services.Configuration;
@@ -23,6 +24,7 @@ public sealed class ConfigurationManager
     private readonly Dictionary<string, string> _waitingGame;
     private readonly Dictionary<string, string> _waitingPlayer;
     private readonly Dictionary<string, string> _gameTexts;
+    private readonly MainThread _thread = MainThread.Here();
 
     public ConfigurationManager(LogCategory log)
     {
@@ -108,6 +110,7 @@ public sealed class ConfigurationManager
     /// <summary>Runs a console line such as "r.Shadows 0": shows or sets a variable, or runs a command, and returns what to print.</summary>
     public string Execute(string line)
     {
+        _thread.Assert();
         string trimmed = line.Trim();
         if (trimmed.Length == 0)
         {
@@ -137,30 +140,33 @@ public sealed class ConfigurationManager
     }
 
     /// <summary>
-    /// Applies the game's settings: puts every saved variable back to its default, then sets those the JSON names. Returns what it
-    /// skipped and why, and logs each; it never throws, so a hand edit can always put back a setting that broke the program.
+    /// Applies the game's settings: sets the saved variables the JSON names and puts the others back to their defaults, each once,
+    /// so an owner hears of a change once. Returns what it skipped and why, and logs each; it never throws, so a hand edit can
+    /// always put back a setting that broke the program.
     /// </summary>
     public string[] Apply(string json)
     {
-        foreach (ConfigVariable variable in _variables)
-        {
-            if (variable.Saved)
-            {
-                variable.Reset();
-            }
-        }
-
+        _thread.Assert();
         _waitingGame.Clear();
         _waitingPlayer.Clear();
         _gameTexts.Clear();
         List<string> problems = new List<string>();
         Read(json, _waitingGame, true, problems);
+        foreach (ConfigVariable variable in _variables)
+        {
+            if (variable.Saved && !_gameTexts.ContainsKey(variable.Name))
+            {
+                variable.Reset();
+            }
+        }
+
         return Report(problems);
     }
 
     /// <summary>Applies the player's settings over the game's; returns what it skipped and why.</summary>
     public string[] ApplyPlayer(string json)
     {
+        _thread.Assert();
         _waitingPlayer.Clear();
         List<string> problems = new List<string>();
         Read(json, _waitingPlayer, false, problems);
@@ -250,6 +256,7 @@ public sealed class ConfigurationManager
 
     internal void OnChanged(ConfigVariable variable)
     {
+        _thread.Assert();
         Changed?.Invoke(variable);
     }
 
@@ -300,8 +307,8 @@ public sealed class ConfigurationManager
                     continue;
                 }
 
-                SetFromFile(variable, text, problems);
-                if (game)
+                bool set = SetFromFile(variable, text, problems);
+                if (game && set)
                 {
                     _gameTexts[variable.Name] = variable.Text;
                 }
@@ -309,21 +316,22 @@ public sealed class ConfigurationManager
         }
     }
 
-    private void SetFromFile(ConfigVariable variable, string text, List<string>? problems)
+    private bool SetFromFile(ConfigVariable variable, string text, List<string>? problems)
     {
         if (variable.TrySet(text))
         {
-            return;
+            return true;
         }
 
         string invalid = variable.DescribeInvalid(text);
         if (problems is null)
         {
             _log.Write(Microsoft.Extensions.Logging.LogLevel.Warning, invalid);
-            return;
+            return false;
         }
 
         problems.Add(invalid);
+        return false;
     }
 
     private string[] Report(List<string> problems)

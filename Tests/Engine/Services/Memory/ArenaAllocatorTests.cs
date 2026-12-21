@@ -82,4 +82,35 @@ public class ArenaAllocatorTests
         values.Length.Should().Be(256);
         allocated.Should().Be(0);
     }
+
+    [Fact]
+    public void ACountBelowNoneLeavesTheArenaAsItWas()
+    {
+        using MemoryManager memory = _builder.WithFrameArena(4096).Build();
+        ArenaAllocator frame = memory.Frame;
+        frame.Allocate<long>(8);
+        long used = frame.Used;
+
+        Action negative = () => frame.Allocate<long>(-4);
+
+        negative.Should().Throw<ArgumentOutOfRangeException>();
+        frame.Used.Should().Be(used);
+    }
+
+#if DEBUG
+    [Fact]
+    public void RefusesAnotherThreadInDevelopmentBuilds()
+    {
+        using MemoryManager memory = _builder.WithFrameArena(4096).Build();
+        ArenaAllocator frame = memory.Frame;
+        Exception? thrown = null;
+
+        Thread other = new Thread(() => thrown = Record.Exception(() => frame.Allocate<int>(4)));
+        other.Start();
+        other.Join();
+
+        thrown.Should().BeOfType<InvalidOperationException>();
+        frame.Used.Should().Be(0);
+    }
+#endif
 }

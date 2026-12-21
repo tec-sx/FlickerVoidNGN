@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Runtime;
 using System.Runtime.InteropServices;
@@ -31,6 +32,9 @@ public sealed unsafe class MemoryManager : IDisposable
     private int _collectionsWhileHeld;
     private long _threadAllocated;
     private long _frameAllocated;
+#if DEBUG
+    private readonly HashSet<nint> _live = new HashSet<nint>();
+#endif
 
     public MemoryManager(MemoryOptions options, LogCategory log)
     {
@@ -66,10 +70,19 @@ public sealed unsafe class MemoryManager : IDisposable
         T* pointer = (T*)NativeMemory.AlignedAlloc((nuint)Math.Max(bytes, 1), 64);
         Interlocked.Add(ref _nativeBytes[(int)tag], bytes);
         Interlocked.Increment(ref _nativeCounts[(int)tag]);
+#if DEBUG
+        lock (_live)
+        {
+            _live.Add((nint)pointer);
+        }
+#endif
         return new NativeBuffer<T>(pointer, count, tag);
     }
 
-    /// <summary>Gives a buffer back and leaves the caller's copy empty.</summary>
+    /// <summary>
+    /// Gives a buffer back and leaves the caller's copy empty. Another copy of the struct still points at the freed memory:
+    /// development builds throw when one is freed again.
+    /// </summary>
     public void Free<T>(ref NativeBuffer<T> buffer)
         where T : unmanaged
     {
@@ -77,6 +90,19 @@ public sealed unsafe class MemoryManager : IDisposable
         {
             return;
         }
+
+#if DEBUG
+        bool live;
+        lock (_live)
+        {
+            live = _live.Remove((nint)buffer.Pointer);
+        }
+
+        if (!live)
+        {
+            throw new InvalidOperationException("A native buffer is freed twice, or was not from this Memory Manager.");
+        }
+#endif
 
         Interlocked.Add(ref _nativeBytes[(int)buffer.Tag], -buffer.ByteLength);
         Interlocked.Decrement(ref _nativeCounts[(int)buffer.Tag]);
