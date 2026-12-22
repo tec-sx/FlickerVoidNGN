@@ -3,6 +3,15 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using Straylight.Engine.Managers.Graphics.Rendering.Debug;
+using Straylight.Engine.Managers.Graphics.Rendering.Frame;
+using Straylight.Engine.Managers.Graphics.Rendering.Geometry;
+using Straylight.Engine.Managers.Graphics.Rendering.Lights;
+using Straylight.Engine.Managers.Graphics.Rendering.Post;
+using Straylight.Engine.Managers.Graphics.Rendering.Probes;
+using Straylight.Engine.Managers.Graphics.Rendering.Shadows;
+using Straylight.Engine.Managers.Graphics.Rendering.Skinning;
+using Straylight.Engine.Managers.Graphics.Rendering.Sky;
 
 using Microsoft.Extensions.Logging;
 

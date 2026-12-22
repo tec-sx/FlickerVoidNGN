@@ -1,4 +1,6 @@
 using System;
+using Straylight.Engine.Managers.Graphics.Rendering.Debug;
+using Straylight.Engine.Managers.Graphics.Rendering.Skinning;
 
 using Straylight.Engine.Managers.Graphics.Upscaling;
 using Straylight.Engine.Services.Configuration;
@@ -36,7 +38,7 @@ public sealed class GraphicsSettings
     /// <summary>The GPU to open by part of its name; read once, as the device is made.</summary>
     public readonly ConfigVariable Adapter;
 
-    /// <summary>A choice of <see cref="Rendering.DebugView"/>, never saved.</summary>
+    /// <summary>A choice of <see cref="Debug.DebugView"/>, never saved.</summary>
     public readonly ConfigVariable DebugView;
 
     private readonly ConfigVariable[] _variables;
@@ -58,7 +60,7 @@ public sealed class GraphicsSettings
         RayStructureBudget = ConfigVariable.CreateInteger("r.RayStructureBudget", "The megabytes of ray tracing structures kept for meshes no frame traces now; past it the longest unused are released.", 256, 0, 4096);
         VSync = ConfigVariable.CreateBoolean("r.VSync", "Waits for the display's refresh before showing each frame of the window, capping the frame rate at it.", vSync);
         Adapter = ConfigVariable.CreateText("r.Adapter", "Part of the name of the GPU to open at the next start, such as RTX; empty takes the best there is.", "");
-        DebugView = ConfigVariable.CreateChoice("r.DebugView", "Shows a G-buffer target or the depth in place of the lit frame.", Rendering.DebugView.Lit, false);
+        DebugView = ConfigVariable.CreateChoice("r.DebugView", "Shows a G-buffer target or the depth in place of the lit frame.", Debug.DebugView.Lit, false);
         _variables = new ConfigVariable[]
         {
             LocalLights, GpuLightClusters, Probes, RayTracing, LiveProbes, Upscaling, ViewportUpscaling, RayReconstruction, DepthFades,
@@ -102,7 +104,7 @@ public sealed class GraphicsSettings
         renderer.MaxSkinWeights = SkinWeights.Integer;
         renderer.Anisotropy = Anisotropy.Integer;
         renderer.RayStructureBudget = RayStructureBudget.Integer;
-        renderer.DebugView = (Rendering.DebugView)DebugView.Integer;
+        renderer.DebugView = (Debug.DebugView)DebugView.Integer;
     }
 
     /// <summary>Sets an editor viewport's renderer as the variables say, with the viewport's upscaling.</summary>

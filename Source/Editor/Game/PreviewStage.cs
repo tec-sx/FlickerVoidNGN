@@ -1,4 +1,5 @@
 using System;
+using Straylight.Engine.Managers.Graphics.Rendering.Lights;
 using Straylight.Framework.Presentation.Graphics.Views;
 
 using Straylight.Engine.Managers.Graphics.Buffers;

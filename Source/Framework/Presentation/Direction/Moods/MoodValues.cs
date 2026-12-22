@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using Straylight.Engine.Managers.Graphics.Rendering;
+using Straylight.Engine.Managers.Graphics.Rendering.Lights;
+using Straylight.Engine.Managers.Graphics.Rendering.Post;
 
 namespace Straylight.Framework.Presentation.Direction.Moods;
 

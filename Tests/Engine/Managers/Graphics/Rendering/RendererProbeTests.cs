@@ -1,5 +1,7 @@
 using System;
 using System.Numerics;
+using Straylight.Engine.Managers.Graphics.Rendering.Lights;
+using Straylight.Engine.Managers.Graphics.Rendering.Probes;
 
 using AwesomeAssertions;
 

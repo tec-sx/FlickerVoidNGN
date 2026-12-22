@@ -4,7 +4,6 @@ using System.Text;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Managers.Graphics;
 using Straylight.Engine.Managers.Graphics.Devices;
-using Straylight.Engine.Managers.Graphics.Rendering;
 using Straylight.Engine.Managers.Graphics.Scene;
 using Straylight.Engine.Managers.Sound;
 using Straylight.Engine.Services.Logging;

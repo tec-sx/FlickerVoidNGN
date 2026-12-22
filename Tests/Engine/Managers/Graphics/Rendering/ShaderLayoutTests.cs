@@ -1,8 +1,17 @@
 using System.Runtime.InteropServices;
+using Straylight.Engine.Managers.Graphics.Rendering.Debug;
+using Straylight.Engine.Managers.Graphics.Rendering.Frame;
+using Straylight.Engine.Managers.Graphics.Rendering.Geometry;
+using Straylight.Engine.Managers.Graphics.Rendering.Lens;
+using Straylight.Engine.Managers.Graphics.Rendering.Lights;
+using Straylight.Engine.Managers.Graphics.Rendering.Post;
+using Straylight.Engine.Managers.Graphics.Rendering.Probes;
+using Straylight.Engine.Managers.Graphics.Rendering.Shadows;
+using Straylight.Engine.Managers.Graphics.Rendering.Skinning;
+using Straylight.Engine.Managers.Graphics.Rendering.Sky;
 
 using AwesomeAssertions;
 
-using Straylight.Engine.Managers.Graphics.Rendering;
 
 namespace Straylight.Engine.Managers.Graphics.Tests.Rendering;
 

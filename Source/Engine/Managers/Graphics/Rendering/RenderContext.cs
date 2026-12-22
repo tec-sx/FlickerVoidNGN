@@ -1,5 +1,12 @@
 using System;
 using System.Numerics;
+using Straylight.Engine.Managers.Graphics.Rendering.Frame;
+using Straylight.Engine.Managers.Graphics.Rendering.Geometry;
+using Straylight.Engine.Managers.Graphics.Rendering.Lights;
+using Straylight.Engine.Managers.Graphics.Rendering.Post;
+using Straylight.Engine.Managers.Graphics.Rendering.Probes;
+using Straylight.Engine.Managers.Graphics.Rendering.Shadows;
+using Straylight.Engine.Managers.Graphics.Rendering.Skinning;
 
 using Straylight.Engine.Managers.Graphics.AccelerationStructures;
 using Straylight.Engine.Managers.Graphics.Buffers;

@@ -3,6 +3,7 @@ using Straylight.Engine.Managers.Graphics.Commands;
 using Straylight.Engine.Managers.Graphics.Devices;
 using Straylight.Engine.Managers.Graphics.Pipelines;
 using Straylight.Engine.Managers.Graphics.Rendering;
+using Straylight.Engine.Managers.Graphics.Rendering.Debug;
 using Straylight.Engine.Managers.Graphics.Textures;
 using Straylight.Engine.Services.Time;
 using Straylight.Framework.Interface.UI.Stages;

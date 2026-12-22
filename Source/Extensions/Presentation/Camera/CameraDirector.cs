@@ -2,6 +2,7 @@ using System;
 using System.Numerics;
 using Straylight.Engine.Managers.Graphics.Cameras;
 using Straylight.Engine.Managers.Graphics.Rendering;
+using Straylight.Engine.Managers.Graphics.Rendering.Post;
 using Straylight.Extensions.Presentation.Camera.Transitions;
 using Straylight.Framework.Curves;
 using Straylight.Framework.Entities;

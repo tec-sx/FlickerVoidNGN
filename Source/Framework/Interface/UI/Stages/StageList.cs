@@ -2,6 +2,7 @@ using System;
 using Microsoft.Extensions.Logging;
 using Straylight.Engine.Managers.Graphics.Commands;
 using Straylight.Engine.Managers.Graphics.Rendering;
+using Straylight.Engine.Managers.Graphics.Rendering.Debug;
 using Straylight.Engine.Managers.Graphics.Textures;
 using Straylight.Engine.Services.Logging;
 using Straylight.Framework.Entities;

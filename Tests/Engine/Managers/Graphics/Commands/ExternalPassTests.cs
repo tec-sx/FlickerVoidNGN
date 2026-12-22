@@ -1,10 +1,10 @@
 using System.Numerics;
+using Straylight.Engine.Managers.Graphics.Rendering.Debug;
+using Straylight.Engine.Managers.Graphics.Tests.Rendering.Debug;
 
 using AwesomeAssertions;
 
 using Straylight.Engine.Managers.Graphics.Commands;
-using Straylight.Engine.Managers.Graphics.Rendering;
-using Straylight.Engine.Managers.Graphics.Tests.Rendering;
 using Straylight.Engine.Managers.Graphics.Textures;
 
 namespace Straylight.Engine.Managers.Graphics.Tests.Commands;

@@ -1,3 +1,7 @@
+using Straylight.Engine.Managers.Graphics.Rendering.Debug;
+using Straylight.Engine.Managers.Graphics.Rendering.Frame;
+using Straylight.Engine.Managers.Graphics.Rendering.Post;
+
 namespace Straylight.Engine.Managers.Graphics.Rendering;
 
 /// <summary>The renderer's own steps by their rows in its profile, the CPU's first and then the passes in the order they record.</summary>
