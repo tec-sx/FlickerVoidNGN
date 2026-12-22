@@ -410,6 +410,34 @@
       "meshLook": {
         "mesh": ""
       }
+    },
+    {
+      "name": "Doves",
+      "transform": {
+        "position": [
+          0,
+          7,
+          0
+        ]
+      },
+      "id": "0000000000000011",
+      "instanceBatch": {
+        "mesh": "Kits/Creatures/Volant/Bird.glb",
+        "minScale": 0.2,
+        "maxScale": 0.28,
+        "copies": []
+      },
+      "flock": {
+        "count": 24,
+        "size": [
+          18,
+          3,
+          18
+        ],
+        "speed": 4,
+        "sight": 2.5,
+        "spacing": 1
+      }
     }
   ]
 }

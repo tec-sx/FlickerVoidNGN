@@ -17,6 +17,7 @@
     <Project Path="../Source/Extensions/Interface/Debug/Straylight.Extensions.Debug.csproj" />
   </Folder>
   <Folder Name="/Source/Extensions/Population/">
+    <Project Path="../Source/Extensions/Population/Boids/Straylight.Extensions.Boids.csproj" />
     <Project Path="../Source/Extensions/Population/Character/Straylight.Extensions.Character.csproj" />
   </Folder>
   <Folder Name="/Source/Extensions/Presentation/">
